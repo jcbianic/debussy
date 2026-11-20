@@ -72,6 +72,9 @@ def test_the_instances_ceilings_are_read_and_set_as_the_director_within_their_bo
     assert put.status_code == 200 and (put.json()["cap"], put.json()["cap_source"], put.json()["hold_at"]) == (3, "ledger", "warn")
     assert world.queue.ceilings().cap == 3  # the pass reads it, with no restart
     assert client.put("/queue/ceilings", json={"reset": ["cap", "hold_at"]}).json()["cap_source"] == "default"
+    mem = client.put("/queue/ceilings", json={"mem_mib": 8192}).json()
+    assert (mem["mem_mib"], mem["mem_source"], mem["mem_min_mib"], mem["mem_max_mib"]) == (8192, "ledger", 64, 1 << 20)
+    assert client.put("/queue/ceilings", json={"reset": ["mem"]}).json()["mem_source"] == "default"
 
 
 def test_a_ceiling_out_of_its_bounds_or_badly_asked_is_422_and_writes_nothing(client, world):
@@ -79,6 +82,7 @@ def test_a_ceiling_out_of_its_bounds_or_badly_asked_is_422_and_writes_nothing(cl
         ({"cap": 9}, "CAP"),
         ({"timeout_s": 59}, "TIMEOUT"),
         ({"hold_at": "hot"}, "HOLD_AT"),
+        ({"mem_mib": 32}, "MEM"),
         ({}, "CEILINGS"),
         ({"cap": 2, "reset": ["cap"]}, "CEILINGS"),
     ):
@@ -86,6 +90,7 @@ def test_a_ceiling_out_of_its_bounds_or_badly_asked_is_422_and_writes_nothing(cl
         assert r.status_code == 422 and r.json()["code"] == code, body
     assert client.put("/queue/ceilings", json={"cap": True}).status_code == 422  # not coerced to a cap of 1
     assert client.put("/queue/ceilings", json={"cap": "two"}).status_code == 422
+    assert client.put("/queue/ceilings", json={"mem_mib": "8G"}).status_code == 422  # sizes are the CLI's; the wire takes MiB
     assert world.queue.ceilings().cap_source == "default"
 
 

@@ -7,6 +7,7 @@ import type { CardInstrumentKind, CardInstrumentsRead } from "../../utils/cardRe
 const props = defineProps<{ name: string; kind: CardInstrumentKind; read?: CardInstrumentsRead; command: string | null; tool: string | null }>();
 const emit = defineEmits<{ command: [name: string | null] }>();
 
+const { hour } = useFormat();
 const title = computed(() => `${props.kind === "tools" ? "Outils" : "Skills"} de ${props.name}`);
 const gap = computed(() => cardInstrumentsEmpty(props.read, props.kind, props.name));
 const summary = computed(() => cardInstrumentsSummary(props.read, props.kind));
@@ -43,7 +44,7 @@ const toggle = (name: string) => emit("command", props.command === name ? null :
       <li v-for="s in read?.skills" :key="s.name">
         <details open data-test="instruments-skill">
           <summary><b>{{ s.name }}</b><span>{{ s.uses }} activation{{ s.uses > 1 ? "s" : "" }}</span></summary>
-          <p class="card-rel__none">à {{ s.at.map((t) => hm(t)).join(", ") }}</p>
+          <p class="card-rel__none">à {{ s.at.map((t) => hour(t)).join(", ") }}</p>
         </details>
       </li>
     </ul>

@@ -3,6 +3,7 @@
 // what it cost; its sub-sessions (listed when its row is unfolded, otherwise a button that unfolds it); a way to open it. The cross
 // goes back to the state of the sessions.
 import type { SessionView } from "../../utils/sessions";
+const { shortTime } = useFormat();
 
 const props = defineProps<{ session: SessionView; subSessions?: SessionView[]; now: number }>();
 const emit = defineEmits<{ close: []; select: [id: string]; toggle: [id: string] }>();

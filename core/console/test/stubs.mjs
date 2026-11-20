@@ -8,7 +8,9 @@ const element = (name, tag, props, attrs) => defineComponent({
 });
 const field = (emit) => (e) => emit("update:modelValue", e.target.value);
 
-export const NuxtLink = element("NuxtLink", "a", ["to"], (p) => ({ href: p.to }));
+/** A link: its `to` is an address or a route (`{ query, hash }`, drawn as `?query#hash`); `replace` shows as an attribute. */
+const address = (to) => (typeof to === "string" ? to : `${to.path ?? ""}${to.query && Object.keys(to.query).length ? `?${new URLSearchParams(to.query)}` : ""}${to.hash ?? ""}`);
+export const NuxtLink = element("NuxtLink", "a", ["to", "replace"], (p) => ({ href: address(p.to), "data-replace": p.replace === undefined || p.replace === false ? undefined : "" }));
 export const UIcon = element("UIcon", "span", ["name"], (p) => ({ "data-icon": p.name }));
 export const UInput = element("UInput", "input", ["modelValue"], (p, emit) => ({ value: p.modelValue, onInput: field(emit) }));
 export const UTextarea = element("UTextarea", "textarea", ["modelValue"], (p, emit) => ({ value: p.modelValue, onInput: field(emit) }));
@@ -41,8 +43,8 @@ export const UCommandPalette = defineComponent({
     h("button", { type: "button", "data-close": "", onClick: () => emit("update:open", false) }),
   ]),
 });
-/** A panel drawn open: its trigger (default slot), its description, its actions, then its body. */
+/** A panel drawn open: its trigger (default slot), its description, its actions, its body, then its footer. */
 export const USlideover = defineComponent({
   name: "USlideover", props: ["open", "title", "description", "ui"],
-  setup: (p, { slots }) => () => h("div", { "data-slideover": p.title }, [slots.default?.(), h("p", { "data-description": "" }, p.description), slots.actions?.(), slots.body?.()]),
+  setup: (p, { slots }) => () => h("div", { "data-slideover": p.title }, [slots.default?.(), h("p", { "data-description": "" }, p.description), slots.actions?.(), slots.body?.(), slots.footer?.()]),
 });

@@ -25,7 +25,7 @@ function give() {
       </p>
       <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
       <template v-if="asks === 'login'">
-        <UInput v-model="name" data-no-dictate placeholder="Identifiant" aria-label="Identifiant" autocomplete="username" data-test="director-name" />
+        <UInput v-model="name" data-no-extension placeholder="Identifiant" aria-label="Identifiant" autocomplete="username" data-test="director-name" />
         <UInput v-model="password" type="password" placeholder="Mot de passe" aria-label="Mot de passe" autocomplete="current-password" data-test="director-password" />
       </template>
       <UInput v-else v-model="key" type="password" placeholder="Clé du Directeur" aria-label="Clé du Directeur" autocomplete="off" data-test="director-key-input" />

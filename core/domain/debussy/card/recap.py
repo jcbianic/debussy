@@ -29,11 +29,13 @@ class Figures:
     system_s: int
     runs: int
     artifacts: tuple[tuple[str, int], ...] = ()
+    measure: str = ""  # the text of the card's last line `measured`; "": none was taken
 
 
 def figures(t: Timeline, journal: Sequence[Entry], held: Mapping[int, Artifact], words: j.Words) -> Figures:
     """The figures of a card from its timeline, its journal and what its deposits hold (`held`); its artifacts counted by version, by the
     rule its page shows them with (`artifact.versions`, closed where its decisions say: `words`)."""
+    measured = next((e for e in reversed(journal) if e.kind == "measured"), None)
     shelved = versions(held.values(), j.seals(journal, words))
     return Figures(
         cost_usd=t.cost_usd,
@@ -43,6 +45,7 @@ def figures(t: Timeline, journal: Sequence[Entry], held: Mapping[int, Artifact],
         system_s=t.split.system_s,
         runs=sum(1 for p in t.phases for r in p.rows if r.kind == "run"),
         artifacts=tuple(sorted((type, len(vs)) for type, vs in shelved.items())),
+        measure=measured.text if measured else "",
     )
 
 
@@ -57,6 +60,7 @@ def render(text: str, f: Figures) -> str:
         + f"- en travail : {_duration(f.work_s)} ; en attente du Directeur : {_duration(f.wait_s)} ; système : {_duration(f.system_s)}\n"
         + f"- runs : {f.runs}\n"
         + f"- artefacts déposés : {artifacts}\n"
+        + f"- {f.measure or 'aucune mesure'}\n"
     )
 
 

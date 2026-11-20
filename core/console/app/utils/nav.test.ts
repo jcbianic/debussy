@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isCurrent, navItems, parentPath, resolveCrumbs, shapeCrumbs, type NavSection } from "./nav.ts";
+import { goId } from "./keys.ts";
+import { HOME_NAV, isCurrent, navItems, parentPath, resolveCrumbs, shapeCrumbs, type NavSection } from "./nav.ts";
 
 test("crumbs keep their fixed labels and take a param's value from the route", () => {
   const specs = [{ label: "Sessions", to: "/sessions" }, { param: "name" }];
@@ -30,6 +31,17 @@ test("an entry is current on its path and below it, not on a mere prefix", () =>
   assert.equal(isCurrent(sessions, "/sessions/demo"), true);
   assert.equal(isCurrent(sessions, "/sessionsx"), false);
   assert.equal(isCurrent(sessions, "/cards"), false);
+});
+
+test("the home's entry is current on the home alone: every path starts with the root", () => {
+  assert.equal(isCurrent(HOME_NAV, "/"), true);
+  for (const path of ["/boards/flux", "/instance", "/observability/sessions"]) assert.equal(isCurrent(HOME_NAV, path), false, path);
+});
+
+test("the home's command is named, since the root's address makes `go`, the prefix of every other; its shortcut is g h", () => {
+  assert.equal(goId("/"), "go");
+  assert.equal(HOME_NAV.command, "go.home");
+  assert.deepEqual(HOME_NAV.keys, ["g h"]);
 });
 
 test("up leads to the nearest crumb above the page that is a link, and nowhere from a page without one", () => {

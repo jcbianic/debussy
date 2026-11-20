@@ -13,7 +13,8 @@ const frieze = computed(() => cardFrieze(props.relations, props.end));
 const time = computed(() => props.at ?? props.end);
 const live = computed(() => props.at === null);
 const entered = computed(() => frieze.value.ticks.filter((t) => t.at <= time.value).length);
-const clock = computed(() => cardClock(time.value));
+const { zone } = useFormat();
+const clock = computed(() => cardClock(time.value, zone.value));
 const place = (t: number) => `${Math.max(0, Math.min(100, ((t - frieze.value.start) / Math.max(1, props.end - frieze.value.start)) * 100)).toFixed(2)}%`;
 
 const playing = ref(false);
@@ -48,7 +49,7 @@ onBeforeUnmount(stop);
       <div class="card-rel__rail" />
       <i v-for="(x, i) in frieze.marks" :key="i" class="card-rel__msg" :style="{ left: `${x.toFixed(2)}%` }" data-test="replay-msg" />
       <span
-        v-for="t in frieze.ticks" :key="t.key" class="card-rel__tick" :data-hue="t.hue" :data-future="t.at > time || undefined" :title="`${t.name} · ${cardClock(t.at)}`"
+        v-for="t in frieze.ticks" :key="t.key" class="card-rel__tick" :data-hue="t.hue" :data-future="t.at > time || undefined" :title="`${t.name} · ${cardClock(t.at, zone)}`"
         :style="{ left: `calc(${t.x.toFixed(2)}% + ${t.row * 17}px)` }" data-test="replay-tick"
       >{{ t.n }}</span>
       <div class="card-rel__now" :style="{ left: place(time) }" />
@@ -56,7 +57,7 @@ onBeforeUnmount(stop);
         class="card-rel__cursor" type="range" min="0" :max="STEPS" :value="Math.round(((time - frieze.start) / Math.max(1, end - frieze.start)) * STEPS)" aria-label="Lecture de la carte dans le temps"
         :aria-valuetext="`${clock}, ${live ? 'instantané' : 'lecture'}`" data-test="replay-cursor" @input="cursor"
       >
-      <div class="card-rel__ends"><span>{{ cardClock(frieze.start) }}</span><span>{{ cardClock(end) }}</span></div>
+      <div class="card-rel__ends"><span>{{ cardClock(frieze.start, zone) }}</span><span>{{ cardClock(end, zone) }}</span></div>
     </div>
     <output class="card-rel__time" data-test="replay-time"><b>{{ clock }}</b> <small>· {{ live ? "instantané" : "lecture" }} · {{ entered }}/{{ frieze.ticks.length }} agents</small></output>
   </div>

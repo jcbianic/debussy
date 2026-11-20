@@ -86,7 +86,7 @@ test("sent comments sit under their line, queued ones too, and a file's badge co
   const queue = [{ path: "core/tri.py", line: 5, side: "new" as const, text: "À revoir" }, { path: "notes.md", line: 1, side: "new" as const, text: "ok" }];
   const { findAll, find } = await mount(Changes, { files: [{ ...CHANGES[0]!, comments: [SENT] }, CHANGES[1]!], queue });
   assert.match(find("[data-test=card-note-sent]")!.textContent!, /Directeur.*Pourquoi trier \?/);
-  assert.match(find("[data-test=card-note-sent]")!.textContent!, /Directeur · 10\/11 10:00/);   // the date as the console writes one, not the ledger's stamp
+  assert.match(find("[data-test=card-note-sent]")!.textContent!, /Directeur · 10\/11 11:00/);   // the date as the console writes one, not the ledger's stamp
   assert.doesNotMatch(find("[data-test=card-note-sent]")!.textContent!, /2026-11-10T/);
   assert.match(find("[data-test=card-note-queued]")!.textContent!, /En file.*À revoir/);
   assert.equal(findAll("[data-test=card-change-pending]").map((b) => b.textContent).join(), "1,1");

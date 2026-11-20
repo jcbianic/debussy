@@ -72,6 +72,8 @@ const PALETTE_TOKENS = [
   "--sk-cast",
   "--sk-docked",
   "--sk-drawer-shadow",
+  "--sk-family",
+  "--sk-family-2",
   "--sk-float",
   "--sk-glow",
   "--sk-ground",
@@ -178,6 +180,15 @@ test("a palette declares no token of shape and a style none of colour: the two s
   assert.deepEqual(shape.filter((t) => colours.includes(t)), []);
   for (const t of ["--sk-radius", "--sk-font-ui", "--sk-stroke", "--sk-backdrop", "--sk-elevation"]) assert.ok(shape.includes(t) && !colours.includes(t), t);
   for (const t of ["--sk-ground", "--sk-accent", "--sk-accent-fill", "--sk-float", "--sk-cast"]) assert.ok(colours.includes(t) && !shape.includes(t), t);
+});
+
+test("every palette gives a split's two colours, violet then teal, in both modes: the tints it already has, which each palette tunes to its grounds", () => {
+  for (const { id } of PALETTES) {
+    for (const [mode, tokens] of Object.entries(paletteModes(id).both)) {
+      assert.equal(tokens["--sk-family"], tokens["--sk-tint-violet"], `${id} (${mode}): --sk-family is the violet`);
+      assert.equal(tokens["--sk-family-2"], tokens["--sk-tint-teal"], `${id} (${mode}): --sk-family-2 is the teal`);
+    }
+  }
 });
 
 test("every palette's docked colour is opaque, in both modes: what is docked at a page's foot hides what scrolls under it", () => {

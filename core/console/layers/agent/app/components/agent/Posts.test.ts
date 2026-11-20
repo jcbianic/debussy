@@ -7,7 +7,7 @@ import Posts from "./Posts.vue";
 const agent = (id: string, o: Partial<AgentView> = {}): AgentView =>
   ({
     id, declared_by: ["instance"], name: "", face: "", personality: "", instructions: "", model: "", effort: "", skills: [], allowed_tools: [],
-    disallowed_tools: [], error: "", assignments: 0, cost_usd: 0, department: "", reports_to: "", reports_to_name: "", reports: [], line_error: "", ...o,
+    disallowed_tools: [], error: "", assignments: 0, cost_usd: 0, department: "", ...o,
   }) as AgentView;
 
 test("a box per post, where it is and its function, its agents each with its weight and its share, the one on duty said", async () => {
@@ -30,8 +30,8 @@ test("no post says so", async () => {
 });
 
 test("a post that holds requests leads to them from its box, and one that has none does not", async () => {
-  const box = { scope: "flux:1", scope_name: "Flux", post: "Maître", function: "master", function_name: "Master", agents: [], requests: "poste-master-flux" };
-  const { findAll } = await mount(Posts, { posts: [box, { ...box, post: "Task Master", requests: "" }], agents: [] });
+  const box = { scope: "flux:1", scope_name: "Flux", post: "Steward", function: "steward", function_name: "Steward", agents: [], requests: "poste-master-flux" };
+  const { findAll } = await mount(Posts, { posts: [box, { ...box, post: "Task Steward", requests: "" }], agents: [] });
   const boxes = findAll("[data-test=org-post]");
   assert.equal(boxes[0]!.querySelector("[data-test=org-post-requests]")!.getAttribute("href")!.endsWith("/poste-master-flux"), true);
   assert.equal(boxes[1]!.querySelector("[data-test=org-post-requests]"), null);

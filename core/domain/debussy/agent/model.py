@@ -1,8 +1,8 @@
 """model: the words and the pure rules of the Agent brick. Nothing here touches a file, a process or the ledger.
 
 An **agent** is a role held for an owner, played by sessions (ADR 0028). Its **owner** is who it works for, given at its birth and never
-changed: the Director, another agent (it is then a **delegation**: a session of that agent asks it, to an agent below its own in the
-line, `under`), or something of a brick above, which Agent keeps as an opaque
+changed: the Director, another agent (it is then a **delegation**: a session of that agent asks it, of any agent declared that is not already in
+the chain of owners above it, ADR 0071), or something of a brick above, which Agent keeps as an opaque
 `<kind>:<ref>` and never reads, as Session does (ADR 0016). Its sessions are owned by `assignment:<id>`; the one it holds in its role
 (`Sessions.held`: the newest not archived, else the newest) is its **current session**, told what is said to the agent. It is archived
 when all its sessions are.
@@ -298,41 +298,6 @@ def tally(done: Sequence[Done]) -> Tally:
     )
 
 
-@dataclass(frozen=True)
-class Place:
-    """An agent in the line of the agents (ADR 0042, D7): the chief it reports to, those who report to it, and why the chief its file
-    writes is not followed (`broken`: `unknown`, no such agent; `cycle`, its chain comes back to it). A broken link is read and flagged,
-    never refused: it is a matter between files, and one file's change must not make another unreadable; the agent then heads a line."""
-
-    reports_to: str = ""  # its chief, followed; empty when it heads a line
-    reports: tuple[str, ...] = ()  # who reports to it, by id
-    written: str = ""  # the chief its file writes
-    broken: str = ""
-
-
-def line(chiefs: Mapping[str, str]) -> dict[str, Place]:
-    """The line of the agents `chiefs` names (each agent's id, the chief it writes or empty), each agent's place in it."""
-
-    def looped(id: str) -> bool:
-        seen, at = {id}, chiefs[id]
-        while at in chiefs and at not in seen:
-            seen.add(at)
-            at = chiefs[at]
-        return at == id
-
-    broken = {id: "unknown" if c not in chiefs else "cycle" if looped(id) else "" for id, c in chiefs.items() if c}
-    followed = {id: c for id, c in chiefs.items() if c and not broken[id]}
-    return {
-        id: Place(
-            reports_to=followed.get(id, ""),
-            reports=tuple(sorted(x for x, c in followed.items() if c == id)),
-            written=chiefs[id],
-            broken=broken.get(id, ""),
-        )
-        for id in chiefs
-    }
-
-
 def reported(name: str, agent: str, n: int, status: str, result: str) -> str:
     """What the owner of a delegation is told when one of its runs ends (ADR 0028, « Ce qui suit », 2): which, how, the end of its
     result, and where to read it all."""
@@ -343,50 +308,13 @@ def reported(name: str, agent: str, n: int, status: str, result: str) -> str:
     return "\n".join(lines)
 
 
-def under(places: Mapping[str, Place], chief: str) -> list[str]:
-    """Every agent below `chief` in the line (`line`'s places), directly or further down, depth first and by id: those it may delegate
-    to (ADR 0042, D7). A broken link is not followed: an agent whose chief is unknown or loops heads its own line."""
-    found: list[str] = []
-
-    def walk(id: str) -> None:
-        for x in places[id].reports if id in places else ():
-            found.append(x)
-            walk(x)
-
-    walk(chief)
-    return found
-
-
-def _forest(ids: Sequence[str], chief: Mapping[str, str]) -> list[tuple[str, int]]:
-    """`ids` as a forest, each under its `chief` when it is one of them: depth first, heads and siblings by id, each with its depth."""
-    under: dict[str, list[str]] = {}
-    for id in sorted(ids):
-        under.setdefault(chief.get(id, "") if chief.get(id, "") in ids else "", []).append(id)
-    found: list[tuple[str, int]] = []
-
-    def walk(id: str, depth: int) -> None:
-        found.append((id, depth))
-        for x in under.get(id, []):
-            walk(x, depth + 1)
-
-    for head in under.get("", []):
-        walk(head, 0)
-    return found
-
-
-def tree(places: Mapping[str, Place]) -> list[tuple[str, int]]:
-    """The line of the agents as a tree (`line`'s places): each agent under its chief, heads and siblings by id, with its depth."""
-    return _forest(list(places), {id: p.reports_to for id, p in places.items()})
-
-
-def departments(places: Mapping[str, Place], department: Mapping[str, str]) -> list[tuple[str, list[tuple[str, int]]]]:
-    """The agents by department (the label each bears, `department`), by name, those without one last; each department a tree of its
-    own line: an agent whose chief is in another department heads it."""
+def departments(department: Mapping[str, str], names: Mapping[str, str]) -> list[tuple[str, list[str]]]:
+    """The agents (the keys of `names`, each its shown name) by department (the label each bears, `department`), by name, those without
+    one last; the agents of each by shown name (case apart), then by id."""
     groups: dict[str, list[str]] = {}
-    for id in places:
+    for id in names:
         groups.setdefault(department.get(id, ""), []).append(id)
-    chiefs = {id: p.reports_to for id, p in places.items()}
-    return [(name, _forest(groups[name], chiefs)) for name in sorted(groups, key=lambda n: (n == "", n))]
+    return [(name, sorted(groups[name], key=lambda id: (names[id].casefold(), id))) for name in sorted(groups, key=lambda n: (n == "", n))]
 
 
 DEFAULT_DAYS = 30  # the window of an agent's costs when none is asked: the last 30 days, a point a day

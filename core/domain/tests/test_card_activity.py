@@ -14,7 +14,7 @@ from debussy.board import SetPause
 from debussy.card import Decide, NewCard, ReviewComment
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
-from debussy.session import SetCeilings, Start, Tell
+from debussy.session import LaunchTerms, SetCeilings, Start, Tell
 
 ACT = """
 [board]
@@ -22,7 +22,7 @@ name = "Act"
 
 [[types]]
 id = "idea"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 label = "Idée"
 
 [[types.artifacts]]
@@ -47,7 +47,7 @@ id = "done"
 end = "success"
 """
 
-ORCHESTRATOR = Caller("session", "id-0001")  # the first session of the world: the orchestrator of the first card
+HANDLER = Caller("session", "id-0001")  # the first session of the world: the handler of the first card
 FREE = Caller("session", "id-0099")  # a session no card owns (and the ledger does not know): the card's own rule holds it to none
 
 
@@ -76,7 +76,7 @@ def end_run(w, name="card-1", **kw):
 def deposit(w, c, tmp_path, type="framing"):
     f = tmp_path / "cadrage.md"
     f.write_text("le cadrage")
-    return w.cards.deposit(c, type, f, ORCHESTRATOR if c == "1" else FREE)
+    return w.cards.deposit(c, type, f, HANDLER if c == "1" else FREE)
 
 
 def kind_of(fn):
@@ -94,14 +94,14 @@ def tick(w, minutes):
 # ---- the activity
 
 
-def test_a_card_whose_orchestrator_works_is_running_and_its_board_shows_the_same(act):
+def test_a_card_whose_handler_works_is_running_and_its_board_shows_the_same(act):
     c = new(act)
     d = act.cards.get(c)
     a = d.activity
-    assert d.orchestrator is not None
-    assert (a.word, a.orchestrator, a.orchestrator_name, a.active, a.late, a.since) == (
+    assert d.handler is not None
+    assert (a.word, a.handler, a.handler_name, a.active, a.late, a.since) == (
         "running",
-        d.orchestrator.id,
+        d.handler.id,
         "card-1",
         1,
         False,
@@ -110,15 +110,15 @@ def test_a_card_whose_orchestrator_works_is_running_and_its_board_shows_the_same
     assert placed(act, c).activity.model_dump(exclude={"since"}) == a.model_dump(exclude={"since"})
 
 
-def test_a_card_whose_orchestrator_rests_is_idle_since_its_run_ended(act):
+def test_a_card_whose_handler_rests_is_idle_since_its_run_ended(act):
     c = new(act)
     end_run(act, cost=0.5)
     d = act.cards.get(c)
-    assert d.orchestrator is not None
-    assert (d.activity.word, d.activity.since, d.activity.active, d.activity.cost_usd) == ("idle", d.orchestrator.ended_at, 0, 0.5)
+    assert d.handler is not None
+    assert (d.activity.word, d.activity.since, d.activity.active, d.activity.cost_usd) == ("idle", d.handler.ended_at, 0, 0.5)
 
 
-def test_a_card_whose_orchestrator_failed_or_was_lost_is_failed(act):
+def test_a_card_whose_handler_failed_or_was_lost_is_failed(act):
     c = new(act)
     end_run(act, rc=1, error=True)
     assert act.cards.get(c).activity.word == "failed"
@@ -137,7 +137,7 @@ def test_a_card_awaits_the_director_for_a_decision_once_what_it_is_taken_on_is_d
         "awaits",
         first.at,
         [("framing", "Le cadrage", 1)],
-    )  # its orchestrator runs: the Director comes first
+    )  # its handler runs: the Director comes first
     again = deposit(act, c, tmp_path)
     a = placed(act, c).activity
     assert (a.word, a.since, [x.count for x in a.deposited]) == ("awaits", again.at, [2])  # awaited since the last deposit
@@ -145,14 +145,14 @@ def test_a_card_awaits_the_director_for_a_decision_once_what_it_is_taken_on_is_d
     assert act.cards.get(c).activity.word == "running"
 
 
-def test_the_board_says_whether_a_failed_orchestrator_comes_before_the_directors_wait(act, tmp_path):
+def test_the_board_says_whether_a_failed_handler_comes_before_the_directors_wait(act, tmp_path):
     act.define("fail", ACT + '\n[activity]\nfirst = "failed"\n')
     for board, word in (("act", "awaits"), ("fail", "failed")):
         c = new(act, board=board)
-        orchestrator = act.cards.get(c).orchestrator
-        assert orchestrator is not None
-        act.cards.deposit(c, "framing", _file(tmp_path), Caller("session", orchestrator.id))
-        end_run(act, orchestrator.name, rc=1, error=True)
+        handler = act.cards.get(c).handler
+        assert handler is not None
+        act.cards.deposit(c, "framing", _file(tmp_path), Caller("session", handler.id))
+        end_run(act, handler.name, rc=1, error=True)
         assert placed(act, c, board).activity.word == word
 
 
@@ -160,9 +160,9 @@ def test_a_card_awaiting_the_director_longer_than_its_board_allows_is_late(act, 
     act.define("late", ACT + "\n[activity]\nlate = 1\n")
     c, never = new(act, board="late"), new(act, title="Jamais")
     for card in (c, never):
-        orchestrator = act.cards.get(card).orchestrator
-        assert orchestrator is not None
-        act.cards.deposit(card, "framing", _file(tmp_path), Caller("session", orchestrator.id))
+        handler = act.cards.get(card).handler
+        assert handler is not None
+        act.cards.deposit(card, "framing", _file(tmp_path), Caller("session", handler.id))
     assert not act.cards.get(c).activity.late
     tick(act, 1)
     assert act.cards.get(c).activity.late and placed(act, c, "late").activity.late
@@ -173,32 +173,32 @@ def test_a_card_awaiting_the_director_longer_than_its_board_allows_is_late(act, 
 
 def test_a_card_at_an_end_state_is_done_whatever_its_sessions_do(act):
     c = new(act)
-    moved = act.cards.set_state(c, "done", ORCHESTRATOR)
+    moved = act.cards.set_state(c, "done", HANDLER)
     a = act.cards.get(c).activity
-    assert (a.word, a.since, a.active) == ("done", moved.state_at, 1)  # its orchestrator still runs
+    assert (a.word, a.since, a.active) == ("done", moved.state_at, 1)  # its handler still runs
 
 
-def test_a_card_whose_orchestrator_a_soft_gate_holds_is_queued(act):
+def test_a_card_whose_handler_a_soft_gate_holds_is_queued(act):
     for name in "abcd":  # the capacity is full
         act.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
     c = new(act)
     d = act.cards.get(c)
-    assert d.orchestrator is not None and d.orchestrator.status == "held"
-    assert (d.activity.word, d.activity.since) == ("queued", d.orchestrator.started_at)
+    assert d.handler is not None and d.handler.status == "held"
+    assert (d.activity.word, d.activity.since) == ("queued", d.handler.started_at)
 
 
-def test_a_card_whose_orchestrator_the_budget_holds_is_queued(act):
+def test_a_card_whose_handler_the_budget_holds_is_queued(act):
     spent = act.sessions.tell(Tell(name="spender", text="x", start=Start(cwd="/w")))
     act.agent.finish(spent.run, cost=5.0)
     act.sessions.sweep()
     act.sessions.set_ceilings(SetCeilings(budget_usd=5), DIRECTOR)  # the budget is reached: no run starts
     c = new(act)
     d = act.cards.get(c)
-    assert d.orchestrator is not None and d.orchestrator.status == "held"
-    assert (d.activity.word, d.activity.since) == ("queued", d.orchestrator.started_at)  # read as the capacity's hold, no new rule in Card
+    assert d.handler is not None and d.handler.status == "held"
+    assert (d.activity.word, d.activity.since) == ("queued", d.handler.started_at)  # read as the capacity's hold, no new rule in Card
 
 
-def test_a_failed_orchestrator_relaunched_while_the_capacity_is_full_is_queued(act):
+def test_a_failed_handler_relaunched_while_the_capacity_is_full_is_queued(act):
     c = new(act)
     end_run(act, rc=1, error=True)
     assert act.cards.get(c).activity.word == "failed"
@@ -206,14 +206,15 @@ def test_a_failed_orchestrator_relaunched_while_the_capacity_is_full_is_queued(a
         act.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
     assert act.cards.relaunch(c).outcome == "held"
     d = act.cards.get(c)
-    assert d.orchestrator is not None and d.orchestrator.status == "failed"  # its runs say so; the message waits
-    assert (d.activity.word, d.activity.since) == ("queued", d.orchestrator.ended_at)
+    assert d.handler is not None and d.handler.status == "failed"  # its runs say so; the message waits
+    # dated from the arrival of the message that waits, not from the failure
+    assert (d.activity.word, d.activity.since) == ("queued", act.sessions.get(d.handler.name).messages[-1].at)
 
 
-def test_a_card_whose_orchestrator_the_pause_refused_is_unstarted_and_relaunching_starts_it(act):
+def test_a_card_whose_handler_the_pause_refused_is_unstarted_and_relaunching_starts_it(act):
     act.paused = True
     c = new(act)
-    assert (placed(act, c).activity.word, placed(act, c).activity.orchestrator_name) == ("unstarted", "")
+    assert (placed(act, c).activity.word, placed(act, c).activity.handler_name) == ("unstarted", "")
     act.paused = False
     told = act.cards.relaunch(c)
     assert (told.outcome, told.name) == ("started", "card-1")
@@ -222,19 +223,19 @@ def test_a_card_whose_orchestrator_the_pause_refused_is_unstarted_and_relaunchin
     assert act.cards.get(c).activity.word == "running"
 
 
-def test_a_card_on_a_board_that_gives_no_orchestrator_is_manual_unless_one_of_its_sessions_works(act):
+def test_a_card_on_a_board_that_gives_no_handler_is_manual_unless_one_of_its_sessions_works(act):
     act.add_board("plain", "todo", "shipped")
     c, loose = new(act, board="plain"), new(act, board="")
     assert (act.cards.get(c).activity.word, act.cards.get(loose).activity.word) == ("manual", "manual")
     act.sessions.tell(Tell(name="aide", text="x", start=Start(owner=f"card:{c}", cwd="/w")))
     a = placed(act, c, "plain").activity
-    assert (a.word, a.active, a.orchestrator, a.orchestrator_name) == ("running", 1, "", "")
+    assert (a.word, a.active, a.handler, a.handler_name) == ("running", 1, "", "")
 
 
-def test_what_an_orchestrator_delegates_counts_for_its_card(act):
+def test_what_an_handler_delegates_counts_for_its_card(act):
     c = new(act)
-    end_run(act, cost=0.25)  # the orchestrator rests while its sub-session works
-    helper = act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), ORCHESTRATOR)
+    end_run(act, cost=0.25)  # the handler rests while its sub-session works
+    helper = act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), HANDLER)
     act.agent.spend(helper.run, 0.5)
     act.sessions.sweep()
     for a in (act.cards.get(c).activity, placed(act, c).activity):
@@ -244,7 +245,7 @@ def test_what_an_orchestrator_delegates_counts_for_its_card(act):
 def test_a_sub_sub_session_at_work_keeps_its_card_running(act):
     c = new(act)
     end_run(act)
-    helper = act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), ORCHESTRATOR)
+    helper = act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), HANDLER)
     act.agent.finish(helper.run)
     act.sessions.sweep()
     act.sessions.tell(Tell(name="sous-aide", text="x", start=Start(owner="session:aide", cwd="/w")), Caller("session", helper.session))
@@ -255,7 +256,7 @@ def test_a_sub_sub_session_at_work_keeps_its_card_running(act):
 def test_a_session_given_to_the_card_s_assignment_s_delegation_keeps_its_card_running(act):
     """A delegation is owned by an assignment, not by a session: it is in no session's tree, and works for the card all the same."""
     c = new(act)
-    end_run(act, cost=0.25)  # the orchestrator rests
+    end_run(act, cost=0.25)  # the handler rests
     key = act.assignments.owned(f"card:{c}").assignments[0].key
     act.assignments.tell(AssignmentTell(name="relecture", text="x", birth=Birth(role="reviewer", owner=key)))
     for a in (act.cards.get(c).activity, placed(act, c).activity):
@@ -266,45 +267,85 @@ def test_a_session_given_to_the_card_s_assignment_s_delegation_keeps_its_card_ru
         assert (a.word, a.active) == ("idle", 0)  # it rests again once the delegation does
 
 
-def test_a_relieved_orchestrator_s_sub_sessions_still_at_work_keep_the_card_running(act):
+def test_a_relieved_handler_s_sub_sessions_still_at_work_keep_the_card_running(act):
     c = new(act)
     end_run(act)
-    act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), ORCHESTRATOR)
+    act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), HANDLER)
     key = act.assignments.owned(f"card:{c}").assignments[0].key
-    act.assignments.relieve(key, AssignmentTell(name="", text="x", birth=Birth(role="card-orchestrator", owner=f"card:{c}")), "seuil")
-    end_run(act, name=act.cards.get(c).orchestrator.name)
+    act.assignments.relieve(key, AssignmentTell(name="", text="x", birth=Birth(role="card-handler", owner=f"card:{c}")), "seuil")
+    end_run(act, name=act.cards.get(c).handler.name)
     for a in (act.cards.get(c).activity, placed(act, c).activity):
         assert (a.word, a.active) == ("running", 1)
 
 
 def test_a_card_whose_sub_session_waits_for_a_place_is_queued_not_idle(act):
     c = new(act)
-    end_run(act, cost=0.25)  # the orchestrator rests
+    end_run(act, cost=0.25)  # the handler rests
     for name in "abcd":  # the capacity is full
         act.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
-    helper = act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), ORCHESTRATOR)
+    helper = act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), HANDLER)
     assert helper.outcome == "held"
-    ended = act.cards.get(c).orchestrator.ended_at
+    ended = act.cards.get(c).handler.ended_at
     for a in (act.cards.get(c).activity, placed(act, c).activity):
         assert (a.word, a.active, a.since) == (
             "queued",
             0,
             ended,
-        )  # dated from its orchestrator's rest: the sub-session's wait has no stamp here
+        )  # dated from its handler's rest: the sub-session's wait has no stamp here
     act.agent.finish(act.sessions.get("a").runs[-1].id)
     act.sessions.sweep()  # a place frees up: the sub-session runs
     for a in (act.cards.get(c).activity, placed(act, c).activity):
         assert (a.word, a.active) == ("running", 1)
 
 
-def test_a_failed_orchestrator_keeps_its_card_failed_while_a_sub_session_waits(act):
+def test_a_failed_handler_keeps_its_card_failed_while_a_sub_session_waits(act):
     c = new(act)
     end_run(act, rc=1, error=True)
     for name in "abcd":  # the capacity is full
         act.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
-    act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), ORCHESTRATOR)
+    act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), HANDLER)
     for a in (act.cards.get(c).activity, placed(act, c).activity):
         assert a.word == "failed"  # ADR 0023, D3: the order of the failure holds, the waiting sub-session does not change it
+
+
+# ---- what moves for a card outside its handler's run (card 50)
+
+
+def _full(w):
+    for name in "abcd":  # the capacity is full
+        w.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
+
+
+def _both(w, c):
+    """What the card and its board say of its wait, which are the same."""
+    pair = [(a.word, a.waits_for, a.waits_on, a.since) for a in (w.cards.get(c).activity, placed(w, c).activity)]
+    assert pair[0] == pair[1]
+    return pair[0]
+
+
+def test_a_message_for_a_resting_handler_waits_a_place_in_line_since_it_came(act):
+    c = new(act)
+    end_run(act, cost=0.25)  # the handler is done
+    _full(act)
+    act.cards.tell(c, "reprends")
+    word, who, what, since = _both(act, c)
+    assert (word, who, what) == ("queued", "queue", "message à card-1, attend une place")
+    assert since == act.sessions.get("card-1").messages[-1].at
+
+
+def test_a_delegation_born_while_the_capacity_is_full_is_queued_then_at_work_for_its_report(act):
+    c = new(act)
+    end_run(act, cost=0.25)
+    key = act.assignments.owned(f"card:{c}").assignments[0].key
+    _full(act)
+    act.assignments.tell(AssignmentTell(name="relecture", text="x", birth=Birth(role="reviewer", owner=key)))
+    word, who, what, _ = _both(act, c)
+    assert (word, who, what) == ("queued", "queue", "message à relecture, attend une place")
+    act.agent.finish(act.sessions.get("a").runs[-1].id)
+    act.sessions.sweep()  # a place frees up: the delegation goes
+    word, who, what, since = _both(act, c)
+    assert (word, who, what) == ("running", "delegation", "rapport de reviewer (session relecture)")
+    assert since == act.sessions.get("relecture").session.started_at
 
 
 # ---- progress and relaunching
@@ -312,8 +353,8 @@ def test_a_failed_orchestrator_keeps_its_card_failed_while_a_sub_session_waits(a
 
 def test_progress_is_a_line_of_the_journal_and_the_last_one_is_shown(act):
     c = new(act)
-    act.cards.progress(c, "Je lis la carte.", ORCHESTRATOR)
-    e = act.cards.progress(c, "  Plan validé, deux sous-sessions construisent  ", ORCHESTRATOR)
+    act.cards.progress(c, "Je lis la carte.", HANDLER)
+    e = act.cards.progress(c, "  Plan validé, deux sous-sessions construisent  ", HANDLER)
     assert (e.kind, e.text, e.actor) == ("progress", "Plan validé, deux sous-sessions construisent", "id-0001")
     for a in (act.cards.get(c).activity, placed(act, c).activity):
         assert (a.progress, a.progress_at) == (e.text, e.at)
@@ -333,13 +374,13 @@ def test_an_archived_card_takes_no_more_progress(act):
     assert kind_of(lambda: act.cards.progress(c, "encore")) == (Kind.REFUSED, "ARCHIVED")
 
 
-def test_the_orchestrator_is_told_where_to_read_its_card_not_how_to_say_where_it_is(act):
+def test_the_handler_is_told_where_to_read_its_card_not_how_to_say_where_it_is(act):
     new(act)
     [first] = act.sessions.get("card-1").messages
     assert "`debussy card show --id 1`" in first.body and "card progress" not in first.body  # what to do is its agent's (ADR 0017, A12)
 
 
-def test_relaunching_asks_the_orchestrator_where_the_card_is(act):
+def test_relaunching_asks_the_handler_where_the_card_is(act):
     c = new(act)
     end_run(act)
     told = act.cards.relaunch(c, DIRECTOR)
@@ -348,9 +389,9 @@ def test_relaunching_asks_the_orchestrator_where_the_card_is(act):
     assert body.startswith("Où en est ta carte 1 « Un tableau » ?") and '`debussy card progress --id 1 "…"`' in body
 
 
-def test_a_card_whose_board_gives_no_orchestrator_is_not_relaunched(act):
+def test_a_card_whose_board_gives_no_handler_is_not_relaunched(act):
     act.add_board("plain", "todo")
-    assert kind_of(lambda: act.cards.relaunch(new(act, board="plain"))) == (Kind.NOT_FOUND, "NO_ORCHESTRATOR")
+    assert kind_of(lambda: act.cards.relaunch(new(act, board="plain"))) == (Kind.NOT_FOUND, "NO_HANDLER")
 
 
 def _go():
@@ -418,10 +459,10 @@ def test_a_card_without_a_branch_has_no_diff_whatever_its_sessions_edited(act):
 # ---- the home: where a session belongs
 
 
-def test_a_session_belongs_to_the_card_of_its_orchestrator_whatever_its_depth(act):
+def test_a_session_belongs_to_the_card_of_its_handler_whatever_its_depth(act):
     c = new(act)
-    helper = act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), ORCHESTRATOR)
-    deeper = act.sessions.tell(Tell(name="sous-aide", text="x", start=Start(owner=f"session:{helper.session}", cwd="/w")), ORCHESTRATOR)
+    helper = act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), HANDLER)
+    deeper = act.sessions.tell(Tell(name="sous-aide", text="x", start=Start(owner=f"session:{helper.session}", cwd="/w")), HANDLER)
     direct = act.sessions.tell(Tell(name="direct", text="x", start=Start(owner=f"card:{c}", cwd="/w")))
     for s in ("card-1", helper.session, deeper.session, direct.session):
         h = act.cards.home(s)
@@ -648,9 +689,9 @@ def test_a_card_without_a_branch_is_refused_and_an_archived_one_too(act):
     assert kinded(lambda: w.cards.review(c, rc(), DIRECTOR)) == (Kind.REFUSED, "ARCHIVED")
 
 
-def test_the_orchestrator_reviewing_is_not_told_its_own_review(reviewed):
+def test_the_handler_reviewing_is_not_told_its_own_review(reviewed):
     w, c = reviewed
-    assert w.cards.review(c, rc(), ORCHESTRATOR).told == ""
+    assert w.cards.review(c, rc(), HANDLER).told == ""
 
 
 # ---- how many cards await the Director, by board (the sidebar's badge)
@@ -709,3 +750,70 @@ def test_the_counts_and_the_list_of_cards_that_await_agree_on_every_board(act, t
     listed = act.cards.awaiting().cards
     for board in ("act", "act2"):
         assert counts.get(board, 0) == len([a for a in listed if a.card.board == board])
+
+
+# ---- the list says what each card of its page is doing, when asked
+
+
+def test_the_list_gives_each_card_its_activity_only_when_asked_and_not_to_an_archived_one(act, tmp_path):
+    act.define("act2", ACT)
+    waits, quiet, other, gone = new(act), new(act), new(act, board="act2"), new(act)
+    deposit(act, waits, tmp_path)
+    act.cards.archive(str(int(gone)))
+    assert act.cards.list().activity == {}  # the CLI and the delegations pay nothing for it
+    listing = act.cards.list(activity=True, archived=None)
+    assert sorted(listing.activity) == sorted(int(c) for c in (waits, quiet, other))
+    assert listing.activity[int(waits)].word == "awaits"
+    on_board = {p.card.id: p.activity for col in act.cards.on_board("act").columns for s in col.states for p in s.cards}
+    assert listing.activity[int(quiet)] == on_board[int(quiet)]  # the board's own reading, not another one
+
+
+def test_the_activity_of_a_listing_leaves_out_a_card_whose_board_no_longer_reads(act, tmp_path):
+    act.define("act2", ACT)
+    c, aside = new(act), new(act, board="act2")
+    act.outdate("act2", ACT + '[[decisions]]\nid = "go"\n')
+    assert list(act.cards.list(activity=True).activity) == [int(c)] and int(aside) in [x.id for x in act.cards.list().cards]
+
+
+# ---- a handler stopped for a tool it lacks (card 41)
+
+
+def without_bash(w, title="Sans Bash"):
+    """A card whose handler is launched sans Bash though its agent names it: the pass stops its run."""
+    w.terms_of = lambda owner, role: LaunchTerms(at=0.7, expects=("Bash", "Read"))
+    c = new(w, title=title)
+    run = w.sessions.get(f"card-{c}").runs[-1].id
+    w.agent.init(run, mode="bypassPermissions", model="opus", tools=("Read",))
+    w.sessions.sweep()
+    return c
+
+
+def test_a_card_whose_handler_was_stopped_for_a_missing_tool_is_failed_with_the_reason(act):
+    c = without_bash(act)
+    a = act.cards.get(c).activity
+    assert (a.word, a.failure) == ("failed", "outils manquants : Bash")
+    assert placed(act, c).activity.failure == a.failure
+
+
+def test_such_a_card_is_in_what_awaits_the_director_with_its_reason_after_those_that_ask_or_await(act, tmp_path):
+    waiting = new(act)
+    deposit(act, waiting, tmp_path)
+    c = without_bash(act)
+    got = act.cards.awaiting().cards
+    assert [(a.card.id, a.word, a.why) for a in got] == [(int(waiting), "awaits", ""), (int(c), "failed", "outils manquants : Bash")]
+
+
+def test_any_other_failure_stays_out_of_what_awaits_the_director(act):
+    c = new(act)
+    end_run(act, rc=1, error=True)
+    assert act.cards.get(c).activity.word == "failed" and act.cards.get(c).activity.failure == ""
+    assert act.cards.awaiting().cards == []
+
+
+def test_a_card_whose_handler_has_every_tool_is_unchanged(act):
+    act.terms_of = lambda owner, role: LaunchTerms(at=0.7, expects=("Bash",))
+    c = new(act)
+    act.agent.init(act.sessions.get("card-1").runs[-1].id, model="opus", tools=("Bash", "Read"))
+    act.sessions.sweep()
+    assert act.cards.get(c).activity.word == "running" and act.cards.get(c).activity.failure == ""
+    assert act.cards.awaiting().cards == []
