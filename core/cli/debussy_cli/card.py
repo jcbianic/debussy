@@ -1,7 +1,7 @@
 """card: the noun of the Card brick. Each verb parses its options, calls `Cards`, prints the view.
 
-    debussy card create [--title T] [--brief B | --brief-file F] [--board B] [--state S] [--type T] [--ask TYPE[:optional] … [--for S]] [--json]
-        a new card, with a title or a brief: what is asked, the board it sits on (fixed), its first state (a word). Prints `created <id> « <title> »`. --ask:
+    debussy card create --title T [--brief B | --brief-file F] [--board B] [--state S] [--type T] [--ask TYPE[:optional] … [--for S]] [--json]
+        a new card: what is asked, the board it sits on (fixed), its first state (a word). Prints `created <id> « <title> »`. --ask:
         artifacts asked for its next step (or S, a step ahead), each required, or optional with `:optional` (see `card demand`)
     debussy card split --id N --title T [--title T …] [--brief B …] [--type T …] [--json]
         the card cut into 2 to 5 sub-cards, born together on its board (ADR 0069): the n-th --brief and --type go with the n-th --title
@@ -9,8 +9,7 @@
     debussy card stats --board B [--json]
         what a board has cost and delivered: the cost by window, the mean per card, the median delivery, the failure rate
     debussy card waiting --board B [--json]
-        what waits on a board, what waits for the Director first (asks, awaits, late or not), then what the machine holds, each card with
-        its reason, its rank and since when
+        what waits on a board, each card with its reason, its rank and since when
     debussy card issues --board B [--group G] [--json]
         the issues of one of the board's groups (default: its first), read on GitHub now, each with the card armed from it
     debussy card arm --board B --issue N [--group G] [--type T] [--json]
@@ -129,7 +128,6 @@ from debussy.card import (
     Write,
     Written,
 )
-from debussy.cycle import DIRECTOR_WORDS
 from debussy.kernel.errors import invalid, not_found
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, duration, guarded, output, read_text
@@ -202,9 +200,7 @@ def activity_lines(a: CardActivity) -> list[str]:
 @app.command()
 @guarded
 def create(
-    title: Annotated[
-        str, typer.Option(help="What is to be done, in a few words on one line (default: the first line of the brief, provisional).")
-    ] = "",
+    title: Annotated[str, typer.Option(help="What is to be done, in a few words on one line.")] = "",
     brief: Annotated[str, typer.Option(help="What is asked, in free text.")] = "",
     brief_file: Annotated[Path | None, typer.Option("--brief-file", help="Read the brief from this file.")] = None,
     board: Annotated[str, typer.Option(help="The board it sits on, by name (fixed at creation).")] = "",
@@ -458,23 +454,13 @@ def stats(board: Board = "", as_json: Json = False) -> None:
 @app.command()
 @guarded
 def waiting(board: Board = "", as_json: Json = False) -> None:
-    """The cards of a board that wait, whatever the reason: what waits for the Director first (`asks`, then `awaits`, the longest wait first,
-    `late` when it has waited as long as the board's threshold; none on a paused board), then what the machine holds (`capacity`, `start`,
-    `state`, `paused`, `gate`): those in the board's queue first, by rank, then the oldest."""
+    """The cards of a board that wait, whatever the reason (`capacity`, `start`, `state`, `paused`, `gate`): those in the board's queue first, by rank, then the oldest."""
     if not board:
         raise invalid("BOARD", "give --board")
 
     def text(waits: WaitingCards) -> str:
-        rows = [
-            f"{w.card:>4}  {w.reason:<9} {'n° ' + str(w.rank) if w.rank else '-':<5} since {w.since}  {w.title}"
-            + ("  late" if w.late else "")
-            for w in waits.cards
-        ]
-        yours = sum(w.reason in DIRECTOR_WORDS for w in waits.cards)
-        note = ["board paused: what waits for the Director is not listed"] if waits.paused else []
-        return "\n".join(
-            [*note, *rows, f"-- {len(waits.cards)} card(s) wait on {waits.board}" + (f", {yours} for the Director" if yours else "")]
-        )
+        rows = [f"{w.card:>4}  {w.reason:<9} {'n° ' + str(w.rank) if w.rank else '-':<5} since {w.since}  {w.title}" for w in waits.cards]
+        return "\n".join([*rows, f"-- {len(waits.cards)} card(s) wait on {waits.board}"])
 
     output(wiring.debussy().cards.waiting(board), as_json, text)
 
