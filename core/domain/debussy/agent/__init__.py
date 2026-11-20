@@ -66,7 +66,7 @@ Its interface is this package, and nothing else may be imported from outside the
                               the instance's agents in its `agents/` (the core declares none; `hr` is a template),
                               the kinds of post they give (labels), the posts they hold and their work as the
                               bricks above say them, the thresholds of its `[relief]`
-    SCHEMA_V1…SCHEMA_V8       its tables, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
+    SCHEMA_V1…SCHEMA_V9       its tables, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), store.py (its table), service.py (`Assignments`), views.py
 (what crosses the interface), identity.py (a declared agent: its grammar, its completion, its words for Claude Code, its face),
@@ -88,7 +88,7 @@ from debussy.agent.identity import AGENTS, Agent, Persona
 from debussy.agent.identity import parse as parse_agent
 from debussy.agent.library import Library
 from debussy.agent.service import Assignments
-from debussy.agent.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8
+from debussy.agent.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9
 from debussy.agent.views import (
     AgentComparisons,
     AgentCosts,
@@ -165,6 +165,7 @@ __all__ = [
     "SCHEMA_V6",
     "SCHEMA_V7",
     "SCHEMA_V8",
+    "SCHEMA_V9",
     "Agent",
     "AgentComparisons",
     "AgentCosts",

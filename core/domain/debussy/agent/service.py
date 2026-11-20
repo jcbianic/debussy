@@ -633,8 +633,9 @@ class Assignments:
         """The word of `a`'s sessions: its threshold (`_at`), its brief, and the agent it keeps in Claude Code's words, worked out now (a
         read of files, the lock released); no arguments when it keeps no agent, its own stay."""
         e = a.entry
-        args = tuple(self._translation(Agent.from_kept(e.agent), e.cwd)) if e.agent else None
-        expects = Agent.from_kept(e.agent).expects(self._denied) if e.agent else ()
+        reads = self._reads if e.read_only else None  # the mark is kept with the assignment: each launch is worked out under it
+        args = tuple(self._translation(Agent.from_kept(e.agent), e.cwd, reads)) if e.agent else None
+        expects = Agent.from_kept(e.agent).expects(self._denied, reads) if e.agent else ()
         return LaunchTerms(at=self._at(a, current), instructions=e.brief, hold=e.relief, expects=expects, args=args)
 
     def _at(self, a: Listed, current: SessionView | None) -> float:
@@ -970,6 +971,7 @@ class Assignments:
             agent=role.kept(),
             threshold=birth.threshold,
             relief=birth.relief,
+            read_only=birth.read_only,
         )
         return Listed(self._store.add(entry))
 

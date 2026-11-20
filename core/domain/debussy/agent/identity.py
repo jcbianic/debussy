@@ -132,13 +132,20 @@ class Agent:
             **kept, persona=Persona(**{k: v for k, v in (data.get("persona") or {}).items() if k in {"name", "face", "personality"}})
         )
 
-    def expects(self, denied: Sequence[str] = ()) -> tuple[str, ...]:
+    def expects(self, denied: Sequence[str] = (), reads: Sequence[str] | None = None) -> tuple[str, ...]:
         """The tools a session of this agent must have when it starts, as Claude Code's `init` lists them: each one it names, `allowed_tools`
         first, a pattern (`Bash(debussy *)`) for its tool, then the tools a pattern bans in part (`disallowed_tools`, `denied`: a partial
         ban supposes the tool); less every tool banned whole (`WebFetch`). `Grep` and `Glob` are not expected (this Claude Code gives them
-        through Bash, no tool of their own) and `Agent` is `Task` there. None named: none expected, `allowed_tools` empty meaning all."""
+        through Bash, no tool of their own) and `Agent` is `Task` there. None named: none expected, `allowed_tools` empty meaning all.
+
+        `reads`: given, the agent is read-only (`args`): `WRITERS` are banned whole, so not expected, and Bash is the tool its patterns are."""
+        if reads is not None:
+            denied = (*denied, *WRITERS)
+        allowed = self.allowed_tools or ()
+        if reads is not None:
+            allowed = tuple(x for t in allowed for x in ([*reads] if t.partition("(")[0] == "Bash" else [t]))
         banned = {_tool(t) for t in (*(self.disallowed_tools or ()), *denied) if "(" not in t}
-        named = (*(self.allowed_tools or ()), *(t for t in (*(self.disallowed_tools or ()), *denied) if "(" in t))
+        named = (*allowed, *(t for t in (*(self.disallowed_tools or ()), *denied) if "(" in t))
         return tuple(t for t in dict.fromkeys(_tool(n) for n in named) if t not in banned and t not in UNLISTED)
 
     def args(self, denied: Sequence[str] = (), reads: Sequence[str] | None = None) -> list[str]:
