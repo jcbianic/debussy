@@ -43,9 +43,7 @@ son `master` garde le sien.
 
 ## Ce qui n'est pas décidé
 
-Réagir à la sortie d'un état, au dépôt d'un artefact ou à une décision ; plusieurs stage masters pour un état ; la pastille du stage
-master dans l'en-tête de la colonne (il se lit aujourd'hui dans l'onglet Agents de l'Observabilité, owner `board:<id>`, et dans l'indice
-de grammaire de la page du board).
+Réagir à la sortie d'un état, au dépôt d'un artefact ou à une décision ; plusieurs stage masters pour un état.
 
 ## Amendement (2026-11-13, carte 74 « Agent du Core »)
 
@@ -56,3 +54,30 @@ de grammaire de la page du board).
 l'instance (ADR 0032, D6 bis). Le message du Core garde la donnée (la carte, d'où elle vient, les cartes déjà là) et son pointeur,
 `Relis-la : card show`. D1 est inchangé : le Core ne fournit toujours aucun rôle par défaut ; il propose un template, qui n'a pas de
 poste.
+
+## Amendement (carte 56) : ce que veille un stage master se lit
+
+`Cards.masters` dit chaque stage master du board, l'archiviste compris :
+
+- son poste, lu sans tirage (`Posts.masters` : aucun agent n'est tiré, aucun brief n'est composé), ses titulaires et leurs parts ;
+- ses affectations, rattachées à lui par la règle des noms, dite une fois (`master_name`, `master_of` : `stage-<board>-<état>`) ;
+- les cartes dites et à dire ;
+- la prochaine échéance, `state_at + after`, la règle même de `staged`.
+
+Lu par `GET /boards/{id}/masters` et `debussy board masters`. Lire ne fait naître aucune affectation ni session.
+
+La console le dessine (carte 56) : **chaque état porte sa marque de veille** dans l'en-tête de sa colonne, les états repliés et les
+états de fin compris. Un état veillé, l'archiviste compris, porte la pastille de son stage master (son agent, son délai `master_after`,
+les cartes en charge, son statut), qui ouvre son panneau ; un état sans stage master porte « sans veille », une marque passive : ni
+bouton, ni survol, ni action. La bande « Veille » de la page résume (« N états veillés sur M ») et mène aux colonnes. La console ne
+porte aucune règle : elle cherche l'entrée `stage:<état>` de `Masters` et dit ce que le core a dit.
+
+## Amendement (carte 56) : suspendre un stage master
+
+Un interrupteur de la machine, par poste (`stage:<état>`, l'archiviste d'un état de fin compris), dans `card_off (board, what, since)` : sans ligne, le poste est allumé. Il ne dit rien du
+fichier du board ; le Directeur le tourne par `PUT /boards/{id}/masters/{post}` (`Cards.switch_master`, qui rend la vue `masters`) ou
+`debussy board master on|off`, sans rien écrire au journal (comme une routine, ADR 0041 D5). Suspendu, le poste ne reçoit aucun avis : la passe retire de `staged` ceux de son état avant `deliver`, et le budget de l'archiviste ne les compte pas.
+
+Ce qui est dû reste dû : la preuve (`card_told`) ne s'écrit qu'à la livraison, donc ce que la suspension a retenu part **une fois** à la reprise,
+d'un coup. Une session déjà au travail continue : on n'arrête rien. La vue dit `off` (qui prime sur le statut) et `off_since` ; la console
+barre la puce ou la pastille, montre le bandeau et le bouton Suspendre / Reprendre, et ne calcule aucun nombre.

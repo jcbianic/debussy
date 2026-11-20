@@ -25,7 +25,7 @@ def echo_edge() -> SimpleNamespace:
 
         return r
 
-    return SimpleNamespace(router=router, LIMITS={"audio_bytes": 100})
+    return SimpleNamespace(router=router, LIMITS={"body_bytes": 100})
 
 
 @pytest.fixture
@@ -48,7 +48,7 @@ def served(world, tmp_path):
 def test_a_loaded_extension_serves_its_route_and_its_limits(served):
     client = served('[extensions.echo]\nlanguage = "fr"\n')
     assert client.get("/echo/hello").json() == {"language": "fr"}
-    assert client.get("/limits").json()["extensions"] == {"echo": {"audio_bytes": 100}}
+    assert client.get("/limits").json()["extensions"] == {"echo": {"body_bytes": 100}}
 
 
 @pytest.mark.parametrize("toml", ["", "[extensions.echo]\nenabled = false\n"], ids=["not declared", "off"])

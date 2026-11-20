@@ -476,14 +476,12 @@ class BoardLineView(View):
 
 class Recruit(View):
     """An agent that holds a post of a board (card 75), once, with every post it holds there, in the order the board's file says them:
-    the first is the head, the Board Master's holder. `on_duty`: a relief of it lives at one of its posts; `conversation`: whether its
-    file lets the Director converse with it (ADR 0050)."""
+    the first is the head, the Board Master's holder. `on_duty`: a relief of it lives at one of its posts."""
 
     agent: str
     agent_name: str
     posts: list[str]
     on_duty: bool
-    conversation: bool
     has_face: bool  # its file gives it an image to fetch
     assignments: int  # its assignments of this board not archived: the reliefs it holds
 

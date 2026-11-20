@@ -45,6 +45,7 @@ QUESTIONS = """
 [[questions]]
 id = "mobile"
 text = "Garder la colonne ?"
+context = "Ce qui est demandé, et ce qui change selon l option."
 options = [{ id = "keep", label = "Garder" }, { id = "drop", label = "Retirer" }]
 """
 

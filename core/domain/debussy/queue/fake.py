@@ -3,12 +3,15 @@
 `start` registers the job. By default the job ends at once with what `answers` says of its command (output, return code; ("", 0) when
 it says nothing); with `stay` set it keeps running until the test plays its end (`finish`), or makes its process vanish with no return
 code (`vanish`: a lost job). `refuse`, when set, makes the next starts raise OSError. `started` lists the jobs started, in order, `envs` the environment each was started in (None: the executor's own); `stopped` the pids stopped, and
-`stubborn` makes `stop` say that a process survived."""
+`stubborn` makes `stop` say that a process survived. `limits` has the memory limit (MiB) each job was started with; `weigh` plays the peak of a job that
+still runs, and `finish` its end with a peak and the cause the queue stopped it for (`memory`)."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+
+from debussy.queue.runner import Ending
 
 
 @dataclass
@@ -18,6 +21,8 @@ class _Job:
     alive: bool = True
     rc: int | None = None
     text: str = ""
+    peak_mib: int | None = None
+    stopped_by: str = ""
 
 
 class FakeExecutor:
@@ -32,12 +37,14 @@ class FakeExecutor:
         self.envs: dict[int, dict[str, str] | None] = {}
         self.stopped: list[int] = []
         self.stubborn = False
+        self.limits: dict[int, int] = {}
 
-    def start(self, job: int, command: str, cwd: str, env: Mapping[str, str] | None) -> int:
+    def start(self, job: int, command: str, cwd: str, env: Mapping[str, str] | None, mem_mib: int = 0) -> int:
         if self.refuse:
             raise OSError(self.refuse)
         self._pid += 1
         self.started.append(job)
+        self.limits[job] = mem_mib
         self.envs[job] = None if env is None else dict(env)
         self._pids[self._pid] = job
         self._jobs[job] = _Job(command, cwd)
@@ -50,16 +57,23 @@ class FakeExecutor:
         job = self._jobs.get(self._pids.get(pid, 0))
         return job is not None and job.alive
 
-    def exit_code(self, job: int) -> int | None:
-        return self._jobs[job].rc if job in self._jobs else None
+    def ending(self, job: int) -> Ending:
+        found = self._jobs.get(job)
+        return Ending(found.rc, found.peak_mib, found.stopped_by) if found else Ending(None, None, "")
 
     def output(self, job: int, offset: int) -> tuple[str, int]:
         text = self._jobs[job].text.encode() if job in self._jobs else b""
         return text[offset:].decode(), max(offset, len(text))
 
-    def finish(self, job: int, rc: int, text: str = "") -> None:
-        """Play the end of a job: it wrote `text` and its return code `rc`."""
-        self._jobs[job].alive, self._jobs[job].rc, self._jobs[job].text = False, rc, self._jobs[job].text + text
+    def finish(self, job: int, rc: int, text: str = "", *, peak_mib: int | None = None, stopped_by: str = "") -> None:
+        """Play the end of a job: it wrote `text` and its return code `rc`, and, as its supervisor does, its peak and why it was stopped."""
+        found = self._jobs[job]
+        found.alive, found.rc, found.text = False, rc, found.text + text
+        found.peak_mib, found.stopped_by = peak_mib, stopped_by
+
+    def weigh(self, job: int, peak_mib: int) -> None:
+        """Play the peak a job that still runs has reached."""
+        self._jobs[job].peak_mib = peak_mib
 
     def say(self, job: int, text: str) -> None:
         """Play some output of a job that still runs."""
