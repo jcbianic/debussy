@@ -63,8 +63,9 @@ class CycleRules:
         return [MoveView(state=s.id, label=s.label, refused=why) for s, why in self._cycle.moves(facts)]
 
     def awaited(self, facts: d.Facts) -> list[DecisionView]:
-        """The decisions the card awaits (`judge.Cycle.awaited`)."""
-        return [DecisionView.of(x) for x in self._cycle.awaited(facts)]
+        """The decisions the card awaits (`judge.Cycle.awaited`), each on its pieces: what it covers on this card (`model.pieces`)."""
+        t = self._cycle.type_of(facts)
+        return [DecisionView.of(x, d.pieces(t, x, facts)) for x in self._cycle.awaited(facts)]
 
     def allow(self, facts: d.Facts, decision: str, option: str, note: str) -> Allowed:
         """A decision the card may be given, or refused (`judge.Cycle.allow`)."""
@@ -140,6 +141,11 @@ class CycleRules:
         if word == "idle" and (owed := self._cycle.owed(facts)):
             return "orchestrator", f"déposer {', '.join(f'« {x} »' for x in owed)}"
         return "", ""
+
+    def silences_at(self, word: str, last: str) -> str:
+        """The instant a card doing `word` is silent by the board's watch (`d.Watch.silences_at`); empty without a watch, or when it
+        is no candidate."""
+        return self._watch.silences_at(word, last) if self._watch else ""
 
     def stalls_at(self, word: str, since: str, spoke: str) -> str:
         """The instant a card doing `word` since `since` is stalled by the board's watch (`d.Watch.stalls_at`); empty without a watch,

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { nextTick, ref } from "vue";
 import { mount } from "../../../../../test/mount.ts";
-import { ADVICE, CAPTURES, CHANGES, DEMO, GROUPS, WAITING, detail, PR } from "../../../test/fixtures.ts";
+import { ADVICE, CAPTURES, CHANGES, DAG, DEMO, GROUPS, WAITING, detail, PR } from "../../../test/fixtures.ts";
 import type { CardDetail } from "../../utils/cards.ts";
 import Dashboard from "./Dashboard.vue";
 
@@ -39,7 +39,7 @@ test("a questionnaire's tab draws its questions; the journal's tab, the journal 
   assert.ok(find("[data-test=card-questionnaire]"));
   await set({ tab: "journal", focus: "validation" });
   assert.match(find("[data-test=card-focus]")!.textContent!, /pendant « À valider »/);
-  assert.ok(find("[data-test=card-journal]"));
+  assert.ok(find("[data-test=journal]"));
   (find("[data-test=card-focus] button") as HTMLButtonElement).click();
   assert.deepEqual(emitted.focus?.at(-1), [null]);
 });
@@ -90,7 +90,7 @@ test("the timeline's tab draws the journal told as time once it is read, and say
   assert.equal(find("[data-test=card-timeline]"), null);
   await set({ timeline });
   assert.match(find("[data-test=card-timeline-summary]")!.textContent!, /En cours depuis 1 h 00\./);
-  assert.equal(find("[data-test=card-journal]"), null);
+  assert.equal(find("[data-test=journal]"), null);
 });
 
 test("the lines that wait for an answer are drawn at the foot with the decisions, and an answer goes up", async () => {
@@ -207,4 +207,22 @@ test("a card with no description draws no line for it", async () => {
   const { find } = await mount(Dashboard, props({ detail: answered({ card: { ...detail().card, brief: "" } }), briefOpen: true }));
   assert.equal(find("[data-test=card-brief-toggle]"), null);
   assert.equal(find("[data-test=card-brief]"), null);
+});
+
+const dagProps = (more = {}) => props({ detail: detail({ groups: [{ label: "Cadrage", types: [DAG] }] }), tab: "plan", ...more });
+
+test("with the dag in navigation, the foot holds « Réponse attendue »", async () => {
+  assert.ok((await mount(Dashboard, dagProps())).find("[data-test=card-expected]"));
+});
+
+test("with a box of a dag open, the foot does not: the box is the answer being given", async () => {
+  const { find } = await mount(Dashboard, dagProps({ box: "donnees" }));
+  assert.ok(find("[data-test=card-dag-box]"));
+  assert.equal(!!find("[data-test=card-expected]"), false);   // a boolean: a failing diff of a DOM element never ends
+});
+
+test("with a box open, the decisions stay held back, and the foot is gone when nothing else waits", async () => {
+  const { find } = await mount(Dashboard, dagProps({ box: "donnees" }));
+  assert.equal(!!find("[data-test=card-decisions]"), false);
+  assert.equal(!!find(".card-foot"), false);
 });

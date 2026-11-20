@@ -169,7 +169,7 @@ class Queue:
             return self._ceilings()
 
     def set_ceilings(self, req: SetQueueCeilings, caller: Caller = DIRECTOR) -> QueueCeilings:
-        """Set the cap, the default timeout, the holding level, and hand back what `reset` names. The Director's; nothing is written when
+        """Set the cap, the default timeout, the holding level, the memory limit, and hand back what `reset` names. The Director's; nothing is written when
         any part of the request is refused. Lowering the cap stops no job: it holds what would start (ADR 0034, D5)."""
         d.ceilings_director_only(caller)
         sets = {
@@ -178,6 +178,7 @@ class Queue:
                 ("cap", None if req.cap is None else d.checked_cap(req.cap)),
                 ("timeout", None if req.timeout_s is None else d.checked_timeout(req.timeout_s)),
                 ("hold_at", None if req.hold_at is None else d.checked_hold_at(req.hold_at)),
+                ("mem", None if req.mem_mib is None else d.checked_mem(req.mem_mib)),
             )
             if value is not None
         }
@@ -186,7 +187,7 @@ class Queue:
         if both := sorted(set(sets) & set(req.reset)):
             raise invalid("CEILINGS", f"un plafond se règle ou se rend, pas les deux : {', '.join(both)}")
         if not (sets or req.reset):
-            raise invalid("CEILINGS", "un plafond à régler : cap, timeout_s ou hold_at, ou à rendre avec reset")
+            raise invalid("CEILINGS", "un plafond à régler : cap, timeout_s, hold_at ou mem_mib, ou à rendre avec reset")
         with self._lock, self._store.transaction():
             for name, value in sets.items():
                 self._store.set_ceiling(name, value)
@@ -211,14 +212,14 @@ class Queue:
             cap=row["cap"] if row and row["cap"] is not None else b.cap,
             timeout_s=row["timeout_s"] if row and row["timeout_s"] is not None else b.timeout_s,
             hold_at=row["hold_at"] if row and row["hold_at"] is not None else b.hold_at,
-            mem_mib=b.mem_mib,
+            mem_mib=row["mem_mib"] if row and row["mem_mib"] is not None else b.mem_mib,
         )
 
     def _ceilings(self) -> QueueCeilings:
         row, b = self._store.ceilings(), self._base
         said = {
             name: row is not None and row[column] is not None
-            for name, column in (("cap", "cap"), ("timeout", "timeout_s"), ("hold_at", "hold_at"))
+            for name, column in (("cap", "cap"), ("timeout", "timeout_s"), ("hold_at", "hold_at"), ("mem", "mem_mib"))
         }
         now_ = self._now()
         source = {name: "ledger" if said[name] else b.source(name) for name in d.CEILINGS}
@@ -226,6 +227,7 @@ class Queue:
             {
                 "cap": now_.cap, "cap_source": source["cap"], "timeout_s": now_.timeout_s, "timeout_source": source["timeout"],
                 "hold_at": now_.hold_at, "hold_at_source": source["hold_at"],
+                "mem_mib": now_.mem_mib, "mem_source": source["mem"],
             }
         )  # fmt: skip
 

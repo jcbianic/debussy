@@ -86,9 +86,7 @@ def test_a_file_form_takes_files_and_no_address(w):
 
 
 def test_a_questionnaire_is_read_and_checked_before_anything_is_kept(w):
-    good = (
-        '[[questions]]\nid = "mobile"\ntext = "Garder ?"\noptions = [{ id = "keep", label = "Garder" }, { id = "drop", label = "Non" }]\n'
-    )
+    good = '[[questions]]\nid = "mobile"\ntext = "Garder ?"\ncontext = "Ce qui est demandé, et ce qui change selon l option."\noptions = [{ id = "keep", label = "Garder" }, { id = "drop", label = "Non" }]\n'
     [a] = w.deposit(QUESTIONS, [w.file("q.toml", good)])
     assert [q.id for q in a.deposit.questions] == ["mobile"]
     assert kind_of(lambda: w.deposit(QUESTIONS, [w.file("bad.toml", "pas = du = toml")])) == (Kind.INVALID, "QUESTIONNAIRE")

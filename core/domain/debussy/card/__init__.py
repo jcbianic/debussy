@@ -30,12 +30,13 @@ another brick, an extension):
     cards.comment("12", Comment(artifact=8, text="Le bandeau déborde."), caller)   # a comment on a capture, told too
     cards.review("12", [ReviewComment(path="a.py", line=3, text="Pourquoi ?")], caller)   # comments on lines of the diff, told in one message
     cards.answer("12", Answer(artifact=7, question="mobile", option="keep"), caller)   # a questionnaire's question answered, told too
+    cards.deposited("12", "plan")                  # the last version of a type as it was deposited: its files' text, a link's address
     cards.artifact("12", "7"); cards.tell("12", "Où en es-tu ?", caller)    # an artifact's file; a message to its orchestrator
     cards.write("12", Write(kind="question", text="…"), caller)    # a line of a kind its type declares, told to its orchestrator
     cards.diff("12")                               # the files its branch changed, each with its numbered rows (none without a branch)
     cards.home("card-12")                          # where a session belongs: its card and board, or its board (a master), or nothing
     cards.write("12", Write(kind="answer", text="…", to=9), caller)    # a kind that answers another names the line it answers
-    cards.journal(board="self", state="build")     # a journal at a scope (a card, a board, a state of it, the instance): its last lines
+    cards.reader()                                 # what the module Journal reads its lines with (`debussy.journal`, `journal.page("board:self")`)
     cards.relaunch("12", caller)                   # its orchestrator asked where the card is (started if it has none)
     cards.sweep()                                  # the engine's pass: the cards in line started, the oldest first, while a place is left
     cards.masters("self")                          # what watches a board: its task masters and stage masters, each with its post, its cards told and to tell, the next due (card 56)
@@ -49,7 +50,7 @@ another brick, an extension):
     wire(ledger, settings, sessions, assignments, boards)    the brick on the ledger, above the Agent brick (a card's orchestrator is an
                                         agent it owns, born with it) and the Board brick (a card's board says which state it may enter,
                                         which artifacts and decisions it takes); its artifacts in `<runtime>/media/cards`
-    SCHEMA_V1…SCHEMA_V17               its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V19               its tables, entries of the one ledger's migrations (`debussy.schema`)
     DENIED                              the tools no agent has, its verbs that are the Director's alone (`debussy card decide`,
                                         ADR 0065, D6): handed to Agent by `build.py`, added to each assignment's at its birth
 
@@ -87,6 +88,8 @@ from debussy.card.store import (
     SCHEMA_V15,
     SCHEMA_V16,
     SCHEMA_V17,
+    SCHEMA_V18,
+    SCHEMA_V19,
 )
 from debussy.card.views import (
     Answer,
@@ -112,10 +115,11 @@ from debussy.card.views import (
     Commented,
     Decide,
     Decided,
-    JournalPage,
+    Deposited,
     Masters,
     NewCard,
     Pruned,
+    QualityTrend,
     RecapView,
     Released,
     ReviewComment,
@@ -195,6 +199,8 @@ __all__ = [
     "SCHEMA_V15",
     "SCHEMA_V16",
     "SCHEMA_V17",
+    "SCHEMA_V18",
+    "SCHEMA_V19",
     "Answer",
     "Answered",
     "Answers",
@@ -219,10 +225,11 @@ __all__ = [
     "Commented",
     "Decide",
     "Decided",
-    "JournalPage",
+    "Deposited",
     "Masters",
     "NewCard",
     "Pruned",
+    "QualityTrend",
     "RecapView",
     "Released",
     "ReviewComment",

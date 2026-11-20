@@ -158,10 +158,13 @@ def test_show_says_no_limit_for_a_job_born_without_one(world, cli):
 
 
 def test_ceilings_are_read_set_and_handed_back_with_their_exit_codes(world, cli):
-    assert cli("run", "ceilings").output.strip() == "cap 1 (default), from 1 to 8; timeout 30m (default); hold at bad (default)"
+    assert (
+        cli("run", "ceilings").output.strip()
+        == "cap 1 (default), from 1 to 8; timeout 30m (default); hold at bad (default); memory 4 GiB a job (default)"
+    )
     set_ = cli("run", "ceilings", "--cap", "2", "--timeout", "45m", "--hold-at", "warn")
     assert set_.exit_code == 0
-    assert set_.output.strip() == "cap 2 (ledger), from 1 to 8; timeout 45m (ledger); hold at warn (ledger)"
+    assert set_.output.strip() == "cap 2 (ledger), from 1 to 8; timeout 45m (ledger); hold at warn (ledger); memory 4 GiB a job (default)"
     assert world.queue.ceilings().cap == 2
     assert cli("run", "ceilings", "--timeout", "30s").exit_code == 2  # under a minute
     assert cli("run", "ceilings", "--cap", "9").exit_code == 2
@@ -170,8 +173,23 @@ def test_ceilings_are_read_set_and_handed_back_with_their_exit_codes(world, cli)
     both = cli("run", "ceilings", "--cap", "3", "--reset", "cap")
     assert both.exit_code == 2 and "CEILINGS" in both.output
     assert world.queue.ceilings().cap == 2  # none of those wrote anything
-    back = cli("run", "ceilings", "--reset", "cap", "--reset", "timeout", "--reset", "hold_at")
-    assert back.output.strip() == "cap 1 (default), from 1 to 8; timeout 30m (default); hold at bad (default)"
+    back = cli("run", "ceilings", "--reset", "cap", "--reset", "timeout", "--reset", "hold_at", "--reset", "mem")
+    assert back.output.strip() == "cap 1 (default), from 1 to 8; timeout 30m (default); hold at bad (default); memory 4 GiB a job (default)"
+
+
+def test_the_memory_ceiling_is_set_in_sizes_zero_is_no_limit_and_handed_back(world, cli):
+    assert cli("run", "ceilings", "--mem", "8G").output.strip().endswith("memory 8 GiB a job (ledger)")
+    assert world.queue.ceilings().mem_mib == 8192
+    assert cli("run", "ceilings", "--mem", "512M").output.strip().endswith("memory 512 MiB a job (ledger)")
+    assert cli("run", "ceilings", "--mem", "0").output.strip().endswith("memory no limit (ledger)")
+    assert world.queue.ceilings().mem_mib == 0
+    back = cli("run", "ceilings", "--reset", "mem")
+    assert back.output.strip().endswith("memory 4 GiB a job (default)")
+    for bad in ("32M", "2T", "lots"):
+        r = cli("run", "ceilings", "--mem", bad)
+        assert r.exit_code == 2, bad
+    assert "MEM" in cli("run", "ceilings", "--mem", "32M").output and "64" in cli("run", "ceilings", "--mem", "32M").output
+    assert world.queue.ceilings().mem_source == "default"  # the refusals wrote nothing
 
 
 def test_ceilings_as_json(world, cli):
@@ -184,6 +202,7 @@ def test_inside_a_session_setting_a_ceiling_is_refused_and_reading_is_open(world
     env = {"DEBUSSY_SESSION_ID": t.session}
     r = cli("run", "ceilings", "--cap", "2", env=env)
     assert r.exit_code == 3 and "DIRECTOR_ONLY" in r.output
+    assert cli("run", "ceilings", "--mem", "8G", env=env).exit_code == 3
     assert cli("run", "ceilings", env=env).exit_code == 0
     assert world.queue.ceilings().cap_source == "default"
 
