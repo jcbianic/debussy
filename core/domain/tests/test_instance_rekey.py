@@ -1,4 +1,4 @@
-"""The step that gives the boards and the agents their emitted ids, past the ledger (ADR 0071, PR 5b; `Keeper.rekey`): on a test instance, the files
+"""The step that gives the boards and the agents their emitted ids, past the ledger (ADR 0073, PR 5b; `Keeper.rekey`): on a test instance, the files
 are renamed and translated with their comments as they were, `debussy.toml` too, the sessions that keep an old id are archived (not the card
 orchestrators'), the runtime's folders follow, `rekey.md` says what it did and what it did not touch, and a second pass changes nothing."""
 

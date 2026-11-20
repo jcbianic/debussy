@@ -1,4 +1,4 @@
-"""`ids.SCHEMA_V2` and `schema.REKEYED` give each board and each agent a ledger cites an emitted id, and rewrite the ledger under it (ADR 0071,
+"""`ids.SCHEMA_V2` and `schema.REKEYED` give each board and each agent a ledger cites an emitted id, and rewrite the ledger under it (ADR 0073,
 H7 and H8): a migration may change the key of a row's owner, never the row's content. The journal is translated in place."""
 
 import sqlite3
@@ -95,7 +95,7 @@ def journal_of(db):
 
 def test_every_board_and_agent_the_ledger_cites_gets_an_emitted_id_and_the_ledger_is_rewritten_under_it(tmp_path):
     path = old_ledger(tmp_path / "l.sqlite")
-    led = open_ledger(path)
+    led = open_ledger(path, migrate=True)
     new = {(r["kind"], r["old"]): r["new"] for r in led.db.execute("SELECT kind, old, new FROM id_rekey")}
     assert set(new) == {
         ("board", "alpha"),
@@ -150,7 +150,7 @@ def test_every_board_and_agent_the_ledger_cites_gets_an_emitted_id_and_the_ledge
 
 def test_the_history_is_not_touched(tmp_path):
     path = old_ledger(tmp_path / "l.sqlite")
-    led = open_ledger(path)
+    led = open_ledger(path, migrate=True)
     assert {r[0] for r in led.db.execute("SELECT brief FROM assignments")} == {TEXT_OF_THE_PAST}
     assert [r[0] for r in led.db.execute("SELECT agent FROM assignments ORDER BY id")] == [
         '{"id": "developer"}',
@@ -168,7 +168,7 @@ def test_the_journal_has_the_same_lines_and_only_its_owners_change(tmp_path):
     before = sqlite3.connect(path)
     lines_before = journal_of(before)
     before.close()
-    led = open_ledger(path)
+    led = open_ledger(path, migrate=True)
     new = {r["old"]: r["new"] for r in led.db.execute("SELECT old, new FROM id_rekey")}
     assert [tuple(r) for r in journal_of(led.db)] == [tuple(r) for r in lines_before]
     assert [tuple(r) for r in led.db.execute("SELECT owner_kind, owner_ref FROM journal ORDER BY id")] == [
@@ -181,7 +181,7 @@ def test_the_journal_has_the_same_lines_and_only_its_owners_change(tmp_path):
 
 
 def test_the_journal_goes_on_where_it_stopped_and_its_triggers_still_refuse(tmp_path):
-    led = open_ledger(old_ledger(tmp_path / "l.sqlite"))
+    led = open_ledger(old_ledger(tmp_path / "l.sqlite"), migrate=True)
     last = led.db.execute("SELECT max(id) FROM journal").fetchone()[0]
     led.db.execute("INSERT INTO journal (owner_kind, owner_ref, at, actor_kind, kind) VALUES ('card', '1', ?, 'director', 'note')", (AT,))
     assert led.db.execute("SELECT max(id) FROM journal").fetchone()[0] == last + 1
@@ -192,7 +192,7 @@ def test_the_journal_goes_on_where_it_stopped_and_its_triggers_still_refuse(tmp_
 
 
 def test_the_rekey_is_idempotent_on_what_is_already_emitted(tmp_path):
-    led = open_ledger(old_ledger(tmp_path / "l.sqlite"))
+    led = open_ledger(old_ledger(tmp_path / "l.sqlite"), migrate=True)
     assert led.db.execute("SELECT count(*) FROM id_rekey WHERE new = 'k7m2qx' OR old = 'k7m2qx'").fetchone()[0] == 0
 
 
@@ -237,12 +237,12 @@ def test_a_failing_rekey_leaves_the_file_at_its_version_and_replays(tmp_path):
     path = tmp_path / "l.sqlite"
     old_ledger(path)
     with pytest.raises(sqlite3.OperationalError):
-        Ledger(path, (*MIGRATIONS[:-1], "UPDATE nowhere SET x = 1;"))
+        Ledger(path, (*MIGRATIONS[:-1], "UPDATE nowhere SET x = 1;"), migrate=True)
     db = sqlite3.connect(path)
     assert db.execute("PRAGMA user_version").fetchone()[0] == len(MIGRATIONS) - 1
     assert db.execute("SELECT count(*) FROM id_rekey").fetchone()[0] == 6
     db.close()
-    led = open_ledger(path)
+    led = open_ledger(path, migrate=True)
     assert led.version == len(MIGRATIONS) and MIGRATIONS[-1] == REKEYED
 
 
@@ -335,7 +335,7 @@ def test_the_rekey_names_every_column_that_cites_a_board_or_an_agent():
 
 
 def test_no_translated_column_cites_an_old_id_after_the_rekey(tmp_path):
-    led = open_ledger(old_ledger(tmp_path / "l.sqlite"))
+    led = open_ledger(old_ledger(tmp_path / "l.sqlite"), migrate=True)
     olds = {r[0] for r in led.db.execute("SELECT old FROM id_rekey")}
     for table, cols in TRANSLATED.items():
         for col in cols.split():

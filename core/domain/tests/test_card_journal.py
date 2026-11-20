@@ -408,12 +408,12 @@ def test_a_line_read_names_its_card_and_its_words():
 
 def test_the_migration_gives_each_line_already_written_the_state_the_card_was_at(tmp_path):
     path = tmp_path / "l.sqlite"
-    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(card_brick.SCHEMA_V4)])
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(card_brick.SCHEMA_V4)], migrate=True)
     old.db.execute("INSERT INTO cards (title, created_at, updated_at, requester_kind, state) VALUES ('A', 't', 't', 'director', 'b')")
     for kind, text in [("created", "A"), ("state", "a"), ("artifact", "x.gif"), ("state", "b"), ("archived", "")]:
         old.db.execute("INSERT INTO card_journal (card_id, at, actor_kind, kind, text) VALUES (1, 't', 'director', ?, ?)", (kind, text))
     del old
-    assert [(e.kind, e.state) for e in Journal(open_ledger(path)).of("card:1")] == [
+    assert [(e.kind, e.state) for e in Journal(open_ledger(path, migrate=True)).of("card:1")] == [
         ("created", ""),
         ("state", "a"),
         ("artifact", "a"),
@@ -424,7 +424,7 @@ def test_the_migration_gives_each_line_already_written_the_state_the_card_was_at
 
 def test_the_migration_hands_every_line_to_the_module_journal_at_its_place(tmp_path):
     path = tmp_path / "l.sqlite"
-    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(card_brick.SCHEMA_V14)])
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(card_brick.SCHEMA_V14)], migrate=True)
     db = old.db
     for n in (1, 2):
         db.execute("INSERT INTO cards (id, title, created_at, updated_at, requester_kind) VALUES (?, 'A', 't', 't', 'director')", (n,))
@@ -443,7 +443,7 @@ def test_the_migration_hands_every_line_to_the_module_journal_at_its_place(tmp_p
     )
     db.execute("UPDATE sqlite_sequence SET seq = 12 WHERE name = 'card_journal'")  # places up to 12 were given, the last ones lost
     del old, db
-    ledger = open_ledger(path)
+    ledger = open_ledger(path, migrate=True)
     journal = Journal(ledger)
     one, two = journal.of("card:1"), journal.of("card:2")
     assert [(e.id, e.actor, e.kind, e.text, e.data, e.state) for e in one] == [

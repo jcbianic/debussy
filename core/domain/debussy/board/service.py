@@ -193,8 +193,8 @@ class Boards:
         read at each ask so that a change applies at once (default: none); `archive`: the instance's `[archive]` (ADR 0055), whose archivist
         holds the stage master's post at the final states (default: none); `held`: how many cards a board has, archived
         ones too, and `purge`: how they go with it when it is deleted, both handed by the composition root, for Board names no Card
-        (default: it has none); `ids`: the registry that emits a board's id (ADR 0071; default: the ledger's own); `adopt`: the ledger is new on this machine, so the
-        files of the folder at the form of an emitted id are adopted by the registry now (ADR 0071, D7; default: no)."""
+        (default: it has none); `ids`: the registry that emits a board's id (ADR 0073; default: the ledger's own); `adopt`: the ledger is new on this machine, so the
+        files of the folder at the form of an emitted id are adopted by the registry now (ADR 0073, D7; default: no)."""
         self._held, self._purge = held, purge
         self._store, self._agents, self._files, self._clock = BoardStore(ledger), assignments, files, clock
         self._cwd, self._instance, self._product, self._clones = cwd, instance, product, clones_at
@@ -208,7 +208,7 @@ class Boards:
     # ------------------------------------------------------------------------------------------------------------------ writes
 
     def create(self, req: NewBoard, caller: Caller = DIRECTOR) -> BoardCreated:
-        """A board initiated (ADR 0065, D9): its id is emitted now (ADR 0071) and its Board Master, the agent the board owns, is born in
+        """A board initiated (ADR 0065, D9): its id is emitted now (ADR 0073) and its Board Master, the agent the board owns, is born in
         the instance's repository, its first conversation told the board to write and the Director's brief. The board exists once its
         file is there and valid (the pass registers it); until then the list shows it as pending."""
         files, name = self._folder(), req.name.strip()
@@ -741,7 +741,7 @@ class Boards:
         return Synced(registered=registered, adopted=adopted, relieved=self._relieved())
 
     def rekey(self, boards: Mapping[str, str], agents: Mapping[str, str]) -> builtins.list[str]:
-        """The boards' files under the ids the ledger's migration drew (ADR 0071, the one migration; `Ids.rekeyed`, new id by old id): each
+        """The boards' files under the ids the ledger's migration drew (ADR 0073, the one migration; `Ids.rekeyed`, new id by old id): each
         `boards/<old>.toml` becomes `boards/<new>.toml`, every file of the folder cites the new ids of its agents and of the board it is for
         (comments and free text as they were), the boards are read again, and a board that had no clone designated is given the one at its
         old place, `<runtime>/clones/<old>` (nothing is moved). The ids renamed now. Doing it twice changes nothing. A verb of that migration

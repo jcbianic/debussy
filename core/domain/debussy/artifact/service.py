@@ -18,10 +18,13 @@ from debussy.artifact.model import (
     Artifact,
     ArtifactType,
     Deposit,
+    Node,
     Question,
     Shot,
     checked_url,
     configured,
+    dag,
+    diagram,
     is_image,
     manifest,
     prototype,
@@ -74,11 +77,11 @@ class Artifacts:
         found, sha = _checked(type, files)
         kept: list[str] = []
         try:
-            for f, _, _ in found:
+            for f, *_ in found:
                 kept.append(self._media.keep(ref, f))
             yield [
-                (f.name, Deposit(type.id, n, q, token, shot=s, interactive=interactive, commit=sha))
-                for (f, q, s), n in zip(found, kept, strict=True)
+                (f.name, Deposit(type.id, n, q, token, shot=s, interactive=interactive, commit=sha, nodes=nodes, dropped=dropped))
+                for (f, q, s, nodes, dropped), n in zip(found, kept, strict=True)
             ]
         except BaseException:
             for n in kept:
@@ -142,18 +145,28 @@ def _ref(owner: str) -> str:
     return owner.partition(":")[2]
 
 
-def _checked(t: ArtifactType, files: Sequence[Path]) -> tuple[list[tuple[Path, tuple[Question, ...], Shot | None]], str]:
+def _checked(
+    t: ArtifactType, files: Sequence[Path]
+) -> tuple[list[tuple[Path, tuple[Question, ...], Shot | None, tuple[Node, ...], tuple[str, ...]]], str]:
     """The files of a deposit checked by the form of `t`, each with what its form reads from it (a questionnaire's questions, a
-    capture's shot), and the commit captures declare; a mistake is refused. Captures drop their manifest: it is not kept."""
+    capture's shot, a dag's boxes and the boxes it drops), and the commit captures declare; a mistake is refused. Captures drop their
+    manifest: it is not kept."""
+    for f in files:
+        diagram(f.name, _size(f))
     if t.form == "captures":
         shots, commit = _captures(t, files)
-        return [(f, (), s) for f, s in shots.items()], commit  # in the manifest's order: the flow's, not the command line's
+        return [(f, (), s, (), ()) for f, s in shots.items()], commit  # in the manifest's order: the flow's, not the command line's
+    if t.form == "dag":
+        if len(files) != 1:
+            raise invalid("DAG", f"{t.label} : un DAG est un seul fichier TOML, toujours entier")
+        nodes, dropped = dag(_text(files[0]))
+        return [(files[0], (), None, nodes, dropped)], ""
     if t.form == "prototype":
         if len(files) != 1:
             raise invalid("PROTOTYPE", f"{t.label} : un prototype est un seul fichier .html")
         prototype(files[0].name, _head(files[0], PROTOTYPE_MAX + 1))
     asked = [questionnaire(_text(f)) if t.form == "questionnaire" else () for f in files]
-    return [(f, q, None) for f, q in zip(files, asked, strict=True)], ""
+    return [(f, q, None, (), ()) for f, q in zip(files, asked, strict=True)], ""
 
 
 def _captures(t: ArtifactType, files: Sequence[Path]) -> tuple[dict[Path, Shot], str]:
@@ -178,6 +191,16 @@ def _captures(t: ArtifactType, files: Sequence[Path]) -> tuple[dict[Path, Shot],
             raise invalid("IMAGE", f"{n} n'est pas une image (PNG, JPEG, GIF ou WebP)")
     ref = {"before": "origin/HEAD", "after": commit[:7]}
     return {by[n]: replace(s, ref=s.ref or ref[s.side]) for n, s in found}, commit
+
+
+def _size(file: Path) -> int:
+    """A file's size in bytes, read without reading the file; a missing file has none, the check that reads it says so."""
+    try:
+        return file.stat().st_size
+    except FileNotFoundError:
+        return 0
+    except OSError as e:
+        raise invalid("FILE", f"{file} : {e.strerror}") from None
 
 
 def _head(file: Path, size: int = 12) -> bytes:

@@ -145,8 +145,8 @@ class Assignments:
         `labels`: what a person reads for each kind of post the bricks above give (a word with none is read as itself); `posts`: every post they give and the agents who hold
         it, read by the bricks above (a read of their ledger: this brick names none of them); `works`: the work of the posts an agent
         holds that a brick above can compare (ADR 0042, D9), as it says it; `relief`: the instance's thresholds (none: the default one's);
-        `ids`: the registry that emits an agent's id (ADR 0071; default: the ledger's own); `adopt`: the ledger is new on this machine, so the
-        files of `agents/` at the form of an emitted id are adopted by the registry now (ADR 0071, D7; default: no)."""
+        `ids`: the registry that emits an agent's id (ADR 0073; default: the ledger's own); `adopt`: the ledger is new on this machine, so the
+        files of `agents/` at the form of an emitted id are adopted by the registry now (ADR 0073, D7; default: no)."""
         self._store, self._sessions, self._agents, self._clock = AssignmentStore(ledger), sessions, agents, clock
         self._posts, self._relief = posts, relief or Relief()
         self._works, self._labels, self._denied = works, dict(labels or {}), tuple(denied)
@@ -168,7 +168,7 @@ class Assignments:
     # ------------------------------------------------------------------------------------------------------------------ writes
 
     def resolve(self, ref: str) -> str:
-        """The agent a reference to one names (ADR 0071), whoever gives it (a post, `[instance] master`, `[archive] agent`, a default of
+        """The agent a reference to one names (ADR 0073), whoever gives it (a post, `[instance] master`, `[archive] agent`, a default of
         the core): an id that has a file; else a template's word, the agent that comes from it, or the generic one served under it when
         none does. INVALID when two agents come from the word: a reference then names one by its id."""
         return self.templates.resolve(ref)
@@ -450,7 +450,7 @@ class Assignments:
     # ------------------------------------------------------------------------------------------------------------------- reads
 
     def rekey(self, agents: Mapping[str, str]) -> dict[str, str]:
-        """The files of the instance's agents under the ids the ledger's migration drew (`Ids.rekeyed`), the one migration of ADR 0071: each
+        """The files of the instance's agents under the ids the ledger's migration drew (`Ids.rekeyed`), the one migration of ADR 0073: each
         renamed, `template` said for a template's word, an id emitted for a file the ledger never cited. The files that moved, by old id: the
         agents with no file stay the ledger's. A verb of that migration alone, removed once every instance has passed it."""
         return self.templates.rekey(agents)
@@ -461,7 +461,7 @@ class Assignments:
         return self.templates.unfilled(list(self._posts()))
 
     def declared(self) -> list[str]:
-        """The agents a post may name: those the instance declares, a file each (one that nothing emitted is none: ADR 0071), and those
+        """The agents a post may name: those the instance declares, a file each (one that nothing emitted is none: ADR 0073), and those
         a template of the package gives (an agent with no file is generic, and the instance's attention says which template to pull:
         ADR 0042, D1 bis)."""
         return sorted({*(f for f in self._files() if self.templates.adopted(f)), *(t.id for t in self.templates.list())})
@@ -479,7 +479,7 @@ class Assignments:
         return sorted(p.stem for p in self._agents.glob("*.toml")) if self._agents is not None else []
 
     def create(self, req: NewAgent, caller: Caller = DIRECTOR) -> AgentCreated:
-        """An agent born by its name (ADR 0071): its id is emitted now and its file, `agents/<id>.toml`, written with its persona's name
+        """An agent born by its name (ADR 0073): its id is emitted now and its file, `agents/<id>.toml`, written with its persona's name
         alone, not committed; two agents may bear the same name. INVALID for a name that is empty, on several lines or too long; REFUSED
         `NO_INSTANCE` where no instance holds files."""
         name = req.name.strip()
@@ -909,7 +909,7 @@ class Assignments:
 
     def _read(self, id: str) -> Agent | None:
         """The agent `agents/<id>.toml` declares (None: no instance, or no such file); INVALID when it does not read, or when its id has the
-        form of an emitted one that nothing emitted (ADR 0071: a hand cannot make an agent)."""
+        form of an emitted one that nothing emitted (ADR 0073: a hand cannot make an agent)."""
         if self._agents is None:
             return None
         if why := self.templates.refusal(id):

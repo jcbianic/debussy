@@ -1,4 +1,4 @@
-"""rekey: what the instance rewrites outside the ledger once the ids are emitted (ADR 0071, the one migration; `Upkeep.rekey` orchestrates): its
+"""rekey: what the instance rewrites outside the ledger once the ids are emitted (ADR 0073, the one migration; `Upkeep.rekey` orchestrates): its
 `debussy.toml` under the new ids, the folders of the runtime built on an old id, and the report that says what it did and what it did not touch.
 Pure but for the files it names; it knows no brick.
 
@@ -75,7 +75,7 @@ def report(boards: Mapping[str, str], agents: Mapping[str, str], found: Iterable
     done = "\n".join(f"- {m}" for m in moves) or "- aucun"
     return (
         "# Ids émis : la correspondance\n\n"
-        "Debussy a donné à chaque board et à chaque agent un id émis (ADR 0071). Les fichiers de `boards/` et `agents/` et `debussy.toml` ont été "
+        "Debussy a donné à chaque board et à chaque agent un id émis (ADR 0073). Les fichiers de `boards/` et `agents/` et `debussy.toml` ont été "
         "réécrits ; le texte libre ne l'a pas été : les mentions ci-dessous sont à corriger à la main.\n\n"
         f"## Boards\n\n{rows(boards)}\n\n## Agents\n\n{rows(agents)}\n\n## Dossiers du runtime renommés\n\n{done}\n\n"
         f"## Mentions d'anciens ids dans le texte (chemin:ligne, ancien → nouveau)\n\n{listed}\n"

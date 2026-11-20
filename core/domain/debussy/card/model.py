@@ -55,6 +55,7 @@ type EntryKind = Literal[
     "closing",
     "comment",
     "progress",
+    "measured",
 ]
 
 ENTRY_KINDS: tuple[EntryKind, ...] = get_args(EntryKind.__value__)  # the others are the kinds a card type declares (ADR 0022)
@@ -201,6 +202,20 @@ def due_at(last: str, every: int) -> str:
 
 
 @dataclass(frozen=True)
+class Job:
+    """A live job of the queue, as Card is handed it (`build.py`: Card names no Queue): `owner`, the bare id of the session that asked
+    for it; `running`, whether it goes (else it waits its place, `place`, 1 the next to start); `since`, when it was asked if it waits,
+    when it started if it runs. Card attaches it to the card its session belongs to."""
+
+    id: int
+    owner: str
+    command: str
+    running: bool
+    since: str
+    place: int = 0
+
+
+@dataclass(frozen=True)
 class Turns:
     """A board's capacity held against its cards: how many may work at once (`capacity`, 0: no limit), the cards whose orchestrator
     works (`active`: a run, a gate, a sub-session or a message to read; a card whose orchestrator rests holds no place, even awaiting the Director) and those that need theirs
@@ -319,7 +334,7 @@ def master_name(board: str, state: str = "", n: int = 1) -> str:
 
 
 def post_of(thread: str) -> str | None:
-    """The post a master holds by the thread it was born with (ADR 0071, H6): `watch` for `task:<n>`, `stage:<state>` itself; None for
+    """The post a master holds by the thread it was born with (ADR 0073, H6): `watch` for `task:<n>`, `stage:<state>` itself; None for
     the Board Master's or a recruit's. A name is never cut."""
     return "watch" if thread.startswith("task:") else thread if thread.startswith("stage:") else None
 
@@ -498,7 +513,7 @@ class Master:
     name: str
     title: str
     o: Orchestration
-    thread: str = ""  # what the board gives it to hold, as it is born with it: `stage:<state>`, `task:<n>` (ADR 0071, H6)
+    thread: str = ""  # what the board gives it to hold, as it is born with it: `stage:<state>`, `task:<n>` (ADR 0073, H6)
 
 
 @dataclass(frozen=True)

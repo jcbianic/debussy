@@ -206,7 +206,7 @@ def _pin(s: stack.Site, settings: Settings, cycle: Cycle) -> None:
 
 
 def _rekeyed(settings: Settings, s: stack.Site, verbose: bool) -> Settings:
-    """The step that gives the boards and the agents their emitted ids, past the ledger (ADR 0071): done once, while the ledger holds the
+    """The step that gives the boards and the agents their emitted ids, past the ledger (ADR 0073): done once, while the ledger holds the
     correspondence its migration left, and said. It stops the start when it fails (the next start does it again whole). The settings, read again
     when `debussy.toml` changed; the same ones otherwise."""
     try:

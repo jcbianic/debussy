@@ -1,6 +1,6 @@
 """templates: the agent templates the Debussy package carries and the instance pulls (ADR 0032, D6 bis; ADR 0042, D1 bis; ADR 0067). A
 template is only a model: an agent's file, complete (`templates/<word>.toml`). Pulling copies it into the instance's `agents/<word>.toml`
-under a first line `template = "<word>"` (ADR 0071): the Director's act, refused where an agent already comes from it, never done by
+under a first line `template = "<word>"` (ADR 0073): the Director's act, refused where an agent already comes from it, never done by
 `init` nor at start; from then on the file is the agent's alone, and the line is only where it comes from (it is not received and makes
 no version).
 
@@ -14,7 +14,7 @@ no version).
     .resolve(ref)                 the agent a reference names: an id the registry emitted, else the agent from that template, else the word itself; else INVALID
     .cited()                      the commands the instance's files cite (`Citation`), for the CLI to check against its own
     .unfilled(posts)              the references of `posts` that no agent fills and that name a template
-    .rekey(agents)                the files of `agents/` under the ids the ledger's migration drew (ADR 0071, once): renamed, an id emitted for a file
+    .rekey(agents)                the files of `agents/` under the ids the ledger's migration drew (ADR 0073, once): renamed, an id emitted for a file
                                   the ledger never cited, `template` said for a template's word; the map of the files that moved"""
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ class Templates:
         self._agents, self._ids, self._source = agents, ids, source or PACKAGE
 
     def issue(self) -> str:
-        """A new id for an agent, emitted (ADR 0071) and in the registry from now: drawn again while it is a file of the instance's
+        """A new id for an agent, emitted (ADR 0073) and in the registry from now: drawn again while it is a file of the instance's
         `agents/` or a word of a template."""
         files = {f.stem for f in self._agents.glob("*.toml")} if self._agents is not None and self._agents.is_dir() else set()
         return self._ids.emit("agent", avoid={*files, *self._ids_of_templates()})

@@ -31,7 +31,7 @@ it, its upkeep (`upkeep`: its session, who may restart and update it); what runs
     verify()            after an update, a new session of the instance told to check that the boards and their cards came up whole
     reload()            what needs no restart, done now and said: the boards' folder synced, the agents' files read again (valid,
                         invalid, new, changed), the boards that do not read, and what `debussy.toml` still has for a restart
-    rekey()             the one migration of ADR 0071 past the ledger, done once at start: the files under the emitted ids, the sessions that
+    rekey()             the one migration of ADR 0073 past the ledger, done once at start: the files under the emitted ids, the sessions that
                         keep an old id archived, the runtime's folders renamed, `<runtime>/rekey.md` written, `debussy.toml` changed
                         (`restart`: a restart applies it); nothing when the ledger holds no correspondence (`Upkeep.rekey`)
     restart(caller)     ask the runtime to restart: the Director, or a session of the instance
