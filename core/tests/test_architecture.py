@@ -447,9 +447,9 @@ INTERFACE = {
         40,
     ),  # + reader: what the module Journal reads its lines with (ADR 0070); + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15)
     "card": (
-        66,
-        52,
-    ),  # + relieve: the Director's one lever to have a card at work adopt a new version of its orchestrator's agent (card 41, Q1 and Q3); + SCHEMA_V18, SCHEMA_V19, switch_master: a master's post switched off on this machine, in the table card_off that took card_routine_off's place (card 56); - JournalPage, journal for reader: the module Journal reads its lines at any scope (ADR 0070); + Masters, masters: the board's masters, read in one view (card 56); + SCHEMA_V15, SCHEMA_V16: the table card_told and the drop of the three it replaces, which a migration has to export (card 4, tranches 3 and 4); + DENIED: the verb no agent runs, a decision being the Director's; + held, purge: a board deleted (card 15); + SCHEMA_V17, Split, SubCard, split: the card cut into 2 to 5 sub-cards, `parent` fixed at birth (card 37, ADR 0069); + CardSplit: the split read from the parent card or from a sub-card (`CardDetail.split`), which `card show` prints; its sub-card view stays inside it; + measure: the card's tree measured, a line `measured` of its journal that a session writes for its own card alone (card 69, ADR 0070)
+        68,
+        54,
+    ),  # + Deposited, deposited: what a card's deposit holds, read back as it was deposited (card 55); + relieve: the Director's one lever to have a card at work adopt a new version of its orchestrator's agent (card 41, Q1 and Q3); + SCHEMA_V18, SCHEMA_V19, switch_master: a master's post switched off on this machine, in the table card_off that took card_routine_off's place (card 56); - JournalPage, journal for reader: the module Journal reads its lines at any scope (ADR 0070); + Masters, masters: the board's masters, read in one view (card 56); + SCHEMA_V15, SCHEMA_V16: the table card_told and the drop of the three it replaces, which a migration has to export (card 4, tranches 3 and 4); + DENIED: the verb no agent runs, a decision being the Director's; + held, purge: a board deleted (card 15); + SCHEMA_V17, Split, SubCard, split: the card cut into 2 to 5 sub-cards, `parent` fixed at birth (card 37, ADR 0069); + CardSplit: the split read from the parent card or from a sub-card (`CardDetail.split`), which `card show` prints; its sub-card view stays inside it; + measure: the card's tree measured, a line `measured` of its journal that a session writes for its own card alone (card 69, ADR 0070); + trend, QualityTrend: the repository's figures over a board's cards, read from the ledger alone (card 69, ADR 0070)
     "host": (8, 3),
     "queue": (
         19,
@@ -462,9 +462,9 @@ INTERFACE = {
     ),  # + discuss: the Director's thread with the instance's master about an agent (card 34); + start_extensions: a session of the instance on the extensions, which edits debussy.toml (card 20); + set_name: `debussy instance rename`, the name written in debussy.toml (card 11); + Reloaded, reload: `debussy instance reload` (card 16)
     "runtime": (10, 9),  # + repin, publish: an installed Debussy moves its pin (ADR 0064 D4) and publishes it (card 12)
     "artifact": (
-        21,
+        25,
         8,
-    ),  # + purge: the rows of an owner that is deleted (card 15); + BACKGROUND_MAX, the bound QUESTIONNAIRE cites (card 61); + CONTEXT_MAX (card 61)
+    ),  # + purge: the rows of an owner that is deleted (card 15); + BACKGROUND_MAX, the bound QUESTIONNAIRE cites (card 61); + CONTEXT_MAX (card 61); + dag_states, NodeState: the state of each box of a dag; + NODES_MAX, NODE_QUESTIONS_MAX: the bounds its grammar tells (card 55)
     "journal": (
         16,
         8,
@@ -626,6 +626,7 @@ ARTIFACT_TESTS = [
     "test_artifact_model.py",
     "test_artifact_store.py",
     "test_artifact_deposit.py",
+    "test_artifact_dag.py",
 ]  # Artefact's own tests (`test_artifact_description.py` is Card's: a type's description told)
 
 

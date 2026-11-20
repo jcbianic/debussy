@@ -6,6 +6,7 @@ its verbs:
   arm(req, caller)              a new card armed from an issue of one of its board's groups: its title and text the issue's, which
                                 it keeps; an issue arms one card not archived at most
   armable(board, group)         the issues of one of a board's groups, read on GitHub now, each with the card armed from it
+  deposited(key, type)          the last version of a type of artifact as it was deposited: the text of each file, a link's address (card 55)
   get(key)                      a card, archived or not: its journal, its assignments' sessions and its orchestrator's, its artifacts and
                                 decisions, and on a board the states it may be moved to and the decisions it awaits
   list(board=, state=, query=, archived=)  the cards not archived (by default), newest first, a page of them and how many match
@@ -15,7 +16,7 @@ its verbs:
                                 it, ADR 0030); the journal says so and its orchestrator is told; the same type again changes nothing
   split(key, req, caller)       the card cut into 2 to 5 sub-cards, born together on its board, in one transaction (ADR 0069): each has the
                                 card as its parent for good; the Director's and its orchestrator's alone, once, while it is at its birth state
-  measure(key, root, caller, report)    the card's tree measured: a line `measured` of its journal, read by the module Git, with the named numbers of
+  measure(key, root, caller, report, timings)    the card's tree measured: a line `measured` of its journal, read by the module Git, with the named numbers of
                                 the repository's report kept as they are; told to no one (ADR 0070)
   archive(key, caller, reason)  out of the default lists and off its board, kept with its journal, which says who and why; nothing is
                                 stopped, its assignments stay its own
@@ -93,12 +94,12 @@ from pathlib import Path
 
 from debussy import git
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, OwnerWork, PostHolder, PostWork
-from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, applicable
+from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, applicable, versions
 from debussy.board import Boards, IssueGroupView, IssueSource, RoutineView, Rules, checked_id, checked_state
+from debussy.card import boxes, prune, recap
 from debussy.card import journal as j
 from debussy.card import measure as ms
 from debussy.card import model as d
-from debussy.card import prune, recap
 from debussy.card import stats as st
 from debussy.card import timeline as tl
 from debussy.card.journal import Words, declared_type
@@ -138,6 +139,8 @@ from debussy.card.views import (
     Decide,
     Decided,
     DepositCount,
+    Deposited,
+    DepositedFile,
     IssueView,
     JournalLine,
     LinkState,
@@ -147,6 +150,7 @@ from debussy.card.views import (
     NewCard,
     PlacedCard,
     Pruned,
+    QualityTrend,
     RecapView,
     Released,
     ReviewComment,
@@ -170,7 +174,7 @@ from debussy.cycle import DIRECTOR_ONLY, ArtifactTypeView, CardTypeView, Cycles,
 from debussy.git import BranchChanges, FilePatch, Gh, Issue, Pull, branch_changes, is_pull, locate
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Wait
 from debussy.kernel.caller import DIRECTOR, Caller
-from debussy.kernel.clock import now, shifted
+from debussy.kernel.clock import now, seconds, shifted
 from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
 from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
@@ -622,6 +626,10 @@ class Cards:
             self._store.transaction(),
         ):
             c = self._live(key)
+            if a.form == "dag":  # `reopen` and `dropped` against the version current under the lock, not the one a send has just changed
+                lines, rows = self._journal(c.id)
+                for name, what in ready:
+                    boxes.rewrites(rows, j.box_given(lines, rows), Artifact(0, "", caller, name, what))
             for name, what in ready:
                 e = self._journals.write(j.deposit(c.id, self._clock(), caller, name, a.id, c.state))
                 assert e.id is not None  # written: placed
@@ -663,15 +671,28 @@ class Cards:
                 raise refused("NOT_YOURS", "seul le Directeur valide une clé et sa config")
             if r.validated and r.line:
                 raise invalid("COMMENT", "on ne valide pas une ligne : un verdict porte sur une capture")
+            if r.box and (r.validated or r.line or not r.text.strip()):
+                raise invalid("COMMENT", "le commentaire d'une boîte est un texte : ni verdict, ni ligne")
         sources = {r.artifact: self._source(key, r.artifact) for r in batch if r.line}  # read with the lock released
         with self._lock, self._store.transaction():
             c = self._live(key)
             said: list[str] = []
             entries = []
             held = self._held(c.id)
+            boxed = 0
             for r in batch:
                 a = held.get(r.artifact)
                 text = r.text.strip()
+                if r.box:
+                    node = next((n for n in a.deposit.nodes if n.id == r.box), None) if a else None
+                    if node is None:
+                        raise invalid("COMMENT_BOX", f"carte {c.id} : pas de boîte {r.box!r} dans l'artefact {r.artifact} (un DAG)")
+                    said.append(
+                        f"Commentaire du Directeur sur la boîte `{node.id}` « {node.label} » de ta carte {c.id} « {c.title} » : {text}"
+                    )
+                    entries.append(j.commented(c.id, self._clock(), caller, text, r.artifact, False, c.state, box=node.id))
+                    boxed += 1
+                    continue
                 if r.line:
                     lines = sources[r.artifact]
                     if r.line > len(lines):
@@ -692,6 +713,8 @@ class Cards:
             for e in entries:
                 self._journals.write(e)
         body = f"Retour sur ta carte {c.id} « {c.title} » :\n" + "\n".join(f"- {t}" for t in said)
+        if boxed == len(said):  # boxes only: each line already says whose it is and where
+            body = "\n".join(said)
         told, why = self._pass.tell_orchestrator(c, body, caller)
         return Commented(text="\n".join(said), count=len(said), told=told, why=why)
 
@@ -865,6 +888,12 @@ class Cards:
             said: list[tuple[str, str]] = []  # each answer's text, and its note when an option came with it
             entries = []
             journal, held = self._journal(c.id)
+            sent = None
+            if any((x := held.get(a.artifact)) and x.deposit.nodes for a in batch):  # a box of a dag: the whole box, one, the Director's
+                sent = boxes.sendable(
+                    held, j.box_given(journal, held), [(a.artifact, a.question, a.option) for a in batch], caller.kind == "director"
+                )
+                batch = [a.model_copy(update={"artifact": sent.place}) for a in batch]  # written on the version now current
             chosen = {a.artifact: j.options_chosen(journal, a.artifact) for a in batch}
             for a in batch:  # the batch's own answers say which questions are asked
                 chosen[a.artifact][a.question] = a.option
@@ -879,13 +908,18 @@ class Cards:
                 entries.append(j.closing(c.id, self._clock(), caller, word, c.state))
             for e in entries:
                 self._journals.write(e)
+            if sent:
+                after = j.box_states(*self._journal(c.id), sent.type)
         texts = [t for t, _ in said]
-        if len(said) == 1:
+        if sent:
+            before = j.box_states(journal, held, sent.type)
+            body = boxes.message(c.id, c.title, sent, said, word, before, after)
+        elif len(said) == 1:
             body = f"Réponse sur ta carte {c.id} « {c.title} » : {texts[0]}." + (f"\nNote : {said[0][1]}" if said[0][1] else "")
         else:
             lines = (f"- {t}" + (f"\n  Note : {n}" if n else "") for t, n in said)
             body = f"Réponses sur ta carte {c.id} « {c.title} » :\n" + "\n".join(lines)
-        if word:
+        if word and not sent:
             body += f"\nMessage du Directeur : {word}"
         told, why = self._pass.tell_orchestrator(c, body, caller)
         return Answered(text="\n".join(texts), count=len(said), told=told, why=why)
@@ -894,7 +928,7 @@ class Cards:
         """An answer checked against its questionnaire: what it says in words, and its note when an option came with it (else empty).
         A question whose condition is not met, given the answers `chosen` (the batch's with the earlier ones), is refused."""
         note = req.note.strip()
-        questions = x.deposit.questions if (x := held.get(req.artifact)) else ()
+        questions = x.deposit.every_question if (x := held.get(req.artifact)) else ()
         if not questions:
             raise not_found("QUESTIONNAIRE", f"carte {c.id} : pas de questionnaire à la ligne {req.artifact}")
         q = next((x for x in questions if x.id == req.question), None)
@@ -965,22 +999,63 @@ class Cards:
             e = self._journals.write(Entry(d.owner(c.id), self._clock(), caller, "progress", said, state=c.state))
         return j.read([e], {c.id: c}, self._names([caller]), self._words([c]))[0]
 
-    def measure(self, key: str, root: Path, caller: Caller = DIRECTOR, report: str | None = None) -> JournalLine:
+    def measure(
+        self,
+        key: str,
+        root: Path,
+        caller: Caller = DIRECTOR,
+        report: str | None = None,
+        timings: Mapping[str, float] | None = None,
+    ) -> JournalLine:
         """The card's tree measured: one line `measured` of its journal (ADR 0070), written from what the module Git reads of `root` now,
         the lock released, and told to no one. A session measures its own card alone; refused on an archived card; NOT_FOUND when git
         says nothing of `root`. `report` is the text of the repository's report of named numbers: kept without being interpreted, a value
-        that is no finite number ignored, a text that cannot be read noted on the line."""
+        that is no finite number ignored, a text that cannot be read noted on the line. `timings` are the seconds each step of the suite took,
+        by step, and `total`: kept as `time.<name>`, the one figure two measures of the same tree do not share."""
         self._own(key, caller)
         with self._lock:
             self._live(key)
         found = git.tree(root)
         if found is None:
             raise not_found("TREE", f"{root} : git ne répond pas, rien à mesurer")
-        m = ms.measure(found, report)
         with self._lock, self._store.transaction():
             c = self._live(key)
+            m = ms.measure(found, report, timings, self._ended_measures(c))
             e = self._journals.write(j.measured(c.id, self._clock(), caller, m, c.state))
         return j.read([e], {c.id: c}, self._names([caller]), self._words([c]))[0]
+
+    def _ended_measures(self, card: CardEntry) -> builtins.list[ms.Measure]:
+        """The last measure of each card of the board, but this one, that ended in success (as its cycle says), the last to end first and
+        no more than the window of the hot spots: what a measure is compared with. Read in the transaction that writes it."""
+        return [j.measurement(e) for _, e in self._final_measures(card.board, card.id)]
+
+    def _final_measures(self, board: str, but: int = 0) -> builtins.list[tuple[CardEntry, Entry]]:
+        """The cards of the board (not `but`) that ended in success and have a measure, the last to end first, no more than the window of
+        the hot spots, each with the line of its last measure: its final one."""
+        if not board:
+            return []
+        outcome = self._cycle_for(board).cards.outcome
+        ended = [x for x in self._store.listed(board=board, archived=None) if x.id != but and outcome(x.state) == "success"]
+        ended.sort(key=lambda x: (x.state_at, x.id), reverse=True)
+        found = self._journals.last([d.owner(x.id) for x in ended], ["measured"])
+        return [(x, found[o]) for x in ended if (o := d.owner(x.id)) in found][: ms.WINDOW]
+
+    def trend(self, board: str) -> QualityTrend:
+        """What the board's repository did over its cards (`QualityTrend`, ADR 0070): the final measures of its cards that ended in
+        success, in the order of their end, and the median duration of `debussy test` over the measures of the last 7 days. Read from
+        the ledger alone, no run and no file; NOT_FOUND on a board that does not exist."""
+        self._cycle_for(board)
+        with self._lock:
+            ended = self._final_measures(board)
+            every = self._journals.of_each([d.owner(x.id) for x in self._store.listed(board=board, archived=None)], ["measured"])
+        now_ = self._clock()
+        times = [
+            m.report[f"{ms.TIME}total"]
+            for lines in every.values()
+            for e in lines
+            if seconds(e.at, now_) <= st.WEEK and f"{ms.TIME}total" in (m := j.measurement(e)).report
+        ]
+        return j.quality(board, ended, times)
 
     # ------------------------------------------------------------------------------------------------------------------- reads
 
@@ -1018,6 +1093,7 @@ class Cards:
             )
             turn = line.rank(c.id)
             paused = bool(turn) and line.paused
+        working = orchestrator is not None and orchestrator.status in ("starting", "running")  # a box sent is being taken in
         doing = self._activity(
             c,
             journal,
@@ -1052,7 +1128,7 @@ class Cards:
             stray=cycle_rules is not None and not cycle_rules.on_path(facts),
             retypes=cycle_rules.retypes(facts) if cycle_rules else [],
             writable=cycle_rules.writable(facts, "director") if cycle_rules else [],
-            artifacts=j.artifacts(journal, held, w, names),
+            artifacts=j.artifacts(journal, held, w, names, working),
             decisions=j.decisions(journal, names),
             ask_steps=cycle_rules.ask_steps(facts) if cycle_rules else [],
             demands=cycle_rules.demands(facts) if cycle_rules else [],
@@ -1061,7 +1137,7 @@ class Cards:
             waiting=j.waiting(asked, journal, names),
             course=j.course(journal, w, c.state, now),
             since=j.since(journal),
-            groups=j.groups(journal, held, w, names, awaited),
+            groups=j.groups(journal, held, w, names, awaited, working),
             waited=j.waited(journal, w),
             agents=self._intervened(c.id, journal),
             recapped_at=last.at if (last := _last_recap(journal)) else "",
@@ -1129,6 +1205,37 @@ class Cards:
         if not path.is_file():
             raise not_found("ARTIFACT", f"carte {c.id} : le fichier de l'artefact {n} n'est plus là ({path})")
         return ArtifactFile(path=str(path), name=a.name, form=self._form(c, a.deposit.type))
+
+    def deposited(self, key: str, type: str) -> Deposited:
+        """The last version of the type `type` as it was deposited: the text of each of its files (a capture: where it is kept; a link:
+        its address). The rows are read under the lock, the files with it released. Nothing deposited, or a file gone (pruned, removed
+        by hand), is not found."""
+        with self._lock:
+            c = self._need(key)
+            journal, held = self._journal(c.id)
+            words = self._words([c]).get((c.board, c.type), Words())
+        found = versions([a for a in held.values() if a.deposit.type == type], j.seals(journal, words)).get(type, [])
+        if not found:
+            raise not_found("ARTIFACT", f"carte {c.id} : rien n'est déposé sous le type {type!r}")
+        form = self._form(c, type)
+        files = []
+        for a in found[-1].artifacts:
+            if not a.deposit.file:
+                files.append(DepositedFile(name=a.name, url=a.deposit.url))
+                continue
+            path = self._artifacts.path(f"card:{c.id}", a)
+            if a.pruned or not path.is_file():
+                raise not_found("ARTIFACT", f"carte {c.id} : le fichier {a.name} n'est plus là (élagué ou retiré)")
+            if form == "captures":
+                files.append(DepositedFile(name=a.name, path=str(path)))
+                continue
+            try:
+                files.append(DepositedFile(name=a.name, text=path.read_text(encoding="utf-8")))
+            except UnicodeDecodeError:
+                files.append(DepositedFile(name=a.name, path=str(path)))  # not text: where it is kept
+            except OSError as e:
+                raise not_found("ARTIFACT", f"carte {c.id} : le fichier {a.name} ne se lit pas ({e.strerror})") from None
+        return Deposited(card=c.id, type=type, label=words.artifacts.get(type, type), form=form, version=len(found), files=files)
 
     def _form(self, c: CardEntry, artifact: str) -> str:
         """The form of an artifact's type on the card's board; a file when the board no longer declares it."""

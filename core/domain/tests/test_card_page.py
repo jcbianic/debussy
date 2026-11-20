@@ -923,7 +923,7 @@ def test_a_card_never_measured_shows_its_seven_metrics_all_absent_in_a_fixed_ord
     assert all(r.card is None and r.repo is None for r in rows)  # absent, never 0
 
 
-def test_a_measured_card_fills_the_lines_metric_and_leaves_the_six_others_absent(world):
+def test_a_measured_card_fills_the_lines_and_concentration_metrics_and_leaves_the_five_others_absent(world):
     world.define("auto", SELF)
     n = world.cards.create(NewCard(title="Une", board="auto")).id
     world.cards.measure(str(n), card_branch(world, n))
@@ -936,7 +936,9 @@ def test_a_measured_card_fills_the_lines_metric_and_leaves_the_six_others_absent
         "test": 0,
         "ratio": 0.0,
     }  # no test: the ratio is 0, a measure (absent only with no source to divide by)
-    assert all(rows[m].card is None and rows[m].repo is None for m in METRICS[1:])
+    assert figures(rows["concentration"].repo) == {"source_p95": 3, "source_top5": 0.6}  # 3 and 2 lines; no test file: absent
+    assert figures(rows["concentration"].card) == {"source_grown": 0} and rows["concentration"].files == []
+    assert all(rows[m].card is None and rows[m].repo is None for m in METRICS[2:])
 
 
 def test_the_page_reads_the_last_measure(world):

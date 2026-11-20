@@ -2247,6 +2247,7 @@ test("the Extensions page lists what the instance declares and how each loaded, 
   await need.waitFor();
   assert.match(await need.innerText(), /Redémarrage requis[\s\S]*extensions : probe, ghost → probe, ghost \(configuration modifiée\)/);
   // The restart asks its confirmation, and is followed; the page comes back with nothing to restart for
+  const seen = errors.length;
   await page.click("[data-test=instance-restart]");
   assert.equal(await page.locator("[data-test=transition]").count(), 0);   // nothing yet: a second click confirms
   await page.click("[data-test=instance-restart-confirm]");
@@ -2254,6 +2255,8 @@ test("the Extensions page lists what the instance declares and how each loaded, 
   await page.locator("[data-test=transition-outcome]", { hasText: "Redémarré" }).waitFor({ timeout: 90_000 });
   await need.waitFor({ state: "detached" });
   assert.match(await page.locator("[data-test=extension-probe-state]").innerText(), /chargée/);
+  // While they restarted, the page's reads were refused and the browser said so (when a poll fell in the gap: it is the test's, not the next one's).
+  errors.splice(seen).forEach((e) => assert.match(e, /Failed to load resource|fetch|50\d/));
 });
 
 test("the header's card opens the machine's measures, and leads to its page", async () => {

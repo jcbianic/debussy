@@ -229,12 +229,14 @@ class Written(View):
 
 class Comment(BaseModel):
     """A comment on an artifact deposited on a card (its line in the journal): on a capture (`line` 0), a text, a verdict (`validated`,
-    the Director's alone), or both; on a line of a file's text (`line` from 1, counted as `ArtifactSource` does), a text."""
+    the Director's alone), or both; on a line of a file's text (`line` from 1, counted as `ArtifactSource` does), a text; on a box of a
+    dag (`box`: its id, `line` 0, no verdict), a text, which sends nothing and settles nothing."""
 
     artifact: int
     text: str = ""
     validated: bool = False
     line: int = Field(default=0, ge=0)
+    box: str = ""
 
 
 class Commented(View):
@@ -399,6 +401,28 @@ class Answers(BaseModel):
     closing: str = ""
 
 
+class DepositedFile(View):
+    """A file of a deposit as it was deposited: its name and its text; a file that is not text (a capture) says where it is kept
+    (`path`); a link, its address (`url`)."""
+
+    name: str
+    text: str = ""
+    path: str = ""
+    url: str = ""
+
+
+class Deposited(View):
+    """The last version of a type of artifact as it was deposited: the type and its label as its board declares it, its form, the
+    version's number, and its files (a link, its address)."""
+
+    card: int
+    type: str
+    label: str
+    form: str
+    version: int
+    files: list[DepositedFile]
+
+
 class Answered(View):
     """The answers written in the journal (`text`: each question and its answer in words, one a line; `count`: how many), and what
     telling the card's orchestrator came to, once for all of them (`told`; empty: not told, `why` says why when it was refused)."""
@@ -543,6 +567,37 @@ class MeasureRow(View):
     metric: Metric
     card: list[MeasureFigure] | None = None
     repo: list[MeasureFigure] | None = None
+    files: list[str] = []  # the files the card's reading names (the concentration's: above their p95 and growing), by path
+
+
+class QualityHot(View):
+    """A hot spot of the repository (ADR 0070): a file, the cards of the window that touched it and its lines in the tree measured."""
+
+    path: str
+    cards: int
+    lines: int
+
+
+class QualityPoint(View):
+    """The repository as a card's final measure reads it, the card ended in success at `at`: `values` are the repository's own figures,
+    by `<metric>.<figure>` (`lines.source`, `complexity.python`…), those the measure gives and no other (absent, never 0)."""
+
+    card: int
+    at: str
+    commit: str
+    values: dict[str, int | float]
+
+
+class QualityTrend(View):
+    """What a board's repository did over its cards (ADR 0070): `points`, the final measures of the cards that ended in success, in the
+    order of their end (the last 50); `hot` the five hot spots of the last point and `hot_share` their share of the weight; and
+    `time_median_s`, the median of `time.total` over the measures the board took in the last 7 days (None: no duration to draw it from)."""
+
+    board: str
+    points: list[QualityPoint]
+    hot: list[QualityHot]
+    hot_share: float = 0.0
+    time_median_s: float | None = None
 
 
 class CardDetail(View):

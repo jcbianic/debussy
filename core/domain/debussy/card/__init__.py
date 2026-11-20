@@ -30,6 +30,7 @@ another brick, an extension):
     cards.comment("12", Comment(artifact=8, text="Le bandeau déborde."), caller)   # a comment on a capture, told too
     cards.review("12", [ReviewComment(path="a.py", line=3, text="Pourquoi ?")], caller)   # comments on lines of the diff, told in one message
     cards.answer("12", Answer(artifact=7, question="mobile", option="keep"), caller)   # a questionnaire's question answered, told too
+    cards.deposited("12", "plan")                  # the last version of a type as it was deposited: its files' text, a link's address
     cards.artifact("12", "7"); cards.tell("12", "Où en es-tu ?", caller)    # an artifact's file; a message to its orchestrator
     cards.write("12", Write(kind="question", text="…"), caller)    # a line of a kind its type declares, told to its orchestrator
     cards.diff("12")                               # the files its branch changed, each with its numbered rows (none without a branch)
@@ -114,9 +115,11 @@ from debussy.card.views import (
     Commented,
     Decide,
     Decided,
+    Deposited,
     Masters,
     NewCard,
     Pruned,
+    QualityTrend,
     RecapView,
     Released,
     ReviewComment,
@@ -222,9 +225,11 @@ __all__ = [
     "Commented",
     "Decide",
     "Decided",
+    "Deposited",
     "Masters",
     "NewCard",
     "Pruned",
+    "QualityTrend",
     "RecapView",
     "Released",
     "ReviewComment",
