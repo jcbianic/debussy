@@ -64,9 +64,9 @@ const watching = (): BoardWatch => ({
   ],
 });
 
-test("the Garde fold lists each task master with its cards: link, state, try n of N, since when, and whether the Director is asked", async () => {
+test("the Garde fold lists each task steward with its cards: link, state, try n of N, since when, and whether the Director is asked", async () => {
   const watched = detail();
-  watched.board.watch = { master: post("task-master", "watcher"), pool: 5, stalled: 30, tries: 2 };
+  watched.board.watch = { steward: post("task-steward", "watcher"), pool: 5, stalled: 30, tries: 2 };
   const { find, findAll } = await mount(Rail, { detail: watched, watch: watching() });
   const keepers = findAll("[data-test=board-watch-keeper]");
   assert.deepEqual(keepers.map((k) => k.querySelector("b")!.textContent), ["task-flux-1", "task-flux-2"]);
@@ -80,7 +80,7 @@ test("the Garde fold lists each task master with its cards: link, state, try n o
 
 test("a card kept before its round was written says it was not told yet; no watch read, no list", async () => {
   const watched = detail();
-  watched.board.watch = { master: post("task-master", "watcher"), pool: 5, stalled: 30, tries: 2 };
+  watched.board.watch = { steward: post("task-steward", "watcher"), pool: 5, stalled: 30, tries: 2 };
   const w = watching();
   w.keepers[0]!.cards = [{ id: 4, title: "Le tableau", state: "build", since: "2026-11-19T14:30:00Z", told_at: "", n: 0, tries: 2, asks: false }];
   const { find } = await mount(Rail, { detail: watched, watch: w });

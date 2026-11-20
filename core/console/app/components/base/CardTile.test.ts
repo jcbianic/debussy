@@ -66,7 +66,7 @@ test("a card stalled says so in its band: the brick computed it, the tile only d
 });
 
 test("the stalled badge says who was told and which try, or that nobody was yet", async () => {
-  const stalled = placed({ word: "idle", stalled: true, orchestrator: "id-12", orchestrator_name: "card-12" });
+  const stalled = placed({ word: "idle", stalled: true, handler: "id-12", handler_name: "card-12" });
   const told = await mount(CardTile, props(stalled, { watch: { keeper: "task-debussy-1", told_at: "2026-11-09T14:52:10Z", n: 1, tries: 2 } }));
   assert.match(told.find("[data-test=board-card-stalled]")!.getAttribute("title")!, /Signalée à task-debussy-1 à 14:52, essai 1\/2$/);
   const folded = await mount(CardTile, props(stalled, { folded: true, watch: { keeper: "task-debussy-1", told_at: "2026-11-09T14:52:10Z", n: 2, tries: 2 } }));

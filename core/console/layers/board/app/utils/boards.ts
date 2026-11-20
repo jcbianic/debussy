@@ -46,7 +46,7 @@ export function boardStateChip(l: BoardStateLine | undefined): string {
 /** A board's steward: its current session (`BoardDetail.steward`; none until a first message makes it born). */
 export type BoardSteward = Schemas["SessionView"];
 
-/** A board's watch (`GET /boards/{id}/watch`, ADR 0046): its task masters, the cards each keeps (try n of N, since when), the cards stalled not told yet. */
+/** A board's watch (`GET /boards/{id}/watch`, ADR 0046): its task stewards, the cards each keeps (try n of N, since when), the cards stalled not told yet. */
 export type BoardWatch = Schemas["BoardWatch"];
 
 /** The watch's cards by number, each with its keeper and its round: what a card's tile needs for its badge. */

@@ -97,10 +97,10 @@ export function tileMessage(p: PlacedCard, now: number): TileMessage | null {
   return awaited ? say("quiet", awaited) : null;
 }
 
-/** The round a task master made on a stalled card (`GET /boards/{id}/watch`): who keeps it, when it was told (empty: before the round was written), the try. */
+/** The round a task steward made on a stalled card (`GET /boards/{id}/watch`): who keeps it, when it was told (empty: before the round was written), the try. */
 export type TileWatch = { keeper: string; told_at: string; n: number; tries: number };
 
-const STALLED = "Son orchestrateur s'est arrêté sans un mot depuis plus longtemps que la garde du board ne l'admet.";
+const STALLED = "Son handler s'est arrêté sans un mot depuis plus longtemps que la garde du board ne l'admet.";
 /** The tooltip of the « sans un mot » badge: why, then who was told, when (the ledger's UTC hour) and at which try, or that nobody was yet. */
 export function tileStalledTip(watch?: TileWatch | null): string {
   const hour = /T(\d{2}:\d{2})/.exec(watch?.told_at ?? "")?.[1];

@@ -63,7 +63,7 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   /** The repository's quality over the board's cards (ADR 0070): read from the ledger, when its section opens. */
   quality: (id: string) => gateway<BoardQuality>(`/api/cards/board/${encodeURIComponent(id)}/quality`),
   stats: (id: string) => gateway<BoardStats>(`/api/cards/board/${encodeURIComponent(id)}/stats`),
-  /** The board's watch: its task masters and the cards each keeps, try n of N (ledger only: read on a tick of its own, and only when the board declares a `[watch]`). */
+  /** The board's watch: its task stewards and the cards each keeps, try n of N (ledger only: read on a tick of its own, and only when the board declares a `[watch]`). */
   watch: (id: string) => gateway<BoardWatch>(`${at(id)}/watch`),
   /** The board's routines, each where it is: its last card, when it is due, what holds it back. The quota is read for it: apart from the cards. */
   routines: (id: string) => gateway<Schemas["Routines"]>(`${at(id)}/routines`),
