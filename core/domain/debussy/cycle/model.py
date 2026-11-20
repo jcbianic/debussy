@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
 from debussy.artifact import ArtifactType
-from debussy.kernel.clock import seconds
+from debussy.kernel.clock import seconds, shifted
 
 OTHERS = "Autres artefacts"  # the group of the artifacts no state asks for, when the others are filed by stage
 DIRECTOR_ONLY = "director"  # a journal kind's `by`: the Director only
@@ -29,10 +29,6 @@ WATCH_POOL = 5  # the cards a task master keeps when the board's `[watch]` says 
 
 # the words of an activity, what a card is doing now (ADR 0023, D1)
 type ActivityWord = Literal["done", "paused", "asks", "awaits", "failed", "running", "queued", "unstarted", "idle", "manual"]
-DIRECTOR_WORDS: tuple[ActivityWord, ...] = (
-    "asks",
-    "awaits",
-)  # the activities of a card that waits for the Director (ADR 0023), in the order he reads them: an answer before a verdict
 
 OUTCOMES = ("success", "failure")  # how an end state ends a card (`end`, ADR 0030)
 
@@ -205,11 +201,18 @@ class Watch:
     stalled: int
     pool: int = WATCH_POOL
 
+    def stalls_at(self, word: str, since: str, spoke: str) -> str:
+        """The instant a card doing `word` since `since` is stalled (ADR 0046, D2): `stalled` minutes after its orchestrator stopped
+        (`STOPPED`), and none of its lines of `spoke` (the stamp of the last line it said where it is, or of a kind its type declares;
+        empty: none) was written since. Empty when it is no candidate. No state's name enters it."""
+        if word not in STOPPED or (spoke and seconds(since, spoke) > 0):
+            return ""
+        return shifted(since, self.stalled * 60)
+
     def stalls(self, word: str, since: str, spoke: str, now: str) -> bool:
-        """Whether a card doing `word` since `since` is stalled at `now` (ADR 0046, D2): its orchestrator stopped (`STOPPED`) at least
-        `stalled` minutes ago, and none of its lines of `spoke` (the stamp of the last line it said where it is, or of a kind its type
-        declares; empty: none) was written since. No state's name enters it."""
-        return word in STOPPED and minutes(since, now) >= self.stalled and not (spoke and seconds(since, spoke) > 0)
+        """Whether a card doing `word` since `since` is stalled at `now`: its instant (`stalls_at`) has come."""
+        at = self.stalls_at(word, since, spoke)
+        return bool(at) and seconds(at, now) >= 0
 
 
 @dataclass(frozen=True)
@@ -386,7 +389,7 @@ class Activity:
         rested = works.ended_at or works.started_at
         since = {"asks": asking, "awaits": awaiting, "failed": rested, "idle": rested, "queued": rested}.get(word) or entered
         since = works.paused if word == "paused" else since
-        return Doing(word, since, word in DIRECTOR_WORDS and bool(self.late) and minutes(since, now) >= self.late)
+        return Doing(word, since, word in ("asks", "awaits") and bool(self.late) and minutes(since, now) >= self.late)
 
 
 # ------------------------------------------------------------------------------------------------------------------ the rules
