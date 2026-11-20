@@ -8,9 +8,12 @@
 // The centre has two rings on the circle, Tools (10 o'clock) and Skills (11); a delegate that is chosen has two small ones at its own. A click
 // unfolds one (`unfold`, one at a time), its pills come in a column on the left (`pill` asks for one); Escape goes by notches: the pill, the ring, the
 // chosen agent, then up. What the rings hold (`instruments`, by party) is read by the page, after the agents are drawn.
+// The replay: given the card as it stood at `at` (ms), the bubbles slide to their place when the arc closes and a newcomer grows from nothing;
+// each run begun between two times sends a spark from who set it off and a wave from its bubble. All of that is brief and stops by itself:
+// the frame loop runs only while something moves. Under `reduced` (the system's, unless asked) nothing slides: a fixed ring marks the run.
 import type { CardInstrumentsRead, CardRelationsRead, CardRingOpen, CardInstrumentKind } from "../../utils/cardRelations";
 
-const props = defineProps<{ relations: CardRelationsRead; centre: string; selected: string | null; instruments?: Readonly<Record<string, CardInstrumentsRead>>; open?: CardRingOpen | null; pill?: string | null }>();
+const props = withDefaults(defineProps<{ relations: CardRelationsRead; centre: string; selected: string | null; instruments?: Readonly<Record<string, CardInstrumentsRead>>; open?: CardRingOpen | null; pill?: string | null; at?: number | null; reduced?: boolean }>(), { reduced: undefined, at: null, instruments: undefined, open: null, pill: null });
 const { zone } = useFormat();
 const emit = defineEmits<{ select: [key: string | null]; recentre: [key: string]; up: []; unfold: [ring: CardRingOpen | null]; pill: [id: string | null] }>();
 
@@ -26,6 +29,54 @@ watch(stage, (e) => {
 onBeforeUnmount(() => sizer?.disconnect());
 
 const layout = computed(() => cardRelationsLayout(props.relations, props.centre, width.value, props.selected));
+
+// ---- the glide and the signs: every bubble and line has a shown pose that follows its target; a frame runs only while one is not there.
+const calm = computed(() => props.reduced ?? (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches));
+type Pose = Record<string, number>;
+const targets = computed(() => {
+  const o: Record<string, Pose> = {};
+  for (const n of layout.value.nodes) o[`n:${n.key}`] = { x: n.x, y: n.y, r: n.r };
+  for (const e of layout.value.edges) o[`e:${e.key}`] = { x1: e.x1, y1: e.y1, x2: e.x2, y2: e.y2 };
+  return o;
+});
+interface Sign { key: string; from: string; t0: number | null }
+const pose = shallowRef<Record<string, Pose>>({});
+const signs = ref<Sign[]>([]);
+const clock = ref(0);
+let ready = false, frame = 0, last = 0, centreBefore = props.centre, widthBefore = width.value;
+onMounted(() => { ready = true; });
+const SPARK = 650, SIGN_LIFE = 1500, FLASH = 1200;
+function kick() { if (!frame && !calm.value) frame = requestAnimationFrame(tick); }
+function tick(now: number) {
+  frame = 0;
+  const k = 1 - Math.exp(-Math.min(50, last ? now - last : 16) / 85);
+  const next: Record<string, Pose> = {};
+  let busy = false;
+  for (const [key, goal] of Object.entries(targets.value)) { const s = cardGlideStep(pose.value[key] ?? goal, goal, k); next[key] = s.next; busy ||= s.busy; }
+  pose.value = next;
+  clock.value = now;
+  signs.value = signs.value.map((f) => (f.t0 === null ? { ...f, t0: now } : f)).filter((f) => now - f.t0! <= SIGN_LIFE);
+  if (busy || signs.value.length) frame = requestAnimationFrame(tick); else last = 0;
+}
+// A newcomer starts from nothing (a line from its own foot); a change of centre or of width, or reduced motion, lands at once.
+watch(targets, (goal) => {
+  const snap = calm.value || !ready || props.centre !== centreBefore || width.value !== widthBefore;
+  centreBefore = props.centre; widthBefore = width.value;
+  if (snap) { pose.value = goal; return; }
+  const born = (key: string, g: Pose): Pose => (key.startsWith("n:") ? { ...g, r: 0 } : { ...g, x2: g.x1!, y2: g.y1! });
+  pose.value = Object.fromEntries(Object.entries(goal).map(([key, g]) => [key, pose.value[key] ?? born(key, g)]));
+  kick();
+}, { immediate: true });
+// Each run begun between two times (the cursor going forward) is announced: a spark from who set it off, then a wave from the bubble.
+watch(() => props.at, (now, before) => {
+  if (now === null || before === null || now <= before) return;
+  const made = cardActivations(props.relations, before, now).slice(-6).map((a): Sign => ({ key: a.key, from: a.by, t0: null }));
+  if (!made.length) return;
+  signs.value = [...signs.value, ...made];
+  if (!calm.value) return kick();
+  setTimeout(() => { signs.value = signs.value.filter((f) => !made.includes(f)); }, FLASH);
+});
+onBeforeUnmount(() => { if (frame) cancelAnimationFrame(frame); });
 const nameOf = (key: string) => props.relations.parties.find((p) => p.key === key)?.name ?? "";
 const WORD: Record<CardInstrumentKind, string> = { tools: "Outils", skills: "Skills" };
 const ICON: Record<string, string> = {
@@ -55,9 +106,10 @@ const onRingKey = (e: KeyboardEvent, g: { who: string; kind: CardInstrumentKind;
 const askPill = (id: string) => emit("pill", props.pill === id ? null : id);
 const onPillKey = (e: KeyboardEvent, id: string) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); askPill(id); } };
 const parties = computed(() => new Map(props.relations.parties.map((p) => [p.key, p])));
-const bubbles = computed(() => layout.value.nodes.flatMap((n, i) => {
-  const p = parties.value.get(n.key);
+const bubbles = computed(() => layout.value.nodes.flatMap((target, i) => {
+  const p = parties.value.get(target.key);
   if (!p) return [];
+  const n = { ...target, ...pose.value[`n:${target.key}`] };
   const full = cardRelationsLabel(props.relations, props.centre, n.key, zone.value);
   const state = cardPartyState(p), mark = cardPartyMark(p), d = n.r * 0.74;
   return [{
@@ -67,7 +119,24 @@ const bubbles = computed(() => layout.value.nodes.flatMap((n, i) => {
     dim: props.selected !== null && props.selected !== props.centre && n.key !== props.centre && n.key !== props.selected,
   }];
 }));
-const edges = computed(() => layout.value.edges.map((e) => ({ ...e, hue: cardPartyHue(parties.value.get(e.key)), dim: props.selected !== null && props.selected !== props.centre && e.key !== props.selected })));
+const edges = computed(() => layout.value.edges.map((target) => ({ ...target, ...pose.value[`e:${target.key}`] })).map((e) => ({ ...e, hue: cardPartyHue(parties.value.get(e.key)), dim: props.selected !== null && props.selected !== props.centre && e.key !== props.selected })));
+/** The signs now drawn: the spark on its way, then the waves (or, still, one fixed ring), at the pose of the bubbles. */
+const marks = computed(() => {
+  const at = new Map(bubbles.value.map((b) => [b.key, b])), out: { id: string; cls: string; x: number; y: number; r: number; o?: number; test?: string }[] = [];
+  signs.value.forEach((f, i) => {
+    const n = at.get(f.key);
+    if (!n) return;
+    if (calm.value) return void out.push({ id: `${i}f`, cls: "card-rel__flash", x: n.x, y: n.y, r: n.r + 7, test: "relations-flash" });
+    const age = f.t0 === null ? 0 : clock.value - f.t0, src = f.from ? at.get(f.from) : undefined, travel = src ? SPARK : 0, ease = (t: number) => 1 - (1 - t) ** 3;
+    if (src && age < travel) {
+      const q = ease(age / travel), x = src.x + (n.x - src.x) * q, y = src.y + (n.y - src.y) * q;
+      out.push({ id: `${i}t`, cls: "card-rel__spark-trail", x, y, r: 9 }, { id: `${i}s`, cls: "card-rel__spark", x, y, r: 4.5, test: "relations-spark" });
+    }
+    const q = (age - travel + 120) / 800;
+    for (const d of [0, 0.28]) if (q - d > 0 && q - d < 1) out.push({ id: `${i}w${d}`, cls: "card-rel__wave", x: n.x, y: n.y, r: n.r + 3 + 34 * ease(q - d), o: 1 - (q - d) });
+  });
+  return out;
+});
 const trail = computed(() => cardRelationsTrail(props.relations, props.centre));
 const note = computed(() => cardRelationsNote(props.relations, props.centre));
 const legend = computed(() => cardRelationsLegend(props.relations, props.centre));
@@ -180,9 +249,13 @@ const y = (side: string, n: number, i: number, running: boolean) =>
             </template>
           </template>
         </g>
+        <g class="card-rel__fx" aria-hidden="true">
+          <circle v-for="m in marks" :key="m.id" :class="m.cls" :cx="m.x.toFixed(1)" :cy="m.y.toFixed(1)" :r="m.r.toFixed(1)" :style="m.o === undefined ? undefined : { opacity: m.o.toFixed(2) }" :data-test="m.test" />
+        </g>
       </svg>
       <p v-if="note" class="card-rel__note" data-test="relations-note">{{ note }}</p>
     </div>
+    <slot name="frieze" />
     <div class="card-rel__legend" data-test="relations-legend">
       <span v-for="l in legend" :key="l.label" :data-hue="l.hue" data-test="relations-legend-role"><i />{{ l.label }}</span>
       <span>① ordre d'entrée</span><span>aire = coût</span><span>trait = volume d'échange</span><span>anneau fixe : actif</span><span>estompé + ✓ : fait</span>
