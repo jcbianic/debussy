@@ -35,7 +35,9 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "domain/tests", "cli/tests", "gateway/tests", "tools/tests", "../extensions/*/tests"]
-addopts = "-p no:cacheprovider --import-mode=importlib"
+addopts = "-p no:cacheprovider --import-mode=importlib --strict-markers"
+# `slow`: a test that waits on real time (a timeout, a kill, a whole pytest run). The fast track (`debussy test --fast`) leaves it out.
+markers = ["slow: waits on real time; left out of the fast track (`-m 'not slow'`)"]
 
 # `uv run pytest --cov` measures every line and branch of the three packages, and fails under the floor below.
 [tool.coverage.run]
