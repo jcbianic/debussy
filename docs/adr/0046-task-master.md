@@ -41,3 +41,10 @@ relancer ; la passe (`Cards.sweep`) dit ce que la pause avait refusé. Le task m
 
 L'escalade (au master du board ou au Directeur, si l'orchestrateur ne répond pas après deux contacts) ; plusieurs
 rôles de task master par board ; un plafond du nombre de task masters.
+
+## Amendement (carte 56) : l'instant de l'arrêt
+
+`Watch.stalls_at` dit quand une carte candidate sera arrêtée (`since + stalled`, vide si elle n'est pas candidate), et `stalls` se
+calcule dessus (D2 : une seule règle). La vue `masters` liste les candidates avec leur instant, dites ou non ; la passe garde celles dont
+l'instant est venu, son comportement ne change pas. Lire ne tire aucun agent et ne fait naître personne (D3 : la garde commence toujours
+au premier signalement).

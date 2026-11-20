@@ -7,7 +7,7 @@ its own table, `jobs`.
     store.get(id)       a job, or None
     store.claim(id, at) a queued job made running (False: another pass took it); store.set_pid(id, pid) (False: it is no longer running)
     store.ceilings()    the ceilings the Director set (a row of `queue_ceilings`, or None); store.set_ceiling(name, value|None)
-    store.end(id, state, at, rc, was=)   a job that was `running` (or `queued`) ended, once: False when it was not"""
+    store.end(id, state, at, rc, was=, peak_mib=, stopped_by=)   a job that was `running` (or `queued`) ended, once: False when it was not"""
 
 from __future__ import annotations
 
@@ -45,6 +45,14 @@ SCHEMA_V4 = """
     ALTER TABLE jobs ADD COLUMN env TEXT NOT NULL DEFAULT '{}';
 """
 
+# What a job's memory came to (ADR 0052, D9): the limit it was born with (0: none), the most its tree weighed (null: never measured), and
+# `stopped_by`, `memory` for a job the queue killed for it. `stopped_by` is `model`'s `Stopped`, written twice.
+SCHEMA_V5 = """
+    ALTER TABLE jobs ADD COLUMN mem_limit_mib INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE jobs ADD COLUMN peak_mib INTEGER;
+    ALTER TABLE jobs ADD COLUMN stopped_by TEXT NOT NULL DEFAULT '' CHECK (stopped_by IN ('', 'memory'));
+"""
+
 _CEILING_COLUMNS = {"cap": "cap", "timeout": "timeout_s", "hold_at": "hold_at"}  # what the Director names, the column that holds it
 
 
@@ -58,12 +66,21 @@ class QueueStore:
         return self._ledger.transaction()
 
     def add(
-        self, owner: str, command: str, cwd: str, requested_at: str, timeout_s: int, group: str = "", share: int = 0, env: str = "{}"
+        self,
+        owner: str,
+        command: str,
+        cwd: str,
+        requested_at: str,
+        timeout_s: int,
+        group: str = "",
+        share: int = 0,
+        env: str = "{}",
+        mem_limit_mib: int = 0,
     ) -> int:
         cursor = self._db.execute(
-            "INSERT INTO jobs (owner, command, cwd, state, requested_at, timeout_s, group_key, group_share, env)"
-            " VALUES (?, ?, ?, 'queued', ?, ?, ?, ?, ?)",
-            (owner, command, cwd, requested_at, timeout_s, group, share, env),
+            "INSERT INTO jobs (owner, command, cwd, state, requested_at, timeout_s, group_key, group_share, env, mem_limit_mib)"
+            " VALUES (?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?)",
+            (owner, command, cwd, requested_at, timeout_s, group, share, env, mem_limit_mib),
         )
         assert cursor.lastrowid is not None
         return cursor.lastrowid
@@ -99,10 +116,20 @@ class QueueStore:
     def set_pid(self, id: int, pid: int) -> bool:
         return self._db.execute("UPDATE jobs SET pid = ? WHERE id = ? AND state = 'running'", (pid, id)).rowcount == 1
 
-    def end(self, id: int, state: str, at: str, returncode: int | None, was: str = "running") -> bool:
+    def end(
+        self,
+        id: int,
+        state: str,
+        at: str,
+        returncode: int | None,
+        was: str = "running",
+        peak_mib: int | None = None,
+        stopped_by: str = "",
+    ) -> bool:
         return (
             self._db.execute(
-                "UPDATE jobs SET state = ?, ended_at = ?, returncode = ? WHERE id = ? AND state = ?", (state, at, returncode, id, was)
+                "UPDATE jobs SET state = ?, ended_at = ?, returncode = ?, peak_mib = ?, stopped_by = ? WHERE id = ? AND state = ?",
+                (state, at, returncode, peak_mib, stopped_by, id, was),
             ).rowcount
             == 1
         )

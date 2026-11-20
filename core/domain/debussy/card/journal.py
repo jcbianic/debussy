@@ -63,7 +63,7 @@ from debussy.git import FilePatch, locate
 from debussy.journal import End, Entry, FileRef, Role, Tone, Weight
 from debussy.journal import Line as Read  # by name: `Line` is the Cycle's
 from debussy.kernel import clock
-from debussy.kernel.caller import DIRECTOR, Caller, key, shown
+from debussy.kernel.caller import Caller, key, shown
 
 OFF_BOARD = (
     "off-board",
@@ -71,23 +71,6 @@ OFF_BOARD = (
 )  # the id and the label of the stage of the states a card went to that its board no longer declares
 
 WEIGHED: tuple[EntryKind, ...] = ("artifact", "decision", "reply")
-TITLED: tuple[EntryKind, ...] = ("created", "renamed")  # the lines that give a card its title: the last one is the title's
-
-
-def titled(lines: Iterable[Entry]) -> Entry | None:
-    """The line that gave the card its title now: the last of its `created` and `renamed` lines."""
-    return next((e for e in reversed(list(lines)) if e.kind in TITLED), None)
-
-
-def provisional(line: Entry | None) -> bool:
-    """Whether the title was derived from the brief and nobody gave it since: a `created` line whose data says `provisional`."""
-    return line is not None and line.kind == "created" and bool(line.data.get("provisional"))
-
-
-def directors_title(line: Entry | None) -> bool:
-    """Whether the title is one the Director gave (at its creation, with the pencil, or with `annotate`): the line is the Director's
-    and is not provisional. Only the Director changes it."""
-    return line is not None and line.actor == DIRECTOR and not provisional(line)
 
 
 ROLES: Mapping[str, Role] = {  # what each of the core's kinds of line does, which gives it its icon (ADR 0070)
@@ -262,7 +245,9 @@ def review_message(card: int, title: str, branch: str, commit: str, spots: Seque
 # ---------------------------------------------------------------------------------------------------------------- the reads
 
 
-def facts(state: str, lines: Iterable[Entry], held: Mapping[int, Artifact], type: str = "") -> Facts:
+def facts(
+    state: str, lines: Iterable[Entry], held: Mapping[int, Artifact], type: str = "", children: tuple[tuple[int, str], ...] = ()
+) -> Facts:
     """What a board reads of a card: where it is, its type, the place of the last deposit of each type of artifact, the last decision
     of each (its option, its place), the last demand for each step, and its lines (each with its kind and the place of the line it
     answers), by the journal's order. The board folds the deposits, the decisions and the demands (`board.fold`); the card says which
@@ -272,7 +257,15 @@ def facts(state: str, lines: Iterable[Entry], held: Mapping[int, Artifact], type
     placed = tuple(Line(e.id, e.kind, answered(e)) for e in found if e.id is not None)
     at, open_ = _interactive(found, held, deposits)
     return Facts(
-        state=state, type=type, deposits=deposits, decisions=decisions, demands=demands, lines=placed, interactive_at=at, unresolved=open_
+        state=state,
+        type=type,
+        deposits=deposits,
+        decisions=decisions,
+        demands=demands,
+        lines=placed,
+        interactive_at=at,
+        unresolved=open_,
+        children=children,
     )
 
 

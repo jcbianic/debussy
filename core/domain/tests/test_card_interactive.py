@@ -59,11 +59,13 @@ QUESTIONS = """
 [[questions]]
 id = "mobile"
 text = "Garder la colonne ?"
+context = "Ce qui est demandé, et ce qui change selon l option."
 options = [{ id = "keep", label = "La garder" }, { id = "drop", label = "La retirer" }]
 
 [[questions]]
 id = "sort"
 text = "Quel tri ?"
+context = "Ce qui est demandé, et ce qui change selon l option."
 options = [{ id = "activity", label = "Activité" }, { id = "created", label = "Création" }]
 """
 
