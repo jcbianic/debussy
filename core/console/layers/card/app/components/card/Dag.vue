@@ -1,30 +1,32 @@
 <script setup lang="ts">
 // A dag on a card, in its tab (or on its artifact's page). Two modes, by the box the page holds open (`v-model:box`, empty: none).
 // Navigation: the head (the tab, the version read, the count by state, « L'agent travaille », « Prochaine prête → »), the status line
-// (`aria-live`: the last event, and what became ready between two reads), the follow-up of the last sends, and the DAG in full (`CardDagMap`).
+// (`aria-live`: the last event, and what became ready between two reads), the follow-up of the last sends, and the DAG in full: both drawings are
+// in the page, the graph (`CardDagMap`) and the list by level (`CardDagList`), and the sheet shows one by the width of the zone. The arrows follow the
+// links and Enter enters (the page's commands, `useCardDagNav`, which holds the box chosen, `v-model:last`, and what is new, `fresh`).
 // A box: the DAG shrunk to a trail with its miniature (`CardDagTrail`), and the box's questions in the rail (`CardDagBox`). The page reads and
-// sends; this draws, and keeps the drafts it is given by box (`v-model:drafts`: a draft stays while its question is the same, see `cardDagReconcile`).
-import type { CardAnswerDraft, CardAnswers, CardBoxDrafts } from "../../utils/cards";
-import type { CardDagNode } from "../../utils/dag";
+// sends and comments; this draws, and keeps the drafts it is given by box (`v-model:drafts`: a draft stays while its question is the same, see `cardDagReconcile`).
+import type { CardAnswerDraft, CardAnswers, CardBoxDrafts, CardComment } from "../../utils/cards";
+import type { CardDagFreshness, CardDagNode } from "../../utils/dag";
 
 const props = defineProps<{
   nodes: readonly CardDagNode[]; tally: Readonly<Record<string, number>>; deposit: { id: number }; type: string; version: { n: number; at: string }; label: string;
-  busy: boolean; failure: string; working?: boolean; shortcut?: boolean;
+  busy: boolean; failure: string; working?: boolean; shortcut?: boolean; fresh?: Readonly<Record<string, CardDagFreshness>>; commenting?: boolean; commentFailure?: string;
 }>();
-const emit = defineEmits<{ answer: [a: CardAnswers] }>();
+const emit = defineEmits<{ answer: [a: CardAnswers]; comment: [c: CardComment] }>();
 const box = defineModel<string>("box", { default: "" });
 const drafts = defineModel<CardBoxDrafts>("drafts", { default: () => ({}) });
 const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<string>() });
 
 const open = computed(() => props.nodes.find((n) => n.id === box.value));
-const last = ref("");   // the box entered last: the map marks it, and the next ready one is the one after it
+const last = defineModel<string>("last", { default: "" });   // the box entered last, or chosen by the arrows: the map marks it, and the next ready one is the one after it
 watch(box, (id) => { if (id) last.value = id; }, { immediate: true });
 const enter = (id: string) => { last.value = id; box.value = id; };
 const keyOf = (id: string) => cardDagBoxKey(props.type, id);
 const draftsOf = (id: string) => drafts.value[keyOf(id)]?.drafts ?? {};
 const boxes = computed(() => props.nodes.map((n) => ({
   id: n.id, label: n.label, state: n.state, level: n.level, needs: n.needs, unblocks: n.unblocks, live: n.progress === "sent" || n.progress === "working",
-  sub: cardDagSub(n, props.nodes, cardDagDrafted(draftsOf(n.id))), bar: cardDagBar(n, draftsOf(n.id)),
+  sub: cardDagSub(n, props.nodes, cardDagDrafted(draftsOf(n.id))), bar: cardDagBar(n, draftsOf(n.id)), comments: n.comments.length, fresh: props.fresh?.[n.id],
 })));
 const counts = computed(() => cardDagCounts(props.tally));
 const next = computed(() => cardDagReady(props.nodes, last.value, 1));
@@ -71,7 +73,7 @@ function send(answers: { question: string; option: string; note: string }[], clo
       <CardDagTrail :boxes="boxes" :current="open.id" :before="cardDagReady(nodes, open.id, -1)" :after="cardDagReady(nodes, open.id, 1)" @open="enter" @back="box = ''" />
       <CardDagBox
         :key="open.id" v-model:contexts="contexts" :drafts="draftsOf(open.id)" :node="open" :nodes="nodes" :deposit="deposit" :shortcut="shortcut" :busy="busy" :failure="failure"
-        @update:drafts="keep" @send="send"
+        :commenting="commenting" :comment-failure="commentFailure" @update:drafts="keep" @send="send" @comment="(text) => emit('comment', { artifact: deposit.id, box: open!.id, text })"
       />
     </template>
     <template v-else>
@@ -87,7 +89,8 @@ function send(answers: { question: string; option: string; note: string }[], clo
       <ol v-if="sends.length" class="card-dag__tracks" aria-label="Suivi des envois" data-test="card-dag-tracks">
         <li v-for="n in sends" :key="n.id"><b>{{ n.label }}</b><span v-for="s in cardDagTrack(n)" :key="s.text" :data-on="s.on">{{ s.text }}</span></li>
       </ol>
-      <CardDagMap :boxes="boxes" :last="last" @open="enter" />
+      <CardDagMap :boxes="boxes" :last="last" @open="enter" @focus="(id) => (last = id)" />
+      <CardDagList :boxes="boxes" :last="last" @open="enter" />
     </template>
     <p class="card-dag__status" role="status" aria-live="polite" data-test="card-dag-status">{{ status }}</p>
   </div>

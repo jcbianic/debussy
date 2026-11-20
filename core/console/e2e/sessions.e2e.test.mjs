@@ -3792,11 +3792,21 @@ test("a dag: the Director enters a box, answers, finds the draft after a new dep
     const done = debussy("card", "artifact", "--id", String(id), "--type", "plan", "--file", path);
     assert.equal(done.status, 0, done.stderr);
   };
+  await page.setViewportSize({ width: 1600, height: 900 });   // the card's rail leaves the zone 480px or more, so that the graph is drawn (below, the list)
   deposit("plan1.toml", dagFile("Données"));   // A is ready with 3 questions; B, with none, is dashed and needs A
   await page.goto(`${BASE}/boards/plan/cards/${id}?vue=plan`);
   await page.locator("[data-test=card-dag-box-a][data-state=ready]").waitFor();
   assert.equal(await page.locator("[data-test=card-dag-box-b]").getAttribute("data-state"), "dashed");
   assert.match(await page.locator("[data-test=card-dag-head]").innerText(), /1 prête.*1 à préciser/s);
+  // B is dashed: it is read and commented, and the comment, which sends nothing, is in its thread and on its box.
+  await page.click("[data-test=card-dag-box-b]");
+  await page.locator("[data-test=card-dag-waits]", { hasText: "L'agent y mettra ses questions" }).waitFor();
+  await page.fill("[data-test=card-dag-comment] textarea", "Pensez au rythme.");
+  await page.click("[data-test=card-dag-comment-send]");
+  await page.locator("[data-test=card-dag-thread]", { hasText: "Pensez au rythme." }).waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator("[data-test=card-dag-graph] [data-test=card-dag-comments-b]").waitFor();
+  assert.equal(await page.locator("[data-test=card-dag-box-b]").getAttribute("data-state"), "dashed");
   // Into A: the DAG shrinks to its trail; Échap goes back, and into A again.
   await page.click("[data-test=card-dag-box-a]");
   await page.locator("[data-test=card-dag-trail]").waitFor();
@@ -3825,6 +3835,7 @@ test("a dag: the Director enters a box, answers, finds the draft after a new dep
   await page.locator("[data-test=card-dag-box-b][data-state=ready]").waitFor();
   await page.locator("[data-test=card-dag-box-a]", { hasText: "Prise en compte (v3)" }).waitFor();
   await page.locator("[data-test=card-dag-tracks]", { hasText: "Prise en compte (v3)" }).waitFor();
+  await page.setViewportSize({ width: 1200, height: 800 });
 });
 
 test("`debussy stop` stops the gateway and the console, and `debussy start` with them", async () => {

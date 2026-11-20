@@ -496,11 +496,19 @@ test("the current deposit is the last one of the last version, of a questionnair
 
 test("card.question.context is on the card and on the artifact page, given only with an act", () => {
   assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.question.context")?.keys, ["c"]);
-  assert.deepEqual(CARD_ARTIFACT_COMMANDS.list.map((c) => c.id), ["card.question.context", "card.dag.back", "card.dag.next"]);
+  assert.deepEqual(CARD_ARTIFACT_COMMANDS.list.map((c) => c.id).slice(0, 3), ["card.question.context", "card.dag.back", "card.dag.next"]);
   assert.equal(CARD_ARTIFACT_COMMANDS.page, "Artefact");
   assert.equal(cardActs()["card.question.context"], undefined);   // no act: `c` stays « Nouvelle carte »
   const toggle = () => {};
   assert.equal(cardActs(undefined, undefined, undefined, toggle)["card.question.context"], toggle);
+});
+
+test("the DAG's moves are the arrows and Enter, on the card and on the artifact page, and each has no act but the dag's", () => {
+  const moves = { "card.dag.need": "arrowleft", "card.dag.unblock": "arrowright", "card.dag.prev": "arrowup", "card.dag.after": "arrowdown", "card.dag.enter": "enter" };
+  for (const list of [CARD_COMMANDS.list, CARD_ARTIFACT_COMMANDS.list]) {
+    for (const [id, key] of Object.entries(moves)) assert.deepEqual(list.find((c) => c.id === id)?.keys, [key]);
+  }
+  assert.equal(Object.keys(moves).some((id) => id in cardActs() && cardActs()[id as keyof ReturnType<typeof cardActs>]), false);
 });
 
 test("a dag's box open is the deposit its wider contexts are unfolded on: the questions of that box, none when no box is open", () => {

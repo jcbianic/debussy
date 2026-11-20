@@ -36,12 +36,13 @@ export function useCardArtifactPage(id: Ref<string>, type: Ref<string>, n: Ref<n
   /** The wider contexts unfolded, and `c` on the last deposit of the version shown (a questionnaire's: the page's commands give it its act). */
   const box = ref("");   // the box of a dag that is open (empty: the DAG in full)
   watch([id, type, n], () => { box.value = ""; });
+  const dag = useCardDagNav(() => (shelf.value?.form === "dag" ? version.value?.deposits.at(-1)?.nodes ?? [] : []), () => `${id.value}:${type.value}`, box);
   const widened = useCardContexts(() => cardContextDeposit({ form: shelf.value?.form ?? "", versions: version.value ? [version.value] : [] }, box.value));
   const next = () => {
     const to = cardDagReady(version.value?.deposits.at(-1)?.nodes ?? [], box.value, 1);
     return shelf.value?.form === "dag" && to ? () => { box.value = to; } : undefined;
   };
-  useCommands(() => ({ "card.question.context": widened.toggle(), "card.dag.back": box.value ? () => { box.value = ""; } : undefined, "card.dag.next": next() }));
+  useCommands(() => ({ "card.question.context": widened.toggle(), "card.dag.back": box.value ? () => { box.value = ""; } : undefined, "card.dag.next": next(), ...dag.acts() }));
   /** A box sent, the Director is back at the DAG; a refusal leaves it open. */
   const answer: typeof card.answer = async (a) => {
     const done = await card.answer(a);
@@ -52,5 +53,5 @@ export function useCardArtifactPage(id: Ref<string>, type: Ref<string>, n: Ref<n
   /** The session that made the version, when one did: a Director's or the engine's deposit has nobody to talk to. */
   const author = computed(() => (deposit.value?.actor_kind === "session" ? deposit.value.actor : ""));
   const talk = useCardArtifactTalk(() => author.value, () => talking.value, () => (data.value && deposit.value ? cardAuthorMessage(data.value.card, type.value, n.value, deposit.value.name) : ""));
-  return { review, talking, talk, back, data: card.data, error: card.error, ready: card.ready, answering: card.answering, answer, box, boxDrafts: drafts.boxes, commenting: card.commenting, comment: card.comment, prototyping: card.prototyping, answerDrafts: drafts.answers, contexts: widened.contexts, captureDrafts: drafts.captures, frame: inbox.frame, proposal, dropPrototype: inbox.drop, sendPrototype, shelf, version, latest, deposit, select, texts, crumbs };
+  return { review, talking, talk, back, data: card.data, error: card.error, ready: card.ready, answering: card.answering, answer, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, commenting: card.commenting, comment: card.comment, prototyping: card.prototyping, answerDrafts: drafts.answers, contexts: widened.contexts, captureDrafts: drafts.captures, frame: inbox.frame, proposal, dropPrototype: inbox.drop, sendPrototype, shelf, version, latest, deposit, select, texts, crumbs };
 }
