@@ -1,7 +1,7 @@
 """The boards' files under emitted ids (ADR 0073, PR 5b): `grammar.translated` rewrites the ids a file cites and nothing else, and `Boards.rekey`
 renames each `boards/<old>.toml`, translates what the files cite, and designates the clone a board had at its old place."""
 
-from debussy.board import grammar
+from debussy.board import grammar, poste
 
 AGENTS = {"ravel": "k7m2qx", "satie": "p3d9ra"}
 BOARDS = {"livraison": "b4n8vz", "poste-master-livraison": "c5q7wm"}
@@ -99,3 +99,50 @@ def test_a_clone_already_designated_is_kept(world, tmp_path):
     (world.folder.parent / "runtime" / "clones" / "livraison").mkdir(parents=True)
     world.boards.rekey(BOARDS, AGENTS)
     assert world.boards.repositories("b4n8vz")[0].path == str(tmp_path / "ailleurs")
+
+
+# ---- a post's board that predates `for`: the migration writes it
+
+OLD_POSTE = '[board]\nmodel = "poste"\nname = "Requêtes"  # ses demandes\n'
+
+
+def test_the_for_an_old_composed_id_said_is_written_with_the_new_ids():
+    assert poste.composed_for("poste-instance", BOARDS) == "instance"
+    assert poste.composed_for("poste-master-livraison", BOARDS) == "master:b4n8vz"
+    assert poste.composed_for("poste-master-disparu", BOARDS) == "master:disparu"  # its board is gone: cited as it was
+    assert poste.composed_for("livraison", BOARDS) is None and poste.composed_for("poste-master-", BOARDS) is None
+
+
+def start_old(world, tmp_path):
+    start(world, tmp_path)
+    (world.folder / "poste-master-livraison.toml").write_text(OLD_POSTE)
+    (world.folder / "poste-instance.toml").write_text(OLD_POSTE)
+    (world.folder / "poste-master-disparu.toml").write_text(OLD_POSTE)
+    boards = {**BOARDS, "poste-instance": "d6r2ty", "poste-master-disparu": "e7s3uv"}
+    world.registry.adopt(["d6r2ty", "e7s3uv"], "board")
+    return boards
+
+
+def test_the_step_gives_an_old_post_s_board_its_for_and_no_second_one_is_made(world, tmp_path):
+    boards = start_old(world, tmp_path)
+    world.boards.rekey(boards, AGENTS)
+    assert 'model = "poste"\nfor = "master:b4n8vz"\n' in (world.folder / "c5q7wm.toml").read_text()  # after the model line
+    assert [world.boards.addressee(i) for i in ("c5q7wm", "d6r2ty", "e7s3uv")] == [
+        ("master", "b4n8vz"),
+        ("instance", ""),
+        ("master", "disparu"),
+    ]
+    before = {p.name for p in world.folder.glob("*.toml")}
+    world.boards.sync()
+    assert {
+        p.name for p in world.folder.glob("*.toml")
+    } - before == set()  # the requests of the instance and of livraison have their board already
+    assert "# ses demandes" in (world.folder / "c5q7wm.toml").read_text()  # nothing else of the file was touched
+
+
+def test_the_step_on_old_posts_twice_changes_nothing(world, tmp_path):
+    boards = start_old(world, tmp_path)
+    world.boards.rekey(boards, AGENTS)
+    files = {p.name: p.read_text() for p in world.folder.glob("*.toml")}
+    assert world.boards.rekey(boards, AGENTS) == []
+    assert {p.name: p.read_text() for p in world.folder.glob("*.toml")} == files
