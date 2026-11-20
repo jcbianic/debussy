@@ -1,6 +1,8 @@
 """The Board brick over HTTP: each route calls `Boards` as the Director and serves its view; refusals become 404, 422, 409. A card moves
 on its board through `/cards`."""
 
+from debussy.card import NewCard
+
 FLOW = (
     '[board]\nname = "Flux"\n[[states]]\nid = "todo"\n[[states]]\nid = "doing"\nfrom = ["todo"]\n[[states]]\nid = "done"\nfrom = ["doing"]\n'
     '[[types]]\nid = "card"\n'
@@ -369,3 +371,24 @@ def test_a_master_is_switched_off_and_on(client, world):
     assert missing.status_code == 404 and missing.json()["code"] == "MASTER"
     assert client.put("/boards/b/masters/watch", json={}).status_code == 422
     assert client.put("/boards/zz/masters/watch", json={"on": True}).status_code == 404
+
+
+def test_a_boards_watch_is_read_with_its_keepers_and_their_cards(client, world):
+    world.define(
+        "b",
+        FLOW.replace('[[types]]\nid = "card"\n', "")
+        + '[[types]]\nid = "card"\nhandler = "card-handler"\n[watch]\nmaster = "gardien"\nstalled = "1m"\n',
+    )
+    assert client.get("/boards/b/watch").json() == {"board": "b", "keepers": [], "unsaid": []}
+    card = world.cards.create(NewCard(title="Une carte", board="b"))
+    world.agent.finish(world.sessions.get(world.cards.get(str(card.id)).handler.name).runs[-1].id)
+    world.sessions.sweep()
+    for _ in range(60):
+        world.clock()
+    assert client.get("/boards/b/watch").json()["unsaid"] == [card.id]
+    world.cards.sweep()
+    got = client.get("/boards/b/watch").json()
+    (keeper,) = got["keepers"]
+    assert (keeper["name"], got["unsaid"]) == ("task-b-1", [])
+    assert (keeper["cards"][0]["id"], keeper["cards"][0]["n"], keeper["cards"][0]["tries"]) == (card.id, 1, 2)
+    assert client.get("/boards/zz/watch").status_code == 404

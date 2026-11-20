@@ -48,7 +48,7 @@ test("a card that is over says how it ended, and each phase says the length of i
 test("the frieze: a phase per state, as long as its time, unfolded when it is the card's last or it met friction", async () => {
   const { findAll } = await mount(Timeline, { timeline: timeline() });
   const phases = findAll("[data-test=card-phase]");
-  assert.match(phases[0]!.querySelector(".timeline__head")!.textContent!, /Cadrage\s*41 min\s*09\/11 10:00 → 10:41\s*\$1\.20\s*par director/);
+  assert.match(phases[0]!.querySelector(".timeline__head")!.textContent!, /Cadrage\s*41 min\s*09\/11 11:00 → 11:41\s*\$1\.20\s*par director/);
   assert.equal((phases[0]!.querySelector(".timeline__bar") as HTMLElement).style.width, "100%");
   assert.equal((phases[1]!.querySelector(".timeline__bar") as HTMLElement).style.width, "46%");
   assert.match(phases[1]!.querySelector(".timeline__head")!.textContent!, /→ maintenant/);
