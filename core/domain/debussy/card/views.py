@@ -1207,6 +1207,59 @@ class CardRelations(View):
     exchanges: list[RelationExchange]
 
 
+class CardToolCall(View):
+    """One call of a tool: when its run began (`at`), its session and run number, its line, whether it went well; for `Bash`, the
+    command it ran (`command`: the first simple command of the line)."""
+
+    at: str
+    session: str
+    run: int
+    arg: str = ""
+    ok: bool = True
+    command: str = ""
+
+
+class CardToolCount(View):
+    name: str
+    uses: int
+
+
+class CardTool(View):
+    """A tool a party used on the card: its uses, its calls; `Bash` also counts its commands, most used first."""
+
+    name: str
+    uses: int
+    commands: list[CardToolCount] = []
+    calls: list[CardToolCall] = []
+
+
+class CardSkill(View):
+    """A skill a party activated: its uses, and the start of each run that activated it."""
+
+    name: str
+    uses: int
+    at: list[str] = []
+
+
+class CardConnector(View):
+    name: str
+    status: str
+    calls: int
+
+
+class CardInstruments(View):
+    """The tools, skills and connectors one party used on the card, added up over its sessions (`Cards.instruments`), most used first.
+    `readable` is false when a trace of one of its sessions did not read: the rest is given all the same."""
+
+    card: int
+    party: str
+    party_name: str
+    readable: bool = True
+    tools: list[CardTool] = []
+    skills: list[CardSkill] = []
+    connectors: list[CardConnector] = []
+
+
 class WatchedCard(View):
     """A card a task steward keeps (ADR 0046, D6): where it stands (`state`), the stop it was last told of (`since`), when (`told_at`), the
     try it is at (`n` of `tries`: 0 and `told_at` empty for a card kept before the round was written), and whether the Director is

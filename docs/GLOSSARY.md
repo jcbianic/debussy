@@ -742,6 +742,9 @@ One who takes part in a card's relations: the Director, an **assignment** of the
 What two parties said to each other, in order, word for word: `a` is the one above (the Director, the owner), `down` counts what went from `a` to `b`, `up` what came back. A line of the card's journal signed by a party's session counts as said by that party to the Director. A message between two sessions of one assignment (a relief) is no exchange. French: *échange*.
 _Avoid_: Link (that is Session's word, for a sub-session and its owner), edge
 
+**Instruments**:
+The tools, skills and connectors a **party** used on a card, added up over its sessions, with `Bash` told by command (the first simple command of its line: `git`, `debussy run`). A read of Card of its own, from the sessions' traces and on demand, never polled: it is dearer than the **relations of a card**, which it completes. A trace that does not read leaves `readable` false and the rest is given.
+
 **Decision**:
 What the Director chooses about a card, among the **options** its card type declares for it, and the Director alone: an agent asks
 for it, never takes it. The type names it ("Verdict de cadrage"), says which artifacts it is taken on,

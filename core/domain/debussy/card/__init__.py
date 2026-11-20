@@ -15,6 +15,7 @@ another brick, an extension):
     cards.on_board("self", only=[3, 5])            # (only: just those cards of the board, with no cap of 500)
     cards.on_board("self")                         # its cards in its columns, each with its moves and its activity (ADR 0023), who works and who waits (`turns`)
     cards.relations("12")                          # who worked on it, with whom, and what they said: parties, runs, states, exchanges word for word (the registry alone)
+    cards.instruments("12", party="archi-12")      # the tools (Bash by command), skills and connectors one party used on it, over its sessions: read from their traces, on demand, never polled
     cards.works("satie")                           # the work of each handler post it holds: each card of the type, its outcome, the Director's interventions
     cards.waiting("self")                         # what waits on a board, by reason (capacity, start, state, paused, gate), whatever its search
     cards.stats("self")                           # what a board has cost and delivered: cost by window, the mean per card, the median delivery, the failure rate
@@ -110,6 +111,7 @@ from debussy.card.views import (
     CardCounts,
     CardDetail,
     CardDiff,
+    CardInstruments,
     CardLinks,
     CardListing,
     CardRelations,
@@ -226,6 +228,7 @@ __all__ = [
     "CardCounts",
     "CardDetail",
     "CardDiff",
+    "CardInstruments",
     "CardLinks",
     "CardListing",
     "CardRelations",

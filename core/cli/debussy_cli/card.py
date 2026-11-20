@@ -29,6 +29,9 @@
         who worked on the card, with whom, and what they said: the Director, its handler and each delegation in the order of their
         first exchange, one line each: its rank, name, persona · agent, state now, runs, cost, what went down (↓) and came back (↑)
         between it and the party above it, and when they first spoke
+    debussy card instruments --id N [--party NAME] [--json]
+        what a party used on the card, over its sessions: its tools most used first (Bash with its commands), its skills, its connectors;
+        the party is the name or key of an assignment of the card (default: its handler). Read from their traces: dearer than the others
     debussy card list [--board B] [--state S] [-q TEXT] [-a] [--limit N] [--offset N] [--json]
         the cards not archived, newest first (-a: the archived ones too)
     debussy card state --id N --to S [--json]
@@ -113,6 +116,7 @@ from debussy.card import (
     CardActivity,
     CardCost,
     CardDetail,
+    CardInstruments,
     CardListing,
     CardRelations,
     CardSplit,
@@ -442,6 +446,26 @@ def relations(id: Id = "", as_json: Json = False) -> None:
         return "\n".join(lines)
 
     output(wiring.debussy().cards.relations(_needed(id)), as_json, text)
+
+
+Party = Annotated[str, typer.Option("--party", help="An assignment of the card, by name or key (default: its handler).")]
+
+
+@app.command()
+@guarded
+def instruments(id: Id = "", party: Party = "", as_json: Json = False) -> None:
+    """What a party used on a card: its tools (Bash by command), skills and connectors, added up over its sessions."""
+
+    def text(i: CardInstruments) -> str:
+        lines = [f"card {i.card}  {i.party_name}" + ("" if i.readable else "  (a trace did not read)")]
+        for t in i.tools:
+            top = ", ".join(f"{c.name} {c.uses}" for c in t.commands[:4]) + ("…" if len(t.commands) > 4 else "")
+            lines.append(f"{t.name} {t.uses}" + (f" : {top}" if top else ""))
+        lines += [f"skill {s.name} {s.uses}" for s in i.skills] or ["no skill"]
+        lines += [f"connector {c.name} {c.status} {c.calls}" for c in i.connectors]
+        return "\n".join(lines)
+
+    output(wiring.debussy().cards.instruments(_needed(id), party), as_json, text)
 
 
 def split_text(x: TimeSplit) -> str:

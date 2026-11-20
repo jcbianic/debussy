@@ -17,11 +17,19 @@ the lines of its journal, and returns the brick's view (`CardRelations`).
 
 from __future__ import annotations
 
+import re
+from collections import Counter
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from debussy.card.views import (
+    CardConnector,
+    CardInstruments,
     CardRelations,
+    CardSkill,
+    CardTool,
+    CardToolCall,
+    CardToolCount,
     RelationExchange,
     RelationMessage,
     RelationParty,
@@ -309,3 +317,96 @@ def _states(m: Member, below: Sequence[Member]) -> list[RelationState]:
         if not out or out[-1].state != state:
             out.append(RelationState(at=at, state=state))  # type: ignore[arg-type]
     return out
+
+
+# ---- instruments: what a party used, added up over its sessions
+
+_CD = re.compile(r"""cd\s+(?:"[^"]*"|'[^']*'|[^\s;&|]+)\s*(?:&&|;)""")
+_ASSIGN = re.compile(r"""[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|[^\s;&|]*)""")
+_WORD = re.compile(r"[^\s;&|()]+")
+
+
+def command(line: str) -> str:
+    """The program a `Bash` line runs: its first simple command only, past the `cd <dir>` that lead it (followed by `&&` or `;`), the
+    `NAME=value` assignments, and any `(` or `{`; the program's name, not its path. `debussy` keeps its verb (`debussy run`)."""
+    rest = line.strip()
+    while True:
+        rest = rest.lstrip("({;& \t\n")
+        found = _CD.match(rest) or _ASSIGN.match(rest)
+        if not found:
+            break
+        rest = rest[found.end() :]
+    word = _WORD.match(rest)
+    if not word:
+        return ""
+    name = word.group().rsplit("/", 1)[-1] if not word.group().endswith("/") else ""
+    if name == "debussy":
+        verb = _WORD.match(rest[word.end() :].lstrip())
+        if verb and verb.group().isalpha():
+            return f"debussy {verb.group()}"
+    return name
+
+
+@dataclass(frozen=True)
+class Call:
+    """A tool call of a session: dated by the start of its run (`at`), its run's number, the line it shows, and whether it went well."""
+
+    at: str
+    session: str
+    run: int
+    name: str
+    arg: str = ""
+    ok: bool = True
+
+
+@dataclass(frozen=True)
+class Used:
+    """What one session of the party did, read from its trace: its calls in order, its skills (name, uses, the start of each run that
+    activated it) and its connectors (name, status, calls). `readable` is false when its trace did not read: the rest is empty."""
+
+    session: str
+    readable: bool = True
+    calls: Sequence[Call] = ()
+    skills: Sequence[tuple[str, int, Sequence[str]]] = ()
+    connectors: Sequence[tuple[str, str, int]] = ()
+
+
+def instruments(card: int, party: str, party_name: str, used: Iterable[Used]) -> CardInstruments:
+    """What a party used on the card, its sessions added up: tools by name (`Bash` also by command), skills and connectors, most used
+    first (ties by name)."""
+    used = list(used)
+    calls: dict[str, list[CardToolCall]] = {}
+    for c in sorted((c for u in used for c in u.calls), key=lambda c: c.at):  # in time, a run's calls keeping their order
+        made = CardToolCall(at=c.at, session=c.session, run=c.run, arg=c.arg, ok=c.ok, command=command(c.arg) if c.name == "Bash" else "")
+        calls.setdefault(c.name, []).append(made)
+    tools = [
+        CardTool(
+            name=name,
+            uses=len(made),
+            commands=[CardToolCount(name=n, uses=k) for n, k in _most(Counter(c.command for c in made if c.command))],
+            calls=made,
+        )
+        for name, made in sorted(calls.items(), key=lambda kv: (-len(kv[1]), kv[0]))
+    ]
+    skills: dict[str, tuple[int, list[str]]] = {}
+    for u in used:
+        for name, uses, at in u.skills:
+            n, starts = skills.get(name, (0, []))
+            skills[name] = (n + uses, [*starts, *at])
+    served: dict[str, tuple[str, int]] = {}
+    for u in used:
+        for name, status, n in u.connectors:
+            served[name] = (status, served.get(name, ("", 0))[1] + n)
+    return CardInstruments(
+        card=card,
+        party=party,
+        party_name=party_name,
+        readable=all(u.readable for u in used),
+        tools=tools,
+        skills=[CardSkill(name=n, uses=k, at=at) for n, (k, at) in sorted(skills.items(), key=lambda kv: (-kv[1][0], kv[0]))],
+        connectors=[CardConnector(name=n, status=st, calls=k) for n, (st, k) in sorted(served.items(), key=lambda kv: (-kv[1][1], kv[0]))],
+    )
+
+
+def _most(counts: Counter[str]) -> list[tuple[str, int]]:
+    return sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))

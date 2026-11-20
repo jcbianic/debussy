@@ -4,6 +4,7 @@ import { nextTick, ref } from "vue";
 import { mount } from "../../../../../test/mount.ts";
 import { ADVICE, CAPTURES, CHANGES, DAG, DEMO, GROUPS, WAITING, detail, PR } from "../../../test/fixtures.ts";
 import type { CardDetail } from "../../utils/cards.ts";
+import { relationsFixture } from "../../../../../test/relations.ts";
 import Dashboard from "./Dashboard.vue";
 
 const NOW = Date.parse("2026-11-09T10:17:00Z");
@@ -229,6 +230,70 @@ test("a card with no description draws no line for it", async () => {
   const { find } = await mount(Dashboard, props({ detail: answered({ card: { ...detail().card, brief: "" } }), briefOpen: true }));
   assert.equal(find("[data-test=card-brief-toggle]"), null);
   assert.equal(find("[data-test=card-brief]"), null);
+});
+
+// The Relations view of the talk tab: the star, and the panel that follows the choice.
+const star = () => {
+  const r = relationsFixture.card(2);
+  r.messages.push(relationsFixture.message("m7", "assignment:1", "assignment:2", { preamble: "You are d1", text: "do it", at: relationsFixture.T(3) }) as never);
+  r.exchanges[1]!.messages.push("m7");
+  return r;
+};
+const relating = (more = {}) => props({ tab: "echange", lecture: "relations", detail: detail({ handler: CARD_HANDLER }), relations: star(), ...more });
+const clicked = (el: Element | null) => el!.dispatchEvent(new Event("click", { bubbles: true }));
+const bubble = (find: (s: string) => Element | null, key: string) => find(`[data-test=relations-node][data-key="${key}"]`);
+
+test("the talk tab has a third segment, Relations, that the page keeps in the address; it draws the star", async () => {
+  const { findAll, emitted } = await mount(Dashboard, props({ tab: "echange", detail: detail({ handler: CARD_HANDLER }), chat: { runs: [], queue: [] } }));
+  assert.deepEqual(findAll("[data-test=card-talk-view] button").map((b) => b.textContent), ["Conversation", "Arbre", "Relations"]);
+  clicked(findAll("[data-test=card-talk-view] button")[2]!);
+  assert.deepEqual(emitted["update:lecture"], [["relations"]]);
+  const open = await mount(Dashboard, relating());
+  assert.equal(open.findAll("[data-test=relations-node]").length, 4);
+  assert.ok(open.find("[data-test=relations-hint]"), "nothing is chosen yet");
+  assert.equal(open.find("[data-test=thread]"), null);
+});
+
+test("a click on a delegation opens its exchange word for word, its brief apart; ◀ ▶ go from exchange to exchange; a click on the centre lets go", async () => {
+  const { find, findAll } = await mount(Dashboard, relating());
+  clicked(bubble(find, "assignment:2"));
+  await nextTick();
+  assert.equal(find("[data-test=relations-hint]"), null);
+  assert.equal(find("[data-test=link-title]")!.textContent, "card-42 ⇄ d1");
+  assert.deepEqual(findAll("[data-test=link-body]").map((e) => e.textContent), ["m1", "do it"]);
+  assert.match(find("[data-test=link-brief]")!.textContent!, /brief de naissance.*You are d1/);
+  assert.equal(find("[data-test=relations]")!.closest("[data-test=relations-view]")!.getAttribute("data-open"), "true", "a sheet on a narrow screen");
+  clicked(find("[data-test=next]"));
+  await nextTick();
+  assert.equal(find("[data-test=link-title]")!.textContent, "card-42 ⇄ d2");
+  clicked(bubble(find, "assignment:1"));
+  await nextTick();
+  assert.ok(find("[data-test=relations-hint]"));
+});
+
+test("a click on a line opens the same exchange; Escape and × close it", async () => {
+  const { find } = await mount(Dashboard, relating());
+  clicked(find("[data-test=relations-edge][data-key='assignment:3']"));
+  await nextTick();
+  assert.equal(find("[data-test=link-title]")!.textContent, "card-42 ⇄ d2");
+  bubble(find, "assignment:3")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  await nextTick();
+  assert.ok(find("[data-test=relations-hint]"));
+  clicked(bubble(find, "director"));
+  await nextTick();
+  assert.equal(find("[data-test=link-title]")!.textContent, "Directeur ⇄ card-42");
+  clicked(find("[data-test=close]"));
+  await nextTick();
+  assert.ok(find("[data-test=relations-hint]"));
+  assert.equal(find("[data-test=relations-view]")!.getAttribute("data-open"), null);
+});
+
+test("while the relations are read, the view says so; a card with no handler says that", async () => {
+  const waiting = await mount(Dashboard, relating({ relations: null }));
+  assert.match(waiting.find("[data-test=card-panel]")!.textContent!, /Les relations se lisent/);
+  const none = await mount(Dashboard, props({ tab: "echange", lecture: "relations", relations: null }));
+  assert.match(none.find("[data-test=card-panel]")!.textContent!, /Pas de handler/);
+  assert.equal(none.find("[data-test=card-tell]"), null);
 });
 
 test("the version shown is given to the open type, and the one a chip asks for is told to the page", async () => {

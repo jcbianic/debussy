@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PALETTES } from "../../../../app/utils/appearance.ts";
-import { BESIDE_MIN, buildPairs, countsText, GEOMETRY, sequenceWidth, pairCounts, pairIndex, pairItems, pairView, partiesOf, ROLE_HUES, roleHue, sequence, waitText, type Tree, type TreeMessage, type TreeNode } from "./sessionTree.ts";
+import { ROLE_HUES, roleHue } from "../../../../app/utils/role.ts";
+import { BESIDE_MIN, buildPairs, countsText, GEOMETRY, sequenceWidth, pairCounts, pairIndex, pairItems, pairView, partiesOf, sequence, waitText, type Tree, type TreeMessage, type TreeNode } from "./sessionTree.ts";
 
 const T = (min: number, sec = 0) => `2026-11-08T10:${String(min).padStart(2, "0")}:${String(sec).padStart(2, "0")}Z`;
 const node = (o: Partial<TreeNode> & { id: string; name: string }): TreeNode => ({

@@ -3,26 +3,14 @@
 // and the results of its runs) are made by the brick (`tree.links`): the console only shows them, and itself groups only what was said outside
 // any link (the Director, a sister, someone from elsewhere). Tested by `pnpm test`.
 import type { Schemas } from "~/utils/gateway.gen";
-import { hour, usd } from "../../../../app/utils/format.ts";
+import { hour, minutes, usd } from "../../../../app/utils/format.ts";
+import { DIRECTOR, roleHue } from "../../../../app/utils/role.ts";
 
 export type TreeRun = Schemas["TreeRun"];
 export type TreeNode = Schemas["TreeNode"];
 export type TreeMessage = Schemas["TreeMessage"];
 export type TreeLink = Schemas["TreeLink"];
 export type Tree = Schemas["Tree"];
-
-export const DIRECTOR = "director";
-/** How many colours a palette gives to roles (`--sk-role-1` … `--sk-role-N`), besides the Director's and the neutral one. */
-export const ROLE_HUES = 7;
-
-/** The colour slot of a role, knowing none: a role is a free word, so the same word always lands in the same of the ROLE_HUES slots
- * (FNV-1a of its characters); no role is neutral (`none`). */
-export function roleHue(role: string): string {
-  if (!role) return "none";
-  let h = 0x811c9dc5;
-  for (const ch of role) h = Math.imul(h ^ ch.codePointAt(0)!, 0x01000193) >>> 0;
-  return String(1 + (h % ROLE_HUES));
-}
 
 /** What a session cost alone, and what its tree cost when that is more (a session with nothing below it says one figure). */
 const nodeCost = (s: TreeNode): string => (s.tree_cost_usd > s.cost_usd ? `${usd(s.cost_usd)} · sous-arbre ${usd(s.tree_cost_usd)}` : usd(s.cost_usd));
@@ -72,7 +60,6 @@ export type Item =
 export const messageId = (m: TreeMessage) => `m${m.id}`;
 export const resultId = (s: TreeNode, r: TreeRun) => `${s.id}-r${r.n}`;
 const ms = (iso: string) => Date.parse(iso);
-const minutes = (a: string, b: string | number) => Math.round(((typeof b === "number" ? b : ms(b)) - ms(a)) / 60000);
 
 const byTime = (x: { at: string; kind: string }, y: { at: string; kind: string }) =>
   ms(x.at) - ms(y.at) || (x.kind === y.kind ? 0 : x.kind === "msg" ? -1 : 1);
@@ -108,7 +95,7 @@ export function pairCounts(tree: Tree, p: Pair): { down: number; up: number; res
 export const countsText = (c: { down: number; up: number; res: number }) => `↓${c.down} ↑${c.up}` + (c.res ? ` · ${c.res} résultat${c.res > 1 ? "s" : ""}` : "");
 
 /** How long a message waited: « en attente · 3 min » (without `now`, just « en attente »), « lu 14:45 par r2 (+15 min) », « lu par r2 ». */
-export function waitText(m: TreeMessage, zone: string, now?: number): string {
+export function waitText(m: { at: string; delivered_at: string | null; run: number | null }, zone: string, now?: number): string {
   if (m.delivered_at === null) {
     const waited = now === undefined ? 0 : minutes(m.at, now);
     return now === undefined ? "en attente" : `en attente · ${waited} min`;
@@ -119,7 +106,8 @@ export function waitText(m: TreeMessage, zone: string, now?: number): string {
 }
 
 /** An item of the exchange as the panel says it: time, who → whom, wait, exact text. */
-export interface ItemView { id: string; kind: "msg" | "result"; dir: string; time: string; route: string; wait: string; pending: boolean; hue: string; body: string }
+/** `brief`: what a message's start put first (a delegation's brief of birth), drawn apart from what was written. */
+export interface ItemView { id: string; kind: "msg" | "result" | "journal"; dir: string; time: string; route: string; wait: string; pending: boolean; hue: string; body: string; brief?: { label: string; text: string } }
 export interface PairView { index: number; total: number; kind: PairKind; title: string; what: string; summary: string; items: ItemView[] }
 
 export function pairView(tree: Tree, pairs: Pair[], index: number, zone: string, now?: number): PairView | null {
