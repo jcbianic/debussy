@@ -16,7 +16,7 @@ const groups = computed(() => boardWaitingGroups(props.cards));
       <ul class="board-line__cards">
         <li v-for="w in g.cards" :key="w.card">
           <span v-if="w.rank" class="num">n° {{ w.rank }}</span>
-          <NuxtLink :to="boardCardPath(board, w.card)" class="board-link">{{ w.title }}</NuxtLink>
+          <NuxtLink :to="cardPath({ id: w.card })" class="board-link">{{ w.title }}</NuxtLink>
           <small v-if="w.since">depuis {{ shortTime(w.since) }}</small>
         </li>
       </ul>

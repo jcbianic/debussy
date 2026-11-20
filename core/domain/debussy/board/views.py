@@ -9,7 +9,7 @@ from typing import Literal, cast
 
 from pydantic import BaseModel, Field
 
-from debussy.agent import AssignmentView, SessionView
+from debussy.agent import AssignmentView, SessionView, Told
 from debussy.board import definition, poste
 from debussy.board import model as d
 from debussy.board.records import BoardEntry, LineKind
@@ -22,15 +22,20 @@ type FileStatus = Literal["same", "changed", "invalid", "missing"]
 
 
 class NewBoard(BaseModel):
-    """What the Director asks for a new board: its id (its file's name, fixed), its name, what it is for, in free text, the repository
-    its cards move forward and the path of its clone on this machine. A session writes its file in the instance's repository from
-    that."""
+    """What the Director asks for a new board: its name, what it is for, in free text, the repository its cards move forward and the
+    path of its clone on this machine. Its id is not asked: the system emits it (ADR 0076). A session writes its file in the instance's
+    repository from that."""
 
-    id: str = Field(min_length=1)
-    name: str = ""  # default: the id
+    name: str = Field(min_length=1)  # what the console shows; two boards may bear the same
     brief: str = ""  # what the board is for: its states, what it takes to enter them… in the Director's words
     repository: str = ""  # owner/name; default: the instance's Product
     clone: str = ""  # an absolute path; default: in the instance's runtime (<runtime>/clones/<id>)
+
+
+class BoardCreated(Told):
+    """A board asked for: its Board Steward told (`Told`), and `board`, the id the system emitted for it: what every command asks for."""
+
+    board: str
 
 
 class GroupIssues(BaseModel):
@@ -327,6 +332,12 @@ class BoardView(View):
         ""  # where its file is in the instance's repository (`boards/<id>.toml`), for a message that says where something was written
     )
 
+    def posts(self) -> list[PostView]:
+        """Every post the board's file names: its Board Steward's, its watch's, its stage stewards' and its handlers'."""
+        found = [self.steward, self.watch.steward if self.watch else None]
+        found += [s.steward for s in self.states] + [t.handler for t in self.types]
+        return [p for p in found if p is not None]
+
     @classmethod
     def unreadable(
         cls,
@@ -355,7 +366,7 @@ class BoardView(View):
             paused=paused,
             group=place[0],
             group_rank=place[1],
-            post=poste.addressee(b.id) is not None,
+            post=poste.takes_model(b.definition),
             problem=problem,
         )
 

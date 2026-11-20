@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from debussy.agent import free_conversation, is_conversation_of, pick_conversation
+from debussy.agent import free_conversation, pick_conversation
 from debussy.agent.model import talk_name
 from debussy.kernel.errors import DomainError
 
@@ -17,14 +17,6 @@ def talk(name, archived=False):
 def test_names_follow_the_prefix_and_the_number():
     assert talk_name("air") == "talk-air"
     assert talk_name("air", 3) == "talk-air.3"
-
-
-def test_a_name_is_of_a_thread_only_for_its_own_prefix_and_id():
-    assert is_conversation_of("steward-b", "steward", "b")
-    assert is_conversation_of("steward-b.12", "steward", "b")
-    assert not is_conversation_of("steward-b.x", "steward", "b")
-    assert not is_conversation_of("steward-bb", "steward", "b")
-    assert not is_conversation_of("talk-b", "steward", "b")
 
 
 def test_the_default_is_the_newest_not_archived():

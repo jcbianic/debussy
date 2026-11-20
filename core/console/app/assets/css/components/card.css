@@ -546,10 +546,162 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 /* The header of a card keeps its metadata on one line: its actions (the state, the pause, the age) stand close. */
 .page:has(.card-dash) .page-head__actions { gap: 8px; }
 
-/* CardDecidePanel: a card's verdict in a panel: its pieces, the answers given, the decisions; the whole screen on a small one. */
+/* CardRelations: a card's relations as a star (the handler at the centre, the Director on top, the delegations on the right), and
+   beside it the Session layer's panel of an exchange (`.linkpanel`), or a hint while none is chosen. `data-hue` (a role's colour slot, session.css)
+   gives `--sk-role`. Nothing loops: the active one has a fixed ring and a dashed line, and rings three times when it starts. Under 1000 px
+   the panel is a sheet at the foot of the screen, opened by a choice (`[data-open]`) and closed by ×. */
+.card-rel { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+.card-rel .linkpanel { top: 0; max-height: min(70dvh, 720px); }
+.card-rel__stage { border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); overflow: hidden; }
+.card-rel__hint { margin: 0; padding: 10px 12px; font-size: 12.5px; color: var(--sk-ink3); }
+.card-rel__sizer { position: relative; }
+.card-rel__svg { display: block; width: 100%; height: auto; user-select: none; }
+.card-rel__note { position: absolute; left: 12px; right: 12px; bottom: 8px; margin: 0; font-size: 12.5px; color: var(--sk-ink2); pointer-events: none; }
+.card-rel__edge { cursor: pointer; }
+.card-rel__line { stroke: var(--sk-role); stroke-linecap: round; opacity: .55; }
+.card-rel__hit { stroke: transparent; stroke-width: 16; }
+.card-rel__edge:hover .card-rel__line, .card-rel__edge[data-selected] .card-rel__line { opacity: 1; }
+.card-rel__edge[data-live] .card-rel__line { stroke-dasharray: 7 5; opacity: .9; }
+.card-rel [data-dim] { opacity: .22; }
+.card-rel__node { cursor: pointer; outline: none; }
+.card-rel__disc { fill: color-mix(in oklab, var(--sk-role) 22%, var(--sk-surface)); }
+.card-rel__rim { fill: none; stroke: var(--sk-role); stroke-width: 2.5; }
+.card-rel__node[data-center] .card-rel__rim { stroke-width: 3.5; }
+.card-rel__halo { fill: none; stroke: var(--sk-role); stroke-width: 1; opacity: .45; }
+.card-rel__glyph { fill: var(--sk-role); }
+.card-rel__node[data-state="done"] :is(image, .card-rel__glyph) { filter: grayscale(.75); opacity: .6; }
+.card-rel__node[data-state="done"] .card-rel__rim { opacity: .55; }
+.card-rel__node[data-state="archived"] .card-rel__rim { stroke-dasharray: 4 3; }
+.card-rel__node[data-state="failed"] .card-rel__rim { stroke: var(--sk-bad); stroke-width: 3.5; }
+.card-rel__node:hover .card-rel__rim { stroke-width: 3.5; }
+.card-rel__node:focus-visible .card-rel__rim { stroke: var(--sk-accent); stroke-width: 3.5; }
+.card-rel__breath { fill: none; stroke: var(--sk-accent); stroke-width: 3; transform-box: fill-box; transform-origin: center; animation: card-rel-breath 1.8s ease-in-out 3; }
+@keyframes card-rel-breath { 0%, 100% { opacity: .25; transform: scale(1); } 50% { opacity: 1; transform: scale(1.1); } }
+@media (prefers-reduced-motion: reduce) { .card-rel__breath { animation: none; } }
+.card-rel__check circle { fill: var(--sk-ok); stroke: var(--sk-raised); stroke-width: 2; }
+.card-rel__check path { fill: none; stroke: var(--sk-raised); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.card-rel__num circle { fill: var(--sk-raised); stroke: var(--sk-role); stroke-width: 1.5; }
+.card-rel__num text { fill: var(--sk-ink); font: 700 10.5px var(--sk-font-mono); text-anchor: middle; dominant-baseline: central; }
+.card-rel__badge rect { fill: var(--sk-surface); stroke: var(--sk-line2); }
+.card-rel__badge text { fill: var(--sk-accent); font: 600 10px var(--sk-font-mono); text-anchor: middle; dominant-baseline: central; }
+.card-rel__l1, .card-rel__l2, .card-rel__l3 { fill: var(--sk-ink); font-size: 12.5px; font-weight: 650; paint-order: stroke; stroke: var(--sk-raised); stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
+.card-rel__l2 { fill: var(--sk-ink2); font-size: 11px; font-weight: 400; }
+.card-rel__l3 { fill: var(--sk-ink3); font: 10.5px var(--sk-font-mono); }
+.card-rel__live { fill: var(--sk-accent); font-weight: 700; }
+.card-rel__lblbg { fill: var(--sk-raised); opacity: .88; }
+.card-rel__up rect { fill: var(--sk-surface); stroke: var(--sk-accent); }
+.card-rel__up text { fill: var(--sk-accent); font: 600 10.5px var(--sk-font-mono); text-anchor: middle; dominant-baseline: central; }
+.card-rel__up { cursor: pointer; }
+.card-rel__bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: var(--sk-stroke) solid var(--sk-line); }
+.card-rel__crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13.5px; }
+.card-rel__crumbs li { display: flex; align-items: center; gap: 4px; }
+.card-rel__crumbs li + li::before { content: "›"; color: var(--sk-ink3); }
+.card-rel__crumbs button { border: 0; background: none; padding: 2px 6px; color: var(--sk-accent); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.card-rel__crumbs [aria-current] { font-weight: 650; color: var(--sk-ink); padding: 2px 6px; }
+.card-rel__crumbs small { color: var(--sk-ink3); font-weight: 400; }
+.card-rel__keys { color: var(--sk-ink3); font-size: 12px; }
+.card-rel__keys kbd { font: 11px var(--sk-font-mono); border: 1px solid var(--sk-line2); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; color: var(--sk-ink2); }
+.card-rel__legend { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 12px; border-top: var(--sk-stroke) solid var(--sk-line); font-size: 11.5px; color: var(--sk-ink2); }
+.card-rel__legend span { display: inline-flex; align-items: center; gap: 5px; }
+.card-rel__legend i { width: 10px; height: 10px; border-radius: 50%; background: var(--sk-role); display: inline-block; }
+.card-rel__summary { border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); overflow: hidden; }
+.card-rel__sumhead { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-bottom: var(--sk-stroke) solid var(--sk-line); border-left: 3px solid var(--sk-role); }
+.card-rel__sumhead span { font-size: 12px; color: var(--sk-ink3); }
+.card-rel__facts { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; padding: 10px 12px; font-size: 12.5px; }
+.card-rel__facts dt { color: var(--sk-ink3); }
+.card-rel__facts dd { margin: 0; }
+.card-rel__sumtitle { margin: 4px 12px 6px; font: 600 10.5px var(--sk-font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--sk-ink3); }
+.card-rel__none { margin: 0 12px 10px; font-size: 12.5px; color: var(--sk-ink3); }
+.card-rel__talks { list-style: none; margin: 0; padding: 0 12px 10px; display: flex; flex-direction: column; gap: 4px; }
+.card-rel__talks button { width: 100%; display: flex; justify-content: space-between; gap: 8px; text-align: left; font-size: 12.5px; border: 0; border-left: 3px solid var(--sk-role); background: var(--sk-surface); padding: 5px 8px; color: var(--sk-ink); cursor: pointer; }
+.card-rel__talks b { font-weight: 500; }
+.card-rel__talks small { color: var(--sk-ink3); }
+.card-rel__talks span { color: var(--sk-ink2); font: 11.5px var(--sk-font-mono); white-space: nowrap; }
+.card-rel__stage[data-compact] :is(.card-rel__l1, .card-rel__l2, .card-rel__l3) { font-size: 17px; }
+.card-rel__stage[data-compact] .card-rel__keys { display: none; }
+@media (max-width: 1000px) {
+  .card-rel { display: block; }
+  .card-rel__summary { margin-top: 12px; }
+  .card-rel .linkpanel { display: none; position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; max-height: 62dvh; border-radius: var(--sk-panel-radius) var(--sk-panel-radius) 0 0; box-shadow: 0 -12px 40px -12px var(--sk-drawer-shadow); }
+  .card-rel[data-open] .linkpanel { display: flex; }
+  .card-rel__hint { display: none; }
+  .card-rel .linkpanel__close { display: block; }
+}
+
+/* Tools and skills: the rings, the column of pills they unfold, and the panel that follows. */
+.card-rel__ring { cursor: pointer; outline: none; }
+.card-rel__ring circle { fill: var(--sk-surface); stroke: var(--sk-ink2); stroke-width: 1.5; }
+.card-rel__ring path { fill: none; stroke: var(--sk-ink2); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.card-rel__ring[data-mini] circle { stroke: var(--sk-accent); stroke-width: 2; }
+.card-rel__ring[data-mini] path { stroke: var(--sk-accent); }
+.card-rel__ring[data-empty] { opacity: .7; }
+.card-rel__ring[data-open] circle { fill: color-mix(in oklab, var(--sk-accent) 18%, var(--sk-surface)); stroke: var(--sk-accent); stroke-width: 2.5; }
+.card-rel__ring:is(:hover, :focus-visible) circle { stroke: var(--sk-accent); stroke-width: 2.5; }
+.card-rel__mlbl { fill: var(--sk-accent); font-size: 12px; font-weight: 650; paint-order: stroke; stroke: var(--sk-raised); stroke-width: 4px; stroke-linejoin: round; }
+.card-rel__ring :is(.card-rel__l1, .card-rel__l3) { cursor: pointer; }
+.card-rel__colhead { fill: var(--sk-ink3); font: 600 10.5px var(--sk-font-mono); letter-spacing: .08em; }
+.card-rel__row { cursor: pointer; outline: none; }
+.card-rel__row text { fill: var(--sk-ink); font-size: 12.5px; font-weight: 550; dominant-baseline: central; pointer-events: none; }
+.card-rel__row[data-sub] text { fill: var(--sk-ink2); font: 11.5px var(--sk-font-mono); }
+.card-rel__row[data-empty] { cursor: default; }
+.card-rel__row[data-empty] text { fill: var(--sk-ink3); font-weight: 400; }
+.card-rel__pill { fill: var(--sk-surface); stroke: var(--sk-line2); }
+.card-rel__row[data-empty] .card-rel__pill { fill: none; stroke-dasharray: 3 3; }
+.card-rel__fill { fill: color-mix(in oklab, var(--sk-accent) 15%, transparent); pointer-events: none; }
+.card-rel__rowicon { fill: none; stroke: var(--sk-ink2); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.card-rel__tree { fill: none; stroke: var(--sk-line2); stroke-width: 1.2; }
+.card-rel__cnt rect { fill: var(--sk-raised); stroke: var(--sk-line2); }
+.card-rel__cnt text { font: 700 11px var(--sk-font-mono); text-anchor: middle; fill: var(--sk-ink); }
+.card-rel__row:is(:hover, [data-selected]) .card-rel__pill { stroke: var(--sk-accent); stroke-width: 2; }
+.card-rel__row:focus-visible .card-rel__pill { stroke: var(--sk-accent); stroke-width: 3; }
+.card-rel__row[data-selected] .card-rel__pill { fill: color-mix(in oklab, var(--sk-accent) 10%, var(--sk-surface)); }
+.card-rel__usedtitle { flex-basis: 100%; font: 600 10.5px var(--sk-font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--sk-ink3); }
+.card-rel__used { border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); overflow: hidden; }
+.card-rel__tools { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 10px 12px; list-style: none; }
+.card-rel__tools details { border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); }
+.card-rel__tools summary { display: flex; justify-content: space-between; gap: 8px; padding: 5px 8px; cursor: pointer; font-size: 13px; }
+.card-rel__tools summary span { font: 11.5px var(--sk-font-mono); color: var(--sk-ink2); }
+.card-rel__cmds { display: flex; flex-wrap: wrap; gap: 4px 6px; padding: 0 8px 6px; }
+.card-rel__cmds button { font: 11px var(--sk-font-mono); padding: 1px 6px; }
+.card-rel__cmds button[aria-pressed="true"] { background: var(--sk-accent); color: var(--sk-on-accent); }
+.card-rel__calls { display: flex; flex-direction: column; gap: 3px; max-height: 320px; margin: 0; padding: 4px 8px 8px; overflow-y: auto; list-style: none; font: 11.5px/1.35 var(--sk-font-mono); }
+.card-rel__calls li { display: grid; grid-template-columns: 3.4em 1fr; gap: 6px; overflow-wrap: anywhere; }
+.card-rel__calls li span { color: var(--sk-ink3); }
+.card-rel__calls li[data-failed] code { color: var(--sk-bad); }
+
+/* The replay: the frieze under the star (a trait per message, a ring per entry, a cursor), the signs a run begun leaves (a spark, then a wave:
+   each lasts a second and goes; nothing here repeats), and the note that says the panel reads an earlier time. */
+.card-rel__frieze { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 12px 8px; border-top: var(--sk-stroke) solid var(--sk-line); background: var(--sk-raised); }
+.card-rel__frieze button { font-size: 12.5px; white-space: nowrap; }
+.card-rel__track { position: relative; height: 46px; margin: 0 8px; }
+.card-rel__rail { position: absolute; left: 0; right: 0; bottom: 12px; height: 2px; background: var(--sk-line2); }
+.card-rel__msg { position: absolute; bottom: 9px; width: 1px; height: 8px; background: var(--sk-ink3); opacity: .45; }
+.card-rel__tick { position: absolute; bottom: 16px; transform: translateX(-50%); width: 18px; height: 18px; border-radius: 50%; background: var(--sk-role); color: var(--sk-raised); font: 700 10px/18px var(--sk-font-mono); text-align: center; }
+.card-rel__tick[data-future] { background: none; color: var(--sk-ink3); border: 1px dashed var(--sk-ink3); line-height: 16px; }
+.card-rel__now { position: absolute; bottom: 4px; width: 2px; height: 20px; background: var(--sk-accent); transform: translateX(-1px); pointer-events: none; }
+.card-rel__cursor { position: absolute; left: -8px; right: -8px; bottom: 2px; width: calc(100% + 16px); height: 24px; margin: 0; accent-color: var(--sk-accent); opacity: .0001; cursor: ew-resize; }
+.card-rel__cursor:focus-visible { opacity: .6; }
+.card-rel__ends { position: absolute; bottom: -4px; left: 0; right: 0; display: flex; justify-content: space-between; font: 10.5px var(--sk-font-mono); color: var(--sk-ink3); pointer-events: none; }
+.card-rel__time { font: 600 12.5px var(--sk-font-mono); min-width: 11ch; text-align: right; }
+.card-rel__time small { font: 400 11px var(--sk-font-sans, system-ui); color: var(--sk-ink3); }
+.card-rel__fx { pointer-events: none; }
+.card-rel__spark { fill: var(--sk-accent); }
+.card-rel__spark-trail { fill: var(--sk-accent); opacity: .25; }
+.card-rel__wave { fill: none; stroke: var(--sk-accent); stroke-width: 2.5; }
+.card-rel__flash { fill: none; stroke: var(--sk-accent); stroke-width: 3; }
+.card-rel__lecture { grid-column: 1 / -1; margin: 0; padding: 6px 10px; border-left: 3px solid var(--sk-accent); background: var(--sk-surface); font-size: 12px; color: var(--sk-ink2); }
+@media (max-width: 640px) {
+  .card-rel__frieze { grid-template-columns: auto minmax(0, 1fr); }
+  .card-rel__time { grid-column: 1 / -1; text-align: left; }
+}
+
+/* CardDecidePanel: a card's verdict in a panel: one reading zone that alone scrolls (a piece, or the answers, by tab), the decisions fixed in the foot; the whole screen on a small one. */
 .card-decide { width: min(var(--sk-talk-width), 100vw); max-width: 100vw; }
-.card-decide__body { overflow-y: auto; }
-.card-decide__layout { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.card-decide__body { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.card-decide__layout { display: flex; flex-direction: column; flex: 1; gap: 12px; min-width: 0; min-height: 0; }
+.card-decide__read { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+.card-decide__foot { display: block; max-height: 45vh; overflow-y: auto; }
+.card-decide__foot-in { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .card-decide__piece { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .card-decide__name { margin: 0; font: 600 12px var(--sk-font-mono); color: var(--sk-ink2); }
 .card-decide__quiet { margin: 0; color: var(--sk-ink2); font-size: 13px; }

@@ -3,6 +3,7 @@
 **Statut** : proposé (2026-11-14), à confirmer par le Directeur. Suite de l'extraction du module Artefact (ADR 0060) : la carte « un
 journal générique », que l'ADR 0060 renvoyait à plus tard. **Amende** l'option écartée de
 l'ADR 0060 « un journal générique avec une table de propriétaires » ; **confirme** l'ADR 0021 D5 et l'ADR 0060 D3.
+**Amendé par l'ADR 0076 (2026-11-19)** : une migration peut changer la clé du propriétaire d'une ligne (`owner`), jamais son contenu ; « une ligne n'est jamais réécrite » se lit ainsi.
 
 ## Le contexte
 

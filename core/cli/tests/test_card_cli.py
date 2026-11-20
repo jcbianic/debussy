@@ -299,7 +299,7 @@ def test_a_card_of_a_type_and_a_line_written_to_its_journal(world, tmp_path, cli
     assert cli("card", "create", "--title", "T", "--board", "auto", "--type", "bug").exit_code == 2
     cli("card", "create", "--title", "Une idée", "--board", "auto")
     shown = cli("card", "show", "--id", "1").output
-    assert "board auto  type fix  state review" in shown and "its journal takes" not in shown
+    assert "board auto « Auto »  type fix  state review" in shown and "its journal takes" not in shown
     handler = {"DEBUSSY_SESSION_ID": world.cards.get("2").handler.id}
     r = cli("card", "write", "--id", "2", "--kind", "question", "Une", "page", "?", env=handler)
     assert r.exit_code == 0 and r.output.strip() == f"written {base + 4} question"
@@ -830,6 +830,49 @@ def test_list_by_agent_shows_the_cards_it_serves_and_asks_for_a_board(world, cli
     assert r.exit_code == 0 and r.output.splitlines()[-1] == "-- 2 of 3 card(s)"
     assert cli("card", "list", "--board", "self", "--agent", "nobody").output.strip().endswith("-- 0 of 0 card(s)")
     assert cli("card", "list", "--agent", served).exit_code == 2
+
+def test_relations_lists_the_director_the_handler_and_each_delegation_with_what_they_said(world, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    me = world.sessions.get("card-1").session.id
+    key = world.assignments.owned("card:1").assignments[0].key
+    for name in ("archi-1", "dev-1"):
+        told = world.assignments.tell(
+            AssignmentTell(name=name, text="Fais-le.", birth=Birth(role="reviewer", owner=key)), Caller("session", me)
+        )
+        world.sessions.tell(Tell(name="card-1", text="Fait."), Caller("session", told.session))
+    out = cli("card", "relations", "--id", "1").output.splitlines()
+    assert out[0].startswith("card 1  live  ") and "root card-1" in out[0]
+    assert [x.split()[1] for x in out[1:]] == ["Directeur", "card-1", "archi-1", "dev-1"]
+    assert "↓1 ↑1" in out[3] and out[3].split()[0] == "1" and out[4].split()[0] == "2"
+    got = json.loads(cli("card", "relations", "--id", "1", "--json").output)
+    assert (got["card"], got["root_name"], [p["name"] for p in got["parties"]]) == (
+        1,
+        "card-1",
+        ["Directeur", "card-1", "archi-1", "dev-1"],
+    )
+    assert len(got["exchanges"]) == 3
+    assert cli("card", "relations", "--id", "9").exit_code == 1
+
+
+def test_instruments_tell_a_partys_tools_with_bash_by_command_its_skills_and_that_a_party_is_unknown(world, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    me = world.sessions.get("card-1").session.id
+    key = world.assignments.owned("card:1").assignments[0].key
+    told = world.assignments.tell(
+        AssignmentTell(name="dev-1", text="Fais-le.", birth=Birth(role="reviewer", owner=key)), Caller("session", me)
+    )
+    for line in ("git fetch", "git log", "sed -n 1p f", "cd /w && grep x f", "ls"):
+        world.agent.call(told.run, "Bash", line)
+    world.agent.call(told.run, "Monitor", "")
+    out = cli("card", "instruments", "--id", "1", "--party", "dev-1").output.splitlines()
+    assert out == ["card 1  dev-1", "Bash 5 : git 2, grep 1, ls 1, sed 1", "Monitor 1", "no skill"]
+    got = json.loads(cli("card", "instruments", "--id", "1", "--party", "dev-1", "--json").output)
+    assert (got["party_name"], got["readable"], [t["name"] for t in got["tools"]]) == ("dev-1", True, ["Bash", "Monitor"])
+    assert cli("card", "instruments", "--id", "1").output.splitlines()[0] == "card 1  card-1"
+    assert cli("card", "instruments", "--id", "1", "--party", "nobody").exit_code == 1
+    assert cli("card", "instruments", "--id", "9").exit_code == 1
 
 
 FRAMED = """
