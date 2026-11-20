@@ -20,9 +20,8 @@
 
 /* An agent's page: its instructions, as long as they are, in a readable measure. */
 .agent-instructions { max-width: 72ch; color: var(--sk-ink2); font-size: 14px; line-height: 1.55; }
-.agent-reports { display: flex; flex-wrap: wrap; gap: 4px 10px; }
 
-/* The organisation (ADR 0042, D10): an agent's badge, the departments, the tree, the constellation */
+/* The organisation (ADR 0042, D10): an agent's badge, the departments */
 .agent-badge { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .agent-badge-face { width: 28px; height: 28px; flex: none; border: 1px solid var(--sk-line); border-radius: 50%; object-fit: cover; }
 .agent-badge-initial { display: grid; place-items: center; background: var(--sk-sunk); color: var(--sk-ink2); font-size: 12px; font-weight: 600; }
@@ -30,30 +29,11 @@
 .org-column { flex: 0 0 240px; display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
 .org-column-head { display: flex; justify-content: space-between; padding-bottom: 6px; border-bottom: 1px solid var(--sk-line2); font-size: 13px; }
 .org-column-head span { color: var(--sk-ink3); }
-.org-node { display: flex; flex-direction: column; gap: 2px; padding: 6px 0; border-left: 2px solid transparent; }
-.org-node:not([data-depth="0"]) { border-left-color: var(--sk-line); padding-left: 8px; }
-.org-node[data-depth="2"], .org-tree-row[data-depth="1"] { margin-left: 16px; }
-.org-node[data-depth="3"], .org-tree-row[data-depth="2"] { margin-left: 32px; }
-.org-node[data-depth="4"], .org-tree-row[data-depth="3"] { margin-left: 48px; }
-.org-node[data-depth="5"], .org-tree-row[data-depth="4"] { margin-left: 64px; }
-.org-tree-row[data-depth="5"] { margin-left: 80px; }
-.org-tree { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; align-items: start; }
-@media (max-width: 900px) { .org-tree { grid-template-columns: minmax(0, 1fr); } }
-.org-tree-rows { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
-.org-tree-row { display: grid; grid-template-columns: minmax(0, 1fr) 120px 64px 72px; gap: 8px; align-items: center; padding: 6px 8px; border-radius: var(--sk-radius); font-size: 13px; cursor: pointer; }
-.org-tree-row:hover, .org-tree-row[aria-current] { background: var(--sk-sunk); }
-.org-tree-dept { color: var(--sk-ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.org-preview { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); font-size: 13px; }
-.org-preview p { margin: 0; color: var(--sk-ink2); line-height: 1.5; white-space: pre-line; }
-.org-constellation { display: block; width: 100%; max-width: 640px; height: auto; margin: 0 auto; }
-.org-sector { fill: var(--sk-sunk); stroke: var(--sk-line); }
-.org-sector[data-alt="1"] { fill: var(--sk-raised); }
-.org-ring { fill: none; stroke: var(--sk-line2); stroke-dasharray: 3 4; }
-.org-sector-label { fill: var(--sk-ink3); font-size: 11px; text-anchor: middle; dominant-baseline: middle; }
-.org-link { stroke: var(--sk-ink3); stroke-width: 1; }
-.org-star circle { fill: var(--sk-accent); stroke: var(--sk-ground); stroke-width: 2; }
-.org-star text { fill: var(--sk-ink); font-size: 11px; text-anchor: middle; }
-.org-star:hover text { text-decoration: underline; }
+.org-agent { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; font-size: 13px; }
+.org-agent .agent-badge { flex: 1 1 0; }
+.org-agent .num { flex: none; white-space: nowrap; }
+.agent-badge .agent-name, .agent-badge .agent-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-badge .agent-title { flex: 0 1 auto; }
 .org-posts { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; align-items: start; }
 .org-post { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
 .org-post-head { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
@@ -100,3 +80,16 @@
 .agent-skill-catalogue { margin: 0 0 12px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
 .agent-skill-entry { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .agent-skill-plug { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* The documents an agent keeps (ADR 0068): the paths and their files beside the document open, then the question to the agent */
+.agent-documents { display: flex; flex-direction: column; gap: 20px; }
+.agent-documents__layout { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(0, 3fr); gap: 24px; align-items: start; }
+.agent-documents__list { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.agent-documents__list .agent-costs__head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.agent-documents__reader { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.agent-documents__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.agent-documents__acts { margin-left: auto; display: flex; gap: 8px; }
+.agent-documents__editor { width: 100%; font-family: var(--sk-font-mono); }
+.agent-documents__ask { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; max-width: 72ch; }
+.agent-documents__question { width: 100%; }
+.agent-documents__list .agent-skill-name { text-align: left; overflow-wrap: anywhere; }

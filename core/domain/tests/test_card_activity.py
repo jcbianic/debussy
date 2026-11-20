@@ -14,7 +14,7 @@ from debussy.board import SetPause
 from debussy.card import Decide, NewCard, ReviewComment
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
-from debussy.session import SetCeilings, Start, Tell
+from debussy.session import LaunchTerms, SetCeilings, Start, Tell
 
 ACT = """
 [board]
@@ -732,3 +732,47 @@ def test_the_activity_of_a_listing_leaves_out_a_card_whose_board_no_longer_reads
     c, aside = new(act), new(act, board="act2")
     act.outdate("act2", ACT + '[[decisions]]\nid = "go"\n')
     assert list(act.cards.list(activity=True).activity) == [int(c)] and int(aside) in [x.id for x in act.cards.list().cards]
+
+
+# ---- an orchestrator stopped for a tool it lacks (card 41)
+
+
+def without_bash(w, title="Sans Bash"):
+    """A card whose orchestrator is launched sans Bash though its agent names it: the pass stops its run."""
+    w.terms_of = lambda owner, role: LaunchTerms(at=0.7, expects=("Bash", "Read"))
+    c = new(w, title=title)
+    run = w.sessions.get(f"card-{c}").runs[-1].id
+    w.agent.init(run, mode="bypassPermissions", model="opus", tools=("Read",))
+    w.sessions.sweep()
+    return c
+
+
+def test_a_card_whose_orchestrator_was_stopped_for_a_missing_tool_is_failed_with_the_reason(act):
+    c = without_bash(act)
+    a = act.cards.get(c).activity
+    assert (a.word, a.failure) == ("failed", "outils manquants : Bash")
+    assert placed(act, c).activity.failure == a.failure
+
+
+def test_such_a_card_is_in_what_awaits_the_director_with_its_reason_after_those_that_ask_or_await(act, tmp_path):
+    waiting = new(act)
+    deposit(act, waiting, tmp_path)
+    c = without_bash(act)
+    got = act.cards.awaiting().cards
+    assert [(a.card.id, a.word, a.why) for a in got] == [(int(waiting), "awaits", ""), (int(c), "failed", "outils manquants : Bash")]
+
+
+def test_any_other_failure_stays_out_of_what_awaits_the_director(act):
+    c = new(act)
+    end_run(act, rc=1, error=True)
+    assert act.cards.get(c).activity.word == "failed" and act.cards.get(c).activity.failure == ""
+    assert act.cards.awaiting().cards == []
+
+
+def test_a_card_whose_orchestrator_has_every_tool_is_unchanged(act):
+    act.terms_of = lambda owner, role: LaunchTerms(at=0.7, expects=("Bash",))
+    c = new(act)
+    act.agent.init(act.sessions.get("card-1").runs[-1].id, model="opus", tools=("Bash", "Read"))
+    act.sessions.sweep()
+    assert act.cards.get(c).activity.word == "running" and act.cards.get(c).activity.failure == ""
+    assert act.cards.awaiting().cards == []

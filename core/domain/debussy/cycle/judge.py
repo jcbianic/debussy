@@ -15,6 +15,7 @@ from debussy.cycle.model import (
     OFF,
     OTHERS,
     CardType,
+    ChildrenEnded,
     Condition,
     Decided,
     Decision,
@@ -30,6 +31,7 @@ from debussy.cycle.model import (
     holds,
     lacking,
     may_write,
+    pieces,
 )
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 
@@ -133,12 +135,17 @@ class Cycle:
                 return f"une décision verte « {dx.label if dx else x} »"
             case Demanded():
                 return "les artefacts que le Directeur en a demandés"
+            case ChildrenEnded():
+                return "toutes ses sous-cartes terminées"
 
     def _lack(self, t: CardType, c: Condition, f: Facts, to: str) -> str:
         """What a condition that does not hold asks, in words: `describe`, and for what was demanded, the artifacts still missing."""
         if isinstance(c, Demanded):
             labels = ", ".join(f"« {a.label} »" for x in lacking(t, f, to) if (a := t.artifact(x)) is not None)
             return f"les artefacts demandés : {labels}"
+        if isinstance(c, ChildrenEnded):
+            at_work = ", ".join(str(n) for n, outcome in f.children if not outcome)
+            return f"que toutes ses sous-cartes soient terminées : {at_work} {'est' if ',' not in at_work else 'sont'} en cours"
         return self.describe(c)
 
     def _briefs(self, t: CardType, c: Condition, f: Facts, to: str) -> list[str]:
@@ -269,7 +276,7 @@ class Cycle:
         ]
         found = [Owed(a.label if (a := t.artifact(x)) is not None else x, False) for x in types]
         for x in self.due(f):
-            for p in x.on:
+            for p in pieces(t, x, f):
                 if p not in f.deposits or f.deposits[p] < f.interactive_at:
                     found.append(Owed(a.label if (a := t.artifact(p)) is not None else p, p in f.deposits))
         first: dict[str, Owed] = {}
@@ -281,7 +288,7 @@ class Cycle:
         """Whether a decision was taken since the last deposit of its pieces (whatever the option)."""
         x = t.decision(decision)
         last = f.decisions.get(decision)
-        return x is not None and last is not None and last[1] >= max((f.deposits.get(a, 0) for a in x.on), default=0)
+        return x is not None and last is not None and last[1] >= max((f.deposits.get(a, 0) for a in pieces(t, x, f)), default=0)
 
     def _verdicts(self, f: Facts) -> list[tuple[Decision, bool]]:
         """The decisions asked and not taken: of its type, asked by a condition of a state the card may come to (by `from`), and none
@@ -300,7 +307,7 @@ class Cycle:
             if isinstance(c, Decided)
         }
         return [
-            (x, all(a in f.deposits and f.deposits[a] >= f.interactive_at for a in x.on))
+            (x, all(a in f.deposits and f.deposits[a] >= f.interactive_at for a in pieces(t, x, f)))
             for x in t.decisions
             if x.id in asked and not self._taken(t, x.id, f)
         ]
@@ -327,7 +334,7 @@ class Cycle:
             raise invalid("OPTION", f"la décision « {x.label} » n'a pas d'option {option!r} : {', '.join(y.id for y in x.options)}")
         if o.note and not note.strip():
             raise invalid("NOTE", f"« {o.label} » se prend avec une note : ce qui ne va pas, pour l'orchestrateur")
-        if missing := [a for a in x.on if a not in f.deposits]:
+        if missing := [a for a in pieces(t, x, f) if a not in f.deposits]:
             labels = ", ".join(f"« {a.label} »" for a in t.artifacts if a.id in missing)
             raise refused("NO_ARTIFACT", f"la décision « {x.label} » se prend sur {labels} : pas encore déposé")
         return x, o
