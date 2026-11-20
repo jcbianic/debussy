@@ -104,7 +104,7 @@ class Definition:
         Former, ...
     ] = ()  # where its file still says a former form, read for a version (ADR 0073): `orchestrator`, a decision's `by`
     recruits: tuple[str, ...] | None = (
-        None  # its team's agents beside its posts' holders (`[board] recruits`, ADR 0076); None: the key is absent
+        None  # its team's agents beside its posts' holders (`[board] recruits`, ADR 0077); None: the key is absent
     )
 
     @property
@@ -129,7 +129,7 @@ class Definition:
         return found
 
     def team(self) -> tuple[str, ...]:
-        """The board's team (ADR 0068): the agents that hold its posts, each once, in the order of the file, then those `[board] recruits`
+        """The board's team (ADR 0077): the agents that hold its posts, each once, in the order of the file, then those `[board] recruits`
         lists that hold none. A file without the key has the holders alone."""
         held = dict.fromkeys(id for _, p in self.posts() for id, _ in p.agents)
         return tuple(dict.fromkeys([*held, *(self.recruits or ())]))

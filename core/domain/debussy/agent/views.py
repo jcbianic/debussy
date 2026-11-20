@@ -28,7 +28,7 @@ class Birth(BaseModel):
     brief: str = ""
     threshold: int = Field(default=0, ge=0, le=100)  # its post's threshold, in percent of the window (ADR 0042, D6); 0: its post says none
     relief: bool = False  # its post relieves it at its threshold (a steward's: ADR 0042, D5), rather than it starting a new session
-    read_only: bool = False  # it is launched without the tools that write or delegate (a conversation held at a brick above: ADR 0076)
+    read_only: bool = False  # it is launched without the tools that write or delegate (a conversation held at a brick above: ADR 0077)
 
     model_config = ConfigDict(extra="forbid")  # a model or an effort is the role's, not the birth's
 
@@ -561,7 +561,7 @@ class AgentDetail(View):
     comparisons: list[PostComparison] = []  # the agents of each post it holds compared, as the bricks above give their work
     learnings: list[AssignmentView] = []  # the learnings that studied it, newest first (ADR 0042, D8)
     proposals: list[AgentProposal] = []  # what they proposed, newest first
-    # the Director's conversations with it, newest first, each at its place: its `owner` (the instance's, ADR 0050, or a brick above's, ADR 0076)
+    # the Director's conversations with it, newest first, each at its place: its `owner` (the instance's, ADR 0050, or a brick above's, ADR 0077)
     conversations: list[AssignmentView] = []
     conversation: AssignmentView | None = None  # the one a message reaches by default: the newest not archived
     places: dict[
