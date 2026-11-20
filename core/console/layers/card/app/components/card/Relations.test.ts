@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import { relationsFixture } from "../../../../../test/relations.ts";
 import Relations from "./Relations.vue";
 
-const { card, T } = relationsFixture;
+const { card, T, instruments } = relationsFixture;
 const click = (el: Element | null) => el!.dispatchEvent(new Event("click", { bubbles: true }));
 const nodes = (find: (s: string) => Element | null, key: string) => find(`[data-test=relations-node][data-key="${key}"]`);
 
@@ -156,4 +156,77 @@ test("a card that has asked no one says so, and draws only the Director and itse
   const { find, findAll } = await mount(Relations, { relations: r, centre: "assignment:1", selected: null });
   assert.match(find("[data-test=relations-note]")!.textContent!, /card-42 n'a encore sollicité personne : les relations apparaîtront à sa première délégation/);
   assert.equal(findAll("[data-test=relations-node]").length, 2);
+});
+
+// ---------------------------------------------------------------- tools and skills
+
+const ring = (find: (s: string) => Element | null, who: string, kind: string) => find(`[data-test=relations-ring][data-who="${who}"][data-kind=${kind}]`);
+const all = { "assignment:1": instruments(), "assignment:3": instruments({ party: "assignment:3", skills: [] }) };
+
+test("the centre has two rings, Tools and Skills, with what they hold; the agents are drawn before the tools are read", async () => {
+  const { find, findAll } = await mount(Relations, { relations: card(2), centre: "assignment:1", selected: null, instruments: {} });
+  assert.equal(findAll("[data-test=relations-node]").length, 4, "the agents do not wait for the tools");
+  assert.match(ring(find, "assignment:1", "tools")!.textContent!, /Outils.*se lit…/);
+  const read = await mount(Relations, { relations: card(2), centre: "assignment:1", selected: null, instruments: all });
+  assert.match(ring(read.find, "assignment:1", "tools")!.textContent!, /Outils.*2 outils · 7 appels/);
+  assert.match(ring(read.find, "assignment:1", "skills")!.textContent!, /Skills.*1 skill · 2 activations/);
+  assert.equal(read.findAll("[data-test=relations-ring][data-mini]").length, 0, "no mini ring until an agent is chosen");
+});
+
+test("a click on a ring asks to unfold it, and to fold it when it is the one open; Enter and Space do the same", async () => {
+  const { find, emitted, set } = await mount(Relations, { relations: card(2), centre: "assignment:1", selected: null, instruments: all, open: null });
+  click(ring(find, "assignment:1", "tools"));
+  key(ring(find, "assignment:1", "skills"), "Enter");
+  await set({ open: { who: "assignment:1", kind: "tools" } });
+  click(ring(find, "assignment:1", "tools"));
+  key(ring(find, "assignment:1", "tools"), " ");
+  assert.deepEqual(emitted.unfold!.map((a) => a[0]), [{ who: "assignment:1", kind: "tools" }, { who: "assignment:1", kind: "skills" }, null, null]);
+});
+
+test("an agent that is chosen shows its two mini rings, clickable even when empty, and a click does not choose another exchange", async () => {
+  const { find, emitted } = await mount(Relations, { relations: card(3), centre: "assignment:1", selected: "assignment:3", instruments: all });
+  const skills = ring(find, "assignment:3", "skills")!;
+  assert.equal(skills.getAttribute("data-mini"), "true");
+  assert.equal(skills.getAttribute("data-empty"), "true");
+  assert.match(skills.textContent!, /Skills.*aucun/);
+  click(skills);
+  click(ring(find, "assignment:3", "tools"));
+  assert.deepEqual(emitted.unfold!.map((a) => a[0]), [{ who: "assignment:3", kind: "skills" }, { who: "assignment:3", kind: "tools" }]);
+  assert.equal(emitted.select, undefined);
+});
+
+test("an open ring unfolds a column on the left: a pill per tool, a pill per command under Bash, a click on a pill asks for it", async () => {
+  const { find, findAll, emitted } = await mount(Relations, { relations: card(2), centre: "assignment:1", selected: null, instruments: all, open: { who: "assignment:1", kind: "tools" }, pill: null });
+  assert.equal(ring(find, "assignment:1", "tools")!.getAttribute("aria-expanded"), "true");
+  assert.equal(ring(find, "assignment:1", "skills")!.getAttribute("aria-expanded"), "false");
+  assert.deepEqual(findAll("[data-test=relations-pill]").map((p) => p.getAttribute("data-row")), ["tool:Bash", "cmd:sed", "cmd:grep", "tool:Read"]);
+  assert.equal(find("[data-test=relations-pill][data-row='cmd:sed']")!.getAttribute("data-sub"), "true");
+  click(find("[data-test=relations-pill][data-row='cmd:sed']"));
+  assert.deepEqual(emitted.pill!.map((a) => a[0]), ["cmd:sed"]);
+});
+
+test("a pill that is chosen is marked, and a second click lets it go; a ring with nothing in it says so in the column", async () => {
+  const { find, emitted } = await mount(Relations, { relations: card(2), centre: "assignment:1", selected: null, instruments: all, open: { who: "assignment:1", kind: "tools" }, pill: "tool:Read" });
+  assert.equal(find("[data-test=relations-pill][data-row='tool:Read']")!.getAttribute("data-selected"), "true");
+  click(find("[data-test=relations-pill][data-row='tool:Read']"));
+  assert.deepEqual(emitted.pill!.map((a) => a[0]), [null]);
+  const none = await mount(Relations, { relations: card(3), centre: "assignment:1", selected: "assignment:3", instruments: all, open: { who: "assignment:3", kind: "skills" } });
+  assert.equal(none.find("[data-test=relations-pill-empty]")!.textContent, "aucun skill activé par d2");
+});
+
+test("Escape goes by notches: the pill, then the ring, then the chosen agent, and only then up", async () => {
+  const props = { relations: card(2), centre: "assignment:1", selected: "assignment:2", instruments: all, open: { who: "assignment:2", kind: "tools" }, pill: "tool:Read" };
+  const { find, emitted, set } = await mount(Relations, props);
+  const esc = () => key(nodes(find, "assignment:2"), "Escape");
+  esc();
+  assert.deepEqual([emitted.pill!.length, emitted.unfold, emitted.select, emitted.up], [1, undefined, undefined, undefined]);
+  await set({ pill: null });
+  esc();
+  assert.deepEqual([emitted.unfold!.map((a) => a[0]), emitted.select, emitted.up], [[null], undefined, undefined]);
+  await set({ open: null });
+  esc();
+  assert.deepEqual([emitted.select!.map((a) => a[0]), emitted.up], [[null], undefined]);
+  await set({ selected: null });
+  esc();
+  assert.equal(emitted.up!.length, 1);
 });

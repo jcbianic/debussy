@@ -63,6 +63,12 @@ export function useCardPage(id: Ref<string>) {
   const { lecture, centre } = useCardLecture();
   const related = useCardRelations(() => id.value, () => tab.value === CARD_TALK_TAB && lecture.value === "relations" && !!data.value?.orchestrator,
     () => (data.value?.orchestrator ? `${data.value.orchestrator.runs}:${data.value.orchestrator.status}` : null));
+  // What the star's centre and the delegate chosen used (the dashboard says which): read on demand, again when their runs change, never on a tick.
+  const wanting = ref<string[]>([]);
+  const runsOf = (key: string) => related.relations.value?.parties.find((p) => p.key === key)?.runs.map((r) => `${r.session}:${r.n}:${r.status}`).join(",") ?? "";
+  const instrumented = useCardInstruments(() => id.value, () => wanting.value.map((party) => ({ party, signature: runsOf(party) })),
+    () => tab.value === CARD_TALK_TAB && lecture.value === "relations" && !!related.relations.value);
+  const wantInstruments = (parties: string[]) => { wanting.value = parties; };
   /** Told to its orchestrator, its conversation is read again (the first message makes it born: the card is read again, which names it). */
   const tell: typeof card.tell = async () => {
     const done = await card.tell();
@@ -91,5 +97,5 @@ export function useCardPage(id: Ref<string>) {
   const ready = Promise.all([card.ready, journal.ready, timed.ready]).then(() => undefined);
   useCrumbs(() => (data.value?.card.board ? cardCrumbs(data.value.card, data.value.board_name, tab.value, data.value.groups) : undefined));
   const briefOpen = usePref<boolean>("card-brief-open", false);   // the description folded to a line, for every card, kept for the viewer
-  return { ...card, metricsOpen, pausing, briefOpen, answerDrafts: drafts.answers, captureDrafts: drafts.captures, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, chat: talk.chat, tree: talk.tree, lecture, centre, relations: related.relations, others: waiting.others, ready, journal, tab, setTab, focus, setFocus, texts, links, diff, timeline, cost: costed.data, recap: recapped.data };
+  return { ...card, metricsOpen, pausing, briefOpen, answerDrafts: drafts.answers, captureDrafts: drafts.captures, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, chat: talk.chat, tree: talk.tree, lecture, centre, relations: related.relations, instruments: instrumented.reads, wantInstruments, others: waiting.others, ready, journal, tab, setTab, focus, setFocus, texts, links, diff, timeline, cost: costed.data, recap: recapped.data };
 }
