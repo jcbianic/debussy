@@ -5,6 +5,7 @@
 // folded beside its name (SessionWork), and its answer in a bubble, its markdown drawn: the agent is its persona (BasePersona). Its marker (`data-run`) serves the navigation.
 import type { ChatRun, Who } from "../../utils/chat";
 import type { Persona } from "~/utils/persona";
+const { shortTime } = useFormat();
 
 defineProps<{ run: ChatRun; session: string; now: number; persona?: Persona | null; who?: Who }>();
 </script>

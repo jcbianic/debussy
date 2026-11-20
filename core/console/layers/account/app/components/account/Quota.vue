@@ -5,6 +5,7 @@ import type { AccountQuota } from "../../utils/account";
 
 defineProps<{ quota: AccountQuota | null; busy: boolean; failure: string }>();
 defineEmits<{ measure: [] }>();
+const { zone } = useFormat();
 </script>
 
 <template>
@@ -13,7 +14,7 @@ defineEmits<{ measure: [] }>();
     <ul v-if="quota?.reading?.windows.length" class="account-quota__windows">
       <li v-for="w in quota.reading.windows" :key="w.kind" class="account-quota__window" :data-test="`quota-${w.kind}`">
         <BaseGauge :value="w.reset ? 0 : w.used" :tone="accountTone(w.level)" :mark="w.reset ? null : w.target" :label="quotaPct(w)" :caption="quotaLabel(w)" />
-        <p class="account-quota__resets">{{ quotaResets(w) }}</p>
+        <p class="account-quota__resets">{{ quotaResets(w, Date.now(), zone) }}</p>
         <p v-if="quotaPace(w)" class="account-quota__pace" :data-pace="w.pace" :data-test="`quota-pace-${w.kind}`">{{ quotaPace(w) }}</p>
       </li>
     </ul>
