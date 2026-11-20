@@ -2,7 +2,7 @@
 
 An **agent** is a role held for an owner, played by sessions (ADR 0028). Its **owner** is who it works for, given at its birth and never
 changed: the Director, another agent (it is then a **delegation**: a session of that agent asks it, of any agent declared that is not already in
-the chain of owners above it, ADR 0070), or something of a brick above, which Agent keeps as an opaque
+the chain of owners above it, ADR 0071), or something of a brick above, which Agent keeps as an opaque
 `<kind>:<ref>` and never reads, as Session does (ADR 0016). Its sessions are owned by `assignment:<id>`; the one it holds in its role
 (`Sessions.held`: the newest not archived, else the newest) is its **current session**, told what is said to the agent. It is archived
 when all its sessions are.
