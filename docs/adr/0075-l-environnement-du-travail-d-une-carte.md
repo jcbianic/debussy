@@ -1,8 +1,8 @@
-# ADR 0075 — L'environnement du travail d'une carte : sans le contexte de l'instance, l'orchestrateur hors du code, un dossier par carte
+# ADR 0075 — L'environnement du travail d'une carte : sans le contexte de l'instance, le handler hors du code, un dossier par carte
 
 **Statut** : accepté (2026-11-20), le Directeur : « l'orchestrateur ne devrait-il pas être en dehors de la carte ? Pour rester sur le
 runtime de l'instance. Toujours. Tout en déléguant dans le worktree de la carte », puis « écris l'ADR et commence par l'étape 1 ».
-D1 et D2 sont livrées avec cet ADR ; D3 et D4 suivent. **Amende** l'ADR 0015, D5 (les sessions n'héritent plus du dossier de l'instance),
+D1 et D2 sont livrées par #783, D3 et D4 ensuite. Le handler (ADR 0073) est l'agent que cet ADR appelait d'abord l'orchestrateur. **Amende** l'ADR 0015, D5 (les sessions n'héritent plus du dossier de l'instance),
 l'ADR 0052 (un job ne reçoit plus le contexte de son appelant) et l'ADR 0056, D8 (une carte ne travaille plus dans le clone de son board).
 Laisse l'ADR 0063 intact : Debussy fait un dossier, jamais un worktree.
 
@@ -16,9 +16,9 @@ L'environnement d'une carte n'était décidé nulle part ; il se composait de tr
   le ledger de l'instance : il l'a migré (#610), et l'instance n'a plus démarré. #753 et #762 refusent depuis la migration
   (`LEDGER_BEHIND`, `LEDGER_NOT_ITS_DEBUSSY`) : l'instance est protégée, mais la carte est bloquée, et une branche sans nouvelle migration
   ouvre et écrit toujours le ledger de l'instance ; `uv run debussy stop` depuis son arbre arrêterait l'instance.
-- **Son dossier.** L'orchestrateur, les sessions qui lui succèdent au seuil et ses délégations démarrent dans le clone du board
+- **Son dossier.** Le handler, les sessions qui lui succèdent au seuil et ses délégations démarrent dans le clone du board
   (`Boards.workdir`), le même pour toutes ses cartes : le dossier d'une affectation est fixé à sa naissance, et une délégation prend
-  celui de l'affectation qui délègue. Le worktree que l'orchestrateur se fait n'est connu que de sa session ; celle qui lui succède et
+  celui de l'affectation qui délègue. Le worktree que le handler se fait n'est connu que de sa session ; celle qui lui succède et
   ses délégués repartent du clone, où une autre carte a pu changer de branche (commentaire de #610).
 - **Le `debussy` qu'elle appelle.** Celui du PATH passe la main à la version de l'instance (`relay.py`) ; `uv run debussy` dans un arbre
   de Debussy lance le code de cet arbre.
@@ -39,16 +39,18 @@ travail) avec le contexte de l'instance, résolu (son dossier, ses Données, le 
 lance du travail l'écrit, et ne le réécrit que quand ce qu'il dit change. Ainsi `debussy card show` joint l'instance de n'importe quel
 dossier, et `uv run debussy …` dans un arbre de Debussy lance le code de cet arbre sur ses propres Données.
 
-**D3. L'orchestrateur reste hors du code de la carte, toujours.** Il naît dans un dossier neutre de la carte, dans les Données, jamais
+**D3. Le handler reste hors du code de la carte, toujours.** Il naît dans le dossier de sa carte, `<Données>/cards/<n>/`, jamais
 dans un dépôt : il pilote la carte par `debussy`, lit les arbres par leurs chemins, et délègue le code. La session qui lui succède au
 seuil ne perd donc rien.
 « Toujours » est une consigne de son gabarit (ADR 0017 A12), pas une preuve : sous `bypassPermissions` il a Bash. Restreindre ses outils
 dans son fichier est le choix de l'instance, une fois mesuré qu'un motif comme `Bash(debussy *)` tient dans une définition d'agent
 (`agent/identity.py` note qu'un motif interdit y retirait Bash en entier).
 
-**D4. Une carte a un dossier de travail, où démarrent ses délégations.** Debussy donne à chaque carte un dossier par dépôt qu'elle touche,
-dans ses Données, et y fait démarrer les sessions qui construisent (ses délégations), au lieu du clone du board. Debussy fait le dossier,
-vide ; un agent y fait le worktree de sa branche `card-<n>` depuis le clone (ADR 0063). Un agent qui l'oublie se trouve dans un dossier
+**D4. Une carte a un dossier de travail par dépôt, où travaillent ses délégations.** Debussy fait, à la naissance du handler, un dossier
+par dépôt du board, `<Données>/cards/<n>/<id du dépôt>/`, vide, et le dit au handler avec le clone de chacun (des données, pas une
+consigne). Le handler y fait le worktree de sa branche `card-<n>` depuis le clone (ADR 0063 : git est à l'agent) et délègue le code
+avec `debussy agent delegate --cwd <dossier de travail>` : une délégation travaille où le dit celui qui délègue, sinon où il travaille.
+Ce que le handler fait de ces dossiers est son gabarit (`card-handler`), que l'instance tire à nouveau. Un agent qui l'oublie se trouve dans un dossier
 vide : l'erreur se voit, au lieu de travailler sans bruit sur l'arbre d'une autre carte. Le diff se lit toujours sur `card-<n>` dans le
 clone.
 
@@ -86,7 +88,7 @@ clone.
   l'oubli qui a cassé l'instance.
 - **Retirer tout `DEBUSSY_*`, comme l'e2e** : le travail perdrait l'identité par laquelle `debussy test` trouve sa carte et y dépose sa
   mesure (ADR 0070).
-- **Le dépôt de l'instance comme dossier de l'orchestrateur** : il y pourrait écrire les fichiers `agents/` et `boards/` de l'instance.
+- **Le dépôt de l'instance comme dossier du handler** : il y pourrait écrire les fichiers `agents/` et `boards/` de l'instance.
 
 ## Les mots
 
