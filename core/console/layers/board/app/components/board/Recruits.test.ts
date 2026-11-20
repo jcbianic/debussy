@@ -186,3 +186,16 @@ test("the number is a button, pressed while its agent's cards are the ones shown
   (on as HTMLButtonElement).click();
   assert.deepEqual(emitted.filter, [["farrenc"], ["farrenc"]]);   // the page reads the second click: same agent, filter off
 });
+
+test("a line is three neighbouring buttons, none inside another: the conversation (the face and the name), the filter (the number), the menu", async () => {
+  const { find, findAll, emitted } = await mount(Recruits, { recruits: [recruit("farrenc", { missions: 2 })], head: "ravel" });
+  const row = find("[data-test=board-recruit]")!;
+  const buttons = [...row.querySelectorAll("button")];
+  assert.deepEqual(buttons.map((b) => b.getAttribute("data-test")), ["board-recruit-talk", "board-recruit-missions", "board-recruit-more"]);
+  assert.equal(buttons.filter((b) => b.querySelector("button")).length, 0);
+  const talk = buttons[0]!;
+  assert.match(talk.textContent!, /FARRENC\s*Board Master/);   // the name and the posts are the button's, with the face
+  assert.equal(talk.querySelector(".board-recruit__name")!.textContent, "FARRENC");   // the name too: one gesture for both
+  (findAll("[data-test=board-recruit-talk] .board-recruit__name")[0] as HTMLElement).click();
+  assert.deepEqual(emitted.open, [["farrenc"]]);
+});

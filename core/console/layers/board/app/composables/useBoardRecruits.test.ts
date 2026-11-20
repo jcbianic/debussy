@@ -6,11 +6,13 @@ import { useBoardRecruits } from "./useBoardRecruits.ts";
 
 startEach(import.meta.url);
 
-const recruit = (agent: string) => ({ agent, agent_name: agent.toUpperCase(), posts: ["P"], working: false, has_face: false, missions: 0, reliefs: 0 });
-const talk = (name: string, id: string) => ({ name, archived: false, current: { id, name, status: "done" } });
-const agent = (conversations: ReturnType<typeof talk>[]) => ({ agent: { id: "satie", name: "Satie" }, conversations, conversation: conversations[0] ?? null });
+const recruit = (agent: string) => ({ agent, agent_name: agent[0]!.toUpperCase() + agent.slice(1), posts: ["P"], working: false, has_face: false, missions: 0, reliefs: 0 });
+const talk = (name: string, id: string, archived = false) => ({ name, archived, current: { id, name, status: "done" } });
+const agent = (conversations: ReturnType<typeof talk>[], read_only = "declared") => ({ conversations, read_only });
+const AT = "GET /api/boards/flux/recruits/satie/conversations";
 const session = (id: string) => ({ session: { id, name: "talk", status: "done" }, runs: [], messages: [], steps: [] });
-const told = { session: "talk-satie" };
+const told = { session: "talk-flux-satie" };
+const POST = "POST /api/boards/flux/recruits/satie/conversations";
 
 test("the recruits are read once, from the board's own route, and again when its definition changes", async () => {
   gateway.on("GET /api/boards/flux/recruits", [recruit("ravel"), recruit("satie")]);
@@ -19,7 +21,7 @@ test("the recruits are read once, from the board's own route, and again when its
   await result.ready;
   assert.deepEqual(result.recruits.value.map((r) => r.agent), ["ravel", "satie"]);
   assert.equal(result.open.value, false);
-  assert.equal(gateway.to("GET /api/agents/satie").length, 0);   // no panel: no agent read
+  assert.equal(gateway.to(AT).length, 0);   // no panel: no conversation read
   stamp.value = "t2";
   await tick(0);
   assert.equal(gateway.to("GET /api/boards/flux/recruits").length, 2);
@@ -28,25 +30,52 @@ test("the recruits are read once, from the board's own route, and again when its
 
 test("showing a recruit opens its panel on its default conversation, read through the session's routes", async () => {
   gateway.on("GET /api/boards/flux/recruits", [recruit("satie")]);
-  gateway.on("GET /api/agents/satie", agent([talk("talk-satie", "s1")]));
+  gateway.on(AT, agent([talk("talk-flux-satie", "s1")]));
   gateway.on("GET /api/sessions/s1", session("s1"));
-  const { result, unmount } = await mountComposable(() => useBoardRecruits("flux", "t1"));
+  const { result, unmount } = await mountComposable(() => useBoardRecruits("flux", "t1", true, "debussy"));
+  await result.ready;
   result.show("satie");
   await tick(0);
   assert.equal(result.open.value, true);
-  assert.equal(result.title.value, "Conversation · Satie");
-  assert.equal(result.selected.value, "talk-satie");
+  assert.equal(result.title.value, "Satie · debussy");   // who, where: the recruit's name, the board's
+  assert.equal(result.selected.value, "talk-flux-satie");
   assert.notEqual(result.chat.value, null);
   result.open.value = false;
   assert.equal(result.agent.value, "");
   await unmount();
 });
 
+test("the panel's conversations are the agent's on this board only, the newest not archived is shown, and the rights are the brick's word", async () => {
+  gateway.on("GET /api/boards/flux/recruits", [recruit("satie")]);
+  gateway.on(AT, agent([talk("talk-flux-satie.2", "s2", true), talk("talk-flux-satie", "s1")]));
+  gateway.on("GET /api/sessions/s1", session("s1"));
+  const { result, unmount } = await mountComposable(() => useBoardRecruits("flux", "t1", true, "debussy"));
+  assert.equal(result.context.value, "");   // no panel, no rights said
+  result.show("satie");
+  await tick(0);
+  assert.deepEqual(result.conversations.value.map((c) => c.name), ["talk-flux-satie.2", "talk-flux-satie"]);
+  assert.equal(result.selected.value, "talk-flux-satie");   // not the archived one, though it is the newest
+  assert.equal(result.context.value, "Voit les cartes et l'équipe du board · lecture seule déclarée");
+  assert.equal(gateway.to("GET /api/agents/satie").length, 0);   // the Agent brick's own route is no longer read
+  await unmount();
+});
+
+test("a read-only the brick says real is said « lecture seule » and nothing more", async () => {
+  gateway.on("GET /api/boards/flux/recruits", [recruit("satie")]);
+  gateway.on(AT, agent([], "real"));
+  const { result, unmount } = await mountComposable(() => useBoardRecruits("flux", "t1"));
+  result.show("satie");
+  await tick(0);
+  assert.equal(result.context.value, "Voit les cartes et l'équipe du board · lecture seule");
+  assert.equal(result.session.value, null);
+  await unmount();
+});
+
 test("a message goes to the conversation aimed at: the default, a picked one, a new one; the agent is read again once told", async () => {
   gateway.on("GET /api/boards/flux/recruits", [recruit("satie")]);
-  gateway.on("GET /api/agents/satie", agent([talk("talk-satie", "s1")]));
+  gateway.on(AT, agent([talk("talk-flux-satie", "s1")]));
   gateway.on("GET /api/sessions/s1", session("s1"));
-  gateway.on("POST /api/agents/satie/conversations", told);
+  gateway.on(POST, told);
   const { result, unmount } = await mountComposable(() => useBoardRecruits("flux", "t1"));
   assert.equal(await result.tell(), false);   // nobody is shown yet
   result.show("satie");
@@ -54,18 +83,18 @@ test("a message goes to the conversation aimed at: the default, a picked one, a 
   assert.equal(await result.tell(), false);   // nothing written
   result.message.value = "Bonjour";
   assert.equal(await result.tell(), true);
-  assert.deepEqual(gateway.to("POST /api/agents/satie/conversations")[0]!.body, { text: "Bonjour" });
+  assert.deepEqual(gateway.to(POST)[0]!.body, { text: "Bonjour" });
   assert.equal(result.message.value, "");
-  result.pick("talk-satie");
+  result.pick("talk-flux-satie");
   result.message.value = "Encore";
   await result.tell();
-  assert.deepEqual(gateway.to("POST /api/agents/satie/conversations")[1]!.body, { text: "Encore", conversation: "talk-satie" });
+  assert.deepEqual(gateway.to(POST)[1]!.body, { text: "Encore", conversation: "talk-flux-satie" });
   result.begin();
   assert.equal(result.fresh.value, true);
   assert.equal(result.session.value, null);
   result.message.value = "Autre sujet";
   await result.tell();
-  assert.deepEqual(gateway.to("POST /api/agents/satie/conversations")[2]!.body, { text: "Autre sujet", new: true });
+  assert.deepEqual(gateway.to(POST)[2]!.body, { text: "Autre sujet", new: true });
   assert.equal(result.fresh.value, false);   // the one it made born is shown
   await unmount();
 });
@@ -73,7 +102,7 @@ test("a message goes to the conversation aimed at: the default, a picked one, a 
 test("a run that ended before the conversation was first read still has its trace read", async () => {
   // under load the run ends between two reads: the first read already says « done », and no run is « live » for the trace to follow
   gateway.on("GET /api/boards/flux/recruits", [recruit("satie")]);
-  gateway.on("GET /api/agents/satie", agent([talk("talk-satie", "s1")]));
+  gateway.on(AT, agent([talk("talk-flux-satie", "s1")]));
   gateway.on("GET /api/sessions/s1", { session: { id: "s1", name: "talk", status: "done" }, runs: [{ id: "r1", status: "done" }], messages: [], steps: [] });
   gateway.on("GET /api/sessions/s1/trace", { runs: [] });
   const { result, unmount } = await mountComposable(() => useBoardRecruits("flux", "t1"));
@@ -84,7 +113,7 @@ test("a run that ended before the conversation was first read still has its trac
   await unmount();
 });
 
-const option = (agent: string) => ({ agent, agent_name: agent.toUpperCase(), has_face: false });
+const option = (agent: string) => ({ agent, agent_name: agent[0]!.toUpperCase() + agent.slice(1), has_face: false });
 const view = { id: "flux", file: "boards/flux.toml", bounded: true };
 
 test("the + reads the agents the board could recruit; one click recruits into the team, no post, and the recruits are read again", async () => {

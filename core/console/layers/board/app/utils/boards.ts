@@ -54,20 +54,6 @@ export type BoardConversation = Schemas["AssignmentView"];
 export const boardRecentConversations = (conversations: readonly BoardConversation[], room = 3): BoardConversation[] =>
   conversations.filter((c) => !c.archived).slice(0, room);
 
-/** The agents that hold a post of the board (its master, its watch, its types' orchestrators, its states' masters), once each, with the
- * functions they hold, in the order the board names them. */
-export function boardAgents(board: BoardView): { agent: string; functions: string[] }[] {
-  const posts = [board.master, board.watch?.master, ...board.types.map((t) => t.orchestrator), ...board.states.map((s) => s.master)];
-  const held = new Map<string, string[]>();
-  for (const post of posts) {
-    for (const { agent } of post?.agents ?? []) {
-      const functions = held.get(agent) ?? [];
-      if (!functions.includes(post!.function)) functions.push(post!.function);
-      held.set(agent, functions);
-    }
-  }
-  return [...held].map(([agent, functions]) => ({ agent, functions }));
-}
 /** An agent of the board's team (`GET /boards/{id}/recruits`, card 55, ADR 0068): the posts it holds, or its department when it holds none,
  * whether it is at work and how many cards it serves, whether its file lets the Director converse with it. The Board Master's holder is the first, the head;
  * the brick's order is the console's, never sorted. */
@@ -77,7 +63,7 @@ export type BoardRecruit = Schemas["Recruit"];
 export type BoardRecruitable = Schemas["Recruitable"];
 
 /** A recruit read as an agent (`GET /agents/{id}`): its conversations, and the one a message reaches by default. */
-export type BoardRecruitAgent = Schemas["AgentDetail"];
+export type BoardTalks = Schemas["Talks"];
 /** Who a message to a recruit is for (POST /agents/{id}/conversations): a conversation by its name, or a new one; none: the default. */
 export interface BoardRecruitTalk { conversation?: string; new?: boolean }
 
@@ -119,6 +105,14 @@ export const boardRecruitTip = (r: Pick<BoardRecruit, "missions" | "reliefs">): 
 
 /** What a recruit's button says: every recruit is conversed with. */
 export const boardRecruitText = (r: Pick<BoardRecruit, "agent_name">): string => `Converser avec ${r.agent_name}`;
+
+/** The panel of a recruit's conversation: who, and where. */
+export const boardTalkTitle = (agent: string, board: string): string => `${agent} · ${board}`;
+
+/** What the panel says of the rights of the recruit it talks to. The word is the brick's (`Talks.read_only`: `declared` or `real`): the
+ *  console only phrases it. */
+export const boardTalkContext = (readOnly: BoardTalks["read_only"]): string =>
+  `Voit les cartes et l'équipe du board · lecture seule${readOnly === "declared" ? " déclarée" : ""}`;
 
 /** Who a message to the master is for (POST /boards/{id}/master): a conversation by its name, or a new one; none: the gateway's default. */
 export interface BoardTalk { conversation?: string; new?: boolean }

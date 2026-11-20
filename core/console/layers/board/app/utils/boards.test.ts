@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardWaiting, BoardConversation, BoardCards, BoardLine, BoardRoutine, BoardState, BoardView } from "./boards.ts";
-import { boardRecentConversations, boardAgents, boardRecruitPills, boardHeadOf, boardRecruitText, boardRecruitSub, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardWaitingGroups, boardLineText, boardMasterText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardAgent, boardAgentQuery, boardAgentFilter, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryFacts, boardCardPath, boardConfigPath, boardNavItems, boardSelfTag, boardPath, boardPipeline, emptyNewBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, canRemoveBoard, boardRemovalText, BOARD_LIST_PATH, boardArmOffered, BOARD_POST_MODEL_TEXT, BOARDS_NAV } from "./boards.ts";
+import { boardRecentConversations, boardRecruitPills, boardHeadOf, boardRecruitText, boardTalkTitle, boardTalkContext, boardRecruitSub, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardWaitingGroups, boardLineText, boardMasterText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardAgent, boardAgentQuery, boardAgentFilter, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryFacts, boardCardPath, boardConfigPath, boardNavItems, boardSelfTag, boardPath, boardPipeline, emptyNewBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, canRemoveBoard, boardRemovalText, BOARD_LIST_PATH, boardArmOffered, BOARD_POST_MODEL_TEXT, BOARDS_NAV } from "./boards.ts";
 
 const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "", end: "", fold: false, master: null, demandable: [] });
 const BOARD: BoardView = {
@@ -336,23 +336,6 @@ test("the rail lists a board's three most recent conversations that are not arch
   assert.deepEqual(boardRecentConversations([]), []);
 });
 
-test("a board's agents are those who hold one of its posts, once each, with the posts they hold", () => {
-  const post = (function_: string, ...agents: string[]) => ({ function: function_, agents: agents.map((agent) => ({ agent, weight: 1, share: 100 })) });
-  const board: BoardView = {
-    ...BOARD,
-    master: post("board-master", "lead"),
-    watch: { master: post("task-master", "watcher", "lead"), pool: 5, stalled: 30 },
-    types: [{ id: "carte", label: "Carte", orchestrator: post("orchestrator", "builder") } as BoardView["types"][number]],
-    states: [{ ...state("todo"), master: post("stage-master", "builder") }, state("doing")],
-  };
-  assert.deepEqual(boardAgents(board), [
-    { agent: "lead", functions: ["board-master", "task-master"] },
-    { agent: "watcher", functions: ["task-master"] },
-    { agent: "builder", functions: ["orchestrator", "stage-master"] },
-  ]);
-  assert.deepEqual(boardAgents({ ...BOARD, master: post("board-master") }), []);
-});
-
 test("a post's board is the core's model: the sidebar and the instance's own boards leave it out, and its cards are requests", () => {
   const post: BoardView = { ...BOARD, id: "poste-master-flux", name: "Requêtes du Board Master de Flux", model: "poste", post: true, master: null };
   assert.deepEqual([boardIsPost(BOARD), boardIsPost(post)], [false, true]);
@@ -444,4 +427,10 @@ test("what a deletion takes is said in words, in the plural when there are sever
   assert.equal(boardRemovalText({ cards: 1 }), "1 carte");
   assert.equal(boardRemovalText({ cards: 0 }), "aucune carte");
   assert.equal(BOARD_LIST_PATH, "/instance/boards");
+});
+
+test("a recruit's panel says who and where, and the rights in the brick's word", () => {
+  assert.equal(boardTalkTitle("Farrenc", "debussy"), "Farrenc · debussy");
+  assert.equal(boardTalkContext("declared"), "Voit les cartes et l'équipe du board · lecture seule déclarée");
+  assert.equal(boardTalkContext("real"), "Voit les cartes et l'équipe du board · lecture seule");
 });

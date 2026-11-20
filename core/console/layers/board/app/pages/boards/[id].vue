@@ -46,7 +46,7 @@ const showTalk = (name: string) => { talk.pick(name); talk.open.value = true; };
 const beginTalk = () => { talk.begin(); talk.open.value = true; };
 // Its recruits (the agents that hold its posts): the pills that follow its master in the header, all of them in the rail; each one whose
 // file lets the Director converse with it opens the same panel, SessionTalk, the agent's page draws too. The master's own panel is above.
-const recruited = useBoardRecruits(id, () => data.value?.board.updated_at ?? "", () => data.value?.board.bounded ?? true);
+const recruited = useBoardRecruits(id, () => data.value?.board.updated_at ?? "", () => data.value?.board.bounded ?? true, () => data.value?.board.name ?? "");
 const head = computed(() => (data.value ? boardHeadOf(data.value.board) : undefined));
 const pills = computed(() => boardRecruitPills(recruited.recruits.value, head.value));
 // The number of a recruit filters the cards to its own (a second click, the chip's cross or another number take it off or replace it); from the journal it goes to the cards.
@@ -130,8 +130,9 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
     <BoardMaster v-if="data.board.master" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :master="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
                  :fresh="talk.fresh.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.archiving.busy.value" :failure="telling.failure.value || talk.archiving.failure.value"
                  @tell="tell" @pick="talk.pick" @begin="talk.begin" @archive="talk.archive" />
-    <SessionTalk v-model:open="recruited.open.value" v-model:message="recruited.message.value" :title="recruited.title.value" :conversations="recruited.conversations.value" :session="recruited.session.value"
+    <SessionTalk v-model:open="recruited.open.value" v-model:message="recruited.message.value" :title="recruited.title.value" :context="recruited.context.value" :conversations="recruited.conversations.value" :session="recruited.session.value"
                  :selected="recruited.selected.value" :fresh="recruited.fresh.value" :chat="recruited.chat.value" :now="now" :busy="recruited.telling.busy.value" :failure="recruited.telling.failure.value"
+                 speech="Dire à l'agent, à propos du board" start="Pas encore de conversation sur ce board : le premier message la fait naître. L'agent lit le board et son dépôt ; on lui demande de n'y rien écrire."
                  @tell="recruited.tell" @pick="recruited.pick" @begin="recruited.begin" />
   </AppPage>
   <AppPage v-else>

@@ -2,7 +2,7 @@
 // through the card's routes (/cards), its master's conversation through the session's (/sessions): the layer imports nothing from
 // another layer. Only the brick's other composables call it; the pages go through them.
 import type { Schemas } from "~/utils/gateway.gen";
-import type { BoardRecruit, BoardRecruitable, BoardRecruitAgent, BoardRecruitTalk, BoardTalk, BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardWaiting, BoardStats, BoardClone, BoardRoutine, BoardDetail, BoardFile, BoardListing, BoardRemoval, BoardTold, BoardView, BoardChecked, NewBoardCard } from "../utils/boards";
+import type { BoardRecruit, BoardRecruitable, BoardTalks, BoardRecruitTalk, BoardTalk, BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardWaiting, BoardStats, BoardClone, BoardRoutine, BoardDetail, BoardFile, BoardListing, BoardRemoval, BoardTold, BoardView, BoardChecked, NewBoardCard } from "../utils/boards";
 
 const at = (id: string) => `/api/boards/${encodeURIComponent(id)}`;
 
@@ -43,11 +43,11 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   recruitInto: (id: string, agent: string, post = "") => gateway<BoardView>(`${at(id)}/recruits`, { method: "POST", body: post ? { agent, post } : { agent } }),
   /** A recruit sent away from the team; a holder is refused (409) with the reason. */
   dismiss: (id: string, agent: string) => gateway<BoardView>(`${at(id)}/recruits/${encodeURIComponent(agent)}`, { method: "DELETE" }),
-  /** A recruit as the Agent brick reads it, with its conversations: read when its panel is opened. */
-  recruit: (agent: string) => gateway<BoardRecruitAgent>(`/api/agents/${encodeURIComponent(agent)}`),
-  /** A message from the Director to a recruit, in the conversation `talk` names, a new one, or by default the newest not archived (ADR 0050). */
-  recruitTell: (agent: string, text: string, talk: BoardRecruitTalk = {}) =>
-    gateway<BoardTold>(`/api/agents/${encodeURIComponent(agent)}/conversations`, { method: "POST", body: { text, ...talk } }),
+  /** The conversations of a recruit about this board, newest first, and how it is held to read: read when its panel is opened. */
+  recruitTalks: (id: string, agent: string) => gateway<BoardTalks>(`${at(id)}/recruits/${encodeURIComponent(agent)}/conversations`),
+  /** A message from the Director to a recruit about this board (read-only, at its place), in the conversation `talk` names, a new one, or by default the newest not archived (ADR 0050). */
+  recruitTell: (id: string, agent: string, text: string, talk: BoardRecruitTalk = {}) =>
+    gateway<BoardTold>(`${at(id)}/recruits/${encodeURIComponent(agent)}/conversations`, { method: "POST", body: { text, ...talk } }),
   /** The path of the clone of one of the board's repositories (its id) on this machine, absolute; empty: Debussy's, in the instance's runtime. */
   designate: (id: string, path: string, repository: string) => gateway<BoardClone>(`${at(id)}/clone`, { method: "PUT", body: { path, repository } }),
   /** How many of the board's cards may work at once (0: no limit); this machine's, kept by the ledger. */

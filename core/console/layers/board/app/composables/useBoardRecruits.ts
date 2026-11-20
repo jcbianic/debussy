@@ -5,7 +5,7 @@
 // draws (SessionTalk); the layer reads the same routes by its own relay, for a layer calls no other's composable.
 /** `board`: the board's id; `changed`: what says its definition changed (its stamp), so the recruits are read again; `bounded`: whether its
  *  file already says `recruits` (the brick says so), which the first recruitment changes and the panel then warns of. */
-export function useBoardRecruits(board: MaybeRefOrGetter<string>, changed: MaybeRefOrGetter<string>, bounded: MaybeRefOrGetter<boolean> = true) {
+export function useBoardRecruits(board: MaybeRefOrGetter<string>, changed: MaybeRefOrGetter<string>, bounded: MaybeRefOrGetter<boolean> = true, boardName: MaybeRefOrGetter<string> = "") {
   const api = useBoardsApi();
   const recruited = useAsyncData(() => `board-recruits-${toValue(board)}`, () => api.recruits(toValue(board)), {
     default: () => [], watch: [() => toValue(changed)],
@@ -48,14 +48,19 @@ export function useBoardRecruits(board: MaybeRefOrGetter<string>, changed: Maybe
   const fresh = ref(false);   // a new conversation being begun
   const message = ref("");
   const telling = useAct();
-  const { data: detail, refresh: reload } = useAsyncData(() => `board-recruit-${agent.value}`, () => (agent.value ? api.recruit(agent.value) : Promise.resolve(null)), { watch: [agent] });
+  const { data: detail, refresh: reload } = useAsyncData(() => `board-recruit-${agent.value}`, () => (agent.value ? api.recruitTalks(toValue(board), agent.value) : Promise.resolve(null)), { watch: [agent] });
 
   const conversations = computed(() => detail.value?.conversations ?? []);
-  const session = computed(() => (fresh.value ? null : picked.value ? conversations.value.find((c) => c.name === picked.value)?.current ?? null : detail.value?.conversation?.current ?? null));
-  const selected = computed(() => (fresh.value ? "" : picked.value || detail.value?.conversation?.name || ""));
+  // The conversation by default is the newest not archived (the brick lists them newest first), as `tell` aims at it.
+  const latest = computed(() => conversations.value.find((c) => !c.archived) ?? null);
+  const session = computed(() => (fresh.value ? null : picked.value ? conversations.value.find((c) => c.name === picked.value)?.current ?? null : latest.value?.current ?? null));
+  const selected = computed(() => (fresh.value ? "" : picked.value || latest.value?.name || ""));
   const target = computed<BoardRecruitTalk>(() => (fresh.value ? { new: true } : picked.value ? { conversation: picked.value } : {}));
-  /** The panel's title: who is spoken to. */
-  const title = computed(() => `Conversation · ${detail.value?.agent.name || agent.value}`);
+  /** The panel's title: who is spoken to, and where (the board's name). */
+  const who = computed(() => recruits.value.find((r) => r.agent === agent.value)?.agent_name || agent.value);
+  const title = computed(() => boardTalkTitle(who.value, toValue(boardName) || toValue(board)));
+  /** What the panel says of the rights: the brick's word (`read_only`), not decided here; "" until it is read. */
+  const context = computed(() => (detail.value ? boardTalkContext(detail.value.read_only) : ""));
 
   const id = computed(() => (open.value ? session.value?.id ?? "" : ""));
   const read = usePolledRead(() => `board-recruit-talk-${id.value}`, () => (id.value ? api.master(id.value) : Promise.resolve(null)), { watch: [id], when: () => !!id.value });
@@ -74,12 +79,12 @@ export function useBoardRecruits(board: MaybeRefOrGetter<string>, changed: Maybe
   /** Say what is written to the conversation aimed at, then read the agent again: a conversation born by it is the one shown. */
   const tell = async (): Promise<boolean> => {
     if (!agent.value || !message.value.trim()) return false;
-    if (!(await telling.run(() => api.recruitTell(agent.value, message.value, target.value)))) return false;
+    if (!(await telling.run(() => api.recruitTell(toValue(board), agent.value, message.value, target.value)))) return false;
     message.value = "";
     await reload();
     if (fresh.value) { picked.value = conversations.value[0]?.name ?? ""; fresh.value = false; }
     await read.refresh();
     return true;
   };
-  return { recruits, adding, options, added, written, warned, recruiting, toggle, recruit, dismiss, ready: recruited.then(() => undefined), open, agent, title, message, fresh, conversations, selected, session, telling, chat, show, pick, begin, tell };
+  return { recruits, adding, options, added, written, warned, recruiting, toggle, recruit, dismiss, ready: recruited.then(() => undefined), open, agent, title, context, message, fresh, conversations, selected, session, telling, chat, show, pick, begin, tell };
 }

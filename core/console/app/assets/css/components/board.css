@@ -259,8 +259,9 @@
 .board-recruits__written { margin: 0 0 10px; color: var(--sk-ink2); font-size: 12px; }
 .board-recruit[data-new] { background: var(--sk-sunk); }
 .board-recruit { display: flex; align-items: center; gap: 10px; }
-.board-recruit__face { position: relative; display: inline-flex; flex: none; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
-.board-recruit__face:hover .persona__face, .board-recruit__face:focus-visible .persona__face { border-color: var(--sk-accent); }
+.board-recruit__open { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.board-recruit__face { position: relative; display: inline-flex; flex: none; border-radius: 50%; }
+.board-recruit__open:hover .persona__face, .board-recruit__open:focus-visible .persona__face { border-color: var(--sk-accent); }
 .board-recruit__face[data-working]::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: 9px; height: 9px; border-radius: 50%; background: var(--sk-accent); box-shadow: 0 0 0 2px var(--sk-raised); }
 .board-recruit__crown { position: absolute; top: -6px; right: -4px; color: var(--sk-accent); }
 .board-recruit__text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
