@@ -15,6 +15,7 @@ from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.director import Credentials
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.settings import Settings
+from debussy.kernel.sqlite import Ledger
 from debussy.schema import MIGRATIONS, open_ledger
 from debussy.session import Start, Tell
 
@@ -107,6 +108,17 @@ def test_init_ledger_creates_then_finds_it_up_to_date_and_keeps_its_sessions(tmp
     build.build(s).sessions.tell(Tell(name="alpha", text="x", start=Start()))
     assert build.init_ledger(s).what == "up to date"
     assert [x.name for x in build.build(s).sessions.list().sessions] == ["alpha"]
+
+
+def test_a_ledger_behind_the_code_is_migrated_by_init_ledger_alone(tmp_path):
+    s = Settings.from_env({"DEBUSSY_HOME": str(tmp_path), "DEBUSSY_CLAUDE": "/nonexistent/claude"})
+    s.ledger.parent.mkdir(parents=True)
+    Ledger(s.ledger, MIGRATIONS[:-1])  # the ledger of the Debussy the instance pins, one migration behind this code
+    with pytest.raises(DomainError) as e:  # a command of this code (a branch's) only opens it: it refuses, and touches nothing
+        build.build(s)
+    assert e.value.code == "LEDGER_BEHIND" and Ledger(s.ledger, MIGRATIONS[:-1]).version == len(MIGRATIONS) - 1
+    assert build.init_ledger(s).what == f"migrated v{len(MIGRATIONS) - 1} -> v{len(MIGRATIONS)}"  # `debussy start`, the instance down
+    build.build(s)
 
 
 def test_ledger_says_what_a_migration_did():

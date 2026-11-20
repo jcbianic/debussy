@@ -123,6 +123,7 @@ MIGRATIONS: tuple[str, ...] = (
 )
 
 
-def open_ledger(path: Path | str) -> Ledger:
-    """The ledger at `path`, created or migrated to `MIGRATIONS`. `:memory:` is a private one, for a test."""
-    return Ledger(path, MIGRATIONS)
+def open_ledger(path: Path | str, *, migrate: bool = False) -> Ledger:
+    """The ledger at `path`: created at `MIGRATIONS` if new, refused if behind them unless `migrate` (only `build.init_ledger`, which
+    `debussy start` calls while the instance is down). `:memory:` is a private one, for a test."""
+    return Ledger(path, MIGRATIONS, migrate=migrate)

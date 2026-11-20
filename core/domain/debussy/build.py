@@ -255,7 +255,8 @@ class LedgerState:
 
 
 def init_ledger(settings: Settings | None = None) -> LedgerState:
-    """Create the ledger if it is not there, apply the migrations it lacks. Idempotent."""
+    """Create the ledger if it is not there, apply the migrations it lacks. Idempotent. The one opener that migrates: `debussy start`
+    calls it before the services start, and at each restart while they are down (an update is one)."""
     s = settings or Settings.from_env()
-    ledger = open_ledger(s.ledger)
+    ledger = open_ledger(s.ledger, migrate=True)
     return LedgerState(s.ledger, ledger.version, ledger.migrated_from)
