@@ -77,7 +77,7 @@ export function useCardPage(id: Ref<string>) {
   const recapped = useCardRecap(id, () => data.value?.recapped_at);   // read once it exists and again when a new one is written
   const costed = useCardCost(id, computed(() => !!data.value), () => changes.value);   // the cost, in the rail and beside the timeline: read when the card moved, never on a tick
   watch(changes, (now, before) => { if (before && now !== before && timing.value) void timed.refresh(); });
-  const talk = useCardTalk(() => data.value?.handler?.id ?? "", () => tab.value === CARD_TALK_TAB);
+  const talk = useCardTalk(() => data.value?.handler?.id ?? "", () => tab.value === CARD_TALK_TAB, () => id.value);
   // The view of the talk tab (`?lecture=`, next to `?vue=`); its relations are read while it is the one shown, and again when the handler's runs change.
   const lecture = computed({
     get: () => cardLecture(route.query.lecture),

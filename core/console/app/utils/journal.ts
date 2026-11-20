@@ -71,6 +71,7 @@ export function journalLineText(l: Said): string {
   if (l.kind === "progress") return `a dit où en est la carte : ${l.text}`;
   if (l.kind === "state") return `a passé la carte à ${l.state_label || l.text}`;
   if (l.kind === "type") return `a changé le type de la carte : ${l.text}`;
+  if (l.kind === "watch") return l.text;   // the core's own line (« signalée à task-x-1, essai 2/2 »), as the CLI says it
   if (l.kind === "closing") return `a clos la carte : ${l.text}`;
   if (l.kind === "demand") return `a demandé : ${l.text}`;
   if (l.kind === "comment") return `a commenté : ${l.text}`;
@@ -87,7 +88,7 @@ const ROLE_ICONS: Record<JournalLine["role"], string> = {
 const KIND_ICONS: Record<string, string> = {
   created: "i-lucide-file-plus-2", state: "i-lucide-milestone", artifact: "i-lucide-paperclip", decision: "i-lucide-gavel",
   archived: "i-lucide-archive", unarchived: "i-lucide-archive-restore", reply: "i-lucide-message-circle-reply", progress: "i-lucide-signpost",
-  type: "i-lucide-shapes", renamed: "i-lucide-pencil-line", recap: "i-lucide-scroll-text", pruned: "i-lucide-scissors", split: "i-lucide-split", measured: "i-lucide-ruler",
+  type: "i-lucide-shapes", watch: "i-lucide-bell-ring", renamed: "i-lucide-pencil-line", recap: "i-lucide-scroll-text", pruned: "i-lucide-scissors", split: "i-lucide-split", measured: "i-lucide-ruler",
 };
 /** A line's icon, by its role (a row of a timeline, which has none, by its kind). */
 export const journalLineIcon = (l: { kind: string; role?: JournalLine["role"] }) => (l.role ? ROLE_ICONS[l.role] : KIND_ICONS[l.kind]) ?? "i-lucide-dot";
