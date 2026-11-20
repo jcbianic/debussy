@@ -1381,14 +1381,49 @@ test("a board's master has several conversations: a new one is begun, each is re
   await page.keyboard.press("Escape");
 });
 
-test("a board's journal, a view of its page, keeps what happened to it, and the Director writes nothing in it himself", async () => {
+test("a board's journal, a view of its page, is the frieze of what happened to it and to its cards, and the Director writes nothing in it himself", async () => {
   await page.goto(`${BASE}/boards/flux`);
   await page.click("[data-test=board-tab] button:has-text('Journal')");
   await page.waitForURL(/\/boards\/flux\?view=journal$/);
-  const lines = page.locator("[data-test=board-line]");
-  await lines.filter({ hasText: "a dit au master : Où en est le flux ?" }).waitFor();
-  assert.match(await lines.first().innerText(), /engine:sweep\s+a enregistré le board « Le flux »/);
-  assert.equal(await page.locator("[data-test=board-journal] form").count(), 0);   // his lines are what his acts leave (ADR 0065)
+  const journal = page.locator("[data-test=journal]");
+  await journal.locator("[data-test=journal-episode]").first().waitFor();
+  assert.equal(await page.locator("[data-test=journal]").count(), 1);   // the tab holds it; the rail's fold is for the cards' view
+  // a board's line and a card's line, each with its actor and its hour
+  const boardLine = journal.locator("li", { hasText: "a dit au master : Où en est le flux ?" });
+  await boardLine.first().waitFor();
+  assert.match(await journal.locator("li", { hasText: /a enregistré le board « Le flux »/ }).first().innerText(), /engine:sweep/);
+  assert.ok(await boardLine.first().locator("xpath=ancestor::article//time").count() > 0);
+  const cardLine = journal.locator("[data-test=journal-owner]", { hasText: "Une carte du flux" }).first();
+  await cardLine.waitFor();
+  assert.match(await cardLine.getAttribute("href"), /\/boards\/flux\/cards\/\d+$/);
+  // the Director's lines only; then all again
+  await journal.getByRole("button", { name: "Le Directeur" }).click();
+  await journal.locator("li", { hasText: "a dit au master : Où en est le flux ?" }).first().waitFor();
+  await page.waitForFunction(() => ![...document.querySelectorAll("[data-test=journal] li")].some((l) => /a enregistré le board/.test(l.textContent)));
+  await journal.getByRole("button", { name: "Tout", exact: true }).click();
+  await journal.locator("li", { hasText: /a enregistré le board/ }).first().waitFor();
+  // the state filter narrows the tab, and the rail's fold, the same read, gives the same lines
+  const all = await journal.locator("li").count();
+  await page.selectOption("[data-test=board-journal-state]", "doing");
+  await page.waitForFunction((n) => document.querySelectorAll("[data-test=journal] li").length < n, all);
+  const narrowed = await journal.locator("li").count();
+  await page.click("[data-test=board-tab] button:has-text('Cartes')");
+  await page.locator("[data-test=board-columns]").waitFor();
+  await openFold("Journal");
+  assert.equal(await page.locator("[data-test=page-rail] [data-test=journal] li").count(), narrowed);
+  await page.click("[data-test=board-tab] button:has-text('Journal')");
+  await page.selectOption("[data-test=board-journal-state]", "");
+  // a fold opens
+  const fold = journal.locator("[data-test=journal-fold]").first();
+  if (await fold.count()) {
+    await fold.locator("button").first().click();
+    await fold.locator("[aria-expanded=true], .journal-fold__toggle[aria-expanded=true]").first().waitFor();
+  }
+  assert.equal(await page.locator("[data-test=journal] form").count(), 0);   // his lines are what his acts leave (ADR 0065)
+  // a line that arrives shows without a reload
+  const told = await gateway("/boards/flux/master", { method: "POST", headers: json, body: JSON.stringify({ text: "Une ligne qui arrive." }) });
+  assert.ok(told.ok, `tell: ${told.status}`);
+  await journal.locator("li", { hasText: "Une ligne qui arrive." }).waitFor({ timeout: 4000 });
   await page.click("[data-test=board-tab] button:has-text('Cartes')");
   await page.locator("[data-test=board-columns]").waitFor();
 });

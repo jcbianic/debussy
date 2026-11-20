@@ -42,8 +42,6 @@ export function boardStateChip(l: BoardStateLine | undefined): string {
   return `${l.capacity ? `${l.placed.length}/${l.capacity}` : l.placed.length}${l.queue.length ? ` +${l.queue.length}` : ""}`;
 }
 
-/** A line of a board's journal: when, who signed it, what kind, its text (the brick says which states a definition gained and lost). */
-export type BoardLine = Schemas["BoardLineView"];
 /** A board's master: its current session (`BoardDetail.master`; none until a first message makes it born). */
 export type BoardMaster = Schemas["SessionView"];
 
@@ -419,7 +417,7 @@ type RouteQuery = Record<string, string | (string | null)[] | null | undefined>;
 
 export const BOARD_TABS: readonly { id: BoardTab; label: string; hint: string }[] = [
   { id: "cards", label: "Cartes", hint: "ses cartes, dans ses colonnes" },
-  { id: "journal", label: "Journal", hint: "ce qui est arrivé au board, ce que son master y note : chaque ligne signée" },
+  { id: "journal", label: "Journal", hint: "ce qui est arrivé au board et à ses cartes" },
 ];
 
 /** What the URL asks the page to show; an odd value is its cards. */
