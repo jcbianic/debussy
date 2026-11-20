@@ -115,16 +115,16 @@ export type BoardTold = Schemas["Told"];
 export type BoardClone = Schemas["CloneView"];
 /** The form of a new board; the gateway receives a `Schemas["NewBoard"]` of it (POST /boards): a session writes its file. Its
  * repository is the instance's Product by default, its clone Debussy's. */
-export interface NewBoard { id: string; name: string; brief: string; repository: string; clone: string }
+export interface NewBoard { name: string; brief: string; repository: string; clone: string }
 
-export const emptyNewBoard = (): NewBoard => ({ id: "", name: "", brief: "", repository: "", clone: "" });
+export const emptyNewBoard = (): NewBoard => ({ name: "", brief: "", repository: "", clone: "" });
 
-/** An id is enough; its shape is a rule of the board, which the gateway judges (the console shows its refusal). */
-export const canCreateBoard = (f: NewBoard) => f.id.trim().length > 0;
+/** A name is all it needs: the system emits the board's id (ADR 0076), the Director never types one. */
+export const canCreateBoard = (f: NewBoard) => f.name.trim().length > 0;
 
 /** What the gateway receives: the fields trimmed. */
 export const toBoardRequest = (f: NewBoard): Schemas["NewBoard"] => ({
-  id: f.id.trim(), name: f.name.trim(), brief: f.brief.trim(), repository: f.repository.trim(), clone: f.clone.trim(),
+  name: f.name.trim(), brief: f.brief.trim(), repository: f.repository.trim(), clone: f.clone.trim(),
 });
 
 /** The board's repositories as facts: one is « Dépôt »; several, each « Dépôt <id> », the default one marked, with its role; the Product said. */

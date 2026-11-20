@@ -20,6 +20,7 @@ definePageMeta({ crumbs: [{ param: "id" }], commands: BOARD_COMMANDS });
 const route = useRoute();
 const router = useRouter();
 const id = computed(() => String(route.params.id));
+const copy = useCopyId();
 const tab = computed(() => boardTab(route.query));
 // What is searched among its cards lives in the URL (`?q=`), like the view.
 const search = ref(boardSearch(route.query));
@@ -89,7 +90,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
   <AppPage v-if="data" rail-label="Board">
     <template #title><BaseMark :icon="boardIcon(data.board)" :tint="data.board.color" size="l" data-test="board-mark" />{{ data.board.name }}<BasePill v-if="openCards" class="board-open num" data-test="board-open-count" :title="`${openCards} carte(s) ouverte(s)`">{{ openCards }}</BasePill></template>
     <template #meta>
-      <BaseMeta v-if="data.board.problem" data-test="board-meta"><span>définition illisible</span></BaseMeta>
+      <BaseMeta data-test="board-meta"><BaseCopyId :id="data.board.id" @copy="copy" /><span v-if="data.board.problem">définition illisible</span></BaseMeta>
     </template>
     <template #description><BoardDescription :text="data.board.description" line /></template>
     <template #actions>
@@ -140,7 +141,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
     <template #rail>
       <BoardStewardRail :detail="data" :now="now" :persona="talk.stewardPersona.value" @pick="showTalk" @begin="beginTalk" />
       <BoardRecruits :recruits="recruited.recruits.value" :head="head" :adding="recruited.adding.value" :options="recruited.options.value" :step="recruited.step.value" :added="recruited.added.value"
-                     :busy="recruited.recruiting.busy.value" :failure="recruited.recruiting.failure.value" @open="talkTo" @toggle="recruited.toggle" @choose="recruited.choose" @back="recruited.back" @recruit="recruited.recruit" />
+                     :busy="recruited.recruiting.busy.value" :failure="recruited.recruiting.failure.value" @open="talkTo" @toggle="recruited.toggle" @choose="recruited.choose" @back="recruited.back" @recruit="recruited.recruit" @copy="copy" />
       <BaseFold v-if="!data.board.problem" title="En attente" icon="i-lucide-clock" :count="waiting.length">
         <BoardLine :board="data.board.id" :cards="waiting" />
       </BaseFold>

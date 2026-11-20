@@ -7,21 +7,21 @@ const state = (id: string, sources: string[] | null = null, label = id): BoardSt
 const BOARD: BoardView = {
   id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "director", requester_name: "director", start: "todo",
   states: [state("todo", null, "À faire"), state("doing", ["todo"])], columns: [{ id: "all", label: "Tout", states: ["todo", "doing"] }],
-  types: [], issues: [], steward: { function: "board-steward", agents: [{ agent: "board-steward", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 }, routines: [], presets: [], preset: "", modified: false, watch: null, repositories: [{ id: "product", repository: "acme/p", role: "", default: true, product: true }], migration: "", former: [], problem: "", icon: "kanban", color: "", is_self: false, group: "", group_rank: 0, capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "", post: false,
+  types: [], issues: [], steward: { function: "board-steward", agents: [{ agent: "board-steward", agent_name: "board-steward", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 }, routines: [], presets: [], preset: "", modified: false, watch: null, repositories: [{ id: "product", repository: "acme/p", role: "", default: true, product: true }], migration: "", former: [], problem: "", icon: "kanban", color: "", is_self: false, group: "", group_rank: 0, capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "", post: false,
 };
 const UNREADABLE: BoardView = { ...BOARD, start: "", states: [], columns: [], repositories: [], migration: "", problem: "decisions : se déclare dans un type de carte" };
 
-test("a new-board form starts empty, and an id is all it needs: its form is the board's rule, judged by the gateway", () => {
-  assert.deepEqual(emptyNewBoard(), { id: "", name: "", brief: "", repository: "", clone: "" });
+test("a new-board form starts empty, and a name is all it needs: the system emits the id", () => {
+  assert.deepEqual(emptyNewBoard(), { name: "", brief: "", repository: "", clone: "" });
   assert.equal(canCreateBoard(emptyNewBoard()), false);
-  assert.equal(canCreateBoard({ ...emptyNewBoard(), id: "  " }), false);
-  assert.equal(canCreateBoard({ ...emptyNewBoard(), id: "Mon Board" }), true);
-  assert.equal(canCreateBoard({ ...emptyNewBoard(), id: " livraison " }), true);
+  assert.equal(canCreateBoard({ ...emptyNewBoard(), name: "  " }), false);
+  assert.equal(canCreateBoard({ ...emptyNewBoard(), name: "Mon Board" }), true);
+  assert.equal(canCreateBoard({ ...emptyNewBoard(), name: " Livraison " }), true);
 });
 
 test("the request is the form, trimmed", () => {
-  assert.deepEqual(toBoardRequest({ id: " b ", name: " B ", brief: " trois états\n", repository: " acme/b ", clone: " /srv/b " }),
-    { id: "b", name: "B", brief: "trois états", repository: "acme/b", clone: "/srv/b" });
+  assert.deepEqual(toBoardRequest({ name: " B ", brief: " trois états\n", repository: " acme/b ", clone: " /srv/b " }),
+    { name: "B", brief: "trois états", repository: "acme/b", clone: "/srv/b" });
 });
 
 test("whence a state is entered, and the file beside the definition, in words", () => {
@@ -334,7 +334,7 @@ test("the rail lists a board's three most recent conversations that are not arch
 });
 
 test("a board's agents are those who hold one of its posts, once each, with the posts they hold", () => {
-  const post = (function_: string, ...agents: string[]) => ({ function: function_, agents: agents.map((agent) => ({ agent, weight: 1, share: 100 })) });
+  const post = (function_: string, ...agents: string[]) => ({ function: function_, agents: agents.map((agent) => ({ agent, agent_name: agent, weight: 1, share: 100 })) });
   const board: BoardView = {
     ...BOARD,
     steward: post("board-steward", "lead"),
@@ -415,7 +415,7 @@ test("the header draws the steward and two other recruits, then folds the rest i
 });
 
 test("the head of a board is the first holder of its steward's post, none without one; a recruit says where its button leads", () => {
-  const held = (...agents: string[]) => ({ function: "board-steward", agents: agents.map((agent) => ({ agent, weight: 1, share: 100 })) });
+  const held = (...agents: string[]) => ({ function: "board-steward", agents: agents.map((agent) => ({ agent, agent_name: agent, weight: 1, share: 100 })) });
   assert.equal(boardHeadOf({ ...BOARD, steward: held("ravel", "satie") }), "ravel");
   assert.equal(boardHeadOf({ ...BOARD, steward: undefined } as never), undefined);
   assert.equal(boardRecruitText(recruit("ravel")), "Voir RAVEL : sa page");

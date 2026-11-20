@@ -25,6 +25,7 @@ const RUNNING = `${VERSION}+${execFileSync("git", ["-C", core, "rev-parse", "--s
 
 const procs = [];
 let tmp, aside, instance, env, browser, page, errors, key, cookie, running = "";
+let fluxId;   // the id the system emitted for the board « Le flux » (ADR 0076), read once it is asked for
 // The gateway answers only whoever presents the Director's session (ADR 0027): the tests that speak to it directly carry its cookie.
 const gateway = (path, init = {}) => fetch(`http://127.0.0.1:${GATEWAY}${path}`, { ...init, headers: { ...init.headers, cookie } });
 const json = { "content-type": "application/json" };
@@ -857,7 +858,7 @@ test("the instance's page says which instance runs, on which Debussy, and what w
   // What waits, the most pressing first: Debussy is behind (and the console may update it), the instance has no session yet, and its
   // steward holds a post with no file (a template to pull).
   assert.deepEqual(await page.locator("[data-test=attention] li").evaluateAll((li) => li.map((l) => l.dataset.test)), ["attention-behind", "attention-no_session", "attention-unfilled"]);
-  assert.match(await page.locator("[data-test=attention-unfilled]").innerText(), /instance agents pull --id instance-steward/);
+  assert.match(await page.locator("[data-test=attention-unfilled]").innerText(), /instance agents pull --template instance-steward/);
   assert.match(await page.locator("[data-test=attention-behind]").innerText(), /Debussy 99\.0\.0 est publié/);
   assert.ok(await page.locator("[data-test=attention-act-update]").isVisible());   // not clicked: it would pull
   assert.ok(await page.locator("[data-test=apply]").isVisible());
@@ -1237,34 +1238,39 @@ test("a board's configuration draws its workflow above its definition: a state s
 test("asking for a board starts its Board Steward in the instance's repository, and the board is pending", async () => {
   await page.fill("[data-test=board-search]", "");
   await page.click("[data-test=new-board]");
-  await page.fill("[data-test=new-board-id]", "flux");
+  assert.equal(await page.locator("[data-test=new-board-id]").count(), 0);   // no id is asked: the system emits it
   await page.fill("[data-test=new-board-name]", "Le flux");
   await page.fill("[data-test=new-board-brief]", "Trois états : à faire, en cours, fait.");
   await page.getByText("Dépôt et clone").click();
   await page.fill("[data-test=new-board-repository]", "acme/flux");
   await page.click("button:has-text('Demander')");
-  await atSession("steward-flux");
+  for (let i = 0; i < 100 && !fluxId; i++) {   // the board is pending as soon as it is asked for: its id is the one the list gives
+    fluxId = (await (await gateway("/boards")).json()).pending[0]?.id;
+    if (!fluxId) await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.match(fluxId, /^[a-hjkmnp-tv-z][0-9a-hjkmnp-tv-z]{5}$/);
+  await atSession(`steward-${fluxId}`);
   await said("Trois états : à faire, en cours, fait.").first().waitFor();
   await said('repository = "acme/flux"').first().waitFor();   // its repository is not the Product: its steward writes it
   await page.goto(`${BASE}/instance/boards`);
-  assert.match(await page.locator("[data-test=board-pending]").innerText(), /flux\s+— son Steward\s+steward-flux\s+écrit son fichier/);
+  assert.match(await page.locator("[data-test=board-pending]").innerText(), new RegExp(`${fluxId}\\s+— son Steward\\s+steward-${fluxId}\\s+écrit son fichier`));
 });
 
 test("once its file is written, the pass registers the board: its sidebar entry, the starter's columns, empty", async () => {
   // What its steward does (the fake `claude` writes nothing): the file, in the instance's repository.
-  writeFileSync(join(instance, "boards", "flux.toml"), '[board]\nname = "Le flux"\n[[states]]\nid = "todo"\nlabel = "À faire"\nfrom = ["doing"]\n'
+  writeFileSync(join(instance, "boards", `${fluxId}.toml`), '[board]\nname = "Le flux"\n[[states]]\nid = "todo"\nlabel = "À faire"\nfrom = ["doing"]\n'
     + '[[states]]\nid = "doing"\nlabel = "En cours"\nfrom = ["todo", "done"]\n[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["doing"]\n'
     + '[[types]]\nid = "carte"\nlabel = "Carte"\n');
   await page.locator("[data-test=board-row]", { hasText: "flux" }).waitFor();
   assert.equal(await page.locator("[data-test=board-pending]").count(), 0);
   await page.locator("[data-test=board-row] a", { hasText: "flux" }).click();
-  await page.waitForURL("**/instance/boards/flux");
+  await page.waitForURL(`**/instance/boards/${fluxId}`);
   await page.locator("[data-test=board-editor]").waitFor();
-  await crumbs().locator("[aria-current=page]", { hasText: "flux" }).waitFor();
+  await crumbs().locator("[aria-current=page]", { hasText: new RegExp(`flux|${fluxId}`) }).waitFor();
   assert.match(await crumbs().innerText(), /Instance\s+Boards\s+Flux/);
   await page.locator("[data-test=page-rail] [data-test=board-conversation-new]").waitFor();   // its steward leads the rail
-  await page.locator("[data-test=nav-board-flux]", { hasText: "Le flux" }).click();
-  await page.waitForURL(/\/boards\/flux$/);
+  await page.locator(`[data-test=nav-board-${fluxId}]`, { hasText: "Le flux" }).click();
+  await page.waitForURL(new RegExp(`/boards/${fluxId}$`));
   await page.locator("[data-test=board-columns] .columns__head b", { hasText: "Fait" }).waitFor();
   assert.deepEqual(await page.locator("[data-test=board-columns] .columns__head b").allInnerTexts(), ["À faire", "En cours", "Fait"]);
 });
@@ -1332,21 +1338,21 @@ test("a board's name and description are edited from its page, and the sidebar a
   await page.fill("[data-test=board-edit-description] textarea, textarea[data-test=board-edit-description]", "Ce que le flux fait, en deux mots.");
   await page.locator("[data-test=board-edit-color]").selectOption("blue");
   await page.click("button[type=submit]:has-text('Enregistrer')");
-  await page.locator("[data-test=nav-board-flux]", { hasText: "Le flux revu" }).waitFor();
+  await page.locator(`[data-test=nav-board-${fluxId}]`, { hasText: "Le flux revu" }).waitFor();
   await page.locator("[data-test=board-description]", { hasText: "Ce que le flux fait" }).waitFor();
   await page.locator("h1", { hasText: "Le flux revu" }).waitFor();
   await page.click("[data-test=board-more]");   // the rare actions are in the « ⋯ » menu
   await page.click("[data-test=board-edit-open]");   // put back as it was: the next tests read the name
   await page.fill("[data-test=board-edit-name] input, input[data-test=board-edit-name]", "Le flux");
   await page.click("button[type=submit]:has-text('Enregistrer')");
-  await page.locator("[data-test=nav-board-flux]", { hasText: "Le flux" }).waitFor();
+  await page.locator(`[data-test=nav-board-${fluxId}]`, { hasText: "Le flux" }).waitFor();
   await page.locator("h1", { hasText: /^\s*Le flux\s*\d*\s*$/ }).waitFor();
 });
 
 test("the definition is edited on its configuration: a mistake is refused with its place, a valid one reshapes the board", async () => {
   await page.click("[data-test=board-more]");   // the rare actions are in the « ⋯ » menu
   await page.click("[data-test=board-configure]");
-  await page.waitForURL("**/instance/boards/flux");
+  await page.waitForURL(`**/instance/boards/${fluxId}`);
   const editor = page.locator("[data-test=board-editor]");
   assert.match(await editor.inputValue(), /name = "Le flux"/);
   // A draft that does not read is refused twice: by the check that draws it (once the typing pauses), then by the save.
@@ -1355,20 +1361,20 @@ test("the definition is edited on its configuration: a mistake is refused with i
   await expected(422, "/api/boards/check");
   await page.click("[data-test=board-save]");
   await page.locator("[data-test=board-save-error]", { hasText: "states[1].from" }).waitFor();
-  await expected(422, "/api/boards/flux/definition");
+  await expected(422, `/api/boards/${fluxId}/definition`);
   await editor.fill('[board]\nname = "Le flux"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nwhen = { artifact = "proof" }\n');
   await page.locator("[data-test=board-flow-problem]", { hasText: "'proof'" }).waitFor();
   await expected(422, "/api/boards/check");
   await page.click("[data-test=board-save]");
   await page.locator("[data-test=board-save-error]", { hasText: "states[1].when.artifact : 'proof' n'est pas un type d'artefact" }).waitFor();
-  await expected(422, "/api/boards/flux/definition");
+  await expected(422, `/api/boards/${fluxId}/definition`);
   await editor.fill('[board]\nname = "Le flux v2"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "doing"\nlabel = "En cours"\n'
     + '[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["todo"]\n'
     + '[[columns]]\nid = "all"\nlabel = "Tout"\nstates = ["todo", "doing", "done"]\n[[types]]\nid = "carte"\nlabel = "Carte"\n');
   await page.click("[data-test=board-save]");
   await page.locator("h1", { hasText: "Le flux v2" }).waitFor();
   await page.click("[data-test=board-open]");
-  await page.waitForURL(/\/boards\/flux$/);
+  await page.waitForURL(new RegExp(`/boards/${fluxId}$`));
   await page.locator("[data-test=board-columns] .columns__head b", { hasText: "Tout" }).waitFor();
   assert.deepEqual(await page.locator("[data-test=board-columns] .columns__head b").allInnerTexts(), ["Tout"]);
 });
@@ -1383,22 +1389,22 @@ test("a card dragged to another state is not moved: its handler moves it; the ca
 test("the board's steward, born with the board, is told in its panel opened from the rail of its configuration", async () => {
   await page.click("[data-test=board-more]");   // the rare actions are in the « ⋯ » menu
   await page.click("[data-test=board-configure]");
-  await page.waitForURL("**/instance/boards/flux");   // the cards' rail leads to the steward too: wait for the configuration's
+  await page.waitForURL(`**/instance/boards/${fluxId}`);   // the cards' rail leads to the steward too: wait for the configuration's
   await page.locator("[data-test=board-editor]").waitFor();
-  await page.click("[data-test=board-conversation]:has-text('steward-flux')");   // the conversation that wrote its file
+  await page.click(`[data-test=board-conversation]:has-text('steward-${fluxId}')`);   // the conversation that wrote its file
   const panel = page.locator("[role=dialog]");
   await panel.locator("[data-test=board-talk]").fill("Où en est le flux ?");
   await panel.locator("button[type=submit][aria-label='Dire au Steward']").click();
   await page.keyboard.press("Escape");
   await panel.waitFor({ state: "detached" });
-  await page.locator("[data-test=board-steward] a", { hasText: "steward-flux" }).waitFor();
+  await page.locator("[data-test=board-steward] a", { hasText: `steward-${fluxId}` }).waitFor();
   await page.locator("[data-test=board-steward] a").click();
-  await atSession("steward-flux");
+  await atSession(`steward-${fluxId}`);
   await said("Où en est le flux ?").first().waitFor();
 });
 
 test("a board's steward has its pill in the Veille band of its page, not in a header: its panel shows the talk and tells it", async () => {
-  await page.goto(`${BASE}/boards/flux`);
+  await page.goto(`${BASE}/boards/${fluxId}`);
   const pill = page.locator("[data-test=board-stewards] [data-test=board-steward-pill]");
   await pill.locator("[data-test=status]").waitFor();   // its steward, started from the rail of its configuration above
   assert.equal(await page.locator("header.topbar [data-test=board-steward-pill]").count(), 0);   // the app's header carries none
@@ -1412,14 +1418,14 @@ test("a board's steward has its pill in the Veille band of its page, not in a he
   await panel.locator("[data-test=board-steward-page]").waitFor();
   await page.keyboard.press("Escape");
   await panel.waitFor({ state: "detached" });
-  await page.goto(`${BASE}/instance/boards/flux`);   // its configuration has the pill too
+  await page.goto(`${BASE}/instance/boards/${fluxId}`);   // its configuration has the pill too
   await page.locator("[data-test=board-steward-pill] [data-test=status]").waitFor();
   await page.goto(`${BASE}/boards/self`);   // another board's: its first message not yet told
   await page.locator("[data-test=board-steward-pill]", { hasText: "à démarrer" }).waitFor();
 });
 
 test("a board's steward has several conversations: a new one is begun, each is read apart, one is archived and found again", async () => {
-  await page.goto(`${BASE}/boards/flux`);
+  await page.goto(`${BASE}/boards/${fluxId}`);
   await page.locator("[data-test=board-steward-pill]").click();
   const panel = page.locator("[role=dialog]");
   const row = (name) => panel.locator("[data-test=board-talk-row]", { has: page.locator("small", { hasText: new RegExp(`^${name.replaceAll(".", "\\.")}$`) }) });
@@ -1428,15 +1434,15 @@ test("a board's steward has several conversations: a new one is begun, each is r
   await panel.locator("[data-test=board-talk]").fill("Un autre sujet.");
   await panel.locator("button[type=submit][aria-label='Dire au Steward']").click();
   await panel.locator("[data-test=chat]").getByText("Un autre sujet.").first().waitFor();
-  await row("steward-flux.2").waitFor();
-  await pick("steward-flux").click();   // the first one keeps its own talk
+  await row(`steward-${fluxId}.2`).waitFor();
+  await pick(`steward-${fluxId}`).click();   // the first one keeps its own talk
   await panel.locator("[data-test=chat]").getByText("Et la revue ?").first().waitFor();
   assert.equal(await panel.locator("[data-test=chat]").getByText("Un autre sujet.").count(), 0);
-  await pick("steward-flux.2").click();
-  await row("steward-flux.2").locator("[data-test=board-talk-archive]").click();   // archived: it leaves the list, the other one is shown
-  await row("steward-flux.2").waitFor({ state: "detached" });
+  await pick(`steward-${fluxId}.2`).click();
+  await row(`steward-${fluxId}.2`).locator("[data-test=board-talk-archive]").click();   // archived: it leaves the list, the other one is shown
+  await row(`steward-${fluxId}.2`).waitFor({ state: "detached" });
   await panel.locator("[data-test=board-talk-archived]").check();
-  await row("steward-flux.2").locator(".board-talks__tag", { hasText: "archivée" }).waitFor();
+  await row(`steward-${fluxId}.2`).locator(".board-talks__tag", { hasText: "archivée" }).waitFor();
   // the panel is wide, in two columns: the list at the left of the chat
   const [list, chat] = await Promise.all([panel.locator("[data-test=board-talks]").boundingBox(), panel.locator("[data-test=chat]").boundingBox()]);
   assert.ok(chat.x >= list.x + list.width);
@@ -1448,9 +1454,9 @@ test("a board's steward has several conversations: a new one is begun, each is r
 const showTab = (name) => page.locator("[data-test=board-tab], [data-test=board-tab-compact]").locator("button:visible", { hasText: name }).first().click();
 
 test("a board's journal, a view of its page, is the frieze of what happened to it and to its cards, and the Director writes nothing in it himself", async () => {
-  await page.goto(`${BASE}/boards/flux`);
+  await page.goto(`${BASE}/boards/${fluxId}`);
   await showTab("Journal");
-  await page.waitForURL(/\/boards\/flux\?view=journal$/);
+  await page.waitForURL(/\/boards\/${fluxId}\\?view=journal$/);
   const journal = page.locator("[data-test=journal]");
   await journal.locator("[data-test=journal-episode]").first().waitFor();
   assert.equal(await page.locator("[data-test=journal]").count(), 1);   // the tab holds it; the rail's fold is for the cards' view
@@ -1461,7 +1467,7 @@ test("a board's journal, a view of its page, is the frieze of what happened to i
   assert.ok(await boardLine.first().locator("xpath=ancestor::article//time").count() > 0);
   const cardLine = journal.locator("[data-test=journal-owner]", { hasText: "Une carte du flux" }).first();
   await cardLine.waitFor();
-  assert.match(await cardLine.getAttribute("href"), /\/boards\/flux\/cards\/\d+$/);
+  assert.match(await cardLine.getAttribute("href"), new RegExp(`/boards/${fluxId}/cards/\\d+$`));
   // the Director's lines only; then all again
   await journal.getByRole("button", { name: "Le Directeur" }).click();
   await journal.locator("li", { hasText: "a dit au Steward : Où en est le flux ?" }).first().waitFor();
@@ -1493,7 +1499,7 @@ test("a board's journal, a view of its page, is the frieze of what happened to i
   for (const e of episodes) assert.equal(await e.locator("time").count(), 1);
   assert.equal(await page.locator("[data-test=journal] form").count(), 0);   // his lines are what his acts leave (ADR 0065)
   // a line that arrives shows without a reload
-  const told = await gateway("/boards/flux/steward", { method: "POST", headers: json, body: JSON.stringify({ text: "Une ligne qui arrive." }) });
+  const told = await gateway(`/boards/${fluxId}/steward`, { method: "POST", headers: json, body: JSON.stringify({ text: "Une ligne qui arrive." }) });
   assert.ok(told.ok, `tell: ${told.status}`);
   await journal.locator("li", { hasText: "Une ligne qui arrive." }).waitFor({ timeout: 4000 });
   await showTab("Cartes");
@@ -1505,14 +1511,14 @@ test("a message told to a board's steward is a line in the journal of its board,
   const listen = (req) => { const u = new URL(req.url()); if (u.pathname === "/api/journal") reads.push(u.searchParams); };
   page.on("request", listen);
   try {
-    await page.goto(`${BASE}/boards/flux`);
+    await page.goto(`${BASE}/boards/${fluxId}`);
     await openFold("Journal");
     const journal = page.locator("[data-test=page-rail] [data-test=journal]");
     await journal.locator("li", { hasText: "director a dit au Steward : Et la revue ?" }).waitFor();   // among the cards' lines, at its hour
     assert.ok(await journal.locator("li[data-role=says] .journal-line__icon").count() > 0);
     // a line written while the page is open comes in within 2 s, by a read `after`, the page not read again
     const before = reads.length;
-    const told = await gateway("/boards/flux/steward", { method: "POST", headers: json, body: JSON.stringify({ text: "Une ligne en cours de route." }) });
+    const told = await gateway(`/boards/${fluxId}/steward`, { method: "POST", headers: json, body: JSON.stringify({ text: "Une ligne en cours de route." }) });
     assert.ok(told.ok, `tell: ${told.status}`);
     await journal.locator("li", { hasText: "Une ligne en cours de route." }).waitFor({ timeout: 4000 });
     const since = reads.slice(before);
@@ -1527,7 +1533,7 @@ test("a message told to a board's steward is a line in the journal of its board,
 });
 
 test("a board's repository is the instance's Product by default, and a path is designated for its clone", async () => {
-  await page.goto(`${BASE}/instance/boards/flux`);
+  await page.goto(`${BASE}/instance/boards/${fluxId}`);
   assert.match(await page.locator("[data-test=board-repository]").innerText(), /acme\/demo \(le Product de l'instance\)/);
   assert.equal(await page.locator("[data-test=board-clone]").innerText(), "dans le runtime de l'instance — pas encore cloné");
   assert.equal(await page.locator("[data-test=board-clone-make]").count(), 0);   // an agent clones it, not Debussy (ADR 0063)
@@ -1538,11 +1544,11 @@ test("a board's repository is the instance's Product by default, and a path is d
   await page.fill("[data-test=board-clone-path]", "relatif");
   await page.click("[data-test=board-clone-designate]");
   await page.locator("[data-test=board-clone-error]", { hasText: "absolu" }).waitFor();
-  await expected(422, "/api/boards/flux/clone");
+  await expected(422, `/api/boards/${fluxId}/clone`);
 });
 
 test("a board's file is read when its configuration is shown, and again when the Director asks, not on every tick", async () => {
-  const flux = join(instance, "boards", "flux.toml");
+  const flux = join(instance, "boards", `${fluxId}.toml`);
   const saved = readFileSync(flux, "utf8");
   assert.equal(await page.locator("[data-test=board-file-status]").count(), 0);
   writeFileSync(flux, "[board]\nname = 'cassé'\n");   // edited by hand into a mistake: the page says nothing until it reads it again
@@ -4048,7 +4054,7 @@ test("on a 560 px window the send button of the session page and of the board st
   await converse(message, page.locator("[data-test=chat]"), "Page");
   await failing(message, "Page");
   // The board's steward, in its panel.
-  await page.goto(`${BASE}/boards/flux`);
+  await page.goto(`${BASE}/boards/${fluxId}`);
   await page.locator("[data-test=board-steward-pill] [data-test=status]").waitFor();
   await page.locator("[data-test=board-steward-pill]").click();
   const panel = page.locator("[role=dialog]");

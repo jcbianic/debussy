@@ -6,7 +6,7 @@ import type { BoardRoutine } from "../../utils/boards.ts";
 import StewardsPanel from "./StewardsPanel.vue";
 
 const NOW = Date.parse("2026-11-19T10:00:00Z");
-const holder = (agent: string, share = 100) => ({ agent, weight: 1, share });
+const holder = (agent: string, share = 100) => ({ agent, agent_name: agent, weight: 1, share });
 const seat = (name: string, status = "idle") => ({ id: 1, name, owner: "x", current: { id: `id-${name}`, name, status, archived: false, pending: 0 } }) as unknown as BoardStewardState["agents"][number];
 const card = (n: number, told: boolean, more = {}) => ({ card: n, title: `Carte ${n}`, since: "2026-11-19T09:36:00Z", at: "2026-11-19T09:51:00Z", told, kept_by: "", ...more });
 const task = (more: Partial<BoardStewardState> = {}) => ({
