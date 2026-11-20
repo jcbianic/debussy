@@ -1,4 +1,4 @@
-"""The environment of the work Debussy launches (ADR 0073): no context of the instance, the launcher first on its PATH."""
+"""The environment of the work Debussy launches (ADR 0075): no context of the instance, the launcher first on its PATH."""
 
 import os
 import subprocess
@@ -81,7 +81,7 @@ def test_a_branch_s_code_run_in_the_work_finds_no_instance(tmp_path):
     clone = tmp_path / "clones" / "self"
     clone.mkdir(parents=True)
     work = Work.of(s)
-    inherited = {"PATH": "/usr/bin", **work.context}  # what a session had in its environment before ADR 0073
+    inherited = {"PATH": "/usr/bin", **work.context}  # what a session had in its environment before ADR 0075
     assert Settings.from_env(inherited, cwd=clone).ledger == s.ledger
     there = Settings.from_env(work.env(inherited), cwd=clone)
     assert there.instance is None and there.ledger != s.ledger  # Data of its own

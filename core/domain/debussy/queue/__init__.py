@@ -12,13 +12,14 @@ another brick, an extension):
     queue.cancel(id)                             # a waiting job never starts; a running one has its group stopped
     queue.ceilings(); queue.set_ceilings(req, caller)   # the cap, the default timeout, the holding level: the Director's to set
     queue.sweep()                                # the engine's pass: ends, lost ones, expired ones, starts (Swept)
+    queue.report(tell)                           # the engine's, after: each detached job that ended is handed to `tell`, once (how many were told)
 
     inside_a_job(env)       whether a process runs under a job: what it asks to run goes in line
     duration(text)          a duration in seconds, from `90`, `90s`, `5m`, `2h`
     Pressure                how loaded the machine is (a level, what is loaded): the composition root reads it for the queue
     Terms                   what an owner's group asks (a group, its share): the composition root reads them for the queue
     wire(ledger, settings, pressure=, terms_for=)   the brick on the ledger, its jobs run on this machine, their files in `<runtime>/jobs`
-    SCHEMA_V1…V5            its tables (jobs, and the group's terms on them; the ceilings; a job's memory limit, peak and cause), entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…V7            its tables (jobs, and the group's terms on them; the ceilings; a job's memory limit, peak and cause; the memory ceiling; the detached mark on a job), entries of the one ledger's migrations (`debussy.schema`)
 
 DEBUSSY_QUEUE_CAP       the most jobs running at once (default: 1, from 1 to 8)
 DEBUSSY_QUEUE_TIMEOUT   the timeout of a job that asks for none, in seconds or `45m` (default: 30 minutes, 1 minute to 24 hours)
@@ -41,7 +42,7 @@ from debussy.queue.fake import FakeExecutor
 from debussy.queue.model import Pressure, Terms, duration, inside_a_job, size
 from debussy.queue.runner import Local
 from debussy.queue.service import Queue
-from debussy.queue.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6
+from debussy.queue.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7
 from debussy.queue.views import JobView, OutputView, QueueCeilings, SetQueueCeilings, Swept
 
 
@@ -72,6 +73,7 @@ __all__ = [
     "SCHEMA_V4",
     "SCHEMA_V5",
     "SCHEMA_V6",
+    "SCHEMA_V7",
     "FakeExecutor",
     "JobView",
     "OutputView",

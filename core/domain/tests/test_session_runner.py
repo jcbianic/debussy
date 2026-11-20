@@ -138,7 +138,7 @@ def test_the_prompt_and_the_session_flags_reach_claude(tmp_path):
 
 
 def test_a_run_carries_no_context_of_the_instance_and_finds_its_launcher_first(tmp_path, monkeypatch):
-    """ADR 0073: a run inherits the environment of who launches it (the gateway's, the instance's context among it) less that context."""
+    """ADR 0075: a run inherits the environment of who launches it (the gateway's, the instance's context among it) less that context."""
     for k in CONTEXT:
         monkeypatch.setenv(k, "/the/instance")
     monkeypatch.setenv("DEBUSSY_CLAUDE", "kept")

@@ -8,7 +8,7 @@ past the job's `mem_mib` it SIGKILLs the whole tree (a failed read kills nothing
 group escapes it: this is a line, not a sandbox; one that left it is stopped with the job once the supervisor has seen it. `stop` sends SIGTERM to
 the group; the supervisor, told by it, stops the tree it knows (SIGTERM, `grace` seconds, SIGKILL), and `stop` waits up to `grace` + 2 seconds for the group
 to be gone (a zombie of ours is reaped first). Only if it is not (a supervisor dead or stuck) does `stop` SIGKILL the group itself. The job runs in the environment it was asked in (its caller's), else the sweeping process's, as the work's
-(`kernel.work`, ADR 0073: no context of the instance, its launcher first on the PATH), plus DEBUSSY_JOB_ID."""
+(`kernel.work`, ADR 0075: no context of the instance, its launcher first on the PATH), plus DEBUSSY_JOB_ID."""
 
 from __future__ import annotations
 

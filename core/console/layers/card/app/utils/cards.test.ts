@@ -64,7 +64,7 @@ test("a card's page opens on what waits for the Director, else on what was depos
   assert.equal(cardDefaultTab([]), "journal");
   assert.equal(cardTab("framing", groups(shelf("framing", []), shelf("demo", [7]))), "framing");
   assert.equal(cardTab("ailleurs", groups(shelf("demo", [7]))), "demo");
-  assert.equal(cardTab("echange", groups(shelf("demo", [7]))), "echange");   // so is the talk with its orchestrator
+  assert.equal(cardTab("echange", groups(shelf("demo", [7]))), "echange");   // so is the talk with its handler
   assert.equal(cardTab("diff", groups(shelf("demo", [7]))), "diff");   // the card's own tab, whatever its board declares
   assert.equal(cardTab("journal", groups(shelf("demo", [7]))), "journal");
   assert.equal(cardTab("timeline", groups(shelf("demo", [7]))), "timeline");   // the journal told as time, a tab every card has
@@ -193,9 +193,11 @@ test("friction is a chip per kind, toned and counted", () => {
 test("a phase says its state, its window, and unfolds when it is the card's last or it met friction", () => {
   assert.equal(cardPhaseLabel(phase({})), "Construction");
   assert.equal(cardPhaseLabel(phase({ state: "", label: "" })), "Avant son premier état");
-  assert.equal(cardPhaseWindow(phase({})), "09/11 10:00 → 10:41");
-  assert.equal(cardPhaseWindow(phase({ end: "2026-11-10T09:00:00Z" })), "09/11 10:00 → 10/11 09:00");
-  assert.equal(cardPhaseWindow(phase({ open: true })), "09/11 10:00 → maintenant");
+  assert.equal(cardPhaseWindow(phase({}), "UTC"), "09/11 10:00 → 10:41");
+  assert.equal(cardPhaseWindow(phase({ end: "2026-11-10T09:00:00Z" }), "UTC"), "09/11 10:00 → 10/11 09:00");
+  assert.equal(cardPhaseWindow(phase({ open: true }), "UTC"), "09/11 10:00 → maintenant");
+  assert.equal(cardPhaseWindow(phase({}), "Europe/Paris"), "09/11 11:00 → 11:41", "the zone passed is the one used");
+  assert.equal(cardPhaseWindow(phase({ start: "2026-11-09T22:30:00Z", end: "2026-11-09T23:30:00Z" }), "Europe/Paris"), "09/11 23:30 → 10/11 00:30", "the day is the zone's, not the stamp's");
   assert.equal(cardPhaseUnfolded(phase({}), false), false);
   assert.equal(cardPhaseUnfolded(phase({}), true), true);
   assert.equal(cardPhaseUnfolded(phase({ rows: [row({ friction: true })] }), false), true);
@@ -235,7 +237,7 @@ test("a card's trail is its board by its name, itself by its title, and the tab 
   assert.deepEqual(["journal", "timeline", "echange", "inconnu"].map((t) => cardCrumbs(card, "x", t, [])[2]?.label), ["Journal", "Chronologie", "Échange", "inconnu"]);
 });
 
-test("a session of a card is drawn under its card, under its board; a board's master under its board; a free one by its page's crumbs", () => {
+test("a session of a card is drawn under its card, under its board; a board's steward under its board; a free one by its page's crumbs", () => {
   const home = { card: 39, card_title: "Fil d'Ariane", board: "self", board_name: "Self Amélioration" };
   assert.deepEqual(sessionHomeCrumbs(home, "card-39"), [
     { label: "Self Amélioration", to: "/boards/self" },
@@ -293,7 +295,7 @@ test("a proposal of a prototype is said with the questionnaire's own words, by t
   assert.equal(cardPrototypeProposal({ type: "note", text: "Trop dense" }, groups), "Le prototype propose d'écrire cette note au journal : « Trop dense »");
 });
 
-test("a message of the orchestrator not read opens the talk, unless an answer or a verdict awaits, which come first; a `?vue=` is always obeyed", () => {
+test("a message of the handler not read opens the talk, unless an answer or a verdict awaits, which come first; a `?vue=` is always obeyed", () => {
   const verdict = groups(shelf("framing", [3], { awaited: true }), shelf("demo", [7]));
   assert.equal(cardDefaultTab(groups(shelf("demo", [7])), true), CARD_TALK_TAB);
   assert.equal(cardDefaultTab(groups(shelf("demo", [7])), false), "demo");
@@ -409,10 +411,10 @@ test("what it holds is each type's last version and when; the links are the pull
 });
 
 test("the cost splits in a bar by part, the models in a line", () => {
-  const cost = { total_usd: 10, parts: [{ part: "orchestrator", agent: "o", count: 1, cost_usd: 6 }, { part: "delegation", agent: "a", count: 1, cost_usd: 1 }, { part: "delegation", agent: "b", count: 1, cost_usd: 3 }],
+  const cost = { total_usd: 10, parts: [{ part: "handler", agent: "o", count: 1, cost_usd: 6 }, { part: "delegation", agent: "a", count: 1, cost_usd: 1 }, { part: "delegation", agent: "b", count: 1, cost_usd: 3 }],
     families: [{ family: "sonnet", cost_usd: 8, estimated: false }, { family: "opus", cost_usd: 2, estimated: true }] } as unknown as Parameters<typeof cardRailCost>[0];
   const r = cardRailCost(cost);
-  assert.deepEqual(r.parts.map((p) => [p.part, p.cost_usd, p.pct]), [["orchestrator", 6, 60], ["delegation", 4, 40]]);
+  assert.deepEqual(r.parts.map((p) => [p.part, p.cost_usd, p.pct]), [["handler", 6, 60], ["delegation", 4, 40]]);
   assert.equal(r.models, "Sonnet 80 % · Opus (estimé) 20 %");
   assert.deepEqual(cardRailCost({ total_usd: 0, parts: [], families: [] } as never), { parts: [], models: "" });
 });
@@ -489,12 +491,12 @@ test("the answers the panel shows are those given to the questionnaire's last de
   assert.deepEqual(cardDecideAnswers([]), []);
 });
 
-test("what the panel says of a card with no verdict to take: its orchestrator owes a deposit, else the verdict already taken, else nothing", () => {
+test("what the panel says of a card with no verdict to take: its handler owes a deposit, else the verdict already taken, else nothing", () => {
   const card = (waits_for: string, waits_on: string, ...decisions: unknown[]) => ({ activity: { waits_for, waits_on }, decisions }) as never;
-  assert.equal(cardDecideNothing(card("orchestrator", "redéposer « Le cadrage »")), "Rien à trancher : son orchestrateur doit redéposer « Le cadrage »");
+  assert.equal(cardDecideNothing(card("handler", "redéposer « Le cadrage »")), "Rien à trancher : son handler doit redéposer « Le cadrage »");
   const taken = { text: "Verdict de cadrage : Go", at: "2026-11-19T12:50:31Z" };
   assert.equal(cardDecideNothing(card("", "", { text: "Autre : Non", at: "2026-11-19T11:00:00Z" }, taken)), "Déjà tranchée : Go, 12:50");
-  assert.equal(cardDecideNothing(card("orchestrator", "déposer « La PR »", taken)), "Rien à trancher : son orchestrateur doit déposer « La PR »");   // owed after a verdict: the owed deposit is what matters
+  assert.equal(cardDecideNothing(card("handler", "déposer « La PR »", taken)), "Rien à trancher : son handler doit déposer « La PR »");   // owed after a verdict: the owed deposit is what matters
   assert.equal(cardDecideNothing(card("", "")), "Rien à trancher sur cette carte.");
 });
 

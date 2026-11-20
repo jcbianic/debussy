@@ -417,7 +417,7 @@ def test_a_step_that_does_not_inherit_runs_in_its_own_environment_alone(tmp_path
     monkeypatch.setenv("DEBUSSY_RUNTIME", "/the/instance")
     f = Fakes(tmp_path)
     f.stack.run([Command("ruff", ("ruff",), tmp_path, {"A": "1"}, inherit=False), Command("fmt", ("fmt",), tmp_path, {"A": "1"})])
-    assert f.envs[0] == {"A": "1"}  # a test step: its environment, whole (ADR 0073)
+    assert f.envs[0] == {"A": "1"}  # a test step: its environment, whole (ADR 0075)
     assert f.envs[1]["A"] == "1" and f.envs[1]["DEBUSSY_RUNTIME"] == "/the/instance"  # anything else: added to this process's
 
 

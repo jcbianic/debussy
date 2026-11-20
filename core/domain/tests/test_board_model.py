@@ -13,6 +13,7 @@ from debussy.board.definition import Repository
 from debussy.cycle import Cycles, Facts, fold
 from debussy.cycle import model as c
 from debussy.kernel.errors import DomainError, Kind
+from debussy.kernel.views import Former
 
 FULL = """
 [board]
@@ -67,7 +68,7 @@ name = "Auto"
 
 [[types]]
 id = "idea"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 label = "Idée"
 
 [[types.artifacts]]
@@ -158,7 +159,7 @@ def test_a_full_board_is_read_whole():
     [change] = d.cards.types
     assert (change.id, change.label) == ("change", "Changement") and d.cards.type("") is change and d.cards.type("change") is change
     assert [(a.id, a.label) for a in change.artifacts] == [("diff", "Le changement"), ("proof", "proof")]
-    assert d.master == c.Post(m.BOARD_MASTER, ((m.MASTER_ROLE, 1),))
+    assert d.steward == c.Post(m.BOARD_STEWARD, ((m.STEWARD_ROLE, 1),))
     assert d.cards.state("nowhere") is None
 
 
@@ -166,19 +167,19 @@ def test_the_least_board_is_a_name_and_a_state_and_its_columns_are_its_states():
     d = grammar.parse(minimal(states='[[states]]\nid = "a"\n[[states]]\nid = "b"\nlabel = "Bé"\n'))
     assert d.cards.start == "a" and [(c.id, c.label, c.states) for c in d.columns] == [("a", "a", ("a",)), ("b", "Bé", ("b",))]
     assert (
-        d.master is not None
-        and d.master.agents == ((m.MASTER_ROLE, 1),)
+        d.steward is not None
+        and d.steward.agents == ((m.STEWARD_ROLE, 1),)
         and (d.repositories, d.default_repository, d.legacy_repository) == ((), "", False)
         and d.cards.states[0].when == ()
     )
     assert d.cards.types == () and d.cards.type("") is None  # no type declared: the board takes no card (ADR 0030)
 
 
-def test_a_board_declares_its_card_types_with_their_decisions_journal_and_orchestrator_and_its_conditions():
+def test_a_board_declares_its_card_types_with_their_decisions_journal_and_handler_and_its_conditions():
     d = grammar.parse(GATED)
     idea, fix = d.cards.types
     assert (idea.id, idea.label, fix.id, fix.label) == ("idea", "Idée", "fix", "Correction") and d.cards.type("") is idea
-    assert fix.artifacts == () and fix.decisions == () and fix.journal == () and fix.orchestrator is None
+    assert fix.artifacts == () and fix.decisions == () and fix.journal == () and fix.handler is None
     assert d.cards.type("nope") is None and d.cards.type_of(Facts(type="nope")) is c.OFF and d.cards.type_of(Facts(type="fix")) is fix
     framing, validation = idea.decisions
     assert (framing.id, framing.label, framing.on) == ("framing", "Verdict de cadrage", ("framing",))
@@ -189,7 +190,7 @@ def test_a_board_declares_its_card_types_with_their_decisions_journal_and_orches
         None,
     )
     assert [s.when for s in d.cards.states] == [(), (c.Decided("framing"),), (c.Deposited("demo"),), (c.Decided("validation"),)]
-    assert idea.orchestrator == c.Post(m.ORCHESTRATOR, ((m.ORCHESTRATOR_ROLE, 1),))
+    assert idea.handler == c.Post(m.HANDLER, ((m.HANDLER_ROLE, 1),))
     assert idea.decision("framing") is framing and idea.decision("x") is None and idea.artifact("demo") == ArtifactType("demo", "La démo")
     assert idea.journal == (
         c.JournalKind("question", "Question au Directeur", "session"),
@@ -333,92 +334,88 @@ def test_issue_groups_are_no_part_of_a_boards_file():
 
 
 def test_a_board_puts_agents_at_its_posts_declared_by_the_instance_or_the_core():
-    text = minimal(TYPE + 'orchestrator = "dev-lead"\n').replace('name = "B"\n', 'name = "B"\nmaster = "chef"\n', 1)
+    text = minimal(TYPE + 'handler = "dev-lead"\n').replace('name = "B"\n', 'name = "B"\nsteward = "chef"\n', 1)
     d = grammar.parse(text, agents=["dev-lead", "chef"])  # the instance's (agents/dev-lead.toml): the board declares none
-    assert (d.master, d.cards.types[0].orchestrator) == (c.Post("board-master", (("chef", 1),)), c.Post("orchestrator", (("dev-lead", 1),)))
+    assert (d.steward, d.cards.types[0].handler) == (c.Post("board-steward", (("chef", 1),)), c.Post("handler", (("dev-lead", 1),)))
     with pytest.raises(DomainError) as e:
         grammar.parse(text, agents=["chef"])
-    assert e.value.why.startswith("types[0].orchestrator : l'agent 'dev-lead' n'est déclaré ni par l'instance (agents/dev-lead.toml)")
-    assert (master := grammar.parse(text).master) is not None and master.agents == (
+    assert e.value.why.startswith("types[0].handler : l'agent 'dev-lead' n'est déclaré ni par l'instance (agents/dev-lead.toml)")
+    assert (master := grammar.parse(text).steward) is not None and master.agents == (
         ("chef", 1),
     )  # an adopted definition: its agents are not checked again
-    core = minimal(TYPE + 'orchestrator = "card-orchestrator"\n')
+    core = minimal(TYPE + 'handler = "card-handler"\n')
     with pytest.raises(DomainError) as e:  # the core declares no agent: the default roles are the instance's, from its templates
-        grammar.parse(core, agents=["board-master"])
-    assert "l'agent 'card-orchestrator' n'est déclaré ni par l'instance (agents/card-orchestrator.toml)" in e.value.why
-    assert grammar.parse(core, agents=["board-master", "card-orchestrator"]).cards.types[0].orchestrator == c.Post(
-        m.ORCHESTRATOR, ((m.ORCHESTRATOR_ROLE, 1),)
-    )
+        grammar.parse(core, agents=["board-steward"])
+    assert "l'agent 'card-handler' n'est déclaré ni par l'instance (agents/card-handler.toml)" in e.value.why
+    assert grammar.parse(core, agents=["board-steward", "card-handler"]).cards.types[0].handler == c.Post(m.HANDLER, ((m.HANDLER_ROLE, 1),))
 
 
 def test_a_post_says_its_brief_in_its_long_form_with_or_without_its_threshold():
-    text = minimal(TYPE + "orchestrator = {orchestrator}\n")
-    p = grammar.parse(text.format(orchestrator='{ agents = "satie", brief = "Fais ceci.\\n\\nPuis cela." }')).cards.types[0].orchestrator
-    assert p == c.Post("orchestrator", (("satie", 1),), brief="Fais ceci.\n\nPuis cela.")
+    text = minimal(TYPE + "handler = {post}\n")
+    p = grammar.parse(text.format(post='{ agents = "satie", brief = "Fais ceci.\\n\\nPuis cela." }')).cards.types[0].handler
+    assert p == c.Post("handler", (("satie", 1),), brief="Fais ceci.\n\nPuis cela.")
     p = (
-        grammar.parse(text.format(orchestrator='{ agents = { satie = 2, ravel = 1 }, threshold = 60, brief = " Fais ceci. " }'))
+        grammar.parse(text.format(post='{ agents = { satie = 2, ravel = 1 }, threshold = 60, brief = " Fais ceci. " }'))
         .cards.types[0]
-        .orchestrator
+        .handler
     )
     assert p is not None and (p.threshold, p.brief, p.agents) == (60, "Fais ceci.", (("satie", 2), ("ravel", 1)))
-    assert (plain := grammar.parse(text.format(orchestrator='"satie"')).cards.types[0].orchestrator) is not None and plain.brief == ""
-    assert "types[0].orchestrator.brief : un texte non vide" in refused(text.format(orchestrator='{ agents = "satie", brief = " " }'))
+    assert (plain := grammar.parse(text.format(post='"satie"')).cards.types[0].handler) is not None and plain.brief == ""
+    assert "types[0].handler.brief : un texte non vide" in refused(text.format(post='{ agents = "satie", brief = " " }'))
 
 
 def test_a_post_is_an_agent_a_list_of_agents_of_equal_weights_or_agents_and_their_weights():
-    text = minimal(TYPE + "orchestrator = {orchestrator}\n").replace(
-        'name = "B"\n', 'name = "B"\nmaster = {{ ravel = 2, messiaen = 1 }}\n', 1
-    )
-    d = grammar.parse(text.format(orchestrator='["satie", "poulenc"]'))
-    assert d.master == c.Post("board-master", (("ravel", 2), ("messiaen", 1)))
-    assert d.cards.types[0].orchestrator == c.Post("orchestrator", (("satie", 1), ("poulenc", 1)))
+    text = minimal(TYPE + "handler = {post}\n").replace('name = "B"\n', 'name = "B"\nsteward = {{ ravel = 2, messiaen = 1 }}\n', 1)
+    d = grammar.parse(text.format(post='["satie", "poulenc"]'))
+    assert d.steward == c.Post("board-steward", (("ravel", 2), ("messiaen", 1)))
+    assert d.cards.types[0].handler == c.Post("handler", (("satie", 1), ("poulenc", 1)))
     for post, why in (
-        ("[]", "types[0].orchestrator : un poste prend un agent"),
-        ("{}", "types[0].orchestrator : un poste prend un agent"),
-        ('["satie", "satie"]', "types[0].orchestrator : satie est déclaré deux fois"),
-        ('["Satie"]', "types[0].orchestrator[0] : le nom d'un agent"),
-        ("{ satie = 0 }", "types[0].orchestrator.satie : le poids d'un agent, un entier de 1 à 99, pas 0"),
-        ("{ satie = 100 }", "types[0].orchestrator.satie : le poids d'un agent"),
-        ('{ satie = "2" }', "types[0].orchestrator.satie : le poids d'un agent"),
-        ("{ satie = true }", "types[0].orchestrator.satie : le poids d'un agent"),
+        ("[]", "types[0].handler : un poste prend un agent"),
+        ("{}", "types[0].handler : un poste prend un agent"),
+        ('["satie", "satie"]', "types[0].handler : satie est déclaré deux fois"),
+        ('["Satie"]', "types[0].handler[0] : le nom d'un agent"),
+        ("{ satie = 0 }", "types[0].handler.satie : le poids d'un agent, un entier de 1 à 99, pas 0"),
+        ("{ satie = 100 }", "types[0].handler.satie : le poids d'un agent"),
+        ('{ satie = "2" }', "types[0].handler.satie : le poids d'un agent"),
+        ("{ satie = true }", "types[0].handler.satie : le poids d'un agent"),
     ):
-        assert refused(text.format(orchestrator=post)).startswith(why), post
+        assert refused(text.format(post=post)).startswith(why), post
 
 
 def test_a_post_may_say_its_threshold_in_its_long_form_its_agents_written_in_any_of_the_three():
-    text = minimal(TYPE + "orchestrator = {orchestrator}\n")
+    text = minimal(TYPE + "handler = {post}\n")
     for agents, want in (
         ('"satie"', (("satie", 1),)),
         ('["satie", "ravel"]', (("satie", 1), ("ravel", 1))),
         ("{ satie = 2 }", (("satie", 2),)),
     ):
-        long = grammar.parse(text.format(orchestrator=f"{{ agents = {agents}, threshold = 60 }}")).cards.types[0].orchestrator
-        assert long == c.Post("orchestrator", want, threshold=60)
-    bare = grammar.parse(text.format(orchestrator='{ agents = "satie" }')).cards.types[0].orchestrator
+        long = grammar.parse(text.format(post=f"{{ agents = {agents}, threshold = 60 }}")).cards.types[0].handler
+        assert long == c.Post("handler", want, threshold=60)
+    bare = grammar.parse(text.format(post='{ agents = "satie" }')).cards.types[0].handler
     assert bare is not None and bare.threshold == 0  # none: the model's or the instance's
     for post, why in (
-        ('{ agents = "satie", threshold = 0 }', "types[0].orchestrator.threshold : une part de la fenêtre de contexte"),
-        ('{ agents = "satie", threshold = 101 }', "types[0].orchestrator.threshold : une part"),
-        ('{ agents = "satie", threshold = "60" }', "types[0].orchestrator.threshold : une part"),
-        ('{ agents = "satie", seuil = 60 }', "types[0].orchestrator.seuil : clé inconnue"),
-        ("{ threshold = 60 }", "types[0].orchestrator : la forme longue d'un poste nomme ses agents"),
-        ("{ satie = 1, threshold = 60 }", "types[0].orchestrator : la forme longue d'un poste nomme ses agents"),
+        ('{ agents = "satie", threshold = 0 }', "types[0].handler.threshold : une part de la fenêtre de contexte"),
+        ('{ agents = "satie", threshold = 101 }', "types[0].handler.threshold : une part"),
+        ('{ agents = "satie", threshold = "60" }', "types[0].handler.threshold : une part"),
+        ('{ agents = "satie", seuil = 60 }', "types[0].handler.seuil : clé inconnue"),
+        ("{ threshold = 60 }", "types[0].handler : la forme longue d'un poste nomme ses agents"),
+        ("{ satie = 1, threshold = 60 }", "types[0].handler : la forme longue d'un poste nomme ses agents"),
     ):
-        assert refused(text.format(orchestrator=post)).startswith(why), post
+        assert refused(text.format(post=post)).startswith(why), post
 
 
 def test_a_post_takes_any_agent_the_instance_declares_whatever_the_post():
-    text = minimal(TYPE + 'orchestrator = ["satie", "ravel"]\n')
-    assert grammar.parse(text, agents=["board-master", "satie", "ravel"]).cards.types[0].orchestrator == c.Post(
-        "orchestrator", (("satie", 1), ("ravel", 1))
+    text = minimal(TYPE + 'handler = ["satie", "ravel"]\n')
+    assert grammar.parse(text, agents=["board-steward", "satie", "ravel"]).cards.types[0].handler == c.Post(
+        "handler", (("satie", 1), ("ravel", 1))
     )
-    stage = minimal().replace('id = "todo"\n', 'id = "todo"\nmaster = "satie"\n', 1)
-    assert grammar.parse(stage, agents=["board-master", "satie"]).cards.states[0].master == c.Post("stage-master", (("satie", 1),))
-    assert "states[0].master : l'agent 'satie' n'est déclaré ni" in refused(stage, agents=["board-master"])
+    stage = minimal().replace('id = "todo"\n', 'id = "todo"\nsteward = "satie"\n', 1)
+    assert grammar.parse(stage, agents=["board-steward", "satie"]).cards.states[0].steward == c.Post("stage-steward", (("satie", 1),))
+    assert "states[0].steward : l'agent 'satie' n'est déclaré ni" in refused(stage, agents=["board-steward"])
 
 
 def test_a_post_draws_its_agent_by_their_weights_and_an_agent_alone_takes_every_assignment():
-    post = c.Post("orchestrator", (("ravel", 2), ("messiaen", 1)))
+    post = c.Post("handler", (("ravel", 2), ("messiaen", 1)))
     asked = []
 
     def chance(ids, weights):
@@ -427,7 +424,7 @@ def test_a_post_draws_its_agent_by_their_weights_and_an_agent_alone_takes_every_
 
     assert post.draw(chance) == "messiaen"
     assert asked == [(["ravel", "messiaen"], [2, 1])]
-    assert c.Post("orchestrator", (("satie", 1),)).draw(lambda ids, weights: pytest.fail("a lone agent is not drawn")) == "satie"
+    assert c.Post("handler", (("satie", 1),)).draw(lambda ids, weights: pytest.fail("a lone agent is not drawn")) == "satie"
     drawn = [post.draw(c.weighted) for _ in range(300)]
     assert set(drawn) == {"ravel", "messiaen"} and 150 < drawn.count("ravel") < 250  # two in three, at random
     assert post.shares() == {"ravel": 67, "messiaen": 33}
@@ -476,7 +473,7 @@ def test_the_starter_is_a_valid_board_with_its_name():
         (minimal('[[decisions]]\nid = "d"\n'), "decisions : se déclare dans un type de carte : [[types]] puis [[types.decisions]]"),
         (
             minimal('[orchestrator]\nmodel = "x"\n'),
-            'orchestrator : se déclare dans un type de carte : [[types]] puis orchestrator = "<agent>"',
+            'orchestrator : se déclare dans un type de carte : [[types]] puis handler = "<agent>"',
         ),
         (minimal(TYPE * 2), "types : t est déclaré deux fois"),
         (minimal(TYPE + 'kind = "x"\n'), "types[0].kind : clé inconnue"),
@@ -496,13 +493,14 @@ def test_the_starter_is_a_valid_board_with_its_name():
             "types[0].journal[0].answers : a ne peut pas se répondre à lui-même",
         ),
         (minimal(TYPE + '[[types.journal]]\nid = "q"\n[[types.journal]]\nid = "a"\nanswers = 3\n'), "types[0].journal[1].answers : un mot"),
-        (minimal('[master]\nmodel = "opus"\n'), 'master : nommez un agent : master = "<id>", déclaré dans [agents.<id>]'),
-        ('master = "x"\n' + minimal(), 'master : nommez un agent : master = "<id>"'),
-        ('[board]\nname = "B"\nmaster = "Deux mots"\n[[states]]\nid = "a"\n', "board.master : le nom d'un agent, un mot en minuscules"),
-        ('[board]\nname = "B"\nmaster = 3\n[[states]]\nid = "a"\n', "board.master : un poste prend un agent"),
+        (minimal('[master]\nmodel = "opus"\n'), 'master : nommez un agent : steward = "<id>", déclaré dans [agents.<id>]'),
+        ('master = "x"\n' + minimal(), 'master : nommez un agent : steward = "<id>"'),
+        ('[board]\nname = "B"\nsteward = "Deux mots"\n[[states]]\nid = "a"\n', "board.steward : le nom d'un agent, un mot en minuscules"),
+        ('[board]\nname = "B"\nsteward = 3\n[[states]]\nid = "a"\n', "board.steward : un poste prend un agent"),
         ('[board]\nname = "deux\\nlignes"\n[[states]]\nid = "a"\n', "board.name : une ligne"),
         ('stages = 2\n[board]\nname = "B"\n[[states]]\nid = "a"\n', "stages : clé inconnue"),
         ('[board]\nname = "B"\nrepository = "site"\n[[states]]\nid = "a"\n', "board.repository : un dépôt, owner/name"),
+        (minimal(TYPE + '[types.handler]\nprompt = "x"\n'), "types[0].handler.prompt : le poids d'un agent"),
         (minimal(TYPE + '[types.orchestrator]\nprompt = "x"\n'), "types[0].orchestrator.prompt : le poids d'un agent"),
         (minimal(DECISION.format(options='{ id = "go" }')), "types[0].decisions[0].options : au moins une option verte"),
         (minimal(DECISION.format(options='{ id = "go", green = "yes" }')), "types[0].decisions[0].options[0].green : true ou false"),
@@ -637,7 +635,7 @@ def test_a_card_awaits_the_decisions_a_state_it_may_come_to_asks_for_once_their_
     d = grammar.parse(GATED)
     assert d.cards.awaited(Facts("framing")) == ()  # no framing deposited yet
     assert [x.id for x in d.cards.awaited(framed())] == ["framing"]
-    assert d.cards.awaited(framed(framing=("revise", 3))) == ()  # answered: the orchestrator's turn
+    assert d.cards.awaited(framed(framing=("revise", 3))) == ()  # answered: the handler's turn
     assert [x.id for x in d.cards.awaited(framed(framing=("revise", 1)))] == ["framing"]  # a new framing since
     assert d.cards.awaited(Facts("build", {"framing": 2, "demo": 4})) == ()  # validation is asked from review only
     assert [x.id for x in d.cards.awaited(Facts("review", {"demo": 4}))] == ["validation"]
@@ -672,7 +670,7 @@ def test_a_decision_the_board_declares_is_allowed():
     assert (x.id, o.id, o.green) == ("framing", "revise", False)
     x, o = d.cards.allow(Facts("review", {"demo": 4}), "validation", "ok", "")
     assert (x.label, o.label, o.green) == ("validation", "Validé", True)
-    assert d.decided_by == ()  # its decisions say no `by`: nothing to migrate
+    assert d.former == ()  # its decisions say no `by`: nothing to migrate
 
 
 def test_a_decision_that_still_says_by_is_read_and_said_to_migrate():
@@ -680,7 +678,7 @@ def test_a_decision_that_still_says_by_is_read_and_said_to_migrate():
     assert old != GATED
     d = grammar.parse(old)
     assert d.cards.allow(framed(), "framing", "go", "")[1].id == "go"  # always the Director's: the board no longer asks who
-    assert d.decided_by == ("types[0].decisions[0].by",)
+    assert d.former == (Former("types[0].decisions[0].by", ""),)  # said by the one channel of the former forms, `now` empty: remove
     assert "`types[0].decisions[0].by`" in "\n".join(prompts._described("b", d))
     with pytest.raises(DomainError) as e:
         grammar.parse(GATED.replace('on = ["framing"]\n', 'on = ["framing"]\nby = "session"\n', 1))
@@ -725,7 +723,7 @@ def test_the_brief_of_a_board_not_to_migrate_is_what_it_was_before_the_repositor
     assert prompts.brief("b", declared) == BRIEF_BEFORE_ADR_0056
 
 
-def test_the_master_is_told_its_board_and_where_to_read_it_and_nothing_to_do():
+def test_the_steward_is_told_its_board_and_where_to_read_it_and_nothing_to_do():
     text = prompts.brief("livraison", grammar.parse(FULL))
     assert text.startswith("## Le board « Livraison » (`livraison`)") and "Veille sur la livraison." not in text
     assert "- `doing` En cours (une carte y naît) ; depuis todo, review" in text and "il faut" not in text
@@ -736,17 +734,17 @@ def test_the_master_is_told_its_board_and_where_to_read_it_and_nothing_to_do():
     assert "- `backlog` À cadrer : ouvertes · assignées à vous (@me) · milestone « v5 »" in armed
 
 
-def test_the_orchestrator_is_sent_to_the_two_commands_that_say_the_board_and_its_card_type():
+def test_the_handler_is_sent_to_the_two_commands_that_say_the_board_and_its_card_type():
     d = grammar.parse(GATED)
-    told = prompts.orchestration("auto", d, d.cards.types[0])
+    told = prompts.handler("auto", d, d.cards.types[0])
     assert told.startswith("## Le board « Auto » (`auto`)") and "Fais avancer la carte." not in told  # its role says what it is
     assert "debussy board show --id auto --workflow" in told and "debussy board show --id auto --card-type idea" in told
     assert "Ses états" not in told and "Ses décisions" not in told  # described by the commands, not here
 
 
-def test_a_board_that_declares_test_steps_points_its_orchestrator_to_them():
+def test_a_board_that_declares_test_steps_points_its_handler_to_them():
     d = grammar.parse(GATED + '\n[[test]]\nid = "unit"\nrun = "make test"\n')
-    told = prompts.orchestration("auto", d, d.cards.types[0])
+    told = prompts.handler("auto", d, d.cards.types[0])
     assert (
         "`debussy test --list`" in told and "make test" not in told
     )  # the steps are not copied here: `--list` says them as the file does now
@@ -756,7 +754,7 @@ def test_a_board_that_declares_test_steps_points_its_orchestrator_to_them():
 
 def test_a_board_that_declares_no_test_step_tells_nothing_of_testing():
     d = grammar.parse(GATED)
-    assert "Tester" not in prompts.orchestration("auto", d, d.cards.types[0])
+    assert "Tester" not in prompts.handler("auto", d, d.cards.types[0])
 
 
 def test_the_workflow_and_the_card_type_say_the_board_its_conditions_artifacts_and_decisions():
@@ -957,14 +955,14 @@ def test_a_board_marks_its_end_states_and_weighs_its_cards_activity():
 
 
 def test_a_card_whose_sub_session_waits_for_a_place_is_queued_unless_something_runs_or_comes_first():
-    def word(*, sub_waiting=1, active=0, orchestrator="idle", awaits=False, end=False, asks=False):
+    def word(*, sub_waiting=1, active=0, handler_status="idle", awaits=False, end=False, asks=False):
         return c.activity(
             end=end,
             awaits=awaits,
             asks=asks,
             failed_first=False,
-            orchestrated=True,
-            orchestrator=orchestrator,
+            handled=True,
+            handler_status=handler_status,
             active=active,
             waiting=sub_waiting,
         )
@@ -977,7 +975,7 @@ def test_a_card_whose_sub_session_waits_for_a_place_is_queued_unless_something_r
     assert (
         word(asks=True, active=1) == "asks" and word(asks=True, awaits=True) == "asks"
     )  # a reply is due before the work and the verdict (ADR 0023, D16)
-    assert word(orchestrator="failed") == "failed"
+    assert word(handler_status="failed") == "failed"
     assert word(end=True) == "done"
 
 
@@ -1002,7 +1000,7 @@ def test_an_activity_out_of_the_grammar_is_refused_with_its_place(text, where):
     assert where in refused(text)
 
 
-def test_the_orchestrator_is_told_which_states_are_end_states():
+def test_the_handler_is_told_which_states_are_end_states():
     d = grammar.parse(
         minimal(TYPE, states='[[states]]\nid = "a"\n[[states]]\nid = "done"\nend = "success"\n[[states]]\nid = "x"\nend = "failure"\n')
     )
@@ -1138,7 +1136,7 @@ def test_a_path_out_of_the_grammar_is_refused_with_its_place(types, where):
     assert where in refused(minimal(types, states=states))
 
 
-def test_a_board_without_a_type_tells_its_sessions_and_the_master_is_asked_for_one():
+def test_a_board_without_a_type_tells_its_sessions_and_the_steward_is_asked_for_one():
     text = prompts.type_prompt("livraison", "analyse", "Analyse", "Une question, une réponse.")
     assert text.startswith("Le Directeur demande un type de carte pour ce board : `analyse` (« Analyse »)")
     assert "Une question, une réponse." in text and "à la fin de `boards/livraison.toml`" in text
@@ -1360,15 +1358,15 @@ def test_the_steps_a_demand_may_aim_at_are_the_states_ahead_on_the_path_that_app
     assert c.ask_steps(Facts("gone", type="t")) == ()  # a stray has no step to come
 
 
-def test_a_board_lists_its_posts_its_master_its_stage_masters_and_its_orchestrators():
+def test_a_board_lists_its_posts_its_steward_its_stage_stewards_and_its_handlers():
     text = minimal(
-        TYPE + 'label = "Idée"\norchestrator = ["satie", "poulenc"]\n',
-        states='[[states]]\nid = "todo"\nlabel = "À faire"\nmaster = "veilleur"\n',
+        TYPE + 'label = "Idée"\nhandler = ["satie", "poulenc"]\n',
+        states='[[states]]\nid = "todo"\nlabel = "À faire"\nsteward = "veilleur"\n',
     )
     assert [(label, p.function, [a for a, _ in p.agents]) for label, p in grammar.parse(text).posts()] == [
-        ("Board Master", "board-master", [m.MASTER_ROLE]),
-        ("Stage Master de l'état « À faire »", "stage-master", ["veilleur"]),
-        ("Orchestrateur des cartes « Idée »", "orchestrator", ["satie", "poulenc"]),
+        ("Board Steward", "board-steward", [m.STEWARD_ROLE]),
+        ("Stage Steward de l'état « À faire »", "stage-steward", ["veilleur"]),
+        ("Handler des cartes « Idée »", "handler", ["satie", "poulenc"]),
     ]
 
 
@@ -1396,6 +1394,113 @@ def test_axes_are_refused_outside_captures_and_when_they_are_not_a_few_words():
     assert "axes.device" in bad('{ device = ["a", "a"] }')  # unique values
     assert "axes.device" in bad('{ device = ["A b"] }')  # values are words
     assert "axes" in bad("{ a = ['x'], b = ['x'], c = ['x'], d = ['x'], e = ['x'] }")  # a few axes
+
+
+# ---- the handler: the key of a card type's post (ADR 0073), its former key read for a version and said
+
+
+def test_a_card_type_says_its_handler_and_no_former_form():
+    d = grammar.parse(minimal(TYPE + 'handler = { agents = "x", brief = "Fais ceci." }\n'))
+    assert d.cards.types[0].handler == c.Post("handler", (("x", 1),), brief="Fais ceci.") and d.former == ()
+
+
+def test_the_former_orchestrator_key_reads_as_the_handler_and_says_where_it_is():
+    new = grammar.parse(minimal(TYPE + 'handler = ["satie", "ravel"]\n'))
+    old = grammar.parse(minimal(TYPE + 'orchestrator = ["satie", "ravel"]\n'))
+    assert old.cards.types[0].handler == new.cards.types[0].handler  # the same post, whose function is the handler's
+    assert old.former == (Former("types[0].orchestrator", "handler"),)
+    two = grammar.parse(minimal(TYPE + 'orchestrator = "a"\n[[types]]\nid = "u"\nhandler = "b"\n[[types]]\nid = "v"\norchestrator = "c"\n'))
+    assert [f.place for f in two.former] == ["types[0].orchestrator", "types[2].orchestrator"]
+
+
+def test_a_card_type_with_both_keys_is_refused_and_told_to_keep_the_handler():
+    why = refused(minimal(TYPE + 'handler = "a"\norchestrator = "a"\n'))
+    assert why.startswith("types[0] : ") and "`handler`" in why and "`orchestrator`" in why and "garde `handler`" in why
+
+
+def test_the_former_forms_of_a_board_are_the_orchestrator_keys_and_the_by_of_its_decisions():
+    old = GATED.replace('handler = "card-handler"', 'orchestrator = "card-handler"').replace(
+        'on = ["framing"]\n', 'on = ["framing"]\nby = "director"\n', 1
+    )
+    assert set(grammar.parse(old).former) == {Former("types[0].orchestrator", "handler"), Former("types[0].decisions[0].by", "")}
+    text = "\n".join(prompts._described("b", grammar.parse(old)))
+    assert "`types[0].orchestrator`" in text and "`handler`" in text and "`types[0].decisions[0].by`" in text
+
+
+def test_a_recruit_is_written_at_the_key_the_file_says():
+    for key in ("handler", "orchestrator"):
+        text = minimal(TYPE + f'{key} = "satie"\n')
+        d = grammar.parse(text)
+        assert d.posts()[1][0].startswith("Handler")  # after the Board Master's
+        assert f'{key} = ["satie", "ravel"]' in grammar.recruit(text, d, 1, "ravel")
+
+
+# ---- the steward: the key of the four posts that watch over a scope (ADR 0074), its former key read for a version and said
+
+STEWARDED = (
+    '[board]\nname = "B"\nsteward = "chef"\n[[states]]\nid = "todo"\nsteward = "veilleur"\nsteward_after = "7d"\n'
+    '[watch]\nsteward = "gardien"\nstalled = "30m"\n'
+)
+
+
+def test_a_board_says_its_stewards_at_each_scope_and_no_former_form():
+    d = grammar.parse(STEWARDED)
+    assert [(label, p.function, [a for a, _ in p.agents]) for label, p in d.posts()] == [
+        ("Board Steward", "board-steward", ["chef"]),
+        ("Stage Steward de l'état « todo »", "stage-steward", ["veilleur"]),
+        ("Task Steward", "task-steward", ["gardien"]),
+    ]
+    assert d.cards.states[0].steward_after == 7 * 24 * 60 and d.former == ()
+    assert {k: v for k, v in m.FUNCTIONS.items() if "steward" in k} == {
+        "board-steward": "Board Steward",
+        "stage-steward": "Stage Steward",
+        "task-steward": "Task Steward",
+    }
+
+
+def test_the_former_master_keys_read_as_the_steward_and_say_where_they_are():
+    old = STEWARDED.replace("steward", "master")
+    assert grammar.parse(old).posts() == grammar.parse(STEWARDED).posts()  # the same posts, whose functions are the stewards'
+    assert grammar.parse(old).cards.states[0].steward_after == 7 * 24 * 60
+    assert grammar.parse(old).former == (
+        Former("board.master", "steward"),
+        Former("states[0].master", "steward"),
+        Former("states[0].master_after", "steward_after"),
+        Former("watch.master", "steward"),
+    )
+
+
+def test_a_board_that_says_steward_false_has_none_and_so_does_the_former_master_false():
+    plain = '[board]\nname = "B"\n{key} = false\n[[states]]\nid = "todo"\n'
+    assert grammar.parse(plain.format(key="steward")).steward is None and grammar.parse(plain.format(key="steward")).former == ()
+    old = grammar.parse(plain.format(key="master"))
+    assert old.steward is None and old.former == (Former("board.master", "steward"),)
+
+
+@pytest.mark.parametrize(
+    ("text", "at"),
+    [
+        ('[board]\nname = "B"\nsteward = "a"\nmaster = "a"\n[[states]]\nid = "todo"\n', "board"),
+        ('[board]\nname = "B"\n[[states]]\nid = "todo"\nsteward = "a"\nmaster = "a"\n', "states[0]"),
+        ('[board]\nname = "B"\n[[states]]\nid = "todo"\nsteward = "a"\nsteward_after = "1d"\nmaster_after = "1d"\n', "states[0]"),
+        ('[board]\nname = "B"\n[[states]]\nid = "todo"\n[watch]\nsteward = "a"\nmaster = "a"\nstalled = "1h"\n', "watch"),
+    ],
+)
+def test_both_the_steward_and_the_former_master_at_once_are_refused_keeping_the_steward(text, at):
+    why = refused(text)
+    assert why.startswith(f"{at} : ") and "garde `steward" in why
+
+
+def test_a_board_whose_posts_name_an_agent_the_instance_lacks_says_the_key_it_writes():
+    assert refused(STEWARDED, agents=["veilleur", "gardien"]).startswith("board.steward : l'agent 'chef' n'est déclaré ni")
+    assert refused(STEWARDED, agents=["chef", "gardien"]).startswith("states[0].steward : l'agent 'veilleur'")
+    assert refused(STEWARDED, agents=["chef", "veilleur"]).startswith("watch.steward : l'agent 'gardien'")
+    assert refused(STEWARDED.replace("steward", "master"), agents=["veilleur", "gardien"]).startswith("board.master : l'agent 'chef'")
+
+
+def test_a_steward_delay_without_a_stage_steward_says_to_add_the_steward_key():
+    why = refused('[board]\nname = "B"\n[[states]]\nid = "todo"\nsteward_after = "1d"\n')
+    assert "steward_after" in why and 'steward = "<agent>"' in why
 
 
 def test_the_grammar_of_a_dag_cites_its_bounds_the_self_standing_rule_and_names_no_command():

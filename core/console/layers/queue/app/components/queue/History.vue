@@ -2,6 +2,7 @@
 // The jobs that ended, the latest first (the gateway bounds them): how each ended, who asked, when, how long it ran, the most it weighed. A row chosen shows its
 // output. Presenter.
 import type { QueueJob } from "../../utils/queue";
+const { shortTime } = useFormat();
 
 defineProps<{ jobs: readonly QueueJob[]; chosen: number | null }>();
 const emit = defineEmits<{ choose: [id: number] }>();

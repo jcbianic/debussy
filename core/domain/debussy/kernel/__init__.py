@@ -10,4 +10,4 @@ settings.py  where Debussy keeps its state (home, the instance, runtime, the led
 instance.py  the instance Debussy runs for, from its `debussy.toml`, and which Debussy runs (ADR 0015); not a brick
 text.py      the shapes of text every brick shares: a title, one line of 120 characters at most
 views.py     `View`, the base of every brick's views: every field always there, as the OpenAPI schema says (ADR 0016)
-work.py      the environment of the work launched for an agent: no context of the instance, its launcher first on the PATH (ADR 0073)"""
+work.py      the environment of the work launched for an agent: no context of the instance, its launcher first on the PATH (ADR 0075)"""

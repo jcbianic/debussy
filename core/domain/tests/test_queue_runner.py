@@ -78,7 +78,7 @@ def test_a_job_started_by_another_queue_runs_in_the_environment_its_caller_had(t
 
 
 def test_a_job_carries_no_context_of_the_instance_and_finds_its_launcher_first(tmp_path):
-    """ADR 0073: the caller's environment, which a session's `debussy` filled with the instance's context, reaches the job without it."""
+    """ADR 0075: the caller's environment, which a session's `debussy` filled with the instance's context, reaches the job without it."""
     q = queue(tmp_path)
     env = {"PATH": os.environ["PATH"], **dict.fromkeys(CONTEXT, "/the/instance"), "DEBUSSY_SESSION_ID": "s-1"}
     job = q.submit([sys.executable, "-c", "import os, json; print(json.dumps(dict(os.environ)))"], str(tmp_path), DIRECTOR, env=env)

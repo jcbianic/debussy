@@ -239,7 +239,9 @@ def run_tests(
     if detach:
         if not queued:
             raise invalid("INLINE", "dans un job, une commande s'exécute en ligne : il n'y a rien à détacher, pas de --detach")
-        job = d.queue.submit(["debussy", "test", *(["--board", board] if board else [])], os.getcwd(), who, timeout, os.environ)
+        job = d.queue.submit(
+            ["debussy", "test", *(["--board", board] if board else [])], os.getcwd(), who, timeout, os.environ, detached=True
+        )
         typer.echo(job.id)
         return
     for x in steps:
@@ -247,7 +249,7 @@ def run_tests(
             x.report.unlink(missing_ok=True)  # what an earlier run left is no report of this one
     report: str | None = None
     timings: dict[str, float] = {}
-    work = Work.of(d.settings).env(os.environ)  # a step run here runs as the work does (ADR 0073); a job is made so by the queue
+    work = Work.of(d.settings).env(os.environ)  # a step run here runs as the work does (ADR 0075); a job is made so by the queue
     for x in steps:
         failed, took = _step(s, d, who, x, timeout, work) if queued else _timed(s, x, work)
         if took is not None:
@@ -266,7 +268,7 @@ def run_tests(
 
 
 def _board_of(d, session: str) -> str:  # type: ignore[no-untyped-def]
-    """The board a session works for, through Card's home (its card's, or the board whose master it is): empty when it has none."""
+    """The board a session works for, through Card's home (its card's, or the board whose steward it is): empty when it has none."""
     try:
         return str(d.cards.home(session).board)
     except DomainError:

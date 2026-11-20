@@ -145,7 +145,7 @@ class Command:
     url: str = ""
     marker: tuple[Path, str] | None = None
     origin: Origin | None = None  # for a service: where its port was set, said when something else already answers there
-    inherit: bool = True  # False: `env` is the whole environment of the command, not added to this process's (a test step, ADR 0073)
+    inherit: bool = True  # False: `env` is the whole environment of the command, not added to this process's (a test step, ADR 0075)
 
 
 def stage_console(s: Site, shipped: Path | None = None, version: str | None = None, keep: tuple[str, ...] = ()) -> bool:

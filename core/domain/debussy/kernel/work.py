@@ -1,5 +1,5 @@
 """work: the environment of the work Debussy launches for an agent, a session's process, a job's command, a step `debussy test` or
-`debussy run` runs in line (ADR 0073).
+`debussy run` runs in line (ADR 0075).
 
 The work never carries the instance's context (`CONTEXT`: where the instance is, its Data, the checkout Debussy runs from, this machine's
 settings for it), so that the code an agent builds, Debussy's own on a branch among it, finds no instance and works on Data of its own.
@@ -61,7 +61,7 @@ class Work:
         return "\n".join(
             [
                 "#!/bin/sh",
-                "# The instance's `debussy` for the work Debussy launches (ADR 0073): first on its PATH, it runs the Debussy that runs the",
+                "# The instance's `debussy` for the work Debussy launches (ADR 0075): first on its PATH, it runs the Debussy that runs the",
                 "# instance with the instance's context, which the work's own environment does not carry. Written by Debussy.",
                 *lines,
                 f'exec {shlex.quote(str(self.debussy))} "$@"',

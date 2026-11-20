@@ -35,7 +35,7 @@ démarre le job : sans cela, un job parti par la passerelle n'aurait ni le `PATH
 chaque variable utile aurait fait grossir ; il reste dans le grand livre, que seul l'utilisateur de la machine lit, et **n'est jamais montré** par une vue. Le superviseur pose
 `DEBUSSY_JOB_ID` ; un `debussy run` lancé sous un job (cette variable posée) **exécute la commande en ligne**, sans file, avec son code retour et son `--timeout` : le job
 tient la seule place qu'il attendrait, une file de plus serait un interblocage. `--detach` y est refusé (il n'y a rien à détacher). C'était le plus frugal : refuser aurait
-cassé `debussy test` lancé comme job, dont la tranche d'adoption met les étapes en file. *Amendé par l'ADR 0073, D1 : le job reçoit
+cassé `debussy test` lancé comme job, dont la tranche d'adoption met les étapes en file. *Amendé par l'ADR 0075, D1 : le job reçoit
 l'environnement de son appelant moins le contexte de l'instance, et le lanceur en tête de son `PATH`.*
 
 **D4. Admission, pure** comme `session.gates.admit` (`queue/model.py`). Le PAUSE refuse ; la **capacité** retient (le job est gardé, la passe le démarre quand
@@ -136,6 +136,10 @@ la page de l'instance est sondée) ; `build.py` la lui remet (`queue_held=`), l'
 
 Les modèles de Queue ont leur nom (`QueueCeilings`, `SetQueueCeilings`) : ceux de Session, `Ceilings`
 et `SetCeilings`, les masquaient dans le contrat OpenAPI.
+
+## Amendement (2026-11-19, carte 46) : la fin d'un job détaché est dite à son propriétaire
+
+Un job lancé avec `--detach` (`debussy run --detach`, `debussy test --detach`) est marqué `detached` : son propriétaire est parti faire autre chose, ou a terminé son run. Quand il se termine (`done`, perdu, `expired` ; pas `cancelled`, que son propriétaire sait), la passe du moteur (`Debussy.sweep`, après celle de la file) le remet **une fois** à son propriétaire : `Queue.report(tell)`, sur le modèle de `assignments.report()` pour une délégation. Si le propriétaire est une session, elle reçoit un message (le code, la durée, où lire la sortie) et se réveille, même si son run était fini ; tout autre propriétaire (le Directeur, une entrée du moteur) est marqué prévenu sans message. `told_at` n'est écrit que si `tell` a dit oui (la pause le refuse) : une passe suivante le redit. Un job en ligne n'est jamais dit : son propriétaire l'attend. Un `run` en ligne que le timeout de Bash interrompt n'est pas détaché ; la surveillance (`[watch]`) reste le filet. Migration : `jobs.detached` et `jobs.told_at` (`SCHEMA_V5`).
 
 ## Le découpage
 

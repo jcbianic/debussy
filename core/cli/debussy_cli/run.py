@@ -2,7 +2,7 @@
 
 debussy run [--detach] [--timeout S] -- <command…>   queue the command and wait for it here: its output as it comes, then its exact
                                                      return code (127: no such command); --detach prints the job's id instead. The job
-                                                     runs in this command's environment, less the instance's context (ADR 0073). Under a job
+                                                     runs in this command's environment, less the instance's context (ADR 0075). Under a job
                                                      (DEBUSSY_JOB_ID) there is no line to wait in, the job holds the place: the command runs
                                                      in line, with --timeout, no --detach
 debussy run list [--json]                            the jobs, in the order they were asked
@@ -130,7 +130,7 @@ def follow(queue: Queue, job: JobView) -> int:
 
 def _in_line(argv: list[str], detach: bool, timeout: int | None) -> int:
     """Run `argv` here, under a job: it holds the place the command would wait for, so a line of one would deadlock. Output goes straight
-    through; the exit code is the command's own (127: none such, 124: past `timeout`). It runs as the work does (ADR 0073)."""
+    through; the exit code is the command's own (127: none such, 124: past `timeout`). It runs as the work does (ADR 0075)."""
     if detach:
         raise invalid("INLINE", "dans un job, une commande s'exécute en ligne : il n'y a rien à détacher, pas de --detach")
     env = Work.of(wiring.debussy().settings).env(os.environ)
@@ -161,7 +161,7 @@ def run(
     if inside_a_job(os.environ):
         raise typer.Exit(_in_line(argv, detach, timeout))
     queue = wiring.debussy().queue
-    job = queue.submit(argv, os.getcwd(), caller_of(wiring.debussy()), timeout, os.environ)
+    job = queue.submit(argv, os.getcwd(), caller_of(wiring.debussy()), timeout, os.environ, detached=detach)
     if detach:
         typer.echo(job.id)
         return

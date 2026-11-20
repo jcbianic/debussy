@@ -11,7 +11,7 @@ detached. The test double is `fake.FakeAgent`: two adapters, a real seam.
 
 What the adapter hides: the run's files (<logs>/<run>.prompt, .jsonl for the stream, .err for stderr, .rc for the exit code) and a
 small supervisor (`_supervise.py`, started by its path) that waits for claude and writes `<run>.rc` once, so a run whose process is
-gone and whose `.rc` is missing is a lost one. A launched process runs in the work's environment (`kernel.work`, ADR 0073: no context of the
+gone and whose `.rc` is missing is a lost one. A launched process runs in the work's environment (`kernel.work`, ADR 0075: no context of the
 instance, its launcher first on the PATH), with DEBUSSY_SESSION_ID and DEBUSSY_RUN_ID.
 The stream is read by `stream.parse_stream` (the same parse the fake's runs go through), again only when it has changed (its size or its time), so a run that ended is parsed once, and Claude Code's
 transcript is looked for only once the run has ended, and not again once the ledger keeps it (`Ref.transcript`).
