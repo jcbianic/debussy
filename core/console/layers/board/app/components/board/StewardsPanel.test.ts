@@ -19,7 +19,7 @@ const stage = (more: Partial<BoardStewardState> = {}) => task({ id: "stage:landi
 const routine = () => ({ routine: { id: "hygiene", label: "Hygiène d'architecture", every: 360, title: "T", type: "", brief: "Relis l'architecture.", quota: "", places: 0 }, on: true, card: 51, last_at: "2026-11-19T04:12:00Z", next_at: "2026-11-19T10:12:00Z", held: "waiting", why: "" }) as unknown as BoardRoutine;
 const base = {
   open: true, view: "activity", message: "", board: { id: "flux", name: "Flux" }, entry: task(), routine: undefined, stateLabel: "", states: [{ id: "staging", label: "Staging" }], keeper: "",
-  target: task().keepers[0], session: { id: "id-task-flux-1", name: "task-flux-1" }, run: null, chat: null, draft: false, now: NOW, busy: false, failure: "", saying: false, sayFailure: "",
+  target: task().keepers[0], session: { id: "id-task-flux-1", name: "task-flux-1" }, run: null, chat: null, draft: false, now: NOW, busy: false, failure: "", saying: false, sayFailure: "", asking: "", relief: null, reason: "", relievedKeeper: "",
 };
 const text = (el: Element | null): string => { const out: string[] = []; const walk = (n: Node) => { if (n.nodeType === 3) out.push(n.textContent!.trim()); else n.childNodes.forEach(walk); }; walk(el!); return out.filter(Boolean).join(" ").replace(/ ([,.])/g, "$1"); };
 
@@ -128,9 +128,21 @@ test("Converser is offered at the foot on the keeper shown, and switches to the 
   assert.equal(find("[data-test=talk-button]"), null);
 });
 
-test("the menu ⋯ has its place in the header, filled by the page", async () => {
-  const { find } = await mount(StewardsPanel, base, { menu: () => "⋯" });
-  assert.equal(find("[data-slideover]")!.textContent!.includes("⋯"), true);
+test("the menu ⋯ is in the header: it relieves, suspends and asks for a rule, the panel emitting what the page confirms", async () => {
+  const { find, emitted } = await mount(StewardsPanel, { ...base, target: task().keepers[1] });
+  assert.ok(find("[data-slideover] [data-test=steward-menu-items]"));
+  (find("[data-test=steward-menu-relieve]") as HTMLElement).click();
+  (find("[data-test=steward-menu-suspend]") as HTMLElement).click();
+  (find("[data-test=steward-menu-ask]") as HTMLElement).click();
+  assert.deepEqual(emitted.confirming, [["relieve"], ["suspend"]]);
+  assert.equal(emitted.ask!.length, 1);
+});
+
+test("the menu refuses the relief of a keeper at work with its words, and nothing is asked", async () => {
+  const { find, emitted } = await mount(StewardsPanel, base);   // the target is task-flux-1, at work
+  assert.match(text(find("[data-test=steward-menu-refusal]")), /^Refusé pendant qu'il travaille/);
+  (find("[data-test=steward-menu-relieve]") as HTMLElement).click();
+  assert.equal(emitted.confirming, undefined);
 });
 
 test("a routine opens the same panel with no tab: its presenter with its actions, then the brief of its card", async () => {
@@ -146,26 +158,43 @@ test("a routine opens the same panel with no tab: its presenter with its actions
   assert.equal(findAll("[data-test=talk-button]").length, 0);
 });
 
-test("the foot offers to suspend a post, with a note, and asks for it without a confirmation", async () => {
+test("the foot keeps no switch: suspending is in the menu, confirmed", async () => {
   const { find, emitted } = await mount(StewardsPanel, base);
-  const button = find("[data-test=board-stewards-switch]") as HTMLButtonElement;
-  assert.equal(text(button), "Suspendre");
-  assert.match(text(find("[data-test=board-stewards-switch-note]")), /Suspendre vaut pour tout le poste \(tous ses task stewards\), sur cette machine ; le fichier du board ne change pas\./);
-  button.click();
-  assert.deepEqual(emitted.switch, [["watch", false]]);
+  assert.equal(find("[data-test=board-stewards-switch]"), null);
+  assert.equal(find("[data-test=steward-confirm]"), null);
+  (find("[data-test=steward-menu-suspend]") as HTMLElement).click();
+  assert.deepEqual(emitted.confirming, [["suspend"]]);
 });
 
-test("a post switched off says so in « Maintenant » with the notices it holds, and its button resumes it", async () => {
+test("a confirmation open asks nothing until it is confirmed: suspending then emits the switch of the post, resuming its contrary", async () => {
+  const { find, set, emitted } = await mount(StewardsPanel, { ...base, asking: "suspend" });
+  assert.match(text(find("[data-test=steward-confirm-says]")), /rien ne lui est dit/i);
+  find("[data-test=steward-confirm]")!.dispatchEvent(new Event("submit"));
+  assert.deepEqual(emitted.switch, [["watch", false]]);
+  await set({ entry: task({ status: "off", off_since: "2026-11-19T09:05:00Z", held: 2 } as Partial<BoardStewardState>), asking: "resume" });
+  find("[data-test=steward-confirm]")!.dispatchEvent(new Event("submit"));
+  assert.deepEqual(emitted.switch, [["watch", false], ["watch", true]]);
+});
+
+test("a relief confirmed emits the relief, and the reason is what the page holds", async () => {
+  const { find, emitted } = await mount(StewardsPanel, { ...base, asking: "relieve", reason: "tourne en rond" });
+  find("[data-test=steward-confirm]")!.dispatchEvent(new Event("submit"));
+  assert.equal(emitted.relieve!.length, 1);
+  (find("[data-test=steward-confirm-cancel]") as HTMLElement).click();
+  assert.equal(emitted.dismiss!.length, 1);
+});
+
+test("a post switched off says so in « Maintenant » with the notices it holds, and the menu and « Maintenant » offer to resume it", async () => {
   const entry = task({ status: "off", off_since: "2026-11-19T09:05:00Z", held: 2 } as Partial<BoardStewardState>);
   const { find, emitted } = await mount(StewardsPanel, { ...base, entry });
   assert.equal(find("[data-test=stewards-status]")!.getAttribute("data-status"), "off");
   assert.equal(text(find("[data-test=steward-since]")), "depuis 09:05 · sur cette machine");
   assert.match(text(find("[data-test=steward-now-held]")), /2 avis retenus/);
   assert.match(text(find("[data-test=steward-upcoming]")), /retenu/);
-  const button = find("[data-test=board-stewards-switch]") as HTMLButtonElement;
-  assert.equal(text(button), "Reprendre");
-  button.click();
-  assert.deepEqual(emitted.switch, [["watch", true]]);
+  assert.match(text(find("[data-test=steward-menu-resume]")), /Reprendre… 2 avis retenus partiront d'un coup/);
+  (find("[data-test=steward-now-resume]") as HTMLElement).click();
+  (find("[data-test=steward-menu-resume]") as HTMLElement).click();
+  assert.deepEqual(emitted.confirming, [["resume"], ["resume"]]);
 });
 
 test("a failure of the switch is shown at the foot", async () => {

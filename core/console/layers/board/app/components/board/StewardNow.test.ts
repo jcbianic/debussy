@@ -10,7 +10,7 @@ const keeper = (status: string, more = {}) => ({ name: "task-flux-1", session: "
 const entry = (status: string, more = {}) => ({ id: "watch", kind: "task", status, agents: [{ name: "task-flux-1", current: session() }], keepers: [keeper(status)], held: 0, cards: [], next_card: 0, next_at: "", off_since: "", ...more }) as unknown as BoardStewardState;
 const row = { card: 57, title: "Export CSV", sub: "", tone: "active", label: "en cours", outline: true };
 const run = { duration: "2 min 40 s", step: { kind: "Read", text: "src/export.py" }, error: "API Error 529" };
-const props = (status: string, more: Record<string, unknown> = {}) => ({ entry: entry(status), keeper: entry(status).keepers[0], card: row, run: null, board: "flux", now: NOW, ...more });
+const props = (status: string, more: Record<string, unknown> = {}) => ({ entry: entry(status), keeper: entry(status).keepers[0], card: row, run: null, board: "flux", now: NOW, relief: null, ...more });
 const text = (el: Element | null): string => { const out: string[] = []; const walk = (n: Node) => { if (n.nodeType === 3) out.push(n.textContent!.trim()); else n.childNodes.forEach(walk); }; walk(el!); return out.filter(Boolean).join(" ").replace(/ ([,.])/g, "$1"); };
 
 test("at work: the card it treats leads to its page, with its title, when it was told, its run and the last step of its trace", async () => {
@@ -66,4 +66,24 @@ test("not yet born: the card that will make it born and when; nobody to talk to"
   assert.equal(find("a[href^='/observability/sessions/']"), null);
   await set({ entry: entry("unborn", { keepers: [], agents: [], cards: [] }) });
   assert.match(text(find("[data-test=steward-now-unborn]")), /à la prochaine entrée/);
+});
+
+test("a failed keeper offers to be relieved, a suspended post to be resumed; both ask the page", async () => {
+  const failed = await mount(StewardNow, props("failed", { run }));
+  (failed.find("[data-test=steward-now-relieve]") as HTMLElement).click();
+  assert.equal(failed.emitted.relieve!.length, 1);
+  const off = await mount(StewardNow, props("off"));
+  (off.find("[data-test=steward-now-resume]") as HTMLElement).click();
+  assert.equal(off.emitted.resume!.length, 1);
+  assert.equal(off.find("[data-test=steward-now-relieve]"), null);
+  const running = await mount(StewardNow, props("running"));
+  assert.equal(running.find("[data-test=steward-now-relieve]"), null);
+});
+
+test("after a relief the new session is shown with the former one archived and the reason it was told; only for the keeper relieved", async () => {
+  const relief = { keeper: "task-flux-1", at: "2026-11-19T09:58:00Z", from: "task-flux-1", reason: "son contexte est plein" };
+  const { find, set } = await mount(StewardNow, props("idle", { relief }));
+  assert.match(text(find("[data-test=steward-now-relieved]")), /^Relevé à 09:58\. Session neuve task-flux-1, née de votre relève ; la précédente, task-flux-1, est archivée\. Motif dit à la relève : « son contexte est plein »\.$/);
+  await set({ relief: { ...relief, keeper: "task-flux-2" } });
+  assert.equal(find("[data-test=steward-now-relieved]"), null);
 });

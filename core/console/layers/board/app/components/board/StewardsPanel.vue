@@ -3,20 +3,22 @@
 // stage steward (the archivist's included), with no tab, read from top to bottom: who it is, its status, what it has cost; « Maintenant », what the
 // keeper shown is doing; its keepers (a line each, for a task steward: a click filters its queue and picks who is talked to); its queue (at work,
 // to tell, handled with their outcome); its rule, folded. A switch turns the whole panel into the conversation with the keeper, and back: the
-// message being typed stays. Its menu ⋯ has its place in the header (`menu` slot). A routine opens it with no entry: BoardRoutines reduced to it,
+// message being typed stays. Its menu ⋯ is in the header (relieve, suspend or resume, ask for a change of rule), each act confirmed over the panel. A routine opens it with no entry: BoardRoutines reduced to it,
 // with its actions, then the brief of its card. Presenter: the page reads and acts; the brick decides who is in charge, which card is next, when.
-import type { BoardKeeper, BoardStewardState, BoardStewardsView } from "../../utils/boardStewards";
+import type { BoardKeeper, BoardRelief, BoardStewardState, BoardStewardsView } from "../../utils/boardStewards";
 import type { BoardRoutine } from "../../utils/boards";
 
 const props = defineProps<{
   board: { id: string; name: string }; entry: BoardStewardState | undefined; routine: BoardRoutine | undefined; stateLabel: string; states: { id: string; label: string }[];
   keeper: string; target: BoardKeeper | undefined; session: { id: string; name: string } | null; run: Schemas["Detail"] | null; chat: Chat | null; draft: boolean;
-  now: number; busy: boolean; failure: string; saying: boolean; sayFailure: string;
+  now: number; busy: boolean; failure: string; saying: boolean; sayFailure: string; asking: "" | "relieve" | "suspend" | "resume"; relief: BoardRelief | null;
 }>();
 const open = defineModel<boolean>("open", { required: true });
 const view = defineModel<BoardStewardsView>("view", { required: true });
 const message = defineModel<string>("message", { required: true });
-defineEmits<{ choose: [name: string]; tell: []; ask: []; run: [id: string]; switch: [id: string, on: boolean] }>();
+const reason = defineModel<string>("reason", { required: true });
+const relievedKeeper = defineModel<string>("relievedKeeper", { required: true });
+defineEmits<{ choose: [name: string]; tell: []; ask: []; run: [id: string]; switch: [id: string, on: boolean]; confirming: [what: "relieve" | "suspend" | "resume"]; dismiss: []; relieve: [] }>();
 
 const m = computed(() => props.entry);
 const title = computed(() => {
@@ -49,13 +51,15 @@ const views = computed(() => [
 
 <template>
   <USlideover v-model:open="open" :title="title" :description="context" :ui="{ content: 'stewards-panel', body: view === 'talk' && m ? 'stewards-panel__body stewards-panel__body--talk' : 'stewards-panel__body' }">
-    <template v-if="m" #actions><slot name="menu" /></template>
+    <template v-if="m" #actions>
+      <BoardStewardMenu :entry="m" :keeper="target" :refusal="boardReliefRefusal(m, target, now)" @relieve="$emit('confirming', 'relieve')" @suspend="$emit('confirming', 'suspend')" @resume="$emit('confirming', 'resume')" @ask="$emit('ask')" />
+    </template>
     <template v-if="m" #body>
       <header class="steward-head">
         <div class="steward-who">
           <span class="steward-avatar" :data-status="m.status" aria-hidden="true">{{ who.initial }}</span>
-          <div class="steward-who__id"><b data-test="steward-who">{{ who.name }}</b><small>{{ who.sub }}</small></div>
-          <div class="steward-who__cost" title="Coût cumulé du poste, relèves comprises"><b class="num" data-test="steward-cost">{{ usd(m.cost_usd) }}</b><small>{{ boardSessionsText(m) }}</small></div>
+          <div class="steward-relievedKeeper_id"><b data-test="steward-who">{{ who.name }}</b><small>{{ who.sub }}</small></div>
+          <div class="steward-relievedKeeper_cost" title="Coût cumulé du poste, relèves comprises"><b class="num" data-test="steward-cost">{{ usd(m.cost_usd) }}</b><small>{{ boardSessionsText(m) }}</small></div>
         </div>
         <p class="steward-state">
           <BasePill :data-status="m.status" data-test="stewards-status"><span class="steward-dot" :data-status="m.status" />{{ BOARD_STEWARD_STATUS[m.status] }}</BasePill>
@@ -67,7 +71,7 @@ const views = computed(() => [
       <template v-else>
         <section class="steward-sec">
           <p class="steward-section"><span class="steward-label">Maintenant<template v-if="m.kind === 'task' && target"> · {{ target.name }}</template></span></p>
-          <BoardStewardNow :entry="m" :keeper="target" :card="card" :run="boardRunOf(run, now)" :board="board.id" :now="now" />
+          <BoardStewardNow :entry="m" :keeper="target" :card="card" :run="boardRunOf(run, now)" :board="board.id" :now="now" :relief="relief" @resume="$emit('confirming', 'resume')" @relieve="$emit('confirming', 'relieve')" />
         </section>
         <section v-if="m.kind === 'task' && m.keepers.length" class="steward-sec">
           <p class="steward-section"><span class="steward-label">Gardiens</span><small>un clic filtre la file et choisit à qui parler</small></p>
@@ -84,11 +88,11 @@ const views = computed(() => [
     </template>
     <template v-if="m && view !== 'talk'" #footer>
       <div class="stewards-panel__foot">
-        <UButton :label="m.status === 'off' ? 'Reprendre' : 'Suspendre'" :icon="m.status === 'off' ? 'i-lucide-play' : 'i-lucide-pause'" color="neutral" variant="outline" :loading="busy" data-test="board-stewards-switch" @click="$emit('switch', m.id, m.status === 'off')" />
         <BaseTalkButton v-if="session" :name="session.name" labelled @talk="pick('talk')" />
       </div>
-      <p class="stewards-panel__note" data-test="board-stewards-switch-note">Suspendre vaut pour tout le poste (tous ses task stewards), sur cette machine ; le fichier du board ne change pas.</p>
-      <p v-if="failure" class="stewards-panel__note" role="alert">{{ failure }}</p>
+      <p v-if="failure && !asking" class="stewards-panel__note" role="alert">{{ failure }}</p>
     </template>
   </USlideover>
+  <BoardStewardConfirm v-if="m" v-model:reason="reason" v-model:keeper="relievedKeeper" :kind="asking" :entry="m" :state-label="stateLabel" :now="now" :busy="busy" :failure="failure"
+                       @close="$emit('dismiss')" @confirm="asking === 'relieve' ? $emit('relieve') : $emit('switch', m.id, asking === 'resume')" />
 </template>

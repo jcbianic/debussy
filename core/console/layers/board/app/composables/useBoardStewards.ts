@@ -16,7 +16,16 @@ export function useBoardStewards(board: MaybeRefOrGetter<string>, problem: () =>
 
   // A post switched off or on: the answer is what watches the board now, and takes the place of what was read.
   const switching = useAct();
-  const switchSteward = (post: string, on: boolean) => switching.run(async () => { read.data.value = await api.switchSteward(toValue(board), post, on); });
+  const relieving = useAct();
+  const asking = ref<"" | "relieve" | "suspend" | "resume">("");   // the confirmation open over the panel: its menu's relief, suspension or resumption
+  const reason = ref("");   // the Director's why of a relief, required by the brick
+  const relieveName = ref("");   // the keeper to relieve, among a task steward's
+  const relieved = ref<{ keeper: string; at: string; from: string; reason: string } | null>(null);   // the last relief, said in « Maintenant » until the panel closes
+  const switchSteward = async (post: string, on: boolean) => {
+    const done = await switching.run(async () => { read.data.value = await api.switchSteward(toValue(board), post, on); });
+    if (done) asking.value = "";
+    return done;
+  };
 
   const shown = ref("");   // the key of the entry whose panel is open, or `routine:<id>`; "": closed
   const view = ref<BoardStewardsView>("activity");
@@ -26,7 +35,7 @@ export function useBoardStewards(board: MaybeRefOrGetter<string>, problem: () =>
   const routine = computed(() => (shown.value.startsWith(ROUTINE) ? shown.value.slice(ROUTINE.length) : ""));
   const open = computed({
     get: () => !!shown.value,
-    set: (v: boolean) => { if (!v) { shown.value = ""; keeperName.value = ""; view.value = "activity"; drafts.value = {}; } },
+    set: (v: boolean) => { if (!v) { shown.value = ""; keeperName.value = ""; view.value = "activity"; drafts.value = {}; asking.value = ""; reason.value = ""; relieved.value = null; } },
   });
   /** Open the panel on an entry, on its activity, with a keeper chosen if one is named. */
   const show = (key: string, by = "") => { shown.value = key; keeperName.value = by; view.value = "activity"; };
@@ -38,6 +47,25 @@ export function useBoardStewards(board: MaybeRefOrGetter<string>, problem: () =>
   const target = computed<BoardKeeper | undefined>(() => (current.value ? boardKeeperShown(current.value, keeperName.value) : undefined));
   const session = computed(() => (target.value?.session ? { id: target.value.session, name: target.value.name } : null));
   const message = computed({ get: () => drafts.value[target.value?.name ?? ""] ?? "", set: (v: string) => { drafts.value = { ...drafts.value, [target.value?.name ?? ""]: v }; } });
+
+  /** Open a confirmation of the menu; a relief starts with the keeper shown and no reason, and no confirmation keeps the failure of another. */
+  const ask = (what: "relieve" | "suspend" | "resume") => {
+    switching.failure.value = ""; relieving.failure.value = "";
+    if (what === "relieve") { reason.value = ""; relieveName.value = target.value?.name ?? ""; }
+    asking.value = what;
+  };
+  /** Relieve the keeper chosen; the brick refuses it (WORKING, OFF, no reason) in its own words, shown as the failure. Its new session is read at once, the former one archived. */
+  const relieve = async (): Promise<boolean> => {
+    const e = current.value;
+    if (!e || !reason.value.trim()) return false;
+    const name = relieveName.value, why = reason.value.trim();
+    const former = e.agents.find((a) => a.name === name)?.current?.name ?? "";
+    if (!(await relieving.run(async () => { await api.relieveSteward(toValue(board), e.id, why, name); await read.refresh(); }))) return false;
+    relieved.value = { keeper: name, at: new Date().toISOString(), from: former, reason: why };
+    if (e.kind === "task") keeperName.value = name;
+    asking.value = ""; reason.value = "";
+    return true;
+  };
 
   // What the keeper at work is doing: its session with the last step of its latest run, read when its runs change (its status or what it last
   // said, as the stewards say it), never on a timer. A keeper at rest has nothing to read.
@@ -59,5 +87,5 @@ export function useBoardStewards(board: MaybeRefOrGetter<string>, problem: () =>
     await conversation.refresh();
     return true;
   };
-  return { stewards, switching, switchSteward, ready: read.ready, shown, view, keeperName, open, current, routine, show, keeper, choose, target, session, run, message, saying, talk, chat, say };
+  return { stewards, switching, switchSteward, relieving, asking, reason, relieveName, relieved, ask, relieve, ready: read.ready, shown, view, keeperName, open, current, routine, show, keeper, choose, target, session, run, message, saying, talk, chat, say };
 }

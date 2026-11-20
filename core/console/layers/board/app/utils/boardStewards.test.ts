@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { boardStewardDoes, boardStewardFor, boardStewardNext, boardMinutesText, boardOffText, boardClock, boardKeeperShown, boardKeeperStatus, boardSessionsText, boardSinceText, boardIssue, boardQueue, boardRunOf, type BoardStewardState } from "./boardStewards.ts";
+import { boardStewardDoes, boardStewardFor, boardStewardNext, boardMinutesText, boardOffText, boardClock, boardKeeperShown, boardKeeperStatus, boardSessionsText, boardSinceText, boardIssue, boardQueue, boardRunOf, boardReliefRefusal, boardKeptText, boardHeldCards, boardDueSoon, type BoardStewardState } from "./boardStewards.ts";
 
 const steward = (more: Partial<BoardStewardState> = {}): BoardStewardState => ({
   id: "watch", kind: "task", state: "", post: { function: "board-steward", agents: [] }, brief: "", after: 0, archiving: false, stalled: 15, pool: 5,
@@ -123,4 +123,27 @@ test("the run is its duration and the last step of its trace; none without a run
   assert.equal(boardRunOf({ ...(detail as object), session: { failure: "Outil manquant" } } as never, NOW)!.error, "Outil manquant");
   assert.equal(boardRunOf({ runs: [], steps: [] } as never, NOW), null);
   assert.equal(boardRunOf(null, NOW), null);
+});
+
+test("relieving is refused in words before the ask: post suspended, nobody born, keeper at work with its run's age; offered at rest or failed", () => {
+  const m = guard();
+  const [idle, running, failed] = m.keepers;
+  assert.equal(boardReliefRefusal(m, idle, NOW), "");
+  assert.equal(boardReliefRefusal(m, failed, NOW), "");
+  assert.match(boardReliefRefusal(m, running, NOW), /^Refusé pendant qu'il travaille.* Réessayez à son repos\.$/);
+  assert.equal(boardReliefRefusal(m, undefined, NOW), "Personne à relever : il n'est pas encore né.");
+  assert.equal(boardReliefRefusal({ ...m, status: "off" }, idle, NOW), "Refusé : le poste est suspendu. Reprenez-le d'abord.");
+});
+
+test("the run's age is told in the refusal, read from the keeper's session", () => {
+  const m = guard({ agents: [seat("task-1"), seat("task-2", "2026-11-19T09:55:00Z")] });
+  assert.match(boardReliefRefusal(m, m.keepers[1], NOW), /\(run en cours depuis 5 min\)/);
+});
+
+test("what a relief is told, the cards the keeper keeps, and what a suspension holds are read from the entry", () => {
+  const k = keeper("task-1", "idle", { cards: [{ id: 57 }, { id: 61 }] }) as never;
+  assert.equal(boardKeptText(k), "n° 57, n° 61");
+  const m = steward({ cards: [{ card: 57, told: true, at: "2026-11-19T09:00:00Z" }, { card: 61, told: false, at: "2026-11-19T10:30:00Z" }, { card: 63, told: false, at: "2026-11-19T12:00:00Z" }] as never });
+  assert.deepEqual(boardHeldCards(m).map((c) => c.card), [61, 63]);
+  assert.deepEqual(boardDueSoon(m, NOW).map((c) => c.card), [61]);
 });

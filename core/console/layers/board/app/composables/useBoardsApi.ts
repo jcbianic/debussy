@@ -69,6 +69,8 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   routines: (id: string) => gateway<Schemas["Routines"]>(`${at(id)}/routines`),
   /** What watches the board: its task stewards and its stage stewards, each with its post, its status, its cost, its stewards and the cards each keeps (try n of N), its cards and its next due card (the ledger alone). */
   stewards: (id: string) => gateway<BoardStewards>(`${at(id)}/stewards`),
+  /** A steward relieved now, by the Director, a reason required (the brick refuses it while it works or its post is off): a new session of its post, told what its former kept. `name`: which task steward. */
+  relieveSteward: (id: string, post: string, reason: string, name = "") => gateway<Schemas["Told"]>(`${at(id)}/stewards/${encodeURIComponent(post)}/relieve`, { method: "POST", body: { reason, name } }),
   /** A message said to a session, by its id (the Session brick's route): a steward's session, whose panel is open. */
   say: (session: string, text: string) => gateway<Schemas["Told"]>(`/api/sessions/${encodeURIComponent(session)}/messages`, { method: "POST", body: { text } }),
   /** A post (`watch`, `stage:<state>`) switched off or on on this machine: what watches the board, as it is now. */

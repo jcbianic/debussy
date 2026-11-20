@@ -123,3 +123,24 @@ export function boardRunOf(run: Schemas["Detail"] | null | undefined, now: numbe
   const s = Math.max(0, Math.floor((now - Date.parse(last.started_at)) / 1000));
   return { duration: `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")} s`, step: run?.steps.at(-1) ?? null, error: run?.session.failure || last.result };
 }
+
+/** Why relieving is refused to the Director, or "" when it is offered: the post suspended, nobody born, the keeper at work. The brick decides (409 WORKING, OFF), this only says it before the ask. */
+export function boardReliefRefusal(m: BoardStewardState, k: BoardKeeper | undefined, now: number): string {
+  if (m.status === "off") return "Refusé : le poste est suspendu. Reprenez-le d'abord.";
+  if (!k) return "Personne à relever : il n'est pas encore né.";
+  if (boardKeeperStatus(m, k) !== "running") return "";
+  const s = boardKeeperSession(m, k);
+  return `Refusé pendant qu'il travaille${s ? ` (run en cours depuis ${lasting(Math.max(0, now - Date.parse(s.started_at)) / 1000)})` : ""}. Réessayez à son repos.`;
+}
+
+/** The cards a keeper keeps, which its relief is told as data: « n° 57, n° 61 ». */
+export const boardKeptText = (k: BoardKeeper): string => k.cards.map((c) => `n° ${c.id}`).join(", ");
+
+/** The cards held back by a suspension, to be told at once on resume: those not told yet, « n° 61 « Titre » ». */
+export const boardHeldCards = (m: BoardStewardState): BoardStewardCard[] => m.cards.filter((c) => !c.told);
+
+/** The cards that fall due within the hour: what a suspension would hold back first. */
+export const boardDueSoon = (m: BoardStewardState, now: number): BoardStewardCard[] => boardHeldCards(m).filter((c) => Date.parse(c.at) - now < 3_600_000);
+
+/** The last relief of a post, said in « Maintenant » while its panel is open: the keeper relieved, when, its former session's name and the reason it was told. */
+export interface BoardRelief { keeper: string; at: string; from: string; reason: string }

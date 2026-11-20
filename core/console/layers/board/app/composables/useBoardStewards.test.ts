@@ -170,3 +170,61 @@ test("switching a post puts the answer in place of what was read, without readin
   assert.equal(gateway.to("PUT /api/boards/flux/stewards/stage%3Alanding").length, 1);
   await unmount();
 });
+
+test("a relief asks the brick for the keeper chosen with its reason, then reads the post again: the new session replaces the former one and the confirmation closes", async () => {
+  let reborn = false;
+  gateway.on("GET /api/boards/flux/stewards", () => (reborn ? { ...two, stewards: [entry("watch", { agents: [seat("s1"), { ...seat("s2"), current: { ...seat("s2").current, id: "s3", name: "task-flux-s2.2" } }], keepers: [keeper("s1", "running"), keeper("s2", "idle", { session: "s3" })] }), two.stewards[1]] } : two));
+  gateway.on("POST /api/boards/flux/stewards/watch/relieve", () => { reborn = true; return { outcome: "told", name: "task-flux-s2", n: 3, why: "" }; });
+  const { result, unmount } = await mountComposable(() => useBoardStewards("flux", () => false));
+  await tick(0);
+  result.show("watch", "task-flux-s2");
+  result.ask("relieve");
+  assert.equal(result.asking.value, "relieve");
+  assert.equal(result.relieveName.value, "task-flux-s2");
+  assert.equal(await result.relieve(), false);   // no reason, nothing asked
+  assert.equal(gateway.to("POST /api/boards/flux/stewards/watch/relieve").length, 0);
+  result.reason.value = "  son contexte est plein  ";
+  assert.equal(await result.relieve(), true);
+  assert.deepEqual(gateway.to("POST /api/boards/flux/stewards/watch/relieve").map((c) => c.body), [{ reason: "son contexte est plein", name: "task-flux-s2" }]);
+  assert.equal(result.session.value?.id, "s3");
+  assert.equal(result.asking.value, "");
+  assert.equal(result.keeperName.value, "task-flux-s2");
+  assert.deepEqual([result.relieved.value?.keeper, result.relieved.value?.from, result.relieved.value?.reason], ["task-flux-s2", "task-flux-s2", "son contexte est plein"]);
+  result.open.value = false;
+  assert.equal(result.relieved.value, null);
+  await unmount();
+});
+
+test("a relief the brick refuses shows its reason and keeps the confirmation open, with what was typed", async () => {
+  gateway.on("GET /api/boards/flux/stewards", two);
+  gateway.on("POST /api/boards/flux/stewards/watch/relieve", () => { throw gateway.failure(409, "Il travaille : réessayez à son repos."); });
+  const { result, unmount } = await mountComposable(() => useBoardStewards("flux", () => false));
+  await tick(0);
+  result.show("watch");
+  result.ask("relieve");
+  result.reason.value = "tourne en rond";
+  assert.equal(await result.relieve(), false);
+  assert.equal(result.relieving.failure.value, "Il travaille : réessayez à son repos.");
+  assert.equal(result.asking.value, "relieve");
+  assert.equal(result.reason.value, "tourne en rond");
+  assert.equal(result.relieved.value, null);
+  result.ask("relieve");   // asked again: the old refusal is not kept
+  assert.equal(result.relieving.failure.value, "");
+  await unmount();
+});
+
+test("switching a post closes its confirmation when it goes through and keeps it open with the failure when it does not", async () => {
+  gateway.on("GET /api/boards/flux/stewards", stewards);
+  gateway.on("PUT /api/boards/flux/stewards/watch", () => { throw gateway.failure(422, "poste inconnu"); });
+  const { result, unmount } = await mountComposable(() => useBoardStewards("flux", () => false));
+  await tick(0);
+  result.show("watch");
+  result.ask("suspend");
+  assert.equal(await result.switchSteward("watch", false), false);
+  assert.equal(result.asking.value, "suspend");
+  assert.equal(result.switching.failure.value, "poste inconnu");
+  gateway.on("PUT /api/boards/flux/stewards/watch", stewards);
+  assert.equal(await result.switchSteward("watch", false), true);
+  assert.equal(result.asking.value, "");
+  await unmount();
+});

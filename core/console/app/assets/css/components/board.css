@@ -384,3 +384,23 @@
 .board-quality__head > span { flex: 1; min-width: 0; }
 .board-quality__head small { color: var(--sk-ink2); font-size: 12px; }
 .board-quality__path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The ⋯ menu of a steward's panel and its confirmations. */
+.steward-menu { display: flex; flex-direction: column; width: min(290px, calc(100vw - 24px)); padding: 6px; }
+.steward-menu hr { margin: 4px 0; border: 0; border-top: 1px solid var(--sk-line); }
+.steward-menu__item { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--sk-ink); font-size: 13px; text-align: left; cursor: pointer; }
+.steward-menu__item:hover:not([aria-disabled="true"]) { background: var(--sk-sunk); }
+.steward-menu__item[aria-disabled="true"] { cursor: not-allowed; }
+.steward-menu__item[aria-disabled="true"] > .icon-s, .steward-menu__item[aria-disabled="true"] b { opacity: .5; }
+.steward-menu__item > span { display: flex; flex-direction: column; line-height: 1.3; }
+.steward-menu__item b { font-weight: 500; }
+.steward-menu__item small { color: var(--sk-ink3); font-size: 11.5px; }
+.steward-menu__item small.steward-menu__refused { color: var(--sk-warn); }
+.steward-confirm ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.steward-confirm p { margin: 0; }
+.steward-confirm__who { display: grid; gap: 4px; margin: 0; padding: 8px 10px; border: 1px solid var(--sk-line2); border-radius: 9px; }
+.steward-confirm__who legend { padding: 0 4px; color: var(--sk-ink3); font-size: 12px; }
+.steward-confirm__who label { display: flex; align-items: center; gap: 8px; }
+.steward-confirm__acts { display: flex; justify-content: flex-end; gap: 8px; }
+.steward-now__relieved { padding: 8px 10px; border: 1px dashed var(--sk-ok); border-radius: 9px; color: var(--sk-ink2); font-size: 12.5px; }
+.steward-now__relieved b { color: var(--sk-ok); }
