@@ -1,6 +1,5 @@
 """preflight: what `debussy start` makes sure of before it starts anything, and what it shows the Director once it is up.
 
-    banner()                        the brand, in ASCII art: `debussy start` alone shows it, on a terminal
     ensure(settings)                Claude Code is there and the shell reaches it, and the Director's login is set; else it refuses (1)
     door(settings, s, console)      the block `debussy start` ends on: version, instance, the one address to open, the login
 
@@ -22,21 +21,6 @@ from debussy_cli import wiring
 if TYPE_CHECKING:
     from debussy.kernel.settings import Settings
     from debussy_cli import stack
-
-BANNER = r"""
-     _      _
-  __| | ___| |__  _   _ ___ ___ _   _
- / _` |/ _ \ '_ \| | | / __/ __| | | |
-| (_| |  __/ |_) | |_| \__ \__ \ |_| |
- \__,_|\___|_.__/ \__,_|___/___/\__, |
-                                |___/
-"""
-
-
-def banner() -> None:
-    """The brand, on a terminal only: a session or a script reads the CLI's output, and has no use for a drawing."""
-    if wiring.interactive():
-        typer.echo(BANNER.strip("\n"))
 
 
 def claude_found(settings: Settings) -> str | None:
