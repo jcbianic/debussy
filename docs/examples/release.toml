@@ -56,7 +56,7 @@ states = ["landing", "delivered", "closed"]
 # Une idée : cadrée et validée par le Directeur.
 [[types]]
 id = "idea"
-handler = { agents = "orchestrateur-idea", brief = """
+handler = { agents = "handler-idea", brief = """
 Tu es le handler de cette carte. Tu la mènes de l'idée à la PR fusionnée, sans jamais décider à la place du Directeur.
 
 1. Cadrage. Écris le cadrage dans un fichier (le problème, le changement proposé, ce qui montrera qu'il est fait) et dépose-le
