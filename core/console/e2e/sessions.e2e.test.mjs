@@ -3670,7 +3670,7 @@ test("the task master's post is suspended from its panel, struck on the band wit
   await veille.locator("[data-test=board-masters-switch]", { hasText: "Suspendre" }).waitFor();
 });
 
-test("an orchestrator refused a delegation outside its board's team asks the Director on its card instead of looping or going around", async () => {
+test("an handler refused a delegation outside its board's team asks the Director on its card instead of looping or going around", async () => {
   mkdirSync(join(instance, "agents"), { recursive: true });
   for (const a of ["writer", "stranger"]) writeFileSync(join(instance, "agents", `${a}.toml`), 'instructions = "Tu écris."\n');
   writeFileSync(join(instance, "boards", "borne.toml"), LIVRAISON.replace('name = "Livraison"\n', 'name = "Borne"\nrecruits = ["writer"]\n').replace('id = "answer"', 'id = "answer"\nanswers = "question"').replace(
@@ -3865,7 +3865,7 @@ test("the + of a board's recruits lists the agents it could recruit; one click p
     writeFileSync(join(instance, "agents", `${id}.toml`), `[persona]\nname = "${name}"\n`);
   }
   const file = join(instance, "boards", "renfort.toml");
-  const said = '[board]\nname = "Renfort"\nmaster = false\n[[states]]\nid = "todo"\nmaster = "dukas"  # le premier\n[[states]]\nid = "done"\nfrom = ["todo"]\nmaster = "dukas"\n[[types]]\nid = "carte"\n';
+  const said = '[board]\nname = "Renfort"\nsteward = false\n[[states]]\nid = "todo"\nsteward = "dukas"  # le premier\n[[states]]\nid = "done"\nfrom = ["todo"]\nsteward = "dukas"\n[[types]]\nid = "carte"\n';
   writeFileSync(file, said);
   for (let n = 0; n < 60 && (await page.request.get(`${BASE}/api/boards/renfort`)).status() !== 200; n++) await page.waitForTimeout(500);   // the pass registers the file
   await page.goto(`${BASE}/boards/renfort`);
@@ -3884,7 +3884,7 @@ test("the + of a board's recruits lists the agents it could recruit; one click p
   assert.match(await page.locator("[data-test=board-recruit-written]").innerText(), /Écrit dans boards\/renfort\.toml, pas encore commité\./);
   assert.match(await page.locator("[data-test=board-recruit-bound]").innerText(), /borne désormais les délégations/);   // the file had no `recruits`
   const text = readFileSync(file, "utf8");
-  assert.equal(text, said.replace('master = false\n', 'master = false\nrecruits = ["vivaldi"]\n'));   // the posts and their comments are as they were
+  assert.equal(text, said.replace('steward = false\n', 'steward = false\nrecruits = ["vivaldi"]\n'));   // the posts and their comments are as they were
   const vivaldi = rows.filter({ hasText: "VIVALDI" });
   await vivaldi.locator("[data-test=board-recruit-more]").click();
   await vivaldi.locator("[data-test=board-recruit-dismiss]").click();   // asks first
@@ -3903,9 +3903,9 @@ test("the number of a recruit filters the board to its cards: the chip says how 
   mkdirSync(join(instance, "agents"), { recursive: true });
   for (const id of ["clara", "weber"]) writeFileSync(join(instance, "agents", `${id}.toml`), `[persona]\nname = "${id.toUpperCase()}"\n`);
   writeFileSync(join(instance, "boards", "filtre.toml"), [
-    '[board]\nname = "Filtre"\nmaster = false\nrecruits = ["clara", "weber"]',
+    '[board]\nname = "Filtre"\nsteward = false\nrecruits = ["clara", "weber"]',
     '[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["todo"]',
-    '[[types]]\nid = "carte"\norchestrator = "clara"',
+    '[[types]]\nid = "carte"\nhandler = "clara"',
   ].join("\n") + "\n");
   for (let n = 0; n < 60 && (await page.request.get(`${BASE}/api/boards/filtre`)).status() !== 200; n++) await page.waitForTimeout(500);   // the pass registers the file
   for (const title of ["Alpha", "Beta", "Gamma"]) await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title, board: "filtre" }) });
