@@ -235,6 +235,7 @@ from debussy.board.model import (
     STAGE_MASTER,
     TASK_MASTER,
     TEST_STEPS_MAX,
+    TRIES_MAX,
     WEIGHT_MAX,
     WORD,
 )
@@ -245,6 +246,7 @@ from debussy.cycle import (
     OUTCOMES,
     SESSION_ONLY,
     WATCH_POOL,
+    WATCH_TRIES,
     Activity,
     CardType,
     ChildrenEnded,
@@ -855,7 +857,7 @@ class _Reader:
         """The board's watch (ADR 0046): its task masters' post and its threshold, both required, its pool, and `silent`, a second threshold
         for a card at work that says nothing, which it may leave out (ADR 0046, D2 bis)."""
         w = self.table(value, "watch")
-        self.keys(w, "watch", {"master", "pool", "stalled", "silent"})
+        self.keys(w, "watch", {"master", "pool", "stalled", "silent", "tries"})
         if "master" not in w:
             raise self.bad("watch.master", NAME_AN_AGENT.format(key="master") + ", dans [watch]")
         master = self.post(w["master"], "watch.master", TASK_MASTER)
@@ -866,7 +868,13 @@ class _Reader:
         pool = w.get("pool", WATCH_POOL)
         if not isinstance(pool, int) or isinstance(pool, bool) or not 1 <= pool <= POOL_MAX:
             raise self.bad("watch.pool", f"le nombre de cartes d'un task master, un entier de 1 à {POOL_MAX}, pas {pool!r}")
-        return Watch(master, stalled, pool, silent)
+        tries = w.get("tries", WATCH_TRIES)
+        if not isinstance(tries, int) or isinstance(tries, bool) or not 1 <= tries <= TRIES_MAX:
+            raise self.bad(
+                "watch.tries",
+                f"les fois qu'une carte arrêtée est signalée avant qu'on interroge le Directeur, un entier de 1 à {TRIES_MAX}, pas {tries!r}",
+            )
+        return Watch(master, stalled, pool, silent, tries)
 
     def tests(self, value: Any) -> tuple[TestStep, ...]:
         raw = self.tables(value, "test")
