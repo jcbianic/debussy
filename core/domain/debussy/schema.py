@@ -164,10 +164,12 @@ MIGRATIONS: tuple[str, ...] = (
     queue.SCHEMA_V7,  # 74. jobs.detached and jobs.told_at: a detached job's end is told to its owner, once (ADR 0052)
     card.SCHEMA_V20,  # 75. the card's orchestrator is its handler: the role `card-orchestrator` of assignments and sessions becomes `card-handler` (ADR 0073)
     board.SCHEMA_V15,  # 76. the four posts are stewards: the roles of the four posts and the names the core composed for their conversations (ADR 0074)
-    agent.SCHEMA_V9,  # 77. assignments.thread: what its owner gave an assignment to hold, filled from the names it had (ADR 0076, H6)
-    ids.SCHEMA_V1,  # 78. ids: the ids the system emitted, each with its kind (ADR 0076, D5)
-    ids.SCHEMA_V2,  # 79. id_rekey: an emitted id drawn for each board and agent the ledger cites, but those already emitted (ADR 0076, H8)
-    REKEYED,  # 80. the ledger rewritten under them: owners and keys, the journal in place, its content never (ADR 0076, H7; ADR 0062 amended)
+    runtime.SCHEMA_V2,  # 77. debussy_engine: the Debussy that serves the ledger, its root, version and commit (card 77)
+    session.SCHEMA_V14,  # 78. runs.debussy: the Debussy that launched a run, its version and commit (card 77)
+    agent.SCHEMA_V9,  # 79. assignments.thread: what its owner gave an assignment to hold, filled from the names it had (ADR 0076, H6)
+    ids.SCHEMA_V1,  # 80. ids: the ids the system emitted, each with its kind (ADR 0076, D5)
+    ids.SCHEMA_V2,  # 81. id_rekey: an emitted id drawn for each board and agent the ledger cites, but those already emitted (ADR 0076, H8)
+    REKEYED,  # 82. the ledger rewritten under them: owners and keys, the journal in place, its content never (ADR 0076, H7; ADR 0062 amended)
 )
 
 

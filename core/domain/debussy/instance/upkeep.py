@@ -90,6 +90,8 @@ class UpkeepState(View):
     queue_held: str = (
         ""  # why the machine holds the line of long commands, in words (`Queue.held`, handed by `build.py`); empty: it holds none
     )
+    ledger: int = 0  # the schema version of the ledger's file now (`Runtime.about`); another Debussy may have migrated it
+    reads: int = 0  # the schema version this code reads up to
     attention: list[Attention] = Field(default_factory=list)  # what waits for the Director, the most pressing first (`Keeper.state`)
 
 
