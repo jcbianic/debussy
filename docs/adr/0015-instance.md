@@ -47,7 +47,8 @@ Lue avec `tomllib` (bibliothèque standard). Un champ arrive avec son premier us
 dépôts, sa base de livraison) viendra avec la Carte et le Board. Debussy trouve l'instance par `DEBUSSY_INSTANCE`, sinon en
 remontant du dossier courant jusqu'au premier `debussy.toml` ; sans définition, il tourne nu (ses propres tests, son
 développement). `debussy start` passe le dossier à la passerelle, dont les sessions héritent : une session qui lance `debussy`
-depuis un worktree du produit parle à la même instance.
+depuis un worktree du produit parle à la même instance. *Amendé par l'ADR 0073, D1 et D2 : les sessions n'héritent plus du contexte de
+l'instance ; leur `debussy` la joint par le lanceur, le code qu'elles construisent ne la trouve pas.*
 
 **D6. L'état de l'instance (ses Data) vit hors de son dépôt**, dans `$XDG_STATE_HOME/debussy/<id>/` (par défaut
 `~/.local/state/debussy/<id>/`), `DEBUSSY_RUNTIME` le remplaçant. L'état ne se change que par le CLI, jamais par un agent

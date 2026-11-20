@@ -49,7 +49,9 @@ plusieurs dépôts ajoute à son brief la liste des dépôts (id, `owner/name`, 
 une carte qui touche deux dépôts a une branche dans chacun. Un board à un dépôt : le brief est inchangé, octet pour octet. Le core ne lie pas la carte
 à un dépôt, ni les PR entre elles : l'ordre de fusion est à l'orchestrateur, qui le dit au journal (ADR 0021). `Cards.diff` lit la branche dans
 le clone du dépôt par défaut (le dépôt de l'instance tant qu'il n'a pas de clone, comme avant) puis dans chaque clone présent d'un dépôt connecté, dont
-les fichiers sont nommés `<id>/<chemin>` ; un dépôt connecté sans clone n'est pas remplacé par celui de l'instance.
+les fichiers sont nommés `<id>/<chemin>` ; un dépôt connecté sans clone n'est pas remplacé par celui de l'instance. *Amendé par
+l'ADR 0073, D4 : le worktree d'une carte est dans son dossier de travail, un par dépôt, plus dans le clone ; sa branche, elle, reste
+dans le clone, où se lit le diff.*
 
 ## Retour arrière
 
