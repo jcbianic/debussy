@@ -451,7 +451,7 @@ def interventions(journal: Sequence[Entry]) -> int:
     return sum(1 for e in journal if e.actor == DIRECTOR and e.kind not in LIFE and e.id != birth)
 
 
-type Part = Literal["handler", "delegation", "direct"]
+type Part = Literal["handler", "delegation", "direct", "sub-cards"]
 PARTS: tuple[Part, ...] = get_args(Part.__value__)
 
 
@@ -478,16 +478,20 @@ class Intervener:
 
 def part_of(depth: int | None) -> Part:
     """The part a spend plays on a card: its handler (the assignments it owns), a delegation (those below them, at any depth: the
-    stewards of its board and its states are no part of it, they belong to the board), or a session given to it by hand."""
+    stewards of its board and its states are no part of it, they belong to the board), or a session given to it by hand (the part
+    `sub-cards` is not a spend: `interveners` adds it)."""
     return "direct" if depth is None else "handler" if depth == 0 else "delegation"
 
 
-def interveners(spends: Iterable[Spend]) -> list[Intervener]:
+def interveners(spends: Iterable[Spend], sub_cards: Sequence[float] = ()) -> list[Intervener]:
     """The spends by part then by agent (a delegation to each agent delegated to has a line of its own), the handler's first, then
-    the delegations', then the hand's; the dearest first within a part. Their costs add up to the spends'."""
+    the delegations', then the hand's; the dearest first within a part. A parent card adds one last part, its `sub_cards` (what each
+    cost, one level: ADR 0069), none for a card with none. Their costs add up to the spends' and the sub-cards'."""
     by: dict[tuple[Part, str], list[float]] = {}
     for s in spends:
         by.setdefault((part_of(s.depth), s.agent), []).append(s.cost)
+    if sub_cards:
+        by[("sub-cards", "")] = list(sub_cards)
     rows = [Intervener(part, agent, len(c), round(sum(c), 6)) for (part, agent), c in by.items()]
     return sorted(rows, key=lambda i: (PARTS.index(i.part), -i.cost, i.agent))
 
