@@ -268,7 +268,9 @@ _Avoid_: Freeze, maintenance mode
 **Stalled**:
 Said of a card whose orchestrator stopped without a word: its activity is *idle*, *failed* or *unstarted* for longer than its board's
 `[watch] stalled`, and nothing explains it, no *progress* line (nor a line of a kind its type declares) written since it stopped. The
-core computes it as it computes *late*, with the Card brick's clock; it is never kept and takes no state's name (ADR 0046). French:
+core computes it as it computes *late*, with the Card brick's clock; it is never kept and takes no state's name (ADR 0046). It needs
+no work either: none while a run, a delegation, a message waiting for a place or a job (queued or running) of the card's sessions
+goes on. French:
 *arrêtée*.
 _Avoid_: Stuck, blocked (a gate holds a card), late (that is the Director's wait), dead
 
