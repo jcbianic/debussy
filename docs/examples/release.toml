@@ -1,5 +1,5 @@
 # Un board de livraison (ADR 0021) : des cartes « à la self » (cadrage, construction, démo, validation, PR), chacune menée par son
-# orchestrateur. Le Directeur garde le périmètre, les verdicts et la fusion sur le tronc. La clé `answers` (une question qui attend sa
+# handler. Le Directeur garde le périmètre, les verdicts et la fusion sur le tronc. La clé `answers` (une question qui attend sa
 # réponse) vaut pour les types de carte. Un test lit le fichier tout entier.
 [board]
 name = "Livraison"
@@ -56,8 +56,8 @@ states = ["landing", "delivered", "closed"]
 # Une idée : cadrée et validée par le Directeur.
 [[types]]
 id = "idea"
-orchestrator = { agents = "orchestrateur-idea", brief = """
-Tu es l'orchestrateur de cette carte. Tu la mènes de l'idée à la PR fusionnée, sans jamais décider à la place du Directeur.
+handler = { agents = "handler-idea", brief = """
+Tu es le handler de cette carte. Tu la mènes de l'idée à la PR fusionnée, sans jamais décider à la place du Directeur.
 
 1. Cadrage. Écris le cadrage dans un fichier (le problème, le changement proposé, ce qui montrera qu'il est fait) et dépose-le
    (artefact `framing`) : le Directeur prend le « Verdict de cadrage ». Sur « Go », passe la carte en `build` ; sur « Réviser le

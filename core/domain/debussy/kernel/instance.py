@@ -11,11 +11,13 @@ owns it, and its definition is a versioned file of its repository, not a table o
     icon = "imagery/logo.svg"   # optional: a file of the repository, by a relative path
     language = "fr"             # optional: the console's language for a browser that chose none, "fr" (default) or "en" (ADR 0069)
     product = "acme/shop"       # the Product: the repository (owner/name) the instance moves forward
-    master = { ravel = 2, satie = 1 }   # optional: its Instance Master's post, in the grammar of a board's (an agent, a list, weights;
-                                # ADR 0042): agents of the function instance-master; without it, the core's agent, instance-master
+    steward = { ravel = 2, satie = 1 }  # optional: its Instance Steward's post, in the grammar of a board's (an agent, a list, weights;
+                                # ADR 0042): agents of the post instance-steward; without it, the core's agent, instance-steward
+                                # (`master` is its former key, read for one more version and said: both at once are refused, ADR 0074)
 
     [priority]                  # optional: who is served first when sessions wait for a place (ADR 0038); each list, the most urgent first
-    functions = ["instance-master", "board-master", "orchestrator"]   # the function of the agent a session plays (ADR 0042, D4)
+    posts     = ["instance-steward", "board-steward", "handler"]   # the post of the agent a session plays (ADR 0042, D4); `functions` and
+                                # the former words (`*-master`, `orchestrator`) are read for one more version and said (ADR 0074)
     boards    = ["self", "libon"]
     states    = ["landing", "build"]
 
@@ -32,7 +34,7 @@ owns it, and its definition is a versioned file of its repository, not a table o
     models = { opus = 60 }      # a model's own, over the instance's; a post's, in a board's file, over both
 
     [archive]                   # optional: who archives the cards that stay finished, on every board; without it, nothing does
-    agent = "nadia"             # the archivist: an agent of the function stage-master the instance (or the core) declares, told of a card finished for `after`
+    agent = "nadia"             # the archivist: an agent of the post stage-steward the instance (or the core) declares, told of a card finished for `after`
     after = "14d"               # optional: how long a card stays at a final state before it is told, `<n>m|h|d`, 1m to 365d (default 7d)
     prune = true                # optional: the archivist also prunes: only the last version of each type of artifact keeps its file (default false)
 
@@ -51,28 +53,37 @@ owns it, and its definition is a versioned file of its repository, not a table o
     read_local(folder)   the settings of its `.env.local` (`LOCAL_KEYS` only), {} when there is none
     is_port(value)       whether a value is a port: an integer from 1 to 65535 (the one rule, the file's and the environment's)
     debussy_version()    the version of Debussy that runs (its package's, as its tag says it)
+    debussy_build()      that version and the commit it was installed at (the package's metadata, PEP 610; empty in a checkout)
     tagged(version)      a version of the package as its tag says it: `0.2.0.dev3` is the nightly `0.2.0-nightly.3` (ADR 0015, C2)
 
 Only what every brick needs to know the instance it runs for (`Settings` reads it); what Debussy does for the instance (create it,
-say what runs, its versions, its session, its restart) is the module `debussy.instance`, which reads `master` too: the kernel keeps it
+say what runs, its versions, its session, its restart) is the module `debussy.instance`, which reads `steward` too: the kernel keeps it
 as written, a post being read by the grammar of the brick that gives posts (Board's) and checked against the agents' functions. Whether it runs as a dev instance is not
 here: that is each machine's choice, kept in its ledger (`Keeper.set_dev`), while this file is the same for everyone who runs it."""
 
 from __future__ import annotations
 
+import json
 import re
 import tomllib
 from collections.abc import Callable
-from importlib.metadata import version
+from importlib.metadata import PackageNotFoundError, distribution, version
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal, get_args
 
 from pydantic import Field
 
 from debussy.kernel.errors import DomainError, invalid, not_found
-from debussy.kernel.views import View
+from debussy.kernel.views import Former, View
 
 FILE = "debussy.toml"
+FORMER_WORDS = {
+    "orchestrator": "handler",
+    "board-master": "board-steward",
+    "stage-master": "stage-steward",
+    "task-master": "task-steward",
+    "instance-master": "instance-steward",
+}  # the former words of a post, read as the new ones for a version (ADR 0073, 0074): the posts are the bricks', written here only to read `[priority] posts`
 ID = re.compile(r"[a-z0-9][a-z0-9-]*")
 VERSION = re.compile(r"\d+\.\d+\.\d+")
 PRODUCT = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
@@ -85,15 +96,15 @@ class Priority(View):
     it works at, each list the most urgent first. What a list does not name comes after what it names (an agent without a function
     too); an empty list orders nothing (ADR 0038). The words of a function are the bricks', which the kernel does not know."""
 
-    functions: tuple[str, ...] = ()
+    posts: tuple[str, ...] = ()
     boards: tuple[str, ...] = ()
     states: tuple[str, ...] = ()
 
-    def rank(self, function: str, board: str, state: str) -> tuple[int, int, int]:
-        """Where a session stands: its function, its board, its state, each as its place in its list (the lowest first)."""
+    def rank(self, post: str, board: str, state: str) -> tuple[int, int, int]:
+        """Where a session stands: its post, its board, its state, each as its place in its list (the lowest first)."""
         return tuple(  # type: ignore[return-value]
             (order.index(word) if word in order else len(order)) if order else 0
-            for order, word in ((self.functions, function), (self.boards, board), (self.states, state))
+            for order, word in ((self.posts, post), (self.boards, board), (self.states, state))
         )
 
 
@@ -164,8 +175,13 @@ class Instance(View):
     priority: Priority = Field(default=Priority(), exclude=True)  # the engine's, not the console's: no view of the instance carries it
     relief: Relief = Field(default=Relief(), exclude=True)  # the same
     archive: Archive | None = Field(default=None, exclude=True)  # `[archive]`: None, the instance archives no card by itself
+    former: tuple[
+        Former, ...
+    ] = ()  # where its file still says a former form, read for a version (ADR 0073, 0074): `[instance] master`, `[priority] functions`
     groups: tuple[Group, ...] = Field(default=(), exclude=True)  # `[[groups]]` as written, in order; the boards' own words are Board's
-    master: Any = Field(default=None, exclude=True)  # its Instance Master's post as written, read by the instance's module; None: unwritten
+    steward: Any = Field(
+        default=None, exclude=True
+    )  # its Instance Steward's post as written, read by the instance's module; None: unwritten
     extensions: Any = Field(
         default=None, exclude=True
     )  # `[extensions]` as written, read by `kernel.extension`: a table that does not read stops nothing
@@ -240,6 +256,11 @@ def read(folder: Path) -> Instance:
     if language not in get_args(Language):
         raise bad("language : fr ou en est attendu")
     ports = _ports(data.get("ports", {}), bad)
+    priority, former = _priority(data.get("priority", {}), bad)
+    if "steward" in section and "master" in section:
+        raise bad("instance : `steward` et `master` à la fois : master est l'ancienne clé de steward, garde `steward`")
+    if "master" in section:
+        former = (Former("instance.master", "steward"), *former)
     return Instance(
         folder=folder,
         id=fields["id"],
@@ -251,11 +272,12 @@ def read(folder: Path) -> Instance:
         channel=channel,
         ports=ports,
         ports_written=frozenset(data.get("ports", {})),
-        priority=_priority(data.get("priority", {}), bad),
+        priority=priority,
+        former=former,
         relief=_relief(data.get("relief", {}), bad),
         archive=_archive(data["archive"], bad) if "archive" in data else None,
         groups=_groups(data.get("groups", []), bad),
-        master=section.get("master"),
+        steward=section.get("steward", section.get("master")),
         extensions=data.get("extensions"),
     )
 
@@ -280,17 +302,31 @@ def _ports(table: object, bad: Callable[[str], DomainError]) -> Ports:
     return ports
 
 
-def _priority(table: object, bad: Callable[[str], DomainError]) -> Priority:
+def _priority(table: object, bad: Callable[[str], DomainError]) -> tuple[Priority, tuple[Former, ...]]:
+    """`[priority]` read, and where it still says a former form: the key `functions` reads as `posts`, a former word (`orchestrator`,
+    `board-master`…) as the one that replaces it (ADR 0073, 0074); both the new and the former, at once, are refused."""
     if not isinstance(table, dict):
         raise bad("priority : une table est attendue, [priority]")
     if "roles" in table:  # ADR 0038 as first written: by role, an agent's id since ADR 0042
-        raise bad('[priority] roles ne se lit plus : la priorité se dit par fonction, [priority] functions = ["board-master", …]')
-    if unknown := sorted(set(table) - set(Priority.model_fields)):
-        raise bad(f"priority : clé inconnue {unknown[0]!r}, functions, boards ou states sont attendues")
+        raise bad('[priority] roles ne se lit plus : la priorité se dit par poste, [priority] posts = ["board-steward", …]')
+    if unknown := sorted(set(table) - {*Priority.model_fields, "functions"}):
+        raise bad(f"priority : clé inconnue {unknown[0]!r}, posts, boards ou states sont attendues")
+    if "posts" in table and "functions" in table:
+        raise bad("priority : `posts` et `functions` à la fois : functions est l'ancienne clé de posts, garde `posts`")
     for name, words in table.items():
         if not isinstance(words, list) or not all(isinstance(w, str) and w.strip() for w in words) or len(set(words)) != len(words):
             raise bad(f"priority.{name} : une liste de mots, sans doublon, du plus urgent au moins urgent")
-    return Priority(**{name: tuple(words) for name, words in table.items()})
+    former: list[Former] = [Former("priority.functions", "posts")] if "functions" in table else []
+    key = "functions" if "functions" in table else "posts"
+    words = table.get(key, [])
+    for i, word in enumerate(words):
+        if word in FORMER_WORDS:
+            now = FORMER_WORDS[word]
+            if now in words:
+                raise bad(f"priority.{key} : `{now}` et `{word}` à la fois : {word} est l'ancien mot de {now}, garde `{now}`")
+            former.append(Former(f"priority.{key}[{i}]", now))
+    read = {("posts" if name == "functions" else name): [FORMER_WORDS.get(w, w) for w in ws] for name, ws in table.items()}
+    return Priority(**{name: tuple(ws) for name, ws in read.items()}), tuple(former)
 
 
 def _groups(tables: object, bad: Callable[[str], DomainError]) -> tuple[Group, ...]:
@@ -360,3 +396,17 @@ def tagged(v: str) -> str:
 def debussy_version() -> str:
     """The version of Debussy that runs, as its tag says it: a nightly reads `0.2.0-nightly.3`, never `0.2.0.dev3` (ADR 0015, C2)."""
     return tagged(version("debussy"))
+
+
+COMMIT_SHORT = 7
+
+
+def debussy_build() -> tuple[str, str]:
+    """The version of Debussy that runs and the commit it was installed at: read from the package's metadata (`direct_url.json`,
+    PEP 610), never from git. The commit is empty when Debussy runs from a checkout, or from a published version (no VCS)."""
+    try:
+        raw = distribution("debussy").read_text("direct_url.json")
+        commit = (json.loads(raw).get("vcs_info") or {}).get("commit_id", "") if raw else ""
+    except PackageNotFoundError, ValueError, AttributeError:
+        commit = ""
+    return debussy_version(), str(commit)[:COMMIT_SHORT]

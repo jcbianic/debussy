@@ -28,17 +28,20 @@ def assemble(
     names: Mapping[str, str],
     *,
     partial: bool = False,
+    under: Mapping[str, str] = {},
 ) -> Tree:
     """The tree under `root`, `focus` being the session asked for. `names` maps a session id to its name, for the owners and the
-    senders; an id it does not know is shown as it is."""
+    senders; an id it does not know is shown as it is. `under` draws a session below another, whoever owns it (a brick above says
+    where): a session's parent is its owner when that is a session, else `under`'s; one whose parent is not in the tree is left out."""
+    parent = {s.id: _parent(s, under) for s in sessions}
     by_session: dict[str, list[Run]] = {}
     for r in sorted(runs, key=lambda r: (r.session, r.n)):
         by_session.setdefault(r.session, []).append(r)
     present = {s.id for s in sessions}
     children: dict[str, list[SessionEntry]] = {}
     for s in sorted(sessions, key=lambda s: (s.started_at, s.id)):
-        if s.owner.kind == "session" and s.owner.ref in present and s.id != root:
-            children.setdefault(s.owner.ref, []).append(s)
+        if (up := parent[s.id]) in present and s.id != root:
+            children.setdefault(up, []).append(s)
     order: list[tuple[SessionEntry, int]] = []  # depth first
     seen: set[str] = set()
 
@@ -52,7 +55,7 @@ def assemble(
     for top in (s for s in sessions if s.id == root):
         walk(top, 0)
     # The links, in the tree's order: one per sub-session whose owner is in the tree.
-    ends = [(s.owner.ref, s.id) for s, depth in order if depth > 0]
+    ends = [(parent[s.id], s.id) for s, depth in order if depth > 0]
     link_of = {frozenset(pair): i for i, pair in enumerate(ends)}
     run_n = {r.id: r.n for r in runs}
     said = [
@@ -89,7 +92,7 @@ def assemble(
             cost_usd=s.cost_usd,
             tree_cost_usd=below[s.id],
             runs=[TreeRun.model_validate(r) for r in by_session.get(s.id, ())],
-            link=link_of[frozenset((s.owner.ref, s.id))] if depth > 0 else None,
+            link=link_of[frozenset((parent[s.id], s.id))] if depth > 0 else None,
         )
         for s, depth in order
     ]
@@ -101,6 +104,11 @@ def assemble(
         cost_usd=sum(n.cost_usd for n in nodes),
     )
     return Tree(root=root, focus=focus, sessions=nodes, messages=said, links=links, counts=counts, partial=partial)
+
+
+def _parent(s: SessionEntry, under: Mapping[str, str]) -> str:
+    """The session `s` is drawn below: its owner if that is a session, else where `under` puts it ("": nowhere)."""
+    return s.owner.ref if s.owner.kind == "session" else under.get(s.id, "")
 
 
 def _subtree_costs(order: Sequence[tuple[SessionEntry, int]], children: Mapping[str, Sequence[SessionEntry]]) -> dict[str, float]:

@@ -146,15 +146,15 @@ test("an extension's commands are the console's gestures: listed whatever they d
   assert.equal(whileTyping("meta+shift+e"), true);  // a chord with a modifier acts while a field is typed in: the extension acts on that field
 });
 
-test("the Instance Master's destination names its command, and its keys collide with none of the sidebar's", () => {
-  const master = { to: "/instance#instance-sessions", command: "go.instance.master", label: "Instance Master", keys: ["g m"] };
+test("the Instance Steward's destination names its command, and its keys collide with none of the sidebar's", () => {
+  const steward = { to: "/instance#instance-sessions", command: "go.instance.steward", label: "Instance Steward", keys: ["g m"] };
   const went: string[] = [];
-  const c = goCommand(master, (to) => went.push(to));
-  assert.equal(c.id, "go.instance.master");   // not the address's, which would carry its fragment
+  const c = goCommand(steward, (to) => went.push(to));
+  assert.equal(c.id, "go.instance.steward");   // not the address's, which would carry its fragment
   c.run();
   assert.deepEqual(went, ["/instance#instance-sessions"]);
   const others = ["g i", "g o", "g a", "g b", "g c", "g s"];
-  assert.ok(!others.includes(master.keys[0]!));
+  assert.ok(!others.includes(steward.keys[0]!));
 });
 
 test("in English, the palette's groups and the catalogue's sections are named in English", () => {
