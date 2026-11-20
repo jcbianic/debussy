@@ -40,7 +40,7 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
   const turns = computed(() => cards.data.value?.turns ?? { capacity: 0, active: [], queue: [], paused: false });
   const stateLines = computed(() => cards.data.value?.state_lines ?? {});
   const awaiting = computed(() => boardAwaiting(cards.data.value));
-  const waiting = computed<BoardWaiting[]>(() => waited.data.value?.cards ?? []);
+  const waiting = computed(() => boardWaitingFold(waited.data.value, !!waited.error.value));
   const capacitating = useAct();
   /** The board's capacity set to `value` (0: no limit), a card more or less: the cards read again; a refusal is in `capacitating.failure`. */
   const setCapacity = (value: number) => capacitating.run(async () => { await api.capacity(id.value, value); await refresh(); });

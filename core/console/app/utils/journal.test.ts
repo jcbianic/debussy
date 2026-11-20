@@ -13,6 +13,7 @@ test("a card's line says what happened to the card", () => {
   assert.equal(says("created", "Le tableau"), "a créé la carte « Le tableau »");
   assert.equal(says("state", "on-hold"), "a passé la carte à on-hold");
   assert.equal(says("state", "build", { state_label: "Construction" }), "a passé la carte à Construction");
+  assert.equal(says("split", "découpée en 2 sous-cartes : 2, 3"), "a découpé la carte en sous-cartes : 2, 3");
   assert.equal(says("type", "analyse"), "a changé le type de la carte : analyse");
   assert.equal(says("renamed", "Un titre précis"), "a renommé la carte : « Un titre précis »");
   assert.equal(says("archived", ""), "a archivé la carte");

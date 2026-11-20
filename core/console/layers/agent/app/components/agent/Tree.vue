@@ -5,6 +5,7 @@ import type { AgentView } from "../../utils/assignments";
 import type { AgentPlaced } from "../../utils/organisation";
 
 const props = defineProps<{ tree: AgentPlaced[]; agents: AgentView[] }>();
+defineEmits<{ talk: [agent: string] }>();
 const byId = computed(() => new Map(props.agents.map((a) => [a.id, a])));
 const chosen = ref("");
 const shown = computed(() => byId.value.get(chosen.value) ?? byId.value.get(props.tree[0]?.id ?? ""));
@@ -18,7 +19,7 @@ const shown = computed(() => byId.value.get(chosen.value) ?? byId.value.get(prop
           v-if="byId.get(p.id)" class="org-tree-row" :data-depth="Math.min(p.depth, 5)" :aria-current="shown?.id === p.id || undefined"
           data-test="org-tree-row" @click="chosen = p.id"
         >
-          <AgentBadge :agent="byId.get(p.id)!" />
+          <AgentBadge :agent="byId.get(p.id)!" @talk="$emit('talk', $event)" />
           <span class="org-tree-dept">{{ byId.get(p.id)!.department || "—" }}</span>
           <span class="num">{{ byId.get(p.id)!.assignments }} aff.</span>
           <span class="num">{{ usd(byId.get(p.id)!.cost_usd) }}</span>
@@ -26,7 +27,7 @@ const shown = computed(() => byId.value.get(chosen.value) ?? byId.value.get(prop
       </template>
     </ol>
     <aside v-if="shown" class="org-preview" data-test="org-preview">
-      <AgentBadge :agent="shown" />
+      <AgentBadge :agent="shown" @talk="$emit('talk', $event)" />
       <p v-if="shown.personality">{{ shown.personality }}</p>
       <BaseFacts :facts="[
         { label: 'Département', value: shown.department },

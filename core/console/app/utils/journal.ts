@@ -55,6 +55,7 @@ export function journalLineText(l: Said): string {
   if (l.owner && journalOwner({ owner: l.owner }).kind === "board") return boardText(l);
   if (l.kind === "created") return `a créé la carte « ${l.text} »`;
   if (l.kind === "renamed") return `a renommé la carte : « ${l.text} »`;
+  if (l.kind === "split") return `a découpé la carte en sous-cartes : ${l.text.split(" : ").pop()}`;
   if (l.kind === "archived") return l.text ? `a archivé la carte : ${l.text}` : "a archivé la carte";
   if (l.kind === "unarchived") return l.text ? `a désarchivé la carte : ${l.text}` : "a désarchivé la carte";
   if (l.kind === "paused") return l.text ? `a mis la carte en pause : ${l.text}` : "a mis la carte en pause";
@@ -83,7 +84,7 @@ const ROLE_ICONS: Record<JournalLine["role"], string> = {
 const KIND_ICONS: Record<string, string> = {
   created: "i-lucide-file-plus-2", state: "i-lucide-milestone", artifact: "i-lucide-paperclip", decision: "i-lucide-gavel",
   archived: "i-lucide-archive", unarchived: "i-lucide-archive-restore", reply: "i-lucide-message-circle-reply", progress: "i-lucide-signpost",
-  type: "i-lucide-shapes", renamed: "i-lucide-pencil-line", recap: "i-lucide-scroll-text", pruned: "i-lucide-scissors",
+  type: "i-lucide-shapes", renamed: "i-lucide-pencil-line", recap: "i-lucide-scroll-text", pruned: "i-lucide-scissors", split: "i-lucide-split",
 };
 /** A line's icon, by its role (a row of a timeline, which has none, by its kind). */
 export const journalLineIcon = (l: { kind: string; role?: JournalLine["role"] }) => (l.role ? ROLE_ICONS[l.role] : KIND_ICONS[l.kind]) ?? "i-lucide-dot";
