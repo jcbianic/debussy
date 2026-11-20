@@ -219,8 +219,7 @@ def test_a_card_stalled_says_so(world, cli):
     assert "waiting for handler : déposer « La démo »   since 2026-11-08T10:00:00Z  0.00 $" in cli("card", "show", "--id", "1").output
     world.at = "2026-11-08T10:10:00Z"
     assert (
-        "waiting for handler : déposer « La démo »   since 2026-11-08T10:00:00Z  stalled  0.00 $"
-        in cli("card", "show", "--id", "1").output
+        "waiting for handler : déposer « La démo »   since 2026-11-08T10:00:00Z  stalled  0.00 $" in cli("card", "show", "--id", "1").output
     )
 
 

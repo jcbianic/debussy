@@ -30,7 +30,7 @@ const boxDrafts = defineModel<CardBoxDrafts>("boxDrafts", { default: () => ({}) 
 const dagLast = defineModel<string>("dagLast", { default: "" });   // the box the arrows chose in the DAG
 const box = defineModel<string>("box", { default: "" });
 const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<string>() });
-const emit = defineEmits<{ want: [parties: string[]]; tab: [id: string]; focus: [state: string | null]; decide: [choice: CardChoice]; answer: [a: CardAnswers]; reply: [r: CardReply]; comment: [batch: CardComment[]]; older: []; links: []; tell: []; frame: [el: HTMLIFrameElement, mounted: boolean]; version: [n: number]; sendPrototype: []; dropPrototype: []; file: [key: string]; review: [c: CardReviewComment]; sendReview: []; discardReview: [index: number]; amendReview: [index: number, text: string] }>();
+const emit = defineEmits<{ want: [parties: string[]]; tab: [id: string]; focus: [state: string | null]; decide: [choice: CardChoice]; answer: [a: CardAnswers]; reply: [r: CardReply]; comment: [batch: CardComment[]]; older: []; links: []; tell: []; session: [id: string]; frame: [el: HTMLIFrameElement, mounted: boolean]; version: [n: number]; sendPrototype: []; dropPrototype: []; file: [key: string]; review: [c: CardReviewComment]; sendReview: []; discardReview: [index: number]; amendReview: [index: number, text: string] }>();
 // The view of the talk tab (the page keeps it in the address), and the exchange chosen in the Relations view (null: none).
 const talkView = defineModel<"chat" | "tree" | "relations">("lecture", { default: "chat" });
 const TALK_VIEWS = [
@@ -51,6 +51,8 @@ const picked = computed({
 });
 // The tree is the same reading, drawn as columns and arrows; its pair is the index among its pairs of the one chosen (the first when none is).
 const family = computed(() => (props.relations ? cardTree(props.relations) : null));
+// A node of the tree is an assignment, which may have had several sessions: a click opens the one of its latest run.
+const enterSession = (key: string) => emit("session", props.relations?.parties.find((p) => p.key === key)?.runs.at(-1)?.session ?? key);
 const treePair = computed({
   get: () => {
     if (!family.value || !pair.value) return 0;
@@ -196,7 +198,7 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
             </div>
           </template>
           <template v-else-if="talkView === 'tree' && detail.handler">
-            <SessionTreeView v-if="family" v-model:pair="treePair" :tree="family" :now="now" inline />
+            <SessionTreeView v-if="family" v-model:pair="treePair" :tree="family" :now="now" inline @enter="enterSession" />
             <BaseEmpty v-else>L'arbre se lit…</BaseEmpty>
           </template>
           <SessionChat v-else-if="detail.handler && chat" :chat="chat" :session="detail.handler.name" :now="now">

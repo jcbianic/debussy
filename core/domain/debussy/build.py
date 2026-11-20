@@ -283,6 +283,7 @@ def init_ledger(settings: Settings | None = None) -> LedgerState:
             raise
         its_own_debussy(s, Path(__file__))
         ledger = open_ledger(s.ledger, migrate=True)
+    runtime.wire(ledger, s).serve()  # this Debussy is the ledger's engine from now on: what a session's CLI is compared to
     return LedgerState(s.ledger, ledger.version, ledger.migrated_from)
 
 

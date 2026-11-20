@@ -198,7 +198,7 @@ export function sequence(tree: Tree, pairs: Pair[], zone: string, now?: number, 
   );
   const arrows = events.map((e, i): Arrow => {
     const from = e.kind === "msg" ? e.m.sender : e.s.id;
-    const to = e.kind === "msg" ? e.m.session : e.s.owner;
+    const to = e.kind === "msg" ? e.m.session : tree.links[e.link]!.owner;   // the link's owner: the session that carries it, whoever owns it
     const dir = cx(to) > cx(from) ? 1 : -1;
     const x1 = cx(from) + dir * 7, x2 = cx(to) - dir * 8;
     const room = Math.floor((Math.abs(x2 - x1) - 24) / 6.1);   // 24 px left at the arrival, for the label of the run that is there (labelX)

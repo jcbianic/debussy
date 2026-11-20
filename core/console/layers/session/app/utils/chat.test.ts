@@ -5,7 +5,7 @@ import type { Detail, MessageView, RunView, SessionView, ToolView, Trace, Traced
 
 const session = { id: "81b7ec4a", name: "alpha", status: "running" } as SessionView;
 const run = (n: number, o: Partial<RunView> = {}): RunView => ({
-  id: `r${n}`, n, status: "done", started_at: `2026-11-08T0${n}:00:00Z`, ended_at: `2026-11-08T0${n}:05:00Z`, cost_usd: 0.1 * n, turns: n, result: `résultat ${n}`, stop_reason: "", expects: [], missing: [], models: [], ...o,
+  id: `r${n}`, n, status: "done", started_at: `2026-11-08T0${n}:00:00Z`, ended_at: `2026-11-08T0${n}:05:00Z`, cost_usd: 0.1 * n, turns: n, result: `résultat ${n}`, stop_reason: "", expects: [], missing: [], debussy: "", models: [], ...o,
 });
 const msg = (body: string, o: Partial<MessageView> = {}): MessageView => ({ id: null, at: "2026-11-08T01:00:00Z", sender: "director", sender_name: "director", body, state: "delivered", run: "", files: [], preamble: "", text: body, ...o });
 const detail = (runs: RunView[], messages: MessageView[]): Detail => ({ session, runs, messages, steps: [] });

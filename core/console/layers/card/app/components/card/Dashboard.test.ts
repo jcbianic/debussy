@@ -148,6 +148,13 @@ test("the talk tab switches between the conversation and the tree of the card, d
   assert.equal(find("[data-test=tree-empty]"), null);
 });
 
+test("a click on a session of the tree asks the page to open that session, by its id", async () => {
+  const { find, findAll, emitted } = await mount(Dashboard, props({ tab: "echange", lecture: "tree", detail: detail({ handler: CARD_HANDLER }), relations: relationsFixture.card(2) as never, chat: { runs: [], queue: [] } }));
+  assert.ok(findAll("[data-test=card-talk-view] button").length > 0);
+  find("[data-test=tree]")!.querySelector("[data-session=\"assignment:1\"]")!.dispatchEvent(new Event("click", { bubbles: true }));
+  assert.deepEqual(emitted.session, [["s1"]]);
+});
+
 test("an handler alone in its tree says so; with no relations read yet, the tree view says it is being read; another tab keeps its columns", async () => {
   const alone = await mount(Dashboard, props({ tab: "echange", lecture: "tree", detail: detail({ handler: CARD_HANDLER }), relations: relationsFixture.card(0) as never }));
   assert.ok(alone.find("[data-test=tree-empty]"));
