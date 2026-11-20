@@ -112,6 +112,21 @@ def test_a_card_that_goes_on_and_stops_again_is_told_again_to_the_same_task_mast
     assert masters(watched) == {"task-veille-1": [int(c), int(c)]}
 
 
+def test_a_card_waiting_for_a_job_is_not_told_while_the_job_lasts_but_once_it_ended_without_a_word(watched):
+    c = new(watched)
+    watched.executor.stay = True
+    job = watched.queue.submit(["debussy", "test"], "/w", Caller("session", "id-0001"))
+    watched.agent.finish(watched.sessions.get("card-1").runs[-1].id)
+    watched.sessions.sweep()
+    tick(watched, 7)  # a job of seven minutes, a threshold of one
+    watched.cards.sweep()
+    assert masters(watched) == {}
+    watched.executor.finish(job.id, 0)
+    watched.queue.sweep()
+    watched.cards.sweep()
+    assert masters(watched) == {"task-veille-1": [int(c)]}  # its stop dates from its orchestrator's rest: nothing explains it now
+
+
 def test_a_card_that_said_why_is_not_told(watched):
     (c,) = stall(watched)
     watched.cards.progress(c, "J'attends la CI.", ORCHESTRATOR)
