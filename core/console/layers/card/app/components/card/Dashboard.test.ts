@@ -402,3 +402,18 @@ test("a delegate that is chosen offers « Ce qu'a utilisé » at the head of its
   await nextTick();
   assert.equal(find("[data-test=relations-used]"), null, "the Director used nothing");
 });
+
+test("the cursor of the frieze reads the card at that time: only who had come in is drawn, the panel says the rest is hidden; its end is the card as it is", async () => {
+  const { find, findAll } = await mount(Dashboard, relating({ relations: relationsFixture.staircase() }));
+  assert.equal(findAll("[data-test=relations-node]").length, 5);
+  assert.equal(find("[data-test=relations-lecture]"), null);
+  const range = find("[data-test=replay-cursor]") as HTMLInputElement;
+  range.value = "169"; range.dispatchEvent(new Event("input", { bubbles: true }));
+  await nextTick();
+  assert.deepEqual(findAll("[data-test=relations-node]").map((n) => n.getAttribute("data-key")).sort(), ["assignment:1", "assignment:2", "director"]);
+  assert.match(find("[data-test=relations-lecture]")!.textContent!, /^Lecture à 10:\d\d : ce qui vient après est masqué$/);
+  range.value = "1000"; range.dispatchEvent(new Event("input", { bubbles: true }));
+  await nextTick();
+  assert.equal(findAll("[data-test=relations-node]").length, 5);
+  assert.equal(find("[data-test=relations-lecture]"), null);
+});

@@ -35,4 +35,21 @@ function instruments(o: object = {}): CardInstrumentsRead {
   } as unknown as CardInstrumentsRead;
 }
 
-export const relationsFixture = { T, party, exchange, message, card, instruments, DIRECTOR, ROOT };
+/** A card read as it stands at 10:59: d1 comes in at 10:05 (active, done at 10:12), d2 at 10:15, d3 at 10:25; d1 answers at 10:20. */
+function staircase(): CardRelationsRead {
+  const r = card(3);
+  const [, root, d1, d2, d3] = r.parties as unknown as { first_at: string; states: unknown[]; runs: unknown[] }[];
+  d1!.first_at = T(5); d1!.states = [{ at: T(5), state: "running" }, { at: T(12), state: "done" }]; d1!.runs = [{ session: "s2", n: 1, status: "done", started_at: T(5), ended_at: T(12), by: "assignment:1" }];
+  d2!.first_at = T(15); d2!.states = [{ at: T(15), state: "running" }]; d2!.runs = [{ session: "s3", n: 1, status: "running", started_at: T(15), ended_at: null, by: "assignment:1" }];
+  d3!.first_at = T(25); d3!.states = [{ at: T(25), state: "running" }]; d3!.runs = [{ session: "s4", n: 1, status: "running", started_at: T(25), ended_at: null, by: "assignment:2" }];
+  root!.states = [{ at: T(0), state: "running" }, { at: T(13), state: "idle" }, { at: T(14), state: "running" }];
+  const at = [1, 5, 15, 25];
+  r.messages.forEach((m, i) => { m.at = T(at[i]!); });
+  r.messages.push(message("m4", "assignment:2", "assignment:1", { at: T(20) }) as never);
+  r.exchanges[1]!.messages.push("m4");   // d1 is assignment:2
+  r.exchanges[1]!.up = 1;
+  r.exchanges.forEach((x, i) => { x.first_at = T(at[i]!); x.last_at = T(i === 1 ? 20 : at[i]!); });
+  return r;
+}
+
+export const relationsFixture = { T, party, exchange, message, card, instruments, staircase, DIRECTOR, ROOT };
