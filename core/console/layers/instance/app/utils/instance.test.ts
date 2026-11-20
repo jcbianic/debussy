@@ -4,7 +4,7 @@ import {
   debussyVersion, instanceActButton, instanceBrand, instanceDefinitionFacts, displayName, instanceEngine, instanceFaviconUrl, instanceIconUrl, instanceInitial, instanceTag,
   instanceBusy, instanceHint, instanceLastRestart, instanceShortcutChoice, instanceShortcutCommands, instanceShortcutDraft, instanceShortcutsChanged, instanceShortcutsSaid, instanceTitle,
   EXTENSIONS_NAV, extensionState, extensionWhy, extensionSuggestions, instanceExtensionsSaid, instanceExtensionsRestart,
-  INSTANCE_STEWARD_NAV, nextInstanceTransition, instanceProductUrl, instanceTransitionSteps, instanceTransitionTitle, instanceVersions, updateLag, updatePill, updateVerdict, instanceVersionTrack,
+  INSTANCE_STEWARD_NAV, nextInstanceTransition, instanceProductUrl, instanceTransitionSteps, instanceTransitionTitle, instanceVersions, updateLag, updatePill, updateVerdict, instanceVersionTrack, ledgerMismatch, instancePillTone,
   type About, type Instance, type Phase, type Transition, type UpdateCheck, type Upkeep,
 } from "./instance.ts";
 import { isCurrent } from "../../../../app/utils/nav.ts";
@@ -37,6 +37,16 @@ test("a dev instance is behind by the commits of its checkout's branch", () => {
   assert.equal(updateLag(commits(["a1"])), "1 commit");
   assert.equal(updatePill(commits(["a1", "b2"])), "2 commits à tirer");
   assert.equal(updatePill(commits([])), null);
+});
+
+test("a ledger the code does not read is the attention's own element, and it takes the pill's tone over the verdict", () => {
+  const alert = { kind: "ledger_mismatch", tone: "bad", text: "Le ledger est en v75", detail: "", act: "", session: "", session_name: "" } as const;
+  assert.equal(ledgerMismatch({ ...upkeepAt("nothing"), attention: [alert] }), alert);
+  assert.equal(ledgerMismatch(upkeepAt("nothing")), null);
+  assert.equal(ledgerMismatch(null), null);
+  assert.equal(instancePillTone("warn", alert), "bad");
+  assert.equal(instancePillTone("ok", null), "ok");
+  assert.equal(instancePillTone(null, null), "neutral");
 });
 
 test("the header's pill says a lag only when Debussy lags", () => {
@@ -176,7 +186,7 @@ test("each act has its button, and those that restart everything want a confirma
 });
 
 const upkeepAt = (state: Phase["state"], kind: Phase["kind"] = null): Upkeep => ({
-  sessions: [], defined: null, problem: "", changed: false, changes: [], paused: false, budget_held: false, budget_recomputed: false, queue_held: "",
+  sessions: [], defined: null, problem: "", changed: false, changes: [], paused: false, budget_held: false, budget_recomputed: false, queue_held: "", ledger: 74, reads: 74,
   phase: { state, kind, asked_at: "a", done_at: null, why: "", debussy: "", target: "", stage: "", pin: "" }, attention: [],
 });
 

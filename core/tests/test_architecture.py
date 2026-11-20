@@ -429,9 +429,9 @@ def test_the_interface_guard_bites():
 # when the interface shrinks; raise it only in a commit that says why the interface must grow, which the review weighs.
 INTERFACE = {
     "session": (
-        40,
+        41,
         22,
-    ),  # + SCHEMA_V13: runs.expects and runs.missing, so a run fails for a tool its owner expected and Card says why (card 41)
+    ),  # + SCHEMA_V14: runs.debussy, the Debussy that launched a run (card 77); + SCHEMA_V13: runs.expects and runs.missing, so a run fails for a tool its owner expected and Card says why (card 41)
     # + names, last_said, SessionView, Told, Attachment: what Board reads of Session, through Agent (ADR 0065, D5);
     # + Library, SkillUsage, skill_usage, SkillSource, LibrarySkill, SkillDetail, Installed: the libraries of skills an agent installs from,
     # their catalogue, and what it did with them, which the gateway answers (ADR 0066); + retire: the same down the line of an owner's
@@ -462,7 +462,10 @@ INTERFACE = {
         13,
         17,
     ),  # + discuss: the Director's thread with the instance's steward about an agent (card 34); + start_extensions: a session of the instance on the extensions, which edits debussy.toml (card 20); + set_name: `debussy instance rename`, the name written in debussy.toml (card 11); + Reloaded, reload: `debussy instance reload` (card 16)
-    "runtime": (10, 9),  # + repin, publish: an installed Debussy moves its pin (ADR 0064 D4) and publishes it (card 12)
+    "runtime": (
+        12,
+        10,
+    ),  # + repin, publish: an installed Debussy moves its pin (ADR 0064 D4) and publishes it (card 12); + SCHEMA_V2, own, serve: the engine inscribed in the ledger, and a session's CLI refused when it is not that one (card 77)
     "artifact": (
         25,
         8,

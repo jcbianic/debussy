@@ -30,7 +30,7 @@ from debussy.kernel.instance import Archive
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.queue import FakeExecutor, Pressure, Queue
-from debussy.schema import open_ledger
+from debussy.schema import MIGRATIONS, open_ledger
 from debussy.session import FakeAgent, Sessions
 
 # The extensions' packages (extensions/<name>/debussy_<name>/) are importable by their tests, which run with the core's.
@@ -214,6 +214,7 @@ def migrated_ledger() -> Ledger:
         MIGRATED.append(migrated.db.serialize())
     ledger = Ledger(":memory:", ())  # opened empty: nothing to migrate, then filled with the copy, its `user_version` with it
     ledger.db.deserialize(MIGRATED[0])
+    ledger._migrations = MIGRATIONS  # it was opened with none: its code reads up to the last version, as the file is at (`Ledger.latest`)
     return ledger
 
 
