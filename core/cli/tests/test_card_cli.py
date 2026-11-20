@@ -841,7 +841,10 @@ def test_card_show_says_that_the_orchestrator_is_to_deposit_the_framing_again_on
     orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
     cadrage, q = tmp_path / "cadrage.md", tmp_path / "q.toml"
     cadrage.write_text("Le cadrage")
-    q.write_text("[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n")
+    q.write_text(
+        "[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\ncontext = 'Ce qui est demandé, et ce qui change selon l option.'\n"
+        "options = [{id='a', label='Activité'}, {id='c', label='Création'}]\n"
+    )
     assert cli("card", "artifact", "--id", "1", "--type", "framing", "--file", str(cadrage), env=orchestrator).exit_code == 0
     r = cli("card", "artifact", "--id", "1", "--type", "questions", "--file", str(q), env=orchestrator)
     assert r.exit_code == 0, r.output

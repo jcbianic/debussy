@@ -3,7 +3,7 @@
 // kept by box. Tested by `pnpm test`. The domain says each box's state and level (`NodeView`); nothing here decides one.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { CardAnswerDraft, CardBoxDraft, CardBoxDrafts } from "./cards";
-import { cardLineHour } from "./cards.ts";
+import { journalLineHour } from "../../../../app/utils/journal.ts";
 
 export type CardDagNode = Schemas["NodeView"];
 /** What the drawing needs of a box to place it. */
@@ -93,7 +93,7 @@ export const cardDagCounts = (tally: Readonly<Record<string, number>>): { state:
 export const cardDagCount = (tally: Readonly<Record<string, number>>): string => cardDagCounts(tally).map((c) => c.text).join(" · ");
 
 /** The hour a box was sent at: that of its last answer. */
-export const cardDagSentAt = (n: Pick<CardDagNode, "questions">) => cardLineHour(n.questions.flatMap((q) => (q.answer ? [q.answer.at] : [])).sort().at(-1) ?? "");
+export const cardDagSentAt = (n: Pick<CardDagNode, "questions">) => journalLineHour(n.questions.flatMap((q) => (q.answer ? [q.answer.at] : [])).sort().at(-1) ?? "");
 const sentWord = (n: CardDagNode) => { const at = cardDagSentAt(n); return at === "—" ? "Envoyée" : `Envoyée ${at}`; };
 const joinFr = (a: readonly string[]) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} et ${a.at(-1)}`);
 
@@ -140,7 +140,7 @@ export const cardDagBecameReady = (before: readonly CardDagNode[] | undefined, a
 export function cardDagStatus(e: { sent?: { label: string; at: string }; version?: { n: number; at: string }; ready: readonly string[] }): string {
   const ready = e.ready.length ? `${joinFr(e.ready.map((l) => `« ${l} »`))} ${e.ready.length > 1 ? "deviennent prêtes" : "devient prête"}.` : "";
   if (e.sent) return [`« ${e.sent.label} » envoyée à ${e.sent.at}.`, ready].filter(Boolean).join(" ");
-  if (e.version) return [`v${e.version.n} · ${cardLineHour(e.version.at)}`, ready].filter(Boolean).join(" · ");
+  if (e.version) return [`v${e.version.n} · ${journalLineHour(e.version.at)}`, ready].filter(Boolean).join(" · ");
   return "";
 }
 
@@ -179,7 +179,7 @@ export function cardDagThread(n: CardDagNode): { kind: "send" | "comment"; text:
   const answered = n.questions.flatMap((q) => (q.answer ? [q.answer.at] : []));
   const sent = n.progress || n.state === "done" ? [{ kind: "send" as const, text: `Boîte envoyée : ${answered.length} réponse${answered.length > 1 ? "s" : ""}`, at: [...answered].sort().at(-1) ?? "" }] : [];
   const said = n.comments.map((c) => ({ kind: "comment" as const, text: c.text, at: c.at }));
-  return [...sent, ...said].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)).map((m) => ({ ...m, hour: cardLineHour(m.at) }));
+  return [...sent, ...said].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)).map((m) => ({ ...m, hour: journalLineHour(m.at) }));
 }
 
 /** The box next to `from` along the links (`need`: the first it needs, `unblock`: the first it unblocks) or beside it on its level (`prev`, `next`); `from` itself when there is none that way, the first box when none is chosen. */

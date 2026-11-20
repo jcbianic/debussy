@@ -4179,7 +4179,7 @@ interactive = "always"
 [[states]]
 id = "framing"
 `;
-const dagQuestion = (id, text) => `[[nodes.questions]]\nid = '${id}'\ntext = '${text}'\noptions = [{id = 'x', label = 'X'}, {id = 'y', label = 'Y'}]\n`;
+const dagQuestion = (id, text) => `[[nodes.questions]]\nid = '${id}'\ntext = '${text}'\ncontext = 'Ce qui est demandé.'\noptions = [{id = 'x', label = 'X'}, {id = 'y', label = 'Y'}]\n`;
 const dagFile = (title, boxQuestions = "") =>
   `[[nodes]]\nid = 'a'\nlabel = 'Périmètre'\nneeds = []\n${dagQuestion("q1", "Quelle cible ?")}${dagQuestion("q2", "Quel délai ?")}${dagQuestion("q3", "Quel stockage ?")}`
   + `[[nodes]]\nid = 'b'\nlabel = '${title}'\nneeds = ['a']\n${boxQuestions}`;
