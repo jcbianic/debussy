@@ -152,3 +152,41 @@ test("its links are the page's to name: every link to the card goes where `to` s
   const decide = await mount(CardTile, props(placed({ word: "awaits" }), named));
   assert.deepEqual([text(decide.find("[data-test=board-decide]")), decide.find("[data-test=board-decide]")!.getAttribute("href")], ["Trancher", "/elsewhere/cards/12"]);
 });
+
+const SPLIT = (more = {}) => ({
+  parent: 12, title: "Le tableau des sessions", done: 1, total: 3, waiting: 0, columns: ["a"], ...more,
+  cards: [{ id: 13, title: "a", state: "", column: "", outcome: "success", word: "done" }, { id: 14, title: "b", state: "", column: "", outcome: "", word: "running" }, { id: 15, title: "c", state: "", column: "", outcome: "", word: "running" }],
+});
+
+test("a parent card is a compact meta tile at home: her title, her sub-cards' bar and what ended, no activity of her own", async () => {
+  const { find } = await mount(CardTile, props(placed(), { meta: SPLIT() }));
+  const tile = find("[data-test=board-card]")!;
+  assert.equal(tile.hasAttribute("data-meta"), true);
+  assert.equal(text(find("[data-test=board-card-band]")), "Carte mère");
+  assert.equal(find(".cardtile__title")!.getAttribute("href"), "/boards/self/cards/12");
+  assert.equal(find("[data-test=split-bar]")!.querySelectorAll("[data-test=split-box]").length, 3);
+  assert.equal(text(find("[data-test=split-count]")), "1 terminée sur 3");
+  assert.equal(find("[data-test=board-card-message]"), null);
+  assert.equal(find("[data-test=board-card-deposits]"), null);
+  assert.equal(find(".cardtile__foot") === null, true);   // her title is the link: no foot repeats the band above
+});
+
+test("a meta tile says how many sub-cards wait for the Director", async () => {
+  const { find, set } = await mount(CardTile, props(placed(), { meta: SPLIT() }));
+  assert.equal(find("[data-test=split-waiting]"), null);
+  await set({ meta: SPLIT({ waiting: 2 }) });
+  assert.equal(text(find("[data-test=split-waiting]")), "2 vous attendent");
+});
+
+test("a tile with no meta is drawn as before", async () => {
+  const { find } = await mount(CardTile, props(placed()));
+  assert.equal(find("[data-test=board-card]")!.hasAttribute("data-meta"), false);
+  assert.equal(find("[data-test=split-bar]"), null);
+});
+
+test("a tile may name its state, for a halo that holds several of a column's states", async () => {
+  const { find, set } = await mount(CardTile, props(placed(), { state: "Cadrage" }));
+  assert.equal(find("[data-test=board-card-state]"), null);
+  await set({ labelled: true });
+  assert.equal(text(find("[data-test=board-card-state]")), "Cadrage");
+});
