@@ -100,7 +100,7 @@ whose grammar is this module's:
     ]
 
     [[types.journal]]                   # optional: the kinds of line its journal takes besides the core's, written by `Cards.write`
-    id = "question"                     # a word, none of the core's (created, renamed, state, archived, unarchived, recap, pruned, artifact, decision, reply, progress)
+    id = "question"                     # a word, none of the core's (created, renamed, split, state, archived, unarchived, recap, pruned, artifact, decision, reply, progress)
     label = "Question au Directeur"     # optional (default: the id)
     by = "session"                      # optional: director | session (default: either)
 
@@ -173,13 +173,14 @@ Task Master or an Orchestrator; checked when the file is checked, edited or adop
 (`parse(text, agents=...)`). Each assignment a post gives draws its agent at
 weighted random; an agent alone takes them all (ADR 0042, D3, D4).
 
-A condition (`when`) is one of three forms, the first two naming what at least one card type declares, and
+A condition (`when`) is one of four forms, the first two naming what at least one card type declares, and
 concerning only the cards whose type declares it (it holds for the others): `{ artifact = "<type>" }` an artifact of that type was
 deposited on the card; `{ decision = "<id>" }` that decision is green and fresh: its last option taken is green, and it was taken after
 the last deposit of each artifact it is on (in the journal's order). A decision that is not green moves nothing: the card's orchestrator
 reads it and moves the card (ADR 0021, 0022). `{ demanded = true }` (a card's only) holds when each artifact the Director demanded as
 required for the entry into this state was deposited after the demand, and when nothing was demanded; it adds to the state's other
-conditions, never replaces them (ADR 0044). A state names the types that may be demanded for it, `demandable = ["<type>", ...]` (a card's
+conditions, never replaces them (ADR 0044). `{ children = "ended" }` holds when each sub-card of the card, those not archived, is at an end
+state, whatever its outcome (ADR 0069, D7), and when the card has none; no other value is read. A state names the types that may be demanded for it, `demandable = ["<type>", ...]` (a card's
 only): without it, nothing is asked there; with it, the state applies the demands, `{ demanded = true }` being added to its `when` if it is not there (ADR 0044, D4).
 
 A board's **issue groups** are no part of its file: they are kept by the ledger, set on this machine (ADR 0029). Each names issues of
@@ -241,6 +242,7 @@ from debussy.cycle import (
     WATCH_POOL,
     Activity,
     CardType,
+    ChildrenEnded,
     Column,
     Condition,
     Cycle,
@@ -752,8 +754,14 @@ class _Reader:
 
     def condition(self, value: Any, at: str) -> Condition:
         c = self.table(value, at)
-        if len(c) != 1 or not {"artifact", "decision", "demanded"} & c.keys():
-            raise self.bad(at, 'une condition est { artifact = "<type>" } ou { decision = "<id>" } ou { demanded = true }')
+        if len(c) != 1 or not {"artifact", "decision", "demanded", "children"} & c.keys():
+            raise self.bad(
+                at, 'une condition est { artifact = "<type>" } ou { decision = "<id>" } ou { demanded = true } ou { children = "ended" }'
+            )
+        if "children" in c:
+            if c["children"] != "ended":
+                raise self.bad(f"{at}.children", '"ended" : toutes les sous-cartes de la carte sont à un état de fin')
+            return ChildrenEnded()
         if "demanded" in c:
             if c["demanded"] is not True:
                 raise self.bad(f"{at}.demanded", "true : les artefacts demandés pour entrer dans cet état")

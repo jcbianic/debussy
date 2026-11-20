@@ -56,3 +56,14 @@ de grammaire de la page du board).
 l'instance (ADR 0032, D6 bis). Le message du Core garde la donnée (la carte, d'où elle vient, les cartes déjà là) et son pointeur,
 `Relis-la : card show`. D1 est inchangé : le Core ne fournit toujours aucun rôle par défaut ; il propose un template, qui n'a pas de
 poste.
+
+## Amendement (carte 56) : ce que veille un stage master se lit
+
+`Cards.masters` dit chaque stage master du board, l'archiviste compris :
+
+- son poste, lu sans tirage (`Posts.masters` : aucun agent n'est tiré, aucun brief n'est composé), ses titulaires et leurs parts ;
+- ses affectations, rattachées à lui par la règle des noms, dite une fois (`master_name`, `master_of` : `stage-<board>-<état>`) ;
+- les cartes dites et à dire ;
+- la prochaine échéance, `state_at + after`, la règle même de `staged`.
+
+Lu par `GET /boards/{id}/masters` et `debussy board masters`. Lire ne fait naître aucune affectation ni session.
