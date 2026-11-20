@@ -207,11 +207,11 @@ def test_a_session_cannot_set_a_budget_but_reads_it(world):
 
 
 def test_a_ledger_migrated_from_v8_has_no_budget(tmp_path):
-    old = Ledger(tmp_path / "old.sqlite", MIGRATIONS[: MIGRATIONS.index(session.SCHEMA_V9)])  # as it was before the budget
+    old = Ledger(tmp_path / "old.sqlite", MIGRATIONS[: MIGRATIONS.index(session.SCHEMA_V9)], migrate=True)  # as it was before the budget
     old.db.execute("INSERT INTO session_ceilings (id, cap) VALUES (1, 3)")  # a cap was set: it stays
     old.db.commit()
     old.db.close()
-    migrated = open_ledger(tmp_path / "old.sqlite")
+    migrated = open_ledger(tmp_path / "old.sqlite", migrate=True)
     s = Brick(migrated, FakeAgent(), media=tmp_path)
     c = s.ceilings()
     assert (c.cap, c.cap_source, c.budget_usd) == (3, "ledger", None)

@@ -55,6 +55,7 @@ type EntryKind = Literal[
     "closing",
     "comment",
     "progress",
+    "measured",
 ]
 
 ENTRY_KINDS: tuple[EntryKind, ...] = get_args(EntryKind.__value__)  # the others are the kinds a card type declares (ADR 0022)
@@ -198,6 +199,20 @@ def resumed(c: CardEntry, held: Sequence[str]) -> str:
 def due_at(last: str, every: int) -> str:
     """When a routine that last opened a card at `last` (one of the ledger's stamps) is due again, `every` minutes later."""
     return shifted(last, every * 60)
+
+
+@dataclass(frozen=True)
+class Job:
+    """A live job of the queue, as Card is handed it (`build.py`: Card names no Queue): `owner`, the bare id of the session that asked
+    for it; `running`, whether it goes (else it waits its place, `place`, 1 the next to start); `since`, when it was asked if it waits,
+    when it started if it runs. Card attaches it to the card its session belongs to."""
+
+    id: int
+    owner: str
+    command: str
+    running: bool
+    since: str
+    place: int = 0
 
 
 @dataclass(frozen=True)
