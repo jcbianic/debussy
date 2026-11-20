@@ -7,11 +7,13 @@ import type { Persona } from "~/utils/persona";
 
 const props = defineProps<{ detail: BoardDetail; now: number; persona?: Persona | null }>();
 defineEmits<{ pick: [name: string]; begin: [] }>();
+const { t } = useI18n();
+const { ago } = useFormat();
 const recent = computed(() => boardRecentConversations(props.detail.conversations));
 </script>
 
 <template>
-  <BaseFold v-if="detail.board.steward" title="Steward" icon="i-lucide-crown">
+  <BaseFold v-if="detail.board.steward" :title="t('board.stewards.steward')" icon="i-lucide-crown">
     <BasePersona v-if="detail.steward && persona" :persona="persona">
       <p class="board-steward" data-test="board-steward">
         <SessionLink :session="detail.steward" />
@@ -22,7 +24,7 @@ const recent = computed(() => boardRecentConversations(props.detail.conversation
       <SessionLink :session="detail.steward" />
       <BasePill>{{ detail.steward.status }}</BasePill>
     </p>
-    <p v-else class="board-none">Pas encore de Steward : le premier message le fait naître, une affectation du board (owner <code>board:{{ detail.board.id }}</code>).</p>
+    <i18n-t v-else keypath="board.steward.railNone" tag="p" class="board-none"><template #owner><code>{{ `board:${detail.board.id}` }}</code></template></i18n-t>
     <ul v-if="recent.length" class="board-conversations" data-test="board-conversations">
       <li v-for="c in recent" :key="c.name">
         <button type="button" class="board-conversation" data-test="board-conversation" @click="$emit('pick', c.name)">
@@ -32,6 +34,6 @@ const recent = computed(() => boardRecentConversations(props.detail.conversation
         </button>
       </li>
     </ul>
-    <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-message-square-plus" label="Nouvelle conversation" data-test="board-conversation-new" @click="$emit('begin')" />
+    <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-message-square-plus" :label="t('board.steward.new')" data-test="board-conversation-new" @click="$emit('begin')" />
   </BaseFold>
 </template>

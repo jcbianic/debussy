@@ -19,13 +19,14 @@ import type { JournalLine } from "~/utils/journal";
 definePageMeta({ crumbs: [{ param: "id" }], commands: BOARD_COMMANDS });
 const route = useRoute();
 const router = useRouter();
+const { t } = useI18n();
 const tongue = useTongue();
 const tabs = computed(() => boardTabs(tongue.value));
 const id = computed(() => String(route.params.id));
 const tab = computed(() => boardTab(route.query));
 // What is searched among its cards lives in the URL (`?q=`), like the view.
 const search = ref(boardSearch(route.query));
-const showTab = (t: BoardTab) => router.replace({ query: { ...boardTabQuery(t), ...boardSearchQuery(search.value) } });
+const showTab = (tab: BoardTab) => router.replace({ query: { ...boardTabQuery(tab), ...boardSearchQuery(search.value) } });
 watch(search, (text) => router.replace({ query: { ...route.query, q: undefined, ...boardSearchQuery(text) } }));
 const b = useBoard(id, search);
 const { data, error, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, looking, look, describing, editLook, turns, awaiting, toDecide, longest, stats, waiting, capacitating, setCapacity, applyPreset, setBoardPause, stateLines, setStateCapacity, setStatePause, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, message, files, telling, newType, typing, asking } = b;
@@ -78,7 +79,7 @@ const recruited = useBoardRecruits(id, () => data.value?.board.updated_at ?? "")
 const head = computed(() => (data.value ? boardHeadOf(data.value.board) : undefined));
 const pills = computed(() => boardRecruitPills(recruited.recruits.value, head.value));
 // From the Veille: the steward's panel, or the steward asked for a guard (the message written for it), or a change to a brief.
-const askGuard = () => { message.value = "Ajoute une garde [watch] à ce board."; talk.open.value = true; };
+const askGuard = () => { message.value = t("board.page.askGuard"); talk.open.value = true; };
 const askChange = () => { veille.open.value = false; talk.open.value = true; };
 const talkTo = (agent: string) => { if (agent === head.value) talk.open.value = true; else recruited.show(agent); };
 // Its commands' acts (ADR 0031; its meta declares them): the previous and the next conversation, while the panel is open with two or more.
@@ -167,7 +168,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
                  :fresh="talk.fresh.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.archiving.busy.value" :failure="telling.failure.value || talk.archiving.failure.value"
                  @tell="tell" @pick="talk.pick" @begin="talk.begin" @archive="talk.archive" />
     <BoardStewardsPanel v-model:open="veille.open.value" :board="data.board" :entry="veille.current.value" :routine="routine" :state-label="stateLabel" :tab="veille.tab.value" :highlight="veille.highlight.value" :now="now"
-                       :busy="routining.busy.value || veille.switching.busy.value" :failure="routining.failure.value || veille.switching.failure.value" @tab="(t) => veille.tab.value = t" @talk="veille.talk" @ask="askChange" @run="runRoutine" @switch="switchOne" />
+                       :busy="routining.busy.value || veille.switching.busy.value" :failure="routining.failure.value || veille.switching.failure.value" @tab="(next) => veille.tab.value = next" @talk="veille.talk" @ask="askChange" @run="runRoutine" @switch="switchOne" />
     <SessionTalk v-model:open="veille.talking.value" v-model:message="veille.message.value" :title="veille.title.value" :conversations="[]" :session="veille.session.value" selected="" :fresh="false" :chat="veille.chat.value" :now="now"
                  :busy="veille.saying.busy.value" :failure="veille.saying.failure.value" @tell="veille.say" />
     <SessionTalk v-model:open="recruited.open.value" v-model:message="recruited.message.value" :title="recruited.title.value" :conversations="recruited.conversations.value" :session="recruited.session.value"
