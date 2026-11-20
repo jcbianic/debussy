@@ -266,7 +266,7 @@ class World:
         self.terms_of: Callable[[str, str], Any] = lambda owner, role: self.assignments.terms(
             owner, role
         )  # what an owner says at each launch
-        self.instance_subjects: list[str] = []  # what the Instance Master was told: the World's instance runs bare, it starts nothing
+        self.instance_subjects: list[str] = []  # what the Instance Steward was told: the World's instance runs bare, it starts nothing
         self.chance = lambda ids, weights: random.Random(0).choices(ids, weights)[0]  # how a post draws: fixed, a test may fix another
         self.remotes = self.folder.parent / "remotes"  # the repositories a board's clone is made from: <remotes>/<owner>/<name>
         self.on_github: dict[str, list[Issue]] = {}  # the issues GitHub gives for a repository, whatever the group asks
@@ -343,7 +343,8 @@ class World:
         self.published: list[str] = []  # the versions of Debussy the fake upstream publishes
         self.upstream_down = False  # the fake upstream does not answer
         self.clock = clock
-        self.instance = self.keeper(Settings(home=None, runtime=Path("/nonexistent/runtime")))  # Debussy runs bare: no instance
+        bare = Settings(home=None, runtime=self.folder.parent / "runtime")  # Debussy runs bare: no instance; its Data in the test's folder
+        self.instance = self.keeper(bare)
         self.ledger = ledger
         self.accounts = self._accounts(self.folder.parent / "claude")
         self.debussy = Debussy(
@@ -355,9 +356,9 @@ class World:
             host=self.host,
             queue=self.queue,
             instance=self.instance,
-            runtime=self.runtime_for(Settings(home=None, runtime=Path("/nonexistent/runtime"))),
+            runtime=self.runtime_for(bare),
             account=self.accounts,
-            settings=Settings(home=None, runtime=Path("/nonexistent/runtime")),
+            settings=bare,
             extensions=Extensions(),
         )
 
@@ -469,7 +470,7 @@ class World:
         return subprocess.run([*git, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
 
     def define(self, id, text):
-        """The board `id` defined by `text`, as its Board Master would: its file written in the instance's folder, then the pass."""
+        """The board `id` defined by `text`, as its Board Steward would: its file written in the instance's folder, then the pass."""
         self.folder.mkdir(parents=True, exist_ok=True)
         (self.folder / f"{id}.toml").write_text(text)
         self.registry.adopt([id], "board")  # a fixture's id is readable (`ravel`), so the registry adopts it: nothing emitted it
@@ -478,7 +479,7 @@ class World:
         return self.boards.get(id).board
 
     def written(self, id, text):
-        """The file of a board whose id was emitted (`boards.create`), as its Board Master writes it: at that id, then the pass. Its id is the
+        """The file of a board whose id was emitted (`boards.create`), as its Board Steward writes it: at that id, then the pass. Its id is the
         registry's already, so it is not adopted."""
         self.folder.mkdir(parents=True, exist_ok=True)
         (self.folder / f"{id}.toml").write_text(text)
@@ -487,8 +488,8 @@ class World:
         return self.boards.get(id).board
 
     def post_of(self, board=None):
-        """The id of the board of post that holds the requests of `board`'s Board Master (None: the Instance Master's): emitted, so found by its `for`."""
-        to = ("master", board) if board else ("instance", "")
+        """The id of the board of post that holds the requests of `board`'s Board Steward (None: the Instance Steward's): emitted, so found by its `for`."""
+        to = ("steward", board) if board else ("instance", "")
         [found] = [b.id for b in self.boards.list().boards if self.boards.addressee(b.id) == to]
         return found
 

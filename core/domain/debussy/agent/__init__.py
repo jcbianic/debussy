@@ -1,5 +1,5 @@
 """agent: the Agent brick. An agent is a role held for an owner, played by sessions (ADR 0028): the bricks above give it its role
-and its owner (an orchestrator, a master, the instance's master and its sub-assignments). Its sessions are owned by `assignment:<id>`, the one kind of owner it gives Session; its
+and its owner (a handler, a steward, the instance's steward and its sub-assignments). Its sessions are owned by `assignment:<id>`, the one kind of owner it gives Session; its
 current session, the newest not archived, hears what is said to it and bears its name; once its context reached the threshold (its
 post's, given at its birth, else its model's or the instance's), the next run starts a new session of the same assignment (ADR 0042, D5). It stands on Session and names no brick above it:
 its owner is an opaque `<kind>:<ref>` it keeps and never reads, as Session does (ADR 0016).
@@ -25,7 +25,7 @@ Its interface is this package, and nothing else may be imported from outside the
     assignments.names(["id-1"]); assignments.last_said("assignment:3")   # sessions' names; what its current session said last (a handover)
     SessionView, Told, Attachment     Session's words its verbs speak (a current session, what a message did, a file attached), for a brick
                                       above that names no Session
-    free_conversation("master", id, threads); pick_conversation(threads, name, new, whom); live_conversation(threads)
+    free_conversation("steward", id, threads); pick_conversation(threads, name, new, whom); live_conversation(threads)
                                   # how a message finds its conversation, named `<prefix>-<id>[.n]` (pure, agent/conversation.py), for the bricks above that hold their own
     assignments.report()          # its pass: the end of each run of a delegation told to its owner's current session (ADR 0028)
     assignments.terms("assignment:3", "lead")   # what its sessions are told at each launch (`LaunchTerms`): their threshold (ADR 0042, D6), the tools they must have, their launch arguments (worked out again each time)

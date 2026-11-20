@@ -6,7 +6,7 @@ import { useSessionSenders } from "./useSessionSenders.ts";
 
 startEach(import.meta.url);
 
-const lead = { id: "lead", name: "Ravel", has_face: true, function: "orchestrator" };
+const lead = { id: "lead", name: "Ravel", has_face: true, function: "handler" };
 
 test("a sender session is read for its owner, whose persona it is; a sender no agent owns has none", async () => {
   gateway.on("GET /api/sessions/s9", { session: { id: "s9", owner: "assignment:1" } });

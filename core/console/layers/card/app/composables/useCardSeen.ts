@@ -1,8 +1,8 @@
-// What the Director has read of a card's orchestrator, kept in the browser (a card each, `localStorage`): the runs it had when its talk
+// What the Director has read of a card's handler, kept in the browser (a card each, `localStorage`): the runs it had when its talk
 // was last open. `opened`: whether it had said something not read when the page opened (fixed then, so that reading it does not move
 // the page off its tab); `taken`: the card it is fixed for; `unread`: whether it says more now than was read, what its tab marks. Read in the browser only: the server
 // has no store, and the page it sends is the one that says nothing is unread.
-/** `runs`: the orchestrator's runs (none while the card is not read); `open`: whether the talk tab is the open one. */
+/** `runs`: the handler's runs (none while the card is not read); `open`: whether the talk tab is the open one. */
 export function useCardSeen(id: () => string, runs: () => number | undefined, open: () => boolean) {
   const key = (card: string) => `debussy:card-seen:${card}`;
   const seen = ref(0);

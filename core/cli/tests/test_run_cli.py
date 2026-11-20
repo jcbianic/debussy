@@ -2,6 +2,7 @@
 
 import json
 
+from debussy.kernel.work import CONTEXT
 from debussy.session import Start, Tell
 
 
@@ -236,6 +237,13 @@ def test_under_a_job_a_command_runs_in_line_with_its_output_and_exact_code_and_i
     assert (r.exit_code, capfd.readouterr().out) == (3, "inline\n")  # the command writes to the terminal itself
     assert cli("run", "--", "no-such-command-here", env=env).exit_code == 127
     assert world.queue.list() == []  # nothing waited for a place: the job that runs it holds the only one
+
+
+def test_under_a_job_a_command_run_in_line_carries_no_context_of_the_instance(world, cli, capfd):
+    """ADR 0075: the `debussy run` a job runs came through the launcher, with the instance's context; the command it runs has none."""
+    env = {"DEBUSSY_JOB_ID": "7", **dict.fromkeys(CONTEXT, "/the/instance")}
+    r = cli("run", "--", "sh", "-c", 'echo "${DEBUSSY_RUNTIME:-none} ${DEBUSSY_INSTANCE:-none} ${PATH%%:*}"', env=env)
+    assert (r.exit_code, capfd.readouterr().out.split()) == (0, ["none", "none", str(world.debussy.settings.runtime / "bin")])
 
 
 def test_under_a_job_there_is_no_detaching_and_the_timeout_still_stops_the_command(world, cli):

@@ -6,7 +6,7 @@ disparaît comme notion : le texte propre au board est le brief du poste, et il 
 (les couches, D2 ; le complément de board, D1 ; la fonction, D3 ; la traduction par template, D6 bis) et l'ADR 0042 (la fonction de
 l'agent, D1 et D4 ; le complément `[agents.<id>]`, D1). Le volet B (`owns`, le gardien de documents), la rotation et la pondération des
 affectations, et les personas restent hors de cette décision.
-**Amendé par l'ADR 0073 (2026-11-19), D4** : `template = "<mot>"` revient dans le fichier d'agent comme provenance, sans version, que l'agent ne reçoit pas ; `function` reste refusée.
+**Amendé par l'ADR 0076 (2026-11-19), D4** : `template = "<mot>"` revient dans le fichier d'agent comme provenance, sans version, que l'agent ne reçoit pas ; `function` reste refusée.
 
 ## Le contexte
 

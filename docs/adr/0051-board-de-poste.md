@@ -4,7 +4,7 @@
 affectations à ses agents, mais on ne peut ni lui adresser une demande ni suivre ce qu'il a à faire. Cette décision pose le modèle et
 les deux clés de grammaire qu'il demande ; l'écriture des fichiers, le réveil du poste et la console sont les tranches suivantes de la
 carte.
-**Amendé par l'ADR 0073 (2026-11-19), D5** : le board de poste dit `for` (à qui il est) ; plus de préfixe `poste-` réservé ni d'id composé, son id est émis.
+**Amendé par l'ADR 0076 (2026-11-19), D5** : le board de poste dit `for` (à qui il est) ; plus de préfixe `poste-` réservé ni d'id composé, son id est émis.
 
 ## Les décisions
 
