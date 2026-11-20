@@ -8,6 +8,7 @@ useHead({ title: "Machine · Observabilité" });
 const tabs = useObservabilityTabs();
 const counts = useObservabilityCounts();
 
+const { dayTime } = useFormat();
 const period = ref<HostPeriod>("24h");
 const now = useHost();
 const past = useHostHistory(period);
@@ -25,7 +26,7 @@ const { history } = past;
     <template v-else-if="host">
       <BaseMeta class="host-level">
         <BasePill :tone="hostTone(host.level)" data-test="host-level">{{ hostLevelWords(host.level) }}</BasePill>
-        <span>relevé le {{ dayTime(host.at) }} (UTC)</span>
+        <span>relevé le {{ dayTime(host.at) }}</span>
       </BaseMeta>
       <HostMeasures :host="host" />
       <HostChart v-if="history" v-model="period" :history="history" />

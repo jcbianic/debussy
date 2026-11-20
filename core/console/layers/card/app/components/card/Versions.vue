@@ -3,6 +3,7 @@
 // replaces (an older one warns that a newer exists, and offers it; a version that arrived while reading is told « nouvelle »); the page keeps which in the address. A link keeps its stack, the newest open and the older ones folded, each deposit a row with what GitHub says of it once the page has read it, and the decision that closed it with its note; the current one
 // says when a decision awaits on it.
 import type { CardLinkState, CardShelf } from "../../utils/cards";
+const { shortTime } = useFormat();
 
 const props = defineProps<{ shelf: CardShelf; card: number; board?: string; texts: Readonly<Record<number, string>>; links?: Readonly<Record<number, CardLinkState>>; shown?: number; fresh?: readonly number[] }>();
 const emit = defineEmits<{ frame: [el: HTMLIFrameElement, mounted: boolean]; show: [n: number] }>();

@@ -12,6 +12,7 @@ const question = ref("");
 const emit = defineEmits<{ open: [path: string]; edit: [on: boolean]; save: []; ask: [text: string, path: string] }>();
 const groups = computed(() => documentGroups(props.list));
 const ask = () => { if (question.value.trim()) { emit("ask", question.value.trim(), props.doc?.path ?? ""); question.value = ""; } };
+const { zone } = useFormat();
 </script>
 
 <template>
@@ -40,7 +41,7 @@ const ask = () => { if (question.value.trim()) { emit("ask", question.value.trim
           <header class="agent-documents__bar">
             <strong data-test="agent-document-name">{{ doc.name }}</strong>
             <code class="agent-title">{{ doc.path }}</code>
-            <span v-if="lastEdit(doc.edits)" class="agent-title" data-test="agent-document-edit">{{ lastEdit(doc.edits) }}</span>
+            <span v-if="lastEdit(doc.edits, zone)" class="agent-title" data-test="agent-document-edit">{{ lastEdit(doc.edits, zone) }}</span>
             <span class="agent-documents__acts">
               <template v-if="editing">
                 <UButton size="xs" icon="i-lucide-save" label="Enregistrer" :disabled="busy" data-test="agent-document-save" @click="emit('save')" />
