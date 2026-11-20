@@ -46,7 +46,7 @@ class NewCard(BaseModel):
     """What a card is created with. Its board and its type there are fixed then, and a card on a board is born in its first state; on
     no board, its state may be given (a word), or left for later, and it has no type."""
 
-    title: str = Field(min_length=1)
+    title: str = ""  # empty: the card is titled with the first line of its brief, provisionally (a title or a brief is required)
     brief: str = ""  # what is asked, in free text
     board: str = ""  # the board it sits on, by id: it must exist
     state: str = ""  # its first state, a word; on a board, its first state (the default)
@@ -536,6 +536,7 @@ class CardDetail(View):
     long the Director took over the decisions taken (`waited`, seconds); and what it is doing now (its activity)."""
 
     card: CardView
+    title_provisional: bool = False  # its title is the first line of its brief, until the first `renamed` line
     board_name: str = ""  # its board's name, what a person reads (empty on no board)
     board_icon: str = ""  # its board's icon, a name of Lucide's (empty on no board)
     activity: CardActivity
@@ -633,6 +634,7 @@ class PlacedCard(View):
     opening the card)."""
 
     card: CardView
+    title_provisional: bool = False  # its title is the first line of its brief, until the first `renamed` line
     activity: CardActivity
     moves: list[MoveView]
     awaited: list[DecisionView] = []
@@ -657,11 +659,12 @@ class AwaitingCards(View):
     cards: list[AwaitingCard]
 
 
-WaitReason = Literal["capacity", "start", "state", "paused", "gate"]
+WaitReason = Literal["asks", "awaits", "capacity", "start", "state", "paused", "gate"]
 
 
 class WaitingCard(View):
-    """A card of a board that waits, and why (`reason`): `capacity` its board is full, `start` its orchestrator will be started by the
+    """A card of a board that waits, and why (`reason`): `asks` it asks the Director an answer, `awaits` it awaits his verdict (and `late`
+    when it has waited as long as its board's threshold: the card's `activity.late`), `capacity` its board is full, `start` its orchestrator will be started by the
     next pass, `state` its state is full, `paused` its board or its state is paused, `gate` a gate of Session holds its orchestrator
     (or a message waits). `rank`: its place in the line it queues in, from 1 (0: it is in none), `since`: since when it waits."""
 
@@ -670,13 +673,17 @@ class WaitingCard(View):
     reason: WaitReason
     rank: int = 0
     since: str = ""
+    late: bool = False
 
 
 class WaitingCards(View):
-    """What waits on a board, whatever the reason: those of its board's queue first, by rank, then the others, the oldest first."""
+    """What waits on a board, whatever the reason: what waits for the Director first (`asks`, then `awaits`, the longest wait first),
+    then what the machine holds, those of its board's queue first, by rank, then the others, the oldest first. `paused`: the board is
+    paused, so the cards that wait for the Director are not listed, as `awaiting` leaves them out."""
 
     board: str
     cards: list[WaitingCard]
+    paused: bool = False
 
 
 class BoardStats(View):

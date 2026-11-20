@@ -155,7 +155,7 @@ from debussy.card.views import (
     Write,
     Written,
 )
-from debussy.cycle import ArtifactTypeView, CardTypeView, Cycles, DecisionView, Facts, WaitingView, Works
+from debussy.cycle import DIRECTOR_WORDS, ArtifactTypeView, CardTypeView, Cycles, DecisionView, Facts, WaitingView, Works
 from debussy.git import BranchChanges, FilePatch, Gh, Issue, Pull, branch_changes, is_pull, locate
 from debussy.journal import Entry, Journal
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -163,7 +163,7 @@ from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
 from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
-from debussy.kernel.text import checked_text, checked_title, clipped_title
+from debussy.kernel.text import checked_text, checked_title, clipped_title, opening_title
 from debussy.session import Attachment, Sessions, SessionView, Told
 
 TEXT_MAX = 4000  # a line written to a journal: a few paragraphs at most
@@ -183,6 +183,20 @@ class _Reach:
 Awake = Callable[
     [str, str], Callable[[str, Caller], bool] | None
 ]  # (board, state) -> whom a card entering it is told to: text, caller -> told
+
+
+def _by_wait(word: str, since: str, card: int) -> tuple[int, str, int]:
+    """How what waits for the Director is read, for the Accueil, the badge and the board's line alike: an answer before a verdict, the
+    longest wait first."""
+    return (DIRECTOR_WORDS.index(word), since, card)
+
+
+def _yours(on: CardsOnBoard) -> builtins.list[PlacedCard]:
+    """The cards a board shows that wait for the Director (`DIRECTOR_WORDS`), in the order he reads them."""
+    placed = [*(p for col in on.columns for s in col.states for p in s.cards), *on.strays]
+    return sorted(
+        (p for p in placed if p.activity.word in DIRECTOR_WORDS), key=lambda p: _by_wait(p.activity.word, p.activity.since, p.card.id)
+    )
 
 
 class Cards:
@@ -236,13 +250,20 @@ class Cards:
     # ------------------------------------------------------------------------------------------------------------------ writes
 
     def create(self, req: NewCard, caller: Caller = DIRECTOR) -> CardView:
-        title = checked_title(req.title, required=True)
+        title = checked_title(req.title)
+        derived = not title
+        if derived and not (title := opening_title(req.brief, at=d.PROVISIONAL_MAX)):
+            raise invalid("TITLE", "une carte se crée avec un titre ou une demande")
         board = checked_id(req.board) if req.board.strip() else ""
         state = checked_state(req.state) if req.state.strip() else ""
         if req.type.strip() and not board:
             raise invalid("TYPE", "une carte sur aucun board n'a pas de type : c'est son board qui déclare ses types de carte")
         return self._add(
-            CardEntry(title, "", brief=req.brief.strip(), board=board, state=state, requester=caller), req.type, caller, req.ask
+            CardEntry(title, "", brief=req.brief.strip(), board=board, state=state, requester=caller),
+            req.type,
+            caller,
+            req.ask,
+            provisional=derived,
         )
 
     def arm(self, req: Arm, caller: Caller = DIRECTOR) -> CardView:
@@ -360,6 +381,8 @@ class Cards:
         title = checked_title(title, required=True)
         with self._lock, self._store.transaction():
             c = self._live(key)
+            if caller != DIRECTOR and j.directors_title(self._journals.last([d.owner(c.id)], j.TITLED).get(d.owner(c.id))):
+                raise refused("DIRECTOR_TITLE", "le Directeur a donné ce titre : lui seul le change")
             if c.title == title:
                 return self._view(c)
             at = self._clock()
@@ -886,7 +909,7 @@ class Cards:
             raise not_found("NO_ORCHESTRATOR", f"carte {c.id} : pas d'orchestrateur, {where}")
         return self._agents.tell(
             self._pass.address(
-                c, o, self._boards.workdir(c.board), text, self._pass.repositories_brief(c), self._pass.mother(c)
+                c, o, self._boards.workdir(c.board), text, self._pass.repositories_brief(c), self._pass.mother(c), self._pass.provisional(c)
             ).model_copy(update={"files": files or []}),
             caller,
         )
@@ -964,6 +987,7 @@ class Cards:
         )
         return CardDetail(
             card=CardView.of(c, names),
+            title_provisional=j.provisional(j.titled(journal)),
             board_name=board.name if (board := self._boards.rules(c.board) if cycles else None) else "",
             board_icon=board.icon if board else "",
             activity=doing,
@@ -1139,6 +1163,7 @@ class Cards:
             weighed = self._journals.of_each(owners, (*j.WEIGHED, *cycles.cards.weighed))
             held = self._artifacts.of_each(owners)
             said = self._journals.last(owners, ("progress",))
+            titles = self._journals.last(owners, j.TITLED)
             aside = self._store.paused(c.id for c in found)
             names = self._names(c.requester for c in found)
             direct = self._sessions.find(owners=owners, archived=None) if owners else []  # given to a card by hand, outside an agent
@@ -1160,6 +1185,7 @@ class Cards:
         placed = {
             c.id: PlacedCard(
                 card=CardView.of(c, names),
+                title_provisional=j.provisional(titles.get(f"card:{c.id}")),
                 activity=self._activity(
                     c,
                     weighed[f"card:{c.id}"],
@@ -1264,13 +1290,8 @@ class Cards:
                 on = self.on_board(board)
             except DomainError:
                 continue
-            placed = [*(p for col in on.columns for s in col.states for p in s.cards), *on.strays]
-            waits += [
-                AwaitingCard(card=p.card, word=p.activity.word, since=p.activity.since, late=p.activity.late)
-                for p in placed
-                if p.activity.word in ("asks", "awaits")
-            ]
-        return AwaitingCards(cards=sorted(waits, key=lambda a: (a.word != "asks", a.since, a.card.id)))
+            waits += [AwaitingCard(card=p.card, word=p.activity.word, since=p.activity.since, late=p.activity.late) for p in _yours(on)]
+        return AwaitingCards(cards=sorted(waits, key=lambda a: _by_wait(a.word, a.since, a.card.id)))
 
     def stats(self, board: str) -> BoardStats:
         """What the board has cost and delivered (`BoardStats`): its cards, archived ones too (but those archived before they ended), and
@@ -1298,12 +1319,15 @@ class Cards:
         return BoardStats.of(board, st.tally(seen, runs, self._clock()))
 
     def waiting(self, board: str) -> WaitingCards:
-        """What waits on the board, every card not archived (the 500 newest) whose activity is `queued` or `unstarted`, each with its
-        reason: the board's queue (`capacity`, or `paused` when the board is), a full or paused state's line, a gate of Session on its
-        orchestrator, or a start the next pass gives it. Read by `on_board` without a search, so the board page's search never narrows
-        it; from the ledger alone, the console polls it."""
+        """What waits on the board, every card not archived (the 500 newest): what waits for the Director first (`asks`, then `awaits`,
+        the longest wait first, as `awaiting` lists them; none on a paused board, `paused` says so), then what the machine holds, a card
+        whose activity is `queued` or `unstarted`, each with its reason: the board's queue (`capacity`, or `paused` when the board is),
+        a full or paused state's line, a gate of Session on its orchestrator, or a start the next pass gives it. Read by `on_board`
+        without a search, so the board page's search never narrows it; from the ledger alone, the console polls it."""
         on = self.on_board(board)
+        paused = self._boards.paused(board)
         full = set(on.turns.queue)
+        theirs = [] if paused else _yours(on)
         waits: builtins.list[WaitingCard] = []
         for p in (*(p for col in on.columns for s in col.states for p in s.cards), *on.strays):
             a = p.activity
@@ -1319,9 +1343,12 @@ class Cards:
             else:
                 reason = "start" if a.word == "unstarted" else "gate"
             waits.append(WaitingCard(card=p.card.id, title=p.card.title, reason=reason, rank=a.turn, since=a.since))
-        return WaitingCards(
-            board=board, cards=sorted(waits, key=lambda w: (w.card not in full, w.rank if w.card in full else 0, w.since, w.card))
-        )
+        held = sorted(waits, key=lambda w: (w.card not in full, w.rank if w.card in full else 0, w.since, w.card))
+        director = [
+            WaitingCard(card=p.card.id, title=p.card.title, reason=p.activity.word, since=p.activity.since, late=p.activity.late)  # type: ignore[arg-type]
+            for p in theirs
+        ]
+        return WaitingCards(board=board, cards=[*director, *held], paused=paused)
 
     def journal(
         self, *, card: str = "", board: str = "", state: str = "", actor: str = "", before: int = 0, limit: int = 100
@@ -1379,7 +1406,7 @@ class Cards:
         with self._lock:
             c = self._need(key)
         about = f"À propos de la carte {c.id} « {c.title} » : debussy card show --id {c.id}"
-        return self._agents.converse(agent, f"{about}\n\n{text}", caller, conversation=conversation, new=new)
+        return self._agents.converse(agent, text, caller, conversation=conversation, new=new, preface=about)
 
     def timeline(self, key: str) -> Timeline:
         """The card's journal told as time: its lines; the runs of the sessions it owns (its assignments' and those given it by hand),
@@ -1516,19 +1543,21 @@ class Cards:
         words = self._words([c], {c.board: cycles} if cycles else {}).get((c.board, c.type), Words())
         return Timeline.of(c.id, t, words.states, words.kinds, self._names(e.actor for e in journal))
 
-    def _add(self, c: CardEntry, type: str, caller: Caller, ask: Ask | None = None) -> CardView:
+    def _add(self, c: CardEntry, type: str, caller: Caller, ask: Ask | None = None, provisional: bool = False) -> CardView:
         """`c` written as a new card, in one transaction (`_born`); then its orchestrator is started, if its type gives one."""
         with self._lock, self._store.transaction():
-            c, cycles = self._born(c, type, caller, ask)
+            c, cycles = self._born(c, type, caller, ask, provisional=provisional)
         if cycles is not None:
             self._orchestrate(c, self._boards.rules(c.board), cycles, caller)
         return CardView.of(c, self._names([caller]))
 
-    def _born(self, c: CardEntry, type: str, caller: Caller, ask: Ask | None = None, text: str = "") -> tuple[CardEntry, Cycles | None]:
+    def _born(
+        self, c: CardEntry, type: str, caller: Caller, ask: Ask | None = None, text: str = "", provisional: bool = False
+    ) -> tuple[CardEntry, Cycles | None]:
         """`c` written as a new card, inside the caller's transaction: on a board, of a type it declares (the one named, else its first),
         born at the state its type is born in (another is refused); armed from an issue, refused if that issue armed a card not archived.
         The journal says who created it (`text`, else its title or its routine) and its first state, then what is asked for its next
-        step (`ask`: refused, no card is born). Its board's cycles, for the orchestrator the caller starts once the transaction is kept."""
+        step (`ask`: refused, no card is born). `provisional`: its title is derived from its brief. Its board's cycles, for the orchestrator the caller starts once the transaction is kept."""
         cycles = None
         if c.issue and (other := self._store.armed([c.issue]).get(c.issue)):
             raise refused("ARMED", f"l'issue {c.issue} a déjà sa carte : {other}")
@@ -1541,7 +1570,8 @@ class Cards:
         at = self._clock()
         c = self._store.add_card(replace(c, created_at=at, updated_at=at, state_at=at if c.state else ""))
         said = text or (f"née de la routine {c.routine}" if c.routine else c.title)
-        self._journals.write(Entry(d.owner(c.id), at, caller, "created", said))
+        data = {"provisional": "true"} if provisional else {}  # its title was derived from its brief
+        self._journals.write(Entry(d.owner(c.id), at, caller, "created", said, data=data))
         if c.state:
             self._journals.write(Entry(d.owner(c.id), at, caller, "state", c.state, state=c.state))
         if ask is not None:
