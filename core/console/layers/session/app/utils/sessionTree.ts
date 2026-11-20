@@ -3,7 +3,7 @@
 // and the results of its runs) are made by the brick (`tree.links`): the console only shows them, and itself groups only what was said outside
 // any link (the Director, a sister, someone from elsewhere). Tested by `pnpm test`.
 import type { Schemas } from "~/utils/gateway.gen";
-import { hm, minutes, usd } from "../../../../app/utils/format.ts";
+import { hour, minutes, usd } from "../../../../app/utils/format.ts";
 import { DIRECTOR, roleHue, roleHues } from "../../../../app/utils/role.ts";
 
 export type TreeRun = Schemas["TreeRun"];
@@ -29,7 +29,7 @@ export function partiesOf(tree: Tree): Map<string, Party> {
 }
 
 /** The colour of each role of a tree, in the order the roles arrive in its columns (the sessions depth first, then those from outside): the
- * same card, read as relations, gives the same colours (`roleHues`). */
+ * same family, read as relations, gives the same colours (`roleHues`). */
 export const treeHues = (tree: Tree): Map<string, string> => roleHues([...partiesOf(tree).values()].map((p) => p.role));
 
 export type PairKind = "link" | "director" | "side";
@@ -99,14 +99,14 @@ export function pairCounts(tree: Tree, p: Pair): { down: number; up: number; res
 export const countsText = (c: { down: number; up: number; res: number }) => `↓${c.down} ↑${c.up}` + (c.res ? ` · ${c.res} résultat${c.res > 1 ? "s" : ""}` : "");
 
 /** How long a message waited: « en attente · 3 min » (without `now`, just « en attente »), « lu 14:45 par r2 (+15 min) », « lu par r2 ». */
-export function waitText(m: { at: string; delivered_at: string | null; run: number | null }, now?: number): string {
+export function waitText(m: { at: string; delivered_at: string | null; run: number | null }, zone: string, now?: number): string {
   if (m.delivered_at === null) {
     const waited = now === undefined ? 0 : minutes(m.at, now);
     return now === undefined ? "en attente" : `en attente · ${waited} min`;
   }
   const waited = minutes(m.at, m.delivered_at);
   const by = m.run ? ` par r${m.run}` : "";
-  return waited >= 2 ? `lu ${hm(m.delivered_at)}${by} (+${waited} min)` : `lu${by}`;
+  return waited >= 2 ? `lu ${hour(m.delivered_at, zone)}${by} (+${waited} min)` : `lu${by}`;
 }
 
 /** An item of the exchange as the panel says it: time, who → whom, wait, exact text. */
@@ -114,7 +114,7 @@ export function waitText(m: { at: string; delivered_at: string | null; run: numb
 export interface ItemView { id: string; kind: "msg" | "result" | "journal"; dir: string; time: string; route: string; wait: string; pending: boolean; hue: string; body: string; brief?: { label: string; text: string } }
 export interface PairView { index: number; total: number; kind: PairKind; title: string; what: string; summary: string; items: ItemView[] }
 
-export function pairView(tree: Tree, pairs: Pair[], index: number, now?: number): PairView | null {
+export function pairView(tree: Tree, pairs: Pair[], index: number, zone: string, now?: number): PairView | null {
   const p = pairs[index];
   if (!p) return null;
   const who = partiesOf(tree), hues = treeHues(tree);
@@ -123,13 +123,13 @@ export function pairView(tree: Tree, pairs: Pair[], index: number, now?: number)
   const what = p.kind === "link" ? `lien propriétaire → sous-session${child?.title ? ` · « ${child.title} »` : ""}` : p.kind === "director" ? "messages du Directeur" : "échange hors lien";
   const items = pairItems(tree, p).map((i): ItemView => {
     if (i.kind === "result") {
-      return { id: i.id, kind: "result", dir: "◇", time: hm(i.at), route: `résultat de ${i.session.name} · run ${i.run.n}`, wait: "", pending: false, hue: hues.get(i.session.role) ?? roleHue(i.session.role), body: i.run.result };
+      return { id: i.id, kind: "result", dir: "◇", time: hour(i.at, zone), route: `résultat de ${i.session.name} · run ${i.run.n}`, wait: "", pending: false, hue: hues.get(i.session.role) ?? roleHue(i.session.role), body: i.run.result };
     }
     const m = i.message;
     const dir = p.kind === "link" ? (m.sender === p.a ? "↓" : "↑") : "→";
     const route = `${m.sender_name}${m.sender_run ? ` · run ${m.sender_run}` : ""} → ${name(m.session)}${m.run ? ` · run ${m.run}` : ""}`;
-    const waited = m.delivered_at === null ? waitText(m, now).replace("en attente · ", "en attente depuis ") : minutes(m.at, m.delivered_at) >= 2 ? `lu à ${hm(m.delivered_at)} · attendu ${minutes(m.at, m.delivered_at)} min` : "";
-    return { id: i.id, kind: "msg", dir, time: hm(m.at), route, wait: waited, pending: m.delivered_at === null, hue: partyHue(who.get(m.sender), hues), body: m.body };
+    const waited = m.delivered_at === null ? waitText(m, zone, now).replace("en attente · ", "en attente depuis ") : minutes(m.at, m.delivered_at) >= 2 ? `lu à ${hour(m.delivered_at, zone)} · attendu ${minutes(m.at, m.delivered_at)} min` : "";
+    return { id: i.id, kind: "msg", dir, time: hour(m.at, zone), route, wait: waited, pending: m.delivered_at === null, hue: partyHue(who.get(m.sender), hues), body: m.body };
   });
   return { index, total: pairs.length, kind: p.kind, title: `${name(p.a)} ⇄ ${name(p.b)}`, what, summary: `${what} · ${countsText(pairCounts(tree, p))}`, items };
 }
@@ -161,7 +161,7 @@ const firstLine = (s: string) => s.split("\n", 1)[0] ?? "";
  * (a message said, or the result of a sub-session's run) in time order; the runs are activation bars placed by interpolation between the
  * rows, the bar of a run that goes is open. `now` (ms) dates the waits; `width` (px), the diagram's room: the columns narrow to fit in it
  * (see GEOMETRY). */
-export function sequence(tree: Tree, pairs: Pair[], now?: number, width?: number): Layout {
+export function sequence(tree: Tree, pairs: Pair[], zone: string, now?: number, width?: number): Layout {
   const { top, row, left } = GEOMETRY;
   const who = partiesOf(tree), hues = treeHues(tree);
   const ids = [DIRECTOR, ...tree.sessions.map((s) => s.id), ...[...who.values()].filter((p) => p.id !== DIRECTOR && !p.inTree).map((p) => p.id)];
@@ -203,11 +203,11 @@ export function sequence(tree: Tree, pairs: Pair[], now?: number, width?: number
     const x1 = cx(from) + dir * 7, x2 = cx(to) - dir * 8;
     const room = Math.floor((Math.abs(x2 - x1) - 24) / 6.1);   // 24 px left at the arrival, for the label of the run that is there (labelX)
     const text = e.kind === "msg" ? firstLine(e.m.body) : `résultat r${e.r.n} : ${firstLine(e.r.result)}`;
-    const sub = e.kind === "msg" ? `${e.m.sender_run ? `r${e.m.sender_run} → ` : ""}${waitText(e.m, now)}` : "";
+    const sub = e.kind === "msg" ? `${e.m.sender_run ? `r${e.m.sender_run} → ` : ""}${waitText(e.m, zone, now)}` : "";
     const index = e.kind === "msg" ? pairOf(pairs, e.m) : e.link;
     return {
       id: e.kind === "msg" ? messageId(e.m) : resultId(e.s, e.r), pair: index, kind: e.kind, from, to, x1, x2, y: ys[i]!,
-      label: truncate(text, room), sub, side: pairs[index]?.kind === "side", hue: partyHue(who.get(from), hues), time: hm(e.at),
+      label: truncate(text, room), sub, side: pairs[index]?.kind === "side", hue: partyHue(who.get(from), hues), time: hour(e.at, zone),
     };
   });
   return { width: total, height, colWidth, columns, bars, arrows };

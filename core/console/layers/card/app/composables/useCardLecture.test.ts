@@ -17,7 +17,7 @@ test("the view and the centre are read from the address, and a centre that is no
   await unmount();
 });
 
-test("the centre is written in the address next to the rest of it, and removed when it is the orchestrator", async () => {
+test("the centre is written in the address next to the rest of it, and removed when it is the handler", async () => {
   nuxt.route.query = { vue: "echange", lecture: "relations" };
   const { result, unmount } = await mountComposable(() => useCardLecture());
   result.centre.value = "t3-42";

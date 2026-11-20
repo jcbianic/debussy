@@ -486,22 +486,22 @@ def test_a_card_may_be_archived_again_once_unarchived(world):
 
 def test_the_migration_that_brings_archiving_keeps_every_card_and_archives_none(tmp_path):
     path = tmp_path / "l.sqlite"
-    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(card_brick.SCHEMA_V2)])
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(card_brick.SCHEMA_V2)], migrate=True)
     old.db.execute("INSERT INTO cards (title, created_at, updated_at, requester_kind) VALUES ('Ancienne', 't', 't', 'director')")
     del old
-    [c] = CardStore(open_ledger(path)).listed()
+    [c] = CardStore(open_ledger(path, migrate=True)).listed()
     assert (c.title, c.archived_at) == ("Ancienne", None)
 
 
 def test_the_migration_that_brings_state_at_reads_it_from_the_journal(tmp_path):
     path = tmp_path / "l.sqlite"
-    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(card_brick.SCHEMA_V5)])
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(card_brick.SCHEMA_V5)], migrate=True)
     for title in ("Avec", "Sans"):
         old.db.execute("INSERT INTO cards (title, created_at, updated_at, requester_kind) VALUES (?, 't0', 't0', 'director')", (title,))
     for at, kind, text in (("t1", "state", "draft"), ("t2", "state", "doing"), ("t3", "archived", "")):
         old.db.execute("INSERT INTO card_journal (card_id, at, actor_kind, kind, text) VALUES (1, ?, 'director', ?, ?)", (at, kind, text))
     del old
-    assert {c.title: c.state_at for c in CardStore(open_ledger(path)).listed(archived=None)} == {"Avec": "t2", "Sans": ""}
+    assert {c.title: c.state_at for c in CardStore(open_ledger(path, migrate=True)).listed(archived=None)} == {"Avec": "t2", "Sans": ""}
 
 
 # ---- its type, which framing may change (ADR 0030)
@@ -597,7 +597,7 @@ def test_a_card_at_an_end_state_says_how_it_finished(world):
     assert (placed.card.id, placed.outcome) == (int(c), "failure")
 
 
-def test_a_card_off_its_path_or_its_type_is_a_stray_which_the_master_puts_back(world):
+def test_a_card_off_its_path_or_its_type_is_a_stray_which_the_steward_puts_back(world):
     world.define("flux", TYPED)
     c = card(world, board="flux")
     world.cards.set_state(str(c.id), "doing")
@@ -610,23 +610,23 @@ def test_a_card_off_its_path_or_its_type_is_a_stray_which_the_master_puts_back(w
     assert world.cards.on_board("flux").strays == [] and not world.cards.get(str(c.id)).stray
 
 
-# ---- its orchestrator changes session at its post's threshold (ADR 0042, D5, D6)
+# ---- its handler changes session at its post's threshold (ADR 0042, D5, D6)
 
 
-def test_a_card_s_orchestrator_is_born_with_its_post_s_threshold_and_changes_session_at_it_staying_one_agent(world):
+def test_a_card_s_handler_is_born_with_its_post_s_threshold_and_changes_session_at_it_staying_one_agent(world):
     world.define(
         "self",
         '[board]\nname = "Self"\n[[states]]\nid = "todo"\n[[types]]\nid = "card"\nlabel = "Carte"\n'
-        'orchestrator = { agents = "card-orchestrator", threshold = 50 }\n',
+        'handler = { agents = "card-handler", threshold = 50 }\n',
     )
     c = card(world, board="self")
-    first = world.cards.get(str(c.id)).orchestrator
+    first = world.cards.get(str(c.id)).handler
     world.agent.usage(world.sessions.get(first.id).runs[-1].id, used=110_000, window=200_000)  # 55 %: under 70, past its post's 50
     world.agent.finish(world.sessions.get(first.id).runs[-1].id, result="Cadrage écrit.")
     world.sessions.sweep()
     world.cards.tell(str(c.id), "Et la suite ?")
     d = world.cards.get(str(c.id))
-    assert d.orchestrator.id != first.id and d.orchestrator.name == first.name
+    assert d.handler.id != first.id and d.handler.name == first.name
     assert len(world.assignments.owned(f"card:{c.id}").assignments) == 1  # the card stays one agent's
-    assert world.assignments.renewal(d.orchestrator.owner, d.orchestrator.role).at == 0.5
+    assert world.assignments.terms(d.handler.owner, d.handler.role).at == 0.5
     assert "Cadrage écrit." in world.agent.launches[-1][0].prompt

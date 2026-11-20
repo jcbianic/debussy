@@ -5,6 +5,7 @@
 // each held on its own session page, and the journal of its cards (every card's lines); the rail keeps the repository, the engine and the state. A restart or an update is
 // followed on the page.
 import type { AttentionAct } from "../../utils/instance";
+import type { JournalLine } from "~/utils/journal";
 
 definePageMeta({ crumbs: [{ label: "Instance" }] });
 const { ready, about, error, update, check, checking, failure, apply, applying, applyFailure } = useInstance();
@@ -12,8 +13,15 @@ const upkept = useInstanceUpkeep();
 const avatar = useInstanceAvatar();   // the Director's image
 const keys = useInstanceShortcuts();   // the console's shortcuts the instance chooses: a line, and their page
 const { upkeep, transition, draft, starting, startFailure, restarting, restartFailure, settingIcon, iconFailure } = upkept;
-const journal = useCardJournal(() => ({}), { poll: true });
-const { who, lines, more, older } = journal;
+const journal = useJournal(() => "*", { poll: true });
+const { who, lines, more, older, digest, goTo, rhythmOpen } = journal;
+/** Where the owner of a line leads: a card, under its board; a board. */
+const journalLink = (l: JournalLine) => (journalOwner(l).kind === "card" ? cardPath({ id: Number(journalOwner(l).ref), board: l.parent.replace(/^board:/, "") }) : boardPath(journalOwner(l).ref));
+/** Where a number of the glance leads: a card needs its board, which the digest names as its owner's parent. */
+const ownerTo = (owner: string) => {
+  const parent = digest.value?.owners.find((o) => o.owner === owner)?.parent ?? "";
+  return owner.startsWith("card:") ? (parent ? cardPath({ id: Number(owner.slice(5)), board: parent.replace(/^board:/, "") }) : "") : boardPath(owner.split(":").slice(1).join(":"));
+};
 await Promise.all([ready, upkept.ready, journal.ready, keys.ready, avatar.ready]);
 const now = useNow();
 const stamp = useInstanceIconStamp();
@@ -71,9 +79,11 @@ async function act(a: AttentionAct) {
           <InstanceBoards v-if="about.instance" />
           <InstanceShortcutsPanel v-if="about.instance" :shortcuts="keys.shortcuts.value ?? null" />
           <section class="instance-panel instance-panel--wide" data-test="instance-journal">
-            <header class="instance-panel__head"><h2>Journal des cartes</h2></header>
-            <CardJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" wide
-                         empty="Aucune carte n'a encore de journal." @older="older" />
+            <header class="instance-panel__head"><h2>Journal</h2></header>
+            <BaseJournalToday v-if="digest" :digest="digest" :day="journalUtcDay(now)" :now="now" :owner-to="ownerTo" />
+            <BaseJournalRhythm v-if="digest" v-model:open="rhythmOpen" :digest="digest" :now="now" @day="goTo" />
+            <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" :scope="'*'" :digest="digest" :line-to="journalLink" :file-to="(l) => cardArtifactUrl(Number(journalOwner(l).ref), l.id)"
+                         empty="Rien n'est encore écrit." @older="older" />
           </section>
         </div>
       </div>

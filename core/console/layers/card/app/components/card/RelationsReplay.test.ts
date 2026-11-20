@@ -20,10 +20,10 @@ const last = (emitted: Record<string, unknown[][]>) => emitted["update:at"]!.at(
 
 test("live, the frieze says the card as it is; at a time, the time and how many agents are in", async () => {
   const { find, set } = await mount(RelationsReplay, { relations: staircase(), at: null, end });
-  assert.equal(find("[data-test=replay-time]")!.textContent!.replace(/\s+/g, " ").trim(), "10:59 · instantané · 3/3 agents");
+  assert.equal(find("[data-test=replay-time]")!.textContent!.replace(/\s+/g, " ").trim(), "11:59 · instantané · 3/3 agents");
   assert.equal(find("[data-test=replay-play]")!.textContent!.trim(), "▶ Rejouer");
   await set({ at: at(16) });
-  assert.equal(find("[data-test=replay-time]")!.textContent!.replace(/\s+/g, " ").trim(), "10:16 · lecture · 2/3 agents");
+  assert.equal(find("[data-test=replay-time]")!.textContent!.replace(/\s+/g, " ").trim(), "11:16 · lecture · 2/3 agents");
   assert.equal(find("[data-test=replay-play]")!.textContent!.trim(), "▶ Lire");
 });
 

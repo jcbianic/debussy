@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { ROLE_HUES, roleHue, roleHues } from "./role.ts";
 
 /** Two roles that the hash drops in one slot, and a third in another: found, not written down, so the test follows the hash. */
-const words = ["architect", "ux-designer", "product-owner", "developer", "card-orchestrator", "reviewer", "tester", "writer", "planner", "analyst"];
+const words = ["architect", "ux-designer", "product-owner", "developer", "card-handler", "reviewer", "tester", "writer", "planner", "analyst"];
 const clash = (() => {
   for (const a of words) for (const b of words) if (a < b && roleHue(a) === roleHue(b)) return [a, b] as const;
   throw new Error("no two of the words share a slot");

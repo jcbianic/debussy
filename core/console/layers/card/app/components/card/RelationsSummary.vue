@@ -7,6 +7,7 @@ const props = defineProps<{ relations: CardRelationsRead; centre: string }>();
 const emit = defineEmits<{ select: [key: string] }>();
 
 const hues = computed(() => cardHues(props.relations));
+const { hour } = useFormat();
 const me = computed(() => props.relations.parties.find((p) => p.key === props.centre));
 const talks = computed(() => cardRelationsPartners(props.relations, props.centre).flatMap((key) => {
   const p = props.relations.parties.find((x) => x.key === key);
@@ -14,7 +15,7 @@ const talks = computed(() => cardRelationsPartners(props.relations, props.centre
 }));
 const runs = computed(() => {
   const all = me.value?.runs ?? [], first = all[0], last = all.at(-1);
-  return `${all.length} run${all.length > 1 ? "s" : ""}${first ? ` · ${hm(first.started_at)}–${last?.ended_at ? hm(last.ended_at) : "…"}` : ""}`;
+  return `${all.length} run${all.length > 1 ? "s" : ""}${first ? ` · ${hour(first.started_at)}–${last?.ended_at ? hour(last.ended_at) : "…"}` : ""}`;
 });
 </script>
 

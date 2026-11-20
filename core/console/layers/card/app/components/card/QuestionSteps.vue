@@ -1,0 +1,166 @@
+<script setup lang="ts">
+// The steps of a set of questions, drawn wherever a questionnaire is: the questions asked one by one (previous, next, « n / N »), then a recap.
+// The Director composes a draft here: an option, a free text (« Autre… », which is an answer on its own: no option, a note), or an option
+// with a note. A click on an option moves on to the next question (the last one opens the recap); a text typed with no option chosen
+// chooses « Autre… », and « Valider » moves on. Nothing leaves before the recap: one `send` carries every answer, once all the questions have
+// one, and the closing word (empty if none). Once every question asked has an answer, it is read only (`doneLabel`); « Modifier mes réponses »
+// reopens the steps, the only way to send again. `locked`: the questions are read and nothing is answered or sent (a box of a dag that waits for another). The drafts (`v-model:drafts`, those of one container, by question) and the wider contexts
+// unfolded (`v-model:contexts`, keys of `deposit` and question) are the parent's to keep; a question with no draft starts from the answer it
+// already has. Starting again from zero is the parent's choice, by `:key`. It sends no artifact: the parent adds it.
+// Three optional looks, all off by default (the questionnaire keeps its own): `list` draws the options as a list of radios, the advised one tagged « Conseillée »;
+// `column` lists the questions beside the card (numbered, ticked once answered, the current one marked; a click goes to it); `compact` words the way on (« ‹ Précédente », « Suivante · i/N › ») to fit one line.
+import type { CardAnswerDraft as Draft, CardQuestion } from "../../utils/cards";
+
+const props = defineProps<{ questions: readonly CardQuestion[]; deposit: { id: number }; shortcut?: boolean; busy: boolean; sendLabel: string; doneLabel: string; locked?: boolean; list?: boolean; column?: boolean; compact?: boolean }>();
+const emit = defineEmits<{ send: [answers: { question: string; option: string; note: string }[], closing: string] }>();
+const every = computed(() => props.questions);
+
+const drafts = defineModel<Record<string, Draft>>("drafts", { default: () => ({}) });
+const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<string>() });
+const unfolded = (q: { id: string }) => contexts.value.has(cardContextKey(props.deposit, q));
+const unfold = (q: { id: string }, open: boolean) => {
+  const next = new Set(contexts.value);
+  if (open) next.add(cardContextKey(props.deposit, q)); else next.delete(cardContextKey(props.deposit, q));
+  contexts.value = next;
+};
+const step = ref(0);
+const editing = ref(false);
+const closing = ref("");
+// Set when a question is reached from the recap (« Modifier »): once it is answered, the Director goes back to the recap.
+const fromRecap = ref(false);
+// Finished: the questions say every one asked has an answer (never a draft's say).
+const asked = computed(() => every.value.filter((q) => q.asked));
+const finished = computed(() => asked.value.length > 0 && asked.value.every((q) => q.answer));
+const readOnly = computed(() => finished.value && !editing.value);
+// A question with no draft starts from the answer it already has (an answer with no option is a free text); the drafts are dropped to start again from the answers.
+const clear = () => { drafts.value = {}; };
+function restart() {
+  step.value = 0;
+  closing.value = "";
+  fromRecap.value = false;
+}
+// The questions read again with other answers end the editing: what was sent is shown (a refusal changes none and keeps it).
+const answersSeen = computed(() => JSON.stringify(every.value.map((q) => [q.id, q.answer?.option, q.answer?.note])));
+watch(answersSeen, () => { if (finished.value) { editing.value = false; clear(); } });
+function reopen() { clear(); restart(); editing.value = true; }
+function cancel() { editing.value = false; clear(); restart(); }
+
+const draftOf = (id: string): Draft => {
+  const answer = every.value.find((q) => q.id === id)?.answer;
+  return drafts.value[id] ?? { option: answer?.option ?? "", other: !!answer && !answer.option, note: answer?.note ?? "" };
+};
+const patch = (id: string, more: Partial<Draft>) => { drafts.value = { ...drafts.value, [id]: { ...draftOf(id), ...more } }; };
+/** Moves on once a question is answered: the question after it, the recap after the last one, or back to the recap it came from. Read after the patch: an option may open a question that follows it. */
+function advance() {
+  step.value = fromRecap.value ? steps.value.length : Math.min(step.value + 1, steps.value.length);
+  fromRecap.value = false;
+}
+const choose = (id: string, option: string) => { patch(id, { option, other: false }); advance(); };
+/** A text typed with no option chosen (or after « Autre… ») is the free answer; after an option, it stays that option's note. */
+const type = (id: string, note: string) => {
+  const d = draftOf(id);
+  patch(id, d.option && !d.other ? { note } : { note, other: true, option: "" });
+};
+const edit = (i: number) => { fromRecap.value = true; step.value = i; };
+const answered = (id: string) => { const d = draftOf(id); return d.other ? !!d.note.trim() : !!d.option; };
+// The questions asked by the draft: one that follows an option (`after`) is there only when that question is asked and the draft chose it
+// (a free « Autre… » chooses none). Progress, recap and send read these alone.
+const steps = computed(() => {
+  const shown = new Set<string>();
+  for (const q of every.value) {
+    const d = q.after ? draftOf(q.after.question) : null;
+    if (!q.after || (shown.has(q.after.question) && !d!.other && d!.option === q.after.option)) shown.add(q.id);
+  }
+  return every.value.filter((q) => shown.has(q.id));
+});
+const complete = computed(() => steps.value.length > 0 && steps.value.every((q) => answered(q.id)));
+const recap = computed(() => step.value >= steps.value.length);
+const shown = computed(() => steps.value[step.value]);
+const shownAnswer = (id: string) => {
+  const q = steps.value.find((x) => x.id === id);
+  const d = draftOf(id);
+  const label = d.other ? "Autre" : (q?.options.find((o) => o.id === d.option)?.label ?? "");
+  return [label, d.note.trim() && (d.other ? `« ${d.note.trim()} »` : `(${d.note.trim()})`)].filter(Boolean).join(" ");
+};
+const nextLabel = computed(() => {
+  const compact = props.compact;
+  const last = step.value === steps.value.length - 1;
+  return compact ? (last ? "Revoir et envoyer ›" : `Suivante · ${step.value + 2}/${steps.value.length} ›`) : last ? "Récapitulatif" : "Suivant";
+});
+const goto = (i: number) => { fromRecap.value = false; step.value = i; };
+function send() {
+  if (!complete.value) return;
+  emit("send", steps.value.map((q) => { const d = draftOf(q.id); return { question: q.id, option: d.other ? "" : d.option, note: d.note.trim() }; }), closing.value.trim());
+}
+</script>
+
+<template>
+  <template v-if="readOnly">
+    <BaseNotice tone="info" icon="i-lucide-circle-check" data-test="card-done">{{ doneLabel }} · {{ asked.length }} {{ asked.length > 1 ? "réponses" : "réponse" }}</BaseNotice>
+    <CardQuestionAnswered v-for="q in asked" :key="q.id" :question="q" :shortcut="shortcut" :open="unfolded(q)" @update:open="(o) => unfold(q, o)" />
+    <div class="card-steps">
+      <UButton size="sm" color="neutral" variant="outline" label="Modifier mes réponses" data-test="card-edit" @click="reopen" />
+    </div>
+  </template>
+  <div v-else class="card-stepper" :data-column="column || undefined">
+    <ol v-if="column" class="card-stepcol" aria-label="Les questions" data-test="card-steps-col">
+      <li v-for="(q, i) in steps" :key="q.id">
+        <button type="button" :aria-current="i === step ? 'step' : undefined" :data-done="answered(q.id) || undefined" @click="goto(i)">
+          <span class="card-stepcol__n">{{ answered(q.id) ? "✓" : i + 1 }}</span><span>{{ q.text }}</span><span v-if="answered(q.id)" class="card-stepcol__a">{{ shownAnswer(q.id) }}</span>
+        </button>
+      </li>
+      <li><button type="button" class="card-stepcol__send" :aria-current="recap ? 'step' : undefined" @click="goto(steps.length)"><span class="card-stepcol__n">→</span><span>Revoir et envoyer</span></button></li>
+    </ol>
+    <div class="card-stepper__main">
+    <p class="card-questions__progress" data-test="card-progress">{{ recap ? "Récapitulatif" : `Question ${step + 1} / ${steps.length}` }}</p>
+    <article v-if="shown" :key="shown.id" class="card-question" :data-open="!answered(shown.id) || undefined" :data-test="`card-question-${shown.id}`">
+      <CardQuestionHead :question="shown" :shortcut="shortcut" :open="unfolded(shown)" @update:open="(o) => unfold(shown!, o)" />
+      <fieldset v-if="list" class="card-opts" :aria-label="shown.text">
+        <label v-for="o in shown.options" :key="o.id" class="card-opt" :data-chosen="(!draftOf(shown.id).other && draftOf(shown.id).option === o.id) || undefined">
+          <input type="radio" :name="`opt-${shown.id}`" :checked="!draftOf(shown.id).other && draftOf(shown.id).option === o.id" :disabled="locked" :data-test="`card-answer-${shown.id}-${o.id}`" @click="choose(shown.id, o.id)">
+          <span>{{ o.label }}</span><em v-if="o.id === shown.recommend" class="card-opt__rec">Conseillée</em>
+        </label>
+        <label class="card-opt" :data-chosen="draftOf(shown.id).other || undefined">
+          <input type="radio" :name="`opt-${shown.id}`" :checked="draftOf(shown.id).other" :disabled="locked" :data-test="`card-answer-other-${shown.id}`" @click="patch(shown.id, { other: true, option: '' })">
+          <span>Autre…</span>
+        </label>
+      </fieldset>
+      <div v-else class="card-options">
+        <UButton
+          v-for="o in shown.options" :key="o.id" size="sm" :color="!draftOf(shown.id).other && draftOf(shown.id).option === o.id ? 'primary' : 'neutral'" :variant="!draftOf(shown.id).other && draftOf(shown.id).option === o.id ? 'solid' : 'outline'"
+          :label="o.id === shown.recommend ? `${o.label} (conseillée)` : o.label" :disabled="locked" :data-test="`card-answer-${shown.id}-${o.id}`" @click="choose(shown.id, o.id)"
+        />
+        <UButton
+          size="sm" :color="draftOf(shown.id).other ? 'primary' : 'neutral'" :variant="draftOf(shown.id).other ? 'solid' : 'outline'" label="Autre…" :disabled="locked"
+          :data-test="`card-answer-other-${shown.id}`" @click="patch(shown.id, { other: true, option: '' })"
+        />
+      </div>
+      <p v-if="shown.recommend && shown.why" class="card-question__why"><b>Conseillée :</b> {{ shown.why }}</p>
+      <UTextarea
+        :model-value="draftOf(shown.id).note" class="field-wide" :rows="draftOf(shown.id).other ? 3 : 1"
+        :placeholder="draftOf(shown.id).other ? 'Votre réponse' : 'Une note, pour l\'handler (facultative)'" :disabled="locked" :data-test="`card-answer-note-${shown.id}`"
+        @update:model-value="(v: string) => type(shown!.id, v)"
+      />
+      <UButton v-if="draftOf(shown.id).other" size="sm" color="primary" label="Valider" :disabled="!answered(shown.id)" :data-test="`card-answer-validate-${shown.id}`" @click="advance" />
+    </article>
+    <article v-else class="card-question" data-test="card-recap">
+      <h3>Vos réponses</h3>
+      <ol class="card-recap">
+        <li v-for="(q, i) in steps" :key="q.id" :data-open="!answered(q.id) || undefined" :data-test="`card-recap-${q.id}`">
+          <b>{{ q.text }}</b>
+          <span>{{ answered(q.id) ? shownAnswer(q.id) : "Sans réponse" }}</span>
+          <UButton size="xs" color="neutral" variant="ghost" label="Modifier" @click="edit(i)" />
+        </li>
+      </ol>
+      <UTextarea v-if="!locked" v-model="closing" class="field-wide" :rows="2" placeholder="Un mot de clôture, pour le handler (facultatif)" data-test="card-closing" />
+    </article>
+    <div class="card-steps">
+      <UButton size="sm" color="neutral" variant="outline" 
+        :label="compact ? '‹ Précédente' : 'Précédent'" :disabled="step === 0" data-test="card-prev" @click="step--" />
+      <UButton v-if="!recap" size="sm" color="neutral" variant="outline" :label="nextLabel" data-test="card-next" @click="step++" />
+      <UButton v-else-if="!locked" size="sm" color="primary" :label="sendLabel" :disabled="!complete" :loading="busy" data-test="card-send" @click="send" />
+      <UButton v-if="editing" size="sm" color="neutral" variant="ghost" label="Annuler" data-test="card-cancel" @click="cancel" />
+    </div>
+    </div>
+  </div>
+</template>

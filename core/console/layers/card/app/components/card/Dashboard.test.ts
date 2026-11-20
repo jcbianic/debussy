@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { nextTick, ref } from "vue";
 import { mount } from "../../../../../test/mount.ts";
-import { ADVICE, CAPTURES, CHANGES, DEMO, GROUPS, WAITING, detail, PR } from "../../../test/fixtures.ts";
+import { ADVICE, CAPTURES, CHANGES, DAG, DEMO, GROUPS, WAITING, detail, PR } from "../../../test/fixtures.ts";
 import type { CardDetail } from "../../utils/cards.ts";
 import { relationsFixture } from "../../../../../test/relations.ts";
 import Dashboard from "./Dashboard.vue";
@@ -40,7 +40,7 @@ test("a questionnaire's tab draws its questions; the journal's tab, the journal 
   assert.ok(find("[data-test=card-questionnaire]"));
   await set({ tab: "journal", focus: "validation" });
   assert.match(find("[data-test=card-focus]")!.textContent!, /pendant « À valider »/);
-  assert.ok(find("[data-test=card-journal]"));
+  assert.ok(find("[data-test=journal]"));
   (find("[data-test=card-focus] button") as HTMLButtonElement).click();
   assert.deepEqual(emitted.focus?.at(-1), [null]);
 });
@@ -91,7 +91,7 @@ test("the timeline's tab draws the journal told as time once it is read, and say
   assert.equal(find("[data-test=card-timeline]"), null);
   await set({ timeline });
   assert.match(find("[data-test=card-timeline-summary]")!.textContent!, /En cours depuis 1 h 00\./);
-  assert.equal(find("[data-test=card-journal]"), null);
+  assert.equal(find("[data-test=journal]"), null);
 });
 
 test("the lines that wait for an answer are drawn at the foot with the decisions, and an answer goes up", async () => {
@@ -113,10 +113,10 @@ test("the lines that wait for an answer are drawn at the foot with the decisions
 
 // The Session layer's own scroll helper, which the conversation draws with: stood in for here (its own tests are the Session layer's).
 (globalThis as Record<string, unknown>).useStickyScroll = () => ({ atBottom: ref(true), measure() {}, toBottom() {}, follow() {}, leave() {} });
-const ORCHESTRATOR = { id: "s1", name: "card-42", status: "idle" } as unknown as CardDetail["orchestrator"];
+const CARD_HANDLER = { id: "s1", name: "card-42", status: "idle" } as unknown as CardDetail["handler"];
 
-test("the talk tab draws the orchestrator's conversation, its page and what to tell it; a message goes up", async () => {
-  const { find, emitted } = await mount(Dashboard, props({ tab: "echange", detail: detail({ orchestrator: ORCHESTRATOR }), chat: { runs: [], queue: [] }, message: "Où en es-tu ?" }));
+test("the talk tab draws the handler's conversation, its page and what to tell it; a message goes up", async () => {
+  const { find, emitted } = await mount(Dashboard, props({ tab: "echange", detail: detail({ handler: CARD_HANDLER }), chat: { runs: [], queue: [] }, message: "Où en es-tu ?" }));
   assert.match(find("[data-test=card-panel]")!.textContent!, /Échange/);
   assert.ok(find("[data-test=thread]"));
   assert.equal(find("[data-test=card-talk-page]")!.getAttribute("href"), "/observability/sessions/s1");   // by its id, never its name
@@ -124,17 +124,18 @@ test("the talk tab draws the orchestrator's conversation, its page and what to t
   assert.deepEqual(emitted.tell, [[]]);
 });
 
-test("the talk tab of a card with no orchestrator says the first message starts it; while the conversation is read, it says so", async () => {
+test("the talk tab of a card with no handler says the first message starts it; while the conversation is read, it says so", async () => {
   const { find, set } = await mount(Dashboard, props({ tab: "echange" }));
   assert.match(find("[data-test=card-talk-start]")!.textContent!, /le premier message le démarre/);
   assert.equal(find("[data-test=card-talk-page]"), null);
-  await set({ detail: detail({ orchestrator: ORCHESTRATOR }) });
+  await set({ detail: detail({ handler: CARD_HANDLER }) });
   assert.match(find("[data-test=card-talk-start]")!.textContent!, /La conversation se lit/);
   assert.ok(find("[data-test=card-tell]"));
 });
 
+
 test("the talk tab switches between the conversation and the tree of the card, drawn from its relations; its tabs stay in their column, as on every tab", async () => {
-  const { find, findAll } = await mount(Dashboard, props({ tab: "echange", detail: detail({ orchestrator: ORCHESTRATOR }), chat: { runs: [], queue: [] }, relations: relationsFixture.card(2) as never }));
+  const { find, findAll } = await mount(Dashboard, props({ tab: "echange", detail: detail({ handler: CARD_HANDLER }), chat: { runs: [], queue: [] }, relations: relationsFixture.card(2) as never }));
   assert.equal(find(".card-split")!.getAttribute("data-talk"), "true", "the talk is the one panel the page does not scroll (card.css)");
   assert.ok(find("[data-test=thread]"));
   assert.equal(find("[data-test=tree]"), null);
@@ -147,13 +148,27 @@ test("the talk tab switches between the conversation and the tree of the card, d
   assert.equal(find("[data-test=tree-empty]"), null);
 });
 
-test("an orchestrator alone in its tree says so; with no relations read yet, the tree view says it is being read; another tab keeps its columns", async () => {
-  const alone = await mount(Dashboard, props({ tab: "echange", lecture: "tree", detail: detail({ orchestrator: ORCHESTRATOR }), relations: relationsFixture.card(0) as never }));
+test("an handler alone in its tree says so; with no relations read yet, the tree view says it is being read; another tab keeps its columns", async () => {
+  const alone = await mount(Dashboard, props({ tab: "echange", lecture: "tree", detail: detail({ handler: CARD_HANDLER }), relations: relationsFixture.card(0) as never }));
   assert.ok(alone.find("[data-test=tree-empty]"));
-  const { find } = await mount(Dashboard, props({ tab: "echange", lecture: "tree", detail: detail({ orchestrator: ORCHESTRATOR }), chat: { runs: [], queue: [] } }));
+  const { find } = await mount(Dashboard, props({ tab: "echange", lecture: "tree", detail: detail({ handler: CARD_HANDLER }), chat: { runs: [], queue: [] } }));
   assert.match(find("[data-test=card-panel]")!.textContent!, /L'arbre se lit/);
   const other = await mount(Dashboard, props({ tab: "journal" }));
   assert.equal(other.find(".card-split")!.getAttribute("data-talk"), null);
+});
+
+test("the panel fills the window's height (data-fill) on the talk and on a type the stage shows; nowhere else", async () => {
+  const fill = async (more: object) => (await mount(Dashboard, props(more))).find(".card-split")!.getAttribute("data-fill");
+  assert.equal(await fill({ tab: "demo" }), "true", "a file type is shown by the stage");
+  const proto = { ...DEMO, form: "prototype" as const };
+  assert.equal(await fill({ tab: "demo", detail: answered({ groups: [{ ...GROUPS[0]!, types: [proto] }] }) }), "true");
+  assert.equal(await fill({ tab: "echange", detail: detail({ handler: CARD_HANDLER }), chat: { runs: [], queue: [] } }), "true", "the talk keeps it");
+  for (const form of ["link", "questionnaire", "captures"] as const) {
+    assert.equal(await fill({ tab: "demo", detail: answered({ groups: [{ ...GROUPS[0]!, types: [{ ...DEMO, form }] }] }) }), null, form);
+  }
+  for (const tab of ["journal", "diff", "timeline"]) assert.equal(await fill({ tab }), null, tab);
+  const empty = await fill({ tab: "demo", detail: answered({ groups: [{ ...GROUPS[0]!, types: [{ ...DEMO, versions: [], count: 0 }] }] }) });
+  assert.equal(empty, null, "nothing deposited, nothing to stretch");
 });
 
 test("a prototype's tab draws its frame, what it proposes before anything is written, and why the core refused what was sent", async () => {
@@ -212,12 +227,12 @@ const star = () => {
   r.exchanges[1]!.messages.push("m7");
   return r;
 };
-const relating = (more = {}) => props({ tab: "echange", lecture: "relations", detail: detail({ orchestrator: ORCHESTRATOR }), relations: star(), ...more });
+const relating = (more = {}) => props({ tab: "echange", lecture: "relations", detail: detail({ handler: CARD_HANDLER }), relations: star(), ...more });
 const clicked = (el: Element | null) => el!.dispatchEvent(new Event("click", { bubbles: true }));
 const bubble = (find: (s: string) => Element | null, key: string) => find(`[data-test=relations-node][data-key="${key}"]`);
 
 test("the talk tab has a third segment, Relations, that the page keeps in the address; it draws the star", async () => {
-  const { findAll, emitted } = await mount(Dashboard, props({ tab: "echange", detail: detail({ orchestrator: ORCHESTRATOR }), chat: { runs: [], queue: [] } }));
+  const { findAll, emitted } = await mount(Dashboard, props({ tab: "echange", detail: detail({ handler: CARD_HANDLER }), chat: { runs: [], queue: [] } }));
   assert.deepEqual(findAll("[data-test=card-talk-view] button").map((b) => b.textContent), ["Conversation", "Arbre", "Relations"]);
   clicked(findAll("[data-test=card-talk-view] button")[2]!);
   assert.deepEqual(emitted["update:lecture"], [["relations"]]);
@@ -261,11 +276,11 @@ test("a click on a line opens the same exchange; Escape and × close it", async 
   assert.equal(find("[data-test=relations-view]")!.getAttribute("data-open"), null);
 });
 
-test("while the relations are read, the view says so; a card with no orchestrator says that", async () => {
+test("while the relations are read, the view says so; a card with no handler says that", async () => {
   const waiting = await mount(Dashboard, relating({ relations: null }));
   assert.match(waiting.find("[data-test=card-panel]")!.textContent!, /Les relations se lisent/);
   const none = await mount(Dashboard, props({ tab: "echange", lecture: "relations", relations: null }));
-  assert.match(none.find("[data-test=card-panel]")!.textContent!, /Pas d'orchestrateur/);
+  assert.match(none.find("[data-test=card-panel]")!.textContent!, /Pas de handler/);
   assert.equal(none.find("[data-test=card-tell]"), null);
 });
 
@@ -277,7 +292,7 @@ const deep = () => {
   return r;
 };
 
-test("the centre asked by name is drawn at the centre, with its summary; a name nobody bears is the orchestrator, with no error", async () => {
+test("the centre asked by name is drawn at the centre, with its summary; a name nobody bears is the handler, with no error", async () => {
   const { find } = await mount(Dashboard, relating({ relations: deep(), centre: "d2" }));
   assert.equal(bubble(find, "assignment:3")!.getAttribute("data-center"), "true");
   assert.equal(find("[data-test=relations-summary] b")!.textContent, "d2");
@@ -286,7 +301,7 @@ test("the centre asked by name is drawn at the centre, with its summary; a name 
   assert.equal(bubble(unknown.find, "assignment:1")!.getAttribute("data-center"), "true");
 });
 
-test("a double-click on a delegation asks for its name in the address, and lets go of the choice; going up asks for its owner, then the orchestrator", async () => {
+test("a double-click on a delegation asks for its name in the address, and lets go of the choice; going up asks for its owner, then the handler", async () => {
   const { find, emitted, set } = await mount(Dashboard, relating({ relations: deep() }));
   clicked(bubble(find, "assignment:2"));
   await nextTick();
@@ -307,7 +322,7 @@ test("a double-click on a delegation asks for its name in the address, and lets 
   await set({ centre: "" });
   const before = emitted["update:centre"]!.length;
   bubble(find, "assignment:1")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true }));
-  assert.equal(emitted["update:centre"]!.length, before, "nothing above the orchestrator");
+  assert.equal(emitted["update:centre"]!.length, before, "nothing above the handler");
 });
 
 test("the panel of an exchange offers « Centrer sur … », for a delegation and not for the Director", async () => {
@@ -406,7 +421,7 @@ test("the cursor of the frieze reads the card at that time: only who had come in
   range.value = "169"; range.dispatchEvent(new Event("input", { bubbles: true }));
   await nextTick();
   assert.deepEqual(findAll("[data-test=relations-node]").map((n) => n.getAttribute("data-key")).sort(), ["assignment:1", "assignment:2", "director"]);
-  assert.match(find("[data-test=relations-lecture]")!.textContent!, /^Lecture à 10:\d\d : ce qui vient après est masqué$/);
+  assert.match(find("[data-test=relations-lecture]")!.textContent!, /^Lecture à 11:\d\d : ce qui vient après est masqué$/);
   range.value = "1000"; range.dispatchEvent(new Event("input", { bubbles: true }));
   await nextTick();
   assert.equal(findAll("[data-test=relations-node]").length, 5);
@@ -458,4 +473,38 @@ test("the tree draws the Director's column and the engine's, and what a delegati
   assert.equal(findAll("[data-test=column]").length, 5, "the Director, card-42, its two delegations, and the engine, outside the tree");
   assert.match(find("[data-test=link-panel]")!.textContent!, /Directeur ⇄ card-42.*↓1 ↑1/s);
   assert.match(find("[data-test=link-panel]")!.textContent!, /plan prêt/);
+});
+
+test("the version shown is given to the open type, and the one a chip asks for is told to the page", async () => {
+  const framing = answered({ awaited: [] });
+  const { find, emitted } = await mount(Dashboard, props({ detail: framing, tab: "framing", shown: 1, texts: { 3: "# v1", 5: "# v2" } }));
+  assert.equal(find("[data-test=card-version-tab-1]")!.getAttribute("aria-selected"), "true");
+  assert.equal(find("[data-test=card-versions] .md h3")!.textContent, "v1");
+  (find("[data-test=card-version-tab-2]") as HTMLElement).click();
+  assert.deepEqual(emitted.version, [[2]]);
+});
+
+test("the fresh versions are given to the open type", async () => {
+  const framing = answered({ awaited: [] });
+  const { find } = await mount(Dashboard, props({ detail: framing, tab: "framing", shown: 1, fresh: [2], texts: {} }));
+  assert.match(find("[data-test=card-version-tab-2]")!.textContent!, /nouvelle/);
+  assert.ok(find("[data-test=card-version-old]"));
+});
+
+const dagProps = (more = {}) => props({ detail: detail({ groups: [{ label: "Cadrage", types: [DAG] }] }), tab: "plan", ...more });
+
+test("with the dag in navigation, the foot holds « Réponse attendue »", async () => {
+  assert.ok((await mount(Dashboard, dagProps())).find("[data-test=card-expected]"));
+});
+
+test("with a box of a dag open, the foot does not: the box is the answer being given", async () => {
+  const { find } = await mount(Dashboard, dagProps({ box: "donnees" }));
+  assert.ok(find("[data-test=card-dag-box]"));
+  assert.equal(!!find("[data-test=card-expected]"), false);   // a boolean: a failing diff of a DOM element never ends
+});
+
+test("with a box open, the decisions stay held back, and the foot is gone when nothing else waits", async () => {
+  const { find } = await mount(Dashboard, dagProps({ box: "donnees" }));
+  assert.equal(!!find("[data-test=card-decisions]"), false);
+  assert.equal(!!find(".card-foot"), false);
 });

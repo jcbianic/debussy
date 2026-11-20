@@ -9,12 +9,12 @@ import { cardTree } from "./cardTree.ts";
 // imports nothing from another.
 const { T, party, exchange, message, card, staircase } = relationsFixture;
 
-test("a session per assignment: the card's orchestrator, then its delegations in the order they came in; the Director and the others are not sessions", () => {
+test("a session per assignment: the card's handler, then its delegations in the order they came in; the Director and the others are not sessions", () => {
   const r = card(3);
   r.parties.push(party("engine:sweep", { name: "balayage", kind: "other", depth: 0, runs: [] }) as never);
   const t = cardTree(r);
   assert.deepEqual(t.sessions.map((s) => s.id), ["assignment:1", "assignment:2", "assignment:3", "assignment:4"]);
-  assert.deepEqual(t.sessions.map((s) => [s.name, s.role, s.depth]), [["card-42", "orchestrator", 0], ["d1", "architect", 1], ["d2", "reviewer", 1], ["d3", "architect", 1]]);
+  assert.deepEqual(t.sessions.map((s) => [s.name, s.role, s.depth]), [["card-42", "card-handler", 0], ["d1", "architect", 1], ["d2", "reviewer", 1], ["d3", "architect", 1]]);
   assert.equal(t.root, "assignment:1");
   assert.deepEqual(t.sessions.map((s) => s.owner), ["card:42", "assignment:1", "assignment:1", "assignment:1"]);
 });

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A card's relations as a star: the orchestrator at the centre, the Director on top, the delegations on the right in the order they came
+// A card's relations as a star: the handler at the centre, the Director on top, the delegations on the right in the order they came
 // in (the brick's `relations`; the layout is `cardRelationsLayout`). A click on a bubble or a line asks for that exchange (`select`), a
 // click on the centre is named too (the dashboard takes it as letting go). A double-click or Enter on a delegation asks to make it the centre
 // (`recentre`), a click on the breadcrumb too; Backspace, Alt+← and Escape (when nothing is chosen) ask to go one step up (`up`), Escape
@@ -14,6 +14,7 @@
 import type { CardInstrumentsRead, CardRelationsRead, CardRingOpen, CardInstrumentKind } from "../../utils/cardRelations";
 
 const props = withDefaults(defineProps<{ relations: CardRelationsRead; centre: string; selected: string | null; instruments?: Readonly<Record<string, CardInstrumentsRead>>; open?: CardRingOpen | null; pill?: string | null; at?: number | null; reduced?: boolean }>(), { reduced: undefined, at: null, instruments: undefined, open: null, pill: null });
+const { zone } = useFormat();
 const emit = defineEmits<{ select: [key: string | null]; recentre: [key: string]; up: []; unfold: [ring: CardRingOpen | null]; pill: [id: string | null] }>();
 
 const stage = ref<HTMLElement | null>(null);
@@ -110,7 +111,7 @@ const bubbles = computed(() => layout.value.nodes.flatMap((target, i) => {
   const p = parties.value.get(target.key);
   if (!p) return [];
   const n = { ...target, ...pose.value[`n:${target.key}`] };
-  const full = cardRelationsLabel(props.relations, props.centre, n.key);
+  const full = cardRelationsLabel(props.relations, props.centre, n.key, zone.value);
   const state = cardPartyState(p), mark = cardPartyMark(p), d = n.r * 0.74;
   return [{
     ...n, i, p, hue: cardPartyHue(p, hues.value), state, mark, d, face: p.has_face && p.agent ? agentFaceUrl(p.agent) : "",

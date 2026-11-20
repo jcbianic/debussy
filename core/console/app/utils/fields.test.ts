@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createApp, h, nextTick, ref, vModelText, withDirectives, type Ref } from "vue";
-import { NO_DICTATE, textField, trackActiveField, writeField } from "./fields.ts";
+import { NO_EXTENSION, textField, trackActiveField, writeField } from "./fields.ts";
 
 const html = (markup: string) => { const box = document.createElement("div"); box.innerHTML = markup; document.body.append(box); return box; };
 
@@ -18,7 +18,7 @@ test("a text field is a textarea or an input of a text type; the rest is none", 
 });
 
 test("a mark on the field, or on what holds it, excludes it", () => {
-  const box = html(`<textarea id="own" ${NO_DICTATE}></textarea><div ${NO_DICTATE}><input id="inside"></div><input id="free">`);
+  const box = html(`<textarea id="own" ${NO_EXTENSION}></textarea><div ${NO_EXTENSION}><input id="inside"></div><input id="free">`);
   assert.deepEqual(["own", "inside", "free"].map((id) => textField(box.querySelector(`#${id}`)) !== null), [false, false, true]);
   box.remove();
 });
