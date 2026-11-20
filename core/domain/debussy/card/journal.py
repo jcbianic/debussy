@@ -89,6 +89,7 @@ def directors_title(line: Entry | None) -> bool:
     and is not provisional. Only the Director changes it."""
     return line is not None and line.actor == DIRECTOR and not provisional(line)
 
+
 ROLES: Mapping[str, Role] = {  # what each of the core's kinds of line does, which gives it its icon (ADR 0070)
     "created": "opens",
     "state": "moves",
