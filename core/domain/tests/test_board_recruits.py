@@ -28,24 +28,13 @@ def agents(world, **declared):
 
 
 def test_an_agent_holding_several_posts_is_one_recruit_with_all_its_posts_and_the_master_is_the_head(world):
-    agents(world, ravel='[persona]\nname = "Ravel"\n', satie='conversation = true\n[persona]\nname = "Satie"\n')
+    agents(world, ravel='[persona]\nname = "Ravel"\n', satie='[persona]\nname = "Satie"\n')
     world.define("b", STAFFED)
     recruits = world.boards.recruits("b")
     assert [r.agent for r in recruits] == ["ravel", "satie", "lucie", "faure"]  # the posts' order; the head first
     assert [r.agent_name for r in recruits][:2] == ["Ravel", "Satie"]
     assert recruits[0].posts == ["Board Master"] and len(recruits[1].posts) == 2  # Satie: the stage master of two states
     assert [len(r.posts) for r in recruits] == [1, 2, 1, 1]  # the task master is a recruit too
-
-
-def test_a_recruit_says_whether_its_agent_may_converse(world):
-    agents(world, ravel="conversation = true\n")
-    world.define("b", STAFFED)
-    assert {r.agent: r.conversation for r in world.boards.recruits("b")} == {
-        "ravel": True,
-        "satie": False,
-        "lucie": False,
-        "faure": False,
-    }
 
 
 def test_a_board_naming_no_agent_has_the_core_master_as_its_only_recruit(world):

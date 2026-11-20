@@ -13,7 +13,7 @@ from debussy.agent import AssignmentView, SessionView
 from debussy.board import definition, poste
 from debussy.board import model as d
 from debussy.board.records import BoardEntry, LineKind
-from debussy.cycle import AWAITS, Activity, CardTypeView, ColumnView, PostView, StateView, Watch
+from debussy.cycle import AWAITS, WATCH_TRIES, Activity, CardTypeView, ColumnView, PostView, StateView, Watch
 from debussy.journal import Entry
 from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
@@ -190,15 +190,17 @@ class TestStepView(View):
 
 class WatchView(View):
     """The board's watch (ADR 0046): the post of its task masters, the cards each keeps at most (`pool`) and the minutes (`stalled`) a
-    card must have stood still, unexplained, to be told to one."""
+    card must have stood still, unexplained, to be told to one, and the times (`tries`) it is, for one entry in a state, before the
+    Director is asked."""
 
     master: PostView
     pool: int
     stalled: int
+    tries: int
 
     @classmethod
     def of(cls, w: Watch) -> WatchView:
-        return cls(master=PostView.of(w.master), pool=w.pool, stalled=w.stalled)
+        return cls(master=PostView.of(w.master), pool=w.pool, stalled=w.stalled, tries=w.tries)
 
 
 class IssueGroupView(View):
@@ -260,6 +262,7 @@ class Orchestration(View):
     threshold: int = 0  # its post's threshold, in percent of its sessions' window (ADR 0042, D6); 0: its post says none
     pool: int = 0  # a task master's: the cards it keeps at most
     stalled: int = 0  # a task master's: the minutes a card must have stood still, unexplained, to be told to it
+    tries: int = WATCH_TRIES  # a task master's: the times a card is told to it for one entry in a state; at the last, the Director is asked
 
 
 class RepositoryView(View):
@@ -476,14 +479,12 @@ class BoardLineView(View):
 
 class Recruit(View):
     """An agent that holds a post of a board (card 75), once, with every post it holds there, in the order the board's file says them:
-    the first is the head, the Board Master's holder. `on_duty`: a relief of it lives at one of its posts; `conversation`: whether its
-    file lets the Director converse with it (ADR 0050)."""
+    the first is the head, the Board Master's holder. `on_duty`: a relief of it lives at one of its posts."""
 
     agent: str
     agent_name: str
     posts: list[str]
     on_duty: bool
-    conversation: bool
     has_face: bool  # its file gives it an image to fetch
     assignments: int  # its assignments of this board not archived: the reliefs it holds
 

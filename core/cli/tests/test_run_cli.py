@@ -34,6 +34,14 @@ def test_detach_prints_the_id_and_leaves_the_job_in_line(world, cli):
     assert [(j.state, j.timeout_s) for j in world.queue.list()] == [("running", 1800), ("queued", 60)]
 
 
+def test_detach_asks_the_queue_to_tell_the_owner_when_the_job_ends_and_waiting_does_not(world, cli):
+    world.executor.stay = True
+    cli("run", "--detach", "--", "a")
+    world.executor.answers["b"] = ("", 0)
+    cli("run", "--", "b")
+    assert [r[0] for r in world.ledger.db.execute("SELECT detached FROM jobs ORDER BY id")] == [1, 0]
+
+
 def test_a_lost_job_says_so_and_exits_1(world, cli):
     world.executor.stay = True
 
@@ -121,11 +129,50 @@ def test_a_command_run_here_that_is_cancelled_or_expires_says_so_and_exits_130_o
     assert (r.exit_code, "past its timeout" in r.output) == (124, True)
 
 
+def test_a_command_run_here_that_the_queue_killed_for_memory_says_so_and_exits_137(world, cli):
+    world.executor.stay = True
+    world.queue._sleep = lambda s: world.executor.finish(
+        1, 137, peak_mib=5400, stopped_by="memory"
+    )  # while the CLI waits, the queue kills it
+    r = cli("run", "--", "x")
+    assert r.exit_code == 137
+    assert (
+        "job 1: killed by the queue, memory 5.3 GiB over its 4 GiB limit; make the test lighter (the limit is the Director's)" in r.output
+    )
+
+
+def test_show_says_the_peak_the_limit_and_the_cause(world, cli):
+    world.executor.stay = True
+    cli("run", "--detach", "--", "a")
+    cli("run", "--detach", "--", "b")
+    assert "memory" not in cli("run", "show", "--id", "2").output  # a job that waits has weighed nothing
+    assert "memory    peak —, limit 4 GiB" in cli("run", "show", "--id", "1").output
+    world.executor.finish(1, 0, peak_mib=1434)
+    world.queue.sweep()
+    shown = cli("run", "show", "--id", "1").output
+    assert "memory    peak 1.4 GiB, limit 4 GiB" in shown and "stopped" not in shown
+    world.executor.finish(2, 137, peak_mib=4300, stopped_by="memory")
+    world.queue.sweep()
+    killed = cli("run", "show", "--id", "2").output
+    assert "memory    peak 4.2 GiB, limit 4 GiB" in killed and "stopped   by the queue: memory" in killed
+
+
+def test_show_says_no_limit_for_a_job_born_without_one(world, cli):
+    world.ledger.db.execute(
+        "INSERT INTO jobs (owner, command, cwd, state, requested_at, started_at, timeout_s, peak_mib)"
+        " VALUES ('director', 'x', '/w', 'done', '2026-11-11T10:00:00Z', '2026-11-11T10:00:01Z', 1, 700)"
+    )
+    assert "memory    peak 700 MiB, no limit" in cli("run", "show", "--id", "1").output
+
+
 def test_ceilings_are_read_set_and_handed_back_with_their_exit_codes(world, cli):
-    assert cli("run", "ceilings").output.strip() == "cap 1 (default), from 1 to 8; timeout 30m (default); hold at bad (default)"
+    assert (
+        cli("run", "ceilings").output.strip()
+        == "cap 1 (default), from 1 to 8; timeout 30m (default); hold at bad (default); memory 4 GiB a job (default)"
+    )
     set_ = cli("run", "ceilings", "--cap", "2", "--timeout", "45m", "--hold-at", "warn")
     assert set_.exit_code == 0
-    assert set_.output.strip() == "cap 2 (ledger), from 1 to 8; timeout 45m (ledger); hold at warn (ledger)"
+    assert set_.output.strip() == "cap 2 (ledger), from 1 to 8; timeout 45m (ledger); hold at warn (ledger); memory 4 GiB a job (default)"
     assert world.queue.ceilings().cap == 2
     assert cli("run", "ceilings", "--timeout", "30s").exit_code == 2  # under a minute
     assert cli("run", "ceilings", "--cap", "9").exit_code == 2
@@ -134,8 +181,23 @@ def test_ceilings_are_read_set_and_handed_back_with_their_exit_codes(world, cli)
     both = cli("run", "ceilings", "--cap", "3", "--reset", "cap")
     assert both.exit_code == 2 and "CEILINGS" in both.output
     assert world.queue.ceilings().cap == 2  # none of those wrote anything
-    back = cli("run", "ceilings", "--reset", "cap", "--reset", "timeout", "--reset", "hold_at")
-    assert back.output.strip() == "cap 1 (default), from 1 to 8; timeout 30m (default); hold at bad (default)"
+    back = cli("run", "ceilings", "--reset", "cap", "--reset", "timeout", "--reset", "hold_at", "--reset", "mem")
+    assert back.output.strip() == "cap 1 (default), from 1 to 8; timeout 30m (default); hold at bad (default); memory 4 GiB a job (default)"
+
+
+def test_the_memory_ceiling_is_set_in_sizes_zero_is_no_limit_and_handed_back(world, cli):
+    assert cli("run", "ceilings", "--mem", "8G").output.strip().endswith("memory 8 GiB a job (ledger)")
+    assert world.queue.ceilings().mem_mib == 8192
+    assert cli("run", "ceilings", "--mem", "512M").output.strip().endswith("memory 512 MiB a job (ledger)")
+    assert cli("run", "ceilings", "--mem", "0").output.strip().endswith("memory no limit (ledger)")
+    assert world.queue.ceilings().mem_mib == 0
+    back = cli("run", "ceilings", "--reset", "mem")
+    assert back.output.strip().endswith("memory 4 GiB a job (default)")
+    for bad in ("32M", "2T", "lots"):
+        r = cli("run", "ceilings", "--mem", bad)
+        assert r.exit_code == 2, bad
+    assert "MEM" in cli("run", "ceilings", "--mem", "32M").output and "64" in cli("run", "ceilings", "--mem", "32M").output
+    assert world.queue.ceilings().mem_source == "default"  # the refusals wrote nothing
 
 
 def test_ceilings_as_json(world, cli):
@@ -148,6 +210,7 @@ def test_inside_a_session_setting_a_ceiling_is_refused_and_reading_is_open(world
     env = {"DEBUSSY_SESSION_ID": t.session}
     r = cli("run", "ceilings", "--cap", "2", env=env)
     assert r.exit_code == 3 and "DIRECTOR_ONLY" in r.output
+    assert cli("run", "ceilings", "--mem", "8G", env=env).exit_code == 3
     assert cli("run", "ceilings", env=env).exit_code == 0
     assert world.queue.ceilings().cap_source == "default"
 
