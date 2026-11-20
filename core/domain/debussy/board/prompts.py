@@ -8,8 +8,7 @@ master (`task_master`). In French, as the Director reads them. The board is desc
 
 from __future__ import annotations
 
-from debussy.artifact import NODE_QUESTIONS_MAX, NODES_MAX
-from debussy.artifact import BACKGROUND_MAX
+from debussy.artifact import BACKGROUND_MAX, NODE_QUESTIONS_MAX, NODES_MAX
 from debussy.board import grammar
 from debussy.board.definition import (
     Definition,
