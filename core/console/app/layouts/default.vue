@@ -66,6 +66,7 @@ const bound = useKeymap({
   }),
   chosen: () => shortcuts.value?.chosen,
 });
+const reach = useReachable();   // the curtain: the server out of reach (a restart, an update), until it answers
 const run = (id: string) => bound.value.find((c) => c.id === id)?.run();
 await master.ready;
 await settledReads();   // what the header and the sidebar draw is read before the server draws it, so that the browser hydrates onto the same text
@@ -102,6 +103,7 @@ await settledReads();   // what the header and the sidebar draw is read before t
     <BoardNewCardFab v-model:open="fab.open.value" v-model:board="fab.board.value" v-model:form="fab.form.value" :boards="fab.targets.value" :busy="fab.adding.busy.value"
                      :error="fab.adding.failure.value" @submit="fab.add" />
     <AppPalette v-model:open="palette" :commands="bound" @run="run" />
+    <Transition name="curtain"><AppCurtain v-if="reach.state.value !== 'up'" :state="reach.state.value" @retry="reach.retry" /></Transition>
     <ClientOnly><component :is="overlay" v-for="(overlay, i) in overlays" :key="i" /></ClientOnly>
   </div>
 </template>
