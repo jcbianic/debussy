@@ -1,7 +1,7 @@
 """The Card brick over HTTP: each route calls `Cards` as the Director and serves its view; refusals become 404, 422, 409."""
 
 from conftest import card_branch
-from debussy.card import NewCard, Write
+from debussy.card import NewCard, Split, SubCard, Write
 from debussy.git import Issue, IssueProject, Pull
 from debussy.kernel.caller import Caller
 from debussy.session import Start, Tell
@@ -79,7 +79,7 @@ def test_the_detail_shows_a_card_and_its_sessions_and_the_board_its_cards(client
 
 def test_what_waits_on_a_board_is_listed_with_its_reason(client, world):
     world.define("auto", AUTO)
-    assert client.get("/cards/board/auto/waiting").json() == {"board": "auto", "cards": []}
+    assert client.get("/cards/board/auto/waiting").json() == {"board": "auto", "cards": [], "paused": False}
     world.paused = True  # the pass is held: the card's orchestrator is not started
     client.post("/cards", json={"title": "T", "board": "auto"})
     waits = client.get("/cards/board/auto/waiting").json()["cards"]
@@ -606,3 +606,18 @@ def test_a_dag_box_is_sent_by_the_gateway_a_blocked_one_answers_409_and_a_partia
     plan = next(a for a in client.get("/cards/1").json()["artifacts"] if a["type"] == "plan")
     assert {n["id"]: n["state"] for n in plan["nodes"]} == {"a": "done", "b": "ready"}
     assert plan["nodes"][1]["comments"][0]["text"] == "Et le cache ?"
+
+
+def test_a_card_read_over_http_carries_its_split_and_its_parent(client, world):
+    world.add_board("self", "todo", "draft")
+    client.post("/cards", json={"title": "Regrouper", "board": "self"})
+    assert client.get("/cards/1").json()["split"] is None
+    world.cards.split("1", Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu")]))
+    world.cards.archive("3")
+    mother, sub = client.get("/cards/1").json(), client.get("/cards/2").json()
+    assert mother["card"]["parent"] == 0 and sub["card"]["parent"] == 1
+    for s in (mother["split"], sub["split"]):
+        assert (s["parent"], s["title"], s["done"], s["total"], s["waiting"]) == (1, "Regrouper", 0, 1, 0)
+        assert [(c["id"], c["title"], c["state"], c["column"], c["outcome"], c["word"]) for c in s["cards"]] == [
+            (2, "Lien", "todo", "todo", "", s["cards"][0]["word"])
+        ]

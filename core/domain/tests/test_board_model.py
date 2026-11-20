@@ -1410,3 +1410,9 @@ def test_the_grammar_of_a_dag_cites_its_bounds_the_self_standing_rule_and_names_
     assert "debussy " not in prompts.DAG
     plain = grammar.parse(minimal('[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "diff"\n'))
     assert "[[nodes]]" not in prompts.card_type(plain.cards.types[0])
+
+
+def test_the_questionnaire_grammar_describes_the_background_and_cites_its_bound():
+    from debussy.artifact import BACKGROUND_MAX
+
+    assert "`background`" in prompts.QUESTIONNAIRE and str(BACKGROUND_MAX) in prompts.QUESTIONNAIRE

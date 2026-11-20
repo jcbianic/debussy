@@ -61,8 +61,8 @@ class ArtifactType:
 
 @dataclass(frozen=True)
 class Question:
-    """A question of a questionnaire: its id (a word), its text, its options (id, label), and what may come with it: its context, the
-    option whoever deposits it recommends and why, and the option of an earlier question it follows (`after`: (question, option); it is
+    """A question of a questionnaire: its id (a word), its text, its options (id, label), and what may come with it: its context, its
+    background (the wider context, Markdown, folded in the console), the option whoever deposits it recommends and why, and the option of an earlier question it follows (`after`: (question, option); it is
     asked only when that option was chosen)."""
 
     id: str
@@ -72,6 +72,7 @@ class Question:
     recommend: str = ""
     why: str = ""
     after: tuple[str, str] | None = None
+    background: str = ""
 
     def option(self, id: str) -> str | None:
         """The label of the option `id`, or None."""
@@ -299,6 +300,7 @@ def _question_data(q: Question) -> dict[str, Any]:
         "recommend": q.recommend,
         "why": q.why,
         "after": list(q.after) if q.after else None,
+        "background": q.background,
     }
 
 
@@ -306,7 +308,14 @@ def _question_of(x: dict[str, Any]) -> Question:
     options = tuple((str(o), str(label)) for o, label in x["options"])
     after = x.get("after")
     return Question(
-        x["id"], x["text"], options, x.get("context", ""), x.get("recommend", ""), x.get("why", ""), (after[0], after[1]) if after else None
+        x["id"],
+        x["text"],
+        options,
+        x.get("context", ""),
+        x.get("recommend", ""),
+        x.get("why", ""),
+        (after[0], after[1]) if after else None,
+        background=x.get("background", ""),
     )
 
 
@@ -314,6 +323,7 @@ def _question_of(x: dict[str, Any]) -> Question:
 
 TEXT_MAX = 300  # a question's text, a capture's `expect`: one line
 QUESTIONS_MAX = 20
+BACKGROUND_MAX = 4000  # a question's background: the wider context, Markdown, folded under its description
 SIDES = ("before", "after")
 _REF = re.compile(r"[A-Za-z0-9._/@+-]{1,100}")
 _IMAGES = (b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"GIF87a", b"GIF89a")  # what an image starts with (WebP: RIFF…WEBP, below)
@@ -323,8 +333,9 @@ _WORD = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
 def questionnaire(text: str) -> tuple[Question, ...]:
     """The questions of a questionnaire's file, checked whole (a mistake is refused with its place): TOML, a `[[questions]]` table per
     question, each with `id` (a word), `text` (one line), `options` (two at least, `{ id, label }`), and, optionally, `context`,
-    `recommend` (one of its options), `why`, and `after = { question, option }` (an option of an earlier question: it is asked only
-    when that one was chosen)."""
+    `background` (Markdown, `BACKGROUND_MAX` characters at most), `recommend` (one of its options), `why`, and
+    `after = { question, option }` (an option of an earlier question: it is asked only when that one was
+    chosen)."""
     try:
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as e:
@@ -380,8 +391,8 @@ def _question(q: dict[str, Any], at: str, code: str = "QUESTIONNAIRE") -> Questi
     def bad(where: str, why: str) -> DomainError:
         return invalid(code, f"{at}.{where} : {why}")
 
-    if unknown := sorted(set(q) - {"id", "text", "options", "context", "recommend", "why", "after"}):
-        raise bad(unknown[0], "clé inconnue (connues : after, context, id, options, recommend, text, why)")
+    if unknown := sorted(set(q) - {"id", "text", "options", "context", "background", "recommend", "why", "after"}):
+        raise bad(unknown[0], "clé inconnue (connues : after, background, context, id, options, recommend, text, why)")
     id = q.get("id")
     if not isinstance(id, str) or not _WORD.fullmatch(id):
         raise bad("id", f"un mot est attendu (minuscules, chiffres, _ -), pas {id!r}")
@@ -405,19 +416,30 @@ def _question(q: dict[str, Any], at: str, code: str = "QUESTIONNAIRE") -> Questi
         pairs.append((oid, label.strip()))
     if len({p[0] for p in pairs}) < len(pairs):
         raise bad("options", "deux options ont le même id")
-    extra = {k: q.get(k, "") for k in ("context", "recommend", "why")}
+    extra = {k: q.get(k, "") for k in ("context", "background", "recommend", "why")}
     for k, v in extra.items():
         if not isinstance(v, str):
             raise bad(k, "un texte est attendu")
     if extra["recommend"] and extra["recommend"] not in {p[0] for p in pairs}:
         raise bad("recommend", f"{extra['recommend']!r} n'est pas une de ses options")
+    if len(extra["background"].strip()) > BACKGROUND_MAX:
+        raise bad("background", f"{BACKGROUND_MAX} caractères au plus")
     after = q.get("after")
     cond: tuple[str, str] | None = None
     if after is not None:
         if not isinstance(after, dict) or set(after) != {"question", "option"} or not all(isinstance(v, str) and v for v in after.values()):
             raise bad("after", '{ question = "<id>", option = "<id>" }')
         cond = (after["question"], after["option"])
-    return Question(id, text.strip(), tuple(pairs), extra["context"].strip(), extra["recommend"], extra["why"].strip(), cond)
+    return Question(
+        id,
+        text.strip(),
+        tuple(pairs),
+        extra["context"].strip(),
+        extra["recommend"],
+        extra["why"].strip(),
+        cond,
+        background=extra["background"].strip(),
+    )
 
 
 # ---------------------------------------------------------------------------------------------------------------- the dag

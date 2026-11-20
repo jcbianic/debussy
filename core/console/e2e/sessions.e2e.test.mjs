@@ -1725,6 +1725,55 @@ test("a card's orchestrator deposits a demo, the Director decides on it from the
   await page.locator("[data-test=card-tab-count-questions]", { hasText: "1/1" }).waitFor();
 });
 
+test("a question's wider context is folded, unfolds by a click or `c` on the card and on the artifact's page, and `c` is « Nouvelle carte » where there is none", async () => {
+  const card = async (title) => (await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title, board: "livraison" }) })).json()).id;
+  const deposit = (id, file, text) => {
+    const path = join(tmp, file);
+    writeFileSync(path, text);
+    assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "questions", "--file", path).status, 0);
+  };
+  const options = "options = [{id = 'a', label = 'Activité'}, {id = 'c', label = 'Création'}]\n";
+  const id = await card("Des questions à contexte élargi");
+  deposit(id, "wide.toml", `[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\ncontext = 'Le tri par défaut de la liste.'\nbackground = "# Détail\\n\\nLe **contexte** large."\n${options}[[questions]]\nid = 'nu'\ntext = 'Quel nom ?'\n${options}`);
+  const fold = page.locator("[data-test=card-context-tri] button");
+  const body = page.locator("[data-test=card-context-tri] .disclosure__body");
+  await page.goto(`${BASE}/boards/livraison/cards/${id}?vue=questions`);
+  await page.locator("[data-test=card-question-tri]").waitFor();
+  assert.equal(await fold.getAttribute("aria-expanded"), "false");
+  assert.equal(await fold.getAttribute("aria-keyshortcuts"), "c");
+  assert.equal(await body.count(), 0);   // folded after a load
+  await fold.click();   // a click opens it at once
+  await page.locator("[data-test=card-context-tri] h4", { hasText: "Détail" }).waitFor();
+  await fold.click();
+  await body.waitFor({ state: "detached" });
+  await page.keyboard.press("c");   // the key unfolds, and folds at the second press
+  await body.waitFor();
+  const focused = await page.evaluate(() => document.activeElement?.tagName);
+  await page.keyboard.press("c");
+  await body.waitFor({ state: "detached" });
+  assert.equal(await page.evaluate(() => document.activeElement?.tagName), focused);   // the focus does not move
+  await page.click("[data-test=card-answer-note-tri]");   // in the note, the letter is typed
+  await page.keyboard.press("c");
+  assert.equal(await page.locator("[data-test=card-answer-note-tri]").inputValue(), "c");
+  assert.equal(await page.locator("[data-test=board-new-card-title]").count(), 0);
+  await page.click("[data-test=card-next]");   // the question with no wider context draws no fold
+  assert.equal(await page.locator("[data-test=card-question-nu] .disclosure").count(), 0);
+  // The artifact's page: `c` unfolds there, and creates no card.
+  await page.goto(`${BASE}/boards/livraison/cards/${id}/artifacts/questions/1`);
+  await page.locator("[data-test=card-context-tri]").waitFor();
+  await page.keyboard.press("c");
+  await body.waitFor();
+  assert.equal(await page.locator("[data-test=board-new-card-title]").count(), 0);
+  // A questionnaire with no wider context: `c` is « Nouvelle carte ».
+  const plain = await card("Des questions sans contexte élargi");
+  deposit(plain, "plain.toml", `[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\n${options}`);
+  await page.goto(`${BASE}/boards/livraison/cards/${plain}?vue=questions`);
+  await page.locator("[data-test=card-question-tri]").waitFor();
+  await page.keyboard.press("c");
+  await page.locator("[data-test=board-new-card-title]").waitFor();
+  await page.keyboard.press("Escape");
+});
+
 test("a card whose orchestrator ran opens on its talk until it is read, when no verdict has anything to show", async () => {
   const r = await gateway(`/cards`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Un message à lire", board: "livraison" }),
@@ -2336,7 +2385,8 @@ test("a board's capacity is set by the plus and the minus beside its pill: a car
   await page.goto(`${BASE}/boards/capacite`);
   const text = (t) => page.locator("[data-test=board-capacity-text]", { hasText: t });
   await text("Capacité : aucune").waitFor();
-  await page.locator("[data-test=board-line-none]").waitFor();   // the fold is there with no limit and nothing waiting
+  await page.locator("[data-test=board-awaiting-none]").waitFor();   // the fold is there with no limit and nothing waiting
+  assert.equal(await page.locator("[data-test=board-line]").count(), 0);   // the machine holds nothing: no part for it
   await page.click("[data-test=board-capacity-more]");   // a plus beside the pill sets it: one card at a time
   await text("0 / 1 actives").waitFor();
   // A card holds a place only while its orchestrator works (ADR 0034): "[lent]" in its brief keeps each run going for 6 s, long
@@ -2351,7 +2401,8 @@ test("a board's capacity is set by the plus and the minus beside its pill: a car
   assert.match(await page.locator("[data-test=board-card]", { hasText: "Seconde" }).locator("[data-test=board-card-band]").innerText(), /en file · n° 1/i);   // the band is drawn in capitals
   await gateway(`/cards/${first.id}/archive`, { method: "POST", headers: json, body: "{}" });   // a place frees up: the pass starts the next
   await text("1 / 1 actives").waitFor();
-  await page.locator("[data-test=board-line-none]").waitFor();
+  await page.locator("[data-test=board-awaiting-none]").waitFor();   // nothing waits for him,
+  await page.locator("[data-test=board-line]").waitFor({ state: "detached" });   // and the machine holds nothing: the card started
   assert.equal(await page.locator("[data-test=board-card]", { hasText: "Seconde" }).locator("[data-test=board-card-band]", { hasText: "En file" }).count(), 0);
 });
 
@@ -2370,13 +2421,16 @@ test("a board is paused from the button beside its pill: a card put on it waits 
   assert.equal(await page.locator("[data-test=board-capacity-pause]").getAttribute("aria-label"), "Reprendre le board");
   const card = await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Retenue", board: "pause" }) }).then((r) => r.json());
   await text("En pause · 0 / 2 actives · 1 en file").waitFor();   // a place is free, but the pause holds the card
+  await page.locator("[data-test=board-awaiting-paused]").waitFor();   // what waits for him is not counted on a paused board: it never says « Rien ne vous attend. » then
+  assert.equal(await page.locator("[data-test=board-awaiting-none]").count(), 0);
   await page.locator("[data-test=board-line] li", { hasText: "Retenue" }).waitFor();
   assert.equal(await page.locator("[data-test=board-line] li .num").innerText(), "n° 1");
   assert.equal((await gateway(`/cards/${card.id}`).then((r) => r.json())).orchestrator, null);   // no session was started
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "board-pause-1-paused-card-in-line.png") });   // for a demo, not a check
   await page.click("[data-test=board-capacity-pause]");
   await text("1 / 2 actives").waitFor();   // resumed: the pass starts the card, the capacity is the one before
-  await page.locator("[data-test=board-line-none]").waitFor();
+  await page.locator("[data-test=board-awaiting-none]").waitFor();   // nothing waits for him,
+  await page.locator("[data-test=board-line]").waitFor({ state: "detached" });   // and the machine holds nothing: the card started
   assert.equal(await page.locator("[data-test=board-capacity-pause]").getAttribute("aria-label"), "Mettre le board en pause");
 });
 
