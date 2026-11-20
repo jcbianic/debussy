@@ -163,8 +163,8 @@ is lost, Debussy starts again with a gap in its memory.
 _Avoid_: State (one snapshot of Data), runtime
 
 **Instance context**:
-What tells a command which instance it acts for and where that instance is: its folder, its Data, the checkout Debussy runs from if
-any, and this machine's settings for it. The Director's commands and Debussy's own carry it; the work Debussy launches for an agent (a
+What tells a command which instance it acts for and where that instance is: its folder, its Data, the checkout or virtualenv Debussy
+runs from if any, and this machine's settings for it. The Director's commands and Debussy's own carry it; the work Debussy launches for an agent (a
 session, a job, a test step) never does, and reaches the instance through its **launcher** (ADR 0075). French: *contexte de l'instance*.
 _Avoid_: Environment (all of a process's variables), configuration
 

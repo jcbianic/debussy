@@ -80,13 +80,19 @@ def test_a_job_started_by_another_queue_runs_in_the_environment_its_caller_had(t
 def test_a_job_carries_no_context_of_the_instance_and_finds_its_launcher_first(tmp_path):
     """ADR 0075: the caller's environment, which a session's `debussy` filled with the instance's context, reaches the job without it."""
     q = queue(tmp_path)
-    env = {"PATH": os.environ["PATH"], **dict.fromkeys(CONTEXT, "/the/instance"), "DEBUSSY_SESSION_ID": "s-1"}
+    env = {
+        "PATH": f"/the/instance/.venv/bin{os.pathsep}{os.environ['PATH']}",
+        **dict.fromkeys(CONTEXT, "/the/instance"),
+        "VIRTUAL_ENV": "/the/instance/.venv",
+        "DEBUSSY_SESSION_ID": "s-1",
+    }
     job = q.submit([sys.executable, "-c", "import os, json; print(json.dumps(dict(os.environ)))"], str(tmp_path), DIRECTOR, env=env)
     assert q.wait(job.id, timeout=30).returncode == 0
     seen = json.loads(q.output(job.id).text)
     assert not set(CONTEXT) & seen.keys()
     assert (seen["DEBUSSY_SESSION_ID"], seen["DEBUSSY_JOB_ID"]) == ("s-1", str(job.id))
     assert seen["PATH"].split(os.pathsep)[0] == str(tmp_path / "bin")
+    assert "/the/instance/.venv/bin" not in seen["PATH"].split(os.pathsep)  # nor the instance's virtualenv
 
 
 # --- a real tree: a parent, a child that ignores SIGTERM, and a grandchild, all in the job's group
