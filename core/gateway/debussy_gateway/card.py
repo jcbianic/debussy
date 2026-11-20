@@ -3,7 +3,7 @@
 GET    /cards?board=&state=&q=&archived=&all=&limit=&offset=
                                                  a page of cards not archived (archived: the archived ones only; all: every card),
                                                  newest first (limit: 50, at most 200), and how many match
-POST   /cards                                   {title, brief?, board?, state?}  create (201)
+POST   /cards                                   {title?, brief?, board?, state?}  create (201): a title or a brief (422 for neither)
 POST   /cards/arm                               {board, group?, issue, type?}  a card armed from an issue of one of its board's groups
                                                  (201); 409 ARMED, NOT_IN_GROUP, GITHUB
 GET    /cards/board/{board}?query=              a board's cards not archived (those that match `query`) in its columns, each with its moves: every other state, and
