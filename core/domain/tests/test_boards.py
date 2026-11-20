@@ -395,7 +395,7 @@ def test_the_master_is_the_agent_the_board_names_as_the_instance_declares_it_and
     roles = world.folder.parent / "agents"
     roles.mkdir()
     (roles / "chef.toml").write_text('model = "haiku"\ninstructions = "Tu diriges."\n[persona]\nname = "Ravel"\n')
-    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = { agents = "chef", brief = "Regarde les cartes." }\n'))
+    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nsteward = { agents = "chef", brief = "Regarde les cartes." }\n'))
     world.boards.tell("b", "Où en est-on ?")
     s = world.sessions.get("master-b")
     args = world.agent.launches[-1][0].args
@@ -408,7 +408,7 @@ def test_the_master_is_the_agent_the_board_names_as_the_instance_declares_it_and
 
 def test_each_conversation_of_the_master_draws_its_agent_from_the_boards_post(world):
     agents = ""
-    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = { ravel = 2, messiaen = 1 }\n') + agents)
+    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nsteward = { ravel = 2, messiaen = 1 }\n') + agents)
     world.chance = lambda ids, weights: "messiaen"
     world.boards.tell("b", "Bonjour.")
     world.chance = lambda ids, weights: "ravel"
@@ -423,13 +423,13 @@ def test_each_conversation_of_the_master_draws_its_agent_from_the_boards_post(wo
 
 def test_an_agent_holds_its_posts_on_every_board_that_reads_with_its_weight_and_share(world):
     agents = ""
-    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = { ravel = 2, messiaen = 1 }\n') + agents)
-    world.define("c", TWO.replace('name = "Deux"\n', 'name = "Trois"\nmaster = "ravel"\n') + agents)
+    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nsteward = { ravel = 2, messiaen = 1 }\n') + agents)
+    world.define("c", TWO.replace('name = "Deux"\n', 'name = "Trois"\nsteward = "ravel"\n') + agents)
     held = [(p.agent, p.scope, p.scope_name, p.post, p.function, p.weight, p.share) for p in world.boards.posts()]
     assert held == [
-        ("ravel", "board:b", "Deux", "Board Master", "board-master", 2, 67),
-        ("messiaen", "board:b", "Deux", "Board Master", "board-master", 1, 33),
-        ("ravel", "board:c", "Trois", "Board Master", "board-master", 1, 100),
+        ("ravel", "board:b", "Deux", "Board Steward", "board-steward", 2, 67),
+        ("messiaen", "board:b", "Deux", "Board Steward", "board-steward", 1, 33),
+        ("ravel", "board:c", "Trois", "Board Steward", "board-steward", 1, 100),
     ]
     assert world.assignments.agent("ravel").posts == [p for p in world.boards.posts() if p.agent == "ravel"]  # what its page shows
     assert [p.on_duty for p in world.boards.posts()] == [False, False, False]  # no relief yet
@@ -437,7 +437,7 @@ def test_an_agent_holds_its_posts_on_every_board_that_reads_with_its_weight_and_
 
 def test_the_agent_of_a_masters_relief_not_archived_is_on_duty_at_its_post(world):
     agents = ""
-    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = { ravel = 2, messiaen = 1 }\n') + agents)
+    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nsteward = { ravel = 2, messiaen = 1 }\n') + agents)
     world.chance = lambda ids, weights: "messiaen"
     world.boards.tell("b", "Bonjour.")
     assert [(p.agent, p.on_duty) for p in world.boards.posts()] == [("ravel", False), ("messiaen", True)]
@@ -453,10 +453,10 @@ def test_a_board_declaring_an_agent_no_longer_reads_and_says_where_the_text_goes
 
 
 def test_a_board_naming_an_agent_declared_nowhere_does_not_check_until_the_instance_declares_it(world):
-    text = TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = "chef"\n')
+    text = TWO.replace('name = "Deux"\n', 'name = "Deux"\nsteward = "chef"\n')
     with pytest.raises(DomainError) as e:
         world.boards.check(text)
-    assert e.value.why.startswith("board.master : l'agent 'chef' n'est déclaré ni par l'instance")
+    assert e.value.why.startswith("board.steward : l'agent 'chef' n'est déclaré ni par l'instance")
     (world.folder.parent / "agents").mkdir()
     (world.folder.parent / "agents" / "chef.toml").write_text('model = "opus"\n')
     assert world.boards.check(text).name == "Deux"  # any agent the instance declares may hold any post
@@ -1683,7 +1683,7 @@ def _full(world, key, result):
 
 def test_a_master_past_its_threshold_is_relieved_its_handover_in_the_board_s_journal_its_agent_drawn_again(world):
     agents = ""
-    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = { ravel = 1, messiaen = 1 }\n') + agents)
+    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nsteward = { ravel = 1, messiaen = 1 }\n') + agents)
     world.chance = lambda ids, weights: "ravel"
     first = world.boards.tell("b", "Bonjour.")
     _full(world, first.session, "Deux cartes attendent le Directeur.")
@@ -1712,7 +1712,7 @@ def test_below_its_threshold_the_master_is_told_as_before(world):
 
 
 def test_what_waited_on_a_full_master_is_handed_to_its_relief_by_the_pass(world):
-    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = { agents = "board-master", threshold = 50 }\n'))
+    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nsteward = { agents = "board-master", threshold = 50 }\n'))
     first = world.boards.tell("b", "Bonjour.")
     world.boards.tell("b", "Et la carte 3 ?")  # queued while it runs
     run = world.sessions.get(first.session).runs[-1].id

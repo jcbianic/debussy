@@ -351,7 +351,7 @@ test("a board's agents are those who hold one of its posts, once each, with the 
 });
 
 test("a post's board is the core's model: the sidebar and the instance's own boards leave it out, and its cards are requests", () => {
-  const post: BoardView = { ...BOARD, id: "poste-master-flux", name: "Requêtes du Board Master de Flux", model: "poste", post: true, master: null };
+  const post: BoardView = { ...BOARD, id: "poste-master-flux", name: "Requêtes du Board Steward de Flux", model: "poste", post: true, master: null };
   assert.deepEqual([boardIsPost(BOARD), boardIsPost(post)], [false, true]);
   assert.deepEqual(boardNavItems([post, BOARD]).map((i) => i.id), ["board-flux"]);   // not in the sidebar
   assert.deepEqual(boardNavItems([post, BOARD]).map((i) => i.keys), [["g b"]]);   // the shortcut stays on the first board listed

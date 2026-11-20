@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from debussy.board import definition, prompts
-from debussy.board.model import STAGE_MASTER
+from debussy.board.model import STAGE_STEWARD
 from debussy.board.views import Posting, RoutineView
 from debussy.cycle import Cycle, Cycles, Draw, Facts, Post, PostView, weighted
 from debussy.kernel.instance import Archive
@@ -96,7 +96,7 @@ class Posts:
             if s.master is not None:
                 found.append(MasterPost(s.id, PostView.of(s.master), s.master.brief, after=s.master_after))
             elif self._archive and s.end:
-                archivist = Post(STAGE_MASTER, ((self._archive.agent, 1),))
+                archivist = Post(STAGE_STEWARD, ((self._archive.agent, 1),))
                 found.append(MasterPost(s.id, PostView.of(archivist), after=self._archive.after, archiving=True))
         return found
 

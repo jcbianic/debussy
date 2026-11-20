@@ -2433,9 +2433,9 @@ test("the Organisation page, reached from the sidebar, draws the agents of the i
   await page.click("[data-test=nav-organisation]");
   await page.waitForURL(/\/organisation$/);
   // its posts first: each board's Board Master, its agent and its share
-  await page.locator("[data-test=org-post]", { hasText: "Board Master" }).first().waitFor();
-  assert.match(await page.locator("[data-test=org-post]", { hasText: "Board Master" }).first().innerText(), /board-master[\s\S]*100 %/);
-  assert.match(await page.locator("[data-test=org-post]").first().innerText(), /^Instance Master[\s\S]*instance-master/);   // the instance's first
+  await page.locator("[data-test=org-post]", { hasText: "Board Steward" }).first().waitFor();
+  assert.match(await page.locator("[data-test=org-post]", { hasText: "Board Steward" }).first().innerText(), /board-master[\s\S]*100 %/);
+  assert.match(await page.locator("[data-test=org-post]").first().innerText(), /^Instance Steward[\s\S]*instance-master/);   // the instance's first
   await page.keyboard.press("d");   // its departments: the core's agents bear none, one column
   await page.waitForURL(/view=departments/);
   await page.locator("[data-test=org-department]").first().waitFor();   // the URL changes before the view is drawn

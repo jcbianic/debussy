@@ -86,8 +86,8 @@ def test_build_opens_the_one_ledger_and_wires_every_brick(tmp_path):
 def test_the_labels_of_the_kinds_of_post_the_board_and_the_instance_give_reach_the_agent_brick(tmp_path):
     d = _instance(tmp_path, "")
     shown = {b.function: b.function_name for b in d.assignments.agents().posts}
-    assert shown == {"board-master": "Board Master", "instance-master": "Instance Master"}
-    assert {*board.FUNCTIONS, *instance.FUNCTIONS} >= {"stage-master", "task-master"}  # the six words, each with its label
+    assert shown == {"board-steward": "Board Steward", "instance-steward": "Instance Steward"}
+    assert {*board.FUNCTIONS, *instance.FUNCTIONS} >= {"stage-steward", "task-steward"}  # the six words, each with its label
     assert all(board.FUNCTIONS.values()) and all(instance.FUNCTIONS.values())
 
 
@@ -190,7 +190,7 @@ def test_without_a_priority_the_instance_orders_nothing(tmp_path):
 
 
 def test_what_waits_is_ranked_by_the_function_of_its_agent_then_by_the_board_and_the_state_of_its_card(tmp_path):
-    d = _instance(tmp_path, '[priority]\nfunctions = ["board-master"]\nboards = ["b", "a"]\nstates = ["landing", "build"]\n')
+    d = _instance(tmp_path, '[priority]\nposts = ["board-steward"]\nboards = ["b", "a"]\nstates = ["landing", "build"]\n')
     rank = d.ranking()
     assert rank is not None
     a = d.cards.create(NewCard(title="x", board="a")).id
@@ -206,7 +206,7 @@ def test_what_waits_is_ranked_by_the_function_of_its_agent_then_by_the_board_and
 def test_a_handlers_session_is_ranked_the_same_by_the_former_word_of_its_function(tmp_path):
     ranks = []
     for word in ("handler", "orchestrator"):
-        d = _instance(tmp_path / word, f'[priority]\nfunctions = ["board-master", "{word}"]\n')
+        d = _instance(tmp_path / word, f'[priority]\nposts = ["board-steward", "{word}"]\n')
         card = d.cards.create(NewCard(title="x", board="a")).id
         key = d.assignments.birth("agent-1", Birth(role="card-handler", owner=f"card:{card}")).key
         rank = d.ranking()
@@ -215,8 +215,21 @@ def test_a_handlers_session_is_ranked_the_same_by_the_former_word_of_its_functio
     assert ranks[0] == ranks[1]
 
 
+def test_a_priority_that_says_the_former_functions_and_master_words_ranks_the_same_as_its_posts(tmp_path):
+    ranks = []
+    for name, table in (
+        ("new", 'posts = ["instance-steward", "board-steward"]'),
+        ("old", 'functions = ["instance-master", "board-master"]'),
+    ):
+        d = _instance(tmp_path / name, f"[priority]\n{table}\n")
+        rank = d.ranking()
+        assert rank is not None
+        ranks.append((rank("board:a", "instance-master"), rank("board:a", "board-master"), rank("board:a", "ravel")))
+    assert ranks[0] == ranks[1] == ((0, 0, 0), (1, 0, 0), (2, 0, 0))
+
+
 def test_a_session_is_ranked_by_the_kind_of_post_the_agent_that_plays_it_holds_read_once_a_pass(tmp_path):
-    d = _instance(tmp_path, '[priority]\nfunctions = ["instance-master", "board-master"]\n')
+    d = _instance(tmp_path, '[priority]\nposts = ["instance-steward", "board-steward"]\n')
     reads = 0
     kinds = d.assignments.kinds
 
@@ -255,8 +268,8 @@ def test_a_boards_routine_asks_the_quota_of_the_account_brick_the_composition_ro
 def test_an_agent_s_page_shows_the_posts_the_boards_and_the_instance_give_it(tmp_path):
     d = _instance(tmp_path, "")
     held = [(p.scope, p.post, p.share) for p in d.assignments.agent("board-master").posts]
-    assert held == [("board:a", "Board Master", 100), ("board:b", "Board Master", 100)]
-    assert [(p.scope, p.post) for p in d.assignments.agent("instance-master").posts] == [("instance:acme", "Instance Master")]
+    assert held == [("board:a", "Board Steward", 100), ("board:b", "Board Steward", 100)]
+    assert [(p.scope, p.post) for p in d.assignments.agent("instance-master").posts] == [("instance:acme", "Instance Steward")]
 
 
 def test_a_request_of_the_instance_wakes_its_master_and_one_of_a_board_its_own(tmp_path):

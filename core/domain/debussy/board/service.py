@@ -770,14 +770,14 @@ class Boards:
         assert self._files is not None
         with self._lock:
             boards = self._store.listed()
-        wanted = {poste.INSTANCE: "Requêtes de l'Instance Master"}
+        wanted = {poste.INSTANCE: "Requêtes de l'Instance Steward"}
         for b in boards:
             try:
                 x = _read(b)
             except DomainError:
                 continue
             if x.master is not None and len(poste.master_of(b.id)) <= d.ID_MAX:
-                wanted[poste.master_of(b.id)] = f"Requêtes du Board Master de {x.name}"
+                wanted[poste.master_of(b.id)] = f"Requêtes du Board Steward de {x.name}"
         there = set(self._files.ids())
         for id in wanted.keys() - there:
             self._files.write(id, poste.stub(wanted[id]))
@@ -1178,7 +1178,7 @@ def _conversations(assignments: Sequence[AssignmentView], board: str) -> list[As
 def _on_duty(board: str, x: definition.Definition, label: str, live: Sequence[AssignmentView]) -> set[str]:
     """The agents on duty at the post `label` of `board`: those of its reliefs not archived (`live`), known by the names the board gives
     them (`_birth_of` reads them the same way): a conversation of its master, a state's stage master. Another post has no relief."""
-    if label == "Board Master":
+    if label == d.FUNCTIONS[d.BOARD_STEWARD]:
         return {a.role for a in live if a.name == f"master-{board}" or a.name.startswith(f"master-{board}.")}
     stage = next((s.id for s in x.cards.states if s.master and label == definition.stage_post(s.label)), None)
     return {a.role for a in live if stage is not None and a.name == f"stage-{board}-{stage}"}
