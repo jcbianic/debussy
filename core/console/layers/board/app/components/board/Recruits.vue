@@ -1,13 +1,13 @@
 <script setup lang="ts">
 // The recruits of a board in its rail: the agents that hold a post of it, all of them, the head (the steward's holder, crowned) first,
-// each a face (its image, or its initial) with the posts it holds, a mark while a relief of it lives and the number of its live assignments; its face leads to its page and « Converser » (BaseTalkButton) beside it to the panel of its conversation (the head's is the steward's). Its number is in the gutter. Presenter: it emits whom to converse with.
+// each a face (its image, or its initial) with the posts it holds, a mark while a relief of it lives and the number of its live assignments; its face leads to its page and « Converser » (BaseTalkButton) beside it to the panel of its conversation (the head's is the steward's). Its number is in the gutter. Presenter: it emits whom to converse with and which id to copy. Each shows its name with its id beside it, in monospace.
 import type { BoardRecruit, BoardRecruitable } from "../../utils/boards";
 
 defineProps<{
   recruits: BoardRecruit[]; head?: string;
   adding?: boolean; options?: BoardRecruitable[]; step?: BoardRecruitable | null; added?: string; busy?: boolean; failure?: string;
 }>();
-defineEmits<{ open: [agent: string]; toggle: []; choose: [agent: BoardRecruitable]; back: []; recruit: [agent: BoardRecruitable, post: string] }>();
+defineEmits<{ open: [agent: string]; toggle: []; choose: [agent: BoardRecruitable]; back: []; recruit: [agent: BoardRecruitable, post: string]; copy: [id: string] }>();
 </script>
 
 <template>
@@ -31,7 +31,7 @@ defineEmits<{ open: [agent: string]; toggle: []; choose: [agent: BoardRecruitabl
         <button v-for="o in options" :key="o.agent" type="button" class="board-recruits__option" :disabled="busy" data-test="board-recruit-option" @click="$emit('choose', o)">
           <BasePersonaFace :persona="{ id: o.agent, name: o.agent_name, has_face: o.has_face }" />
           <span class="board-recruit__text">
-            <span class="board-recruit__name">{{ o.agent_name }}</span>
+            <span class="board-recruit__name">{{ o.agent_name }} <code class="mono board-recruit__id" data-test="board-recruit-option-id">{{ o.agent }}</code></span>
             <small class="board-recruit__posts">{{ o.posts.join(" · ") }}</small>
           </span>
         </button>
@@ -49,6 +49,7 @@ defineEmits<{ open: [agent: string]; toggle: []; choose: [agent: BoardRecruitabl
           <span class="board-recruit__name">{{ r.agent_name }}</span>
           <small class="board-recruit__posts">{{ r.posts.join(", ") }}</small>
         </span>
+        <BaseCopyId :id="r.agent" @copy="(id) => $emit('copy', id)" />
         <BaseTalkButton :name="r.agent_name" @talk="$emit('open', r.agent)" />
         <BasePill v-if="r.on_duty" tone="ok" data-test="board-recruit-duty">en service</BasePill>
         <span v-if="r.assignments" class="board-recruit__count num" :title="`${r.assignments} affectation${r.assignments > 1 ? 's' : ''} en cours`" data-test="board-recruit-assignments">{{ r.assignments }}</span>

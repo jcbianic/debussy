@@ -3,7 +3,7 @@
 
 from debussy import card as card_brick
 from debussy.kernel.sqlite import Ledger
-from debussy.schema import MIGRATIONS, open_ledger
+from debussy.schema import MIGRATIONS
 
 
 def test_the_migration_gives_the_card_orchestrator_role_its_new_word_and_changes_nothing_else(tmp_path):
@@ -25,7 +25,9 @@ def test_the_migration_gives_the_card_orchestrator_role_its_new_word_and_changes
         )
     old.db.execute("INSERT INTO agent_proposals (agent, assignment, proposed_at, file, why) VALUES ('card-orchestrator', 1, 't', 'f', 'w')")
     del old
-    ledger = open_ledger(path, migrate=True)
+    ledger = Ledger(
+        path, MIGRATIONS[: MIGRATIONS.index(card_brick.SCHEMA_V20) + 1], migrate=True
+    )  # up to this one: the ids' rekey, after it, changes the roles
     assert [
         tuple(r) for r in ledger.db.execute("SELECT id, name, role, owner_kind, owner_ref, threshold FROM assignments ORDER BY id")
     ] == [

@@ -227,6 +227,19 @@ def test_an_instance_runs_in_production_until_the_director_says_dev_from_a_check
     assert again.set_dev(False).dev is None and k.about().dev is None
 
 
+def test_what_runs_says_the_ledger_s_version_as_it_is_now_and_the_one_its_code_reads_up_to(tmp_path):
+    from debussy import runtime, schema
+    from debussy.kernel.sqlite import Ledger
+
+    file = tmp_path / "st" / "l.sqlite"
+    settings = Settings(home=None, runtime=tmp_path / "st", instance=read(define(tmp_path / "acme")))
+    mine = runtime.wire(Ledger(file, schema.MIGRATIONS), settings)
+    n = len(schema.MIGRATIONS)
+    assert (mine.about().ledger, mine.about().reads) == (n, n)
+    Ledger(file, (*schema.MIGRATIONS, "CREATE TABLE later (x)"), migrate=True)  # a newer Debussy migrates the file under it
+    assert (mine.about().ledger, mine.about().reads) == (n + 1, n)
+
+
 def test_the_mode_is_the_director_s_alone_and_needs_a_checkout_of_debussy(world, tmp_path):
     installed = world.runtime_for(Settings(home=None, runtime=tmp_path / "st", instance=read(define(tmp_path / "acme"))))
     src = a_checkout(tmp_path / "src")

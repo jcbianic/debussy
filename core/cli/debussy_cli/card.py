@@ -25,6 +25,13 @@
         what the card cost and how that splits, each way adding up to the total: by who worked (its handler, each agent it
         delegated to; the stewards of its board are not imputed to it), by model and family (estimated: the model asked for, as the run did
         not say which served it), and by phase of its timeline
+    debussy card relations --id N [--json]
+        who worked on the card, with whom, and what they said: the Director, its handler and each delegation in the order of their
+        first exchange, one line each: its rank, name, persona · agent, state now, runs, cost, what went down (↓) and came back (↑)
+        between it and the party above it, and when they first spoke
+    debussy card instruments --id N [--party NAME] [--json]
+        what a party used on the card, over its sessions: its tools most used first (Bash with its commands), its skills, its connectors;
+        the party is the name or key of an assignment of the card (default: its handler). Read from their traces: dearer than the others
     debussy card list [--board B] [--state S] [-q TEXT] [-a] [--limit N] [--offset N] [--json]
         the cards not archived, newest first (-a: the archived ones too)
     debussy card state --id N --to S [--json]
@@ -109,7 +116,9 @@ from debussy.card import (
     CardActivity,
     CardCost,
     CardDetail,
+    CardInstruments,
     CardListing,
+    CardRelations,
     CardSplit,
     CardView,
     Comment,
@@ -132,7 +141,7 @@ from debussy.card import (
 )
 from debussy.kernel.errors import invalid, not_found
 from debussy_cli import wiring
-from debussy_cli.common import Json, caller_of, duration, guarded, output, read_text
+from debussy_cli.common import Json, caller_of, duration, guarded, named, output, read_text
 
 app = typer.Typer(
     help=(
@@ -167,7 +176,9 @@ def asked(ask: list[str] | None, to: str) -> Ask | None:
 
 
 def line(c: CardView) -> str:
-    return f"{c.id:>4}  {c.state or '-':<14} {c.board or '-':<12} {c.title}" + ("  archived" if c.archived_at else "")
+    return f"{c.id:>4}  {c.state or '-':<14} {named(c.board, c.board_name) if c.board else '-':<12} {c.title}" + (
+        "  archived" if c.archived_at else ""
+    )
 
 
 def split_lines(s: CardSplit, card: int) -> list[str]:
@@ -283,7 +294,7 @@ def show(id: Id = "", as_json: Json = False) -> None:
         kind = f"  type {c.type}" if c.type else ""
         lines = [
             f"{c.id}  « {c.title} »",
-            f"board {c.board or '-'}{kind}  state {c.state or '-'}  by {c.requester_name}  created {c.created_at}",
+            f"board {named(c.board, c.board_name) if c.board else '-'}{kind}  state {c.state or '-'}  by {c.requester_name}  created {c.created_at}",
             *activity_lines(d.activity),
         ]
         if c.issue:
@@ -397,6 +408,64 @@ def cost(id: Id = "", as_json: Json = False) -> None:
         return "\n".join(lines)
 
     output(wiring.debussy().cards.cost(_needed(id)), as_json, text)
+
+
+@app.command()
+@guarded
+def relations(id: Id = "", as_json: Json = False) -> None:
+    """Who worked on a card, with whom, and what they said: one line a party, the Director first, then its handler and the delegations in order of entry."""
+
+    def text(r: CardRelations) -> str:
+        exchange = {(e.a, e.b): e for e in r.exchanges}
+        parent = {p.key: p.owner if p.depth > 0 else r.root for p in r.parties}
+        lines = [
+            f"card {r.card}  {'live' if r.live else 'ended'}  root {r.root_name or '-'}  {len(r.parties)} part(ies)  {len(r.messages)} message(s)"
+        ]
+        for p in r.parties:
+            above = parent[p.key]
+            e = exchange.get((p.key, above)) or exchange.get((above, p.key)) or next((x for x in r.exchanges if p.key in (x.a, x.b)), None)
+            down, up = (e.down, e.up) if e and e.b == p.key else (e.up, e.down) if e else (0, 0)
+            who = " · ".join(x for x in (p.persona, p.agent) if x)
+            state = p.states[-1].state if p.states else "-"
+            lines.append(
+                "  ".join(
+                    x
+                    for x in (
+                        f"{p.entered or '·':>2}",
+                        p.name,
+                        who,
+                        state if p.kind == "assignment" else "",
+                        f"{len(p.runs)} run(s)" if p.kind == "assignment" else "",
+                        f"${p.cost_usd:.2f}" if p.kind == "assignment" else "",
+                        f"↓{down} ↑{up}" if e else "",
+                        p.first_at[11:16] if p.first_at else "",
+                    )
+                    if x
+                )
+            )
+        return "\n".join(lines)
+
+    output(wiring.debussy().cards.relations(_needed(id)), as_json, text)
+
+
+Party = Annotated[str, typer.Option("--party", help="An assignment of the card, by name or key (default: its handler).")]
+
+
+@app.command()
+@guarded
+def instruments(id: Id = "", party: Party = "", as_json: Json = False) -> None:
+    """What a party used on a card: its tools (Bash by command), skills and connectors, added up over its sessions."""
+
+    def text(i: CardInstruments) -> str:
+        lines = [f"card {i.card}  {i.party_name}" + ("" if i.readable else "  (a trace did not read)")]
+        for t in i.tools:
+            top = ", ".join(f"{c.name} {c.uses}" for c in t.commands[:4]) + ("…" if len(t.commands) > 4 else "")
+            lines.append(f"{t.name} {t.uses}" + (f" : {top}" if top else ""))
+        lines += [f"skill {s.name} {s.uses}" for s in i.skills] or ["no skill"]
+        lines += [f"connector {c.name} {c.status} {c.calls}" for c in i.connectors]
+        return "\n".join(lines)
+
+    output(wiring.debussy().cards.instruments(_needed(id), party), as_json, text)
 
 
 def split_text(x: TimeSplit) -> str:

@@ -86,8 +86,8 @@ test("the + beside the title asks to open the list, which shows each agent's nam
   assert.equal(emitted.toggle?.length, 1);
   const open = await mount(Recruits, { recruits: [recruit("ravel")], head: "ravel", adding: true, options: [option("farrenc"), option("chopin", ["A", "B"])] });
   const rows = open.findAll("[data-test=board-recruit-option]");
-  assert.match(rows[0]!.textContent!, /FARRENC\s*Board Steward$/);
-  assert.match(rows[1]!.textContent!, /CHOPIN\s*A · B/);
+  assert.match(rows[0]!.textContent!, /FARRENC\s*farrenc\s*Board Steward$/);
+  assert.match(rows[1]!.textContent!, /CHOPIN\s*chopin\s*A · B/);
   assert.equal(findAll("[data-test=board-recruit-none]").length, 0);
   const none = await mount(Recruits, { recruits: [recruit("ravel")], head: "ravel", adding: true, options: [] });
   assert.ok(none.find("[data-test=board-recruit-none]"));
@@ -113,4 +113,12 @@ test("a refusal is shown in the list, and the recruit just added is marked", asy
   assert.equal(find("[data-test=board-recruit-failure]")!.textContent!.trim(), "déjà recruté");
   const marked = await mount(Recruits, { recruits: [recruit("ravel"), recruit("satie")], head: "ravel", added: "satie" });
   assert.equal(marked.findAll("[data-test=board-recruit]")[1]!.getAttribute("data-new"), "true");
+});
+
+test("a recruit gives its id to copy, and an agent to recruit shows its name with its id beside it", async () => {
+  const { findAll, find, emitted } = await mount(Recruits, { recruits: [recruit("k7m2qx"), recruit("b3xk9d")], head: "k7m2qx", adding: true, options: [{ agent: "m4n8pr", agent_name: "Fauré", posts: ["Task Steward"], has_face: false }] });
+  (findAll("[data-test=board-recruit] [data-test=copy-id]")[1] as HTMLButtonElement).click();
+  assert.deepEqual(emitted.copy, [["b3xk9d"]]);
+  assert.match(find("[data-test=board-recruit-option]")!.textContent!, /Fauré\s*m4n8pr/);
+  assert.equal(find("[data-test=board-recruit-option-id]")!.className.includes("mono"), true);
 });

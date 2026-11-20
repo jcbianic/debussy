@@ -48,9 +48,9 @@ def test_a_board_without_steward_nor_agent_has_no_recruit(world):
 
 
 def test_the_steward_that_wrote_a_board_s_file_is_its_head_on_duty(world):
-    world.boards.create(NewBoard(id="b", name="Deux", brief="x"))
-    world.define("b", TWO)
-    assert [(r.agent, r.posts, r.on_duty) for r in world.boards.recruits("b")] == [("board-steward", ["Board Steward"], True)]
+    id = world.boards.create(NewBoard(name="Deux", brief="x")).board
+    world.written(id, TWO)
+    assert [(r.agent, r.posts, r.on_duty) for r in world.boards.recruits(id)] == [("board-steward", ["Board Steward"], True)]
 
 
 def test_a_recruit_is_on_duty_when_a_relief_of_its_post_lives(world):

@@ -6,7 +6,7 @@ import type { BoardRoutine } from "../../utils/boards.ts";
 import StewardsPanel from "./StewardsPanel.vue";
 
 const NOW = Date.parse("2026-11-19T10:00:00Z");
-const holder = (agent: string, share = 100) => ({ agent, weight: 1, share });
+const holder = (agent: string, share = 100) => ({ agent, agent_name: agent, weight: 1, share });
 const seat = (name: string, status = "idle") => ({ id: 1, name, owner: "x", current: { id: `id-${name}`, name, status, archived: false, pending: 0 } }) as unknown as BoardStewardState["agents"][number];
 const card = (n: number, told: boolean, more = {}) => ({ card: n, title: `Carte ${n}`, since: "2026-11-19T09:36:00Z", at: "2026-11-19T09:51:00Z", told, kept_by: "", ...more });
 const task = (more: Partial<BoardStewardState> = {}) => ({
@@ -89,7 +89,7 @@ test("the cards are two groups, told and to tell, in the order received, the nex
   assert.match(due[0]!, /pas encore dite/);
   assert.equal(findAll("[data-test=stewards-told] li, [data-test=stewards-due] li").filter((li) => li.getAttribute("data-next")).length, 1);
   assert.equal(find("[data-test=stewards-due] li[data-next]")!.textContent!.includes("n° 57"), true);
-  assert.equal(find("[data-test=stewards-told] a")!.getAttribute("href"), "/boards/flux/cards/53");
+  assert.equal(find("[data-test=stewards-told] a")!.getAttribute("href"), "/cards/53");
 });
 
 test("a stage steward's cards say « dans l'état depuis », and the card to light is marked", async () => {

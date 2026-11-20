@@ -5,6 +5,7 @@ from debussy.board import BoardLimits
 from debussy.kernel.instance import Instance, debussy_version
 from debussy.kernel.instance import read as read_instance
 from debussy.kernel.settings import Settings
+from debussy.schema import MIGRATIONS
 from debussy.session import SessionLimits, Tell
 from debussy_gateway import openapi
 
@@ -21,6 +22,13 @@ def test_a_session_is_created_told_stopped_and_archived_as_the_director(client, 
     archived = client.post("/sessions/alpha/archive", json={"reason": "rangée"}).json()
     assert archived["name"] == "alpha" and archived["archived_at"]
     assert client.post("/sessions/alpha/archive").status_code == 200
+
+
+def test_a_run_is_served_with_the_debussy_that_launched_it(client):
+    client.post("/sessions", json={"name": "alpha", "text": "salut", "start": {"cwd": "/w"}})
+    run = client.get("/sessions/alpha").json()["runs"][-1]
+    assert run["debussy"].startswith(debussy_version())
+    assert "debussy" in openapi.document()["components"]["schemas"]["RunView"]["required"]
 
 
 def test_a_session_is_created_without_a_start_a_name_or_an_effort_and_is_told_by_name_or_id(client):
@@ -196,6 +204,7 @@ def test_update_check_serves_the_last_check_or_a_fresh_one_and_an_unreachable_up
 def test_the_console_starts_sessions_of_the_instance_and_reads_what_its_upkeep_says(demo):
     st = demo.get("/instance/upkeep").json()
     assert st["defined"] == demo.get("/instance").json()["instance"] and st["sessions"] == [] and st["attention"]
+    assert st["ledger"] == st["reads"] == len(MIGRATIONS) and "ledger_mismatch" not in [a["kind"] for a in st["attention"]]
     first = demo.post("/instance/sessions", json={})
     assert first.status_code == 200 and first.json()["outcome"] == "started"
     second = demo.post("/instance/sessions", json={"text": "Et le README ?"}).json()
