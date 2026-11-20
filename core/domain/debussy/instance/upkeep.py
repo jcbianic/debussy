@@ -254,7 +254,14 @@ class Upkeep:
             raise refused("PAUSED", "Debussy est en pause : la discussion reprendra avec lui")
         master = self._master(i, caller)
         threads = self._agents.conversations(
-            master, f"about:{agent}", "agent", agent, role=ROLE, conversation=conversation, new=new, whom=f"le master à propos de l'agent {agent!r}"
+            master,
+            f"about:{agent}",
+            "agent",
+            agent,
+            role=ROLE,
+            conversation=conversation,
+            new=new,
+            whom=f"le master à propos de l'agent {agent!r}",
         )
         if threads.held is not None:
             return self._agents.tell(AssignmentTell(name=threads.held.key, text=text, files=list(files)), caller)
