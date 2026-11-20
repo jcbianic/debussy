@@ -1,4 +1,4 @@
-"""`ids.SCHEMA_V2` and `schema.REKEYED` give each board and each agent a ledger cites an emitted id, and rewrite the ledger under it (ADR 0071,
+"""`ids.SCHEMA_V2` and `schema.REKEYED` give each board and each agent a ledger cites an emitted id, and rewrite the ledger under it (ADR 0073,
 H7 and H8): a migration may change the key of a row's owner, never the row's content. The journal is translated in place."""
 
 import sqlite3

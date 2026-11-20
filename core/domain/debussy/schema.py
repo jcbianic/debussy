@@ -46,7 +46,7 @@ LANES_DROPPED = """
     DROP TABLE lanes;
 """
 
-# The ids the system emitted take the place of the boards' and the agents' (ADR 0071, H7 and H8; ADR 0062 amended: a migration may change
+# The ids the system emitted take the place of the boards' and the agents' (ADR 0073, H7 and H8; ADR 0062 amended: a migration may change
 # the key of a line's owner, never its content). `ids.SCHEMA_V2` drew them into `id_rekey`; this entry reads that correspondence and
 # rewrites every column that cites one: the boards' own and their settings, the owners `board:<id>` and `agent:<id>`, the pending jobs'
 # group, the roles, the proposals' agents and the threads `about:<agent>`. The journal's two triggers go and come back identical, so that
@@ -163,8 +163,8 @@ MIGRATIONS: tuple[str, ...] = (
     card.SCHEMA_V19,  # 73. card_routine_off dropped: card_off holds what it held
     agent.SCHEMA_V9,  # 74. assignments.thread: what its owner gave an assignment to hold, filled from the names it had (ADR 0073, H6)
     ids.SCHEMA_V1,  # 75. ids: the ids the system emitted, each with its kind (ADR 0073, D5)
-    ids.SCHEMA_V2,  # 76. id_rekey: an emitted id drawn for each board and agent the ledger cites, but those already emitted (ADR 0071, H8)
-    REKEYED,  # 77. the ledger rewritten under them: owners and keys, the journal in place, its content never (ADR 0071, H7; ADR 0062 amended)
+    ids.SCHEMA_V2,  # 76. id_rekey: an emitted id drawn for each board and agent the ledger cites, but those already emitted (ADR 0073, H8)
+    REKEYED,  # 77. the ledger rewritten under them: owners and keys, the journal in place, its content never (ADR 0073, H7; ADR 0062 amended)
 )
 
 
