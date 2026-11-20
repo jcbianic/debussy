@@ -50,7 +50,7 @@ test("a brick's page draws itself in <AppPage>, never in its own frame", async (
     assert.ok((await eslintRules("layers/session/app/pages/observability/sessions/bad.vue", vue("", template))).includes("vue/no-restricted-syntax"), template);
   }
   assert.ok((await eslintRules("layers/session/app/pages/observability/sessions/bad.vue", vue("", '<AppPage v-if="a"><p>x</p></AppPage>\n  <div v-else />'))).includes("vue/no-restricted-syntax"));
-  assert.deepEqual(await eslintRules("layers/session/app/pages/observability/sessions/good.vue", vue("", '<AppPage v-if="a" rail-label="X"><template #title>x</template><p>y</p><template #rail><p>z</p></template></AppPage>\n  <AppPage v-else />')), []);
+  assert.deepEqual(await eslintRules("layers/session/app/pages/observability/sessions/good.vue", vue("", '<AppPage v-if="a" rail-label="X"><template #title>{{ a }}</template><p>{{ a }}</p><template #rail><p>{{ a }}</p></template></AppPage>\n  <AppPage v-else />')), []);
 });
 
 test("a brick binds no key of its own: it declares its commands, the layout binds the one keymap", async () => {
@@ -59,7 +59,7 @@ test("a brick binds no key of its own: it declares its commands, the layout bind
     assert.ok((await eslintRules(path, vue(binds))).includes("no-restricted-syntax"), path);
   }
   assert.ok((await eslintRules("layers/session/app/composables/useBad.ts", `export const useBad = () => ${binds}\n`)).includes("no-restricted-syntax"));
-  assert.deepEqual(await eslintRules("layers/session/app/pages/observability/sessions/good.vue", vue("useCommands(() => []);", "<AppPage><p>x</p></AppPage>")), []);
+  assert.deepEqual(await eslintRules("layers/session/app/pages/observability/sessions/good.vue", vue("useCommands(() => []);", "<AppPage><p>{{ a }}</p></AppPage>")), []);
 });
 
 test("the shell names no brick, except the layout", async () => {
@@ -196,7 +196,7 @@ test("a text written in a template is refused outside the folders not migrated y
   assert.match(bad[0].text, /raw text/i);   // « raw text (Bonjour) is used »
   for (const template of ['<UButton label="Valider" />', '<input aria-label="Nom">', '<img alt="Logo">', '<UInput placeholder="Chercher" />', '<p title="Aide">{{ n }}</p>'])
     assert.ok((await eslintRules("app/components/fresh/Bad.vue", vue("", template))).includes(RAW), template);
-  for (const path of ["layers/session/app/components/session/Bad.vue", "app/pages/observability/Bad.vue"])
+  for (const path of ["layers/queue/app/components/queue/Bad.vue", "app/pages/observability/Bad.vue"])
     assert.ok(!(await eslintRules(path, vue("", "<p>Bonjour</p>"))).includes(RAW), path);
 });
 

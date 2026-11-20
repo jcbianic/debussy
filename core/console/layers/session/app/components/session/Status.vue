@@ -9,7 +9,7 @@ const label = useLabel();
 
 <template>
   <span class="sess-status">
-    <BasePill :tone="statusTone(status)" data-test="status">{{ label(STATUS_LABELS[status]) }}</BasePill>
+    <BasePill :tone="statusTone(status)" data-test="status">{{ STATUS_LABELS[status] ? label(STATUS_LABELS[status]) : status }}</BasePill>
     <span v-if="pending" class="sess-pending" :title="t('session.status.pending', { n: pending })">+{{ pending }}</span>
   </span>
 </template>
