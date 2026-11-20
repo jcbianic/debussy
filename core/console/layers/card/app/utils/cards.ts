@@ -73,7 +73,7 @@ export type CardAnswers = Schemas["Answers"];
 
 export type CardProof = Schemas["ProofView"];
 /** A piece of the Director's feedback on a capture (its line in the journal): a text, a verdict (`validated`), or both. */
-export type CardComment = { artifact: number; text: string; validated?: boolean; line?: number };
+export type CardComment = { artifact: number; text: string; validated?: boolean; line?: number; box?: string };
 
 /** A key of a proof plan, with the configs the plan asks it in (each a proof, with its two sides). */
 export type CardCaptureKey = { key: string; label: string; expect: string; proofs: readonly CardProof[] };
@@ -332,6 +332,14 @@ export const CARD_QUESTION_CONTEXT = { id: "card.question.context", label: "Cont
 /** The commands of a card's dag: back to the whole DAG from a box (Échap), and the next box that waits for the Director (no key of its own). */
 const CARD_DAG_BACK = { id: "card.dag.back", label: "Revenir au DAG", icon: "i-lucide-network", keys: ["escape"] } as const;
 const CARD_DAG_NEXT = { id: "card.dag.next", label: "Prochaine boîte prête", icon: "i-lucide-arrow-right-to-line", keys: [] } as const;
+/** Moving in the DAG in full: the arrows follow the links (left, the box this one needs; right, the one it unblocks) and go along a level (up, down); Enter enters the box chosen. The dag gives their acts. */
+const CARD_DAG_MOVES = [
+  { id: "card.dag.need", label: "DAG : la boîte dont dépend la choisie", icon: "i-lucide-arrow-left", keys: ["arrowleft"] },
+  { id: "card.dag.unblock", label: "DAG : la boîte que débloque la choisie", icon: "i-lucide-arrow-right", keys: ["arrowright"] },
+  { id: "card.dag.prev", label: "DAG : la boîte avant, dans le même niveau", icon: "i-lucide-arrow-up", keys: ["arrowup"] },
+  { id: "card.dag.after", label: "DAG : la boîte après, dans le même niveau", icon: "i-lucide-arrow-down", keys: ["arrowdown"] },
+  { id: "card.dag.enter", label: "DAG : entrer dans la boîte choisie", icon: "i-lucide-corner-down-right", keys: ["enter"] },
+] as const;
 
 /** The card's commands (ADR 0031): the next file (j) and the previous one (k) of the Diff tab, the page of the open tab's artifact (f), pausing the card, the wider contexts of its questionnaire or of the box open (c), and back to the DAG, next box ready. The page declares them in its meta and gives them their acts. */
 export const CARD_COMMANDS: PageCommands = { page: "Carte", list: [
@@ -342,10 +350,11 @@ export const CARD_COMMANDS: PageCommands = { page: "Carte", list: [
   CARD_QUESTION_CONTEXT,
   CARD_DAG_BACK,
   CARD_DAG_NEXT,
+  ...CARD_DAG_MOVES,
 ] };
 
 /** The commands of an artifact's page (a questionnaire, a dag): the same `c`, which creates no card there, and those of the dag. */
-export const CARD_ARTIFACT_COMMANDS: PageCommands = { page: "Artefact", list: [CARD_QUESTION_CONTEXT, CARD_DAG_BACK, CARD_DAG_NEXT] };
+export const CARD_ARTIFACT_COMMANDS: PageCommands = { page: "Artefact", list: [CARD_QUESTION_CONTEXT, CARD_DAG_BACK, CARD_DAG_NEXT, ...CARD_DAG_MOVES] };
 
 /** Their acts: those of the Diff tab, only with two files or more to go between (`step` takes 1 or −1), the artifact's page, only when
  *  the open tab holds a version that has one (`open`), `pause`, which puts the card aside or takes it back when it is not archived, and
