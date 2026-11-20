@@ -839,3 +839,27 @@ def test_a_delegation_s_waiting_message_counts_once_in_the_activity(act):
     detail = act.cards.get(c)
     assert len([s for s in detail.sessions if s.name == "relecture"]) == 1
     assert detail.activity.active == 1  # the delegation at work, once whether it is listed or not
+
+
+def test_a_card_s_tree_draws_its_delegations_under_the_session_that_owns_them(act):
+    c = new(act)
+    end_run(act)
+    orchestrator = act.sessions.get("card-1").session
+    key = act.assignments.owned(f"card:{c}").assignments[0].key
+    told = act.assignments.tell(AssignmentTell(name="relecture", text="x", birth=Birth(role="reviewer", owner=key)))
+    first = act.assignments.owned(key).assignments[0].key
+    act.assignments.tell(AssignmentTell(name="lecteur", text="x", birth=Birth(role="reader", owner=first)))
+    act.sessions.tell(Tell(name="card-1", text="rapport fini"), Caller("session", act.sessions.get("relecture").session.id))
+    act.agent.finish(act.sessions.get("relecture").runs[-1].id, result="relu")
+    t = act.cards.tree(c)
+    assert (t.root, t.focus) == (orchestrator.id, orchestrator.id)
+    assert [(s.name, s.depth) for s in t.sessions] == [("card-1", 0), ("relecture", 1), ("lecteur", 2)]
+    assert t.sessions[1].owner == first and t.sessions[1].link == 0  # the true owner is kept, the link is drawn
+    assert (t.links[0].owner, t.links[0].session) == (orchestrator.id, t.sessions[1].id) and t.links[0].up == 1
+    assert (t.links[1].owner, t.links[1].session) == (t.sessions[1].id, t.sessions[2].id)
+    assert told.session and t.sessions[0].tree_cost_usd == t.counts.cost_usd
+
+
+def test_a_card_s_tree_without_an_orchestrator_is_not_found(act):
+    act.add_board("plain", "todo")
+    assert kind_of(lambda: act.cards.tree(new(act, board="plain"))) == (Kind.NOT_FOUND, "NO_ORCHESTRATOR")

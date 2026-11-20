@@ -180,7 +180,7 @@ from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
 from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, checked_title, clipped_title
-from debussy.session import Attachment, Sessions, SessionView, Told
+from debussy.session import Attachment, Sessions, SessionView, Told, Tree
 
 TEXT_MAX = 4000  # a line written to a journal: a few paragraphs at most
 RECAP_MAX = 50_000  # a recap, a file: a few pages at most
@@ -1233,6 +1233,21 @@ class Cards:
         if not path.is_file():
             raise not_found("ARTIFACT", f"carte {c.id} : le fichier de l'artefact {n} n'est plus là ({path})")
         return ArtifactFile(path=str(path), name=a.name, form=self._form(c, a.deposit.type))
+
+    def tree(self, key: str) -> Tree:
+        """The card's tree: its orchestrator's family, with the sessions of its delegations drawn under the current session of the
+        assignment that owns each (a delegation is owned by an assignment, in no session's tree). A read of the ledger alone."""
+        with self._lock:
+            c = self._need(key)
+        owner = f"card:{c.id}"
+        owned = self._agents.owned(owner)
+        orchestrator = owned.current()
+        if orchestrator is None:
+            raise not_found("NO_ORCHESTRATOR", f"carte {c.id} : la carte n'a pas d'orchestrateur")
+        delegated = self._pass.delegations({owner: owned})[owner]
+        current = {a.key: a.current.id for a in [*owned.assignments, *(a for _, a, _ in delegated)] if a.current is not None}
+        under = {s.id: current[a.owner] for _, a, mine in delegated if a.owner in current for s in mine}
+        return self._sessions.tree(orchestrator.id, under=under)
 
     def deposited(self, key: str, type: str) -> Deposited:
         """The last version of the type `type` as it was deposited: the text of each of its files (a capture: where it is kept; a link:
