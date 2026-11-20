@@ -226,9 +226,15 @@
         "queuedPaused": "Its state is paused: it waits, queued, for the resumption (no. {turn}).",
         "queuedFull": "Its state is full: it waits, queued, for the card that holds it to leave (no. {turn}).",
         "queuedBoard": "The board is full: its orchestrator starts as soon as a place frees up (no. {turn}).",
-        "queued": "Its orchestrator waits for a slot: the capacity is full.",
         "unstarted": "Its type gives it an orchestrator; it has not started."
-      }
+      },
+      "wait": {
+        "orchestrator": "Its orchestrator must {on}",
+        "job": "Job {on}",
+        "delegation": "Waiting for the {on}"
+      },
+      "keeperTitle": "Stalled, told to {by}: open its panel.",
+      "keptBy": "kept by {by}"
     },
     "home": {
       "title": "Home",
@@ -249,6 +255,7 @@
       "resume": "Resume the board {name}",
       "noBoard": "No board: define one on the Instance page",
       "health": "Is it running?",
+      "look": "See why",
       "healthOk": "It runs.",
       "healthUnknown": "Unknown state: {part}, {said}.",
       "healthBad": "It is stuck: {part}, {said}.",

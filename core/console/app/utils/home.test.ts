@@ -41,6 +41,7 @@ test("nothing awaiting is no group", () => assert.deepEqual(homeGroups([], board
 test("the gesture is to answer a card that asks, and to rule on one that awaits a verdict", () => {
   assert.equal(homeGesture({ word: "asks" }), "Répondre");
   assert.equal(homeGesture({ word: "awaits" }), "Trancher");
+  assert.equal(homeGesture({ word: "failed" }), "Voir pourquoi");   // its orchestrator was stopped for a missing tool: look, then relaunch
 });
 
 const calm = { running: 1, cap: 3, waiting: 0, paused: false, budget_held: false } as never;
@@ -108,6 +109,7 @@ test("the board of a path is the one it opens, or none", () => {
 test("in English, the light and its parts speak English", () => {
   const en = tongueOf("en");
   assert.equal(homeGesture({ word: "asks" }, en), "Answer");
+  assert.equal(homeGesture({ word: "failed" }, en), "See why");
   assert.equal(homeHealth({ capacity: calm, host: host("ok"), quota: quota("ok"), held: false } as never, en).headline, "It runs.");
   const h = homeHealth({ capacity: { running: 3, cap: 3, waiting: 2, paused: false, budget_held: false } as never, host: host("ok"), quota: quota("bad"), held: false } as never, en);
   assert.equal(h.headline, "It is stuck: quota, quota reached.");

@@ -3,12 +3,12 @@
 //   - the shell (app/) names no brick, except the layout, the front's composition root;
 //   - a layer (layers/<brick>/) imports nothing from another layer, the shell nothing from a layer;
 //   - a layer calls neither the composable (`use<Other>`) nor the component (`<Other…>`) of another layer: Nuxt auto-imports them
-//     into every layer, so they would pass the rule above without an `import`; except the session layer's components, and the named
-//     debt of the card's journal (SHARED_COMPONENTS, JOURNAL_DEBT below);
+//     into every layer, so they would pass the rule above without an `import`; except the session layer's components (SHARED_COMPONENTS
+//     below);
 //   - a brick's page draws itself in <AppPage> (header, content, rail as slots): the shell holds its width, its header, its rail;
 //   - the look lives in app/assets/css/: neither <style> nor utility class in a .vue;
 //   - a session's page is built in one place, `sessionPath(session)`: its link follows its id, never its name, which archiving frees;
-//   - no text written in a template: it is a message of the catalogues (ADR 0069), except in the folders not migrated yet (I18N_PENDING);
+//   - no text written in a template: it is a message of the catalogues (ADR 0073), except in the folders not migrated yet (I18N_PENDING);
 //   - a layer's messages are its own: a key of another layer's is refused as its composable is (layer-calls);
 //   - the keyboard is one keymap, bound by the layout (ADR 0031): a brick declares its commands (its page's meta and useCommands, NavItem.keys), it binds none.
 // The bricks are read from layers/: a new layer is covered without touching this file.
@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-/** The folders whose templates `no-raw-text` does not read yet, one per line, sorted: the console is migrated a folder at a time (ADR 0069),
+/** The folders whose templates `no-raw-text` does not read yet, one per line, sorted: the console is migrated a folder at a time (ADR 0073),
  * each ticket takes its folder off this list, and the last one empties it. It only shrinks. A path under one of them is exempt. */
 export const I18N_PENDING = [
   "app/pages",
@@ -118,14 +118,6 @@ const eager = (name) => name.replace(/^Lazy(?=[A-Z])/, "");
  * `components/session/` components (another brick's layer draws `<SessionLink>`) », so `<SessionLink>`, `<SessionStatus>` and the rest. */
 const SHARED_COMPONENTS = ["session"];
 
-/** A DEBT, not a rule: the card's journal (`useCardJournal`, `<CardJournal>`) is drawn by two pages that are not the card layer's. The
- * ticket jcbianic/debussy#316 « Console : le journal d'une carte passe en base/ » empties this list. The same call anywhere else, or
- * any other call of the card layer in those pages, is flagged. */
-const JOURNAL_DEBT = {
-  files: ["layers/board/app/pages/boards/[id].vue", "layers/instance/app/pages/instance/index.vue"],
-  names: ["useCardJournal", "CardJournal"],
-};
-
 // What this rule holds is what D11 words: the auto-imports, `use<Other>(…)` and `<Other…>` (a layer's own name, up to a plural, and its
 // lazy twin). It does not see an explicit `import`, from a path (`layer-boundary`) or from `#components` / `#imports`, nor
 // `resolveComponent("…")`, nor a function kept in a variable: they are not auto-imports.
@@ -140,12 +132,11 @@ const layerCalls = {
   create(context) {
     const others = BRICKS.filter((b) => b !== owner(context.filename));   // the config scopes this rule to layers/
     const named = (name, before, after) => others.find((b) => new RegExp(`^${before}${Cap(b)}${after}`).test(name));
-    const owed = JOURNAL_DEBT.files.includes(relative(ROOT, context.filename).split(sep).join("/"));
     const script = {
       CallExpression(node) {
         const name = node.callee.type === "Identifier" ? node.callee.name : "";
         const to = named(name, "use", "s?(?=[A-Z]|$)");
-        if (to && !(owed && JOURNAL_DEBT.names.includes(name))) context.report({ node, messageId: "composable", data: { name, to } });
+        if (to) context.report({ node, messageId: "composable", data: { name, to } });
         const key = MESSAGE_CALLS.includes(name) && node.arguments[0]?.type === "Literal" ? node.arguments[0].value : null;
         if (typeof key === "string") foreign(node, key);
       },
@@ -159,7 +150,7 @@ const layerCalls = {
       if (keypath?.value) foreign(keypath, keypath.value.value);
       const name = pascal(node.rawName);
       const to = named(eager(name), "", "(?=[A-Z])");
-      if (to && !SHARED_COMPONENTS.includes(to) && !(owed && JOURNAL_DEBT.names.includes(eager(name)))) context.report({ node, messageId: "component", data: { name, to } });
+      if (to && !SHARED_COMPONENTS.includes(to)) context.report({ node, messageId: "component", data: { name, to } });
     };
     const services = context.sourceCode.parserServices;
     if (!services?.defineTemplateBodyVisitor) return script;

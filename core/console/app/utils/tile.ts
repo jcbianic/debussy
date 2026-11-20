@@ -72,9 +72,21 @@ export const tileTime = (p: PlacedCard, now: number, tongue: Tongue = FRENCH) =>
 /** What its sessions cost; « — » when it owns none (never « $0.00 » in place of nothing). */
 export const tileCost = (a: PlacedActivity) => (a.orchestrator || a.cost_usd ? usd(a.cost_usd) : "—");
 
+/** What a card waits for that is not the Director, as a sentence (empty: nothing, or the Director): the brick says who (`waits_for`)
+ * and what (`waits_on`); the tile only adds the prefix of who. */
+export function tileWait(a: PlacedActivity, { t }: Tongue = FRENCH): string {
+  const on = a.waits_on;
+  if (!on) return "";
+  if (a.waits_for === "orchestrator") return t("shell.tile.wait.orchestrator", { on });
+  if (a.waits_for === "job") return t("shell.tile.wait.job", { on });
+  if (a.waits_for === "delegation") return t("shell.tile.wait.delegation", { on });
+  if (a.waits_for === "queue") return on.charAt(0).toUpperCase() + on.slice(1);
+  return "";
+}
+
 export type TileMessage = { kind: "asks" | "awaits" | "failed" | "progress" | "stale" | "quiet"; text: string; when: string };
 /** The one thing a tile says under its title, by the card's activity: what it awaits, its orchestrator's failure, the gate that holds
- * it, or its last progress (else what it awaits from anyone); null when there is nothing to say. */
+ * it, what it waits for (a job, a delegation, a place, a deposit), or its last progress (else what it awaits from anyone); null when there is nothing to say. */
 export function tileMessage(p: PlacedCard, now: number, tongue: Tongue = FRENCH): TileMessage | null {
   const { t } = tongue;
   const a = p.activity;
@@ -86,8 +98,9 @@ export function tileMessage(p: PlacedCard, now: number, tongue: Tongue = FRENCH)
   if (a.word === "queued" && a.turn && a.paused) return say("quiet", t("shell.tile.say.queuedPaused", { turn: a.turn }));
   if (a.word === "queued" && a.turn && a.orchestrator) return say("quiet", t("shell.tile.say.queuedFull", { turn: a.turn }));
   if (a.word === "queued" && a.turn) return say("quiet", t("shell.tile.say.queuedBoard", { turn: a.turn }));
-  if (a.word === "queued") return say("quiet", t("shell.tile.say.queued"));
   if (a.word === "unstarted") return say("quiet", t("shell.tile.say.unstarted"));
+  const wait = tileWait(a, tongue);
+  if (wait) return say("quiet", wait);   // what a card waits for that is not the Director, said before its last progress
   if (a.progress) return say(a.word === "running" ? "progress" : "stale", a.progress, t("shell.tile.progress", { ago: ago(a.progress_at, now, tongue) }));
   const awaited = tileAwaitedText(p, tongue);
   return awaited ? say("quiet", awaited) : null;
