@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Orchestrator: the instance's boards, one of its pages (each board defined has its own page and its entry in the sidebar). Their table
-// (by id; a row opens the board's configuration), a search in the id and the name, a trash on each row that asks for its deletion (a confirmation that wants its name), a way to ask for one (its Board Master is born and writes its
+// (by id; a row opens the board's configuration), a search in the id and the name, a trash on each row that asks for its deletion (a confirmation that wants its name), a way to ask for one (its Board Steward is born and writes its
 // file: one goes to watch it work), those being created, and the files of the boards' folder that are no boards (yet), with the reason.
 // It alone speaks to the brick's composables; the board/ components show.
 definePageMeta({ crumbs: [{ label: "Instance", to: "/instance" }, { label: "Boards" }] });
@@ -44,7 +44,7 @@ const configure = (id: string) => navigateTo(boardConfigPath(id));
       <section v-if="pending.length" class="board-unloaded" data-test="board-pending">
         <h2>En création</h2>
         <BaseNotice v-for="p in pending" :key="p.id" tone="info" icon="i-lucide-loader">
-          <code>{{ p.id }}</code> — son master <NuxtLink :to="sessionPath({ id: p.session })" class="board-link">{{ p.session_name }}</NuxtLink> écrit son fichier ({{ p.status }})
+          <code>{{ p.id }}</code> — son Steward <NuxtLink :to="sessionPath({ id: p.session })" class="board-link">{{ p.session_name }}</NuxtLink> écrit son fichier ({{ p.status }})
         </BaseNotice>
       </section>
       <section v-if="unloaded.length" class="board-unloaded" data-test="board-unloaded">

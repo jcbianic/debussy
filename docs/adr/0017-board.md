@@ -4,7 +4,7 @@
 de son fichier, les déplacements d'une carte jugés par son board, son master. *Amendé le 2026-11-08* (voir « Amendement ») : pas
 encore de condition d'entrée (`when`), les déplacements offerts à une carte sont ceux que son board admet, une carte hors du board
 peut aller à n'importe lequel de ses états.
-**Amendé par l'ADR 0073 (2026-11-19), D1** : l'id du fichier est émis par le système, au format de cet ADR, jamais choisi ni tapé ; `board create` ne prend plus d'id (D1 bis se lit sans).
+**Amendé par l'ADR 0076 (2026-11-19), D1** : l'id du fichier est émis par le système, au format de cet ADR, jamais choisi ni tapé ; `board create` ne prend plus d'id (D1 bis se lit sans).
 
 La carte est une coquille (ADR 0014, ticket #136) : son état est un mot que le core garde sans le comprendre. Le **board** lui donne
 son sens. Les décisions déjà prises (#76, #134, #136) : une instance est une collection de boards ; un board est **un seul fichier

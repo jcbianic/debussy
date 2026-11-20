@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// What a card cost: the total, and in a bar who it went to (the orchestrator, the delegations, what was given by hand), the models
+// What a card cost: the total, and in a bar who it went to (the handler, the delegations, what was given by hand), the models
 // in a line; the detail is the timeline's tab. Presenter: the cost is read by the page.
 import type { CardCost } from "../../utils/cards";
 

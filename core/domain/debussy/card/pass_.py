@@ -1,6 +1,6 @@
 """The engine's pass, in the brick Card: what a pass reads of the ledger and the board's rules to decide who works, who waits and what
 is due: the board's line (`Pass.line`: its capacity held against its cards; `turns`, `lines`, pure), a routine's state and the cards
-the due ones open (`routine`, `open_due`), a card's orchestrator started (`start`) and how it is addressed (`orchestrator`,
+the due ones open (`routine`, `open_due`), a card's handler started (`start`) and how it is addressed (`handler`,
 `address`, `repositories_brief`). `Cards` owns the verbs and the order of the pass (`Cards.sweep`) and asks this for each step; the
 card a routine opens is `Cards`' too, handed in as `open`. Not exported by the brick: `Cards` alone uses it."""
 
@@ -8,10 +8,11 @@ from __future__ import annotations
 
 import builtins
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from pathlib import Path
 from typing import Any, Literal
 
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth
-from debussy.board import Boards, Orchestration, RoutineView, Rules
+from debussy.board import Boards, Posting, RoutineView, Rules
 from debussy.card import journal as j
 from debussy.card import model as d
 from debussy.card.model import CardEntry, Proof, Summons, Wake, announced, reunited, staged, watched, woken
@@ -26,7 +27,7 @@ from debussy.session import SessionView
 
 ARCHIVED_PER_PASS = 3  # the cards the archivist is told in one pass: the catch-up of the cards already finished is spread (ADR 0056)
 MAX_DELEGATION_DEPTH = 8  # how far below a card its assignments' delegations are followed
-ASIDE = "carte en pause : ce message est gardé et sera dit à son orchestrateur à la reprise"
+ASIDE = "carte en pause : ce message est gardé et sera dit à son handler à la reprise"
 
 
 class Pass:
@@ -40,19 +41,21 @@ class Pass:
         *,
         cycle_for: Callable[[str], Cycles],
         wake: Callable[[str, str], Wake | None],
-        stalled: Callable[[str, Cycles], builtins.list[tuple[CardEntry, str, str, bool]]],
+        stalled: Callable[[str, Cycles], builtins.list[tuple[CardEntry, str, str, bool, str, str]]],
         open: Callable[[str, RoutineView, Caller], CardView],
         clock: Callable[[], str],
         paused: Callable[[], bool],
         quota: Callable[[str], bool],
+        folders: Path | None = None,
     ):
         """`open`: the card a routine opens, born as any card of its board (`Cards`', the verb that writes it); `wake`: whom a card
-        entering a state of a board is told to, if anyone (the composition root's); `stalled`: the cards of a board a task master may be
+        entering a state of a board is told to, if anyone (the composition root's); `stalled`: the cards of a board a task steward may be
         told of, each with the stamp its signal is keyed by, the instant it is due and whether it is silent, not stalled (`Cards`', who
         reads their activity)."""
         self._store, self._lock, self._agents, self._boards = store, lock, agents, boards
         self._journals, self._cycle_for, self._wake, self._stalled = journals, cycle_for, wake, stalled
         self._open, self._clock, self._paused, self._quota = open, clock, paused, quota
+        self._folders = folders  # where each card has its folder (`<runtime>/cards/<n>`, ADR 0075); None: its handler works in the clone
 
     def open_due(self, board: str, rules: Rules, cycles: Cycles) -> builtins.list[int]:
         """The cards the routines of the board that are due open, one at a time, each judged on the board as the one before left it
@@ -98,16 +101,16 @@ class Pass:
         )
 
     def start(self, c: CardEntry, rules: Rules, caller: Caller) -> bool:
-        """The card's orchestrator started on its brief, in the board's workdir; whether it was (a refusal, the pause, is not)."""
-        orchestrator = self.orchestrator(c.id)  # born by a start the pause refused: no session yet
-        if (o := rules.cards.orchestration(c.type)) is None or (orchestrator is not None and orchestrator.current is not None):
+        """The card's handler started on its brief, in its card's folder (`workplace`); whether it was (a refusal, the pause, is not)."""
+        handler = self.handler(c.id)  # born by a start the pause refused: no session yet
+        if (o := rules.cards.handler(c.type)) is None or (handler is not None and handler.current is not None):
             return False
         try:
-            tell = (
-                AssignmentTell(name=orchestrator.key)
-                if orchestrator
-                else self.address(c, o, self._boards.workdir(c.board), "", self.repositories_brief(c), self.mother(c))
-            )
+            if handler:
+                tell = AssignmentTell(name=handler.key)
+            else:
+                cwd, told = self.workplace(c)
+                tell = self.address(c, o, cwd, "", told, self.mother(c))
             self._agents.tell(tell, caller)
         except DomainError:
             return False
@@ -153,7 +156,7 @@ class Pass:
         below: Mapping[str, Sequence[SessionView]] = {},
     ) -> d.Turns:
         """`capacity` held against `cards` (`assignments`: those each card owns, by owner), a `paused` board giving no place: a card at an
-        end state, put `aside` by the Director (it neither works nor waits: ADR 0059) or whose type gives no orchestrator holds no place; one whose orchestrator has a session works (or has a sub-session with
+        end state, put `aside` by the Director (it neither works nor waits: ADR 0059) or whose type gives no handler holds no place; one whose handler has a session works (or has a sub-session with
         a message waiting) or has a delegation at work (`below`: the sessions of the delegations under each card, owned by assignments, in no
         session's tree); the others wait, the oldest first."""
         ends = {s.id for s in cycles.cards.states if s.end}
@@ -165,7 +168,7 @@ class Pass:
             if (
                 c.state in ends
                 or c.id in away
-                or not gives.setdefault(c.type, cycles.cards.type_of(Facts(type=c.type)).orchestrator is not None)
+                or not gives.setdefault(c.type, cycles.cards.type_of(Facts(type=c.type)).handler is not None)
             ):
                 continue
             if (current := assignments[f"card:{c.id}"].current()) is None:
@@ -192,9 +195,22 @@ class Pass:
             for s in {*capacities, *pauses}
         }
 
-    def repositories_brief(self, c: CardEntry) -> str:
-        """What the card's orchestrator is told of its board's repositories (nothing for a board with one), read with the lock released."""
-        return d.repositories_brief(c, self._boards.repositories(c.board) if c.board else [])
+    def workplace(self, c: CardEntry) -> tuple[str, str]:
+        """Where the card's handler works and what it is told of its board's repositories, read with the lock released (ADR 0075, D3,
+        D4): its card's own folder, out of any repository, and beside it a work folder per repository, made here, empty, where its
+        delegations build; else (no folders, a board with no repository, a folder that cannot be made) the board's workdir, as before."""
+        clones = self._boards.repositories(c.board) if c.board else []
+        told = d.repositories_brief(c, clones)
+        if self._folders is None or not clones:
+            return self._boards.workdir(c.board), told
+        home = self._folders / str(c.id)
+        places = [(r, home / (r.id or "work")) for r in clones]
+        try:
+            for _, work in places:
+                work.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            return self._boards.workdir(c.board), told
+        return str(home), "\n\n".join(x for x in (told, d.workplaces_brief(c, [(r, str(w)) for r, w in places])) if x)
 
     def mother(self, c: CardEntry) -> CardEntry | None:
         """The parent card of a sub-card (what its opening message names, ADR 0069); None for a card that has none."""
@@ -205,27 +221,27 @@ class Pass:
 
     @staticmethod
     def address(
-        c: CardEntry, o: Orchestration, cwd: str, text: str = "", repositories: str = "", mother: CardEntry | None = None
+        c: CardEntry, o: Posting, cwd: str, text: str = "", repositories: str = "", mother: CardEntry | None = None
     ) -> AssignmentTell:
-        """A message to the card's orchestrator, born with it when it has none: its role for the card, its sessions working in `cwd`
+        """A message to the card's handler, born with it when it has none: its role for the card, its sessions working in `cwd`
         (its board's `workdir`), and its brief, what its board says, its repositories when it has several, and its card."""
         birth = Birth(
             role=o.role,
             owner=f"card:{c.id}",
-            title=f"Orchestrateur de la carte {c.id}",
+            title=f"Handler de la carte {c.id}",
             cwd=cwd,
             brief=d.briefed(c, o.brief, repositories, mother),
             threshold=o.threshold,
         )
-        return AssignmentTell(name=d.orchestrator(c.id), text=text, birth=birth)
+        return AssignmentTell(name=d.handler(c.id), text=text, birth=birth)
 
-    def orchestrator(self, card: int) -> AssignmentView | None:
-        """The card's orchestrator: the agent it owns, whatever its role, the one not archived first (ADR 0032, D3)."""
+    def handler(self, card: int) -> AssignmentView | None:
+        """The card's handler: the agent it owns, whatever its role, the one not archived first (ADR 0032, D3)."""
         return self._agents.owned(f"card:{card}").assignment()
 
     def run(self, archivable: int) -> Released:
         """The engine's pass: on each board with cards or routines, in the order of their names, the oldest cards that wait are started
-        where the board has a place, each as the orchestrator its rules give it (a refusal, the pause, leaves the card in line for the
+        where the board has a place, each as the handler its rules give it (a refusal, the pause, leaves the card in line for the
         next pass); then each routine that is due opens its card (ADR 0041); then what is owed is told (`announce`, `stage`, `wakes`,
         `reunions`, `watch`). `archivable`: what the archivist may be told in this pass, across the boards. A board gone or unreadable is passed
         over: its cards wait for it. Idempotent."""
@@ -249,7 +265,7 @@ class Pass:
         return Released(started=started, opened=opened)
 
     def announce(self, board: str, caller: Caller) -> None:
-        """Each card in line at a state of the board is told once, by its orchestrator's messages, its rank and who holds the place; one
+        """Each card in line at a state of the board is told once, by its handler's messages, its rank and who holds the place; one
         that has been told it waits and has a place now is told it is its turn. Idempotent: the pass and a move ask it."""
         capacities, pauses = self._boards.state_capacity(board), self._boards.state_pause(board)
         with self._lock:
@@ -263,7 +279,7 @@ class Pass:
         self.deliver(announced({c.id: c for c in live}, lines, told, aside), caller)
 
     def stage(self, board: str, caller: Caller, archivable: int) -> int:
-        """Each card that entered a state naming a stage master is told to it once per entry (the master is an agent the board owns,
+        """Each card that entered a state naming a stage steward is told to it once per entry (the steward is an agent the board owns,
         born on the first, in the board's workdir), and a final state that names none has the instance's archivist (ADR 0056), told at
         most `archivable` cards; how many it was told. A message, never a barrier."""
         try:
@@ -296,6 +312,8 @@ class Pass:
                 if s.ask:  # the Director's question is the core's own line, written with its proof: both or neither
                     kind, text = s.ask
                     self._journals.write(j.written(s.card.id, self._clock(), caller, kind, text, 0, s.card.state))
+                if s.line:  # the round made visible (ADR 0046, D6): a line of the core's, which says nothing of why the card stopped
+                    self._journals.write(j.written(s.card.id, self._clock(), caller, "watch", s.line, 0, s.card.state))
                 self._proved(s.card.id, s.proof)
             spent += s.archiving
         return spent
@@ -303,11 +321,11 @@ class Pass:
     def _told(self, s: Summons, caller: Caller) -> bool:
         if s.wake is not None:
             return s.wake(s.text, caller)
-        m = s.master
+        m = s.steward
         return (
             self.tell_agent(m.board, m.name, m.title, s.text, m.o, caller, m.thread)
             if m
-            else bool(self.tell_orchestrator(s.card, s.text, caller)[0])
+            else bool(self.tell_handler(s.card, s.text, caller)[0])
         )
 
     def _proved(self, card: int, proof: Proof) -> None:
@@ -324,7 +342,7 @@ class Pass:
         self.deliver(woken(board, live, told, lambda state: self._wake(board, state)), caller)
 
     def reunions(self, board: str, caller: Caller) -> None:
-        """Each parent card alive whose sub-cards have all ended is told to its orchestrator once (ADR 0069, D7): the data and where to
+        """Each parent card alive whose sub-cards have all ended is told to its handler once (ADR 0069, D7): the data and where to
         read it. A message, never a barrier; one put aside is told by a later pass, once it resumes. Idempotent: the pass and a move ask it."""
         try:
             cycles = self._cycle_for(board)
@@ -337,7 +355,7 @@ class Pass:
         self.deliver(reunited(live, cycles.cards.outcome, told, aside), caller)
 
     def watch(self, board: str, caller: Caller) -> None:
-        """Each card stalled or silent (ADR 0046) is told to a task master of the board, once per stop or silence. A card finished or archived frees its
+        """Each card stalled or silent (ADR 0046) is told to a task steward of the board, once per stop or silence. A card finished or archived frees its
         place, the guard switched off or not: switched off (`card_off`), it tells nothing and judges nothing, what is due is told once it
         is back on. A message, never a barrier; one that could not be told (the pause) is told by a later pass."""
         try:
@@ -355,14 +373,14 @@ class Pass:
             return
         candidates = self._stalled(board, cycles)
         now = self._clock()  # read once: what is due and what is told are judged on the same instant
-        stalled = [(c, since, silent) for c, since, at, silent in candidates if at <= now]
+        stalled = [(c, since, silent, waits_for, waits_on) for c, since, at, silent, waits_for, waits_on in candidates if at <= now]
         with self._lock:
-            told = self._store.told("watch", (c.id for c, _, _ in stalled))
+            told = self._store.told("watch", (c.id for c, *_ in stalled))
         kept = {id: w for id, w in kept.items() if id not in ending}
-        kinds = {c.id: q for c, _, _ in stalled if (q := cycles.cards.question(Facts(type=c.type)))}
+        kinds = {c.id: q for c, *_ in stalled if (q := cycles.cards.question(Facts(type=c.type)))}
         self.deliver(watched(board, stalled, told, kept, o, now, kinds), caller)
 
-    def tell_agent(self, board: str, name: str, title: str, text: str, o: Orchestration, caller: Caller, thread: str = "") -> bool:
+    def tell_agent(self, board: str, name: str, title: str, text: str, o: Posting, caller: Caller, thread: str = "") -> bool:
         """`text` told to the agent `name` the board owns, born at its first message as `o` says (its role, its brief, its threshold),
         in the board's workdir, and relieved at its threshold (ADR 0042, D5) by the board's pass; False when it was refused (the pause)."""
         birth = Birth(
@@ -381,24 +399,22 @@ class Pass:
             return False
         return True
 
-    def tell_orchestrator(self, c: CardEntry, text: str, caller: Caller) -> tuple[str, str]:
-        """`text` told to the card's orchestrator, with how to read the card again, unless it is the caller or there is none: what the
+    def tell_handler(self, c: CardEntry, text: str, caller: Caller) -> tuple[str, str]:
+        """`text` told to the card's handler, with how to read the card again, unless it is the caller or there is none: what the
         telling came to (`Told.outcome`, empty: not told) and why (a refusal, a hold). The journal stays the truth."""
-        orchestrator = self.orchestrator(c.id)
-        if orchestrator is None or (caller.kind == "session" and orchestrator.current and caller.ref == orchestrator.current.id):
+        handler = self.handler(c.id)
+        if handler is None or (caller.kind == "session" and handler.current and caller.ref == handler.current.id):
             return "", ""
         if self.hold(c, text):
             return "", ASIDE
         try:
-            told = self._agents.tell(
-                AssignmentTell(name=orchestrator.key, text=f"{text}\nRelis-la : `debussy card show --id {c.id}`."), caller
-            )
+            told = self._agents.tell(AssignmentTell(name=handler.key, text=f"{text}\nRelis-la : `debussy card show --id {c.id}`."), caller)
         except DomainError as err:
             return "", err.why
         return told.outcome, told.why
 
     def hold(self, c: CardEntry, text: str) -> bool:
-        """`text` kept for the orchestrator of a card put aside, to be told when it resumes; False: the card is not (or no more) aside."""
+        """`text` kept for the handler of a card put aside, to be told when it resumes; False: the card is not (or no more) aside."""
         with self._lock:
             if c.id not in self._store.paused([c.id]):
                 return False

@@ -15,7 +15,7 @@ name = "Agents"
 
 [[types]]
 id = "work"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [[states]]
 id = "build"
@@ -42,50 +42,50 @@ def play(w, role, owner, name):
 
 
 def test_a_card_nobody_works_on_has_no_agent(world):
-    world.define("ag", BOARD.replace('orchestrator = "card-orchestrator"', ""))
+    world.define("ag", BOARD.replace('handler = "card-handler"', ""))
     c = str(world.cards.create(NewCard(title="Seule", board="ag")).id)
     assert world.cards.get(c).agents == []
 
 
-def test_its_orchestrator_is_an_agent_that_worked_once_and_works_now(card, world):
+def test_its_handler_is_an_agent_that_worked_once_and_works_now(card, world):
     [a] = world.cards.get(card).agents
     assert (a.id, a.name, a.interventions, a.status) == (
-        "card-orchestrator",
-        "card-orchestrator",
+        "card-handler",
+        "card-handler",
         1,
-        world.cards.get(card).orchestrator.status,
+        world.cards.get(card).handler.status,
     )
-    assert a.session == world.cards.get(card).orchestrator.id
+    assert a.session == world.cards.get(card).handler.id
 
 
 def test_an_agent_is_read_by_its_persona(card, world):
     declare(
         world,
-        "card-orchestrator",
+        "card-handler",
         'instructions = "Tu mènes."\n[persona]\nname = "Ravel"\nface = "imagery/r.png"\n',
     )
     [a] = world.cards.get(card).agents
     assert (a.name, a.has_face) == ("Ravel", True)
 
 
-def test_what_its_orchestrator_delegates_to_an_agent_is_one_more_agent(card, world):
+def test_what_its_handler_delegates_to_an_agent_is_one_more_agent(card, world):
     play(world, "reviewer", f"assignment:{world.assignments.list(owner=f'card:{card}').assignments[0].id}", "revue")
-    assert [a.id for a in world.cards.get(card).agents] == ["card-orchestrator", "reviewer"]
+    assert [a.id for a in world.cards.get(card).agents] == ["card-handler", "reviewer"]
 
 
-def test_a_master_that_wrote_on_the_card_is_an_agent_of_it_with_its_sessions_counted(card, world):
-    master = play(world, "master", "board:ag", "master-ag")
-    world.cards.progress(card, "Je veille.", master)
-    world.cards.progress(card, "Toujours.", master)
+def test_a_steward_that_wrote_on_the_card_is_an_agent_of_it_with_its_sessions_counted(card, world):
+    steward = play(world, "steward", "board:ag", "steward-ag")
+    world.cards.progress(card, "Je veille.", steward)
+    world.cards.progress(card, "Toujours.", steward)
     got = {a.id: a for a in world.cards.get(card).agents}
-    assert list(got) == ["card-orchestrator", "master"]
-    assert (got["master"].interventions, got["master"].session) == (1, master.ref)  # one session, whatever its lines
+    assert list(got) == ["card-handler", "steward"]
+    assert (got["steward"].interventions, got["steward"].session) == (1, steward.ref)  # one session, whatever its lines
 
 
 def test_a_session_of_no_agent_that_wrote_on_the_card_is_none(card, world):
     loose = world.sessions.tell(Tell(name="seule", text="x", start=Start(cwd="/w")))
     world.cards.progress(card, "Moi.", Caller("session", loose.session))
-    assert [a.id for a in world.cards.get(card).agents] == ["card-orchestrator"]
+    assert [a.id for a in world.cards.get(card).agents] == ["card-handler"]
 
 
 # ---- the conversation, the card in its context
