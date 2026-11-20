@@ -202,11 +202,13 @@ class State:
 @dataclass(frozen=True)
 class Watch:
     """A board's watch (ADR 0046): the post of its task masters, `stalled` the minutes a card must have stood still, unexplained, to be
-    told to one of them, and `pool` the cards each keeps at most."""
+    told to one of them, `pool` the cards each keeps at most, and `silent` the minutes a card at work may go without a line (0: the
+    board does not watch for it, ADR 0046, D2 bis)."""
 
     master: Post
     stalled: int
     pool: int = WATCH_POOL
+    silent: int = 0
 
     def stalls_at(self, word: str, since: str, spoke: str) -> str:
         """The instant a card doing `word` since `since` is stalled (ADR 0046, D2): `stalled` minutes after its orchestrator stopped
@@ -220,6 +222,11 @@ class Watch:
         """Whether a card doing `word` since `since` is stalled at `now`: its instant (`stalls_at`) has come."""
         at = self.stalls_at(word, since, spoke)
         return bool(at) and seconds(at, now) >= 0
+
+    def silences(self, word: str, last: str, now: str) -> bool:
+        """Whether a card doing `word` is silent at `now` (ADR 0046, D2 bis): it is `running`, and `last`, the stamp of the last line of
+        its journal, whoever wrote it, is `silent` minutes old at least. Off when the board gives no `silent`. No state's name enters it."""
+        return bool(self.silent) and word == "running" and bool(last) and minutes(last, now) >= self.silent
 
 
 @dataclass(frozen=True)

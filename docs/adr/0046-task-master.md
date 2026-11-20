@@ -25,6 +25,21 @@ carte armée est `unstarted` : la pause est la cause connue et voulue, mais Card
 fichier `PAUSE` n'est pas du grand livre), donc la carte est dite arrêtée ; aucun message ne part à tort (le tell est refusé par la même
 pause, et la passe qui suit la levée démarre les cartes avant de relire leur activité).
 
+**D2 bis. Un second seuil : `silent`, la carte qui travaille sans un mot (amendement, carte 70, 2026-11-19).** D2 ne voit que la carte dont
+l'orchestrateur s'est arrêté : une carte `running` n'est jamais arrêtée, et un run qui ne finit pas (une délégation bloquée, une attente
+longue dans la file des commandes) passe inaperçu. `[watch]` reçoit une clé facultative, `silent` (même grammaire que `stalled` : de 1m à 7d ;
+sans la clé, le board ne guette pas ce silence ; il n'y a pas de valeur 0). Une carte est *silencieuse* quand son activité est `running`
+(une délégation en cours y compte) et que son journal n'a reçu aucune ligne, de qui que ce soit, depuis `silent` minutes : une ligne
+quelconque (un `progress`, une décision, une réponse du Directeur) remet le compteur à zéro. Aucun nom d'état n'entre dans la règle : on
+ne dit pas qu'une carte « validée » doit bouger, on dit qu'une carte qui travaille doit laisser une trace. Une carte en pause (ADR 0059) est
+`paused`, pas `running` : elle n'est pas signalée ; une carte arrêtée reste le fait de `stalled` seul, les deux mots s'excluent.
+
+Le signalement réutilise D3 et D4 tels quels : le même poste `[watch]`, la même garde et le même pool, `card_told` au genre `watch` ; sa clé
+est l'horodatage de la dernière ligne du journal (celle d'un arrêt reste l'instant où la carte s'est arrêtée), donc un silence est dit une fois,
+et de nouveau après une ligne puis un nouveau silence. Le message dit « travaille sans un mot depuis … » puis le pointeur de relecture :
+des données, jamais une commande à exécuter (ADR 0017, A12). Le calcul est fait par Card, avec son horloge, au moment de la passe : le mot
+n'est pas gardé, et la vue d'une carte ne change pas.
+
 **D3. La garde et le pool.** Elle commence au premier signalement, pas à l'armement. Une carte arrêtée a un gardien : l'agent
 `task-<board>-<n>` qui la garde déjà, sinon le premier qui a moins de `pool` cartes, sinon un nouveau naît (possédé par `board:<id>`, dans
 le `workdir` du board, né à son premier message, relevé à son seuil comme un master : ADR 0042, D5). Aucun plafond du nombre de task masters : il

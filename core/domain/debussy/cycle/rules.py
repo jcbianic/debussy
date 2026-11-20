@@ -142,6 +142,11 @@ class CycleRules:
             return "orchestrator", f"déposer {', '.join(f'« {x} »' for x in owed)}"
         return "", ""
 
+    def silences_at(self, word: str, last: str) -> str:
+        """The instant a card doing `word` is silent by the board's watch (`d.Watch.silences_at`); empty without a watch, or when it
+        is no candidate."""
+        return self._watch.silences_at(word, last) if self._watch else ""
+
     def stalls_at(self, word: str, since: str, spoke: str) -> str:
         """The instant a card doing `word` since `since` is stalled by the board's watch (`d.Watch.stalls_at`); empty without a watch,
         or when it is no candidate."""

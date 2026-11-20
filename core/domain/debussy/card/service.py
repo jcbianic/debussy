@@ -1279,15 +1279,25 @@ class Cards:
         }
         return placed, facts, turns, lines, spoke
 
-    def _stalled(self, board: str, cycles: Cycles) -> builtins.list[tuple[CardEntry, str, str]]:
-        """The cards of the board that may be stalled (ADR 0046), each with the stamp since it stands still and the instant it is
-        stalled (`stalls_at`, told or not, due or not): the live ones, read for their activity alone, whatever the page of the board shows."""
+    def _stalled(self, board: str, cycles: Cycles) -> builtins.list[tuple[CardEntry, str, str, bool]]:
+        """The cards of the board a task master may be told of (ADR 0046), each with the stamp its signal is keyed by, the instant it is
+        due (told or not) and whether it is silent rather than stalled (D2 bis): the live ones, read for their activity alone, whatever
+        the page of the board shows. A stalled card is keyed by the stamp it stands still since (`stalls_at`); a silent one, by its
+        journal's last line, whoever wrote it (`silences_at`)."""
         ends = [s.id for s in cycles.cards.states if s.end]
         with self._lock:
             live = self._store.listed(board=board, outside=ends)
         placed, _, _, _, spoke = self._placed(board, cycles, live, self._boards.capacity(board), self._boards.paused(board))
-        found = [(c, placed[c.id].activity, spoke.get(c.id, "")) for c in live]
-        return [(c, a.since, at) for c, a, said in found if (at := cycles.cards.stalls_at(a.word, a.since, said))]
+        with self._lock:
+            last = {d.number(e): e.at for e in self._journals.last([d.owner(c.id) for c in live], None).values()}
+        out: builtins.list[tuple[CardEntry, str, str, bool]] = []
+        for c in live:
+            a = placed[c.id].activity
+            if at := cycles.cards.stalls_at(a.word, a.since, spoke.get(c.id, "")):
+                out.append((c, a.since, at, False))
+            elif at := cycles.cards.silences_at(a.word, last.get(c.id, "")):
+                out.append((c, last[c.id], at, True))
+        return out
 
     def _spoke(self, cards: Sequence[CardEntry], facts: Mapping[int, Facts], cycles: Cycles) -> dict[int, str]:
         """When each card last said where it is, or wrote a line of a kind its own type declares (ADR 0046): what explains its stop."""
@@ -1326,7 +1336,7 @@ class Cards:
         with self._lock:
             live = self._store.listed(board=board)
             kept = self._store.watched(board) if guarded else {}
-            watch_told = self._store.told("watch", (c.id for c, _, _ in candidates))
+            watch_told = self._store.told("watch", (c.id for c, *_ in candidates))
             stage_told = self._store.told("stage", (c.id for c in live))
             off = self._store.off(board)
         out = []
@@ -1349,7 +1359,7 @@ class Cards:
                         told=d.stop_told(watch_told.get(c.id), since),
                         kept_by=kept.get(c.id, ""),
                     )
-                    for c, since, at in candidates
+                    for c, since, at, _ in candidates
                 ]
             found.sort(key=lambda x: (not x.told, x.since if x.told else x.at, x.card))
             agents = theirs.get(key, [])

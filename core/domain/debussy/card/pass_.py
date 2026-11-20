@@ -39,15 +39,16 @@ class Pass:
         *,
         cycle_for: Callable[[str], Cycles],
         wake: Callable[[str, str], Wake | None],
-        stalled: Callable[[str, Cycles], builtins.list[tuple[CardEntry, str, str]]],
+        stalled: Callable[[str, Cycles], builtins.list[tuple[CardEntry, str, str, bool]]],
         open: Callable[[str, RoutineView, Caller], CardView],
         clock: Callable[[], str],
         paused: Callable[[], bool],
         quota: Callable[[str], bool],
     ):
         """`open`: the card a routine opens, born as any card of its board (`Cards`', the verb that writes it); `wake`: whom a card
-        entering a state of a board is told to, if anyone (the composition root's); `stalled`: the cards of a board that may be stalled, each with
-        the stamp since it stands still and the instant it is stalled (`Cards`', who reads their activity)."""
+        entering a state of a board is told to, if anyone (the composition root's); `stalled`: the cards of a board a task master may be
+        told of, each with the stamp its signal is keyed by, the instant it is due and whether it is silent, not stalled (`Cards`', who
+        reads their activity)."""
         self._store, self._lock, self._agents, self._boards = store, lock, agents, boards
         self._journals, self._cycle_for, self._wake, self._stalled = journals, cycle_for, wake, stalled
         self._open, self._clock, self._paused, self._quota = open, clock, paused, quota
@@ -330,7 +331,7 @@ class Pass:
         self.deliver(reunited(live, cycles.cards.outcome, told, aside), caller)
 
     def watch(self, board: str, caller: Caller) -> None:
-        """Each card stalled (ADR 0046) is told to a task master of the board, once per stop. A card finished or archived frees its
+        """Each card stalled or silent (ADR 0046) is told to a task master of the board, once per stop or silence. A card finished or archived frees its
         place, the guard switched off or not: switched off (`card_off`), it tells nothing and judges nothing, what is due is told once it
         is back on. A message, never a barrier; one that could not be told (the pause) is told by a later pass."""
         try:
@@ -348,9 +349,9 @@ class Pass:
             return
         candidates = self._stalled(board, cycles)
         now = self._clock()  # read once: what is due and what is told are judged on the same instant
-        stalled = [(c, since) for c, since, at in candidates if at <= now]
+        stalled = [(c, since, silent) for c, since, at, silent in candidates if at <= now]
         with self._lock:
-            told = self._store.told("watch", (c.id for c, _ in stalled))
+            told = self._store.told("watch", (c.id for c, _, _ in stalled))
         kept = {id: w for id, w in kept.items() if id not in ending}
         self.deliver(watched(board, stalled, told, kept, o, now), caller)
 
