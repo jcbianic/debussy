@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PALETTES } from "../../../../app/utils/appearance.ts";
-import { BESIDE_MIN, buildPairs, countsText, GEOMETRY, sequenceWidth, hm, pairCounts, pairIndex, pairItems, pairView, partiesOf, ROLE_HUES, roleHue, sequence, waitText, type Tree, type TreeMessage, type TreeNode } from "./sessionTree.ts";
+import { BESIDE_MIN, buildPairs, countsText, GEOMETRY, sequenceWidth, pairCounts, pairIndex, pairItems, pairView, partiesOf, ROLE_HUES, roleHue, sequence, waitText, type Tree, type TreeMessage, type TreeNode } from "./sessionTree.ts";
 
 const T = (min: number, sec = 0) => `2026-11-08T10:${String(min).padStart(2, "0")}:${String(sec).padStart(2, "0")}Z`;
 const node = (o: Partial<TreeNode> & { id: string; name: string }): TreeNode => ({
@@ -109,8 +109,6 @@ test("waiting is said in minutes when it is long, and pending counts from now", 
   assert.equal(waitText(m[2]!), "lu 10:06 par r1 (+3 min)");
   assert.equal(waitText(m[3]!), "en attente");
   assert.equal(waitText(m[3]!, Date.parse(T(7))), "en attente · 3 min");
-  assert.equal(hm(T(5, 9)), "10:05");
-  assert.equal(hm(""), "—");
 });
 
 test("the view of a link says every message and result word for word, with who to whom and which runs", () => {

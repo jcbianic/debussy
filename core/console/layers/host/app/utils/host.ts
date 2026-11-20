@@ -43,11 +43,6 @@ export function hostDetail(v: HostView, key: HostKey): string {
   return "";
 }
 
-/** The time of an instant, in French, to the minute (UTC). */
-export function hostTime(at: string): string {
-  return new Date(at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
-}
-
 /** What the history says of itself: its step, since when it holds samples, or that it holds none yet. */
 export function hostHistoryStatus(h: HostHistoryView): string {
   if (!h.points.length) return "Pas encore de relevé : la passe en prend un toutes les 5 minutes tant que Debussy tourne.";
