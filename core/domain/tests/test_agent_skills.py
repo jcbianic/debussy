@@ -178,3 +178,29 @@ def test_the_usage_of_an_agents_skills_adds_up_over_its_sessions_and_says_never_
 
 def test_an_agent_with_no_file_and_no_session_has_no_usage(world):
     assert world.assignments.skill_usage("ravel") == []
+
+
+def test_a_launch_of_an_isolated_agent_writes_nothing_when_what_it_gives_has_not_changed(world, library, local, tmp_path):
+    repo = tmp_path / "work"
+    repo.mkdir()
+    (repo / "CLAUDE.md").write_text("Rule: tests first.\n")
+    agent_file(world, 'skills = ["tdd"]\ninstructions = "Tu mènes."\n')
+    library.add(str(local), DIRECTOR)
+    assignments = Assignments(
+        world.ledger, world.sessions, agents=world.folder.parent / "agents", skills=library, clock=world.assignments._clock
+    )
+    assignments.birth("lead-1", Birth(role="lead", owner="ticket:1", cwd=str(repo)), DIRECTOR)
+    first = assignments.terms("assignment:1", "lead")
+    assert first is not None and first.args is not None
+
+    folders = [p for p in (tmp_path / "rt").rglob("*") if p.is_dir()]
+    for p in (tmp_path / "rt").rglob("*"):  # what a rewrite would need: write permission
+        p.chmod(0o555 if p.is_dir() else 0o444)
+    try:
+        again = assignments.terms("assignment:1", "lead")  # the pass reads it for each session that waits
+    finally:
+        for p in folders:
+            p.chmod(0o755)
+        for p in (tmp_path / "rt").rglob("*"):
+            p.chmod(0o755 if p.is_dir() else 0o644)
+    assert again is not None and again.args == first.args

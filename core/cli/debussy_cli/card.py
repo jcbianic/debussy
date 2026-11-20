@@ -78,8 +78,6 @@
         journal line each; --closing: a word for the orchestrator, a line of its own, ending the one message; it moves nothing
     debussy card tell --id N TEXT… | --prompt-file F [--json]
         a message to its orchestrator (the first one makes it born, if it has none)
-    debussy card journal [--id N | --board B [--state S]] [--actor A] [--before L] [--limit N] [--json]
-        a journal, its last lines oldest first: a card's, a board's, one of its states' (written while a card was at S), or every card's
     debussy card talk --id N --with A [--conversation C] [--new] [--json] TEXT…
         a message to an agent, in one of its conversations (`debussy agent talk`), the card in its context: it is told where to read it
     debussy card relaunch --id N [--json]
@@ -119,7 +117,6 @@ from debussy.card import (
     Decide,
     Decided,
     Deposited,
-    JournalPage,
     NewCard,
     ReviewComment,
     Reviewed,
@@ -139,7 +136,7 @@ from debussy_cli.common import Json, caller_of, duration, guarded, output, read_
 app = typer.Typer(
     help=(
         "Cards: create one or arm one from an issue, read, list, change its state, archive, unarchive, deposit an artifact (a file or a link), take a"
-        " decision, answer a question, write to its journal, tell or relaunch its orchestrator, say where it is, read a journal."
+        " decision, answer a question, write to its journal, tell or relaunch its orchestrator, say where it is."
     ),
     no_args_is_help=True,
 )
@@ -196,6 +193,8 @@ def activity_lines(a: CardActivity) -> list[str]:
         + working
         + f"  {a.cost_usd:.2f} $"
     ]
+    if a.failure:
+        lines.append(f"failure {a.failure}")
     if a.paused_since:
         lines.append(f"paused {a.paused_since}" + (f"  {a.paused_reason}" if a.paused_reason else ""))
     return lines + ([f"progress {a.progress_at}  {a.progress}"] if a.progress else [])
@@ -422,10 +421,13 @@ def list_(
 @app.command()
 @guarded
 def awaiting(as_json: Json = False) -> None:
-    """The cards that wait for the Director, on every board: those that ask an answer first, then those that await a verdict, the longest wait first in each."""
+    """The cards that wait for the Director, on every board: those that ask an answer first, then those that await a verdict, the longest wait first in each, then those whose orchestrator was stopped for a missing tool."""
 
     def text(waits: AwaitingCards) -> str:
-        rows = [f"{line(a.card)}  {a.word} since {a.since}" + ("  late" if a.late else "") for a in waits.cards]
+        rows = [
+            f"{line(a.card)}  {a.word} since {a.since}" + ("  late" if a.late else "") + (f"  {a.why}" if a.why else "")
+            for a in waits.cards
+        ]
         return "\n".join([*rows, f"-- {len(waits.cards)} card(s) await the Director"])
 
     output(wiring.debussy().cards.awaiting(), as_json, text)
@@ -540,6 +542,14 @@ def pause(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for the jo
     """Put a card aside, the Director's alone: nothing is started or told for it until it resumes (a run under way finishes)."""
     debussy = wiring.debussy()
     output(debussy.cards.pause(_needed(id), caller_of(debussy), reason), as_json, lambda c: f"paused {c.id} « {c.title} »")
+
+
+@app.command()
+@guarded
+def relieve(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for the journal.")] = "", as_json: Json = False) -> None:
+    """Relieve a card's orchestrator, the Director's alone: a new one of its agent's file as it is now, told what waited; refused while it works."""
+    debussy = wiring.debussy()
+    output(debussy.cards.relieve(_needed(id), reason, caller_of(debussy)), as_json, lambda t: f"relieved {t.name} (session {t.session})")
 
 
 @app.command()
@@ -853,32 +863,6 @@ def tell(
     debussy = wiring.debussy()
     told = debussy.cards.tell(_needed(id), body, caller_of(debussy))
     output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
-
-
-@app.command()
-@guarded
-def journal(
-    id: Annotated[str, typer.Option("--id", help="A card: its journal.")] = "",
-    board: Annotated[str, typer.Option(help="A board: the lines of its cards, archived ones too.")] = "",
-    state: Annotated[str, typer.Option(help="With --board: one of its states, the lines written while a card was there.")] = "",
-    actor: Annotated[str, typer.Option(help="Only the lines this party wrote: director, a session's id, engine:<entry>.")] = "",
-    before: Annotated[int, typer.Option(min=0, help="The lines written before this one (its id); 0: the latest.")] = 0,
-    limit: Annotated[int, typer.Option(help="At most N lines (1 to 500).")] = 50,
-    as_json: Json = False,
-) -> None:
-    """A journal, its last lines oldest first: a card's (--id), a board's (--board), a state's (--board --state), or every card's."""
-
-    def text(page: JournalPage) -> str:
-        rows = [
-            f"{x.id:>5}  {x.at}  card {x.card:<4} {x.state or '-':<12} {x.actor_name:<20} {x.kind:<10} {x.text}".rstrip()
-            + (f": {x.note}" if x.note else "")
-            + (f"  (answers line {x.to})" if x.to else "")
-            for x in page.lines
-        ]
-        return "\n".join([*rows, f"-- older lines: --before {page.lines[0].id}" if page.more else f"-- {len(rows)} line(s)"])
-
-    page = wiring.debussy().cards.journal(card=id, board=board, state=state, actor=actor, before=before, limit=limit)
-    output(page, as_json, text)
 
 
 @app.command()
