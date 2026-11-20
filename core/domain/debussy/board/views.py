@@ -13,7 +13,7 @@ from debussy.agent import AssignmentView, SessionView
 from debussy.board import definition, poste
 from debussy.board import model as d
 from debussy.board.records import BoardEntry, LineKind
-from debussy.cycle import AWAITS, Activity, CardTypeView, ColumnView, PostView, StateView, Watch
+from debussy.cycle import AWAITS, WATCH_TRIES, Activity, CardTypeView, ColumnView, PostView, StateView, Watch
 from debussy.journal import Entry
 from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
@@ -190,15 +190,17 @@ class TestStepView(View):
 
 class WatchView(View):
     """The board's watch (ADR 0046): the post of its task masters, the cards each keeps at most (`pool`) and the minutes (`stalled`) a
-    card must have stood still, unexplained, to be told to one."""
+    card must have stood still, unexplained, to be told to one, and the times (`tries`) it is, for one entry in a state, before the
+    Director is asked."""
 
     master: PostView
     pool: int
     stalled: int
+    tries: int
 
     @classmethod
     def of(cls, w: Watch) -> WatchView:
-        return cls(master=PostView.of(w.master), pool=w.pool, stalled=w.stalled)
+        return cls(master=PostView.of(w.master), pool=w.pool, stalled=w.stalled, tries=w.tries)
 
 
 class IssueGroupView(View):
@@ -260,6 +262,7 @@ class Orchestration(View):
     threshold: int = 0  # its post's threshold, in percent of its sessions' window (ADR 0042, D6); 0: its post says none
     pool: int = 0  # a task master's: the cards it keeps at most
     stalled: int = 0  # a task master's: the minutes a card must have stood still, unexplained, to be told to it
+    tries: int = WATCH_TRIES  # a task master's: the times a card is told to it for one entry in a state; at the last, the Director is asked
 
 
 class RepositoryView(View):
@@ -317,7 +320,7 @@ class BoardView(View):
     modified: bool = False  # a setting that `preset` names has moved since it was applied (computed here, from the ledger's settings)
     post: bool = False  # a post's board (ADR 0051), reached from its post: the sidebar and the card form leave it out
     problem: str = ""  # why its active definition no longer reads; empty: it reads
-    bounded: bool = False  # its file says `[board] recruits`: the team is those it lists and its holders, no others (ADR 0068)
+    bounded: bool = False  # its file says `[board] recruits`: the team is those it lists and its holders, no others (ADR 0075)
     file: str = (
         ""  # where its file is in the instance's repository (`boards/<id>.toml`), for a message that says where something was written
     )
@@ -482,7 +485,7 @@ class BoardLineView(View):
 
 
 class Recruit(View):
-    """An agent of a board's team (card 75, ADR 0068), once: a holder of its posts, with every post it holds there in the order the file
+    """An agent of a board's team (card 75, ADR 0075), once: a holder of its posts, with every post it holds there in the order the file
     says them, or an agent `[board] recruits` lists that holds none (`posts` empty, its `department` says where it sits). The team
     runs in the file's order: the first is the head, the Board Master's holder. `missions`: the cards it serves on this board (Card's
     `served`); `reliefs`: those of its posts that live; `working`: a session of either runs."""

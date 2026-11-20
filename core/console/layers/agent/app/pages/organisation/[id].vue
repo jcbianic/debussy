@@ -3,7 +3,7 @@
 // personality), its permissions, its function and the posts it holds; its views, chosen in its header and kept in the URL, a
 // command each (ADR 0031): its assignments (archived ones too, each with the version it was born of, leading to its current session), its
 // delegations (given by its assignments, received; each leading to its current session), its versions, the comparison with those who share its posts (D9), its instructions, its learning (what its learnings proposed, against its
-// file now, and the learnings themselves), its skills (installed, used, the catalogue of the instance's libraries, a skill explored: useAgentSkills, read on demand while the tab is shown; ADR 0066), what a session of it costs (its window in the URL, a command each; read on demand, only while the tab is shown: useAgentCosts). « Apprendre » (a command too) asks it to learn from the assignments the Director chooses (ADR
+// file now, and the learnings themselves), its documents (`owns`, ADR 0068: the paths it keeps and their Markdown files, one read, edited by the Director, or asked about: useAgentDocuments, read on demand while the tab is shown), its skills (installed, used, the catalogue of the instance's libraries, a skill explored: useAgentSkills, read on demand while the tab is shown; ADR 0066), what a session of it costs (its window in the URL, a command each; read on demand, only while the tab is shown: useAgentCosts). « Apprendre » (a command too) asks it to learn from the assignments the Director chooses (ADR
 // 0042, D8), then reads it again; a proposal is accepted (its file written) or refused there. Read once: the gateway reads its file for
 // it. « Converser » opens the Director's conversations with it at the instance in a panel (ADR 0050); all its conversations, those held elsewhere too, are listed with their place (« Conversations »); « Discuter » opens, for any agent, his discussions about it with the instance's master. It alone reads and acts (useAgent, useAgentLearning, useAgentDecision, useAgentConversation); the agent/ components only show.
 import { AGENT_COMMANDS, COST_WINDOWS, costWindow, costWindowQuery, type AgentTab, type CostWindow } from "../../utils/assignments";
@@ -24,6 +24,8 @@ const discuss = useAgentConversation(data, refresh, "master");
 const skills = useAgentSkills(id, computed(() => tab.value === "skills"), refresh);
 const source = ref("");
 const plug = async (s: string) => { if (await skills.plug(s)) source.value = ""; };
+const documents = useAgentDocuments(id, computed(() => tab.value === "documents"));
+const ask = async (text: string, path: string) => { talk.message.value = text; talk.open.value = true; await talk.tell(id.value, path); };
 const costs = useAgentCosts(id, period, computed(() => tab.value === "costs"));
 const now = useNow();
 await ready;
@@ -31,7 +33,7 @@ useCommands(() => agentActs(showTab, () => { learning.open.value = true; }, show
 const tabs = computed(() =>
   agentTabs(
     data.value?.assignments.length ?? 0, data.value?.versions.length ?? 0, data.value?.comparisons.length ?? 0,
-    data.value?.proposals.length ?? 0, (data.value?.given.length ?? 0) + (data.value?.received.length ?? 0), data.value?.agent.skills.length ?? 0,
+    data.value?.proposals.length ?? 0, (data.value?.given.length ?? 0) + (data.value?.received.length ?? 0), data.value?.agent.skills.length ?? 0, data.value?.agent.owns.length ?? 0,
   ));
 const face = computed(() => (data.value?.agent.face ? agentFaceUrl(id.value) : null));
 useHead({ title: computed(() => data.value?.agent.name || id.value) });
@@ -43,7 +45,7 @@ useHead({ title: computed(() => data.value?.agent.name || id.value) });
     <template #meta><BaseMeta class="meta--fixed"><span>{{ data.agent.id }}</span><span>{{ data.agent.assignments }} affectation(s) · {{ usd(data.agent.cost_usd) }}</span></BaseMeta></template>
     <template #actions>
       <BaseSegmented :model-value="tab" :options="tabs" label="Vue de l'agent" data-test="agent-tab" @update:model-value="showTab" />
-      <UButton color="neutral" variant="outline" icon="i-lucide-message-square" label="Converser" data-test="talk-open" title="Parler à l'agent lui-même : il agit dans le dépôt, avec ses outils" @click="talk.open.value = true" />
+      <BaseTalkButton :name="data.agent.name || data.agent.id" labelled data-test="talk-open" title="Parler à l'agent lui-même : il agit dans le dépôt, avec ses outils" @talk="talk.open.value = true" />
       <UButton color="neutral" variant="outline" icon="i-lucide-messages-square" label="Discuter" data-test="discuss-open" title="Parler au master de l'instance, à propos de cet agent : il n'édite rien, une évolution décidée devient une demande suivie à part" @click="discuss.open.value = true" />
       <AgentLearn v-model:open="learning.open.value" v-model:form="learning.form.value" :busy="learning.busy.value" :error="learning.failure.value" @submit="learning.submit" />
     </template>
@@ -69,6 +71,10 @@ useHead({ title: computed(() => data.value?.agent.name || id.value) });
       <AgentSkills v-if="skills.usage.value && skills.catalogue.value && skills.sources.value" v-model:source="source" :usage="skills.usage.value" :catalogue="skills.catalogue.value" :sources="skills.sources.value"
                    :detail="skills.detail.value" :open="skills.open.value" :busy="skills.busy.value" :error="skills.failure.value"
                    @install="skills.install" @uninstall="skills.uninstall" @explore="skills.explore" @plug="plug" @unplug="skills.unplug" @update="skills.update" />
+    </template>
+    <template v-else-if="tab === 'documents'">
+      <AgentDocuments v-if="documents.list.value" v-model:draft="documents.draft.value" :list="documents.list.value" :doc="documents.doc.value" :editing="documents.editing.value" :busy="documents.busy.value || talk.telling.busy.value"
+                      :error="documents.failure.value || talk.telling.failure.value" :can-ask="true" @open="documents.open" @edit="documents.edit" @save="documents.save" @ask="ask" />
     </template>
     <template v-else-if="tab === 'costs'">
       <div class="agent-costs__window"><BaseSegmented :model-value="period" :options="COST_WINDOWS" label="Fenêtre des coûts" data-test="agent-cost-window" @update:model-value="showWindow" /></div>

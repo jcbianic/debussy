@@ -17,7 +17,7 @@ test("a run says its number, how long, its turns and its cost, and marks what it
   assert.match(find(".chat__label")?.textContent ?? "", /run 2.*2 min.*14 tours.*\$0\.64/);
   assert.equal(find("[data-run]")?.getAttribute("data-run"), "2");
   assert.equal(find(".chat__said [data-test=bubble]")?.textContent, "Vas-y.");
-  assert.match(find(".chat__seen")?.textContent ?? "", /director · 08\/11 14:29 · lu par ce run/);
+  assert.match(find(".chat__seen")?.textContent ?? "", /director · 08\/11 15:29 · lu par ce run/);
 });
 
 test("a run says what each model cost of it, a model it did not name marked as estimated", async () => {
@@ -57,7 +57,7 @@ const ravel = { id: "lead", name: "Ravel", has_face: true };
 test("the agent is its persona: its face, its name and function, the time its run ended and its work, above its bubble", async () => {
   const { find } = await mount(Run, { session: "s", run: run(), persona: ravel, now });
   assert.equal(find(".chat__agent img.persona__face")?.getAttribute("src"), "/api/agents/lead/face");
-  assert.match(find(".chat__agent .persona__head")?.textContent ?? "", /Ravel.*14:31.*Travail/);
+  assert.match(find(".chat__agent .persona__head")?.textContent ?? "", /Ravel.*15:31.*Travail/);
   assert.equal(find(".persona__body [data-side=in] .md strong")?.textContent, "fait");
 });
 

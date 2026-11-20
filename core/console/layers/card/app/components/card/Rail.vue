@@ -1,23 +1,24 @@
 <script setup lang="ts">
 // A card's rail, from « where is it? » to the settings: what it is doing or awaits, where it is on its course and what it cost
 // (RailSummary), the agents that intervened, each one a click from a conversation with the card in its context (RailAgents), what it
-// holds (RailArtifacts), what it cost and to whom (RailCost), its figures (RailMetrics, read when opened), what the Director asked for
+// holds (RailArtifacts), what it cost and to whom (RailCost), its figures (RailMetrics, read when opened), its measure (RailQuality), what the Director asked for
 // (Demandes), its sessions, and, folded, its settings: its facts (no move: its orchestrator moves it, ADR 0065), its type (a stray says so, its board's master puts it back), a line to its journal, and archiving it
 // (BaseArchive, in two steps; it is kept with its journal, but its state no longer changes), or, archived, unarchiving it (one step).
 import type { CardCost, CardDetail, CardLinkState, CardTimelineView, CardWrite } from "../../utils/cards";
 import type { AskBody } from "../../../../../app/utils/ask";
+const { shortTime } = useFormat();
 
 const props = withDefaults(
   defineProps<{
     detail: CardDetail; busy: boolean; failure: string; writing?: boolean; wrote?: string; asking?: boolean; askFailure?: string;
     now?: number; links?: Readonly<Record<number, CardLinkState>>; cost?: CardCost | null; timeline?: CardTimelineView | null;
-    talking?: boolean; talkFailure?: string; talked?: string;
+    talking?: boolean; talkFailure?: string; talked?: string; relieving?: boolean; relieveFailure?: string;
   }>(),
-  { writing: false, wrote: "", asking: false, askFailure: "", now: 0, links: () => ({}), cost: null, timeline: null, talking: false, talkFailure: "", talked: "" },
+  { writing: false, wrote: "", asking: false, askFailure: "", now: 0, links: () => ({}), cost: null, timeline: null, talking: false, talkFailure: "", talked: "", relieving: false, relieveFailure: "" },
 );
 const line = defineModel<CardWrite>("line", { default: () => ({ kind: "", text: "" }) });
 const metricsOpen = defineModel<boolean>("metrics", { default: false });
-const emit = defineEmits<{ type: [to: string]; archive: []; unarchive: []; write: []; demand: [ask: AskBody]; open: [tab: string]; talk: [say: { agent: string; text: string }] }>();
+const emit = defineEmits<{ type: [to: string]; archive: []; unarchive: []; write: []; demand: [ask: AskBody]; open: [tab: string]; talk: [say: { agent: string; text: string }]; relieve: [reason: string] }>();
 const lineText = computed({ get: () => line.value.text, set: (text: string) => { line.value = { ...line.value, text }; } });
 function pickKind(e: Event) { line.value = { ...line.value, kind: (e.target as HTMLSelectElement).value }; }
 const retype = ref("");
@@ -42,10 +43,12 @@ function submitType() { if (retype.value) { emit("type", retype.value); retype.v
   <BaseFold title="En cours" icon="i-lucide-gauge"><CardRailSummary :detail="detail" :links="links" :now="now" @open="(tab) => emit('open', tab)" /></BaseFold>
   <BaseFold v-if="card.board" title="Agents" icon="i-lucide-users" :count="detail.agents.length">
     <CardRailAgents :agents="detail.agents" :busy="talking" :failure="talkFailure" :told="talked" @talk="(say) => emit('talk', say)" />
+    <CardRelieve v-if="detail.orchestrator && !card.archived_at" :busy="relieving" :failure="relieveFailure" @relieve="(reason) => emit('relieve', reason)" />
   </BaseFold>
   <BaseFold title="Artefacts" icon="i-lucide-package"><CardRailArtifacts :groups="detail.groups" :links="links" @open="(tab) => emit('open', tab)" /></BaseFold>
   <BaseFold title="Coût" icon="i-lucide-circle-dollar-sign"><CardRailCost :cost="cost" @open="emit('open', CARD_TIMELINE_TAB)" /></BaseFold>
   <BaseFold v-model:open="metricsOpen" title="Métriques" icon="i-lucide-chart-no-axes-column"><CardRailMetrics :timeline="timeline" /></BaseFold>
+  <BaseFold :open="false" title="Qualité" icon="i-lucide-gauge"><CardRailQuality :rows="detail.measure" /></BaseFold>
   <BaseFold v-if="askable || detail.demands.length" :open="false" title="Demandes" icon="i-lucide-hand-helping" :count="detail.demands.length">
     <ul v-if="detail.demands.length" class="card-demands" data-test="card-demands">
       <li v-for="(d, i) in detail.demands" :key="i" :data-missing="d.missing || undefined">{{ cardDemandText(d) }}</li>
@@ -84,7 +87,7 @@ function submitType() { if (retype.value) { emit("type", retype.value); retype.v
         <select v-if="detail.writable.length > 1" :value="line.kind || detail.writable[0]!.id" class="select" aria-label="Genre de la ligne" data-test="card-line-kind" @change="pickKind">
           <option v-for="k in detail.writable" :key="k.id" :value="k.id">{{ k.label }}</option>
         </select>
-        <BaseComposer v-model="lineText" :busy="writing" :failure="wrote" :rows="3" :label="detail.writable.length > 1 ? 'Écrire au journal' : `Écrire : ${detail.writable[0]!.label}`"
+        <BaseComposer v-model="lineText" :busy="writing" :failure="wrote" :label="detail.writable.length > 1 ? 'Écrire au journal' : `Écrire : ${detail.writable[0]!.label}`"
           placeholder="Pour l'orchestrateur, et pour la suite" data-test="card-line" @submit="emit('write')" />
       </template>
       <div v-if="card.archived_at" class="archive">

@@ -57,17 +57,20 @@ def test_what_a_role_cannot_be_is_refused_saying_where():
     assert why({"persona": {"personality": ""}}).startswith("agents/lead.toml.persona.personality")
 
 
-def test_an_agent_says_its_department_and_who_it_reports_to_and_neither_changes_its_version():
-    r = parse_agent("satie", {"department": " Tech ", "reports_to": "ravel"}, "agents/satie.toml")
-    assert (r.department, r.reports_to) == ("Tech", "ravel")
+def test_an_agent_says_its_department_and_it_does_not_change_its_version():
+    r = parse_agent("satie", {"department": " Tech "}, "agents/satie.toml")
+    assert r.department == "Tech"
     assert r.args() == Agent("satie").args()  # where an agent sits says nothing to Claude Code
 
 
-def test_a_department_or_a_chief_one_file_can_tell_wrong_is_refused():
+def test_a_reports_to_is_refused_saying_to_remove_it():
+    error = why({"reports_to": "ravel"})
+    assert ".reports_to" in error and "retirez la clé" in error and "ADR 0071" in error
+
+
+def test_a_department_one_file_can_tell_wrong_is_refused():
     assert why({"department": "deux\nlignes"}).startswith("agents/lead.toml.department : un texte d'une ligne")
     assert why({"department": "D" * 61}).startswith("agents/lead.toml.department")
-    assert why({"reports_to": "Ravel"}).startswith("agents/lead.toml.reports_to : l'id d'un agent")
-    assert why({"reports_to": "lead"}) == "agents/lead.toml.reports_to : un agent ne rend pas compte à lui-même"
 
 
 def test_a_role_in_claude_codes_words_restricts_by_an_agent_definition_and_adds_to_the_system_prompt():
@@ -106,3 +109,56 @@ def test_a_file_that_still_says_function_or_template_is_refused_saying_what_repl
 def test_an_agent_declares_its_brief_as_text():
     assert parse_agent("lead", {"brief": "Tu es le chef.\n"}, "agents/lead.toml").brief == "Tu es le chef.\n"
     assert why({"brief": " "}).startswith("agents/lead.toml.brief")
+
+
+@pytest.mark.parametrize(
+    ("agent", "denied", "expected"),
+    [
+        (Agent("a", allowed_tools=("Bash(debussy *)", "Read")), (), ("Bash", "Read")),
+        (Agent("a"), ("Bash(x *)",), ("Bash",)),  # a partial ban supposes the tool: nightly.5 lost it
+        (Agent("a", disallowed_tools=("Bash(rm *)",)), (), ("Bash",)),
+        (Agent("a", allowed_tools=("Read", "WebFetch"), disallowed_tools=("WebFetch",)), (), ("Read",)),
+        (Agent("a", allowed_tools=("Bash", "Read"), disallowed_tools=("Bash",)), ("Bash(x *)",), ("Read",)),
+        (Agent("a"), (), ()),
+        (Agent("a", model="opus"), ("WebFetch",), ()),
+        (Agent("a", allowed_tools=("Read", "Grep", "Glob")), (), ("Read",)),  # Claude Code gives them through Bash: never in `init.tools`
+        (Agent("a", allowed_tools=("Agent", "Read")), (), ("Task", "Read")),  # Agent is `Task` in `init.tools`
+        (Agent("a", allowed_tools=("Agent", "Task")), (), ("Task",)),
+        (Agent("a", allowed_tools=("Agent",), disallowed_tools=("Agent",)), (), ()),
+        (Agent("a", allowed_tools=("mcp__docs__search", "Read")), (), ("mcp__docs__search", "Read")),
+        (Agent("a", allowed_tools=("Read", "Bash(a *)", "Bash(b *)")), (), ("Read", "Bash")),
+    ],
+)
+def test_the_tools_an_agent_expects_at_launch_are_those_it_names_less_those_it_never_has(agent, denied, expected):
+    assert agent.expects(denied) == expected
+
+
+def test_an_agent_kept_reads_back_whole():
+    owning = parse_agent("lead", {"owns": ["docs/a/", {"path": "instance:b", "mode": "strict"}]}, "x")
+    for a in (Agent("lead"), parse_agent("lead", FULL, "agents/lead.toml"), Agent("x", brief="Bonjour", skills=()), owning):
+        assert Agent.from_kept(a.kept()) == a
+
+
+def test_an_agent_kept_by_an_earlier_version_reads_with_defaults_and_drops_the_keys_since_removed():
+    old = json.dumps({"id": "lead", "model": "opus", "function": "orchestrator", "template": "lead", "persona": {"name": "Ravel"}})
+    assert Agent.from_kept(old) == Agent("lead", model="opus", persona=Persona(name="Ravel"))
+
+
+def test_an_agent_keeps_paths_by_a_string_or_a_path_and_a_mode_the_repository_and_shared_unwritten():
+    a = parse_agent("architect", {"owns": ["docs/a/", "instance:notes", {"path": "repo:./b//c/", "mode": "strict"}]}, "x")
+    assert [(o.path, o.mode) for o in a.owns or ()] == [("repo:docs/a", "shared"), ("instance:notes", "shared"), ("repo:b/c", "strict")]
+
+
+def test_what_a_kept_path_cannot_be_is_refused():
+    for bad in (
+        "docs",
+        ["../x"],
+        ["/etc"],
+        ["wiki:x"],
+        [""],
+        ["repo:"],
+        [3],
+        [{"path": "x", "mode": "private"}],
+        [{"path": "x", "also": 1}],
+    ):
+        assert why({"owns": bad}).startswith("agents/lead.toml.owns")

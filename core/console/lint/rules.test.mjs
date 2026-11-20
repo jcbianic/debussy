@@ -149,13 +149,12 @@ test("the session layer's components may be drawn by any layer: a session is sho
   }
 });
 
-test("the card's journal, drawn by two pages that are not the card layer's, is a named debt: those calls pass, the same call anywhere else does not", async () => {
+test("the card's journal is the shell's: its old names are refused in every page, the board's and the instance's too", async () => {
   const journal = "const journal = useCardJournal();";
   const page = "<AppPage><p>{{ journal }}</p><CardJournal /><card-journal /><LazyCardJournal /><lazy-card-journal /></AppPage>";
-  for (const path of ["layers/board/app/pages/boards/[id].vue", "layers/instance/app/pages/instance/index.vue"]) {
-    assert.deepEqual(await eslintRules(path, vue(journal, page)), [], path);
-  }
   for (const [path, template] of [
+    ["layers/board/app/pages/boards/[id].vue", page],
+    ["layers/instance/app/pages/instance/index.vue", page],
     ["layers/board/app/pages/boards/other.vue", page],
     ["layers/board/app/components/board/Bad.vue", "<CardJournal />"],
     ["layers/board/app/components/board/Bad.vue", "<LazyCardJournal />"],
@@ -164,8 +163,10 @@ test("the card's journal, drawn by two pages that are not the card layer's, is a
   ]) {
     assert.ok((await eslintRules(path, vue(journal, template))).includes("debussy/layer-calls"), path);
   }
-  // The debt is the journal's two names in those two pages, nothing more of the card layer.
-  assert.ok((await eslintRules("layers/board/app/pages/boards/[id].vue", vue("const cards = useCardList();", "<AppPage><p>{{ cards }}</p><CardTable /></AppPage>"))).includes("debussy/layer-calls"));
+  // The shell's journal is for every layer: its composable and its component are no layer's.
+  for (const path of ["layers/board/app/pages/boards/[id].vue", "layers/instance/app/pages/instance/index.vue", "layers/card/app/components/card/Dashboard.vue"]) {
+    assert.deepEqual(await eslintRules(path, vue("const journal = useJournal(() => ({}));", "<AppPage><BaseJournal :lines=\"journal.lines.value\" :now=\"0\" /></AppPage>")), [], path);
+  }
 });
 
 test("the CSS of an extension's console layer is held to the palettes' tokens, as the console's own", async () => {
@@ -179,4 +180,19 @@ test("a .vue file of an extension's console layer is held to the console's look:
   const path = "e2e/probe/debussy_probe/console/app/components/Bad.vue";
   assert.ok((await eslintRules(path, vue("", "<p>x</p>", "<style>p { color: red; }</style>\n"))).includes("vue/no-restricted-block"));
   assert.ok((await eslintRules(path, vue("", '<p class="flex gap-2">x</p>'))).includes("vue/no-restricted-class"));
+});
+
+test("only utils/format.ts reads a time zone: Intl, timeZone, toLocale*String and the local accessors of Date are refused elsewhere", async () => {
+  for (const [path, code] of [
+    ["layers/card/app/utils/bad.ts", 'export const f = (at: string) => new Date(at).toLocaleString("fr-FR", { timeZone: "UTC" });\n'],
+    ["layers/card/app/utils/bad.ts", 'export const f = new Intl.DateTimeFormat("fr-FR");\n'],
+    ["layers/card/app/utils/bad.ts", 'export const f = { timeZone: "UTC" };\n'],
+    ["app/utils/bad.ts", "export const f = (d: Date) => d.toLocaleTimeString();\n"],
+    ["app/utils/bad.ts", "export const f = (d: Date) => d.getHours();\n"],
+    ["app/utils/bad.ts", "export const f = (d: Date) => d.getTimezoneOffset();\n"],
+  ]) assert.ok((await eslintRules(path, code)).includes("debussy/time-zone"), code);
+  assert.ok((await eslintRules("layers/card/app/components/card/Bad.vue", vue("const d = new Date();", "<p>{{ d.toLocaleDateString() }}</p>"))).includes("debussy/time-zone"));
+  assert.ok((await eslintRules("layers/card/app/components/card/Bad.vue", vue("const d = new Date(); const h = d.getMinutes();"))).includes("debussy/time-zone"));
+  assert.deepEqual(await eslintRules("app/utils/format.ts", 'export const f = (at: string, timeZone: string) => new Intl.DateTimeFormat("fr-FR", { timeZone }).format(new Date(at));\n'), []);
+  assert.deepEqual(await eslintRules("layers/card/app/utils/good.ts", "export const q = (d: Date) => [d.toISOString(), d.getUTCHours()];\n"), []);   // they do not depend on the zone
 });

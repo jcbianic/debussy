@@ -25,7 +25,7 @@ whose grammar is this module's:
                                         # ([relief]); the brief, the work to do at this post (ADR 0067), told to each agent it gives an
                                         # assignment, after the agent's own brief: the board's text lives here, never in an agent's file
                                         # `master = false` says it has none: `board tell` is refused, nobody is woken for it
-    recruits = ["architect", "developer"] # optional: the agents of its team beside the holders of its posts (ADR 0068), each declared by the
+    recruits = ["architect", "developer"] # optional: the agents of its team beside the holders of its posts (ADR 0075), each declared by the
                                         # instance, none twice; a holder may be listed too, it is one recruit. The key absent says nothing
                                         # of the team; an empty list says the holders alone
     model = "poste"                     # optional: the board takes the core's model of a post's board (ADR 0051) whole: its states, its
@@ -69,15 +69,17 @@ whose grammar is this module's:
     group = "Revue"                     # optional: the category the console files it under (its tabs, group by group)
     form = "file"                       # optional: file (shown as it is, the default), questionnaire (a TOML of [[questions]],
                                         # each answered by the Director), captures (a proof plan in TOML, then the screenshots it asks for),
-                                        # prototype (one self-contained HTML page the console plays in an isolated frame)
-                                        # or link (an https address, a PR, a ticket); see the Card brick
-    optional = false                    # optional: true: a card may never carry it, and no entry or decision may ask for it
+                                        # prototype (one self-contained HTML page the console plays in an isolated frame),
+                                        # dag (a TOML of [[nodes]], boxes joined by their needs, each with its [[nodes.questions]]; always
+                                        # interactive) or link (an https address, a PR, a ticket); see the Card brick
+    optional = false                    # optional: true: a card may never carry it, and no entry may ask for it (a decision's `on` may
+                                        # name it: it covers it when deposited, and ignores it when not)
     description = "…"                   # optional: what it must hold, free text of 600 characters at most (default: none); the
                                         # orchestrator reads it under the artifact in `board show --card-type`, with a demand and
                                         # with the refusal of an entry that asks for it; `card show` prints it
     optional = true                     # optional (default: false): a card may never carry it; its page shows it from its first deposit,
-                                        # and no `when` or `on` may ask for it
-    interactive = "optional"            # optional: never (the default), optional or always (the default of a questionnaire): a deposit of
+                                        # and no `when` may ask for it; a decision's `on` may name it (ADR 0021, card 67)
+    interactive = "optional"            # optional: never (the default), optional or always (the default of a questionnaire and the only one of a dag): a deposit of
                                         # it, flagged (the deposit's interactive flag) when optional, suspends the verdict until it is
                                         # answered (a questionnaire: every question; else a choice or a note), and the pieces of the
                                         # verdict (its `on`) are deposited again after it
@@ -94,7 +96,8 @@ whose grammar is this module's:
     [[types.decisions]]                 # optional: the decisions taken on a card of this type
     id = "framing"                      # a word
     label = "Verdict de cadrage"        # optional (default: the id)
-    on = ["diff"]                       # optional: the artifacts it is taken on (each deposited before it may be taken)
+    on = ["diff"]                       # optional: the artifacts it is taken on (each required one deposited before it may be taken; an
+                                        # optional one is covered when deposited, ignored when not)
                                         # (always the Director's: an agent asks for it, never takes it, ADR 0065; the former `by` is
                                         # still read, and said to be removed)
     options = [                         # one or more, at least one green
@@ -103,7 +106,7 @@ whose grammar is this module's:
     ]
 
     [[types.journal]]                   # optional: the kinds of line its journal takes besides the core's, written by `Cards.write`
-    id = "question"                     # a word, none of the core's (created, renamed, state, archived, unarchived, recap, pruned, artifact, decision, reply, progress)
+    id = "question"                     # a word, none of the core's (created, renamed, split, state, archived, unarchived, recap, pruned, artifact, decision, reply, progress)
     label = "Question au Directeur"     # optional (default: the id)
     by = "session"                      # optional: director | session (default: either)
 
@@ -123,6 +126,8 @@ whose grammar is this module's:
     [watch]                             # optional: the task masters, who are told of a card that stopped without a word (ADR 0046)
     master = "gardien"                  # required: their post (like a state's `master`)
     stalled = "30m"                     # required: how long a card must have stood still, unexplained, to be told (1m to 7d)
+    silent = "45m"                      # optional: how long a card at work may go without a line in its journal, of anyone, before it is
+                                        # told (1m to 7d; no key: the board does not watch for it; there is no 0)
     pool = 5                            # optional: the cards each task master keeps at most (1 to 20; default 5)
 
     [[routines]]                        # optional: a card the board opens by itself, every so often, under conditions (ADR 0041)
@@ -176,13 +181,14 @@ Task Master or an Orchestrator; checked when the file is checked, edited or adop
 (`parse(text, agents=...)`). Each assignment a post gives draws its agent at
 weighted random; an agent alone takes them all (ADR 0042, D3, D4).
 
-A condition (`when`) is one of three forms, the first two naming what at least one card type declares, and
+A condition (`when`) is one of four forms, the first two naming what at least one card type declares, and
 concerning only the cards whose type declares it (it holds for the others): `{ artifact = "<type>" }` an artifact of that type was
 deposited on the card; `{ decision = "<id>" }` that decision is green and fresh: its last option taken is green, and it was taken after
 the last deposit of each artifact it is on (in the journal's order). A decision that is not green moves nothing: the card's orchestrator
 reads it and moves the card (ADR 0021, 0022). `{ demanded = true }` (a card's only) holds when each artifact the Director demanded as
 required for the entry into this state was deposited after the demand, and when nothing was demanded; it adds to the state's other
-conditions, never replaces them (ADR 0044). A state names the types that may be demanded for it, `demandable = ["<type>", ...]` (a card's
+conditions, never replaces them (ADR 0044). `{ children = "ended" }` holds when each sub-card of the card, those not archived, is at an end
+state, whatever its outcome (ADR 0069, D7), and when the card has none; no other value is read. A state names the types that may be demanded for it, `demandable = ["<type>", ...]` (a card's
 only): without it, nothing is asked there; with it, the state applies the demands, `{ demanded = true }` being added to its `when` if it is not there (ADR 0044, D4).
 
 A board's **issue groups** are no part of its file: they are kept by the ledger, set on this machine (ADR 0029). Each names issues of
@@ -232,6 +238,7 @@ from debussy.board.model import (
     STAGE_MASTER,
     TASK_MASTER,
     TEST_STEPS_MAX,
+    TRIES_MAX,
     WEIGHT_MAX,
     WORD,
 )
@@ -242,8 +249,10 @@ from debussy.cycle import (
     OUTCOMES,
     SESSION_ONLY,
     WATCH_POOL,
+    WATCH_TRIES,
     Activity,
     CardType,
+    ChildrenEnded,
     Column,
     Condition,
     Cycle,
@@ -722,8 +731,7 @@ class _Reader:
         self.unique([a.id for a in artifacts], f"{at}.artifacts")
         own = {a.id for a in artifacts}
         decisions = tuple(
-            self.decision(y, f"{at}.decisions[{i}]", own, {a.id for a in artifacts if a.optional})
-            for i, y in enumerate(self.tables(x.get("decisions", []), f"{at}.decisions"))
+            self.decision(y, f"{at}.decisions[{i}]", own) for i, y in enumerate(self.tables(x.get("decisions", []), f"{at}.decisions"))
         )
         self.unique([y.id for y in decisions], f"{at}.decisions")
         journal = tuple(self.kind(k, f"{at}.journal[{i}]") for i, k in enumerate(self.tables(x.get("journal", []), f"{at}.journal")))
@@ -822,12 +830,12 @@ class _Reader:
         self.unique(list(found), at)
         return found
 
-    def minutes(self, value: Any, at: str) -> int:
-        """A duration written `30m`, `2h` or `1d`, in minutes: one minute to a week."""
+    def minutes(self, value: Any, at: str, example: str = '"30m"') -> int:
+        """A duration written `30m`, `2h` or `1d`, in minutes: one minute to a week (`example`: the one the refusal quotes)."""
         found = EVERY.fullmatch(value) if isinstance(value, str) else None
         minutes = int(found[1]) * EVERY_UNIT[found[2]] if found else 0
         if not 1 <= minutes <= EVERY_MAX:
-            raise self.bad(at, f'une durée de 1m à 7d ("30m", "2h", "1d"), pas {value!r}')
+            raise self.bad(at, f'une durée de 1m à 7d ({example}, "2h", "1d"), pas {value!r}')
         return minutes
 
     def when(self, value: Any, at: str) -> tuple[Condition, ...]:
@@ -840,8 +848,14 @@ class _Reader:
 
     def condition(self, value: Any, at: str) -> Condition:
         c = self.table(value, at)
-        if len(c) != 1 or not {"artifact", "decision", "demanded"} & c.keys():
-            raise self.bad(at, 'une condition est { artifact = "<type>" } ou { decision = "<id>" } ou { demanded = true }')
+        if len(c) != 1 or not {"artifact", "decision", "demanded", "children"} & c.keys():
+            raise self.bad(
+                at, 'une condition est { artifact = "<type>" } ou { decision = "<id>" } ou { demanded = true } ou { children = "ended" }'
+            )
+        if "children" in c:
+            if c["children"] != "ended":
+                raise self.bad(f"{at}.children", '"ended" : toutes les sous-cartes de la carte sont à un état de fin')
+            return ChildrenEnded()
         if "demanded" in c:
             if c["demanded"] is not True:
                 raise self.bad(f"{at}.demanded", "true : les artefacts demandés pour entrer dans cet état")
@@ -854,15 +868,11 @@ class _Reader:
         what = "une décision d'un type de carte ([[types.decisions]])"
         return Decided(self.ref(c["decision"], f"{at}.decision", self.decision_ids, what))
 
-    def decision(self, x: dict[str, Any], at: str, artifacts: set[str], optional: set[str]) -> Decision:
+    def decision(self, x: dict[str, Any], at: str, artifacts: set[str]) -> Decision:
         self.keys(x, at, {"id", "label", "on", "by", "options"})
         id = self.word(x.get("id"), f"{at}.id")
         on = tuple(
-            self.not_optional(
-                self.ref(a, f"{at}.on", artifacts, "un type d'artefact de ce type de carte ([[types.artifacts]])"),
-                f"{at}.on",
-                optional,
-            )
+            self.ref(a, f"{at}.on", artifacts, "un type d'artefact de ce type de carte ([[types.artifacts]])")
             for a in self.items(x.get("on", []), f"{at}.on")
         )
         if "by" in x:  # the former form: a decision is always the Director's now (ADR 0065, D6)
@@ -932,19 +942,27 @@ class _Reader:
         return Activity(first, late)
 
     def watch(self, value: Any) -> Watch:
-        """The board's watch (ADR 0046): its task masters' post and its threshold, both required, and its pool."""
+        """The board's watch (ADR 0046): its task masters' post and its threshold, both required, its pool, and `silent`, a second threshold
+        for a card at work that says nothing, which it may leave out (ADR 0046, D2 bis)."""
         w = self.table(value, "watch")
-        self.keys(w, "watch", {"master", "pool", "stalled"})
+        self.keys(w, "watch", {"master", "pool", "stalled", "silent", "tries"})
         if "master" not in w:
             raise self.bad("watch.master", NAME_AN_AGENT.format(key="master") + ", dans [watch]")
         master = self.post(w["master"], "watch.master", TASK_MASTER)
         if "stalled" not in w:
             raise self.bad("watch.stalled", 'depuis combien de temps une carte arrêtée est signalée : stalled = "30m" (de 1m à 7d)')
         stalled = self.minutes(w["stalled"], "watch.stalled")
+        silent = self.minutes(w["silent"], "watch.silent", '"45m"') if "silent" in w else 0
         pool = w.get("pool", WATCH_POOL)
         if not isinstance(pool, int) or isinstance(pool, bool) or not 1 <= pool <= POOL_MAX:
             raise self.bad("watch.pool", f"le nombre de cartes d'un task master, un entier de 1 à {POOL_MAX}, pas {pool!r}")
-        return Watch(master, stalled, pool)
+        tries = w.get("tries", WATCH_TRIES)
+        if not isinstance(tries, int) or isinstance(tries, bool) or not 1 <= tries <= TRIES_MAX:
+            raise self.bad(
+                "watch.tries",
+                f"les fois qu'une carte arrêtée est signalée avant qu'on interroge le Directeur, un entier de 1 à {TRIES_MAX}, pas {tries!r}",
+            )
+        return Watch(master, stalled, pool, silent, tries)
 
     def tests(self, value: Any) -> tuple[TestStep, ...]:
         raw = self.tables(value, "test")
@@ -1072,9 +1090,14 @@ class _Reader:
         form = a.get("form", "file")
         if form not in FORMS:
             raise self.bad(f"{at}.form", f"{' ou '.join(FORMS)}, pas {form!r}")
-        interactive = a.get("interactive", "always" if form == "questionnaire" else "never")
+        interactive = a.get("interactive", "always" if form in ("questionnaire", "dag") else "never")
         if interactive not in INTERACTIVES:
             raise self.bad(f"{at}.interactive", f"{', '.join(INTERACTIVES[:-1])} ou {INTERACTIVES[-1]}, pas {interactive!r}")
+        if form == "dag" and interactive != "always":
+            raise self.bad(
+                f"{at}.interactive",
+                f'un DAG est toujours interactif, ses boîtes non traitées suspendent le verdict : interactive = "always", pas {interactive!r}',
+            )
         description = self.text(a.get("description", ""), f"{at}.description", one_line=False)
         if len(description) > DESCRIPTION_MAX:
             raise self.bad(f"{at}.description", f"{DESCRIPTION_MAX} caractères au plus")
@@ -1123,9 +1146,9 @@ class _Reader:
         return tuple(axes)
 
     def not_optional(self, type: str, at: str, optional: set[str]) -> str:
-        """A type an entry or a decision asks for: never an optional one, which a card may go without. A decision's `on` is held to the
-        types its own card type declares optional; an entry (`when`), which names a type for every card type, to those any type of the
-        cycle declares optional: an id optional in one type and not in another is refused there."""
+        """A type an entry asks for: never an optional one, which a card may go without. An entry (`when`), which names a type for every
+        card type, is held to those any type of the cycle declares optional: an id optional in one type and not in another is refused
+        there. A decision's `on` may name an optional type (ADR 0021, card 67)."""
         if type in optional:
             raise self.bad(at, f"un artefact optionnel ne peut pas être exigé : {type!r} est optional = true")
         return type

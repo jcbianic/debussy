@@ -3,27 +3,29 @@
 An **artifact** is a file or a link deposited on something it is told of only as an opaque owner, of a **type** whoever declares
 the types gives it (`ArtifactType`: its id, label, category, **form**, whether it is optional or interactive, its axes). A form is one
 of `FORMS`: a file shown as it is, a **questionnaire** (questions, each with its options), a **link** (an https address), **captures**
-(screenshots, each a `Shot` of a key, a side and a config) or a **prototype** (one HTML page). What one deposit holds is a `Deposit`;
-each form is checked once, when it is deposited, by the rules below (`questionnaire`, `manifest` and `configured`, `prototype`,
+(screenshots, each a `Shot` of a key, a side and a config), a **prototype** (one HTML page) or a **dag** (boxes joined by their needs,
+each a small questionnaire: `Node`, `dag`, `graph`, `dag_states`; ADR 0025, D2 quater). What one deposit holds is a `Deposit`;
+each form is checked once, when it is deposited, by the rules below (`questionnaire`, `dag`, `manifest` and `configured`, `prototype`,
 `is_image`, `checked_url`), which `Artifacts.prepare` picks by form. `applicable` says which questions of a questionnaire are asked,
 given the options chosen; `versions`, how an owner's artifacts make versions of each type, and `shelves`, how they are shown, by
 category and type."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import tomllib
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import Any, Literal, NamedTuple, Protocol
 from urllib.parse import urlsplit
 
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, invalid
 from debussy.kernel.text import TITLE_MAX, checked_title
 
-FORMS = ("file", "questionnaire", "link", "captures", "prototype")  # an artifact type's `form`
+FORMS = ("file", "questionnaire", "link", "captures", "prototype", "dag")  # an artifact type's `form`
 INTERACTIVES = ("never", "optional", "always")  # an artifact type's `interactive`: whether a deposit of it may suspend the verdict
 AXES_MAX = 4  # the most axes a captures artifact declares
 AXIS_VALUES_MAX = 12  # the most values an axis has
@@ -59,8 +61,8 @@ class ArtifactType:
 
 @dataclass(frozen=True)
 class Question:
-    """A question of a questionnaire: its id (a word), its text, its options (id, label), and what may come with it: its context, the
-    option whoever deposits it recommends and why, and the option of an earlier question it follows (`after`: (question, option); it is
+    """A question of a questionnaire: its id (a word), its text, its options (id, label), and what may come with it: its context, its
+    background (the wider context, Markdown, folded in the console), the option whoever deposits it recommends and why, and the option of an earlier question it follows (`after`: (question, option); it is
     asked only when that option was chosen)."""
 
     id: str
@@ -70,10 +72,24 @@ class Question:
     recommend: str = ""
     why: str = ""
     after: tuple[str, str] | None = None
+    background: str = ""
 
     def option(self, id: str) -> str | None:
         """The label of the option `id`, or None."""
         return next((label for o, label in self.options if o == id), None)
+
+
+@dataclass(frozen=True)
+class Node:
+    """A box of a dag: its id (a word), its one-line label, the boxes it needs (ids), what it decides (`context`, Markdown), its
+    questions (none: the box is dashed) and whether its writer reopens it (`reopen`: its questions change though it was done)."""
+
+    id: str
+    label: str
+    needs: tuple[str, ...] = ()
+    context: str = ""
+    questions: tuple[Question, ...] = ()
+    reopen: bool = False
 
 
 @dataclass(frozen=True)
@@ -127,6 +143,13 @@ class Deposit:
     interactive: bool = False
     commit: str = ""
     commit_at: str = ""
+    nodes: tuple[Node, ...] = ()  # a dag: its boxes, in the order of its file (its questions are theirs, not `questions`)
+    dropped: tuple[str, ...] = ()  # a dag: the boxes its writer drops
+
+    @property
+    def every_question(self) -> tuple[Question, ...]:
+        """The questions the deposit asks, whichever its form: a questionnaire's, or those of each box of a dag."""
+        return self.questions or tuple(q for n in self.nodes for q in n.questions)
 
 
 @dataclass(frozen=True)
@@ -214,6 +237,20 @@ def content(d: Deposit) -> str:
     found: dict[str, Any] = {}
     if d.questions:
         found["questions"] = [_question_data(q) for q in d.questions]
+    if d.nodes:
+        found["nodes"] = [
+            {
+                "id": n.id,
+                "label": n.label,
+                "needs": list(n.needs),
+                "context": n.context,
+                "reopen": n.reopen,
+                "questions": [_question_data(q) for q in n.questions],
+            }
+            for n in d.nodes
+        ]
+    if d.dropped:
+        found["dropped"] = list(d.dropped)
     if d.plan:
         found["plan"] = {
             "axes": {a: list(v) for a, v in d.plan.axes},
@@ -246,6 +283,11 @@ def held(type: str, file: str, url: str, token: str, interactive: bool, text: st
         interactive=interactive,
         commit=commit,
         commit_at=commit_at,
+        nodes=tuple(
+            Node(n["id"], n["label"], tuple(n["needs"]), n["context"], tuple(_question_of(q) for q in n["questions"]), n["reopen"])
+            for n in x.get("nodes", ())
+        ),
+        dropped=tuple(x.get("dropped", ())),
     )
 
 
@@ -258,6 +300,7 @@ def _question_data(q: Question) -> dict[str, Any]:
         "recommend": q.recommend,
         "why": q.why,
         "after": list(q.after) if q.after else None,
+        "background": q.background,
     }
 
 
@@ -265,7 +308,14 @@ def _question_of(x: dict[str, Any]) -> Question:
     options = tuple((str(o), str(label)) for o, label in x["options"])
     after = x.get("after")
     return Question(
-        x["id"], x["text"], options, x.get("context", ""), x.get("recommend", ""), x.get("why", ""), (after[0], after[1]) if after else None
+        x["id"],
+        x["text"],
+        options,
+        x.get("context", ""),
+        x.get("recommend", ""),
+        x.get("why", ""),
+        (after[0], after[1]) if after else None,
+        background=x.get("background", ""),
     )
 
 
@@ -273,17 +323,23 @@ def _question_of(x: dict[str, Any]) -> Question:
 
 TEXT_MAX = 300  # a question's text, a capture's `expect`: one line
 QUESTIONS_MAX = 20
+CONTEXT_MAX = 600  # a question's context: its description, always shown under its title, 2 to 3 lines
+BACKGROUND_MAX = 4000  # a question's background: the wider context, Markdown, folded under its description
 SIDES = ("before", "after")
 _REF = re.compile(r"[A-Za-z0-9._/@+-]{1,100}")
 _IMAGES = (b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"GIF87a", b"GIF89a")  # what an image starts with (WebP: RIFF…WEBP, below)
+_NUMBERED = re.compile(
+    r"\s*[A-Za-z]{0,2}\d{1,2}\s*[.):\u2013-]"
+)  # « Q1. », « 2) », « S1 - » (and its en dash): a title that reads only next to another
 _WORD = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
 
 
 def questionnaire(text: str) -> tuple[Question, ...]:
     """The questions of a questionnaire's file, checked whole (a mistake is refused with its place): TOML, a `[[questions]]` table per
-    question, each with `id` (a word), `text` (one line), `options` (two at least, `{ id, label }`), and, optionally, `context`,
-    `recommend` (one of its options), `why`, and `after = { question, option }` (an option of an earlier question: it is asked only
-    when that one was chosen)."""
+    question, each with `id` (a word), `text` (one line), `context` (`CONTEXT_MAX` characters at most, not blank), `options` (two at
+    least, `{ id, label }`), and, optionally, `background` (Markdown, `BACKGROUND_MAX` characters at most), `recommend` (one of its options), `why`, and
+    `after = { question, option }` (an option of an earlier question: it is asked only when that one was
+    chosen)."""
     try:
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as e:
@@ -305,19 +361,24 @@ def questionnaire(text: str) -> tuple[Question, ...]:
     return found
 
 
-def _checked_after(q: Question, found: tuple[Question, ...], i: int) -> None:
-    """A condition names an earlier question and one of its options: a question after itself or a later one is refused, so no cycle."""
-    at = f"questions[{i}].after"
+def _checked_after(
+    q: Question, found: tuple[Question, ...], i: int, at: str = "", code: str = "QUESTIONNAIRE", elsewhere: Collection[str] = ()
+) -> None:
+    """A condition names an earlier question and one of its options: a question after itself or a later one is refused, so no cycle.
+    `elsewhere`: the questions of the other boxes of a dag, which a condition does not reach (it stays in its box)."""
+    at = (at or f"questions[{i}]") + ".after"
     parent, option = q.after or ("", "")
     names = [x.id for x in found]
+    if parent in elsewhere:
+        raise invalid(code, f"{at}.question : {parent} est dans une autre boîte, une condition reste dans sa boîte")
     if parent not in names:
-        raise invalid("QUESTIONNAIRE", f"{at}.question : {parent} n'existe pas ({', '.join(names)})")
+        raise invalid(code, f"{at}.question : {parent} n'existe pas ({', '.join(names)})")
     if parent == q.id:
-        raise invalid("QUESTIONNAIRE", f"{at}.question : {parent} ne peut pas dépendre d'elle-même")
+        raise invalid(code, f"{at}.question : {parent} ne peut pas dépendre d'elle-même")
     if names.index(parent) > i:
-        raise invalid("QUESTIONNAIRE", f"{at}.question : {parent} vient après, une condition porte sur une question d'avant")
+        raise invalid(code, f"{at}.question : {parent} vient après, une condition porte sur une question d'avant")
     if found[names.index(parent)].option(option) is None:
-        raise invalid("QUESTIONNAIRE", f"{at}.option : {option} n'est pas une option de {parent}")
+        raise invalid(code, f"{at}.option : {option} n'est pas une option de {parent}")
 
 
 def applicable(questions: Sequence[Question], chosen: Mapping[str, str]) -> list[Question]:
@@ -330,18 +391,20 @@ def applicable(questions: Sequence[Question], chosen: Mapping[str, str]) -> list
     return asked
 
 
-def _question(q: dict[str, Any], at: str) -> Question:
+def _question(q: dict[str, Any], at: str, code: str = "QUESTIONNAIRE") -> Question:
     def bad(where: str, why: str) -> DomainError:
-        return invalid("QUESTIONNAIRE", f"{at}.{where} : {why}")
+        return invalid(code, f"{at}.{where} : {why}")
 
-    if unknown := sorted(set(q) - {"id", "text", "options", "context", "recommend", "why", "after"}):
-        raise bad(unknown[0], "clé inconnue (connues : after, context, id, options, recommend, text, why)")
+    if unknown := sorted(set(q) - {"id", "text", "options", "context", "background", "recommend", "why", "after"}):
+        raise bad(unknown[0], "clé inconnue (connues : after, background, context, id, options, recommend, text, why)")
     id = q.get("id")
     if not isinstance(id, str) or not _WORD.fullmatch(id):
         raise bad("id", f"un mot est attendu (minuscules, chiffres, _ -), pas {id!r}")
     text = q.get("text")
     if not isinstance(text, str) or not text.strip() or "\n" in text.strip() or len(text) > TEXT_MAX:
         raise bad("text", f"une ligne, {TEXT_MAX} caractères au plus")
+    if _NUMBERED.match(text):
+        raise bad("text", "pas de numéro en tête (« Q1. », « 2) ») : le titre se lit seul")
     options = q.get("options")
     if not isinstance(options, list) or len(options) < 2 or not all(isinstance(o, dict) for o in options):
         raise bad("options", 'deux options au moins, { id = "…", label = "…" }')
@@ -359,19 +422,232 @@ def _question(q: dict[str, Any], at: str) -> Question:
         pairs.append((oid, label.strip()))
     if len({p[0] for p in pairs}) < len(pairs):
         raise bad("options", "deux options ont le même id")
-    extra = {k: q.get(k, "") for k in ("context", "recommend", "why")}
+    extra = {k: q.get(k, "") for k in ("context", "background", "recommend", "why")}
     for k, v in extra.items():
         if not isinstance(v, str):
             raise bad(k, "un texte est attendu")
     if extra["recommend"] and extra["recommend"] not in {p[0] for p in pairs}:
         raise bad("recommend", f"{extra['recommend']!r} n'est pas une de ses options")
+    if not extra["context"].strip() or len(extra["context"].strip()) > CONTEXT_MAX:
+        raise bad(
+            "context",
+            f"obligatoire, {CONTEXT_MAX} caractères au plus : 2 à 3 lignes qui disent ce qui est demandé et ce qu'engage chaque option",
+        )
+    if len(extra["background"].strip()) > BACKGROUND_MAX:
+        raise bad("background", f"{BACKGROUND_MAX} caractères au plus")
     after = q.get("after")
     cond: tuple[str, str] | None = None
     if after is not None:
         if not isinstance(after, dict) or set(after) != {"question", "option"} or not all(isinstance(v, str) and v for v in after.values()):
             raise bad("after", '{ question = "<id>", option = "<id>" }')
         cond = (after["question"], after["option"])
-    return Question(id, text.strip(), tuple(pairs), extra["context"].strip(), extra["recommend"], extra["why"].strip(), cond)
+    return Question(
+        id,
+        text.strip(),
+        tuple(pairs),
+        extra["context"].strip(),
+        extra["recommend"],
+        extra["why"].strip(),
+        cond,
+        background=extra["background"].strip(),
+    )
+
+
+# ---------------------------------------------------------------------------------------------------------------- the dag
+
+NODES_MAX = 16  # the most boxes a dag has
+NODE_QUESTIONS_MAX = 6  # the most questions a box asks
+CONTEXT_MAX = 600  # what a box's `context` may hold (characters), as short as a question's
+NODE_STATES = ("dashed", "blocked", "ready", "done", "reopened")  # a box's state, by `dag_states`
+
+
+def dag(text: str) -> tuple[tuple[Node, ...], tuple[str, ...]]:
+    """The boxes of a dag's file and the boxes it drops, checked whole (a mistake is refused, code `DAG`, with its place): TOML, an
+    optional `dropped` (ids), and a `[[nodes]]` table per box (`NODES_MAX` at most), each with `id` (a word), `label` (one line),
+    `needs` (ids of boxes), optionally `context` and `reopen`, and its `[[nodes.questions]]` (`NODE_QUESTIONS_MAX` at most, none: the
+    box is dashed), each as a questionnaire's question: its `after` names a question of its own box. Question ids are unique in the
+    file; the graph is checked apart (`graph`)."""
+
+    def bad(where: str, why: str) -> DomainError:
+        return invalid("DAG", f"{where} : {why}" if where else why)
+
+    try:
+        data = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as e:
+        raise bad("", f"un DAG est un fichier TOML : {e}") from None
+    if unknown := sorted(set(data) - {"nodes", "dropped"}):
+        raise bad("", f"clé inconnue {unknown[0]!r} (connues : dropped, nodes)")
+    raw = data.get("nodes")
+    if not isinstance(raw, list) or not raw or not all(isinstance(n, dict) for n in raw):
+        raise bad("", "un DAG pose au moins une boîte ([[nodes]])")
+    if len(raw) > NODES_MAX:
+        raise bad("", f"{NODES_MAX} boîtes au plus, pas {len(raw)}")
+    dropped = data.get("dropped", [])
+    if not isinstance(dropped, list):
+        raise bad("dropped", "une liste d'ids de boîtes est attendue")
+    for i, x in enumerate(dropped):
+        if not isinstance(x, str) or not _WORD.fullmatch(x):
+            raise bad(f"dropped[{i}]", f"un mot est attendu (minuscules, chiffres, _ -), pas {x!r}")
+    nodes = tuple(_node(n, f"nodes[{i}]") for i, n in enumerate(raw))
+    graph([(n.id, n.needs) for n in nodes])
+    seen: dict[str, str] = {}
+    for i, n in enumerate(nodes):
+        for j, q in enumerate(n.questions):
+            if q.id in seen:
+                raise bad(f"nodes[{i}].questions[{j}].id", f"{q.id} est déjà posée dans la boîte {seen[q.id]}")
+            seen[q.id] = n.id
+    for i, n in enumerate(nodes):
+        elsewhere = {q: b for q, b in seen.items() if b != n.id}
+        for j, q in enumerate(n.questions):
+            if q.after:
+                _checked_after(q, n.questions, j, f"nodes[{i}].questions[{j}]", "DAG", elsewhere)
+    return nodes, tuple(dropped)
+
+
+def _node(n: dict[str, Any], at: str) -> Node:
+    def bad(where: str, why: str) -> DomainError:
+        return invalid("DAG", f"{at}.{where} : {why}" if where else f"{at} : {why}")
+
+    if unknown := sorted(set(n) - {"id", "label", "needs", "context", "reopen", "questions"}):
+        raise bad(unknown[0], "clé inconnue (connues : context, id, label, needs, questions, reopen)")
+    id = n.get("id")
+    if not isinstance(id, str) or not _WORD.fullmatch(id):
+        raise bad("id", f"un mot est attendu (minuscules, chiffres, _ -), pas {id!r}")
+    label = n.get("label")
+    if not isinstance(label, str) or not label.strip() or "\n" in label.strip() or len(label.strip()) > TITLE_MAX:
+        raise bad("label", f"une ligne, {TITLE_MAX} caractères au plus")
+    needs = n.get("needs", [])
+    if not isinstance(needs, list) or not all(isinstance(x, str) for x in needs):
+        raise bad("needs", "une liste d'ids de boîtes est attendue")
+    context = n.get("context", "")
+    if not isinstance(context, str):
+        raise bad("context", "un texte est attendu")
+    if len(context.strip()) > CONTEXT_MAX:
+        raise bad("context", f"{CONTEXT_MAX} caractères au plus : ce que la boîte décide, en 2 ou 3 lignes")
+    reopen = n.get("reopen", False)
+    if not isinstance(reopen, bool):
+        raise bad("reopen", "true ou false est attendu")
+    asked = n.get("questions", [])
+    if not isinstance(asked, list) or not all(isinstance(q, dict) for q in asked):
+        raise bad("questions", "une liste de tables est attendue ([[nodes.questions]])")
+    if len(asked) > NODE_QUESTIONS_MAX:
+        raise bad("", f"{NODE_QUESTIONS_MAX} questions au plus, pas {len(asked)}")
+    questions = tuple(_question(q, f"{at}.questions[{j}]", "DAG") for j, q in enumerate(asked))
+    return Node(id, label.strip(), tuple(needs), context.strip(), questions, reopen)
+
+
+def graph(boxes: Sequence[tuple[str, Sequence[str]]]) -> dict[str, int]:
+    """The level of each box (`(id, needs)`, in the order of the file): 0 with no need, else 1 and the highest level of its needs. A mistake
+    is refused (code `DAG`, with the place of the box): `NODES_MAX` boxes at most, an id twice, a need unknown or on itself, a cycle (named,
+    `a → b → a`). It reads no question: a graph is a graph whatever hangs on its boxes."""
+    if len(boxes) > NODES_MAX:
+        raise invalid("DAG", f"{NODES_MAX} boîtes au plus, pas {len(boxes)}")
+    ids = [b for b, _ in boxes]
+    for i, (b, _) in enumerate(boxes):
+        if b in ids[:i]:
+            raise invalid("DAG", f"nodes[{i}].id : {b} est déjà une boîte")
+    for i, (b, needs) in enumerate(boxes):
+        for x in needs:
+            if x == b:
+                raise invalid("DAG", f"nodes[{i}].needs : {x} ne peut pas dépendre de lui-même")
+            if x not in ids:
+                raise invalid("DAG", f"nodes[{i}].needs : {x} n'existe pas ({', '.join(ids)})")
+    wanted = dict(boxes)
+    levels: dict[str, int] = {}
+
+    def level(b: str, path: tuple[str, ...]) -> int:
+        if b in path:
+            raise invalid("DAG", f"le graphe a un cycle : {' → '.join((*path[path.index(b) :], b))}")
+        if b not in levels:
+            levels[b] = max((level(x, (*path, b)) + 1 for x in wanted[b]), default=0)
+        return levels[b]
+
+    for b in ids:
+        level(b, ())
+    return {b: levels[b] for b in ids}
+
+
+def question_print(q: Question) -> str:
+    """What identifies a question across versions: its id, its text, its options and its condition. Its order and its helps (`context`,
+    `why`, `recommend`) are not in it: they change without making it another question."""
+    return _digest([q.id, q.text, [list(o) for o in q.options], list(q.after) if q.after else None])
+
+
+def fingerprint(n: Node) -> str:
+    """What identifies a box across versions: the prints of its questions, by id. Its order, label, needs and helps change without
+    making it another box."""
+    return _digest(sorted([q.id, question_print(q)] for q in n.questions))
+
+
+def _digest(x: Any) -> str:
+    return hashlib.sha256(json.dumps(x, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:16]
+
+
+class Given(NamedTuple):
+    """What was answered to a question: the `place` of the deposit it was answered on, the option chosen (empty: a note alone), and
+    `answer`, whatever the owner shows of it. An owner hands it in as a plain tuple."""
+
+    place: int
+    option: str
+    answer: Any = None
+
+
+@dataclass(frozen=True)
+class NodeState:
+    """A box as `dag_states` reads it: its `state` (one of `NODE_STATES`), its `level`, the boxes that need it (`unblocks`), the print
+    of each of its questions, and the answers kept on the questions whose own print did not change since they were answered."""
+
+    id: str
+    state: Literal["dashed", "blocked", "ready", "done", "reopened"]
+    level: int
+    unblocks: tuple[str, ...]
+    prints: tuple[tuple[str, str], ...]
+    answers: Mapping[str, Any]
+
+
+def dag_states(history: Sequence[tuple[int, Sequence[Node]]], replies: Mapping[str, tuple[int, str, Any]]) -> dict[str, NodeState]:
+    """The state of each box of a dag's last version, by id and in the order of its file. `history`: its versions, oldest first, each
+    its place and its boxes; `replies`: the last answer to each question, whichever version it was given on (by question id).
+
+    A question counts if its last answer was given on a version where its box had the same fingerprint; a box is done when each of
+    its questions posed (`applicable`) counts. States, in this order: dashed (no question), done, blocked (a need is not done),
+    reopened (answered once, no longer done), ready. A done box stays done when a need is reopened: no cascade."""
+    if not history:
+        return {}
+    given = {q: Given(*g) for q, g in replies.items()}
+    current = history[-1][1]
+    levels = graph([(n.id, n.needs) for n in current])
+    boxes = {place: {n.id: n for n in nodes} for place, nodes in history}
+    prints = {place: {q.id: question_print(q) for n in nodes for q in n.questions} for place, nodes in history}
+    homes: dict[str, set[str]] = {}  # the boxes each question was ever asked in
+    for _, nodes in history:
+        for n in nodes:
+            for q in n.questions:
+                homes.setdefault(q.id, set()).add(n.id)
+    done: set[str] = set()
+    for n in current:
+        then = {
+            q.id: g
+            for q in n.questions
+            if (g := given.get(q.id)) and (b := boxes.get(g.place, {}).get(n.id)) and fingerprint(b) == fingerprint(n)
+        }
+        if n.questions and all(q.id in then for q in applicable(n.questions, {k: g.option for k, g in then.items()})):
+            done.add(n.id)
+    found: dict[str, NodeState] = {}
+    for n in current:
+        sent = any(g.place in boxes and n.id in homes.get(q, ()) for q, g in given.items())
+        if not n.questions:
+            state: Literal["dashed", "blocked", "ready", "done", "reopened"] = "dashed"
+        elif n.id in done:
+            state = "done"
+        elif any(x not in done for x in n.needs):
+            state = "blocked"
+        else:
+            state = "reopened" if sent else "ready"
+        now = {q.id: question_print(q) for q in n.questions}
+        kept = {q: g.answer for q in now if (g := given.get(q)) and prints.get(g.place, {}).get(q) == now[q]}
+        found[n.id] = NodeState(n.id, state, levels[n.id], tuple(x.id for x in current if n.id in x.needs), tuple(now.items()), kept)
+    return found
 
 
 PROTOTYPE_MAX = 200_000  # bytes: a page with everything inline, no library
@@ -389,6 +665,19 @@ def prototype(name: str, data: bytes) -> None:
         data.decode("utf-8")
     except UnicodeDecodeError:
         raise invalid("PROTOTYPE", f"{name} : un prototype est en UTF-8") from None
+
+
+MERMAID_MAX = 50_000  # bytes: a diagram's source, read as text
+SVG_MAX = 1_000_000  # bytes: a diagram drawn, shown as an image
+
+
+def diagram(name: str, size: int) -> None:
+    """A diagram's file is bounded: a Mermaid source (`.mmd`) `MERMAID_MAX` bytes at most, an SVG `SVG_MAX`. Other files have no limit."""
+    low = name.lower()
+    if low.endswith(".mmd") and size > MERMAID_MAX:
+        raise invalid("DIAGRAM", f"{name} : un diagramme Mermaid fait {MERMAID_MAX // 1000} Ko au plus")
+    if low.endswith(".svg") and size > SVG_MAX:
+        raise invalid("DIAGRAM", f"{name} : un SVG fait {SVG_MAX // 1_000_000} Mo au plus")
 
 
 def is_image(head: bytes) -> bool:

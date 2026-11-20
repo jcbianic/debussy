@@ -23,8 +23,7 @@ def brief(detail: AgentDetail) -> str:
         f"- modèle {a.model or 'par défaut'}, effort {a.effort or 'par défaut'}",
         f"- outils permis : {', '.join(a.allowed_tools) or 'tous'} ; interdits : {', '.join(a.disallowed_tools) or 'aucun'}",
     ]
-    where = [f"service {a.department}" if a.department else "", f"rend compte à {a.reports_to}" if a.reports_to else ""]
-    lines.append("- " + (", ".join(w for w in where if w) or "rattachement : aucun"))
+    lines.append(f"- service {a.department}" if a.department else "- rattachement : aucun")
     if detail.posts:
         lines.append("- postes : " + ", ".join(f"{p.post} ({p.scope_name or p.scope})" for p in detail.posts))
     cost = sum(v.cost_usd for v in detail.versions)

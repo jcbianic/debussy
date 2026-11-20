@@ -7,7 +7,7 @@ import Jobs from "./Jobs.vue";
 
 const job = (over: Partial<QueueJob> = {}): QueueJob => ({
   id: 1, owner: "ab12", owner_name: "orchestrateur", command: "pnpm e2e", cwd: "/w", state: "running", requested_at: "2026-11-11T10:00:00Z", started_at: "2026-11-11T10:00:00Z", ended_at: null,
-  pid: 4000, returncode: null, timeout_s: 1800, group_key: "", group_share: 0, place: null, held_by: "", lost: false, ...over,
+  pid: 4000, returncode: null, timeout_s: 1800, group_key: "", group_share: 0, place: null, held_by: "", lost: false, mem_limit_mib: 0, peak_mib: null, stopped_by: "", ...over,
 });
 const waiting = (id: number, place: number) => job({ id, state: "queued", started_at: null, place, held_by: "1 job en cours sur 1 : en attente d'une place", command: `make ${id}` });
 const now = Date.parse("2026-11-11T10:05:00Z");

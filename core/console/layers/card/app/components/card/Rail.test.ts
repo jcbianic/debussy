@@ -5,11 +5,11 @@ import type { CardDetail } from "../../utils/cards.ts";
 import Rail from "./Rail.vue";
 
 const detail = (archived_at: string | null, board = ""): CardDetail => ({
-  card: { id: 1, title: "T", brief: "", state: "todo", state_at: "", board, requester: "director", requester_name: "director", created_at: "", updated_at: "", archived_at, type: "", issue: "", issue_url: "", routine: "" },
+  card: { id: 1, title: "T", brief: "", state: "todo", state_at: "", board, requester: "director", requester_name: "director", created_at: "", updated_at: "", archived_at, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
   board_name: "",
   board_icon: "",
-  activity: { word: "manual", since: "", late: false, stalled: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "" },
-  journal: [], sessions: [], moves: [], orchestrator: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [], waiting: [], course: [], since: "", groups: [], waited: 0, demands: [], ask_steps: [], agents: [], recapped_at: "",
+  activity: { word: "manual", since: "", late: false, stalled: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "" },
+  journal: [], sessions: [], moves: [], orchestrator: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [], waiting: [], course: [], since: "", groups: [], waited: 0, demands: [], ask_steps: [], agents: [], recapped_at: "", split: null, measure: [],
 });
 const button = (find: (s: string) => Element | null, test: string) => find(`[data-test=${test}]`) as HTMLButtonElement | null;
 
@@ -32,10 +32,10 @@ test("a card is archived in two steps, and an archived card is unarchived in one
 test("the rail answers « where is it? » first: its head, its agents, what it holds, its cost, then what the Director asked, its sessions and its settings", async () => {
   const { findAll } = await mount(Rail, { detail: { ...detail(null, "flux"), demands: [], ask_steps: [] }, busy: false, failure: "" });
   const titles = findAll(".fold__title").map((t) => t.textContent);
-  assert.deepEqual(titles, ["En cours", "Agents", "Artefacts", "Coût", "Métriques", "Sessions", "Réglages"]);
+  assert.deepEqual(titles, ["En cours", "Agents", "Artefacts", "Coût", "Métriques", "Qualité", "Sessions", "Réglages"]);
   const open = (title: string) => findAll(".fold").find((f) => f.querySelector(".fold__title")!.textContent === title)!.getAttribute("data-open");
   assert.deepEqual(["En cours", "Agents", "Artefacts", "Coût"].map(open), ["true", "true", "true", "true"]);   // open
-  assert.deepEqual(["Métriques", "Sessions", "Réglages"].map(open), [null, null, null]);   // folded
+  assert.deepEqual(["Métriques", "Qualité", "Sessions", "Réglages"].map(open), [null, null, null, null]);   // folded
   assert.equal(findAll(".fold__title").some((t) => /Carte|Orchestrateur|Où elle peut aller/.test(t.textContent!)), false);
 });
 
@@ -80,7 +80,7 @@ test("the kinds the Director may write are offered, and a line is written from t
   assert.deepEqual(emitted.write, [[]]);
   await set({ detail: { ...detail(null, "flux"), writable: [kinds[0]!] } });
   assert.equal(find("[data-test=card-line-kind]"), null); // one kind: no choice, its label on the button
-  assert.match(find(".card-line, [data-test=card-line]")!.closest("form")!.textContent!, /Écrire : Réponse/);
+  assert.equal(find(".card-line, [data-test=card-line]")!.closest("form")!.querySelector("button[type=submit]")!.getAttribute("aria-label"), "Écrire : Réponse");
 });
 
 test("on a board, the rail says the card's type and where it stands, and offers the types its board admits", async () => {

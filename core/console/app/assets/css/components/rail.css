@@ -4,8 +4,8 @@
 .rail__brand { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 0 8px; }
 .rail[data-collapsed] .rail__brand { flex-direction: column; gap: 8px; }
 .rail__id { display: flex; align-items: center; gap: 11px; min-width: 0; color: var(--sk-rail-ink); text-decoration: none; }
-.rail__logo { position: relative; flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: calc(var(--sk-radius) * 1.6); background: var(--sk-logo-tile); box-shadow: 0 0 0 1px var(--sk-logo-ring); }
-.rail__logo img { width: 34px; height: 34px; object-fit: contain; }
+.rail__logo { position: relative; flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--sk-logo-tile); box-shadow: 0 0 0 1px var(--sk-logo-ring); }
+.rail__logo img { width: 42px; height: 42px; object-fit: cover; border-radius: 50%; }   /* the image itself is cut: the dev badge (.rail__tag) overflows the disc */
 .rail__tag { position: absolute; right: -8px; bottom: -6px; padding: 0 5px; border-radius: var(--sk-round); font: 700 10px/16px var(--sk-font-mono); letter-spacing: .06em; text-transform: uppercase; background: var(--sk-rail-warn); color: var(--sk-rail-bg); box-shadow: 0 0 0 2px var(--sk-rail-bg); }
 .rail__who { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
 .rail__who b { overflow: hidden; font: var(--sk-title-weight) 17px/1.1 var(--sk-font-display); letter-spacing: .14em; text-transform: uppercase; text-overflow: ellipsis; white-space: nowrap; }

@@ -9,14 +9,29 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from debussy.board import definition, prompts
+from debussy.board.model import STAGE_MASTER
 from debussy.board.views import Orchestration, RoutineView
-from debussy.cycle import Cycle, Cycles, Draw, Facts, Post, weighted
+from debussy.cycle import Cycle, Cycles, Draw, Facts, Post, PostView, weighted
 from debussy.kernel.instance import Archive
 
 
 def _told(post: Post, data: str) -> str:
     """What an assignment of `post` is told first: the post's brief (the work to do there, ADR 0067), then the data of its birth."""
     return "\n\n".join(x for x in (post.brief, data) if x)
+
+
+@dataclass(frozen=True)
+class MasterPost:
+    """A master a board declares, read without drawing (`Posts.masters`): the guard's (`state` empty) or a state's stage master. Card reads
+    it through its own protocol (`card.model.Declared`), so Board's interface does not grow."""
+
+    state: str
+    post: PostView
+    brief: str = ""
+    after: int = 0
+    archiving: bool = False
+    stalled: int = 0
+    pool: int = 0
 
 
 class Posts:
@@ -71,6 +86,20 @@ class Posts:
             threshold=s.master.threshold,
         )
 
+    def masters(self) -> list[MasterPost]:
+        """The masters the board declares, read without drawing an agent or reading a prompt: the guard (`[watch]`) if it has one, then
+        each state of the cycle that has a stage master, or, at a final state that names none, the instance's archivist (as `stage`
+        has it). A post's brief is the file's own (`Post.brief`)."""
+        w = self._x.watch
+        found = [MasterPost("", PostView.of(w.master), w.master.brief, stalled=w.stalled, pool=w.pool)] if w else []
+        for s in self._cycle.states:
+            if s.master is not None:
+                found.append(MasterPost(s.id, PostView.of(s.master), s.master.brief, after=s.master_after))
+            elif self._archive and s.end:
+                archivist = Post(STAGE_MASTER, ((self._archive.agent, 1),))
+                found.append(MasterPost(s.id, PostView.of(archivist), after=self._archive.after, archiving=True))
+        return found
+
     def watch(self) -> Orchestration | None:
         """What a task master is given (its agent, drawn by the watch's post, its brief, its pool and its threshold), or None when the
         board has no watch (ADR 0046). Where it works is no rule: the board's `workdir`."""
@@ -84,6 +113,7 @@ class Posts:
             threshold=w.master.threshold,
             pool=w.pool,
             stalled=w.stalled,
+            tries=w.tries,
         )
 
 

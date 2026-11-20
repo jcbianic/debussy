@@ -6,6 +6,7 @@ import type { AgentView } from "../../utils/assignments";
 import type { AgentPostBox } from "../../utils/organisation";
 
 const props = defineProps<{ posts: AgentPostBox[]; agents: AgentView[] }>();
+defineEmits<{ talk: [agent: string] }>();
 const byId = computed(() => new Map(props.agents.map((a) => [a.id, a])));
 </script>
 
@@ -17,7 +18,7 @@ const byId = computed(() => new Map(props.agents.map((a) => [a.id, a])));
       <span class="agent-title" :title="p.function">{{ p.function_name }}</span>
       <ul class="org-post-agents">
         <li v-for="h in p.agents" :key="h.id" data-test="org-post-agent">
-          <AgentBadge v-if="byId.get(h.id)" :agent="byId.get(h.id)!" />
+          <AgentBadge v-if="byId.get(h.id)" :agent="byId.get(h.id)!" @talk="$emit('talk', $event)" />
           <NuxtLink v-else :to="agentPath(h.id)" class="agent-link">{{ h.name }}</NuxtLink>
           <span v-if="h.on_duty" class="org-post-duty" data-test="org-post-duty">de garde</span>
           <span class="num">poids {{ h.weight }} · {{ h.share }} %</span>

@@ -10,7 +10,7 @@ from debussy.artifact import ArtifactType
 from debussy.board import grammar, prompts
 from debussy.board import model as m
 from debussy.board.definition import Repository
-from debussy.cycle import Facts, fold
+from debussy.cycle import Cycles, Facts, fold
 from debussy.cycle import model as c
 from debussy.kernel.errors import DomainError, Kind
 
@@ -536,7 +536,7 @@ def test_a_mistake_is_refused_with_its_place(text, where):
     ("when", "where"),
     [
         ('{ verdict = "go", by = "director" }', "states[1].when : une condition est"),
-        ('{ children = "a" }', "states[1].when : une condition est"),
+        ('{ parent = "a" }', "states[1].when : une condition est"),
         ('{ event = "state" }', "states[1].when : une condition est"),
         ('{ artifact = "diff", decision = "d" }', "states[1].when : une condition est"),
         ("[]", "states[1].when : au moins une condition"),
@@ -922,6 +922,16 @@ def test_an_artifact_type_may_be_filed_under_a_group_and_be_a_questionnaire():
     assert ".form" in refused(minimal('[[types]]\nid = "i"\n[[types.artifacts]]\nid = "x"\nform = "video"\n'))
 
 
+def test_a_dag_type_is_always_interactive_so_its_unanswered_boxes_always_hold_the_verdict():
+    typed = '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "plan"\nform = "dag"\n'
+    t = grammar.parse(minimal(typed)).cards.types[0]
+    assert [(a.form, a.interactive) for a in t.artifacts] == [("dag", "always")]  # the default of a dag, as of a questionnaire
+    assert [a.interactive for a in grammar.parse(minimal(typed + 'interactive = "always"\n')).cards.types[0].artifacts] == ["always"]
+    for other in ("optional", "never"):
+        why = refused(minimal(typed + f'interactive = "{other}"\n'))
+        assert ".interactive" in why and "DAG" in why and "always" in why
+
+
 def test_an_artifact_type_may_be_optional_and_a_board_cannot_ask_for_one():
     typed = '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "screens"\noptional = true\n[[types.artifacts]]\nid = "diff"\n'
     t = grammar.parse(minimal(typed)).cards.types[0]
@@ -932,7 +942,8 @@ def test_an_artifact_type_may_be_optional_and_a_board_cannot_ask_for_one():
     why = refused(minimal(asked.format("screens")))
     assert "un artefact optionnel ne peut pas être exigé" in why and "screens" in why
     on = typed + '[[types.decisions]]\nid = "d"\non = ["screens"]\noptions = [{ id = "ok", green = true }]\n'
-    assert "un artefact optionnel ne peut pas être exigé" in refused(minimal(on))
+    assert grammar.parse(minimal(on)).cards.types[0].decisions[0].on == ("screens",)  # a decision may cover an optional type (card 67)
+    assert "(s'il est déposé)" in prompts.card_type(grammar.parse(minimal(on)).cards.types[0])
 
 
 def test_an_id_optional_in_one_type_cannot_be_asked_by_an_entry_though_the_other_type_declares_it_plain():
@@ -941,7 +952,7 @@ def test_an_id_optional_in_one_type_cannot_be_asked_by_an_entry_though_the_other
         minimal(two + '[[states]]\nid = "done"\nwhen = { artifact = "screens" }\n')
     )
     plain = two + '[[types.decisions]]\nid = "d"\non = ["screens"]\noptions = [{ id = "ok", green = true }]\n'
-    assert grammar.parse(minimal(plain)).cards.types[1].decisions[0].on == ("screens",)  # a `on` is held to its own type's
+    assert grammar.parse(minimal(plain)).cards.types[1].decisions[0].on == ("screens",)  # a decision's `on` is free of it (card 67)
 
 
 def test_an_artifact_type_may_be_a_link_and_the_session_is_told_to_give_an_address():
@@ -980,7 +991,7 @@ def test_a_card_whose_sub_session_waits_for_a_place_is_queued_unless_something_r
             orchestrated=True,
             orchestrator=orchestrator,
             active=active,
-            sub_waiting=sub_waiting,
+            waiting=sub_waiting,
         )
 
     assert word() == "queued"
@@ -1410,3 +1421,90 @@ def test_axes_are_refused_outside_captures_and_when_they_are_not_a_few_words():
     assert "axes.device" in bad('{ device = ["a", "a"] }')  # unique values
     assert "axes.device" in bad('{ device = ["A b"] }')  # values are words
     assert "axes" in bad("{ a = ['x'], b = ['x'], c = ['x'], d = ['x'], e = ['x'] }")  # a few axes
+
+
+def test_the_grammar_of_a_dag_cites_its_bounds_the_self_standing_rule_and_names_no_command():
+    from debussy.artifact import NODE_QUESTIONS_MAX, NODES_MAX
+
+    typed = '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "plan"\nlabel = "Le DAG"\nform = "dag"\ninteractive = "always"\n'
+    text = prompts.card_type(grammar.parse(minimal(typed)).cards.types[0])
+    assert "`plan` Le DAG (un DAG)" in text and "[[nodes]]" in text and "[[nodes.questions]]" in text
+    assert f"{NODES_MAX} au plus" in text and f"de 1 à {NODE_QUESTIONS_MAX}" in text  # the constants, not figures copied by hand
+    assert (
+        "sans dire ce qu'il désigne" in prompts.DAG and "reopen = true" in prompts.DAG and "dropped" in prompts.DAG
+    )  # self-standing; the rewrite rules
+    assert "debussy " not in prompts.DAG
+    plain = grammar.parse(minimal('[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "diff"\n'))
+    assert "[[nodes]]" not in prompts.card_type(plain.cards.types[0])
+
+
+def test_the_questionnaire_grammar_describes_the_background_and_cites_its_bound():
+    from debussy.artifact import BACKGROUND_MAX
+
+    assert "`background`" in prompts.QUESTIONNAIRE and str(BACKGROUND_MAX) in prompts.QUESTIONNAIRE
+
+
+def test_the_questionnaire_grammar_asks_for_a_context_of_about_250_characters_and_cites_its_bound():
+    from debussy.artifact import CONTEXT_MAX
+
+    assert (
+        "`context`" in prompts.QUESTIONNAIRE
+        and str(CONTEXT_MAX) in prompts.QUESTIONNAIRE
+        and "environ 250 caractères" in prompts.QUESTIONNAIRE
+    )
+
+
+def test_the_questionnaire_grammar_says_the_title_and_the_context_read_alone():
+    text = prompts.QUESTIONNAIRE
+    assert "se suffisent" in text and "ne renvoie pas à `background`" in text and "ne commence pas par un numéro" in text
+    assert "Aucun renvoi" in text and "ta relecture" in text
+
+
+# ---- { children = "ended" } (ADR 0069, D7)
+
+SPLIT = minimal(
+    TYPE + '[[types.artifacts]]\nid = "framing"\n',
+    states='[[states]]\nid = "framing"\n[[states]]\nid = "validation"\nwhen = { children = "ended" }\n[[states]]\nid = "done"\nend = "success"\n',
+)
+
+
+def mother(*children):
+    return Facts("framing", type="t", children=tuple(children))
+
+
+def test_the_children_condition_is_read_from_the_file():
+    by_id = {x.id: x for x in grammar.parse(SPLIT).cards.states}
+    assert by_id["validation"].when == (c.ChildrenEnded(),)
+
+
+def test_a_card_enters_a_state_that_asks_its_sub_cards_ended_when_each_is_at_an_end_state_whatever_its_outcome():
+    d = grammar.parse(SPLIT)
+    d.cards.admit(mother((2, "success"), (3, "failure")), "validation")
+
+
+def test_a_card_with_no_sub_card_holds_the_children_condition():
+    grammar.parse(SPLIT).cards.admit(mother(), "validation")
+
+
+def test_a_sub_card_still_at_work_stops_its_parent_and_the_refusal_names_it():
+    d = grammar.parse(SPLIT)
+    with pytest.raises(DomainError) as e:
+        d.cards.admit(mother((2, "success"), (3, ""), (4, "")), "validation")
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "CONDITION")
+    assert e.value.why == "pour entrer dans validation, il faut que toutes ses sous-cartes soient terminées : 3, 4 sont en cours"
+
+
+def test_the_children_condition_is_described_in_words():
+    assert {s.id: s.when for s in Cycles.of(grammar.parse(SPLIT).cards).cards.states}["validation"] == "toutes ses sous-cartes terminées"
+
+
+@pytest.mark.parametrize(
+    ("when", "where"),
+    [
+        ('{ children = "all" }', 'states[1].when.children : "ended"'),
+        ("{ children = true }", 'states[1].when.children : "ended"'),
+        ('{ children = "ended", demanded = true }', "states[1].when : une condition est"),
+    ],
+)
+def test_the_children_condition_has_one_form(when, where):
+    assert where in refused(minimal(TYPE, states=f'[[states]]\nid = "a"\n[[states]]\nid = "b"\nwhen = {when}\n'))

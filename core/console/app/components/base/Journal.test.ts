@@ -1,0 +1,202 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../test/mount.ts";
+import { h, nextTick } from "vue";
+import type { JournalDigest, JournalLine } from "../../utils/journal.ts";
+import Journal from "./Journal.vue";
+
+const NOW = Date.parse("2026-11-09T10:17:00Z");
+const line = (id: number, at: string, more: Partial<JournalLine> = {}): JournalLine => ({
+  id, at, actor: "id-1", actor_name: "card-42", owner: "card:42", owner_name: "Le tri", parent: "board:self", kind: "state", text: "build", note: "", to: 0,
+  label: "", weight: "fact", role: "moves", tone: "", state: "build", state_label: "Construction", state_rank: 1, state_ranks: 3, state_end: "", file: null, ...more,
+});
+const LINES = [
+  line(1, "2026-11-08T10:40:00Z", { kind: "artifact", role: "attaches", weight: "trace", text: "demo.gif", file: { name: "demo.gif", label: "La démo", image: true } }),
+  line(2, "2026-11-08T11:30:00Z", { actor: "director", actor_name: "director", kind: "decision", role: "judges", tone: "not_green", text: "Validation : Corriger", note: "La colonne déborde." }),
+  line(3, "2026-11-09T09:06:00Z", { text: "validation", state: "validation", state_label: "À valider" }),
+];
+const BOARD_LINE = line(4, "2026-11-09T09:30:00Z", { actor: "director", actor_name: "director", owner: "board:flux", owner_name: "Le flux", parent: "", kind: "told", role: "says", text: "Où en est le flux ?", state: "", state_label: "", state_rank: -1, state_ranks: 0 });
+const DECLARED = line(5, "2026-11-09T09:40:00Z", { kind: "question", role: "asks", label: "Question au Directeur", text: "Une page ?", state: "", state_label: "" });
+
+const find1 = (find: (s: string) => Element | null, s: string) => find(s) as HTMLElement;
+
+test("a journal is drawn by day, the newest first, in episodes: each fact with who wrote it, what, and the state it was at", async () => {
+  const { findAll } = await mount(Journal, { lines: LINES, now: NOW, scope: "card:42", fileTo: (l: JournalLine) => `/files/42/${l.id}` });
+  assert.deepEqual(findAll("[data-test=journal-day] h3").map((h) => h.textContent), ["Aujourd'hui", "Hier"]);
+  assert.equal(findAll("[data-test=journal-episode]").length, 3);   // the deposit, the verdict and the move are three episodes
+  const items = findAll("li.journal-line");   // the deposit is a trace: in a fold, not a line
+  assert.deepEqual(items.map((li) => li.getAttribute("data-kind")), ["state", "decision"]);
+  assert.match(items[0]!.textContent!, /^card-42 a passé la carte à À valider.*À valider/);
+  assert.equal(items[1]!.getAttribute("data-director"), "true");
+  assert.match(items[1]!.textContent!, /a décidé : Validation : Corriger\s*renvoyée à l'orchestrateur/);
+  assert.equal(items[1]!.querySelector("blockquote")!.textContent, "La colonne déborde.");   // the Director's note, quoted
+  assert.equal(findAll("[data-test=journal-owner]").length, 0);   // on its own scope, no line names its owner
+});
+
+test("the traces of an episode are folded, and a click opens them; no image is asked while it is closed", async () => {
+  const { find, findAll } = await mount(Journal, { lines: [LINES[0]!], now: NOW, scope: "card:42", fileTo: (l: JournalLine) => `/files/42/${l.id}` });
+  const fold = find1(find, "[data-test=journal-fold]");
+  assert.match(fold.textContent!, /1 dépôt/);
+  assert.equal(findAll("img").length, 0);
+  assert.equal(findAll("li.journal-line").length, 0);   // a thin episode: its summary alone
+  (fold.querySelector("button") as HTMLButtonElement).click();
+  await nextTick();
+  const img = find("img") as HTMLImageElement;
+  assert.equal(img.getAttribute("src"), "/files/42/1");
+  assert.equal(img.getAttribute("loading"), "lazy");
+  assert.match(find1(find, "[data-test=journal-fold]").textContent!, /demo\.gif/);
+  (find1(find, "[data-test=journal-fold]").querySelector("button") as HTMLButtonElement).click();
+  await nextTick();
+  assert.equal(findAll("img").length, 0);   // closed again: the image goes
+});
+
+test("« Tout déplier » opens every fold, and says it can close them again", async () => {
+  const other = line(6, "2026-11-09T09:50:00Z", { owner: "card:43", owner_name: "Autre", kind: "progress", role: "reports", weight: "trace", text: "Plan validé." });
+  const { find, findAll } = await mount(Journal, { lines: [LINES[0]!, other], now: NOW, scope: "*", fileTo: (l: JournalLine) => `/files/${l.id}` });
+  const all = () => findAll("button").find((b) => /Tout (dé|re)plier/.test(b.textContent!)) as HTMLButtonElement;
+  assert.equal(all().textContent!.trim(), "Tout déplier");
+  all().click();
+  await nextTick();
+  assert.equal(findAll("img").length, 1);
+  assert.match(find1(find, "[data-test=journal]").textContent!, /Plan validé\./);
+  assert.equal(all().textContent!.trim(), "Tout replier");
+});
+
+test("an episode that has no trace has no fold and no « Tout déplier »", async () => {
+  const { find, findAll } = await mount(Journal, { lines: [LINES[2]!], now: NOW, scope: "card:42" });
+  assert.equal(findAll("[data-test=journal-fold]").length, 0);
+  assert.ok(!/Tout déplier/.test(find1(find, "[data-test=journal]").textContent!));
+});
+
+test("the state is a pastille coloured by its step, with its label; an end state and a failure have their own", async () => {
+  const done = line(7, "2026-11-09T09:20:00Z", { owner: "card:44", state: "done", state_label: "Livrée", state_rank: 5, state_ranks: 6, state_end: "success" });
+  const { findAll } = await mount(Journal, { lines: [LINES[2]!, done], now: NOW, scope: "*" });
+  const pills = findAll(".journal-line__state");
+  assert.deepEqual(pills.map((p) => p.textContent!.trim()), ["Livrée", "À valider"]);   // the label stays
+  assert.deepEqual(pills.map((p) => p.querySelector("[data-step]")!.getAttribute("data-step")), ["end", "3"]);
+});
+
+test("an episode's owner is named once, as a header, unless the page hides it (`owner`)", async () => {
+  const two = [LINES[2]!, line(8, "2026-11-09T09:07:00Z", { text: "validation" })];
+  const { findAll, set } = await mount(Journal, { lines: two, now: NOW, scope: "board:self", lineTo: () => "/boards/self/cards/42" });
+  assert.deepEqual(findAll("[data-test=journal-owner]").map((n) => n.textContent), ["n° 42 · Le tri"]);   // two lines, one episode, one header
+  await set({ owner: false });
+  assert.equal(findAll("[data-test=journal-owner]").length, 0);
+});
+
+test("a page puts its own filters in the slot, beside the choice of whose lines", async () => {
+  const { find } = await mount(Journal, { lines: LINES, now: NOW, scope: "*" }, { filters: () => h("select", { "data-test": "mine" }) });
+  assert.ok(find("[data-test=journal] [data-test=mine]"));
+  assert.equal(find("form"), null);   // nothing to write here
+});
+
+test("on another scope, a card's line names its card and a board's its board; each leads where the page says, or nowhere", async () => {
+  const { find, findAll } = await mount(Journal, { lines: [LINES[2]!, BOARD_LINE], now: NOW, scope: "board:self", lineTo: (l: JournalLine) => (l.owner.startsWith("card:") ? `/boards/self/cards/42` : "") });
+  const names = findAll("[data-test=journal-owner]");
+  assert.deepEqual(names.map((n) => n.textContent), ["Le flux", "n° 42 · Le tri"]);   // the newest first
+  assert.equal(names[0]!.getAttribute("href"), null);   // no link for a board here
+  assert.equal(names[1]!.getAttribute("href"), "/boards/self/cards/42");
+  assert.match(find1(find, "[data-test=journal]").textContent!, /director a dit au master : Où en est le flux \?/);
+});
+
+test("a line of the scope's own owner does not name it", async () => {
+  const { findAll } = await mount(Journal, { lines: [BOARD_LINE], now: NOW, scope: "board:flux" });
+  assert.equal(findAll("[data-test=journal-owner]").length, 0);
+});
+
+test("a line has the icon of its role, and a kind its card type declares shows its label", async () => {
+  const { findAll } = await mount(Journal, { lines: [LINES[1]!, BOARD_LINE, DECLARED], now: NOW, scope: "*" });
+  const items = findAll("li.journal-line");
+  assert.deepEqual(items.map((li) => li.getAttribute("data-role")), ["asks", "says", "judges"]);
+  assert.match(items[0]!.textContent!, /card-42 Question au Directeur : Une page \?/);
+  assert.ok(items.every((li) => !li.innerHTML.includes("i-lucide-dot")));
+});
+
+test("a journal says when nothing is written, asks for older lines while there are, and passes on whose lines to show", async () => {
+  const { find, findAll, emitted, set } = await mount(Journal, { lines: [], now: NOW, scope: "*", empty: "Aucune ligne." });
+  assert.match(find("[data-test=journal]")!.textContent!, /Aucune ligne\./);
+  assert.equal(find("[data-test=journal-older]"), null);
+  await set({ lines: LINES, more: true });
+  (find("[data-test=journal-older]") as HTMLButtonElement).click();
+  assert.equal(emitted.older?.length, 1);
+  (findAll("button").find((b) => b.textContent === "Le Directeur") as HTMLButtonElement).click();
+  assert.deepEqual(emitted["update:who"]?.at(-1), ["director"]);
+  await set({ lines: [], who: "director" });
+  assert.match(find("[data-test=journal]")!.textContent!, /Le Directeur n'a rien écrit ici\./);
+});
+
+test("an episode has its time (its last line's, and « dès » its first when they are two minutes apart or more) and a pastille with an icon", async () => {
+  const two = [line(8, "2026-11-09T09:04:00Z", { actor: "id-1", text: "build" }), LINES[2]!];   // 09:04 and 09:06, one episode
+  const { find, findAll } = await mount(Journal, { lines: two, now: NOW, scope: "card:42" });
+  assert.equal(findAll("[data-test=journal-episode]").length, 1);
+  assert.match(find1(find, ".journal-episode__time").textContent!, /10:06\s*dès 10:04/);
+  const pastille = find1(find, ".journal-episode__pastille");
+  assert.equal(pastille.getAttribute("data-tone"), "state");
+  assert.equal(pastille.getAttribute("data-step"), "3");   // the colour of the state it reached
+  assert.ok(pastille.querySelector("[class*=i-lucide-milestone]") ?? pastille.innerHTML.includes("milestone"));
+  const { find: f2 } = await mount(Journal, { lines: [LINES[2]!], now: NOW, scope: "card:42" });
+  assert.doesNotMatch(f2(".journal-episode__time")!.textContent!, /dès/);
+});
+
+test("the replies past the first three are one click away", async () => {
+  const reply = (id: number) => line(id, `2026-11-09T09:1${id}:00Z`, { actor: "director", kind: "reply", role: "answers", text: `r${id}`, state: "", state_label: "" });
+  const { findAll } = await mount(Journal, { lines: [1, 2, 3, 4, 5].map(reply), now: NOW, scope: "card:42" });
+  assert.equal(findAll("li.journal-line").length, 3);
+  const more = findAll("button").find((b) => /et 2 autres/.test(b.textContent!)) as HTMLButtonElement;
+  more.click();
+  await nextTick();
+  assert.equal(findAll("li.journal-line").length, 5);
+  assert.ok(!findAll("button").some((b) => /et 2 autres/.test(b.textContent!)));
+});
+
+test("a fold's summary is drawn in parts that never break inside, so a narrow line cuts between them", async () => {
+  const progress = line(6, "2026-11-08T10:45:00Z", { kind: "progress", role: "reports", weight: "trace", text: "Plan validé." });
+  const { find, findAll } = await mount(Journal, { lines: [LINES[0]!, progress], now: NOW, scope: "card:42", owner: false });
+  assert.deepEqual(findAll("[data-test=journal-fold] .journal-fold__part").map((p) => p.textContent), ["1 dépôt", "1 « où en est la carte »"]);
+  assert.match(find1(find, "[data-test=journal-fold] button").textContent!, /1 dépôt\s*·\s*1 « où en est la carte »/);
+});
+
+test("an episode shows its hour once: its lines and its fold carry none", async () => {
+  const progress = line(6, "2026-11-09T09:08:00Z", { kind: "progress", role: "reports", weight: "trace", text: "Plan validé." });
+  const { findAll } = await mount(Journal, { lines: [LINES[2]!, line(8, "2026-11-09T09:07:00Z", { text: "validation" }), progress], now: NOW, scope: "card:42" });
+  assert.equal(findAll("[data-test=journal-episode]").length, 1);
+  assert.equal(findAll("[data-test=journal-episode] time").length, 1);
+});
+
+const DIGEST: JournalDigest = {
+  days: [{ day: "2026-11-09", hours: Array.from({ length: 24 }, (_, h) => (h === 9 ? 3 : 0)), facts: 3, traces: 0, roles: {}, moved: ["card:42"], green: [], not_green: [], ended: [], waits: 1, longest: 600 }],
+  owners: [{ owner: "card:42", owner_name: "Le tri", parent: "board:self", course: [], waits: [
+    { owner: "card:42", owner_name: "Le tri", start: "2026-11-09T09:40:00Z", end: "2026-11-09T10:17:00Z", open: true, what: ["Une page ?"] },
+    { owner: "card:42", owner_name: "Le tri", start: "2026-11-08T11:30:00Z", end: "2026-11-08T12:10:00Z", open: false, what: ["Validation"] },
+  ] }],
+  waiting_now: [{ owner: "card:42", owner_name: "Le tri", since: "2026-11-09T09:40:00Z", what: ["Une page ?"] }],
+};
+
+test("an episode that holds the start of a wait on the Director is ringed in pink and says since when, or for how long it did", async () => {
+  const closed = line(2, "2026-11-08T11:30:00Z", { kind: "question", role: "asks", label: "Question", text: "Validation ?", state: "", state_label: "" });
+  const { findAll } = await mount(Journal, { lines: [closed, LINES[2]!, DECLARED], now: NOW, scope: "card:42", digest: DIGEST });
+  const eps = findAll("[data-test=journal-episode]");   // the newest first: the open question, then the move, then the answered one
+  const marks = eps.map((e) => e.getAttribute("data-wait"));
+  assert.deepEqual(marks, ["open", null, "past"]);
+  assert.match(eps[0]!.querySelector("[data-test=journal-wait]")!.textContent!, /vous attend depuis 37 min/);
+  assert.match(eps[2]!.querySelector("[data-test=journal-wait]")!.textContent!, /vous a attendu 40 min/);
+  assert.equal(eps[1]!.querySelector("[data-test=journal-wait]"), null);
+});
+
+test("without a digest, or for another owner, no episode is marked", async () => {
+  const { findAll, set } = await mount(Journal, { lines: [DECLARED], now: NOW, scope: "card:42" });
+  assert.equal(findAll("[data-test=journal-wait]").length, 0);
+  await set({ digest: { ...DIGEST, owners: [{ ...DIGEST.owners[0]!, owner: "card:99" }] } });
+  assert.equal(findAll("[data-test=journal-wait]").length, 0);
+});
+
+test("a day's header takes the band of its hours and its facts from the digest, when it has them", async () => {
+  const { findAll, set } = await mount(Journal, { lines: LINES, now: NOW, scope: "card:42", digest: DIGEST });
+  const days = findAll("[data-test=journal-day]");
+  assert.equal(days[0]!.getAttribute("data-day"), "2026-11-09");
+  assert.equal(days[0]!.querySelectorAll("header .journal-heat i").length, 24);
+  assert.match(days[0]!.querySelector("header .journal-facts")!.textContent!, /1 ont bougé/);
+  assert.equal(days[1]!.querySelector("header .journal-heat"), null);   // the digest holds no 8th
+  await set({ digest: undefined });
+  assert.equal(findAll("header .journal-heat").length, 0);
+});

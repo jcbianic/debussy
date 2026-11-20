@@ -5,6 +5,8 @@
 .board-link { color: var(--sk-ink); font-weight: 600; text-decoration: none; }
 .board-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .board-states { color: var(--sk-ink2); font-size: 12.5px; }
+.board-to-decide { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: none; cursor: pointer; }
+.board-to-decide:hover .pill { text-decoration: underline; text-underline-offset: 3px; }
 .board-name { display: inline-flex; align-items: center; gap: 8px; }
 .board-description { margin: 8px 0 0; max-width: 72ch; color: var(--sk-ink2); font-size: 14px; line-height: 1.55; }
 .board-description__text { margin: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
@@ -77,7 +79,7 @@
 .board-none { margin: 0 0 10px; color: var(--sk-ink2); font-size: 12px; }
 
 /* BoardJournalState: which lines of the board's journal its rail shows, all of its cards' or those written at one of its states. */
-.board-journal-state { width: 100%; margin-bottom: 8px; padding: 3px 6px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; }
+.board-journal-state { width: 100%; padding: 3px 6px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; }
 
 /* A board's capacity: a pill with a square per place (a card at work, ringed when it awaits the Director; a free place, empty) and what waits, a minus and a plus beside it. */
 .board-capacity { display: inline-flex; align-items: center; gap: 6px; }
@@ -92,7 +94,6 @@
 .board-line__cards { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .board-line__cards li { display: flex; gap: 8px; align-items: baseline; }
 .board-line__cards small { color: var(--sk-ink2); }
-.board-card[data-activity="queued"] .board-card__band { color: var(--sk-warn); }
 
 /* BoardMasterPill: a board's master in its page's header, the first of its actions: the crown, « Master », its status. It is what the
    Director talks to, so it stands out from the buttons beside it by its accent. */
@@ -134,13 +135,6 @@
 .board-talks__tag { border-color: var(--sk-line2); color: var(--sk-ink2); }
 
 /* BoardJournal: what happened to the board, oldest first, each line signed; a note to write below. */
-.board-journal { display: flex; flex-direction: column; gap: 14px; max-width: 920px; margin-top: 4px; }
-.board-journal__lines { margin: 0; padding: 0; list-style: none; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); font-size: 13.5px; }
-.board-journal__lines li { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 12px; padding: 9px 12px; }
-.board-journal__lines li + li { border-top: 1px solid var(--sk-line); }
-.board-journal__lines time { color: var(--sk-ink2); font-size: 12px; }
-.board-journal__lines p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.board-journal__lines li[data-kind="created"] p, .board-journal__lines li[data-kind="defined"] p { color: var(--sk-ink2); }
 
 /* A state's limit, a chip in the head of its column (ADR 0036, 0037): the cards placed over its places, a pause icon when it is paused; its popover holds the settings. */
 .column-limit { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: transparent; color: var(--sk-ink2); font-size: 12px; cursor: pointer; }
@@ -221,6 +215,9 @@
 .recruit-pill:hover, .recruit-pill:focus-visible { background: var(--sk-sunk); }
 .recruit-pill[data-awaits]::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--sk-human); }
 .recruit-pill[data-working]::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--sk-accent); }
+.recruit-item { position: relative; display: inline-flex; align-items: center; gap: 2px; }
+.recruit-item:not([data-named]) .talk-button { position: absolute; right: -4px; bottom: -4px; z-index: 3; padding: 2px; border: 1px solid var(--sk-line); border-radius: 50%; background: var(--sk-raised); opacity: 0; }
+.recruit-item:not([data-named]):hover .talk-button, .recruit-item:not([data-named]):focus-within .talk-button { opacity: 1; }
 .recruit-more { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 8px; list-style: none; }
 
 /* BoardMore: the board's rare actions in a menu under a « ⋯ » button, out of the header's flow. */
@@ -261,9 +258,8 @@
 .board-recruits__written { margin: 0 0 10px; color: var(--sk-ink2); font-size: 12px; }
 .board-recruit[data-new] { background: var(--sk-sunk); }
 .board-recruit { display: flex; align-items: center; gap: 10px; }
-.board-recruit__open { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .board-recruit__face { position: relative; display: inline-flex; flex: none; border-radius: 50%; }
-.board-recruit__open:hover .persona__face, .board-recruit__open:focus-visible .persona__face { border-color: var(--sk-accent); }
+.board-recruit__face:hover .persona__face, .board-recruit__face:focus-visible .persona__face { border-color: var(--sk-accent); }
 .board-recruit__face[data-awaits]::before { content: ""; position: absolute; top: -1px; right: -1px; z-index: 1; width: 9px; height: 9px; border-radius: 50%; background: var(--sk-human); box-shadow: 0 0 0 2px var(--sk-raised); }
 .board-recruit__face[data-working]::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: 9px; height: 9px; border-radius: 50%; background: var(--sk-accent); box-shadow: 0 0 0 2px var(--sk-raised); }
 .board-recruit__crown { position: absolute; top: -6px; right: -4px; color: var(--sk-accent); }
@@ -273,3 +269,86 @@
 .board-recruit__count { flex: none; min-width: 24px; min-height: 24px; padding: 0 6px; border: 1px solid transparent; border-radius: 12px; background: var(--sk-sunk); color: var(--sk-ink2); font-size: 12px; text-align: center; cursor: pointer; }
 .board-recruit__count:hover { color: var(--sk-ink); }
 .board-recruit__count[aria-pressed="true"] { border-color: var(--sk-accent); color: var(--sk-ink); font-weight: 600; }
+
+/* BoardMasters: the Veille, a band under the board's tools, who watches it at a glance: the Master's pill, the task master, the stage masters'
+   summary, a separator, the routines. It scrolls sideways when its chips do not fit; on a phone a chip keeps its icon, its label and its dot. */
+.board-masters { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 8px 10px; overflow-x: auto; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); scrollbar-width: thin; }
+.board-masters__label { flex: none; padding-right: 4px; color: var(--sk-ink3); font: 600 10.5px var(--sk-font-mono); letter-spacing: .18em; text-transform: uppercase; }
+.board-masters__sep { flex: none; align-self: stretch; width: 1px; background: var(--sk-line); }
+.board-masters .master-pill { flex: none; }
+.masters-chip { display: inline-flex; flex: none; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border: 1px solid var(--sk-line2); border-radius: 12px; background: var(--sk-raised); color: var(--sk-ink); font: inherit; text-align: left; cursor: pointer; }
+.masters-chip:hover, .masters-chip:focus-visible { border-color: var(--sk-accent); }
+.masters-chip[data-ghost], .masters-chip[data-none] { border-style: dashed; background: transparent; color: var(--sk-ink3); }
+.masters-chip__icon { flex: none; width: 26px; height: 26px; padding: 5px; border-radius: 8px; background: var(--sk-sunk); color: var(--sk-accent); }
+.masters-chip[data-ghost] .masters-chip__icon, .masters-chip[data-none] .masters-chip__icon { background: transparent; color: var(--sk-ink3); }
+.masters-chip__text { display: flex; flex-direction: column; line-height: 1.2; }
+.masters-chip__text b { font-size: 13px; font-weight: 600; }
+.masters-chip__text small { color: var(--sk-ink2); font-size: 11.5px; }
+.masters-chip__count { padding: 0 6px; border-radius: var(--sk-round); background: var(--sk-sunk); color: var(--sk-ink); font: 700 11px var(--sk-font-mono); }
+@media (max-width: 640px) {
+  .masters-chip { padding: 5px 10px 5px 6px; }
+  .masters-chip__text small, .masters-chip__count { display: none; }
+}
+
+/* The status dot of a master, the same in the band, the marks and the panel: at work (ringed, still: nothing on the page loops), at rest, not yet born (dashed), failed,
+   switched off (the dot is struck, and the label with it). */
+.master-dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--sk-ink3); }
+.master-dot[data-status="running"] { background: var(--sk-accent); box-shadow: 0 0 0 3px color-mix(in oklab, var(--sk-accent) 30%, transparent); }
+.master-dot[data-status="idle"] { background: var(--sk-ok); }
+.master-dot[data-status="unborn"] { border: 1.5px dashed var(--sk-ink3); background: transparent; }
+.master-dot[data-status="failed"] { background: var(--sk-bad); }
+.master-dot[data-status="off"] { background: var(--sk-warn); }
+
+/* BoardStageMark: the watch mark in the head of every state. Watched, a pill (a button) that never breaks and goes under the label when
+   the head lacks room; not watched, a passive mark: dashed, tertiary ink, nothing to click, no hover. `data-ping`: lit a moment when the
+   band's summary leads here. */
+.stage-mark { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px 2px 6px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 11.5px; white-space: nowrap; cursor: pointer; }
+.stage-mark:hover, .stage-mark:focus-visible { border-color: var(--sk-accent); }
+.stage-mark .icon-s { color: var(--sk-accent); }
+.stage-mark small { color: var(--sk-ink2); font-size: inherit; }
+.stage-none { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border: 1px dashed var(--sk-line2); border-radius: var(--sk-round); color: var(--sk-ink3); font: 500 11px var(--sk-font-mono); white-space: nowrap; opacity: .8; cursor: default; user-select: none; }
+.stage-mark[data-ping], .stage-none[data-ping] { animation: stage-ping 1.8s 1; }
+@keyframes stage-ping { 0%, 100% { box-shadow: none; } 25%, 60% { box-shadow: 0 0 0 4px color-mix(in oklab, var(--sk-accent) 28%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .stage-mark[data-ping], .stage-none[data-ping] { animation: none; box-shadow: 0 0 0 3px color-mix(in oklab, var(--sk-accent) 24%, transparent); } }
+.columns__head, .columns__head-end, .columns__state-head { flex-wrap: wrap; row-gap: 4px; }
+.columns__head-end { justify-content: flex-end; max-width: 100%; }
+
+/* BoardMastersPanel: the panel of a master or a routine, the same slide-over as the Master's, 480 px, the whole screen on a phone. */
+.masters-panel { max-width: min(480px, 100vw); }
+.masters-panel__body { display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
+.masters-panel__head { display: flex; flex-direction: column; gap: 10px; }
+.masters-panel__head > .pill { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; }
+.masters-panel__does { margin: 0; font-size: 13.5px; }
+.masters-panel__holders { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.masters-panel__holders li { display: inline-flex; align-items: baseline; gap: 6px; padding: 2px 10px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); font-size: 12.5px; }
+.masters-panel__holders small { color: var(--sk-ink3); }
+.masters-panel__banner { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 8px 10px; border: 1px solid var(--sk-accent); border-radius: 10px; color: var(--sk-accent); font-size: 12.5px; }
+.masters-panel__banner[data-kind="off"] { border-color: var(--sk-warn); color: var(--sk-ink); }
+.masters-panel__foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.masters-panel__note { margin: 6px 0 0; color: var(--sk-ink2); font-size: 11.5px; }
+.masters-chip[data-status="off"] b, .stage-mark[data-status="off"] b { text-decoration: line-through; }
+.masters-chip[data-status="off"], .stage-mark[data-status="off"] { border-style: dashed; }
+.masters-panel__banner[data-kind="unborn"] { border-style: dashed; border-color: var(--sk-line2); color: var(--sk-ink2); }
+.masters-panel__facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.masters-panel__fact { display: flex; flex-direction: column; gap: 3px; padding: 9px 11px; border: 1px solid var(--sk-line); border-radius: 11px; background: var(--sk-surface); }
+.masters-panel__fact b { font-size: 14px; }
+.masters-panel__label { margin: 12px 0 4px; color: var(--sk-ink3); font: 600 10.5px var(--sk-font-mono); letter-spacing: .14em; text-transform: uppercase; }
+.masters-panel__list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.masters-panel__list li { display: flex; align-items: flex-start; gap: 10px; padding: 9px 6px; border-bottom: 1px solid var(--sk-line); border-radius: 8px; }
+.masters-panel__list li:last-child { border-bottom: 0; }
+.masters-panel__list li[data-lit] { background: color-mix(in oklab, var(--sk-accent) 9%, transparent); }
+.masters-panel__what { display: flex; flex: 1; flex-direction: column; min-width: 0; font-size: 13px; }
+.masters-panel__what small { color: var(--sk-ink2); font-size: 12px; }
+.masters-panel__told { flex: none; color: var(--sk-ink3); font: 600 11px var(--sk-font-mono); }
+.masters-panel__told[data-told="true"] { color: var(--sk-ok); }
+.masters-panel__none { color: var(--sk-ink3); font-size: 13px; }
+.masters-panel__pre { margin: 0; padding: 12px; overflow-x: auto; border: 1px solid var(--sk-line); border-radius: 11px; background: var(--sk-sunk); color: var(--sk-ink2); font: 12.5px/1.55 var(--sk-font-mono); white-space: pre-wrap; }
+.masters-panel__brief { display: flex; flex-direction: column; gap: 10px; }
+.masters-panel__brief p { margin: 0; color: var(--sk-ink2); font-size: 12.5px; }
+.masters-panel__brief button { padding: 0; border: 0; background: none; cursor: pointer; font: inherit; }
+
+.board-quality { margin: 0 0 12px; }
+.board-quality__head { display: flex; align-items: baseline; gap: 8px; margin: 0 0 4px; font-size: 13px; }
+.board-quality__head > span { flex: 1; min-width: 0; }
+.board-quality__head small { color: var(--sk-ink2); font-size: 12px; }
+.board-quality__path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

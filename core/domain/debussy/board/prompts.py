@@ -8,6 +8,7 @@ master (`task_master`). In French, as the Director reads them. The board is desc
 
 from __future__ import annotations
 
+from debussy.artifact import BACKGROUND_MAX, CONTEXT_MAX, NODE_QUESTIONS_MAX, NODES_MAX
 from debussy.board import grammar
 from debussy.board.definition import (
     Definition,
@@ -22,10 +23,36 @@ from debussy.board.model import (
 from debussy.cycle import DIRECTOR_ONLY, SESSION_ONLY, CardType
 
 QUESTIONNAIRE = (
-    "Un questionnaire se dépose comme un fichier TOML : des `[[questions]]`, chacune avec `id` (un mot), `text`, `options` (deux au moins,"
-    ' `{ id = "…", label = "…" }`) et, au choix, `context`, `recommend` (l\'option que tu conseilles) et `why`. Le Directeur répond'
+    "Un questionnaire se dépose comme un fichier TOML : des `[[questions]]`, chacune avec `id` (un mot), `text` (le titre, une ligne),"
+    ' `context`, `options` (deux au moins, `{ id = "…", label = "…" }`) et, au choix, `background`, `recommend` (l\'option que tu'
+    " conseilles) et `why`. `context` est la description, toujours affichée sous le titre, en Markdown : 2 à 3 lignes, environ 250"
+    f" caractères ({CONTEXT_MAX} au plus), qui disent ce qui est demandé et ce qu'engage chaque option. `background` est le contexte"
+    f" élargi : du Markdown, {BACKGROUND_MAX} caractères au plus, que la console replie sous la description et que le Directeur ouvre"
+    " s'il en a besoin ; une question simple n'en a pas. Le titre et `context` se suffisent, le contexte élargi replié : le Directeur"
+    " répond souvent plus tard, sans ta session ni le cadrage sous les yeux. `context` ne renvoie pas à `background` (pas de « voir plus"
+    " bas ») : le contexte élargi ajoute, il ne remplace pas. `text` ne commence pas par un numéro (« Q1. », « 2) ») : le dépôt le"
+    " refuse. Aucun renvoi (« Q1 », « S1 ») sans dire ce qu'il désigne, ni dans `text` ni dans `context` : le dépôt ne le voit pas, ta"
+    " relecture le tient. Le Directeur répond"
     " question par question ; chaque réponse t'est dite par un message, et ne déplace pas la carte. Un questionnaire est interactif : son"
     " dépôt suspend le verdict tant qu'une question n'a pas de réponse ; après la réponse, redépose les pièces du verdict."
+)
+
+DAG = (
+    f"Un DAG se dépose comme un fichier TOML, toujours entier : des `[[nodes]]`, les boîtes ({NODES_MAX} au plus), chacune avec `id` (un"
+    " mot), `label` (son titre, une ligne), `needs` (les boîtes à traiter avant elle : trois au plus, la console n'en montre pas davantage)"
+    " et, au choix, `context` (ce que la boîte décide, en Markdown, court), puis ses questions, des `[[nodes.questions]]` (de 1 à"
+    f" {NODE_QUESTIONS_MAX}), chacune au format d'une question de questionnaire ; `after` n'y vise qu'une question de la même boîte, et un"
+    " id de question est unique dans tout le fichier. Une boîte sans questions est en pointillé : tu la précises quand les boîtes dont elle"
+    " a besoin sont traitées. Le Directeur répond souvent plus tard, sans ta session ni le cadrage sous les yeux : un `label`, un `context`"
+    " et un texte de question se suffisent. Aucun renvoi (« S1 », « T3 », « la tranche 2 ») sans dire ce qu'il désigne : le dépôt ne le"
+    " voit pas, ta relecture le tient. Le Directeur envoie une boîte entière ; tu reçois un message par boîte, avec ses réponses et ce"
+    " qu'elle débloque. Relis alors l'état de la carte et le fichier courant, puis redépose le fichier entier, une fois par run : précise"
+    " les pointillés débloqués, ne touche pas sans raison aux autres boîtes. Une boîte traitée garde ses réponses tant que ses questions"
+    " ne changent pas (id, texte, options, `after`) ; leur ordre, son titre, ses besoins et les textes d'aide restent libres. Pour changer"
+    ' ses questions, écris `reopen = true` sur la boîte ; pour la retirer, `dropped = ["<id>"]` en tête du fichier ; sans cela, le dépôt'
+    " est refusé, et un `reopen` ou un `dropped` sans objet aussi. Une note seule est une réponse : si tu y lis un refus, rouvre la boîte."
+    " Renvoyer une boîte ne rouvre rien d'autre : rouvre toi-même ce qui ne tient plus. Toi seul déposes le DAG : un délégué t'en rend le"
+    " contenu. Le verdict n'est demandé que lorsque chaque boîte est traitée et que tes pièces ont été redéposées après le dernier envoi."
 )
 
 PROTOTYPE = (
@@ -92,7 +119,7 @@ def orchestration(id: str, d: Definition, t: CardType) -> str:
 
 
 def talk(id: str, d: Definition, workdir: str) -> str:
-    """What a recruit is told first when the Director talks to it about a board, after its own brief (card 42, ADR 0068): whom it speaks
+    """What a recruit is told first when the Director talks to it about a board, after its own brief (card 42, ADR 0075): whom it speaks
     to, the board (its name, a line of its description), where its clone is, and where to read the rest.
     Data and pointers: what the recruit may read and what it leaves alone is its agent's instructions (ADR 0017, A12); no card, no post's brief."""
     about = d.description.strip().splitlines()[0] if d.description.strip() else ""
@@ -204,7 +231,7 @@ def _grouped(groups: tuple[IssueGroup, ...]) -> list[str]:
     ]
 
 
-_FORM_NOTE = {"questionnaire": " (un questionnaire)", "captures": " (des captures)"}
+_FORM_NOTE = {"questionnaire": " (un questionnaire)", "captures": " (des captures)", "dag": " (un DAG)"}
 
 
 def _typed(t: CardType) -> list[str]:
@@ -218,6 +245,7 @@ def _typed(t: CardType) -> list[str]:
             "link": " (un lien)",
             "captures": " (des captures)",
             "prototype": " (un prototype)",
+            "dag": " (un DAG)",
         }
         suspends = {
             "optional": " (interactif si tu le déposes avec l'indicateur « interactive » du dépôt : le verdict attend le retour du Directeur)",
@@ -231,6 +259,8 @@ def _typed(t: CardType) -> list[str]:
                 lines.append(f"  Recette : charge le skill `{a.skill}` avant de le produire et de le déposer ; il sait comment.")
         if any(a.form == "questionnaire" for a in t.artifacts):
             lines += [QUESTIONNAIRE]
+        if any(a.form == "dag" for a in t.artifacts):
+            lines += [DAG]
         if any(a.form == "captures" for a in t.artifacts):
             lines += [CAPTURES]
         if any(a.form == "prototype" for a in t.artifacts):
@@ -238,7 +268,7 @@ def _typed(t: CardType) -> list[str]:
     if t.decisions:
         lines += ["", "Ses décisions :"]
         for x in t.decisions:
-            on = ", ".join(a.label for a in t.artifacts if a.id in x.on)
+            on = ", ".join(a.label + (" (s'il est déposé)" if a.optional else "") for a in t.artifacts if a.id in x.on)
             options = ", ".join(
                 f"`{o.id}` {o.label}" + (" (verte)" if o.green else "") + (" (avec une note)" if o.note else "") for o in x.options
             )

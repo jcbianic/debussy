@@ -44,9 +44,17 @@
     debussy board preset --id ID [--name N] [--json]
         the presets of pace the board's file declares (ADR 0054); with --name N, one applied at once: the capacity of the board and of
         its states and the states paused that it names (the others resumed), never the board's pause; says the turns like capacity
+    debussy board masters --id ID [--json]
+        what watches the board: its task masters and stage masters, each with its post, status, cards and next due card
+    debussy board master on|off --id ID --post P [--json]
+        the master's post (`watch`, `stage:<state>`) switched on again, or off, on this machine: off, it is told nothing, and what is due
+        is told once it is back on; kept by the ledger, never in the board's file; exit 1 for a post the board does not declare
     debussy board routines --id ID [--json]
         the routines the board declares (ADR 0041), each where it is: its interval, the card it last opened and when, when it is due
         next, whether it is on, and what holds it back now (the pause, its card in flight, its interval, the quota, the places)
+    debussy board watch --id ID [--json]
+        the board's watch (ADR 0046): each task master and the cards it keeps, the try each is at (n of N), when it was told and since
+        when the card stands still, whether the Director is asked; then the cards stalled and not told yet
     debussy board routine run --id ID --routine R [--json]
         the routine's card opened now, whatever holds it back, written as who runs it (the Director outside a session)
     debussy board routine on|off --id ID --routine R [--json]
@@ -96,7 +104,7 @@ from debussy.board import (
     SetPause,
     SetQueueShare,
 )
-from debussy.card import Routines, RoutineState, StateLineView, TurnsView
+from debussy.card import BoardWatch, Masters, Routines, RoutineState, StateLineView, TurnsView
 from debussy.cycle import AWAITS, CardTypeView, StateView
 from debussy.kernel.errors import invalid
 from debussy_cli import wiring
@@ -634,6 +642,29 @@ def every_text(minutes: int) -> str:
     return f"{minutes}m"
 
 
+def masters_text(x: Masters) -> str:
+    out = []
+    for m in x.masters:
+        post = ", ".join(f"{h.agent} ({h.share}%)" for h in m.post.agents)
+        if m.kind == "task":
+            head = f"{m.id}: task master, post {post}, stalled {every_text(m.stalled)}, pool {m.pool}"
+        else:
+            who = f"archivist of {m.state} (stage master)" if m.archiving else f"stage master of {m.state}"
+            head = f"{m.id}: {who}, post {post}, " + (f"after {every_text(m.after)}" if m.after else "on entry")
+        out.append(f"{head}: {m.status}" + (f" since {m.off_since}" if m.status == "off" else ""))
+        if m.agents:
+            seen = (f"{a.name} ({f'session {a.current.id}, {a.current.status}' if a.current else 'no session'})" for a in m.agents)
+            out.append(f"  agents: {', '.join(seen)}")
+        for c in m.cards:
+            when = f"stalled since {c.since}" if m.kind == "task" else f"in the state since {c.since}"
+            when = when if c.told else f"due at {c.at}"
+            kept = f", kept by {c.kept_by}" if c.kept_by else ""
+            out.append(f"  card {c.card} « {c.title} » {when}, {'told' if c.told else 'not told'}{kept}")
+        if m.next_card:
+            out.append(f"  next: card {m.next_card} at {m.next_at}")
+    return "\n".join(out or [f"{x.board}: no master (no [watch], no stage master)"])
+
+
 def routine_text(x: RoutineState) -> str:
     r = x.routine
     asks = ", ".join([*([f"quota {r.quota}"] if r.quota else []), *([f"{r.places} place(s)"] if r.places else [])])
@@ -646,9 +677,56 @@ def routines_text(x: Routines) -> str:
     return "\n".join([routine_text(r) for r in x.routines] or [f"{x.board}: no routine"])
 
 
+def watch_text(x: BoardWatch) -> str:
+    lines: list[str] = []
+    for k in x.keepers:
+        lines.append(f"{k.name} ({k.status + ' ' + k.session if k.session else 'no session'})")
+        for c in k.cards:
+            ask = ", asks the Director" if c.asks else ""
+            lines.append(
+                f"  card {c.id} « {c.title} » at {c.state}: try {c.n}/{c.tries}, told {c.told_at or 'never'}, stopped since {c.since}{ask}"
+            )
+    if x.unsaid:
+        lines.append("not told yet: " + ", ".join(str(i) for i in x.unsaid))
+    return "\n".join(lines or [f"{x.board}: no card kept"])
+
+
+@app.command()
+@guarded
+def watch(id: Id = "", as_json: Json = False) -> None:
+    """Say a board's watch: its task masters, the cards each keeps and the try each is at, and the cards not told yet."""
+    output(wiring.debussy().cards.watch(_needed(id)), as_json, watch_text)
+
+
 routine_app = typer.Typer(help="A board's routines: the cards it opens by itself. Run one now, switch one off or on.", no_args_is_help=True)
 app.add_typer(routine_app, name="routine")
 Routine = Annotated[str, typer.Option("--routine", help="The routine, by id (a word of the board's file).")]
+master_app = typer.Typer(help="A board's masters: switch a post off or on again, on this machine.", no_args_is_help=True)
+app.add_typer(master_app, name="master")
+Post = Annotated[str, typer.Option("--post", help="The master's post: watch, or stage:<state>.")]
+
+
+@app.command()
+@guarded
+def masters(id: Id = "", as_json: Json = False) -> None:
+    """Say what watches a board: its task masters and stage masters, each with its post, status, cards and next due card."""
+    output(wiring.debussy().cards.masters(_needed(id)), as_json, masters_text)
+
+
+@master_app.command("on")
+@guarded
+def master_on(id: Id = "", post: Post = "", as_json: Json = False) -> None:
+    """Switch a master on again, on this machine: what was due while it was off is told once."""
+    debussy = wiring.debussy()
+    output(debussy.cards.switch_master(_needed(id), _post(post), True, caller_of(debussy)), as_json, masters_text)
+
+
+@master_app.command("off")
+@guarded
+def master_off(id: Id = "", post: Post = "", as_json: Json = False) -> None:
+    """Switch a master off on this machine: it is told nothing; what is due is told once it is back on. The board's file is not touched."""
+    debussy = wiring.debussy()
+    output(debussy.cards.switch_master(_needed(id), _post(post), False, caller_of(debussy)), as_json, masters_text)
 
 
 @app.command()
@@ -749,6 +827,12 @@ def _needed(id: str) -> str:
     if not id:
         raise invalid("ID", "give --id")
     return id
+
+
+def _post(post: str) -> str:
+    if not post:
+        raise invalid("MASTER", "give --post")
+    return post
 
 
 def _routine(routine: str) -> str:

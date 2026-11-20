@@ -6,7 +6,7 @@ import { useBoard } from "./useBoard.ts";
 
 startEach(import.meta.url);
 
-const cards = (capacity: number, paused = false) => ({ board: "b1", columns: [], strays: [], total: 0, open: 0, turns: { capacity, active: [1], queue: [2], paused } });
+const cards = (capacity: number, paused = false) => ({ board: "b1", columns: [], strays: [], splits: [{ parent: 7, title: "Mère", cards: [], done: 0, total: 2, waiting: 0, columns: [] }], total: 0, open: 0, turns: { capacity, active: [1], queue: [2], paused } });
 const wait = (card: number) => ({ card, title: "T", reason: "start", rank: 0, since: "" });
 const open = async (capacity = 1) => {
   gateway.on("GET /api/boards/b1", { board: { id: "b1" }, definition: "" });
@@ -23,6 +23,12 @@ test("the figures are read apart from the cards: once, and not again when the ca
   const reads = gateway.to("GET /api/cards/board/b1/stats").length;
   await result.refresh();
   assert.equal(gateway.to("GET /api/cards/board/b1/stats").length, reads);
+  await unmount();
+});
+
+test("the splits the board draws are read with its cards", async () => {
+  const { result, unmount } = await open();
+  assert.deepEqual(result.splits.value.map((s) => s.parent), [7]);
   await unmount();
 });
 

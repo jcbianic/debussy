@@ -78,7 +78,7 @@ def test_outside_a_brick_nothing_reaches_its_files():
 # other file of it is pure, under one of the two purity contracts (core/pyproject.toml), so that it stays so.
 ADAPTERS = {
     "session": {"service", "store", "runner", "_supervise", "fake"},
-    "agent": {"service", "store", "templates", "library", "context"},
+    "agent": {"service", "store", "templates", "library", "context", "documents"},
     "board": {"service", "store", "files"},
     "card": {"service", "store", "pass_"},
     "host": {"service", "store", "probe"},
@@ -88,7 +88,7 @@ ADAPTERS = {
     "runtime": {"service", "store", "cycle", "update", "backup"},
     "artifact": {"service", "store"},
     "journal": {"service", "store"},
-    "git": {"github", "branch", "repository", "pin", "_process"},
+    "git": {"github", "branch", "repository", "pin", "tree", "_process"},
     "cycle": set(),  # pure, all of it
 }
 PURITY = ("A brick's pure rules touch", "A brick's pure rules that read a brick below")
@@ -144,7 +144,7 @@ def test_the_purity_guard_bites():
 
 # A party (an owner, a requester, a message's sender, a journal line's actor) crosses every view the same way (AGENTS.md, "One rendering
 # per thing"): `x`, its key, what a link follows and a filter matches, and `x_name`, what a person reads (`kernel.caller.key`, `shown`).
-PARTIES = {"owner", "requester", "sender", "actor", "reports_to"}
+PARTIES = {"owner", "requester", "sender", "actor"}
 
 
 def views() -> list[type[BaseModel]]:
@@ -428,39 +428,57 @@ def test_the_interface_guard_bites():
 # names its package exports (`__all__`) and the public verbs of its service, and pinned here. A count that moves fails: lower the pin
 # when the interface shrinks; raise it only in a commit that says why the interface must grow, which the review weighs.
 INTERFACE = {
-    "session": (39, 22),  # + SCHEMA_V12: messages.lead, so a message shows its instructions apart from its text (card 32)
+    "session": (
+        40,
+        22,
+    ),  # + SCHEMA_V13: runs.expects and runs.missing, so a run fails for a tool its owner expected and Card says why (card 41)
     # + names, last_said, SessionView, Told, Attachment: what Board reads of Session, through Agent (ADR 0065, D5);
     # + Library, SkillUsage, skill_usage, SkillSource, LibrarySkill, SkillDetail, Installed: the libraries of skills an agent installs from,
     # their catalogue, and what it did with them, which the gateway answers (ADR 0066); + retire: the same down the line of an owner's
     # assignments and delegations (card 15); + free_conversation, is_conversation_of, live_conversation, pick_conversation: how a thread is
     # found, which the bricks above share (card 34); + fiche: what the instance's master is told about an agent (card 34)
     # ADR 0067: - functions (an agent has none); + declared (the agents a post may name) and kinds (the kind of post each holds, for [priority])
-    "agent": (47, 27),
+    # + DocumentList, DocumentRead: the documents an agent keeps, which the gateway answers (card 28, ADR 0068)
+    # + SCHEMA_V9: assignments.read_only, the mark of a read-only birth kept so that each launch is worked out under it (card 42, ADR 0075)
+    "agent": (50, 27),
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (
         65,
-        42,
-    ),  # + Talks, talk, talks: the Director talks to a recruit of a board, read-only (card 42, ADR 0068); + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15); + dismiss: a recruit leaves the team (card 42, ADR 0068)
+        43,
+    ),  # + Talks, talk, talks: the Director talks to a recruit of a board, read-only (card 42, ADR 0075); + reader: what the module Journal reads its lines with (ADR 0070); Talks, talk, talks: the Director talks to a recruit of a board, read-only (card 42, ADR 0075); + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15); + dismiss: a recruit leaves the team (card 42, ADR 0075)
     "card": (
-        60,
-        48,
-    ),  # + served: what each agent serves on a board, which build.py hands to Board (card 42); + SCHEMA_V15, SCHEMA_V16: the table card_told and the drop of the three it replaces, which a migration has to export (card 4, tranches 3 and 4); + DENIED: the verb no agent runs, a decision being the Director's; + held, purge: a board deleted (card 15)
+        70,
+        56,
+    ),  # + served: what each agent serves on a board, which build.py hands to Board (card 42); + BoardWatch, watch: a board's task masters and the cards each keeps, the try n of N and since when (card 46, T4a; decision Q1: « visualiser les watchers et leurs rondes »); + Job: a live job of the queue, handed by build.py, attached by Card to its card (card 50); + Deposited, deposited: what a card's deposit holds, read back as it was deposited (card 55); + relieve: the Director's one lever to have a card at work adopt a new version of its orchestrator's agent (card 41, Q1 and Q3); + SCHEMA_V18, SCHEMA_V19, switch_master: a master's post switched off on this machine, in the table card_off that took card_routine_off's place (card 56); - JournalPage, journal for reader: the module Journal reads its lines at any scope (ADR 0070); + Masters, masters: the board's masters, read in one view (card 56); + SCHEMA_V15, SCHEMA_V16: the table card_told and the drop of the three it replaces, which a migration has to export (card 4, tranches 3 and 4); + DENIED: the verb no agent runs, a decision being the Director's; + held, purge: a board deleted (card 15); + SCHEMA_V17, Split, SubCard, split: the card cut into 2 to 5 sub-cards, `parent` fixed at birth (card 37, ADR 0069); + CardSplit: the split read from the parent card or from a sub-card (`CardDetail.split`), which `card show` prints; its sub-card view stays inside it; + measure: the card's tree measured, a line `measured` of its journal that a session writes for its own card alone (card 69, ADR 0070); + trend, QualityTrend: the repository's figures over a board's cards, read from the ledger alone (card 69, ADR 0070)
     "host": (8, 3),
-    "queue": (16, 10),
+    "queue": (
+        20,
+        11,
+    ),  # + SCHEMA_V5 : la limite, le pic et la cause d'un job (carte 54) ; + size : `run ceilings --mem 8G` ; + SCHEMA_V6 : le plafond mémoire au grand livre (carte 54) ; + SCHEMA_V7, report: the end of a detached job is told to its owner, once (card 46, T1)
     "account": (12, 10),
     "instance": (
         13,
         17,
     ),  # + discuss: the Director's thread with the instance's master about an agent (card 34); + start_extensions: a session of the instance on the extensions, which edits debussy.toml (card 20); + set_name: `debussy instance rename`, the name written in debussy.toml (card 11); + Reloaded, reload: `debussy instance reload` (card 16)
     "runtime": (10, 9),  # + repin, publish: an installed Debussy moves its pin (ADR 0064 D4) and publishes it (card 12)
-    "artifact": (19, 8),  # + purge: the rows of an owner that is deleted (card 15)
-    "journal": (4, 6),  # + purge, SCHEMA_V2: the journal of an owner that is deleted goes with it (card 15)
+    "artifact": (
+        25,
+        8,
+    ),  # + purge: the rows of an owner that is deleted (card 15); + BACKGROUND_MAX, the bound QUESTIONNAIRE cites (card 61); + CONTEXT_MAX (card 61); + dag_states, NodeState: the state of each box of a dag; + NODES_MAX, NODE_QUESTIONS_MAX: the bounds its grammar tells (card 55)
+    "journal": (
+        16,
+        8,
+    ),  # + digest, Digest, Wait: what a scope did by UTC day, from its lines and the waits its readers say, one definition of the Director's wait that Card gives (ADR 0070, card 45 T3a); + purge, SCHEMA_V2: the journal of an owner that is deleted goes with it (card 15); + page, Reader, Every, ALL, Line, Page, FileRef, Role, Weight, Tone, End: it reads at any scope, through the readers its owners give (ADR 0070)
     "git": (
-        19,
+        21,
         0,
-    ),  # + READS: the patterns a read-only agent reads Bash as, handed to Agent by build.py (card 42); + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4); + clone, update: a library of skills kept (ADR 0066); - branch_diff, parse_diff, + BranchChanges, branch_changes: a card's branch read in one verb (card 31); run and PULL stay until the dev mode goes (ADR 0064 D2)
-    "cycle": (41, 0),  # its words, its rules and its views, out of Board's (ADR 0065, D10); - AllCards, AllLanes (card 12)
+    ),  # + READS: the patterns a read-only agent reads Bash as, handed to Agent by build.py (card 42); + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4); + clone, update: a library of skills kept (ADR 0066); - branch_diff, parse_diff, + BranchChanges, branch_changes: a card's branch read in one verb (card 31); run and PULL stay until the dev mode goes (ADR 0064 D2); + Tree, tree: the commit, the dirty state, the diff against the base and the lines of each tracked file, a read that an agent cannot make in Debussy's place, its figure would only be its claim (card 69, ADR 0070)
+    "cycle": (
+        44,
+        0,
+    ),  # + Wait: what moves for a card outside its orchestrator's run (card 50); + WATCH_TRIES (card 46, T2: `[watch] tries`); its words, its rules and its views, out of Board's (ADR 0065, D10); - AllCards, AllLanes (card 12)
+    # ADR 0069: + ChildrenEnded, the condition `{ children = "ended" }` that Board's grammar reads and builds
 }
 
 
@@ -612,6 +630,7 @@ ARTIFACT_TESTS = [
     "test_artifact_model.py",
     "test_artifact_store.py",
     "test_artifact_deposit.py",
+    "test_artifact_dag.py",
 ]  # Artefact's own tests (`test_artifact_description.py` is Card's: a type's description told)
 
 
@@ -647,7 +666,7 @@ def test_the_artifact_names_no_brick():
 OUTSIDE_THE_JOURNAL = re.compile(
     r"\b(cards?|cartes?|boards?|agents?|artifacts?|artefacts?|decisions?|demands?|deposits?|git|orchestrat\w*)\b", re.IGNORECASE
 )
-JOURNAL_TESTS = ["test_journal_store.py"]
+JOURNAL_TESTS = ["test_journal_store.py", "test_journal_read.py", "test_journal_digest.py"]
 
 
 def journal_files() -> list[Path]:
@@ -662,7 +681,15 @@ def test_the_journal_names_no_brick():
         for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
         if (m := OUTSIDE_THE_JOURNAL.search(line))
     ]
-    assert {p.name for p in journal_files()} >= {"__init__.py", "model.py", "store.py", "service.py", "test_journal_store.py"}
+    assert {p.name for p in journal_files()} >= {
+        "__init__.py",
+        "model.py",
+        "store.py",
+        "service.py",
+        "views.py",
+        "test_journal_store.py",
+        "test_journal_read.py",
+    }
     assert not named, "Journal names what is outside it (ADR 0062):\n" + "\n".join(named)
     assert OUTSIDE_THE_JOURNAL.search("une Carte") and OUTSIDE_THE_JOURNAL.search("an artifact") and OUTSIDE_THE_JOURNAL.search("decision")
 
@@ -819,7 +846,9 @@ GIT_TOLD = re.compile(
 # The arguments of the verbs the module has taken, composed by a caller: a commit's short id (`head`) and a remote's tags (`tags`). Narrow
 # on purpose: `commits` of the dev mode (runtime/update.py) still composes `--abbrev-ref`, `fetch` and `log` through `run`, a debt that
 # goes with the dev mode (ADR 0064 D2); the guard widens when it does, and takes no exception meanwhile.
-GIT_ARGS = re.compile(r"""["']rev-parse["']\s*,\s*["']--short["']|["']ls-remote["']""")
+GIT_ARGS = re.compile(
+    r"""["']rev-parse["']\s*,\s*["']--short["']|["']ls-remote["']|["']merge-base["']|["']ls-files["']|["']--numstat["']"""
+)
 CONSOLE = CORE / "console"
 
 
@@ -882,13 +911,17 @@ def test_the_core_composes_no_argument_of_a_verb_the_module_git_has():
 def test_the_git_arguments_guard_bites():
     composed = {
         "a.py": 'git(checkout, "rev-parse", "--short", "HEAD")\nsubprocess.run(["git", "ls-remote", "--tags", url])\n'
-        'x = ("rev-parse",  "--short", ref)\ny = "ls-remote"',
+        'x = ("rev-parse",  "--short", ref)\ny = "ls-remote"\ngit(c, "merge-base", "HEAD", "origin/HEAD")\ngit(c, "ls-files", "-z")\n'
+        'git(c, "diff", "--numstat", base)',
     }
     assert runs_git(composed, GIT_ARGS) == [
         'a.py:1: git(checkout, "rev-parse", "--short", "HEAD")',
         'a.py:2: subprocess.run(["git", "ls-remote", "--tags", url])',
         'a.py:3: x = ("rev-parse",  "--short", ref)',
         'a.py:4: y = "ls-remote"',
+        'a.py:5: git(c, "merge-base", "HEAD", "origin/HEAD")',
+        'a.py:6: git(c, "ls-files", "-z")',
+        'a.py:7: git(c, "diff", "--numstat", base)',
     ]
     assert runs_git({"a.py": 'git(c, "fetch", "--quiet")\n# a rev-parse, an ls-remote in a comment\nhead(checkout)'}, GIT_ARGS) == []
     assert runs_git({p.name: p.read_text(encoding="utf-8") for p in (DOMAIN / "git").glob("*.py")}, GIT_ARGS)  # the module itself does
@@ -977,10 +1010,10 @@ def test_the_instance_guard_bites():
 
 
 # ADR 0057: an extension names the core, the core never names an extension, and holds none of its code: it finds them by entry point.
-# The extensions are those of `extensions/` (its folders, but the template) and the intents its README gives. A bare word such as « voice »
-# is also the persona's, so the guard names an extension through what only it would say: its package (`debussy_<name>`, `debussy-<name>`),
+# The extensions are those of `extensions/` (its folders, but the template) and the intents its README gives. A bare word such as « schedule »
+# is also an everyday word, so the guard names an extension through what only it would say: its package (`debussy_<name>`, `debussy-<name>`),
 # its table or folder (`extensions.<name>`, `extensions/<name>`); and its engine's name is held as a word.
-ENGINES = ("whisper",)  # what an extension runs on, which the core knows no more than the extension
+ENGINES: tuple[str, ...] = ()  # what an extension runs on, which the core knows no more than the extension
 
 
 def extension_names() -> list[str]:
@@ -997,7 +1030,7 @@ def names_of_extensions_in(text: str, names: list[str]) -> list[str]:
 
 def test_the_core_names_no_extension_and_holds_none_of_their_code():
     names = extension_names()
-    assert {"voice", "vpn", "schedule"} <= set(names), "the intents of extensions/README.md are not read: the guard would hold nothing"
+    assert {"vpn", "schedule"} <= set(names), "the intents of extensions/README.md are not read: the guard would hold nothing"
     found = []
     for path in files_of_the_core():
         if path == Path(__file__).resolve():
@@ -1022,10 +1055,10 @@ def test_the_core_provides_no_extension_through_its_own_entry_points():
 
 
 def test_the_extension_guard_bites():
-    names = ["voice", "vpn"]
-    assert names_of_extensions_in("from debussy_voice import wire; [extensions.vpn]; Whisper", names) == ["voice", "vpn", "whisper"]
-    assert names_of_extensions_in("the persona's voice, a debussy_voiceover", names) == []
-    assert names_of_extensions_in("`extensions/voice/` and debussy-voice", names) == ["voice"]
+    names = ["vpn", "schedule"]
+    assert names_of_extensions_in("from debussy_vpn import wire; [extensions.schedule]", names) == ["vpn", "schedule"]
+    assert names_of_extensions_in("a schedule for the vpn, a debussy_scheduler", names) == []
+    assert names_of_extensions_in("`extensions/vpn/` and debussy-vpn", names) == ["vpn"]
 
 
 # The ledger's lock guards its connection (conftest: `Watched`, `outside`): production code uses the connection only with the lock held,
@@ -1175,6 +1208,7 @@ IN_RUN = {
     "agent/model.py": {"debussy session show"},  # the ending of a delegation points to its session
     "board/grammar.py": {"debussy board preset", "debussy run"},  # the grammar of a board's file, pushed (#536 retires it)
     "board/prompts.py": {"debussy board show"},  # where a master reads its board
+    "build.py": {"debussy run output"},  # the end of a detached job points to where its output is read
     "card/model.py": {"debussy card show"},
     "card/pass_.py": {"debussy card show"},  # the pointer tell_orchestrator adds to what it tells, moved from service.py
     "card/service.py": {"debussy card show"},

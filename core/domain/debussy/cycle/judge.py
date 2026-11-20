@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
+from typing import NamedTuple
 
 from debussy.artifact import ArtifactType
 from debussy.cycle.model import (
@@ -14,6 +15,7 @@ from debussy.cycle.model import (
     OFF,
     OTHERS,
     CardType,
+    ChildrenEnded,
     Condition,
     Decided,
     Decision,
@@ -29,8 +31,16 @@ from debussy.cycle.model import (
     holds,
     lacking,
     may_write,
+    pieces,
 )
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
+
+
+class Owed(NamedTuple):
+    """A piece the orchestrator must deposit: its label, and whether it was deposited before the last answer (`stale`), else absent."""
+
+    label: str
+    stale: bool
 
 
 @dataclass(frozen=True)
@@ -125,12 +135,17 @@ class Cycle:
                 return f"une décision verte « {dx.label if dx else x} »"
             case Demanded():
                 return "les artefacts que le Directeur en a demandés"
+            case ChildrenEnded():
+                return "toutes ses sous-cartes terminées"
 
     def _lack(self, t: CardType, c: Condition, f: Facts, to: str) -> str:
         """What a condition that does not hold asks, in words: `describe`, and for what was demanded, the artifacts still missing."""
         if isinstance(c, Demanded):
             labels = ", ".join(f"« {a.label} »" for x in lacking(t, f, to) if (a := t.artifact(x)) is not None)
             return f"les artefacts demandés : {labels}"
+        if isinstance(c, ChildrenEnded):
+            at_work = ", ".join(str(n) for n, outcome in f.children if not outcome)
+            return f"que toutes ses sous-cartes soient terminées : {at_work} {'est' if ',' not in at_work else 'sont'} en cours"
         return self.describe(c)
 
     def _briefs(self, t: CardType, c: Condition, f: Facts, to: str) -> list[str]:
@@ -239,14 +254,51 @@ class Cycle:
                 found.append((s, ""))
         return tuple(found)
 
-    def awaited(self, f: Facts) -> tuple[Decision, ...]:
-        """The decisions a card awaits: of its type, asked by a condition of a state it may come to (by `from`), the artifacts they are
-        on deposited, and none taken since their last deposit. In the order its type declares them. None while an interactive deposit
-        waits for its answer (`Facts.unresolved`), and a decision is awaited only on artifacts deposited after the last interactive
-        deposit (`Facts.interactive_at`): the answer opens nothing, the orchestrator deposits the pieces again."""
+    def owed(self, f: Facts) -> tuple[Owed, ...]:
+        """What the card's orchestrator must deposit, when that is all that holds the card (the Director owes nothing): the artifacts the
+        card still lacks to enter the next state of its path (a deposit, what was demanded), and the pieces of the decisions that are due
+        (`due`), each with why: absent, or deposited before the last answer (`Owed.stale`). Empty: nothing is owed, or the Director holds
+        the card: a decision of the next state awaits him (`awaited`), or was taken without being green after its pieces."""
+        t = self.type_of(f)
+        path = [s.id for s in self.states if self.on_path(t, s.id)]
+        if f.state not in path or f.state == path[-1]:
+            return ()
+        s = self.state(path[path.index(f.state) + 1])
+        if s is None or self._whence(t, f.state, s):
+            return ()
+        failed = [c for c in s.when if not holds(t, c, f, s.id)]
+        awaited = {x.id for x in self.awaited(f)}
+        for c in failed:
+            if isinstance(c, Decided) and (c.decision in awaited or self._taken(t, c.decision, f)):
+                return ()
+        types = [c.type for c in failed if isinstance(c, Deposited)] + [
+            a for c in failed if isinstance(c, Demanded) for a in lacking(t, f, s.id)
+        ]
+        found = [Owed(a.label if (a := t.artifact(x)) is not None else x, False) for x in types]
+        for x in self.due(f):
+            for p in pieces(t, x, f):
+                if p not in f.deposits or f.deposits[p] < f.interactive_at:
+                    found.append(Owed(a.label if (a := t.artifact(p)) is not None else p, p in f.deposits))
+        first: dict[str, Owed] = {}
+        for o in found:
+            first.setdefault(o.label, o)
+        return tuple(first.values())
+
+    def _taken(self, t: CardType, decision: str, f: Facts) -> bool:
+        """Whether a decision was taken since the last deposit of its pieces (whatever the option)."""
+        x = t.decision(decision)
+        last = f.decisions.get(decision)
+        return x is not None and last is not None and last[1] >= max((f.deposits.get(a, 0) for a in pieces(t, x, f)), default=0)
+
+    def _verdicts(self, f: Facts) -> list[tuple[Decision, bool]]:
+        """The decisions asked and not taken: of its type, asked by a condition of a state the card may come to (by `from`), and none
+        taken since the last deposit of their pieces, in the order its type declares them; each with whether the Director holds it
+        (awaited: its pieces are all deposited, after the last interactive deposit or answer, `Facts.interactive_at`) or the
+        orchestrator (due: a piece is absent or older than the answers: the answer opens nothing, the pieces are deposited again).
+        None while an interactive deposit waits for its answer (`Facts.unresolved`)."""
         t = self.type_of(f)
         if f.unresolved:
-            return ()
+            return []
         asked = {
             c.decision
             for s in self.states
@@ -254,14 +306,20 @@ class Cycle:
             for c in s.when
             if isinstance(c, Decided)
         }
-        found: list[Decision] = []
-        for x in t.decisions:
-            if x.id not in asked or any(f.deposits.get(a, 0) < f.interactive_at or a not in f.deposits for a in x.on):
-                continue
-            last = f.decisions.get(x.id)
-            if last is None or last[1] < max((f.deposits[a] for a in x.on), default=0):
-                found.append(x)
-        return tuple(found)
+        return [
+            (x, all(a in f.deposits and f.deposits[a] >= f.interactive_at for a in pieces(t, x, f)))
+            for x in t.decisions
+            if x.id in asked and not self._taken(t, x.id, f)
+        ]
+
+    def awaited(self, f: Facts) -> tuple[Decision, ...]:
+        """The decisions a card awaits: those of `_verdicts` that are the Director's, in the order its type declares them."""
+        return tuple(x for x, mine in self._verdicts(f) if mine)
+
+    def due(self, f: Facts) -> tuple[Decision, ...]:
+        """The decisions a card is due: asked, not taken, and whose pieces are absent or deposited before the last answer, so
+        the orchestrator must deposit them (again) before the Director is asked. None while an interactive deposit waits for its answer."""
+        return tuple(x for x, mine in self._verdicts(f) if not mine)
 
     def allow(self, f: Facts, decision: str, option: str, note: str) -> tuple[Decision, Option]:
         """A decision the card may be given, or the refusal says why: its type declares it and the option, the note it asks for is
@@ -276,7 +334,7 @@ class Cycle:
             raise invalid("OPTION", f"la décision « {x.label} » n'a pas d'option {option!r} : {', '.join(y.id for y in x.options)}")
         if o.note and not note.strip():
             raise invalid("NOTE", f"« {o.label} » se prend avec une note : ce qui ne va pas, pour l'orchestrateur")
-        if missing := [a for a in x.on if a not in f.deposits]:
+        if missing := [a for a in pieces(t, x, f) if a not in f.deposits]:
             labels = ", ".join(f"« {a.label} »" for a in t.artifacts if a.id in missing)
             raise refused("NO_ARTIFACT", f"la décision « {x.label} » se prend sur {labels} : pas encore déposé")
         return x, o

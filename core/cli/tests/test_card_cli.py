@@ -7,7 +7,9 @@ from debussy.agent import AssignmentTell, Birth
 from debussy.board import GroupIssues
 from debussy.card import TimelineRow
 from debussy.git import Issue, Pull
-from debussy.session import Start, Tell
+from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.queue import SetQueueCeilings
+from debussy.session import LaunchTerms, Start, Tell
 from debussy_cli.card import row_text
 from debussy_cli.common import duration
 
@@ -214,9 +216,25 @@ def test_a_card_stalled_says_so(world, cli):
     world.at = "2026-11-08T10:00:00Z"
     world.agent.finish(world.sessions.get("card-1").runs[-1].id)
     world.sessions.sweep()
-    assert "activity idle since 2026-11-08T10:00:00Z  0.00 $" in cli("card", "show", "--id", "1").output
+    assert "waiting for orchestrator : déposer « La démo »   since 2026-11-08T10:00:00Z  0.00 $" in cli("card", "show", "--id", "1").output
     world.at = "2026-11-08T10:10:00Z"
-    assert "activity idle since 2026-11-08T10:00:00Z  stalled  0.00 $" in cli("card", "show", "--id", "1").output
+    assert (
+        "waiting for orchestrator : déposer « La démo »   since 2026-11-08T10:00:00Z  stalled  0.00 $"
+        in cli("card", "show", "--id", "1").output
+    )
+
+
+def test_a_card_whose_job_waits_in_line_says_so(world, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    world.agent.finish(world.sessions.get("card-1").runs[-1].id)
+    world.sessions.sweep()
+    world.executor.stay = True
+    world.queue.set_ceilings(SetQueueCeilings(cap=1))
+    world.queue.submit(["sleep"], "/w", DIRECTOR)  # takes the one place
+    asked = world.queue.submit(["debussy", "test"], "/w", Caller("session", world.cards.get("1").orchestrator.id))
+    shown = cli("card", "show", "--id", "1").output
+    assert f"waiting for job : {asked.id} « debussy test », en file n° 1   since " in shown
 
 
 def test_a_link_is_deposited_shown_and_read_for_its_state(world, cli):
@@ -260,6 +278,19 @@ def test_an_artifact_a_decision_or_a_message_refused_is_an_exit_code(world, tmp_
     assert r.output.strip() == "decided Validation : Validé (green)  told to the orchestrator (started)"  # its first session
     world.paused = True
     assert cli("card", "tell", "--id", "1", "Commence.").exit_code == 3
+
+
+def test_a_diagram_too_big_is_refused_with_its_code_and_the_journal_stays(world, tmp_path, cli):
+    world.define("auto", AUTO)
+    world.paused = True
+    cli("card", "create", "--title", "T", "--board", "auto")
+    world.paused = False
+    before = cli("card", "show", "--id", "1").output
+    big = tmp_path / "gros.mmd"
+    big.write_text("graph TD\n" + "A-->B\n" * 10_000)
+    r = cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(big))
+    assert r.exit_code == 2 and "DIAGRAM" in r.output and "gros.mmd" in r.output
+    assert cli("card", "show", "--id", "1").output == before
 
 
 def test_a_card_of_a_type_and_a_line_written_to_its_journal(world, tmp_path, cli):
@@ -315,7 +346,7 @@ def test_a_line_answers_the_line_it_names_and_show_says_what_waits(world, cli):
         == f"written {base + 2} question"
     )
     shown = cli("card", "show", "--id", "1").output
-    assert "activity asks since 2026-" in shown
+    assert "waiting for director : réponse à la question " in shown
     assert f"waits for an answer to the line {base + 2} « Question au Directeur » from the Director: Une page ?" in shown
     assert "its journal takes (card write): question (by session), answer (by director, answers question)" in shown
     r = cli("card", "write", "--id", "1", "--kind", "answer", "--to", str(base + 2), "Une seule.")
@@ -323,7 +354,7 @@ def test_a_line_answers_the_line_it_names_and_show_says_what_waits(world, cli):
     shown = cli("card", "show", "--id", "1").output
     assert "waits for an answer" not in shown and "activity running since" in shown
     assert f"answer   Réponse du Directeur: Une seule.  (answers line {base + 2})" in shown
-    assert f"Une seule.  (answers line {base + 2})" in cli("card", "journal", "--id", "1").output
+    assert f"Une seule.  (answers line {base + 2})" in cli("journal", "--scope", "card:1").output
 
 
 def test_an_answer_that_names_no_waiting_line_is_an_exit_code(world, cli):
@@ -342,24 +373,6 @@ def test_an_answer_that_names_no_waiting_line_is_an_exit_code(world, cli):
     assert cli(*answer, "--to", "-1").exit_code == 2  # not a place
     assert cli(*answer, "--to", str(base + 2)).exit_code == 0
     assert cli(*answer, "--to", str(base + 2)).exit_code == 3  # one answer to a line
-
-
-def test_journal_reads_a_card_a_board_a_state_or_every_card(world, cli):
-    world.add_board("self", "draft", "on-hold")
-    cli("card", "create", "--title", "Le tableau", "--board", "self")
-    cli("card", "create", "--title", "Sans board")
-    cli("card", "state", "--id", "1", "--to", "on-hold")
-    out = cli("card", "journal", "--id", "1").output
-    assert "card 1    -            director             created    Le tableau" in out and out.rstrip().endswith("-- 3 line(s)")
-    at = cli("card", "journal", "--board", "self", "--state", "on-hold").output
-    assert "state      on-hold" in at and "draft" not in at
-    assert "card 2" in cli("card", "journal").output
-    paged = cli("card", "journal", "--limit", "1").output
-    assert "-- older lines: --before" in paged
-    lines = json.loads(cli("card", "journal", "--actor", "director", "--json").output)["lines"]
-    assert {x["actor"] for x in lines} == {"director"} and len(lines) == 4
-    assert cli("card", "journal", "--id", "9").exit_code == 1
-    assert cli("card", "journal", "--limit", "0").exit_code == 2
 
 
 def test_waiting_lists_the_cards_of_a_board_that_wait_with_their_reason(world, cli):
@@ -382,6 +395,16 @@ def test_stats_tells_what_a_board_has_cost_and_delivered(world, cli):
     cli("card", "create", "--title", "Le tableau", "--board", "auto")
     stats = json.loads(cli("card", "stats", "--board", "auto", "--json").output)
     assert (stats["board"], stats["running"], stats["delivery_median_s"]) == ("auto", 1, None)
+
+
+def test_trend_tells_what_the_repository_did_over_a_boards_cards(world, cli):
+    world.define("auto", AUTO)
+    assert cli("card", "trend").exit_code == 2
+    out = cli("card", "trend", "--board", "auto").output
+    assert "-- 0 point(s) on auto" in out and "debussy test   - (median, 7 d)" in out and "hot spots" not in out
+    trend = json.loads(cli("card", "trend", "--board", "auto", "--json").output)
+    assert trend == {"board": "auto", "points": [], "hot": [], "hot_share": 0, "time_median_s": None}
+    assert cli("card", "trend", "--board", "ghost").exit_code == 1
 
 
 def test_awaiting_lists_the_cards_that_await_the_director(world, tmp_path, cli):
@@ -415,14 +438,18 @@ def test_a_question_of_a_questionnaire_is_answered(world, tmp_path, cli):
     cli("card", "create", "--title", "T", "--board", "ask")
     a = first(world) + 2  # the deposit's place: where card 1's journal begins, a board's lines share its sequence (ADR 0065, D7)
     f = tmp_path / "q.toml"
-    f.write_text("[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n")
+    f.write_text(
+        "[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\ncontext = 'Ce qui est demandé, et ce qui change selon l option.'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n"
+    )
     orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
     assert cli("card", "artifact", "--id", "1", "--type", "questions", "--file", str(f), env=orchestrator).exit_code == 0
     assert "  question tri  Quel tri ?  [a, c]  open" in cli("card", "show", "--id", "1").output
-    assert "activity asks since" in cli("card", "show", "--id", "1").output  # a reply is due, though its orchestrator works
+    assert (
+        "waiting for director : réponse au questionnaire" in cli("card", "show", "--id", "1").output
+    )  # a reply is due, though its orchestrator works
     world.agent.finish(world.sessions.get("card-1").runs[-1].id)
     world.sessions.sweep()
-    assert "activity asks since 2026-" in cli("card", "show", "--id", "1").output  # the answers he owes
+    assert "waiting for director : réponse au questionnaire" in cli("card", "show", "--id", "1").output  # the answers he owes
     assert [(a["card"]["id"], a["word"]) for a in json.loads(cli("card", "awaiting", "--json").output)["cards"]] == [
         (1, "asks")
     ]  # his queue holds the answers he owes
@@ -439,8 +466,8 @@ def test_answers_go_in_a_batch_or_free_and_the_orchestrator_is_told_once(world, 
     a = first(world) + 2  # the deposit's place: where card 1's journal begins, a board's lines share its sequence (ADR 0065, D7)
     f = tmp_path / "q.toml"
     f.write_text(
-        "[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n"
-        "[[questions]]\nid = 'col'\ntext = 'Quelles colonnes ?'\noptions = [{id='x', label='Toutes'}, {id='y', label='Peu'}]\n"
+        "[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\ncontext = 'Ce qui est demandé, et ce qui change selon l option.'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n"
+        "[[questions]]\nid = 'col'\ntext = 'Quelles colonnes ?'\ncontext = 'Ce qui est demandé, et ce qui change selon l option.'\noptions = [{id='x', label='Toutes'}, {id='y', label='Peu'}]\n"
     )
     orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
     assert cli("card", "artifact", "--id", "1", "--type", "questions", "--file", str(f), env=orchestrator).exit_code == 0
@@ -783,7 +810,7 @@ def test_a_card_shows_the_sessions_at_work_below_its_orchestrator_s_assignments(
     key = world.assignments.owned("card:1").assignments[0].key
     world.assignments.tell(AssignmentTell(name="relecture", text="x", birth=Birth(role="reviewer", owner=key)))
     shown = cli("card", "show", "--id", "1").output
-    assert "activity running since " in shown and "1 session(s) at work" in shown
+    assert "waiting for delegation : rapport de reviewer (session relecture)   since " in shown and "1 session(s) at work" in shown
 
 
 def test_a_declared_session_the_ledger_does_not_know_warns_and_acts_as_the_director(world, cli):
@@ -804,3 +831,247 @@ def test_list_by_agent_shows_the_cards_it_serves_and_asks_for_a_board(world, cli
     assert r.exit_code == 0 and r.output.splitlines()[-1] == "-- 2 of 3 card(s)"
     assert cli("card", "list", "--board", "self", "--agent", "nobody").output.strip().endswith("-- 0 of 0 card(s)")
     assert cli("card", "list", "--agent", served).exit_code == 2
+
+
+FRAMED = """
+[board]
+name = "Framed"
+[[states]]
+id = "framing"
+[[states]]
+id = "build"
+when = { decision = "framing" }
+[[types]]
+id = "idea"
+orchestrator = "card-orchestrator"
+[[types.artifacts]]
+id = "framing"
+label = "Le cadrage"
+[[types.artifacts]]
+id = "questions"
+form = "questionnaire"
+[[types.decisions]]
+id = "framing"
+label = "Verdict de cadrage"
+on = ["framing"]
+options = [{ id = "go", label = "Go", green = true }]
+"""
+
+
+def test_card_show_says_that_the_orchestrator_is_to_deposit_the_framing_again_once_the_answers_are_in(world, tmp_path, cli):
+    world.define("framed", FRAMED)
+    cli("card", "create", "--title", "T", "--board", "framed")
+    base = first(world)
+    orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
+    cadrage, q = tmp_path / "cadrage.md", tmp_path / "q.toml"
+    cadrage.write_text("Le cadrage")
+    q.write_text(
+        "[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\ncontext = 'Ce qui est demandé, et ce qui change selon l option.'\n"
+        "options = [{id='a', label='Activité'}, {id='c', label='Création'}]\n"
+    )
+    assert cli("card", "artifact", "--id", "1", "--type", "framing", "--file", str(cadrage), env=orchestrator).exit_code == 0
+    r = cli("card", "artifact", "--id", "1", "--type", "questions", "--file", str(q), env=orchestrator)
+    assert r.exit_code == 0, r.output
+    assert cli("card", "answer", "--id", "1", "--artifact", str(base + 3), "--question", "tri", "--option", "a").exit_code == 0
+    while (run := world.sessions.get("card-1").runs[-1]).status != "done":  # the answer woke the orchestrator, which stops at once
+        world.agent.finish(run.id)
+        world.sessions.sweep()
+    assert "waiting for orchestrator : redéposer « Le cadrage » (antérieur aux réponses)" in cli("card", "show", "--id", "1").output
+    assert json.loads(cli("card", "awaiting", "--json").output)["cards"] == []
+    assert cli("card", "artifact", "--id", "1", "--type", "framing", "--file", str(cadrage), env=orchestrator).exit_code == 0
+    assert "waiting for director : Verdict de cadrage" in cli("card", "show", "--id", "1").output
+
+
+RELIRE = """
+[board]
+name = "Relire"
+[[states]]
+id = "todo"
+[[types]]
+id = "idea"
+orchestrator = "card-orchestrator"
+[[types.artifacts]]
+id = "plan"
+label = "Le plan"
+[[types.artifacts]]
+id = "notes"
+label = "Notes"
+[[types.artifacts]]
+id = "screens"
+label = "Captures"
+form = "captures"
+[[types.artifacts]]
+id = "pr"
+form = "link"
+"""
+
+
+def test_a_card_artifact_show_reads_what_was_deposited_for_every_form(world, tmp_path, cli):
+    world.define("relire", RELIRE)
+    cli("card", "create", "--title", "T", "--board", "relire")
+    orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
+    deposit = lambda *a: cli("card", "artifact", "--id", "1", *a, env=orchestrator)  # noqa: E731
+    plan = tmp_path / "plan.md"
+    plan.write_text("# Le plan\n\nDeux étapes.\n")
+    deposit("--type", "plan", "--file", str(plan))
+    shown = cli("card", "artifact", "--id", "1", "--type", "plan", "--show")
+    assert shown.exit_code == 0 and shown.output == "# Le plan\n\nDeux étapes.\n"  # one file: its text as it is
+    one, two = tmp_path / "a.md", tmp_path / "b.md"
+    one.write_text("un\n")
+    two.write_text("deux\n")
+    deposit("--type", "notes", "--file", str(one), "--file", str(two))
+    assert cli("card", "artifact", "--id", "1", "--type", "notes", "--show").output == "== a.md ==\nun\n== b.md ==\ndeux\n"
+    deposit("--type", "pr", "--url", "https://github.com/acme/p/pull/3")
+    assert cli("card", "artifact", "--id", "1", "--type", "pr", "--show").output.strip() == "https://github.com/acme/p/pull/3"
+    manifest, png = tmp_path / "m.toml", tmp_path / "a.png"
+    manifest.write_text("commit = 'abc1234'\n[[shots]]\nfile = 'a.png'\nkey = 'home'\ndescription = 'Accueil'\nside = 'after'\n")
+    png.write_bytes(b"\x89PNG\r\n\x1a\n")
+    deposit("--type", "screens", "--file", str(manifest), "--file", str(png))
+    kept = cli("card", "artifact", "--id", "1", "--type", "screens", "--show").output.strip()
+    assert kept.endswith("a.png") and "/" in kept  # a capture: where it is kept
+    assert json.loads(cli("card", "artifact", "--id", "1", "--type", "plan", "--show", "--json").output)["files"][0]["name"] == "plan.md"
+
+
+def test_a_card_artifact_show_is_refused_with_a_file_a_link_or_nothing_to_read(world, tmp_path, cli):
+    world.define("relire", RELIRE)
+    cli("card", "create", "--title", "T", "--board", "relire")
+    f = tmp_path / "n.md"
+    f.write_text("x")
+    assert cli("card", "artifact", "--id", "1", "--type", "notes", "--show", "--file", str(f)).exit_code == 2
+    assert cli("card", "artifact", "--id", "1", "--type", "pr", "--show", "--url", "https://github.com/acme/p/pull/3").exit_code == 2
+    assert cli("card", "artifact", "--id", "1", "--type", "notes", "--show").exit_code == 1  # nothing deposited
+    assert cli("card", "artifact", "--id", "1", "--show").exit_code == 2  # no type
+
+
+DAG = """
+[board]
+name = "Dag"
+[[states]]
+id = "todo"
+[[types]]
+id = "idea"
+orchestrator = "card-orchestrator"
+[[types.artifacts]]
+id = "plan"
+label = "Le DAG"
+form = "dag"
+[[types.artifacts]]
+id = "notes"
+label = "Notes"
+[[types.artifacts]]
+id = "screens"
+label = "Captures"
+form = "captures"
+[[types.artifacts]]
+id = "pr"
+form = "link"
+"""
+BOX = "[[nodes.questions]]\nid = '{}'\ntext = '{}'\ncontext = 'Ce qui est demandé.'\noptions = [{{id='x', label='X'}}, {{id='y', label='Y'}}]\n"
+PLAN = (
+    "[[nodes]]\nid = 'a'\nlabel = 'Périmètre'\nneeds = []\n"
+    + BOX.format("q1", "Quelle cible ?")
+    + "[[nodes]]\nid = 'b'\nlabel = 'Données'\nneeds = ['a']\n"
+    + BOX.format("q2", "Quel stockage ?")
+    + "[[nodes]]\nid = 'c'\nlabel = 'API'\nneeds = ['a', 'b']\n"
+)
+
+
+def test_show_gives_a_dag_box_by_box_with_its_state_its_needs_and_its_questions(world, tmp_path, cli):
+    world.define("dag", DAG)
+    cli("card", "create", "--title", "T", "--board", "dag")
+    orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
+    f = tmp_path / "plan.toml"
+    f.write_text(PLAN)
+    assert cli("card", "artifact", "--id", "1", "--type", "plan", "--file", str(f), env=orchestrator).exit_code == 0
+    f.write_text(PLAN.replace("Périmètre", "Cadre"))
+    assert cli("card", "artifact", "--id", "1", "--type", "plan", "--file", str(f), env=orchestrator).exit_code == 0
+    out = cli("card", "show", "--id", "1").output.splitlines()
+    first, second = [i for i, line in enumerate(out) if line.startswith("artifact ")]
+    assert out[second + 1 : second + 7] == [
+        "  boxes 3: dashed 1, blocked 1, ready 1, done 0, reopened 0",
+        "  box a « Cadre »  ready  needs -",
+        "    question q1  Quelle cible ?  [x, y]  open",
+        "  box b « Données »  blocked  needs a",
+        "    question q2  Quel stockage ?  [x, y]  open",
+        "  box c « API »  dashed  needs a, b",
+    ]
+    assert not any(line.startswith("  box") for line in out[first:second])  # the older version keeps its line alone
+    shown = cli("card", "artifact", "--id", "1", "--type", "plan", "--show")  # a dag is read back as it was deposited
+    assert shown.exit_code == 0 and shown.output.rstrip("\n") == PLAN.replace("Périmètre", "Cadre").rstrip("\n")
+
+
+def test_a_box_of_a_dag_is_commented_with_box(world, tmp_path, cli):
+    world.define("dag", DAG)
+    cli("card", "create", "--title", "T", "--board", "dag")
+    orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
+    f = tmp_path / "plan.toml"
+    f.write_text(PLAN)
+    n = str(world.cards.deposit("1", "plan", f, Caller("session", orchestrator["DEBUSSY_SESSION_ID"])).id)
+    r = cli("card", "comment", "--id", "1", "--artifact", n, "--box", "b", "Pense", "au", "cache.")
+    assert r.exit_code == 0 and "boîte `b` « Données »" in r.output and "Pense au cache." in r.output
+    assert cli("card", "comment", "--id", "1", "--artifact", n, "--box", "zz", "x").exit_code == 2  # no such box
+    batch = tmp_path / "batch.json"
+    batch.write_text(f'[{{"artifact": {n}, "box": "a", "text": "un"}}, {{"artifact": {n}, "box": "b", "text": "deux"}}]')
+    assert cli("card", "comment", "--id", "1", "--batch", str(batch)).output.startswith("commented 2:")
+
+
+def test_show_tells_the_seven_metrics_of_the_measure_absent_when_a_card_was_never_measured(world, cli):
+    cli("card", "create", "--title", "Une")
+    shown = cli("card", "show", "--id", "1").output.splitlines()
+    block = shown[shown.index("measure:") + 1 :]
+    assert [line.split()[0] for line in block] == ["lines", "concentration", "hotspots", "coverage", "tests", "complexity", "debts"]
+    assert all(line.endswith("card: absent  repo: absent") for line in block)
+
+
+def test_show_tells_what_the_measure_gives_and_absent_for_the_rest(world, cli):
+    cli("card", "create", "--title", "Une")
+    world.cards.measure("1", card_branch(world, 1))
+    block = cli("card", "show", "--id", "1").output.split("measure:\n")[1].splitlines()
+    assert block[0].split() == [
+        "lines",
+        "card:",
+        "source_added",
+        "3",
+        "source_removed",
+        "1",
+        "test_added",
+        "0",
+        "test_removed",
+        "0",
+        "repo:",
+        "source",
+        "5",
+        "test",
+        "0",
+        "ratio",
+        "0.0",
+    ]
+    assert block[1].split() == ["concentration", "card:", "source_grown", "0", "repo:", "source_p95", "3", "source_top5", "0.6"]
+    assert block[2].endswith("card: absent  repo: absent")
+
+
+def test_show_and_awaiting_say_why_an_orchestrator_was_stopped_for_a_missing_tool(world, cli):
+    world.define(
+        "act",
+        '[board]\nname = "Act"\n[[types]]\nid = "idea"\norchestrator = "card-orchestrator"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n',
+    )
+    world.terms_of = lambda owner, role: LaunchTerms(at=0.7, expects=("Bash",))
+    cli("card", "create", "--title", "Sans Bash", "--board", "act")
+    world.agent.init(world.sessions.get("card-1").runs[-1].id, model="opus", tools=("Read",))
+    world.sessions.sweep()
+
+    assert "failure outils manquants : Bash" in cli("card", "show", "--id", "1").output
+    out = cli("card", "awaiting").output
+    assert "failed since" in out and "outils manquants : Bash" in out and out.splitlines()[-1] == "-- 1 card(s) await the Director"
+
+
+def test_relieve_hands_a_card_to_a_new_orchestrator_and_says_so_in_the_journal(world, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    assert cli("card", "relieve", "--id", "1", "--reason", "new agent").exit_code == 3  # its orchestrator is at work: stop it first
+    world.agent.finish(world.sessions.get("card-1").runs[-1].id)
+    world.sessions.sweep()
+    r = cli("card", "relieve", "--id", "1", "--reason", "new agent")
+    assert r.exit_code == 0 and r.output.strip().startswith("relieved card-1")
+    assert "relieved" in cli("card", "show", "--id", "1").output and "new agent" in cli("card", "show", "--id", "1").output
+    assert cli("card", "relieve").exit_code == 2 and cli("card", "relieve", "--id", "9").exit_code == 1  # no --id; no such card

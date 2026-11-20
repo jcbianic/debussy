@@ -116,9 +116,31 @@ test("optional, Enter sends an empty text; files alone send too", async () => {
   assert.equal(files.emitted.submit?.length, 1);
 });
 
-test("the area starts at its rows (its growth to eight lines is the e2e's: jsdom measures no line)", async () => {
-  const { area } = await typed({ rows: 3 });
-  assert.equal(area.getAttribute("rows"), "3");
+test("the area starts at one line (its growth to five is the e2e's: jsdom measures no line)", async () => {
+  const { area } = await typed();
+  assert.equal(area.getAttribute("rows"), "1");
+});
+
+test("both buttons are icons named by the label, the paperclip by its own", async () => {
+  const { find } = await typed({ files: [], label: "Dire au master" });
+  const send = find("button[type=submit]")!;
+  assert.equal(send.getAttribute("aria-label"), "Dire au master");
+  assert.equal(send.getAttribute("title"), "Dire au master");
+  assert.equal(send.textContent?.trim(), "");
+  const attach = find("[data-test=attach]")!;
+  assert.equal(attach.getAttribute("aria-label"), "Joindre un fichier");
+  assert.equal(attach.getAttribute("title"), "Joindre un fichier");
+});
+
+test("the row runs paperclip, area, send; chips and mentions are inside the card, the error above it", async () => {
+  const { find } = await typed({ files: [photo], failure: "Envoi impossible" });
+  const row = [...find(".composer__row")!.children].map((n) => n.tagName === "INPUT" ? "input" : n.querySelector("textarea") || n.tagName === "TEXTAREA" ? "area" : n.getAttribute("data-test") === "attach" ? "attach" : "send");
+  assert.deepEqual(row.filter((n) => n !== "input"), ["attach", "area", "send"]);
+  const card = find(".composer__card")!;
+  assert.ok(card.querySelector("[data-test=chip]"), "the chips are in the card");
+  assert.equal(card.querySelector("[role=alert], [data-test=notice]"), null, "the error is not in the card");
+  assert.match(find("form")!.textContent ?? "", /Envoi impossible/);
+  assert.ok(find("form")!.firstElementChild!.textContent!.includes("Envoi impossible"), "the error comes first");
 });
 
 test("a browser with no matchMedia is taken for a precise pointer: Enter sends", async () => {

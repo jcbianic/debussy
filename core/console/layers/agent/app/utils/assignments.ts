@@ -15,7 +15,7 @@ export type AgentCosts = Schemas["AgentCosts"];
 export type AgentAssignment = AgentDetail["assignments"][number];
 export type AgentVersion = AgentDetail["versions"][number];
 export type AgentProposal = AgentDetail["proposals"][number];
-export type AgentTalk = { conversation?: string; new?: boolean };   // who a message is for: a conversation by its name, or a new one
+export type AgentTalk = { conversation?: string; new?: boolean; document?: string };   // who a message is for: a conversation by its name, or a new one
 export type Learning = Schemas["Learning"];
 export type LearningAmong = NonNullable<Learning["among"]>;
 export type PostComparison = Schemas["PostComparison"];
@@ -24,8 +24,8 @@ export type ComparedAgent = Schemas["ComparedAgent"];
 /** An agent's page, by its id. */
 export const agentPath = (id: string) => `/organisation/${encodeURIComponent(id)}`;
 
-export type AgentTab = "assignments" | "delegations" | "versions" | "skills" | "costs" | "comparison" | "instructions" | "learning";
-const TABS: readonly AgentTab[] = ["assignments", "delegations", "versions", "skills", "costs", "comparison", "instructions", "learning"];
+export type AgentTab = "assignments" | "delegations" | "versions" | "skills" | "documents" | "costs" | "comparison" | "instructions" | "learning";
+const TABS: readonly AgentTab[] = ["assignments", "delegations", "versions", "skills", "documents", "costs", "comparison", "instructions", "learning"];
 type AgentQuery = Record<string, string | (string | null)[] | null | undefined>;
 const first = (v: AgentQuery[string]) => (Array.isArray(v) ? (v[0] ?? "") : (v ?? ""));
 
@@ -37,12 +37,13 @@ export const agentTabQuery = (tab: AgentTab): Record<string, string> => (tab ===
 
 /** The views of an agent's page, each list with its count. */
 export const agentTabs = (
-  assignments: number, versions: number, posts: number, proposals = 0, delegations = 0, skills = 0,
+  assignments: number, versions: number, posts: number, proposals = 0, delegations = 0, skills = 0, documents = 0,
 ): { id: AgentTab; label: string; hint: string }[] => [
   { id: "assignments", label: `Affectations · ${assignments}`, hint: "chacune avec la version de l'agent dont elle est née" },
   { id: "delegations", label: `Délégations · ${delegations}`, hint: "celles que ses affectations ont données, celles qu'il a reçues" },
   { id: "versions", label: `Versions · ${versions}`, hint: "ce que l'agent était à la naissance de ses affectations" },
   { id: "skills", label: `Skills · ${skills}`, hint: "ceux installés sur l'agent, leur usage, et le catalogue des bibliothèques de l'instance" },
+  { id: "documents", label: `Documents · ${documents}`, hint: "les documents que l'agent garde : les consulter, les éditer, l'interroger" },
   { id: "costs", label: "Coûts", hint: "ce que coûte une de ses sessions : moyenne, médiane, histogramme, évolution" },
   { id: "comparison", label: `Comparaison · ${posts}`, hint: "les agents de chacun de ses postes, comparés sur les affectations du poste" },
   { id: "instructions", label: "Instructions", hint: "ce qu'est l'agent, ajouté au prompt système de Claude Code" },
@@ -55,6 +56,7 @@ export const AGENT_COMMANDS: PageCommands = { page: "Agent", list: [
   { id: "agent.delegations", label: "Délégations", icon: "i-lucide-git-fork", keys: ["d"] },
   { id: "agent.versions", label: "Versions", icon: "i-lucide-history", keys: ["v"] },
   { id: "agent.skills", label: "Skills", icon: "i-lucide-puzzle", keys: ["k"] },
+  { id: "agent.documents", label: "Documents", icon: "i-lucide-file-text", keys: ["m"] },
   { id: "agent.costs", label: "Coûts", icon: "i-lucide-chart-column", keys: ["c"] },
   { id: "agent.window.7", label: "Coûts : 7 jours", icon: "i-lucide-calendar-range", keys: ["w 7"] },
   { id: "agent.window.30", label: "Coûts : 30 jours", icon: "i-lucide-calendar-range", keys: ["w 3"] },
@@ -67,7 +69,7 @@ export const AGENT_COMMANDS: PageCommands = { page: "Agent", list: [
 ] };
 
 export const agentActs = (show: (t: AgentTab) => void, learn: () => void, window: (w: CostWindow) => void) => ({
-  "agent.skills": () => show("skills"), "agent.costs": () => show("costs"), "agent.window.7": () => window("7"), "agent.window.30": () => window("30"), "agent.window.90": () => window("90"),
+  "agent.skills": () => show("skills"), "agent.documents": () => show("documents"), "agent.costs": () => show("costs"), "agent.window.7": () => window("7"), "agent.window.30": () => window("30"), "agent.window.90": () => window("90"),
   "agent.window.all": () => window("all"),
   "agent.assignments": () => show("assignments"), "agent.delegations": () => show("delegations"), "agent.versions": () => show("versions"), "agent.comparison": () => show("comparison"),
   "agent.instructions": () => show("instructions"), "agent.learning": () => show("learning"), "agent.learn": learn,

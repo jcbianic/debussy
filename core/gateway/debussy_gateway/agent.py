@@ -22,6 +22,10 @@ GET  /skills/sources                                        the libraries of ski
                                                             it holds no skill), POST /skills/sources/remove unplugs it, POST /skills/sources/update
                                                             brings the Git ones up to date
 GET  /skills?agent=                                         the catalogue, the skills of `agent` marked installed; GET /skills/{name} a skill to read
+GET  /agents/{id}/documents                                 the paths it keeps (`owns`, ADR 0068) and the Markdown documents under them: files are read, so the
+                                                            console reads it when its tab is shown, never polled
+GET  /agents/{id}/documents/read?path=                      one document, its text and the Director's last edits; 404 when the agent does not keep it
+PUT  /agents/{id}/documents                                 the Director edits a document: `{path, text}` written straight in its file, traced
 POST /agents/{id}/learn                                     the Director asks it to learn from the assignments the body chooses
                                                             (ADR 0042, D8): a learning born; 409 when there is nothing to read
 POST /agents/{id}/conversations                             the Director says something to the agent, in one of its conversations
@@ -51,6 +55,8 @@ from debussy.agent import (
     AgentProposal,
     AssignmentDetail,
     AssignmentListing,
+    DocumentList,
+    DocumentRead,
     Installed,
     Learning,
     LibrarySkill,
@@ -70,6 +76,12 @@ class Talk(BaseModel):
     files: list[Upload] = []
     conversation: str = ""
     new: bool = False
+    document: str = ""  # a document the agent keeps, which the question is about (ADR 0068)
+
+
+class Edit(BaseModel):
+    path: str
+    text: str
 
 
 class Names(BaseModel):
@@ -150,6 +162,18 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def skill_detail(name: str) -> SkillDetail:
         return bricks().assignments.skills.show(name)
 
+    @r.get("/agents/{id}/documents", response_model=DocumentList)
+    def agent_documents(id: str) -> DocumentList:
+        return bricks().assignments.documents.listing(id)
+
+    @r.get("/agents/{id}/documents/read", response_model=DocumentRead)
+    def agent_document(id: str, path: str) -> DocumentRead:
+        return bricks().assignments.documents.read(id, path)
+
+    @r.put("/agents/{id}/documents", response_model=DocumentRead)
+    def edit_agent_document(id: str, body: Edit) -> DocumentRead:
+        return bricks().assignments.documents.write(id, body.path, body.text, DIRECTOR)
+
     @r.post("/agents/{id}/learn", response_model=Told, status_code=201)
     def learn(id: str, body: Learning) -> Told:
         return bricks().assignments.learn(id, body, DIRECTOR)
@@ -157,7 +181,13 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/agents/{id}/conversations", response_model=Told, status_code=201)
     def converse(id: str, body: Talk) -> Told:
         return bricks().assignments.converse(
-            id, body.text, DIRECTOR, conversation=body.conversation, new=body.new, files=[f.attachment() for f in body.files]
+            id,
+            body.text,
+            DIRECTOR,
+            conversation=body.conversation,
+            new=body.new,
+            files=[f.attachment() for f in body.files],
+            about=body.document,
         )
 
     @r.post("/agents/{id}/discuss", response_model=Told, status_code=201)

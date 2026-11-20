@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { nextTick, ref } from "vue";
 import { mount } from "../../../../../test/mount.ts";
-import { ADVICE, CAPTURES, CHANGES, DEMO, GROUPS, WAITING, detail, PR } from "../../../test/fixtures.ts";
+import { ADVICE, CAPTURES, CHANGES, DAG, DEMO, GROUPS, WAITING, detail, PR } from "../../../test/fixtures.ts";
 import type { CardDetail } from "../../utils/cards.ts";
 import Dashboard from "./Dashboard.vue";
 
@@ -39,7 +39,7 @@ test("a questionnaire's tab draws its questions; the journal's tab, the journal 
   assert.ok(find("[data-test=card-questionnaire]"));
   await set({ tab: "journal", focus: "validation" });
   assert.match(find("[data-test=card-focus]")!.textContent!, /pendant « À valider »/);
-  assert.ok(find("[data-test=card-journal]"));
+  assert.ok(find("[data-test=journal]"));
   (find("[data-test=card-focus] button") as HTMLButtonElement).click();
   assert.deepEqual(emitted.focus?.at(-1), [null]);
 });
@@ -90,7 +90,7 @@ test("the timeline's tab draws the journal told as time once it is read, and say
   assert.equal(find("[data-test=card-timeline]"), null);
   await set({ timeline });
   assert.match(find("[data-test=card-timeline-summary]")!.textContent!, /En cours depuis 1 h 00\./);
-  assert.equal(find("[data-test=card-journal]"), null);
+  assert.equal(find("[data-test=journal]"), null);
 });
 
 test("the lines that wait for an answer are drawn at the foot with the decisions, and an answer goes up", async () => {
@@ -160,6 +160,20 @@ test("with no tree read yet, the tree view says so; another tab keeps its column
   assert.equal(other.find(".card-split")!.getAttribute("data-talk"), null);
 });
 
+test("the panel fills the window's height (data-fill) on the talk and on a type the stage shows; nowhere else", async () => {
+  const fill = async (more: object) => (await mount(Dashboard, props(more))).find(".card-split")!.getAttribute("data-fill");
+  assert.equal(await fill({ tab: "demo" }), "true", "a file type is shown by the stage");
+  const proto = { ...DEMO, form: "prototype" as const };
+  assert.equal(await fill({ tab: "demo", detail: answered({ groups: [{ ...GROUPS[0]!, types: [proto] }] }) }), "true");
+  assert.equal(await fill({ tab: "echange", detail: detail({ orchestrator: ORCHESTRATOR }), chat: { runs: [], queue: [] } }), "true", "the talk keeps it");
+  for (const form of ["link", "questionnaire", "captures"] as const) {
+    assert.equal(await fill({ tab: "demo", detail: answered({ groups: [{ ...GROUPS[0]!, types: [{ ...DEMO, form }] }] }) }), null, form);
+  }
+  for (const tab of ["journal", "diff", "timeline"]) assert.equal(await fill({ tab }), null, tab);
+  const empty = await fill({ tab: "demo", detail: answered({ groups: [{ ...GROUPS[0]!, types: [{ ...DEMO, versions: [], count: 0 }] }] }) });
+  assert.equal(empty, null, "nothing deposited, nothing to stretch");
+});
+
 test("a prototype's tab draws its frame, what it proposes before anything is written, and why the core refused what was sent", async () => {
   const page = { ...DEMO.versions[0]!.deposits[0]!, name: "variantes.html" };
   const proto: typeof DEMO = { ...DEMO, form: "prototype", count: 1, versions: [{ ...DEMO.versions[0]!, deposits: [page] }] };
@@ -207,4 +221,38 @@ test("a card with no description draws no line for it", async () => {
   const { find } = await mount(Dashboard, props({ detail: answered({ card: { ...detail().card, brief: "" } }), briefOpen: true }));
   assert.equal(find("[data-test=card-brief-toggle]"), null);
   assert.equal(find("[data-test=card-brief]"), null);
+});
+
+test("the version shown is given to the open type, and the one a chip asks for is told to the page", async () => {
+  const framing = answered({ awaited: [] });
+  const { find, emitted } = await mount(Dashboard, props({ detail: framing, tab: "framing", shown: 1, texts: { 3: "# v1", 5: "# v2" } }));
+  assert.equal(find("[data-test=card-version-tab-1]")!.getAttribute("aria-selected"), "true");
+  assert.equal(find("[data-test=card-versions] .md h3")!.textContent, "v1");
+  (find("[data-test=card-version-tab-2]") as HTMLElement).click();
+  assert.deepEqual(emitted.version, [[2]]);
+});
+
+test("the fresh versions are given to the open type", async () => {
+  const framing = answered({ awaited: [] });
+  const { find } = await mount(Dashboard, props({ detail: framing, tab: "framing", shown: 1, fresh: [2], texts: {} }));
+  assert.match(find("[data-test=card-version-tab-2]")!.textContent!, /nouvelle/);
+  assert.ok(find("[data-test=card-version-old]"));
+});
+
+const dagProps = (more = {}) => props({ detail: detail({ groups: [{ label: "Cadrage", types: [DAG] }] }), tab: "plan", ...more });
+
+test("with the dag in navigation, the foot holds « Réponse attendue »", async () => {
+  assert.ok((await mount(Dashboard, dagProps())).find("[data-test=card-expected]"));
+});
+
+test("with a box of a dag open, the foot does not: the box is the answer being given", async () => {
+  const { find } = await mount(Dashboard, dagProps({ box: "donnees" }));
+  assert.ok(find("[data-test=card-dag-box]"));
+  assert.equal(!!find("[data-test=card-expected]"), false);   // a boolean: a failing diff of a DOM element never ends
+});
+
+test("with a box open, the decisions stay held back, and the foot is gone when nothing else waits", async () => {
+  const { find } = await mount(Dashboard, dagProps({ box: "donnees" }));
+  assert.equal(!!find("[data-test=card-decisions]"), false);
+  assert.equal(!!find(".card-foot"), false);
 });

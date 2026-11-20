@@ -13,7 +13,7 @@ refused:
     model = "opus"
     effort = "high"                          # low | medium | high | xhigh | max
     department = "Tech"                      # a label that groups the organisation for the Director
-    reports_to = "ravel"                     # the agent it reports to: its line (ADR 0042, D7), written by the instance alone
+    owns = ["repo:docs/architecture/", { path = "instance:roadmap/", mode = "strict" }]   # the documents it keeps, alone (ADR 0068)
 
     [persona]                                # optional: who the agent presents itself as
     name = "Ravel"
@@ -24,31 +24,57 @@ refused:
     an_image(face)             whether its face names an image, by its suffix: the gateway serves no other file
     agent.args(denied)         its launch arguments for Claude Code, with the tools no agent has (`denied`)
     agent.kept()               the agent whole, as an assignment keeps the one it was born of
+    conflict(agents, of=)      the first two agents that keep the same path or nested ones, in words naming both; None when none does
+    owning(id, agents)         what the first message of an agent's session tells of the documents kept (its own, the others')
     cited(text)                the `debussy …` commands a file's text cites: the words of each, then its options"""
 
 from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable, Sequence
-from dataclasses import asdict, dataclass
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import asdict, dataclass, fields
 from typing import Any
 
-from debussy.agent.model import KIND, checked_role
+from debussy.agent.model import checked_role
 from debussy.kernel.errors import DomainError, invalid
 
 AGENTS = "agents"  # the instance's folder of agents, in its repository: one file each, `<id>.toml`
 FORMER = "roles"  # where an agent was declared before ADR 0042: refused, saying where to write
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 LISTS = ("skills", "allowed_tools", "disallowed_tools")
-LINE = ("department", "reports_to")  # where an agent sits in the organisation
+LINE = ("department",)  # where an agent sits in the organisation
 FORMER_KEYS = {  # what a file of an earlier version wrote: refused, saying what replaced it (ADR 0067)
     "function": "le type d'un poste se lit à la clé qui le déclare (master, orchestrator…) : retirez la clé",
     "template": "un template n'est qu'un modèle copié dans agents/ : l'agent n'en garde aucun lien, retirez la clé",
-    "conversation": "tout agent se converse : retirez la clé `conversation`",
+    "conversation": "tout agent se converse, sans drapeau (ADR 0050, D2) : retirez la clé",
+    "reports_to": "la hiérarchie n'existe plus, la délégation est ouverte (ADR 0071) : retirez la clé",
 }
 NAME_MAX = 60
+SCOPES = ("repo", "instance")  # where a kept path lives: the Product's repository, the instance's folder (default: the first)
+MODES = ("shared", "strict")  # how the others stand to a kept path: read it (default), or neither read nor write it
 FACES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".svg")  # what a face may be: an image, and nothing else of the repository
+
+
+@dataclass(frozen=True)
+class Kept:
+    """A path an agent keeps (ADR 0068): its scope, a relative path of it without a trailing slash, and how the others stand to it."""
+
+    path: str  # `<scope>:<path>`, written whole: `repo:docs/architecture`
+    mode: str = "shared"
+
+    @property
+    def scope(self) -> str:
+        return self.path.split(":", 1)[0]
+
+    @property
+    def parts(self) -> tuple[str, ...]:
+        return tuple(self.path.split(":", 1)[1].split("/"))
+
+    def overlaps(self, other: Kept) -> bool:
+        """Whether the two paths are the same or one holds the other (same scope; folders by their names, not by their letters)."""
+        a, b = self.parts, other.parts
+        return self.scope == other.scope and a[: len(b)] == b[: len(a)]
 
 
 @dataclass(frozen=True)
@@ -75,7 +101,7 @@ class Agent:
     model: str | None = None
     effort: str | None = None
     department: str | None = None
-    reports_to: str | None = None  # the id of the agent it reports to
+    owns: tuple[Kept, ...] | None = None  # the documents it keeps, alone to write them (ADR 0068)
     brief: str | None = None  # what its session is told first, before the data of its birth
     persona: Persona = Persona()
 
@@ -90,6 +116,38 @@ class Agent:
         and what it was."""
         return json.dumps(asdict(self), ensure_ascii=False)
 
+    @classmethod
+    def from_kept(cls, text: str) -> Agent:
+        """The agent `kept` wrote, read back. An assignment keeps the agent of its birth for good, whatever version wrote it: a key absent
+        takes its default, a key since removed (`FORMER_KEYS`) is history and is dropped, never refused. Its version is never computed
+        from this: the fingerprint is the one kept."""
+        data = json.loads(text)
+        names = {f.name for f in fields(cls)}
+        kept: dict[str, Any] = {
+            k: tuple(v) if isinstance(v, list) else v for k, v in data.items() if k in names and k not in ("persona", "owns")
+        }
+        if data.get("owns") is not None:
+            kept["owns"] = tuple(Kept(**{k: v for k, v in o.items() if k in ("path", "mode")}) for o in data["owns"])
+        return cls(
+            **kept, persona=Persona(**{k: v for k, v in (data.get("persona") or {}).items() if k in {"name", "face", "personality"}})
+        )
+
+    def expects(self, denied: Sequence[str] = (), reads: Sequence[str] | None = None) -> tuple[str, ...]:
+        """The tools a session of this agent must have when it starts, as Claude Code's `init` lists them: each one it names, `allowed_tools`
+        first, a pattern (`Bash(debussy *)`) for its tool, then the tools a pattern bans in part (`disallowed_tools`, `denied`: a partial
+        ban supposes the tool); less every tool banned whole (`WebFetch`). `Grep` and `Glob` are not expected (this Claude Code gives them
+        through Bash, no tool of their own) and `Agent` is `Task` there. None named: none expected, `allowed_tools` empty meaning all.
+
+        `reads`: given, the agent is read-only (`args`): `WRITERS` are banned whole, so not expected, and Bash is the tool its patterns are."""
+        if reads is not None:
+            denied = (*denied, *WRITERS)
+        allowed = self.allowed_tools or ()
+        if reads is not None:
+            allowed = tuple(x for t in allowed for x in ([*reads] if t.partition("(")[0] == "Bash" else [t]))
+        banned = {_tool(t) for t in (*(self.disallowed_tools or ()), *denied) if "(" not in t}
+        named = (*allowed, *(t for t in (*(self.disallowed_tools or ()), *denied) if "(" in t))
+        return tuple(t for t in dict.fromkeys(_tool(n) for n in named) if t not in banned and t not in UNLISTED)
+
     def args(self, denied: Sequence[str] = (), reads: Sequence[str] | None = None) -> list[str]:
         """The agent in Claude Code's words: an agent definition (`--agents`, `--agent`) for what restricts it, with an empty prompt, and
         its prompt in `--append-system-prompt` (a definition's prompt would replace Claude Code's whole system prompt). Its tools are
@@ -101,7 +159,7 @@ class Agent:
         (`Bash(rm *)`) goes to `--disallowedTools=` instead: in a definition, Claude Code takes such a pattern for the
         whole tool and removes Bash from the agent (measured: 25 tools, no Bash), where the option keeps it and denies the pattern.
 
-        `reads`: given, the agent is read-only for this launch (a birth marked so, ADR 0068): it loses `WRITERS`, and Bash, where it has it, is
+        `reads`: given, the agent is read-only for this launch (a birth marked so, ADR 0075): it loses `WRITERS`, and Bash, where it has it, is
         read as these patterns. Declared, not proven: under `bypassPermissions` a Bash pattern leaves Bash whole (measured), the agent's
         brief is what asks it to write nothing. It makes no version: `kept` stays the file's."""
         tools = self.allowed_tools
@@ -131,6 +189,15 @@ class Agent:
         if prompt := self.prompt():
             args += ["--append-system-prompt", prompt]
         return args
+
+
+UNLISTED = ("Grep", "Glob")  # named by an agent, never in Claude Code's `init.tools` (measured on 2.1.328): its Bash gives them
+
+
+def _tool(name: str) -> str:
+    """The tool a name or a pattern speaks of, as Claude Code's `init` says it (`Bash(rm *)` is `Bash`, `Agent` is `Task`)."""
+    tool = name.split("(")[0].strip()
+    return "Task" if tool == "Agent" else tool
 
 
 COMMAND = re.compile(r"\bdebussy((?: [^`\n]*)?)")  # a command a text cites, up to the end of its line or its code span
@@ -169,7 +236,7 @@ def parse(id: str, table: Any, where: str) -> Agent:
         raise bad("", "une table est attendue")
     if former := next((k for k in FORMER_KEYS if k in table), None):
         raise bad(f".{former}", FORMER_KEYS[former])
-    known = {"instructions", "brief", "model", "effort", "persona", *LISTS, *LINE}
+    known = {"instructions", "brief", "model", "effort", "owns", "persona", *LISTS, *LINE}
     if unknown := sorted(set(table) - known):
         raise bad(f".{unknown[0]}", f"clé inconnue ; un agent connaît {', '.join(sorted(known))}")
 
@@ -183,18 +250,13 @@ def parse(id: str, table: Any, where: str) -> Agent:
             raise bad(f".{key}", "une liste de noms est attendue")
         return tuple(x.strip() for x in value)
 
+    owns = _owns(table["owns"], bad) if "owns" in table else None
     effort = table.get("effort")
     if effort is not None and effort not in EFFORTS:
         raise bad(".effort", f"parmi {', '.join(EFFORTS)}, pas {effort!r}")
     department = text("department", table["department"], line=True) if "department" in table else None
     if department is not None and len(department) > NAME_MAX:
         raise bad(".department", f"un texte d'une ligne est attendu ({NAME_MAX} caractères au plus)")
-    chief = table.get("reports_to")
-    if chief is not None:
-        if not isinstance(chief, str) or KIND.fullmatch(chief.strip()) is None:
-            raise bad(".reports_to", f"l'id d'un agent est attendu, un mot en minuscules (ravel), pas {chief!r}")
-        if (chief := chief.strip()) == id:
-            raise bad(".reports_to", "un agent ne rend pas compte à lui-même")
     return Agent(
         id=id,
         instructions=text("instructions", table["instructions"], line=False) if "instructions" in table else None,
@@ -205,9 +267,76 @@ def parse(id: str, table: Any, where: str) -> Agent:
         model=text("model", table["model"], line=True) if "model" in table else None,
         effort=effort,
         department=department,
-        reports_to=chief,
+        owns=owns,
         persona=_persona(table.get("persona", {}), bad),
     )
+
+
+def _owns(value: Any, bad: Callable[[str, str], DomainError]) -> tuple[Kept, ...]:
+    """The paths an agent keeps: each a string, or `{ path, mode }`; the scope unwritten is `repo:`, the mode `shared`."""
+    if not isinstance(value, list):
+        raise bad(".owns", 'une liste est attendue : « repo:docs/architecture/ » ou { path = "…", mode = "strict" }')
+    found: list[Kept] = []
+    for n, item in enumerate(value):
+        at = f".owns[{n}]"
+        if isinstance(item, dict):
+            if unknown := sorted(set(item) - {"path", "mode"}):
+                raise bad(f"{at}.{unknown[0]}", "clé inconnue ; un chemin gardé connaît path, mode")
+            path, mode = item.get("path"), item.get("mode", "shared")
+        else:
+            path, mode = item, "shared"
+        if mode not in MODES:
+            raise bad(f"{at}.mode", f"parmi {', '.join(MODES)}, pas {mode!r}")
+        if not isinstance(path, str) or not path.strip() or "\n" in path:
+            raise bad(f"{at}.path", "un chemin d'une ligne est attendu (repo:docs/architecture/)")
+        scope, sep, rest = path.strip().partition(":")
+        if not sep:
+            scope, rest = "repo", path.strip()
+        if scope not in SCOPES:
+            raise bad(f"{at}.path", f"la portée est {' ou '.join(f'{s}:' for s in SCOPES)}, pas {scope + ':'!r}")
+        parts = [x for x in rest.split("/") if x not in ("", ".")]
+        if not parts or rest.startswith("/") or ".." in parts:
+            raise bad(f"{at}.path", "un chemin relatif et non vide est attendu, sans « .. »")
+        found.append(Kept(f"{scope}:{'/'.join(parts)}", mode))
+    return tuple(found)
+
+
+def conflict(agents: Mapping[str, Agent], of: str = "") -> str | None:
+    """The first two agents (by id) that keep the same path or nested ones, in words naming both; None when none does. An agent's own
+    paths may nest. `of`: only the conflicts of that agent."""
+    ids = sorted(agents)
+    for n, a in enumerate(ids):
+        for b in ids[n + 1 :]:
+            if of and of not in (a, b):
+                continue
+            for x in agents[a].owns or ():
+                for y in agents[b].owns or ():
+                    if x.overlaps(y):
+                        same = "le même chemin" if x.path == y.path else "des chemins imbriqués"
+                        return f"{a} garde {x.path} et {b} garde {y.path} : {same} ; un chemin n'a qu'un gardien (ADR 0068)"
+    return None
+
+
+def owning(agent: str, agents: Mapping[str, Agent]) -> str:
+    """What the first message of the session of `agent` tells of the documents kept: its own, then those the others keep and how it
+    stands to each; empty when no one keeps any."""
+    mine = agents[agent].owns or ()
+    others = [(id, o) for id, a in sorted(agents.items()) if id != agent for o in a.owns or ()]
+    lines = []
+    if mine:
+        lines += ["Documents que tu gardes (toi seul les écris ; les autres te passent une requête, tu décides, tu écris, tu réponds) :"]
+        lines += [f"- {o.path} ({_MODE_OWN[o.mode]})" for o in mine]
+    if others:
+        lines += ["Documents gardés par d'autres agents (n'y écris jamais ; pour un changement, adresse une requête au poste du gardien) :"]
+        lines += [f"- {o.path}, gardé par {id} ({_MODE_OTHER[o.mode]})" for id, o in others]
+    return "\n".join(lines)
+
+
+_MODE_OWN = {"shared": "partagé : les autres le lisent", "strict": "strict : les autres ne le lisent pas, ils te posent leurs questions"}
+_MODE_OTHER = {
+    "shared": "partagé : tu peux le lire",
+    "strict": "strict : ne le lis pas, ni ne le cherche ; pose ta question au gardien par une requête",
+}
 
 
 def _persona(table: Any, bad: Callable[[str, str], DomainError]) -> Persona:

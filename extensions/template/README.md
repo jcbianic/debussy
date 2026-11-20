@@ -60,4 +60,4 @@ of the package, a Nuxt layer (the wheel carries it, being in the package):
 Its `nuxt.config.ts` declares its CSS (`css`: the palettes' tokens only, no colour written), its `app/app.config.ts` its keyboard
 commands (`extensionCommands`, ids `<name>.<verb>`), and a plugin gives them their acts (`provideExtensionActs`), draws over the page
 (`provideOverlay`) and acts on the text field being typed in (`useActiveField`, `writeField`; a field says it takes nothing with
-`data-no-dictate`). `core/console/e2e/probe/` is a working one.
+`data-no-extension`). `core/console/e2e/probe/` is a working one.

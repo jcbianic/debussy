@@ -2,6 +2,8 @@
 // through the card's routes (/cards), its master's conversation through the session's (/sessions): the layer imports nothing from
 // another layer. Only the brick's other composables call it; the pages go through them.
 import type { Schemas } from "~/utils/gateway.gen";
+import type { BoardQuality } from "../utils/boardQuality";
+import type { BoardMasters } from "../utils/boardMasters";
 import type { BoardRecruit, BoardRecruitable, BoardTalks, BoardRecruitTalk, BoardTalk, BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardWaiting, BoardStats, BoardClone, BoardRoutine, BoardDetail, BoardFile, BoardListing, BoardRemoval, BoardTold, BoardView, BoardChecked, NewBoardCard } from "../utils/boards";
 
 const at = (id: string) => `/api/boards/${encodeURIComponent(id)}`;
@@ -60,9 +62,17 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   /** What waits on the board, by reason, whatever its search: the ledger alone, read again and again. */
   waiting: (id: string) => gateway<{ board: string; cards: BoardWaiting[] }>(`/api/cards/board/${encodeURIComponent(id)}/waiting`),
   /** What the board has cost and delivered: the ledger alone, read when its fold is shown and on a slow tick, never with the cards. */
+  /** The repository's quality over the board's cards (ADR 0070): read from the ledger, when its section opens. */
+  quality: (id: string) => gateway<BoardQuality>(`/api/cards/board/${encodeURIComponent(id)}/quality`),
   stats: (id: string) => gateway<BoardStats>(`/api/cards/board/${encodeURIComponent(id)}/stats`),
   /** The board's routines, each where it is: its last card, when it is due, what holds it back. The quota is read for it: apart from the cards. */
   routines: (id: string) => gateway<Schemas["Routines"]>(`${at(id)}/routines`),
+  /** What watches the board: its task masters and its stage masters, each with its post, its status, its cards and its next due card (the ledger alone). */
+  masters: (id: string) => gateway<BoardMasters>(`${at(id)}/masters`),
+  /** A message said to a session, by its id (the Session brick's route): a master's session, whose panel is open. */
+  say: (session: string, text: string) => gateway<Schemas["Told"]>(`/api/sessions/${encodeURIComponent(session)}/messages`, { method: "POST", body: { text } }),
+  /** A post (`watch`, `stage:<state>`) switched off or on on this machine: what watches the board, as it is now. */
+  switchMaster: (id: string, post: string, on: boolean) => gateway<BoardMasters>(`${at(id)}/masters/${encodeURIComponent(post)}`, { method: "PUT", body: { on } }),
   /** A routine's card opened now, whatever holds it back. */
   runRoutine: (id: string, routine: string) => gateway<Schemas["CardView"]>(`${at(id)}/routines/${encodeURIComponent(routine)}/run`, { method: "POST" }),
   /** A routine switched on or off on this machine: off, the pass opens none of its cards. */

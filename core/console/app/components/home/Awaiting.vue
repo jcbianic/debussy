@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// « À traiter »: what waits for the Director, in two parts the domain computed: the cards that ask an answer or await a verdict, set out by
+// « À traiter »: what waits for the Director, in two parts the domain computed: the cards that ask an answer or await a verdict (or whose orchestrator was stopped for a missing tool, its reason on its line), set out by
 // board (the board's name and tint, how many of its cards wait), the longest wait first, and what the instance says waits (its attention).
 // Each line leads to where the gesture is made; a gesture with a stake (restart, update) stays on its page. A source that failed says so
 // and never reads as « nothing waits ». Presenter: the groups, the reads and the clock come from the Home.
@@ -31,7 +31,7 @@ const attentionGo = (a: Schemas["Attention"]) => (a.act === "open" ? "Voir la se
       <ul class="home-list">
         <li v-for="a in g.cards" :key="a.card.id">
           <NuxtLink :to="cardPath(a.card)" class="home-row" :data-late="a.late || undefined" :data-test="`home-card-${a.card.id}`">
-            <span class="home-row__text"><b>{{ a.card.title }}</b><span class="num">#{{ a.card.id }} · depuis {{ lasting(cardAge(a.since, now)) }}</span></span>
+            <span class="home-row__text"><b>{{ a.card.title }}</b><span class="num">#{{ a.card.id }} · depuis {{ lasting(cardAge(a.since, now)) }}</span><span v-if="a.why" data-test="home-card-why">{{ a.why }}</span></span>
             <span class="home-row__go" data-test="home-card-gesture">{{ homeGesture(a) }} <UIcon name="i-lucide-arrow-right" class="icon-s" /></span>
           </NuxtLink>
         </li>

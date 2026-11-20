@@ -22,15 +22,15 @@ test("its view is in the URL: its assignments by default, its instructions or it
   assert.equal(agentTab({ view: "autre" }), "assignments");
   assert.deepEqual(agentTabQuery("assignments"), {});
   assert.deepEqual(agentTabQuery("versions"), { view: "versions" });
-  assert.deepEqual(agentTabs(3, 2, 1, 4, 5, 6).map((t) => [t.id, t.label]), [
-    ["assignments", "Affectations · 3"], ["delegations", "Délégations · 5"], ["versions", "Versions · 2"], ["skills", "Skills · 6"], ["costs", "Coûts"], ["comparison", "Comparaison · 1"], ["instructions", "Instructions"],
+  assert.deepEqual(agentTabs(3, 2, 1, 4, 5, 6, 7).map((t) => [t.id, t.label]), [
+    ["assignments", "Affectations · 3"], ["delegations", "Délégations · 5"], ["versions", "Versions · 2"], ["skills", "Skills · 6"], ["documents", "Documents · 7"], ["costs", "Coûts"], ["comparison", "Comparaison · 1"], ["instructions", "Instructions"],
     ["learning", "Apprentissage · 4"],
   ]);
 });
 
 test("a command per view, each showing it, and one that opens « Apprendre de ses affectations »", () => {
   assert.deepEqual(AGENT_COMMANDS.list.map((c) => [c.id, c.keys]), [
-    ["agent.assignments", ["a"]], ["agent.delegations", ["d"]], ["agent.versions", ["v"]], ["agent.skills", ["k"]], ["agent.costs", ["c"]], ["agent.window.7", ["w 7"]], ["agent.window.30", ["w 3"]],
+    ["agent.assignments", ["a"]], ["agent.delegations", ["d"]], ["agent.versions", ["v"]], ["agent.skills", ["k"]], ["agent.documents", ["m"]], ["agent.costs", ["c"]], ["agent.window.7", ["w 7"]], ["agent.window.30", ["w 3"]],
     ["agent.window.90", ["w 9"]], ["agent.window.all", ["w a"]], ["agent.comparison", ["o"]], ["agent.instructions", ["i"]],
     ["agent.learning", ["p"]], ["agent.learn", ["l"]],
   ]);
@@ -38,6 +38,7 @@ test("a command per view, each showing it, and one that opens « Apprendre de se
   const acts = agentActs((t) => shown.push(t), () => shown.push("learn"), (w) => shown.push(`window ${w}`));
   acts["agent.versions"]();
   acts["agent.skills"]();
+  acts["agent.documents"]();
   acts["agent.comparison"]();
   acts["agent.instructions"]();
   acts["agent.assignments"]();
@@ -47,7 +48,7 @@ test("a command per view, each showing it, and one that opens « Apprendre de se
   acts["agent.costs"]();
   acts["agent.window.7"]();
   acts["agent.window.all"]();
-  assert.deepEqual(shown, ["versions", "skills", "comparison", "instructions", "assignments", "learning", "learn", "delegations", "costs", "window 7", "window all"]);
+  assert.deepEqual(shown, ["versions", "skills", "documents", "comparison", "instructions", "assignments", "learning", "learn", "delegations", "costs", "window 7", "window all"]);
 });
 
 test("a learning reads the assignments of its version now by default, and is sent the count only for the last ones", () => {

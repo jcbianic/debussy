@@ -42,10 +42,10 @@ export function useAgentConversation(detail: Ref<AgentDetail | null | undefined>
   const pick = (name: string) => { picked.value = name; fresh.value = false; };
   /** Begin another one: its first message makes it born. */
   const begin = () => { fresh.value = true; };
-  /** Say what is written to the conversation aimed at, then read the agent again: a conversation born by it is the one shown. */
-  const tell = async (id_: string): Promise<boolean> => {
+  /** Say what is written to the conversation aimed at (`doc`: a document the agent keeps, which it is about, ADR 0068), then read the agent again: a conversation born by it is the one shown. */
+  const tell = async (id_: string, doc = ""): Promise<boolean> => {
     if (!message.value.trim() && !files.value.length) return false;
-    if (!(await telling.run(async () => (about === "master" ? api.discuss : api.talk)(id_, message.value, target.value, await Promise.all(files.value.map(toUpload)))))) return false;
+    if (!(await telling.run(async () => (about === "master" ? api.discuss : api.talk)(id_, message.value, doc ? { ...target.value, document: doc } : target.value, await Promise.all(files.value.map(toUpload)))))) return false;
     message.value = ""; files.value = [];
     await reload();
     if (fresh.value) { picked.value = conversations.value[0]?.name ?? ""; fresh.value = false; }

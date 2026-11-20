@@ -28,16 +28,13 @@ test("on the definition's own page, the rail does not lead to itself", async () 
   assert.equal(find("[data-test=board-definition-link]"), null);
 });
 
-test("a board that watches its cards says who keeps them, how many each, and after how long a card is stalled; a late card is said too", async () => {
+test("a late card is said, and a board that watches its cards no longer says who keeps them: the Veille does", async () => {
   const watched = detail();
-  watched.board.watch = { master: post("task-master", "watcher"), pool: 5, stalled: 30 };
+  watched.board.watch = { master: post("task-master", "watcher"), pool: 5, stalled: 30, tries: 2 };
   watched.board.activity.late = 20;
   const { find } = await mount(Rail, { detail: watched });
-  assert.match(find("[data-test=board-facts]")!.textContent!, /Garde\s*watcher : 5 cartes chacun, arrêtée après 30 min/);
   assert.match(find("[data-test=board-facts]")!.textContent!, /Retard\s*après 20 min/);
-  watched.board.watch.pool = 1;
-  const one = await mount(Rail, { detail: watched });
-  assert.match(one.find("[data-test=board-facts]")!.textContent!, /1 carte chacun,/);   // not « 1 cartes »
+  assert.doesNotMatch(find("[data-test=board-facts]")!.textContent!, /Garde|watcher/);
   const plain = await mount(Rail, { detail: detail() });
   assert.doesNotMatch(plain.find("[data-test=board-facts]")!.textContent!, /Garde|Retard/);
 });

@@ -1,6 +1,7 @@
 // The gateway's relay for the Agent brick: a function per route, no rule. The shapes are in utils/assignments.ts. Only the brick's other
 // composables call it; the pages go through them.
 import type { Installed, LibrarySkill, SkillDetail, SkillSource, SkillUsage } from "../utils/agentSkills";
+import type { DocumentList, DocumentRead } from "../utils/agentDocuments";
 import type { AgentCosts, AgentDetail, AgentListing, AgentTalk, AgentProposal, AssignmentListing, Learning } from "../utils/assignments";
 import type { Schemas } from "~/utils/gateway.gen";
 
@@ -26,6 +27,10 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   plug: (source: string) => gateway<SkillSource>("/api/skills/sources", { method: "POST", body: { source } }),
   unplug: (source: string) => gateway<unknown>("/api/skills/sources/remove", { method: "POST", body: { source } }),
   refreshSources: () => gateway<SkillSource[]>("/api/skills/sources/update", { method: "POST", body: { source: "" } }),
+  /** The paths an agent keeps and the Markdown documents under them (files are read: on demand, while its tab is shown); one document's text; the Director's edit. */
+  documents: (id: string) => gateway<DocumentList>(`/api/agents/${encodeURIComponent(id)}/documents`),
+  document: (id: string, path: string) => gateway<DocumentRead>(`/api/agents/${encodeURIComponent(id)}/documents/read`, { query: { path } }),
+  editDocument: (id: string, path: string, text: string) => gateway<DocumentRead>(`/api/agents/${encodeURIComponent(id)}/documents`, { method: "PUT", body: { path, text } }),
   /** The Director asks it to learn from the assignments `body` chooses: a learning born (409: nothing to read). */
   learn: (id: string, body: Learning) => gateway<Schemas["Told"]>(`/api/agents/${encodeURIComponent(id)}/learn`, { method: "POST", body }),
   /** A message from the Director to the agent, in the conversation `talk` names, a new one, or by default the newest not archived (ADR 0050). */

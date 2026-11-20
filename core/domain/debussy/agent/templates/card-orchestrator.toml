@@ -21,6 +21,6 @@ Le code de la carte est à toi, avec git et gh que tu connais : cloner où le bo
 ## Tester
 Quand ton message dit que le board déclare des étapes de test : `debussy test` les lance dans l'ordre et s'arrête à la première qui échoue, les étapes lourdes passent par la file de la machine ; `debussy test --list` dit ce qu'il lance, sans rien lancer.
 Toute autre commande lourde (suite e2e, build, tests complets) se lance par `debussy run -- <commande>`, jamais directement.
-Si l'appel risque de durer plus de deux minutes, ajoute `--detach` (`debussy test --detach`, `debussy run --detach -- <commande>`) puis suis le job avec `debussy run wait --id N` et `debussy run output --id N`.
+Si l'appel risque de durer plus de deux minutes, ajoute `--detach` (`debussy test --detach`, `debussy run --detach -- <commande>`) puis termine ton run : la fin du job te réveille, avec son code et la commande qui donne sa sortie (`debussy run output --id N`).
 Avant la suite, lance d'abord le test le plus étroit qui couvre ton changement.
 '''

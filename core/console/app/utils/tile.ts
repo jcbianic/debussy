@@ -64,9 +64,21 @@ export const tileTime = (p: PlacedCard, now: number) => tileSpan(p.card.created_
 /** What its sessions cost; « — » when it owns none (never « $0.00 » in place of nothing). */
 export const tileCost = (a: PlacedActivity) => (a.orchestrator || a.cost_usd ? usd(a.cost_usd) : "—");
 
+/** What a card waits for that is not the Director, as a sentence (empty: nothing, or the Director): the brick says who (`waits_for`)
+ * and what (`waits_on`); the tile only adds the prefix of who. */
+export function tileWait(a: PlacedActivity): string {
+  const on = a.waits_on;
+  if (!on) return "";
+  if (a.waits_for === "orchestrator") return `Son orchestrateur doit ${on}`;
+  if (a.waits_for === "job") return `Job ${on}`;
+  if (a.waits_for === "delegation") return `Attend le ${on}`;
+  if (a.waits_for === "queue") return on.charAt(0).toUpperCase() + on.slice(1);
+  return "";
+}
+
 export type TileMessage = { kind: "asks" | "awaits" | "failed" | "progress" | "stale" | "quiet"; text: string; when: string };
 /** The one thing a tile says under its title, by the card's activity: what it awaits, its orchestrator's failure, the gate that holds
- * it, or its last progress (else what it awaits from anyone); null when there is nothing to say. */
+ * it, what it waits for (a job, a delegation, a place, a deposit), or its last progress (else what it awaits from anyone); null when there is nothing to say. */
 export function tileMessage(p: PlacedCard, now: number): TileMessage | null {
   const a = p.activity;
   const say = (kind: TileMessage["kind"], text: string, when = ""): TileMessage => ({ kind, text, when });
@@ -77,8 +89,9 @@ export function tileMessage(p: PlacedCard, now: number): TileMessage | null {
   if (a.word === "queued" && a.turn && a.paused) return say("quiet", `Son état est en pause : elle attend, en file, la reprise (n° ${a.turn}).`);
   if (a.word === "queued" && a.turn && a.orchestrator) return say("quiet", `Son état est plein : elle attend, en file, que la carte qui l'occupe en sorte (n° ${a.turn}).`);
   if (a.word === "queued" && a.turn) return say("quiet", `Le board est plein : son orchestrateur part dès qu'une place se libère (n° ${a.turn}).`);
-  if (a.word === "queued") return say("quiet", "Son orchestrateur attend un créneau : la capacité est pleine.");
   if (a.word === "unstarted") return say("quiet", "Son type lui donne un orchestrateur ; il n'a pas démarré.");
+  const wait = tileWait(a);
+  if (wait) return say("quiet", wait);   // what a card waits for that is not the Director, said before its last progress
   if (a.progress) return say(a.word === "running" ? "progress" : "stale", a.progress, `avancement · ${ago(a.progress_at, now)}`);
   const awaited = tileAwaitedText(p);
   return awaited ? say("quiet", awaited) : null;

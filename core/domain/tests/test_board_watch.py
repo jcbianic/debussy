@@ -63,6 +63,10 @@ def test_the_pool_is_five_cards_by_default_and_the_post_may_say_its_threshold():
         ('[watch]\nmaster = "gardien"\nstalled = "30m"\npool = 21\n', "watch.pool"),
         ('[watch]\nmaster = "gardien"\nstalled = "30m"\npool = "5"\n', "watch.pool"),
         ('[watch]\nmaster = "gardien"\nstalled = "30m"\npool = true\n', "watch.pool"),
+        ('[watch]\nmaster = "gardien"\nstalled = "30m"\ntries = 0\n', "watch.tries"),
+        ('[watch]\nmaster = "gardien"\nstalled = "30m"\ntries = 6\n', "watch.tries"),
+        ('[watch]\nmaster = "gardien"\nstalled = "30m"\ntries = "2"\n', "watch.tries"),
+        ('[watch]\nmaster = "gardien"\nstalled = "30m"\ntries = true\n', "watch.tries"),
         ('[watch]\nmaster = "gardien"\nstalled = "30m"\nafter = 1\n', "watch.after : clé inconnue"),
     ],
 )
@@ -100,3 +104,55 @@ def test_a_boards_view_and_its_rules_carry_its_watch(world):
     assert "Veille" in o.brief
     world.define("plain", BOARD)
     assert world.boards.get("plain").board.watch is None and world.boards.rules("plain").cards.watch() is None
+
+
+def test_a_watch_says_the_instant_a_card_will_be_stalled_and_stalls_on_it():
+    w = c.Watch(master=c.Post("task-master", (("gardien", 1),)), stalled=15)
+    since = "2026-11-19T10:00:00Z"
+    assert w.stalls_at("idle", since, "") == "2026-11-19T10:15:00Z"
+    assert w.stalls_at("failed", since, "2026-11-19T09:00:00Z") == "2026-11-19T10:15:00Z"  # a line from before the stop explains nothing
+    assert w.stalls_at("working", since, "") == "" and w.stalls_at("done", since, "") == ""  # not a stop
+    assert w.stalls_at("idle", since, "2026-11-19T10:05:00Z") == ""  # a line since the stop explains it
+    for now, at in (("2026-11-19T10:14:59Z", False), ("2026-11-19T10:15:00Z", True), ("2026-11-19T10:16:00Z", True)):
+        assert w.stalls("idle", since, "", now) is at
+
+
+def test_silent_is_a_second_threshold_off_unless_the_board_says_it():
+    assert parse().watch.silent == 0
+    w = parse(WATCH + 'silent = "45m"\n').watch
+    assert w is not None and (w.stalled, w.silent) == (30, 45)
+    assert parse(WATCH + 'silent = "2h"\n').watch.silent == 120
+
+
+@pytest.mark.parametrize("value", ['"0m"', '"8d"', "45", '""', "0", '"45"'])
+def test_a_silent_out_of_the_grammar_is_refused_with_an_example(value):
+    why = refusal(f'[watch]\nmaster = "gardien"\nstalled = "30m"\nsilent = {value}\n')
+    assert "watch.silent" in why and '"45m"' in why  # no 0: leave the key out to switch it off
+
+
+def test_a_card_is_silent_silent_minutes_after_its_last_line_when_it_runs():
+    w = c.Watch(c.Post(m.TASK_MASTER, (("gardien", 1),)), stalled=30, silent=45)
+    assert w.silences_at("running", "2026-11-19T10:00:00Z") == "2026-11-19T10:45:00Z"  # a later line moves it
+    assert w.silences_at("running", "2026-11-19T10:30:00Z") == "2026-11-19T11:15:00Z"
+    assert w.silences_at("running", "") == ""
+    for word in ("idle", "failed", "unstarted", "awaits", "asks", "queued", "paused", "done", "manual"):
+        assert w.silences_at(word, "2026-11-19T10:00:00Z") == ""  # only a card at work, and no state's name
+
+
+def test_a_watch_without_silent_never_silences():
+    w = c.Watch(c.Post(m.TASK_MASTER, (("gardien", 1),)), stalled=30)
+    assert w.silences_at("running", "2026-11-19T10:00:00Z") == ""
+
+
+def test_tries_default_to_two_and_are_read_from_one_to_five():
+    assert parse().watch.tries == 2
+    for n in (1, 5):
+        assert parse(WATCH + f"tries = {n}\n").watch.tries == n
+
+
+def test_a_boards_view_and_its_rules_carry_its_tries(world):
+    world.define("veille", BOARD + WATCH + "tries = 3\n")
+    assert world.boards.get("veille").board.watch.tries == 3
+    assert world.boards.rules("veille").cards.watch().tries == 3
+    world.define("autre", BOARD + WATCH)
+    assert world.boards.get("autre").board.watch.tries == 2

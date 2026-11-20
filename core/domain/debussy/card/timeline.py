@@ -113,8 +113,8 @@ def timeline(entries: Sequence[Entry], runs: Sequence[Run], awaited: Sequence[tu
     start = entries[0].at if entries else end
     t0, t1 = _s(start), max(_s(start), _s(end))
     work = _union([(max(t0, _s(r.start)), min(t1, _s(r.end) if r.end else t1)) for r in runs])
-    waits = _waits(entries, awaited, end, live)
-    waited = _union([*((_s(w.start), _s(w.end)) for w in waits), *_pauses(entries, end)])
+    spent = waits(entries, awaited, end, live)
+    waited = _union([*((_s(w.start), _s(w.end)) for w in spent), *_pauses(entries, end)])
     busy = _intersect(work, waited)
 
     def split(a: int, b: int) -> Split:
@@ -130,7 +130,7 @@ def timeline(entries: Sequence[Entry], runs: Sequence[Run], awaited: Sequence[tu
     for r in runs:
         span = (max(t0, _s(r.start)), min(t1, _s(r.end) if r.end else t1))
         rows[_in_time(bounds, span[0])].append(Row(at=r.start, run=r, seconds=max(0, span[1] - span[0]), friction=r.status in FAILED))
-    for w in waits:
+    for w in spent:
         rows[_in_time(bounds, _s(w.start))].append(Row(at=w.start, wait=w, seconds=w.seconds, friction=w.seconds > LONG_WAIT_S))
     phases = tuple(
         Phase(
@@ -147,7 +147,7 @@ def timeline(entries: Sequence[Entry], runs: Sequence[Run], awaited: Sequence[tu
     )
     friction: dict[FrictionKind, int] = {
         "failed": sum(1 for r in runs if r.status in FAILED),
-        "long_wait": sum(1 for w in waits if w.seconds > LONG_WAIT_S),
+        "long_wait": sum(1 for w in spent if w.seconds > LONG_WAIT_S),
         "not_green": sum(1 for e in entries if e.kind == "decision" and e.data.get("green") == ""),
     }
     return Timeline(
@@ -157,7 +157,7 @@ def timeline(entries: Sequence[Entry], runs: Sequence[Run], awaited: Sequence[tu
         split=split(t0, t1),
         cost=round(sum(r.cost or 0.0 for r in runs), 6),
         phases=phases,
-        waiting=next((w.seconds for w in waits if w.open), 0),
+        waiting=next((w.seconds for w in spent if w.open), 0),
         friction={k: n for k, n in friction.items() if n},
         runs=len(runs),
         sessions=len({r.session for r in runs}),
@@ -196,7 +196,7 @@ def _in_time(bounds: list[_Bound], t: int) -> int:
     return max((k for k, b in enumerate(bounds) if b[0] <= t), default=0)
 
 
-def _waits(entries: Sequence[Entry], awaited: Sequence[tuple[str, ...]], end: str, live: bool) -> list[Wait]:
+def waits(entries: Sequence[Entry], awaited: Sequence[tuple[str, ...]], end: str, live: bool) -> list[Wait]:
     """The Director's waits: each stretch of lines after which the card awaits a decision only he takes, from the line that opened it
     to the one after which it awaits none, or to the card's end (open while the card goes on)."""
     found: list[Wait] = []

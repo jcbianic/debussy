@@ -8,7 +8,7 @@ const agent = (o: Partial<AgentView>): AgentView =>
   ({
     id: "lead", declared_by: ["core", "instance"], name: "Ravel", face: "imagery/ravel.png", personality: "Précis, sobre.", instructions: "",
     model: "opus", effort: "high", skills: ["tdd", "pr"], allowed_tools: [], disallowed_tools: ["WebFetch"], error: "", assignments: 2, cost_usd: 0.5,
-    department: "", reports_to: "", reports_to_name: "", reports: [], line_error: "", ...o,
+    department: "", ...o,
   }) as AgentView;
 
 test("its persona shows its face, its name and its personality; its permissions, who declares it, its model, its skills and its tools", async () => {
@@ -35,19 +35,13 @@ test("the posts it holds, each where it is, with its weight and its share; witho
   assert.match(idle.find("[data-test=agent-posts]")!.textContent!, /Aucun poste : il ne reçoit que des délégations/);
 });
 
-test("its line: its department, whom it reports to and who reports to it, each leading to its page", async () => {
-  const { find, findAll } = await mount(Rail, {
-    agent: agent({ department: "Tech", reports_to: "ravel", reports_to_name: "Maurice Ravel", reports: [{ id: "satie", name: "Erik Satie" }] }), face: null, posts: [],
-  });
-  const line = find("[data-test=agent-line]")!;
-  assert.match(line.textContent!, /Tech[\s\S]*Maurice Ravel[\s\S]*Erik Satie/);
-  assert.deepEqual(findAll("[data-test=agent-line] a").map((a) => a.getAttribute("href")), ["/organisation/ravel", "/organisation/satie"]);
-});
-
-test("an agent that heads its line says so, and why the chief its file writes is not followed", async () => {
-  const { find } = await mount(Rail, { agent: agent({ line_error: 'reports_to = "x" : aucun agent de ce nom' }), face: null, posts: [] });
-  assert.match(find("[data-test=agent-line]")!.textContent!, /—[\s\S]*personne[\s\S]*personne/);
-  assert.match(find("[data-test=agent-line-error]")!.textContent!, /aucun agent de ce nom/);
+test("its department sits with its persona and leads to the departments; without one, nothing is said", async () => {
+  const { find } = await mount(Rail, { agent: agent({ department: "Tech" }), face: null, posts: [] });
+  assert.match(find("[data-test=agent-persona] [data-test=agent-department]")!.textContent!, /Département · Tech/);
+  assert.equal(find("[data-test=agent-department] a")!.getAttribute("href"), "/organisation?view=departments");
+  assert.equal(find("[data-test=agent-line]"), null);
+  const none = await mount(Rail, { agent: agent({}), face: null, posts: [] });
+  assert.equal(none.find("[data-test=agent-department]"), null);
 });
 
 test("a post that holds requests leads to them", async () => {

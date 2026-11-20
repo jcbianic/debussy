@@ -31,7 +31,7 @@ defineEmits<{ tell: []; pick: [name: string]; begin: []; archive: [name: string]
         <div class="board-talk__chat">
           <SessionChat v-if="master && chat" :chat="chat" :session="master.name" :now="now">
             <template #footer>
-              <BaseComposer v-model="message" v-model:files="files" :busy="busy" :failure="failure" :rows="3" label="Dire au master"
+              <BaseComposer v-model="message" v-model:files="files" :busy="busy" :failure="failure" label="Dire au master"
                             :placeholder="board.problem ? 'Aide-moi à réparer sa définition.' : 'Où en est le board ?'" data-test="board-talk" @submit="$emit('tell')" />
             </template>
           </SessionChat>
@@ -39,7 +39,7 @@ defineEmits<{ tell: []; pick: [name: string]; begin: []; archive: [name: string]
             <BaseEmpty v-if="master">La conversation se lit…</BaseEmpty>
             <BaseEmpty v-else-if="fresh">Nouvelle conversation : le premier message la fait naître, avec les instructions du board.</BaseEmpty>
             <BaseEmpty v-else>Pas encore de master : le premier message le fait naître, une affectation du board, avec les instructions du board.</BaseEmpty>
-            <BaseComposer v-model="message" v-model:files="files" :busy="busy" :failure="failure" :rows="3" label="Dire au master"
+            <BaseComposer v-model="message" v-model:files="files" :busy="busy" :failure="failure" label="Dire au master"
                           :placeholder="board.problem ? 'Aide-moi à réparer sa définition.' : 'Où en est le board ?'" data-test="board-talk" @submit="$emit('tell')" />
           </div>
         </div>

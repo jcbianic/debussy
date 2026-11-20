@@ -45,6 +45,7 @@ QUESTIONS = """
 [[questions]]
 id = "mobile"
 text = "Garder la colonne ?"
+context = "Ce qui est demandé, et ce qui change selon l option."
 options = [{ id = "keep", label = "Garder" }, { id = "drop", label = "Retirer" }]
 """
 
@@ -115,7 +116,7 @@ def line(db, id, card, kind, text, data, actor=("session", "id-0001")):
 
 def test_the_migration_copies_every_deposit_written_before_with_what_its_form_carried(tmp_path):
     path = tmp_path / "l.sqlite"
-    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(card_brick.SCHEMA_V13)])
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(card_brick.SCHEMA_V13)], migrate=True)
     db = old.db
     for card in (1, 2):
         db.execute("INSERT INTO cards (id, title, created_at, updated_at, requester_kind) VALUES (?, 't', 'x', 'x', 'director')", (card,))
@@ -134,7 +135,7 @@ def test_the_migration_copies_every_deposit_written_before_with_what_its_form_ca
     line(db, 7, 1, "pruned", "élagué", {"lines": "2,4", "kept": ""})
     db.commit()
     del old, db
-    ledger = open_ledger(path)
+    ledger = open_ledger(path, migrate=True)
     one, two = Artifacts(ledger, media=tmp_path).of("card:1"), Artifacts(ledger, media=tmp_path).of("card:2")
     assert list(one) == [2, 3, 4] and list(two) == [5]
     assert one[2].deposit == Deposit("framing", "abc-a.md") and (one[2].name, one[2].pruned) == ("a.md", 7)

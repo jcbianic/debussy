@@ -1,4 +1,4 @@
-"""The Director's conversation with a recruit of a board (card 42, ADR 0068): `Boards.talk`, an assignment of the recruit owned by the
+"""The Director's conversation with a recruit of a board (card 42, ADR 0075): `Boards.talk`, an assignment of the recruit owned by the
 board, named `talk-<board>-<agent>`, working where the board's cards do, read-only (declared), told who it speaks to and where the board
 is, never the data of a card nor the brief of its post. A relief is not a conversation: the board's counts and its pass ignore it."""
 

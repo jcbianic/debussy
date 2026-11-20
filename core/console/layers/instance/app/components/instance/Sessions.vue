@@ -24,7 +24,7 @@ defineEmits<{ start: [] }>();
         <BasePill :tone="s.status === 'running' || s.status === 'starting' ? 'active' : s.status === 'failed' || s.status === 'lost' ? 'bad' : undefined" outline>{{ s.status }}</BasePill>
       </li>
     </ul>
-    <BaseComposer v-model="draft" :busy="busy" :failure="failure" :rows="2" icon="i-lucide-message-square-plus" label="Nouvelle session"
+    <BaseComposer v-model="draft" :busy="busy" :failure="failure" icon="i-lucide-message-square-plus" label="Nouvelle session"
                   placeholder="Le sujet de la nouvelle session (facultatif)…" aria-label="Sujet d'une nouvelle session de l'instance"
                   optional data-test="instance-session-new" @submit="$emit('start')" />
   </section>

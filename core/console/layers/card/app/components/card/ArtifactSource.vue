@@ -5,6 +5,7 @@
 // belong to this version), then those queued. A comment on the artifact as a whole (`line` 0) is not a line's and is not drawn here; one whose line is no longer as it was (`anchor`) closes the file, « sur une ancienne version ».
 // A capture has no margin (its comments are made on it as a whole); a diff deposited is tinted by what its lines begin with.
 import type { CardArtifact, CardLineComment } from "../../utils/cards";
+const { shortTime } = useFormat();
 
 const props = defineProps<{ form: string; deposit: Pick<CardArtifact, "id" | "name" | "comments">; lines: readonly string[]; queued?: readonly CardLineComment[]; diff?: boolean }>();
 const emit = defineEmits<{ comment: [c: CardLineComment] }>();

@@ -4,6 +4,7 @@ answered. On an in-memory ledger shared with `Sessions` and `Boards`."""
 
 import pytest
 
+from conftest import card_branch, git
 from debussy.card import Answer, Comment, Decide, NewCard
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -80,6 +81,7 @@ why = "Elle sert à trier."
 [[questions]]
 id = "default"
 text = "Quel tri par défaut ?"
+context = "Ce qui est demandé, et ce qui change selon l option."
 options = [{ id = "activity", label = "Activité" }, { id = "created", label = "Création" }]
 """
 
@@ -514,6 +516,7 @@ BRANCH = (
 [[questions]]
 id = "why"
 text = "Pourquoi la retirer ?"
+context = "Ce qui est demandé, et ce qui change selon l option."
 options = [{ id = "wide", label = "Trop large" }, { id = "ugly", label = "Peu lisible" }]
 after = { question = "mobile", option = "drop" }
 """
@@ -792,7 +795,7 @@ def test_a_batch_of_verdicts_and_comments_is_written_whole_and_told_once(shots, 
 
 def test_a_batch_with_one_bad_line_leaves_the_journal_as_it_was(shots, tmp_path):
     a, b, _ = feedback_put(shots, tmp_path)
-    before = shots.cards.journal(card="1").model_dump()
+    before = shots.journal.page("card:1").model_dump()
     assert kind_of(lambda: shots.cards.comment("1", [Comment(artifact=a, validated=True), Comment(artifact=999, text="x")], DIRECTOR)) == (
         Kind.NOT_FOUND,
         "CAPTURE",
@@ -801,19 +804,19 @@ def test_a_batch_with_one_bad_line_leaves_the_journal_as_it_was(shots, tmp_path)
         Kind.INVALID,
         "COMMENT",
     )
-    assert shots.cards.journal(card="1").model_dump() == before
+    assert shots.journal.page("card:1").model_dump() == before
 
 
 def test_a_verdict_is_the_directors_alone_and_a_refusal_leaves_the_journal(shots, tmp_path):
     a, b, _ = feedback_put(shots, tmp_path)
-    before = shots.cards.journal(card="1").model_dump()
+    before = shots.journal.page("card:1").model_dump()
     assert kind_of(
         lambda: shots.cards.comment("1", [Comment(artifact=a, text="ok"), Comment(artifact=b, validated=True)], ORCHESTRATOR)
     ) == (
         Kind.REFUSED,
         "NOT_YOURS",
     )
-    assert shots.cards.journal(card="1").model_dump() == before
+    assert shots.journal.page("card:1").model_dump() == before
     assert shots.cards.comment("1", Comment(artifact=a, text="Un mot"), ORCHESTRATOR).count == 1  # a text stays open to it
 
 
@@ -905,3 +908,46 @@ def test_an_artifact_says_whether_its_author_is_a_session_the_director_or_the_en
         auto.cards.deposit("1", "demo", f, who)
     made = [a for v in shelves(auto)["demo"].versions for a in v.deposits]
     assert [(a.actor, a.actor_kind) for a in made] == [("id-0001", "session"), ("director", "director"), ("engine", "engine")]
+
+
+# ---- the measure (ADR 0070)
+
+METRICS = ["lines", "concentration", "hotspots", "coverage", "tests", "complexity", "debts"]
+
+
+def test_a_card_never_measured_shows_its_seven_metrics_all_absent_in_a_fixed_order(world):
+    world.define("auto", SELF)
+    n = world.cards.create(NewCard(title="Une", board="auto")).id
+    rows = world.cards.get(str(n)).measure
+    assert [r.metric for r in rows] == METRICS
+    assert all(r.card is None and r.repo is None for r in rows)  # absent, never 0
+
+
+def test_a_measured_card_fills_the_lines_and_concentration_metrics_and_leaves_the_five_others_absent(world):
+    world.define("auto", SELF)
+    n = world.cards.create(NewCard(title="Une", board="auto")).id
+    world.cards.measure(str(n), card_branch(world, n))
+    rows = {r.metric: r for r in world.cards.get(str(n)).measure}
+    assert list(rows) == METRICS
+    figures = lambda r: {f.name: f.value for f in r}  # noqa: E731
+    assert figures(rows["lines"].card) == {"source_added": 3, "source_removed": 1, "test_added": 0, "test_removed": 0}
+    assert figures(rows["lines"].repo) == {
+        "source": 5,
+        "test": 0,
+        "ratio": 0.0,
+    }  # no test: the ratio is 0, a measure (absent only with no source to divide by)
+    assert figures(rows["concentration"].repo) == {"source_p95": 3, "source_top5": 0.6}  # 3 and 2 lines; no test file: absent
+    assert figures(rows["concentration"].card) == {"source_grown": 0} and rows["concentration"].files == []
+    assert all(rows[m].card is None and rows[m].repo is None for m in METRICS[2:])
+
+
+def test_the_page_reads_the_last_measure(world):
+    world.define("auto", SELF)
+    n = world.cards.create(NewCard(title="Une", board="auto")).id
+    repo = card_branch(world, n)
+    world.cards.measure(str(n), repo)
+    (repo / "c_test.py").write_text("t\nt\n")
+    git(repo, "add", "-A")  # a file not tracked is not counted
+    world.cards.measure(str(n), repo)
+    rows = {r.metric: r for r in world.cards.get(str(n)).measure}
+    assert {f.name: f.value for f in rows["lines"].repo} == {"source": 5, "test": 2, "ratio": 0.4}
