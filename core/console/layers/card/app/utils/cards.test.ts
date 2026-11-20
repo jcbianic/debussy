@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardStepText, cardTab, cardArtifactUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardPrimary, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardLineKey, cardLineStore, cardLineQueue, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailArtifacts, cardRailCost, cardRailMetrics } from "./cards.ts";
+import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardStepText, cardTab, cardArtifactUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardPrimary, cardDecidePieces, cardDecideAnswers, cardDecideNothing, cardDecideNextText, cardDayLabel, cardJournalDays, cardJournalQuery, cardLineHour, cardLineIcon, cardLineText, cardHome, cardOutcomeText, cardPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardLineKey, cardLineStore, cardLineQueue, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailArtifacts, cardRailCost, cardRailMetrics } from "./cards.ts";
 import { parentPath } from "../../../../app/utils/nav.ts";
 import type { CardGroup, CardLine, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
 
@@ -469,4 +469,35 @@ test("an artifact is a video by its name, never an image or a text", () => {
   assert.equal(cardArtifactIsVideo({ name: "parcours.webm" }), true);
   assert.equal(cardArtifactIsVideo({ name: "demo.gif" }), false);
   assert.equal(cardArtifactIsVideo({ name: "cadrage.md" }), false);
+});
+
+const filed = (id: number, type: string, name = `${type}.md`) => ({ id, type, name }) as never;
+const said = (id: string, answer: unknown) => ({ id, text: id, answer }) as never;
+
+test("the panel shows the last deposit of each piece a verdict is taken on, in the order the pieces come", () => {
+  const awaited = [{ deposits: [filed(3, "framing"), filed(5, "framing"), filed(4, "demo")] }, { deposits: [filed(6, "demo")] }];
+  assert.deepEqual(cardDecidePieces(awaited).map((d) => d.id), [5, 6]);
+  assert.deepEqual(cardDecidePieces([]), []);
+});
+
+test("the answers the panel shows are those given to the questionnaire's last deposit; an open question is not one", () => {
+  const given = { option: "go", label: "Go", note: "", actor_name: "director" };
+  const shelf = (form: string, ...versions: unknown[][]) => ({ form, versions: versions.map((deposits, n) => ({ n: n + 1, deposits: [{ questions: deposits }] })) });
+  const groups = [{ label: "", types: [shelf("questionnaire", [said("old", given)], [said("tri", given), said("mobile", null)]), shelf("file", [said("x", given)])] }] as never;
+  assert.deepEqual(cardDecideAnswers(groups).map((q) => q.id), ["tri"]);
+  assert.deepEqual(cardDecideAnswers([]), []);
+});
+
+test("what the panel says of a card with no verdict to take: its orchestrator owes a deposit, else the verdict already taken, else nothing", () => {
+  const card = (waits_for: string, waits_on: string, ...decisions: unknown[]) => ({ activity: { waits_for, waits_on }, decisions }) as never;
+  assert.equal(cardDecideNothing(card("orchestrator", "redéposer « Le cadrage »")), "Rien à trancher : son orchestrateur doit redéposer « Le cadrage »");
+  const taken = { text: "Verdict de cadrage : Go", at: "2026-11-19T12:50:31Z" };
+  assert.equal(cardDecideNothing(card("", "", { text: "Autre : Non", at: "2026-11-19T11:00:00Z" }, taken)), "Déjà tranchée : Go, 12:50");
+  assert.equal(cardDecideNothing(card("orchestrator", "déposer « La PR »", taken)), "Rien à trancher : son orchestrateur doit déposer « La PR »");   // owed after a verdict: the owed deposit is what matters
+  assert.equal(cardDecideNothing(card("", "")), "Rien à trancher sur cette carte.");
+});
+
+test("« Carte suivante » says how many are left, in the plural", () => {
+  assert.equal(cardDecideNextText(1), "Carte suivante (1 restante)");
+  assert.equal(cardDecideNextText(3), "Carte suivante (3 restantes)");
 });

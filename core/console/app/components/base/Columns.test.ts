@@ -124,3 +124,13 @@ test("the page draws what holds a state's cards back in the head of a column tha
   assert.equal(find("[data-test=board-column-work] header .slot-limit"), null);
   assert.ok(find("[data-test=board-state-doing] .columns__state-head .slot-limit"));   // several: in each state's head
 });
+
+test("the verdict a tile offers is the page's to open: the columns relay it with the card's number", async () => {
+  const validation = { id: "validation", label: "Validation", on: ["demo"], options: [{ id: "ok", label: "Validé", green: true, note: false }] };
+  const columns: CardColumn[] = [{ id: "review", label: "En revue", count: 1, states: [
+    { state: "review", label: "En revue", start: true, fold: false, cards: [placed(7, "review", [], [validation], { word: "awaits" })] },
+  ] }];
+  const { find, emitted } = await mount(Columns, props({ columns }));
+  (find("[data-test=board-decide]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.decide, [[7]]);
+});

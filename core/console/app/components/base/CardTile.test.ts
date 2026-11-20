@@ -40,14 +40,14 @@ test("a card that asks says it in its band, as it is the Director's turn, and of
   assert.equal(find("[data-test=board-relaunch]"), null);
 });
 
-test("a card that awaits the Director says it in its band, since when, late or not, and offers to decide on its page", async () => {
+test("a card that awaits the Director says it in its band, since when, late or not, and offers to decide it on the board", async () => {
   const { find, findAll } = await mount(CardTile, props(placed({ word: "awaits", late: true, stalled: false, orchestrator: "id-12", orchestrator_name: "card-12", cost_usd: 0.38 }, { awaited: [FRAMING] })));
   assert.equal(find("[data-test=board-card]")!.getAttribute("data-activity"), "awaits");
   assert.equal(find("[data-test=board-card]")!.hasAttribute("data-late"), true);
   assert.deepEqual(parts(find("[data-test=board-card-band]")), ["Verdict attendu", "en retard", "depuis 12 min"]);
   const message = find("[data-test=board-card-message]")!;
   assert.deepEqual([message.getAttribute("data-kind"), text(message)], ["awaits", "attend : Verdict de cadrage"]);
-  assert.equal(find("[data-test=board-decide]")!.getAttribute("href"), "/boards/self/cards/12");
+  assert.equal(find("[data-test=board-decide]")!.getAttribute("href"), null);   // it opens the panel on the board, not the card's page
   assert.equal(find("[data-test=board-relaunch]"), null);
   const cells = findAll(".cardtile__cell");
   assert.deepEqual([cells.length, text(cells[0]!)], [1, "Trancher"]);
@@ -157,5 +157,12 @@ test("its links are the page's to name: every link to the card goes where `to` s
   const open = await mount(CardTile, props(placed({ word: "running" }), named));
   assert.deepEqual([text(open.find(".cardtile__cell")), open.find(".cardtile__cell")!.getAttribute("href")], ["Ouvrir", "/elsewhere/cards/12"]);
   const decide = await mount(CardTile, props(placed({ word: "awaits" }), named));
-  assert.deepEqual([text(decide.find("[data-test=board-decide]")), decide.find("[data-test=board-decide]")!.getAttribute("href")], ["Trancher", "/elsewhere/cards/12"]);
+  assert.equal(text(decide.find("[data-test=board-decide]")), "Trancher");
+  assert.equal(decide.find(".cardtile__title")!.getAttribute("href"), "/elsewhere/cards/12");   // the title stays the link to the card
+});
+
+test("« Trancher » asks the page to open the card's verdict: it emits the card, and leads nowhere itself", async () => {
+  const { find, emitted } = await mount(CardTile, props(placed({ word: "awaits" }, { awaited: [FRAMING] })));
+  find("[data-test=board-decide]")!.dispatchEvent(new Event("click", { bubbles: true }));
+  assert.deepEqual(emitted.decide, [[12]]);
 });

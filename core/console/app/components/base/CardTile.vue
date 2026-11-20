@@ -5,13 +5,13 @@
 // work, its type's artifacts say what was deposited, and its foot offers the one useful gesture (decide, relaunch, start or open).
 // Folded: one line. It decides nothing: the activity arrives computed, its words come from utils/tile.ts; the card's page (`to`) and its
 // orchestrator's (`orchestratorTo`, empty when it has none: it is then not linked) are named by the page, which knows its routes; it
-// emits a relaunch, a fold. A stray (at a state its board does not declare) shows its state, which no column names.
+// emits a relaunch, a fold, a decide (« Trancher »: the page opens the verdict where the card is; the title stays the link to its page). A stray (at a state its board does not declare) shows its state, which no column names.
 import type { PlacedCard } from "../../utils/tile";
 
 const props = withDefaults(defineProps<{
   placed: PlacedCard; state: string; now: number; busy: boolean; folded: boolean; to: string; orchestratorTo: string; stray?: boolean;
 }>(), { stray: false });
-const emit = defineEmits<{ relaunch: [card: number]; fold: [card: number] }>();
+const emit = defineEmits<{ relaunch: [card: number]; fold: [card: number]; decide: [card: number] }>();
 const card = computed(() => props.placed.card);
 const a = computed(() => props.placed.activity);
 const look = computed(() => tileActivity(a.value.word));
@@ -70,7 +70,7 @@ const message = computed(() => tileMessage(props.placed, props.now));
         </button>
         <NuxtLink v-else-if="look.act === 'open'" :to="to" class="cardtile__cell"><UIcon name="i-lucide-arrow-up-right" class="icon-s" />Ouvrir</NuxtLink>
         <NuxtLink v-if="look.act === 'answer'" :to="to" class="cardtile__cell" data-kind="you" data-test="board-answer"><UIcon name="i-lucide-message-circle-reply" class="icon-s" />Répondre</NuxtLink>
-        <NuxtLink v-if="look.act === 'decide'" :to="to" class="cardtile__cell" data-kind="you" data-test="board-decide"><UIcon name="i-lucide-gavel" class="icon-s" />Trancher</NuxtLink>
+        <button v-if="look.act === 'decide'" type="button" class="cardtile__cell" data-kind="you" data-test="board-decide" @click="emit('decide', card.id)"><UIcon name="i-lucide-gavel" class="icon-s" />Trancher</button>
       </div>
     </template>
   </article>

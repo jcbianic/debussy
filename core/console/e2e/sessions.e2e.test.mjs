@@ -1753,7 +1753,7 @@ test("on its board, a card says what it is doing: its last progress, then the Di
   assert.equal(await tile.getAttribute("data-activity"), "awaits");
   assert.match(await tile.locator("[data-test=board-card-message]").innerText(), /attend : Validation/);
   await tile.locator("[data-test=board-decide]").click();
-  await page.waitForURL(`**/boards/livraison/cards/${id}`);
+  await page.waitForURL(`**/boards/livraison?decide=${id}`);   // « Trancher » opens the verdict where the card is: a panel on the board
   await page.locator("[data-test=card-option-validation-ok]").waitFor();   // decided there
 });
 
@@ -1819,6 +1819,46 @@ test("the header leads to the next card that awaits the Director, and so does a 
   await page.locator("[data-test=card-journal], [data-test=card-version-1] summary", { hasText: /Validation : Validé/ }).first().waitFor();
   assert.ok(page.url().endsWith(`/boards/livraison/cards/${first}`));
   assert.deepEqual(awaiting(), []);
+});
+
+test("on a desktop board, « Trancher » opens a panel: Go, then « Carte suivante », then nothing is left to decide", async () => {
+  const demo = join(tmp, "demo.png");
+  writeFileSync(demo, PIXEL);
+  const awaiting = () => JSON.parse(debussy("card", "awaiting", "--json").stdout).cards;
+  for (const a of awaiting()) {   // a clean list, as above
+    if (a.word === "awaits") debussy("card", "decide", "--id", String(a.card.id), "--decision", "validation", "--option", "ok");
+    else debussy("card", "archive", "--id", String(a.card.id));
+  }
+  const open = async (title) => {
+    const r = await gateway(`/cards`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title, board: "livraison" }) });
+    const { id } = await r.json();
+    assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo).status, 0);
+    return id;
+  };
+  const first = await open("Panneau, la première");
+  const second = await open("Panneau, la seconde");
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto(`${BASE}/boards/livraison`);
+  await boardCard("Panneau, la première").locator("[data-test=board-decide]").click();
+  const panel = page.locator("[data-test=card-decisions]");
+  await panel.waitFor();
+  await page.waitForURL(`**/boards/livraison?decide=${first}`);
+  await page.locator("[data-test=card-decide-next]", { hasText: "Carte suivante (1 restante)" }).waitFor();
+  await page.keyboard.press("Escape");   // Escape closes the panel
+  await panel.waitFor({ state: "detached" });
+  assert.ok(!page.url().includes("decide="));
+  await page.locator("[data-test=board-to-decide]").click();   // the header's pill opens it on the card that has waited longest
+  await panel.waitFor();
+  await page.waitForURL(`**/boards/livraison?decide=${first}`);
+  await page.click("[data-test=card-option-validation-ok]");   // Go: the panel stays on the card, which says so, and offers the next
+  await page.locator("[data-test=card-decide-nothing]", { hasText: "Déjà tranchée" }).waitFor();
+  await page.click("[data-test=card-decide-next]");
+  await page.waitForURL(`**/boards/livraison?decide=${second}`);
+  await page.click("[data-test=card-option-validation-ok]");   // the last one: nothing is left
+  await page.getByText("Plus rien à trancher sur ce board.").waitFor();   // said in a toast
+  await panel.waitFor({ state: "detached" });
+  assert.deepEqual(awaiting().filter((a) => a.word === "awaits"), []);
+  await page.setViewportSize({ width: 1200, height: 800 });
 });
 
 // ---- captures (ADR 0033): a manifest and its images, consulted key by key, side by side or stacked, zoomed, commented
