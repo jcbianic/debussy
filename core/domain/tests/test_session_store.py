@@ -207,13 +207,13 @@ def test_events_trail(store):
 
 def test_the_file_persists_across_openings(tmp_path):
     path = tmp_path / "deep" / "debussy.sqlite"
-    SessionStore(open_ledger(path)).save_session(sess(1, "alpha"))
-    assert [x.entry.name for x in SessionStore(open_ledger(path)).listed()] == ["alpha"]
+    SessionStore(open_ledger(path, migrate=True)).save_session(sess(1, "alpha"))
+    assert [x.entry.name for x in SessionStore(open_ledger(path, migrate=True)).listed()] == ["alpha"]
 
 
 def test_migration_2_gives_a_message_its_sender_as_a_caller_and_a_session_its_title(tmp_path):
     path = tmp_path / "l.sqlite"
-    old = Ledger(path, MIGRATIONS[:1])
+    old = Ledger(path, MIGRATIONS[:1], migrate=True)
     ins = (
         "INSERT INTO sessions (id, name, started_at, owner_kind, requester_kind, status) VALUES (?, ?, 't', 'director', 'director', 'done')"
     )
@@ -224,7 +224,7 @@ def test_migration_2_gives_a_message_its_sender_as_a_caller_and_a_session_its_ti
     old.db.execute(ins, ("id-twin2", "twin"))  # "twin" names two sessions: it resolves to none
     for who in ("director", "mother", "sweep", "twin"):
         old.db.execute("INSERT INTO messages (session_id, at, sender, body) VALUES ('id-kid', 't', ?, 'x')", (who,))
-    ledger = open_ledger(path)
+    ledger = open_ledger(path, migrate=True)
     assert (ledger.version, ledger.migrated_from) == (len(MIGRATIONS), 1)
     store = SessionStore(ledger)
     assert [m.by for m in store.messages("id-kid")] == [
@@ -238,7 +238,7 @@ def test_migration_2_gives_a_message_its_sender_as_a_caller_and_a_session_its_ti
 
 def test_migration_3_opens_the_owner_and_keeps_every_row(tmp_path):
     path = tmp_path / "l.sqlite"
-    old = Ledger(path, MIGRATIONS[:2])
+    old = Ledger(path, MIGRATIONS[:2], migrate=True)
     old.db.execute(
         "INSERT INTO sessions (id, name, started_at, owner_kind, owner_ref, requester_kind, status, title, archived_at)"
         " VALUES ('id-a', 'alpha', 't', 'session', 'id-b', 'director', 'done', 'Un titre', 'x')"
@@ -251,7 +251,7 @@ def test_migration_3_opens_the_owner_and_keeps_every_row(tmp_path):
         "INSERT INTO messages (session_id, at, sender, sender_kind, sender_ref, body) VALUES ('id-a', 't', 'beta', 'session', 'id-b', 'x')"
     )
     del old
-    store = SessionStore(open_ledger(path))
+    store = SessionStore(open_ledger(path, migrate=True))
     assert (a := store.session("id-a")) is not None
     assert (a.owner, a.title, a.archived_at, store.run("r1") is not None) == (Owner("session", "id-b"), "Un titre", "x", True)
     assert [m.by for m in store.messages("id-a")] == [Caller("session", "id-b")]

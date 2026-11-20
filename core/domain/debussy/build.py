@@ -29,7 +29,7 @@ from debussy.host import Host, Sampled  # by name: on `Debussy`, `host` is the f
 from debussy.journal import Journal
 from debussy.kernel.caller import Caller, engine
 from debussy.kernel.clock import seconds
-from debussy.kernel.errors import DomainError
+from debussy.kernel.errors import DomainError, refused
 from debussy.kernel.extension import Extensions
 from debussy.kernel.instance import Priority
 from debussy.kernel.settings import Settings
@@ -272,7 +272,29 @@ class LedgerState:
 
 
 def init_ledger(settings: Settings | None = None) -> LedgerState:
-    """Create the ledger if it is not there, apply the migrations it lacks. Idempotent."""
+    """Create the ledger if it is not there, apply the migrations it lacks. Idempotent. The one opener that migrates: `debussy start`
+    calls it before the services start, and at each restart while they are down (an update is one). A ledger behind this code is
+    migrated by the instance's own Debussy alone (`its_own_debussy`): a checkout started on it is refused, the file left as it was."""
     s = settings or Settings.from_env()
-    ledger = open_ledger(s.ledger)
+    try:
+        ledger = open_ledger(s.ledger)
+    except DomainError as e:
+        if e.code != "LEDGER_BEHIND":
+            raise
+        its_own_debussy(s, Path(__file__))
+        ledger = open_ledger(s.ledger, migrate=True)
     return LedgerState(s.ledger, ledger.version, ledger.migrated_from)
+
+
+def its_own_debussy(s: Settings, code: Path) -> None:
+    """Refused (LEDGER_NOT_ITS_DEBUSSY) when the instance installs its own Debussy (a `.venv` in its folder, where its version is
+    pinned) and `code`, a file of the Debussy that runs, is not inside it: the schema of an instance's ledger moves with the version it
+    pins, never with a branch's code. Without an instance, or one that installs none, any Debussy migrates its ledger."""
+    own = s.instance.folder / ".venv" if s.instance else None
+    if own is None or not own.is_dir() or own.resolve() in code.resolve().parents:
+        return
+    raise refused(
+        "LEDGER_NOT_ITS_DEBUSSY",
+        f"{s.ledger} is behind this code, which is not the Debussy the instance installs ({own}): only that one migrates its "
+        "ledger, when the instance updates. Run this code on a ledger of its own (DEBUSSY_RUNTIME=$(mktemp -d))",
+    )
