@@ -2024,10 +2024,10 @@ class Cards:
         stop under way, once told."""
         at_work = [*owned, *below]
         active = sum(s.status in ("starting", "running") for s in at_work) + sum(s.tree_active for s in at_work)
-        sub_waiting = sum(s.tree_pending for s in at_work)  # sub-sessions with a message waiting
+        sub_waiting = sum(s.tree_pending for s in at_work) + sum(s.pending > 0 for s in below)  # sub-sessions with a message waiting
         counts = Counter(e.data["type"] for e in journal if e.kind == "artifact")
         entered = c.state_at or c.created_at
-        waiting = orchestrator is not None and orchestrator.status in ("failed", "lost") and orchestrator.pending > 0
+        waiting = orchestrator is not None and orchestrator.status not in ("starting", "running") and orchestrator.pending > 0
         status = "held" if waiting else orchestrator.status if orchestrator is not None else ""  # a message waits for a place
         waits = [
             CycleWait("delegation", f"rapport de {s.role} (session {s.name})", s.started_at, going=True)
