@@ -6,6 +6,225 @@
       "talkPrevious": "Previous conversation with the steward",
       "talkNext": "Next conversation with the steward",
       "delete": "Delete the board"
+    },
+    "percent": "{n}%",
+    "unreadableShort": "definition unreadable",
+    "unreadable": "Its definition no longer reads ({problem}). Its cards wait for it to be repaired: fix its file, or ask its Steward (Board panel) to help.",
+    "card": {
+      "new": "New card",
+      "newRequest": "New request"
+    },
+    "recruit": {
+      "see": "See {name}: its page"
+    },
+    "capacity": {
+      "less": "One card fewer (0: no limit)",
+      "group": "Board capacity",
+      "slots": "Board places",
+      "slot": "Card {id}",
+      "free": "Free place",
+      "more": "One card more",
+      "resume": "Resume the board",
+      "pause": "Pause the board",
+      "limited": "{active} / {capacity} active",
+      "none": "Capacity: none",
+      "noneActive": "Capacity: none · {active} active",
+      "queued": "{n} in line",
+      "paused": "Paused"
+    },
+    "limit": {
+      "settings": "Settings of {state}: {line}",
+      "line": "{state}: {line}",
+      "perTime": "Cards at once",
+      "less": "One place fewer (0: no limit)",
+      "more": "One place more",
+      "resume": "Resume the column",
+      "pause": "Pause the column",
+      "hint": "A pause places no new card; those already there keep their place.",
+      "noLimit": "no limit",
+      "places": "{placed} / {capacity} places",
+      "paused": "paused",
+      "queued": "{n} in line"
+    },
+    "description": {
+      "less": "Show less",
+      "more": "Show more"
+    },
+    "journalState": {
+      "label": "Journal state",
+      "all": "The whole board"
+    },
+    "line": {
+      "rank": "no. {rank}",
+      "since": "since {time}",
+      "none": "Nothing is waiting.",
+      "reasons": {
+        "capacity": "Board full",
+        "start": "Start to come",
+        "state": "State full",
+        "paused": "Paused",
+        "gate": "Held by a gate"
+      }
+    },
+    "more": {
+      "label": "More board actions",
+      "title": "More actions",
+      "menu": "Board actions",
+      "edit": "Edit",
+      "configure": "Configure",
+      "remove": "Delete"
+    },
+    "newCard": {
+      "submit": "Put",
+      "title": "Title",
+      "titleHelp": "what is to be done, in a few words; it is born {where}",
+      "bornIn": "in the state “{state}”",
+      "bornInDefault": "in the board's birth state",
+      "type": "Type",
+      "brief": "What is asked"
+    },
+    "fab": {
+      "new": "New card",
+      "board": "The card's board",
+      "added": "Card no. {id} put on {name}",
+      "see": "See"
+    },
+    "presets": {
+      "label": "Pace presets",
+      "modified": "modified"
+    },
+    "quality": {
+      "none": "Quality not read yet.",
+      "empty": "No card measured yet.",
+      "gap": "Gap from {from} to {to}",
+      "hot": "Hot spots",
+      "hotShare": "Share of the weight of all the files in the window",
+      "hotWeight": "cards × lines",
+      "median": "debussy test (median 7 d)",
+      "card": "card {n}",
+      "points": "{n} pt",
+      "series": {
+        "linesSource": "Source lines",
+        "linesTest": "Test lines",
+        "coverage": "Coverage",
+        "complexityPython": "Python complexity (above 10)",
+        "complexityConsole": "Console complexity (above 10)",
+        "debtsLists": "Debts: list entries",
+        "debtsEscapes": "Debts: escapes",
+        "concentration": "Source: share of the top 5% of files"
+      }
+    },
+    "rail": {
+      "definition": "Definition",
+      "see": "See the definition",
+      "late": "Delay",
+      "lateText": "after {n} min waiting for the Director",
+      "watch": "Watch",
+      "keepsNone": "keeps no card",
+      "stalledSince": "{state} · stopped since {since}",
+      "tried": "try {n}/{tries}, reported {at}",
+      "notTold": "not reported yet",
+      "asks": "the Director is being asked",
+      "unsaid": "{n} card stopped, not reported yet | {n} cards stopped, not reported yet",
+      "agents": "Board agents"
+    },
+    "recruitPills": {
+      "label": "Board recruits",
+      "more": "{n} other recruit | {n} other recruits"
+    },
+    "remove": {
+      "title": "Delete the board",
+      "cards": "no card | {n} card | {n} cards",
+      "says": "Deleting {name} takes away {cards}, with journals, deposits and files, then the board's file and the requests of its Board Steward. Its sessions are archived. This cannot be undone.",
+      "theirCards": "its cards",
+      "label": "Type the board's name to confirm: {name}",
+      "confirm": "Delete for good"
+    },
+    "every": {
+      "days": "{n} d",
+      "hours": "{n} h",
+      "minutes": "{n} min"
+    },
+    "until": {
+      "pass": "at the next pass",
+      "lessThanAMinute": "in less than a minute",
+      "minutes": "in {n} min",
+      "hours": "in {h} h {m}"
+    },
+    "routines": {
+      "held": {
+        "off": "Off",
+        "paused": "Paused",
+        "running": "Card running",
+        "waiting": "Waiting",
+        "quota": "Held by the quota",
+        "places": "Held: no place"
+      },
+      "every": "every {every}",
+      "asks": "Asks: {asks}",
+      "next": "next {until}",
+      "ready": "ready: opens at the next pass",
+      "asksQuota": "quota “{quota}” at worst",
+      "asksPlaces": "{n} free place | {n} free places",
+      "last": "Last card: {card} · {ago}",
+      "never": "No card opened yet.",
+      "run": "Run now",
+      "switchOff": "Switch off",
+      "switchOn": "Switch back on"
+    },
+    "stats": {
+      "none": "Figures not read yet.",
+      "cost24h": "Cost 24 h",
+      "cost7d": "Cost 7 d",
+      "costTotal": "Total cost",
+      "perCard": "Per finished card",
+      "median": "Median delivery (30 d)",
+      "failureRate": "Failure rate (30 d)",
+      "delivered": "Succeeded",
+      "failed": "Failed",
+      "running": "Running"
+    },
+    "table": {
+      "board": "Board",
+      "name": "Name",
+      "states": "States",
+      "definition": "Definition",
+      "actions": "Actions",
+      "remove": "Delete the board {name}"
+    },
+    "tools": {
+      "label": "Board tools",
+      "state": "Board state",
+      "view": "View tools",
+      "search": "Search a card of the board",
+      "placeholder": "Title, brief, number…",
+      "unfold": "Unfold the cards",
+      "fold": "Fold the cards",
+      "tab": "Board view"
+    },
+    "tabs": {
+      "cards": "Cards",
+      "cardsHint": "its cards, in its columns",
+      "journal": "Journal",
+      "journalHint": "what happened to the board and to its cards"
+    },
+    "toDecide": {
+      "verdicts": "{n} to decide",
+      "answers": "{n} answer | {n} answers"
+    },
+    "page": {
+      "openCards": "{n} open card(s)",
+      "searchTitle": "Search a card",
+      "waiting": "Waiting",
+      "stats": "Stats",
+      "quality": "Quality",
+      "routines": "Routines",
+      "journal": "Journal",
+      "journalEmpty": "Nothing has happened to the board yet.",
+      "railEmpty": "Nothing is written here.",
+      "noMatch": "No card matches “{search}”.",
+      "noType": "This board has no card type yet: no card can be put on it before. Ask its Steward for one.",
+      "notFound": "Board not found: {id}"
     }
   }
 }

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardWaiting, BoardConversation, BoardCards, BoardRoutine, BoardState, BoardView, BoardWatch } from "./boards.ts";
-import { boardWatchByCard, boardRecentConversations, boardAgents, boardRecruitPills, boardHeadOf, boardRecruitText, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardToDecide, boardLongestAwaiting, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardWaitingGroups, boardStewardText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryFacts, boardCardPath, boardConfigPath, boardNavItems, boardSelfTag, boardPath, boardPipeline, emptyNewBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, canRemoveBoard, boardRemovalText, BOARD_LIST_PATH, boardArmOffered, BOARD_POST_MODEL_TEXT, BOARDS_NAV, BOARD_TABS } from "./boards.ts";
+import { boardWatchByCard, boardRecentConversations, boardAgents, boardRecruitPills, boardHeadOf, boardRecruitText, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardToDecide, boardLongestAwaiting, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardWaitingGroups, boardStewardText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryFacts, boardCardPath, boardConfigPath, boardNavItems, boardSelfTag, boardPath, boardPipeline, emptyNewBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, canRemoveBoard, boardRemovalText, BOARD_LIST_PATH, boardArmOffered, BOARD_POST_MODEL_TEXT, BOARDS_NAV, boardTabs } from "./boards.ts";
 
 const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "", end: "", fold: false, steward: null, demandable: [] });
 const BOARD: BoardView = {
@@ -217,7 +217,7 @@ test("a board's page shows its cards unless the URL asks for its journal, which 
 });
 
 test("the journal tab says what it holds: what happened to the board and to its cards", () => {
-  assert.equal(BOARD_TABS.find((t) => t.id === "journal")!.hint, "ce qui est arrivé au board et à ses cartes");
+  assert.equal(boardTabs().find((t) => t.id === "journal")!.hint, "ce qui est arrivé au board et à ses cartes");
 });
 
 test("a steward's pill says in its tooltip what a click does", () => {
@@ -258,7 +258,7 @@ const routine = (more: Partial<BoardRoutine> = {}, declared: Partial<BoardRoutin
 const AT = Date.parse("2026-11-10T10:00:00Z");
 
 test("an interval is said in the largest unit that divides it", () => {
-  assert.deepEqual([1, 30, 60, 120, 90, 1440, 10080].map(boardEveryText), ["1 min", "30 min", "1 h", "2 h", "90 min", "1 j", "7 j"]);
+  assert.deepEqual([1, 30, 60, 120, 90, 1440, 10080].map((m) => boardEveryText(m)), ["1 min", "30 min", "1 h", "2 h", "90 min", "1 j", "7 j"]);
 });
 
 test("the time until an instant is said to the minute, and an instant gone is the next pass", () => {

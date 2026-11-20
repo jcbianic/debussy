@@ -2,13 +2,13 @@
 // app/utils/gateway.gen.ts) and the display rules. Tested by `pnpm test`. The console decides nothing: the cards reach it sorted into the
 // board's columns; how a card and its moves are drawn is shared with every page that draws a board's cards (app/utils/tile.ts).
 import type { Schemas } from "~/utils/gateway.gen";
-import { lasting, usd } from "../../../../app/utils/format.ts";
+import { FRENCH, lasting, usd, type Tongue } from "../../../../app/utils/format.ts";
 // A relative path, not `~/utils/ask`: `pnpm test` runs under Node, which does not resolve Nuxt's `~` (only type imports may use it).
 import type { TileWatch } from "../../../../app/utils/tile.ts";
 import { askBody, emptyAsk } from "../../../../app/utils/ask.ts";
 import type { AskForm } from "../../../../app/utils/ask.ts";
 import type { PageCommands } from "~/utils/keys";
-import { tk } from "../../../../app/utils/i18n.ts";
+import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import type { NavItem, PipelineSegment } from "~/utils/nav";
 
 export type BoardState = Schemas["StateView"];
@@ -26,10 +26,10 @@ export type BoardTurns = Schemas["TurnsView"];
 export type BoardStateLine = Schemas["StateLineView"];
 
 /** A state's capacity as its page says it: the places taken over the places it has, and what is in line; without a limit, only who is at it. */
-export function boardStateLineText(l: BoardStateLine | undefined): string {
-  if (!l || (!l.capacity && !l.paused)) return "aucune limite";
-  const places = l.capacity ? `${l.placed.length} / ${l.capacity} places` : "aucune limite";
-  return [places, l.paused ? "en pause" : "", l.queue.length ? `${l.queue.length} en file` : ""].filter(Boolean).join(" · ");
+export function boardStateLineText(l: BoardStateLine | undefined, { t }: Tongue = FRENCH): string {
+  if (!l || (!l.capacity && !l.paused)) return t("board.limit.noLimit");
+  const places = l.capacity ? t("board.limit.places", { placed: l.placed.length, capacity: l.capacity }) : t("board.limit.noLimit");
+  return [places, l.paused ? t("board.limit.paused") : "", l.queue.length ? t("board.limit.queued", { n: l.queue.length }) : ""].filter(Boolean).join(" · ");
 }
 
 /** The state a column's limit is drawn for: one the board works at; none for an end state, nor for one it does not name (the columns and the states are two reads, which may differ a moment). */
@@ -105,7 +105,7 @@ export function boardRecruitPills(recruits: readonly BoardRecruit[], head: strin
 export const boardHeadOf = (board: BoardView): string | undefined => board.steward?.agents[0]?.agent;
 
 /** What a recruit's button says: where it leads. */
-export const boardRecruitText = (r: Pick<BoardRecruit, "agent_name">): string => `Voir ${r.agent_name} : sa page`;
+export const boardRecruitText = (r: Pick<BoardRecruit, "agent_name">, { t }: Tongue = FRENCH): string => t("board.recruit.see", { name: r.agent_name });
 
 /** Who a message to the steward is for (POST /boards/{id}/steward): a conversation by its name, or a new one; none: the gateway's default. */
 export interface BoardTalk { conversation?: string; new?: boolean }
@@ -168,8 +168,8 @@ export type BoardRemoval = Schemas["Removal"];
 export const canRemoveBoard = (typed: string, board: Pick<BoardView, "name">): boolean => typed !== "" && typed === board.name;
 
 /** What the deletion takes, in words: « 3 cartes », « aucune carte » for a board with none. */
-export function boardRemovalText(r: Pick<BoardRemoval, "cards">): string {
-  return r.cards ? `${r.cards} carte${r.cards > 1 ? "s" : ""}` : "aucune carte";
+export function boardRemovalText(r: Pick<BoardRemoval, "cards">, { t }: Tongue = FRENCH): string {
+  return t("board.remove.cards", { n: r.cards });
 }
 
 /** A card's page on its board: a card is created and seen there. */
@@ -198,7 +198,7 @@ export const boardsOfPosts = <B extends Pick<BoardView, "post">>(boards: readonl
 export const boardArmOffered = (b: Pick<BoardView, "issues" | "types">): boolean => b.issues.length > 0 && b.types.length > 0;
 
 /** The words of a card on a board: a post's board holds requests, any other cards. */
-export const boardCardWord = (b: Pick<BoardView, "post">): { new: string } => ({ new: boardIsPost(b) ? "Nouvelle requête" : "Nouvelle carte" });
+export const boardCardWord = (b: Pick<BoardView, "post">, { t }: Tongue = FRENCH): { new: string } => ({ new: boardIsPost(b) ? t("board.card.newRequest") : t("board.card.new") });
 
 /** Why a post's board has no definition to edit: it comes from the core, the same for every post. */
 export const BOARD_POST_MODEL_TEXT = "Ce board est celui d'un poste : sa définition (états, type de requête) est celle du modèle de Debussy, la même pour tous les postes. Seuls son nom, sa description, son icône et sa couleur sont à l'instance.";
@@ -229,8 +229,8 @@ export const BOARDS_NAV: NavItem = { id: "boards", to: "/instance/boards", match
 
 /** Why a board's definition no longer reads (Debussy's grammar changed since it was adopted), as the brick says it, and what to do:
  * its cards wait for its file to be repaired, which its steward helps with. Empty: it reads. */
-export const boardUnreadableText = (b: Pick<BoardView, "problem">): string =>
-  b.problem ? `Sa définition ne se lit plus (${b.problem}). Ses cartes attendent qu'elle soit réparée : corrigez son fichier, ou demandez à son Steward (panneau Board) de vous y aider.` : "";
+export const boardUnreadableText = (b: Pick<BoardView, "problem">, { t }: Tongue = FRENCH): string =>
+  b.problem ? t("board.unreadable", { problem: b.problem }) : "";
 
 /** The form that changes a board's own words (PATCH /boards/{id}): its name, description, icon and colour as they are now. */
 export interface BoardLook { name: string; description: string; icon: string; color: string }
@@ -344,49 +344,54 @@ export type BoardPreset = Schemas["PresetView"];
 export type BoardRoutine = Schemas["RoutineState"];
 
 /** An interval, as a person says it: « 30 min », « 2 h », « 1 j » (the largest unit that divides it). */
-export function boardEveryText(minutes: number): string {
-  if (minutes % 1440 === 0) return `${minutes / 1440} j`;
-  return minutes % 60 === 0 ? `${minutes / 60} h` : `${minutes} min`;
+export function boardEveryText(minutes: number, { t }: Tongue = FRENCH): string {
+  if (minutes % 1440 === 0) return t("board.every.days", { n: minutes / 1440 });
+  return minutes % 60 === 0 ? t("board.every.hours", { n: minutes / 60 }) : t("board.every.minutes", { n: minutes });
 }
 
 /** The time until an instant of the ledger, as the page says it: « dans moins d'une minute », « dans 12 min », « dans 2 h 05 ». */
-export function boardUntilText(at: string, now: number): string {
+export function boardUntilText(at: string, now: number, { t }: Tongue = FRENCH): string {
   const s = Math.ceil((Date.parse(at) - now) / 1000);
-  if (Number.isNaN(s) || s <= 0) return "à la prochaine passe";
-  if (s < 60) return "dans moins d'une minute";
+  if (Number.isNaN(s) || s <= 0) return t("board.until.pass");
+  if (s < 60) return t("board.until.lessThanAMinute");
   const m = Math.ceil(s / 60);
-  return m < 60 ? `dans ${m} min` : `dans ${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`;
+  return m < 60 ? t("board.until.minutes", { n: m }) : t("board.until.hours", { h: Math.floor(m / 60), m: String(m % 60).padStart(2, "0") });
 }
 
 /** What holds a routine back, in a word for its pill (the brick says why, in `why`). */
-export const BOARD_ROUTINE_HELD: Record<string, string> = {
-  off: "Coupée",
-  paused: "En pause",
-  running: "Carte en cours",
-  waiting: "En attente",
-  quota: "Retenue par le quota",
-  places: "Retenue : pas de place",
+export const BOARD_ROUTINE_HELD: Record<string, MessageKey> = {
+  off: tk("board.routines.held.off"),
+  paused: tk("board.routines.held.paused"),
+  running: tk("board.routines.held.running"),
+  waiting: tk("board.routines.held.waiting"),
+  quota: tk("board.routines.held.quota"),
+  places: tk("board.routines.held.places"),
 };
+/** What holds a routine back, said: the word of the table, or the reason as the brick gives it when the console does not know it. */
+export const boardRoutineHeld = (held: string, { label }: Tongue = FRENCH): string => (BOARD_ROUTINE_HELD[held] ? label(BOARD_ROUTINE_HELD[held]) : held);
 
 /** When a routine opens its next card, or why not now: « prochaine dans 12 min », what holds it, or « prête : à la prochaine passe ». */
-export function boardRoutineNext(r: BoardRoutine, now: number): string {
-  if (r.held === "waiting") return `prochaine ${boardUntilText(r.next_at, now)}`;
-  return r.held ? r.why : "prête : s'ouvre à la prochaine passe";
+export function boardRoutineNext(r: BoardRoutine, now: number, tongue: Tongue = FRENCH): string {
+  const { t } = tongue;
+  if (r.held === "waiting") return t("board.routines.next", { until: boardUntilText(r.next_at, now, tongue) });
+  return r.held ? r.why : t("board.routines.ready");
 }
 
 /** What a routine asks besides its interval, as a person reads it: « quota ok au pire · 2 places libres »; empty when nothing. */
-export function boardRoutineAsks(r: BoardRoutine["routine"]): string {
-  const quota = r.quota ? `quota « ${r.quota} » au pire` : "";
-  const places = r.places ? `${r.places} ${r.places === 1 ? "place libre" : "places libres"}` : "";
+export function boardRoutineAsks(r: BoardRoutine["routine"], { t }: Tongue = FRENCH): string {
+  const quota = r.quota ? t("board.routines.asksQuota", { quota: r.quota }) : "";
+  const places = r.places ? t("board.routines.asksPlaces", { n: r.places }) : "";
   return [quota, places].filter(Boolean).join(" · ");
 }
 
 /** A board's capacity as its page says it: the places taken over the places it has, and what waits; without a limit, only who works. A
  * paused board says so first: its capacity is not changed by it, and stays readable. */
-export function boardCapacityText(t: BoardTurns): string {
-  const waiting = t.queue.length ? ` · ${t.queue.length} en file` : "";
-  const places = t.capacity ? `${t.active.length} / ${t.capacity} actives${waiting}` : `Capacité : aucune${t.active.length ? ` · ${t.active.length} actives` : ""}`;
-  return t.paused ? `En pause · ${places}` : places;
+export function boardCapacityText(turns: BoardTurns, { t }: Tongue = FRENCH): string {
+  const waiting = turns.queue.length ? ` · ${t("board.capacity.queued", { n: turns.queue.length })}` : "";
+  const places = turns.capacity
+    ? `${t("board.capacity.limited", { active: turns.active.length, capacity: turns.capacity })}${waiting}`
+    : turns.active.length ? t("board.capacity.noneActive", { active: turns.active.length }) : t("board.capacity.none");
+  return turns.paused ? `${t("board.capacity.paused")} · ${places}` : places;
 }
 
 /** The cards of the board that ask the Director an answer or await his verdict, by number: their place in the board's capacity is drawn with a ring. */
@@ -410,40 +415,43 @@ export type BoardWaiting = Schemas["WaitingCard"];
 export type BoardStats = Schemas["BoardStats"];
 
 /** What a board has cost and delivered as the rail's facts: the brick computed every figure, this words them (« — »: nothing to draw it from). */
-export function boardStatsFacts(s: BoardStats) {
+export function boardStatsFacts(s: BoardStats, tongue: Tongue = FRENCH) {
+  const { t } = tongue;
   return [
-    { label: "Coût 24 h", value: usd(s.cost_24h_usd) },
-    { label: "Coût 7 j", value: usd(s.cost_7d_usd) },
-    { label: "Coût total", value: usd(s.cost_usd) },
-    { label: "Par carte terminée", value: s.budget_per_card_usd === null ? "—" : usd(s.budget_per_card_usd) },
-    { label: "Livraison médiane (30 j)", value: lasting(s.delivery_median_s ?? 0) },
-    { label: "Taux d'échec (30 j)", value: s.failure_rate === null ? "—" : `${Math.round(s.failure_rate * 100)} %` },
-    { label: "Réussies", value: s.delivered },
-    { label: "Échouées", value: s.failed },
-    { label: "En cours", value: s.running },
+    { label: t("board.stats.cost24h"), value: usd(s.cost_24h_usd) },
+    { label: t("board.stats.cost7d"), value: usd(s.cost_7d_usd) },
+    { label: t("board.stats.costTotal"), value: usd(s.cost_usd) },
+    { label: t("board.stats.perCard"), value: s.budget_per_card_usd === null ? "—" : usd(s.budget_per_card_usd) },
+    { label: t("board.stats.median"), value: lasting(s.delivery_median_s ?? 0, tongue) },
+    { label: t("board.stats.failureRate"), value: s.failure_rate === null ? "—" : t("board.percent", { n: Math.round(s.failure_rate * 100) }) },
+    { label: t("board.stats.delivered"), value: s.delivered },
+    { label: t("board.stats.failed"), value: s.failed },
+    { label: t("board.stats.running"), value: s.running },
   ];
 }
 
-const BOARD_WAIT_REASONS: [BoardWaiting["reason"], string][] = [
-  ["capacity", "Board plein"],
-  ["start", "Démarrage à venir"],
-  ["state", "État plein"],
-  ["paused", "En pause"],
-  ["gate", "Retenue par une gate"],
+const BOARD_WAIT_REASONS: [BoardWaiting["reason"], MessageKey][] = [
+  ["capacity", tk("board.line.reasons.capacity")],
+  ["start", tk("board.line.reasons.start")],
+  ["state", tk("board.line.reasons.state")],
+  ["paused", tk("board.line.reasons.paused")],
+  ["gate", tk("board.line.reasons.gate")],
 ];
 
 /** What waits, grouped by reason in the order the Director reads them; the brick's order is kept in each group, and a reason with no card is left out. */
-export const boardWaitingGroups = (cards: BoardWaiting[]) =>
-  BOARD_WAIT_REASONS.map(([reason, label]) => ({ reason, label, cards: cards.filter((c) => c.reason === reason) })).filter((g) => g.cards.length);
+export const boardWaitingGroups = (cards: BoardWaiting[], { label }: Tongue = FRENCH) =>
+  BOARD_WAIT_REASONS.map(([reason, key]) => ({ reason, label: label(key), cards: cards.filter((c) => c.reason === reason) })).filter((g) => g.cards.length);
 
 /** The views of a board's page, chosen in its header: its cards in their columns, or its own journal. It lives in the URL (`?view=journal`). */
 export type BoardTab = "cards" | "journal";
 type RouteQuery = Record<string, string | (string | null)[] | null | undefined>;
 
-export const BOARD_TABS: readonly { id: BoardTab; label: string; hint: string }[] = [
-  { id: "cards", label: "Cartes", hint: "ses cartes, dans ses colonnes" },
-  { id: "journal", label: "Journal", hint: "ce qui est arrivé au board et à ses cartes" },
+export const BOARD_TABS: readonly { id: BoardTab; label: MessageKey; hint: MessageKey }[] = [
+  { id: "cards", label: tk("board.tabs.cards"), hint: tk("board.tabs.cardsHint") },
+  { id: "journal", label: tk("board.tabs.journal"), hint: tk("board.tabs.journalHint") },
 ];
+/** The views as the header's switch draws them, in the reader's language. */
+export const boardTabs = ({ label }: Tongue = FRENCH): { id: BoardTab; label: string; hint: string }[] => BOARD_TABS.map((t) => ({ id: t.id, label: label(t.label), hint: label(t.hint) }));
 
 /** What the URL asks the page to show; an odd value is its cards. */
 export function boardTab(query: RouteQuery): BoardTab {

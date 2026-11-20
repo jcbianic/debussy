@@ -6,6 +6,225 @@
       "talkPrevious": "Conversation précédente avec le Steward",
       "talkNext": "Conversation suivante avec le Steward",
       "delete": "Supprimer le board"
+    },
+    "percent": "{n} %",
+    "unreadableShort": "définition illisible",
+    "unreadable": "Sa définition ne se lit plus ({problem}). Ses cartes attendent qu'elle soit réparée : corrigez son fichier, ou demandez à son Steward (panneau Board) de vous y aider.",
+    "card": {
+      "new": "Nouvelle carte",
+      "newRequest": "Nouvelle requête"
+    },
+    "recruit": {
+      "see": "Voir {name} : sa page"
+    },
+    "capacity": {
+      "less": "Une carte de moins (0 : aucune limite)",
+      "group": "Capacité du board",
+      "slots": "Places du board",
+      "slot": "Carte {id}",
+      "free": "Place libre",
+      "more": "Une carte de plus",
+      "resume": "Reprendre le board",
+      "pause": "Mettre le board en pause",
+      "limited": "{active} / {capacity} actives",
+      "none": "Capacité : aucune",
+      "noneActive": "Capacité : aucune · {active} actives",
+      "queued": "{n} en file",
+      "paused": "En pause"
+    },
+    "limit": {
+      "settings": "Réglages de {state} : {line}",
+      "line": "{state} : {line}",
+      "perTime": "Cartes à la fois",
+      "less": "Une place de moins (0 : aucune limite)",
+      "more": "Une place de plus",
+      "resume": "Reprendre la colonne",
+      "pause": "Mettre la colonne en pause",
+      "hint": "La pause ne place aucune carte nouvelle ; celles qui y sont gardent leur place.",
+      "noLimit": "aucune limite",
+      "places": "{placed} / {capacity} places",
+      "paused": "en pause",
+      "queued": "{n} en file"
+    },
+    "description": {
+      "less": "Voir moins",
+      "more": "Voir plus"
+    },
+    "journalState": {
+      "label": "État du journal",
+      "all": "Tout le board"
+    },
+    "line": {
+      "rank": "n° {rank}",
+      "since": "depuis {time}",
+      "none": "Rien n'attend.",
+      "reasons": {
+        "capacity": "Board plein",
+        "start": "Démarrage à venir",
+        "state": "État plein",
+        "paused": "En pause",
+        "gate": "Retenue par une gate"
+      }
+    },
+    "more": {
+      "label": "Plus d'actions du board",
+      "title": "Plus d'actions",
+      "menu": "Actions du board",
+      "edit": "Modifier",
+      "configure": "Configurer",
+      "remove": "Supprimer"
+    },
+    "newCard": {
+      "submit": "Poser",
+      "title": "Titre",
+      "titleHelp": "ce qui est à faire, en quelques mots ; elle naît {where}",
+      "bornIn": "dans l'état « {state} »",
+      "bornInDefault": "dans l'état de naissance du board",
+      "type": "Type",
+      "brief": "Ce qui est demandé"
+    },
+    "fab": {
+      "new": "Nouvelle carte",
+      "board": "Board de la carte",
+      "added": "Carte n° {id} posée sur {name}",
+      "see": "Voir"
+    },
+    "presets": {
+      "label": "Presets d'allure",
+      "modified": "modifié"
+    },
+    "quality": {
+      "none": "Qualité pas encore lue.",
+      "empty": "Aucune carte mesurée pour l'instant.",
+      "gap": "Écart de {from} à {to}",
+      "hot": "Points chauds",
+      "hotShare": "Part du poids de tous les fichiers de la fenêtre",
+      "hotWeight": "cartes × lignes",
+      "median": "debussy test (médiane 7 j)",
+      "card": "carte {n}",
+      "points": "{n} pt",
+      "series": {
+        "linesSource": "Lignes de source",
+        "linesTest": "Lignes de test",
+        "coverage": "Couverture",
+        "complexityPython": "Complexité Python (au-delà de 10)",
+        "complexityConsole": "Complexité console (au-delà de 10)",
+        "debtsLists": "Dettes : entrées de liste",
+        "debtsEscapes": "Dettes : échappatoires",
+        "concentration": "Source : part du top 5 % des fichiers"
+      }
+    },
+    "rail": {
+      "definition": "Définition",
+      "see": "Voir la définition",
+      "late": "Retard",
+      "lateText": "après {n} min d'attente du Directeur",
+      "watch": "Garde",
+      "keepsNone": "ne garde aucune carte",
+      "stalledSince": "{state} · arrêtée depuis {since}",
+      "tried": "essai {n}/{tries}, signalée {at}",
+      "notTold": "pas encore signalée",
+      "asks": "le Directeur est interrogé",
+      "unsaid": "{n} carte arrêtée, pas encore signalée | {n} cartes arrêtées, pas encore signalées",
+      "agents": "Agents du board"
+    },
+    "recruitPills": {
+      "label": "Recrues du board",
+      "more": "{n} autre recrue | {n} autres recrues"
+    },
+    "remove": {
+      "title": "Supprimer le board",
+      "cards": "aucune carte | {n} carte | {n} cartes",
+      "says": "Supprimer {name} emporte {cards}, avec journaux, dépôts et fichiers, puis le fichier du board et les requêtes de son Board Steward. Ses sessions sont archivées. Cela ne se défait pas.",
+      "theirCards": "ses cartes",
+      "label": "Tapez le nom du board pour confirmer : {name}",
+      "confirm": "Supprimer pour de bon"
+    },
+    "every": {
+      "days": "{n} j",
+      "hours": "{n} h",
+      "minutes": "{n} min"
+    },
+    "until": {
+      "pass": "à la prochaine passe",
+      "lessThanAMinute": "dans moins d'une minute",
+      "minutes": "dans {n} min",
+      "hours": "dans {h} h {m}"
+    },
+    "routines": {
+      "held": {
+        "off": "Coupée",
+        "paused": "En pause",
+        "running": "Carte en cours",
+        "waiting": "En attente",
+        "quota": "Retenue par le quota",
+        "places": "Retenue : pas de place"
+      },
+      "every": "toutes les {every}",
+      "asks": "Demande : {asks}",
+      "next": "prochaine {until}",
+      "ready": "prête : s'ouvre à la prochaine passe",
+      "asksQuota": "quota « {quota} » au pire",
+      "asksPlaces": "{n} place libre | {n} places libres",
+      "last": "Dernière carte : {card} · {ago}",
+      "never": "Aucune carte ouverte pour l'instant.",
+      "run": "Lancer maintenant",
+      "switchOff": "Couper",
+      "switchOn": "Réactiver"
+    },
+    "stats": {
+      "none": "Chiffres pas encore lus.",
+      "cost24h": "Coût 24 h",
+      "cost7d": "Coût 7 j",
+      "costTotal": "Coût total",
+      "perCard": "Par carte terminée",
+      "median": "Livraison médiane (30 j)",
+      "failureRate": "Taux d'échec (30 j)",
+      "delivered": "Réussies",
+      "failed": "Échouées",
+      "running": "En cours"
+    },
+    "table": {
+      "board": "Board",
+      "name": "Nom",
+      "states": "États",
+      "definition": "Définition",
+      "actions": "Actions",
+      "remove": "Supprimer le board {name}"
+    },
+    "tools": {
+      "label": "Outils du board",
+      "state": "État du board",
+      "view": "Outils de la vue",
+      "search": "Chercher une carte du board",
+      "placeholder": "Titre, brief, numéro…",
+      "unfold": "Déplier les cartes",
+      "fold": "Replier les cartes",
+      "tab": "Vue du board"
+    },
+    "tabs": {
+      "cards": "Cartes",
+      "cardsHint": "ses cartes, dans ses colonnes",
+      "journal": "Journal",
+      "journalHint": "ce qui est arrivé au board et à ses cartes"
+    },
+    "toDecide": {
+      "verdicts": "{n} à trancher",
+      "answers": "{n} réponse | {n} réponses"
+    },
+    "page": {
+      "openCards": "{n} carte(s) ouverte(s)",
+      "searchTitle": "Chercher une carte",
+      "waiting": "En attente",
+      "stats": "Stats",
+      "quality": "Qualité",
+      "routines": "Routines",
+      "journal": "Journal",
+      "journalEmpty": "Rien n'est encore arrivé au board.",
+      "railEmpty": "Rien n'est écrit ici.",
+      "noMatch": "Aucune carte ne correspond à « {search} ».",
+      "noType": "Ce board n'a pas encore de type de carte : aucune carte ne s'y pose avant. Demandez-en un à son Steward.",
+      "notFound": "Board introuvable : {id}"
     }
   }
 }
