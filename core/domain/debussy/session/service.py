@@ -21,9 +21,10 @@ ledger, the gates, the runner, the batching of messages, the roll-up, the links 
   ended(after)               the runs that ended (done, failed, lost) after a cursor a brick above keeps, and the next cursor: what it
                              learns in its own pass of what ended here (ADR 0016, D2); no cursor yet: none, and the cursor of now
   rate_limits()              what the last run that read them saw of the account's rate limits (Claude Code's `rate_limit_event`)
-  sweep(rank=, renew=)       the pass: settle runs whose process ended (a sub-session's end told to its owner), deliver what waits,
+  sweep(rank=)               the pass: settle runs whose process ended (a sub-session's end told to its owner), deliver what waits,
                              in the order `rank` gives (a brick above's word on what a session works for), else the oldest first;
-                             a session past the threshold `renew` gives for it gives way to a new one (`Renewal`), as a tell's does
+                             a session past the threshold its owner's word gives (`terms`, at the wiring: `LaunchTerms`) gives way to a new one, as a tell's does;
+                             a run missing a tool its owner expects is failed and killed (`LaunchTerms.expects`)
 
 `tell` outcomes: `started` (a new session), `resumed` (a new run of a session with none going), `queued` (a run is going: the
 message is read by the next run, in order), `held` (a soft gate holds it: kept, the pass delivers it). A hard gate refuses (a
@@ -83,11 +84,11 @@ from debussy.session.views import (
     Detail,
     Ended,
     FamilyCostView,
+    LaunchTerms,
     Listing,
     MessageView,
     RateLimits,
     RateWindowView,
-    Renewal,
     RunEnded,
     RunModelView,
     RunView,
@@ -126,8 +127,9 @@ class _Refusal(Exception):
 type Rank = Callable[[str, str], tuple[int, ...]]
 """What a brick above says of a waiting session, from its owner (`<kind>:<ref>`) and its role: where it stands in the line, the lowest first."""
 
-type Renew = Callable[[str, str], Renewal | None]
-"""What a brick above says of a waiting session, from its owner and its role: when it gives way to a new one (None: never)."""
+type TermsFor = Callable[[str, str], LaunchTerms | None]
+"""What a brick above says of the sessions an owner holds in a role, given once at the wiring and read before every act that may launch a
+run, the lock released: when they give way to a new one, the tools they must have (None: nothing to say)."""
 
 
 class Sessions:
@@ -141,10 +143,12 @@ class Sessions:
         cap: int = 4,
         cap_from_env: bool = False,
         paused: Callable[[], bool] = lambda: False,
+        terms: TermsFor | None = None,
         clock: Callable[[], str] = now,
         new_id: Callable[[], str] = new_id,
     ):
         self._store, self._runner, self._media = SessionStore(ledger), runner, Media(media)
+        self._terms = terms
         self._model, self._cap, self._cap_from_env, self._paused, self._clock, self._new_id = (
             model,
             cap,
@@ -158,9 +162,9 @@ class Sessions:
     # ------------------------------------------------------------------------------------------------------------------ writes
 
     def tell(self, req: Tell, caller: Caller = DIRECTOR) -> Told:
-        paused = self._paused()
+        paused, terms = self._paused(), self._terms_of(req)
         with self._acting():
-            told, launching = self._tell(req, caller, paused)
+            told, launching = self._tell(req, caller, paused, terms)
         if launching is not None and not self._launch(launching):  # the message waits for the pass
             return Told(outcome="held", session=told.session, name=told.name, why="le lancement a échoué : repris par la passe")
         return told
@@ -205,7 +209,7 @@ class Sessions:
         """The session `key` archived with `reason`, and what waits for it told after `req`'s text in the tell `req` makes (to another
         session, which it may start), in one transaction: a relief, a brick above's act (ADR 0042, D5). Its files are read where `key`
         keeps them. Refused, and nothing written, when the tell is (the pause)."""
-        paused = self._paused()
+        paused, terms = self._paused(), self._terms_of(req)
         with self._acting():
             s, at = self._need(key), self._clock()
             pending = self._store.pending(s.id)
@@ -214,7 +218,7 @@ class Sessions:
             waited = [d.with_files(m.body, [str(self._media.path(s.id, f)) for f in m.names]) for m in pending]
             text = d.SEPARATOR.join(x for x in (req.text.strip(), *waited) if x)
             self._store.deliver([m.id for m in pending if m.id is not None], "", at)
-            told, launching = self._tell(req.model_copy(update={"text": text}), caller, paused)
+            told, launching = self._tell(req.model_copy(update={"text": text}), caller, paused, terms)
         if launching is not None and not self._launch(launching):
             return Told(outcome="held", session=told.session, name=told.name, why="le lancement a échoué : repris par la passe")
         return told
@@ -235,11 +239,12 @@ class Sessions:
             [x] = self._store.listed(id=s.id)
             return SessionView.of(x)
 
-    def sweep(self, rank: Rank | None = None, renew: Renew | None = None) -> Swept:
+    def sweep(self, rank: Rank | None = None) -> Swept:
         """The engine's pass, idempotent: settle the live runs, then wake what waits (held starts, queued messages), each in its own
         transaction, its run launched once that one is committed. `rank` (given by the brick above that knows what a session works
-        for) orders those that wait: the lowest first, the oldest first among equals; none: the oldest first. `renew` (the same brick's)
-        says when a session that waits gives way to a new one, its context read at the end of the run that just settled (`Renewal`)."""
+        for) orders those that wait: the lowest first, the oldest first among equals; none: the oldest first. The word of
+        each one's owner (`terms`, given at the wiring) says when it gives way to a new one, its context read at the end of the run that
+        just settled, and what its run must have (`LaunchTerms`)."""
         with self._lock:
             live = self._store.live_runs()
         settled = sum(self._settle(r) for r in live)
@@ -250,16 +255,16 @@ class Sessions:
         if rank is not None and len(waiting) > 1:
             ranks = {s.id: rank(party_key(s.owner), s.role) for s in waiting}
             waiting.sort(key=lambda s: ranks[s.id])  # stable: the store's order (oldest first) holds among equals
-        renewals = {s.id: renew(party_key(s.owner), s.role) for s in waiting if s.context.used} if renew is not None else {}
+        words = {s.id: self._word(party_key(s.owner), s.role) for s in waiting}
         for s in waiting:
             with self._acting():
                 go = isinstance(gates.admit(self._facts(paused, budget)), gates.Go)
-                r = renewals.get(s.id)
+                r = words.get(s.id)
                 if go and r is not None and d.renews((s := self._need(s.id)).context, r.at) and self._store.pending(s.id):
                     if r.hold:  # it waits for its relief, a brick above's act (`hand_over`)
                         continue
                     s = self._succeed(s, r, engine("sweep"), self._clock())
-                launching = self._prepare(s, engine("sweep")) if go else None
+                launching = self._prepare(s, engine("sweep"), r) if go else None
                 if launching is not None:
                     self._act("deliver", engine("sweep"), s.id, launching.run.id)
             if launching is not None and self._launch(launching):
@@ -543,7 +548,7 @@ class Sessions:
         """The one place a line of the trail is written (inside a transaction): every act of this module goes through it."""
         self._store.log(Event(at or self._clock(), caller, verb, session, run, outcome, detail))
 
-    def _tell(self, req: Tell, caller: Caller, paused: bool) -> tuple[Told, _Launching | None]:
+    def _tell(self, req: Tell, caller: Caller, paused: bool, terms: LaunchTerms | None) -> tuple[Told, _Launching | None]:
         """Inside the act: decide, write, and say what to launch once committed. `paused`: PAUSE, read before the lock."""
         at = self._clock()
         s, name, start = self._destination(req, caller)
@@ -579,11 +584,11 @@ class Sessions:
             self._store.save_session(s)
             self._act("create", caller, s.id, at=at)
         live = next((r for r in self._store.runs(s.id) if r.live), None)
-        due = not created and live is None and req.renew is not None and d.renews(s.context, req.renew.at)
-        if due and req.renew is not None and req.renew.hold:
+        due = not created and live is None and terms is not None and d.renews(s.context, terms.at)
+        if due and terms is not None and terms.hold:
             verdict = gates.Held("RELIEF", "contexte plein : la session attend sa relève")
-        elif due and req.renew is not None and not isinstance(verdict, gates.Held):
-            s = self._succeed(s, req.renew, caller, at)
+        elif due and terms is not None and not isinstance(verdict, gates.Held):
+            s = self._succeed(s, terms, caller, at)
             created = True
         kept = [self._media.write(s.id, f.name, f.data) for f in req.files]
         self._store.add_message(
@@ -595,7 +600,7 @@ class Sessions:
         if isinstance(verdict, gates.Held):
             self._act("tell", caller, s.id, at=at)
             return Told(outcome="held", session=s.id, name=s.name, why=verdict.why), None
-        launching = self._prepare(s, caller)
+        launching = self._prepare(s, caller, terms)
         assert launching is not None  # a message was just added and no run is live
         run = launching.run
         self._act("tell", caller, s.id, run.id, at=at)
@@ -626,7 +631,7 @@ class Sessions:
         name = req.name if req.name and not self._store.name_taken(req.name) else self._free_name()
         return None, name, start.model_copy(update={"owner": req.owner, "role": req.role})
 
-    def _succeed(self, s: SessionEntry, r: Renewal, caller: Caller, at: str) -> SessionEntry:
+    def _succeed(self, s: SessionEntry, r: LaunchTerms, caller: Caller, at: str) -> SessionEntry:
         """Inside a transaction: `s` archived, and a new session of its owner and role, with its name and options, in its place; told
         first `r.instructions` and where `s` stopped (`model.succession_note`), then what waited for `s`, its files read where `s` keeps
         them. What waited is delivered on `s`: its successor reads it."""
@@ -657,21 +662,45 @@ class Sessions:
         self._store.deliver([m.id for m in pending if m.id is not None], "", at)
         return n
 
-    def _prepare(self, s: SessionEntry, caller: Caller) -> _Launching | None:
+    def _word(self, owner: str, role: str) -> LaunchTerms | None:
+        """What the owner says of its sessions in `role` (`terms`); read with the lock released, before the act that may launch."""
+        return self._terms(owner, role) if self._terms is not None else None
+
+    def _terms_of(self, req: Tell) -> LaunchTerms | None:
+        """The owner's word for the session a tell speaks to: by owner and role as the tell says them, by name as the session has them
+        (a short read; none for a session this tell would start, which the tell names by owner and role or not at all)."""
+        if req.owner and req.role:
+            with self._lock:
+                owner = self._owner(req.owner)
+            return self._word(party_key(owner), req.role)
+        with self._lock:
+            s = self._store.session(req.name) if req.name else None
+        return self._word(party_key(s.owner), s.role) if s is not None else None
+
+    def _prepare(self, s: SessionEntry, caller: Caller, terms: LaunchTerms | None = None) -> _Launching | None:
         """Inside a transaction: a new run of `s` reading everything pending in one batch, written with the delivery; None when there
         is nothing pending or a run is going."""
         pending, runs = self._store.pending(s.id), self._store.runs(s.id)
         if not pending or any(r.live for r in runs):
             return None
         at = self._clock()
-        run = Run(id=self._new_id(), session=s.id, n=len(runs) + 1, status="starting", started_at=at, requested_by=caller)
+        expects = json.dumps(list(terms.expects)) if terms is not None and terms.expects else ""
+        run = Run(id=self._new_id(), session=s.id, n=len(runs) + 1, status="starting", started_at=at, requested_by=caller, expects=expects)
         self._store.save_run(run)
         self._store.deliver([m.id for m in pending if m.id is not None], run.id, at)
         self._refresh(s.id)
         prompt = d.SEPARATOR.join(d.with_files(m.body, [str(self._media.path(s.id, n)) for n in m.names]) for m in pending)
         return _Launching(
             run,
-            Launch(session=s.id, run=run.id, prompt=prompt, cwd=s.cwd, model=s.model, effort=s.effort, args=s.launch_args),
+            Launch(
+                session=s.id,
+                run=run.id,
+                prompt=prompt,
+                cwd=s.cwd,
+                model=s.model,
+                effort=s.effort,
+                args=s.launch_args if terms is None or terms.args is None else terms.args,
+            ),
             resume=bool(runs),
         )
 
@@ -713,6 +742,9 @@ class Sessions:
             if seen != now_r.rate_limits:  # a new reading of the account's rate limits
                 now_r = replace(now_r, rate_limits=seen, rate_limits_at=self._clock())
                 self._store.save_run(now_r)
+            lacking = d.missing(json.loads(now_r.expects) if now_r.expects else (), ev.trace.init)
+            if lacking:  # the owner expected tools the run does not have: it is stopped, whatever its process says
+                status = "failed"
             if status == "running":
                 if now_r.status != "running" or cost != now_r.cost_usd:
                     self._store.save_run(replace(now_r, status="running", cost_usd=cost))
@@ -724,9 +756,10 @@ class Sessions:
                 ended_at=self._clock(),
                 cost_usd=cost,
                 turns=ev.summary.turns,
-                result=ev.summary.result,
+                result=d.missing_why(lacking) if lacking else ev.summary.result,
                 exit_code=ev.exit_code,
                 transcript=ev.transcript,
+                missing=json.dumps(list(lacking)) if lacking else "",
             )
             self._store.save_run(ended)
             base = s.cost_base_usd if counted is None else counted.base  # it moves with the end of the run, never before
@@ -741,8 +774,12 @@ class Sessions:
             self._refresh(r.session)
             lower = counted is not None and counted.dropped
             detail = f"cumul en baisse : {ev.summary.cost} lu, {s.cost_base_usd} avant" if lower else ""
+            if lacking:  # the messages stay delivered: waiting again, they would launch a run that fails at every pass
+                detail = d.missing_why(lacking)
             self._act("settle", engine("sweep"), r.session, r.id, outcome=status, detail=detail)
             self._tell_owner(ended)
+        if lacking and ev.alive:  # written first, as `stop` does: a pass in another process now reads the run as ended
+            self._runner.kill(_ref(ended))
         return 1
 
     def _tell_owner(self, ended: Run) -> None:

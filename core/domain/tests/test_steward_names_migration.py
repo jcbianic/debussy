@@ -1,4 +1,4 @@
-"""The migration that gives the stewards their new word (ADR 0070): the roles of the four posts and the names the core composed for the
+"""The migration that gives the stewards their new word (ADR 0074): the roles of the four posts and the names the core composed for the
 conversations of a board's steward and for the instance's, in the assignments and the sessions; and nothing else of the ledger moves."""
 
 from debussy import board as board_brick
@@ -19,7 +19,7 @@ ASSIGNMENTS = (  # id, name, role, owner_kind, owner_ref
 
 
 def seeded(path):
-    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(board_brick.SCHEMA_V15)])
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(board_brick.SCHEMA_V15)], migrate=True)
     for id, name, role, kind, ref in ASSIGNMENTS:
         old.db.execute(
             "INSERT INTO assignments (id, name, born_at, role, owner_kind, owner_ref, requester_kind, threshold, agent)"
@@ -35,7 +35,7 @@ def seeded(path):
 def test_the_migration_gives_the_four_roles_and_the_composed_names_their_new_word_and_changes_nothing_else(tmp_path):
     path = tmp_path / "l.sqlite"
     seeded(path)
-    ledger = open_ledger(path)
+    ledger = open_ledger(path, migrate=True)
     assert [
         tuple(r) for r in ledger.db.execute("SELECT id, name, role, owner_kind, owner_ref, threshold FROM assignments ORDER BY id")
     ] == [

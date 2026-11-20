@@ -39,7 +39,6 @@ def test_the_recruits_of_a_board_are_a_read_of_their_own_with_the_agents_names(c
             "agent_name": r.json()[0]["agent_name"],
             "posts": ["Board Steward"],
             "on_duty": False,
-            "conversation": False,
             "has_face": False,
             "assignments": 0,
         }
@@ -334,3 +333,44 @@ def test_the_recruitable_are_listed_and_recruiting_edits_the_board_file(client, 
 def test_the_former_master_route_no_longer_answers(client, world):
     world.define("b", FLOW)
     assert client.post("/boards/b/master", json={"text": "x"}).status_code in (404, 405)
+
+
+def test_a_boards_stewards_are_read(client, world):
+    world.define(
+        "b",
+        FLOW
+        + 'handler = "card-handler"\n'
+        + '[watch]\nsteward = "gardien"\nstalled = "15m"\npool = 5\n'
+        + '[[states]]\nid = "landing"\nsteward = "lander"\nsteward_after = "4h"\n',
+    )
+    got = client.get("/boards/b/stewards").json()
+    assert got["board"] == "b" and [m["id"] for m in got["stewards"]] == ["watch", "stage:landing"]
+    watch, stage = got["stewards"]
+    assert (watch["kind"], watch["status"], watch["stalled"], watch["pool"], watch["cards"]) == ("task", "unborn", 15, 5, [])
+    assert watch["post"]["agents"][0]["agent"] == "gardien" and (stage["after"], stage["state"]) == (240, "landing")
+    world.define("plain", FLOW)
+    assert client.get("/boards/plain/stewards").json() == {"board": "plain", "stewards": []}
+    assert client.get("/boards/zz/stewards").status_code == 404
+
+
+def test_a_steward_is_switched_off_and_on(client, world):
+    world.define(
+        "b",
+        FLOW
+        + 'handler = "card-handler"\n'
+        + '[watch]\nsteward = "gardien"\nstalled = "15m"\npool = 5\n'
+        + '[[states]]\nid = "landing"\nsteward = "lander"\n',
+    )
+    off = client.put("/boards/b/stewards/watch", json={"on": False})
+    assert off.status_code == 200 and off.json()["board"] == "b"
+    watch, stage = off.json()["stewards"]
+    assert (watch["status"], watch["off_since"] != "", stage["status"], stage["off_since"]) == ("off", True, "unborn", "")
+    assert client.get("/boards/b/stewards").json()["stewards"][0]["status"] == "off"
+    off = client.put("/boards/b/stewards/stage%3Alanding", json={"on": False})
+    assert [m["status"] for m in off.json()["stewards"]] == ["off", "off"]
+    on = client.put("/boards/b/stewards/watch", json={"on": True}).json()
+    assert [m["status"] for m in on["stewards"]] == ["unborn", "off"] and on["stewards"][0]["off_since"] == ""
+    missing = client.put("/boards/b/stewards/stage%3Anowhere", json={"on": True})
+    assert missing.status_code == 404 and missing.json()["code"] == "STEWARD"
+    assert client.put("/boards/b/stewards/watch", json={}).status_code == 422
+    assert client.put("/boards/zz/stewards/watch", json={"on": True}).status_code == 404

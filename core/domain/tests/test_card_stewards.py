@@ -1,0 +1,187 @@
+"""What watches a board (card 56, ADR 0040 and 0046, amended): `Cards.stewards` reads each steward of a board (its task stewards and its stage
+stewards, the archivist among them): its post read without drawing, its sessions, the cards told and those to tell, the next due. Reading
+births nothing. Through the interface, on an in-memory ledger."""
+
+from datetime import timedelta
+
+import pytest
+
+from conftest import World
+from debussy.card import NewCard
+from debussy.kernel.clock import instant, stamp
+from debussy.kernel.errors import DomainError
+from debussy.kernel.instance import Archive
+
+HEAD = """
+[board]
+name = "Veille"
+
+[[types]]
+id = "idea"
+handler = "card-handler"
+"""
+WATCH = """
+[watch]
+steward = "gardien"
+stalled = "15m"
+pool = 5
+"""
+STATES = """
+[[states]]
+id = "build"
+
+[[states]]
+id = "landing"
+steward = "lander"
+steward_after = "4h"
+
+[[states]]
+id = "done"
+end = "success"
+"""
+PLAIN = HEAD + '\n[[states]]\nid = "build"\n\n[[states]]\nid = "done"\nend = "success"\n'
+T0 = "2026-11-19T10:00:00Z"
+
+
+@pytest.fixture
+def world(tmp_path):
+    w = World(cap=40, folder=tmp_path / "boards")
+    w.at = T0
+    return w
+
+
+def moved(at, seconds):
+    return stamp(instant(at) + timedelta(seconds=seconds))
+
+
+def stop(w, n=1):
+    """`n` new cards of the board `veille`, whose handlers rest now."""
+    cards = [str(w.cards.create(NewCard(title=f"Carte {i}", board="veille")).id) for i in range(n)]
+    for c in cards:
+        w.agent.finish(w.sessions.get(w.cards.get(c).handler.name).runs[-1].id)
+    w.sessions.sweep()
+    return cards
+
+
+def post(w, board, key):
+    return next(m for m in w.cards.stewards(board).stewards if m.id == key)
+
+
+def test_a_board_without_watch_nor_stage_steward_has_no_steward(world):
+    world.define("plain", PLAIN)
+    assert world.cards.stewards("plain").stewards == []
+    with pytest.raises(DomainError):
+        world.cards.stewards("nowhere")  # not found, as any read of an unknown board
+
+
+def test_the_watch_says_its_post_threshold_pool_and_status(world):
+    world.define("veille", HEAD + WATCH + STATES)
+    w = post(world, "veille", "watch")
+    assert (w.kind, w.status, w.stalled, w.pool, w.agents, w.in_charge) == ("task", "unborn", 15, 5, [], 0)
+    assert w.post.agents[0].agent == "gardien" and (w.next_card, w.next_at) == (0, "")
+    stop(world)
+    world.at = moved(T0, 16 * 60)
+    world.cards.sweep()
+    w = post(world, "veille", "watch")
+    assert w.status == "running" and [a.name for a in w.agents] == ["task-veille-1"] and w.agents[0].current is not None
+    world.agent.finish(world.sessions.get(w.agents[0].current.id).runs[-1].id)
+    world.sessions.sweep()
+    assert post(world, "veille", "watch").status == "idle"
+    stop(world)
+    world.at = moved(world.at, 16 * 60)
+    world.cards.sweep()  # told to the same task steward: its session runs again
+    w = post(world, "veille", "watch")
+    assert w.status == "running"
+    world.agent.finish(world.sessions.get(w.agents[0].current.id).runs[-1].id, rc=1, error=True)
+    world.sessions.sweep()
+    assert post(world, "veille", "watch").status == "failed"
+
+
+def test_a_stalled_card_told_is_in_charge_and_one_on_its_way_is_next(world):
+    world.define("veille", HEAD + WATCH + STATES)
+    (a,) = stop(world)
+    world.at = moved(T0, 16 * 60)
+    world.cards.sweep()  # a is told
+    (b,) = stop(world)
+    w = post(world, "veille", "watch")
+    assert [(c.card, c.told) for c in w.cards] == [(int(a), True), (int(b), False)]  # the told first, then those to tell
+    assert w.cards[0].kept_by == "task-veille-1" and w.cards[1].kept_by == ""
+    assert (w.in_charge, w.next_card, w.next_at) == (1, int(b), w.cards[1].at)
+    assert w.cards[1].at == moved(w.cards[1].since, 15 * 60)
+
+
+def test_the_next_due_card_is_told_at_the_announced_instant(world):
+    world.define("veille", HEAD + WATCH + STATES)
+    stop(world)
+    due = post(world, "veille", "watch").next_at
+    world.at = moved(due, -1)
+    world.cards.sweep()
+    assert post(world, "veille", "watch").agents == [] and not post(world, "veille", "watch").cards[0].told
+    world.at = due
+    world.cards.sweep()
+    w = post(world, "veille", "watch")
+    assert w.cards[0].told and w.in_charge == 1 and w.next_card == 0
+
+
+def test_a_stage_steward_with_steward_after_announces_state_at_plus_after(world):
+    world.define("veille", HEAD + STATES)
+    c = world.cards.create(NewCard(title="Une", board="veille")).id
+    world.cards.set_state(str(c), "landing")
+    m = post(world, "veille", "stage:landing")
+    (x,) = m.cards
+    assert (m.kind, m.state, m.after, m.archiving, m.status) == ("stage", "landing", 240, False, "unborn")
+    assert (x.card, x.told, x.since, x.at) == (int(c), False, T0, moved(T0, 4 * 3600)) and (m.next_card, m.next_at) == (int(c), x.at)
+    assert [m.id for m in world.cards.stewards("veille").stewards] == ["stage:landing"]  # no watch, no archive: this one alone
+    world.at = moved(x.at, -1)
+    world.cards.sweep()
+    assert not post(world, "veille", "stage:landing").cards[0].told
+    world.at = x.at
+    world.cards.sweep()
+    m = post(world, "veille", "stage:landing")
+    assert m.cards[0].told and m.in_charge == 1 and m.next_card == 0
+
+
+def test_the_archivist_holds_a_final_state_that_names_none(world):
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    (world.folder.parent / "agents" / "nadia.toml").write_text('instructions = "Tu archives."\n')
+    world.archive = Archive(agent="nadia", after=60)
+    world.define("veille", HEAD + STATES)
+    ids = [m.id for m in world.cards.stewards("veille").stewards]
+    assert ids == ["stage:landing", "stage:done"]
+    m = post(world, "veille", "stage:done")
+    assert m.archiving and m.after == 60 and [(h.agent, h.share) for h in m.post.agents] == [("nadia", 100)]
+    assert m.post.function == post(world, "veille", "stage:landing").post.function  # the grammar's word for a state's steward
+    assert not post(world, "veille", "stage:landing").archiving
+
+
+def test_reading_the_stewards_births_no_assignment_and_draws_no_agent(world):
+    world.define("veille", HEAD + WATCH.replace('"gardien"', "{ gardien = 1, other = 1 }") + STATES)
+    drawn = []
+
+    def chance(ids, weights):
+        drawn.append(ids)
+        return ids[0]
+
+    world.chance = chance
+    stop(world)
+    drawn.clear()
+    before = world.assignments.list(owner="board:veille").total
+    out = world.cards.stewards("veille")
+    w = next(m for m in out.stewards if m.id == "watch")
+    assert [(h.agent, h.share) for h in w.post.agents] == [("gardien", 50), ("other", 50)]  # both parts, nothing drawn
+    assert drawn == [] and world.assignments.list(owner="board:veille").total == before and w.status == "unborn"
+
+
+def test_a_stewards_sessions_are_its_assignments_by_the_one_name_rule(world):
+    world.define("veille", HEAD + WATCH + STATES)
+    stop(world)
+    world.cards.sweep()
+    c = world.cards.create(NewCard(title="Une", board="veille")).id
+    world.cards.set_state(str(c), "landing")
+    world.at = moved(world.at, 5 * 3600)
+    world.cards.sweep()
+    out = world.cards.stewards("veille")
+    names = {m.id: [a.name for a in m.agents] for m in out.stewards}
+    assert names == {"watch": ["task-veille-1"], "stage:landing": ["stage-veille-landing"]}
+    everyone = [a.name for a in world.assignments.list(owner="board:veille").assignments]
+    assert {"task-veille-1", "stage-veille-landing"} <= set(everyone)  # the Board Steward's and any recruit's are no steward's

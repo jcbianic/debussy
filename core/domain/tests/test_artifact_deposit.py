@@ -86,9 +86,7 @@ def test_a_file_form_takes_files_and_no_address(w):
 
 
 def test_a_questionnaire_is_read_and_checked_before_anything_is_kept(w):
-    good = (
-        '[[questions]]\nid = "mobile"\ntext = "Garder ?"\noptions = [{ id = "keep", label = "Garder" }, { id = "drop", label = "Non" }]\n'
-    )
+    good = '[[questions]]\nid = "mobile"\ntext = "Garder ?"\ncontext = "Ce qui est demandé, et ce qui change selon l option."\noptions = [{ id = "keep", label = "Garder" }, { id = "drop", label = "Non" }]\n'
     [a] = w.deposit(QUESTIONS, [w.file("q.toml", good)])
     assert [q.id for q in a.deposit.questions] == ["mobile"]
     assert kind_of(lambda: w.deposit(QUESTIONS, [w.file("bad.toml", "pas = du = toml")])) == (Kind.INVALID, "QUESTIONNAIRE")
@@ -155,6 +153,14 @@ def test_a_prototype_is_one_html_page(w):
     assert a.deposit.file and w.kept() == ["p.html"]
     assert kind_of(lambda: w.deposit(PAGE, [w.file("p.html"), w.file("q.html")])) == (Kind.INVALID, "PROTOTYPE")
     assert kind_of(lambda: w.deposit(PAGE, [w.file("p.txt")])) == (Kind.INVALID, "PROTOTYPE")
+
+
+def test_a_diagram_too_big_is_refused_and_nothing_is_kept(w):
+    big = w.file("g.svg", b"<svg/>" + b"x" * 1_000_000)
+    assert kind_of(lambda: w.deposit(NOTES, [w.file("ok.md"), big])) == (Kind.INVALID, "DIAGRAM")
+    assert kind_of(lambda: w.deposit(PAGE, [w.file("p.html"), big])) == (Kind.INVALID, "DIAGRAM")
+    assert w.kept() == [] and w.artifacts.of(OWNER) == {}
+    assert w.deposit(NOTES, [w.file("big.png", b"x" * 2_000_000)]) and w.kept() == ["big.png"]
 
 
 def test_what_fails_in_the_block_drops_the_files_copied_and_writes_no_row(w):
