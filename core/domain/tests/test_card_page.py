@@ -810,9 +810,7 @@ def test_a_batch_with_one_bad_line_leaves_the_journal_as_it_was(shots, tmp_path)
 def test_a_verdict_is_the_directors_alone_and_a_refusal_leaves_the_journal(shots, tmp_path):
     a, b, _ = feedback_put(shots, tmp_path)
     before = shots.journal.page("card:1").model_dump()
-    assert kind_of(
-        lambda: shots.cards.comment("1", [Comment(artifact=a, text="ok"), Comment(artifact=b, validated=True)], HANDLER)
-    ) == (
+    assert kind_of(lambda: shots.cards.comment("1", [Comment(artifact=a, text="ok"), Comment(artifact=b, validated=True)], HANDLER)) == (
         Kind.REFUSED,
         "NOT_YOURS",
     )

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import builtins
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from pathlib import Path
 from typing import Any, Literal
 
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth
@@ -40,11 +41,12 @@ class Pass:
         *,
         cycle_for: Callable[[str], Cycles],
         wake: Callable[[str, str], Wake | None],
-        stalled: Callable[[str, Cycles], builtins.list[tuple[CardEntry, str, str, bool]]],
+        stalled: Callable[[str, Cycles], builtins.list[tuple[CardEntry, str, str, bool, str, str]]],
         open: Callable[[str, RoutineView, Caller], CardView],
         clock: Callable[[], str],
         paused: Callable[[], bool],
         quota: Callable[[str], bool],
+        folders: Path | None = None,
     ):
         """`open`: the card a routine opens, born as any card of its board (`Cards`', the verb that writes it); `wake`: whom a card
         entering a state of a board is told to, if anyone (the composition root's); `stalled`: the cards of a board a task steward may be
@@ -53,6 +55,7 @@ class Pass:
         self._store, self._lock, self._agents, self._boards = store, lock, agents, boards
         self._journals, self._cycle_for, self._wake, self._stalled = journals, cycle_for, wake, stalled
         self._open, self._clock, self._paused, self._quota = open, clock, paused, quota
+        self._folders = folders  # where each card has its folder (`<runtime>/cards/<n>`, ADR 0075); None: its handler works in the clone
 
     def open_due(self, board: str, rules: Rules, cycles: Cycles) -> builtins.list[int]:
         """The cards the routines of the board that are due open, one at a time, each judged on the board as the one before left it
@@ -98,16 +101,16 @@ class Pass:
         )
 
     def start(self, c: CardEntry, rules: Rules, caller: Caller) -> bool:
-        """The card's handler started on its brief, in the board's workdir; whether it was (a refusal, the pause, is not)."""
+        """The card's handler started on its brief, in its card's folder (`workplace`); whether it was (a refusal, the pause, is not)."""
         handler = self.handler(c.id)  # born by a start the pause refused: no session yet
         if (o := rules.cards.handler(c.type)) is None or (handler is not None and handler.current is not None):
             return False
         try:
-            tell = (
-                AssignmentTell(name=handler.key)
-                if handler
-                else self.address(c, o, self._boards.workdir(c.board), "", self.repositories_brief(c), self.mother(c))
-            )
+            if handler:
+                tell = AssignmentTell(name=handler.key)
+            else:
+                cwd, told = self.workplace(c)
+                tell = self.address(c, o, cwd, "", told, self.mother(c))
             self._agents.tell(tell, caller)
         except DomainError:
             return False
@@ -192,9 +195,22 @@ class Pass:
             for s in {*capacities, *pauses}
         }
 
-    def repositories_brief(self, c: CardEntry) -> str:
-        """What the card's handler is told of its board's repositories (nothing for a board with one), read with the lock released."""
-        return d.repositories_brief(c, self._boards.repositories(c.board) if c.board else [])
+    def workplace(self, c: CardEntry) -> tuple[str, str]:
+        """Where the card's handler works and what it is told of its board's repositories, read with the lock released (ADR 0075, D3,
+        D4): its card's own folder, out of any repository, and beside it a work folder per repository, made here, empty, where its
+        delegations build; else (no folders, a board with no repository, a folder that cannot be made) the board's workdir, as before."""
+        clones = self._boards.repositories(c.board) if c.board else []
+        told = d.repositories_brief(c, clones)
+        if self._folders is None or not clones:
+            return self._boards.workdir(c.board), told
+        home = self._folders / str(c.id)
+        places = [(r, home / (r.id or "work")) for r in clones]
+        try:
+            for _, work in places:
+                work.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            return self._boards.workdir(c.board), told
+        return str(home), "\n\n".join(x for x in (told, d.workplaces_brief(c, [(r, str(w)) for r, w in places])) if x)
 
     def mother(self, c: CardEntry) -> CardEntry | None:
         """The parent card of a sub-card (what its opening message names, ADR 0069); None for a card that has none."""
@@ -353,11 +369,11 @@ class Pass:
             return
         candidates = self._stalled(board, cycles)
         now = self._clock()  # read once: what is due and what is told are judged on the same instant
-        stalled = [(c, since, silent) for c, since, at, silent in candidates if at <= now]
+        stalled = [(c, since, silent, waits_for, waits_on) for c, since, at, silent, waits_for, waits_on in candidates if at <= now]
         with self._lock:
-            told = self._store.told("watch", (c.id for c, _, _ in stalled))
+            told = self._store.told("watch", (c.id for c, *_ in stalled))
         kept = {id: w for id, w in kept.items() if id not in ending}
-        kinds = {c.id: q for c, _, _ in stalled if (q := cycles.cards.question(Facts(type=c.type)))}
+        kinds = {c.id: q for c, *_ in stalled if (q := cycles.cards.question(Facts(type=c.type)))}
         self.deliver(watched(board, stalled, told, kept, o, now, kinds), caller)
 
     def tell_agent(self, board: str, name: str, title: str, text: str, o: Posting, caller: Caller) -> bool:

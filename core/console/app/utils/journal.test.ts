@@ -38,6 +38,8 @@ test("a card's line says what happened to the card", () => {
 
 test("a kind a card type declares gives its label, then its text", () => {
   assert.equal(journalLineText({ owner: "card:1", kind: "question", text: "Une page ?", label: "Question au Directeur" }), "Question au Directeur : Une page ?");
+  assert.equal(journalLineText({ owner: "card:1", kind: "watch", text: "signalée à task-x-1, essai 2/2 (arrêtée depuis 14:30)" }), "signalée à task-x-1, essai 2/2 (arrêtée depuis 14:30)");   // the core's own line: no « a … »
+  assert.equal(journalLineIcon({ kind: "watch" }), "i-lucide-bell-ring");
   assert.equal(journalLineText({ owner: "card:1", kind: "phase", text: "On code." }), "phase : On code.");
   assert.equal(journalLineText({ kind: "phase", text: "On code." }), "phase : On code.");   // no owner given (a timeline row): a card's
 });

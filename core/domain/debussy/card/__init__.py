@@ -123,7 +123,6 @@ from debussy.card.views import (
     Decide,
     Decided,
     Deposited,
-    Stewards,
     NewCard,
     Pruned,
     QualityTrend,
@@ -136,6 +135,7 @@ from debussy.card.views import (
     SessionHome,
     Split,
     StateLineView,
+    Stewards,
     SubCard,
     Timeline,
     TimelineRow,
@@ -186,6 +186,7 @@ def wire(
         jobs=jobs,
         github=issues_by(gh),
         pulls=gh.pull,
+        folders=settings.runtime / "cards",
     )
 
 
@@ -241,7 +242,6 @@ __all__ = [
     "Decided",
     "Deposited",
     "Job",
-    "Stewards",
     "NewCard",
     "Pruned",
     "QualityTrend",
@@ -254,6 +254,7 @@ __all__ = [
     "SessionHome",
     "Split",
     "StateLineView",
+    "Stewards",
     "SubCard",
     "TimeSplit",
     "Timeline",
