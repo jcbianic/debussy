@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The cards as a table: number, title (which leads to the card, in its board), state, board, creation.
 import type { CardView } from "../../utils/cards";
+const { shortTime } = useFormat();
 
 defineProps<{ cards: CardView[] }>();
 const COLUMNS: TableColumn[] = [

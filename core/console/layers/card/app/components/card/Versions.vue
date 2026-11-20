@@ -4,6 +4,7 @@
 // row, with what GitHub says of it once the page has read it), and the decision that closed it with its note; the current one
 // says when a decision awaits on it; a version whose type has a page of its own (a file, captures) leads to it (unless its files were all pruned away). A click on an image opens the version's images in a BaseViewer (zoom, a step to the next).
 import type { CardArtifact, CardLinkState, CardShelf } from "../../utils/cards";
+const { shortTime } = useFormat();
 
 defineProps<{ shelf: CardShelf; card: number; board?: string; texts: Readonly<Record<number, string>>; links?: Readonly<Record<number, CardLinkState>> }>();
 const emit = defineEmits<{ frame: [el: HTMLIFrameElement, mounted: boolean] }>();
