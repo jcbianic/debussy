@@ -507,7 +507,7 @@ class Cards:
             raise not_found("NO_HANDLER", f"carte {c.id} : {where}")
         owner = f"card:{c.id}"
         below = [s for _, _, sessions in self._pass.delegations({owner: self._agents.owned(owner)})[owner] for s in sessions]
-        if (old.current is not None and (old.current.live or old.current.tree_active or old.current.tree_pending)) or any(
+        if old.working or any(
             s.live or s.status == "held" or s.tree_active or s.tree_pending for s in below
         ):  # a session of the handler that waits for a place has no run to cut: the relief hands it over
             raise refused("WORKING", f"carte {c.id} : son handler ou une de ses délégations travaille, arrête d'abord le run")
@@ -1746,6 +1746,34 @@ class Cards:
         with self._lock:
             self._store.set_off(board, post, None if on else self._clock())
         return self.stewards(board)
+
+    def relieve_steward(self, board: str, post: str, why: str, name: str = "", caller: Caller = DIRECTOR) -> Told:
+        """A steward relieved by the Director (card 80, ADR 0042, D5): `post` (`watch`, `stage:<state>`), the task steward `name` (the first
+        by default; a stage steward has one), passes the hand to a new one as the board's file gives it now, told the data of the cards it
+        kept (`d.relief_text`) and why in the board's journal. The Director's alone, a reason required (`why`, TEXT_MAX at most). Refused
+        while its post is switched off (`OFF`: switch it on first) or while it, or a session below it, works (`WORKING`); not found when
+        the post is unknown or no steward of it is born."""
+        self._director(caller, "relever un steward")
+        board, reason = checked_id(board), why.strip()
+        if not reason:
+            raise invalid("WHY", "une relève se motive : dis pourquoi")
+        if len(reason) > TEXT_MAX:
+            raise invalid("TEXT", f"une raison de relève : {TEXT_MAX} caractères au plus")
+        found = next((m for m in self.stewards(board).stewards if m.id == post), None)
+        if found is None:
+            raise not_found("STEWARD", f"le board n'a pas de steward {post!r}")
+        if found.status == "off":
+            raise refused("OFF", f"le steward {post} est éteint : rallume-le d'abord")
+        alive = [a for a in found.agents if not a.archived]
+        keeper = next((a for a in reversed(alive) if not name or a.name == name), None)
+        if keeper is None:
+            raise not_found("STEWARD", f"le steward {name or post} n'est pas né" if not name else f"le board n'a pas de steward {name!r}")
+        if post == "watch":
+            keepers = {k.name: k.cards for k in found.keepers}
+            cards = [(c.id, c.title, c.state, c.since, c.n, c.tries) for c in keepers.get(keeper.name, [])]
+        else:
+            cards = [(c.card, c.title, found.state, c.since, 0, 0) for c in found.cards if c.told]
+        return self._boards.relieve(board, keeper.name, reason, d.relief_text(board, keeper.name, cards), caller)
 
     def run_routine(self, board: str, id: str, caller: Caller = DIRECTOR) -> CardView:
         """The routine's card opened now, written as the caller's (the Director's by default): nothing holds it back, neither its

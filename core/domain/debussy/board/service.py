@@ -379,7 +379,14 @@ class Boards:
         )
 
     def _relieve(
-        self, board: str, a: AssignmentView, birth: Birth, text: str, caller: Caller, files: list[Attachment] | None = None
+        self,
+        board: str,
+        a: AssignmentView,
+        birth: Birth,
+        text: str,
+        caller: Caller,
+        files: list[Attachment] | None = None,
+        why: str = "",
     ) -> Told:
         """`a`, a relief of one of the board's posts, relieved (ADR 0042, D5): the end of its last run is its handover, written in the
         board's journal signed by its session; a new relief of its name, `birth`'s, is told it, then `text`, then what waited."""
@@ -389,7 +396,25 @@ class Boards:
             self._write(board, Caller("session", a.current.id), "handover", f"{a.name} : {said}")
         told = "\n\n".join(x for x in (prompts.handover(a.name, said), text.strip()) if x)
         tell = AssignmentTell(name=a.name, text=told, birth=birth, files=files or [])
-        return self._agents.relieve(a.key, tell, f"relevée à son seuil : {a.name} passe la main à sa relève", caller)
+        return self._agents.relieve(a.key, tell, why or f"relevée à son seuil : {a.name} passe la main à sa relève", caller)
+
+    def relieve(self, key: str, name: str, why: str, text: str, caller: Caller = DIRECTOR) -> Told:
+        """The board's post `name` (a steward's assignment: a stage steward, a task steward or a conversation of the Board Steward)
+        relieved now, whatever its threshold (ADR 0042, D5): a new one of its post as the board's file gives it, told its handover,
+        then `text`, then what waited; the former is archived with `why`. Refused while it or a session below it works (WORKING):
+        the relief would archive a run that goes on. Not found when it has no assignment alive or the board no longer gives its post.
+        The Director's alone."""
+        if caller.kind != "director":
+            raise refused("DIRECTOR_ONLY", "seul le Directeur relève un steward")
+        with self._lock:
+            b = self._need(key)
+        a = next((x for x in self._agents.owned(f"board:{b.id}").assignments if x.name == name and not x.archived), None)
+        birth = self._birth_of(b, a) if a is not None and a.current is not None else None
+        if a is None or birth is None:
+            raise not_found("STEWARD", f"le board {b.id} n'a pas de steward vivant {name!r}")
+        if a.working:
+            raise refused("WORKING", f"{name} travaille : arrête d'abord son run")
+        return self._relieve(b.id, a, birth, text, caller, why=why)
 
     def _relieved(self) -> builtins.list[str]:
         """The pass's part (ADR 0042, D5): each relief of a board's posts whose session reached its threshold, at rest with messages

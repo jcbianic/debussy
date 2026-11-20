@@ -116,6 +116,13 @@ class AssignmentView(View):
     thread: str = ""  # what its owner gave it to hold, as it was born with it (`Birth.thread`)
     due: bool = False  # its current session, at rest, reached its threshold: it starts a new one, or is relieved, at its next run
 
+    @property
+    def working(self) -> bool:
+        """Its current session, or a session below it at any depth, is in a run or has a message waiting: a relief now would archive a
+        session whose run goes on. The one definition, read by whoever relieves."""
+        c = self.current
+        return c is not None and (c.live or c.tree_active > 0 or c.tree_pending > 0)
+
     @classmethod
     def of(
         cls, x: d.Listed, names: Mapping[str, str], current: SessionView | None, due: bool = False, role_name: str = ""

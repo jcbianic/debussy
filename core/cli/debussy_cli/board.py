@@ -50,6 +50,9 @@
     debussy board steward on|off --id ID --post P [--json]
         the steward's post (`watch`, `stage:<state>`) switched on again, or off, on this machine: off, it is told nothing, and what is due
         is told once it is back on; kept by the ledger, never in the board's file; exit 1 for a post the board does not declare
+    debussy board steward relieve --id ID --post P [--name N] --reason WHY [--json]
+        the steward of the post relieved now (card 80): a new one told what its former kept; --name picks a task steward; the Director's,
+        a reason required; exit 3 while it works (WORKING) or its post is off (OFF), 1 for a post or a steward not born
     debussy board routines --id ID [--json]
         the routines the board declares (ADR 0041), each where it is: its interval, the card it last opened and when, when it is due
         next, whether it is on, and what holds it back now (the pause, its card in flight, its interval, the quota, the places)
@@ -669,6 +672,21 @@ def steward_off(id: Id = "", post: Post = "", as_json: Json = False) -> None:
     """Switch a steward off on this machine: it is told nothing; what is due is told once it is back on. The board's file is not touched."""
     debussy = wiring.debussy()
     output(debussy.cards.switch_steward(_needed(id), _post(post), False, caller_of(debussy)), as_json, stewards_text)
+
+
+@steward_app.command("relieve")
+@guarded
+def steward_relieve(
+    id: Id = "",
+    post: Post = "",
+    reason: Annotated[str, typer.Option("--reason", help="Why: written in the board's journal, required.")] = "",
+    name: Annotated[str, typer.Option("--name", help="The task steward to relieve (default: the first).")] = "",
+    as_json: Json = False,
+) -> None:
+    """Relieve a steward now: a new one of its post takes the hand, told what its former kept, which is archived with the reason."""
+    debussy = wiring.debussy()
+    told = debussy.cards.relieve_steward(_needed(id), _post(post), reason, name, caller_of(debussy))
+    output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
 
 
 @app.command()

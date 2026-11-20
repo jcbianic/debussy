@@ -735,7 +735,25 @@ def test_a_steward_is_switched_off_and_on_and_the_file_stays_the_same(world, cli
     assert cli("board", "steward", "on", "--id", "b").exit_code == 2  # --post is asked for
 
 
+def test_a_steward_is_relieved_with_a_reason_and_refused_without_one(world, cli):
+    world.define("b", LIVRAISON + '[[types]]\nid = "w"\nhandler = "card-handler"\n[watch]\nsteward = "gardien"\nstalled = "1m"\n')
+    assert cli("board", "steward", "relieve", "--id", "b", "--post", "watch", "--reason", "x").exit_code == 1  # none is born
+    assert cli("board", "steward", "relieve", "--id", "b", "--post", "watch").exit_code == 2  # a reason is asked for
+    assert cli("board", "steward", "relieve", "--id", "b", "--reason", "x").exit_code == 2  # so is the post
+
+
 WATCHING = LIVRAISON + '[[types]]\nid = "w"\nhandler = "card-handler"\n[watch]\nsteward = "gardien"\nstalled = "1m"\n'
+
+
+def test_a_steward_at_rest_is_relieved_and_one_at_work_is_refused(world, cli):
+    world.define("b", WATCHING)
+    stall_one(world)
+    world.cards.sweep()
+    assert cli("board", "steward", "relieve", "--id", "b", "--post", "watch", "--reason", "x").exit_code == 3  # its run is under way
+    world.agent.finish(world.sessions.get(world.assignments.get("task-b-1").assignment.current.id).runs[-1].id)
+    world.sessions.sweep()
+    r = cli("board", "steward", "relieve", "--id", "b", "--post", "watch", "--reason", "elle tourne en rond", "--json")
+    assert r.exit_code == 0 and json.loads(r.output)["name"] == "task-b-1"
 
 
 def stall_one(world, title="Une carte"):

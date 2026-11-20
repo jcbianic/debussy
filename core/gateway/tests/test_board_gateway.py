@@ -360,6 +360,17 @@ def test_a_boards_stewards_are_read(client, world):
     assert client.get("/boards/zz/stewards").status_code == 404
 
 
+def test_a_steward_is_relieved_by_the_director_or_refused(client, world):
+    world.define("b", FLOW + 'handler = "card-handler"\n[watch]\nsteward = "gardien"\nstalled = "15m"\npool = 5\n')
+    gone = client.post("/boards/b/stewards/watch/relieve", json={"reason": "x"})
+    assert gone.status_code == 404 and gone.json()["code"] == "STEWARD"  # none is born
+    assert client.post("/boards/b/stewards/watch/relieve", json={}).status_code == 422  # no reason
+    assert client.post("/boards/zz/stewards/watch/relieve", json={"reason": "x"}).status_code == 404
+    client.put("/boards/b/stewards/watch", json={"on": False})
+    off = client.post("/boards/b/stewards/watch/relieve", json={"reason": "x"})
+    assert off.status_code == 409 and off.json()["code"] == "OFF"
+
+
 def test_a_steward_is_switched_off_and_on(client, world):
     world.define(
         "b",

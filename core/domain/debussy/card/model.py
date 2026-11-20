@@ -655,6 +655,20 @@ def woken(
     return out
 
 
+def relief_text(board: str, name: str, kept: Sequence[tuple[int, str, str, str, int, int]]) -> str:
+    """What the relief of the steward `name` is told of what its former one kept: for each card (`kept`: its number, title, state, since
+    when it stands still or entered its state, the try it is at and the tries, 0 for none), the data and where to read it, no order.
+    Empty when it keeps none."""
+    if not kept:
+        return f"{name} ne garde aucune carte du board {board}."
+    lines = []
+    for id, title, state, since, n, tries in kept:
+        at = f"depuis {since}" if since else "à ce jour"
+        try_ = f", essai {n}/{tries}" if n and tries else ""
+        lines.append(f"- La carte {id} « {title} » est dans l'état `{state}` {at}{try_}. Relis-la : `debussy card show --id {id}`.")
+    return f"{name} gardait ces cartes du board {board} :\n" + "\n".join(lines)
+
+
 def reunited(
     live: Sequence[CardEntry],
     outcome: Callable[[str], str],

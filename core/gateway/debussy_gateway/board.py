@@ -28,6 +28,8 @@ GET    /boards/{id}/stewards         what watches it (card 56): its task steward
                                      to tell, the next due; the ledger alone
 PUT    /boards/{id}/stewards/{post}  {on}  the steward's post (`watch`, or `stage:<state>`, encoded `stage%3A<state>`) switched on or off on
                                      this machine (the ledger's, never the file): what watches the board as it is; 404 STEWARD
+POST   /boards/{id}/stewards/{post}/relieve  {reason, name?}  the steward of that post relieved now by the Director (card 80): a new one told
+                                     what its former kept; 409 WORKING (at work) or OFF (post switched off), 422 WHY (no reason), 404 STEWARD
 GET    /boards/{id}/routines        its routines, each where it is: its last card, when it is due, what holds it back (ADR 0041); the
                                      quota is read, so the console reads it apart from the board's cards
 POST   /boards/{id}/routines/{routine}/run   the routine's card opened now, whatever holds it back (201); 404 ROUTINE
@@ -109,6 +111,11 @@ class Switch(BaseModel):
     on: bool
 
 
+class Relieve(BaseModel):
+    reason: str = ""  # the Director's why: required, the brick says 422 WHY when it is empty
+    name: str = ""  # which task steward, by default the first
+
+
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
     r = APIRouter(prefix="/boards", tags=["boards"])
 
@@ -181,6 +188,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.put("/{id}/stewards/{post}", response_model=Stewards)
     def switch_steward(id: str, post: str, body: Switch) -> Stewards:
         return bricks().cards.switch_steward(id, post, body.on, DIRECTOR)
+
+    @r.post("/{id}/stewards/{post}/relieve", response_model=Told)
+    def relieve_steward(id: str, post: str, body: Relieve) -> Told:
+        return bricks().cards.relieve_steward(id, post, body.reason, body.name, DIRECTOR)
 
     @r.get("/{id}/routines", response_model=Routines)
     def board_routines(id: str) -> Routines:
