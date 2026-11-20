@@ -184,10 +184,10 @@ def test_the_director_cuts_any_card(cut):
 
 def test_the_migration_gives_the_cards_of_before_no_parent_and_an_index_for_the_others(tmp_path):
     path = tmp_path / "l.sqlite"
-    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(SCHEMA_V17)])
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(SCHEMA_V17)], migrate=True)
     old.db.execute("INSERT INTO cards (title, created_at, updated_at, requester_kind) VALUES ('Avant', 't', 't', 'director')")
     del old
-    ledger = open_ledger(path)
+    ledger = open_ledger(path, migrate=True)
     store = CardStore(ledger)
     assert (c := store.card(1)) and c.parent == 0 and store.sub_cards(1) == []
     sql = ledger.db.execute("SELECT sql FROM sqlite_master WHERE name = 'cards_parent'").fetchone()[0]

@@ -14,6 +14,7 @@ from debussy.artifact import ArtifactView, ProofView
 from debussy.board import IssueGroupView, RoutineView
 from debussy.card import stats as st
 from debussy.card import timeline as tl
+from debussy.card.measure import Metric
 from debussy.card.model import CardEntry, Part, issue_ref, issue_url
 from debussy.cycle import (
     ActivityWord,
@@ -228,12 +229,14 @@ class Written(View):
 
 class Comment(BaseModel):
     """A comment on an artifact deposited on a card (its line in the journal): on a capture (`line` 0), a text, a verdict (`validated`,
-    the Director's alone), or both; on a line of a file's text (`line` from 1, counted as `ArtifactSource` does), a text."""
+    the Director's alone), or both; on a line of a file's text (`line` from 1, counted as `ArtifactSource` does), a text; on a box of a
+    dag (`box`: its id, `line` 0, no verdict), a text, which sends nothing and settles nothing."""
 
     artifact: int
     text: str = ""
     validated: bool = False
     line: int = Field(default=0, ge=0)
+    box: str = ""
 
 
 class Commented(View):
@@ -398,6 +401,28 @@ class Answers(BaseModel):
     closing: str = ""
 
 
+class DepositedFile(View):
+    """A file of a deposit as it was deposited: its name and its text; a file that is not text (a capture) says where it is kept
+    (`path`); a link, its address (`url`)."""
+
+    name: str
+    text: str = ""
+    path: str = ""
+    url: str = ""
+
+
+class Deposited(View):
+    """The last version of a type of artifact as it was deposited: the type and its label as its board declares it, its form, the
+    version's number, and its files (a link, its address)."""
+
+    card: int
+    type: str
+    label: str
+    form: str
+    version: int
+    files: list[DepositedFile]
+
+
 class Answered(View):
     """The answers written in the journal (`text`: each question and its answer in words, one a line; `count`: how many), and what
     telling the card's orchestrator came to, once for all of them (`told`; empty: not told, `why` says why when it was refused)."""
@@ -528,6 +553,53 @@ class CardSplit(View):
     columns: list[str] = []
 
 
+class MeasureFigure(View):
+    """A named number of a measure (ADR 0070): `name` is its word, `value` an integer or a ratio."""
+
+    name: str
+    value: int | float
+
+
+class MeasureRow(View):
+    """One of the seven metrics of a card's measure, always present, in a fixed order. `card` is what the card changed (its delta) and
+    `repo` the repository's own reading; each is None when the measure does not give it (never 0)."""
+
+    metric: Metric
+    card: list[MeasureFigure] | None = None
+    repo: list[MeasureFigure] | None = None
+    files: list[str] = []  # the files the card's reading names (the concentration's: above their p95 and growing), by path
+
+
+class QualityHot(View):
+    """A hot spot of the repository (ADR 0070): a file, the cards of the window that touched it and its lines in the tree measured."""
+
+    path: str
+    cards: int
+    lines: int
+
+
+class QualityPoint(View):
+    """The repository as a card's final measure reads it, the card ended in success at `at`: `values` are the repository's own figures,
+    by `<metric>.<figure>` (`lines.source`, `complexity.python`…), those the measure gives and no other (absent, never 0)."""
+
+    card: int
+    at: str
+    commit: str
+    values: dict[str, int | float]
+
+
+class QualityTrend(View):
+    """What a board's repository did over its cards (ADR 0070): `points`, the final measures of the cards that ended in success, in the
+    order of their end (the last 50); `hot` the five hot spots of the last point and `hot_share` their share of the weight; and
+    `time_median_s`, the median of `time.total` over the measures the board took in the last 7 days (None: no duration to draw it from)."""
+
+    board: str
+    points: list[QualityPoint]
+    hot: list[QualityHot]
+    hot_share: float = 0.0
+    time_median_s: float | None = None
+
+
 class CardDetail(View):
     """A card, its journal (oldest first), its assignments' sessions (newest first, archived ones too, with those it owns directly) and its
     orchestrator's current session among them, its artifacts and the decisions taken on it (oldest first), and on a board each other
@@ -562,6 +634,7 @@ class CardDetail(View):
     agents: list[CardAgent] = []  # the agents that intervened on it, the first to come first (the Director may talk to each)
     recapped_at: str = ""  # when its last recap was written; "": none (the text is `Cards.recap_of`'s: a file, read apart)
     split: CardSplit | None = None  # its split, as the parent card or as a sub-card (ADR 0069); None: it is in none
+    measure: list[MeasureRow] = []  # its last measure's seven metrics, always all there (ADR 0070); every reading None before a first one
 
 
 class DiffRow(View):
@@ -625,6 +698,7 @@ class SessionHome(View):
 class CardListing(View):
     cards: list[CardView]  # the page asked for, newest first
     total: int = 0  # how many cards match, whatever the page
+    activity: dict[int, CardActivity] = {}  # what each card of the page is doing, when asked for (`Cards.list(activity=True)`)
 
 
 class PlacedCard(View):

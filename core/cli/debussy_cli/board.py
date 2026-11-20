@@ -1,7 +1,7 @@
 """board: the noun of the Board brick. Each verb parses its options, calls `Boards`, prints the view.
 
     debussy board create --name N [--brief B | --brief-file F] [--repository OWNER/NAME] [--clone PATH] [--json]
-        a board initiated, in an instance only: the system emits its id (ADR 0071: none is typed, two boards may bear the same name),
+        a board initiated, in an instance only: the system emits its id (ADR 0073: none is typed, two boards may bear the same name),
         its Board Master, the agent of the board, is born in the instance's repository and writes `boards/<id>.toml` from the brief;
         the pass then registers the board. Its repository is the instance's Product unless --repository names another; --clone
         designates the path of its clone. Prints `creating <id> « <name> »: <outcome> <session> run <n>`: the id is what every other

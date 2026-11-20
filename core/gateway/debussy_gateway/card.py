@@ -79,6 +79,7 @@ from debussy.card import (
     Decided,
     NewCard,
     Pruned,
+    QualityTrend,
     RecapView,
     ReviewComment,
     Reviewed,
@@ -145,7 +146,9 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         limit: int = Query(50, ge=0, le=200),
         offset: int = Query(0, ge=0),
     ) -> CardListing:
-        return bricks().cards.list(board=board, state=state, query=q, archived=None if all else archived, limit=limit, offset=offset)
+        return bricks().cards.list(
+            board=board, state=state, query=q, archived=None if all else archived, limit=limit, offset=offset, activity=True
+        )
 
     @r.post("", response_model=CardView, status_code=201)
     def create_card(body: NewCard) -> CardView:
@@ -170,6 +173,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/board/{board}/stats", response_model=BoardStats)
     def board_stats(board: str) -> BoardStats:
         return bricks().cards.stats(board)
+
+    @r.get("/board/{board}/quality", response_model=QualityTrend)
+    def board_quality(board: str) -> QualityTrend:
+        return bricks().cards.trend(board)
 
     @r.get("/board/{board}/waiting", response_model=WaitingCards)
     def waiting_cards(board: str) -> WaitingCards:
