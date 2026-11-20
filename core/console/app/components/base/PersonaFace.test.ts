@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mount } from "../../../test/mount.ts";
 import PersonaFace from "./PersonaFace.vue";
 
-const ravel = { id: "lead", name: "Ravel", has_face: true, function: "orchestrator" };
+const ravel = { id: "lead", name: "Ravel", has_face: true, function: "handler" };
 
 test("a face is its image; small is the pill's size", async () => {
   const { find, set } = await mount(PersonaFace, { persona: ravel });

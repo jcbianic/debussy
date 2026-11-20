@@ -117,7 +117,7 @@ def test_agent_show_says_the_posts_it_holds(world, monkeypatch):
         '[[states]]\nid = "todo"\n',
     )
     out = agent(world, monkeypatch, "show", "--name", "satie", noun="agent").output.splitlines()
-    assert out[5] == "post Orchestrateur des cartes « Travail »  on Dév (board:dev)  weight 3  75 %"
+    assert out[5] == "post Handler des cartes « Travail »  on Dév (board:dev)  weight 3  75 %"
 
 
 def test_agent_show_says_an_agent_nobody_declares_and_its_exit_codes(world, monkeypatch):
@@ -144,7 +144,7 @@ def test_agent_compare_prints_the_agents_of_each_post_it_holds_by_agent_and_by_v
     world.cards.create(NewCard(title="Une autre", board="dev"))
     world.cards.set_state(str(first), "done")  # by the Director: an intervention
     out = agent(world, monkeypatch, "compare", "--name", "satie", noun="agent").output.splitlines()
-    assert out[0] == "Orchestrateur des cartes « Travail »  on Dév (board:dev)"
+    assert out[0] == "Handler des cartes « Travail »  on Dév (board:dev)"
     assert out[1].startswith("  satie as Satie  weight 3  75 %  2 assignment(s), 1 finished (success 1)  mean $0.00  ")
     assert out[1].endswith("  1 intervention(s)")
     assert out[2].startswith("    v1  2 assignment(s), 1 finished (success 1)")

@@ -16,7 +16,7 @@ from debussy.board.records import BoardEntry, LineKind
 from debussy.cycle import AWAITS, WATCH_TRIES, Activity, CardTypeView, ColumnView, PostView, StateView, Watch
 from debussy.journal import Entry
 from debussy.kernel.caller import key, shown
-from debussy.kernel.views import View
+from debussy.kernel.views import Former, View
 
 type FileStatus = Literal["same", "changed", "invalid", "missing"]
 
@@ -304,7 +304,7 @@ class BoardView(View):
     migration: str = (
         ""  # its file says `[board] repository`, the former form: the `[[repositories]]` to write instead; empty: nothing to migrate
     )
-    decided_by: list[str] = []  # where a decision of its file still says `by`, the former form (ADR 0065): to remove; empty: none
+    former: list[Former] = []  # where its file still says a former form, read for a version (ADR 0073): to write anew; empty: none
     icon: str = d.DEFAULT_ICON  # one of `model.ICONS`, a name of Lucide's
     color: str = ""  # one of `model.COLORS`; empty: none
     is_self: bool = False  # the board of the instance itself (its file says `self = true`)
@@ -399,7 +399,7 @@ class BoardView(View):
             watch=WatchView.of(x.watch) if x.watch else None,
             repositories=[RepositoryView(**vars(r), product=not x.repositories) for r in repositories],
             migration=x.migration,
-            decided_by=list(x.decided_by),
+            former=list(x.former),
             icon=x.icon,
             color=x.color,
             is_self=x.is_self,
@@ -643,7 +643,7 @@ class Checked(View):
     states: list[str]
     workflow: Workflow
     migration: str = ""  # the file says `[board] repository`, the former form: the `[[repositories]]` to write instead
-    decided_by: list[str] = []  # where a decision of the file still says `by`, the former form (ADR 0065): to remove
+    former: list[Former] = []  # where the file still says a former form (ADR 0073): to write anew
 
 
 class Synced(View):

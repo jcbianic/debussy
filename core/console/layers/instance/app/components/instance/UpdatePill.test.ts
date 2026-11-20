@@ -7,7 +7,7 @@ import UpdatePill from "./UpdatePill.vue";
 const NOW = Date.parse("2026-11-09T12:00:00Z");
 const dev: About = {
   debussy: "0.1.0", checkout: "/src/debussy", commit: "4853a38", runtime: "/s", dev: "/src/debussy", updatable: true, extensions: [], claude_dir: null, pinned: null,
-  instance: { folder: "/dev", id: "dev", name: "Dev", version: "0.1.0", icon: null, product: null, ports: { gateway: 3151, console: 3150 } },
+  instance: { folder: "/dev", id: "dev", name: "Dev", version: "0.1.0", icon: null, product: null, ports: { gateway: 3151, console: 3150 }, former: [] },
 };
 const behind: UpdateCheck = {
   by: "commit", channel: "stable", running: "4853a38", latest: "b2", behind: ["a1", "b2"], up_to_date: false, source: "origin/v5", checked_at: "2026-11-09T11:57:00Z",

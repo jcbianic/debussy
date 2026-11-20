@@ -98,7 +98,7 @@ def test_an_agents_page_carries_the_comparison_of_each_post_it_holds(world, clie
     world.cards.create(NewCard(title="Une carte", board="dev"))
     [post] = client.get("/agents/satie").json()["comparisons"]
     assert (post["post"], post["agents"][0]["agent"], post["agents"][0]["assignments"], post["agents"][0]["finished"]) == (
-        "Orchestrateur des cartes « Travail »",
+        "Handler des cartes « Travail »",
         "satie",
         1,
         0,

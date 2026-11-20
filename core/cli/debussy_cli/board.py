@@ -106,6 +106,7 @@ from debussy.board import (
 from debussy.card import BoardWatch, Masters, Routines, RoutineState, StateLineView, TurnsView
 from debussy.cycle import AWAITS, CardTypeView, StateView
 from debussy.kernel.errors import invalid
+from debussy.kernel.views import Former
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output, read_text
 
@@ -161,8 +162,7 @@ def board_text(b: BoardView) -> str:
         lines.append("repository none")
     if b.migration:
         lines.append(migration_text(b.migration))
-    if b.decided_by:
-        lines.append(decided_by_text(b.decided_by))
+    lines += [former_text(f) for f in b.former]
     lines += [f"issue group {g.id} « {g.label} »: {g.criteria}{group_repository(g)}" for g in b.issues]
     lines += [f"routine {r.id} « {r.label} »: a card every {every_text(r.every)}" for r in b.routines]
     if b.watch:
@@ -245,9 +245,9 @@ def migration_text(migration: str) -> str:
     return f"to migrate: replace `repository` in [board] with\n{migration.rstrip()}"
 
 
-def decided_by_text(places: list[str]) -> str:
-    """Where a file still says `by` on a decision, which is always the Director's now (ADR 0065)."""
-    return f"to migrate: remove {', '.join(places)} (a decision is always the Director's)"
+def former_text(f: Former) -> str:
+    """A former form a file still says (ADR 0073), a line each: where it is, and what it says now."""
+    return f"to migrate: {f.text}"
 
 
 @app.command()
@@ -263,7 +263,7 @@ def check(file: File = None, as_json: Json = False) -> None:
         lambda c: (
             f"ok « {c.name} »: {' → '.join(c.states)} (born in {c.start})"
             + (f"\n{migration_text(c.migration)}" if c.migration else "")
-            + (f"\n{decided_by_text(c.decided_by)}" if c.decided_by else "")
+            + "".join(f"\n{former_text(f)}" for f in c.former)
         ),
     )
 

@@ -14,7 +14,7 @@ owns it, and its definition is a versioned file of its repository, not a table o
                                 # ADR 0042): agents of the function instance-master; without it, the core's agent, instance-master
 
     [priority]                  # optional: who is served first when sessions wait for a place (ADR 0038); each list, the most urgent first
-    functions = ["instance-master", "board-master", "orchestrator"]   # the function of the agent a session plays (ADR 0042, D4)
+    functions = ["instance-master", "board-master", "handler"]   # the function of the agent a session plays (ADR 0042, D4)
     boards    = ["self", "libon"]
     states    = ["landing", "build"]
 
@@ -69,9 +69,13 @@ from typing import Any, Literal, get_args
 from pydantic import Field
 
 from debussy.kernel.errors import DomainError, invalid, not_found
-from debussy.kernel.views import View
+from debussy.kernel.views import Former, View
 
 FILE = "debussy.toml"
+HANDLER, FORMER_HANDLER = (
+    "handler",
+    "orchestrator",
+)  # a card's handler is a function of the bricks (Board's), written here only to read `[priority] functions`
 ID = re.compile(r"[a-z0-9][a-z0-9-]*")
 VERSION = re.compile(r"\d+\.\d+\.\d+")
 PRODUCT = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
@@ -161,6 +165,7 @@ class Instance(View):
     priority: Priority = Field(default=Priority(), exclude=True)  # the engine's, not the console's: no view of the instance carries it
     relief: Relief = Field(default=Relief(), exclude=True)  # the same
     archive: Archive | None = Field(default=None, exclude=True)  # `[archive]`: None, the instance archives no card by itself
+    former: tuple[Former, ...] = ()  # where its file still says a former form, read for a version (ADR 0073): `[priority] functions`
     groups: tuple[Group, ...] = Field(default=(), exclude=True)  # `[[groups]]` as written, in order; the boards' own words are Board's
     master: Any = Field(default=None, exclude=True)  # its Instance Master's post as written, read by the instance's module; None: unwritten
     extensions: Any = Field(
@@ -234,6 +239,7 @@ def read(folder: Path) -> Instance:
     if channel not in get_args(Channel):
         raise bad("channel : stable ou nightly est attendu")
     ports = _ports(data.get("ports", {}), bad)
+    priority, former = _priority(data.get("priority", {}), bad)
     return Instance(
         folder=folder,
         id=fields["id"],
@@ -244,7 +250,8 @@ def read(folder: Path) -> Instance:
         channel=channel,
         ports=ports,
         ports_written=frozenset(data.get("ports", {})),
-        priority=_priority(data.get("priority", {}), bad),
+        priority=priority,
+        former=former,
         relief=_relief(data.get("relief", {}), bad),
         archive=_archive(data["archive"], bad) if "archive" in data else None,
         groups=_groups(data.get("groups", []), bad),
@@ -273,7 +280,8 @@ def _ports(table: object, bad: Callable[[str], DomainError]) -> Ports:
     return ports
 
 
-def _priority(table: object, bad: Callable[[str], DomainError]) -> Priority:
+def _priority(table: object, bad: Callable[[str], DomainError]) -> tuple[Priority, tuple[Former, ...]]:
+    """`[priority]` read, and where it still says a former word of a function: `orchestrator` reads as `handler` (ADR 0073)."""
     if not isinstance(table, dict):
         raise bad("priority : une table est attendue, [priority]")
     if "roles" in table:  # ADR 0038 as first written: by role, an agent's id since ADR 0042
@@ -283,7 +291,15 @@ def _priority(table: object, bad: Callable[[str], DomainError]) -> Priority:
     for name, words in table.items():
         if not isinstance(words, list) or not all(isinstance(w, str) and w.strip() for w in words) or len(set(words)) != len(words):
             raise bad(f"priority.{name} : une liste de mots, sans doublon, du plus urgent au moins urgent")
-    return Priority(**{name: tuple(words) for name, words in table.items()})
+    former: tuple[Former, ...] = ()
+    if FORMER_HANDLER in table.get("functions", []):
+        if HANDLER in table["functions"]:
+            raise bad(
+                f"priority.functions : `{HANDLER}` et `{FORMER_HANDLER}` à la fois : {FORMER_HANDLER} est l'ancien mot de {HANDLER}, garde `{HANDLER}`"
+            )
+        table = {**table, "functions": [HANDLER if w == FORMER_HANDLER else w for w in table["functions"]]}
+        former = (Former("priority.functions", HANDLER),)
+    return Priority(**{name: tuple(words) for name, words in table.items()}), former
 
 
 def _groups(tables: object, bad: Callable[[str], DomainError]) -> tuple[Group, ...]:

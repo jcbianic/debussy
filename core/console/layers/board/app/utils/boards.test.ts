@@ -7,7 +7,7 @@ const state = (id: string, sources: string[] | null = null, label = id): BoardSt
 const BOARD: BoardView = {
   id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "director", requester_name: "director", start: "todo",
   states: [state("todo", null, "À faire"), state("doing", ["todo"])], columns: [{ id: "all", label: "Tout", states: ["todo", "doing"] }],
-  types: [], issues: [], master: { function: "board-master", agents: [{ agent: "board-master", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 }, routines: [], presets: [], preset: "", modified: false, watch: null, repositories: [{ id: "product", repository: "acme/p", role: "", default: true, product: true }], migration: "", decided_by: [], problem: "", icon: "kanban", color: "", is_self: false, group: "", group_rank: 0, capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "", post: false,
+  types: [], issues: [], master: { function: "board-master", agents: [{ agent: "board-master", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 }, routines: [], presets: [], preset: "", modified: false, watch: null, repositories: [{ id: "product", repository: "acme/p", role: "", default: true, product: true }], migration: "", former: [], problem: "", icon: "kanban", color: "", is_self: false, group: "", group_rank: 0, capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "", post: false,
 };
 const UNREADABLE: BoardView = { ...BOARD, start: "", states: [], columns: [], repositories: [], migration: "", problem: "decisions : se déclare dans un type de carte" };
 
@@ -339,13 +339,13 @@ test("a board's agents are those who hold one of its posts, once each, with the 
     ...BOARD,
     master: post("board-master", "lead"),
     watch: { master: post("task-master", "watcher", "lead"), pool: 5, stalled: 30, tries: 2 },
-    types: [{ id: "carte", label: "Carte", orchestrator: post("orchestrator", "builder") } as BoardView["types"][number]],
+    types: [{ id: "carte", label: "Carte", orchestrator: post("handler", "builder") } as BoardView["types"][number]],
     states: [{ ...state("todo"), master: post("stage-master", "builder") }, state("doing")],
   };
   assert.deepEqual(boardAgents(board), [
     { agent: "lead", functions: ["board-master", "task-master"] },
     { agent: "watcher", functions: ["task-master"] },
-    { agent: "builder", functions: ["orchestrator", "stage-master"] },
+    { agent: "builder", functions: ["handler", "stage-master"] },
   ]);
   assert.deepEqual(boardAgents({ ...BOARD, master: post("board-master") }), []);
 });

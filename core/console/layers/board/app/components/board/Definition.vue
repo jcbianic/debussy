@@ -50,7 +50,7 @@ defineEmits<{ save: []; reset: [] }>();
 [[columns]]                   id, label, states = ["…"]   (sans : une colonne par état)
 [[types]]                     id, label, states = ["…"]   (les types de carte et leur chemin ; sans type : aucune carte)
                               from = { état = ["…"] }   (remplace celui du board, pour ses cartes)
-                              orchestrator = "…"   (le poste d'Orchestrateur de ses cartes ; sa forme longue : { agents = "…", brief = "…", threshold = 60 } : le brief est le travail à faire à ce poste)
+                              handler = "…"        (le poste de Handler de ses cartes ; l'ancienne clé orchestrator se lit encore une version ; sa forme longue : { agents = "…", brief = "…", threshold = 60 } : le brief est le travail à faire à ce poste)
 [[types.artifacts]]           id, label, group, form = "questionnaire"   (les types d'artefact de ses cartes, rangés par catégorie)
                               description = "…"   (ce qu'il doit contenir, 600 caractères au plus)
                               interactive = "optional"   (never, optional ou always : son dépôt suspend le verdict jusqu'à la réponse)

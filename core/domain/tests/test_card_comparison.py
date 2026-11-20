@@ -64,16 +64,16 @@ def test_the_work_of_each_orchestrator_post_an_agent_holds_is_each_card_of_its_t
     assert (feature.scope, feature.scope_name, feature.post, feature.function) == (
         "board:duo",
         "Duo",
-        "Orchestrateur des cartes « Fonctionnalité »",
-        "orchestrator",
+        "Handler des cartes « Fonctionnalité »",
+        "handler",
     )
     assert [(h.agent, h.weight, h.share) for h in feature.holders] == [("satie", 1, 50), ("poulenc", 1, 50)]
     assert [(o.owner, o.outcome, o.interventions) for o in feature.owners] == [
         (f"card:{second}", "failure", 0),
         (f"card:{first}", "success", 1),
     ]
-    assert (fixes.post, [(o.owner, o.outcome) for o in fixes.owners]) == ("Orchestrateur des cartes « Bogue »", [(f"card:{bug}", "")])
-    assert [w.post for w in duo.cards.works("poulenc")] == ["Orchestrateur des cartes « Fonctionnalité »"]
+    assert (fixes.post, [(o.owner, o.outcome) for o in fixes.owners]) == ("Handler des cartes « Bogue »", [(f"card:{bug}", "")])
+    assert [w.post for w in duo.cards.works("poulenc")] == ["Handler des cartes « Fonctionnalité »"]
     assert duo.cards.works("ravel") == []
 
 

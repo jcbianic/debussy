@@ -82,8 +82,8 @@ class Cycle:
         return self.type(f.type) or OFF
 
     def post(self, t: CardType) -> str:
-        """What a person reads of the post of a type's orchestrator (ADR 0042, D3): a card type's Orchestrator."""
-        return f"Orchestrateur des cartes « {t.label} »"
+        """What a person reads of the post of a type's handler (ADR 0042, D3): a card type's Handler."""
+        return f"Handler des cartes « {t.label} »"
 
     def birth(self, t: CardType) -> str:
         """Where a new card of type `t` is born: the board's first state if it is on its path, its path's first otherwise."""

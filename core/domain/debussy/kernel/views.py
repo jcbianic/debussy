@@ -9,3 +9,22 @@ from pydantic import BaseModel, ConfigDict
 
 class View(BaseModel):
     model_config = ConfigDict(json_schema_serialization_defaults_required=True, from_attributes=True)
+
+
+class Former(View):
+    """Where a file still says a form that is read for one more version, and what it says now (ADR 0073): `place` is where it is
+    (`types[0].orchestrator`), `now` the key or the word that replaces it (`handler`); empty, the form is only to remove. One mechanism for
+    every renamed key of a board's file and of the instance's: a definition carries a list of them, the one channel that says them."""
+
+    model_config = ConfigDict(frozen=True)
+
+    place: str
+    now: str = ""
+
+    def __init__(self, place: str, now: str = "") -> None:
+        super().__init__(**{"place": place, "now": now})
+
+    @property
+    def text(self) -> str:
+        """In a line, for a person: what to write in place of it, or that it is to be removed."""
+        return f"{self.place} is now `{self.now}`" if self.now else f"remove {self.place}"

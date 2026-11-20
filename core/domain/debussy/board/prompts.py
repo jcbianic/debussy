@@ -165,11 +165,16 @@ def _described(id: str, d: Definition) -> list[str]:
             "",
             f"Puis `debussy board check --file boards/{id}.toml`, et commite.",
         ]
-    if d.decided_by:
+    if d.former:
         lines += [
             "",
-            f"Son fichier `boards/{id}.toml` dit encore `by` sur une décision : il est à migrer, une décision est toujours prise par le "
-            f"Directeur. Retire cette clé : {', '.join(f'`{x}`' for x in d.decided_by)}.",
+            f"Son fichier `boards/{id}.toml` dit encore une ancienne forme, lue encore une version : il est à réécrire, place par place.",
+        ]
+        lines += [
+            f"- `{f.place}` : écris `{f.now}` à la place."
+            if f.now
+            else f"- `{f.place}` : retire-la (une décision est toujours prise par le Directeur)."
+            for f in d.former
         ]
     lines += ["", "Ses états, dans l'ordre :"]
     for s in d.cards.states:

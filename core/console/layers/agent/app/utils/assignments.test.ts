@@ -70,7 +70,7 @@ const compared = (o: Partial<ComparedAgent>): ComparedAgent => ({ agent: "satie"
 
 test("a post's comparison is a row per agent, by its name, then one per version under it, newest first", () => {
   const post: PostComparison = {
-    scope: "desk:1", scope_name: "Le guichet", post: "Chef du guichet", function: "orchestrator",
+    scope: "desk:1", scope_name: "Le guichet", post: "Chef du guichet", function: "handler",
     agents: [compared({ name: "Satie", versions: [{ number: 2, ...tally }, { number: 1, ...tally, finished: 0 }] }), compared({ agent: "poulenc" })],
   };
   assert.deepEqual(comparedRows(post).map((r) => [r.key, r.label, r.version, r.share, r.finished]), [

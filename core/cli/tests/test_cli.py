@@ -767,6 +767,17 @@ def test_instance_show_gives_the_definition_and_its_json(monkeypatch, tmp_path, 
     )
 
 
+def test_instance_show_says_the_former_orchestrator_function_of_its_priority(monkeypatch, tmp_path, cli):
+    head = '[instance]\nid = "acme"\nname = "Acme"\nversion = "0.1.0"\n'
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"XDG_STATE_HOME": "/st"}, cwd=tmp_path))
+    (tmp_path / "debussy.toml").write_text(head + '[priority]\nfunctions = ["handler"]\n')
+    assert "to migrate" not in cli("instance", "show").output
+    assert json.loads(cli("instance", "show", "--json").output)["instance"]["former"] == []
+    (tmp_path / "debussy.toml").write_text(head + '[priority]\nfunctions = ["orchestrator"]\n')
+    assert "to migrate: priority.functions is now `handler`" in cli("instance", "show").output
+    assert json.loads(cli("instance", "show", "--json").output)["instance"]["former"] == [{"place": "priority.functions", "now": "handler"}]
+
+
 def test_instance_show_says_why_a_declared_extension_is_not_loaded(monkeypatch, tmp_path, cli):
     (tmp_path / "debussy.toml").write_text(
         '[extensions.echo]\n[extensions.quiet]\nenabled = false\n[instance]\nid = "acme"\nname = "A"\nversion = "0.1.0"\n'

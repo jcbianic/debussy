@@ -230,7 +230,7 @@ class Boards:
             states=[s.id for s in x.cards.states],
             workflow=Workflow.of(x, text),
             migration=x.migration,
-            decided_by=list(x.decided_by),
+            former=list(x.former),
         )
 
     def edit(self, key: str, text: str, caller: Caller = DIRECTOR) -> BoardView:

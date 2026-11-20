@@ -276,6 +276,36 @@ def test_board_check_of_a_legacy_file_says_what_to_write(world, tmp_path, cli):
     assert "to migrate" not in cli("board", "check", "--file", str(f)).output
 
 
+HANDLER_BOARD = (
+    '[board]\nname = "B"\n[[types]]\nid = "t"\n{key} = {{ agents = "card-orchestrator", brief = "Fais ceci." }}\n[[states]]\nid = "todo"\n'
+)
+
+
+def test_board_check_of_a_board_that_says_handler_says_no_former_form(tmp_path, cli):
+    f = tmp_path / "b.toml"
+    f.write_text(HANDLER_BOARD.format(key="handler"))
+    out = cli("board", "check", "--file", str(f))
+    assert out.exit_code == 0 and "to migrate" not in out.output
+    assert json.loads(cli("board", "check", "--file", str(f), "--json").output)["former"] == []
+
+
+def test_board_check_of_the_former_orchestrator_key_reads_it_and_names_the_handler(tmp_path, cli):
+    f = tmp_path / "b.toml"
+    f.write_text(HANDLER_BOARD.format(key="orchestrator"))
+    out = cli("board", "check", "--file", str(f))
+    assert out.exit_code == 0 and out.output.endswith("to migrate: types[0].orchestrator is now `handler`\n")
+    assert json.loads(cli("board", "check", "--file", str(f), "--json").output)["former"] == [
+        {"place": "types[0].orchestrator", "now": "handler"}
+    ]
+
+
+def test_board_check_of_both_keys_is_invalid(tmp_path, cli):
+    f = tmp_path / "b.toml"
+    f.write_text(HANDLER_BOARD.format(key="handler").replace("[[states]]", 'orchestrator = "x"\n[[states]]'))
+    out = cli("board", "check", "--file", str(f))
+    assert out.exit_code == 2 and "garde `handler`" in out.output
+
+
 def test_board_check_of_a_decision_that_still_says_by_says_to_remove_it(tmp_path, cli):
     f = tmp_path / "b.toml"
     f.write_text(
@@ -283,8 +313,10 @@ def test_board_check_of_a_decision_that_still_says_by_says_to_remove_it(tmp_path
         '[[states]]\nid = "todo"\n'
     )
     out = cli("board", "check", "--file", str(f))
-    assert out.exit_code == 0 and out.output.endswith("to migrate: remove types[0].decisions[0].by (a decision is always the Director's)\n")
-    assert json.loads(cli("board", "check", "--file", str(f), "--json").output)["decided_by"] == ["types[0].decisions[0].by"]
+    assert out.exit_code == 0 and out.output.endswith("to migrate: remove types[0].decisions[0].by\n")
+    assert json.loads(cli("board", "check", "--file", str(f), "--json").output)["former"] == [
+        {"place": "types[0].decisions[0].by", "now": ""}
+    ]
 
 
 def test_board_designate_for_a_repository(world, cli, tmp_path):
@@ -312,7 +344,7 @@ def test_show_says_the_conditions_the_decisions_and_the_orchestrator(world, cli)
     assert "done             done  if une décision verte « Validation »" in shown
     assert "type work « work »" in shown
     assert "  decision validation « Validation » on demo: ok (green), fix (note)" in shown
-    assert "to migrate: remove types[0].decisions[0].by (a decision is always the Director's)" in shown  # the former `by`, read
+    assert "to migrate: remove types[0].decisions[0].by" in shown  # the former `by`, read
     assert "  orchestrator: each card is given one, its agent drawn among card-orchestrator (100 %)" in shown
 
 
