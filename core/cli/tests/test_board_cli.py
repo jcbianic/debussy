@@ -3,6 +3,7 @@
 import json
 
 from debussy.board import CloneView
+from debussy.card import NewCard
 from debussy_cli.board import clone_text
 
 LIVRAISON = """# Un board de la livraison
@@ -155,7 +156,7 @@ def test_sync_says_the_steward_it_relieved_and_show_prints_its_handover(world, c
     world.boards.tell("b", "Et ensuite ?")  # queued while it runs
     world.agent.usage(first.run, used=160_000, window=200_000)
     world.agent.finish(first.run, result="Deux cartes attendent.")
-    world.sessions.sweep(renew=world.debussy.renewal)
+    world.sessions.sweep()
     assert cli("board", "sync").output.strip() == "registered -; adopted -; relieved steward-b"
     out = cli("board", "show", "--id", "b").output
     assert "handover steward-b : Deux cartes attendent." in out
@@ -657,3 +658,58 @@ def test_the_help_of_board_and_card_says_steward_never_master(cli):
     shown = [cli("board", "--help").output, cli("card", "--help").output, cli("board", "tell", "--help").output]
     assert all(h.strip() and "master" not in h.lower() for h in shown)
     assert "steward" in shown[0].lower()
+
+
+def test_a_boards_stewards_are_said(world, cli):
+    world.define(
+        "b",
+        LIVRAISON
+        + '[[types]]\nid = "w"\nhandler = "card-handler"\n[watch]\nsteward = "gardien"\nstalled = "15m"\npool = 5\n'
+        + '[[states]]\nid = "landing"\nsteward = "lander"\nsteward_after = "4h"\n',
+    )
+    world.define("plain", LIVRAISON)
+    r = cli("board", "stewards", "--id", "b")
+    assert r.exit_code == 0 and r.output.splitlines() == [
+        "watch: task steward, post gardien (100%), stalled 15m, pool 5: unborn",
+        "stage:landing: stage steward of landing, post lander (100%), after 4h: unborn",
+    ]
+    data = json.loads(cli("board", "stewards", "--id", "b", "--json").output)
+    assert [m["id"] for m in data["masters"]] == ["watch", "stage:landing"]
+    assert cli("board", "stewards", "--id", "plain").output.strip() == "plain: no steward (no [watch], no stage steward)"
+    assert cli("board", "stewards", "--id", "zz").exit_code == 1
+    assert cli("board", "stewards").exit_code == 2
+
+
+def test_the_stewards_of_a_board_say_their_agents_and_their_cards(world, cli):
+    world.define("b", LIVRAISON + '[[types]]\nid = "w"\nhandler = "card-handler"\n[watch]\nsteward = "gardien"\nstalled = "1m"\n')
+    world.at = "2026-11-10T10:00:00Z"
+    card = world.cards.create(NewCard(title="Une", board="b")).id
+    world.agent.finish(world.sessions.get(world.cards.get(str(card)).handler.name).runs[-1].id)
+    world.sessions.sweep()
+    out = cli("board", "stewards", "--id", "b").output.splitlines()
+    assert f"  card {card} « Une » due at 2026-11-10T10:01:00Z, not told" in out and f"  next: card {card} at 2026-11-10T10:01:00Z" in out
+    world.at = "2026-11-10T10:02:00Z"
+    world.cards.sweep()
+    out = cli("board", "stewards", "--id", "b").output.splitlines()
+    assert out[0].endswith(": running") and out[1].startswith("  agents: task-b-1 (session id-")
+    assert f"  card {card} « Une » stalled since 2026-11-10T10:00:00Z, told, kept by task-b-1" in out
+
+
+def test_a_steward_is_switched_off_and_on_and_the_file_stays_the_same(world, cli):
+    world.define(
+        "b",
+        LIVRAISON
+        + '[[types]]\nid = "w"\nhandler = "card-handler"\n[watch]\nsteward = "gardien"\nstalled = "15m"\npool = 5\n'
+        + '[[states]]\nid = "landing"\nsteward = "lander"\n',
+    )
+    r = cli("board", "steward", "off", "--id", "b", "--post", "watch")
+    assert r.exit_code == 0 and r.output.splitlines()[0].startswith(
+        "watch: task steward, post gardien (100%), stalled 15m, pool 5: off since "
+    )
+    assert cli("board", "steward", "off", "--id", "b", "--post", "stage:landing", "--json").exit_code == 0
+    assert [m["status"] for m in json.loads(cli("board", "stewards", "--id", "b", "--json").output)["masters"]] == ["off", "off"]
+    assert cli("board", "file", "--id", "b").output.strip().endswith(": same")
+    on = json.loads(cli("board", "steward", "on", "--id", "b", "--post", "watch", "--json").output)
+    assert [m["status"] for m in on["masters"]] == ["unborn", "off"]
+    assert cli("board", "steward", "on", "--id", "b", "--post", "stage:nowhere").exit_code == 1
+    assert cli("board", "steward", "on", "--id", "b").exit_code == 2  # --post is asked for

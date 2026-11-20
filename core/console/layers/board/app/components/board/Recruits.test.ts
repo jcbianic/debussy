@@ -4,8 +4,8 @@ import { mount } from "../../../../../test/mount.ts";
 import Recruits from "./Recruits.vue";
 import RecruitPills from "./RecruitPills.vue";
 
-const recruit = (agent: string, o: Partial<{ conversation: boolean; on_duty: boolean; posts: string[]; assignments: number; has_face: boolean }> = {}) =>
-  ({ agent, agent_name: agent.toUpperCase(), posts: ["Board Master"], on_duty: false, conversation: true, has_face: false, assignments: 0, ...o });
+const recruit = (agent: string, o: Partial<{ on_duty: boolean; posts: string[]; assignments: number; has_face: boolean }> = {}) =>
+  ({ agent, agent_name: agent.toUpperCase(), posts: ["Board Master"], on_duty: false, has_face: false, assignments: 0, ...o });
 
 test("the rail lists every recruit with its posts, the head crowned, its count in the gutter, and none when nobody is recruited", async () => {
   const recruits = [recruit("ravel"), recruit("satie", { posts: ["Stage Master todo", "Stage Master done"], on_duty: true })];
@@ -32,29 +32,29 @@ test("a recruit shows its face or its initial, and the number of its live assign
   assert.equal(rows[1]!.querySelector("[data-test=board-recruit-assignments]"), null);
 });
 
-test("a recruit that may converse asks for its panel; one that may not leads to its page", async () => {
-  const { findAll, emitted } = await mount(Recruits, { recruits: [recruit("ravel"), recruit("lucie", { conversation: false })], head: "ravel" });
-  (findAll("[data-test=board-recruit-talk]")[0] as HTMLElement).click();
-  assert.deepEqual(emitted.open, [["ravel"]]);
-  assert.equal(findAll("[data-test=board-recruit-talk]").length, 1);
-  assert.equal(findAll("[data-test=board-recruit-page]")[0]!.getAttribute("href"), "/organisation/lucie");
+test("every recruit leads to its page by its face and asks for its panel by « Converser »", async () => {
+  const { findAll, emitted } = await mount(Recruits, { recruits: [recruit("ravel"), recruit("lucie")], head: "ravel" });
+  const rows = findAll("[data-test=board-recruit]");
+  assert.deepEqual(rows.map((r) => r.querySelector("[data-test=board-recruit-page]")!.getAttribute("href")), ["/organisation/ravel", "/organisation/lucie"]);
+  assert.deepEqual(rows.map((r) => r.querySelector("[data-test=talk-button]")!.getAttribute("aria-label")), ["Converser avec RAVEL", "Converser avec LUCIE"]);
+  (rows[1]!.querySelector("[data-test=talk-button]") as HTMLElement).click();
+  assert.deepEqual(emitted.open, [["lucie"]]);
 });
 
-test("the header draws the recruits that fit as a stack of faces, then +N with the others in its popover", async () => {
-  const { find, findAll, emitted } = await mount(RecruitPills, { shown: [recruit("satie", { on_duty: true, posts: ["Stage Master todo"] }), recruit("lucie", { conversation: false })], more: [recruit("faure"), recruit("debussy")] });
-  const faces = findAll("[data-test=board-recruit-pills] > [data-test=board-recruit-pill]");
+test("the header draws the recruits that fit as a stack of faces, then +N with the others in its popover; each has « Converser »", async () => {
+  const { find, findAll, emitted } = await mount(RecruitPills, { shown: [recruit("satie", { on_duty: true, posts: ["Stage Master todo"] }), recruit("lucie")], more: [recruit("faure"), recruit("debussy")] });
+  const faces = findAll("[data-test=board-recruit-pills] > [data-test=board-recruit-item] > [data-test=board-recruit-pill]");
   assert.equal(find("[data-test=board-recruit-pills]")!.getAttribute("role"), "group");
-  assert.deepEqual(faces.map((p) => p.getAttribute("aria-label")), ["Converser avec SATIE", "Voir LUCIE : sa page"]);
-  assert.equal(faces[0]!.tagName, "BUTTON");   // a real button: focusable, Enter and click alike
+  assert.deepEqual(faces.map((p) => p.getAttribute("aria-label")), ["Voir SATIE : sa page", "Voir LUCIE : sa page"]);
+  assert.deepEqual(faces.map((p) => p.getAttribute("href")), ["/organisation/satie", "/organisation/lucie"]);   // the pill keeps its link
   assert.equal(faces[0]!.getAttribute("data-duty"), "true");
   assert.equal(faces[0]!.querySelector("[data-test=board-recruit-tip]")!.textContent, "SATIEStage Master todo");   // the name and the posts, on hover and focus
-  (faces[0] as HTMLElement).click();
+  (find("[data-test=board-recruit-pills] > [data-test=board-recruit-item] [data-test=talk-button]") as HTMLElement).click();
   assert.deepEqual(emitted.open, [["satie"]]);
-  assert.equal(faces[1]!.getAttribute("href"), "/organisation/lucie");   // it may not converse: its page
   assert.equal(find("[data-test=board-recruit-more]")!.textContent, "+2");
   const named = findAll("[data-test=board-recruit-more-list] [data-test=board-recruit-pill]");
   assert.deepEqual(named.map((p) => p.textContent!.trim()), ["FAURE", "DEBUSSY"]);
-  (named[1] as HTMLElement).click();
+  (findAll("[data-test=board-recruit-more-list] [data-test=talk-button]")[1] as HTMLElement).click();
   assert.deepEqual(emitted.open, [["satie"], ["debussy"]]);
 });
 
@@ -63,12 +63,12 @@ test("the header draws nothing for a master alone, and no +N when everything fit
   assert.equal((await mount(RecruitPills, { shown: [recruit("satie")], more: [] })).find("[data-test=board-recruit-more]"), null);
 });
 
-test("the head always asks for the master's panel, even when its agent's file does not allow a conversation", async () => {
-  const { findAll, emitted } = await mount(Recruits, { recruits: [recruit("board-master", { conversation: false }), recruit("lucie", { conversation: false })], head: "board-master" });
-  assert.equal(findAll("[data-test=board-recruit-talk]").length, 1);   // the head's; lucie leads to her page
-  (findAll("[data-test=board-recruit-talk]")[0] as HTMLElement).click();
+test("the head is crowned, leads to its page and asks for the master's panel like the others", async () => {
+  const { findAll, find, emitted } = await mount(Recruits, { recruits: [recruit("board-master"), recruit("lucie")], head: "board-master" });
+  assert.equal(findAll("[data-head]").length, 1);
+  assert.equal(findAll("[data-test=board-recruit-page]").length, 2);
+  (find("[data-test=talk-button]") as HTMLElement).click();
   assert.deepEqual(emitted.open, [["board-master"]]);
-  assert.equal(findAll("[data-test=board-recruit-page]").length, 1);
 });
 
 const option = (agent: string, posts: string[] = ["Board Master"]) => ({ agent, agent_name: agent.toUpperCase(), posts, has_face: false });
