@@ -99,6 +99,18 @@ COLORS = ("red", "orange", "yellow", "green", "teal", "blue", "violet", "pink")
 HANDOVER_MAX = 1500  # how much of the end of its last run a relief that leaves writes as its handover
 
 
+def steward_name(board: str, state: str = "", n: int = 1) -> str:
+    """The name of the assignment a steward has on `board`, the one rule of the names: `stage-<board>-<state>` for a stage steward (`state`),
+    `task-<board>-<n>` for the n-th task steward. Nothing else composes one (Card reads it from Board)."""
+    return f"stage-{board}-{state}" if state else f"task-{board}-{n}"
+
+
+def post_of(thread: str) -> str | None:
+    """The post a steward holds by the thread it was born with (ADR 0076, H6): `watch` for `task:<n>`, `stage:<state>` itself; None for
+    the Board Steward's or a recruit's. A name is never cut (Card reads it from Board)."""
+    return "watch" if thread.startswith("task:") else thread if thread.startswith("stage:") else None
+
+
 def handed_over(result: str) -> str:
     """The handover a relief that leaves writes in its owner's journal (ADR 0042, D5): the end of its last run, its last words."""
     said = result.strip()

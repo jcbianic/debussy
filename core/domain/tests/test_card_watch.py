@@ -455,3 +455,22 @@ def test_the_message_says_nothing_is_identified_for_a_failed_card_that_owes_noth
     assert watched.cards.get(c).activity.word == "failed"
     watched.cards.sweep()
     assert "Elle attend : rien d'identifié." in told(watched)
+
+
+def test_a_task_steward_past_its_threshold_is_relieved_by_the_pass_and_the_next_card_goes_to_its_relief(watched):
+    stall(watched)
+    watched.cards.sweep()
+    steward = watched.assignments.get("task-veille-1").assignment.current.id
+    run = watched.sessions.get(steward).runs[-1].id
+    watched.agent.usage(run, used=150_000, window=200_000)  # 75 %: past the instance's 70
+    watched.agent.finish(run, result="La carte 1 est gardée.")
+    watched.sessions.sweep()
+    (second,) = stall(watched)
+    watched.cards.sweep()  # told while it is full: held for its relief
+    watched.debussy.sweep()
+
+    found = [a for a in watched.assignments.list(owner="board:veille", archived=None).assignments if a.role == "gardien"]
+    assert [(a.name, a.archived) for a in found] == [("task-veille-1", False), ("task-veille-1", True)]
+    prompt = watched.agent.launches[-1][0].prompt
+    assert "La carte 1 est gardée." in prompt and f"La carte {second} " in prompt
+    assert [x.text for x in watched.boards.get("veille").journal if x.kind == "handover"] == ["task-veille-1 : La carte 1 est gardée."]

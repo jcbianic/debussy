@@ -82,6 +82,8 @@ from debussy.board.model import (
     STEWARD_ROLE,
     checked_id,
     checked_state,
+    post_of,
+    steward_name,
 )
 from debussy.board.poste import ENTRY as REQUEST_ENTRY
 from debussy.board.rules import Rules
@@ -252,5 +254,7 @@ __all__ = [
     "checked_id",
     "checked_state",
     "read_post",
+    "post_of",
+    "steward_name",
     "wire",
 ]

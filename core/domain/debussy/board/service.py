@@ -411,7 +411,7 @@ class Boards:
         return relieved
 
     def _birth_of(self, b: BoardEntry, a: AssignmentView) -> Birth | None:
-        """The birth of the relief of `a`, by the post its thread says: a conversation of the steward, or a state's stage steward; None
+        """The birth of the relief of `a`, by the post its thread says: a conversation of the steward, a state's stage steward or a task steward; None
         for another or a post the board no longer gives."""
         problem = _problem(b.definition)
         x = None if problem else _parsed(b.definition)
@@ -423,8 +423,11 @@ class Boards:
                 requests = self._requests_of(b.id)
             brief = prompts.brief(b.id, x, groups, requests) if x else prompts.repair(b.id, problem)
             return self._steward_birth(b.id, x, brief, a.title)
-        state = a.thread.removeprefix("stage:")
-        o = self.rules(b.id).cards.stage(state) if x is not None and state != a.thread else None
+        post = d.post_of(a.thread) if x is not None else None
+        if post is None:
+            return None
+        cards = self.rules(b.id).cards
+        o = cards.watch() if post == "watch" else cards.stage(post.removeprefix("stage:"))
         if o is None:
             return None
         return Birth(

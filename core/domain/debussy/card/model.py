@@ -25,7 +25,7 @@ from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal, Protocol, get_args
 
-from debussy.board import Posting
+from debussy.board import Posting, post_of, steward_name
 from debussy.cycle import PostView
 from debussy.git import Issue
 from debussy.journal import Entry
@@ -326,18 +326,6 @@ class Declared(Protocol):
     archiving: bool
     stalled: int
     pool: int
-
-
-def steward_name(board: str, state: str = "", n: int = 1) -> str:
-    """The name of the assignment a steward has on `board`, the one rule of the names: `stage-<board>-<state>` for a stage steward (`state`),
-    `task-<board>-<n>` for the n-th task steward. Nothing else composes one."""
-    return f"stage-{board}-{state}" if state else f"task-{board}-{n}"
-
-
-def post_of(thread: str) -> str | None:
-    """The post a steward holds by the thread it was born with (ADR 0076, H6): `watch` for `task:<n>`, `stage:<state>` itself; None for
-    the Board Steward's or a recruit's. A name is never cut."""
-    return "watch" if thread.startswith("task:") else thread if thread.startswith("stage:") else None
 
 
 def stop_told(key: tuple[str, ...] | None, since: str) -> bool:
