@@ -8,13 +8,14 @@ import type { BoardMasterState } from "../../utils/boardMasters";
 const props = defineProps<{ state: { id: string; label: string }; master: BoardMasterState | undefined; ping?: boolean }>();
 defineEmits<{ open: [key: string] }>();
 const agent = computed(() => props.master?.post.agents[0]?.agent ?? props.master?.post.function ?? "");
-const title = computed(() => (props.master?.archiving
+const off = computed(() => props.master?.status === "off");
+const title = computed(() => (off.value ? `${props.master?.archiving ? "Archiviste" : "Stage master"} de l'état « ${props.state.label} » : ${boardOffText(props.master!)}. Ouvrir son panneau.` : props.master?.archiving
   ? `Archiviste de l'état « ${props.state.label} » : prévenu de chaque carte qui y arrive. Ouvrir son panneau.`
   : `Stage master de l'état « ${props.state.label} » : prévenu de chaque carte qui y entre${props.master?.after ? ` et qui y reste ${boardMinutesText(props.master.after)}` : ""}. Ouvrir son panneau.`));
 </script>
 
 <template>
-  <button v-if="master" type="button" class="stage-mark" data-test="board-stage-mark" data-watched="true" :data-archiving="master.archiving || undefined" :data-ping="ping || undefined"
+  <button v-if="master" type="button" class="stage-mark" data-test="board-stage-mark" data-watched="true" :data-status="master.status" :data-archiving="master.archiving || undefined" :data-ping="ping || undefined"
           :title="title" aria-haspopup="dialog" @click="$emit('open', master.id)">
     <UIcon :name="master.archiving ? 'i-lucide-archive' : 'i-lucide-flag'" class="icon-s" />
     <small v-if="master.archiving">archiviste</small>

@@ -26,9 +26,9 @@ const dot = (r: BoardRoutine) => (!r.on ? "off" : r.held === "running" ? "runnin
     <span class="board-masters__label">Veille</span>
     <BoardMasterPill v-if="board.master" :board="board" :master="master" :persona="persona" :waiting="waiting" @open="$emit('master')" />
     <template v-if="!board.problem">
-      <button v-if="task" type="button" class="masters-chip" :title="`Task master : ${BOARD_MASTER_STATUS[task.status]}`" aria-haspopup="dialog" data-test="board-masters-task" @click="$emit('open', task.id)">
+      <button v-if="task" type="button" class="masters-chip" :data-status="task.status" :title="`Task master : ${BOARD_MASTER_STATUS[task.status]}`" aria-haspopup="dialog" data-test="board-masters-task" @click="$emit('open', task.id)">
         <UIcon name="i-lucide-shield" class="masters-chip__icon" />
-        <span class="masters-chip__text"><b>Task master</b><small>{{ task.in_charge }} {{ task.in_charge > 1 ? "cartes" : "carte" }} en charge · seuil {{ boardMinutesText(task.stalled) }}</small></span>
+        <span class="masters-chip__text"><b>Task master</b><small>{{ task.in_charge }} {{ task.in_charge > 1 ? "cartes" : "carte" }} en charge · seuil {{ boardMinutesText(task.stalled) }}<template v-if="task.status === 'off'"> · {{ boardOffText(task) }}</template></small></span>
         <span class="masters-chip__count num">{{ task.in_charge }}</span>
         <span class="master-dot" :data-status="task.status" role="img" :aria-label="BOARD_MASTER_STATUS[task.status]" />
       </button>
