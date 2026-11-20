@@ -29,10 +29,6 @@ WATCH_POOL = 5  # the cards a task master keeps when the board's `[watch]` says 
 
 # the words of an activity, what a card is doing now (ADR 0023, D1)
 type ActivityWord = Literal["done", "paused", "asks", "awaits", "failed", "running", "queued", "unstarted", "idle", "manual"]
-DIRECTOR_WORDS: tuple[ActivityWord, ...] = (
-    "asks",
-    "awaits",
-)  # the activities of a card that waits for the Director (ADR 0023), in the order he reads them: an answer before a verdict
 
 OUTCOMES = ("success", "failure")  # how an end state ends a card (`end`, ADR 0030)
 
@@ -59,7 +55,13 @@ class Demanded:
     demand. A card's condition only; it holds when nothing was demanded for the state. It adds to the board's other conditions."""
 
 
-type Condition = Deposited | Decided | Demanded
+@dataclass(frozen=True)
+class ChildrenEnded:
+    """`{ children = "ended" }`: every sub-card of the card, those not archived, is at an end state, whatever its outcome (ADR 0069, D7). It
+    holds for a card with no sub-card."""
+
+
+type Condition = Deposited | Decided | Demanded | ChildrenEnded
 
 
 @dataclass(frozen=True)
@@ -113,6 +115,7 @@ class Facts:
     lines: tuple[Line, ...] = ()
     interactive_at: int = 0  # the place of the last interactive deposit (0: none); a verdict is asked on pieces deposited after it
     unresolved: tuple[str, ...] = ()  # the types whose last deposit is interactive and has no answer yet; they suspend the verdict
+    children: tuple[tuple[int, str], ...] = ()  # its sub-cards not archived, in order: each one's number and its outcome ("": at work)
 
 
 class Journaled(Protocol):
@@ -393,7 +396,7 @@ class Activity:
         rested = works.ended_at or works.started_at
         since = {"asks": asking, "awaits": awaiting, "failed": rested, "idle": rested, "queued": rested}.get(word) or entered
         since = works.paused if word == "paused" else since
-        return Doing(word, since, word in DIRECTOR_WORDS and bool(self.late) and minutes(since, now) >= self.late)
+        return Doing(word, since, word in ("asks", "awaits") and bool(self.late) and minutes(since, now) >= self.late)
 
 
 # ------------------------------------------------------------------------------------------------------------------ the rules
@@ -489,6 +492,8 @@ def holds(t: CardType, c: Condition, f: Facts, to: str = "") -> bool:
             return dx is None or green(dx, f)
         case Demanded():
             return not lacking(t, f, to)
+        case ChildrenEnded():
+            return all(outcome for _, outcome in f.children)
 
 
 def may_write(k: JournalKind, author: str) -> bool:

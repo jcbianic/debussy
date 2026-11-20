@@ -24,6 +24,14 @@ export const QUESTIONS: CardShelf = {
     { id: "tri", text: "Quel tri ?", context: "", recommend: "", why: "", options: [{ id: "a", label: "Activité" }, { id: "c", label: "Création" }], after: null, asked: true, answer: null },
   ] })] }],
 };
+/** `QUESTIONS` where « mobile » (answered) carries a wider context, in Markdown, and « tri » (open) carries none. */
+export const QUESTIONS_WIDE: CardShelf = {
+  ...QUESTIONS,
+  versions: [{ n: 1, validated: 0, proofs: [], commit: "", commit_at: "", decision: null, deposits: [deposit(12, "questions", "questions.toml", { questions: [
+    { ...QUESTIONS.versions[0]!.deposits[0]!.questions[0]!, background: "# Le détail\n\nLe **contexte** large." },
+    QUESTIONS.versions[0]!.deposits[0]!.questions[1]!,
+  ] })] }],
+};
 /** Every question answered: one with an option and a note, one free text (no option). */
 export const QUESTIONS_DONE: CardShelf = {
   ...QUESTIONS, open: 0, questions: 2, answered: 2,

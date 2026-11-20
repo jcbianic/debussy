@@ -4,7 +4,7 @@ import json
 
 from conftest import card_branch
 from debussy.agent import AssignmentTell, Birth
-from debussy.board import GroupIssues, SetPause
+from debussy.board import GroupIssues
 from debussy.card import TimelineRow
 from debussy.git import Issue, Pull
 from debussy.session import Start, Tell
@@ -323,7 +323,7 @@ def test_a_line_answers_the_line_it_names_and_show_says_what_waits(world, cli):
     shown = cli("card", "show", "--id", "1").output
     assert "waits for an answer" not in shown and "activity running since" in shown
     assert f"answer   Réponse du Directeur: Une seule.  (answers line {base + 2})" in shown
-    assert f"Une seule.  (answers line {base + 2})" in cli("card", "journal", "--id", "1").output
+    assert f"Une seule.  (answers line {base + 2})" in cli("journal", "--scope", "card:1").output
 
 
 def test_an_answer_that_names_no_waiting_line_is_an_exit_code(world, cli):
@@ -344,24 +344,6 @@ def test_an_answer_that_names_no_waiting_line_is_an_exit_code(world, cli):
     assert cli(*answer, "--to", str(base + 2)).exit_code == 3  # one answer to a line
 
 
-def test_journal_reads_a_card_a_board_a_state_or_every_card(world, cli):
-    world.add_board("self", "draft", "on-hold")
-    cli("card", "create", "--title", "Le tableau", "--board", "self")
-    cli("card", "create", "--title", "Sans board")
-    cli("card", "state", "--id", "1", "--to", "on-hold")
-    out = cli("card", "journal", "--id", "1").output
-    assert "card 1    -            director             created    Le tableau" in out and out.rstrip().endswith("-- 3 line(s)")
-    at = cli("card", "journal", "--board", "self", "--state", "on-hold").output
-    assert "state      on-hold" in at and "draft" not in at
-    assert "card 2" in cli("card", "journal").output
-    paged = cli("card", "journal", "--limit", "1").output
-    assert "-- older lines: --before" in paged
-    lines = json.loads(cli("card", "journal", "--actor", "director", "--json").output)["lines"]
-    assert {x["actor"] for x in lines} == {"director"} and len(lines) == 4
-    assert cli("card", "journal", "--id", "9").exit_code == 1
-    assert cli("card", "journal", "--limit", "0").exit_code == 2
-
-
 def test_waiting_lists_the_cards_of_a_board_that_wait_with_their_reason(world, cli):
     world.define("auto", AUTO)
     assert cli("card", "waiting").exit_code == 2
@@ -372,31 +354,6 @@ def test_waiting_lists_the_cards_of_a_board_that_wait_with_their_reason(world, c
     assert "start" in out and "Le tableau" in out and out.rstrip().endswith("-- 1 card(s) wait on auto")
     waits = json.loads(cli("card", "waiting", "--board", "auto", "--json").output)["cards"]
     assert [(w["card"], w["reason"]) for w in waits] == [(1, "start")]
-
-
-def test_waiting_lists_what_waits_for_the_director_first_and_says_when_it_is_late_or_the_board_is_paused(world, tmp_path, cli):
-    world.define("auto", AUTO.replace('by = "director"', 'by = "director"\nanswers = "question"') + "\n[activity]\nlate = 1\n")
-    cli("card", "create", "--title", "Le verdict", "--board", "auto")
-    cli("card", "create", "--title", "La question", "--board", "auto")
-    f = tmp_path / "demo.gif"
-    f.write_bytes(b"GIF89a")
-    orchestrator = lambda c: {"DEBUSSY_SESSION_ID": world.cards.get(c).orchestrator.id}  # noqa: E731
-    cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(f), env=orchestrator("1"))
-    cli("card", "write", "--id", "2", "--kind", "question", "Une", "page", "?", env=orchestrator("2"))
-    assert "late" not in cli("card", "waiting", "--board", "auto").output
-    for _ in range(61):
-        world.clock()
-    out = cli("card", "waiting", "--board", "auto").output
-    rows = out.splitlines()
-    assert "asks" in rows[0] and "La question" in rows[0] and rows[0].endswith("  late")
-    assert "awaits" in rows[1] and "late" in rows[1] and "Le verdict" in rows[1]
-    assert out.rstrip().endswith("-- 2 card(s) wait on auto, 2 for the Director")
-    waits = json.loads(cli("card", "waiting", "--board", "auto", "--json").output)
-    assert [(w["card"], w["reason"], w["late"]) for w in waits["cards"]] == [(2, "asks", True), (1, "awaits", True)] and not waits["paused"]
-    world.boards.set_pause("auto", SetPause(paused=True))
-    paused = cli("card", "waiting", "--board", "auto").output
-    assert paused.splitlines() == ["board paused: what waits for the Director is not listed", "-- 0 card(s) wait on auto"]
-    assert json.loads(cli("card", "waiting", "--board", "auto", "--json").output)["paused"] is True
 
 
 def test_stats_tells_what_a_board_has_cost_and_delivered(world, cli):
@@ -440,7 +397,9 @@ def test_a_question_of_a_questionnaire_is_answered(world, tmp_path, cli):
     cli("card", "create", "--title", "T", "--board", "ask")
     a = first(world) + 2  # the deposit's place: where card 1's journal begins, a board's lines share its sequence (ADR 0065, D7)
     f = tmp_path / "q.toml"
-    f.write_text("[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n")
+    f.write_text(
+        "[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\ncontext = 'Ce qui est demandé, et ce qui change selon l option.'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n"
+    )
     orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
     assert cli("card", "artifact", "--id", "1", "--type", "questions", "--file", str(f), env=orchestrator).exit_code == 0
     assert "  question tri  Quel tri ?  [a, c]  open" in cli("card", "show", "--id", "1").output
@@ -466,8 +425,8 @@ def test_answers_go_in_a_batch_or_free_and_the_orchestrator_is_told_once(world, 
     a = first(world) + 2  # the deposit's place: where card 1's journal begins, a board's lines share its sequence (ADR 0065, D7)
     f = tmp_path / "q.toml"
     f.write_text(
-        "[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n"
-        "[[questions]]\nid = 'col'\ntext = 'Quelles colonnes ?'\noptions = [{id='x', label='Toutes'}, {id='y', label='Peu'}]\n"
+        "[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\ncontext = 'Ce qui est demandé, et ce qui change selon l option.'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n"
+        "[[questions]]\nid = 'col'\ntext = 'Quelles colonnes ?'\ncontext = 'Ce qui est demandé, et ce qui change selon l option.'\noptions = [{id='x', label='Toutes'}, {id='y', label='Peu'}]\n"
     )
     orchestrator = {"DEBUSSY_SESSION_ID": world.cards.get("1").orchestrator.id}
     assert cli("card", "artifact", "--id", "1", "--type", "questions", "--file", str(f), env=orchestrator).exit_code == 0

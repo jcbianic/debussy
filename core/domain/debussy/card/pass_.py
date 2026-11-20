@@ -13,7 +13,7 @@ from typing import Any, Literal
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth
 from debussy.board import Boards, Orchestration, RoutineView, Rules
 from debussy.card import model as d
-from debussy.card.model import CardEntry, Proof, Summons, Wake, announced, staged, watched, woken
+from debussy.card.model import CardEntry, Proof, Summons, Wake, announced, reunited, staged, watched, woken
 from debussy.card.store import CardStore
 from debussy.card.views import CardView, Released, RoutineState
 from debussy.cycle import Cycles, Facts
@@ -225,7 +225,7 @@ class Pass:
         """The engine's pass: on each board with cards or routines, in the order of their names, the oldest cards that wait are started
         where the board has a place, each as the orchestrator its rules give it (a refusal, the pause, leaves the card in line for the
         next pass); then each routine that is due opens its card (ADR 0041); then what is owed is told (`announce`, `stage`, `wakes`,
-        `watch`). `archivable`: what the archivist may be told in this pass, across the boards. A board gone or unreadable is passed
+        `reunions`, `watch`). `archivable`: what the archivist may be told in this pass, across the boards. A board gone or unreadable is passed
         over: its cards wait for it. Idempotent."""
         started: builtins.list[int] = []
         opened: builtins.list[int] = []
@@ -242,6 +242,7 @@ class Pass:
             self.announce(board, engine("sweep"))
             archivable -= self.stage(board, engine("sweep"), archivable)
             self.wakes(board, engine("sweep"))
+            self.reunions(board, engine("sweep"))
             self.watch(board, engine("sweep"))
         return Released(started=started, opened=opened)
 
@@ -314,6 +315,19 @@ class Pass:
             live = self._store.listed(board=board)
             told = self._store.told("wake", (c.id for c in live))
         self.deliver(woken(board, live, told, lambda state: self._wake(board, state)), caller)
+
+    def reunions(self, board: str, caller: Caller) -> None:
+        """Each parent card alive whose sub-cards have all ended is told to its orchestrator once (ADR 0069, D7): the data and where to
+        read it. A message, never a barrier; one put aside is told by a later pass, once it resumes. Idempotent: the pass and a move ask it."""
+        try:
+            cycles = self._cycle_for(board)
+        except DomainError:
+            return
+        with self._lock:
+            live = self._store.listed(board=board)
+            told = self._store.told("children", (c.id for c in live))
+            aside = self._store.paused(c.id for c in live)
+        self.deliver(reunited(live, cycles.cards.outcome, told, aside), caller)
 
     def watch(self, board: str, caller: Caller) -> None:
         """Each card stalled (ADR 0046) is told to a task master of the board, once per stop. A card finished or archived frees its
