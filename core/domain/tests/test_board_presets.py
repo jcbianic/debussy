@@ -78,7 +78,7 @@ def test_the_view_says_modified_once_a_setting_the_preset_names_moved(world):
     world.boards.set_capacity("b", SetCapacity(value=4, state="build"))
     board = world.boards.get("b").board
     assert (board.preset, board.modified) == ("framing", True)
-    assert world.boards.list().boards[0].modified is True
+    assert next(x for x in world.boards.list().boards if x.id == "b").modified is True
     world.boards.apply_preset("b", ApplyPreset(preset="framing"))
     assert world.boards.get("b").board.modified is False
     world.boards.set_pause("b", SetPause(state="build", paused=False))

@@ -5,7 +5,7 @@ from pydantic import ValidationError
 
 from conftest import touching
 from debussy import card as card_brick
-from debussy.board import BoardFiles, Boards, NewBoard
+from debussy.board import BoardFiles, Boards
 from debussy.card import Cards, NewCard
 from debussy.card.store import CardStore
 from debussy.journal import Journal
@@ -94,11 +94,10 @@ def test_a_title_is_the_same_rule_for_a_card_as_for_a_session(world):
     assert refusal(lambda: card(world, "   ")).why != refusal(lambda: card(world, "x" * 121)).why  # empty is another mistake
 
 
-def test_a_card_names_its_board_in_the_boards_words(world):
-    too_long = "b" * 41  # longer than a board's id may be: no board can ever bear it
-    board_says = refusal(lambda: world.boards.create(NewBoard(id=too_long, name="B")))
+def test_a_card_names_its_board_by_the_form_of_an_id(world):
+    too_long = "b" * 41  # longer than the form of an id allows: no board can ever bear it
     mine = refusal(lambda: card(world, board=too_long))
-    assert (mine.kind, mine.code, mine.why) == (board_says.kind, board_says.code, board_says.why) == (Kind.INVALID, "ID", board_says.why)
+    assert (mine.kind, mine.code) == (Kind.INVALID, "ID")
     assert kind_of(lambda: card(world, board="Mon Board")) == (Kind.INVALID, "ID")
     assert world.cards.list().total == 0  # nothing was written
 
