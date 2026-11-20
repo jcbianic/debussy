@@ -10,7 +10,7 @@ export function useCardPage(id: Ref<string>) {
   const waiting = useCardAwaiting(id, () => data.value?.card.board);
   const focus = ref<string | null>(null);
   watch(id, () => { focus.value = null; });
-  const journal = useCardJournal(() => ({ card: id.value, state: focus.value ?? undefined }), { changed: () => data.value?.journal.length });
+  const journal = useJournal(() => `card:${id.value}`, { state: () => focus.value ?? "", changed: () => data.value?.journal.length });
   const talking = ref(false);   // whether the talk tab is open: set below, for the tab is computed from what is seen
   const seen = useCardSeen(() => id.value, () => (data.value ? data.value.orchestrator?.runs ?? 0 : undefined), () => talking.value);
   // The tab it opens on is fixed once what was read is known: a verdict taken, or a message read, must not move the page off its tab.
@@ -34,14 +34,26 @@ export function useCardPage(id: Ref<string>) {
     const last = shelf.value?.versions.at(-1);
     return data.value && shelf.value && last && cardArtifactHasPage(shelf.value) ? () => void navigateTo(cardArtifactPath(data.value!.card, shelf.value!.type, last.n)) : undefined;
   };
+  const box = ref("");   // the box of a dag that is open (empty: the DAG in full); the page holds it, the dag draws it
+  watch([id, tab], () => { box.value = ""; });
+  /** The ready box after the one open, when there is one and it is not the one open: the act of « Prochaine boîte prête ». */
+  const dagNext = () => {
+    const to = cardDagReady(shelf.value?.versions.at(-1)?.deposits.at(-1)?.nodes ?? [], box.value, 1);
+    return to ? () => { box.value = to; } : undefined;
+  };
+  const widened = useCardContexts(() => cardContextDeposit(shelf.value, box.value));   // the wider contexts unfolded, and `c` on the current deposit of the open tab (of a dag, on the box open)
   const pausing = useCardPause(id, card.refresh);
+  const relieving = useCardRelief(id, card.refresh);
   const togglePause = () => (data.value?.activity.paused_since ? pausing.resume() : pausing.pause());
-  // The card's commands (ADR 0031; the pages' meta declares them): the next and the previous file of the Diff tab, with two files or more to go between; the open artifact's page; putting the card aside or back.
+  // The card's commands (ADR 0031; the pages' meta declares them): the next and the previous file of the Diff tab, with two files or more to go between; the open artifact's page; putting the card aside or back; unfolding the wider contexts of a questionnaire.
   useCommands(() =>
     cardActs(
       tab.value === CARD_DIFF_TAB && (diff.files.value?.length ?? 0) > 1 ? diff.step : undefined,
       openArtifact(),
       data.value && !data.value.card.archived_at ? togglePause : undefined,
+      widened.toggle(),
+      box.value ? () => { box.value = ""; } : undefined,
+      shelf.value?.form === "dag" ? dagNext() : undefined,
     ),
   );
   const texts = useCardTexts(() => id.value, () => shelf.value?.versions.flatMap((v) => v.deposits.filter((d) => !d.pruned)) ?? []);
@@ -86,6 +98,12 @@ export function useCardPage(id: Ref<string>) {
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([card.ready, journal.ready, timed.ready]).then(() => undefined);
   useCrumbs(() => (data.value?.card.board ? cardCrumbs(data.value.card, data.value.board_name, tab.value, data.value.groups) : undefined));
+  /** A box sent, the Director is back at the DAG; a refusal leaves the box open, its why in `answering.failure`, its draft whole. */
+  const answer: typeof card.answer = async (a) => {
+    const done = await card.answer(a);
+    if (done) box.value = "";
+    return done;
+  };
   const briefOpen = usePref<boolean>("card-brief-open", false);   // the description folded to a line, for every card, kept for the viewer
-  return { ...card, metricsOpen, pausing, briefOpen, answerDrafts: drafts.answers, captureDrafts: drafts.captures, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, chat: talk.chat, tree: talk.tree, others: waiting.others, ready, journal, tab, setTab, focus, setFocus, texts, links, diff, timeline, cost: costed.data, recap: recapped.data };
+  return { ...card, box, boxDrafts: drafts.boxes, answer, metricsOpen, pausing, relieving, briefOpen, answerDrafts: drafts.answers, contexts: widened.contexts, captureDrafts: drafts.captures, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, chat: talk.chat, tree: talk.tree, others: waiting.others, ready, journal, tab, setTab, focus, setFocus, texts, links, diff, timeline, cost: costed.data, recap: recapped.data };
 }

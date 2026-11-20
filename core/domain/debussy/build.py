@@ -2,8 +2,9 @@
 interface (its package), never by its files or its adapters. The CLI and the gateway are handed what it builds; nothing else in
 Debussy builds a brick.
 
-    debussy = build()        # Debussy(sessions=…, assignments=…, boards=…, cards=…, host=…, queue=…): every brick, on the ledger and on the real adapters the environment names
+    debussy = build()        # Debussy(sessions=…, assignments=…, boards=…, cards=…, journal=…, host=…, queue=…): every brick, on the ledger and on the real adapters the environment names
     debussy.sweep()          # the engine's pass, every brick's, in order
+    debussy.journal.page("board:self")  # the journal at a scope (a card, a board, `*`): its lines as a person reads them, a UTC day a page
     debussy.instance.about()  # which Debussy runs, for which instance; its session, who may restart it (`debussy.instance`)
     debussy.runtime.updates()  # the Debussy that runs on this host: its versions, its restart and update cycle (`debussy.runtime`)
     debussy.extensions.report  # the extensions the instance declares, and how each loaded (`kernel.extension`)
@@ -24,6 +25,7 @@ from pathlib import Path
 from debussy import account, agent, board, card, host, instance, queue, runtime, session
 from debussy.account import QuotaSampled
 from debussy.host import Host, Sampled  # by name: on `Debussy`, `host` is the field
+from debussy.journal import Journal
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError
 from debussy.kernel.extension import Extensions
@@ -45,6 +47,7 @@ class Debussy:
     assignments: agent.Assignments
     boards: board.Boards
     cards: card.Cards
+    journal: Journal  # the journal read at any scope, by the readers of Card and of Board (ADR 0070)
     host: Host
     queue: Queue
     instance: instance.Keeper
@@ -85,15 +88,11 @@ class Debussy:
 
         return lambda owner, role: priority.rank(function(role), *place(owner))
 
-    def renewal(self, owner: str, role: str) -> session.Renewal | None:
-        """When a session that waits gives way to a new one of its owner and role: its assignment's word (ADR 0042, D5), the pass's."""
-        return self.assignments.renewal(owner, role)
-
     def sweep(self) -> dict[str, session.Swept | int | board.Synced | card.Released | Sampled | QuotaSampled | Swept]:
-        """The engine's pass over every brick, in order. Idempotent. An agent tells Session's when its sessions give way to a new one
-        (`renewal`); its own, after it, tells the owner of a delegation that one of its runs ended (`report`: how many were told)."""
+        """The engine's pass over every brick, in order. Idempotent. An agent tells Session, at the wiring, what its sessions are told at each launch
+        (`terms`); its own, after it, tells the owner of a delegation that one of its runs ended (`report`: how many were told)."""
         return {
-            "sessions": self.sessions.sweep(self.ranking(), self.renewal),
+            "sessions": self.sessions.sweep(self.ranking()),
             "assignments": self.assignments.report(),
             "boards": self.boards.sync(),
             "cards": self.cards.sweep(),
@@ -130,10 +129,25 @@ def queue_terms(cards: card.Cards, boards: board.Boards) -> Callable[[str], Term
     return terms
 
 
+def product_clone(boards: board.Boards, s: Settings) -> Path | None:
+    """Where the Product's clone is on this machine: the first board whose default repository is the instance's `product` and whose
+    clone is there (None when the instance names no Product or none is cloned). Read on demand, never polled."""
+    product = s.instance.product if s.instance else None
+    if not product:
+        return None
+    for b in boards.list().boards:
+        for r in boards.repositories(b.id):
+            if r.default and r.repository == product and r.present:
+                return Path(r.path)
+    return None
+
+
 def build(settings: Settings | None = None) -> Debussy:
     s = settings or Settings.from_env()
     ledger = open_ledger(s.ledger)
-    sessions = session.wire(ledger, s)
+    sessions = session.wire(
+        ledger, s, terms=lambda owner, role: assignments.terms(owner, role)
+    )  # an assignment says at each launch of its sessions when they give way and the tools they must have
     assignments = agent.wire(
         ledger,
         s,
@@ -142,6 +156,7 @@ def build(settings: Settings | None = None) -> Debussy:
         posts=lambda: [*keeper.posts(), *boards.posts()],
         works=lambda id: cards.works(id),
         denied=card.DENIED,
+        repo=lambda: product_clone(boards, s),
     )  # the agents the bricks above declare, the posts they give and who holds them (the instance's first), their work, what none runs
     boards = board.wire(
         ledger, s, assignments, held=lambda id: cards.held(id), purge=lambda id: cards.purge(id)
@@ -162,6 +177,7 @@ def build(settings: Settings | None = None) -> Debussy:
         quota=lambda worst: accounts.within(worst),
         wake=lambda b, state: waking(boards, keeper.start, b, state),
     )  # a routine asks the quota; a request wakes its post; a card is judged by its board's cycles (ADR 0065, D10)
+    journal = Journal(ledger, readers=(cards.reader(), boards.reader()))  # what each owner's lines say is its reader's
     machine = host.wire(ledger, s)
     line = queue.wire(
         ledger, s, pressure=queue_pressure(machine), terms_for=queue_terms(cards, boards)
@@ -171,6 +187,7 @@ def build(settings: Settings | None = None) -> Debussy:
         assignments=assignments,
         boards=boards,
         cards=cards,
+        journal=journal,
         host=machine,
         queue=line,
         instance=keeper,

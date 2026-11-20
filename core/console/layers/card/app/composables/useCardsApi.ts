@@ -1,7 +1,7 @@
 // The gateway's relay for the Card brick: a function per route, no rule. The shapes are in utils/cards.ts. Only the brick's
 // other composables call it; the pages go through them.
 import type { Schemas } from "~/utils/gateway.gen";
-import type { CardCost, CardRecap, CardAnswer, CardAnswers, CardAwaiting, CardChoice, CardComment, CardDecided, CardDetail, CardDiff, CardJournalPage, CardListing, CardReviewComment, CardTimelineView, CardView, CardWrite, SessionHome } from "../utils/cards";
+import type { CardCost, CardRecap, CardAnswer, CardAnswers, CardAwaiting, CardChoice, CardComment, CardDecided, CardDetail, CardDiff, CardListing, CardReviewComment, CardTimelineView, CardView, CardWrite, SessionHome } from "../utils/cards";
 
 const at = (id: string | number) => `/api/cards/${encodeURIComponent(String(id))}`;
 
@@ -21,8 +21,6 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
   /** The last recap of a finished card (a file read now, apart from `detail`, which is polled): null when it has none. */
   recap: (id: string) => gateway<CardRecap | null>(`${at(id)}/recap`),
   timeline: (id: string) => gateway<CardTimelineView>(`${at(id)}/timeline`),
-  /** A journal at a scope (a card, a board, one of its states, every card): its last lines, oldest first (cardJournalQuery). */
-  journal: (query: Record<string, string | number>) => gateway<CardJournalPage>("/api/cards/journal", { query }),
   create: (body: Schemas["NewCard"]) => gateway<CardView>("/api/cards", { method: "POST", body }),
   /** The state becomes `to`, a word; the journal says who and when. */
   /** The card's title becomes `title` (one line); the journal keeps the old one. */
@@ -35,6 +33,8 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
   unarchive: (id: string, reason = "") => gateway<CardView>(`${at(id)}/unarchive`, { method: "POST", body: { reason } }),
   /** Put aside by the Director: nothing is started or told for it until it resumes; the journal says why. */
   pause: (id: string, reason = "") => gateway<CardView>(`${at(id)}/pause`, { method: "POST", body: { reason } }),
+  /** Its orchestrator relieved: a new one of its agent's file as it is now, told what waited; refused while it or a delegation works. */
+  relieve: (id: string, reason: string) => gateway<Schemas["Told"]>(`${at(id)}/relieve`, { method: "POST", body: { reason } }),
   /** Back at work: its orchestrator is told, in one message, what was kept for it. */
   resume: (id: string) => gateway<CardView>(`${at(id)}/resume`, { method: "POST" }),
   /** A decision its board declares, told to its orchestrator. */
