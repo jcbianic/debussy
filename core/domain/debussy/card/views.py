@@ -9,6 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from debussy.agent import AssignmentView
 from debussy.artifact import ArtifactView, ProofView
 from debussy.board import IssueGroupView, RoutineView
 from debussy.card import stats as st
@@ -21,6 +22,7 @@ from debussy.cycle import (
     DemandedView,
     JournalKindView,
     MoveView,
+    PostView,
     RetypeView,
     StepView,
     WaitingView,
@@ -792,6 +794,45 @@ class Routines(View):
 
     board: str
     routines: list[RoutineState] = []
+
+
+class MasterCard(View):
+    """A card told, or to tell, to a master (`MasterState.cards`)."""
+
+    card: int
+    title: str
+    since: str  # the watch's: stalled since; a state's: in the state since (`state_at`)
+    at: str  # the instant the pass tells it (or told it): `since` + `stalled`, or `state_at` + `after`
+    told: bool  # told for this stop, or this entry
+    kept_by: str = ""  # the watch's: the task master that keeps it (`card_watch`); empty: none
+
+
+class MasterState(View):
+    """A master of a board and what it has to watch (card 56): the guard's task masters (`id` `watch`) or the stage master of a state
+    (`stage:<state>`, the archivist's among them): its post read without drawing, its assignments, the cards told and to tell, the next due."""
+
+    id: str
+    kind: Literal["task", "stage"]
+    state: str = ""
+    post: PostView
+    brief: str = ""
+    after: int = 0
+    archiving: bool = False
+    stalled: int = 0
+    pool: int = 0
+    agents: list[AssignmentView] = []  # its assignments, the newest first, each with its current session
+    status: Literal["unborn", "idle", "running", "failed"]
+    in_charge: int = 0  # the cards told to it
+    cards: list[MasterCard] = []  # those told first (by `since`), then those to tell (by `at`)
+    next_card: int = 0  # the first card to tell; 0: none known (a stage master's: at the next entry)
+    next_at: str = ""
+
+
+class Masters(View):
+    """What watches a board: its masters, the guard's first, then its states' in the cycle's order. Empty: no `[watch]`, no stage master."""
+
+    board: str
+    masters: list[MasterState] = []
 
 
 class CardsOnBoard(View):

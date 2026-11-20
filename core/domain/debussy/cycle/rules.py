@@ -141,6 +141,11 @@ class CycleRules:
             return "orchestrator", f"déposer {', '.join(f'« {x} »' for x in owed)}"
         return "", ""
 
+    def stalls_at(self, word: str, since: str, spoke: str) -> str:
+        """The instant a card doing `word` since `since` is stalled by the board's watch (`d.Watch.stalls_at`); empty without a watch,
+        or when it is no candidate."""
+        return self._watch.stalls_at(word, since, spoke) if self._watch else ""
+
     @property
     def watched(self) -> bool:
         """Whether the board watches its cards (ADR 0046): it has task masters, and a card's `stalled` is worth computing."""
