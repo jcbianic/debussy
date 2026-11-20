@@ -14,12 +14,12 @@ const placed = (id: number, at: string, moves: PlacedMove[], awaited: PlacedCard
   activity: { ...quiet, ...activity }, moves, awaited, waiting: [], outcome: "", title_provisional: false,
 });
 const COLUMNS: CardColumn[] = [
-  { id: "todo", label: "À faire", count: 1, states: [
-    { state: "todo", label: "À faire", start: true, fold: false, cards: [placed(1, "todo", [move("doing"), move("review", "pas depuis todo")])] },
+  { id: "todo", label: "À faire", count: 1, groups: [], states: [
+    { state: "todo", label: "À faire", start: true, fold: false, grouped: 0, cards: [placed(1, "todo", [move("doing"), move("review", "pas depuis todo")])] },
   ] },
-  { id: "work", label: "Travail", count: 1, states: [
-    { state: "doing", label: "En cours", start: false, fold: false, cards: [placed(2, "doing", [move("todo"), move("review")])] },
-    { state: "review", label: "En revue", start: false, fold: false, cards: [] },
+  { id: "work", label: "Travail", count: 1, groups: [], states: [
+    { state: "doing", label: "En cours", start: false, fold: false, grouped: 0, cards: [placed(2, "doing", [move("todo"), move("review")])] },
+    { state: "review", label: "En revue", start: false, fold: false, grouped: 0, cards: [] },
   ] },
 ];
 /** The page names the links: a card's page on its board, and a session's page by its id. */
@@ -63,8 +63,8 @@ test("cards at a state the board does not declare are set apart, with their stat
 
 test("a card shows what it awaits, as its board names it, and nothing when it awaits nothing", async () => {
   const validation = { id: "validation", label: "Validation", on: ["demo"], options: [{ id: "ok", label: "Validé", green: true, note: false }] };
-  const columns: CardColumn[] = [{ id: "review", label: "En revue", count: 2, states: [
-    { state: "review", label: "En revue", start: true, fold: false, cards: [placed(1, "review", [], [validation], { word: "awaits" }), placed(2, "review", [])] },
+  const columns: CardColumn[] = [{ id: "review", label: "En revue", count: 2, groups: [], states: [
+    { state: "review", label: "En revue", start: true, fold: false, grouped: 0, cards: [placed(1, "review", [], [validation], { word: "awaits" }), placed(2, "review", [])] },
   ] }];
   const { findAll } = await mount(Columns, props({ columns }));
   assert.deepEqual(findAll("[data-test=board-card-message]").map(text), ["attend : Validation"]);
