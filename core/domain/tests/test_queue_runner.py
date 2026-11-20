@@ -197,7 +197,8 @@ time.sleep(60)
 
 # --- the memory of a job's tree (ADR 0052, D9): weighed by its supervisor, killed whole past the limit. Sober: 256 MiB at most, under a 64 MiB limit
 
-HEAVY = "b = bytearray(256 << 20)\nfor i in range(0, len(b), 4096): b[i] = 1\nprint('heavy', os.getpid(), flush=True)\ntime.sleep(60)\n"
+# It says its pid before it grows: the supervisor may kill it at 64 MiB, before it is done touching its 256.
+HEAVY = "print('heavy', os.getpid(), flush=True)\nb = bytearray(256 << 20)\nfor i in range(0, len(b), 4096): b[i] = 1\ntime.sleep(60)\n"
 
 
 def guarded(tmp_path, mem="64"):
