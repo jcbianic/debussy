@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { nextTick, ref } from "vue";
 import { mount } from "../../../../../test/mount.ts";
-import { ADVICE, CAPTURES, CHANGES, DEMO, GROUPS, WAITING, detail, PR } from "../../../test/fixtures.ts";
+import { ADVICE, CAPTURES, CHANGES, DAG, DEMO, GROUPS, WAITING, detail, PR } from "../../../test/fixtures.ts";
 import type { CardDetail } from "../../utils/cards.ts";
 import Dashboard from "./Dashboard.vue";
 
@@ -207,4 +207,22 @@ test("a card with no description draws no line for it", async () => {
   const { find } = await mount(Dashboard, props({ detail: answered({ card: { ...detail().card, brief: "" } }), briefOpen: true }));
   assert.equal(find("[data-test=card-brief-toggle]"), null);
   assert.equal(find("[data-test=card-brief]"), null);
+});
+
+const dagProps = (more = {}) => props({ detail: detail({ groups: [{ label: "Cadrage", types: [DAG] }] }), tab: "plan", ...more });
+
+test("with the dag in navigation, the foot holds « Réponse attendue »", async () => {
+  assert.ok((await mount(Dashboard, dagProps())).find("[data-test=card-expected]"));
+});
+
+test("with a box of a dag open, the foot does not: the box is the answer being given", async () => {
+  const { find } = await mount(Dashboard, dagProps({ box: "donnees" }));
+  assert.ok(find("[data-test=card-dag-box]"));
+  assert.equal(!!find("[data-test=card-expected]"), false);   // a boolean: a failing diff of a DOM element never ends
+});
+
+test("with a box open, the decisions stay held back, and the foot is gone when nothing else waits", async () => {
+  const { find } = await mount(Dashboard, dagProps({ box: "donnees" }));
+  assert.equal(!!find("[data-test=card-decisions]"), false);
+  assert.equal(!!find(".card-foot"), false);
 });

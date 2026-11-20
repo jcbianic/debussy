@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardDagBecameReady, cardDagCount, cardDagLayout, cardDagLinks, cardDagReady, cardDagReconcile, cardDagKeep, cardDagStatus, cardDagSub, cardDagWaits, cardDagBar, cardDagDrafted, cardDagTrack, type CardDagNode } from "./dag.ts";
+import { cardDagFit, cardDagBecameReady, cardDagCount, cardDagLayout, cardDagLinks, cardDagReady, cardDagReconcile, cardDagKeep, cardDagStatus, cardDagSub, cardDagWaits, cardDagBar, cardDagDrafted, cardDagTrack, cardDagThread, cardDagStep, cardDagFresh, cardDagSnapshot, cardDagLevelLine, type CardDagNode } from "./dag.ts";
 import { cardDraftsRead } from "./cards.ts";
 
 const q = (id: string, answered = false, at = "2026-11-20T09:12:00"): CardDagNode["questions"][number] => ({
@@ -70,6 +70,7 @@ test("a box's line below says what it is waiting for, in the words of the framin
   assert.equal(cardDagSub(DAG[3]!, DAG, 0), "2 questions · après : B, C");
   assert.equal(cardDagSub(DAG[4]!, DAG, 0), "après : D");
   assert.equal(cardDagSub(node("z", "dashed", 0), DAG, 0), "L'agent va la préciser");
+  assert.equal(cardDagSub(node("o", "ready", 1, [], { questions: [q("o1")] }), DAG, 0), "1 question");   // not « 1 questions »
   const sent = node("a", "done", 0, [], { questions: [q("a1", true, "2026-11-20T09:12:00"), q("a2", true, "2026-11-20T09:13:00")] });
   assert.equal(cardDagSub(sent, DAG, 0), "Envoyée 09:13");
   assert.equal(cardDagSub({ ...sent, progress: "working" }, DAG, 0), "L'agent y travaille");
@@ -135,7 +136,7 @@ test("the drafts of a box are read back, and a store from before them reads with
 });
 
 test("a box that cannot be answered yet says what it waits for", () => {
-  assert.equal(cardDagWaits(DAG[3]!, DAG), "Bloquée. Envoyez d'abord « B » et « C ».");
+  assert.equal(cardDagWaits(DAG[3]!, DAG), "Bloquée. Envoyez d'abord « B » et « C ». Vous pouvez déjà lire les questions et commenter.");
   assert.equal(cardDagWaits(DAG[4]!, DAG), "À préciser. L'agent y mettra ses questions quand « D » sera envoyée.");
   assert.equal(cardDagWaits(node("z", "dashed", 0), DAG), "À préciser. L'agent va y mettre ses questions.");
   assert.equal(cardDagWaits(DAG[1]!, DAG), "");
@@ -147,4 +148,46 @@ test("a box's bar has a mark per question, by the draft when there is one and by
   const draft = { k1: { option: "", other: false, note: "" }, k2: { option: "", other: true, note: " un mot " } };
   assert.deepEqual(cardDagBar(kept, draft), [false, true]);
   assert.equal(cardDagDrafted(draft), 1);
+});
+
+const said = (text: string, at: string) => ({ text, validated: false, line: 0, anchor: "", at, actor: "director", actor_name: "Directeur" });
+
+test("the thread of a box tells its send, then the Director's comments, in time order", () => {
+  const sent = node("b", "done", 1, ["a"], { progress: "sent", questions: [q("b1", true, "2026-11-20T09:12:00"), q("b2", true, "2026-11-20T09:12:00")], comments: [said("Plus tard.", "2026-11-20T09:30:00"), said("Avant.", "2026-11-20T09:05:00")] });
+  assert.deepEqual(cardDagThread(sent).map((m) => [m.kind, m.text, m.hour]), [["comment", "Avant.", "09:05"], ["send", "Boîte envoyée : 2 réponses", "09:12"], ["comment", "Plus tard.", "09:30"]]);
+  assert.deepEqual(cardDagThread(node("c", "ready", 1, ["a"])), []);
+  assert.equal(cardDagThread(node("c", "ready", 1, ["a"], { comments: [said("Une.", "2026-11-20T09:05:00")] })).length, 1);
+});
+
+test("the box next to another along the links: the one it needs, the one it unblocks, or the one beside it on its level", () => {
+  const dag = [node("a", "done", 0, [], { unblocks: ["b", "c"] }), node("b", "ready", 1, ["a"], { unblocks: ["d"] }), node("c", "ready", 1, ["a"], { unblocks: ["d"] }), node("d", "blocked", 2, ["b", "c"])];
+  assert.equal(cardDagStep(dag, "b", "need"), "a");
+  assert.equal(cardDagStep(dag, "b", "unblock"), "d");
+  assert.equal(cardDagStep(dag, "b", "next"), "c");
+  assert.equal(cardDagStep(dag, "c", "prev"), "b");
+  assert.equal(cardDagStep(dag, "a", "need"), "a");   // nothing that way: it stays
+  assert.equal(cardDagStep(dag, "c", "next"), "c");
+  assert.equal(cardDagStep(dag, "", "unblock"), "a");   // nothing chosen yet: the first box
+});
+
+test("what is new since the version seen: a box that was not there, a dashed one that now has questions; nothing without a version seen", () => {
+  const before = cardDagSnapshot([node("a", "done", 0), node("e", "dashed", 1, ["a"])]);
+  const now = [node("a", "done", 0), node("e", "ready", 1, ["a"]), node("f", "dashed", 1, ["a"])];
+  assert.deepEqual(cardDagFresh(before, now), { e: "refined", f: "new" });
+  assert.deepEqual(cardDagFresh(cardDagSnapshot(now), now), {});
+  assert.deepEqual(cardDagFresh(undefined, now), {});
+});
+
+test("the level line of a box, for the narrow screen: its level, what it comes after, what it unblocks", () => {
+  const boxes = [{ id: "a", label: "A", level: 0, needs: [], unblocks: ["b"] }, { id: "b", label: "B", level: 1, needs: ["a"], unblocks: ["c", "d"] }, { id: "c", label: "C", level: 2, needs: ["b"], unblocks: [] }, { id: "d", label: "D", level: 2, needs: ["b"], unblocks: [] }];
+  assert.equal(cardDagLevelLine(boxes[1]!, boxes), "Niveau 2 sur 3 · après A · débloque C, D");
+  assert.equal(cardDagLevelLine(boxes[0]!, boxes), "Niveau 1 sur 3 · première boîte · débloque B");
+  assert.equal(cardDagLevelLine(boxes[2]!, boxes), "Niveau 3 sur 3 · après B · dernière boîte");
+});
+
+test("a drawing wider than its zone is scaled to fit it, never up, and never below the floor (below it, the sheet scrolls)", () => {
+  assert.equal(cardDagFit(1000, 800), 1);
+  assert.equal(cardDagFit(600, 1200), 0.6);   // the floor
+  assert.equal(cardDagFit(900, 1000), 0.9);
+  assert.equal(cardDagFit(0, 1000), 1);   // a zone not measured yet
 });

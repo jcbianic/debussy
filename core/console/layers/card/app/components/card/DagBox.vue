@@ -1,13 +1,15 @@
 <script setup lang="ts">
 // A box open, in the rail: its head (its state, its title, how many questions are answered, or « Brouillon a/N » once one is begun), what
 // it decides (`context`, in Markdown), the follow-up of its last send, then its questions by `CardQuestionSteps`, mounted with the box's id
-// as `:key` (one box's steps never carry over to another's). A box that cannot be answered yet (blocked, dashed) says what it waits for.
-// It keeps nothing: the drafts (`v-model:drafts`, those of this box) and the wider contexts unfolded are the page's, and the send goes up.
+// as `:key` (one box's steps never carry over to another's). A box that cannot be answered yet says what it waits for: blocked, its questions
+// are read (`locked`); dashed, it has none yet. Beside, its thread (the send and the Director's comments) and the comment, which any box takes
+// and which sends nothing of the box. It keeps nothing but the text being written: the drafts (`v-model:drafts`, those of this box) and the wider
+// contexts unfolded are the page's, and the send and the comment go up.
 import type { CardAnswerDraft } from "../../utils/cards";
 import type { CardDagNode } from "../../utils/dag";
 
-const props = defineProps<{ node: CardDagNode; nodes?: readonly CardDagNode[]; deposit: { id: number }; shortcut?: boolean; busy: boolean; failure: string }>();
-const emit = defineEmits<{ send: [answers: { question: string; option: string; note: string }[], closing: string] }>();
+const props = defineProps<{ node: CardDagNode; nodes?: readonly CardDagNode[]; deposit: { id: number }; shortcut?: boolean; busy: boolean; failure: string; commenting?: boolean; commentFailure?: string }>();
+const emit = defineEmits<{ send: [answers: { question: string; option: string; note: string }[], closing: string]; comment: [text: string] }>();
 const drafts = defineModel<Record<string, CardAnswerDraft>>("drafts", { default: () => ({}) });
 const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<string>() });
 const bar = computed(() => cardDagBar(props.node, drafts.value));
@@ -19,6 +21,14 @@ const progress = computed(() => {
 });
 const waits = computed(() => cardDagWaits(props.node, props.nodes ?? []));
 const track = computed(() => cardDagTrack(props.node));
+const thread = computed(() => cardDagThread(props.node));
+const said = ref("");   // the comment being written
+const asking = computed(() => (props.node.state === "dashed" ? "Orienter ce qui reste à préciser" : "Commenter sans envoyer la boîte"));
+function comment() {
+  if (said.value.trim()) emit("comment", said.value.trim());
+}
+// Sent, the text is cleared; refused, it stays with its why.
+watch(() => props.commenting, (now, was) => { if (was && !now && !props.commentFailure) said.value = ""; });
 </script>
 
 <template>
@@ -33,12 +43,27 @@ const track = computed(() => cardDagTrack(props.node));
     <ol v-if="track.length" class="card-dag__track" aria-label="Suivi de l'envoi" data-test="card-dag-track">
       <li v-for="s in track" :key="s.text" :data-on="s.on">{{ s.text }}</li>
     </ol>
-    <div v-if="node.context" class="card-dag__context" data-test="card-dag-context"><BaseMarkdown :text="node.context" :under="2" /></div>
-    <BaseNotice v-if="waits" icon="i-lucide-lock" data-test="card-dag-waits">{{ waits }}</BaseNotice>
-    <CardQuestionSteps
-      v-else :key="node.id" v-model:drafts="drafts" v-model:contexts="contexts" :questions="node.questions" :deposit="deposit" :shortcut="shortcut" :busy="busy"
-      send-label="Envoyer la boîte" done-label="Boîte traitée" @send="(a, c) => emit('send', a, c)"
-    />
-    <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="card-dag-failure">{{ failure }}</BaseNotice>
+    <div class="card-dag__main">
+      <div v-if="node.context" class="card-dag__context" data-test="card-dag-context"><BaseMarkdown :text="node.context" :under="2" /></div>
+      <BaseNotice v-if="waits" icon="i-lucide-lock" data-test="card-dag-waits">{{ waits }}</BaseNotice>
+      <CardQuestionSteps
+        v-if="node.questions.length && node.state !== 'dashed'" :key="node.id" v-model:drafts="drafts" v-model:contexts="contexts" :questions="node.questions" :deposit="deposit" :shortcut="shortcut" :busy="busy"
+        :locked="node.state === 'blocked'" list column compact send-label="Envoyer la boîte" done-label="Boîte traitée" @send="(a, c) => emit('send', a, c)"
+      />
+      <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="card-dag-failure">{{ failure }}</BaseNotice>
+    </div>
+    <aside class="card-dag__side" aria-label="Fil de la boîte" data-test="card-dag-side">
+      <p class="card-dag__sect">Fil</p>
+      <ol v-if="thread.length" class="card-dag__thread" data-test="card-dag-thread">
+        <li v-for="(m, i) in thread" :key="i" class="card-dag__msg" :data-kind="m.kind"><small>Vous · {{ m.hour }}</small>{{ m.text }}</li>
+      </ol>
+      <p v-else class="card-dag__empty" data-test="card-dag-thread-empty">Aucun échange sur cette boîte.</p>
+      <div class="card-dag__composer" data-test="card-dag-comment">
+        <p class="card-dag__ask" data-test="card-dag-comment-label">{{ asking }}</p>
+        <UTextarea v-model="said" :rows="2" :aria-label="asking" />
+        <BaseNotice v-if="commentFailure" tone="bad" icon="i-lucide-circle-alert" data-test="card-dag-comment-failure">{{ commentFailure }}</BaseNotice>
+        <UButton size="sm" color="neutral" variant="outline" label="Envoyer le commentaire" :disabled="!said.trim()" :loading="commenting" data-test="card-dag-comment-send" @click="comment" />
+      </div>
+    </aside>
   </section>
 </template>
