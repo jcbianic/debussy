@@ -1,0 +1,94 @@
+# ADR 0075 — L'environnement du travail d'une carte : sans le contexte de l'instance, l'orchestrateur hors du code, un dossier par carte
+
+**Statut** : accepté (2026-11-20), le Directeur : « l'orchestrateur ne devrait-il pas être en dehors de la carte ? Pour rester sur le
+runtime de l'instance. Toujours. Tout en déléguant dans le worktree de la carte », puis « écris l'ADR et commence par l'étape 1 ».
+D1 et D2 sont livrées avec cet ADR ; D3 et D4 suivent. **Amende** l'ADR 0015, D5 (les sessions n'héritent plus du dossier de l'instance),
+l'ADR 0052 (un job ne reçoit plus le contexte de son appelant) et l'ADR 0056, D8 (une carte ne travaille plus dans le clone de son board).
+Laisse l'ADR 0063 intact : Debussy fait un dossier, jamais un worktree.
+
+## Le problème
+
+L'environnement d'une carte n'était décidé nulle part ; il se composait de trois choses fixées à trois endroits.
+
+- **Ses variables.** `debussy start` donne à la passerelle `DEBUSSY_RUNTIME`, `DEBUSSY_INSTANCE`, `DEBUSSY_GATEWAY_PORT` (et
+  `DEBUSSY_HOME` depuis un checkout) ; chaque session en héritait (`session/runner.py`), chaque job recevait l'environnement de son
+  appelant tel quel (`queue/runner.py`). Quand une carte travaille sur Debussy lui-même, le code de sa branche lit ces variables et ouvre
+  le ledger de l'instance : il l'a migré (#610), et l'instance n'a plus démarré. #753 et #762 refusent depuis la migration
+  (`LEDGER_BEHIND`, `LEDGER_NOT_ITS_DEBUSSY`) : l'instance est protégée, mais la carte est bloquée, et une branche sans nouvelle migration
+  ouvre et écrit toujours le ledger de l'instance ; `uv run debussy stop` depuis son arbre arrêterait l'instance.
+- **Son dossier.** L'orchestrateur, les sessions qui lui succèdent au seuil et ses délégations démarrent dans le clone du board
+  (`Boards.workdir`), le même pour toutes ses cartes : le dossier d'une affectation est fixé à sa naissance, et une délégation prend
+  celui de l'affectation qui délègue. Le worktree que l'orchestrateur se fait n'est connu que de sa session ; celle qui lui succède et
+  ses délégués repartent du clone, où une autre carte a pu changer de branche (commentaire de #610).
+- **Le `debussy` qu'elle appelle.** Celui du PATH passe la main à la version de l'instance (`relay.py`) ; `uv run debussy` dans un arbre
+  de Debussy lance le code de cet arbre.
+
+## Les décisions
+
+**D1. Le travail ne porte pas le contexte de l'instance.** Le *travail* est ce que Debussy lance pour qu'un agent fasse quelque chose :
+le processus d'une session, la commande d'un job, une étape que `debussy test` ou `debussy run` lance en ligne. Le *contexte de
+l'instance* est ce qui dit où elle est : `DEBUSSY_HOME`, `DEBUSSY_INSTANCE`, `DEBUSSY_RUNTIME`, et les réglages de cette machine pour elle
+(`DEBUSSY_GATEWAY_PORT`, `DEBUSSY_CONSOLE_PORT`, `DEBUSSY_CLAUDE_DIR`, ceux de `.env.local`). Le travail les perd tous. Restent l'identité
+de qui demande (`DEBUSSY_SESSION_ID`, `DEBUSSY_RUN_ID`, `DEBUSSY_JOB_ID` : qui demande n'est pas où est l'instance) et les autres réglages
+(`DEBUSSY_CLAUDE`, les plafonds…), qui ne désignent aucune Donnée. Le code d'une branche lancé dans un clone ne trouve donc aucune
+instance : il travaille sur des Données à lui, comme l'e2e le faisait déjà (`cleanEnv`).
+
+**D2. L'instance se joint par son lanceur.** Le *lanceur* est le `debussy` que le travail trouve en premier sur son PATH :
+`<Données>/bin/debussy`, un script qui lance le Debussy qui fait tourner l'instance (le `debussy` à côté de l'interpréteur qui lance le
+travail) avec le contexte de l'instance, résolu (son dossier, ses Données, le checkout s'il y en a un, son dossier Claude Code). Celui qui
+lance du travail l'écrit, et ne le réécrit que quand ce qu'il dit change. Ainsi `debussy card show` joint l'instance de n'importe quel
+dossier, et `uv run debussy …` dans un arbre de Debussy lance le code de cet arbre sur ses propres Données.
+
+**D3. L'orchestrateur reste hors du code de la carte, toujours.** Il naît dans un dossier neutre de la carte, dans les Données, jamais
+dans un dépôt : il pilote la carte par `debussy`, lit les arbres par leurs chemins, et délègue le code. La session qui lui succède au
+seuil ne perd donc rien.
+« Toujours » est une consigne de son gabarit (ADR 0017 A12), pas une preuve : sous `bypassPermissions` il a Bash. Restreindre ses outils
+dans son fichier est le choix de l'instance, une fois mesuré qu'un motif comme `Bash(debussy *)` tient dans une définition d'agent
+(`agent/identity.py` note qu'un motif interdit y retirait Bash en entier).
+
+**D4. Une carte a un dossier de travail, où démarrent ses délégations.** Debussy donne à chaque carte un dossier par dépôt qu'elle touche,
+dans ses Données, et y fait démarrer les sessions qui construisent (ses délégations), au lieu du clone du board. Debussy fait le dossier,
+vide ; un agent y fait le worktree de sa branche `card-<n>` depuis le clone (ADR 0063). Un agent qui l'oublie se trouve dans un dossier
+vide : l'erreur se voit, au lieu de travailler sans bruit sur l'arbre d'une autre carte. Le diff se lit toujours sur `card-<n>` dans le
+clone.
+
+## Les gardes
+
+- D1, D2 : à chaque endroit qui lance du travail (le lanceur de Session, l'exécuteur de la file, `debussy run` en ligne, les étapes de
+  `debussy test`), un test vérifie que la commande lancée n'a aucune variable du contexte et trouve le lanceur en premier ; un autre lance
+  le lanceur et vérifie qu'il joint l'instance. Le scénario de #610 est tenu : le code d'une branche lancé dans l'environnement du travail,
+  depuis un clone, ne résout pas les Données de l'instance.
+- D3, D4 : leurs gardes arrivent avec elles.
+- #753 et #762 restent : un filet si le contexte revient par un autre chemin.
+
+## Les limites
+
+- **Déclaré, jamais prouvé** (ADR 0018) : un agent peut lire le lanceur ou poser `DEBUSSY_RUNTIME` lui-même. D1 garde de l'erreur, pas
+  d'une session hostile.
+- **Un clone sous le dossier de l'instance la retrouverait** par son `debussy.toml` (Debussy cherche l'instance en remontant du dossier
+  courant). Le clone vit hors du dépôt de l'instance : dans ses Données par défaut.
+- **Ce que le produit a de local** (une base, des ports, un `.env`) n'est pas le contexte de l'instance : D1 n'en dit rien.
+
+## Repoussé
+
+- **L'environnement du produit par carte** (base, ports, `.env` d'Inklyne), à déclarer par le board ou l'instance comme ses `[[test]]`,
+  quand on saura ce que touchent ses migrations.
+- **La fin du dossier d'une carte** : qui retire le worktree, quand le dossier part (avec la carte, à la purge ?), à trancher avec D4.
+- **Les stewards du board** (le sien, ceux de ses étapes et de ses tâches) gardent le clone du board : ils ne construisent pas.
+
+## Options écartées
+
+- **Le core fait le worktree** (module Git, `git worktree add` avant la première session) : plus sûr côté agent, mais il ramène dans le core
+  le fetch, la branche qui existe déjà, le nettoyage et les erreurs réseau au lancement, ce que l'ADR 0063 a sorti.
+- **Garder le contexte et le refuser au ledger** (#753, #762 seules) : l'instance est protégée, la carte bloquée, et une branche sans
+  migration écrit toujours le ledger de l'instance.
+- **Une consigne : `DEBUSSY_RUNTIME=$(mktemp -d)` avant chaque test** (#610, piste 3) : une règle de pratique, sans garde ; c'est
+  l'oubli qui a cassé l'instance.
+- **Retirer tout `DEBUSSY_*`, comme l'e2e** : le travail perdrait l'identité par laquelle `debussy test` trouve sa carte et y dépose sa
+  mesure (ADR 0070).
+- **Le dépôt de l'instance comme dossier de l'orchestrateur** : il y pourrait écrire les fichiers `agents/` et `boards/` de l'instance.
+
+## Les mots
+
+*Instance context* / contexte de l'instance, *launcher* / lanceur (glossaire) ; *work folder* / dossier de travail (d'une carte) arrive
+avec D4. On évite *shim*, *wrapper*, *sandbox* (rien n'est fermé), *workspace*.

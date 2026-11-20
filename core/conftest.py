@@ -340,7 +340,8 @@ class World:
         self.published: list[str] = []  # the versions of Debussy the fake upstream publishes
         self.upstream_down = False  # the fake upstream does not answer
         self.clock = clock
-        self.instance = self.keeper(Settings(home=None, runtime=Path("/nonexistent/runtime")))  # Debussy runs bare: no instance
+        bare = Settings(home=None, runtime=self.folder.parent / "runtime")  # Debussy runs bare: no instance; its Data in the test's folder
+        self.instance = self.keeper(bare)
         self.ledger = ledger
         self.accounts = self._accounts(self.folder.parent / "claude")
         self.debussy = Debussy(
@@ -352,9 +353,9 @@ class World:
             host=self.host,
             queue=self.queue,
             instance=self.instance,
-            runtime=self.runtime_for(Settings(home=None, runtime=Path("/nonexistent/runtime"))),
+            runtime=self.runtime_for(bare),
             account=self.accounts,
-            settings=Settings(home=None, runtime=Path("/nonexistent/runtime")),
+            settings=bare,
             extensions=Extensions(),
         )
 
