@@ -356,6 +356,75 @@ test("the summary lists the centre's exchanges, and a click on one opens it", as
   assert.equal(find("[data-test=link-title]")!.textContent, "card-42 ⇄ d2");
 });
 
+// Tools and skills: the rings of the centre, and of the delegate chosen; the panel follows the unfolding.
+const used = () => ({ "assignment:1": relationsFixture.instruments(), "assignment:2": relationsFixture.instruments({ party: "assignment:2", skills: [] }) });
+const ringOf = (find: (s: string) => Element | null, who: string, kind: string) => find(`[data-test=relations-ring][data-who="${who}"][data-kind=${kind}]`);
+
+test("the view asks the page to read the centre, then the delegate chosen too; the agents are drawn before anything comes", async () => {
+  const { find, emitted } = await mount(Dashboard, relating({ instruments: {} }));
+  assert.deepEqual(emitted.want!.at(-1), [["assignment:1"]]);
+  assert.equal(find("[data-test=relations-node][data-key='assignment:2']") !== null, true);
+  clicked(bubble(find, "assignment:2"));
+  await nextTick();
+  assert.deepEqual(emitted.want!.at(-1), [["assignment:1", "assignment:2"]]);
+  clicked(bubble(find, "assignment:1"));
+  await nextTick();
+  assert.deepEqual(emitted.want!.at(-1), [["assignment:1"]]);
+});
+
+test("a click on the Tools ring of the centre unfolds its tools in the panel; a second click folds them", async () => {
+  const { find, findAll } = await mount(Dashboard, relating({ instruments: used() }));
+  clicked(ringOf(find, "assignment:1", "tools"));
+  await nextTick();
+  assert.equal(find("[data-test=instruments-head]")!.textContent, "Outils de card-42");
+  assert.deepEqual(findAll("[data-test=relations-pill]").map((p) => p.getAttribute("data-row")), ["tool:Bash", "cmd:sed", "cmd:grep", "tool:Read"]);
+  assert.equal(find("[data-test=relations-view]")!.getAttribute("data-open"), "true");
+  clicked(ringOf(find, "assignment:1", "skills"));
+  await nextTick();
+  assert.equal(find("[data-test=instruments-head]")!.textContent, "Skills de card-42", "one ring at a time");
+  assert.equal(findAll("[data-test=relations-pill]").length, 1);
+  clicked(ringOf(find, "assignment:1", "skills"));
+  await nextTick();
+  assert.equal(find("[data-test=instruments-head]"), null);
+  assert.ok(find("[data-test=relations-hint]"));
+});
+
+test("a pill of a command filters the calls of Bash in the panel; Escape lets go of the pill, then folds the ring", async () => {
+  const { find, findAll } = await mount(Dashboard, relating({ instruments: used() }));
+  clicked(ringOf(find, "assignment:1", "tools"));
+  await nextTick();
+  clicked(find("[data-test=relations-pill][data-row='cmd:sed']"));
+  await nextTick();
+  assert.equal(findAll("[data-test=instruments-tool][data-tool=Bash] [data-test=instruments-call]").length, 3);
+  assert.equal(find("[data-test=instruments-command][data-command=sed]")!.getAttribute("aria-pressed"), "true");
+  const esc = () => bubble(find, "assignment:1")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  esc();
+  await nextTick();
+  assert.equal(findAll("[data-test=instruments-tool][data-tool=Bash] [data-test=instruments-call]").length, 5);
+  assert.ok(find("[data-test=instruments-head]"), "the ring is still open");
+  esc();
+  await nextTick();
+  assert.equal(find("[data-test=instruments-head]"), null);
+});
+
+test("a delegate that is chosen offers « Ce qu'a utilisé » at the head of its exchange; the buttons unfold its rings, and moving to another one folds them", async () => {
+  const { find, findAll } = await mount(Dashboard, relating({ instruments: used() }));
+  clicked(bubble(find, "assignment:2"));
+  await nextTick();
+  assert.match(find("[data-test=link-actions]")!.textContent!, /Ce qu'a utilisé d1/);
+  assert.deepEqual(findAll("[data-test=relations-used]").map((b) => b.textContent!.trim()), ["Outils · 2 outils · 7 appels", "Skills · aucun"]);
+  clicked(find("[data-test=relations-used][data-kind=skills]"));
+  await nextTick();
+  assert.equal(find("[data-test=instruments-head]")!.textContent, "Skills de d1");
+  assert.equal(find("[data-test=instruments-empty]")!.textContent, "aucun skill activé par d1");
+  clicked(bubble(find, "assignment:3"));
+  await nextTick();
+  assert.equal(find("[data-test=instruments-head]"), null, "the ring of the one let go is folded");
+  clicked(bubble(find, "director"));
+  await nextTick();
+  assert.equal(find("[data-test=relations-used]"), null, "the Director used nothing");
+});
+
 test("the version shown is given to the open type, and the one a chip asks for is told to the page", async () => {
   const framing = answered({ awaited: [] });
   const { find, emitted } = await mount(Dashboard, props({ detail: framing, tab: "framing", shown: 1, texts: { 3: "# v1", 5: "# v2" } }));

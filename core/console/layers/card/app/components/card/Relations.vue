@@ -5,11 +5,14 @@
 // (`recentre`), a click on the breadcrumb too; Backspace, Alt+← and Escape (when nothing is chosen) ask to go one step up (`up`), Escape
 // first lets go of a choice. The keys are caught on the graph while the focus is in it, none on the page (ADR 0031). It draws what it is
 // given and reads nothing: the page reads, the dashboard holds the choice, the centre and the panel. Nothing moves for good: the active one has a fixed ring and a dashed line, and rings three times when it starts.
-import type { CardRelationsRead } from "../../utils/cardRelations";
+// The centre has two rings on the circle, Tools (10 o'clock) and Skills (11); a delegate that is chosen has two small ones at its own. A click
+// unfolds one (`unfold`, one at a time), its pills come in a column on the left (`pill` asks for one); Escape goes by notches: the pill, the ring, the
+// chosen agent, then up. What the rings hold (`instruments`, by party) is read by the page, after the agents are drawn.
+import type { CardInstrumentsRead, CardRelationsRead, CardRingOpen, CardInstrumentKind } from "../../utils/cardRelations";
 
-const props = defineProps<{ relations: CardRelationsRead; centre: string; selected: string | null }>();
+const props = defineProps<{ relations: CardRelationsRead; centre: string; selected: string | null; instruments?: Readonly<Record<string, CardInstrumentsRead>>; open?: CardRingOpen | null; pill?: string | null }>();
 const { zone } = useFormat();
-const emit = defineEmits<{ select: [key: string | null]; recentre: [key: string]; up: [] }>();
+const emit = defineEmits<{ select: [key: string | null]; recentre: [key: string]; up: []; unfold: [ring: CardRingOpen | null]; pill: [id: string | null] }>();
 
 const stage = ref<HTMLElement | null>(null);
 const width = ref(0);
@@ -22,7 +25,35 @@ watch(stage, (e) => {
 }, { flush: "post" });
 onBeforeUnmount(() => sizer?.disconnect());
 
-const layout = computed(() => cardRelationsLayout(props.relations, props.centre, width.value));
+const layout = computed(() => cardRelationsLayout(props.relations, props.centre, width.value, props.selected));
+const nameOf = (key: string) => props.relations.parties.find((p) => p.key === key)?.name ?? "";
+const WORD: Record<CardInstrumentKind, string> = { tools: "Outils", skills: "Skills" };
+const ICON: Record<string, string> = {
+  tools: "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z",
+  skills: "M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z",
+  agent: "M12 8V4H8M4 8h16v12H4zM2 14h2M20 14h2M15 13v2M9 13v2",
+};
+const total = (r: CardInstrumentsRead | undefined, k: CardInstrumentKind) => (r ? (k === "tools" ? r.tools : r.skills).reduce((n, x) => n + x.uses, 0) : 0);
+const rings = computed(() => layout.value.rings.map((g) => {
+  const read = props.instruments?.[g.who], summary = cardInstrumentsSummary(read, g.kind), isOpen = props.open?.who === g.who && props.open.kind === g.kind;
+  const count = !total(read, g.kind) ? (read ? "aucun" : "…") : String(total(read, g.kind));   // what a small ring says; not `mini`, which is the ring's own flag
+  const title = `${WORD[g.kind]} de ${nameOf(g.who)}`;
+  return { ...g, read, summary, isOpen, count, title, aria: `${title} : ${summary}. Entrée : ${isOpen ? "replier" : "déplier"}`, empty: !!read && !total(read, g.kind) };
+}));
+const openRead = computed(() => (props.open ? props.instruments?.[props.open.who] : undefined));
+const tray = computed(() => {
+  const o = props.open ?? null, gap = o ? cardInstrumentsEmpty(openRead.value, o.kind, nameOf(o.who)) : "";
+  const rows = gap ? [{ id: "empty", label: gap, n: 0, frac: 0, sub: false, empty: true }] : o ? cardInstrumentRows(openRead.value, o.kind) : [];
+  return cardRelationsTray(layout.value, o, rows, o ? `${WORD[o.kind]} de ${nameOf(o.who)}`.toUpperCase() : "");
+});
+const viewBox = computed(() => {
+  const [x, y, w, h] = layout.value.viewBox;
+  return [x, y, w, Math.max(h, tray.value.bottom + 22 - y)].map((v) => v.toFixed(1)).join(" ");
+});
+const unfold = (g: { who: string; kind: CardInstrumentKind; isOpen: boolean }) => emit("unfold", g.isOpen ? null : { who: g.who, kind: g.kind });
+const onRingKey = (e: KeyboardEvent, g: { who: string; kind: CardInstrumentKind; isOpen: boolean }) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); unfold(g); } };
+const askPill = (id: string) => emit("pill", props.pill === id ? null : id);
+const onPillKey = (e: KeyboardEvent, id: string) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); askPill(id); } };
 const parties = computed(() => new Map(props.relations.parties.map((p) => [p.key, p])));
 const bubbles = computed(() => layout.value.nodes.flatMap((n, i) => {
   const p = parties.value.get(n.key);
@@ -49,7 +80,7 @@ const onKey = (e: KeyboardEvent, key: string) => {
   else if (e.key === "Enter") { e.preventDefault(); recentre(key); }
 };
 const onGraphKey = (e: KeyboardEvent) => {
-  if (e.key === "Escape") { if (props.selected !== null) ask(null); else emit("up"); }
+  if (e.key === "Escape") { if (props.pill) emit("pill", null); else if (props.open) emit("unfold", null); else if (props.selected !== null) ask(null); else emit("up"); }
   else if (e.key === "Backspace" || (e.key === "ArrowLeft" && e.altKey)) { e.preventDefault(); emit("up"); }
 };
 // The focus follows the centre when the move came from here (a gesture on the graph, the breadcrumb, the panel's button).
@@ -76,7 +107,7 @@ const y = (side: string, n: number, i: number, running: boolean) =>
       <span class="card-rel__keys"><kbd>clic</kbd> l'échange · <kbd>double-clic</kbd> / <kbd>Entrée</kbd> centrer · <kbd>⌫</kbd> <kbd>Échap</kbd> remonter</span>
     </div>
     <div ref="stage" class="card-rel__sizer">
-      <svg class="card-rel__svg" :viewBox="layout.viewBox.map((v) => v.toFixed(1)).join(' ')" role="group" aria-label="Relations de l'agent au centre" @keydown="onGraphKey">
+      <svg class="card-rel__svg" :viewBox="viewBox" role="group" aria-label="Relations de l'agent au centre" @keydown="onGraphKey">
         <g
           v-for="e in edges" :key="`e-${e.key}`" class="card-rel__edge" :data-key="e.key" :data-hue="e.hue" :data-live="e.live || undefined"
           :data-selected="e.key === selected || undefined" :data-dim="e.dim || undefined" data-test="relations-edge" @click="ask(e.key)"
@@ -84,6 +115,42 @@ const y = (side: string, n: number, i: number, running: boolean) =>
           <line class="card-rel__line" :x1="e.x1" :y1="e.y1" :x2="e.x2" :y2="e.y2" :stroke-width="e.width + (e.key === selected ? 1.5 : 0)" />
           <line class="card-rel__hit" :x1="e.x1" :y1="e.y1" :x2="e.x2" :y2="e.y2" />
         </g>
+        <g
+          v-for="g in rings" :key="`${g.who}-${g.kind}`" class="card-rel__ring" :data-who="g.who" :data-kind="g.kind" :data-mini="g.mini || undefined" :data-empty="g.empty || undefined"
+          :data-open="g.isOpen || undefined" tabindex="0" role="button" :aria-expanded="g.isOpen" :aria-label="g.aria" :transform="`translate(${g.x.toFixed(1)} ${g.y.toFixed(1)})`"
+          data-test="relations-ring" @click="unfold(g)" @keydown="onRingKey($event, g)"
+        >
+          <title>{{ g.title }} : {{ g.summary }}</title>
+          <g class="card-rel__pop">
+            <circle :r="g.r" />
+            <path :d="ICON[g.kind]" :transform="`translate(${-g.r * 0.4} ${-g.r * 0.4}) scale(${(g.r * 0.8) / 24})`" />
+            <text v-if="g.mini" class="card-rel__mlbl" text-anchor="end" :x="-g.r - 5" y="4">{{ WORD[g.kind] }}<tspan class="card-rel__l3" dx="4">{{ g.count }}</tspan> {{ g.isOpen ? "▾" : "▸" }}</text>
+            <template v-else>
+              <text class="card-rel__l1" text-anchor="end" :x="-g.r - 8" y="-3">{{ WORD[g.kind] }} {{ g.isOpen ? "▾" : "▸" }}</text>
+              <text v-if="!layout.compact" class="card-rel__l3" text-anchor="end" :x="-g.r - 8" y="12">{{ g.summary }}</text>
+            </template>
+          </g>
+        </g>
+        <template v-if="open">
+          <text class="card-rel__colhead" :x="tray.head.x" :y="tray.head.y" data-test="relations-colhead">{{ tray.head.label }}</text>
+          <template v-for="row in tray.rows" :key="row.id">
+            <g v-if="row.empty" class="card-rel__row" data-empty data-test="relations-pill-empty-row">
+              <rect class="card-rel__pill" :x="row.x" :y="row.y - 14" :width="row.w" height="28" rx="14" />
+              <text :x="row.x + 12" :y="row.y" data-test="relations-pill-empty">{{ row.label }}</text>
+            </g>
+            <g
+              v-else class="card-rel__row" :data-row="row.id" :data-sub="row.sub || undefined" :data-selected="pill === row.id || undefined" tabindex="0" role="button"
+              :aria-pressed="pill === row.id" :aria-label="`${row.label}, ${row.n}`" data-test="relations-pill" @click="askPill(row.id)" @keydown="onPillKey($event, row.id)"
+            >
+              <path v-if="row.sub" class="card-rel__tree" :d="`M${row.x - 14} ${row.y}H${row.x}`" />
+              <rect class="card-rel__pill" :x="row.x" :y="row.y - (row.sub ? 11 : 14)" :width="row.w" :height="row.sub ? 22 : 28" :rx="row.sub ? 11 : 14" />
+              <rect v-if="row.frac" class="card-rel__fill" :x="row.x" :y="row.y - (row.sub ? 11 : 14)" :width="Math.max(row.sub ? 22 : 28, row.w * row.frac)" :height="row.sub ? 22 : 28" :rx="row.sub ? 11 : 14" />
+              <path v-if="row.icon" class="card-rel__rowicon" :d="ICON[row.icon]" :transform="`translate(${row.x + 9} ${row.y - 7}) scale(${14 / 24})`" />
+              <text :x="row.x + (row.icon ? 33 : 11)" :y="row.y">{{ row.label }}</text>
+              <g class="card-rel__cnt"><rect :x="row.x + row.w - String(row.n).length * 7 - 20" :y="row.y - (row.sub ? 8 : 11)" :width="String(row.n).length * 7 + 16" :height="row.sub ? 16 : 22" rx="9" /><text :x="row.x + row.w - 4 - (String(row.n).length * 7 + 16) / 2" :y="row.y">{{ row.n }}</text></g>
+            </g>
+          </template>
+        </template>
         <g
           v-for="b in bubbles" :key="b.key" class="card-rel__node" :data-key="b.key" :data-slot="b.slot" :data-hue="b.hue" :data-state="b.state"
           :data-center="b.slot === 'centre' || undefined" :data-dim="b.dim || undefined" tabindex="0" role="button" :aria-label="b.aria"
