@@ -38,7 +38,7 @@ TRACE = RunTrace(
     says=("je travaille",),
     calls=(Call("Read", "/w/a.py", "42 lignes", True, ""), Call("Edit", "/w/a.py", "", True, "")),
     edits=(Edit("/w/a.py", "x", "y"),),
-    init=Init("plan", "sonnet-x", ("Read",), (("github", "connected"),)),
+    init=Init("plan", "sonnet-x", ("Read",), (("github", "connected"),), seen=True),
     usage=Usage(1000, 200_000),
     order="tts",  # the two calls, then what it said: as the stream gave them
 )

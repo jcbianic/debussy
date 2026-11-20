@@ -7,7 +7,7 @@ import Badge from "./Badge.vue";
 const agent = (id: string, o: Partial<AgentView> = {}): AgentView =>
   ({
     id, declared_by: ["instance"], name: "", face: "", personality: "", instructions: "", model: "", effort: "", skills: [], allowed_tools: [],
-    disallowed_tools: [], error: "", assignments: 0, cost_usd: 0, department: "", reports_to: "", reports_to_name: "", reports: [], line_error: "", ...o,
+    disallowed_tools: [], error: "", assignments: 0, cost_usd: 0, department: "", ...o,
   }) as AgentView;
 
 test("a badge: its face or its initial, its name leading to its page, its id beside a name of its own", async () => {

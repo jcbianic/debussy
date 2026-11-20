@@ -7,6 +7,9 @@
 // told to the orchestrator and moves nothing. Once every question asked has an answer on the card, it is read only (« Questionnaire
 // terminé »); « Modifier mes réponses » reopens the steps, the only way to send again. The drafts are the page's to keep (`v-model:drafts`, by
 // deposit: the card's tab and the artifact's page draw the same ones); a question with no draft starts from the answer the deposit already has.
+// A question is its head (`CardQuestionHead`: title, description, folded wider context), then its options; the recap keeps the title alone. The wider
+// contexts unfolded are the page's too (`v-model:contexts`, keys of deposit and question: nothing is kept past the visit); only the questions of the
+// current deposit name the key that unfolds them all.
 import type { CardAnswerDraft as Draft, CardAnswerDrafts, CardAnswers, CardShelf } from "../../utils/cards";
 
 const props = defineProps<{ shelf: CardShelf; busy: boolean; failure: string }>();
@@ -17,6 +20,13 @@ const past = computed(() => deposits.value.slice(1));
 const every = computed(() => current.value?.questions ?? []);
 
 const kept = defineModel<CardAnswerDrafts>("drafts", { default: () => ({}) });
+const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<string>() });
+const unfolded = (deposit: { id: number }, q: { id: string }) => contexts.value.has(cardContextKey(deposit, q));
+const unfold = (deposit: { id: number }, q: { id: string }, open: boolean) => {
+  const next = new Set(contexts.value);
+  if (open) next.add(cardContextKey(deposit, q)); else next.delete(cardContextKey(deposit, q));
+  contexts.value = next;
+};
 const drafts = computed(() => kept.value[String(current.value?.id)] ?? {});
 const step = ref(0);
 const editing = ref(false);
@@ -96,7 +106,7 @@ function send() {
     <section v-else-if="readOnly" class="card-questions">
       <p class="card-questions__head">{{ current.name }} · {{ shortTime(current.at) }} · {{ current.actor_name }}</p>
       <BaseNotice tone="info" icon="i-lucide-circle-check" data-test="card-done">Questionnaire terminé · {{ asked.length }} {{ asked.length > 1 ? "réponses" : "réponse" }}</BaseNotice>
-      <CardQuestionAnswered v-for="q in asked" :key="q.id" :question="q" />
+      <CardQuestionAnswered v-for="q in asked" :key="q.id" :question="q" shortcut :open="unfolded(current, q)" @update:open="(o) => unfold(current!, q, o)" />
       <div class="card-steps">
         <UButton size="sm" color="neutral" variant="outline" label="Modifier mes réponses" data-test="card-edit" @click="reopen" />
       </div>
@@ -105,8 +115,7 @@ function send() {
       <p class="card-questions__head">{{ current.name }} · {{ shortTime(current.at) }} · {{ current.actor_name }}</p>
       <p class="card-questions__progress" data-test="card-progress">{{ recap ? "Récapitulatif" : `Question ${step + 1} / ${questions.length}` }}</p>
       <article v-if="shown" :key="shown.id" class="card-question" :data-open="!answered(shown.id) || undefined" :data-test="`card-question-${shown.id}`">
-        <h3>{{ shown.text }}</h3>
-        <p v-if="shown.context" class="card-question__context">{{ shown.context }}</p>
+        <CardQuestionHead :question="shown" shortcut :open="unfolded(current, shown)" @update:open="(o) => unfold(current!, shown!, o)" />
         <div class="card-options">
           <UButton
             v-for="o in shown.options" :key="o.id" size="sm" :color="!draftOf(shown.id).other && draftOf(shown.id).option === o.id ? 'primary' : 'neutral'" :variant="!draftOf(shown.id).other && draftOf(shown.id).option === o.id ? 'solid' : 'outline'"
@@ -145,7 +154,7 @@ function send() {
     </section>
     <section v-for="d in past" :key="d.id" class="card-questions" :data-test="`card-past-${d.id}`">
       <p class="card-questions__head">{{ d.name }} · {{ shortTime(d.at) }} · {{ d.actor_name }}</p>
-      <CardQuestionAnswered v-for="q in d.questions" :key="q.id" :question="q" />
+      <CardQuestionAnswered v-for="q in d.questions" :key="q.id" :question="q" :open="unfolded(d, q)" @update:open="(o) => unfold(d, q, o)" />
     </section>
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
   </div>
