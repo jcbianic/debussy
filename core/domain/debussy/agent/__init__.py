@@ -94,7 +94,18 @@ from debussy.agent.identity import AGENTS, Agent, Persona
 from debussy.agent.identity import parse as parse_agent
 from debussy.agent.library import Library
 from debussy.agent.service import Assignments
-from debussy.agent.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9, SCHEMA_V10
+from debussy.agent.store import (
+    SCHEMA_V1,
+    SCHEMA_V2,
+    SCHEMA_V3,
+    SCHEMA_V4,
+    SCHEMA_V5,
+    SCHEMA_V6,
+    SCHEMA_V7,
+    SCHEMA_V8,
+    SCHEMA_V9,
+    SCHEMA_V10,
+)
 from debussy.agent.views import (
     AgentComparisons,
     AgentCosts,
