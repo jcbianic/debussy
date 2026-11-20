@@ -21,7 +21,7 @@ html[data-palette="estampe"] {
   --sk-logo-ring: rgb(251 248 240 / .35); --sk-drawer-shadow: rgb(23 38 72 / .45);
   /* role colours (the columns of a session's tree): the Director, no role, and the ROLE_HUES slots a role word lands in (roleHue) */
   --sk-role-director: #36456a; --sk-role-none: #5a6584;
-  --sk-role-1: #1d4fa0; --sk-role-2: #b0135a; --sk-role-3: #5a3a9a; --sk-role-4: #1d5f8a; --sk-role-5: #1f6b45; --sk-role-6: #b3202f; --sk-role-7: #7a5a00;
+  --sk-role-1: #1d4fa0; --sk-role-2: #b0135a; --sk-role-3: #5a3a9a; --sk-role-4: #0e7490; --sk-role-5: #1f6b45; --sk-role-6: #b8501a; --sk-role-7: #7a5a00;
   /* tints (the colours a board may take for its look, a mark's tile; model.COLORS) and what is drawn on them */
   --sk-tint-red: #b3202f; --sk-tint-orange: #ad4512; --sk-tint-yellow: #7a5a00; --sk-tint-green: #1f6b45; --sk-tint-teal: #146a6a; --sk-tint-blue: #1d4fa0; --sk-tint-violet: #5a3a9a; --sk-tint-pink: #b0135a; --sk-tint-on: #fbf8f0;
   --sk-family: #5a3a9a; --sk-family-2: #146a6a;
@@ -44,7 +44,7 @@ html.dark[data-palette="estampe"] {
   --sk-logo-ring: rgb(242 234 216 / .3); --sk-drawer-shadow: rgb(0 0 0 / .5);
   /* role colours (the columns of a session's tree): the Director, no role, and the ROLE_HUES slots a role word lands in (roleHue) */
   --sk-role-director: #c9c2b1; --sk-role-none: #a8a294;
-  --sk-role-1: #86a9ff; --sk-role-2: #ff7cc4; --sk-role-3: #b9a2f2; --sk-role-4: #79c3e8; --sk-role-5: #7fd6a3; --sk-role-6: #ff8593; --sk-role-7: #e8c95a;
+  --sk-role-1: #86a9ff; --sk-role-2: #ff7cc4; --sk-role-3: #c8a0ff; --sk-role-4: #79c3e8; --sk-role-5: #7fd6a3; --sk-role-6: #ff9a62; --sk-role-7: #e8c95a;
   /* tints (the colours a board may take for its look, a mark's tile; model.COLORS) and what is drawn on them */
   --sk-tint-red: #ff8593; --sk-tint-orange: #ff9d6b; --sk-tint-yellow: #e8c95a; --sk-tint-green: #7fd6a3; --sk-tint-teal: #6fd0c8; --sk-tint-blue: #86a9ff; --sk-tint-violet: #b9a2f2; --sk-tint-pink: #ff7cc4; --sk-tint-on: #14161d;
   --sk-family: #b9a2f2; --sk-family-2: #6fd0c8;

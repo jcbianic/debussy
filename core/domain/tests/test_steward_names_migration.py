@@ -3,7 +3,7 @@ conversations of a board's steward and for the instance's, in the assignments an
 
 from debussy import board as board_brick
 from debussy.kernel.sqlite import Ledger
-from debussy.schema import MIGRATIONS, open_ledger
+from debussy.schema import MIGRATIONS
 
 ASSIGNMENTS = (  # id, name, role, owner_kind, owner_ref
     (1, "master-b", "board-master", "board", "b"),
@@ -35,7 +35,9 @@ def seeded(path):
 def test_the_migration_gives_the_four_roles_and_the_composed_names_their_new_word_and_changes_nothing_else(tmp_path):
     path = tmp_path / "l.sqlite"
     seeded(path)
-    ledger = open_ledger(path, migrate=True)
+    ledger = Ledger(
+        path, MIGRATIONS[: MIGRATIONS.index(board_brick.SCHEMA_V15) + 1], migrate=True
+    )  # up to this one: the ids' rekey, after it, changes the roles
     assert [
         tuple(r) for r in ledger.db.execute("SELECT id, name, role, owner_kind, owner_ref, threshold FROM assignments ORDER BY id")
     ] == [

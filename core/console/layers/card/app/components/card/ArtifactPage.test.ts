@@ -106,3 +106,14 @@ test("the stage's image carries data-svg for an SVG and not for a PNG", async ()
   assert.equal((await mount(ArtifactPage, of(svg, 1))).find("img")!.hasAttribute("data-svg"), true);
   assert.equal((await mount(ArtifactPage, of(DEMO, 1))).find("img")!.hasAttribute("data-svg"), false);
 });
+
+test("the images of a version and the captures are drawn in a viewer whose full screen is the page's model", async () => {
+  for (const props of [of(DEMO, 1), of(CAPTURES, 1)]) {
+    const { find, emitted } = await mount(ArtifactPage, { ...props, full: true });
+    const viewer = find("[data-test=viewer], [data-test=card-captures]") as HTMLElement;
+    assert.equal(viewer.hasAttribute("data-full"), true);   // the page says it
+    (find("[data-test=viewer-full]") as HTMLButtonElement).click();
+    await Promise.resolve();
+    assert.deepEqual(emitted["update:full"], [[false]]);
+  }
+});

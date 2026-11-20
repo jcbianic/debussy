@@ -308,7 +308,7 @@ def test_agents_that_hold_posts_with_no_file_wait_with_the_template_to_pull():
         unfilled=unfilled,
     )[-1:]
     assert (a.kind, a.tone, a.text) == ("unfilled", "info", "1 agent sans fichier tenant un poste : générique")
-    assert a.detail == "hr (Poste (B)) : debussy instance agents pull --id hr"
+    assert a.detail == "hr (Poste (B)) : debussy instance agents pull --template hr"
 
 
 def ledger_alert(ledger, reads):
