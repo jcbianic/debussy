@@ -103,7 +103,7 @@ from debussy.board import (
     SetPause,
     SetQueueShare,
 )
-from debussy.card import BoardWatch, Stewards, Routines, RoutineState, StateLineView, TurnsView
+from debussy.card import BoardWatch, Routines, RoutineState, StateLineView, Stewards, TurnsView
 from debussy.cycle import AWAITS, CardTypeView, StateView
 from debussy.kernel.errors import invalid
 from debussy.kernel.views import Former

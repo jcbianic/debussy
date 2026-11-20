@@ -146,9 +146,6 @@ from debussy.card.views import (
     JournalLine,
     Keeper,
     LinkState,
-    StewardCard,
-    Stewards,
-    StewardState,
     NewCard,
     PlacedCard,
     Pruned,
@@ -163,6 +160,9 @@ from debussy.card.views import (
     Split,
     SplitGroup,
     StateLineView,
+    StewardCard,
+    Stewards,
+    StewardState,
     SubCardView,
     Timeline,
     TurnsView,
@@ -495,9 +495,7 @@ class Cards:
         old = self._pass.handler(c.id)
         o = self._boards.rules(c.board).cards.handler(c.type) if c.board else None
         if old is None or o is None:
-            where = (
-                "la carte n'a pas de handler" if old is None else f"le board {c.board} n'en donne plus à ses cartes ([handler])"
-            )
+            where = "la carte n'a pas de handler" if old is None else f"le board {c.board} n'en donne plus à ses cartes ([handler])"
             raise not_found("NO_HANDLER", f"carte {c.id} : {where}")
         owner = f"card:{c.id}"
         below = [s for _, _, sessions in self._pass.delegations({owner: self._agents.owned(owner)})[owner] for s in sessions]
