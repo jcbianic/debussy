@@ -102,7 +102,7 @@ class Definition:
     legacy_repository: bool = False  # the file says `[board] repository`, the former form, read as one default repository: to migrate
     former: tuple[
         Former, ...
-    ] = ()  # where its file still says a former form, read for a version (ADR 0069): `orchestrator`, a decision's `by`
+    ] = ()  # where its file still says a former form, read for a version (ADR 0073): `orchestrator`, a decision's `by`
 
     @property
     def default_repository(self) -> str:

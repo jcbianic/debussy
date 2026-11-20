@@ -1,0 +1,79 @@
+# ADR 0072 — La mesure d'une carte : une ligne `measured`, calculée par Debussy, un rapport de nombres du dépôt
+
+**Statut** : accepté (2026-11-20), carte 69 « Métriques de Qualité ». Le cadrage est validé par le Directeur ; les décisions ci-dessous
+suivent l'avis de l'architecte et **le Directeur peut les réviser au verdict**. Amende l'ADR 0063, D3 (une puce).
+
+## Le problème
+
+Le Directeur juge une carte sur son diff et sur ce qu'en dit l'agent. Il ne voit ni où le code s'entasse, ni ce que coûte un
+changement, ni si la dette que le dépôt a déclarée lui-même diminue. Un chiffre déclaré par un agent n'est qu'une affirmation de sa
+part : il faut que Debussy mesure.
+
+## Les décisions
+
+1. **La mesure est une ligne `measured` du journal de la carte** (ADR 0062). Ni un artefact (ADR 0060), ni une table : aucune migration,
+   `schema.lock` ne bouge. Elle est écrite à la fin d'un `debussy test` qui passe en entier dans la session d'une carte, une seule fois,
+   et ne se dit à personne. Elle porte les chiffres, le commit, l'état de l'arbre (commité ou non), la base et les fichiers touchés
+   (chemin, genre, lignes, ajoutées, retirées), d'où se lisent les points chauds.
+2. **Debussy calcule ; aucun agent ne déclare de chiffre.** Une session ne mesure que sa propre carte (ADR 0047, `NOT_YOURS`). Quand une
+   étape échoue, ou quand la session n'a pas de carte, rien n'est écrit. **La mesure n'échoue jamais `debussy test`** : si git ne répond
+   pas ou si la carte est archivée, c'est dit sur stderr et la sortie reste 0.
+3. **Le core calcule les métriques 1 à 3 et les durées**, sur l'arbre et le diff, pour tout board et tout langage : lignes (source et
+   test), concentration (p95 et part du top 5 %), points chauds, et la durée de chaque étape. Le **genre** d'un fichier suit une règle
+   fixe : du code, ce qui a une extension d'une liste fermée ; un test, ce qui a un chemin de test (`tests/`, `__tests__/`, `e2e/`,
+   `test_*`, `*_test.*`, `*.test.*`, `*.spec.*`) ; le reste (docs, lockfiles, configuration) n'est pas mesuré.
+4. **Le dépôt fournit un rapport de mesure : un objet plat `nom → nombre`.** Il porte les métriques 4 à 7 (couverture, complexité,
+   dettes déclarées, nombre de tests). Le core l'enregistre **sans l'interpréter** : il ne lit ni Cobertura, ni JUnit, ni ruff, ni
+   ESLint. Une valeur qui n'est pas un nombre fini est ignorée ; un rapport illisible est noté illisible ; un nom hors du vocabulaire
+   est gardé et pas affiché. **Une métrique que le rapport ne donne pas est absente, jamais 0.**
+5. **Le script du rapport est celui du dépôt, hors des trois paquets** (pour Debussy, `core/tools/`). C'est une étape comme n'importe
+   quelle `[[test]]` : il peut lancer git et les outils du dépôt, ce que le core ne fait pas (ADR 0063). La clé `[[test]]` pour
+   *déclarer* ce rapport est repoussée au jour où un deuxième board en a besoin ; en attendant, les étapes par défaut de Debussy
+   l'écrivent. Un rapport qui échoue ne fait pas échouer la suite : la mesure est prise sans lui.
+6. **La référence.** C'est la dernière ligne `measured` de la dernière carte du même board finie en succès (selon son cycle), la carte
+   mesurée exclue. Sans référence, le delta est absent. **Ce qui dépend de l'histoire se calcule à l'écriture et reste figé dans la
+   ligne** : un delta se lit « contre `next` tel qu'il était au moment de la mesure ». Ainsi la carte ne se lit que par sa ligne, et
+   le recap lit la même.
+7. **Les points chauds se comptent sur les 50 dernières cartes** du board finies en succès, sur leurs mesures finales : le poids d'un
+   fichier est le nombre de cartes qui l'ont touché × ses lignes dans l'arbre mesuré. On garde les 5 premiers et leur part du poids
+   total ; la carte montre ceux qu'elle touche ou fait grossir.
+8. **La tendance du dépôt ne coûte aucun run de plus.** Le dernier `debussy test` d'une carte passe sur la PR fusionnée avec `next` :
+   sa mesure finale est `next` après la fusion. La tendance se lit sur les mesures finales des cartes finies en succès, dans l'ordre
+   de leur fin ; la médiane de la durée porte sur toutes les mesures des 7 derniers jours. « Finies en succès » se lit comme pour la référence (parmi
+   celles qui ont une mesure), et la tendance garde les 50 dernières. Elle se lit du ledger seul (`Cards.trend`, `GET /cards/board/{board}/quality`,
+   `debussy card trend`) : un point donne les valeurs de *dépôt* de la mesure finale, jamais le delta de la carte.
+9. **On observe sans seuil pendant 4 semaines**, à compter de la fusion de T8 (la tendance dans la console). **Aucune transition n'est
+   refusée à cause d'une mesure.** Ensuite seulement, deux conditions candidates du module Cycle, les seules assez déterministes et
+   difficiles à tricher : la couverture du patch ≥ 90 %, et des dettes déclarées qui ne montent pas. Elles feront l'objet d'une
+   décision à part.
+
+## Amendement à l'ADR 0063, D3
+
+Une puce de plus, ce que Debussy lit lui-même de git parce qu'un chiffre déposé par un agent ne serait qu'une affirmation :
+**La mesure de l'arbre de `debussy test`** (`tree`) : le commit, l'état non commité, le diff contre la base et les lignes de chaque
+fichier suivi. Les deux gardes git restent sans liste d'exceptions : `tree` est une lecture du module Git, rien de plus. La puce est
+aussi notée dans l'ADR 0063.
+
+## Les mots
+
+*Measurement* / mesure, *measurement report* / rapport de mesure, *baseline* / référence, *hotspot* / point chaud, *trend* / tendance
+(glossaire). On évite *score*, *grade*, *KPI*, *dette technique* (seules les dettes que le dépôt a déclarées sont comptées).
+
+## Hors périmètre, repoussé
+
+- La clé `[[test]]` qui déclare le rapport (un deuxième board en aura besoin) ; la couverture de la console ; les cartes sur plusieurs
+  dépôts (ADR 0056) ; tout seuil bloquant (décision 9).
+- **À observer** : profondeur des briques (lignes / taille de l'interface), couplage entre briques, taille des fonctions, dépendances
+  directes. Les tests les plus lents par leur nom : le rapport ne porte que des nombres, donc `tests.slow`, le nombre de tests de plus
+  d'1 s.
+- Le constat que l'e2e fait 78 % de la durée de `debussy test` : une carte à part.
+
+## Options écartées
+
+- **Un artefact `measure`.** Un artefact est déposé par un agent (ADR 0060) ; la mesure ne l'est pas, et sa ligne suffit.
+- **Une table de mesures.** Une seconde vérité à garder d'accord avec le journal ; la tendance se lit sur les lignes.
+- **Le core lit les formats d'outils** (Cobertura, JUnit, ruff). Il faudrait les suivre à chaque version et nommer les outils d'un
+  dépôt : le rapport plat laisse cela au dépôt.
+- **Un chiffre déclaré par l'agent.** Une affirmation, pas une mesure.
+- **Docstrings, mypy, lint-imports, durée comme seuil, duplication, code mort, mutation, commits ou lignes par jour** : récompensent la
+  paraphrase, sont déjà des portes binaires, ne sont pas déterministes, demandent une dépendance lourde, ou mesurent l'activité.

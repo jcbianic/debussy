@@ -149,13 +149,12 @@ test("the session layer's components may be drawn by any layer: a session is sho
   }
 });
 
-test("the card's journal, drawn by two pages that are not the card layer's, is a named debt: those calls pass, the same call anywhere else does not", async () => {
+test("the card's journal is the shell's: its old names are refused in every page, the board's and the instance's too", async () => {
   const journal = "const journal = useCardJournal();";
   const page = "<AppPage><p>{{ journal }}</p><CardJournal /><card-journal /><LazyCardJournal /><lazy-card-journal /></AppPage>";
-  for (const path of ["layers/board/app/pages/boards/[id].vue", "layers/instance/app/pages/instance/index.vue"]) {
-    assert.deepEqual(await eslintRules(path, vue(journal, page)), [], path);
-  }
   for (const [path, template] of [
+    ["layers/board/app/pages/boards/[id].vue", page],
+    ["layers/instance/app/pages/instance/index.vue", page],
     ["layers/board/app/pages/boards/other.vue", page],
     ["layers/board/app/components/board/Bad.vue", "<CardJournal />"],
     ["layers/board/app/components/board/Bad.vue", "<LazyCardJournal />"],
@@ -164,8 +163,10 @@ test("the card's journal, drawn by two pages that are not the card layer's, is a
   ]) {
     assert.ok((await eslintRules(path, vue(journal, template))).includes("debussy/layer-calls"), path);
   }
-  // The debt is the journal's two names in those two pages, nothing more of the card layer.
-  assert.ok((await eslintRules("layers/board/app/pages/boards/[id].vue", vue("const cards = useCardList();", "<AppPage><p>{{ cards }}</p><CardTable /></AppPage>"))).includes("debussy/layer-calls"));
+  // The shell's journal is for every layer: its composable and its component are no layer's.
+  for (const path of ["layers/board/app/pages/boards/[id].vue", "layers/instance/app/pages/instance/index.vue", "layers/card/app/components/card/Dashboard.vue"]) {
+    assert.deepEqual(await eslintRules(path, vue("const journal = useJournal(() => ({}));", "<AppPage><BaseJournal :lines=\"journal.lines.value\" :now=\"0\" /></AppPage>")), [], path);
+  }
 });
 
 test("the CSS of an extension's console layer is held to the palettes' tokens, as the console's own", async () => {
