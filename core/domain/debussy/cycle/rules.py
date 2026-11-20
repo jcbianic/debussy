@@ -127,7 +127,11 @@ class CycleRules:
         who, what = self._waits(doing.word, facts, awaited, asked, opened, session, works)
         doing = replace(doing, waits_for=who, waits_on=what)
         watch = self._watch
-        return replace(doing, stalled=watch.stalls(doing.word, doing.since, spoke, now)) if watch else doing
+        return (
+            replace(doing, stalled=watch.stalls(doing.word, doing.since, spoke, now, works.active + works.sub_waiting + len(works.waits)))
+            if watch
+            else doing
+        )
 
     def _waits(
         self,
