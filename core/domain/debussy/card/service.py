@@ -506,8 +506,8 @@ class Cards:
             s.live or s.status == "held" or s.tree_active or s.tree_pending for s in below
         ):  # a session of the handler that waits for a place has no run to cut: the relief hands it over
             raise refused("WORKING", f"carte {c.id} : son handler ou une de ses délégations travaille, arrête d'abord le run")
-        cwd, told = self._pass.workplace(c)
-        tell = self._pass.address(c, o, cwd, d.relieving(c), told)
+        cwd, repositories = self._pass.workplace(c)
+        tell = self._pass.address(c, o, cwd, d.relieving(c), repositories)
         told = self._agents.relieve(old.key, tell, reason, caller)
         new = self._pass.handler(c.id)
         with self._lock, self._store.transaction():
