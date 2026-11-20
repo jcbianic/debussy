@@ -12,7 +12,6 @@ from typing import Any, Literal
 
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth
 from debussy.board import Boards, Orchestration, RoutineView, Rules
-from debussy.card import journal as j
 from debussy.card import model as d
 from debussy.card.model import CardEntry, Proof, Summons, Wake, announced, staged, watched, woken
 from debussy.card.store import CardStore
@@ -40,15 +39,15 @@ class Pass:
         *,
         cycle_for: Callable[[str], Cycles],
         wake: Callable[[str, str], Wake | None],
-        stalled: Callable[[str, Cycles], builtins.list[tuple[CardEntry, str]]],
+        stalled: Callable[[str, Cycles], builtins.list[tuple[CardEntry, str, str]]],
         open: Callable[[str, RoutineView, Caller], CardView],
         clock: Callable[[], str],
         paused: Callable[[], bool],
         quota: Callable[[str], bool],
     ):
         """`open`: the card a routine opens, born as any card of its board (`Cards`', the verb that writes it); `wake`: whom a card
-        entering a state of a board is told to, if anyone (the composition root's); `stalled`: the cards of a board stalled, each with
-        the stamp since it stands still (`Cards`', who reads their activity)."""
+        entering a state of a board is told to, if anyone (the composition root's); `stalled`: the cards of a board that may be stalled, each with
+        the stamp since it stands still and the instant it is stalled (`Cards`', who reads their activity)."""
         self._store, self._lock, self._agents, self._boards = store, lock, agents, boards
         self._journals, self._cycle_for, self._wake, self._stalled = journals, cycle_for, wake, stalled
         self._open, self._clock, self._paused, self._quota = open, clock, paused, quota
@@ -105,7 +104,7 @@ class Pass:
             tell = (
                 AssignmentTell(name=orchestrator.key)
                 if orchestrator
-                else self.address(c, o, self._boards.workdir(c.board), "", self.repositories_brief(c), self.mother(c), self.provisional(c))
+                else self.address(c, o, self._boards.workdir(c.board), "", self.repositories_brief(c), self.mother(c))
             )
             self._agents.tell(tell, caller)
         except DomainError:
@@ -195,11 +194,6 @@ class Pass:
         """What the card's orchestrator is told of its board's repositories (nothing for a board with one), read with the lock released."""
         return d.repositories_brief(c, self._boards.repositories(c.board) if c.board else [])
 
-    def provisional(self, c: CardEntry) -> bool:
-        """Whether the card's title is still the one derived from its brief, now: read when its orchestrator starts, so a card the
-        Director titled while it waited for its place is not said provisional."""
-        return j.provisional(self._journals.last([d.owner(c.id)], j.TITLED).get(d.owner(c.id)))
-
     def mother(self, c: CardEntry) -> CardEntry | None:
         """The parent card of a sub-card (what its opening message names, ADR 0069); None for a card that has none."""
         if not c.parent:
@@ -209,13 +203,7 @@ class Pass:
 
     @staticmethod
     def address(
-        c: CardEntry,
-        o: Orchestration,
-        cwd: str,
-        text: str = "",
-        repositories: str = "",
-        mother: CardEntry | None = None,
-        provisional: bool = False,
+        c: CardEntry, o: Orchestration, cwd: str, text: str = "", repositories: str = "", mother: CardEntry | None = None
     ) -> AssignmentTell:
         """A message to the card's orchestrator, born with it when it has none: its role for the card, its sessions working in `cwd`
         (its board's `workdir`), and its brief, what its board says, its repositories when it has several, and its card."""
@@ -224,7 +212,7 @@ class Pass:
             owner=f"card:{c.id}",
             title=f"Orchestrateur de la carte {c.id}",
             cwd=cwd,
-            brief=d.briefed(c, o.brief, repositories, mother, provisional),
+            brief=d.briefed(c, o.brief, repositories, mother),
             threshold=o.threshold,
         )
         return AssignmentTell(name=d.orchestrator(c.id), text=text, birth=birth)
@@ -334,14 +322,16 @@ class Pass:
             return
         if (o := rules.cards.watch()) is None:
             return
-        stalled = self._stalled(board, cycles)
+        candidates = self._stalled(board, cycles)
+        now = self._clock()  # read once: what is due and what is told are judged on the same instant
+        stalled = [(c, since) for c, since, at in candidates if at <= now]
         with self._lock:
             kept = self._store.watched(board)
             ending = self._store.watch_ended(board, (s.id for s in cycles.cards.states if s.end))  # by the ledger, not by the page's 500
             self._store.clear_watch(ending)
             told = self._store.told("watch", (c.id for c, _ in stalled))
         kept = {id: w for id, w in kept.items() if id not in ending}
-        self.deliver(watched(board, stalled, told, kept, o, self._clock()), caller)
+        self.deliver(watched(board, stalled, told, kept, o, now), caller)
 
     def tell_agent(self, board: str, name: str, title: str, text: str, o: Orchestration, caller: Caller) -> bool:
         """`text` told to the agent `name` the board owns, born at its first message as `o` says (its role, its brief, its threshold),
