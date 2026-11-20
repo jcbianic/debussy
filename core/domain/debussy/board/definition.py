@@ -104,7 +104,7 @@ class Definition:
         Former, ...
     ] = ()  # where its file still says a former form, read for a version (ADR 0073): `orchestrator`, a decision's `by`
     recruits: tuple[str, ...] | None = (
-        None  # its team's agents beside its posts' holders (`[board] recruits`, ADR 0076); None: the key is absent
+        None  # its team's agents beside its posts' holders (`[board] recruits`, ADR 0077); None: the key is absent
     )
 
     @property
