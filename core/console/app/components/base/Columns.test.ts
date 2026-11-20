@@ -9,7 +9,7 @@ import Columns from "./Columns.vue";
 const LABELS: Record<string, string> = { todo: "À faire", doing: "En cours", review: "En revue" };
 /** A move to `state`, refused with `why` (empty: admitted), as the brick judged it. */
 const move = (state: string, why = ""): PlacedMove => ({ state, label: LABELS[state] ?? state, refused: why });
-const quiet: PlacedActivity = { word: "manual", since: "", late: false, stalled: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "" };
+const quiet: PlacedActivity = { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "" };
 const placed = (id: number, at: string, moves: PlacedMove[], awaited: PlacedCard["awaited"] = [], activity: Partial<PlacedActivity> = {}): PlacedCard => ({
   card: { id, title: `Carte ${id}`, state: at, state_at: "", board: "flux", brief: "", requester: "director", requester_name: "director", created_at: "", updated_at: "", archived_at: null, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
   activity: { ...quiet, ...activity }, moves, awaited, waiting: [], outcome: "",
@@ -45,7 +45,7 @@ test("a card links to the page the link names", async () => {
   assert.equal(second!.querySelector("a")!.getAttribute("href"), "/else/2");
 });
 
-test("a card is not dragged to another state: the Director moves none, its orchestrator does (ADR 0065)", async () => {
+test("a card is not dragged to another state: the Director moves none, its handler does (ADR 0065)", async () => {
   const { find, findAll, emitted } = await mount(Columns, props());
   const [, second] = findAll("[data-test=board-card]");
   assert.equal(second!.getAttribute("draggable"), null);
@@ -72,7 +72,7 @@ test("a card shows what it awaits, as its board names it, and nothing when it aw
 });
 
 test("each card is drawn as it is doing, and its relaunch is the page's to do", async () => {
-  const failed = placed(2, "doing", [move("todo")], [], { word: "failed", orchestrator: "id-2", orchestrator_name: "card-2" });
+  const failed = placed(2, "doing", [move("todo")], [], { word: "failed", handler: "id-2", handler_name: "card-2" });
   const columns: CardColumn[] = [{ ...COLUMNS[1]!, states: [{ ...COLUMNS[1]!.states[0]!, cards: [failed] }] }];
   const { find, emitted } = await mount(Columns, props({ columns }));
   assert.equal(find("[data-test=board-card]")!.getAttribute("data-activity"), "failed");
@@ -137,7 +137,7 @@ test("the verdict a tile offers is the page's to open: the columns relay it with
 });
 
 test("a card's keeper is told by its tile, and the page is told by the columns", async () => {
-  const kept = placed(2, "doing", [move("todo")], [], { word: "idle", stalled: true, kept_by: "task-flux-1", orchestrator: "id-2", orchestrator_name: "card-2" });
+  const kept = placed(2, "doing", [move("todo")], [], { word: "idle", stalled: true, kept_by: "task-flux-1", handler: "id-2", handler_name: "card-2" });
   const columns: CardColumn[] = [{ ...COLUMNS[1]!, states: [{ ...COLUMNS[1]!.states[0]!, cards: [kept] }] }];
   const { find, emitted } = await mount(Columns, props({ columns }));
   (find("[data-test=board-card-keeper]") as HTMLButtonElement).click();

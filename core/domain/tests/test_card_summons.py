@@ -1,9 +1,9 @@
 """What the pass tells about a card, as data (`Summons`) and how it is told (`Pass.deliver`). The producers are pure and decide on what
 they are given: no ledger, no agent. The contract of the telling, once per entry and retried by the next pass when it was refused, is
-proven here once, through the interface, for the two proofs it keeps (a card's place in a line, an entry told to a master)."""
+proven here once, through the interface, for the two proofs it keeps (a card's place in a line, an entry told to a steward)."""
 
 from debussy import ids
-from debussy.board import Orchestration, SetCapacity
+from debussy.board import Posting, SetCapacity
 from debussy.card import SCHEMA_V15, SCHEMA_V16, NewCard
 from debussy.card import model as d
 from debussy.card.store import CardStore
@@ -22,7 +22,7 @@ name = "Livraison"
 
 [[types]]
 id = "work"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [[states]]
 id = "build"
@@ -31,8 +31,8 @@ id = "build"
 id = "landing"
 """
 
-STAGE = Orchestration(role="promoter", brief="", after=0)
-ARCHIVIST = Orchestration(role="archivist", brief="", archiving=True)
+STAGE = Posting(role="promoter", brief="", after=0)
+ARCHIVIST = Posting(role="archivist", brief="", archiving=True)
 
 
 def card(id, state="staging", at="2026-11-10T10:00:00Z", title="T"):
@@ -49,7 +49,7 @@ def test_a_card_in_line_is_told_its_rank_once_and_one_told_already_or_put_aside_
     out = d.announced(cards, lines, told, aside=[4])
     assert [s.card.id for s in out] == [2]  # 1 holds the place, 3 was told, 4 is aside
     assert "n° 1" in out[0].text and "la carte 1 y a sa place" in out[0].text
-    assert out[0].proof == d.Proof("line", ("landing", cards[2].state_at)) and out[0].master is None
+    assert out[0].proof == d.Proof("line", ("landing", cards[2].state_at)) and out[0].steward is None
 
 
 def test_a_card_told_it_waits_is_told_its_turn_once_it_has_a_place():
@@ -64,16 +64,16 @@ def stage_of(by_state):
     return lambda state: by_state.get(state)
 
 
-def test_the_stage_master_is_told_in_the_order_the_cards_entered_what_is_there_and_whence_each_came():
+def test_the_stage_steward_is_told_in_the_order_the_cards_entered_what_is_there_and_whence_each_came():
     a, b = card(2, at="2026-11-10T09:00:00Z"), card(1, at="2026-11-10T10:00:00Z")
     out = d.staged("b", [b, a], {}, stage_of({"staging": STAGE}), "2026-11-10T11:00:00Z", lambda s: "", lambda n: ["build", "staging"])
     assert [s.card.id for s in out] == [2, 1]  # by the time they entered, then their number
     assert "venue de `build`" in out[0].text and "Les cartes déjà là : 1." in out[0].text
-    assert out[0].master == d.Master("b", "stage-b-staging", "Stage master de l'état staging du board b", STAGE, "stage:staging")
+    assert out[0].steward == d.Steward("b", "stage-b-staging", "Stage Steward de l'état staging du board b", STAGE, "stage:staging")
     assert out[0].proof == d.Proof("stage", ("staging", a.state_at)) and not out[0].archiving
 
 
-def test_a_card_told_its_entry_is_not_told_again_and_a_state_that_names_no_master_tells_nothing():
+def test_a_card_told_its_entry_is_not_told_again_and_a_state_that_names_no_steward_tells_nothing():
     a = card(1)
     stage = stage_of({"staging": STAGE})
     assert d.staged("b", [a], {1: ("staging", a.state_at)}, stage, "2026-11-10T11:00:00Z", lambda s: "", lambda n: []) == []
@@ -83,8 +83,8 @@ def test_a_card_told_its_entry_is_not_told_again_and_a_state_that_names_no_maste
     assert len(d.staged("b", [again], {1: ("staging", a.state_at)}, stage, "2026-11-10T11:00:00Z", lambda s: "", lambda n: [])) == 1
 
 
-def test_a_stage_master_that_waits_is_told_once_the_card_stayed_long_enough():
-    slow = Orchestration(role="promoter", brief="", after=30)
+def test_a_stage_steward_that_waits_is_told_once_the_card_stayed_long_enough():
+    slow = Posting(role="promoter", brief="", after=30)
     c = card(1, at="2026-11-10T10:00:00Z")
     stage = stage_of({"staging": slow})
     assert d.staged("b", [c], {}, stage, "2026-11-10T10:29:00Z", lambda s: "", lambda n: []) == []
@@ -95,7 +95,7 @@ def test_a_stage_master_that_waits_is_told_once_the_card_stayed_long_enough():
 def test_the_archivist_is_told_the_data_of_a_finished_card_and_those_summons_count_on_its_budget():
     done = card(1, "prod")
     (s,) = d.staged("b", [done], {}, stage_of({"prod": ARCHIVIST}), "2026-11-10T11:00:00Z", lambda st: "success", lambda n: [])
-    assert s.archiving and "livrée" in s.text and s.master is not None and s.master.title.startswith("Archiviste")
+    assert s.archiving and "livrée" in s.text and s.steward is not None and s.steward.title.startswith("Archiviste")
 
 
 # --------------------------------------------------------------------------------------------------------------------- deliver
@@ -137,22 +137,22 @@ def test_a_card_in_a_state_that_wakes_someone_is_told_to_them_once_per_entry_in_
 
     out = d.woken("b", [b, a, card(3, "build")], {}, wake)
     assert [s.card.id for s in out] == [2, 1] and out[0].proof == d.Proof("wake", ("staging", a.state_at))
-    assert "La requête 2" in out[0].text and out[0].wake is not None and out[0].master is None
+    assert "La requête 2" in out[0].text and out[0].wake is not None and out[0].steward is None
     assert sorted(asked) == ["build", "staging"]  # each state asked once
     assert d.woken("b", [a], {2: ("staging", a.state_at)}, wake) == []
 
 
-def test_a_stalled_card_goes_to_its_keeper_else_the_first_task_master_with_a_place_else_a_new_one():
-    o = Orchestration(role="watcher", brief="", pool=2)
-    cards = [(card(i), f"2026-11-10T09:0{i}:00Z", False) for i in (1, 2, 3, 4, 5)]
+def test_a_stalled_card_goes_to_its_keeper_else_the_first_task_steward_with_a_place_else_a_new_one():
+    o = Posting(role="watcher", brief="", pool=2)
+    cards = [(card(i), f"2026-11-10T09:0{i}:00Z", False, "", "") for i in (1, 2, 3, 4, 5)]
     kept = {4: "task-b-1", 5: "task-b-2"}
     out = d.watched("b", cards, {3: ("2026-11-10T09:03:00Z",)}, kept, o, "2026-11-10T10:00:00Z")
-    assert [(s.card.id, s.master.name) for s in out if s.master] == [(1, "task-b-1"), (2, "task-b-2"), (4, "task-b-1"), (5, "task-b-2")]
+    assert [(s.card.id, s.steward.name) for s in out if s.steward] == [(1, "task-b-1"), (2, "task-b-2"), (4, "task-b-1"), (5, "task-b-2")]
     assert [s.card.id for s in out] == [1, 2, 4, 5]  # 3 was told this stop
     assert out[0].proof == d.Proof("watch", (card(1).state_at, "1", "2026-11-10T09:01:00Z"), "task-b-1")
     assert "il y a 59 min" in out[0].text and "Essai 1/2" in out[0].text
-    assert out[0].master is not None and out[0].master.title == "Task master 1 du board b"
-    assert [(s.master.name, s.master.thread) for s in out if s.master] == [
+    assert out[0].steward is not None and out[0].steward.title == "Task Steward 1 du board b"
+    assert [(s.steward.name, s.steward.thread) for s in out if s.steward] == [
         ("task-b-1", "task:1"),
         ("task-b-2", "task:2"),
         ("task-b-1", "task:1"),
@@ -175,12 +175,12 @@ id = "build"
 
 [[states]]
 id = "staging"
-master = "promoter"
+steward = "promoter"
 
 """
 
 
-def test_a_state_that_names_a_stage_master_and_wakes_a_post_tells_both(world):
+def test_a_state_that_names_a_stage_steward_and_wakes_a_post_tells_both(world):
     world.define("tempo", TEMPO)
     woken: list[str] = []
 
@@ -216,12 +216,17 @@ def test_the_migration_copies_what_was_told_and_a_stage_row_stands_for_a_wake_to
     assert store.watched("") == {3: "task-x-1"}  # its keeper is not what was told: kept as it was
 
 
-def test_a_stalled_card_with_every_pool_full_gets_a_new_task_master():
-    o = Orchestration(role="watcher", brief="", pool=1)
+def test_a_stalled_card_with_every_pool_full_gets_a_new_task_steward():
+    o = Posting(role="watcher", brief="", pool=1)
     out = d.watched(
-        "b", [(card(1), "2026-11-10T09:01:00Z", False), (card(2), "2026-11-10T09:02:00Z", False)], {}, {}, o, "2026-11-10T10:00:00Z"
+        "b",
+        [(card(1), "2026-11-10T09:01:00Z", False, "", ""), (card(2), "2026-11-10T09:02:00Z", False, "", "")],
+        {},
+        {},
+        o,
+        "2026-11-10T10:00:00Z",
     )
-    assert [s.master.name for s in out if s.master] == ["task-b-1", "task-b-2"]
+    assert [s.steward.name for s in out if s.steward] == ["task-b-1", "task-b-2"]
 
 
 def test_the_tables_card_told_replaces_are_dropped_and_what_it_holds_stays(tmp_path):
@@ -252,7 +257,7 @@ def test_a_parent_card_is_told_once_when_the_last_of_its_sub_cards_has_ended_wha
     live = [mother, sub(2, 1, "done", "2026-11-10T11:00:00Z"), sub(3, 1, "closed", "2026-11-10T12:00:00Z")]
     out = d.reunited(live, ended, {}, [])
     assert [s.card.id for s in out] == [1] and out[0].proof == d.Proof("children", ("2026-11-10T12:00:00Z",))
-    assert out[0].master is None and out[0].wake is None and not out[0].archiving
+    assert out[0].steward is None and out[0].wake is None and not out[0].archiving
     assert "1 « Regrouper »" in out[0].text and "2 (success)" in out[0].text and "3 (failure)" in out[0].text
     assert "debussy card show --id 1" in out[0].text
     assert d.reunited(live, ended, {1: ("2026-11-10T12:00:00Z",)}, []) == []  # told already: not again

@@ -6,7 +6,7 @@ import Tabs from "./Tabs.vue";
 
 test("the tabs are the board's types of artifact by category, then the card's own tabs, diff and journal; the open one is marked", async () => {
   const { findAll, find } = await mount(Tabs, { groups: GROUPS, active: "demo", journal: 15 });
-  assert.deepEqual(findAll(".card-tabs__label").map((p) => p.textContent), ["Orchestrateur", "Cadrage", "Revue", "Observabilité"]);
+  assert.deepEqual(findAll(".card-tabs__label").map((p) => p.textContent), ["Handler", "Cadrage", "Revue", "Observabilité"]);
   assert.deepEqual(findAll("[role=tab]").map((b) => b.getAttribute("data-test")), ["card-tab-talk", "card-tab-framing", "card-tab-questions", "card-tab-demo", "card-tab-diff", "card-tab-journal", "card-tab-timeline"]);
   assert.equal(find("[data-test=card-tab-demo]")!.getAttribute("aria-selected"), "true");
   assert.match(find("[data-test=card-tab-journal]")!.textContent!, /Journal15/);
@@ -58,12 +58,12 @@ test("the card's diff tab comes before its journal, counts its files once they a
   assert.deepEqual(read.emitted.select?.at(-1), ["diff"]);
 });
 
-test("the talk leads the tabs, and a dot says the orchestrator is at work", async () => {
+test("the talk leads the tabs, and a dot says the handler is at work", async () => {
   const idle = await mount(Tabs, { groups: GROUPS, active: "echange", journal: 0 });
   assert.equal(idle.find("[role=tab]")!.getAttribute("data-test"), "card-tab-talk");
   assert.equal(idle.find("[data-test=card-tab-talk]")!.getAttribute("aria-selected"), "true");
   const group = idle.find(".card-tabs__group--talk")!;   // titled like the others, its title before its pill
-  assert.equal(group.querySelector(".card-tabs__label")!.textContent, "Orchestrateur");
+  assert.equal(group.querySelector(".card-tabs__label")!.textContent, "Handler");
   assert.ok(group.querySelector(".card-tabs__label")!.compareDocumentPosition(group.querySelector("[role=tablist]")!) & Node.DOCUMENT_POSITION_FOLLOWING);
   assert.equal(idle.find(".card-tab__live"), null);
   const live = await mount(Tabs, { groups: GROUPS, active: "journal", journal: 0, live: true });

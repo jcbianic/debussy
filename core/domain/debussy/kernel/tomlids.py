@@ -1,14 +1,14 @@
-"""tomlids: the ids a TOML file cites, translated in its text and nothing else touched (ADR 0073: the one migration that gives the boards
+"""tomlids: the ids a TOML file cites, translated in its text and nothing else touched (ADR 0076: the one migration that gives the boards
 and the agents their emitted ids rewrites the files that cite them). Pure, and word for word: a comment, a blank line, a free text (a
 `brief`) stays as it was, byte for byte; only the place named, at a key of a table, is read.
 
-    retranslate(text, [Place("[board]", "master", "post", {"ravel": "k7m2qx"})])    # `master = { ravel = 2 }`: the key is translated
+    retranslate(text, [Place("[board]", "steward", "post", {"ravel": "k7m2qx"})])    # `steward = { ravel = 2 }`: the key is translated
     Place(table, key, kind, ids, prefix="")
 
 A place is a `key` of the table written `table` ("" for the top of the file; `[board]`, `[[states]]`: the header as the file spells it,
 spaces apart), and what it holds: a `word` (a string, or a list of strings), or a `post` (an agent, a list of them, a table of weights
 `{ ravel = 2 }`, or the long form `{ agents = …, threshold = 60, brief = "…" }`, whose own keys and `brief` are not ids). With a `prefix`
-only the strings that start with it are read, after it: `for = "master:<board>"`. A text that does not read as TOML is returned as it is."""
+only the strings that start with it are read, after it: `for = "steward:<board>"`. A text that does not read as TOML is returned as it is."""
 
 from __future__ import annotations
 

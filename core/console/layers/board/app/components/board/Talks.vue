@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// The conversations with a board's master, one row each, newest first, in the left column of the master's panel: its title (its
-// session's, written by the master), its name in small, its status and the messages that wait, a mark when it is full, its cost; a new
-// one to begin, the archived ones when asked, and the live one archived from its row. Presenter: Master.vue draws it and its page reads.
+// The conversations with a board's steward, one row each, newest first, in the left column of the steward's panel: its title (its
+// session's, written by the steward), its name in small, its status and the messages that wait, a mark when it is full, its cost; a new
+// one to begin, the archived ones when asked, and the live one archived from its row. Presenter: Steward.vue draws it and its page reads.
 import type { BoardConversation } from "../../utils/boards";
 
 const props = defineProps<{ conversations: BoardConversation[]; selected: string; fresh: boolean }>();
@@ -11,7 +11,7 @@ const drawn = computed(() => props.conversations.filter((c) => archived.value ||
 </script>
 
 <template>
-  <nav class="board-talks" aria-label="Conversations avec le master" data-test="board-talks">
+  <nav class="board-talks" aria-label="Conversations avec le Steward" data-test="board-talks">
     <div class="board-talks__head">
       <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-plus" label="Nouvelle conversation" :aria-current="fresh ? 'true' : undefined" data-test="board-talk-new" @click="$emit('begin')" />
       <label class="board-talks__archived"><input v-model="archived" type="checkbox" data-test="board-talk-archived" > Archivées</label>

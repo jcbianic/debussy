@@ -265,14 +265,14 @@ def test_the_pin_s_commit_carries_the_files_the_ids_moved(pinned):
     clone, remote = pinned
     (clone / "boards").mkdir()
     (clone / "agents").mkdir()
-    (clone / "debussy.toml").write_text('[instance]\nmaster = "ravel"\n')
+    (clone / "debussy.toml").write_text('[instance]\nsteward = "ravel"\n')
     (clone / "boards" / "livraison.toml").write_text("[board]\n")
     (clone / "agents" / "ravel.toml").write_text("[persona]\n")
     sh(clone, "add", ".")
     sh(clone, "commit", "--quiet", "-m", "files")
     (clone / "boards" / "livraison.toml").rename(clone / "boards" / "b4n8vz.toml")  # what the ids' step did
     (clone / "agents" / "ravel.toml").rename(clone / "agents" / "k7m2qx.toml")
-    (clone / "debussy.toml").write_text('[instance]\nmaster = "k7m2qx"\n')
+    (clone / "debussy.toml").write_text('[instance]\nsteward = "k7m2qx"\n')
     (clone / "pyproject.toml").write_text('tag = "v0.2.0"\n')
     (clone / "notes.md").write_text("an edit of the Director's, not the pin's\n")
     assert publish_pin(clone, "0.2.0") == "pushed"

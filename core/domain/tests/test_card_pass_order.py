@@ -1,5 +1,5 @@
 """The order of the engine's pass, pinned before it moves: on each board, in the order of the boards' names, the cards that wait are
-started (the capacity tests show it), then the routines' cards opened, then the line announced, the stage masters told, the posts woken and the stalled watched; what
+started (the capacity tests show it), then the routines' cards opened, then the line announced, the stage stewards told, the posts woken and the stalled watched; what
 the archivist may still be told of this pass flows from one board's stage to the next's."""
 
 from typing import Any

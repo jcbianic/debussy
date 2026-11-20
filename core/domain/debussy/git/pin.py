@@ -50,7 +50,7 @@ def publish_pin(folder: Path, version: str) -> Published:
         return "unchanged"
     subject, body = (
         f"Pin Debussy {version}",
-        "The runtime moved the pin when it updated (ADR 0064), and the ids of the boards and agents when they were emitted (ADR 0073).",
+        "The runtime moved the pin when it updated (ADR 0064), and the ids of the boards and agents when they were emitted (ADR 0076).",
     )
     if not (r := _git(folder, "commit", "--quiet", "-m", subject, "-m", body, "--", *files, code="PIN_NOT_COMMITTED")).ok:
         raise refused("PIN_NOT_COMMITTED", f"l'épingle n'a pas pu être commitée : {r.said or 'sans un mot'}")

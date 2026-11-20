@@ -1,8 +1,8 @@
 """poste: the model of a post's board (ADR 0051), pure. A board whose file says `model = "poste"` takes its whole definition from `TEXT`,
 the core's, the same for every post; its cards are the **requests** made of the post, and its `for` says whose: `"instance"` or
-`"master:<board>"` (card 58: the id of such a board says nothing, `for` does). `stub(name, for)` is the file such a board starts from;
+`"steward:<board>"` (card 58: the id of such a board says nothing, `for` does). `stub(name, for)` is the file such a board starts from;
 `addressee_of(text)` reads whose requests a file holds, even a file that no longer reads. A board of post has an id emitted like any
-board's (ADR 0073); `composed_for` and `with_for` serve the one migration alone, which gives a file that predates `for` the one its old composed id said; `MODELS` the models a file may take."""
+board's (ADR 0076); `composed_for` and `with_for` serve the one migration alone, which gives a file that predates `for` the one its old composed id said; `MODELS` the models a file may take."""
 
 from __future__ import annotations
 
@@ -12,16 +12,18 @@ import tomllib
 from collections.abc import Mapping
 
 NAME = "poste"
-INSTANCE = "poste-instance"  # the id the core composed for the board of the Instance Master's requests: read by the one migration only
+INSTANCE = "poste-instance"  # the id the core composed for the board of the Instance Steward's requests: read by the one migration only
 COMPOSED = "poste-"  # what the core composed these ids from before `for`: read by the one migration only (`composed_for`)
 MODEL_LINE = re.compile(rf'^model\s*=\s*"{NAME}"[ \t]*(?:#[^\n]*)?$', re.MULTILINE)  # the line of `[board]` that takes the model
 ID_MAX = 40  # the longest id of a board, `model.ID_MAX` (this module is pure and leans on none)
 ID = re.compile(rf"[a-z0-9][a-z0-9._-]{{0,{ID_MAX - 1}}}")  # what an id of a board is, `model.ID`
+STORED = "master-"  # what follows the prefix in the id of a Board Steward's board, `poste-master-<board>`: a board's id is its key in the ledger, its file and its
+# owner (`board:<id>`), so it keeps the word it was born with (ADR 0074, the one exception to the word steward); read by `composed_for` alone
 
 TEXT = """[board]
 name = "Requêtes"
 icon = "inbox"
-master = false
+steward = false
 
 [[types]]
 id = "requete"
@@ -78,8 +80,8 @@ def composed_for(old: str, boards: Mapping[str, str]) -> str | None:
     files that predate `for`, to remove with the transition (card 58)."""
     if old == INSTANCE:
         return "instance"
-    if old.startswith(f"{COMPOSED}master-") and (board := old[len(f"{COMPOSED}master-") :]):
-        return f"master:{boards.get(board, board)}"
+    if old.startswith(f"{COMPOSED}{STORED}") and (board := old[len(f"{COMPOSED}{STORED}") :]):
+        return f"steward:{boards.get(board, board)}"
     return None
 
 
@@ -90,11 +92,11 @@ def stub(name: str, requests_for: str = "") -> str:
 
 
 def addressed(value: object) -> tuple[str, str] | None:
-    """What a `for` says: `("instance", "")`, or `("master", <board>)` for `"master:<board>"`; None for any other value."""
+    """What a `for` says: `("instance", "")`, or `("steward", <board>)` for `"steward:<board>"`; None for any other value."""
     if value == "instance":
         return ("instance", "")
-    if isinstance(value, str) and value.startswith("master:") and ID.fullmatch(board := value[len("master:") :]):
-        return ("master", board)
+    if isinstance(value, str) and value.startswith("steward:") and ID.fullmatch(board := value[len("steward:") :]):
+        return ("steward", board)
     return None
 
 

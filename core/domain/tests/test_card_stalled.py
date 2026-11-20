@@ -1,4 +1,4 @@
-"""A card stalled (ADR 0046, D2): the word its brick computes, with its clock, when its orchestrator stopped without a word for longer than
+"""A card stalled (ADR 0046, D2): the word its brick computes, with its clock, when its handler stopped without a word for longer than
 its board's `[watch] stalled`. Never kept, no state's name. Through the interface, on an in-memory ledger."""
 
 import pytest
@@ -16,14 +16,14 @@ name = "Veille"
 
 [[types]]
 id = "idea"
-orchestrator = "card-orchestrator"
+handler = "card-handler"
 
 [[types.journal]]
 id = "note"
 label = "Une note"
 
 [watch]
-master = "gardien"
+steward = "gardien"
 stalled = "1m"
 
 [[states]]
@@ -34,7 +34,7 @@ id = "done"
 end = "success"
 """
 
-ORCHESTRATOR = Caller("session", "id-0001")  # the first session of the world: the orchestrator of the first card
+HANDLER = Caller("session", "id-0001")  # the first session of the world: the handler of the first card
 
 
 @pytest.fixture
@@ -81,7 +81,7 @@ def test_a_failed_card_is_stalled_too(watched):
     assert watched.cards.get(c).activity.word == "failed" and stalled(watched, c)
 
 
-def test_a_card_whose_orchestrator_the_pause_refused_is_stalled_since_it_entered_its_state(watched):
+def test_a_card_whose_handler_the_pause_refused_is_stalled_since_it_entered_its_state(watched):
     watched.paused = True
     c = new(watched)
     assert watched.cards.get(c).activity.word == "unstarted" and not stalled(watched, c)
@@ -93,13 +93,13 @@ def test_a_progress_line_written_after_the_stop_explains_it(watched):
     c = new(watched)
     end_run(watched)
     tick(watched, 1)
-    watched.cards.progress(c, "J'attends la CI.", ORCHESTRATOR)
+    watched.cards.progress(c, "J'attends la CI.", HANDLER)
     assert not stalled(watched, c)
 
 
 def test_a_progress_line_written_before_the_stop_explains_nothing(watched):
     c = new(watched)
-    watched.cards.progress(c, "Je commence.", ORCHESTRATOR)
+    watched.cards.progress(c, "Je commence.", HANDLER)
     end_run(watched)
     tick(watched, 1)
     assert stalled(watched, c)
@@ -109,7 +109,7 @@ def test_a_line_of_a_kind_its_type_declares_explains_it_as_well(watched):
     c = new(watched)
     end_run(watched)
     tick(watched, 1)
-    watched.cards.write(c, Write(kind="note", text="Bloquée par la CI."), ORCHESTRATOR)
+    watched.cards.write(c, Write(kind="note", text="Bloquée par la CI."), HANDLER)
     assert not stalled(watched, c)
 
 
@@ -134,13 +134,13 @@ def test_a_card_that_works_awaits_waits_its_turn_is_done_or_is_manual_is_never_s
     watched.cards.set_state(done, "done")
     tick(watched, 5)
     assert watched.cards.get(done).activity.word == "done" and not stalled(watched, done)
-    watched.define("manuel", WATCHED.replace('orchestrator = "card-orchestrator"\n', ""))
+    watched.define("manuel", WATCHED.replace('handler = "card-handler"\n', ""))
     by_hand = new(watched, "manuel")
     tick(watched, 5)
     assert watched.cards.get(by_hand).activity.word == "manual" and not stalled(watched, by_hand, "manuel")
 
 
-def test_a_card_whose_orchestrator_waits_for_a_place_is_never_stalled(watched):
+def test_a_card_whose_handler_waits_for_a_place_is_never_stalled(watched):
     for name in "abcd":  # the capacity of sessions is full
         watched.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
     c = new(watched)
@@ -148,7 +148,7 @@ def test_a_card_whose_orchestrator_waits_for_a_place_is_never_stalled(watched):
     assert watched.cards.get(c).activity.word == "queued" and not stalled(watched, c)
 
 
-def test_a_card_whose_resting_orchestrator_has_a_message_waiting_a_place_is_never_stalled(watched):
+def test_a_card_whose_resting_handler_has_a_message_waiting_a_place_is_never_stalled(watched):
     c = new(watched)
     end_run(watched)
     for name in "abcd":  # the capacity is full
@@ -159,30 +159,30 @@ def test_a_card_whose_resting_orchestrator_has_a_message_waiting_a_place_is_neve
 
 
 def test_a_board_without_a_watch_has_no_stalled_card(watched):
-    watched.define("libre", WATCHED.replace('[watch]\nmaster = "gardien"\nstalled = "1m"\n', ""))
+    watched.define("libre", WATCHED.replace('[watch]\nsteward = "gardien"\nstalled = "1m"\n', ""))
     c = new(watched, "libre")
     end_run(watched)
     tick(watched, 60)
     assert watched.cards.get(c).activity.word == "idle" and not stalled(watched, c, "libre")
 
 
-def test_a_relieved_orchestrator_dates_its_stop_from_its_new_session_s_last_run(watched):
+def test_a_relieved_handler_dates_its_stop_from_its_new_session_s_last_run(watched):
     """ADR 0042, D5: the assignment changes session at its threshold; the card dates its stop from the session now current."""
     c = new(watched)
-    first = watched.cards.get(c).orchestrator
+    first = watched.cards.get(c).handler
     assert first is not None
     run = watched.sessions.get("card-1").runs[-1].id
     watched.agent.usage(run, used=150_000, window=200_000)  # 75 %: past the instance's 70
     end_run(watched)
     watched.cards.relaunch(c)  # the same assignment, a new session
     d = watched.cards.get(c)
-    assert d.activity.word == "running" and d.orchestrator is not None
-    second = d.orchestrator.id
+    assert d.activity.word == "running" and d.handler is not None
+    second = d.handler.id
     assert second != first.id
-    end_run(watched, name=d.orchestrator.name)
+    end_run(watched, name=d.handler.name)
     d = watched.cards.get(c)
-    assert d.orchestrator is not None and d.orchestrator.id == second and d.orchestrator.ended_at
-    assert (d.activity.word, d.activity.since) == ("idle", d.orchestrator.ended_at)
+    assert d.handler is not None and d.handler.id == second and d.handler.ended_at
+    assert (d.activity.word, d.activity.since) == ("idle", d.handler.ended_at)
     assert not stalled(watched, c)
     tick(watched, 1)
     assert stalled(watched, c)
@@ -190,7 +190,7 @@ def test_a_relieved_orchestrator_dates_its_stop_from_its_new_session_s_last_run(
 
 def test_the_kinds_that_explain_a_stop_are_those_of_the_cards_own_type(watched):
     """A line of a kind another type declares says nothing of this card (`CycleRules.kinds`, read by the card's facts)."""
-    watched.define("deux", WATCHED + '\n[[types]]\nid = "plain"\norchestrator = "card-orchestrator"\n')
+    watched.define("deux", WATCHED + '\n[[types]]\nid = "plain"\nhandler = "card-handler"\n')
     cards = watched.boards.cycles("deux").cards
     assert (cards.kinds(Facts(type="idea")), cards.kinds(Facts(type="plain"))) == (("note",), ())
 
@@ -199,7 +199,7 @@ def test_the_kinds_that_explain_a_stop_are_those_of_the_cards_own_type(watched):
 
 
 def delegate(w, c, name="relecture"):
-    """The card's orchestrator delegates to a session of its assignment: owned by the assignment, in no session's tree."""
+    """The card's handler delegates to a session of its assignment: owned by the assignment, in no session's tree."""
     key = w.assignments.owned(f"card:{c}").assignments[0].key
     w.assignments.tell(AssignmentTell(name=name, text="x", birth=Birth(role="reviewer", owner=key)))
 
@@ -216,7 +216,7 @@ def at_rest_for_a_minute(w, c, **kw):
     return c
 
 
-def test_a_failed_orchestrator_whose_delegation_runs_is_not_stalled(watched):
+def test_a_failed_handler_whose_delegation_runs_is_not_stalled(watched):
     c = new(watched)
     end_run(watched, rc=1, error=True)
     delegate(watched, c)
@@ -228,7 +228,7 @@ def test_a_failed_orchestrator_whose_delegation_runs_is_not_stalled(watched):
     assert watched.cards.get(c).activity.word == "failed" and stalled(watched, c)  # the delegation ended: nothing explains it
 
 
-def test_a_lost_orchestrator_whose_delegation_waits_for_a_place_is_not_stalled(watched):
+def test_a_lost_handler_whose_delegation_waits_for_a_place_is_not_stalled(watched):
     c = new(watched)
     watched.agent.vanish(watched.sessions.get("card-1").runs[-1].id)
     watched.sessions.sweep()
@@ -239,7 +239,7 @@ def test_a_lost_orchestrator_whose_delegation_waits_for_a_place_is_not_stalled(w
     assert stalled(watched, c) is False
 
 
-def test_a_done_orchestrator_with_a_message_waiting_for_a_place_is_queued_not_stalled(watched):
+def test_a_done_handler_with_a_message_waiting_for_a_place_is_queued_not_stalled(watched):
     c = new(watched)
     end_run(watched)
     for name in "abcd":  # the capacity is full
@@ -251,7 +251,7 @@ def test_a_done_orchestrator_with_a_message_waiting_for_a_place_is_queued_not_st
 
 def test_a_detached_job_of_one_of_the_card_s_sessions_keeps_it_from_being_stalled(watched):
     c = new(watched)
-    submit(watched, "id-0001")  # the orchestrator's: it ends its run, the job goes on
+    submit(watched, "id-0001")  # the handler's: it ends its run, the job goes on
     at_rest_for_a_minute(watched, c)
     assert watched.cards.get(c).activity.word == "running" and stalled(watched, c) is False  # a live job is a wait: running (card 50)
 
@@ -289,7 +289,7 @@ def test_a_job_that_ended_no_longer_counts_and_the_card_is_stalled_again(watched
 
 def test_another_card_s_job_explains_nothing(watched):
     c, other = new(watched), new(watched)
-    submit(watched, "id-0002")  # the second card's orchestrator
+    submit(watched, "id-0002")  # the second card's handler
     end_run(watched, name="card-1")
     tick(watched, 1)
     assert stalled(watched, c) and stalled(watched, other) is False
