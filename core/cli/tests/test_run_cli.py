@@ -121,6 +121,42 @@ def test_a_command_run_here_that_is_cancelled_or_expires_says_so_and_exits_130_o
     assert (r.exit_code, "past its timeout" in r.output) == (124, True)
 
 
+def test_a_command_run_here_that_the_queue_killed_for_memory_says_so_and_exits_137(world, cli):
+    world.executor.stay = True
+    world.queue._sleep = lambda s: world.executor.finish(
+        1, 137, peak_mib=5400, stopped_by="memory"
+    )  # while the CLI waits, the queue kills it
+    r = cli("run", "--", "x")
+    assert r.exit_code == 137
+    assert (
+        "job 1: killed by the queue, memory 5.3 GiB over its 4 GiB limit; make the test lighter (the limit is the Director's)" in r.output
+    )
+
+
+def test_show_says_the_peak_the_limit_and_the_cause(world, cli):
+    world.executor.stay = True
+    cli("run", "--detach", "--", "a")
+    cli("run", "--detach", "--", "b")
+    assert "memory" not in cli("run", "show", "--id", "2").output  # a job that waits has weighed nothing
+    assert "memory    peak —, limit 4 GiB" in cli("run", "show", "--id", "1").output
+    world.executor.finish(1, 0, peak_mib=1434)
+    world.queue.sweep()
+    shown = cli("run", "show", "--id", "1").output
+    assert "memory    peak 1.4 GiB, limit 4 GiB" in shown and "stopped" not in shown
+    world.executor.finish(2, 137, peak_mib=4300, stopped_by="memory")
+    world.queue.sweep()
+    killed = cli("run", "show", "--id", "2").output
+    assert "memory    peak 4.2 GiB, limit 4 GiB" in killed and "stopped   by the queue: memory" in killed
+
+
+def test_show_says_no_limit_for_a_job_born_without_one(world, cli):
+    world.ledger.db.execute(
+        "INSERT INTO jobs (owner, command, cwd, state, requested_at, started_at, timeout_s, peak_mib)"
+        " VALUES ('director', 'x', '/w', 'done', '2026-11-11T10:00:00Z', '2026-11-11T10:00:01Z', 1, 700)"
+    )
+    assert "memory    peak 700 MiB, no limit" in cli("run", "show", "--id", "1").output
+
+
 def test_ceilings_are_read_set_and_handed_back_with_their_exit_codes(world, cli):
     assert cli("run", "ceilings").output.strip() == "cap 1 (default), from 1 to 8; timeout 30m (default); hold at bad (default)"
     set_ = cli("run", "ceilings", "--cap", "2", "--timeout", "45m", "--hold-at", "warn")
