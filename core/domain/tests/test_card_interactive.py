@@ -59,11 +59,13 @@ QUESTIONS = """
 [[questions]]
 id = "mobile"
 text = "Garder la colonne ?"
+context = "Ce qui est demandé, et ce qui change selon l option."
 options = [{ id = "keep", label = "La garder" }, { id = "drop", label = "La retirer" }]
 
 [[questions]]
 id = "sort"
 text = "Quel tri ?"
+context = "Ce qui est demandé, et ce qui change selon l option."
 options = [{ id = "activity", label = "Activité" }, { id = "created", label = "Création" }]
 """
 
@@ -279,3 +281,22 @@ def test_an_answer_on_a_card_with_no_decision_on_pieces_says_nothing_more(card, 
     answer(card, q.id, "mobile")
     answer(card, q.id, "sort")
     assert "se prendra" not in told(card)
+
+
+def test_a_plan_deposited_before_the_questionnaire_must_be_deposited_again_to_be_covered(world, tmp_path):
+    world.define(
+        "self",
+        BOARD.replace('on = ["framing"]', 'on = ["framing", "notes"]').replace(
+            'id = "notes"\nlabel = "Les notes"', 'id = "notes"\nlabel = "Les notes"\noptional = true'
+        ),
+    )
+    world.cards.create(NewCard(title="Le tri", board="self"))
+    put(world, "framing", tmp_path, "cadrage.md")
+    put(world, "notes", tmp_path, "notes.md")
+    q = put(world, "questions", tmp_path, "q.toml", QUESTIONS)
+    answer(world, q.id, "mobile")
+    answer(world, q.id, "sort")
+    put(world, "framing", tmp_path, "cadrage-v2.md")
+    assert awaited(world) == []  # the notes predate the questionnaire: the verdict waits for them again
+    put(world, "notes", tmp_path, "notes-v2.md")
+    assert awaited(world) == ["framing"]
