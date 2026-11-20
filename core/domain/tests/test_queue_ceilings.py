@@ -122,6 +122,60 @@ def test_a_set_that_fails_halfway_writes_nothing(world):
 
 
 def test_the_table_is_the_hard_bound(world):
-    for column, bad in (("cap", 9), ("cap", 0), ("timeout_s", 59), ("timeout_s", 86401), ("hold_at", "'hot'")):
+    for column, bad in (
+        ("cap", 9),
+        ("cap", 0),
+        ("timeout_s", 59),
+        ("timeout_s", 86401),
+        ("hold_at", "'hot'"),
+        ("mem_mib", 1),
+        ("mem_mib", 63),
+        ("mem_mib", (1 << 20) + 1),
+    ):
         with pytest.raises(sqlite3.IntegrityError):
             world.ledger.db.execute(f"INSERT INTO queue_ceilings (id, {column}) VALUES (1, {bad})")
+
+
+def test_the_memory_ceiling_follows_the_ledger_then_the_environment_then_a_quarter_of_the_ram(world):
+    ram = 16 << 30
+    q = Queue(world.ledger, world.executor, clock=world.clock, env={"DEBUSSY_QUEUE_MEM": "8G"}, ram=ram)
+    c = q.ceilings()
+    assert (c.mem_mib, c.mem_source, c.mem_min_mib, c.mem_max_mib) == (8192, "env", 64, 1 << 20)
+    c = q.set_ceilings(SetQueueCeilings(mem_mib=2048), DIRECTOR)
+    assert (c.mem_mib, c.mem_source) == (2048, "ledger")
+    c = q.set_ceilings(SetQueueCeilings(reset=["mem"]), DIRECTOR)  # handed back: the environment's again
+    assert (c.mem_mib, c.mem_source) == (8192, "env")
+    c = Queue(world.ledger, world.executor, clock=world.clock, ram=ram).set_ceilings(SetQueueCeilings(reset=["mem"]), DIRECTOR)
+    assert (c.mem_mib, c.mem_source) == (4096, "default")  # no environment: a quarter of the RAM
+
+
+def test_a_memory_ceiling_of_zero_is_a_limit_the_director_set_and_means_none(world):
+    c = world.queue.set_ceilings(SetQueueCeilings(mem_mib=0), DIRECTOR)
+    assert (c.mem_mib, c.mem_source) == (0, "ledger")
+    world.executor.stay = True
+    assert world.queue.submit(["x"], "/w", DIRECTOR).mem_limit_mib == 0
+
+
+def test_a_job_keeps_the_memory_limit_it_was_born_with_and_the_next_one_gets_the_ceiling(world):
+    world.executor.stay = True
+    world.queue.set_ceilings(SetQueueCeilings(cap=3, mem_mib=8192), DIRECTOR)
+    first = world.queue.submit(["a"], "/w", DIRECTOR)
+    world.queue.set_ceilings(SetQueueCeilings(mem_mib=512), DIRECTOR)
+    assert world.queue.get(first.id).mem_limit_mib == 8192
+    assert world.queue.submit(["b"], "/w", DIRECTOR).mem_limit_mib == 512
+    assert world.executor.limits == {1: 8192, 2: 512}
+
+
+@pytest.mark.parametrize("mib", [1, 63, (1 << 20) + 1])
+def test_a_memory_ceiling_out_of_its_bounds_is_refused_and_writes_nothing(world, mib):
+    with pytest.raises(DomainError) as e:
+        world.queue.set_ceilings(SetQueueCeilings(cap=3, mem_mib=mib), DIRECTOR)
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "MEM")
+    assert (world.queue.ceilings().mem_source, world.queue.ceilings().cap) == ("default", 1)
+
+
+def test_only_the_director_sets_the_memory_ceiling(world):
+    with pytest.raises(DomainError) as e:
+        world.queue.set_ceilings(SetQueueCeilings(mem_mib=1024), Caller("session", "ab12"))
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "DIRECTOR_ONLY")
+    assert world.queue.ceilings().mem_source == "default"

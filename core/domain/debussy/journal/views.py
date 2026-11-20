@@ -63,3 +63,78 @@ class Page(View):
     lines: list[Line]
     more: bool = False
     day: str = ""
+
+
+class Wait(View):
+    """A wait on the party that reads (the Director): `owner` is waited on, from `start` to `end`; `open`: still, `end` is then now;
+    `what`: for what, in the owner's words."""
+
+    owner: str
+    owner_name: str = ""
+    start: str
+    end: str
+    open: bool = False
+    what: list[str] = []
+
+
+class Waiting(View):
+    """A wait that is open now: who it is on, since when, for what."""
+
+    owner: str
+    owner_name: str = ""
+    since: str
+    what: list[str] = []
+
+
+class Move(View):
+    """A step of an owner's course: the `state` it entered (its `label`) and when."""
+
+    state: str
+    label: str = ""
+    at: str
+
+
+class Ended(View):
+    """An owner that reached an end state, and the `end` it leads to."""
+
+    owner: str
+    owner_name: str = ""
+    end: End
+
+
+class DigestDay(View):
+    """What a UTC `day` did at a scope. `hours`: the lines of each of its 24 hours; `facts`, `traces`: how many of each weight; `roles`:
+    how many of each role; `moved`: the owners that changed state (a line of the day with a state other than the owner's previous line,
+    even from before the day); `green`, `not_green`: the owners judged; `ended`: the owners that first reached an end state that day;
+    `waits`: how many waits began that day, and `longest`, the longest of them in seconds (an open one counts to now)."""
+
+    day: str
+    hours: list[int]
+    facts: int = 0
+    traces: int = 0
+    roles: dict[str, int] = {}
+    moved: list[str] = []
+    green: list[str] = []
+    not_green: list[str] = []
+    ended: list[Ended] = []
+    waits: int = 0
+    longest: int = 0
+
+
+class DigestOwner(View):
+    """An owner seen in the window: its names, the owner it falls under, the states it entered (its `course`) and the waits on it."""
+
+    owner: str
+    owner_name: str = ""
+    parent: str = ""
+    course: list[Move] = []
+    waits: list[Wait] = []
+
+
+class Digest(View):
+    """What a scope did over some days, the most recent first (`days`), the owners that did it (`owners`) and the waits open now
+    (`waiting_now`)."""
+
+    days: list[DigestDay]
+    owners: list[DigestOwner]
+    waiting_now: list[Waiting]

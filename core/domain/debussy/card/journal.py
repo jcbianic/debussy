@@ -108,6 +108,7 @@ class Words:
     kinds: Mapping[str, str] = field(default_factory=dict)
     answers: Mapping[str, str] = field(default_factory=dict)  # the kinds of line that answer another, by the kind they answer
     ends: Mapping[str, str] = field(default_factory=dict)  # how a card ends at each state that ends one
+    director_asks: frozenset[str] = frozenset()  # the kinds of line the Director may answer: a line of one waits on him until answered
 
     @property
     def artifacts(self) -> dict[str, str]:
