@@ -126,6 +126,7 @@ from debussy.card.views import (
     CardCounts,
     CardDetail,
     CardDiff,
+    CardInstruments,
     CardLinks,
     CardListing,
     CardRelations,
@@ -1934,6 +1935,42 @@ class Cards:
             if e.actor.kind == "session"
         ]
         return rel.relations(c.id, c.created_at, c.archived_at or self._clock(), c.archived_at is None, members, lines, ignored)
+
+    def instruments(self, key: str, party: str = "") -> CardInstruments:
+        """What a party used on the card (`CardInstruments`): the tools (`Bash` by command), the skills and the connectors of its
+        sessions, added up. `party` is the key of an assignment of the card (`assignment:<id>`) or its name; empty, its handler.
+        Another is NOT_FOUND `PARTY`. Dearer than `relations` (it reads the trace of each session, with the lock released): the console
+        asks it on demand, never in a loop. A trace that does not read leaves `readable` false and the rest is given."""
+        with self._lock:
+            c = self._need(key)
+        reach = self._reach(c.id)
+        found = sorted(reach.assigned, key=lambda x: (x[0], x[1].born_at, x[1].id))
+        mine = next((x for x in found if (party and party in (x[1].key, x[1].name)) or (not party and x[0] == 0)), None)
+        if mine is None:
+            raise not_found("PARTY", f"carte {c.id} : pas d'affectation {party!r}" if party else f"carte {c.id} : pas de handler")
+        _, a, sessions = mine
+        used = []
+        for s in sessions:
+            starts = {r.n: r.started_at for r in self._sessions.get(s.id).runs}
+            try:
+                t = self._sessions.trace(s.id)
+            except DomainError, OSError:
+                used.append(rel.Used(s.id, readable=False))
+                continue
+            used.append(
+                rel.Used(
+                    s.id,
+                    calls=[
+                        rel.Call(starts.get(r.n, ""), s.id, r.n, step.tool.name, step.tool.arg, step.tool.ok)
+                        for r in t.runs
+                        for step in r.steps
+                        if step.tool
+                    ],
+                    skills=[(k.name, k.count, [starts[n] for n in k.runs if n in starts]) for k in t.skills],
+                    connectors=[(x.name, x.status, x.calls) for x in t.connectors],
+                )
+            )
+        return rel.instruments(c.id, a.key, a.name, used)
 
     def works(self, agent: str) -> builtins.list[PostWork]:
         """The work of each handler post `agent` holds (ADR 0042, D9), in its boards' order then its types': the post is one per
