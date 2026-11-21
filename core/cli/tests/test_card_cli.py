@@ -38,6 +38,12 @@ def test_create_show_list_state_archive(world, cli):
     assert cli("card", "state", "--id", "1", "--to", "draft").exit_code == 3  # an archived card no longer moves
 
 
+def test_a_card_is_created_from_a_brief_alone_and_refused_with_neither_title_nor_brief(cli):
+    r = cli("card", "create", "--brief", "Une page qui liste\nles sessions.")
+    assert r.exit_code == 0 and r.output.strip() == "created 1 « Une page qui liste »"
+    assert cli("card", "create").exit_code == 2
+
+
 def test_unarchive_brings_a_card_back(cli):
     cli("card", "create", "--title", "Le tableau", "--state", "cadrage")
     cli("card", "archive", "--id", "1")
@@ -563,8 +569,10 @@ def test_rename_changes_a_cards_title_and_the_journal_says_who(world, cli):
     assert cli("card", "rename", "--id", "1", "--title", "x" * 121).exit_code == 2
     assert cli("card", "rename", "--id", "9", "--title", "Autre").exit_code == 1
     s = world.sessions.tell(Tell(name="un", text="x", start=Start())).session
-    cli("card", "rename", "--id", "1", "--title", "Par une session", env={"DEBUSSY_SESSION_ID": s})
-    assert world.cards.get("1").journal[-1].actor == s
+    assert cli("card", "rename", "--id", "1", "--title", "Par une session", env={"DEBUSSY_SESSION_ID": s}).exit_code == 3  # the Director's
+    cli("card", "create", "--brief", "Une demande")
+    assert cli("card", "rename", "--id", "2", "--title", "Par une session", env={"DEBUSSY_SESSION_ID": s}).exit_code == 0
+    assert world.cards.get("2").journal[-1].actor == s
     cli("card", "archive", "--id", "1")
     assert cli("card", "rename", "--id", "1", "--title", "Trop tard").exit_code == 3
 
