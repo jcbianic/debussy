@@ -510,6 +510,9 @@ class CardActivity(View):
     paused_since: str = ""  # the Director put it aside at this stamp (word `paused`, ADR 0059); empty: it is not
     paused_reason: str = ""  # why, in his words (empty: none given, or it is not)
     failure: str = ""  # word `failed`: why the engine stopped its handler's run, a tool missing at launch; empty for any other failure
+    missed: list[
+        Literal["cost", "lead", "stay"]
+    ] = []  # the figures the pass judged over their target (ADR 0077), read from what it kept, never recomputed
 
 
 class CardAgent(View):

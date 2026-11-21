@@ -90,6 +90,7 @@ import builtins
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from functools import partial
 from pathlib import Path
 
 from debussy import git
@@ -178,7 +179,7 @@ from debussy.card.views import (
     Write,
     Written,
 )
-from debussy.cycle import DIRECTOR_ONLY, ArtifactTypeView, CardTypeView, Cycles, DecisionView, Facts, WaitingView, Works
+from debussy.cycle import DIRECTOR_ONLY, ArtifactTypeView, CardTypeView, Cycles, DecisionView, Facts, Gap, WaitingView, Works
 from debussy.cycle import Wait as CycleWait
 from debussy.git import BranchChanges, FilePatch, Gh, Issue, Pull, branch_changes, is_pull, locate
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Wait
@@ -256,6 +257,7 @@ class Cards:
             cycle_for=cycle_for,
             wake=wake,
             stalled=self._stalled,
+            gaps=self._live_gaps,
             open=self._open,
             clock=clock,
             paused=paused,
@@ -1134,6 +1136,8 @@ class Cards:
         working = handler is not None and handler.status in ("starting", "running")  # a box sent is being taken in
         shown = sorted([*sessions, *below], key=lambda s: s.started_at, reverse=True)  # `doing` takes `sessions` alone: `below` counts once
         cost = self._costs([c], {c.id: self._own_cost(sessions, below)})[c.id]
+        with self._lock:
+            missed = self._missed([c], cycles).get(c.id, [])
         doing = self._activity(
             c,
             journal,
@@ -1157,6 +1161,7 @@ class Cards:
             jobs,
             stage,
             cost,
+            missed,
         )
         return CardDetail(
             card=self._card(c, names),
@@ -1186,29 +1191,51 @@ class Cards:
             recapped_at=last.at if (last := _last_recap(journal)) else "",
             measure=j.measure_rows(j.measurement(m) if (m := _last_measured(journal)) else None),
             split=self._split_of(c),
-            targets=self._gaps(c, cycles, cost, now, [*sessions, *below]),
+            targets=self._gaps(c, cycles, cost, now, lambda: [*sessions, *below]),
         )
 
-    def _gaps(self, c: CardEntry, cycles: Cycles | None, cost: float, now: str, owned: Sequence[SessionView]) -> builtins.list[GapView]:
+    def _gaps(
+        self, c: CardEntry, cycles: Cycles | None, cost: float, now: str, owned: Callable[[], Sequence[SessionView]]
+    ) -> builtins.list[GapView]:
+        """The gaps of `c`, as its page shows them: each with its state's label."""
+        labels = {x.id: x.label for x in cycles.cards.states} if cycles else {}
+        return [GapView.of(g, labels.get(g.state, g.state) if g.state else "") for g in self._figures(c, cycles, cost, now, owned)]
+
+    def _figures(
+        self, c: CardEntry, cycles: Cycles | None, cost: float, now: str, owned: Callable[[], Sequence[SessionView]]
+    ) -> tuple[Gap, ...]:
         """The targets of `c`'s board that apply to it, read at `now` (ADR 0077): the one definition of its three figures. Its cost is
         `cost`; its lead runs from its birth to now while it is under way, to its success when it has succeeded, and none when it failed;
         its stay, under way alone, is the time in its state, and, when that is above the target, the time the card was not held aside nor
-        awaiting the Director (the open phase of its timeline, `owned` its sessions): waiting for a place counts. Nothing is read when no
-        target applies, or off the board (archived)."""
+        awaiting the Director (the open phase of its timeline, `owned` its sessions, read only then): waiting for a place counts. Nothing
+        is read when no target applies, or off the board (archived)."""
         if cycles is None or c.archived_at is not None or not (targets := cycles.cards.targets):
-            return []
+            return ()
         outcome = cycles.cards.outcome(c.state)
         lead = None if outcome == "failure" else round(seconds(c.created_at, c.state_at if outcome else now))
         stay, limit = None, dict(targets.stay).get(c.state)
         if not outcome and limit is not None:
             stay = round(seconds(c.state_at or c.created_at, now))
-            if stay > limit and (phase := next((p for p in self._told(c, owned).phases if p.open), None)):
+            if stay > limit and (phase := next((p for p in self._told(c, owned()).phases if p.open), None)):
                 stay = phase.split.work_s + phase.split.system_s
-        labels = {x.id: x.label for x in cycles.cards.states}
-        return [
-            GapView.of(g, labels.get(g.state, g.state) if g.state else "")
-            for g in targets.gaps(c.type, c.state, cost=cost, lead_s=lead, stay_s=stay)
-        ]
+        return targets.gaps(c.type, c.state, cost=cost, lead_s=lead, stay_s=stay)
+
+    def _live_gaps(self, cards: Sequence[CardEntry], cycles: Cycles) -> builtins.list[tuple[CardEntry, tuple[Gap, ...]]]:
+        """The gaps of live cards of one board, read at one instant for the pass (`Pass.targets`): their costs in one read, a card's
+        sessions only when its stay is over its target."""
+        costs, now = self._costs(cards), self._clock()
+        return [(c, self._figures(c, cycles, costs[c.id], now, partial(self._reached, c.id))) for c in cards]
+
+    def _reached(self, card: int) -> builtins.list[SessionView]:
+        """Every session that works for a card: the ones its stay is read from."""
+        return self._reach(card).sessions
+
+    def _missed(self, cards: Sequence[CardEntry], cycles: Cycles | None) -> dict[int, builtins.list[str]]:
+        """What the pass judged over their targets, by card (`d.missed`), from the ledger alone; none on a board without targets. Under the lock."""
+        if cycles is None or not cycles.cards.targets:
+            return {}
+        told = {kind: self._store.told(kind, (c.id for c in cards)) for kind in d.TARGET_PROOF.values()}
+        return {c.id: d.missed(c, {k: t[c.id] for k, t in told.items() if c.id in t}) for c in cards}
 
     def _split_of(self, c: CardEntry) -> CardSplit | None:
         """The split `c` belongs to, as its parent card or as a sub-card (ADR 0069): her sub-cards not archived, each placed on the parent
@@ -1500,6 +1527,7 @@ class Cards:
             told = self._store.told("watch", (c.id for c in found))
             staged = self._store.told("stage", (c.id for c in found))
             off = self._store.off(board)
+            missed = self._missed(found, cycles)
         assignments = self._agents.owned_by(owners)
         now = self._clock()
         delegated = {
@@ -1549,6 +1577,7 @@ class Cards:
                     jobs.get(c.id, ()),
                     self._handed(c, staged.get(c.id), off),
                     costs[c.id],
+                    missed.get(c.id, ()),
                 ),
                 moves=cycles.cards.moves(facts[c.id]),
                 awaited=awaited[c.id],
@@ -2289,6 +2318,7 @@ class Cards:
         jobs: Sequence[Job] = (),
         stage: str = "",
         cost: float = 0.0,
+        missed: Sequence[str] = (),
     ) -> CardActivity:
         """What the card is doing now (ADR 0023): what is its own (its type's handler, its assignments' sessions and their trees, its
         journal's stamps, its progress) given to its board's cycles, which weigh it (`cycles.cards.doing`: its end states, what it awaits
@@ -2297,7 +2327,8 @@ class Cards:
         (ADR 0046). `pause`: since when and why the Director put it aside (ADR 0059), if he did. `cycles`: its board's (None: on no board). `jobs`: its live jobs in the queue, each a wait (running, or in line). `below`: the sessions of the delegations under its assignments, owned by
         assignments and in no session's tree: they count as work. `cost`: what the card costs, its one figure (`_costs`). `kept`, `told`: the task
         steward `card_watch` keeps it with, and the key of what it was last told for the watch (`stop_told`): `kept_by` says who keeps the
-        stop under way, once told. `stage`: the stage steward that has it in hand (`_handed`), empty when none does."""
+        stop under way, once told. `stage`: the stage steward that has it in hand (`_handed`), empty when none does. `missed`: the figures the pass judged over their
+        target (`_missed`)."""
         at_work = [*owned, *below]
         active = sum(s.status in ("starting", "running") for s in at_work) + sum(s.tree_active for s in at_work)
         sub_waiting = sum(s.tree_pending for s in at_work) + sum(s.pending > 0 for s in below)  # sub-sessions with a message waiting
@@ -2366,6 +2397,7 @@ class Cards:
             paused_since=pause[0] if pause else "",
             paused_reason=pause[1] if pause else "",
             failure=handler.failure if handler is not None and doing.word == "failed" else "",
+            missed=list(missed),  # type: ignore[arg-type]
         )
 
     def _cycles(self, c: CardEntry) -> Cycles | None:
