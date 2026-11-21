@@ -16,16 +16,10 @@ export function useCardTalk(id: () => string, open: () => boolean) {
   const runs = computed(() => (detail.data.value ? detail.data.value.runs.map((r) => `${r.id}:${r.status}`).join(",") : null));   // null: not read yet
   watch(runs, (now, before) => { if (changed(before, now)) void traced.refresh(); });
 
-  // Its family, for the tree view: read again while a session of it runs.
-  const family = usePolledRead(() => `card-talk-tree-${shown.value}`, () => (shown.value ? api.cardHandlerTree(shown.value) : Promise.resolve(null)), {
-    watch: [shown], when: (t) => !!t && t.sessions.some((s) => isRunning(s.status)),
-  });
-  watch(runs, (now, before) => { if (changed(before, now)) void family.refresh(); });
-
   const { persona } = usePersona(() => (shown.value ? detail.data.value?.session.owner ?? "" : ""));
   const who = useChatWho(() => (shown.value ? detail.data.value?.messages : undefined));
   const chat = computed(() => (shown.value && detail.data.value ? buildChat(detail.data.value, traced.data.value ?? null, persona.value, who.value) : null));
   /** Read again now: after a message told to it. */
   const refresh = () => detail.refresh();
-  return { chat, session: computed(() => (shown.value ? detail.data.value?.session ?? null : null)), tree: computed(() => (shown.value ? family.data.value ?? null : null)), refresh };
+  return { chat, session: computed(() => (shown.value ? detail.data.value?.session ?? null : null)), refresh };
 }

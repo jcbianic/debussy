@@ -292,7 +292,12 @@ def test_without_an_instance_nothing_is_written(tmp_path):
 
 def isolated(world, library, repo, name="lead-1"):
     assignments = Assignments(
-        world.ledger, world.sessions, agents=world.folder.parent / "agents", skills=library, clock=world.assignments._clock
+        world.ledger,
+        world.sessions,
+        ids=world.registry,
+        agents=world.folder.parent / "agents",
+        skills=library,
+        clock=world.assignments._clock,
     )
     assignments.birth(name, Birth(role="lead", owner=f"ticket:{name}", cwd=str(repo)), DIRECTOR)
     args = json.loads(assignments._store.assignment(name).entry.args)  # type: ignore[union-attr]

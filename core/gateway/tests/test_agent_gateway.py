@@ -33,7 +33,7 @@ def test_errors_map_to_http(world, client):
 
 
 def test_the_declared_roles_are_listed_with_their_agents_and_a_file_that_does_not_read_with_why(world, gateway):
-    assignments = Assignments(world.ledger, world.sessions, agents=world.folder.parent / "agents")
+    assignments = Assignments(world.ledger, world.sessions, ids=world.registry, agents=world.folder.parent / "agents")
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     (world.folder.parent / "agents" / "lead.toml").write_text('model = "haiku"\n')
     (world.folder.parent / "agents" / "scribe.toml").write_text("modele = 1\n")

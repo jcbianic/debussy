@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import type { BoardDetail, BoardWatch } from "../../utils/boards.ts";
 import Rail from "./Rail.vue";
 
-const post = (function_: string, ...agents: string[]) => ({ function: function_, agents: agents.map((agent) => ({ agent, weight: 1, share: 100 })) });
+const post = (function_: string, ...agents: string[]) => ({ function: function_, agents: agents.map((agent) => ({ agent, agent_name: agent, weight: 1, share: 100 })) });
 const detail = (): BoardDetail => ({
   board: {
     id: "flux", name: "Flux", description: "", routines: [], presets: [], preset: "", modified: false, watch: null, created_at: "", updated_at: "2026-01-01T10:00:00Z", requester: "id-9", requester_name: "steward-flux", start: "todo",
@@ -71,7 +71,7 @@ test("the Garde fold lists each task steward with its cards: link, state, try n 
   const keepers = findAll("[data-test=board-watch-keeper]");
   assert.deepEqual(keepers.map((k) => k.querySelector("b")!.textContent), ["task-flux-1", "task-flux-2"]);
   const cards = findAll("[data-test=board-watch-card]");
-  assert.deepEqual(cards.map((c) => c.querySelector("a")!.getAttribute("href")), ["/boards/flux/cards/4", "/boards/flux/cards/7"]);
+  assert.deepEqual(cards.map((c) => c.querySelector("a")!.getAttribute("href")), ["/cards/4", "/cards/7"]);
   assert.match(cards[0]!.textContent!, /Le tableau[\s\S]*build[\s\S]*essai 1\/2[\s\S]*signalée 19\/11 15:52/);   // the reader's zone: the test script pins Europe/Paris, so 14:52Z reads 15:52
   assert.match(cards[1]!.textContent!, /essai 2\/2[\s\S]*le Directeur est interrogé/);
   assert.match(keepers[1]!.textContent!, /ne garde aucune carte/);

@@ -1,9 +1,11 @@
 """`debussy board …` through typer, on the in-memory bricks: each verb parses, calls `Boards`, prints; refusals become exit codes."""
 
 import json
+import re
 
 from debussy.board import CloneView
 from debussy.card import NewCard
+from debussy.ids import is_issued
 from debussy_cli.board import clone_text
 
 LIVRAISON = """# Un board de la livraison
@@ -47,14 +49,18 @@ states = ["todo", "doing"]
 
 
 def test_create_starts_the_board_steward_and_check_reads_a_file(world, tmp_path, cli):
-    r = cli("board", "create", "--id", "flux", "--name", "Le flux", "--brief", "Deux états.")
-    assert r.exit_code == 0 and r.output.strip() == "creating flux: started steward-flux run 1"
-    assert "Deux états." in world.sessions.get("steward-flux").messages[0].body
+    r = cli("board", "create", "--name", "Le flux", "--brief", "Deux états.")
+    [id] = re.findall(r"creating (\S+) « Le flux »: started steward-\1 run 1", r.output)
+    assert r.exit_code == 0 and is_issued(id) and world.registry.known(id, "board")  # the id is printed, emitted, in the registry
+    assert "Deux états." in world.sessions.get(f"steward-{id}").messages[0].body
     f = tmp_path / "brief.md"
     f.write_text("depuis un fichier")
-    assert cli("board", "create", "--id", "autre", "--brief-file", str(f)).exit_code == 0
-    assert "depuis un fichier" in world.sessions.get("steward-autre").messages[0].body
-    assert cli("board", "create", "--id", "flux").exit_code == 3  # being created
+    other = cli("board", "create", "--name", "Autre", "--brief-file", str(f), "--json")
+    assert other.exit_code == 0 and json.loads(other.output)["board"] != id
+    assert "depuis un fichier" in world.sessions.get(f"steward-{json.loads(other.output)['board']}").messages[0].body
+    assert cli("board", "create", "--name", "Le flux").exit_code == 0  # the same name: another board, another id
+    assert cli("board", "create", "--brief", "sans nom").exit_code == 2  # a name is required
+    assert cli("board", "create", "--id", "flux", "--name", "X").exit_code == 2  # and no id is taken
     d = tmp_path / "flux.toml"
     d.write_text(FLOW)
     assert cli("board", "check", "--file", str(d)).output.strip() == "ok « Flux »: todo → doing (born in todo)"
@@ -92,7 +98,7 @@ def test_show_list_edit(world, tmp_path, cli, verb):
     assert "activity: failed first, late after 45 min awaiting the Director" in cli("board", "show", "--id", "livraison").output
     listed = cli("board", "list").output
     assert "livraison" in listed and "2 state(s)  Flux" in listed and "-- 3 of 3 board(s)" in listed
-    assert "poste-master-livraison" in listed and "[model poste]" in listed
+    assert world.post_of("livraison") in listed and "[model poste]" in listed
     assert json.loads(cli("board", "list", "-q", "zzz", "--json").output)["total"] == 0
 
 
@@ -102,7 +108,7 @@ def test_a_mistaken_edit_is_exit_2_and_refusals_have_their_codes(world, tmp_path
     f.write_text(FLOW.replace('from = ["todo"]', 'from = ["nowhere"]'))
     r = cli("board", "edit", "--id", "flux", "--file", str(f))
     assert r.exit_code == 2 and "DEFINITION" in r.output
-    assert cli("board", "create", "--id", "Pas Un Id").exit_code == 2
+    assert cli("board", "create", "--name", "  ").exit_code == 2
     assert cli("board", "check", "--file", str(tmp_path / "absent.toml")).exit_code == 1
     assert cli("board", "edit", "--id", "flux").exit_code == 2  # no --file
     assert cli("board", "show").exit_code == 2  # no --id
@@ -116,7 +122,8 @@ def test_the_list_says_which_files_are_no_board_and_sync_registers_the_valid_one
     (world.folder / "casse.toml").write_text("[board]\n")
     out = cli("board", "list").output
     assert "-- 0 of 0 board(s)" in out and "not a board:" in out and "casse.toml" in out
-    assert cli("board", "sync").output.strip() == "registered flux, poste-instance, poste-master-flux; adopted -"
+    synced = cli("board", "sync").output.strip()
+    assert re.fullmatch(r"registered flux, \w{6}, \w{6}; adopted -", synced)  # then the boards of post, whose ids are emitted
     assert cli("board", "sync").output.strip() == "registered -; adopted -"
     (world.folder / "flux.toml").write_text(FLOW + "\n# édité\n")
     assert "edited" not in cli("board", "show", "--id", "flux").output
@@ -212,10 +219,10 @@ def test_a_board_whose_definition_no_longer_reads_says_why_and_its_cards_are_ref
 
 
 def test_a_boards_repository_and_its_clone(world, tmp_path, cli):
-    r = cli("board", "create", "--id", "site", "--repository", "acme/site", "--clone", str(tmp_path / "site"))
-    assert r.exit_code == 0 and 'repository = "acme/site"' in world.sessions.get("steward-site").messages[0].body
-    assert "[[repositories]]" in world.sessions.get("steward-site").messages[0].body
-    assert cli("board", "create", "--id", "x", "--repository", "acme").exit_code == 2
+    r = cli("board", "create", "--name", "Site", "--repository", "acme/site", "--clone", str(tmp_path / "site"), "--json")
+    steward = world.sessions.get(f"steward-{json.loads(r.output)['board']}").messages[0].body
+    assert r.exit_code == 0 and 'repository = "acme/site"' in steward and "[[repositories]]" in steward
+    assert cli("board", "create", "--name", "X", "--repository", "acme").exit_code == 2
     world.define("b", LIVRAISON)
     shown = cli("board", "show", "--id", "b").output
     assert "repository acme/produit (the instance's Product)" in shown and "(in the runtime): not there yet" in shown
@@ -248,8 +255,8 @@ def test_board_show_lists_the_repositories(world, cli):
 
 
 def test_board_create_repository_asks_for_a_default_repository(world, cli):
-    cli("board", "create", "--id", "site", "--repository", "acme/site")
-    assert "`default = true`" in world.sessions.get("steward-site").messages[0].body
+    made = cli("board", "create", "--name", "Site", "--repository", "acme/site", "--json")
+    assert "`default = true`" in world.sessions.get(f"steward-{json.loads(made.output)['board']}").messages[0].body
 
 
 def test_board_show_and_check_of_an_empty_former_repository_key(world, tmp_path, cli):
@@ -620,10 +627,12 @@ def test_list_and_show_say_the_group_and_the_self_board_in_the_instances_order(w
     for id in ("a", "b", "c"):
         world.define(id, LIVRAISON.replace('name = "Livraison"', f'name = "Board {id}"' + ("\nself = true" if id == "b" else "")))
     world.groups = (("Famille", ("c", "a")),)
-    rows = cli("board", "list").output.splitlines()  # the post boards the pass makes come after these, unnamed
+    rows = [
+        r for r in cli("board", "list").output.splitlines() if "[model poste]" not in r
+    ]  # the post boards the pass makes are unnamed, by their emitted ids
     assert [r.split()[0] for r in rows[:3]] == ["c", "a", "b"]
     assert "[Famille]" in rows[0] and "[Famille]" in rows[1] and "[" not in rows[2] and "(self)" in rows[2] and "(self)" not in rows[0]
-    listed = json.loads(cli("board", "list", "--json").output)["boards"][:3]
+    listed = [b for b in json.loads(cli("board", "list", "--json").output)["boards"] if not b["post"]][:3]
     assert [(b["id"], b["group"], b["group_rank"], b["is_self"]) for b in listed] == [
         ("c", "Famille", 0, False),
         ("a", "Famille", 0, False),

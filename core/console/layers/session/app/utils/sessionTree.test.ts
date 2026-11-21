@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PALETTES } from "../../../../app/utils/appearance.ts";
-import { BESIDE_MIN, buildPairs, countsText, GEOMETRY, sequenceWidth, pairCounts, pairIndex, pairItems, pairView, partiesOf, ROLE_HUES, roleHue, sequence, waitText, type Tree, type TreeMessage, type TreeNode } from "./sessionTree.ts";
+import { ROLE_HUES, roleHue, roleHues } from "../../../../app/utils/role.ts";
+import { BESIDE_MIN, buildPairs, countsText, GEOMETRY, sequenceWidth, pairCounts, pairIndex, pairItems, pairView, partiesOf, sequence, treeHues, waitText, type Tree, type TreeMessage, type TreeNode } from "./sessionTree.ts";
 
 const T = (min: number, sec = 0) => `2026-11-08T10:${String(min).padStart(2, "0")}:${String(sec).padStart(2, "0")}Z`;
 const node = (o: Partial<TreeNode> & { id: string; name: string }): TreeNode => ({
@@ -84,6 +85,22 @@ test("the Director keeps its own colour; a session whose role is the word « dir
   assert.notEqual(roleHue("director"), "director");
 });
 
+test("two roles that hash to one slot get two colours, in the columns and in the panel, the first to come keeping its own", () => {
+  const words = ["architect", "ux-designer", "product-owner", "developer", "lead", "reviewer", "tester", "writer", "planner", "analyst"];
+  const [a, b] = words.flatMap((x) => words.filter((y) => x < y && roleHue(x) === roleHue(y)).map((y) => [x, y] as const))[0]!;
+  const t: Tree = {
+    ...tree, sessions: [node({ id: "s", name: "s", role: a }), node({ id: "n", name: "n", role: b, owner: "s", owner_name: "s", depth: 1, link: 0 })],
+    messages: [msg({ id: 1, sender: "s", session: "n", body: "go", at: T(1), link: 0 }), msg({ id: 2, sender: "n", session: "s", body: "fait", at: T(2), link: 0 })],
+    links: [{ owner: "s", owner_name: "s", session: "n", steps: [{ at: T(1), message: 1, run: null }, { at: T(2), message: 2, run: null }], down: 1, up: 1, results: 0 }],
+  };
+  const l = sequence(t, buildPairs(t), "UTC");
+  assert.deepEqual(l.columns.map((c) => c.hue), ["director", roleHue(a), roleHues([a, b]).get(b)]);
+  assert.notEqual(l.columns[1]!.hue, l.columns[2]!.hue);
+  assert.deepEqual(l.arrows.map((x) => x.hue), [l.columns[1]!.hue, l.columns[2]!.hue], "an arrow takes its sender's colour");
+  assert.deepEqual(pairView(t, buildPairs(t), 0, "UTC")!.items.map((i) => i.hue), [l.columns[1]!.hue, l.columns[2]!.hue], "and so does a line of the panel");
+  assert.equal(treeHues(t).get(b), l.columns[2]!.hue);
+});
+
 test("a session with no sub-session is a flat tree: the Director's column, its own, and the bar of its run", () => {
   const solo: Tree = { ...tree, sessions: [node({ id: "s", name: "s", runs: [{ n: 1, status: "done", started_at: T(0), ended_at: T(2), cost_usd: null, result: "" }] })], messages: [], links: [] };
   const l = sequence(solo, buildPairs(solo), "UTC", NOW);
@@ -131,8 +148,8 @@ test("the view of a link says every message and result word for word, with who t
   assert.equal(v.items[0]!.body, "partie A\nligne 2");
   assert.equal(v.items[1]!.wait, "en attente depuis 3 min");
   assert.equal(v.items[2]!.body, "A est faite\nplus bas");
-  assert.equal(v.items[1]!.hue, roleHue("builder"));
-  assert.equal(v.items[2]!.hue, roleHue("builder"), "a result takes the colour of the session that gives it");
+  assert.equal(v.items[1]!.hue, treeHues(tree).get("builder"));
+  assert.equal(v.items[2]!.hue, treeHues(tree).get("builder"), "a result takes the colour of the session that gives it");
   assert.equal(pairView(tree, buildPairs(tree), 99, "UTC"), null);
 });
 
@@ -149,7 +166,7 @@ test("the sequence: a column per party, the Director first, the outsiders last, 
   const { colWidth, left, top, row } = GEOMETRY;
   assert.deepEqual(l.columns.map((c) => c.id), ["director", "lead", "ia", "rev", "ib", "x1"]);
   assert.deepEqual(l.columns.map((c) => c.x), l.columns.map((_, i) => left + i * colWidth + colWidth / 2));
-  assert.deepEqual([l.columns[4]!.role, l.columns[4]!.hue], ["weird", roleHue("weird")], "any role word is shown, and coloured");
+  assert.deepEqual([l.columns[4]!.role, l.columns[4]!.hue], ["weird", treeHues(tree).get("weird")], "any role word is shown, and coloured");
   assert.deepEqual([l.columns[0]!.hue, l.columns[5]!.hue], ["director", "none"], "the Director has its colour, an outsider none");
   assert.equal(l.width, left + 6 * colWidth + 10);
   assert.deepEqual(l.arrows.map((a) => a.id), ["m1", "m2", "m3", "m4", "m5", "ia-r1", "m6"]);
@@ -167,6 +184,24 @@ test("arrows point from the sender to the recipient, a result goes up to its own
   assert.equal(by("m2").side, false);
   assert.equal(by("m2").pair, 0);
   assert.equal(by("m6").pair, 5);
+});
+
+test("a session drawn under another by a brick above sends its result to the session that carries it, not to its owner", () => {
+  const grafted: Tree = {
+    root: "lead", focus: "lead", partial: false, counts: { sessions: 2, runs: 2, running: 0, cost_usd: 0 },
+    sessions: [
+      node({ id: "lead", name: "lead", runs: [{ n: 1, status: "done", started_at: T(0), ended_at: T(9), cost_usd: 0, result: "" }] }),
+      node({ id: "dg", name: "relecture", owner: "assignment:7", owner_name: "assignment:7", depth: 1, link: 0, runs: [{ n: 1, status: "done", started_at: T(2), ended_at: T(8), cost_usd: 0, result: "relu" }] }),
+    ],
+    messages: [msg({ id: 1, sender: "lead", sender_name: "lead", session: "dg", body: "relis", at: T(2), link: 0 })],
+    links: [{ owner: "lead", owner_name: "lead", session: "dg", steps: [{ at: T(2), message: 1, run: null }, { at: T(8), message: null, run: 1 }], down: 1, up: 0, results: 1 }],
+  };
+  const l = sequence(grafted, buildPairs(grafted), "UTC", NOW);
+  const result = l.arrows.find((a) => a.kind === "result")!;
+  assert.deepEqual([result.from, result.to], ["dg", "lead"]);
+  assert.ok(result.x2 < result.x1, "up to the session that carries it");
+  assert.deepEqual(l.columns.map((c) => c.id), ["director", "lead", "dg"], "no column for its owner, nor « hors de l'arbre »");
+  assert.ok(!partiesOf(grafted).has("assignment:7"));
 });
 
 test("labels carry the first line of the message, the result is prefixed, the sub-label says the runs and the wait", () => {
