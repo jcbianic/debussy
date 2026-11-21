@@ -816,13 +816,16 @@ class Cards:
                 raise invalid("DIFF_FILE", f"commentaire {n} : {x.path} n'est pas dans le diff de la branche {branch}")
             if (at := locate(files, x.path, x.side, x.line)) is None:
                 raise invalid("DIFF_LINE", f"commentaire {n} : {x.path} n'a pas de ligne {x.line} ({x.side}) dans le diff de la branche")
-            found.append((at, j.Spot(x.path, x.line, x.side, at[1].text[: d.TEXT_MAX], commit), text))
-        with self._lock, self._store.transaction():
+            found.append((at, j.Spot(x.path, x.line, x.side, at[1].text[: d.TEXT_MAX], commit), text, x.files))
+        spoken: list[tuple[tuple[int, int], j.Spot, str]] = []  # each comment with its files' paths, in the diff's order
+        with self._lock, self._store.transaction(), self._keeping() as keep:
             c = self._live(key)
-            for _, spot, text in found:
-                self._journals.write(j.diff_commented(c.id, self._clock(), caller, text, spot, c.state))
-        found.sort(key=lambda f: f[0])
-        message = j.review_message(c.id, c.title, branch, commit, [(spot, text) for _, spot, text in found])
+            for at, spot, text, sent in found:
+                names = keep(c.id, sent)
+                self._journals.write(j.diff_commented(c.id, self._clock(), caller, text, spot, c.state, names))
+                spoken.append((at[0], spot, self._with_paths(c, text, names)))
+        spoken.sort(key=lambda f: f[0])  # by place, the diff's order
+        message = j.review_message(c.id, c.title, branch, commit, [(spot, text) for _, spot, text in spoken])
         told, why = self._pass.tell_handler(c, message, caller)
         return Reviewed(count=len(found), told=told, why=why)
 

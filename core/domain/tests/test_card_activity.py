@@ -14,7 +14,7 @@ from debussy.board import SetPause
 from debussy.card import Decide, NewCard, ReviewComment
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
-from debussy.session import LaunchTerms, SetCeilings, Start, Tell
+from debussy.session import Attachment, LaunchTerms, SetCeilings, Start, Tell
 
 ACT = """
 [board]
@@ -646,6 +646,34 @@ def test_a_review_is_a_line_each_and_one_message_grouped_by_file_in_the_diffs_or
         "- `a.py:2` : Pourquoi ?",
         "- `b.py:2` : Et y ?",
     ]
+
+
+def test_a_review_comment_takes_its_files_under_its_own_line_in_the_message_and_in_the_journal(reviewed):
+    w, c = reviewed
+    png = [Attachment(name="a.png", data=b"\x89PNG")]
+    batch = [
+        rc("a.py", 2, "Sans image"),
+        ReviewComment(path="b.py", line=2, text="Avec image", files=png),
+        rc("a.py", 2, "Ancienne", "old"),
+    ]
+    w.cards.review(c, batch, DIRECTOR)
+    [m] = [m for m in w.sessions.get("card-1").messages if m.body.startswith("Revue de ta carte")]
+    [path] = (w.media / "1").iterdir()
+    assert (
+        m.body.count("Fichiers joints") == 1
+        and m.body.index("Avec image") < m.body.index(f"- {path} (")
+        and "Sans image\n-" in m.body.replace("\n\n", "\n")
+    )
+    said = {x.text: x for x in w.journal.page("card:1").lines if x.kind == "comment"}
+    assert [f.name for f in said["b.py:2 : Avec image"].files] == [path.name] and said["a.py:2 : Sans image"].files == []
+
+
+def test_a_refused_review_keeps_no_file(reviewed):
+    w, c = reviewed
+    png = [Attachment(name="a.png", data=b"\x89PNG")]
+    with pytest.raises(DomainError):
+        w.cards.review(c, [rc("a.py", 2), ReviewComment(path="zz.py", line=2, text="x", files=png)], DIRECTOR)
+    assert not (w.media / "1").exists() or list((w.media / "1").iterdir()) == []
 
 
 def test_a_review_changes_neither_the_state_nor_the_activity_and_is_shown_with_its_file(reviewed):

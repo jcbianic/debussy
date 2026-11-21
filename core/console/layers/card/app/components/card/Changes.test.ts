@@ -120,11 +120,44 @@ test("the queue lists what waits, with Retirer, Modifier and Envoyer le lot; it 
   (find("[data-test=card-queued-save]") as HTMLButtonElement).click();
   (find("[data-test=card-queue-send]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.discard, [[0]]);
-  assert.deepEqual(emitted.amend, [[1, "deux, mieux"]]);
+  assert.deepEqual(emitted.amend, [[1, "deux, mieux", []]]);
   assert.equal(emitted.send!.length, 1);
   await set({ sending: true });
   assert.equal((find("[data-test=card-queue-send]") as HTMLButtonElement).disabled, true);
   await set({ queue: [] });
   assert.match(find("[data-test=card-queue]")!.textContent!, /En attente \(0\).*Rien n'est envoyé/);
   assert.equal((find("[data-test=card-queue-send]") as HTMLButtonElement).disabled, true);
+});
+
+const photo = new File(["x"], "photo.png", { type: "image/png" });
+const drop = async (el: Element | null) => {
+  const e = new Event("drop", { bubbles: true, cancelable: true });
+  Object.defineProperty(e, "dataTransfer", { value: { files: [photo] } });
+  el?.dispatchEvent(e);
+  await new Promise((r) => setTimeout(r, 0));
+};
+
+test("a file dropped on the field of a row goes up with the comment, and the queue names the files of a comment", async () => {
+  const { findAll, find, emitted, set } = await mount(Changes, { files: CHANGES });
+  (findAll("[data-test=card-comment-add]")[1] as HTMLButtonElement).click();
+  await Promise.resolve();
+  await drop(find("[data-test=card-composer] [data-test=composer]"));
+  const ta = find("[data-test=card-composer] textarea") as HTMLTextAreaElement;
+  ta.value = "Voir.";
+  ta.dispatchEvent(new Event("input"));
+  await set({});
+  (find("[data-test=card-comment-queue]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.comment, [[{ path: "core/tri.py", line: 5, side: "old", text: "Voir.", files: [photo] }]]);
+  await set({ queue: [{ path: "core/tri.py", line: 5, side: "old" as const, text: "Voir.", files: [photo] }] });
+  assert.match(find("[data-test=card-queued-files]")!.textContent!, /photo\.png/);
+});
+
+test("a queued comment is reworded with its files: they are the field's, and go up with the new text", async () => {
+  const queue = [{ path: "a.py", line: 3, side: "new" as const, text: "un", files: [photo] }];
+  const { find, emitted } = await mount(Changes, { files: CHANGES, queue });
+  (find("[data-test=card-queued-edit]") as HTMLButtonElement).click();
+  await Promise.resolve();
+  assert.match(find("[data-test=card-queued] [data-test=chip]")!.textContent!, /photo\.png/);
+  (find("[data-test=card-queued-save]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.amend, [[0, "un", [photo]]]);
 });

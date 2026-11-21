@@ -30,7 +30,7 @@ const boxDrafts = defineModel<CardBoxDrafts>("boxDrafts", { default: () => ({}) 
 const dagLast = defineModel<string>("dagLast", { default: "" });   // the box the arrows chose in the DAG
 const box = defineModel<string>("box", { default: "" });
 const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<string>() });
-const emit = defineEmits<{ want: [parties: string[]]; tab: [id: string]; focus: [state: string | null]; decide: [choice: CardChoice]; answer: [a: CardAnswers]; reply: [r: CardReply]; comment: [batch: CardComment[]]; older: []; links: []; tell: []; session: [id: string]; frame: [el: HTMLIFrameElement, mounted: boolean]; version: [n: number]; sendPrototype: []; dropPrototype: []; file: [key: string]; review: [c: CardReviewComment]; sendReview: []; discardReview: [index: number]; amendReview: [index: number, text: string] }>();
+const emit = defineEmits<{ want: [parties: string[]]; tab: [id: string]; focus: [state: string | null]; decide: [choice: CardChoice]; answer: [a: CardAnswers]; reply: [r: CardReply]; comment: [batch: CardComment[]]; older: []; links: []; tell: []; session: [id: string]; frame: [el: HTMLIFrameElement, mounted: boolean]; version: [n: number]; sendPrototype: []; dropPrototype: []; file: [key: string]; review: [c: CardReviewComment]; sendReview: []; discardReview: [index: number]; amendReview: [index: number, text: string, files: File[]] }>();
 // The view of the talk tab (the page keeps it in the address), and the exchange chosen in the Relations view (null: none).
 const talkView = defineModel<"chat" | "tree" | "relations">("lecture", { default: "chat" });
 const TALK_VIEWS = [
@@ -224,7 +224,7 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
           </header>
           <CardChanges :files="changes ?? null" :selected="changesFile" :branch="changesBranch" :busy="changesBusy" :failure="changesFailure"
             :queue="review" :sending="reviewing" :send-failure="reviewFailure"
-            @select="(k) => emit('file', k)" @comment="(c) => emit('review', c)" @send="emit('sendReview')" @discard="(i) => emit('discardReview', i)" @amend="(i, t) => emit('amendReview', i, t)"
+            @select="(k) => emit('file', k)" @comment="(c) => emit('review', c)" @send="emit('sendReview')" @discard="(i) => emit('discardReview', i)" @amend="(i, t, f) => emit('amendReview', i, t, f)"
           />
         </template>
         <template v-else-if="tab === CARD_TIMELINE_TAB">

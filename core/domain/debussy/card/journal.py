@@ -382,9 +382,9 @@ def _figures(named: Mapping[str, int | float]) -> list[MeasureFigure]:
     return [MeasureFigure(name=n, value=v) for n, v in named.items()]
 
 
-def diff_commented(card: int, at: str, actor: Caller, text: str, spot: Spot, state: str) -> Entry:
+def diff_commented(card: int, at: str, actor: Caller, text: str, spot: Spot, state: str, files: Sequence[str] = ()) -> Entry:
     """The line of a comment on a line of the diff (its kind: `comment`): it reads `path:line : comment`, its comment alone in `comment`."""
-    data = {"path": spot.path, "line": str(spot.line), "side": spot.side, "anchor": spot.anchor, "commit": spot.commit}
+    data = {"path": spot.path, "line": str(spot.line), "side": spot.side, "anchor": spot.anchor, "commit": spot.commit, **attached(files)}
     return Entry(owner(card), at, actor, "comment", f"{spot.path}:{spot.line} : {text}", data={**data, "comment": text}, state=state)
 
 
@@ -415,7 +415,7 @@ def reviews(lines: Iterable[Entry], files: Sequence[FilePatch], names: Mapping[s
 
 def review_message(card: int, title: str, branch: str, commit: str, spots: Sequence[tuple[Spot, str]]) -> str:
     """What a review tells the card's handler, in one message: each comment as `path:line` and its text, grouped by file in the
-    diff's order (`spots` come in it); a removed line says so."""
+    diff's order (`spots` come in it); a removed line says so. A text may carry the paths of its files (`with_files`), under it."""
     lines = [f"Revue de ta carte {card} « {title} », sur la branche {branch} ({commit}) :"]
     lines += [f"- `{s.path}:{s.line}`{' (ligne supprimée)' if s.side == 'old' else ''} : {text}" for s, text in spots]
     return "\n".join(lines)

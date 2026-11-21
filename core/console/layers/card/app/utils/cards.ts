@@ -111,7 +111,7 @@ export type CardChange = Schemas["CardChange"];
 export type CardDiffRow = Schemas["DiffRow"];
 export type CardDiffComment = Schemas["DiffComment"];
 /** A comment on a line of the diff, as the queue holds it and `POST /cards/{id}/review` takes it. */
-export type CardReviewComment = Schemas["ReviewComment"] & { side: "new" | "old" };
+export type CardReviewComment = Omit<Schemas["ReviewComment"], "files"> & { side: "new" | "old"; files?: File[] };   // its files go as uploads (`useCardsApi`)
 
 /** The tab of the conversation with the card's handler. */
 export const CARD_TALK_TAB = "echange";
@@ -273,6 +273,9 @@ export function cardRowSpot(r: CardDiffRow): { line: number; side: "new" | "old"
 /** What tells a line of a file from another: `new:5`, `old:5`. */
 export const cardSpotKey = (c: { line: number; side: string }) => `${c.side}:${c.line}`;
 
+/** What a queue or a draft is kept as in the browser: JSON, the files of its comments left out (a browser keeps none: they live as long as the page). */
+export const cardKept = (x: unknown): string => JSON.stringify(x, (key, value) => (key === "files" ? undefined : value));
+
 /** Where a card's queue of comments is kept in the browser (`sessionStorage`), one per card. */
 export const cardReviewStore = (card: string) => `debussy:card:${card}:review`;
 
@@ -288,7 +291,7 @@ export function cardReviewQueue(raw: string | null): CardReviewComment[] {
 }
 
 /** A comment on a line of a file of text deposited on a card (`line` from 1, as the brick counts them), as the queue holds it and `POST /cards/{id}/comments` takes it. */
-export type CardLineComment = { artifact: number; line: number; text: string };
+export type CardLineComment = { artifact: number; line: number; text: string; files?: File[] };
 
 /** What tells a line comment of another: its artifact and its line. */
 export const cardLineKey = (c: { artifact: number; line: number }) => `${c.artifact}:${c.line}`;
@@ -315,7 +318,7 @@ export type CardAnswerDraft = { option: string; other: boolean; note: string };
 /** The answers drafted to a questionnaire's questions, by question, for each deposit of it (its artifact id). */
 export type CardAnswerDrafts = Record<string, Record<string, CardAnswerDraft>>;
 /** What is queued for a key and config of captures: the capture it is given on, a verdict, a text. The drafts are by `key|config`. */
-export type CardCaptureDraft = { artifact: number; validated: boolean; text: string };
+export type CardCaptureDraft = { artifact: number; validated: boolean; text: string; files?: File[] };
 export type CardCaptureDrafts = Record<string, CardCaptureDraft>;
 /** What is begun in a box of a dag: its drafts by question, and the print each question had when it was drafted (a question rewritten since loses its draft). The boxes are by `<type>:<box>`. */
 export type CardBoxDraft = { drafts: Record<string, CardAnswerDraft>; prints: Record<string, string> };

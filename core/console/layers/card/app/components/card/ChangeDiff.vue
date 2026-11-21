@@ -10,6 +10,7 @@ const props = defineProps<{ file: CardChange; queued?: readonly CardReviewCommen
 const emit = defineEmits<{ comment: [c: CardReviewComment] }>();
 const open = ref<string | null>(null);   // the spot of the row whose field is open
 const draft = ref("");
+const attached = ref<File[]>([]);   // what goes with the comment being written
 const mine = computed(() => (props.queued ?? []).filter((c) => c.path === props.file.path));
 const rows = computed(() => props.file.rows.map((r) => {
   const spot = cardRowSpot(r);
@@ -19,15 +20,16 @@ const rows = computed(() => props.file.rows.map((r) => {
 const spots = computed(() => new Set(rows.value.flatMap((x) => (x.spot ? [x.key] : []))));
 const lost = computed(() => mine.value.filter((c) => !spots.value.has(cardSpotKey(c))));
 const old = computed(() => props.file.comments.filter((c) => c.outdated));
-function ask(key: string) { open.value = open.value === key ? null : key; draft.value = ""; }
+function ask(key: string) { open.value = open.value === key ? null : key; draft.value = ""; attached.value = []; }
 function add(spot: { line: number; side: "new" | "old" }) {
   const text = draft.value.trim();
   if (!text) return;
-  emit("comment", { path: props.file.path, line: spot.line, side: spot.side, text });
+  emit("comment", { path: props.file.path, line: spot.line, side: spot.side, text, ...(attached.value.length ? { files: attached.value } : {}) });
   open.value = null;
   draft.value = "";
+  attached.value = [];
 }
-watch(() => props.file.path, () => { open.value = null; draft.value = ""; });
+watch(() => props.file.path, () => { open.value = null; draft.value = ""; attached.value = []; });
 </script>
 
 <template>
@@ -46,9 +48,9 @@ watch(() => props.file.path, () => { open.value = null; draft.value = ""; });
         </div>
         <div v-if="x.sent.length || x.queued.length || (x.spot && open === x.key)" class="card-notes" data-test="card-notes">
           <p v-for="(c, j) in x.sent" :key="`s${j}`" class="card-note" data-test="card-note-sent"><small>Envoyé · {{ c.actor_name }} · {{ shortTime(c.at) }}</small>{{ c.text }}</p>
-          <p v-for="(c, j) in x.queued" :key="`q${j}`" class="card-note" data-queued data-test="card-note-queued"><small>En file, pas encore envoyé</small>{{ c.text }}</p>
+          <p v-for="(c, j) in x.queued" :key="`q${j}`" class="card-note" data-queued data-test="card-note-queued"><small>En file, pas encore envoyé</small>{{ c.text }}<small v-if="c.files?.length" data-test="card-note-files"> · {{ c.files.map((f) => f.name).join(", ") }}</small></p>
           <form v-if="x.spot && open === x.key" class="card-composer" data-test="card-composer" @submit.prevent="add(x.spot)">
-            <BaseComposer v-model="draft" surface="review-line" mode="form" :aria-label="`Votre commentaire sur ${file.path}:${x.spot.line}`" placeholder="Commentaire sur cette ligne…" autofocus @keydown.esc="ask(x.key)" @submit="add(x.spot)" />
+            <BaseComposer v-model="draft" v-model:files="attached" surface="review-line" mode="form" :aria-label="`Votre commentaire sur ${file.path}:${x.spot.line}`" placeholder="Commentaire sur cette ligne…" autofocus @keydown.esc="ask(x.key)" @submit="add(x.spot)" />
             <div class="card-composer__row">
               <button type="submit" class="card-composer__go" :disabled="!draft.trim()" data-test="card-comment-queue">Mettre en file</button>
               <button type="button" @click="ask(x.key)">Annuler</button>

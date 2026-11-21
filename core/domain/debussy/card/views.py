@@ -264,6 +264,7 @@ class ReviewComment(BaseModel):
     line: int = Field(ge=1)
     side: Literal["new", "old"] = "new"
     text: str = Field(min_length=1)
+    files: list[Attachment] = []  # kept by the card, named by the comment's line and told under it (ADR 0080)
 
 
 class Reviewed(View):

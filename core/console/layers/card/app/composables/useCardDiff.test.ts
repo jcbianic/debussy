@@ -157,3 +157,25 @@ test("a refused batch keeps the queue and its storage and says why; an empty que
   assert.deepEqual(queued(), [C1]);
   await unmount();
 });
+
+test("a queued comment keeps its files in the page and not in the storage; reworded, it keeps them; sent, they go as uploads in one batch", async () => {
+  store.clear();
+  keep();
+  read(CHANGES);
+  gateway.on("POST /api/cards/42/review", { count: 2, told: "ok", why: "" });
+  const { result, unmount } = await mountComposable(() => useCardDiff(() => "42", () => true, () => 0));
+  await tick(0);
+  const photo = new File(["bonjour"], "photo.png");
+  result.enqueue({ ...C1, files: [photo] });
+  result.enqueue(C2);
+  result.amend(0, "un bis");
+  await tick(0);
+  assert.deepEqual(result.queue.value[0]!.files, [photo]);
+  assert.deepEqual(queued(), [{ ...C1, text: "un bis" }, C2]);   // the browser keeps no file
+  result.amend(1, "deux bis", [photo]);
+  assert.deepEqual(result.queue.value[1]!.files, [photo]);
+  assert.equal(await result.send(), true);
+  const upload = { name: "photo.png", data: "Ym9uam91cg==" };
+  assert.deepEqual(gateway.to("POST /api/cards/42/review").at(-1)!.body, [{ ...C1, text: "un bis", files: [upload] }, { ...C2, text: "deux bis", files: [upload] }]);
+  await unmount();
+});

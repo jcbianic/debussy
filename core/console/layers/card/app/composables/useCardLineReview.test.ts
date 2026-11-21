@@ -71,3 +71,22 @@ test("a failure keeps the queue, and says why", async () => {
   assert.equal(read, 0);
   await unmount();
 });
+
+test("a queued line comment keeps its files in the page and not in the storage; sent, they go as uploads", async () => {
+  lines();
+  const store = new Map<string, string>();
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); }, removeItem: (k: string) => { store.delete(k); } } });
+  gateway.on("POST /api/cards/42/comments", { count: 1, told: "ok", why: "", text: "" });
+  gateway.on("GET /api/cards/42", {});
+  const { result, unmount } = await mountComposable(() => use());
+  await tick(0);
+  const photo = new File(["bonjour"], "photo.png");
+  result.enqueue({ artifact: 5, line: 2, text: "Voir", files: [photo] });
+  await tick(0);
+  assert.deepEqual(JSON.parse(store.get(cardLineStore("42", 5))!), [{ artifact: 5, line: 2, text: "Voir" }]);
+  result.amend(0, "Voir bis");
+  assert.deepEqual(result.queue.value[0]!.files, [photo]);
+  assert.equal(await result.send(), true);
+  assert.deepEqual(gateway.to("POST /api/cards/42/comments").at(-1)!.body, [{ artifact: 5, line: 2, text: "Voir bis", files: [{ name: "photo.png", data: "Ym9uam91cg==" }] }]);
+  await unmount();
+});

@@ -52,7 +52,7 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
   /** Comments and verdicts on captures deposited on it, one or a batch, told once to its handler; it moves nothing. */
   comment: async (id: string, body: CardComment | CardComment[]) => gateway<Schemas["Commented"]>(`${at(id)}/comments`, { method: "POST", body: Array.isArray(body) ? await Promise.all(body.map(uploaded)) : await uploaded(body) }),
   /** Comments on lines of the diff, sent in one batch: a journal line each, one message to its handler; it moves nothing. */
-  review: (id: string, body: CardReviewComment[]) => gateway<Schemas["Reviewed"]>(`${at(id)}/review`, { method: "POST", body }),
+  review: async (id: string, body: CardReviewComment[]) => gateway<Schemas["Reviewed"]>(`${at(id)}/review`, { method: "POST", body: await Promise.all(body.map(uploaded)) }),
 
   /** Who worked on it, with whom, and what they said (the registry alone: cheap, read again while a party runs). */
   relations: (id: string) => gateway<CardRelationsRead>(`${at(id)}/relations`),
