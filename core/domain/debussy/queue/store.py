@@ -65,6 +65,11 @@ SCHEMA_V7 = """
     ALTER TABLE jobs ADD COLUMN told_at TEXT;
 """
 
+# A job's label, a few words that say what it is for (null: none, which every job born before had).
+SCHEMA_V8 = """
+    ALTER TABLE jobs ADD COLUMN label TEXT;
+"""
+
 _CEILING_COLUMNS = {
     "cap": "cap",
     "timeout": "timeout_s",
