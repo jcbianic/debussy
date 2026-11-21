@@ -631,7 +631,7 @@ class Assignments:
             started = {r.n: r.started_at for r in self._sessions.get(s.id).runs}
             calls += [(k.name, k.count, max((started.get(n, "") for n in k.runs), default="")) for k in self._sessions.trace(s.id).skills]
         installed = self.skills.installed(id) if self._file(id) else []
-        known = {x.name for x in self.skills.catalogue()}
+        known = self.skills.installable()
         return [
             SkillUsage(name=n, installed=n in installed, in_catalogue=n in known, calls=c, last_used=at, never_used=c == 0)
             for n, c, at in words.tally(installed, calls)
