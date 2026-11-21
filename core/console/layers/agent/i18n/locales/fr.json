@@ -212,24 +212,6 @@
       "howManyHelp": "les plus récentes, de 1 à 100",
       "reviews": "Relectures"
     },
-    "skills": {
-      "info": "Une session de l'agent n'a que ces skills, jamais ceux du dépôt où elle travaille. Un changement vaut pour les affectations nées après ; le fichier de l'agent est écrit, à committer.",
-      "installed": "Installés",
-      "calledNotInstalled": "appelé sans être installé",
-      "uninstall": "Désinstaller",
-      "noneInstalled": "Aucun skill installé : l'agent n'a que ceux de Claude Code.",
-      "catalogue": "Catalogue",
-      "install": "Installer",
-      "noneInCatalogue": "Aucun skill : branchez une bibliothèque sur la page Skills.",
-      "allInstalled": "Tous les skills du catalogue sont installés.",
-      "explore": "Explorer : {name}",
-      "files": "Fichiers : {files}",
-      "close": "Fermer",
-      "unplug": "Débrancher",
-      "noLibrary": "Aucune bibliothèque branchée.",
-      "update": "Mettre à jour",
-      "manage": "Les bibliothèques et les mises à jour se gèrent sur la page {link}."
-    },
     "rail": {
       "persona": "Persona",
       "permissions": "Permissions",
@@ -364,6 +346,16 @@
       "name": "Son nom",
       "descriptionPlaceholder": "Quand s'en servir, en une phrase",
       "description": "Ce qu'il fait"
+    },
+    "place": {
+      "instance": "instance"
+    },
+    "conversations": {
+      "title": "Conversations",
+      "name": "Conversation",
+      "place": "Lieu",
+      "session": "Session courante",
+      "awaits": "vous attend"
     }
   }
 }

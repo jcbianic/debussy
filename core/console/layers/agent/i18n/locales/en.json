@@ -212,24 +212,6 @@
       "howManyHelp": "the most recent, from 1 to 100",
       "reviews": "Reviews"
     },
-    "skills": {
-      "info": "A session of the agent has only these skills, never those of the repository it works in. A change holds for the assignments born after it; the agent's file is written, to be committed.",
-      "installed": "Installed",
-      "calledNotInstalled": "called without being installed",
-      "uninstall": "Uninstall",
-      "noneInstalled": "No skill installed: the agent has only Claude Code's.",
-      "catalogue": "Catalogue",
-      "install": "Install",
-      "noneInCatalogue": "No skill: plug a library in on the Skills page.",
-      "allInstalled": "Every skill of the catalogue is installed.",
-      "explore": "Explore: {name}",
-      "files": "Files: {files}",
-      "close": "Close",
-      "unplug": "Unplug",
-      "noLibrary": "No library plugged in.",
-      "update": "Update",
-      "manage": "Libraries and updates are managed on the {link} page."
-    },
     "rail": {
       "persona": "Persona",
       "permissions": "Permissions",
@@ -364,6 +346,16 @@
       "name": "Its name",
       "descriptionPlaceholder": "When to use it, in a sentence",
       "description": "What it does"
+    },
+    "place": {
+      "instance": "instance"
+    },
+    "conversations": {
+      "title": "Conversations",
+      "name": "Conversation",
+      "place": "Place",
+      "session": "Current session",
+      "awaits": "waits for you"
     }
   }
 }

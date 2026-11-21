@@ -51,11 +51,24 @@ test("a state without a stage steward says « sans veille », and is neither a b
   assert.deepEqual(emitted, {});
 });
 
-test("a mark the band asks to light says so, watched or not", async () => {
-  const { find, set } = await mount(StageMark, { state: STATE, steward: stage(), ping: true });
-  assert.equal(find("[data-test=board-stage-mark]")!.getAttribute("data-ping"), "true");
-  await set({ steward: undefined });
-  assert.equal(find("[data-test=board-stage-none]")!.getAttribute("data-ping"), "true");
+test("the mark shows the agent's face and its state in place of its name, the name in the tooltip", async () => {
+  const face = { id: "lander", name: "Lander", has_face: false };
+  const { find, set } = await mount(StageMark, { state: STATE, steward: stage(), face, presence: "working" });
+  const mark = find("[data-test=board-stage-mark]")!;
+  assert.ok(mark.querySelector(".persona__face"));
+  assert.equal(mark.querySelector("b"), null);
+  assert.equal(text(find, "[data-test=board-stage-presence]"), "au travail");
+  assert.match(mark.getAttribute("title")!, /Lander/);
+  await set({ presence: "quiet" });
+  assert.equal(text(find, "[data-test=board-stage-presence]"), "silencieux");
+  await set({ presence: undefined });
+  assert.equal(find("[data-test=board-stage-presence]"), null);
+});
+
+test("an agent that is no recruit has no face to show: its name stays, and « sans veille » is unchanged", async () => {
+  const { find } = await mount(StageMark, { state: STATE, steward: stage(), presence: "quiet" });
+  assert.equal(find("[data-test=board-stage-mark] .persona__face"), null);
+  assert.equal(text(find, "[data-test=board-stage-mark] b"), "lander");
 });
 
 test("in the board's columns, every state carries a mark, the folded and the final ones too: seven states of a board with no stage steward are seven « sans veille »", async () => {

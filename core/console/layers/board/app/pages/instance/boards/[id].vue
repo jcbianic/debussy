@@ -18,9 +18,11 @@ const tell = async () => { if (await c.tell(talk.target.value)) await talk.told(
 // From the rail: a conversation shown, or begun, in the panel.
 const showTalk = (name: string) => { talk.pick(name); talk.open.value = true; };
 const beginTalk = () => { talk.begin(); talk.open.value = true; };
-await c.ready;
+// Its team, for the posts held (the Postes fold of the rail): the same read as the board's page, from the board's own route.
+const team = useBoardRecruits(id, () => data.value?.board.updated_at ?? "");
+await Promise.all([c.ready, team.ready]);
 // Its commands' acts (ADR 0031): the previous and the next conversation with its steward, while the panel is open with two or more.
-useCommands(() => boardActs(talk.open.value && talk.walkable.value.length > 1 ? talk.step : undefined));
+useCommands(() => boardActs({ step: talk.open.value && talk.walkable.value.length > 1 ? talk.step : undefined, steward: data.value?.board.steward ? () => { talk.open.value = !talk.open.value; } : undefined }));
 const { t } = useI18n();
 useHead({ title: () => t("board.configTitle", { name: data.value?.board.name ?? id.value }) });
 </script>
@@ -56,7 +58,7 @@ useHead({ title: () => t("board.configTitle", { name: data.value?.board.name ?? 
         <BoardWorkflowFacts :flow="flow" :selected="selected" @reveal="c.reveal" />
       </BaseFold>
       <BoardStewardRail :detail="data" :now="now" :persona="talk.stewardPersona.value" @pick="showTalk" @begin="beginTalk" />
-      <BoardRail :detail="data" here />
+      <BoardRail :detail="data" :recruits="team.recruits.value" here />
       <BoardRepository v-model:paths="paths" :board="data.board" :clones="data.clones" :busy="cloning.busy.value" :failure="cloning.failure.value" @designate="c.designate" />
     </template>
     <BoardSteward v-if="data.board.steward" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :steward="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
