@@ -51,3 +51,42 @@ def test_a_session_may_not_pull_an_avatar(cli, world, remote, spawn):
     env = {"DEBUSSY_SESSION_ID": spawn("alpha").session}
     assert cli("instance", "avatars", "pull", "--avatar", "bach.png", env=env).exit_code == 3
     assert not (world.folder.parent / "avatars").exists()
+
+
+def moved(remote, world, data=b"png2"):
+    (remote / "avatars" / "bach.png").write_bytes(data)
+    commit(remote)
+    assert cli_update(world) is None
+
+
+def cli_update(world):
+    from debussy.kernel.caller import DIRECTOR
+
+    world.assignments.skills.update("", DIRECTOR)
+
+
+def test_an_avatar_changed_upstream_is_shown_then_upgraded_or_kept(cli, world, remote):
+    here = world.folder.parent / "avatars" / "bach.png"
+    cli("skills", "source", "add", "--source", "acme/templates")
+    cli("instance", "avatars", "pull", "--avatar", "bach.png")
+    assert cli("instance", "avatars", "keep", "--avatar", "bach.png").exit_code == 3  # nothing changed upstream
+    moved(remote, world)
+    assert "update" in cli("instance", "avatars", "list").output.splitlines()[0]
+    shown = cli("instance", "avatars", "show", "--avatar", "bach.png").output
+    assert "3 bytes" in shown and "4 bytes" in shown  # the instance's image, and the library's
+    assert cli("instance", "avatars", "show", "--avatar", "ghost.png").exit_code == 1
+    assert cli("instance", "avatars", "keep", "--avatar", "bach.png").output.strip() == "kept: bach.png"
+    assert here.read_bytes() == b"png" and "update" not in cli("instance", "avatars", "list").output
+    moved(remote, world, b"png3!")
+    assert cli("instance", "avatars", "upgrade", "--avatar", "bach.png").output.strip() == "upgraded: bach.png"
+    assert here.read_bytes() == b"png3!"
+
+
+def test_a_session_may_not_choose_an_avatars_update(cli, world, remote, spawn):
+    cli("skills", "source", "add", "--source", "acme/templates")
+    cli("instance", "avatars", "pull", "--avatar", "bach.png")
+    moved(remote, world)
+    env = {"DEBUSSY_SESSION_ID": spawn("alpha").session}
+    assert cli("instance", "avatars", "upgrade", "--avatar", "bach.png", env=env).exit_code == 3
+    assert cli("instance", "avatars", "keep", "--avatar", "bach.png", env=env).exit_code == 3
+    assert (world.folder.parent / "avatars" / "bach.png").read_bytes() == b"png"

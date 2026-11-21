@@ -483,9 +483,9 @@ INTERFACE = {
     # ADR 0081 (card 94): + Rewording, Reworded (the request and the proposal of a draft reworded by an agent) and reword, reworded (the verbs
     # that ask it and read it): the surface's one door to an agent, over every field the Director writes in; the console and the gateway use both
     "agent": (
-        55,
+        56,
         34,
-    ),  # + Avatars: the avatars a library offers and the instance pulls, `Assignments.avatars` (card 102, T4; ADR 0083); its view stays inside
+    ),  # + AvatarView: an avatar a library changed, which the instance's attention carries (card 102, T5); + Avatars: the avatars a library offers and the instance pulls, `Assignments.avatars` (card 102, T4; ADR 0083); its view stays inside
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (

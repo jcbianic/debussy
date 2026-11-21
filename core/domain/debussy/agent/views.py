@@ -665,12 +665,14 @@ class SkillSource(View):
 
 class AvatarView(View):
     """An avatar of a source's `avatars/` (state `offered`) or pulled into the instance's (`pulled`): its file's name, the source, the version
-    it was pulled at (short; empty while offered)."""
+    it was pulled at (short; empty while offered), and `update`, the short id of the version its source holds when the image differs there
+    (empty: it does not, or the source cannot say)."""
 
     name: str
     source: str
     state: str
     version: str = ""
+    update: str = ""
 
 
 class LibrarySkill(View):

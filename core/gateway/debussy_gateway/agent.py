@@ -28,6 +28,11 @@ POST /skills/pull, /skills/upgrade, /skills/drop            `{skills}` pulled, m
                                                             (409 while an agent installs one); each answers the names it acted on
 POST /skills/write; POST /skills/{name}/own; PUT /skills/{name}    a skill of the instance written from nothing, a pulled one made its own,
                                                             the `SKILL.md` of one of its own edited; each answers the skill as it is now
+GET  /avatars/{w}                                           the instance's image `avatars/<w>`; GET /avatars/{w}/upstream the library's, at the version it
+                                                            holds, to show beside it (404 for a name the instance has not pulled; both are files read,
+                                                            the console reads them when the attention's line is shown)
+POST /avatars/{w}/replace, /avatars/{w}/keep                the Director chooses (ADR 0083): the library's image written over the instance's and the version
+                                                            moved, or only the version moved (204; 409 when the library holds no other image)
 GET  /agents/{id}/documents                                 the paths it keeps (`owns`, ADR 0068) and the Markdown documents under them: files are read, so the
                                                             console reads it when its tab is shown, never polled
 GET  /agents/{id}/documents/read?path=                      one document, its text and the Director's last edits; 404 when the agent does not keep it
@@ -51,9 +56,10 @@ An assignment is spoken to through the brick of its owner, which makes it born w
 
 from __future__ import annotations
 
+import mimetypes
 from collections.abc import Callable
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
@@ -264,5 +270,24 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/agents/{id}/face", response_class=FileResponse, responses={200: {"content": {"image/*": {}}}})
     def agent_face(id: str) -> FileResponse:
         return FileResponse(bricks().assignments.face(id), headers=SHOWN)
+
+    def shown(data: bytes, name: str) -> Response:
+        return Response(data, media_type=mimetypes.guess_type(name)[0] or "application/octet-stream", headers=SHOWN)
+
+    @r.get("/avatars/{w}", response_class=Response, responses={200: {"content": {"image/*": {}}}})
+    def avatar(w: str) -> Response:
+        return shown(bricks().assignments.avatars.image(w), w)
+
+    @r.get("/avatars/{w}/upstream", response_class=Response, responses={200: {"content": {"image/*": {}}}})
+    def avatar_upstream(w: str) -> Response:
+        return shown(bricks().assignments.avatars.upstream(w), w)
+
+    @r.post("/avatars/{w}/replace", status_code=204, response_class=Response)
+    def replace_avatar(w: str) -> None:
+        bricks().assignments.avatars.replace(w, DIRECTOR)
+
+    @r.post("/avatars/{w}/keep", status_code=204, response_class=Response)
+    def keep_avatar(w: str) -> None:
+        bricks().assignments.avatars.keep(w, DIRECTOR)
 
     return r

@@ -106,3 +106,75 @@ def test_only_the_director_pulls_an_avatar(instance):
     instance.assignments.skills.add("acme/templates", DIRECTOR)
     assert refusal(lambda: instance.assignments.avatars.pull(["bach.png"], SESSION)) == (Kind.REFUSED, "DIRECTOR")
     assert not (instance.folder.parent / "avatars").exists()
+
+
+PNG2 = b"\x89PNG\r\n\x1a\n" + b"new portrait"
+
+
+def moved_upstream(remote: Path, data: bytes = PNG2, name: str = "bach.png") -> None:
+    (remote / "avatars" / name).write_bytes(data)
+    commit(remote)
+
+
+def pulled(instance, *names):
+    a = instance.assignments
+    a.skills.add("acme/templates", DIRECTOR)
+    a.avatars.pull(list(names), DIRECTOR)
+    return a
+
+
+def test_an_avatar_changed_upstream_is_an_update_until_the_director_chooses_and_nothing_changes_before(instance, remote):
+    a = pulled(instance, "bach.png", "liszt.jpg")
+    assert a.avatars.updates() == []
+    moved_upstream(remote)
+    a.skills.update("", DIRECTOR)
+    assert [(v.name, len(v.update)) for v in a.avatars.updates()] == [("bach.png", 7)]  # liszt.jpg did not change
+    assert [v.update != "" for v in a.avatars.list() if v.state == "pulled"] == [True, False]
+    assert (instance.folder.parent / "avatars" / "bach.png").read_bytes() == PNG
+    assert a.avatars.image("bach.png") == PNG and a.avatars.upstream("bach.png") == PNG2
+
+
+def test_replace_writes_the_upstream_image_and_moves_the_version_and_the_signal_returns_at_the_next_change(instance, remote):
+    a = pulled(instance, "bach.png")
+    moved_upstream(remote)
+    a.skills.update("", DIRECTOR)
+    assert a.avatars.replace("bach.png", DIRECTOR) == "bach.png"
+    assert (instance.folder.parent / "avatars" / "bach.png").read_bytes() == PNG2
+    assert a.avatars.updates() == []
+    assert lockfile(instance)["avatar"][0]["version"] == git.revision(remote)
+    moved_upstream(remote, b"\x89PNG\r\n\x1a\nthird")
+    a.skills.update("", DIRECTOR)
+    assert [v.name for v in a.avatars.updates()] == ["bach.png"]
+
+
+def test_keep_leaves_the_file_and_moves_the_version_so_the_signal_goes_out(instance, remote):
+    a = pulled(instance, "bach.png")
+    before = lockfile(instance)["avatar"][0]["version"]
+    moved_upstream(remote)
+    a.skills.update("", DIRECTOR)
+    assert a.avatars.keep("bach.png", DIRECTOR) == "bach.png"
+    assert (instance.folder.parent / "avatars" / "bach.png").read_bytes() == PNG
+    assert lockfile(instance)["avatar"][0]["version"] != before
+    assert a.avatars.updates() == []
+
+
+def test_replace_and_keep_refuse_a_session_a_name_not_pulled_and_an_avatar_with_no_update(instance, remote):
+    a = pulled(instance, "bach.png")
+    assert refusal(lambda: a.avatars.replace("bach.png", DIRECTOR)) == (Kind.REFUSED, "CURRENT")
+    assert refusal(lambda: a.avatars.keep("bach.png", DIRECTOR)) == (Kind.REFUSED, "CURRENT")
+    moved_upstream(remote)
+    a.skills.update("", DIRECTOR)
+    assert refusal(lambda: a.avatars.replace("bach.png", SESSION)) == (Kind.REFUSED, "DIRECTOR")
+    assert refusal(lambda: a.avatars.keep("bach.png", SESSION)) == (Kind.REFUSED, "DIRECTOR")
+    assert refusal(lambda: a.avatars.keep("liszt.jpg", DIRECTOR)) == (Kind.NOT_FOUND, "NO_AVATAR")
+    assert (instance.folder.parent / "avatars" / "bach.png").read_bytes() == PNG
+
+
+def test_replace_checks_the_size_again_and_a_source_unplugged_gives_neither_signal_nor_error(instance, remote):
+    a = pulled(instance, "bach.png")
+    moved_upstream(remote, b"x" * (2 * 1024 * 1024 + 1))
+    a.skills.update("", DIRECTOR)
+    assert refusal(lambda: a.avatars.replace("bach.png", DIRECTOR)) == (Kind.INVALID, "TOO_BIG")
+    assert (instance.folder.parent / "avatars" / "bach.png").read_bytes() == PNG
+    a.skills.remove("acme/templates", DIRECTOR)
+    assert a.avatars.updates() == []

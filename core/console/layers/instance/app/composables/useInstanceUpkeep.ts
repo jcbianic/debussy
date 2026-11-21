@@ -33,6 +33,10 @@ export function useInstanceUpkeep() {
   const stamp = useInstanceIconStamp();
   const drawing = useAct();
   const setIcon = (image: Blob) => drawing.run(async () => { await api.setIcon(image); stamp.value++; await poll(); });
+  const choosing = useAct();
+  const chosen = ref("");   // the avatar of the last choice, which the line of it shows busy or failed
+  const imageStamp = ref(0);   // moves with each choice, for the images to be read again
+  const chooseAvatar = (name: string, choice: "replace" | "keep") => { chosen.value = name; return choosing.run(async () => { await api.chooseAvatar(name, choice); imageStamp.value++; await poll(); }); };
 
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = asyncData.then(() => undefined);
@@ -40,6 +44,7 @@ export function useInstanceUpkeep() {
     ready, upkeep, transition, dismiss: () => { transition.value = null; },
     draft, files, start, starting: opening.busy, startFailure: opening.failure,
     restart, restarting: again.busy, restartFailure: again.failure,
+    chooseAvatar, avatarChoice: computed(() => ({ name: chosen.value, busy: choosing.busy.value, failure: choosing.failure.value })), imageStamp,
     setIcon, settingIcon: drawing.busy, iconFailure: drawing.failure,
   };
 }

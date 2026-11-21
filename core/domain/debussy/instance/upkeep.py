@@ -53,6 +53,7 @@ from debussy.agent import (
     Assignments,
     AssignmentTell,
     Attachment,
+    AvatarView,
     Birth,
     Unfilled,
     agent_fiche,
@@ -202,6 +203,10 @@ class Upkeep:
     def unfilled(self) -> list[Unfilled]:
         """The agents that hold posts with no file in the instance, each with its template to pull (what the attention says)."""
         return self._agents.unfilled()
+
+    def avatars(self) -> list[AvatarView]:
+        """The avatars pulled whose image changed in their library (what the attention says, one line each)."""
+        return self._agents.avatars.updates()
 
     def state(self) -> UpkeepState:
         st = UpkeepState(

@@ -47,7 +47,8 @@ Its interface is this package, and nothing else may be imported from outside the
                                   `.installed(id)`, `.install(id, names, caller)`, `.uninstall`; a session of an agent runs on those alone
 
     assignments.avatars               the avatars the libraries offer in `avatars/` and the instance pulls (ADR 0083): `.list()` (`AvatarView`),
-                                  `.pull(names, caller)` (`avatars/<name>`, the Director's, no .svg, 2 MiB at most, nothing written over)
+                                  `.pull(names, caller)` (`avatars/<name>`, the Director's, no .svg, 2 MiB at most, nothing written over),
+                                  `.updates()` (those changed in their library: the instance's attention), `.replace(name, caller)`, `.keep(name, caller)` (ADR 0083)
 
     assignments.documents             the documents an agent keeps (`owns`, ADR 0068), read and edited from its page: `.listing(id)`, `.read(id, path)`,
                                   `.write(id, path, text, caller)` (the Director's, traced; its keeper is told at its next session)
@@ -128,6 +129,7 @@ from debussy.agent.views import (
     AssignmentListing,
     AssignmentTell,
     AssignmentView,
+    AvatarView,
     Birth,
     Citation,
     Delegation,
@@ -218,6 +220,7 @@ __all__ = [
     "AssignmentView",
     "Assignments",
     "Attachment",
+    "AvatarView",
     "Avatars",
     "Birth",
     "Citation",

@@ -22,6 +22,12 @@
       "title": "À votre attention",
       "none": "Rien ne vous attend."
     },
+    "avatar": {
+      "current": "Dans l'instance",
+      "upstream": "Dans la bibliothèque",
+      "replace": "Remplacer",
+      "keep": "Garder la mienne"
+    },
     "acts": {
       "restart": "Redémarrer pour l'appliquer",
       "restartConfirm": "Confirmer le redémarrage",

@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from debussy import instance
-from debussy.agent import Unfilled
+from debussy.agent import AvatarView, Unfilled
 from debussy.instance.attention import Attention, attention
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError
@@ -355,3 +355,30 @@ def test_the_keeper_gives_the_ledger_and_the_version_its_code_reads_and_waits_wh
         world.ledger.db.execute(f"PRAGMA user_version={n + 1}")  # a newer Debussy migrated the file
     st = k.state()
     assert (st.ledger, st.reads, st.attention[0].kind) == (n + 1, n, "ledger_mismatch")
+
+
+def test_an_avatar_changed_in_its_library_waits_one_line_each_with_its_name_after_the_agents_to_fill():
+    i = Instance(folder=Path("/x"), id="d", name="D", version="0.0.0", product="o/r")
+    moved = [
+        AvatarView(name="bach.png", source="acme/templates", state="pulled", version="aaaaaaa", update="bbbbbbb"),
+        AvatarView(name="liszt.jpg", source="acme/templates", state="pulled", version="aaaaaaa", update="ccccccc"),
+    ]
+    waits = attention(
+        instance=i,
+        updatable=False,
+        problem="",
+        changed=[],
+        sessions=[],
+        cycle=Phase(),
+        paused=False,
+        budget_held=False,
+        budget_recomputed=False,
+        queue_held="",
+        update=None,
+        unfilled=[Unfilled(agent="hr", posts=["Poste (B)"])],
+        avatars=moved,
+    )
+    assert [a.kind for a in waits[-3:]] == ["unfilled", "template_changed", "template_changed"]
+    one = waits[-2]
+    assert (one.tone, one.template, one.name, one.latest) == ("info", "avatar", "bach.png", "bbbbbbb")
+    assert one.act == ""  # the Director chooses in the line itself: replace or keep
