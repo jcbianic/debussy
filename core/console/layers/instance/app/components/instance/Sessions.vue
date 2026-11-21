@@ -5,6 +5,7 @@ import type { InstanceSession } from "../../utils/instance";
 
 defineProps<{ sessions: readonly InstanceSession[]; busy: boolean; failure: string; now: number }>();
 const draft = defineModel<string>({ required: true });
+const files = defineModel<File[]>("files", { required: true });
 defineEmits<{ start: [] }>();
 </script>
 
@@ -24,7 +25,7 @@ defineEmits<{ start: [] }>();
         <BasePill :tone="s.status === 'running' || s.status === 'starting' ? 'active' : s.status === 'failed' || s.status === 'lost' ? 'bad' : undefined" outline>{{ s.status }}</BasePill>
       </li>
     </ul>
-    <BaseComposer v-model="draft" surface="instance-steward" :busy="busy" :failure="failure" icon="i-lucide-message-square-plus" label="Nouvelle session"
+    <BaseComposer v-model="draft" v-model:files="files" surface="instance-steward" :busy="busy" :failure="failure" icon="i-lucide-message-square-plus" label="Nouvelle session"
                   placeholder="Le sujet de la nouvelle session (facultatif)…" aria-label="Sujet d'une nouvelle session de l'instance"
                   optional data-test="instance-session-new" @submit="$emit('start')" />
   </section>

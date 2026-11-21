@@ -61,7 +61,7 @@ from debussy.instance import About, ConsoleCommand, Reloaded, Shortcuts, UpkeepS
 from debussy.kernel.extension import Extension
 from debussy.kernel.instance import Instance
 from debussy.runtime import Restart, UpdateCheck
-from debussy.session import Told
+from debussy.session import Attachment, Told
 
 # An icon is shown, never run: opened on its own, an SVG of the instance's folder runs no script in the console's origin.
 SHOWN = {"Cache-Control": "no-cache", "Content-Security-Policy": "default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox"}
@@ -69,6 +69,7 @@ SHOWN = {"Cache-Control": "no-cache", "Content-Security-Policy": "default-src 'n
 
 class Say(BaseModel):
     text: str = ""  # may be empty: the brief is said anyway
+    files: list[Attachment] = []
 
 
 class UpdateTarget(BaseModel):
@@ -116,7 +117,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("/sessions", response_model=Told)
     def start(body: Say) -> Told:
-        return bricks().instance.start(body.text)
+        return bricks().instance.start(body.text, files=body.files)
 
     @r.get("/shortcuts", response_model=Shortcuts)
     def shortcuts() -> Shortcuts:
@@ -128,7 +129,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("/shortcuts/sessions", response_model=Told)
     def start_shortcuts(body: SayShortcuts) -> Told:
-        return bricks().instance.start_shortcuts(body.text, body.commands)
+        return bricks().instance.start_shortcuts(body.text, body.commands, files=body.files)
 
     @r.get("/extensions", response_model=list[Extension])
     def extensions() -> list[Extension]:
@@ -136,7 +137,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("/extensions/sessions", response_model=Told)
     def start_extensions(body: SayExtensions) -> Told:
-        return bricks().instance.start_extensions(body.text, body.extension)
+        return bricks().instance.start_extensions(body.text, body.extension, files=body.files)
 
     @r.post("/reload", response_model=Reloaded)
     def reload() -> Reloaded:

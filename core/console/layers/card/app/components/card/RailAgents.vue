@@ -5,15 +5,16 @@
 import type { CardAgent } from "../../utils/cards";
 
 const props = defineProps<{ agents: readonly CardAgent[]; busy: boolean; failure: string; told: string; card?: number }>();
-const emit = defineEmits<{ talk: [say: { agent: string; text: string }] }>();
+const emit = defineEmits<{ talk: [say: { agent: string; text: string; files?: File[] }] }>();
 const chosen = ref("");
 const text = ref("");
+const files = ref<File[]>([]);
 const agent = computed(() => props.agents.find((a) => a.id === chosen.value) ?? null);
 const persona = (a: CardAgent) => ({ id: a.id, name: a.name, has_face: a.has_face });
 function talk(id: string) { chosen.value = id; }
 function pick(id: string) { chosen.value = chosen.value === id ? "" : id; }
-function send() { if (agent.value && text.value.trim()) emit("talk", { agent: agent.value.id, text: text.value.trim() }); }
-watch(() => props.busy, (now, was) => { if (was && !now && !props.failure) text.value = ""; });   // sent: empty again; refused: kept
+function send() { if (agent.value && (text.value.trim() || files.value.length)) emit("talk", { agent: agent.value.id, text: text.value.trim(), ...(files.value.length ? { files: files.value } : {}) }); }
+watch(() => props.busy, (now, was) => { if (was && !now && !props.failure) text.value = ""; files.value = []; });   // sent: empty again; refused: kept
 </script>
 
 <template>
@@ -31,7 +32,7 @@ watch(() => props.busy, (now, was) => { if (was && !now && !props.failure) text.
   <p v-else class="rail-note" data-test="rail-no-agent">Aucun agent n'est encore intervenu sur cette carte.</p>
   <div v-if="agent" class="rail-talk" data-test="rail-talk">
     <p class="rail-note">Conversation avec <b>{{ agent.name }}</b>, la carte en contexte : son adresse lui est donnée, il la lit.</p>
-    <BaseComposer v-model="text" surface="card-agent" :about="card ? `card:${card}` : ''" label="Démarrer" :busy="busy" :placeholder="`Parler à ${agent.name} de cette carte…`" :aria-label="`Message à ${agent.name}`" data-test="rail-talk-text" @submit="send" />
+    <BaseComposer v-model="text" v-model:files="files" surface="card-agent" :about="card ? `card:${card}` : ''" label="Démarrer" :busy="busy" :placeholder="`Parler à ${agent.name} de cette carte…`" :aria-label="`Message à ${agent.name}`" data-test="rail-talk-text" @submit="send" />
     <div v-if="told === agent.id" class="rail-talk__foot">
       <NuxtLink :to="agentPath(agent.id)" data-test="rail-talk-open">Ouvrir la conversation →</NuxtLink>
     </div>

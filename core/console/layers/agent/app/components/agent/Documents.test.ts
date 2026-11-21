@@ -60,12 +60,12 @@ test("a question is general, or about the document open; an empty one is not sen
   assert.equal((general.find("[data-test=agent-documents-ask] button[type=submit]") as HTMLButtonElement).disabled, true);
   await type(general, "Où en est-on ?");
   send(general);
-  assert.deepEqual(general.emitted.ask, [["Où en est-on ?", ""]]);
+  assert.deepEqual(general.emitted.ask, [["Où en est-on ?", "", []]]);
   const about = await mount(Documents, { ...props, doc });
   assert.match(about.find("[data-test=agent-documents-ask]")!.textContent!, /Poser une question sur overview\.md/);
   await type(about, " Pourquoi trois briques ? ");
   send(about);
-  assert.deepEqual(about.emitted.ask, [["Pourquoi trois briques ?", "repo:docs/architecture/overview.md"]]);
+  assert.deepEqual(about.emitted.ask, [["Pourquoi trois briques ?", "repo:docs/architecture/overview.md", []]]);
   const mute = await mount(Documents, { ...props, canAsk: false });
   assert.equal(mute.find("[data-test=agent-documents-ask]"), null);
   assert.match(mute.find("[data-test=agent-documents]")!.textContent!, /conversation = true/);
@@ -74,4 +74,15 @@ test("a question is general, or about the document open; an empty one is not sen
 test("an agent that keeps nothing says so", async () => {
   const { find } = await mount(Documents, { ...props, list: { agent: "x", owns: [], documents: [] } });
   assert.match(find("[data-test=agent-documents-none]")!.textContent!, /ne garde aucun document/);
+});
+
+test("a file dropped on the question goes up with it, and files alone are a question", async () => {
+  const photo = new File(["x"], "photo.png", { type: "image/png" });
+  const m = await mount(Documents, props);
+  const e = new Event("drop", { bubbles: true, cancelable: true });
+  Object.defineProperty(e, "dataTransfer", { value: { files: [photo] } });
+  m.find("[data-test=agent-documents-ask] [data-test=composer]")!.dispatchEvent(e);
+  await new Promise((r) => setTimeout(r, 0));
+  send(m);
+  assert.deepEqual(m.emitted.ask, [["", "", [photo]]]);
 });

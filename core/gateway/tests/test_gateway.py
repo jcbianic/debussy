@@ -208,7 +208,13 @@ def test_the_console_starts_sessions_of_the_instance_and_reads_what_its_upkeep_s
     first = demo.post("/instance/sessions", json={})
     assert first.status_code == 200 and first.json()["outcome"] == "started"
     second = demo.post("/instance/sessions", json={"text": "Et le README ?"}).json()
-    assert [s["id"] for s in demo.get("/instance/upkeep").json()["sessions"]] == [second["session"], first.json()["session"]]
+    sent = demo.post("/instance/sessions", json={"files": [{"name": "n.txt", "data": "bm90ZXM="}]}).json()  # base64
+    assert demo.get(f"/sessions/{sent['session']}").json()["messages"][-1]["files"][0]["name"].endswith("n.txt")
+    assert [s["id"] for s in demo.get("/instance/upkeep").json()["sessions"]] == [
+        sent["session"],
+        second["session"],
+        first.json()["session"],
+    ]
 
 
 def test_the_instance_steward_is_read_at_its_assignment_and_the_former_name_no_longer_answers(demo):

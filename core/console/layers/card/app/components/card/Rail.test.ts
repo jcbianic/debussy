@@ -202,3 +202,15 @@ test("with every target met, « Cibles » is there, folded, and counts none", as
   const { findAll } = await mount(Rail, { detail: { ...detail(null, "flux"), targets: [target({ over: false, delta: -1 })] }, busy: false, failure: "" });
   assert.deepEqual(folds(findAll).find((f) => f.title === "Cibles"), { title: "Cibles", open: null, count: "0" });
 });
+
+test("a file dropped on the journal line goes up with the line, as its files", async () => {
+  const photo = new File(["x"], "photo.png", { type: "image/png" });
+  const lines: unknown[] = [];
+  const kinds = [{ id: "note", label: "Réponse", by: "director", answers: "" }];
+  const { find } = await mount(Rail, { detail: { ...detail(null, "flux"), writable: kinds }, busy: false, failure: "", line: { kind: "", text: "Voir." }, "onUpdate:line": (l: unknown) => lines.push(l) });
+  const e = new Event("drop", { bubbles: true, cancelable: true });
+  Object.defineProperty(e, "dataTransfer", { value: { files: [photo] } });
+  find("[data-test=card-line]")!.closest("[data-test=composer]")!.dispatchEvent(e);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(lines.at(-1), { kind: "", text: "Voir.", files: [photo] });
+});

@@ -136,7 +136,8 @@ class CardSay(BaseModel):
 
 
 class CardTalk(BaseModel):
-    text: str
+    text: str = ""  # may be empty when files go with it
+    files: list[Attachment] = []
     conversation: str = ""
     new: bool = False
 
@@ -314,7 +315,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("/{id}/agents/{agent}/conversations", response_model=Told, status_code=201)
     def talk_about_card(id: str, agent: str, body: CardTalk) -> Told:
-        return bricks().cards.converse(id, agent, body.text, DIRECTOR, conversation=body.conversation, new=body.new)
+        return bricks().cards.converse(id, agent, body.text, DIRECTOR, conversation=body.conversation, new=body.new, files=body.files)
 
     @r.post("/{id}/relaunch", response_model=Told)
     def relaunch_card(id: str) -> Told:

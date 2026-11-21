@@ -633,6 +633,11 @@ def test_the_director_talks_to_an_agent_with_the_card_in_its_context(client, wor
     [talk] = world.assignments.agent("reviewer").conversations
     assert "debussy card show --id 1" in world.sessions.get(talk.current.id).messages[0].body
     assert client.post("/cards/9/agents/reviewer/conversations", json={"text": "x"}).status_code == 404
+    files = {"files": [{"name": "n.txt", "data": "bm90ZXM="}]}  # base64, files alone make a message
+    assert client.post("/cards/1/agents/reviewer/conversations", json=files).status_code == 201
+    assert (
+        world.sessions.attachment(talk.current.id, world.sessions.get(talk.current.id).messages[-1].files[0].name).read_bytes() == b"notes"
+    )
 
 
 def test_the_cards_of_an_agent_are_read_by_both_routes_and_a_list_without_a_board_refuses(client, world):
