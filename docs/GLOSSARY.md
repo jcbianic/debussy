@@ -971,6 +971,13 @@ _Avoid_: Terminal, final
 A state its board marks `fold = true`: the console shows its cards folded to a line by default. The reader may unfold one card; the
 board does not tie it to the end states. French: *état replié*.
 
+**Sort**:
+The order a board gives the cards at one of its states (`sort` on its `[[states]]`): first the words of their **activity** it names, in
+that order, each a group of its own, the others after; then, within a group, the highest number first (`newest`, the default) or the
+last entry into the state first (`entered`). A state that declares none shows its cards newest first. It reads no clock: a card changes
+place only when its number, its entry or its activity changes. French: *tri*.
+_Avoid_: Order, priority (who is served first, ADR 0038)
+
 **Stray**:
 A card whose place its board does not admit: moved to a state it may not enter, whoever moved it (an agent or the Director), or
 left at a state its board no longer admits once its file changed (a state removed, a condition added, its type no longer declared).

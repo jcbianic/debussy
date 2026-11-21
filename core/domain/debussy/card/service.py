@@ -90,6 +90,7 @@ import builtins
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from functools import partial
 from pathlib import Path
 
 from debussy import git
@@ -176,7 +177,7 @@ from debussy.card.views import (
     Write,
     Written,
 )
-from debussy.cycle import DIRECTOR_ONLY, ArtifactTypeView, CardTypeView, Cycles, DecisionView, Facts, WaitingView, Works
+from debussy.cycle import DIRECTOR_ONLY, ArtifactTypeView, CardTypeView, Cycles, DecisionView, Facts, Sort, WaitingView, Works
 from debussy.cycle import Wait as CycleWait
 from debussy.git import BranchChanges, FilePatch, Gh, Issue, Pull, branch_changes, is_pull, locate
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Wait
@@ -1357,7 +1358,7 @@ class Cards:
         )
 
     def on_board(self, board: str, query: str = "", only: Sequence[int] | None = None) -> CardsOnBoard:
-        """A board's cards not archived (the 500 newest; `only` names the cards wanted, those of the board among them, no cap), placed in its columns at their state, each with the states it may be moved to
+        """A board's cards not archived (the 500 newest, cut by number before the sort of each state, card 84; `only` names the cards wanted, those of the board among them, no cap), placed in its columns at their state, each with the states it may be moved to
         and why its board refuses the others (`moves`, asked for each card on what its journal holds) and the decisions it awaits
         (`awaited`); those off their type's path (a state it does not go through, or the board does not declare) or off their type
         are `strays`, which the board's steward puts back. Its board's cycles are asked once (`cycle_for`), from
@@ -1375,6 +1376,8 @@ class Cards:
         for c in found:
             if cycles.cards.on_path(facts[c.id]) and c.id not in together and c.id not in mothers:
                 at.setdefault(c.state, []).append(placed[c.id])
+        for state, cards in at.items():  # each state's own order (card 84); none declared: the highest number first
+            cards.sort(key=partial(_ranked, cycles.cards.sort(state)))
         grouped_at = Counter(state for state, _ in together.values())
         parents = sorted({p for _, p in together.values()} | set(mothers))
         read = {c.id for c in found}
@@ -2414,6 +2417,11 @@ def _text(file: Path) -> str:
         raise not_found("FILE", f"pas de fichier {file}") from None
     except (OSError, UnicodeDecodeError) as e:
         raise invalid("FILE", f"{file} : {e}") from None
+
+
+def _ranked(sort: Sort, p: PlacedCard) -> tuple[int, bool, float, int]:
+    """Where a card ranks at its state under `sort`: its number, its entry into the state and what it is doing."""
+    return sort.key(p.card.id, p.card.state_at, p.activity.word)
 
 
 def _groups(

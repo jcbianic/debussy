@@ -49,6 +49,10 @@ class CycleRules:
         """The board's states, in order: where a card is born, whence it enters each, what it takes, and its end states (`end`)."""
         return [StateView.of(s, self._cycle) for s in self._cycle.states]
 
+    def sort(self, state: str) -> d.Sort:
+        """The order its board gives the cards at `state` (card 84); newest first when the state declares none or is not one."""
+        return next((s.sort for s in self._cycle.states if s.id == state), d.Sort())
+
     @cached_property
     def _types(self) -> dict[str, CardTypeView]:
         return {t.id: CardTypeView.of(t, self._cycle) for t in [*self._cycle.types, d.OFF]}
