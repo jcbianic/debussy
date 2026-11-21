@@ -181,13 +181,18 @@ html:has(.card-dash) { --sk-card-course-h: 40px; --sk-card-tabs-row-h: 0px; scro
 .card-version-chip__latest { color: var(--sk-ink2); font-size: 11px; }
 .card-version-chip__new { padding: 0 6px; border-radius: var(--sk-round); background: var(--sk-accent-fill); color: var(--sk-on-accent); font-size: 11px; font-weight: 600; }
 /* The row of versions: the chips (they scroll) and, held to their width, what is said of the version shown. */
-.card-version-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; }
+.card-version-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; container: versionline / inline-size; }
 .card-version-line > .card-version-bar { flex: 1 1 240px; min-width: 0; }
 .card-version-aside { flex: none; max-width: 100%; margin-left: auto; }
 .card-version-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 10px; color: var(--sk-ink2); font-size: 12.5px; white-space: nowrap; }
 .card-version-old { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border: var(--sk-stroke) solid var(--sk-warn); border-radius: var(--sk-round); color: var(--sk-ink); }
 .card-version-old__latest { padding: 0 6px; border: 0; border-radius: var(--sk-round); background: transparent; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
 @media (max-width: 1199px) { .card-version-meta__label { display: none; } }
+/* In a narrow panel (three columns on a 1440 px window) the line does not fold the meta under the chips, which would cost a line over the document: the chips shrink to a narrower pager (the older ones lose their date), the page's button to its icon. */
+@container versionline (max-width: 639px) {
+  .card-version-meta__label, .card-version-chip[aria-selected="false"] .card-version-chip__time, .card-version-chip__latest { display: none; }
+  .card-version-line > .card-version-bar { flex-basis: 190px; }
+}
 .card-version-stage { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
 /* A backdrop filter makes its box the containing block of what is fixed in it: the viewer in full screen would be the size of the stage, not of the window. */
 .card-version-stage:has(> .viewer[data-full]) { backdrop-filter: none; }

@@ -3370,6 +3370,132 @@ test("the page of an artifact is one line of header (the meta, the title kept fo
   assert.equal(errors.length, before, errors.slice(before).join("\n"));
 });
 
+// ---- the top of a card's screen, measured (card 96): where the document begins, and what the header still says
+
+// What the same test read on the base the card left, ef7963548 (`next` before card 96, run in a throwaway worktree), on a 1440×900 window, the
+// page not scrolled: the first file of the shown version on the tab, the document on the page of the artifact. The goal: at most 260 px and
+// 180 px, and 200 px less on the tab.
+const BEFORE = { tab: 431.75, page: 210.59375 };   // ef7963548
+const AFTER_TAB = 260, AFTER_PAGE = 180, AT_LEAST_LESS = 200;
+
+/** A card of the board « mesure » (a file type, `notes`), armed from the issue `issue` of the fake gh, with three Markdown versions and no verdict awaited. */
+async function measuredCard(issue, title) {
+  writeFileSync(join(instance, "boards", "mesure.toml"),
+    '[board]\nname = "Mesure"\n[[states]]\nid = "review"\nlabel = "En revue"\n[[states]]\nid = "delivered"\nlabel = "Livrée"\nwhen = { decision = "validation" }\n'
+    + '[[types]]\nid = "autre"\nlabel = "Autre"\nhandler = "card-handler"\n[[types.artifacts]]\nid = "pieces"\nlabel = "Pièces"\n'   // the first type, the one a card has by default: a verdict awaits on it
+    + '[[types.decisions]]\nid = "validation"\nlabel = "Validation"\non = ["pieces"]\noptions = [{ id = "ok", label = "Validé", green = true }]\n'
+    + '[[types]]\nid = "idee"\nlabel = "Idée"\n[[types.artifacts]]\nid = "notes"\nlabel = "Les notes"\n');
+  for (let i = 0; i < 100 && (await gateway(`/boards/mesure`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const set = await gateway("/boards/mesure/groups", { method: "PUT", headers: json, body: JSON.stringify({ id: "back", assignee: "" }) });
+  assert.equal(set.status, 200);
+  const armed = await gateway("/cards/arm", { method: "POST", headers: json, body: JSON.stringify({ board: "mesure", group: "back", issue, type: "idee" }) });
+  assert.equal(armed.status, 201, await armed.clone().text());
+  const { id } = await armed.json();
+  for (let v = 1; v <= 3; v++) {
+    const note = join(tmp, `mesure-${id}-${v}.md`);
+    writeFileSync(note, `# ${title}\n\nVersion ${v} de la note.\n\n${"Un paragraphe de la note. ".repeat(20)}`);
+    assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "notes", "--file", note).status, 0);
+  }
+  return id;
+}
+
+test("measure: at 1440×900 the document of a file tab begins at 260 px at most, and that of the page of the artifact at 180 px, with no scroll", EACH, async () => {
+  const id = await measuredCard(12, "Une carte à mesurer");
+  const before = errors.length;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  try {
+    await page.goto(`${BASE}/boards/mesure/cards/${id}?vue=notes`);
+    await page.locator("[data-test=card-version-3] .card-file").waitFor();
+    await page.evaluate(() => scrollTo(0, 0));
+    const tab = (await page.locator("[data-test=card-version-3] .card-file").first().boundingBox()).y;
+    await page.goto(`${BASE}/boards/mesure/cards/${id}/artifacts/notes/3`);
+    await page.locator("[data-test=artifact-page] .md").waitFor();
+    await page.evaluate(() => scrollTo(0, 0));
+    const full = (await page.locator("[data-test=artifact-page] .md").boundingBox()).y;
+    if (process.env.E2E_MEASURE) console.log(`MEASURE ${JSON.stringify({ tab, page: full })}`);
+    assert.ok(tab <= AFTER_TAB, `the document of the tab begins ${tab}px from the top, not ${AFTER_TAB} at most`);
+    assert.ok(BEFORE.tab - tab >= AT_LEAST_LESS, `the tab gained ${BEFORE.tab - tab}px on ${BEFORE.tab}, not ${AT_LEAST_LESS} at least`);
+    assert.ok(full <= AFTER_PAGE, `the document of the page begins ${full}px from the top, not ${AFTER_PAGE} at most`);
+  } finally {
+    await gateway(`/cards/${id}/archive`, { method: "POST", headers: json, body: "{}" });   // the issue is free again for the next card armed from it
+    await page.setViewportSize({ width: 1200, height: 800 });
+  }
+  assert.equal(errors.length, before, errors.slice(before).join("\n"));
+});
+
+test("measure: the header is a line of 56 px at the bar on every tab, at rest and scrolled, and nothing it said is lost, nor said twice", EACH, async () => {
+  const id = await measuredCard(12, "Une carte au complet");
+  const other = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une autre à décider", board: "mesure" }) });
+  const piece = join(tmp, "mesure-piece.md");
+  writeFileSync(piece, "# Une pièce\n");
+  assert.equal(debussy("card", "artifact", "--id", String((await other.json()).id), "--type", "pieces", "--file", piece).status, 0);   // it awaits the Director: « À vous » on the others of its board
+  for (let i = 0; i < 50 && !JSON.parse(debussy("card", "awaiting", "--json").stdout).cards.length; i++) await new Promise((r) => setTimeout(r, 200));   // the engine's pass sees the verdict awaited
+  const before = errors.length;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  try {
+    await page.goto(`${BASE}/boards/mesure/cards/${id}?vue=notes`);
+    await page.locator("[data-test=card-version-3] .card-file").waitFor();
+    // what the header says
+    const head = page.locator(".page-head");
+    const meta = await head.locator("[data-test=card-meta]").innerText();
+    assert.match(meta, new RegExp(`n° ${id}`));
+    assert.match(meta, /Idée/);
+    assert.doesNotMatch(meta, /board|créée par/i);
+    assert.equal(await head.locator("[data-test=card-issue]").getAttribute("href"), "https://github.com/acme/demo/issues/12");
+    await head.locator("[data-test=card-awaiting]").waitFor();   // read once the page has asked who else awaits
+    for (const q of ["card-state", "card-pause", "card-awaiting", "card-brief-toggle"]) assert.ok(await head.locator(`[data-test=${q}]`).isVisible(), `${q} is not in the header`);
+    // nothing twice above the document: no board, no h2 of the type, the version once, on its chip
+    assert.equal(await page.locator("h2", { hasText: "Les notes" }).count(), 0);
+    const above = await page.evaluate(() => {
+      const panel = document.querySelector("[data-test=card-panel]"), file = panel.querySelector(".card-file");
+      return panel.innerText.replace(file.innerText, "");
+    });
+    assert.equal((above.match(/\bv3\b/g) ?? []).length, 1, `v3 is said ${(above.match(/\bv3\b/g) ?? []).length} times: ${above}`);
+    assert.doesNotMatch(above, /Version 3\b/);
+    assert.equal(await page.locator("[data-test=card-meta]", { hasText: /board/ }).count(), 0);
+    // the description opens in one click, the totals and the creator are in the rail
+    assert.equal(await page.locator("[data-test=card-brief]").count(), 0);
+    await head.locator("[data-test=card-brief-toggle]").click();
+    assert.match(await page.locator("[data-test=card-brief]").innerText(), /Une page qui liste les issues\./);
+    await head.locator("[data-test=card-brief-toggle]").click();
+    await openFold("Réglages");
+    assert.match(await page.locator("[data-test=card-facts]").innerText(), /Créée par/);
+    await openFold("Métriques");
+    const metrics = await page.locator("[data-test=rail-metrics]").innerText();
+    for (const label of ["Temps de travail", "Attente du Directeur", "Sessions"]) assert.ok(metrics.includes(label), `${label} is not in the metrics`);
+    assert.equal(await page.locator("[data-test=card-totals]").count(), 0);
+    // the header, on every tab, at rest and scrolled
+    for (const tab of ["talk", "notes", "diff", "journal", "timeline"]) {
+      await page.click(`[data-test=card-tab-${tab}]`);
+      await page.locator("[data-test=card-panel]").waitFor();
+      for (const scroll of [0, 400]) {
+        await page.evaluate((y) => scrollTo(0, y), scroll);
+        const at = await page.evaluate(() => { const r = document.querySelector(".page-head").getBoundingClientRect(); return [r.top, r.height]; });
+        assert.deepEqual(at, [52, 56], `${tab}, scrolled ${scroll}: the header is at ${at[0]}, ${at[1]} px tall`);
+      }
+    }
+    // Échange: the course touches the header, nothing between the header and the talk but one bar
+    await page.click("[data-test=card-tab-talk]");
+    await page.locator(".card-split[data-talk]").waitFor();
+    await page.evaluate(() => scrollTo(0, 0));
+    const at = await page.evaluate(() => {
+      const box = (q) => document.querySelector(q)?.getBoundingClientRect();
+      return { headBottom: box(".page-head").bottom, courseTop: box(".card-course").top, metaBottom: box("[data-test=card-meta]").bottom };
+    });
+    assert.equal(at.courseTop, at.headBottom, "the course does not touch the header");
+    assert.ok(at.metaBottom <= at.headBottom, "the meta is in the header, not under the title");
+    for (const q of ["card-brief", "card-totals"]) assert.equal(await page.locator(`[data-test=${q}]`).count(), 0, `${q} is on the talk`);
+    assert.equal(await page.locator(".card-panel__head :is(h2, small):visible").count(), 0, "the panel names itself over the talk: its bar is the one");
+    // an archived card says so in its header
+    assert.equal((await gateway(`/cards/${id}/archive`, { method: "POST", headers: json, body: "{}" })).status, 200);
+    await page.goto(`${BASE}/cards/${id}?vue=notes`);
+    assert.ok(await page.locator(".page-head [data-test=card-archived]").isVisible());
+  } finally {
+    await page.setViewportSize({ width: 1200, height: 800 });
+  }
+  assert.equal(errors.length, before, errors.slice(before).join("\n"));
+});
+
 test("the page of a Markdown artifact has a Sommaire: an address with a section opens on it once the text is there, a click in the Sommaire leads to another, and Back leaves the page", EACH, async () => {
   const id = await prototypeCard("Un cadrage à parcourir");
   const filler = (n) => Array.from({ length: 40 }, (_, i) => `Paragraphe ${n}-${i} de remplissage pour que la page défile.`).join("\n\n");
