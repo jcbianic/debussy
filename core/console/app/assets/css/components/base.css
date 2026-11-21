@@ -318,6 +318,10 @@
 .cardtile__keeper:hover, .cardtile__keeper:focus-visible { background: color-mix(in sRGB, currentColor 12%, transparent); }
 .cardtile[data-late] { box-shadow: inset 3px 0 0 var(--sk-warn); }
 .cardtile[data-late] .cardtile__since { font-weight: 700; opacity: 1; }
+/* A figure over its board's target (ADR 0078): bold and `--sk-warn`, with the target icon the markup gives it; indicative, so never `--sk-bad`, and still: no animation. The band's
+   time keeps the band's colour where the band is solid (asks, awaits, failed): bold alone, its own colour is on that colour. */
+.cardtile [data-miss] { color: var(--sk-warn); font-weight: 700; opacity: 1; }
+.cardtile:is([data-activity="asks"], [data-activity="awaits"], [data-activity="failed"]) .cardtile__since[data-miss] { color: inherit; }
 .cardtile:is([data-activity="asks"], [data-activity="awaits"]) .cardtile__band { border-bottom-color: transparent; background: var(--sk-human); color: var(--sk-human-on); }
 .cardtile[data-activity="failed"] .cardtile__band { border-bottom-color: transparent; background: var(--sk-bad-solid); color: var(--sk-bad-on); }
 .cardtile[data-activity="running"] { box-shadow: 0 0 0 1px var(--sk-ok); }
@@ -348,6 +352,12 @@ button.cardtile__link { padding: 0; border: 0; background: none; font: inherit; 
 .cardtile__deposits { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 0; }
 .cardtile__deposit { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px 1px 6px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); color: var(--sk-ink2); font-size: 11px; }
 .cardtile__deposit[data-none] { border-style: dashed; border-color: var(--sk-line); color: var(--sk-ink3); }
+.cardtile__who { display: inline-flex; align-items: center; align-self: flex-start; gap: 6px; max-width: 100%; padding: 0; border: 0; background: none; color: var(--sk-ink2); font: 500 12px var(--sk-font-ui); white-space: nowrap; cursor: pointer; }
+.cardtile__who b { overflow: hidden; color: var(--sk-ink); font-weight: 600; text-overflow: ellipsis; }
+.cardtile__who:hover b, .cardtile__who:focus-visible b { text-decoration: underline; }
+.cardtile__who .persona__face { width: 22px; height: 22px; font-size: 11px; }
+.cardtile__who[data-presence="working"] .persona__face { border-color: var(--sk-accent); box-shadow: 0 0 0 2px color-mix(in sRGB, var(--sk-accent) 35%, transparent); }
+.cardtile__who[data-presence="working"] span { color: var(--sk-ink); }
 .cardtile__foot { display: flex; margin: 3px -12px -10px; border-top: 1px solid var(--sk-line); background: var(--sk-surface); }
 .cardtile__cell { display: inline-flex; flex: 1 1 0; align-items: center; justify-content: center; gap: 5px; min-width: 0; min-height: 38px; padding: 4px 8px; border: 0; border-left: 1px solid var(--sk-line); border-radius: 0; background: transparent; color: var(--sk-ink2); font: 600 12px var(--sk-font-ui); text-align: center; text-decoration: none; white-space: nowrap; cursor: pointer; }
 .cardtile__cell:first-child { border-left: 0; }

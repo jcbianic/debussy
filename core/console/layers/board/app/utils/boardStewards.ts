@@ -2,17 +2,22 @@
 // worded. The Card brick decides everything (who is in charge, which card is next, when): this words it. Without Vue or Nuxt: tested by
 // `pnpm test`.
 import type { Schemas } from "~/utils/gateway.gen";
+import type { Tone } from "~/utils/tone";
 import { FRENCH, type Tongue } from "../../../../app/utils/format.ts";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import { boardUntilText } from "./boards.ts";
+import { lasting } from "../../../../app/utils/format.ts";
 
 /** A steward the board declares and where it is: its post, its status, the cards told to it (`kind` `task`: the guard; `stage`: a state's). */
 export type BoardStewardState = Schemas["StewardState"];
 export type BoardStewardCard = Schemas["StewardCard"];
 export type BoardStewards = Schemas["Stewards"];
 
-/** The tabs of a steward's panel. */
-export type BoardStewardsTab = "overview" | "cards" | "sessions" | "brief";
+export type BoardKeeper = Schemas["Keeper"];
+export type BoardHandled = Schemas["Handled"];
+
+/** The two views of a steward's panel: what it does, or the conversation with it. */
+export type BoardStewardsView = "activity" | "talk";
 
 /** The key of a state's stage steward, the one the brick gives its entry. */
 export const boardStageKey = (state: string) => `stage:${state}`;
@@ -20,6 +25,9 @@ export const boardStageKey = (state: string) => `stage:${state}`;
 /** The entry of a state's stage steward (the archivist's included), if the board declares one: a search by key, nothing more. */
 export const boardStewardFor = (stewards: readonly BoardStewardState[] | undefined, state: string): BoardStewardState | undefined =>
   stewards?.find((m) => m.id === boardStageKey(state));
+
+/** The agent that holds a steward's post (its first holder), or the post's function when none is named: who the Director talks to. */
+export const boardStewardAgent = (m: Pick<BoardStewardState, "post">): string => m.post.agents[0]?.agent ?? m.post.function ?? "";
 
 /** A duration of minutes: « 5 min », « 1 h », « 1 h 30 ». */
 export const boardMinutesText = (m: number, { t }: Tongue = FRENCH): string =>
@@ -48,14 +56,105 @@ export const BOARD_STEWARD_STATUS: Record<string, MessageKey> = {
 /** A status said: the word of the table, or the brick's own when the console does not know it. */
 export const boardStewardStatus = (status: string, { label }: Tongue = FRENCH): string => (BOARD_STEWARD_STATUS[status] ? label(BOARD_STEWARD_STATUS[status]) : status);
 
-/** The minute an instant fell in, « 09:05 » (UTC, as the console's day times). */
-const clock = (at: string): string => new Date(at).toISOString().slice(11, 16);
+/** The minute an instant fell in, « 09:05 » (UTC, as the console's day times); nothing for an instant that is not one. */
+export const boardClock = (at: string): string => (Number.isNaN(Date.parse(at)) ? "" : new Date(at).toISOString().slice(11, 16));
 
 /** What a switched-off steward's mark says: « suspendu depuis 09:05 ». */
-export const boardOffText = (m: Pick<BoardStewardState, "off_since">, { t }: Tongue = FRENCH): string => t("board.stewards.offText", { at: clock(m.off_since ?? "") });
+export const boardOffText = (m: Pick<BoardStewardState, "off_since">, { t }: Tongue = FRENCH): string => t("board.stewards.offText", { at: boardClock(m.off_since ?? "") });
 
-/** The banner of a steward switched off on this machine: the two effects, and, for the guard, that task stewards may be born (the brick's pool, no count). */
-export function boardOffBanner(m: BoardStewardState, { t }: Tongue = FRENCH): string {
-  const back = m.kind === "task" ? t("board.stewards.backTask", { pool: m.pool }) : t("board.stewards.backAll");
-  return t("board.stewards.offBanner", { at: clock(m.off_since ?? ""), back });
+/** The keeper a panel is about: the one chosen (`name`), else the one at work, else the one that failed, else the first; undefined while there is none. */
+export const boardKeeperShown = (m: BoardStewardState, name: string): BoardKeeper | undefined =>
+  m.keepers.find((k) => k.name === name) ?? m.keepers.find((k) => k.status === "running") ?? m.keepers.find((k) => k.status === "failed") ?? m.keepers[0];
+
+/** What a post's status is for one of its keepers, a suspended post's keepers resting with it: the word of `BOARD_STEWARD_STATUS`. */
+export const boardKeeperStatus = (m: BoardStewardState, k: BoardKeeper): string => (m.status === "off" ? "off" : k.status || "idle");
+
+/** The sessions a post has had, its reliefs included, and what they cost: « 3 sessions, relèves comprises ». */
+export const boardSessionsText = (m: BoardStewardState, { t }: Tongue = FRENCH): string => {
+  const n = m.agents.reduce((sum, a) => sum + a.sessions, 0);
+  return m.status === "unborn" || !n ? t("board.stewards.spentNone") : t("board.stewards.sessions", { n });
+};
+
+/** The session of a keeper as its assignment holds it (its current one), for its times. */
+export const boardKeeperSession = (m: BoardStewardState, k: BoardKeeper) => m.agents.find((a) => a.name === k.name)?.current ?? null;
+
+/** Where the state line of the header stands: since when a steward is off, how many keepers work, fail or rest, or since when the one keeper has. */
+export function boardSinceText(m: BoardStewardState, now: number, tongue: Tongue = FRENCH): string {
+  const { t } = tongue;
+  if (m.status === "off") return t("board.stewards.offHere", { at: boardClock(m.off_since ?? "") });
+  if (m.status === "unborn") return t("board.stewards.bornAtFirst");
+  if (m.kind === "task") {
+    const n = (status: string) => m.keepers.filter((k) => k.status === status).length;
+    return [[n("running"), t("board.stewards.count.working", { n: n("running") })], [n("failed"), t("board.stewards.count.failed", { n: n("failed") })], [n("idle"), t("board.stewards.count.idle", { n: n("idle") })]].filter(([c]) => c).map(([, w]) => w).join(" · ");
+  }
+  const s = m.keepers[0] ? boardKeeperSession(m, m.keepers[0]) : null;
+  return s ? t("board.stewards.since", { span: lasting((now - Date.parse(s.ended_at ?? s.started_at)) / 1000, tongue) }) : "";
 }
+
+/** A card of the queue: its number and title, and what the right of its row says (a pill, `tone` and `label`) under its own line. */
+export interface BoardQueueRow { card: number; title: string; sub: string; tone: Tone; label: string; outline: boolean; due?: string }
+
+/** The word and tone of a handled card's outcome. */
+export function boardIssue(h: BoardHandled, label: (state: string) => string, { t }: Tongue = FRENCH): { label: string; tone: Tone } {
+  switch (h.outcome) {
+    case "lifted": return { label: t("board.stewards.issue.lifted"), tone: "ok" };
+    case "raised": return { label: t("board.stewards.issue.raised"), tone: "neutral" };
+    case "ongoing": return { label: t("board.stewards.issue.ongoing"), tone: "warn" };
+    case "left": return { label: t("board.stewards.issue.left", { state: label(h.to) }), tone: "ok" };
+    default: return { label: t("board.stewards.issue.still"), tone: "warn" };
+  }
+}
+
+/** A title of a card the entry knows: told, to tell or kept; none when it does not. */
+const titleOf = (m: BoardStewardState, card: number): string =>
+  m.cards.find((c) => c.card === card)?.title ?? m.keepers.flatMap((k) => k.cards).find((c) => c.id === card)?.title ?? "";
+
+/** The queue of a steward, filtered to a keeper's when one is chosen: the cards at work (those a keeper at work or failed was told of last), the cards to tell, the cards handled with their outcome. */
+export function boardQueue(m: BoardStewardState, keeper: string, now: number, label: (state: string) => string, tongue: Tongue = FRENCH) {
+  const { t } = tongue;
+  const mine = (name: string) => !keeper || name === keeper;
+  const current = m.keepers.filter((k) => mine(k.name) && (k.status === "running" || k.status === "failed") && k.last_card && m.status !== "off").map((k): BoardQueueRow => ({
+    card: k.last_card, title: titleOf(m, k.last_card), sub: m.kind === "task" && !keeper ? k.name : "",
+    tone: k.status === "failed" ? "bad" : "active", label: k.status === "failed" ? t("board.stewards.queue.runFailed") : t("board.stewards.status.running"), outline: true,
+  }));
+  const held = m.status === "off";
+  const upcoming = keeper ? [] : m.cards.filter((c) => !c.told).map((c): BoardQueueRow => ({
+    card: c.card, title: c.title, sub: held ? t("board.stewards.queue.held") : (m.kind === "task" ? t("board.stewards.queue.stalledFor", { span: lasting((now - Date.parse(c.since)) / 1000, tongue) }) : t("board.stewards.queue.inStateFor", { span: lasting((now - Date.parse(c.since)) / 1000, tongue) })),
+    tone: held ? "warn" : "active", label: held ? t("board.stewards.queue.holding") : boardUntilText(c.at, now, tongue), outline: true, due: c.at,
+  }));
+  const handled = m.handled.filter((h) => mine(h.keeper)).map((h): BoardQueueRow => {
+    const issue = boardIssue(h, label, tongue);
+    return { card: h.card, title: h.title, sub: `${t("board.stewards.queue.toldAt", { at: boardClock(h.at) })}${m.kind === "task" && !keeper && h.keeper ? ` · ${h.keeper}` : ""}`, tone: issue.tone, label: issue.label, outline: false };
+  });
+  return { current, upcoming, handled };
+}
+
+/** The run of a keeper at work or failed as the panel says it: its duration, the last step of its trace (`steps=1`) and, when it failed, why (the engine's word, else the run's result), from the session read. */
+export function boardRunOf(run: Schemas["Detail"] | null | undefined, now: number): { duration: string; step: { kind: string; text: string } | null; error: string } | null {
+  const last = run?.runs.at(-1);
+  if (!last) return null;
+  const s = Math.max(0, Math.floor((now - Date.parse(last.started_at)) / 1000));
+  return { duration: `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")} s`, step: run?.steps.at(-1) ?? null, error: run?.session.failure || last.result };
+}
+
+/** Why relieving is refused to the Director, or "" when it is offered: the post suspended, nobody born, the keeper at work. The brick decides (409 WORKING, OFF), this only says it before the ask. */
+export function boardReliefRefusal(m: BoardStewardState, k: BoardKeeper | undefined, now: number, tongue: Tongue = FRENCH): string {
+  const { t } = tongue;
+  if (m.status === "off") return t("board.stewards.refusal.off");
+  if (!k) return t("board.stewards.refusal.unborn");
+  if (boardKeeperStatus(m, k) !== "running") return "";
+  const s = boardKeeperSession(m, k);
+  return s ? t("board.stewards.refusal.workingSince", { span: lasting(Math.max(0, now - Date.parse(s.started_at)) / 1000, tongue) }) : t("board.stewards.refusal.working");
+}
+
+/** The cards a keeper keeps, which its relief is told as data: « n° 57, n° 61 ». */
+export const boardKeptText = (k: BoardKeeper, { t }: Tongue = FRENCH): string => k.cards.map((c) => t("board.stewards.cardNo", { n: c.id })).join(", ");
+
+/** The cards held back by a suspension, to be told at once on resume: those not told yet, « n° 61 « Titre » ». */
+export const boardHeldCards = (m: BoardStewardState): BoardStewardCard[] => m.cards.filter((c) => !c.told);
+
+/** The cards that fall due within the hour: what a suspension would hold back first. */
+export const boardDueSoon = (m: BoardStewardState, now: number): BoardStewardCard[] => boardHeldCards(m).filter((c) => Date.parse(c.at) - now < 3_600_000);
+
+/** The last relief of a post, said in « Maintenant » while its panel is open: the keeper relieved, when, its former session's name and the reason it was told. */
+export interface BoardRelief { keeper: string; at: string; from: string; reason: string }

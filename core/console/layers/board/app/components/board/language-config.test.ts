@@ -34,7 +34,7 @@ test("the repository fold says the clone's state and the way to designate anothe
 });
 
 test("what the workflow's selection requires is said in English, and says what to click before any is selected", async () => {
-  const flow = { states: [{ id: "todo", label: "To do", line: 2, start: true, end: "", anywhere: false, needs: [], types: [] }], edges: [] } as unknown as Parameters<typeof mount>[1]["flow"];
+  const flow = { states: [{ id: "todo", label: "To do", line: 2, start: true, end: "", anywhere: false, needs: [], types: [] }], edges: [] } as unknown as NonNullable<Parameters<typeof mount>[1]>["flow"];
   await inLanguage("en", async () => {
     const empty = await mount(WorkflowFacts, { flow, selected: "" });
     assert.equal(text(empty.find, ".board-none"), "Click a state or a link of the drawing to read what it requires.");
