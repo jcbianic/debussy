@@ -11,7 +11,7 @@ defineEmits<{ upgrade: [names: string[]] }>();
   <section class="skills-section" data-test="skills-updates">
     <template v-if="updates.length">
       <div class="skills-toolbar">
-        <span class="agent-title">Rien ne s'applique seul : une affectation en cours garde sa version, les suivantes ont la nouvelle.</span>
+        <span class="agent-title">Rien ne s'applique seul : une mission en cours garde sa version, les suivantes ont la nouvelle.</span>
         <UButton icon="i-lucide-arrow-up-circle" :label="`Tout mettre à jour (${updates.length})`" :disabled="busy" data-test="skills-upgrade-all" @click="$emit('upgrade', [])" />
       </div>
       <ul class="skills-list" role="list">

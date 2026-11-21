@@ -6,7 +6,7 @@ import type { AgentVersion } from "../../utils/assignments";
 
 defineProps<{ versions: AgentVersion[] }>();
 const COLUMNS: TableColumn[] = [
-  { id: "number", label: "Version" }, { id: "since", label: "Depuis" }, { id: "assignments", label: "Affectations", class: "num" },
+  { id: "number", label: "Version" }, { id: "since", label: "Depuis" }, { id: "assignments", label: "Missions", class: "num" },
   { id: "cost", label: "Coût", class: "num" },
 ];
 const rowAttrs = () => ({ "data-test": "agent-version" });
