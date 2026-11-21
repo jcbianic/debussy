@@ -19,3 +19,14 @@ test("the copy button writes the text it was given to the clipboard, and says so
   assert.deepEqual(await stubClipboard(() => button.click()), ["Salut **toi**."]);
   assert.equal(button.getAttribute("title"), "Copié");
 });
+
+test("a typing bubble shows a status with its three dots", async () => {
+  const { findAll, find } = await mount(Bubble, { side: "in", typing: true });
+  assert.equal(find(".bubble__typing")?.getAttribute("role"), "status");
+  assert.equal(findAll(".bubble__typing i").length, 3);
+});
+
+test("a bubble that is not typing shows no dots", async () => {
+  const { find } = await mount(Bubble, { side: "in" }, slots);
+  assert.equal(find(".bubble__typing"), null);
+});

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// « Apprendre de ses affectations » (ADR 0042, D8): the Director chooses which of its assignments a learning reads (those born of its
+// « Apprendre de ses missions » (ADR 0042, D8): the Director chooses which of its assignments a learning reads (those born of its
 // version now, the last ones and how many, or all) and launches it. Presenter: the page holds the form (v-model:form) and sends it
 // (useAgentLearning); the brick says why it refuses, and the dialog shows it.
 import type { Learning, LearningAmong } from "../../utils/assignments";
