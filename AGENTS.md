@@ -207,8 +207,9 @@ Each rule names what holds it: a test, a lint rule or a contract. A new rule com
 3. To take what `next` gained meanwhile, rebase: `git fetch origin next && git rebase origin/next`, then
    `git push --force-with-lease`. A working branch only ever rebases on `next`, never merges it: a merge of `next` into the branch
    tangles its history and the review's diff.
-4. Before merging, rebase on the latest `next` once more and run the check below on that tree: two pull requests that each pass alone
-   can fail together (#226 and #231 did).
+4. Before merging, rebase on the latest `next` once more and run the fast track on that tree, `cd core && uv run debussy test --fast`:
+   two pull requests that each pass alone can fail together (#226 and #231 did). A green fast track is all a squash-merge needs;
+   the full check (*Check before you push*) is run while the branch is worked on, and on `next`.
 5. Squash-merge it; the commit's subject is the pull request's title, read as any commit (*A commit a person can read*).
 6. A branch stacked on the one just merged is rebased onto `next`, `git rebase --onto origin/next <old base>`: the squash gave the
    commits below it new ids.
