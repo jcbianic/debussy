@@ -43,6 +43,7 @@ test("its count is the cards stopped: those the task stewards keep and those nob
   assert.equal(text(find, `${fold} .fold__head b`), "3");
   await set({ watch: null });
   assert.equal(text(find, `${fold} .fold__head b`), "0");
+  assert.equal(find(`${fold} .fold__head b`)!.getAttribute("title"), "Nombre de cartes arrêtées");
 });
 
 test("the task steward says its cards in charge and its threshold, and its status is its dot", async () => {

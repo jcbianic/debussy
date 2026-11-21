@@ -25,7 +25,7 @@ const stopped = computed(() => (props.watch?.keepers ?? []).reduce((n, k) => n +
 </script>
 
 <template>
-  <BaseFold v-if="!board.problem" title="Veille" icon="i-lucide-eye" :count="stopped" aria-label="Veille du board" data-test="board-stewards">
+  <BaseFold v-if="!board.problem" title="Veille" icon="i-lucide-eye" :count="stopped" count-title="Nombre de cartes arrêtées" aria-label="Veille du board" data-test="board-stewards">
     <section class="veille__part" data-test="board-veille-guard">
       <button v-if="task" type="button" class="veille__row" :data-status="task.status" :title="`Task Steward : ${BOARD_STEWARD_STATUS[task.status]}`" aria-haspopup="dialog" data-test="board-stewards-task" @click="$emit('open', task.id)">
         <UIcon name="i-lucide-shield" class="icon-s" />
