@@ -4,24 +4,27 @@
 // and the instance's ask on every tick of the polling (`poll`). A change of scope, of state or of whose lines starts again from the first
 // page. Beside the lines it holds the scope's digest (`digest`: the glance and the waits, T3b), whatever the state and whose lines: read at
 // the start, and again only when a page of newer lines brought places. `goTo(day)` brings a UTC day into the lines (its page, and the days
-// between it and what is held) and scrolls to it; `rhythmOpen` is false on a narrow screen. It reads through the shell's gateway, as `useMentions` does, and calls no brick's composable.
+// between it and what is held) and scrolls to it; `rhythmOpen` is false on a narrow screen. `shown` says when it is drawn (a fold opened, a tab
+// chosen): until then it reads nothing, its digest neither, and polls nothing; a board's journal is up to 500 lines a day, dear to draw. It reads through the shell's gateway, as `useMentions` does, and calls no brick's composable.
 import type { JournalDigest, JournalPage, JournalScope, JournalWho } from "~/utils/journal";
 
-export function useJournal(scope: () => JournalScope, o: { state?: () => string | undefined; changed?: () => unknown; poll?: boolean } = {}) {
+export function useJournal(scope: () => JournalScope, o: { state?: () => string | undefined; changed?: () => unknown; poll?: boolean; shown?: () => boolean } = {}) {
   const tongue = useTongue();
   const gateway = useGateway();   // with the Director's session (ADR 0027)
   const who = ref<JournalWho>("all");
   const state = () => o.state?.() ?? "";
-  const key = () => `journal-${scope()}-${state()}-${who.value}`;
-  const read = usePolledRead(
+  const shown = () => o.shown?.() ?? true;
+  // Hidden, a key of its own that reads nothing: once shown, the key moves and the first page is read.
+  const key = () => (shown() ? `journal-${scope()}-${state()}-${who.value}` : `journal-${scope()}-hidden`);
+  const read = usePolledRead<JournalPage | null>(
     key,
-    () => gateway<JournalPage>("/api/journal", { query: journalQuery(scope(), who.value, {}, state()) }),
+    () => (shown() ? gateway<JournalPage>("/api/journal", { query: journalQuery(scope(), who.value, {}, state()) }) : Promise.resolve(null)),
     { when: () => false },   // the first page is not read again: what is newer comes by `after`
   );
   // The glance reads the scope alone: no state, no person; what is newer than it asks for it again (`refreshNewer`).
-  const digestRead = usePolledRead(
-    () => `journal-digest-${scope()}`,
-    () => gateway<JournalDigest>("/api/journal/digest", { query: { scope: scope() } }),
+  const digestRead = usePolledRead<JournalDigest | null>(
+    () => (shown() ? `journal-digest-${scope()}` : `journal-digest-${scope()}-hidden`),
+    () => (shown() ? gateway<JournalDigest>("/api/journal/digest", { query: { scope: scope() } }) : Promise.resolve(null)),
     { when: () => false },
   );
   const rhythmOpen = ref(true);
@@ -88,7 +91,7 @@ export function useJournal(scope: () => JournalScope, o: { state?: () => string 
   let refreshing = false;
   /** What is newer than the newest place held, asked again while a page says more remains; with no line held, the first page again. */
   async function refreshNewer() {
-    if (refreshing) return;
+    if (refreshing || !shown()) return;   // hidden, nothing is asked: once shown, its key reads the first page
     refreshing = true;
     let grew = false;
     try {
@@ -113,5 +116,5 @@ export function useJournal(scope: () => JournalScope, o: { state?: () => string 
   if (o.poll) usePolling(refreshNewer, { key });
   if (o.changed) watch(o.changed, () => { void refreshNewer(); });
 
-  return { ready: read.ready.then(() => digestRead.ready), who, lines, more, busy, failure, older, digest: digestRead.data, goTo, rhythmOpen };
+  return { ready: read.ready.then(() => digestRead.ready), who, lines, more, busy, failure, older, digest: computed(() => digestRead.data.value ?? undefined), goTo, rhythmOpen };
 }

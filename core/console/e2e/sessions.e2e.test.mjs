@@ -1232,7 +1232,8 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await cardRow("Le tableau des cartes").locator("a").click();
   await page.waitForURL("**/cards/1");
   await page.goto(`${BASE}/boards/${SELF}`);
-  // The board's journal, in its rail: its cards' lines, each naming its card; a state keeps those written while a card was there.
+  // The board's journal, in its rail, folded (read and drawn once opened): its cards' lines, each naming its card; a state keeps those written while a card was there.
+  await openFold("Journal");
   const journal = page.locator("[data-test=page-rail] [data-test=journal]");
   await journal.locator("[data-test=journal-owner]", { hasText: "n° 1 · Le tableau des cartes" }).first().waitFor();
   await page.selectOption("[data-test=board-journal-state]", "on-hold");
