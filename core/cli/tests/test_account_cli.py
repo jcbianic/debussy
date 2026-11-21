@@ -132,3 +132,24 @@ def test_expect_from_a_session_is_3(world, cli):
     sid = world.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd="."))).session
     r = cli("account", "expect", "--none", env={"DEBUSSY_SESSION_ID": sid})
     assert r.exit_code == 3 and "DIRECTOR_ONLY" in r.output
+
+
+def test_pace_shows_the_setting_then_sets_it(cli):
+    r = cli("account", "pace")
+    assert r.exit_code == 0 and r.output.splitlines() == ["pacing burn seven_day"]
+    r = cli("account", "pace", "--mode", "target", "--kind", "five_hour")
+    assert r.exit_code == 0 and r.output.splitlines() == ["pacing target five_hour"]
+    r = cli("account", "pace", "--mode", "burn")  # the window stays
+    assert r.exit_code == 0 and r.output.splitlines() == ["pacing burn five_hour"]
+    assert "pacing burn five_hour" in cli("account", "quota").output.splitlines()
+
+
+def test_pace_with_an_unknown_value_is_2(cli):
+    r = cli("account", "pace", "--mode", "sprint")
+    assert r.exit_code == 2 and "PACING" in r.output
+
+
+def test_pace_from_a_session_is_3(world, cli):
+    sid = world.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd="."))).session
+    r = cli("account", "pace", "--mode", "target", env={"DEBUSSY_SESSION_ID": sid})
+    assert r.exit_code == 3 and "DIRECTOR_ONLY" in r.output

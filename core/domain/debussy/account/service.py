@@ -8,6 +8,7 @@
     quota()                 the quota as Debussy last read it (`model.Quota`), and the expected account against the one last seen:
                             the ledger alone, the console may read it again and again
     probe(force=False)      a person looks: a stale quota is read again by the probe, at most once per STALE_S (`force`: now)
+    set_pace(mode, kind, caller)  the pace asked of the quota (`Quota.pacing`): the Director's
     history(period)         the quota over the period (24h, 7d, 30d), as the pass kept it (`model.QuotaHistory`)
     sample()                the engine's pass: Claude Code asked who is logged in, at most once per STALE_S and only when an account
                             is expected; the newest reading kept, one per slot of 5 minutes
@@ -23,7 +24,20 @@ import threading
 from collections.abc import Callable
 
 from debussy.account.claude import Claude, Prompt
-from debussy.account.model import LEVELS, Account, Expected, Login, Quota, QuotaHistory, QuotaSampled, email_of, look_due, parse
+from debussy.account.model import (
+    LEVELS,
+    MODES,
+    PACE_KINDS,
+    Account,
+    Expected,
+    Login,
+    Quota,
+    QuotaHistory,
+    QuotaSampled,
+    email_of,
+    look_due,
+    parse,
+)
 from debussy.account.quota import Quotas
 from debussy.account.store import AccountStore
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -96,7 +110,17 @@ class Accounts:
         q = self._quotas.read()
         with self._lock:
             expected = self._store.expected()
-        return q.model_copy(update={"expected": expected})
+            pacing = self._store.pacing()
+        return q.model_copy(update={"expected": expected, "pacing": pacing})
+
+    def set_pace(self, mode: str, kind: str, caller: Caller = DIRECTOR) -> Quota:
+        """The pace asked of the quota: `mode` (burn, target) on the window `kind` (five_hour, seven_day): the quota as it now is."""
+        director_only(caller, "règle l'allure du quota de")
+        if mode not in MODES or kind not in PACE_KINDS:
+            raise invalid("PACING", f"l'allure va de {' à '.join(MODES)} sur {' ou '.join(PACE_KINDS)}, pas {mode!r} sur {kind!r}")
+        with self._lock:
+            self._store.pace(mode, kind, self._clock())
+        return self.quota()
 
     def within(self, worst: str) -> bool:
         """Whether the quota's level is at worst `worst` (`ok`, `warn`…): a quota not known (`neutral`) is within any. What the boards'
@@ -105,7 +129,9 @@ class Accounts:
         return levels.index(self.quota().level) <= levels.index(worst)
 
     def probe(self, force: bool = False) -> Quota:
-        return self._quotas.probe(force).model_copy(update={"expected": self._looked()})
+        q = self._quotas.probe(force).model_copy(update={"expected": self._looked()})
+        with self._lock:
+            return q.model_copy(update={"pacing": self._store.pacing()})
 
     def history(self, period: str) -> QuotaHistory:
         return self._quotas.history(period)

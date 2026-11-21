@@ -312,6 +312,7 @@ WITHOUT_ID = {
     "journal_purged": "owner_kind owner_ref",  # empty outside a purge
     "messages": "at state delivered_at sender_kind",
     "queue_ceilings": "hold_at paused_at",
+    "quota_pace": "mode kind set_at",
     "quota_probe": "reading probed_at problem",
     "quota_samples": "at kind resets_at",
     "run_models": "model",

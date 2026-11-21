@@ -163,6 +163,20 @@ class Reading(View):
     session_name: str = ""
 
 
+MODES = ("burn", "target")
+PACE_KINDS = ("five_hour", "seven_day")
+
+
+class Pacing(View):
+    """The pace the Director asks of the quota (`Pace` is a window's state): the mode, the window it follows, when it was set (None:
+    never, so burn on the seven-day window), and what it holds back (`held`, "" nothing: filled by the gate)."""
+
+    mode: str = "burn"
+    kind: str = "seven_day"
+    set_at: str | None = None
+    held: str = ""
+
+
 class Quota(View):
     """The account's quota as Debussy last read it: the newest reading of a run or of the probe (none: never read), whether it is
     fresh (read less than STALE_S ago), and how the probe last went."""
@@ -173,6 +187,7 @@ class Quota(View):
     probed_at: str | None = None  # when the probe last tried
     problem: str = ""  # why it failed then; "" it read the quota
     expected: Expected = Expected()  # the account the instance expects, against the one Claude Code was last seen logged in to
+    pacing: Pacing = Pacing()  # the pace the Director asked of the quota
 
 
 def quota_of(readings: list[Reading | None], probed_at: str | None, problem: str, now: str) -> Quota:
