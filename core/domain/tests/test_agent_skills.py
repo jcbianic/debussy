@@ -304,6 +304,34 @@ def isolated(world, library, repo, name="lead-1"):
     return assignments, args, {args[i]: args[i + 1] for i in range(len(args) - 1) if args[i].startswith("--")}
 
 
+def test_a_session_of_an_agent_runs_the_instance_s_hooks_and_nothing_else_of_its_settings(world, library, tmp_path):
+    hooks = {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "/abs/guard.sh"}]}]}
+    claude = tmp_path / "instance-claude"
+    claude.mkdir()
+    (claude / "settings.json").write_text(
+        json.dumps(
+            {"hooks": hooks, "enabledPlugins": {"x@y": True}, "permissions": {"allow": ["Bash"]}, "env": {"A": "1"}, "model": "opus"}
+        )
+    )
+    library._claude = claude
+    agent_file(world, 'instructions = "Tu mènes."\n')
+    _, _, flag = isolated(world, library, tmp_path / "work")
+    assert json.loads(flag["--settings"]) == {"hooks": hooks}
+    assert flag["--setting-sources"] == ""
+
+
+@pytest.mark.parametrize("content", [None, "{}", '{"model": "x"}', "not json", '{"hooks": {}}', "[1]"])
+def test_without_hooks_in_the_instance_s_settings_a_session_gets_no_settings_flag(world, library, tmp_path, content):
+    claude = tmp_path / "instance-claude"
+    claude.mkdir()
+    if content is not None:
+        (claude / "settings.json").write_text(content)
+    library._claude = claude
+    agent_file(world, 'instructions = "Tu mènes."\n')
+    _, _, flag = isolated(world, library, tmp_path / "work")
+    assert "--settings" not in flag and flag["--setting-sources"] == ""
+
+
 def test_a_session_of_an_agent_runs_on_its_installed_skills_and_the_repositorys_instructions_given_back(world, library, tmp_path):
     repo = tmp_path / "work"
     (repo / ".claude" / "skills" / "mine").mkdir(parents=True)

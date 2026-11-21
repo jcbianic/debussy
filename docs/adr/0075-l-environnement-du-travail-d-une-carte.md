@@ -57,6 +57,8 @@ Ce que le handler fait de ces dossiers est son gabarit (`card-handler`), que l'i
 vide : l'erreur se voit, au lieu de travailler sans bruit sur l'arbre d'une autre carte. Le diff se lit toujours sur `card-<n>` dans le
 clone.
 
+- **`debussy test` lancé depuis un checkout tourne dans un runtime à lui** (carte 72) : un runtime temporaire, sans instance, supprimé à la fin ; le ledger de l'instance n'est ni ouvert ni migré, rien n'est mesuré (dit sur stderr) et `--detach` est refusé : c'est le `debussy test --detach` de l'instance qui détache et mesure.
+
 ## Les gardes
 
 - D1, D2 : à chaque endroit qui lance du travail (le lanceur de Session, l'exécuteur de la file, `debussy run` en ligne, les étapes de
