@@ -1416,7 +1416,7 @@ test("a board's steward has its crowned pill first in the header of its page, wh
   assert.match(await pill.locator("[data-test=board-steward-presence]").innerText(), /^(au travail|silencieux)$/);   // two words, always the same
   assert.match(await pill.getAttribute("title"), /Board Steward/);   // its post's name is in the tooltip
   assert.equal(await page.locator("header.topbar [data-test=board-steward-pill]").count(), 0);   // the app's header carries none
-  assert.equal(await page.locator("[data-test=board-stewards] [data-test=board-steward-pill]").count(), 0);   // nor the Veille band
+  assert.equal(await page.locator("[data-test=board-stewards] [data-test=board-steward-pill]").count(), 0);   // nor the Veille fold
   assert.equal(await page.locator(".page-head").evaluate((el) => getComputedStyle(el).position), "sticky");   // it stays visible while the columns scroll
   await pill.click();
   const panel = page.locator("[role=dialog]");
@@ -3316,7 +3316,7 @@ const shot = (name) => process.env.E2E_SHOTS && page.screenshot({ path: join(pro
 test("a board's routine opens its card by itself; the rail says where it is, runs it now, and switches it off", async () => {
   await page.goto(`${BASE}/boards/self`);
   await page.locator("[data-test=board-new-card]").waitFor();
-  assert.equal(await page.locator("[data-test=board-routines]").count(), 0);   // the board declares none: no section
+  assert.equal(await page.locator("[data-test=board-veille-routines]").count(), 0);   // the board declares none: no section in the Veille
   await shot("avant-sans-routine");
   // A board of the instance that declares one: the engine's pass registers the file, then opens the card of a routine that never ran.
   writeFileSync(join(instance, "boards", "hygiene.toml"),
@@ -3331,8 +3331,8 @@ test("a board's routine opens its card by itself; the rail says where it is, run
   assert.ok(held, "the pass did not open the card of the routine");
   await page.goto(`${BASE}/boards/hygiene`);
   const routine = page.locator("[data-test=board-routine-architecture]");
-  await page.locator("#page-rail").getByRole("button", { name: "Routines" }).first().waitFor();   // its section, in the rail, open or folded
-  if (!(await routine.isVisible())) await page.locator("#page-rail").getByRole("button", { name: "Routines" }).first().click();
+  await page.locator("#page-rail").getByRole("button", { name: "Veille" }).first().waitFor();   // its section, in the rail, open or folded: the routines are in the Veille
+  if (!(await routine.isVisible())) await page.locator("#page-rail").getByRole("button", { name: "Veille" }).first().click();
   await routine.waitFor();
   assert.match(await routine.innerText(), /toutes les 30 min/);
   assert.match(await routine.locator("[data-test=board-routine-last]").innerText(), /Dernière carte : n° \d+/);
@@ -3696,15 +3696,17 @@ test("a card whose handler rested without a word is stalled after the board's th
   await page.waitForFunction(() => document.querySelector("[data-test=board-card]")?.getAttribute("data-activity") === "idle", null, { timeout: 60_000 });   // the run ended
   assert.equal(await tile.getAttribute("data-stalled"), null);   // not yet: a minute must pass
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "watch-1-idle.png") });   // for a demo, not a check
-  // the Veille (card 56): the band reads its task steward, « Atterrissage » carries its stage steward's pill (not yet born), « En cours » says
-  // « sans veille » and is no button; the panel, open on Cartes, sees the card arrive, then be told
+  // the Veille (card 56, 85): a fold of the rail reads its task steward and a row for « Atterrissage », its stage steward's (not yet born); the column's mark
+  // carries the agent's face and state, its name in the tooltip; « En cours » says « sans veille » and is no button; the panel, open on Cartes, sees the card arrive, then be told
   const band = page.locator("[data-test=board-stewards]");
   await band.locator("[data-test=board-stewards-task]", { hasText: "Task Steward" }).waitFor();
-  assert.match(await band.locator("[data-test=board-stewards-states]").innerText(), /1 état veillé sur 2/);
+  assert.equal(await band.locator("[data-test=board-veille-states] button").count(), 1);
+  assert.match(await band.locator("[data-test=board-veille-state-landing]").innerText(), /Atterrissage/);
   const mark = page.locator("[data-test=board-stage-mark]");
   await mark.waitFor();
   assert.equal(await mark.count(), 1);
-  assert.match(await mark.innerText(), /watcher/);
+  assert.match(await mark.getAttribute("title"), /watcher/i);
+  assert.match(await mark.locator("[data-test=board-stage-presence]").innerText(), /^(au travail|silencieux)$/);
   await mark.locator("[data-status=unborn]").waitFor();
   const none = page.locator("[data-test=board-stage-none]");
   assert.equal(await none.count(), 1);
@@ -3732,7 +3734,7 @@ test("a card whose handler rested without a word is stalled after the board's th
   // the tile says who keeps it once told (kept_by), and leads to the task steward's panel, on Cartes, the card lit
   const keeper = tile.locator("[data-test=board-card-keeper]");
   await keeper.waitFor({ timeout: 20_000 });
-  assert.match(await keeper.innerText(), /gardée par task-veille-1/i);   // the band sets its text in capitals: innerText reads what is drawn
+  assert.match(await keeper.innerText(), /gardée par task-veille-1/i);   // the tile sets its text in capitals: innerText reads what is drawn
   await keeper.click();
   await veille.locator("[data-lit]", { hasText: "Une carte qui se tait" }).waitFor();
   await page.keyboard.press("Escape");
@@ -3751,7 +3753,7 @@ test("a card whose handler rested without a word is stalled after the board's th
 
 test("the task steward's post is suspended from its panel, struck on the band with its banner, and resumed by the CLI on the next poll", async () => {
   await page.goto(`${BASE}/boards/veille`);
-  const chip = page.locator("[data-test=board-stewards] [data-test=board-stewards-task]");
+  const chip = page.locator("[data-test=board-stewards] [data-test=board-stewards-task]");   // the Veille's guard row, in the rail
   await chip.click();
   const veille = page.locator("[role=dialog]");
   await veille.locator("[data-test=board-stewards-switch]", { hasText: "Suspendre" }).click();

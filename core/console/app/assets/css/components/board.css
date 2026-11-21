@@ -277,25 +277,23 @@
 .board-recruit__posts { color: var(--sk-ink2); font-size: 12px; }
 .board-recruit__count { flex: none; min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--sk-sunk); color: var(--sk-ink2); font-size: 12px; text-align: center; }
 
-/* BoardStewards: the Veille, a band under the board's tools, who watches it at a glance: the Steward's pill, the task steward, the stage stewards'
-   summary, a separator, the routines. It scrolls sideways when its chips do not fit; on a phone a chip keeps its icon, its label and its dot. */
-.board-stewards { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 8px 10px; overflow-x: auto; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); scrollbar-width: thin; }
-.board-stewards__label { flex: none; padding-right: 4px; color: var(--sk-ink3); font: 600 10.5px var(--sk-font-mono); letter-spacing: .18em; text-transform: uppercase; }
-.board-stewards__sep { flex: none; align-self: stretch; width: 1px; background: var(--sk-line); }
-.board-stewards .steward-pill { flex: none; }
-.stewards-chip { display: inline-flex; flex: none; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border: 1px solid var(--sk-line2); border-radius: 12px; background: var(--sk-raised); color: var(--sk-ink); font: inherit; text-align: left; cursor: pointer; }
-.stewards-chip:hover, .stewards-chip:focus-visible { border-color: var(--sk-accent); }
-.stewards-chip[data-ghost], .stewards-chip[data-none] { border-style: dashed; background: transparent; color: var(--sk-ink3); }
-.stewards-chip__icon { flex: none; width: 26px; height: 26px; padding: 5px; border-radius: 8px; background: var(--sk-sunk); color: var(--sk-accent); }
-.stewards-chip[data-ghost] .stewards-chip__icon, .stewards-chip[data-none] .stewards-chip__icon { background: transparent; color: var(--sk-ink3); }
-.stewards-chip__text { display: flex; flex-direction: column; line-height: 1.2; }
-.stewards-chip__text b { font-size: 13px; font-weight: 600; }
-.stewards-chip__text small { color: var(--sk-ink2); font-size: 11.5px; }
-.stewards-chip__count { padding: 0 6px; border-radius: var(--sk-round); background: var(--sk-sunk); color: var(--sk-ink); font: 700 11px var(--sk-font-mono); }
-@media (max-width: 640px) {
-  .stewards-chip { padding: 5px 10px 5px 6px; }
-  .stewards-chip__text small, .stewards-chip__count { display: none; }
-}
+/* BoardStewards: the Veille, a fold of the board's rail: the guard, a row per watched state, the routines. A row is a button across the rail's width: its icon or its
+   agent's face, a label over a small line, its status dot; dashed when it only offers (a guard to ask for), struck when the post is switched off. */
+.veille__part { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.veille__part:last-child { margin-bottom: 0; }
+.veille__title { margin: 0; color: var(--sk-ink3); font: 600 10.5px var(--sk-font-mono); letter-spacing: .18em; text-transform: uppercase; }
+.veille__states { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.veille__row { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 10px 6px 8px; border: 1px solid var(--sk-line2); border-radius: 12px; background: var(--sk-raised); color: var(--sk-ink); font: inherit; text-align: left; cursor: pointer; }
+.veille__row:hover, .veille__row:focus-visible { border-color: var(--sk-accent); }
+.veille__row[data-ghost] { border-style: dashed; background: transparent; color: var(--sk-ink3); }
+.veille__row > .icon-s { color: var(--sk-accent); }
+.veille__row[data-ghost] > .icon-s { color: var(--sk-ink3); }
+.veille__row .persona__face { flex: none; }
+.veille__text { display: flex; flex: 1; flex-direction: column; min-width: 0; line-height: 1.25; }
+.veille__text b { font-size: 13px; font-weight: 600; }
+.veille__text small { color: var(--sk-ink2); font-size: 11.5px; }
+.veille__row[data-status="off"] b { text-decoration: line-through; }
+.veille__row[data-status="off"] { border-style: dashed; }
 
 /* The status dot of a steward, the same in the band, the marks and the panel: at work (ringed, still: nothing on the page loops), at rest, not yet born (dashed), failed,
    switched off (the dot is struck, and the label with it). */
@@ -307,16 +305,13 @@
 .steward-dot[data-status="off"] { background: var(--sk-warn); }
 
 /* BoardStageMark: the watch mark in the head of every state. Watched, a pill (a button) that never breaks and goes under the label when
-   the head lacks room; not watched, a passive mark: dashed, tertiary ink, nothing to click, no hover. `data-ping`: lit a moment when the
-   band's summary leads here. */
+   the head lacks room; not watched, a passive mark: dashed, tertiary ink, nothing to click, no hover. Watched, it shows its agent's face (small) and state. */
 .stage-mark { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px 2px 6px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 11.5px; white-space: nowrap; cursor: pointer; }
 .stage-mark:hover, .stage-mark:focus-visible { border-color: var(--sk-accent); }
 .stage-mark .icon-s { color: var(--sk-accent); }
 .stage-mark small { color: var(--sk-ink2); font-size: inherit; }
+.stage-mark .persona__face--s { flex: none; width: 18px; height: 18px; font-size: 10px; }
 .stage-none { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border: 1px dashed var(--sk-line2); border-radius: var(--sk-round); color: var(--sk-ink3); font: 500 11px var(--sk-font-mono); white-space: nowrap; opacity: .8; cursor: default; user-select: none; }
-.stage-mark[data-ping], .stage-none[data-ping] { animation: stage-ping 1.8s 1; }
-@keyframes stage-ping { 0%, 100% { box-shadow: none; } 25%, 60% { box-shadow: 0 0 0 4px color-mix(in oklab, var(--sk-accent) 28%, transparent); } }
-@media (prefers-reduced-motion: reduce) { .stage-mark[data-ping], .stage-none[data-ping] { animation: none; box-shadow: 0 0 0 3px color-mix(in oklab, var(--sk-accent) 24%, transparent); } }
 .columns__head, .columns__head-end, .columns__state-head { flex-wrap: wrap; row-gap: 4px; }
 .columns__head-end { justify-content: flex-end; max-width: 100%; }
 
@@ -333,8 +328,8 @@
 .stewards-panel__banner[data-kind="off"] { border-color: var(--sk-warn); color: var(--sk-ink); }
 .stewards-panel__foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .stewards-panel__note { margin: 6px 0 0; color: var(--sk-ink2); font-size: 11.5px; }
-.stewards-chip[data-status="off"] b, .stage-mark[data-status="off"] b { text-decoration: line-through; }
-.stewards-chip[data-status="off"], .stage-mark[data-status="off"] { border-style: dashed; }
+.stage-mark[data-status="off"] b { text-decoration: line-through; }
+.stage-mark[data-status="off"] { border-style: dashed; }
 .stewards-panel__banner[data-kind="unborn"] { border-style: dashed; border-color: var(--sk-line2); color: var(--sk-ink2); }
 .stewards-panel__facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .stewards-panel__fact { display: flex; flex-direction: column; gap: 3px; padding: 9px 11px; border: 1px solid var(--sk-line); border-radius: 11px; background: var(--sk-surface); }

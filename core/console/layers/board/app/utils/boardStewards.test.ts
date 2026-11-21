@@ -51,3 +51,9 @@ test("the banner of a switched-off steward says its two effects; the guard's add
   const guard = boardOffBanner(steward({ status: "off", off_since: "2026-11-19T09:05:00Z", pool: 5 }));
   assert.match(guard, /part d'un coup, et de nouveaux task stewards peuvent naître, un par tranche de 5 cartes\.$/);
 });
+
+test("a steward's agent is the first holder of its post, else the post's function", async () => {
+  const { boardStewardAgent } = await import("./boardStewards.ts");
+  assert.equal(boardStewardAgent({ post: { function: "f", agents: [{ agent: "lander", weight: 1, share: 100 }] } } as never), "lander");
+  assert.equal(boardStewardAgent({ post: { function: "lander", agents: [] } } as never), "lander");
+});

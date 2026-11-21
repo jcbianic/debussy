@@ -2,11 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import type { BoardStewardState } from "../../utils/boardStewards.ts";
-import type { BoardRoutine, BoardView } from "../../utils/boards.ts";
+import type { BoardRecruit, BoardRoutine, BoardView, BoardWatch } from "../../utils/boards.ts";
 import Stewards from "./Stewards.vue";
 
 const NOW = Date.parse("2026-11-19T10:00:00Z");
-const post = (agent: string) => ({ function: "f", agents: [{ agent, weight: 1, share: 100 }] });
+const post = (agent: string) => ({ function: "f", agents: [{ agent, agent_name: agent, weight: 1, share: 100 }] });
 const entry = (id: string, more: Partial<BoardStewardState> = {}) => ({
   id, kind: id === "watch" ? "task" : "stage", state: id === "watch" ? "" : id.slice(6), post: post("board-steward"), brief: "", after: 0, archiving: false, stalled: 15, pool: 5,
   agents: [], status: "idle", in_charge: 2, cards: [], next_card: 0, next_at: "", ...more,
@@ -14,45 +14,91 @@ const entry = (id: string, more: Partial<BoardStewardState> = {}) => ({
 const states = (...ids: string[]) => ids.map((id) => ({ id, label: id.toUpperCase() }));
 const routine = (more = {}) => ({ routine: { id: "hygiene", label: "Hygiène d'architecture", every: 360, title: "T", type: "", brief: "", quota: "", places: 0 }, on: true, card: 0, last_at: "", next_at: "2026-11-19T10:12:00Z", held: "waiting", why: "", ...more }) as unknown as BoardRoutine;
 const board = (more = {}) => ({ id: "flux", name: "Flux", problem: "", steward: post("lead"), watch: { pool: 5, stalled: 15 }, ...more }) as unknown as BoardView;
-const props = (more = {}) => ({ board: board(), stewards: [entry("watch")], states: states("a", "b", "c"), routines: [], now: NOW, ...more });
+const recruit = (agent: string) => ({ agent, agent_name: agent.toUpperCase(), has_face: false, posts: [], on_duty: false }) as unknown as BoardRecruit;
+const props = (more = {}) => ({ board: board(), stewards: [entry("watch")], states: states("a", "b", "c"), routines: [], now: NOW, watch: null, recruits: [recruit("board-steward")], atWork: null, busy: false, failure: "", ...more });
+const watching = (): BoardWatch => ({
+  board: "flux", unsaid: [9],
+  keepers: [
+    { name: "task-flux-1", session: "id-1", status: "running", cards: [
+      { id: 4, title: "Le tableau", state: "build", since: "2026-11-19T14:30:00Z", told_at: "2026-11-19T14:52:00Z", n: 1, tries: 2, asks: false },
+      { id: 7, title: "La grille", state: "framing", since: "2026-11-19T13:00:00Z", told_at: "2026-11-19T14:10:00Z", n: 2, tries: 2, asks: true },
+    ] },
+    { name: "task-flux-2", session: "", status: "", cards: [] },
+  ],
+});
 const flat = (el: Element): string => { const out: string[] = []; const walk = (n: Node) => { if (n.nodeType === 3) out.push(n.textContent!.trim()); else n.childNodes.forEach(walk); }; walk(el); return out.filter(Boolean).join(" "); };
 const text = (find: (s: string) => Element | null, s: string) => flat(find(s)!);
-const order = (findAll: (s: string) => Element[]) => findAll("[data-test=board-stewards] > [data-test]").map((e) => e.getAttribute("data-test"));
+const parts = (findAll: (s: string) => Element[]) => findAll("[data-test=board-stewards] .veille__part").map((e) => e.getAttribute("data-test"));
+const fold = "[data-test=board-stewards]";
 
-test("the band reads the task steward, the stage stewards' summary, then a separator and the routines", async () => {
-  const { findAll } = await mount(Stewards, props({ routines: [routine()] }));
-  assert.deepEqual(order(findAll), ["board-stewards-task", "board-stewards-states", "board-stewards-sep", "board-stewards-routine-hygiene"]);
+test("the Veille is a fold of the rail, with the guard, the watched states, then the routines", async () => {
+  const { find, findAll } = await mount(Stewards, props({ routines: [routine()] }));
+  assert.equal(find(fold)!.tagName, "SECTION");
+  assert.match(text(find, `${fold} .fold__title`), /Veille/);
+  assert.deepEqual(parts(findAll), ["board-veille-guard", "board-veille-states", "board-veille-routines"]);
+});
+
+test("its count is the cards stopped: those the task stewards keep and those nobody was told of yet", async () => {
+  const { find, set } = await mount(Stewards, props({ watch: watching() }));
+  assert.equal(text(find, `${fold} .fold__head b`), "3");
+  await set({ watch: null });
+  assert.equal(text(find, `${fold} .fold__head b`), "0");
 });
 
 test("the task steward says its cards in charge and its threshold, and its status is its dot", async () => {
   const { find, emitted } = await mount(Stewards, props({ stewards: [entry("watch", { in_charge: 3, status: "running", stalled: 15 })] }));
-  assert.equal(text(find, "[data-test=board-stewards-task]"), "Task Steward 3 cartes en charge · seuil 15 min 3");
+  assert.equal(text(find, "[data-test=board-stewards-task]"), "Task Steward 3 cartes en charge · seuil 15 min");
   assert.equal(find("[data-test=board-stewards-task] [data-status]")!.getAttribute("data-status"), "running");
   (find("[data-test=board-stewards-task]") as HTMLElement).click();
   assert.deepEqual(emitted.open, [["watch"]]);
 });
 
-test("the summary says how many states are watched, lists them in its tooltip, and asks for the columns", async () => {
-  const stewards = [entry("watch"), entry("stage:a"), entry("stage:c")];
-  const { find, emitted } = await mount(Stewards, props({ stewards }));
-  const chip = find("[data-test=board-stewards-states]") as HTMLElement;
-  assert.match(text(find, "[data-test=board-stewards-states]"), /2 états veillés sur 3/);
-  assert.match(chip.getAttribute("title")!, /A, C/);
-  assert.equal(chip.getAttribute("data-none"), null);
-  chip.click();
-  assert.equal(emitted.states!.length, 1);
+test("a task steward switched off says since when", async () => {
+  const { find } = await mount(Stewards, props({ stewards: [entry("watch", { status: "off", off_since: "2026-11-19T09:05:00Z" } as Partial<BoardStewardState>)] }));
+  assert.match(text(find, "[data-test=board-stewards-task]"), /suspendu depuis 09:05/);
 });
 
-test("with no state watched, the summary is dashed and says « aucun état veillé sur 7 », and still leads to the columns", async () => {
-  const { find, emitted } = await mount(Stewards, props({ states: states("a", "b", "c", "d", "e", "f", "g") }));
-  const chip = find("[data-test=board-stewards-states]") as HTMLElement;
-  assert.match(text(find, "[data-test=board-stewards-states]"), /aucun état veillé sur 7/);
-  assert.equal(chip.getAttribute("data-none"), "true");
-  chip.click();
-  assert.equal(emitted.states!.length, 1);
+test("the guard lists each task steward with its cards: link, state, try n of N, since when, and whether the Director is asked", async () => {
+  const { find, findAll } = await mount(Stewards, props({ watch: watching() }));
+  const keepers = findAll("[data-test=board-watch-keeper]");
+  assert.deepEqual(keepers.map((k) => k.querySelector("b")!.textContent), ["task-flux-1", "task-flux-2"]);
+  const cards = findAll("[data-test=board-watch-card]");
+  assert.deepEqual(cards.map((c) => c.querySelector("a")!.getAttribute("href")), ["/cards/4", "/cards/7"]);
+  assert.match(cards[0]!.textContent!, /Le tableau[\s\S]*build[\s\S]*essai 1\/2[\s\S]*signalée 19\/11 15:52/);   // the reader's zone: the test script pins Europe/Paris, so 14:52Z reads 15:52
+  assert.match(cards[1]!.textContent!, /essai 2\/2[\s\S]*le Directeur est interrogé/);
+  assert.match(keepers[1]!.textContent!, /ne garde aucune carte/);
+  assert.match(find("[data-test=board-watch-unsaid]")!.textContent!, /1 carte arrêtée, pas encore signalée/);
 });
 
-test("a board without a [watch] but with a steward shows a ghost chip that asks for a guard, and no task steward", async () => {
+test("a board that has not read its watch shows no list of kept cards", async () => {
+  const { find } = await mount(Stewards, props());
+  assert.equal(find("[data-test=board-watch]"), null);
+});
+
+test("a row per watched state, in the order of the states: its label, its agent's face and state, the cards in its charge; a click opens its steward", async () => {
+  const stewards = [entry("watch"), entry("stage:c", { post: post("lead"), in_charge: 1 }), entry("stage:a", { post: post("lead"), status: "running" })];
+  const { find, findAll, emitted } = await mount(Stewards, props({ stewards, recruits: [recruit("lead")], atWork: ["lead"] }));
+  const rows = findAll("[data-test=board-veille-states] button");
+  assert.deepEqual(rows.map((r) => r.getAttribute("data-test")), ["board-veille-state-a", "board-veille-state-c"]);
+  assert.equal(text(find, "[data-test=board-veille-state-a] .veille__text"), "A LEAD · au travail · 2 en charge");
+  assert.ok(find("[data-test=board-veille-state-a] .persona__face"));
+  assert.equal(find("[data-test=board-veille-state-a] [data-status]")!.getAttribute("data-status"), "running");
+  (rows[1] as HTMLElement).click();
+  assert.deepEqual(emitted.open, [["stage:c"]]);
+});
+
+test("a watched state whose agent is no recruit says its name, and no state while the board cannot say one", async () => {
+  const { find } = await mount(Stewards, props({ stewards: [entry("stage:a", { post: post("lander") })], recruits: [] }));
+  assert.equal(text(find, "[data-test=board-veille-state-a] .veille__text"), "A lander · 2 en charge");
+  assert.equal(find("[data-test=board-veille-state-a] .persona__face"), null);
+});
+
+test("with no state watched, it says « Aucun état veillé sur 7 »", async () => {
+  const { find } = await mount(Stewards, props({ states: states("a", "b", "c", "d", "e", "f", "g") }));
+  assert.equal(text(find, "[data-test=board-veille-none]"), "Aucun état veillé sur 7.");
+});
+
+test("a board without a [watch] but with a steward offers to ask for a guard, and no task steward", async () => {
   const { find, emitted } = await mount(Stewards, props({ board: board({ watch: null }), stewards: [] }));
   assert.equal(find("[data-test=board-stewards-task]"), null);
   assert.match(text(find, "[data-test=board-stewards-ghost]"), /Pas de task steward Demander une garde au steward/);
@@ -60,32 +106,30 @@ test("a board without a [watch] but with a steward shows a ghost chip that asks 
   assert.equal(emitted.ghost!.length, 1);
 });
 
-test("a board with a [watch] has no ghost chip, and a board without a steward has no ghost", async () => {
+test("a board with a [watch] offers no guard to ask for, and a board without a steward neither", async () => {
   const { find, set } = await mount(Stewards, props());
   assert.equal(find("[data-test=board-stewards-ghost]"), null);
   await set({ board: board({ steward: null, watch: null }), stewards: [] });
   assert.equal(find("[data-test=board-stewards-ghost]"), null);
-  assert.ok(find("[data-test=board-stewards-states]"));
 });
 
-test("a routine is a chip with its label, its interval and its next due, and its dot is struck out when it is switched off", async () => {
+test("the routines are in it, and Lancer and Couper are asked through it, busy and failure reaching them", async () => {
   const { find, set, emitted } = await mount(Stewards, props({ routines: [routine()] }));
-  const chip = "[data-test=board-stewards-routine-hygiene]";
-  assert.equal(text(find, chip), "Hygiène d'architecture toutes les 6 h · prochaine dans 12 min");
-  assert.notEqual(find(`${chip} [data-status]`)!.getAttribute("data-status"), "off");
-  (find(chip) as HTMLElement).click();
-  assert.deepEqual(emitted.routine, [["hygiene"]]);
-  await set({ routines: [routine({ on: false, held: "off", why: "coupée" })] });
-  assert.equal(find(`${chip} [data-status]`)!.getAttribute("data-status"), "off");
+  (find("[data-test=board-routine-hygiene] [data-test=board-routine-run]") as HTMLElement).click();
+  (find("[data-test=board-routine-hygiene] [data-test=board-routine-switch]") as HTMLElement).click();
+  assert.deepEqual(emitted.run, [["hygiene"]]);
+  assert.deepEqual(emitted.switch, [["hygiene", false]]);
+  await set({ busy: true, failure: "Déjà une carte" });
+  assert.ok((find("[data-test=board-routine-run]") as HTMLButtonElement).disabled);
+  assert.equal(text(find, "[data-test=board-routine-error]"), "Déjà une carte");
 });
 
-test("without a routine, no separator and no chip", async () => {
+test("without a routine, no routines section", async () => {
   const { find } = await mount(Stewards, props());
-  assert.equal(find("[data-test=board-stewards-sep]"), null);
+  assert.equal(find("[data-test=board-veille-routines]"), null);
 });
 
-test("on a definition that does not read, the band holds no chip, and no Steward's pill: that one is in the header", async () => {
-  const { find, findAll } = await mount(Stewards, props({ board: board({ problem: "boom" }), stewards: [], routines: [routine()] }));
-  assert.deepEqual(order(findAll), []);
-  assert.equal(find("[data-test=board-steward-pill]"), null);
+test("on a definition that does not read, there is no Veille at all", async () => {
+  const { find } = await mount(Stewards, props({ board: board({ problem: "boom" }), stewards: [], routines: [routine()] }));
+  assert.equal(find(fold), null);
 });

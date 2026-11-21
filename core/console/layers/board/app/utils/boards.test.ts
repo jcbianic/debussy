@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardWaiting, BoardConversation, BoardCards, BoardRoutine, BoardState, BoardView, BoardWatch } from "./boards.ts";
-import { boardWatchByCard, boardRecentConversations, boardAgents, boardRecruitPills, boardHeadOf, boardRecruitText, boardPresence, BOARD_PRESENCE, boardPresenceText, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardToDecide, boardLongestAwaiting, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardWaitingGroups, boardStewardText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryFacts, boardConfigPath, boardNavItems, boardSelfTag, boardPath, boardPipeline, emptyNewBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, canRemoveBoard, boardRemovalText, BOARD_LIST_PATH, boardArmOffered, BOARD_POST_MODEL_TEXT, BOARDS_NAV, BOARD_TABS } from "./boards.ts";
+import { boardWatchByCard, boardRecentConversations, boardAgents, boardRecruitPills, boardHeadOf, boardRecruitText, boardPresence, boardFaceOf, BOARD_PRESENCE, boardPresenceText, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardToDecide, boardLongestAwaiting, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardWaitingGroups, boardStewardText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryFacts, boardConfigPath, boardNavItems, boardSelfTag, boardPath, boardPipeline, emptyNewBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, canRemoveBoard, boardRemovalText, BOARD_LIST_PATH, boardArmOffered, BOARD_POST_MODEL_TEXT, BOARDS_NAV, BOARD_TABS } from "./boards.ts";
 
 const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "", end: "", fold: false, steward: null, demandable: [] });
 const BOARD: BoardView = {
@@ -456,4 +456,10 @@ test("the watch's cards are found by number, each with its keeper and its round"
   ] };
   assert.deepEqual(boardWatchByCard(w), { 4: { keeper: "task-flux-1", told_at: "2026-11-19T14:52:00Z", n: 1, tries: 2 } });
   assert.deepEqual(boardWatchByCard(null), {});
+});
+
+test("the face of an agent is read from the recruits, none when it is no recruit", () => {
+  const recruits = [{ agent: "ravel", agent_name: "Ravel", has_face: true }] as unknown as Parameters<typeof boardFaceOf>[0];
+  assert.deepEqual(boardFaceOf(recruits, "ravel"), { id: "ravel", name: "Ravel", has_face: true });
+  assert.equal(boardFaceOf(recruits, "satie"), undefined);
 });

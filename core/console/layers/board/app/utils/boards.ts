@@ -111,6 +111,12 @@ export const boardPresenceText = (p: BoardPresence | undefined): string => (p ? 
 /** Who the board's steward is: the first holder of its post (the head of its recruits), none for a board without one. */
 export const boardHeadOf = (board: BoardView): string | undefined => board.steward?.agents[0]?.agent;
 
+/** The face of an agent among the board's recruits (what `BasePersonaFace` draws), none when it is no recruit: the page hands it to the marks of the columns and to the Veille. */
+export const boardFaceOf = (recruits: readonly BoardRecruit[], agent: string): { id: string; name: string; has_face: boolean } | undefined => {
+  const r = recruits.find((x) => x.agent === agent);
+  return r ? { id: r.agent, name: r.agent_name, has_face: r.has_face } : undefined;
+};
+
 /** What a recruit's face says: who it is, its state if the board says one, and that a click opens the conversation. */
 export const boardRecruitText = (r: Pick<BoardRecruit, "agent_name">, presence?: BoardPresence): string =>
   `Parler à ${r.agent_name}${presence ? ` (${BOARD_PRESENCE[presence]})` : ""}`;

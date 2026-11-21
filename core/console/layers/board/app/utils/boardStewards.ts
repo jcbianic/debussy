@@ -19,6 +19,9 @@ export const boardStageKey = (state: string) => `stage:${state}`;
 export const boardStewardFor = (stewards: readonly BoardStewardState[] | undefined, state: string): BoardStewardState | undefined =>
   stewards?.find((m) => m.id === boardStageKey(state));
 
+/** The agent that holds a steward's post (its first holder), or the post's function when none is named: who the Director talks to. */
+export const boardStewardAgent = (m: Pick<BoardStewardState, "post">): string => m.post.agents[0]?.agent ?? m.post.function ?? "";
+
 /** A duration of minutes: « 5 min », « 1 h », « 1 h 30 ». */
 export const boardMinutesText = (m: number): string => (m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60}` : `${m / 60} h`);
 
