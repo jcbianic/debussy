@@ -2442,8 +2442,8 @@ test("a restart asked from the terminal draws the curtain on a page left open, w
   await page.goto(`${BASE}/observability/sessions`);
   await hydrated();
   await page.evaluate(() => { window.__curtainMark = "still here"; });   // a reload would lose it
-  await page.click("[data-test=master-pill]");
-  const draft = page.locator("textarea[data-test=master-new], [data-test=master-new] textarea").first();
+  await page.click("[data-test=steward-pill]");
+  const draft = page.locator("textarea[data-test=steward-new], [data-test=steward-new] textarea").first();
   await draft.fill("un brouillon du Directeur");
   const before = errors.length;
   const asked = debussy("instance", "restart");   // the checkout's CLI, as a terminal would
@@ -2473,7 +2473,7 @@ test("cold start: the curtain stands from the first byte until the Accueil is dr
   const { context, page: cold } = await visitor(demo ? { recordVideo: { dir: `${demo}/video-froid`, size: { width: 1200, height: 800 } } } : {});
   const shot = (name) => (demo ? cold.screenshot({ path: `${demo}/${name}.png` }) : undefined);
   try {
-    // Slow reads: the layout waits for them (`master.ready`, `settledReads`), so that the curtain has a wait to cover.
+    // Slow reads: the layout waits for them (`steward.ready`, `settledReads`), so that the curtain has a wait to cover.
     await cold.route("**/api/**", async (route) => { await new Promise((r) => setTimeout(r, 1_500)); await route.continue(); });
     // Watch each frame: is the curtain there, is the title there? Neither at once would be a bare page.
     await cold.addInitScript(() => {
