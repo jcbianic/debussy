@@ -1,0 +1,34 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../../../test/mount.ts";
+import RecruitPills from "./RecruitPills.vue";
+
+const recruit = (agent: string, o: Partial<{ on_duty: boolean; posts: string[] }> = {}) =>
+  ({ agent, agent_name: agent.toUpperCase(), posts: ["Stage Steward todo"], on_duty: false, has_face: false, assignments: 0, ...o });
+
+test("the header draws three faces with their state, then « +N »; a face opens the conversation with its agent", async () => {
+  const shown = [recruit("satie"), recruit("lucie"), recruit("faure")];
+  const { find, findAll, emitted } = await mount(RecruitPills, { shown, more: 1, all: 5, atWork: ["satie"] });
+  const faces = findAll("[data-test=board-recruit-pills] > [data-test=board-recruit-pill]");
+  assert.equal(find("[data-test=board-recruit-pills]")!.getAttribute("role"), "group");
+  assert.deepEqual(faces.map((f) => f.getAttribute("aria-label")), ["Parler à SATIE (au travail)", "Parler à LUCIE (silencieux)", "Parler à FAURE (silencieux)"]);
+  (faces[1] as HTMLElement).click();
+  assert.deepEqual(emitted.open, [["lucie"]]);
+  const more = find("[data-test=board-recruit-more]")!;
+  assert.equal(more.querySelector(".recruit-more__rest")!.textContent, "+1");
+  assert.equal(more.querySelector(".recruit-more__all")!.textContent, "5");   // compact or narrow, CSS shows the whole team's count instead
+  assert.equal(more.getAttribute("aria-label"), "1 autre agent : l'équipe entière");
+  assert.equal(more.getAttribute("aria-keyshortcuts"), "e");
+});
+
+test("on an unreadable board the faces carry no state, and with every agent in view « +N » still leads to the team", async () => {
+  const { find, findAll } = await mount(RecruitPills, { shown: [recruit("satie")], more: 0, all: 2, atWork: null });
+  assert.equal(findAll("[data-test=board-recruit-pill]")[0]!.getAttribute("aria-label"), "Parler à SATIE");
+  assert.equal(find("[data-test=board-recruit-more] .recruit-more__rest")!.textContent, "···");
+  assert.equal(find("[data-test=board-recruit-more]")!.getAttribute("aria-label"), "L'équipe entière");
+});
+
+test("a board with nobody on its team draws nothing", async () => {
+  const { find } = await mount(RecruitPills, { shown: [], more: 0, all: 0, atWork: [] });
+  assert.equal(find("[data-test=board-recruit-pills]"), null);
+});

@@ -101,9 +101,17 @@
 
 /* BoardStewardPill: a board's steward in its page's header, the first of its actions: the crown, « Steward », its status. It is what the
    Director talks to, so it stands out from the buttons beside it by its accent. */
-.steward-pill { display: inline-flex; align-items: center; gap: 8px; padding: 5px 14px 5px 11px; border: 1px solid var(--sk-accent); border-radius: 99px; background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.steward-pill { display: inline-flex; align-items: center; gap: 8px; padding: 4px 14px 4px 5px; border: 1px solid var(--sk-accent); border-radius: 99px; background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .steward-pill:hover, .steward-pill:focus-visible { background: var(--sk-sunk); }
-.steward-pill__crown { color: var(--sk-accent); }
+.steward-pill__crown { color: var(--sk-warn); }
+.steward-pill__face { position: relative; display: inline-flex; flex: none; }
+.steward-pill__face .persona__face { width: 30px; height: 30px; font-size: 13px; }
+.steward-pill__face .steward-pill__crown { position: absolute; top: -8px; right: -6px; }
+.steward-pill__text { display: inline-flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
+.steward-pill__state, .board-recruit__state { display: inline-flex; align-items: center; gap: 5px; color: var(--sk-ink2); font-size: 11.5px; font-weight: 500; white-space: nowrap; }
+.steward-pill__state::before, .board-recruit__state::before { content: ""; width: 7px; height: 7px; border: 1.5px solid var(--sk-ink3); border-radius: 50%; }
+.steward-pill[data-presence="working"] .steward-pill__state, .board-recruit[data-presence="working"] .board-recruit__state { color: var(--sk-ink); }
+.steward-pill[data-presence="working"] .steward-pill__state::before, .board-recruit[data-presence="working"] .board-recruit__state::before { border-color: var(--sk-accent); background: var(--sk-accent); }
 .steward-pill__none { color: var(--sk-ink2); font-size: 12px; font-weight: 500; }
 .steward-pill__waiting { color: var(--sk-accent); font-size: 12px; font-weight: 600; }
 
@@ -202,25 +210,32 @@
 .board-presets__modified { color: var(--sk-human); font-size: 12px; font-style: italic; }
 
 /* BoardRecruitPills, BoardRecruitPill: the recruits that follow the steward in the header, a stack of round faces overlapping (the hovered one on
-   top, its name and posts in a tip that never takes the click), « +N » last; a dot while a relief of one lives. In the « +N » list, named pills. */
+   top, its name, posts and state in a tip that never takes the click), « +N » last; a dot says its state (accent, filled: au travail; a ring: silencieux)
+   and another top right while a relief of it lives. Compact or narrow, the faces give way to « +N », which counts the whole team. */
 .recruit-pills { display: inline-flex; align-items: center; padding-left: 8px; }
 .recruit-avatar { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; margin-left: -8px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--sk-ink); font: inherit; text-decoration: none; cursor: pointer; }
 .recruit-avatar .persona__face { width: 30px; height: 30px; border: 2px solid var(--sk-docked); font-size: 13px; }
 .recruit-avatar:hover, .recruit-avatar:focus-visible { z-index: 2; }
 .recruit-avatar:hover .persona__face, .recruit-avatar:focus-visible .persona__face { border-color: var(--sk-accent); }
+.recruit-avatar[data-presence]::before { content: ""; position: absolute; right: -1px; bottom: -1px; z-index: 1; width: 9px; height: 9px; border-radius: 50%; background: var(--sk-docked); box-shadow: 0 0 0 2px var(--sk-docked), inset 0 0 0 1.5px var(--sk-ink3); }
+.recruit-avatar[data-presence="working"]::before { background: var(--sk-accent); box-shadow: 0 0 0 2px var(--sk-docked); }
 .recruit-avatar[data-duty]::after { content: ""; position: absolute; top: -1px; right: -1px; width: 8px; height: 8px; border-radius: 50%; background: var(--sk-accent); box-shadow: 0 0 0 2px var(--sk-docked); }
-.recruit-avatar--more { width: 30px; height: 30px; border: 2px solid var(--sk-docked); background: var(--sk-sunk); color: var(--sk-ink2); font: 600 11px var(--sk-font-mono); }
-.recruit-avatar--more:hover, .recruit-avatar--more:focus-visible { color: var(--sk-ink); border-color: var(--sk-accent); }
+.recruit-more { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 30px; height: 30px; margin-left: -8px; padding: 0 8px; border: 2px solid var(--sk-docked); border-radius: 99px; background: var(--sk-sunk); color: var(--sk-ink2); font: 600 11px var(--sk-font-mono); cursor: pointer; }
+.recruit-more:hover, .recruit-more:focus-visible, .recruit-more[aria-expanded="true"] { color: var(--sk-ink); border-color: var(--sk-accent); }
+.recruit-more__all { display: none; }
 .recruit-avatar__tip { position: absolute; top: calc(100% + 8px); left: 50%; z-index: 30; display: none; flex-direction: column; padding: 6px 10px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-float); box-shadow: 0 12px 30px -10px var(--sk-drawer-shadow); color: var(--sk-ink); font-size: 12.5px; text-align: left; white-space: nowrap; translate: -50% 0; pointer-events: none; }
 .recruit-avatar__tip small { color: var(--sk-ink2); font-size: 11.5px; }
 .recruit-avatar:hover .recruit-avatar__tip, .recruit-avatar:focus-visible .recruit-avatar__tip { display: flex; }
-.recruit-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border: 1px solid var(--sk-line); border-radius: 99px; background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 13px; text-decoration: none; cursor: pointer; }
-.recruit-pill:hover, .recruit-pill:focus-visible { background: var(--sk-sunk); }
-.recruit-pill[data-duty]::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--sk-accent); }
-.recruit-item { position: relative; display: inline-flex; align-items: center; gap: 2px; }
-.recruit-item:not([data-named]) .talk-button { position: absolute; right: -4px; bottom: -4px; z-index: 3; padding: 2px; border: 1px solid var(--sk-line); border-radius: 50%; background: var(--sk-raised); opacity: 0; }
-.recruit-item:not([data-named]):hover .talk-button, .recruit-item:not([data-named]):focus-within .talk-button { opacity: 1; }
-.recruit-more { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 8px; list-style: none; }
+.page[data-compact] .steward-pill { padding: 4px; }
+.page[data-compact] .steward-pill__text, .page[data-compact] .recruit-pills > .recruit-avatar { display: none; }
+.page[data-compact] .recruit-more__rest { display: none; }
+.page[data-compact] .recruit-more__all { display: inline; }
+@media (max-width: 900px) {
+  .steward-pill { padding: 4px; }
+  .steward-pill__text, .recruit-pills > .recruit-avatar { display: none; }
+  .recruit-more__rest { display: none; }
+  .recruit-more__all { display: inline; }
+}
 
 /* BoardMore: the board's rare actions in a menu under a « ⋯ » button, out of the header's flow. */
 .board-more { position: relative; display: inline-flex; }
@@ -236,8 +251,8 @@
 .board-tools__view .search { width: 230px; }
 
 /* BoardRecruits: the whole list in the rail, a line per recruit. */
-.board-recruits { display: flex; flex-direction: column; gap: 8px; margin: 0 0 10px; padding: 0; list-style: none; font-size: 13px; }
-.board-recruits__add { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 1px solid var(--sk-line); border-radius: 6px; background: none; color: var(--sk-ink2); cursor: pointer; }
+.board-recruits { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.board-recruits__add { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; height: 26px; padding: 0 10px; font-size: 12px; border: 1px solid var(--sk-line); border-radius: 6px; background: none; color: var(--sk-ink2); cursor: pointer; }
 .board-recruits__add:hover, .board-recruits__add:focus-visible, .board-recruits__add[aria-expanded="true"] { border-color: var(--sk-ink3); background: var(--sk-sunk); color: var(--sk-ink); }
 .board-recruits__pick { display: flex; flex-direction: column; gap: 2px; margin: 0 0 10px; padding: 6px; border: 1px solid var(--sk-line); border-radius: 8px; background: var(--sk-sunk); font-size: 13px; }
 .board-recruits__ask { margin: 2px 4px 4px; color: var(--sk-ink2); font-size: 12px; font-weight: 600; }
@@ -247,9 +262,15 @@
 .board-recruits__option:hover:not(:disabled), .board-recruits__option:focus-visible { background: var(--sk-surface); }
 .board-recruits__option:disabled { cursor: progress; }
 .board-recruit[data-new] { background: var(--sk-sunk); }
-.board-recruit { display: flex; align-items: center; gap: 10px; }
-.board-recruit__face { position: relative; display: inline-flex; flex: none; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
-.board-recruit__face:hover .persona__face, .board-recruit__face:focus-visible .persona__face { border-color: var(--sk-accent); }
+.board-recruit { display: flex; align-items: center; gap: 8px; border-radius: 8px; }
+.board-team { display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; width: min(420px, 92vw); max-height: 70vh; padding: 12px; overflow-y: auto; }
+.board-team__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; }
+.board-recruit__talk { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; padding: 4px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.board-recruit__talk:hover, .board-recruit__talk:focus-visible { background: var(--sk-sunk); }
+.board-recruit__page { flex: none; color: var(--sk-ink2); font-size: 12px; }
+.board-recruit__page:hover, .board-recruit__page:focus-visible { color: var(--sk-ink); }
+.board-recruit__face { position: relative; display: inline-flex; flex: none; }
+.board-recruit__talk:hover .persona__face, .board-recruit__talk:focus-visible .persona__face { border-color: var(--sk-accent); }
 .board-recruit__crown { position: absolute; top: -6px; right: -4px; color: var(--sk-accent); }
 .board-recruit__text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .board-recruit__name { font-weight: 600; }

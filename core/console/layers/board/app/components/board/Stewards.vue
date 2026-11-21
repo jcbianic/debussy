@@ -1,19 +1,18 @@
 <script setup lang="ts">
 // The Veille, a band at the head of a board's page, under its tools, on its cards and its journal: who watches the board, at a glance.
-// In this order: the Steward (its pill, moved from the header, with its count), the task steward (its cards in charge, its threshold, its
+// In this order: the task steward (its cards in charge, its threshold, its
 // status; or, on a board without a `[watch]` that has a steward, a ghost chip that asks the steward for a guard), the summary of the stage
 // stewards (« N états veillés sur M », which leads to the columns, each with its own mark: dashed when none), then, after a separator, a
-// chip per routine. A board whose definition does not read shows the Steward alone. The brick says all of it (`stewards`, `routines`):
+// chip per routine. A board whose definition does not read shows the label alone (its Steward is in the header). The brick says all of it (`stewards`, `routines`):
 // this counts nothing but the states it is given. Presenter: it emits what is asked, the page acts.
 import type { BoardStewardState } from "../../utils/boardStewards";
-import type { BoardSteward, BoardRoutine, BoardView } from "../../utils/boards";
-import type { Persona } from "~/utils/persona";
+import type { BoardRoutine, BoardView } from "../../utils/boards";
 
 const props = defineProps<{
-  board: BoardView; steward: BoardSteward | null; persona?: Persona | null; waiting: number;
+  board: BoardView;
   stewards: BoardStewardState[]; states: { id: string; label: string }[]; routines: BoardRoutine[]; now: number;
 }>();
-defineEmits<{ open: [key: string]; steward: []; ghost: []; states: []; routine: [id: string] }>();
+defineEmits<{ open: [key: string]; ghost: []; states: []; routine: [id: string] }>();
 const task = computed(() => props.stewards.find((m) => m.id === "watch"));
 const watched = computed(() => props.states.filter((s) => boardStewardFor(props.stewards, s.id)));
 const summary = computed(() => (watched.value.length ? `${watched.value.length} ${watched.value.length > 1 ? "états veillés" : "état veillé"} sur ${props.states.length}` : `aucun état veillé sur ${props.states.length}`));
@@ -24,7 +23,6 @@ const dot = (r: BoardRoutine) => (!r.on ? "off" : r.held === "running" ? "runnin
 <template>
   <section class="board-stewards" aria-label="Veille du board" data-test="board-stewards">
     <span class="board-stewards__label">Veille</span>
-    <BoardStewardPill v-if="board.steward" :board="board" :steward="steward" :persona="persona" :waiting="waiting" @open="$emit('steward')" />
     <template v-if="!board.problem">
       <button v-if="task" type="button" class="stewards-chip" :data-status="task.status" :title="`Task Steward : ${BOARD_STEWARD_STATUS[task.status]}`" aria-haspopup="dialog" data-test="board-stewards-task" @click="$emit('open', task.id)">
         <UIcon name="i-lucide-shield" class="stewards-chip__icon" />

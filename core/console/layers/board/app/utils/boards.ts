@@ -89,22 +89,31 @@ export type BoardRecruitAgent = Schemas["AgentDetail"];
 /** Who a message to a recruit is for (POST /agents/{id}/conversations): a conversation by its name, or a new one; none: the default. */
 export interface BoardRecruitTalk { conversation?: string; new?: boolean }
 
-/** How many recruits the header draws before it folds the others into « +N ». */
+/** How many faces the header draws after the steward, before it folds the others into « +N ». */
 export const BOARD_PILLS = 3;
 
-/** The recruits as the header draws them: the head (the holder of the steward's post, drawn by the steward's pill, one of the pills),
- * the others that fit, and those folded into « +N ». The fold is a matter of presentation: the rail lists them all. */
+/** The recruits as the header draws them: the steward apart (the head, the holder of its post: its pill, first), the others that fit as
+ * faces, and those folded into « +N » (N = recruits - 4 with a steward). The fold is a matter of presentation: the team lists them all. */
 export function boardRecruitPills(recruits: readonly BoardRecruit[], head: string | undefined, room = BOARD_PILLS) {
   const others = recruits.filter((r) => r.agent !== head);
-  const fit = Math.max(0, room - (head ? 1 : 0));
-  return { shown: others.slice(0, fit), more: others.slice(fit) };
+  return { steward: recruits.find((r) => r.agent === head), shown: others.slice(0, room), more: others.slice(room) };
 }
+
+/** What an agent is doing on the board: `working` when it has a session at work for it (`Stewards.at_work`, the brick's), else `quiet`;
+ * nothing while the board cannot say (`atWork` null: its definition is unreadable, or it is not read here). */
+export type BoardPresence = "working" | "quiet";
+export const boardPresence = (atWork: readonly string[] | null | undefined, agent: string): BoardPresence | undefined => (atWork ? (atWork.includes(agent) ? "working" : "quiet") : undefined);
+
+/** The two words that say it, always the same ones. */
+export const BOARD_PRESENCE: Record<BoardPresence, string> = { working: "au travail", quiet: "silencieux" };
+export const boardPresenceText = (p: BoardPresence | undefined): string => (p ? BOARD_PRESENCE[p] : "");
 
 /** Who the board's steward is: the first holder of its post (the head of its recruits), none for a board without one. */
 export const boardHeadOf = (board: BoardView): string | undefined => board.steward?.agents[0]?.agent;
 
-/** What a recruit's button says: where it leads. */
-export const boardRecruitText = (r: Pick<BoardRecruit, "agent_name">): string => `Voir ${r.agent_name} : sa page`;
+/** What a recruit's face says: who it is, its state if the board says one, and that a click opens the conversation. */
+export const boardRecruitText = (r: Pick<BoardRecruit, "agent_name">, presence?: BoardPresence): string =>
+  `Parler à ${r.agent_name}${presence ? ` (${BOARD_PRESENCE[presence]})` : ""}`;
 
 /** Who a message to the steward is for (POST /boards/{id}/steward): a conversation by its name, or a new one; none: the gateway's default. */
 export interface BoardTalk { conversation?: string; new?: boolean }
@@ -459,20 +468,24 @@ export function boardSearch(query: RouteQuery): string {
 /** What goes into the URL for a search: nothing when it is empty. */
 export const boardSearchQuery = (text: string): Record<string, string> => (text.trim() ? { q: text } : {});
 
-/** What a click on the steward's pill does, in words, for its tooltip. */
-export const boardStewardText = (b: Pick<BoardView, "name">, steward: Pick<Schemas["SessionView"], "name"> | null): string =>
-  steward ? `Parler au Steward du board ${b.name} (${steward.name})` : `Démarrer le Steward du board ${b.name}`;
+/** What a click on the steward's pill does, in words, for its tooltip: its post's name (ADR 0074), its state when the board says one. */
+export const boardStewardText = (b: Pick<BoardView, "name">, steward: Pick<Schemas["SessionView"], "name"> | null, presence?: BoardPresence): string =>
+  (steward ? `Parler au Board Steward du board ${b.name} (${steward.name})` : `Démarrer le Board Steward du board ${b.name}`) + (presence ? ` · ${BOARD_PRESENCE[presence]}` : "");
 
-/** The board page's commands (ADR 0031): the previous and the next conversation with its steward, while its panel is open, and its deletion. */
+/** The board page's commands (ADR 0031): the steward's conversation (`s`) and the team (`e`), the previous and the next conversation with the steward while its panel is open, and the board's deletion. */
 export const BOARD_COMMANDS: PageCommands = { page: "Board", list: [
+  { id: "board.steward", label: "Parler au Steward du board", icon: "i-lucide-crown", keys: ["s"] },
+  { id: "board.team", label: "Équipe du board", icon: "i-lucide-users", keys: ["e"] },
   { id: "board.talk.previous", label: "Conversation précédente avec le Steward", icon: "i-lucide-chevron-up", keys: ["["] },
   { id: "board.talk.next", label: "Conversation suivante avec le Steward", icon: "i-lucide-chevron-down", keys: ["]"] },
   { id: "board.delete", label: "Supprimer le board", icon: "i-lucide-trash-2" },   // no default key: it opens a confirmation, the instance may give it one
 ] };
 
-/** Their acts: a step through the conversations (`step`, given while there is one to go to), and the confirmation of the board's deletion (`remove`, given on a board of its own). */
-export const boardActs = (step: ((by: number) => void) | undefined, remove?: () => void) => ({
-  "board.talk.previous": step && (() => step(-1)), "board.talk.next": step && (() => step(1)), "board.delete": remove,
+/** Their acts, each given only when it has something to do: the steward's panel (`steward`, on a board that has one) and the team (`team`), a step through the
+ * conversations (`step`, while there is one to go to), and the confirmation of the board's deletion (`remove`, on a board of its own). */
+export const boardActs = (acts: { step?: (by: number) => void; remove?: () => void; steward?: () => void; team?: () => void }) => ({
+  "board.steward": acts.steward, "board.team": acts.team,
+  "board.talk.previous": acts.step && (() => acts.step!(-1)), "board.talk.next": acts.step && (() => acts.step!(1)), "board.delete": acts.remove,
 });
 
 /** A draft read as a board (POST /boards/check): its workflow, the graph the configuration page draws. */

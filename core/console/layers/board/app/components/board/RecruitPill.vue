@@ -1,22 +1,18 @@
 <script setup lang="ts">
-// A recruit: a round face with its name and posts on hover and focus (`named` off, the header's stack), or a pill with its name (`named`, the
-// « +N » list), leading to its page, which says what the agent is. A dot while a relief of it lives. Beside it the action « Converser »
-// (BaseTalkButton): the page opens the panel. A presenter.
-import type { BoardRecruit } from "../../utils/boards";
+// A recruit in the header: a round face with a dot that says its state (au travail, silencieux: none while the board cannot say), its name, posts and state
+// on hover and focus. A click opens the conversation with it (no separate button). A presenter: it emits whom to talk to.
+import type { BoardPresence, BoardRecruit } from "../../utils/boards";
 
-const props = defineProps<{ recruit: BoardRecruit; named?: boolean }>();
+const props = defineProps<{ recruit: BoardRecruit; presence?: BoardPresence }>();
 defineEmits<{ open: [agent: string] }>();
 const persona = computed(() => ({ id: props.recruit.agent, name: props.recruit.agent_name, has_face: props.recruit.has_face }));
-const label = computed(() => boardRecruitText(props.recruit));
+const label = computed(() => boardRecruitText(props.recruit, props.presence));
 const posts = computed(() => props.recruit.posts.join(", "));
 </script>
 
 <template>
-  <span class="recruit-item" :data-named="named || undefined" data-test="board-recruit-item">
-    <NuxtLink :to="agentPath(recruit.agent)" :class="named ? 'recruit-pill' : 'recruit-avatar'" :data-duty="recruit.on_duty || undefined" :title="named ? posts : undefined" :aria-label="label" data-test="board-recruit-pill">
-      <template v-if="named"><UIcon name="i-lucide-user" class="icon-s" /><span>{{ recruit.agent_name }}</span></template>
-      <template v-else><BasePersonaFace :persona="persona" /><span class="recruit-avatar__tip" aria-hidden="true" data-test="board-recruit-tip"><b>{{ recruit.agent_name }}</b><small>{{ posts }}</small></span></template>
-    </NuxtLink>
-    <BaseTalkButton :name="recruit.agent_name" @talk="$emit('open', recruit.agent)" />
-  </span>
+  <button type="button" class="recruit-avatar" :data-presence="presence" :data-duty="recruit.on_duty || undefined" :aria-label="label" data-test="board-recruit-pill" @click="$emit('open', recruit.agent)">
+    <BasePersonaFace :persona="persona" />
+    <span class="recruit-avatar__tip" aria-hidden="true" data-test="board-recruit-tip"><b>{{ recruit.agent_name }}</b><small>{{ posts }}</small><small v-if="presence" data-test="board-recruit-presence">{{ boardPresenceText(presence) }}</small></span>
+  </button>
 </template>
