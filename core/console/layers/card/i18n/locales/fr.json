@@ -17,6 +17,158 @@
       "dagAfter": "DAG : la boîte après, dans le même niveau",
       "viewerFull": "Plein écran"
     },
-    "artifact": "Artefact"
+    "artifact": "Artefact",
+    "cancel": "Annuler",
+    "noState": "sans état",
+    "railLabel": "Carte",
+    "awaiting": "À vous : {n} · suivante →",
+    "demand": {
+      "asked": "demandé",
+      "required": "obligatoire",
+      "optional": "facultatif",
+      "deposited": "déposé",
+      "missing": "manquant",
+      "forState": "pour {state}",
+      "always": "dépôt après la demande exigé aussi par le board"
+    },
+    "tabs": {
+      "views": "Vues de la carte",
+      "handler": "Handler",
+      "talk": "Échange",
+      "live": "Le handler travaille",
+      "unread": "Un message du handler n'est pas lu",
+      "artifacts": "Artefacts",
+      "awaited": "Une décision attend",
+      "openQuestions": "{n} question(s) ouverte(s)",
+      "observability": "Observabilité",
+      "diff": "Diff",
+      "journal": "Journal",
+      "timeline": "Chronologie"
+    },
+    "outcome": {
+      "success": "finie, réussie",
+      "failure": "finie, échouée",
+      "going": "en cours"
+    },
+    "link": {
+      "open": "Ouvrir",
+      "states": {
+        "open": "Ouverte",
+        "merged": "Fusionnée",
+        "closed": "Fermée"
+      }
+    },
+    "rail": {
+      "summary": "En cours",
+      "agents": "Agents",
+      "artifacts": "Artefacts",
+      "cost": "Coût",
+      "metrics": "Métriques",
+      "quality": "Qualité",
+      "demands": "Demandes",
+      "sessions": "Sessions",
+      "settings": "Réglages",
+      "askTitle": "Demander des artefacts",
+      "ask": "Demander",
+      "noSession": "Aucune session : ses affectations n'en ont pas encore (owner {owner}).",
+      "factType": "Type",
+      "factIssue": "Issue",
+      "noType": "aucun",
+      "factBy": "Créée par",
+      "factCreated": "Créée",
+      "factUpdated": "Modifiée",
+      "factArchived": "Archivée",
+      "retypeHead": "Changer de type",
+      "stray": "Égarée : hors du chemin de son type. Le steward du board la replace.",
+      "retypeLabel": "Nouveau type",
+      "retypePlaceholder": "changer de type…",
+      "retype": "Changer",
+      "journalHead": "Journal",
+      "lineKind": "Genre de la ligne",
+      "writeJournal": "Écrire au journal",
+      "write": "Écrire : {kind}",
+      "linePlaceholder": "Pour le handler, et pour la suite",
+      "unarchive": "Désarchiver",
+      "answer": "Répondre",
+      "decide": "Décider",
+      "openPull": "Ouvrir la PR",
+      "nothingHeld": "Rien n'a encore été déposé.",
+      "where": "Où en est la carte",
+      "step": "étape {at}/{of}"
+    },
+    "agents": {
+      "talkTo": "Parler à {name} de cette carte",
+      "interventions": "{n} intervention | {n} interventions",
+      "none": "Aucun agent n'est encore intervenu sur cette carte.",
+      "conversation": "Conversation avec {name}, la carte en contexte : son adresse lui est donnée, il la lit.",
+      "placeholder": "Parler à {name} de cette carte…",
+      "message": "Message à {name}",
+      "start": "Démarrer",
+      "open": "Ouvrir la conversation →"
+    },
+    "cost": {
+      "detail": "Détail dans l'onglet Chronologie →",
+      "none": "Aucun run n'a encore coûté."
+    },
+    "metrics": {
+      "reading": "Lecture de la chronologie…",
+      "work": "Temps de travail",
+      "wait": "Attente du Directeur",
+      "runs": "Runs",
+      "sessions": "Sessions",
+      "interventions": "Interventions du Directeur"
+    },
+    "pause": {
+      "paused": "En pause",
+      "resume": "Reprendre",
+      "put": "Mettre en pause",
+      "why": "Pourquoi ? (facultatif)",
+      "reason": "Raison de la pause",
+      "confirm": "Confirmer la pause"
+    },
+    "rename": {
+      "field": "Titre de la carte",
+      "save": "Enregistrer le titre",
+      "rename": "Renommer la carte"
+    },
+    "filters": {
+      "label": "Cartes montrées",
+      "current": "Actives",
+      "mine": "À vous",
+      "archived": "Archivées"
+    },
+    "table": {
+      "number": "N°",
+      "title": "Titre",
+      "state": "État",
+      "activity": "Activité",
+      "board": "Board",
+      "created": "Créée",
+      "done": "Terminée"
+    },
+    "relieve": {
+      "put": "Relever le handler",
+      "hint": "Un nouveau handler, de l'agent tel qu'il est maintenant",
+      "why": "Pourquoi ?",
+      "reason": "Raison de la relève",
+      "confirm": "Confirmer la relève"
+    },
+    "list": {
+      "meta": "Toutes les cartes, quel que soit leur board.",
+      "noGateway": "La passerelle ne répond pas.",
+      "noneArchived": "Aucune carte archivée.",
+      "noneMine": "Aucune carte ne vous attend.",
+      "none": "Aucune carte."
+    },
+    "page": {
+      "number": "n° {id}",
+      "board": "board {board}",
+      "noBoard": "sans board",
+      "issue": "issue {issue}",
+      "createdBy": "créée par {who}",
+      "archived": "archivée",
+      "since": "depuis {time}",
+      "notFound": "Carte introuvable : {id}"
+    }
   }
 }

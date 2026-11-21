@@ -17,6 +17,158 @@
       "dagAfter": "DAG: the box after, in the same level",
       "viewerFull": "Full screen"
     },
-    "artifact": "Artifact"
+    "artifact": "Artifact",
+    "cancel": "Cancel",
+    "noState": "no state",
+    "railLabel": "Card",
+    "awaiting": "Yours: {n} · next →",
+    "demand": {
+      "asked": "asked for",
+      "required": "required",
+      "optional": "optional",
+      "deposited": "deposited",
+      "missing": "missing",
+      "forState": "for {state}",
+      "always": "a deposit after the request is also required by the board"
+    },
+    "tabs": {
+      "views": "Card views",
+      "handler": "Handler",
+      "talk": "Talk",
+      "live": "The handler is working",
+      "unread": "A message from the handler is unread",
+      "artifacts": "Artifacts",
+      "awaited": "A decision is waiting",
+      "openQuestions": "{n} open question | {n} open questions",
+      "observability": "Observability",
+      "diff": "Diff",
+      "journal": "Journal",
+      "timeline": "Timeline"
+    },
+    "outcome": {
+      "success": "finished, succeeded",
+      "failure": "finished, failed",
+      "going": "in progress"
+    },
+    "link": {
+      "open": "Open",
+      "states": {
+        "open": "Open",
+        "merged": "Merged",
+        "closed": "Closed"
+      }
+    },
+    "rail": {
+      "summary": "In progress",
+      "agents": "Agents",
+      "artifacts": "Artifacts",
+      "cost": "Cost",
+      "metrics": "Metrics",
+      "quality": "Quality",
+      "demands": "Requests",
+      "sessions": "Sessions",
+      "settings": "Settings",
+      "askTitle": "Ask for artifacts",
+      "ask": "Ask",
+      "noSession": "No session: its assignments have none yet (owner {owner}).",
+      "factType": "Type",
+      "factIssue": "Outcome",
+      "noType": "none",
+      "factBy": "Created by",
+      "factCreated": "Created",
+      "factUpdated": "Modified",
+      "factArchived": "Archived",
+      "retypeHead": "Change type",
+      "stray": "Stray: off the path of its type. The board's steward puts it back.",
+      "retypeLabel": "New type",
+      "retypePlaceholder": "change type…",
+      "retype": "Change",
+      "journalHead": "Journal",
+      "lineKind": "Kind of line",
+      "writeJournal": "Write to the journal",
+      "write": "Write: {kind}",
+      "linePlaceholder": "For the handler, and for what follows",
+      "unarchive": "Unarchive",
+      "answer": "Answer",
+      "decide": "Decide",
+      "openPull": "Open the PR",
+      "nothingHeld": "Nothing has been deposited yet.",
+      "where": "Where the card stands",
+      "step": "step {at}/{of}"
+    },
+    "agents": {
+      "talkTo": "Talk to {name} about this card",
+      "interventions": "{n} intervention | {n} interventions",
+      "none": "No agent has intervened on this card yet.",
+      "conversation": "Conversation with {name}, the card in context: its address is given, it reads it.",
+      "placeholder": "Talk to {name} about this card…",
+      "message": "Message to {name}",
+      "start": "Start",
+      "open": "Open the conversation →"
+    },
+    "cost": {
+      "detail": "Detail in the Timeline tab →",
+      "none": "No run has cost anything yet."
+    },
+    "metrics": {
+      "reading": "Reading the timeline…",
+      "work": "Work time",
+      "wait": "Director's wait",
+      "runs": "Runs",
+      "sessions": "Sessions",
+      "interventions": "Director's interventions"
+    },
+    "pause": {
+      "paused": "Paused",
+      "resume": "Resume",
+      "put": "Pause",
+      "why": "Why? (optional)",
+      "reason": "Reason for the pause",
+      "confirm": "Confirm the pause"
+    },
+    "rename": {
+      "field": "Card title",
+      "save": "Save the title",
+      "rename": "Rename the card"
+    },
+    "filters": {
+      "label": "Cards shown",
+      "current": "Active",
+      "mine": "Yours",
+      "archived": "Archived"
+    },
+    "table": {
+      "number": "No.",
+      "title": "Title",
+      "state": "State",
+      "activity": "Activity",
+      "board": "Board",
+      "created": "Created",
+      "done": "Finished"
+    },
+    "relieve": {
+      "put": "Relieve the handler",
+      "hint": "A new handler, of the agent as it is now",
+      "why": "Why?",
+      "reason": "Reason for the relief",
+      "confirm": "Confirm the relief"
+    },
+    "list": {
+      "meta": "Every card, whatever its board.",
+      "noGateway": "The gateway does not answer.",
+      "noneArchived": "No archived card.",
+      "noneMine": "No card waits for you.",
+      "none": "No card."
+    },
+    "page": {
+      "number": "No. {id}",
+      "board": "board {board}",
+      "noBoard": "no board",
+      "issue": "issue {issue}",
+      "createdBy": "created by {who}",
+      "archived": "archived",
+      "since": "for {time}",
+      "notFound": "Card not found: {id}"
+    }
   }
 }

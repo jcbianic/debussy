@@ -4,6 +4,7 @@
 // conversation is read on the agent's page. It draws and asks; the page acts.
 import type { CardAgent } from "../../utils/cards";
 
+const { t } = useI18n();
 const props = defineProps<{ agents: readonly CardAgent[]; busy: boolean; failure: string; told: string }>();
 const emit = defineEmits<{ talk: [say: { agent: string; text: string }] }>();
 const chosen = ref("");
@@ -19,22 +20,22 @@ watch(() => props.busy, (now, was) => { if (was && !now && !props.failure) text.
 <template>
   <div v-if="agents.length" class="rail-agents" data-test="rail-agents">
     <div v-for="a in agents" :key="a.id" class="rail-agent-row">
-      <button type="button" class="rail-agent" :aria-pressed="chosen === a.id" :title="`Parler à ${a.name} de cette carte`" :data-test="`rail-agent-${a.id}`" @click="pick(a.id)">
+      <button type="button" class="rail-agent" :aria-pressed="chosen === a.id" :title="t('card.agents.talkTo', { name: a.name })" :data-test="`rail-agent-${a.id}`" @click="pick(a.id)">
         <BasePersonaFace :persona="persona(a)" />
         <b>{{ a.name }}</b>
-        <small>{{ a.id }} · {{ a.interventions }} {{ a.interventions > 1 ? "interventions" : "intervention" }}</small>
+        <small>{{ a.id }} · {{ t("card.agents.interventions", { n: a.interventions }) }}</small>
         <BasePill>{{ a.status }}</BasePill>
       </button>
       <BaseTalkButton :name="a.name" @talk="talk(a.id)" />
     </div>
   </div>
-  <p v-else class="rail-note" data-test="rail-no-agent">Aucun agent n'est encore intervenu sur cette carte.</p>
+  <p v-else class="rail-note" data-test="rail-no-agent">{{ t("card.agents.none") }}</p>
   <form v-if="agent" class="rail-talk" data-test="rail-talk" @submit.prevent="send">
-    <p class="rail-note">Conversation avec <b>{{ agent.name }}</b>, la carte en contexte : son adresse lui est donnée, il la lit.</p>
-    <UTextarea v-model="text" :rows="2" :placeholder="`Parler à ${agent.name} de cette carte…`" :aria-label="`Message à ${agent.name}`" data-test="rail-talk-text" />
+    <i18n-t keypath="card.agents.conversation" tag="p" class="rail-note"><template #name><b>{{ agent.name }}</b></template></i18n-t>
+    <UTextarea v-model="text" :rows="2" :placeholder="t('card.agents.placeholder', { name: agent.name })" :aria-label="t('card.agents.message', { name: agent.name })" data-test="rail-talk-text" />
     <div class="rail-talk__foot">
-      <UButton type="submit" size="sm" color="neutral" variant="outline" label="Démarrer" :loading="busy" :disabled="!text.trim()" data-test="rail-talk-send" />
-      <NuxtLink v-if="told === agent.id" :to="agentPath(agent.id)" data-test="rail-talk-open">Ouvrir la conversation →</NuxtLink>
+      <UButton type="submit" size="sm" color="neutral" variant="outline" :label="t('card.agents.start')" :loading="busy" :disabled="!text.trim()" data-test="rail-talk-send" />
+      <NuxtLink v-if="told === agent.id" :to="agentPath(agent.id)" data-test="rail-talk-open">{{ t("card.agents.open") }}</NuxtLink>
     </div>
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="rail-talk-failure">{{ failure }}</BaseNotice>
   </form>

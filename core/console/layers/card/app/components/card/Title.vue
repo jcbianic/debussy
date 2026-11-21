@@ -2,6 +2,7 @@
 // A card's title in its page's header, and the way to change it in place: a pencil, then a field. Enter (or the check) sends the
 // title; Escape, the cross or leaving the field leaves it as it was. It closes once the send went through (`busy` over with no
 // `failure`) and stays open, with its why, when it did not. A presenter: the page does the renaming.
+const { t } = useI18n();
 const props = defineProps<{ title: string; editable: boolean; busy: boolean; failure: string }>();
 const emit = defineEmits<{ rename: [title: string] }>();
 const root = ref<HTMLElement | null>(null);
@@ -53,16 +54,16 @@ watch(() => props.editable, (now) => { if (!now) editing.value = false; });
   <span ref="root" class="card-title" @focusout="left">
     <span v-if="editing" ref="editor" class="card-title__editor">
       <input
-        ref="field" v-model="draft" type="text" maxlength="120" class="card-title__field" aria-label="Titre de la carte" :disabled="busy" data-test="card-title-field"
+        ref="field" v-model="draft" type="text" maxlength="120" class="card-title__field" :aria-label="t('card.rename.field')" :disabled="busy" data-test="card-title-field"
         @keydown.enter.prevent="typed($event, send)" @keydown.esc.prevent.stop="typed($event, close)"
       >
-      <UButton icon="i-lucide-check" size="xs" aria-label="Enregistrer le titre" :disabled="busy" data-test="card-title-save" @mousedown.prevent @click="send" />
-      <UButton icon="i-lucide-x" size="xs" color="neutral" variant="ghost" aria-label="Annuler" :disabled="busy" data-test="card-title-cancel" @mousedown.prevent @click="close" />
+      <UButton icon="i-lucide-check" size="xs" :aria-label="t('card.rename.save')" :disabled="busy" data-test="card-title-save" @mousedown.prevent @click="send" />
+      <UButton icon="i-lucide-x" size="xs" color="neutral" variant="ghost" :aria-label="t('card.cancel')" :disabled="busy" data-test="card-title-cancel" @mousedown.prevent @click="close" />
       <span v-if="failure && refused" class="card-title__why" role="alert">{{ failure }}</span>
     </span>
     <template v-else>
       <span data-test="card-title">{{ title }}</span>
-      <button v-if="editable" ref="pencil" type="button" class="card-title__edit" aria-label="Renommer la carte" data-test="card-title-edit" @click="open">
+      <button v-if="editable" ref="pencil" type="button" class="card-title__edit" :aria-label="t('card.rename.rename')" data-test="card-title-edit" @click="open">
         <UIcon name="i-lucide-pencil" aria-hidden="true" />
       </button>
     </template>

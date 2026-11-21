@@ -4,8 +4,8 @@
 // (its moves), and the console greys out a refused state.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { PageCommands } from "~/utils/keys";
-import { tk } from "../../../../app/utils/i18n.ts";
-import { dayOf, hour, lasting, shortTime, usd } from "../../../../app/utils/format.ts";
+import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
+import { FRENCH, dayOf, hour, lasting, shortTime, usd, type Tongue } from "../../../../app/utils/format.ts";
 import { journalLineIcon, journalLineText } from "../../../../app/utils/journal.ts";
 
 export type CardView = Schemas["CardView"];
@@ -39,14 +39,15 @@ export type CardChoice = { decision: string; option: string; note: string; ask?:
 export type CardDemand = Schemas["DemandedView"];
 /** A type of artifact asked for, as its tab says it: « demandé · obligatoire · manquant »; empty when nobody asked. Asked for several
  *  steps, the one still missing is said. */
-export function cardDemandMark(demands: readonly CardDemand[], type: string): string {
+export function cardDemandMark(demands: readonly CardDemand[], type: string, { t }: Tongue = FRENCH): string {
   const of = demands.filter((d) => d.type === type);
   const d = of.find((x) => x.missing) ?? of.at(-1);
-  return d ? `demandé · ${d.required ? "obligatoire" : "facultatif"} · ${d.deposited ? "déposé" : "manquant"}` : "";
+  return d ? [t("card.demand.asked"), ...demandHow(d, t)].join(" · ") : "";
 }
+const demandHow = (d: CardDemand, t: Tongue["t"]) => [d.required ? t("card.demand.required") : t("card.demand.optional"), d.deposited ? t("card.demand.deposited") : t("card.demand.missing")];
 /** A demand in a line: the type, how, whether deposited, the step, and that the board asks for it anyway. */
-export const cardDemandText = (d: CardDemand) =>
-  [d.type_label, d.required ? "obligatoire" : "facultatif", d.deposited ? "déposé" : "manquant", `pour ${d.state_label}`, ...(d.always ? ["dépôt après la demande exigé aussi par le board"] : [])].join(" · ");
+export const cardDemandText = (d: CardDemand, { t }: Tongue = FRENCH) =>
+  [d.type_label, ...demandHow(d, t), t("card.demand.forState", { state: d.state_label }), ...(d.always ? [t("card.demand.always")] : [])].join(" · ");
 /** The list of every card, whatever its board: a tab of the Observabilité page. */
 export const CARDS_LIST = "/observability/cards";
 
@@ -170,17 +171,17 @@ export function cardVerdictPieces(awaited: readonly Pick<CardAwaited, "deposits"
 export const cardTalkUnread = (runs: number | undefined, seen: number) => (runs ?? 0) > seen;
 
 /** What a tab is called in the header's trail: the fixed ones as the tabs say it, an artifact's type by its label. */
-export function cardTabLabel(tab: string, groups: readonly CardGroup[]): string {
-  const fixed: Record<string, string> = { [CARD_JOURNAL_TAB]: "Journal", [CARD_DIFF_TAB]: "Diff", [CARD_TIMELINE_TAB]: "Chronologie", [CARD_TALK_TAB]: "Échange" };
-  return fixed[tab] ?? groups.flatMap((g) => g.types).find((t) => t.type === tab)?.label ?? tab;
+export function cardTabLabel(tab: string, groups: readonly CardGroup[], { label }: Tongue = FRENCH): string {
+  const fixed: Record<string, MessageKey> = { [CARD_JOURNAL_TAB]: tk("card.tabs.journal"), [CARD_DIFF_TAB]: tk("card.tabs.diff"), [CARD_TIMELINE_TAB]: tk("card.tabs.timeline"), [CARD_TALK_TAB]: tk("card.tabs.talk") };
+  return fixed[tab] ? label(fixed[tab]) : groups.flatMap((g) => g.types).find((t) => t.type === tab)?.label ?? tab;
 }
 
 /** A card's trail: its board (by its name), the card (by its title, a link to it), and the tab open. */
-export function cardCrumbs(card: Pick<CardView, "id" | "title" | "board">, boardName: string, tab: string, groups: readonly CardGroup[]) {
+export function cardCrumbs(card: Pick<CardView, "id" | "title" | "board">, boardName: string, tab: string, groups: readonly CardGroup[], tongue: Tongue = FRENCH) {
   return [
     { label: boardName || card.board, to: cardHome(card) },
     { label: card.title, to: cardPath(card) },
-    { label: cardTabLabel(tab, groups) },
+    { label: cardTabLabel(tab, groups, tongue) },
   ];
 }
 
@@ -239,7 +240,7 @@ export const cardAuthorMessage = (card: Pick<CardView, "id">, type: string, vers
 export const cardRetypeText = (t: CardDetail["retypes"][number]): string => (t.refused ? `${t.label} — ${t.refused}` : t.label);
 
 /** Where a card stands, in words: finished and how, or in progress. */
-export const cardOutcomeText = (o: string): string => (o === "success" ? "finie, réussie" : o === "failure" ? "finie, échouée" : "en cours");
+export const cardOutcomeText = (o: string, { t }: Tongue = FRENCH): string => o === "success" ? t("card.outcome.success") : o === "failure" ? t("card.outcome.failure") : t("card.outcome.going");
 
 /** Which cards the list shows: those not archived (the default), the ones that await the Director (« À vous », the brick's own list of them),
  * or the archived ones. It lives in the URL (`?mine=1`, `?archived=1`). */
@@ -451,9 +452,12 @@ export const cardPrimary = (options: readonly CardOption[], note: string): strin
 /** The states of a card's links, by the line of the journal each is deposited at. */
 export const cardLinkStates = (links: readonly CardLinkState[]): Record<number, CardLinkState> => Object.fromEntries(links.map((l) => [l.id, l]));
 
-const LINK_STATES = new Map([["open", { label: "Ouverte", tone: "ok" }], ["merged", { label: "Fusionnée", tone: "active" }], ["closed", { label: "Fermée", tone: "bad" }]] as const);
+const LINK_STATES = new Map([["open", { label: tk("card.link.states.open"), tone: "ok" }], ["merged", { label: tk("card.link.states.merged"), tone: "active" }], ["closed", { label: tk("card.link.states.closed"), tone: "bad" }]] as const);
 /** How a pull request's state is said and tinted; none for a state GitHub did not give. */
-export const cardLinkState = (state: string) => LINK_STATES.get(state as "open") ?? null;
+export function cardLinkState(state: string, { label }: Tongue = FRENCH) {
+  const found = LINK_STATES.get(state as "open");
+  return found ? { label: label(found.label), tone: found.tone } : null;
+}
 
 /** Where a link points, short: its host and path, without the scheme. */
 export const cardLinkWhere = (url: string) => url.replace(/^https:\/\//, "").replace(/\/$/, "");
@@ -621,13 +625,13 @@ export function cardPulls(groups: readonly CardGroup[], links: Readonly<Record<n
     .map((d) => ({ id: d.id, title: links[d.id]!.title || d.name, url: d.url, state: links[d.id]!.state }));
 }
 
-export function cardRailAction(d: Pick<CardDetail, "card" | "activity" | "awaited" | "groups">, links: Readonly<Record<number, CardLinkState>>): CardRailAction | null {
+export function cardRailAction(d: Pick<CardDetail, "card" | "activity" | "awaited" | "groups">, links: Readonly<Record<number, CardLinkState>>, { t }: Tongue = FRENCH): CardRailAction | null {
   if (d.card.archived_at) return null;
   const word = d.activity.word;
-  if (word === "asks") { const tab = cardAnswerAwaited(d.groups)[0]?.type; return tab ? { label: "Répondre", tab } : null; }
-  if (word === "awaits") { const tab = cardVerdictPieces(d.awaited, d.groups)[0]?.type; return tab ? { label: "Décider", tab } : null; }
+  if (word === "asks") { const tab = cardAnswerAwaited(d.groups)[0]?.type; return tab ? { label: t("card.rail.answer"), tab } : null; }
+  if (word === "awaits") { const tab = cardVerdictPieces(d.awaited, d.groups)[0]?.type; return tab ? { label: t("card.rail.decide"), tab } : null; }
   const open = cardPulls(d.groups, links).find((p) => p.state === "open");
-  return open ? { label: "Ouvrir la PR", href: open.url } : null;
+  return open ? { label: t("card.rail.openPull"), href: open.url } : null;
 }
 
 /** Where the card is on its course: its place among all the states it may go through, and the state's label. */
@@ -704,13 +708,14 @@ export function cardQualityRows(rows: readonly CardMeasureRow[]): { metric: stri
 }
 
 /** The card's figures that its timeline gives: its work, the Director's wait, its runs, its sessions and his interventions. */
-export function cardRailMetrics(t: CardTimelineView): { label: string; value: string }[] {
+export function cardRailMetrics(tl: CardTimelineView, tongue: Tongue = FRENCH): { label: string; value: string }[] {
+  const { t } = tongue;
   return [
-    { label: "Temps de travail", value: lasting(t.split.work_s) },
-    { label: "Attente du Directeur", value: lasting(t.split.wait_s) },
-    { label: "Runs", value: String(t.runs) },
-    { label: "Sessions", value: String(t.sessions) },
-    { label: "Interventions du Directeur", value: String(t.interventions) },
+    { label: t("card.metrics.work"), value: lasting(tl.split.work_s, tongue) },
+    { label: t("card.metrics.wait"), value: lasting(tl.split.wait_s, tongue) },
+    { label: t("card.metrics.runs"), value: String(tl.runs) },
+    { label: t("card.metrics.sessions"), value: String(tl.sessions) },
+    { label: t("card.metrics.interventions"), value: String(tl.interventions) },
   ];
 }
 

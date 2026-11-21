@@ -116,7 +116,7 @@ test("a Mermaid source is text and no image; an SVG is an image and no text", ()
 test("a type the board refuses says why, and where a card stands is said in words", () => {
   assert.equal(cardRetypeText({ type: "vite", label: "Vite", refused: "" }), "Vite");
   assert.equal(cardRetypeText({ type: "vite", label: "Vite", refused: "pas par doing" }), "Vite — pas par doing");
-  assert.deepEqual(["success", "failure", ""].map(cardOutcomeText), ["finie, réussie", "finie, échouée", "en cours"]);
+  assert.deepEqual(["success", "failure", ""].map((o) => cardOutcomeText(o)), ["finie, réussie", "finie, échouée", "en cours"]);
 });
 
 test("a version's proofs are grouped by key in the plan's order, a config is read as words, and the zoom steps stop at its ends", () => {

@@ -4,13 +4,15 @@
 import type { PlacedActivityWord } from "../../../../../app/utils/tile";
 import type { CardView } from "../../utils/cards";
 const { shortTime } = useFormat();
+const { t } = useI18n();
+const tongue = useTongue();
 
 const props = defineProps<{ cards: CardView[]; activity?: Record<number, { word: PlacedActivityWord }> }>();
-const doing = (id: number) => (props.activity?.[id] ? tileActivity(props.activity[id].word) : undefined);
-const COLUMNS: TableColumn[] = [
-  { id: "id", label: "N°", class: "num" }, { id: "title", label: "Titre" }, { id: "state", label: "État" }, { id: "activity", label: "Activité" },
-  { id: "board", label: "Board" }, { id: "created", label: "Créée", class: "num" },
-];
+const doing = (id: number) => (props.activity?.[id] ? tileActivity(props.activity[id].word, tongue.value) : undefined);
+const COLUMNS = computed<TableColumn[]>(() => [
+  { id: "id", label: t("card.table.number"), class: "num" }, { id: "title", label: t("card.table.title") }, { id: "state", label: t("card.table.state") }, { id: "activity", label: t("card.table.activity") },
+  { id: "board", label: t("card.table.board") }, { id: "created", label: t("card.table.created"), class: "num" },
+]);
 const rowAttrs = () => ({ "data-test": "card-row" });
 </script>
 
@@ -19,7 +21,7 @@ const rowAttrs = () => ({ "data-test": "card-row" });
     <template #cell-title="{ row }"><NuxtLink :to="cardPath(row)" class="card-link">{{ row.title }}</NuxtLink></template>
     <template #cell-state="{ row }"><CardState :state="row.state" /></template>
     <template #cell-activity="{ row }">
-      <span v-if="doing(row.id)" class="card-activity" :data-word="activity![row.id]!.word"><UIcon :name="doing(row.id)!.icon" />{{ doing(row.id)!.label || "Terminée" }}</span>
+      <span v-if="doing(row.id)" class="card-activity" :data-word="activity![row.id]!.word"><UIcon :name="doing(row.id)!.icon" />{{ doing(row.id)!.label || t("card.table.done") }}</span>
       <template v-else>—</template>
     </template>
     <template #cell-board="{ row }">{{ row.board || "—" }}</template>

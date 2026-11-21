@@ -111,10 +111,10 @@ test("a session's page is built by sessionPath alone: a link by its name, in a t
     }
     assert.ok((await eslintRules("layers/instance/app/utils/bad.ts", `export const p = (n: string) => \`${prefix}\${n}\`;\n`)).includes("debussy/session-link"), prefix);
   }
-  assert.deepEqual(await eslintRules("layers/card/app/components/card/Good.vue", vue("defineProps<{ s: { id: string } }>();", '<NuxtLink :to="sessionPath(s)">x</NuxtLink>')), []);
+  assert.deepEqual(await eslintRules("layers/card/app/components/card/Good.vue", vue("defineProps<{ s: { id: string } }>();", '<NuxtLink :to="sessionPath(s)">{{ s.id }}</NuxtLink>')), []);
   assert.deepEqual(await eslintRules("layers/session/app/utils/sessions.ts", "export const sessionPath = (s: { id: string }) => `/observability/sessions/${encodeURIComponent(s.id)}`;\n"), []);
   assert.deepEqual(await eslintRules("layers/session/nuxt.config.ts", "export default { to: '/sessions/:rest(.*)*', from: '/observability/sessions/' };\n"), []);   // where the old address is redirected
-  assert.deepEqual(await eslintRules("layers/card/app/components/card/Good.vue", vue("", '<NuxtLink to="/observability/sessions">Sessions</NuxtLink>')), []);   // the tab, not a session's page
+  assert.deepEqual(await eslintRules("layers/card/app/components/card/Good.vue", vue("", '<NuxtLink to="/observability/sessions">{{ name }}</NuxtLink>')), []);   // the tab, not a session's page
 });
 
 test("a layer calls neither the composable nor the component of another layer, which Nuxt's auto-imports let through without an import", async () => {

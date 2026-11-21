@@ -27,14 +27,14 @@ const archived = computed(() => shown.value === "archived");
 
 <template>
   <AppPage>
-    <template #title>Observabilité</template>
-    <template #meta><BaseMeta class="meta--fixed"><span>Toutes les cartes, quel que soit leur board.</span></BaseMeta></template>
+    <template #title>{{ t("shell.observability.label") }}</template>
+    <template #meta><BaseMeta class="meta--fixed"><span>{{ t("card.list.meta") }}</span></BaseMeta></template>
 
-    <BaseTabs :tabs="tabs" label="Observabilité" :counts="counts" />
-    <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">La passerelle ne répond pas.</BaseNotice>
+    <BaseTabs :tabs="tabs" :label="t('shell.observability.label')" :counts="counts" />
+    <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">{{ t("card.list.noGateway") }}</BaseNotice>
     <template v-else-if="data">
       <CardFilters :shown="shown" @update:shown="show" />
-      <BaseEmpty v-if="!cards.length">{{ archived ? "Aucune carte archivée." : mine ? "Aucune carte ne vous attend." : "Aucune carte." }}</BaseEmpty>
+      <BaseEmpty v-if="!cards.length">{{ archived ? t("card.list.noneArchived") : mine ? t("card.list.noneMine") : t("card.list.none") }}</BaseEmpty>
       <CardTable v-else :cards="cards" :activity="activity" />
     </template>
   </AppPage>
