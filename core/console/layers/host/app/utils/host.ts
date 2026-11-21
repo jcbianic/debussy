@@ -26,6 +26,8 @@ export const HOST_LABELS: Record<HostKey, MessageKey> = { cpu: tk("host.measure.
 /** The labels of the header's card, where room is short. */
 export const HOST_SHORT: Record<HostKey, MessageKey> = { cpu: tk("host.short.cpu"), mem: tk("host.short.mem"), swap: tk("host.short.swap"), disk: tk("host.short.disk") };
 const LEVEL_WORDS: Record<HostView["level"], MessageKey> = { ok: tk("host.level.ok"), warn: tk("host.level.warn"), bad: tk("host.level.bad") };
+/** What a component's level says of its temperature (the machine's level words speak of the whole machine). */
+const COMPONENT_WORDS: Record<HostView["level"], MessageKey> = { ok: tk("host.thermal.level.ok"), warn: tk("host.thermal.level.warn"), bad: tk("host.thermal.level.bad") };
 
 /** The macOS thermal pressure, 0 to 4, in words. */
 const PRESSURE_WORDS: readonly MessageKey[] = [tk("host.thermal.words.l0"), tk("host.thermal.words.l1"), tk("host.thermal.words.l2"), tk("host.thermal.words.l3"), tk("host.thermal.words.l4")];
@@ -56,6 +58,17 @@ export function hostThermalLine(thermal: NonNullable<HostView["thermal"]>, tongu
   if (pressure !== null) return { value: t("host.thermal.pressure", { words: label(PRESSURE_WORDS[pressure]!) }), detail: "" };
   if (worst) return { value: t("host.thermal.celsius", { n: dec(worst.celsius, 1, tongue) }), detail: t("host.thermal.sensor", { kind: worst.kind, label: worst.label }) };
   return { value: "", detail: "" };
+}
+
+/** The thermal detail of the Machine tab, a row per component, never a share: on a Mac the pressure in words, else each sensor's °C, worst first. */
+export function hostThermalRows(thermal: NonNullable<HostView["thermal"]>, tongue: Tongue): { key: string; name: string; value: string; level: HostView["level"]; words: string }[] {
+  const { t, label } = tongue;
+  const { pressure, temperatures } = thermal;
+  if (pressure !== null) return [{ key: "pressure", name: t("host.thermal.label"), value: label(PRESSURE_WORDS[pressure]!), level: thermal.level, words: label(COMPONENT_WORDS[thermal.level]) }];
+  return temperatures.map((x) => ({
+    key: `${x.kind}-${x.label}`, name: t("host.thermal.sensor", { kind: x.kind, label: x.label }),
+    value: t("host.thermal.celsius", { n: dec(x.celsius, 1, tongue) }), level: x.level, words: label(COMPONENT_WORDS[x.level]),
+  }));
 }
 
 /** What the history says of itself: its step, since when it holds samples, or that it holds none yet. */

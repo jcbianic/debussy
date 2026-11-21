@@ -5,6 +5,14 @@
 .host-measure { display: grid; justify-items: center; gap: 6px; }
 .host-measure__detail { margin: 0; max-width: 18ch; color: var(--sk-ink2); font-size: 12.5px; text-align: center; }
 
+/* HostThermal: a row per component, its °C and its level in words, never a gauge. */
+.host-thermal { display: grid; gap: 6px; margin: 20px 0 0; padding: 0; list-style: none; max-width: 420px; }
+.host-thermal__row { display: flex; align-items: center; gap: 12px; color: var(--sk-ink2); font-size: 13px; }
+.host-thermal__name { flex: 1; }
+.host-thermal__value { color: var(--sk-ink); }
+.host-thermal__row[data-tone="warn"] .host-thermal__value { color: var(--sk-warn); }
+.host-thermal__row[data-tone="bad"] .host-thermal__value { color: var(--sk-bad); }
+
 /* HostChart: the history (BaseLineChart), a line per measure in a role's hue. */
 .host-history { display: grid; gap: 10px; margin-top: 28px; min-width: 0; }
 .host-history__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }

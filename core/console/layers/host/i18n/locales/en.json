@@ -46,6 +46,11 @@
       "pressure": "pressure {words}",
       "celsius": "{n} °C",
       "sensor": "{kind} {label}",
+      "level": {
+        "ok": "normal",
+        "warn": "high",
+        "bad": "critical"
+      },
       "words": {
         "l0": "nominal",
         "l1": "moderate",
