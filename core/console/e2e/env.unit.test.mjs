@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "node:net";
-import { cleanEnv, e2ePorts, freePort, isFree, metaKey } from "./env.mjs";
+import { bounded, cleanEnv, e2ePorts, freePort, isFree, metaKey, TEST_TIMEOUT } from "./env.mjs";
 
 const ENV_MJS = join(dirname(fileURLToPath(import.meta.url)), "env.mjs");
 
@@ -24,6 +24,17 @@ test("the e2e starts debussy from the cleaned environment, not from the shell's"
   const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "sessions.e2e.test.mjs"), "utf8");
   assert.match(source, /\.\.\.cleanEnv\(process\.env\)/);
   assert.doesNotMatch(source, /\.\.\.process\.env/);
+});
+
+test("each e2e test has its own limit, 120 s unless its options say otherwise: the run's bounds a whole file", () => {
+  const calls = [];
+  const test = bounded((...args) => calls.push(args));
+  const fn = () => {};
+  test("plain", fn);
+  test("skipped", { skip: true }, fn);
+  test("longer", { timeout: 300_000 }, fn);
+  assert.equal(TEST_TIMEOUT, 120_000);
+  assert.deepEqual(calls, [["plain", { timeout: 120_000 }, fn], ["skipped", { timeout: 120_000, skip: true }, fn], ["longer", { timeout: 300_000 }, fn]]);
 });
 
 test("the meta key of the shortcuts is ⌘ on macOS and Ctrl elsewhere", () => {
