@@ -3336,6 +3336,40 @@ test("a type with two versions shows one at a time: a chip chooses it, the addre
   assert.equal(errors.length, before, errors.slice(before).join("\n"));
 });
 
+test("the page of an artifact is one line of header (the meta, the title kept for the page's name) and one line of tools, and the document begins under them", EACH, async () => {
+  const id = await prototypeCard("Une note en deux versions, en pleine page");
+  for (const [i, text] of ["Premier jet.", "Second jet."].entries()) {
+    const note = join(tmp, `ligne-${i}.md`);
+    writeFileSync(note, `# Note\n\n${text}`);
+    assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "notes", "--file", note).status, 0);
+  }
+  const before = errors.length;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  try {
+    await page.goto(`${BASE}/boards/proto/cards/${id}/artifacts/notes/1`);   // the older one
+    await page.locator("[data-test=artifact-page] .md", { hasText: "Premier jet." }).waitFor();
+    const head = await page.locator(".page-head").boundingBox();
+    assert.deepEqual([head.y, head.height], [52, 56], "the header is the compact line, against the bar");
+    const meta = page.locator(".page-head [data-test=artifact-meta]");
+    assert.ok((await meta.innerText()).trim().length > 0, "the meta (who, when) is in view");
+    assert.ok((await meta.boundingBox()).height < 56, "the meta is on the line");
+    const title = page.locator("h1.page-title");
+    assert.match(await title.textContent(), /version 1/);   // the page's name stays
+    assert.ok((await title.boundingBox()).width <= 1, "and is out of sight");
+    assert.equal(await page.locator("[data-test=artifact-tools]").count(), 1);
+    assert.equal(await page.locator("[data-test=artifact-older]").count(), 1);
+    const doc = await page.locator("[data-test=artifact-page] .md").boundingBox();
+    assert.ok(doc.y <= 180, `the document begins ${doc.y}px from the top`);
+    await page.click("[data-test=artifact-latest]");
+    await page.waitForURL(`**/cards/${id}/artifacts/notes/2`);
+    await page.locator("[data-test=artifact-page] .md", { hasText: "Second jet." }).waitFor();
+    assert.equal(await page.locator("[data-test=artifact-older]").count(), 0);
+  } finally {
+    await page.setViewportSize({ width: 1200, height: 800 });
+  }
+  assert.equal(errors.length, before, errors.slice(before).join("\n"));
+});
+
 test("the page of a Markdown artifact has a Sommaire: an address with a section opens on it once the text is there, a click in the Sommaire leads to another, and Back leaves the page", EACH, async () => {
   const id = await prototypeCard("Un cadrage à parcourir");
   const filler = (n) => Array.from({ length: 40 }, (_, i) => `Paragraphe ${n}-${i} de remplissage pour que la page défile.`).join("\n\n");
