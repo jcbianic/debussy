@@ -1,5 +1,5 @@
 """An agent's skills (ADR 0066, ADR 0077), through `Assignments.skills`: libraries plugged in (Git repositories, played by a local one),
-skills pulled at a version and pinned in `skills.toml`, their updates read and applied, skills of the instance written or made its own in
+skills pulled at a version and pinned in `library.toml`, their updates read and applied, skills of the instance written or made its own in
 `skills/`, skills installed and uninstalled in the agent's file, and the session that runs on those alone, the repository's own given back."""
 
 import json
@@ -74,7 +74,7 @@ def agent_file(world, text='instructions = "Tu mènes."\n[persona]\nname = "Rave
 
 
 def toml(world) -> dict[str, Any]:
-    return tomllib.loads((world.folder.parent / "skills.toml").read_text())
+    return tomllib.loads((world.folder.parent / "library.toml").read_text())
 
 
 def by_name(library, id=""):
@@ -145,8 +145,8 @@ def test_a_folder_of_a_library_is_refused_off_its_default_branch_or_outside_its_
     assert shown.skills == 0 and "skills" in shown.problem and library.catalogue() == []
 
 
-def test_a_folder_left_in_skills_toml_is_said_and_unplugged(world, library, tmp_path):
-    (world.folder.parent / "skills.toml").write_text(f'[[source]]\nsource = "{tmp_path}"\n')
+def test_a_folder_left_in_library_toml_is_said_and_unplugged(world, library, tmp_path):
+    (world.folder.parent / "library.toml").write_text(f'[[source]]\nsource = "{tmp_path}"\n')
     (shown,) = library.sources()
     assert shown.skills == 0 and "dossier" in shown.problem and library.catalogue() == []
     library.update("", DIRECTOR)  # a folder is not read again
@@ -155,18 +155,49 @@ def test_a_folder_left_in_skills_toml_is_said_and_unplugged(world, library, tmp_
 
 
 def test_a_library_not_copied_on_this_machine_says_so_and_is_copied_when_checked(world, library, tmp_path):
-    (world.folder.parent / "skills.toml").write_text('[[source]]\nsource = "acme/skills"\n')
+    (world.folder.parent / "library.toml").write_text('[[source]]\nsource = "acme/skills"\n')
     assert "Vérifier" in library.sources()[0].problem
     assert library.update("acme/skills", DIRECTOR)[0].skills == 2
 
 
-def test_a_malformed_skills_toml_is_refused_saying_where(world, library):
-    (world.folder.parent / "skills.toml").write_text('[[skill]]\nname = "tdd"\n')
+def test_a_malformed_library_toml_is_refused_saying_where(world, library):
+    (world.folder.parent / "library.toml").write_text('[[skill]]\nname = "tdd"\n')
     assert refusal(library.sources) == (Kind.INVALID, "BAD_SKILLS")
-    (world.folder.parent / "skills.toml").write_text("[[source]]\nsource = 3\n")
+    (world.folder.parent / "library.toml").write_text("[[source]]\nsource = 3\n")
     assert refusal(library.sources) == (Kind.INVALID, "BAD_SKILLS")
+    (world.folder.parent / "library.toml").write_text("[[source")
+    assert refusal(library.sources) == (Kind.INVALID, "BAD_SKILLS")
+
+
+def test_a_malformed_lockfile_names_the_file_it_read(world, library):
     (world.folder.parent / "skills.toml").write_text("[[source")
-    assert refusal(library.sources) == (Kind.INVALID, "BAD_SKILLS")
+    with pytest.raises(DomainError) as e:
+        library.sources()
+    assert "skills.toml" in str(e.value) and "library.toml" not in str(e.value)
+    (world.folder.parent / "library.toml").write_text("[[source")
+    with pytest.raises(DomainError) as e:
+        library.sources()
+    assert "library.toml" in str(e.value)
+
+
+# ---- the old name, skills.toml (ADR 0083)
+
+
+def test_an_instance_with_only_skills_toml_works_as_before_and_is_migrated_at_the_first_write(world, library, remote):
+    folder = world.folder.parent
+    (folder / "skills.toml").write_text('[[source]]\nsource = "acme/skills"\n')
+    library.update("acme/skills", DIRECTOR)
+    assert [s.source for s in library.sources()] == ["acme/skills"] and not (folder / "library.toml").exists()
+    library.pull(["tdd"], DIRECTOR)
+    assert not (folder / "skills.toml").exists()
+    assert toml(world)["source"] == [{"source": "acme/skills"}] and toml(world)["skill"][0]["name"] == "tdd"
+
+
+def test_library_toml_wins_when_both_files_exist(world, library):
+    folder = world.folder.parent
+    (folder / "skills.toml").write_text('[[source]]\nsource = "old/one"\n')
+    (folder / "library.toml").write_text('[[source]]\nsource = "new/one"\n')
+    assert [s.source for s in library.sources()] == ["new/one"]
 
 
 # ---- pulled
@@ -216,7 +247,7 @@ def test_a_pulled_skill_is_downloaded_again_on_a_machine_that_lacks_it(world, li
     old = toml(world)["skill"][0]["version"]
     remote.skill("tdd", body="Moved on.", folder="skills/tdd")
     remote.commit("later")
-    shutil.rmtree(tmp_path / "rt")  # another machine: skills.toml alone came with the instance's repository
+    shutil.rmtree(tmp_path / "rt")  # another machine: library.toml alone came with the instance's repository
     assert library.show("tdd").text.endswith("Body of tdd\n")  # the pinned version, fetched by its commit
     assert (tmp_path / "rt" / "skills" / "pulled" / f"tdd@{old[:12]}").is_dir()
 

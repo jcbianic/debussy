@@ -651,7 +651,7 @@ class Unfilled(View):
 
 
 class SkillSource(View):
-    """A library of skills the instance plugs in (`skills.toml`): where it is read from, how many skills its copy holds and the version
+    """A library of skills the instance plugs in (`library.toml`): where it is read from, how many skills its copy holds and the version
     it is at (the short id of its commit; empty when it is not copied on this machine). `problem` says why it gives nothing, if it does
     not: a folder (no longer a library, ADR 0077), or a copy not made yet."""
 
@@ -664,7 +664,7 @@ class SkillSource(View):
 
 class LibrarySkill(View):
     """A skill of the instance's catalogue (ADR 0077): `own`, in its `skills/` folder (written there, or made its own: `origin` says from
-    where); `pulled`, pinned in `skills.toml` at `version`; or `library`, offered by a library it has not pulled. `source` is the library
+    where); `pulled`, pinned in `library.toml` at `version`; or `library`, offered by a library it has not pulled. `source` is the library
     (`skills/` for one of the instance's own), `path` its folder there; `update`, the short id of a newer version of that folder in the
     library's copy (for one made its own: the library moved since); `agents`, those that install it."""
 

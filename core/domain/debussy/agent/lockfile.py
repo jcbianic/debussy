@@ -11,7 +11,8 @@ lockfile (committed): the source, the item's path there and the commit it is at,
     slug(source)                the name of the folder a source's copy is kept in
     Line(name, source, path, version, own)    an item pulled, as the lockfile says it
     read(text, kind, check); write(refs, lines, kind)    the lockfile: its sources, in the order they were plugged, and its lines, one
-                                table per `kind` (`[[skill]]`); `check` is the kind's rule for a name"""
+                                table per `kind` (`[[skill]]`); `check` is the kind's rule for a name. `skills.toml` (LEGACY) is read when
+                                there is no `library.toml`"""
 
 from __future__ import annotations
 
@@ -23,7 +24,8 @@ from dataclasses import dataclass
 
 from debussy.kernel.errors import invalid
 
-FILE = "skills.toml"  # in the instance's repository: `[[source]]` tables (`source = "<ref>"`) and a table per kind (a `Line`)
+FILE = "library.toml"  # in the instance's repository: `[[source]]` tables (`source = "<ref>"`) and a table per kind (a `Line`)
+LEGACY = "skills.toml"  # its name before ADR 0083: read when FILE is absent, removed at the first write
 PART = r"[A-Za-z0-9][A-Za-z0-9._-]*"  # a name GitHub takes for an owner or a repository
 REPOSITORY = re.compile(rf"(?P<repo>{PART}/{PART})(?P<folder>(/[^/\s]+)*)/?")  # owner/repo, GitHub's, and a folder in it
 TREE = re.compile(rf"https://github\.com/(?P<repo>{PART}/{PART})/tree/(?P<branch>[^/\s]+)(?P<folder>(/[^/\s]*)*)")  # a folder's page
@@ -89,21 +91,21 @@ class Line:
     own: bool = False
 
 
-def read(text: str, kind: str, check: Callable[[str], str]) -> tuple[list[str], list[Line]]:
+def read(text: str, kind: str, check: Callable[[str], str], file: str = FILE) -> tuple[list[str], list[Line]]:
     """The sources the lockfile plugs in and the lines of `kind` it holds, each name through `check`; INVALID, saying where, when it
-    does not read so."""
+    does not read so; `file` is the name said then."""
     try:
         table = tomllib.loads(text)
     except tomllib.TOMLDecodeError as e:
-        raise invalid("BAD_SKILLS", f"{FILE} : {e}") from None
+        raise invalid("BAD_SKILLS", f"{file} : {e}") from None
     refs = [t.get("source") if isinstance(t, dict) else None for t in table.get("source", [])]
     if not all(isinstance(r, str) and r.strip() for r in refs):
-        raise invalid("BAD_SKILLS", f'{FILE} : chaque [[source]] a une clé source = "…"')
+        raise invalid("BAD_SKILLS", f'{file} : chaque [[source]] a une clé source = "…"')
     lines: list[Line] = []
     for t in table.get(kind, []):
         fields = {k: t.get(k) for k in ("name", "source", "path", "version")} if isinstance(t, dict) else {}
         if not all(isinstance(v, str) for v in fields.values()) or not fields.get("name") or not fields.get("version"):
-            raise invalid("BAD_SKILLS", f"{FILE} : chaque [[{kind}]] a name, source, path et version, des textes ; pas {t!r}")
+            raise invalid("BAD_SKILLS", f"{file} : chaque [[{kind}]] a name, source, path et version, des textes ; pas {t!r}")
         lines.append(
             Line(check(str(fields["name"])), str(fields["source"]), str(fields["path"]), str(fields["version"]), t.get("own") is True)
         )

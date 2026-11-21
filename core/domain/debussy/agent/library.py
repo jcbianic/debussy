@@ -1,5 +1,5 @@
 """library: the skills an agent can have (ADR 0066, ADR 0077). The instance plugs libraries in (Git repositories, written in its
-`skills.toml`, each copied into the runtime) and pulls the skills it wants from them: a line of `skills.toml` (committed) says a skill's
+`library.toml`, each copied into the runtime) and pulls the skills it wants from them: a line of `library.toml` (committed) says a skill's
 library, folder and version, and the runtime keeps it downloaded at that version, where no agent reads it. What comes from a repository
 (Git, the copies, the lockfile, the versions) is the upstream's (`upstream.py`, ADR 0083); the library reads skills in what it hands back. A skill of the instance lives
 in its `skills/` folder, committed: written there, or made its own from a pulled one. The catalogue is the instance's skills and those
@@ -118,7 +118,7 @@ class Library:
         return [self._shown(r) for r in self._up.refs()]
 
     def add(self, ref: str, caller: Caller) -> SkillSource:
-        """The library `ref` plugged in (written in `skills.toml`), a whole repository or one of its folders. Refused to a session, without
+        """The library `ref` plugged in (written in `library.toml`), a whole repository or one of its folders. Refused to a session, without
         an instance and for a library plugged already; INVALID for a folder of this machine (ADR 0077, D4), a branch other than the
         repository's default (BRANCH: its copy follows that one alone), a folder the repository does not hold (NO_SUCH_FOLDER) or a
         library with no skill; NOT_FOUND for a repository that does not answer."""
@@ -170,7 +170,7 @@ class Library:
     # ------------------------------------------------------------------------------------------------------------------ pulled
 
     def pull(self, names: builtins.list[str], caller: Caller) -> builtins.list[str]:
-        """`names` pulled from the libraries that offer them, at the version their copy holds: downloaded, then pinned in `skills.toml`.
+        """`names` pulled from the libraries that offer them, at the version their copy holds: downloaded, then pinned in `library.toml`.
         One pulled already or the instance's own is left as it is; NOT_FOUND (NO_SKILL), before anything is written, for a name no
         library offers. Returns those pulled now."""
         self._director(caller)

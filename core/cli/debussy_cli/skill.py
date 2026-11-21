@@ -8,7 +8,7 @@ options, calls `Assignments.skills`, prints.
     debussy agent skill add --id AGENT --skill NAME…     skills installed on an agent, written in its file; one a library offers is
                                                          pulled first; a name no library holds is refused (1), nothing is written
     debussy agent skill remove --id AGENT --skill NAME…  skills uninstalled
-    debussy skills pull --skill NAME…                    skills of the libraries pulled: pinned at their version in skills.toml
+    debussy skills pull --skill NAME…                    skills of the libraries pulled: pinned at their version in library.toml
     debussy skills upgrade [--skill NAME…]               skills pulled moved to their update (each that has one, by default)
     debussy skills own --skill NAME                      a skill pulled made the instance's own: copied into skills/, to edit
     debussy skills write --skill NAME [--description T]  a skill of the instance written from nothing, in skills/
@@ -115,7 +115,7 @@ def remove(id: Id, skill: Names) -> None:
 @skills.command()
 @guarded
 def pull(skill: Names) -> None:
-    """Pull skills from the libraries that offer them: pinned at the version their copy holds (skills.toml), downloaded."""
+    """Pull skills from the libraries that offer them: pinned at the version their copy holds (library.toml), downloaded."""
     d = wiring.debussy()
     typer.echo("pulled: " + (", ".join(d.assignments.skills.pull(skill, caller_of(d))) or "nothing new"))
 

@@ -62,9 +62,12 @@ class Upstream:
         return self._file
 
     def _read(self) -> tuple[list[str], list[Line]]:
-        if self._file is None or not self._file.is_file():
+        if self._file is None:
             return [], []
-        return lockfile.read(self._file.read_text(), self._kind, self._check)
+        for here in (self._file, self._file.with_name(lockfile.LEGACY)):  # library.toml wins over the old name
+            if here.is_file():
+                return lockfile.read(here.read_text(), self._kind, self._check, here.name)
+        return [], []
 
     def refs(self) -> list[str]:
         return self._read()[0]
@@ -73,7 +76,9 @@ class Upstream:
         return self._read()[1]
 
     def save(self, refs: list[str], lines: list[Line]) -> None:
-        self.writable().write_text(lockfile.write(refs, lines, self._kind))
+        file = self.writable()
+        file.write_text(lockfile.write(refs, lines, self._kind))
+        file.with_name(lockfile.LEGACY).unlink(missing_ok=True)  # migrated
 
     # ------------------------------------------------------------------------------------------------------------------ the sources
 
