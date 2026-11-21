@@ -94,7 +94,8 @@
       "openPull": "Open the PR",
       "nothingHeld": "Nothing has been deposited yet.",
       "where": "Where the card stands",
-      "step": "step {at}/{of}"
+      "step": "step {at}/{of}",
+      "targets": "Targets"
     },
     "agents": {
       "talkTo": "Talk to {name} about this card",
