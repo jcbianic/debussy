@@ -3,15 +3,19 @@
 // and while it runs). Presenter.
 import type { QueueJob } from "../../utils/queue";
 
+const { t } = useI18n();
 defineProps<{ job: QueueJob | undefined; text: string; failed: boolean }>();
 </script>
 
 <template>
   <section class="queue-section" data-test="queue-output">
-    <h2>Sortie<template v-if="job"> du job {{ job.id }} <code class="queue-command">{{ job.command }}</code></template></h2>
-    <BaseEmpty v-if="!job" data-test="queue-output-none">Choisissez un job pour lire ce qu'il a écrit.</BaseEmpty>
-    <BaseNotice v-else-if="failed" tone="warn" icon="i-lucide-file-x" data-test="queue-output-failed">La sortie de ce job ne se lit pas (son fichier n'est plus là ?).</BaseNotice>
-    <BaseEmpty v-else-if="!text" data-test="queue-output-empty">{{ job.state === "queued" ? "Il n'a pas commencé." : "Rien d'écrit pour l'instant." }}</BaseEmpty>
+    <h2>
+      <i18n-t v-if="job" keypath="queue.outputOfJob" tag="span"><template #id>{{ job.id }}</template><template #command><code class="queue-command">{{ job.command }}</code></template></i18n-t>
+      <template v-else>{{ t("queue.output") }}</template>
+    </h2>
+    <BaseEmpty v-if="!job" data-test="queue-output-none">{{ t("queue.chooseJob") }}</BaseEmpty>
+    <BaseNotice v-else-if="failed" tone="warn" icon="i-lucide-file-x" data-test="queue-output-failed">{{ t("queue.outputFailed") }}</BaseNotice>
+    <BaseEmpty v-else-if="!text" data-test="queue-output-empty">{{ job.state === "queued" ? t("queue.notStarted") : t("queue.nothingWritten") }}</BaseEmpty>
     <pre v-else class="queue-output" tabindex="0" data-test="queue-output-text">{{ text }}</pre>
   </section>
 </template>

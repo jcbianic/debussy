@@ -1,5 +1,45 @@
 {
   "host": {
-    "title": "Machine"
+    "title": "Machine",
+    "period": {
+      "day": "24 h",
+      "week": "7 d",
+      "month": "30 d"
+    },
+    "measure": {
+      "cpu": "CPU",
+      "mem": "Memory",
+      "swap": "Swap",
+      "disk": "Disk"
+    },
+    "short": {
+      "cpu": "CPU",
+      "mem": "RAM",
+      "swap": "Swap",
+      "disk": "Disk"
+    },
+    "level": {
+      "ok": "machine calm",
+      "warn": "machine to watch",
+      "bad": "machine saturated"
+    },
+    "size": "{n} GiB",
+    "load": "load {load} / {n} core | load {load} / {n} cores",
+    "wait": "wait {wait} %",
+    "free": "{size} free",
+    "noHistory": "No reading yet: the pass takes one every 5 minutes while Debussy runs.",
+    "everyMin": "every {n} min",
+    "everyHour": "every hour",
+    "historyStatus": "One point {step}, since {since}.",
+    "cardLabel": "Machine: {level}",
+    "readAt": "read at {time}",
+    "readOn": "read on {when}",
+    "seeHistory": "See the history",
+    "history": "History",
+    "historyPeriod": "History period",
+    "unit": "from 0 to 100 % used",
+    "chartLabel": "The machine's history: CPU, memory, swap and disk, as a percentage used",
+    "meta": "The machine that runs Debussy, its measures and their history.",
+    "gatewayDown": "The gateway is not answering."
   }
 }

@@ -1,5 +1,74 @@
 {
   "queue": {
-    "title": "Queue"
+    "title": "Queue",
+    "state": {
+      "queued": "waiting",
+      "running": "running",
+      "done": "done",
+      "cancelled": "cancelled",
+      "expired": "timed out"
+    },
+    "left": "{time} left",
+    "size": "{n} GiB",
+    "ended": {
+      "memory": "killed by the queue: memory over {limit}",
+      "memoryPeak": "killed by the queue: memory {peak} over {limit}",
+      "lost": "lost: its process has gone",
+      "done": "done, code 0",
+      "failed": "failed, code {code}",
+      "expired": "timed out, stopped",
+      "cancelled": "cancelled"
+    },
+    "source": {
+      "ledger": "set here",
+      "env": "the environment's value",
+      "default": "default value"
+    },
+    "cancel": "Cancel",
+    "cancelConfirm": "Confirm the cancellation",
+    "keep": "Keep",
+    "col": {
+      "ended": "Outcome",
+      "command": "Command",
+      "owner": "For",
+      "asked": "Asked",
+      "lasted": "Duration",
+      "peak": "Peak",
+      "since": "Since",
+      "left": "Time left",
+      "place": "Rank",
+      "why": "It waits because"
+    },
+    "recent": "Recently finished",
+    "noneDone": "No job has finished yet.",
+    "running": "Running",
+    "nothingRuns": "Nothing is running.",
+    "waiting": "Waiting",
+    "nothingWaits": "Nothing is waiting.",
+    "output": "Output",
+    "chooseJob": "Choose a job to read what it wrote.",
+    "outputFailed": "This job's output cannot be read (is its file gone?).",
+    "notStarted": "It has not started.",
+    "nothingWritten": "Nothing written yet.",
+    "holdBad": "At bad",
+    "holdBadHint": "Hold when the machine is saturated",
+    "holdWarn": "From warn",
+    "holdWarnHint": "Hold as soon as the machine is loaded",
+    "settings": "Queue settings",
+    "settingsNone": "The settings cannot be read: the gateway is not answering.",
+    "cap": "Jobs at once",
+    "capLess": "One job fewer at once",
+    "capMore": "One job more at once",
+    "resetEnv": "Put the environment's value back",
+    "timeout": "A job's timeout, in minutes",
+    "apply": "Apply",
+    "timeoutBounds": "from {min} min to {max} min",
+    "mem": "A job's memory, in GiB",
+    "memBounds": "0: no limit · from {min} to {max}",
+    "hold": "The queue is held by the machine",
+    "holdLevel": "Level of the machine that holds the queue",
+    "meta": "The queue of long commands: what runs, what waits and what has finished.",
+    "gatewayDown": "The gateway is not answering.",
+    "outputOfJob": "Output of job {id} {command}"
   }
 }

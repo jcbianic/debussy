@@ -28,9 +28,7 @@ export const I18N_PENDING = [
   "layers/board/app/components/board/Definition.vue",
   "layers/board/app/components/board/Recruits.vue",
   "layers/board/app/pages/instance/boards/[id].vue",
-  "layers/host",
   "layers/instance",
-  "layers/queue",
 ];
 
 /** The bricks: a folder per layer in layers/. */

@@ -196,7 +196,7 @@ test("a text written in a template is refused outside the folders not migrated y
   assert.match(bad[0].text, /raw text/i);   // « raw text (Bonjour) is used »
   for (const template of ['<UButton label="Valider" />', '<input aria-label="Nom">', '<img alt="Logo">', '<UInput placeholder="Chercher" />', '<p title="Aide">{{ n }}</p>'])
     assert.ok((await eslintRules("app/components/fresh/Bad.vue", vue("", template))).includes(RAW), template);
-  for (const path of ["layers/queue/app/components/queue/Bad.vue", "app/pages/observability/Bad.vue"])
+  for (const path of ["layers/instance/app/components/instance/Bad.vue", "app/pages/observability/Bad.vue"])
     assert.ok(!(await eslintRules(path, vue("", "<p>Bonjour</p>"))).includes(RAW), path);
 });
 

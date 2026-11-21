@@ -5,6 +5,7 @@ import { hostLevelWords, hostTone, type HostPeriod } from "../../utils/host";
 
 definePageMeta({ crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("host.title") }], observability: { label: tk("host.title"), order: 10 } });
 const { t } = useI18n();
+const tongue = useTongue();
 useHead({ title: () => t("shell.titleIn", { page: t("host.title"), section: t("shell.observability.label") }) });
 const tabs = useObservabilityTabs();
 const counts = useObservabilityCounts();
@@ -20,14 +21,14 @@ const { history } = past;
 
 <template>
   <AppPage>
-    <template #title>Observabilité</template>
-    <template #meta><BaseMeta class="meta--fixed"><span>La machine qui fait tourner Debussy, ses mesures et leur historique.</span></BaseMeta></template>
-    <BaseTabs :tabs="tabs" label="Observabilité" :counts="counts" />
-    <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">La passerelle ne répond pas.</BaseNotice>
+    <template #title>{{ t("shell.observability.label") }}</template>
+    <template #meta><BaseMeta class="meta--fixed"><span>{{ t("host.meta") }}</span></BaseMeta></template>
+    <BaseTabs :tabs="tabs" :label="t('shell.observability.label')" :counts="counts" />
+    <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">{{ t("host.gatewayDown") }}</BaseNotice>
     <template v-else-if="host">
       <BaseMeta class="host-level">
-        <BasePill :tone="hostTone(host.level)" data-test="host-level">{{ hostLevelWords(host.level) }}</BasePill>
-        <span>relevé le {{ dayTime(host.at) }}</span>
+        <BasePill :tone="hostTone(host.level)" data-test="host-level">{{ hostLevelWords(host.level, tongue) }}</BasePill>
+        <span>{{ t("host.readOn", { when: dayTime(host.at) }) }}</span>
       </BaseMeta>
       <HostMeasures :host="host" />
       <HostChart v-if="history" v-model="period" :history="history" />

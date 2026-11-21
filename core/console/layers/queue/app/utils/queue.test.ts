@@ -51,7 +51,7 @@ test("a job's tone: running is active, waiting is neutral, a failure is bad, pas
 });
 
 test("where a ceiling comes from, and a timeout in the minutes the field takes", () => {
-  assert.deepEqual((["ledger", "env", "default"] as const).map(queueSourceWords), ["réglé ici", "valeur de l'environnement", "valeur par défaut"]);
+  assert.deepEqual((["ledger", "env", "default"] as const).map((s) => queueSourceWords(s)), ["réglé ici", "valeur de l'environnement", "valeur par défaut"]);
   assert.equal(queueMinutes(1800), 30);
   assert.equal(queueMinutes(90), 2);
 });

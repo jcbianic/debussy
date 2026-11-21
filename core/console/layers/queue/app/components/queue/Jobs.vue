@@ -6,28 +6,30 @@ import type { QueueJob } from "../../utils/queue";
 
 defineProps<{ working: readonly QueueJob[]; waiting: readonly QueueJob[]; now: number; chosen: number | null; busy: boolean }>();
 const emit = defineEmits<{ choose: [id: number]; cancel: [id: number] }>();
-const RUNNING: TableColumn[] = [
-  { id: "command", label: "Commande" }, { id: "owner", label: "Pour" }, { id: "since", label: "Depuis" }, { id: "left", label: "Délai" }, { id: "act", label: "", align: "end" },
-];
-const WAITING: TableColumn[] = [
-  { id: "place", label: "Rang" }, { id: "command", label: "Commande" }, { id: "owner", label: "Pour" }, { id: "why", label: "Il attend parce que" }, { id: "act", label: "", align: "end" },
-];
+const { t } = useI18n();
+const tongue = useTongue();
+const RUNNING = computed<TableColumn[]>(() => [
+  { id: "command", label: t("queue.col.command") }, { id: "owner", label: t("queue.col.owner") }, { id: "since", label: t("queue.col.since") }, { id: "left", label: t("queue.col.left") }, { id: "act", label: "", align: "end" },
+]);
+const WAITING = computed<TableColumn[]>(() => [
+  { id: "place", label: t("queue.col.place") }, { id: "command", label: t("queue.col.command") }, { id: "owner", label: t("queue.col.owner") }, { id: "why", label: t("queue.col.why") }, { id: "act", label: "", align: "end" },
+]);
 </script>
 
 <template>
   <section class="queue-section" data-test="queue-jobs">
-    <h2>En cours <span class="queue-count num" data-test="queue-working-count">{{ working.length }}</span></h2>
+    <h2>{{ t("queue.running") }} <span class="queue-count num" data-test="queue-working-count">{{ working.length }}</span></h2>
     <BaseTable v-if="working.length" :rows="working" :columns="RUNNING" :row-key="(j) => j.id" selectable data-test="queue-working"
                :row-attrs="(j) => ({ 'data-test': `queue-job-${j.id}`, 'data-chosen': chosen === j.id || undefined })" @select="(j) => emit('choose', j.id)">
       <template #cell-command="{ row }"><code class="queue-command">{{ row.command }}</code></template>
       <template #cell-owner="{ row }">{{ row.owner_name }}</template>
-      <template #cell-since="{ row }"><span class="num" data-test="queue-since">{{ queueSince(row, now) }}</span></template>
-      <template #cell-left="{ row }"><span class="num" data-test="queue-left">{{ queueRemaining(row, now) }}</span></template>
+      <template #cell-since="{ row }"><span class="num" data-test="queue-since">{{ queueSince(row, now, tongue) }}</span></template>
+      <template #cell-left="{ row }"><span class="num" data-test="queue-left">{{ queueRemaining(row, now, tongue) }}</span></template>
       <template #cell-act="{ row }"><QueueCancel :busy="busy" @cancel="emit('cancel', row.id)" /></template>
     </BaseTable>
-    <BaseEmpty v-else data-test="queue-idle">Rien ne tourne.</BaseEmpty>
+    <BaseEmpty v-else data-test="queue-idle">{{ t("queue.nothingRuns") }}</BaseEmpty>
 
-    <h2>En attente <span class="queue-count num" data-test="queue-waiting-count">{{ waiting.length }}</span></h2>
+    <h2>{{ t("queue.waiting") }} <span class="queue-count num" data-test="queue-waiting-count">{{ waiting.length }}</span></h2>
     <BaseTable v-if="waiting.length" :rows="waiting" :columns="WAITING" :row-key="(j) => j.id" selectable data-test="queue-waiting"
                :row-attrs="(j) => ({ 'data-test': `queue-job-${j.id}`, 'data-chosen': chosen === j.id || undefined })" @select="(j) => emit('choose', j.id)">
       <template #cell-place="{ row }"><span class="num" data-test="queue-place">{{ row.place }}</span></template>
@@ -36,6 +38,6 @@ const WAITING: TableColumn[] = [
       <template #cell-why="{ row }"><span data-test="queue-why">{{ row.held_by }}</span></template>
       <template #cell-act="{ row }"><QueueCancel :busy="busy" @cancel="emit('cancel', row.id)" /></template>
     </BaseTable>
-    <BaseEmpty v-else data-test="queue-empty">Rien n'attend.</BaseEmpty>
+    <BaseEmpty v-else data-test="queue-empty">{{ t("queue.nothingWaits") }}</BaseEmpty>
   </section>
 </template>

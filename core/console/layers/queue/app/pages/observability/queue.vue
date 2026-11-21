@@ -25,11 +25,11 @@ const recent = computed(() => queueRecent(jobs.value ?? []));
 </script>
 
 <template>
-  <AppPage rail-label="File">
-    <template #title>Observabilité</template>
-    <template #meta><BaseMeta class="meta--fixed"><span>La file des commandes longues : ce qui tourne, ce qui attend et ce qui s'est terminé.</span></BaseMeta></template>
-    <BaseTabs :tabs="tabs" label="Observabilité" :counts="counts" />
-    <BaseNotice v-if="error && !jobs" tone="bad" icon="i-lucide-unplug">La passerelle ne répond pas.</BaseNotice>
+  <AppPage :rail-label="t('queue.title')">
+    <template #title>{{ t("shell.observability.label") }}</template>
+    <template #meta><BaseMeta class="meta--fixed"><span>{{ t("queue.meta") }}</span></BaseMeta></template>
+    <BaseTabs :tabs="tabs" :label="t('shell.observability.label')" :counts="counts" />
+    <BaseNotice v-if="error && !jobs" tone="bad" icon="i-lucide-unplug">{{ t("queue.gatewayDown") }}</BaseNotice>
     <template v-else>
       <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="queue-failure">{{ failure }}</BaseNotice>
       <QueueJobs :working="working" :waiting="waiting" :now="now" :chosen="chosenId" :busy="cancelling" @choose="choose" @cancel="cancel" />
