@@ -230,6 +230,12 @@ SCHEMA_V15 = """
     CREATE INDEX messages_session ON messages(session_id, id);
 """
 
+# 90. the messages a session sent, read by an index (card 97: a card's relations show what its sessions told outside it). The sender
+# is a caller, `sender_kind` and `sender_ref` (a session by its id), the column `sender` being gone since V3.
+SCHEMA_V16 = """
+    CREATE INDEX messages_sender ON messages(sender_kind, sender_ref, id);
+"""
+
 # How a dataclass of the brick lies in its table: each field is the column of its name, but for these (renamed), and a party (an
 # `Owner`, a `Caller`) is two columns, `<column>_kind` and `<column>_ref`. `_row` writes a row from it, `_load` reads it back.
 _COLUMN = {"session": "session_id", "run": "run_id", "requested_by": "by", "by": "sender"}
@@ -376,6 +382,15 @@ class SessionStore:
         """The name and the owner's key (`kernel.caller.key`) of each of these session ids that exists (the others are left out)."""
         rows = self._db.execute("SELECT * FROM sessions WHERE id IN (SELECT value FROM json_each(?))", (json.dumps(sorted(set(ids))),))
         return {e.id: (e.name, party_key(e.owner)) for e in (_load(SessionEntry, r) for r in rows)}
+
+    def sent(self, ids: Iterable[str]) -> list[tuple[Message, str]]:
+        """The messages these sessions sent, in the ledger's order, each with the name of the session it was told to. By `messages_sender`."""
+        rows = self._db.execute(
+            "SELECT m.*, s.name AS to_name FROM messages m JOIN sessions s ON s.id = m.session_id"
+            " WHERE m.sender_kind = 'session' AND m.sender_ref IN (SELECT value FROM json_each(?)) ORDER BY m.id",
+            (json.dumps(sorted(set(ids))),),
+        )
+        return [(_load(Message, r), r["to_name"]) for r in rows]
 
     def family(self, root: str, limit: int, under: Mapping[str, str] = {}) -> tuple[list[SessionEntry], list[Run], list[Message]]:
         """The sessions below `root`, itself included (those whose owner is a session, recursively, and those `under` draws below one: session id to the id it hangs from), at most `limit` of them, the nearest

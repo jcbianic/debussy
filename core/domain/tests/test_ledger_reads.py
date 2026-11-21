@@ -71,3 +71,16 @@ def test_a_card_s_sub_cards_are_read_by_an_index(world):
     mother = world.cards.create(NewCard(title="Regrouper", board="cut")).id
     world.cards.split(str(mother), Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu")]))
     assert scans(world, lambda: world.cards.get(str(mother))) == []
+
+
+def test_the_messages_sessions_sent_are_read_by_an_index(world):
+    told = world.sessions.tell(Tell(name="a", text="x", start=Start(cwd="/w")), DIRECTOR)
+    world.sessions.tell(Tell(name="b", text="y", start=Start(cwd="/w")), DIRECTOR)
+    ids = [world.sessions.get("a").session.id, world.sessions.get("b").session.id]
+    assert told.run
+    assert scans(world, lambda: world.sessions.sent(ids)) == []
+    plans = []
+    world.ledger.db.set_trace_callback(lambda s: plans.append(s) if "messages" in s and s.lstrip().upper().startswith("SELECT") else None)
+    world.sessions.sent(ids)
+    world.ledger.db.set_trace_callback(None)
+    assert any("messages_sender" in str(r[3]) for sql in plans for r in world.ledger.db.execute("EXPLAIN QUERY PLAN " + sql))

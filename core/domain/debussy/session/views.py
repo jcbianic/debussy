@@ -208,6 +208,32 @@ class MessageView(View):
         )
 
 
+class SentView(View):
+    """A message a session told, word for word, with the session it went to (`to`, its id, and `to_name`)."""
+
+    id: int
+    at: str
+    sender: str  # the id of the session that told it
+    to: str
+    to_name: str
+    body: str
+    preamble: str = ""
+    text: str = ""
+
+    @classmethod
+    def of(cls, m: Message, to_name: str) -> SentView:
+        return cls(
+            id=m.id or 0,
+            at=m.at,
+            sender=key(m.by),
+            to=m.session,
+            to_name=to_name,
+            body=m.body,
+            preamble=m.body[: m.lead],
+            text=m.body[m.lead + len(d.SEPARATOR) :] if m.lead else m.body,
+        )
+
+
 class TrailLine(View):
     """One act on the trail of a session: who declared it (`actor`, its key, and `actor_name`), which verb, on which run, how it went."""
 
