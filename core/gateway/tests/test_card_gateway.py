@@ -1,6 +1,6 @@
 """The Card brick over HTTP: each route calls `Cards` as the Director and serves its view; refusals become 404, 422, 409."""
 
-from conftest import card_branch
+from conftest import card_branch, git
 from debussy.agent import AssignmentTell, Birth
 from debussy.card import NewCard, Split, SubCard, Write
 from debussy.git import Issue, IssueProject, Pull
@@ -95,7 +95,7 @@ def test_the_detail_shows_a_card_and_its_sessions_and_the_board_its_cards(client
 
 def test_what_waits_on_a_board_is_listed_with_its_reason(client, world):
     world.define("auto", AUTO)
-    assert client.get("/cards/board/auto/waiting").json() == {"board": "auto", "cards": []}
+    assert client.get("/cards/board/auto/waiting").json() == {"board": "auto", "cards": [], "paused": False}
     world.paused = True  # the pass is held: the card's handler is not started
     client.post("/cards", json={"title": "T", "board": "auto"})
     waits = client.get("/cards/board/auto/waiting").json()["cards"]
@@ -548,6 +548,21 @@ def test_a_review_is_one_route_for_one_comment_or_a_list_and_the_diff_shows_them
     assert client.post("/cards/1/review", json={"path": "a.py", "line": 0, "text": "x"}).status_code == 422
     assert client.post("/cards/9/review", json={"path": "a.py", "line": 2, "text": "x"}).status_code == 404
     assert len([e for e in client.get("/cards/1").json()["journal"] if e["kind"] == "comment"]) == 3
+
+
+def test_a_review_range_is_posted_with_end_line_and_the_diff_carries_it(client, world):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    repo = card_branch(world, "1")
+    (repo / "a.py").write_text("one\ndeux\ntrois\nquatre\n")
+    git(repo, "commit", "-qam", "more")
+    r = client.post("/cards/1/review", json={"path": "a.py", "line": 2, "end_line": 4, "text": "Ces trois"})
+    assert r.status_code == 200 and r.json()["count"] == 1
+    client.post("/cards/1/review", json={"path": "a.py", "line": 1, "text": "Une"})
+    [a, _] = client.get("/cards/1/diff").json()["files"]
+    assert [(c["line"], c["end_line"], c["anchor"]) for c in a["comments"]] == [(2, 4, "deux\ntrois\nquatre"), (1, 1, "one")]
+    assert client.post("/cards/1/review", json={"path": "a.py", "line": 2, "end_line": 9, "text": "x"}).status_code == 422
+    assert client.post("/cards/1/review", json={"path": "a.py", "line": 2, "end_line": 0, "text": "x"}).status_code == 422
 
 
 def test_a_finished_card_s_recap_is_served_apart_from_the_card_null_when_it_has_none(client, world):
