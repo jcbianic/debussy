@@ -2884,7 +2884,7 @@ test("the floating button puts a card on a board from a page that is none, and s
     await page.screenshot({ path: join(process.env.E2E_SHOTS, "fab-0-after-button.png") });
   }
   await page.click("[data-test=card-fab]");
-  const tab = page.locator("[data-test=card-fab-boards]").getByRole("button", { name: "Auto-amélioration", exact: true });   // the context: a tab per board that can take a card ("sans états" cannot)
+  const tab = page.locator("[data-test=card-fab-boards]").getByRole("button", { name: /^Auto-amélioration\b/ });   // its name, then its id   // the context: a tab per board that can take a card ("sans états" cannot)
   assert.equal(await page.locator("[data-test=card-fab-boards] button", { hasText: "sans états" }).count(), 0);
   await tab.click();
   assert.equal(await tab.getAttribute("aria-pressed"), "true");
@@ -3968,7 +3968,7 @@ test("a board's team is in its header: the steward's pill, three faces with thei
   await team.waitFor({ state: "detached" });
   // a face opens the conversation with its agent
   await faces.first().click();
-  const panel = page.locator("[role=dialog]");
+  const panel = page.locator("[role=dialog][data-state=open]");   // the team's popover, closed, may linger as it goes
   await panel.locator("[data-test=talk-start]").waitFor();
   await panel.getByText("SATIE · Équipe", { exact: true }).first().waitFor();   // who, and where
   assert.equal((await panel.locator("[data-test=talk-context]").innerText()).trim(), "Voit les cartes et l'équipe du board · lecture seule déclarée");   // the brick's word
@@ -4059,6 +4059,7 @@ test("the number of a recruit filters the board to its cards: the chip says how 
   await clara.click();
   const chip = page.locator("[data-test=board-agent-chip]");
   await chip.waitFor();
+  await team.waitFor({ state: "detached" });   // the click closed the team
   assert.match(await chip.innerText(), new RegExp(`Cartes de CLARA · ${n}`));
   assert.equal(await (await missionsOf("CLARA")).getAttribute("aria-pressed"), "true");
   await page.keyboard.press("Escape");
@@ -4073,6 +4074,7 @@ test("the number of a recruit filters the board to its cards: the chip says how 
   await chip.waitFor({ state: "detached" });
   await (await missionsOf("CLARA")).click();
   await chip.waitFor();
+  await team.waitFor({ state: "detached" });   // the click closed the team: it is opened again, not caught as it goes
   await (await missionsOf("CLARA")).click();   // a second click on the same number
   await chip.waitFor({ state: "detached" });
 });
