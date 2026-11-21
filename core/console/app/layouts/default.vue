@@ -21,6 +21,7 @@ const route = useRoute();
 const crumbNames = useCrumbNames();   // what a page calls a value of its route (useCrumbName)
 const trail = useCrumbTrail();   // the trail a page draws itself (useCrumbs), for its own path only
 const homeCrumbs = useSessionHomeCrumbs(() => (route.name === "observability-sessions-key" ? String(route.params.key) : ""));   // a session of a card: Board › Carte › Session
+const here = computed(() => navPath(route.path, trail.value));   // where the sidebar reads the page: a card is in its board
 const crumbs = computed(() => shapeCrumbs(trail.value?.path === route.path ? trail.value.crumbs : homeCrumbs.value ?? resolveCrumbs(route.meta.crumbs, route.params, crumbNames.value)));
 
 const { palette: colours, palettes, style, styles } = useAppearance();   // not `palette`: that is the commands' (⌘K)
@@ -76,11 +77,11 @@ await settledReads();   // what the header and the sidebar draw is read before t
 <template>
   <div class="shell" :data-collapsed="collapsed || undefined">
     <a href="#main" class="shell__skip">Aller au contenu</a>
-    <AppSidebar :sections="sections.map((s) => ({ ...s, items: navWithKeys(s.items, bound) }))" :brand="brand" :path="route.path" :collapsed="collapsed" :narrow="drawer.narrow.value" :open="drawer.open.value" :tag="tag"
+    <AppSidebar :sections="sections.map((s) => ({ ...s, items: navWithKeys(s.items, bound) }))" :brand="brand" :path="here" :collapsed="collapsed" :narrow="drawer.narrow.value" :open="drawer.open.value" :tag="tag"
                 :fold-keys="commandKbds(bound, 'sidebar')" @toggle="toggle" @close="drawer.open.value = false" @resume="resumeBoard">
       <template #foot>
-        <AppRailLink :item="navWithKeys([instanceLink], bound)[0]!" :path="route.path" :collapsed="collapsed && !drawer.narrow.value" />
-        <AppRailLink :item="navWithKeys([EXTENSIONS_NAV], bound)[0]!" :path="route.path" :collapsed="collapsed && !drawer.narrow.value" />
+        <AppRailLink :item="navWithKeys([instanceLink], bound)[0]!" :path="here" :collapsed="collapsed && !drawer.narrow.value" />
+        <AppRailLink :item="navWithKeys([EXTENSIONS_NAV], bound)[0]!" :path="here" :collapsed="collapsed && !drawer.narrow.value" />
         <AccountLink :current="route.path.startsWith('/account')" :collapsed="collapsed && !drawer.narrow.value" />
         <AppAppearance v-model:palette="colours" v-model:style="style" v-model:mode="mode" :palettes="palettes" :styles="styles" :modes="modes" :collapsed="collapsed && !drawer.narrow.value" />
       </template>
