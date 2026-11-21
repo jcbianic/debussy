@@ -99,6 +99,7 @@ from debussy.board import (
     NewType,
     PresetView,
     QueueShareView,
+    Recruit,
     Removal,
     SetCapacity,
     SetPause,
@@ -249,6 +250,14 @@ def migration_text(migration: str) -> str:
     return f"to migrate: replace `repository` in [board] with\n{migration.rstrip()}"
 
 
+def recruit_text(r: Recruit) -> str:
+    """A line of the team `board show` lists: the agent, whether it is at work, its cards in progress (the reliefs it holds are not said),
+    then its posts, or its department when it holds none (nothing if it says none)."""
+    what = "; ".join(r.posts) or r.department
+    progress = f", {r.missions} card{'s' if r.missions > 1 else ''} in progress" if r.missions else ""
+    return f"  {r.agent_name} ({r.agent}){', at work' if r.working else ''}{progress}{f': {what}' if what else ''}"
+
+
 def former_text(f: Former) -> str:
     """A former form a file still says (ADR 0073), a line each: where it is, and what it says now."""
     return f"to migrate: {f.text}"
@@ -308,7 +317,7 @@ def show(
         if recruits := boards.recruits(d.board.id):
             lines += [
                 "recruits:",
-                *(f"  {r.agent_name} ({r.agent}){' on duty' if r.on_duty else ''}: {'; '.join(r.posts)}" for r in recruits),
+                *(recruit_text(r) for r in recruits),
             ]
         lines += ["journal:", *(f"  {line_text(x)}" for x in d.journal)]
         return "\n".join(lines)
@@ -370,23 +379,45 @@ def edit(id: Id = "", file: File = None, as_json: Json = False) -> None:
 def recruit(
     id: Id = "",
     agent: Annotated[
-        str, typer.Option(help="An agent the instance declares that holds no post of the board (without: list those it could.)")
+        str, typer.Option(help="An agent the instance declares that is not of the team (without: list those it could recruit.)")
     ] = "",
-    post: Annotated[str, typer.Option(help="The post it enters, as the list says it: needed when the board has several posts.")] = "",
+    post: Annotated[
+        str, typer.Option(help="A post of the board to hold, as `board show` says it (without: it joins the team, holds none).")
+    ] = "",
     as_json: Json = False,
 ) -> None:
-    """List the agents a board could recruit, or with `--agent` add one to a post of its file (checked whole: a refusal changes nothing)."""
+    """List the agents a board could recruit, or with `--agent` add one to its team (`[board] recruits`) or, with `--post`, to a post of its file (checked whole: a refusal changes nothing)."""
     debussy = wiring.debussy()
     key = _needed(id)
     if not agent:
         found = debussy.boards.recruitable(key)
-        text = "\n".join(f"{r.agent}  {', '.join(r.posts)}" for r in found)
+        text = "\n".join(r.agent for r in found)
         typer.echo(json.dumps([r.model_dump() for r in found], indent=2) if as_json else text)
         return
     output(
         debussy.boards.recruit(key, NewRecruit(agent=agent, post=post), caller_of(debussy)),
         as_json,
         lambda b: f"recruited {agent} into {b.id}",
+    )
+
+
+@app.command()
+@guarded
+def dismiss(
+    id: Id = "",
+    agent: Annotated[
+        str, typer.Option(help="A recruit of the team, listed in `[board] recruits` (a holder of a post is not dismissed.)")
+    ] = "",
+    as_json: Json = False,
+) -> None:
+    """Remove an agent from a board's team (`[board] recruits`), as an edit is: checked whole, a refusal changes nothing."""
+    if not agent:
+        raise invalid("AGENT", "give --agent")
+    debussy = wiring.debussy()
+    output(
+        debussy.boards.dismiss(_needed(id), agent, caller_of(debussy)),
+        as_json,
+        lambda b: f"dismissed {agent} from {b.id}",
     )
 
 
@@ -438,6 +469,27 @@ def tell(
     body = read_text(prompt_file) if prompt_file else " ".join(text or [])
     debussy = wiring.debussy()
     told = debussy.boards.tell(_needed(id), body, caller_of(debussy), conversation=conversation, new=new)
+    output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
+
+
+@app.command()
+@guarded
+def talk(
+    text: Annotated[list[str] | None, typer.Argument(help="What to say (words joined).")] = None,
+    id: Id = "",
+    agent: Annotated[str, typer.Option(help="A recruit of the team, as `board show` lists it.")] = "",
+    conversation: Annotated[str, typer.Option("--conversation", help="The conversation to speak in, by its name (archived or not).")] = "",
+    new: Annotated[bool, typer.Option("--new", help="Begin another conversation with the recruit.")] = False,
+    as_json: Json = False,
+) -> None:
+    """Say something to a recruit of a board, in one of its conversations about it (by default the newest not archived; the first
+    message opens it): it reads the board, held to read only. The Director's act: refused inside a session, and for an agent that is not
+    of the team (its own page talks to it: `agent talk`)."""
+    if not agent:
+        raise invalid("AGENT", "give --agent")
+    debussy = wiring.debussy()
+    body = " ".join(text or [])
+    told = debussy.boards.talk(_needed(id), agent, body, caller_of(debussy), conversation=conversation, new=new)
     output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
 
 

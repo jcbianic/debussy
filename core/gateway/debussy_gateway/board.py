@@ -21,6 +21,10 @@ PATCH  /boards/{id}            {name?, description?, icon?, color?}  its name, d
 PUT    /boards/{id}/definition       {text}  the definition replaced, checked whole; 422 with the mistake's place, nothing changed
 POST   /boards/{id}/steward          {text, conversation?, new?}  a message to its Board Steward, in the conversation named (archived or
                                      not; 404 CONVERSATION), a new one, or by default the newest not archived; the journal keeps it
+POST   /boards/{id}/recruits/{agent}/conversations   {text, conversation?, new?}  the Director's message to a recruit of the board, in one of
+                                     its conversations about it (read-only, declared; 404 CONVERSATION; 409 NOT_RECRUIT for an agent that is
+                                     none of the team)
+GET    /boards/{id}/recruits/{agent}/conversations   its conversations about the board, newest first, and `read_only` (declared | real)
 PUT    /boards/{id}/pause           {paused, state?}  the board paused or resumed, or the state (ADR 0048, 0037; an unknown or end state 422), the ledger's
 GET    /boards/{id}/stewards         what watches it (card 56): its task stewards and stage stewards (the archivist among them), each with its post read
                                      without drawing, its assignments, the cards told and to tell, the next due; the ledger alone
@@ -80,6 +84,7 @@ from debussy.board import (
     SetCapacity,
     SetPause,
     SetQueueShare,
+    Talks,
     TestStepView,
     WorkflowText,
 )
@@ -147,6 +152,20 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/{id}/recruits", response_model=BoardView)
     def recruit(id: str, body: NewRecruit) -> BoardView:
         return bricks().boards.recruit(id, body, DIRECTOR)
+
+    @r.delete("/{id}/recruits/{agent}", response_model=BoardView)
+    def dismiss(id: str, agent: str) -> BoardView:
+        return bricks().boards.dismiss(id, agent, DIRECTOR)
+
+    @r.post("/{id}/recruits/{agent}/conversations", response_model=Told, status_code=201)
+    def talk_to_recruit(id: str, agent: str, body: Say) -> Told:
+        return bricks().boards.talk(
+            id, agent, body.text, DIRECTOR, conversation=body.conversation, new=body.new, files=[f.attachment() for f in body.files]
+        )
+
+    @r.get("/{id}/recruits/{agent}/conversations", response_model=Talks)
+    def recruit_conversations(id: str, agent: str) -> Talks:
+        return bricks().boards.talks(id, agent)
 
     @r.get("/{id}/file", response_model=FileView)
     def board_file(id: str) -> FileView:

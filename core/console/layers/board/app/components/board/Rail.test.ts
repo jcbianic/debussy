@@ -39,13 +39,26 @@ test("a late card is said, and a board that watches its cards no longer says who
   assert.doesNotMatch(plain.find("[data-test=board-facts]")!.textContent!, /Garde|Retard/);
 });
 
-test("on its definition's page, the agents that hold a post of the board are in a fold that starts folded, each leading to its page in the organisation", async () => {
-  const { find, findAll } = await mount(Rail, { detail: detail(), here: true });
+const holder = (agent: string, posts: string[]) => ({ agent, agent_name: agent.toUpperCase(), posts, department: "", working: false, has_face: false, missions: 0, reliefs: 0 });
+
+test("on its definition's page, the posts held are in a fold called Postes that starts folded, each holder leading to its page with the posts it holds", async () => {
+  const recruits = [holder("lead", ["Board Steward", "Task Steward"]), holder("guest", []), holder("builder", ["Stage Steward todo"])];
+  const { find, findAll } = await mount(Rail, { detail: detail(), here: true, recruits });
   const fold = find("[data-test=board-agents]")!.closest("section")!;
   assert.equal(fold.getAttribute("data-open"), null);   // folded
-  const links = findAll("[data-test=board-agents] a");
-  assert.deepEqual(links.map((a) => a.getAttribute("href")), ["/organisation/lead"]);
-  assert.match(find("[data-test=board-agents]")!.textContent!, /lead[\s\S]*board-steward/);
+  assert.match(fold.textContent!, /Postes/);
+  assert.doesNotMatch(fold.textContent!, /Agents du board/);
+  assert.equal(fold.querySelector(".fold__head b")!.textContent, "2");   // the holders: a recruit with no post holds none
+  assert.deepEqual(findAll("[data-test=board-agents] a").map((a) => a.getAttribute("href")), ["/organisation/lead", "/organisation/builder"]);
+  const rows = findAll("[data-test=board-agents] li");
+  assert.match(rows[0]!.textContent!, /LEAD[\s\S]*Board Steward, Task Steward/);   // the posts as the brick labels them, no « function »
+  assert.doesNotMatch(find("[data-test=board-agents]")!.textContent!, /board-steward/);
+  assert.equal(find("[data-test=board-recruit-add]"), null);   // a post is filled from Configurer, not from the Recrues fold
+});
+
+test("without a holder, the Postes fold is not drawn", async () => {
+  const { find } = await mount(Rail, { detail: detail(), here: true, recruits: [holder("guest", [])] });
+  assert.equal(find("[data-test=board-agents]"), null);
 });
 
 test("on the board's page the agents are its recruits, not a fold of the rail", async () => {

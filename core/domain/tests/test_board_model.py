@@ -754,6 +754,7 @@ BRIEF_BEFORE_ADR_0056 = (
     "- `done` done (une carte y a fini, réussie) ; depuis todo\n\n"
     "Ses types de carte (le premier est celui d'une carte qui n'en nomme pas ; le cadrage peut en changer) :\n"
     "- `t` Type : todo → done\n\n"
+    "L'équipe du board : `board-steward`.\n\n"
     "Le board lui-même et son journal : `debussy board show --id b`."
 )
 
@@ -799,6 +800,28 @@ def test_a_board_that_declares_test_steps_points_its_handler_to_them():
 def test_a_board_that_declares_no_test_step_tells_nothing_of_testing():
     d = grammar.parse(GATED)
     assert "Tester" not in prompts.handler("auto", d, d.cards.types[0])
+
+
+TEAM = GATED.replace('name = "Auto"\n', 'name = "Auto"\nsteward = "ravel"\n').replace('handler = "card-handler"', 'handler = "lucie"')
+
+
+def test_the_team_is_the_holders_then_the_recruits_each_once_and_only_the_holders_without_the_key():
+    d = grammar.parse(TEAM)
+    assert d.team() == ("ravel", "lucie") and d.recruits is None
+    listed = grammar.parse(TEAM.replace('steward = "ravel"\n', 'steward = "ravel"\nrecruits = ["satie", "lucie"]\n'))
+    assert listed.team() == ("ravel", "lucie", "satie")  # the holders in the posts' order, then the listed that hold none
+    assert grammar.parse(TEAM.replace('steward = "ravel"\n', 'steward = "ravel"\nrecruits = []\n')).team() == ("ravel", "lucie")
+
+
+def test_the_handler_and_the_steward_are_told_the_team_as_data_beside_the_pointer_that_names_them():
+    d = grammar.parse(TEAM.replace('steward = "ravel"\n', 'steward = "ravel"\nrecruits = ["satie"]\n'))
+    for told in (prompts.handler("auto", d, d.cards.types[0]), prompts.brief("auto", d)):
+        assert "L'équipe du board : `ravel`, `lucie`, `satie`." in told and "debussy board show --id auto" in told
+    bare = grammar.parse(
+        minimal('[[types]]\nid = "t"\n', '[[states]]\nid = "todo"\n').replace('name = "B"\n', 'name = "B"\nsteward = false\n')
+    )
+    assert bare.team() == ()  # no holder, no recruit: nothing to say
+    assert "L'équipe" not in prompts.brief("b", bare) and "L'équipe" not in prompts.handler("b", bare, bare.cards.types[0])
 
 
 def test_the_workflow_and_the_card_type_say_the_board_its_conditions_artifacts_and_decisions():
