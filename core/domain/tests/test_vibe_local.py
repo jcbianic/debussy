@@ -238,7 +238,7 @@ shell = subprocess.run(['bash', '-c', 'command -v debussy'], capture_output=True
 def _wait(r, ref: Ref):
     for _ in range(1000):
         ev = r.observe(ref)
-        if ev.exit_code is not None:
+        if ev.exit_code is not None and not ev.alive:  # the supervisor writes the code, then exits: wait for both
             return ev
         time.sleep(0.01)
     raise AssertionError("the run did not end")
