@@ -21,7 +21,7 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
     <template #meta>
       <BaseMeta class="num" data-test="card-meta">
         <span>n° {{ data.card.id }}</span>
-        <span>{{ data.card.board ? `board ${data.card.board}` : "sans board" }}</span>
+        <span>{{ data.card.board ? `board ${data.board_name}` : "sans board" }}</span>
         <span v-if="data.type" data-test="card-type">{{ data.type.label }}</span>
         <a v-if="data.card.issue" :href="data.card.issue_url" target="_blank" rel="noopener" data-test="card-issue">issue {{ data.card.issue }}</a>
         <span>créée par {{ data.card.requester_name }}</span>

@@ -19,7 +19,7 @@ defineEmits<{ tell: []; pick: [name: string]; begin: []; archive: [name: string]
 </script>
 
 <template>
-  <USlideover v-model:open="open" :title="`Steward · ${board.name}`" :description="steward ? steward.name : 'pas encore démarré'"
+  <USlideover v-model:open="open" :title="`Steward · ${board.name}`" :description="steward ? steward.label : 'pas encore démarré'"
               :ui="{ content: 'board-talk', body: 'board-talk__body' }">
     <template #actions>
       <UButton v-if="steward" :to="sessionPath(steward)" size="sm" color="neutral" variant="ghost" icon="i-lucide-arrow-up-right" label="Sa page" data-test="board-steward-page" />

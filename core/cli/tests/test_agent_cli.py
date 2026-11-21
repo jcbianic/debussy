@@ -34,7 +34,21 @@ def test_list_prints_each_agent_its_role_its_owner_and_its_current_session(world
     r = agent(world, monkeypatch, "list")
     assert r.exit_code == 0
     lines = r.output.splitlines()
-    assert lines[0].split() == ["assignment:2", "keeper", "keeper", "for", "ticket:8", "no", "session", "$0.00"]
+    assert lines[0].split() == [
+        "assignment:2",
+        "keeper",
+        "keeper",
+        "«",
+        "agent",
+        "sans",
+        "nom",
+        "»",
+        "for",
+        "ticket:8",
+        "no",
+        "session",
+        "$0.00",
+    ]
     assert lines[1].split() == ["assignment:1", "lead-7", "lead", "for", "ticket:7", "lead-7", "starting", "$0.00"]
     assert lines[-1] == "-- 2 of 2 assignment(s)"
     assert agent(world, monkeypatch, "list", "--owner", "ticket:7").output.splitlines()[-1] == "-- 1 of 1 assignment(s)"
@@ -229,7 +243,7 @@ def test_propose_reads_the_file_on_stdin_or_from_a_path_inside_a_learning_and_sh
     hr = {"DEBUSSY_SESSION_ID": world.sessions.get("hr-1").session.id}
     r = cli("agent", "propose", "--file", "-", "--why", "Il oubliait les tests.", env=hr, input='instructions = "Tu testes."\n')
     assert r.exit_code == 0, r.output
-    assert r.output.splitlines()[0].startswith("proposal 1  by hr-1 (assignment:2)")
+    assert r.output.splitlines()[0].startswith("proposal 1  by hr (assignment:2)")
     assert r.output.splitlines()[0].endswith("a new version: instructions  waiting for the Director")
     assert r.output.splitlines()[1] == "  Il oubliait les tests."
     path = tmp_path / "lead.toml"

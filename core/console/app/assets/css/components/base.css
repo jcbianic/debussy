@@ -55,11 +55,9 @@
 
 /* BaseShortId: a shortened identifier. */
 .short-id { color: var(--sk-ink2); font-size: 12px; }
-/* BaseCopyId: an id in monospace on a button that copies it; it shows the copy icon on hover and focus. */
-.copy-id { display: inline-flex; align-items: center; gap: 4px; padding: 0 4px; border: 0; border-radius: 4px; background: none; color: var(--sk-ink2); font-size: 12px; cursor: pointer; }
-.copy-id:hover, .copy-id:focus-visible { background: var(--sk-sunk); color: var(--sk-ink); }
-.copy-id__icon { opacity: 0; }
-.copy-id:hover .copy-id__icon, .copy-id:focus-visible .copy-id__icon { opacity: 1; }
+/* BaseCopyId: the icon that copies an id, which is never shown; quiet until hover or focus. */
+.copy-id { display: inline-flex; align-items: center; padding: 0 4px; border: 0; border-radius: 4px; background: none; color: var(--sk-ink2); cursor: pointer; opacity: 0.6; }
+.copy-id:hover, .copy-id:focus-visible { background: var(--sk-sunk); color: var(--sk-ink); opacity: 1; }
 
 /* BaseToolbar, BaseSearch, BaseCheck: the row of tools above a list. */
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 14px; }

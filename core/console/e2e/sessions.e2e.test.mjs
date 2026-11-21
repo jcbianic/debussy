@@ -256,7 +256,7 @@ test("creating a session lands on its page and the answer comes", EACH, async ()
   assert.match(await page.locator("nav.crumbs").innerText(), /Observabilité[\s\S]*Sessions[\s\S]*Demo/);   // reached by its id, shown by its name
   assert.equal(await page.title(), "demo · Démo");
   assert.match(await page.locator("[data-test=status]").innerText(), /done/);
-  assert.match(await page.locator("[data-test=id]").innerText(), /^[0-9a-f-]{36}$/);
+  assert.match(await page.locator("[data-test=meta] [data-test=copy-id]").getAttribute("title"), /[0-9a-f-]{36}$/);   // the uuid is copied, no longer read (card 87)
   const head = await page.locator("[data-test=meta]").innerText();
   assert.match(head, /owner director/);
   assert.match(head, /fil fil-1/);
@@ -345,7 +345,7 @@ test("the index shows the session's characteristics: thread, folder, model, cost
   assert.match(await page.locator("[data-test=state]").innerText(), /done\s+1/);   // no session chosen: the state of the sessions
   await choose(r);
   const peek = page.locator("[data-test=peek]");
-  assert.match(await peek.innerText(), /ID\s+[0-9a-f-]{36}/);
+  assert.match(await peek.locator("[data-test=copy-id]").getAttribute("title"), /[0-9a-f-]{36}$/);   // the uuid is copied, no longer read (card 87)
   assert.match(await peek.innerText(), /Owner\s+director/);
   assert.match(await peek.innerText(), /Demandée par\s+director/);
   await page.click("[data-test=peek-close]");
@@ -997,7 +997,7 @@ test("a card is created in its board and seen there: what is asked, its state as
   await toggle.click();
   assert.equal(await page.locator("[data-test=card-brief]").count(), 0);
   assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "draft");   // born in its board's first state
-  assert.match(await page.locator("[data-test=card-meta]").innerText(), new RegExp(`n° 1\\s+board ${SELF}\\s+Carte\\s+créée par director`));
+  assert.match(await page.locator("[data-test=card-meta]").innerText(), /n° 1\s+board Auto-amélioration\s+Carte\s+créée par director/);
   assert.equal(await page.locator("[data-test=journal] li").count(), 2);
   await crumbs().locator("[aria-current=page]", { hasText: "Journal" }).waitFor();   // Board › Carte › the tab open
   assert.match(await crumbs().innerText(), /Auto-amélioration\s+Le tableau des cartes\s+Journal/);
@@ -2945,7 +2945,7 @@ test("the floating button puts a card on a board from a page that is none, and s
   if (process.env.E2E_SHOTS) { await page.waitForTimeout(600); await page.screenshot({ path: join(process.env.E2E_SHOTS, "fab-2-toast.png") }); }
   await page.getByText("Voir", { exact: true }).click();
   await page.waitForURL(/\/cards\/\d+$/);
-  await page.locator("[data-test=card-meta]", { hasText: `board ${SELF}` }).waitFor();
+  await page.locator("[data-test=card-meta]", { hasText: "board Auto-amélioration" }).waitFor();
   await page.keyboard.press("c");   // the command opens the form from the keyboard
   await page.locator("[data-test=board-new-card-title]").waitFor();
   await page.keyboard.press("Escape");
@@ -4415,6 +4415,72 @@ test("reword a draft: frozen then proposed beside the original, accepted (Ctrl/C
 });
 
 test("no error reached the browser's console", EACH, () => assert.deepEqual(errors, []));
+
+test("the console shows no emitted id: no page of the Director's reads one of the registry's", EACH, async () => {
+  // A board, a card and two agents of one name, all asked for by their names: the system emits their ids (ADR 0076).
+  const [verdi, autreVerdi] = [agentNamed("Verdi"), agentNamed("Verdi")];
+  const garde = await boardNamed("Garde", () => LIVRAISON.replace('name = "Livraison"\n', `name = "Garde"\nrecruits = ["${verdi}"]\n`));
+  const made = await (await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte sous garde", board: garde, brief: "Livre." }) })).json();
+  // A card at work, as the page of a card and of a session show it: its handler, and the stage steward of the state it entered (their
+  // sessions, their titles and their labels are born of the board's id, and say the board's name).
+  const [lucie, verdiQuai, ravel] = [agentNamed("Lucie"), agentNamed("Verdi"), agentNamed("Ravel")];
+  const quai = await boardNamed("Quai", () => [
+    `[board]\nname = "Quai"\nsteward = "${ravel}"`,
+    `[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "landing"\nlabel = "Atterrissage"\nfrom = ["todo"]\nsteward = "${verdiQuai}"\n[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["landing"]`,
+    `[[types]]\nid = "carte"\nlabel = "Carte"\nhandler = "${lucie}"`,
+  ].join("\n") + "\n");
+  const quaiCard = await (await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte à quai", board: quai, brief: "Livre." }) })).json();
+  assert.equal(debussy("card", "state", "--id", String(quaiCard.id), "--to", "landing").status, 0);
+  await gateway(`/cards/${quaiCard.id}/relaunch`, { method: "POST", headers: json, body: "{}" });   // its handler starts
+  let stage;
+  for (let n = 0; n < 150 && !stage; n++) {   // the stage steward of landing is told and starts a session
+    stage = ((await (await gateway("/sessions?size=100")).json()).sessions ?? []).find((x) => /^stage-/.test(x.name));
+    if (!stage) await new Promise((r) => setTimeout(r, 300));
+  }
+  assert.ok(stage, "the stage steward of landing was told the card and has a session");
+  // The ids as the CLI lists them: the boards and the agents of the instance, those of a word (a file of the former ids) apart.
+  const emitted = /^[a-hjkmnp-tv-z][0-9a-hjkmnp-tv-z]{5}$/;
+  const boards = JSON.parse(debussy("board", "list", "--json").stdout).boards.map((b) => b.id);
+  const agents = JSON.parse(debussy("agent", "list", "--json").stdout).agents.map((a) => a.id);
+  const ids = [...new Set([...boards, ...agents])].filter((id) => emitted.test(id));
+  for (const id of [garde, verdi, autreVerdi, quai, lucie, verdiQuai, ravel]) assert.ok(ids.includes(id), `the CLI lists ${id}`);
+  const pages = ["/", `/boards/${garde}`, `/boards/${garde}/cards/${made.id}`, `/cards/${quaiCard.id}`,
+    `/cards/${quaiCard.id}?vue=echange&lecture=relations`, `/observability/sessions/${stage.id}`, "/organisation", `/organisation/${verdi}`, `/organisation/${autreVerdi}`,
+    "/observability/sessions", "/observability/assignments", "/observability/host", "/observability/queue", "/observability/quota", "/instance", `/instance/boards/${garde}`];
+  for (const path of pages) {
+    await page.goto(`${BASE}${path}`);
+    await hydrated();
+    await page.waitForLoadState("networkidle");
+    // The text a person reads, the sessions' and assignments' labels included (87b).
+    const seen = await page.evaluate(() => {
+      const body = document.body.cloneNode(true);
+      body.querySelectorAll("script, style").forEach((e) => e.remove());   // the page's payload is data, not text
+      // An agent's brief, the system instructions of a run or the first message that opens with a Markdown title, is where it reads the
+      // addresses it is given (`board show --id …`): it is written for it, and the guard reads what is written for the Director.
+      body.querySelectorAll("[data-test=preamble]").forEach((e) => e.remove());
+      body.querySelectorAll("[data-test=bubble]").forEach((e) => { if (/^(Réponse à : )?## /.test(e.textContent)) e.remove(); });   // (the fake claude answers by repeating what it was told)
+      const said = [...body.querySelectorAll("[title], [aria-label]")].map((e) => `${e.getAttribute("title") ?? ""} ${e.getAttribute("aria-label") ?? ""}`)
+        .filter((t) => !/Copier l'identifiant|\.toml/.test(t));   // tooltips and names for readers, but the addresses that say they are: the copy button, a file's path
+      return `${body.textContent} ${said.join(" ")}`;
+    });
+    for (const id of ids) {
+      const at = new RegExp(`(^|[^0-9a-z])${id}([^0-9a-z]|$)`).exec(seen);
+      assert.ok(!at, `${path} shows the id ${id}: « ${at && seen.slice(Math.max(0, at.index - 400), at.index + 120).replace(/\s+/g, " ")} »`);
+    }
+  }
+  // The card's header names its board, and the star of its relations keeps its room (its panel stacks under it when the page's width is
+  // short) and says its centre's agent once: the label already begins with it.
+  await page.goto(`${BASE}/cards/${quaiCard.id}?vue=echange&lecture=relations`);
+  await hydrated();
+  assert.match(await page.locator("[data-test=card-meta]").innerText(), /board Quai/);
+  const star = page.locator("[data-test=relations]");
+  await star.waitFor();
+  const [starBox, panelBox] = [await star.boundingBox(), await page.locator(".card-rel__summary").boundingBox()];
+  assert.ok(panelBox.y >= starBox.y + starBox.height - 1 || panelBox.x >= starBox.x + starBox.width, "the star and its panel share no room");   // beside it or under it, never over it
+  assert.ok(starBox.width >= 200, `the star keeps room to be read: ${starBox.width}px`);   // not the strip a fixed column left it
+  const centre = (await star.locator("[data-center] text").allTextContents()).join(" ");   // the lines drawn, not the tooltip
+  assert.equal(centre.match(/Lucie/g)?.length, 1, `the centre says its agent once: « ${centre} »`);
+});
 
 test("`debussy stop` stops the gateway and the console, and `debussy start` with them", EACH, async () => {
   const stop = spawnSync("uv", ["run", "debussy", "stop"], { cwd: core, env, encoding: "utf8" });

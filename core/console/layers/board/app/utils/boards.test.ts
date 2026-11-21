@@ -53,7 +53,7 @@ test("a file read again replaces a draft left as it was read, and keeps a draft 
 test("a board has its page and its configuration, each board defined its entry in the sidebar, and its cards are seen in it", () => {
   assert.equal(boardPath("a b"), "/boards/a%20b");
   assert.equal(boardConfigPath("a b"), "/instance/boards/a%20b");
-  assert.deepEqual(boardNavItems([BOARD]), [{ id: "board-flux", to: "/boards/flux", match: "/boards/flux", label: "Flux", icon: "i-lucide-kanban", hint: "board flux", keys: ["g b"] }]);
+  assert.deepEqual(boardNavItems([BOARD]), [{ id: "board-flux", to: "/boards/flux", match: "/boards/flux", label: "Flux", icon: "i-lucide-kanban", hint: "", keys: ["g b"] }]);
   assert.deepEqual(boardNavItems([BOARD, { ...BOARD, id: "ops" }]).map((i) => i.keys), [["g b"], undefined]);   // the first board only
   assert.deepEqual(boardNavItems([]), []);
   const paused = boardNavItems([{ ...BOARD, paused: true }], { boards: { flux: { todo: 2 } }, awaiting: { flux: 1 } })[0]!;   // folded to a line: no hint, no pipeline
@@ -248,8 +248,8 @@ test("the journal tab says what it holds: what happened to the board and to its 
 });
 
 test("a steward's pill says in its tooltip what a click does", () => {
-  assert.equal(boardStewardText({ name: "Flux" }, { name: "steward-flux" }), "Parler au Board Steward du board Flux (steward-flux)");
-  assert.equal(boardStewardText({ name: "Flux" }, { name: "steward-flux" }, "working"), "Parler au Board Steward du board Flux (steward-flux) · au travail");
+  assert.equal(boardStewardText({ name: "Flux" }, { label: "Ravel · steward · Flux" }), "Parler au Board Steward du board Flux (Ravel · steward · Flux)");
+  assert.equal(boardStewardText({ name: "Flux" }, { label: "Ravel · steward · Flux" }, "working"), "Parler au Board Steward du board Flux (Ravel · steward · Flux) · au travail");
   assert.equal(boardStewardText({ name: "Flux" }, null), "Démarrer le Board Steward du board Flux");
 });
 

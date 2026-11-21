@@ -145,4 +145,6 @@ def test_what_an_assignment_last_said_is_the_end_of_its_current_session_s_last_r
 
 def test_a_session_is_named_through_agent_for_a_brick_above_that_names_no_session(world):
     told = tell(world.assignments, "Commence.")
-    assert world.assignments.names([told.session, "id-nowhere"]) == {told.session: "lead-7"}  # an unknown id is left out
+    assert world.assignments.names([told.session, "id-nowhere"]) == {
+        told.session: "lead"
+    }  # an unknown id is left out; the label an owner gives, not the name

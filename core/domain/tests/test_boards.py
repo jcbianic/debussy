@@ -90,7 +90,9 @@ def test_a_board_being_created_is_pending_until_the_pass_registers_its_file_and_
     told = world.boards.create(NewBoard(name="Flux"))
     id = told.board
     pending = [(p.id, p.session, p.session_name, p.status) for p in world.boards.list().pending]
-    assert pending == [(id, told.session, f"steward-{id}", "starting")]  # its session by its id, what a link follows, and its name
+    assert pending == [
+        (id, told.session, "board-steward · steward", "starting")
+    ]  # its session by its id, what a link follows, and its label
     assert kind_of(lambda: world.boards.rules(id)) == (Kind.NOT_FOUND, "UNKNOWN")  # no card before its file
     world.written(id, TWO)  # what its steward does: its file, at the id it was given
     listed = world.boards.list()
@@ -697,10 +699,15 @@ def test_a_note_is_a_line_in_the_words_of_who_writes_it_and_the_steward_is_shown
     world.boards.tell("b", "Veille.")
     steward = world.sessions.get("steward-b").session.id
     line = world.boards.note("b", "  Deux cartes attendent la revue.\n", Caller("session", steward))
-    assert (line.actor, line.actor_name, line.kind, line.text) == (steward, "steward-b", "note", "Deux cartes attendent la revue.")
+    assert (line.actor, line.actor_name, line.kind, line.text) == (
+        steward,
+        "board-steward · steward · Deux",
+        "note",
+        "Deux cartes attendent la revue.",
+    )
     world.boards.note("b", "D'ailleurs.", Caller("session", "s9"))  # a session the board does not own: shown by its id
     assert journal(world, "b")[-2:] == [
-        (steward, "steward-b", "note", "Deux cartes attendent la revue."),
+        (steward, "board-steward · steward · Deux", "note", "Deux cartes attendent la revue."),
         ("s9", "s9", "note", "D'ailleurs."),
     ]
     assert [x.id for x in world.boards.get("b").journal] == sorted(x.id for x in world.boards.get("b").journal)

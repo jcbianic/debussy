@@ -169,7 +169,7 @@ const y = (side: string, n: number, i: number, running: boolean) =>
       <nav aria-label="Fil d'Ariane">
         <ol class="card-rel__crumbs" data-test="relations-crumbs">
           <li v-for="(p, i) in trail" :key="p.key">
-            <span v-if="i === trail.length - 1" aria-current="location">{{ p.name }}<small v-if="p.persona"> {{ p.persona }}</small></span>
+            <span v-if="i === trail.length - 1" aria-current="location">{{ p.name }}<small v-if="cardPartyPersona(p)"> {{ cardPartyPersona(p) }}</small></span>
             <button v-else type="button" data-test="relations-crumb" :data-key="p.key" @click="recentre(p.key)">{{ p.name }}</button>
           </li>
         </ol>

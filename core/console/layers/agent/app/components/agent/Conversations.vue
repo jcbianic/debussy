@@ -12,7 +12,7 @@ const rowAttrs = () => ({ "data-test": "conversation-row" });
 <template>
   <BaseTable :rows="conversations" :columns="columns" :row-key="(a) => a.id" :row-attrs="rowAttrs" data-test="conversations">
     <template #cell-name="{ row }">
-      <span class="assignment-name">{{ row.title || row.name }}</span>
+      <span class="assignment-name" :title="row.label || row.name">{{ row.title || row.label || row.name }}</span>
       <span v-if="row.archived" class="assignment-title">archivée</span>
     </template>
     <template #cell-place="{ row }"><span data-test="conversation-place">{{ agentPlace(row.owner, places) }}</span></template>

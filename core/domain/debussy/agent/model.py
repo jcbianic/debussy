@@ -54,6 +54,28 @@ def parse_owner(text: str) -> Owner:
     return Owner(kind, ref)
 
 
+OWN_THREADS = {"talk": "conversation", "about": "à propos de {}"}  # the threads Agent gives its own conversations (ADR 0050)
+
+
+def said(thread: str, words: Mapping[str, str], agents: Mapping[str, str]) -> str:
+    """What a person reads of the thread an assignment was born with: its kind's word (`words`, the owners' and `OWN_THREADS`), `{}` filled
+    by what follows the colon, an agent's id (`about:<id>`) by its name (`agents`). An empty or unknown thread says nothing, never itself."""
+    kind, _, rest = thread.partition(":")
+    word = words.get(kind) if kind else None
+    if word is None:
+        return ""
+    if kind == "about":
+        rest = agents.get(rest, "")
+        if not rest:
+            return ""
+    return word.format(rest).strip()
+
+
+def label(agent: str, held: str = "", where: str = "") -> str:
+    """A session's label: `<agent> · <what it holds> · <where>`, a part left empty gone."""
+    return " · ".join(p for p in (agent, held, where) if p)
+
+
 def talk_name(id: str, n: int = 1) -> str:
     """The name of the `n`th conversation with the agent `id` (ADR 0050): `talk-<id>`, `talk-<id>.2`…"""
     return conversation.name("talk", id, n)

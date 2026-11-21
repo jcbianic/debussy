@@ -252,7 +252,7 @@ export const boardNavItems = (boards: readonly BoardView[], counts: Readonly<Boa
     const waiting = counts && !b.problem && !b.paused ? (counts.awaiting[b.id] ?? 0) : 0;   // the brick leaves a paused board out: so does the console, until it is read again
     const total = by ? Object.values(by).reduce((sum, k) => sum + k, 0) : 0;
     const paused = b.paused && !b.problem;   // folded to one line: « en pause », no pipeline
-    const hint = b.problem ? "définition illisible" : paused ? "" : by ? `${total} carte(s)` : `board ${b.id}`;
+    const hint = b.problem ? "définition illisible" : paused ? "" : by ? `${total} carte(s)` : "";
     const opens = n === 0 ? b.group !== "" : b.group_rank !== own[n - 1]!.group_rank;   // a group begins here (the brick says which: `group_rank`)
     return { id: `board-${b.id}`, to: boardPath(b.id), match: boardPath(b.id), label: b.name, icon: boardIcon(b), ...(b.color && { tint: b.color }), hint,
       ...(opens && b.group && { heading: b.group }), ...(opens && !b.group && n > 0 && { divider: true }), ...(b.is_self && { tag: boardSelfTag }),
@@ -553,8 +553,8 @@ export const boardAgentQuery = (agent: string): Record<string, string> => (agent
 export const boardAgentFilter = (current: string, clicked: string): string => (current === clicked ? "" : clicked);
 
 /** What a click on the steward's pill does, in words, for its tooltip: its post's name (ADR 0074), its state when the board says one. */
-export const boardStewardText = (b: Pick<BoardView, "name">, steward: Pick<Schemas["SessionView"], "name"> | null, presence?: BoardPresence): string =>
-  (steward ? `Parler au Board Steward du board ${b.name} (${steward.name})` : `Démarrer le Board Steward du board ${b.name}`) + (presence ? ` · ${BOARD_PRESENCE[presence]}` : "");
+export const boardStewardText = (b: Pick<BoardView, "name">, steward: Pick<Schemas["SessionView"], "label"> | null, presence?: BoardPresence): string =>
+  (steward ? `Parler au Board Steward du board ${b.name} (${steward.label})` : `Démarrer le Board Steward du board ${b.name}`) + (presence ? ` · ${BOARD_PRESENCE[presence]}` : "");
 
 /** The board page's commands (ADR 0031): the steward's conversation (`s`) and the team (`e`), the previous and the next conversation with the steward while its panel is open, and the board's deletion. */
 export const BOARD_COMMANDS: PageCommands = { page: "Board", list: [

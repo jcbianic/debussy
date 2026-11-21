@@ -83,9 +83,9 @@ export function cardRelationsNote(r: CardRelationsRead, centre: string): string 
 }
 /** The legend of the colours: the roles present around the centre, once each (the Director's own). */
 export function cardRelationsLegend(r: CardRelationsRead, centre: string): { label: string; hue: string }[] {
-  const { top, right } = cardRelationsAround(r, centre), seen = new Map<string, string>(), hues = cardHues(r);
-  for (const p of [party(r, centre), top, ...right]) if (p) seen.set(p.key === DIRECTOR ? "Directeur" : p.role, cardPartyHue(p, hues));
-  return [...seen].map(([label, hue]) => ({ label, hue }));
+  const { top, right } = cardRelationsAround(r, centre), seen = new Map<string, { label: string; hue: string }>(), hues = cardHues(r);
+  for (const p of [party(r, centre), top, ...right]) if (p) seen.set(p.key === DIRECTOR ? "Directeur" : p.role, { label: p.key === DIRECTOR ? "Directeur" : cardPartyPersona(p) || p.role, hue: cardPartyHue(p, hues) });
+  return [...seen.values()];
 }
 
 // ---------------------------------------------------------------- the layout
@@ -157,18 +157,23 @@ export function cardRelationsLayout(r: CardRelationsRead, centre: string, width:
 
 // ---------------------------------------------------------------- what a bubble says
 
+/** The persona to say beside a party's name: none when the name (a label that already begins with its agent) says it. */
+export function cardPartyPersona(p: CardRelationParty): string {
+  return p.persona && !p.name.includes(p.persona) ? p.persona : "";
+}
+
 /** The lines of a bubble's label, from the most to the least important; the layout says how many fit (`label.lines`). */
 export function cardRelationsLabel(r: CardRelationsRead, centre: string, key: string, zone: string): string[] {
   const p = party(r, key);
   if (!p) return [];
   const { down, up } = cardExchangeCounts(r, centre, key);
   const talk = `↓${down} ↑${up}`;
-  if (key === centre) return [`${p.name}${p.persona ? ` · ${p.persona}` : ""}`, `${p.role} · ${plural(p.runs.length, "run")} · ${usd(p.cost_usd)}`];
+  if (key === centre) return [`${p.name}${cardPartyPersona(p) ? ` · ${cardPartyPersona(p)}` : ""}`, `${plural(p.runs.length, "run")} · ${usd(p.cost_usd)}`];
   if (key === DIRECTOR) return ["Directeur", `crée la carte · ${hour(r.start, zone)}`, talk];
-  if (key === cardRelationsAround(r, centre).top?.key) return [`${p.name} · ${p.persona || p.role}`, `l'a déclenché · ${hour(exchangeOf(r, centre, key)?.first_at ?? p.first_at, zone)}`, talk];
+  if (key === cardRelationsAround(r, centre).top?.key) return [`${p.name} · ${cardPartyPersona(p) || p.role}`, `l'a déclenché · ${hour(exchangeOf(r, centre, key)?.first_at ?? p.first_at, zone)}`, talk];
   const first = p.runs[0], last = p.runs.at(-1);
   const span = first ? `${hour(first.started_at, zone)}–${last?.ended_at ? hour(last.ended_at, zone) : ""}` : "";
-  return [p.name, p.persona || p.role, `${span} · ${talk} · ${usd(p.cost_usd)}`];
+  return [p.name, cardPartyPersona(p) || p.role, `${span} · ${talk} · ${usd(p.cost_usd)}`];
 }
 
 /** What a screen reader hears of a bubble, whole. */
@@ -176,7 +181,7 @@ export function cardRelationsAria(r: CardRelationsRead, centre: string, key: str
   const p = party(r, key);
   if (!p) return "";
   const { down, up } = cardExchangeCounts(r, centre, key);
-  const bits = [p.name, key === centre ? "au centre" : "", p.persona, p.role, p.entered ? `entré n° ${p.entered}` : "", CARD_STATE_WORD[cardPartyState(p)] ?? "", key === centre ? "" : `↓${down} ↑${up}`];
+  const bits = [p.name, key === centre ? "au centre" : "", cardPartyPersona(p), p.entered ? `entré n° ${p.entered}` : "", CARD_STATE_WORD[cardPartyState(p)] ?? "", key === centre ? "" : `↓${down} ↑${up}`];
   return `${bits.filter(Boolean).join(", ")}. ${key === centre ? "Espace : son résumé" : "Espace : l'échange"}`;
 }
 

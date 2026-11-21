@@ -15,6 +15,7 @@ from dataclasses import fields, replace
 from typing import TYPE_CHECKING, Any, cast
 
 from debussy.kernel.caller import Caller
+from debussy.kernel.caller import key as party_key
 from debussy.kernel.sqlite import Ledger
 from debussy.session.model import Event, Listed, Message, ModelUsage, Owner, Period, Run, SessionEntry
 
@@ -371,12 +372,10 @@ class SessionStore:
         row = self._db.execute("SELECT * FROM sessions WHERE name=? AND archived_at IS NULL", (name,)).fetchone()
         return _load(SessionEntry, row) if row else None
 
-    def names(self, ids: Iterable[str]) -> dict[str, str]:
-        """The name of each of these session ids that exists (the others are left out)."""
-        rows = self._db.execute(
-            "SELECT id, name FROM sessions WHERE id IN (SELECT value FROM json_each(?))", (json.dumps(sorted(set(ids))),)
-        )
-        return {r["id"]: r["name"] for r in rows}
+    def names(self, ids: Iterable[str]) -> dict[str, tuple[str, str]]:
+        """The name and the owner's key (`kernel.caller.key`) of each of these session ids that exists (the others are left out)."""
+        rows = self._db.execute("SELECT * FROM sessions WHERE id IN (SELECT value FROM json_each(?))", (json.dumps(sorted(set(ids))),))
+        return {e.id: (e.name, party_key(e.owner)) for e in (_load(SessionEntry, r) for r in rows)}
 
     def family(self, root: str, limit: int, under: Mapping[str, str] = {}) -> tuple[list[SessionEntry], list[Run], list[Message]]:
         """The sessions below `root`, itself included (those whose owner is a session, recursively, and those `under` draws below one: session id to the id it hangs from), at most `limit` of them, the nearest

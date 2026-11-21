@@ -22,7 +22,7 @@ import pytest
 from debussy import account, build, instance, runtime
 from debussy.agent import Assignments
 from debussy.agent.templates import PACKAGE as TEMPLATES
-from debussy.board import FUNCTIONS, BoardFiles, Boards, IssueGroupView
+from debussy.board import FUNCTIONS, THREADS, BoardFiles, Boards, IssueGroupView
 from debussy.build import Debussy, card_jobs, waking
 from debussy.card import Cards
 from debussy.git import Issue, Pull
@@ -344,6 +344,7 @@ class World:
             ledger,
             self.agent,
             terms=lambda owner, role: self.terms_of(owner, role),
+            labels=lambda owners: self.assignments.labels(owners),
             media=self.folder.parent / "runtime" / "media" / "sessions",
             cap=cap,
             paused=lambda: self.paused,
@@ -365,6 +366,7 @@ class World:
             reads=("Bash(read *)",),  # made-up: the real ones are the module Git's, handed by build.py
             places=lambda owners: {**self.boards.named(owners), **self.cards.named(owners)},
             team=lambda owner: self.team(owner),
+            threads=THREADS,
             clock=clock,
         )
         self.terms_of: Callable[[str, str], Any] = lambda owner, role: self.assignments.terms(

@@ -10,6 +10,7 @@ const editing = ref(false);
 const draft = ref("");
 const edit = () => { draft.value = props.detail.text; editing.value = true; };
 const save = () => { emit("save", draft.value); editing.value = false; };
+const nameOf = (id: string) => props.agents.find((a) => a.id === id)?.name ?? id;
 const tick = (agent: string, on: boolean) => (on ? emit("install", agent) : emit("uninstall", agent));
 </script>
 
@@ -21,7 +22,7 @@ const tick = (agent: string, on: boolean) => (on ? emit("install", agent) : emit
       <section v-if="detail.diff.length" class="skills-section" data-test="skill-update">
         <h3 class="agent-costs__head">{{ detail.skill.state === "pulled" ? `Mise à jour : ${detail.skill.version} → ${detail.skill.update}` : `Ce que ${detail.skill.origin.split("@")[0]} a changé depuis` }}</h3>
         <BaseNotice v-if="detail.skill.state === 'pulled'" :tone="detail.skill.agents.length ? 'warn' : 'info'" icon="i-lucide-arrow-up-circle">
-          {{ detail.skill.agents.length ? `Installé sur ${detail.skill.agents.join(", ")} : la nouvelle version vaut pour leurs missions nées après ; celles en cours gardent ${detail.skill.version}.` : "Installé sur aucun agent : la mise à jour ne change aucune session." }}
+          {{ detail.skill.agents.length ? `Installé sur ${detail.skill.agents.map(nameOf).join(", ")} : la nouvelle version vaut pour leurs missions nées après ; celles en cours gardent ${detail.skill.version}.` : "Installé sur aucun agent : la mise à jour ne change aucune session." }}
         </BaseNotice>
         <BaseNotice v-else tone="info" icon="i-lucide-info">Rien n'est appliqué : ce skill est celui de l'instance, reprenez à la main ce qui vous sert.</BaseNotice>
         <BaseDiff :lines="detail.diff" />
@@ -46,7 +47,7 @@ const tick = (agent: string, on: boolean) => (on ? emit("install", agent) : emit
       <h3 class="agent-costs__head">Agents</h3>
       <ul v-if="agents.length" class="skills-list" role="list">
         <li v-for="a in agents" :key="a.id" data-test="skill-agent">
-          <BaseCheck :model-value="detail.skill.agents.includes(a.id)" :disabled="busy" @update:model-value="tick(a.id, $event)">{{ a.name }}<span v-if="a.name !== a.id" class="agent-title">{{ a.id }}</span></BaseCheck>
+          <BaseCheck :model-value="detail.skill.agents.includes(a.id)" :disabled="busy" @update:model-value="tick(a.id, $event)">{{ a.name }}</BaseCheck>
         </li>
       </ul>
       <BaseEmpty v-else>Aucun agent n'a de fichier dans l'instance.</BaseEmpty>

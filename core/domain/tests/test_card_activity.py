@@ -110,7 +110,7 @@ def test_a_card_whose_handler_works_is_running_and_its_board_shows_the_same(act)
     assert (a.word, a.handler, a.handler_name, a.active, a.late, a.since) == (
         "running",
         d.handler.id,
-        "card-1",
+        "card-handler · Un tableau",  # its label; its name, card-1, stays the address
         1,
         False,
         d.card.state_at,
