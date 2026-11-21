@@ -340,6 +340,21 @@ class CardStore:
         args += [limit or -1, offset] if page else []
         return [_card(r) for r in self._db.execute(f"SELECT * FROM cards{where} ORDER BY id DESC{page}", args)]
 
+    def search(self, text: str, limit: int) -> list[CardEntry]:
+        """The cards that match `text` (its number, its title, its brief), the archived ones too, in one query: the exact number first,
+        then the cards not archived before the archived, the title that starts with the text before the title that has it inside before
+        the brief, then the latest modified. No text: the cards not archived, the latest modified."""
+        where, args = _where("", "", text, None if text else False)
+        number = text.removeprefix("#")
+        exact = int(number) if number.isascii() and number.isdigit() else 0
+        folded = fold(text)
+        order = (
+            "(id=?) DESC, archived_at IS NOT NULL, instr(card_fold(title), ?) = 1 DESC, instr(card_fold(title), ?) > 0 DESC,"
+            " updated_at DESC, id DESC"
+        )
+        sql = f"SELECT * FROM cards{where} ORDER BY {order} LIMIT ?"
+        return [_card(r) for r in self._db.execute(sql, [*args, exact, folded, folded, limit])]
+
     def boards(self) -> list[str]:
         """The boards that have cards not archived, by id."""
         sql = "SELECT DISTINCT board FROM cards WHERE board<>'' AND archived_at IS NULL ORDER BY board"
