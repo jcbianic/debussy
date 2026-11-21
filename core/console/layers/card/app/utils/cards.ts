@@ -601,13 +601,13 @@ export function cardPrototypeProposal(m: CardPrototypeMessage, groups: readonly 
   return `Le prototype propose : réponse « ${option} » à « ${asked?.text ?? m.question} »` + (m.note ? `, avec la note « ${m.note} »` : "");
 }
 
-const COST_PARTS: Record<CardCost["parts"][number]["part"], string> = { handler: "Handler", delegation: "Délégation", direct: "Donnée à la main", "sub-cards": "Sous-cartes" };
-const COST_FAMILIES: Record<string, string> = { opus: "Opus", sonnet: "Sonnet", haiku: "Haiku", other: "Autre" };
+const COST_PARTS: Record<CardCost["parts"][number]["part"], MessageKey> = { handler: tk("card.cost.part.handler"), delegation: tk("card.cost.part.delegation"), direct: tk("card.cost.part.direct"), "sub-cards": tk("card.cost.part.subCards") };
+const COST_FAMILIES: Record<string, string | MessageKey> = { opus: "Opus", sonnet: "Sonnet", haiku: "Haiku", other: tk("card.cost.family.other") };
 
 /** A line of the split by who worked: its part, and the agent when there is one (several assignments of it: how many). */
-export const cardCostPartLabel = (p: CardCost["parts"][number]) => [COST_PARTS[p.part], p.agent, p.count > 1 ? `×${p.count}` : ""].filter(Boolean).join(" · ");
+export const cardCostPartLabel = (p: CardCost["parts"][number], { label }: Tongue = FRENCH) => [label(COST_PARTS[p.part]), p.agent, p.count > 1 ? `×${p.count}` : ""].filter(Boolean).join(" · ");
 /** A line of the split by model: its family, marked when the run did not say which model served it (the one asked for stands in). */
-export const cardCostFamilyLabel = (f: CardCost["families"][number]) => `${COST_FAMILIES[f.family] ?? f.family}${f.estimated ? " (estimé)" : ""}`;
+export const cardCostFamilyLabel = (f: CardCost["families"][number], { t, label }: Tongue = FRENCH) => `${f.family === "other" ? label(COST_FAMILIES.other as MessageKey) : (COST_FAMILIES[f.family] ?? f.family)}${f.estimated ? t("card.cost.estimated") : ""}`;
 /** Each split as bars: a bar a line, as tall as its cost, its share of the total in its text. */
 export const cardCostBars = (rows: readonly { label: string; cost_usd: number }[], total: number) =>
   rows.map((r, i) => ({ key: i, label: r.label, value: r.cost_usd, text: `${usd(r.cost_usd)} · ${total ? Math.round((r.cost_usd / total) * 100) : 0} %` }));
@@ -654,23 +654,24 @@ export function cardRailArtifacts(groups: readonly CardGroup[]): { type: string;
 
 /** The cost's split in a bar: who worked, by part (the handler, the delegations together, what was given by hand), each with its
  * share of the total; the models in a line (« Sonnet 83 % · Opus 17 % »). */
-export function cardRailCost(c: CardCost): { parts: { part: CardCost["parts"][number]["part"]; label: string; cost_usd: number; pct: number }[]; models: string } {
-  const labels = { handler: "Handler", delegation: "Délégations", direct: "À la main", "sub-cards": "Sous-cartes" } as const;
+export function cardRailCost(c: CardCost, tongue: Tongue = FRENCH): { parts: { part: CardCost["parts"][number]["part"]; label: string; cost_usd: number; pct: number }[]; models: string } {
+  const labels = { handler: tk("card.cost.rail.handler"), delegation: tk("card.cost.rail.delegation"), direct: tk("card.cost.rail.direct"), "sub-cards": tk("card.cost.rail.subCards") } as const;
   const sum = (p: keyof typeof labels) => c.parts.filter((x) => x.part === p).reduce((n, x) => n + x.cost_usd, 0);
   const pct = (n: number) => (c.total_usd ? Math.round((n / c.total_usd) * 100) : 0);
-  const parts = (Object.keys(labels) as (keyof typeof labels)[]).map((p) => ({ part: p, label: labels[p], cost_usd: sum(p), pct: pct(sum(p)) })).filter((p) => p.cost_usd > 0);
-  const models = c.families.filter((f) => f.cost_usd > 0).map((f) => `${cardCostFamilyLabel(f)} ${pct(f.cost_usd)} %`).join(" · ");
+  const parts = (Object.keys(labels) as (keyof typeof labels)[]).map((p) => ({ part: p, label: tongue.label(labels[p]), cost_usd: sum(p), pct: pct(sum(p)) })).filter((p) => p.cost_usd > 0);
+  const models = c.families.filter((f) => f.cost_usd > 0).map((f) => `${cardCostFamilyLabel(f, tongue)} ${pct(f.cost_usd)} %`).join(" · ");
   return { parts, models };
 }
 
 /** The rail's targets (ADR 0078): a row per target that applies, the brick's `GapView` worded (a lead and a stay are the time elapsed when the card was
  * read); `gap` is signed (« +$1.20 ») or « dans la cible »; `over`: how many rows are over their target. */
-export function cardRailTargets(targets: readonly CardDetail["targets"][number][]): { rows: { key: string; label: string; value: string; target: string; gap: string; over: boolean }[]; over: number } {
-  const say = (g: CardDetail["targets"][number], n: number) => (g.measure === "cost" ? usd(n) : lasting(n));
-  const label = (g: CardDetail["targets"][number]) => (g.measure === "cost" ? "Coût" : g.measure === "lead" ? "Délai" : `Séjour · ${g.state_label || g.state}`);
+export function cardRailTargets(targets: readonly CardDetail["targets"][number][], tongue: Tongue = FRENCH): { rows: { key: string; label: string; value: string; target: string; gap: string; over: boolean }[]; over: number } {
+  const say = (g: CardDetail["targets"][number], n: number) => (g.measure === "cost" ? usd(n) : lasting(n, tongue));
+  const { t } = tongue;
+  const label = (g: CardDetail["targets"][number]) => (g.measure === "cost" ? t("card.targets.cost") : g.measure === "lead" ? t("card.targets.lead") : t("card.targets.stay", { state: g.state_label || g.state }));
   const rows = targets.map((g) => ({
     key: `${g.measure}:${g.state}`, label: label(g), value: say(g, g.value), target: say(g, g.target),
-    gap: g.over ? `+${say(g, g.delta)}` : "dans la cible", over: g.over,
+    gap: g.over ? `+${say(g, g.delta)}` : t("card.targets.within"), over: g.over,
   }));
   return { rows, over: rows.filter((r) => r.over).length };
 }

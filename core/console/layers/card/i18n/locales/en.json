@@ -114,7 +114,23 @@
       "byModel": "By model",
       "byPhase": "By phase",
       "beforeFirst": "Before the first state",
-      "title": "Where the money went"
+      "title": "Where the money went",
+      "part": {
+        "handler": "Handler",
+        "delegation": "Delegation",
+        "direct": "Given by hand",
+        "subCards": "Sub-cards"
+      },
+      "family": {
+        "other": "Other"
+      },
+      "estimated": " (estimated)",
+      "rail": {
+        "handler": "Handler",
+        "delegation": "Delegations",
+        "direct": "By hand",
+        "subCards": "Sub-cards"
+      }
     },
     "metrics": {
       "reading": "Reading the timeline…",
@@ -304,6 +320,12 @@
     },
     "files": {
       "pending": "{n} comment queued | {n} comments queued"
+    },
+    "targets": {
+      "cost": "Cost",
+      "lead": "Lead time",
+      "stay": "Stay · {state}",
+      "within": "within target"
     }
   }
 }
