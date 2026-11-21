@@ -2,7 +2,7 @@
 its own table, `jobs`.
 
     store.add(...)      a job, queued, with the group, the share and the environment it was born with; its id
-    store.jobs()        every job, in the order it was asked
+    store.live()        the jobs that wait or run; store.ended(last) the last that ended (None: every one); both in the order they were asked
     store.running()     the jobs that run; store.queued() those that wait, in the order they were asked
     store.get(id)       a job, or None
     store.claim(id, at) a queued job made running (False: another pass took it); store.set_pid(id, pid) (False: it is no longer running)
@@ -70,6 +70,14 @@ SCHEMA_V8 = """
     ALTER TABLE jobs ADD COLUMN label TEXT;
 """
 
+# The jobs by state, in the order they were asked: the line (`queued`, `running`) is read at every pass and every ask without scanning
+# every job that ever ran; and the detached jobs not told yet, few, apart (`untold` names it: with no statistics, SQLite would take
+# `jobs_state` and read every job that ended).
+SCHEMA_V9 = """
+    CREATE INDEX jobs_state ON jobs(state, id);
+    CREATE INDEX jobs_untold ON jobs(id) WHERE detached = 1 AND told_at IS NULL;
+"""
+
 _CEILING_COLUMNS = {
     "cap": "cap",
     "timeout": "timeout_s",
@@ -122,8 +130,14 @@ class QueueStore:
         row: sqlite3.Row | None = self._db.execute("SELECT * FROM jobs WHERE id = ?", (id,)).fetchone()
         return row
 
-    def jobs(self) -> list[sqlite3.Row]:
-        return self._db.execute("SELECT * FROM jobs ORDER BY id").fetchall()
+    def live(self) -> list[sqlite3.Row]:
+        """The jobs that wait or run, in the order they were asked."""
+        return self._db.execute("SELECT * FROM jobs WHERE state IN ('queued', 'running') ORDER BY id").fetchall()
+
+    def ended(self, last: int | None) -> list[sqlite3.Row]:
+        """The `last` jobs that ended (None: every one), in the order they were asked: read from the newest back, and no further."""
+        sql = "SELECT * FROM (SELECT * FROM jobs WHERE state NOT IN ('queued', 'running') ORDER BY id DESC LIMIT ?) ORDER BY id"
+        return self._db.execute(sql, (-1 if last is None else last,)).fetchall()
 
     def running(self) -> list[sqlite3.Row]:
         return self._db.execute("SELECT * FROM jobs WHERE state = 'running' ORDER BY id").fetchall()
@@ -134,7 +148,7 @@ class QueueStore:
     def untold(self) -> list[sqlite3.Row]:
         """The detached jobs that ended (and were not cancelled) and were not told to their owner yet, in the order they were asked."""
         return self._db.execute(
-            "SELECT * FROM jobs WHERE detached = 1 AND told_at IS NULL AND state IN ('done', 'expired') ORDER BY id"
+            "SELECT * FROM jobs INDEXED BY jobs_untold WHERE detached = 1 AND told_at IS NULL AND state IN ('done', 'expired') ORDER BY id"
         ).fetchall()
 
     def told(self, id: int, at: str) -> bool:
