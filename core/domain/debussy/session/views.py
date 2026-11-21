@@ -213,7 +213,6 @@ class SentView(View):
 
     id: int
     at: str
-    sender: str  # the id of the session that told it
     to: str
     to_name: str
     body: str
@@ -225,7 +224,6 @@ class SentView(View):
         return cls(
             id=m.id or 0,
             at=m.at,
-            sender=key(m.by),
             to=m.session,
             to_name=to_name,
             body=m.body,

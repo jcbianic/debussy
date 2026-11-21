@@ -25,7 +25,7 @@ another brick, an extension):
     sessions.ended(cursor)     # the runs that ended (done, failed, lost) after a cursor a brick above keeps, and the next one
     sessions.names(ids)        # session ids to names: how a brick above shows a session among its parties (`kernel.caller.shown`)
     sessions.by_model(["ticket:12"])   # what the sessions it holds cost with theirs below, by model and family (CostByModel)
-    sessions.sent(ids)         # the messages these sessions told, each with the session it went to and its name (SentView): what a card shows of its sessions' contacts outside it (card 97)
+    sessions.sent(ids)         # the messages these sessions told, each with the session it went to and its name (SentView): what a brick above shows of the contacts its sessions had outside its own
     sessions.rate_limits()     # what the last run that read them saw of the account's rate limits (RateLimits), or None
     sessions.names(["id-1"])   # the name of each session by id: a party shown by a brick above (`kernel.caller.shown`)
     rate_windows_of(lines)     # the windows a stream of Claude Code reports (its last `rate_limit_event`), for a run Debussy did not start

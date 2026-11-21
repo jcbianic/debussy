@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import { relationsFixture } from "../../../../../test/relations.ts";
 import RelationsReplay from "./RelationsReplay.vue";
 
-const { staircase, T, deposit } = relationsFixture;
+const { staircase, message, T, deposit } = relationsFixture;
 const start = Date.parse(T(0)), end = Date.parse(T(59));
 const at = (min: number) => Date.parse(T(min));
 
@@ -81,4 +81,12 @@ test("a deposit is a small square on the frieze, apart from the traits of the me
   assert.match(findAll("[data-test=replay-deposit]")[0]!.getAttribute("title")!, /Spec v1/);
   await set({ at: at(20) });
   assert.deepEqual(findAll("[data-test=replay-deposit]").map((d) => d.getAttribute("data-future")), [null, "true"], "the one the cursor has not reached is faded");
+});
+
+test("a message beyond the handler is a warn trait of the frieze, the others plain", async () => {
+  const r = staircase();
+  r.messages.push(message("m9", "assignment:2", "assignment:3", { lateral: true, at: T(21) }) as never);
+  const { findAll } = await mount(RelationsReplay, { relations: r, at: null, end });
+  assert.deepEqual(findAll("[data-test=replay-msg]").map((m) => m.getAttribute("data-tone")).filter(Boolean), ["warn"]);
+  assert.equal(findAll("[data-test=replay-msg]").length, r.messages.length);
 });

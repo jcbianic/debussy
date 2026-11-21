@@ -549,3 +549,14 @@ test("a pill of the Artefacts ring opens the tab of its type; the ring opens no 
   clicked(findAll("[data-test=relations-pill]")[0]!);
   assert.deepEqual(emitted.tab, [["spec"]]);
 });
+
+test("a contact beyond the handler of a delegation under the centre, clicked in the summary, centres on who wrote it and opens its exchange", async () => {
+  const r = relationsFixture.card(2);
+  r.parties.push(relationsFixture.party("session:steward", { kind: "other", name: "steward-x", depth: 0, cost_usd: 0, states: [] }) as never);
+  r.messages.push(relationsFixture.message("m9", "assignment:2", "session:steward", { lateral: true, to_name: "steward-x" }) as never);
+  r.exchanges.push({ ...relationsFixture.exchange("session:steward", "assignment:2", ["m9"], 0, 1), a_name: "steward-x", lateral: 1 } as never);
+  const { find, emitted } = await mount(Dashboard, relating({ relations: r }));
+  clicked(find("[data-test=summary-offhandler]"));
+  await nextTick();
+  assert.deepEqual(emitted["update:centre"], [["d1"]]);
+});

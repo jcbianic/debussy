@@ -200,7 +200,7 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
                   <UButton v-if="canCentre" size="xs" color="neutral" variant="outline" icon="i-lucide-crosshair" :label="`Centrer sur ${centreParty(picked!)?.name}`" data-test="relations-centre-on" @click="recentre(picked!)" />
                 </template>
               </SessionLinkPanel>
-              <CardRelationsSummary v-else :relations="relationsAtTime!" :centre="centre" @select="(k) => (picked = k)" />
+              <CardRelationsSummary v-else :relations="relationsAtTime!" :centre="centre" @select="(k) => (picked = k)" @contact="(from, k) => { recentre(from); picked = k; }" />
             </div>
             </div>
           </template>

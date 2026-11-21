@@ -16,7 +16,7 @@ def test_the_messages_these_sessions_sent_come_with_their_recipient_and_no_other
     say(world, "c", "salut c", Caller("session", b.session))
     say(world, "a", "du Directeur")
     got = world.sessions.sent([a.session])
-    assert [(m.sender, m.to, m.to_name, m.text) for m in got] == [(a.session, b.session, "b", "salut b")]
+    assert [(m.to, m.to_name, m.text) for m in got] == [(b.session, "b", "salut b")]
     assert c.session not in {m.to for m in got}
 
 

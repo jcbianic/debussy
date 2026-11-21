@@ -7,8 +7,8 @@ const party = (key: string, o: object = {}) => ({ key, name: key, kind: "assignm
 const DIRECTOR = party("director", { name: "Directeur", kind: "director", depth: 0, cost_usd: 0, states: [], sessions: 0 });
 const ROOT = party("assignment:1", { name: "card-42", role: "card-handler", owner: "card:42", depth: 0, cost_usd: 4, runs: [{ session: "s1", n: 1, status: "done", started_at: T(0), ended_at: T(30) }, { session: "s1", n: 2, status: "running", started_at: T(40) }] });
 const called = (k: string) => (k === "director" ? "Directeur" : k === "assignment:1" ? "card-42" : `d${Number(k.split(":")[1]) - 1}`);
-const exchange = (a: string, b: string, messages: string[], down = messages.length, up = 0) => ({ a, a_name: called(a), b, b_name: called(b), messages, down, up, first_at: T(1), last_at: T(2) });
-const message = (id: string, sender: string, to: string, o: object = {}) => ({ id, at: T(1), kind: "message", sender, sender_name: called(sender), to, to_name: called(to), preamble: "", text: id, label: "", delivered_at: T(1), run: 1, ...o });
+const exchange = (a: string, b: string, messages: string[], down = messages.length, up = 0) => ({ a, a_name: called(a), b, b_name: called(b), messages, down, up, first_at: T(1), last_at: T(2), lateral: 0 });
+const message = (id: string, sender: string, to: string, o: object = {}) => ({ id, at: T(1), kind: "message", sender, sender_name: called(sender), to, to_name: called(to), preamble: "", text: id, label: "", delivered_at: T(1), run: 1, lateral: false, ...o });
 
 /** A deposit of `sender` (a party key), as a message of kind `deposit` to the Director; `version` is the one the tab shows. */
 const deposit = (id: string, sender: string, type: string, version: number, min: number) => message(id, sender, "director", { kind: "deposit", artifact: type, version, label: type[0]!.toUpperCase() + type.slice(1), at: T(min), run: null, delivered_at: null });

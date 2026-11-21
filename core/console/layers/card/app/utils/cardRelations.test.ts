@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { relationsFixture } from "../../../../test/relations.ts";
 import { roleHue } from "../../../../app/utils/role.ts";
-import { cardInstrumentRows, cardInstrumentsEmpty, cardInstrumentsSummary, cardRelationsTray, cardExchangeView, cardLecture, cardPartyMark, cardPartyPersona, cardPartyState, cardRelationsAround, cardRelationsCentre, cardMissionsRunning, cardPartyBadge, cardAlsoNote, cardRelationsLabel, cardRelationsLayout, cardRelationsLegend, cardRelationsNote, cardRelationsStep, cardRelationsTrail, cardRelationsUp, cardActivations, cardExchangeCounts, cardFrieze, cardGlideStep, cardInstrumentsAt, cardRelationsAt, cardHues, cardPairKey, cardPickedOf, cardDeposits, cardArtifactRows, cardArtifactsSummary } from "./cardRelations.ts";
+import { cardInstrumentRows, cardInstrumentsEmpty, cardInstrumentsSummary, cardRelationsTray, cardExchangeView, cardLecture, cardPartyMark, cardPartyPersona, cardPartyState, cardRelationsAround, cardRelationsCentre, cardMissionsRunning, cardPartyBadge, cardAlsoNote, cardRelationsLabel, cardRelationsLayout, cardRelationsLegend, cardRelationsNote, cardRelationsStep, cardRelationsTrail, cardRelationsUp, cardActivations, cardExchangeCounts, cardFrieze, cardGlideStep, cardInstrumentsAt, cardRelationsAt, cardHues, cardPairKey, cardPickedOf, cardOffHandler, cardDeposits, cardArtifactRows, cardArtifactsSummary } from "./cardRelations.ts";
 
 const { deposit, artifact, mission, T, party, exchange, message, card, instruments, servers, staircase, DIRECTOR } = relationsFixture;
 
@@ -525,4 +525,36 @@ test("a party of an agent that also works under another parent says under whom",
   assert.equal(cardAlsoNote(r, r.parties[2]!), "aussi sous d2");
   assert.equal(cardAlsoNote(r, r.parties[4]!), "aussi sous card-42");
   assert.equal(cardAlsoNote(r, r.parties[3]!), "");
+});
+
+/** The handler told a steward outside the card (m9, off the handler), and d1 told its brother d2 (m10, off the handler); d1 answered the handler (m11, not). */
+function offHandler() {
+  const r = card(2);
+  r.parties.push(party("session:steward", { kind: "other", name: "steward-x", depth: 0, cost_usd: 0, states: [] }) as never);
+  r.messages.push(
+    message("m9", "assignment:1", "session:steward", { lateral: true, at: T(3), to_name: "steward-x" }) as never,
+    message("m10", "assignment:2", "assignment:3", { lateral: true, at: T(4) }) as never,
+    message("m11", "assignment:2", "assignment:1", { lateral: false, at: T(5) }) as never,
+  );
+  r.exchanges.push({ ...exchange("session:steward", "assignment:1", ["m9"], 0, 1), lateral: 1 } as never, { ...exchange("assignment:2", "assignment:3", ["m10"]), lateral: 1 } as never);
+  return r;
+}
+
+test("an outside party the centre wrote beyond its handler is drawn on the right, one it only heard from still is not", () => {
+  assert.deepEqual(cardRelationsAround(offHandler(), "assignment:1").right.map((p) => p.key), ["assignment:2", "assignment:3", "session:steward"]);
+  const heard = card(1);
+  heard.parties.push(party("engine:x", { kind: "other", depth: 0 }) as never);
+  heard.exchanges.push({ ...exchange("engine:x", "assignment:1", ["m9"]), lateral: 0 } as never);
+  assert.deepEqual(cardRelationsAround(heard, "assignment:1").right.map((p) => p.key), ["assignment:2"]);
+});
+
+test("the off-handler contacts of the centre and of what is under it, in time order, each with the exchange it opens", () => {
+  const r = offHandler();
+  assert.deepEqual(cardOffHandler(r, "assignment:1").map((c) => [c.id, c.from, c.to_name, c.pair]), [["m9", "card-42", "steward-x", "assignment:1|session:steward"], ["m10", "d1", "d2", "assignment:2|assignment:3"]]);
+  assert.deepEqual(cardOffHandler(r, "assignment:2").map((c) => c.id), ["m10"], "d1 sits under the handler, not the other way round");
+  assert.deepEqual(cardOffHandler(r, "assignment:3"), []);
+});
+
+test("with no contact beyond the handler the list is empty", () => {
+  assert.deepEqual(cardOffHandler(card(3), "assignment:1"), []);
 });

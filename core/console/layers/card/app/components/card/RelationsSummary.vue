@@ -5,7 +5,7 @@ import type { CardRelationsRead } from "../../utils/cardRelations";
 import type { CardAgent } from "../../utils/cards";
 
 const props = defineProps<{ relations: CardRelationsRead; centre: string }>();
-const emit = defineEmits<{ select: [key: string] }>();
+const emit = defineEmits<{ select: [key: string]; contact: [from: string, key: string] }>();
 
 const hues = computed(() => cardHues(props.relations));
 const { hour } = useFormat();
@@ -15,6 +15,10 @@ const talks = computed(() => cardRelationsPartners(props.relations, props.centre
   return p ? [{ key, p, hue: cardPartyHue(p, hues.value), live: cardPartyState(p) === "running", ...cardExchangeCounts(props.relations, props.centre, key) }] : [];
 }));
 const missions = computed(() => (me.value?.missions ?? []).length > 1 ? me.value!.missions.map((m) => ({ ...m, state: m.states.at(-1)?.state ?? "", sessions: m.sessions.map((id) => ({ id, name: id }) as unknown as CardAgent["sessions"][number]) })) : []);
+// The contacts beyond the handler of the centre and of what is under it: the brick's `lateral`, listed. A line opens its exchange: from the centre
+// when it is one of its two ends, else from the one who wrote.
+const offHandler = computed(() => cardOffHandler(props.relations, props.centre).map((c) => ({ ...c, open: c.by === props.centre ? c.to : c.to === props.centre ? c.by : null })));
+const openContact = (c: (typeof offHandler.value)[number]) => (c.open ? emit("select", c.open) : emit("contact", c.by, c.to));
 const alsoNote = computed(() => (me.value ? cardAlsoNote(props.relations, me.value) : ""));
 const runs = computed(() => {
   const all = me.value?.runs ?? [], first = all[0], last = all.at(-1);
@@ -56,6 +60,17 @@ const runs = computed(() => {
         </button>
       </li>
     </ul>
+    <template v-if="offHandler.length">
+      <h3 class="card-rel__sumtitle" data-test="summary-offhandler-title">Contacts hors handler ({{ offHandler.length }})</h3>
+      <ul class="card-rel__talks card-rel__offs">
+        <li v-for="c in offHandler" :key="c.id">
+          <button type="button" data-tone="warn" data-test="summary-offhandler" :data-key="c.pair" @click="openContact(c)">
+            <b>{{ c.from }} → {{ c.to_name }}</b>
+            <span>{{ hour(c.at) }} · {{ c.text }}</span>
+          </button>
+        </li>
+      </ul>
+    </template>
     <p class="card-rel__hint" data-test="relations-hint">Un clic sur une bulle ou sur un trait ouvre l'échange, mot pour mot.</p>
   </aside>
 </template>

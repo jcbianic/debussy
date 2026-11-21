@@ -54,7 +54,7 @@ export const cardExchangeCounts = (r: CardRelationsRead, a: string, b: string) =
 
 /** Who is around the centre: on top the one who set it off (the Director for the card's handler, its owner for a delegation), and
  * on the right the others it has talked to, in the order of the first message of their exchange. The parties outside the card (the
- * engine, another session) are not drawn. */
+ * engine, another session) are drawn only for an exchange that has a contact beyond the handler (`lateral`): the Director's signal. */
 export function cardRelationsAround(r: CardRelationsRead, centre: string): { top: CardRelationParty | undefined; right: CardRelationParty[] } {
   const owner = party(r, centre)?.owner ?? "";
   const top = party(r, centre === r.root ? DIRECTOR : owner) ?? party(r, DIRECTOR);
@@ -62,7 +62,7 @@ export function cardRelationsAround(r: CardRelationsRead, centre: string): { top
   for (const x of r.exchanges) {
     const other = x.a === centre ? x.b : x.b === centre ? x.a : "";
     const p = other && other !== top?.key ? party(r, other) : undefined;
-    if (p && p.kind !== "other" && !right.includes(p)) right.push(p);
+    if (p && (p.kind !== "other" || x.lateral > 0) && !right.includes(p)) right.push(p);
   }
   return { top, right };
 }
@@ -103,7 +103,7 @@ const RADIUS = 262, RADIUS_COMPACT = 215, ARC_FROM = -60, ARC_TO = 90, STEP_MAX 
 const rad = (deg: number) => (deg * Math.PI) / 180;
 export type CardLabelSide = "centre" | "top" | "right" | "below";
 export interface CardRelationsNode { key: string; slot: "centre" | "top" | "right"; x: number; y: number; r: number; label: { side: CardLabelSide; lines: number } }
-export interface CardRelationsEdge { key: string; x1: number; y1: number; x2: number; y2: number; width: number; live: boolean }
+export interface CardRelationsEdge { key: string; x1: number; y1: number; x2: number; y2: number; width: number; live: boolean; lateral: boolean }
 /** What a ring holds: tools, skills or the calls of MCP servers. */
 export type CardInstrumentKind = "tools" | "skills" | "mcp";
 /** The rings of a bubble: the instruments' three, and Artefacts, which is read in the relations and is no instrument. */
@@ -151,6 +151,7 @@ export function cardRelationsLayout(r: CardRelationsRead, centre: string, width:
   const edges = nodes.slice(1).map((p): CardRelationsEdge => ({
     key: p.key, ...rim(nodes[0]!, p), width: 1 + 3.5 * Math.sqrt(volume(p.key) / busiest),
     live: cardPartyState(party(r, p.key) ?? ({ states: [] } as never)) === "running" || (centreRuns && p.slot === "top"),
+    lateral: (exchangeOf(r, centre, p.key)?.lateral ?? 0) > 0,
   }));
   // MCP at 9 o'clock, Tools at 10 and Skills at 11 on the same circle; the delegate chosen has small ones at its own 10 and 11, and MCP at 8.
   const KINDS: [CardInstrumentKind, number][] = [["tools", -150], ["skills", -120], ["mcp", -180]];
@@ -186,6 +187,7 @@ export function cardRelationsLabel(r: CardRelationsRead, centre: string, key: st
   const { down, up } = cardExchangeCounts(r, centre, key);
   const talk = `↓${down} ↑${up}`;
   if (key === centre) return [`${p.name}${cardPartyPersona(p) ? ` · ${cardPartyPersona(p)}` : ""}`, `${plural(p.runs.length, "run")} · ${usd(p.cost_usd)}`];
+  if (p.kind === "other") return [p.name, "hors de la carte", talk];
   if (key === DIRECTOR) return ["Directeur", `crée la carte · ${hour(r.start, zone)}`, talk];
   if (key === cardRelationsAround(r, centre).top?.key) return [`${p.name} · ${cardPartyPersona(p) || p.role}`, `l'a déclenché · ${hour(exchangeOf(r, centre, key)?.first_at ?? p.first_at, zone)}`, talk];
   const first = p.runs[0], last = p.runs.at(-1);
@@ -228,7 +230,8 @@ export function cardExchangeView(r: CardRelationsRead, centre: string, key: stri
     const m = said.get(id);
     if (!m) return [];
     const down = m.sender === x.a, journal = m.kind === "journal";
-    const nature = journal ? "journal" : x.a === DIRECTOR ? "message" : down ? "consigne" : "rapport";
+    const outside = party(r, x.a)?.kind === "other" || party(r, x.b)?.kind === "other";
+    const nature = journal ? "journal" : x.a === DIRECTOR || outside ? "message" : down ? "consigne" : "rapport";
     const waited = m.delivered_at ? minutes(m.at, m.delivered_at) : 0;
     const wait = m.delivered_at === null ? (now === undefined ? "en attente" : `en attente depuis ${minutes(m.at, now)} min`) : waited >= 2 ? `lu à ${hour(m.delivered_at, zone)} · attendu ${waited} min` : "";
     return [{
@@ -238,9 +241,28 @@ export function cardExchangeView(r: CardRelationsRead, centre: string, key: stri
     }];
   });
   const other = party(r, x.a === centre ? x.b : x.a);
-  const what = x.a === DIRECTOR ? "Directeur" : "délégation";
+  const what = x.a === DIRECTOR ? "Directeur" : other?.kind === "other" ? "contact extérieur" : "délégation";
   const entered = other?.entered ? ` · entré n° ${other.entered} à ${hour(other.first_at, zone)}` : "";
   return { index, total: cardRelationsPartners(r, centre).length, kind: x.a === DIRECTOR ? "director" : "link", title: `${x.a_name} ⇄ ${x.b_name}`, what, summary: `${what} · ↓${x.down} ↑${x.up}${entered}`, items };
+}
+
+// ---------------------------------------------------------------- off the handler
+
+/** A contact beyond the handler as a line says it: who wrote (`from`, its name; `by` its key), to whom (`to_name`, `to` its key), what, and the
+ * exchange it opens (`pair`). */
+export interface CardOffHandler { id: string; at: string; from: string; by: string; to: string; to_name: string; text: string; pair: string }
+/** The messages sent beyond their handler (the brick's `lateral`, never inferred here) by the centre or a party under it, in the reading's order. */
+export function cardOffHandler(r: CardRelationsRead, centre: string): CardOffHandler[] {
+  const under = new Set([centre]);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const p of r.parties) if (!under.has(p.key) && p.kind === "assignment" && under.has(p.owner)) { under.add(p.key); grew = true; }
+  }
+  const of = new Map(r.exchanges.flatMap((x) => x.messages.map((id) => [id, x] as const)));
+  return r.messages.flatMap((m) => {
+    const x = of.get(m.id);
+    return m.lateral && x && under.has(m.sender) ? [{ id: m.id, at: m.at, from: m.sender_name, by: m.sender, to: m.to, to_name: m.to_name, text: m.text, pair: cardPairKey(x.a, x.b) }] : [];
+  });
 }
 
 // ---------------------------------------------------------------- tools and skills
@@ -399,9 +421,10 @@ export function cardDeposits(r: CardRelationsRead, t0: number, t1: number): { ke
   return r.messages.filter((m) => m.kind === "deposit" && stamp(m.at) > t0 && stamp(m.at) <= t1).map((m) => ({ key: m.sender, type: m.artifact ?? "", id: m.id }));
 }
 
+export interface CardFriezeMark { x: number; lateral: boolean }
 export interface CardFriezeTick { key: string; n: number; name: string; hue: string; at: number; x: number; row: number }
 export interface CardFriezeDeposit { key: string; hue: string; x: number; at: number; title: string }
-export interface CardFrieze { start: number; end: number; marks: number[]; deposits: CardFriezeDeposit[]; ticks: CardFriezeTick[] }
+export interface CardFrieze { start: number; end: number; marks: CardFriezeMark[]; deposits: CardFriezeDeposit[]; ticks: CardFriezeTick[] }
 const TOUCH = 2.2;   // % of the frieze under which two rings touch
 /** The frieze of a card, from its creation to `end` (ms): the place (in %) of each message, and a ring per entry (one whose first exchange has
  * no date has none), numbered, stacked on a row above when it touches the one before. */
@@ -416,7 +439,7 @@ export function cardFrieze(r: CardRelationsRead, end: number): CardFrieze {
     return { key: p.key, n: p.entered, name: p.name, hue: cardPartyHue(p, hues), at: stamp(p.first_at), x, row };
   });
   const deposits = r.messages.filter((m) => m.kind === "deposit").map((m): CardFriezeDeposit => ({ key: m.sender, hue: cardPartyHue(party(r, m.sender), hues), x: place(stamp(m.at)), at: stamp(m.at), title: `${m.sender_name} · ${m.label} v${m.version}` }));
-  return { start, end, marks: r.messages.filter((m) => m.kind !== "deposit").map((m) => place(stamp(m.at))), deposits, ticks };
+  return { start, end, marks: r.messages.filter((m) => m.kind !== "deposit").map((m) => ({ x: place(stamp(m.at)), lateral: !!m.lateral })), deposits, ticks };
 }
 
 /** `10:15`, the time of a stamp in ms, in `zone`. */

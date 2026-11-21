@@ -47,7 +47,7 @@ onBeforeUnmount(stop);
     <button type="button" data-test="replay-play" @click="play">{{ playing ? "❚❚ Pause" : live ? "▶ Rejouer" : "▶ Lire" }}</button>
     <div class="card-rel__track">
       <div class="card-rel__rail" />
-      <i v-for="(x, i) in frieze.marks" :key="i" class="card-rel__msg" :style="{ left: `${x.toFixed(2)}%` }" data-test="replay-msg" />
+      <i v-for="(x, i) in frieze.marks" :key="i" class="card-rel__msg" :data-tone="x.lateral ? 'warn' : undefined" :style="{ left: `${x.x.toFixed(2)}%` }" data-test="replay-msg" />
       <i
         v-for="(d, i) in frieze.deposits" :key="`d${i}`" class="card-rel__dep" :data-hue="d.hue" :data-future="d.at > time || undefined" :title="`${d.title} · ${cardClock(d.at, zone)}`"
         :style="{ left: `${d.x.toFixed(2)}%` }" data-test="replay-deposit"

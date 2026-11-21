@@ -6,7 +6,7 @@ import Relations from "./Relations.vue";
 import { cardRelationsAt } from "../../utils/cardRelations.ts";
 const cardRelationsAtFor = (r: ReturnType<typeof card>, min: number) => cardRelationsAt(r, Date.parse(`2026-11-19T10:${String(min).padStart(2, "0")}:00Z`), "assignment:2");
 
-const { card, T, mission, instruments, servers, deposit, artifact } = relationsFixture;
+const { card, message, T, mission, instruments, servers, deposit, artifact } = relationsFixture;
 const click = (el: Element | null) => el!.dispatchEvent(new Event("click", { bubbles: true }));
 const nodes = (find: (s: string) => Element | null, key: string) => find(`[data-test=relations-node][data-key="${key}"]`);
 
@@ -426,4 +426,23 @@ test("the running count follows the cursor in the replay", async () => {
   assert.match(await shown(8), /● 1 en cours/);
   assert.doesNotMatch(await shown(15), /en cours/, "at 10:15 both missions are over");
   assert.match(await shown(25), /● 1 en cours/);
+});
+
+test("an exchange with a contact beyond the handler is a dashed warn line with a pill that says so; the others have none", async () => {
+  const r = card(2);
+  r.messages.push(message("m9", "assignment:1", "assignment:3", { lateral: true }) as never);
+  Object.assign(r.exchanges[2]!, { lateral: 1 });
+  const { find, findAll, emitted } = await mount(Relations, { relations: r, centre: "assignment:1", selected: null });
+  const edge = (k: string) => find(`[data-test=relations-edge][data-key="${k}"]`)!;
+  assert.equal(edge("assignment:3").getAttribute("data-lateral"), "true");
+  assert.equal(edge("assignment:2").getAttribute("data-lateral"), null);
+  assert.deepEqual(findAll("[data-test=relations-offhandler]").map((e) => e.textContent), ["hors handler"]);
+  click(find("[data-test=relations-offhandler]"));
+  assert.deepEqual(emitted.select, [["assignment:3"]]);
+});
+
+test("nothing says off-handler when no exchange has a contact beyond the handler", async () => {
+  const { find } = await mount(Relations, { relations: card(2), centre: "assignment:1", selected: null });
+  assert.equal(find("[data-test=relations-offhandler]"), null);
+  assert.equal(find("[data-lateral]"), null);
 });

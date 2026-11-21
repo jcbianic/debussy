@@ -230,7 +230,7 @@ SCHEMA_V15 = """
     CREATE INDEX messages_session ON messages(session_id, id);
 """
 
-# 90. the messages a session sent, read by an index (card 97: a card's relations show what its sessions told outside it). The sender
+# 90. the messages a session sent, read by an index (a brick above shows what its sessions told outside its own). The sender
 # is a caller, `sender_kind` and `sender_ref` (a session by its id), the column `sender` being gone since V3.
 SCHEMA_V16 = """
     CREATE INDEX messages_sender ON messages(sender_kind, sender_ref, id);

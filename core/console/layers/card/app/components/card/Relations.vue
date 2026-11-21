@@ -228,10 +228,11 @@ const y = (side: string, n: number, i: number, running: boolean) =>
       <svg class="card-rel__svg" :viewBox="viewBox" role="group" aria-label="Relations de l'agent au centre" @keydown="onGraphKey">
         <g
           v-for="e in edges" :key="`e-${e.key}`" class="card-rel__edge" :data-key="e.key" :data-hue="e.hue" :data-live="e.live || undefined"
-          :data-selected="e.key === selected || undefined" :data-dim="e.dim || undefined" data-test="relations-edge" @click="ask(e.key)"
+          :data-selected="e.key === selected || undefined" :data-dim="e.dim || undefined" :data-lateral="e.lateral || undefined" data-test="relations-edge" @click="ask(e.key)"
         >
           <line class="card-rel__line" :x1="e.x1" :y1="e.y1" :x2="e.x2" :y2="e.y2" :stroke-width="e.width + (e.key === selected ? 1.5 : 0)" />
           <line class="card-rel__hit" :x1="e.x1" :y1="e.y1" :x2="e.x2" :y2="e.y2" />
+          <g v-if="e.lateral" class="card-rel__offhandler" :transform="`translate(${((e.x1 + e.x2) / 2).toFixed(1)} ${((e.y1 + e.y2) / 2).toFixed(1)})`" data-test="relations-offhandler"><rect x="-34" y="-9" width="68" height="18" rx="9" /><text>hors handler</text></g>
         </g>
         <g
           v-for="g in rings" :key="`${g.who}-${g.kind}`" class="card-rel__ring" :data-who="g.who" :data-kind="g.kind" :data-mini="g.mini || undefined" :data-empty="g.empty || undefined" :data-unread="g.unread || undefined"

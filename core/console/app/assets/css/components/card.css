@@ -589,6 +589,9 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .card-rel__hit { stroke: transparent; stroke-width: 16; }
 .card-rel__edge:hover .card-rel__line, .card-rel__edge[data-selected] .card-rel__line { opacity: 1; }
 .card-rel__edge[data-live] .card-rel__line { stroke-dasharray: 7 5; opacity: .9; }
+.card-rel__edge[data-lateral] .card-rel__line { stroke: var(--sk-warn); stroke-dasharray: 2 6; opacity: 1; }
+.card-rel__offhandler rect { fill: var(--sk-surface); stroke: var(--sk-warn); }
+.card-rel__offhandler text { fill: var(--sk-warn); font: 600 10px var(--sk-font-mono); text-anchor: middle; dominant-baseline: central; }
 .card-rel [data-dim] { opacity: .22; }
 .card-rel__node { cursor: pointer; outline: none; }
 .card-rel__disc { fill: color-mix(in oklab, var(--sk-role) 22%, var(--sk-surface)); }
@@ -642,6 +645,8 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .card-rel__talks { list-style: none; margin: 0; padding: 0 12px 10px; display: flex; flex-direction: column; gap: 4px; }
 .card-rel__talks button { width: 100%; display: flex; justify-content: space-between; gap: 8px; text-align: left; font-size: 12.5px; border: 0; border-left: 3px solid var(--sk-role); background: var(--sk-surface); padding: 5px 8px; color: var(--sk-ink); cursor: pointer; }
 .card-rel__talks b { font-weight: 500; }
+.card-rel__talks button[data-tone="warn"] { border-left-color: var(--sk-warn); }
+.card-rel__offs span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sk-ink2); }
 .card-rel__talks small { color: var(--sk-ink3); }
 .card-rel__talks span { color: var(--sk-ink2); font: 11.5px var(--sk-font-mono); white-space: nowrap; }
 .card-rel__stage[data-compact] :is(.card-rel__l1, .card-rel__l2, .card-rel__l3) { font-size: 17px; }
@@ -718,6 +723,7 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .card-rel__track { position: relative; height: 46px; margin: 0 8px; }
 .card-rel__rail { position: absolute; left: 0; right: 0; bottom: 12px; height: 2px; background: var(--sk-line2); }
 .card-rel__msg { position: absolute; bottom: 9px; width: 1px; height: 8px; background: var(--sk-ink3); opacity: .45; }
+.card-rel__msg[data-tone="warn"] { background: var(--sk-warn); opacity: 1; width: 2px; height: 12px; }
 .card-rel__tick { position: absolute; bottom: 16px; transform: translateX(-50%); width: 18px; height: 18px; border-radius: 50%; background: var(--sk-role); color: var(--sk-raised); font: 700 10px/18px var(--sk-font-mono); text-align: center; }
 .card-rel__tick[data-future] { background: none; color: var(--sk-ink3); border: 1px dashed var(--sk-ink3); line-height: 16px; }
 .card-rel__now { position: absolute; bottom: 4px; width: 2px; height: 20px; background: var(--sk-accent); transform: translateX(-1px); pointer-events: none; }
