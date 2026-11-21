@@ -706,9 +706,8 @@ and the Director sends several at once, all or none, told in one message. It mov
 _Avoid_: Screenshot set, proof, evidence
 
 **Review comment**:
-A comment on one line of the diff of a card's branch (ADR 0053): a line of the journal of the core's kind `comment`, with the file
-(`path`), the line's number on a `side` (`new`: added or kept; `old`: removed), and an **anchor** (the line's text and the branch's last
-commit) that keeps it readable when the diff moves. A **review** is a batch of them (`Cards.review`): all written or none, told to the
+A comment on a line, or a range of consecutive lines of one side, of the diff of a card's branch (ADR 0053): a line of the journal of the core's kind `comment`, with the file
+(`path`), the line's number on a `side` (`new`: added or kept; `old`: removed), and an **anchor** (the text of its lines and the branch's last commit) that keeps it readable when the diff moves. A **review** is a batch of them (`Cards.review`): all written or none, told to the
 handler in one message grouped by file, and checked against the diff as read now. It is no verdict: no gate, no change of state or
 activity. French: *commentaire de revue*, *revue*, *ancre*, *côté*.
 _Avoid_: Annotation, inline comment, code review (a verdict)

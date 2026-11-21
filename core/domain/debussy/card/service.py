@@ -179,7 +179,19 @@ from debussy.card.views import (
     Write,
     Written,
 )
-from debussy.cycle import DIRECTOR_ONLY, ArtifactTypeView, CardTypeView, Cycles, DecisionView, Facts, Gap, Sort, WaitingView, Works
+from debussy.cycle import (
+    DIRECTOR_ONLY,
+    DIRECTOR_WORDS,
+    ArtifactTypeView,
+    CardTypeView,
+    Cycles,
+    DecisionView,
+    Facts,
+    Gap,
+    Sort,
+    WaitingView,
+    Works,
+)
 from debussy.cycle import Wait as CycleWait
 from debussy.git import BranchChanges, FilePatch, Gh, Issue, Pull, branch_changes, is_pull, locate
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Wait
@@ -215,6 +227,20 @@ Awake = Callable[
 def _busy(session: SessionView | None) -> bool:
     """Whether a session runs, or has a sub-session that does or a message waiting: an agent is at work through it."""
     return session is not None and bool(session.status in ("held", "starting", "running") or session.tree_active or session.tree_pending)
+
+
+def _by_wait(word: str, since: str, card: int) -> tuple[int, str, int]:
+    """How what waits for the Director is read, for the Accueil, the badge and the board's line alike: an answer before a verdict, the
+    longest wait first."""
+    return (DIRECTOR_WORDS.index(word) if word in DIRECTOR_WORDS else len(DIRECTOR_WORDS), since, card)
+
+
+def _yours(on: CardsOnBoard) -> builtins.list[PlacedCard]:
+    """The cards a board shows that wait for the Director (`DIRECTOR_WORDS`), in the order he reads them."""
+    placed = [*(p for col in on.columns for s in col.states for p in s.cards), *on.strays]
+    return sorted(
+        (p for p in placed if p.activity.word in DIRECTOR_WORDS), key=lambda p: _by_wait(p.activity.word, p.activity.since, p.card.id)
+    )
 
 
 class Cards:
@@ -813,9 +839,11 @@ class Cards:
                 raise invalid("TEXT", f"commentaire {n} : un texte de 1 à {d.TEXT_MAX} caractères")
             if x.path not in {f.path for f in files}:
                 raise invalid("DIFF_FILE", f"commentaire {n} : {x.path} n'est pas dans le diff de la branche {branch}")
-            if (at := locate(files, x.path, x.side, x.line)) is None:
-                raise invalid("DIFF_LINE", f"commentaire {n} : {x.path} n'a pas de ligne {x.line} ({x.side}) dans le diff de la branche")
-            found.append((at, j.Spot(x.path, x.line, x.side, at[1].text[: d.TEXT_MAX], commit), text))
+            end = x.end_line or x.line
+            if (at := locate(files, x.path, x.side, x.line, end)) is None:
+                what = f"de ligne {x.line}" if end == x.line else f"les lignes {x.line} à {end}"
+                raise invalid("DIFF_LINE", f"commentaire {n} : {x.path} n'a pas {what} ({x.side}) dans le diff de la branche")
+            found.append((at, j.Spot(x.path, x.line, x.side, j.anchor(r.text for r in at[1]), commit, end), text))
         with self._lock, self._store.transaction():
             c = self._live(key)
             for _, spot, text in found:
@@ -1949,10 +1977,9 @@ class Cards:
             waits += [
                 AwaitingCard(card=p.card, word=p.activity.word, since=p.activity.since, late=p.activity.late, why=p.activity.failure)
                 for p in placed
-                if p.activity.word in ("asks", "awaits") or (p.activity.word == "failed" and p.activity.failure)
+                if p.activity.word in DIRECTOR_WORDS or (p.activity.word == "failed" and p.activity.failure)
             ]
-        order = {"asks": 0, "awaits": 1}
-        return AwaitingCards(cards=sorted(waits, key=lambda a: (order.get(a.word, 2), a.since, a.card.id)))
+        return AwaitingCards(cards=sorted(waits, key=lambda a: _by_wait(a.word, a.since, a.card.id)))
 
     def stats(self, board: str) -> BoardStats:
         """What the board has cost and delivered (`BoardStats`): its cards, archived ones too (but those archived before they ended), and
@@ -2009,12 +2036,15 @@ class Cards:
         return rows
 
     def waiting(self, board: str) -> WaitingCards:
-        """What waits on the board, every card not archived (the 500 newest) whose activity is `queued` or `unstarted`, each with its
-        reason: the board's queue (`capacity`, or `paused` when the board is), a full or paused state's line, a gate of Session on its
-        handler, or a start the next pass gives it. Read by `on_board` without a search, so the board page's search never narrows
-        it; from the ledger alone, the console polls it."""
+        """What waits on the board, every card not archived (the 500 newest): what waits for the Director first (`asks`, then `awaits`,
+        the longest wait first, as `awaiting` lists them; none on a paused board, `paused` says so), then what the machine holds, a card
+        whose activity is `queued` or `unstarted`, each with its reason: the board's queue (`capacity`, or `paused` when the board is),
+        a full or paused state's line, a gate of Session on its handler, or a start the next pass gives it. Read by `on_board`
+        without a search, so the board page's search never narrows it; from the ledger alone, the console polls it."""
         on = self.on_board(board)
+        paused = self._boards.paused(board)
         full = set(on.turns.queue)
+        theirs = [] if paused else _yours(on)
         waits: builtins.list[WaitingCard] = []
         for p in (*(p for col in on.columns for s in col.states for p in s.cards), *on.strays):
             a = p.activity
@@ -2030,9 +2060,12 @@ class Cards:
             else:
                 reason = "start" if a.word == "unstarted" else "gate"
             waits.append(WaitingCard(card=p.card.id, title=p.card.title, reason=reason, rank=a.turn, since=a.since))
-        return WaitingCards(
-            board=board, cards=sorted(waits, key=lambda w: (w.card not in full, w.rank if w.card in full else 0, w.since, w.card))
-        )
+        held = sorted(waits, key=lambda w: (w.card not in full, w.rank if w.card in full else 0, w.since, w.card))
+        director = [
+            WaitingCard(card=p.card.id, title=p.card.title, reason=p.activity.word, since=p.activity.since, late=p.activity.late)  # type: ignore[arg-type]
+            for p in theirs
+        ]
+        return WaitingCards(board=board, cards=[*director, *held], paused=paused)
 
     def reader(self) -> Reader:
         """What the module Journal reads this brick's lines with (ADR 0070): the owners `card:<n>` a scope reaches, and their lines as a

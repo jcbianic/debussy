@@ -77,8 +77,6 @@
 .instance-steps li[data-state="done"] { border-color: var(--sk-ok); color: var(--sk-ok); }
 .instance-steps li[data-state="bad"] { border-color: var(--sk-bad); color: var(--sk-bad); }
 .instance-steps li[data-state="now"] { border-color: var(--sk-accent); background: var(--sk-accent-fill); color: var(--sk-on-accent); }
-@keyframes instance-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .instance-transition__head [data-spin] { animation: none; } }
 
 /* InstancePath: a short path, and its button to copy it. */
 .instance-path { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }

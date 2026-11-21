@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// A foldable section: its icon and its title (and a count or a state on the right), its content that folds. Open by default; its `actions` slot sits beside the head, a button of its own. Inside a
+// A foldable section: its icon and its title (and a count or a state on the right, in a `tone` and said in full by `countLabel`), its content that folds. Open by default; its `actions` slot sits beside the head, a button of its own. Inside a
 // page's rail it declares itself to it: the rail folded into a gutter shows its icon, which unfolds the rail and opens the section.
-const props = defineProps<{ title: string; icon: string; count?: string | number; countTitle?: string }>();
+const props = defineProps<{ title: string; icon: string; count?: string | number; countTitle?: string; tone?: Tone; countLabel?: string }>();
 const open = defineModel<boolean>("open", { default: true });
 const el = useTemplateRef<HTMLElement>("el");
 useRailSection({ get icon() { return props.icon; }, get title() { return props.title; }, open, el });
@@ -13,7 +13,7 @@ useRailSection({ get icon() { return props.icon; }, get title() { return props.t
       <button type="button" class="fold__head" :aria-expanded="open" @click="open = !open">
         <UIcon :name="open ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" class="icon-s" />
         <UIcon :name="icon" class="icon-s fold__icon" />
-        <span class="fold__title">{{ title }}</span><b v-if="count !== undefined" class="num" :title="countTitle">{{ count }}</b>
+        <span class="fold__title">{{ title }}</span><b v-if="count !== undefined" class="num" :data-tone="tone" :title="countLabel ?? countTitle" :aria-label="countLabel">{{ count }}</b>
       </button>
       <slot name="actions" />
     </div>
