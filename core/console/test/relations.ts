@@ -3,7 +3,7 @@
 import type { CardInstrumentsRead, CardRelationsRead } from "../layers/card/app/utils/cardRelations.ts";
 
 const T = (min: number) => `2026-11-19T10:${String(min).padStart(2, "0")}:00Z`;
-const party = (key: string, o: object = {}) => ({ key, name: key, kind: "assignment", agent: "", role: "", persona: "", has_face: false, owner: "", owner_name: "", depth: 1, entered: 0, first_at: "", sessions: 1, cost_usd: 1, runs: [], states: [{ at: T(0), state: "done" }], artifacts: [], ...o });
+const party = (key: string, o: object = {}) => ({ key, name: key, kind: "assignment", agent: "", role: "", persona: "", has_face: false, owner: "", owner_name: "", depth: 1, entered: 0, first_at: "", sessions: 1, cost_usd: 1, runs: [], states: [{ at: T(0), state: "done" }], artifacts: [], missions: [], also: [], ...o });
 const DIRECTOR = party("director", { name: "Directeur", kind: "director", depth: 0, cost_usd: 0, states: [], sessions: 0 });
 const ROOT = party("assignment:1", { name: "card-42", role: "card-handler", owner: "card:42", depth: 0, cost_usd: 4, runs: [{ session: "s1", n: 1, status: "done", started_at: T(0), ended_at: T(30) }, { session: "s1", n: 2, status: "running", started_at: T(40) }] });
 const called = (k: string) => (k === "director" ? "Directeur" : k === "assignment:1" ? "card-42" : `d${Number(k.split(":")[1]) - 1}`);
@@ -14,6 +14,9 @@ const message = (id: string, sender: string, to: string, o: object = {}) => ({ i
 const deposit = (id: string, sender: string, type: string, version: number, min: number) => message(id, sender, "director", { kind: "deposit", artifact: type, version, label: type[0]!.toUpperCase() + type.slice(1), at: T(min), run: null, delivered_at: null });
 /** What a party deposited of one type, as the brick groups it: the label, the version of the last deposit and the ids. */
 const artifact = (type: string, version: number, deposits: string[]) => ({ type, label: type[0]!.toUpperCase() + type.slice(1), version, deposits });
+
+/** One mission of a party (a stacked bubble has two or more): its key, its name, its sessions and its own states. */
+const mission = (key: string, name: string, states: { at: string; state: string }[] = [{ at: T(0), state: "done" }], sessions: string[] = [`s-${key}`]) => ({ key, name, title: "", sessions, first_at: T(0), states }) as never;
 
 /** A card whose handler has talked to the Director and to `n` delegations, in this order. */
 function card(n: number): CardRelationsRead {
@@ -70,4 +73,4 @@ function staircase(): CardRelationsRead {
   return r;
 }
 
-export const relationsFixture = { deposit, artifact, T, party, exchange, message, card, instruments, servers, staircase, DIRECTOR, ROOT };
+export const relationsFixture = { deposit, artifact, mission, T, party, exchange, message, card, instruments, servers, staircase, DIRECTOR, ROOT };

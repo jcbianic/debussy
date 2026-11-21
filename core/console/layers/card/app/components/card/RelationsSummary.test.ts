@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import { relationsFixture } from "../../../../../test/relations.ts";
 import RelationsSummary from "./RelationsSummary.vue";
 
-const { card } = relationsFixture;
+const { card, mission, T } = relationsFixture;
 
 test("the centre's summary: its state, its runs, its cost and its sessions", async () => {
   const { find } = await mount(RelationsSummary, { relations: card(2), centre: "assignment:1" });
@@ -30,4 +30,20 @@ test("a delegation at the centre lists its owner alone; a party that does not ex
   const none = await mount(RelationsSummary, { relations: card(1), centre: "nobody" });
   assert.equal(none.find("[data-test=relations-summary]"), null);
   assert.ok(find("[data-test=relations-hint]"));
+});
+
+test("an agent of several missions lists them with their state, and each one its sessions as sub-lines", async () => {
+  const r = card(2);
+  Object.assign(r.parties[2]!, { sessions: 3, missions: [mission("assignment:2", "d1", [{ at: T(5), state: "done" }], ["s2", "s2b"]), mission("assignment:9", "d1-bis", [{ at: T(20), state: "running" }], ["s9"])] });
+  const { find, findAll } = await mount(RelationsSummary, { relations: r, centre: "assignment:2" });
+  assert.match(find("[data-test=summary-missions-title]")!.textContent!, /Missions \(2\)/);
+  const rows = findAll("[data-test=summary-mission]");
+  assert.deepEqual(rows.map((x) => x.querySelector("[data-test=summary-mission-name]")!.textContent), ["d1", "d1-bis"]);
+  assert.deepEqual(rows.map((x) => x.querySelector("[data-test=summary-mission-state]")!.textContent), ["fait", "● actif"]);
+  assert.deepEqual(rows.map((x) => x.querySelectorAll("[data-test=summary-session]").length), [2, 1]);
+});
+
+test("an agent of one mission has no list of missions", async () => {
+  const { find } = await mount(RelationsSummary, { relations: card(2), centre: "assignment:2" });
+  assert.equal(find("[data-test=summary-missions-title]"), null);
 });

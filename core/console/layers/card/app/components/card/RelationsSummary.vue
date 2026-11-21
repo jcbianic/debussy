@@ -2,6 +2,7 @@
 // What the Relations view says of its centre when no exchange is chosen: its state, its runs, its cost, its sessions, and its exchanges
 // in the order of the star (the one on top, then the right), each of them a button that opens it. It draws what it is given.
 import type { CardRelationsRead } from "../../utils/cardRelations";
+import type { CardAgent } from "../../utils/cards";
 
 const props = defineProps<{ relations: CardRelationsRead; centre: string }>();
 const emit = defineEmits<{ select: [key: string] }>();
@@ -13,6 +14,8 @@ const talks = computed(() => cardRelationsPartners(props.relations, props.centre
   const p = props.relations.parties.find((x) => x.key === key);
   return p ? [{ key, p, hue: cardPartyHue(p, hues.value), live: cardPartyState(p) === "running", ...cardExchangeCounts(props.relations, props.centre, key) }] : [];
 }));
+const missions = computed(() => (me.value?.missions ?? []).length > 1 ? me.value!.missions.map((m) => ({ ...m, state: m.states.at(-1)?.state ?? "", sessions: m.sessions.map((id) => ({ id, name: id }) as unknown as CardAgent["sessions"][number]) })) : []);
+const alsoNote = computed(() => (me.value ? cardAlsoNote(props.relations, me.value) : ""));
 const runs = computed(() => {
   const all = me.value?.runs ?? [], first = all[0], last = all.at(-1);
   return `${all.length} run${all.length > 1 ? "s" : ""}${first ? ` · ${hour(first.started_at)}–${last?.ended_at ? hour(last.ended_at) : "…"}` : ""}`;
@@ -30,7 +33,19 @@ const runs = computed(() => {
       <dt>Runs</dt><dd data-test="summary-runs">{{ runs }}</dd>
       <dt>Coût</dt><dd data-test="summary-cost">{{ usd(me.cost_usd) }}</dd>
       <dt>Sessions</dt><dd data-test="summary-sessions">{{ me.sessions }}</dd>
+      <template v-if="alsoNote"><dt>Aussi</dt><dd data-test="summary-also">{{ alsoNote }}</dd></template>
     </dl>
+    <template v-if="missions.length">
+      <h3 class="card-rel__sumtitle" data-test="summary-missions-title">Missions ({{ missions.length }})</h3>
+      <ol class="card-rel__missions">
+        <li v-for="m in missions" :key="m.key" class="card-rel__mission" data-test="summary-mission">
+          <div><b data-test="summary-mission-name">{{ m.name }}<small v-if="m.title"> · {{ m.title }}</small></b><span :data-live="m.state === 'running' || undefined" data-test="summary-mission-state">{{ m.state === "running" ? "● " : "" }}{{ CARD_STATE_WORD[m.state] ?? "—" }}</span></div>
+          <ul class="card-rel__sessions">
+            <li v-for="s in m.sessions" :key="s.id" data-test="summary-session"><SessionLink :session="s" /></li>
+          </ul>
+        </li>
+      </ol>
+    </template>
     <h3 class="card-rel__sumtitle">Ses échanges, dans l'ordre ({{ talks.length }})</h3>
     <p v-if="!talks.length" class="card-rel__none" data-test="summary-none">Aucun échange pour l'instant.</p>
     <ul v-else class="card-rel__talks">

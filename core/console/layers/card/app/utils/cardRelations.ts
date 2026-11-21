@@ -26,8 +26,17 @@ export const cardPartyHue = (p: CardRelationParty | undefined, hues: Map<string,
 /** Where a party stands now: the last step of its function of time (the Director has none: ""). */
 export const cardPartyState = (p: CardRelationParty): string => p.states.at(-1)?.state ?? "";
 export const CARD_STATE_WORD: Record<string, string> = { running: "actif", idle: "en pause", done: "fait", failed: "en échec", archived: "archivé" };
-/** What a label says beside the name for the states that move: « ● actif », « en pause ». */
-export const cardPartyMark = (p: CardRelationParty) => (cardPartyState(p) === "running" ? "● actif" : cardPartyState(p) === "idle" ? "en pause" : "");
+/** How many of a party's missions run, read from the last step of each one's own states: at the instant shown (`cardRelationsAt` cuts them at the cursor). */
+export const cardMissionsRunning = (p: CardRelationParty): number => (p.missions ?? []).filter((m) => m.states.at(-1)?.state === "running").length;
+/** What a label says beside the name for the states that move: « ● actif », « en pause »; a stacked bubble counts the missions that run: « ● 2 en cours ». */
+export const cardPartyMark = (p: CardRelationParty) => (cardPartyState(p) === "running" ? ((p.missions ?? []).length > 1 ? `● ${cardMissionsRunning(p)} en cours` : "● actif") : cardPartyState(p) === "idle" ? "en pause" : "");
+/** The badge of a stacked bubble: « 2 missions · 5 sessions »; « 3 sessions » for one mission; none for a single session. */
+export const cardPartyBadge = (p: CardRelationParty): string => (p.missions ?? []).length > 1 ? `${plural(p.missions.length, "mission")} · ${plural(p.sessions, "session")}` : p.sessions > 1 ? plural(p.sessions, "session") : "";
+/** « aussi sous X »: the parents of the other parties of the same agent, once each; none when the agent works under one parent alone. */
+export function cardAlsoNote(r: CardRelationsRead, p: CardRelationParty): string {
+  const parents = [...new Set((p.also ?? []).flatMap((k) => { const o = party(r, k); return o ? [party(r, o.owner)?.name ?? o.owner_name] : []; }))];
+  return parents.length ? `aussi sous ${parents.join(", ")}` : "";
+}
 /** The exchange chosen, held above the star and the tree: its two ends in a fixed order (`a|b`), whichever is named first. */
 export const cardPairKey = (a: string, b: string) => [a, b].sort().join("|");
 /** What the star calls the exchange chosen from its centre: the other end of the pair, null when none is chosen or the pair is not the centre's. */
@@ -71,9 +80,9 @@ export const cardRelationsUp = (r: CardRelationsRead, centre: string): string | 
   const chain = cardRelationsTrail(r, centre);
   return chain.length > 1 ? chain.at(-2)!.key : null;
 };
-/** The centre the address asks for (`?centre=`, an assignment's name): that delegation, else the handler, without a word. */
+/** The centre the address asks for (`?centre=`, the name of an assignment, of any mission of a party): that delegation, else the handler, without a word. */
 export const cardRelationsCentre = (r: CardRelationsRead, name: string): string =>
-  (name && r.parties.find((p) => p.kind === "assignment" && p.name === name)?.key) || r.root;
+  (name && r.parties.find((p) => p.kind === "assignment" && (p.name === name || (p.missions ?? []).some((m) => m.name === name)))?.key) || r.root;
 /** The sentence under a star that has no one on the right: the handler has asked no one yet; a delegation spoke only to its owner. */
 export function cardRelationsNote(r: CardRelationsRead, centre: string): string {
   const { top, right } = cardRelationsAround(r, centre), name = party(r, centre)?.name ?? "";
@@ -353,6 +362,7 @@ export function cardRelationsAt(r: CardRelationsRead, t: number, keep = ""): Car
       return last ? [{ ...a, deposits: own, version: last.version ?? a.version }] : [];
     }),
     states: p.states.filter((s) => stamp(s.at) <= t),
+    missions: (p.missions ?? []).map((m) => ({ ...m, states: m.states.filter((s) => stamp(s.at) <= t) })),
     runs: p.runs.filter((x) => stamp(x.started_at) <= t).map((x) => (stamp(x.ended_at) > t ? { ...x, status: "running", ended_at: null } : x)),
   }));
   return { ...r, live: r.live && t >= stamp(r.end), parties, messages: said, exchanges };

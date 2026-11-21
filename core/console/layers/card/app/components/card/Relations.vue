@@ -153,7 +153,8 @@ const bubbles = computed(() => layout.value.nodes.flatMap((target, i) => {
   return [{
     ...n, i, p, hue: cardPartyHue(p, hues.value), state, mark, d, face: p.has_face && p.agent ? agentFaceUrl(p.agent) : "",
     lines: full.slice(0, n.label.lines), aria: cardRelationsAria(props.relations, props.centre, n.key),
-    tip: [...full, [CARD_STATE_WORD[state]].filter(Boolean)].flat().join("\n"),
+    badge: cardPartyBadge(p), ghosts: Math.max(0, Math.min(2, (p.missions ?? []).length - 1)),
+    tip: [...full, [cardPartyBadge(p)].filter(Boolean), [cardAlsoNote(props.relations, p)].filter(Boolean), [CARD_STATE_WORD[state]].filter(Boolean)].flat().join("\n"),
     dim: props.selected !== null && props.selected !== props.centre && n.key !== props.centre && n.key !== props.selected,
   }];
 }));
@@ -275,6 +276,7 @@ const y = (side: string, n: number, i: number, running: boolean) =>
         >
           <title>{{ b.tip }}</title>
           <circle v-if="b.slot === 'centre'" class="card-rel__halo" :r="b.r + 7" />
+          <circle v-for="k in b.ghosts" :key="`g${k}`" class="card-rel__ghost" :cx="-5 * (b.ghosts - k + 1)" :cy="5 * (b.ghosts - k + 1)" :r="b.r" />
           <circle v-if="b.state === 'running'" class="card-rel__breath" :r="b.r + 5" data-test="relations-breath" />
           <clipPath :id="`card-rel-clip-${b.i}`"><circle :r="Math.max(0.1, b.r - 1.5)" /></clipPath>
           <circle class="card-rel__disc" :r="b.r" />
@@ -286,7 +288,7 @@ const y = (side: string, n: number, i: number, running: boolean) =>
           <g v-if="b.state === 'done'" class="card-rel__check" :transform="`translate(${b.d.toFixed(1)} ${b.d.toFixed(1)})`" data-test="relations-done"><circle r="8" /><path d="M-3.5 0l2.4 2.4 4.6-4.8" /></g>
           <g v-if="b.p.entered" class="card-rel__num" :transform="`translate(${b.d.toFixed(1)} ${(-b.d).toFixed(1)})`"><circle r="9" /><text data-test="relations-entered">{{ b.p.entered }}</text></g>
           <g v-if="b.slot === 'top' && b.key !== DIRECTOR" class="card-rel__up" :transform="`translate(${b.r + 44} 0)`" data-test="relations-up" @click.stop="emit('up')" @dblclick.stop><rect x="-38" y="-9" width="76" height="18" rx="9" /><text>↖ remonter</text></g>
-          <g v-if="b.p.sessions > 1" class="card-rel__badge" :transform="`translate(${(-b.r * 0.5).toFixed(1)} ${(-b.r - 8).toFixed(1)})`"><rect x="-30" y="-9" width="60" height="18" rx="9" /><text data-test="relations-sessions">{{ b.p.sessions }} sessions</text></g>
+          <g v-if="b.badge" class="card-rel__badge" :transform="`translate(${(-b.r * 0.5).toFixed(1)} ${(-b.r - 8).toFixed(1)})`"><rect :x="-(b.badge.length * 3 + 12)" y="-9" :width="b.badge.length * 6 + 24" height="18" rx="9" /><text data-test="relations-sessions">{{ b.badge }}</text></g>
           <template v-if="b.lines.length">
             <template v-if="b.label.side === 'right'">
               <text v-for="(t, k) in b.lines" :key="k" :class="`card-rel__l${k + 1}`" :x="b.r + 10" :y="((k - (b.lines.length - 1) / 2) * 14 + 4).toFixed(1)">{{ t }}<tspan v-if="!k && b.mark" dx="6" :class="b.state === 'running' ? 'card-rel__live' : 'card-rel__l3'">{{ b.mark }}</tspan></text>
@@ -306,7 +308,7 @@ const y = (side: string, n: number, i: number, running: boolean) =>
     <slot name="frieze" />
     <div class="card-rel__legend" data-test="relations-legend">
       <span v-for="l in legend" :key="l.label" :data-hue="l.hue" data-test="relations-legend-role"><i />{{ l.label }}</span>
-      <span>① ordre d'entrée</span><span>aire = coût</span><span>trait = volume d'échange</span><span><i class="card-rel__lg-sq" />dépôt</span><span>anneau fixe : actif</span><span>estompé + ✓ : fait</span>
+      <span>① ordre d'entrée</span><span>aire = coût</span><span>trait = volume d'échange</span><span><i class="card-rel__lg-sq" />dépôt</span><span>bulle empilée : plusieurs missions</span><span>anneau fixe : actif</span><span>estompé + ✓ : fait</span>
     </div>
   </div>
 </template>

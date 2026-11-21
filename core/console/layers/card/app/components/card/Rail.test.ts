@@ -29,13 +29,13 @@ test("a card is archived in two steps, and an archived card is unarchived in one
   assert.deepEqual(emitted.unarchive, [[]]);
 });
 
-test("the rail answers « where is it? » first: its head, its agents, what it holds, its cost, then what the Director asked, its sessions and its settings", async () => {
+test("the rail answers « where is it? » first: its head, its agents, what it holds, its cost, then what the Director asked and its settings (its sessions are under its agents)", async () => {
   const { findAll } = await mount(Rail, { detail: { ...detail(null, "flux"), demands: [], ask_steps: [] }, busy: false, failure: "" });
   const titles = findAll(".fold__title").map((t) => t.textContent);
-  assert.deepEqual(titles, ["En cours", "Agents", "Artefacts", "Coût", "Métriques", "Qualité", "Sessions", "Réglages"]);
+  assert.deepEqual(titles, ["En cours", "Agents", "Artefacts", "Coût", "Métriques", "Qualité", "Réglages"]);
   const open = (title: string) => findAll(".fold").find((f) => f.querySelector(".fold__title")!.textContent === title)!.getAttribute("data-open");
   assert.deepEqual(["En cours", "Agents", "Artefacts", "Coût"].map(open), ["true", "true", "true", "true"]);   // open
-  assert.deepEqual(["Métriques", "Qualité", "Sessions", "Réglages"].map(open), [null, null, null, null]);   // folded
+  assert.deepEqual(["Métriques", "Qualité", "Réglages"].map(open), [null, null, null]);   // folded
   assert.equal(findAll(".fold__title").some((t) => /Carte|Handler|Où elle peut aller/.test(t.textContent!)), false);
 });
 
@@ -50,7 +50,7 @@ test("a card off a board has no agents section; the metrics are read when their 
 });
 
 test("what the sections ask is passed on: a tab to open, a conversation to begin", async () => {
-  const d = { ...detail(null, "flux"), agents: [{ id: "reviewer", name: "Revue", has_face: false, session: "s2", status: "done", interventions: 1 }] } as CardDetail;
+  const d = { ...detail(null, "flux"), agents: [{ id: "reviewer", name: "Revue", has_face: false, session: "s2", status: "done", interventions: 1, sessions: [] }] } as unknown as CardDetail;
   const { find, set, emitted } = await mount(Rail, { detail: d, busy: false, failure: "", cost: { card: 1, total_usd: 2, parts: [{ part: "handler", agent: "o", count: 1, cost_usd: 2 }], models: [], families: [], phases: [] } });
   (find("[data-test=rail-cost-open]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.open, [["timeline"]]);
@@ -194,7 +194,7 @@ const folds = (findAll: (s: string) => Element[]) => findAll(".fold").map((f) =>
 
 test("with a target that applies, « Cibles » sits under « Coût », open when one is over, with its count", async () => {
   const { findAll } = await mount(Rail, { detail: { ...detail(null, "flux"), targets: [target({}), target({ measure: "lead", value: 600, target: 900, over: false, delta: -300 })] }, busy: false, failure: "" });
-  assert.deepEqual(findAll(".fold__title").map((t) => t.textContent), ["En cours", "Agents", "Artefacts", "Coût", "Cibles", "Métriques", "Qualité", "Sessions", "Réglages"]);
+  assert.deepEqual(findAll(".fold__title").map((t) => t.textContent), ["En cours", "Agents", "Artefacts", "Coût", "Cibles", "Métriques", "Qualité", "Réglages"]);
   assert.deepEqual(folds(findAll).find((f) => f.title === "Cibles"), { title: "Cibles", open: "true", count: "1" });
 });
 

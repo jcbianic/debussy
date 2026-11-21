@@ -756,3 +756,15 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 @media (max-width: 768px) {
   .card-decide { width: 100vw; }
 }
+
+/* 97 : la bulle empilée (une ombre de disque par mission en plus, deux au plus), les missions d'un agent et leurs sessions en sous-lignes. */
+.card-rel__ghost { fill: color-mix(in oklab, var(--sk-role) 12%, var(--sk-surface)); stroke: var(--sk-role); stroke-width: 1.5; opacity: .6; }
+.card-rel__missions { list-style: none; margin: 0; padding: 0 12px 10px; display: flex; flex-direction: column; gap: 6px; }
+.card-rel__mission { border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); padding: 6px 8px; }
+.card-rel__mission > div { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; }
+.card-rel__mission > div span { font: 11.5px var(--sk-font-mono); color: var(--sk-ink3); white-space: nowrap; }
+.card-rel__mission > div span[data-live] { color: var(--sk-accent); font-weight: 700; }
+.card-rel__sessions { list-style: none; margin: 4px 0 0; padding: 0 0 0 12px; border-left: 1px solid var(--sk-line2); font: 11.5px/1.6 var(--sk-font-mono); color: var(--sk-ink2); }
+.rail-agent-sessions { list-style: none; margin: 2px 0 4px 34px; padding: 0 0 0 10px; border-left: 1px solid var(--sk-line2); font-size: 12.5px; display: flex; flex-direction: column; gap: 2px; }
+.rail-agent-sessions li { display: flex; align-items: center; gap: 6px; }
+.rail-agent-toggle { background: none; border: 0; padding: 0 4px; color: var(--sk-ink2); font-size: 12px; cursor: pointer; }

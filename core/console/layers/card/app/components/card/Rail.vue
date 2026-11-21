@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // A card's rail, from « where is it? » to the settings: what it is doing or awaits, where it is on its course and what it cost
-// (RailSummary), the agents that intervened, each one a click from a conversation with the card in its context (RailAgents), what it
+// (RailSummary), the agents that intervened, each one a click from a conversation with the card in its context and unfolding on its sessions (RailAgents), what it
 // holds (RailArtifacts), what it cost and to whom (RailCost), its board's targets and where it stands to them, open when one is over (RailTargets, ADR 0078), its figures (RailMetrics, read when opened), its measure (RailQuality), what the Director asked for
-// (Demandes), its sessions, and, folded, its settings: its facts (no move: its handler moves it, ADR 0065), its type (a stray says so, its board's steward puts it back), a line to its journal, and archiving it
+// (Demandes), and, folded, its settings: its facts (no move: its handler moves it, ADR 0065), its type (a stray says so, its board's steward puts it back), a line to its journal, and archiving it
 // (BaseArchive, in two steps; it is kept with its journal, but its state no longer changes), or, archived, unarchiving it (one step).
 import type { CardCost, CardDetail, CardLinkState, CardTimelineView, CardWrite } from "../../utils/cards";
 import type { AskBody } from "../../../../../app/utils/ask";
@@ -61,15 +61,6 @@ function submitType() { if (retype.value) { emit("type", retype.value); retype.v
       <UButton type="submit" size="sm" color="neutral" variant="outline" label="Demander" :loading="asking" :disabled="!asked" data-test="card-demand-submit" />
       <BaseNotice v-if="askFailure" tone="bad" icon="i-lucide-circle-alert" data-test="card-demand-failure">{{ askFailure }}</BaseNotice>
     </form>
-  </BaseFold>
-  <BaseFold :open="false" title="Sessions" icon="i-lucide-radar" :count="detail.sessions.length">
-    <ul v-if="detail.sessions.length" class="card-sessions" data-test="card-sessions">
-      <li v-for="s in detail.sessions" :key="s.id">
-        <SessionLink :session="s" />
-        <BasePill>{{ s.status }}</BasePill>
-      </li>
-    </ul>
-    <p v-else class="rail-note">Aucune session : ses missions n'en ont pas encore.</p>
   </BaseFold>
   <BaseFold :open="false" title="Réglages" icon="i-lucide-settings-2">
     <div class="rail-settings">

@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import { relationsFixture } from "../../../../../test/relations.ts";
 import Relations from "./Relations.vue";
+import { cardRelationsAt } from "../../utils/cardRelations.ts";
+const cardRelationsAtFor = (r: ReturnType<typeof card>, min: number) => cardRelationsAt(r, Date.parse(`2026-11-19T10:${String(min).padStart(2, "0")}:00Z`), "assignment:2");
 
-const { card, T, instruments, servers, deposit, artifact } = relationsFixture;
+const { card, T, mission, instruments, servers, deposit, artifact } = relationsFixture;
 const click = (el: Element | null) => el!.dispatchEvent(new Event("click", { bubbles: true }));
 const nodes = (find: (s: string) => Element | null, key: string) => find(`[data-test=relations-node][data-key="${key}"]`);
 
@@ -389,4 +391,39 @@ test("in a replay the dot plays when the cursor crosses a deposit going forward,
   await still.set({ at: Date.parse(T(3)) + 1000 });
   assert.equal(!!still.find("[data-test=relations-deposit]"), false, "no dot");
   assert.equal(!!still.find("[data-test=relations-deposit-flash]"), true, "the ring flashes");
+});
+
+
+// ---- a party of several missions: one stacked bubble
+
+/** d1 is one party of two missions over 5 sessions (the newer one runs); d2 is the same agent's party under another parent, d3 a plain one. */
+function stacked() {
+  const r = card(3);
+  Object.assign(r.parties[2]!, { sessions: 5, agent: "architect", also: ["assignment:4"], missions: [mission("assignment:2", "d1", [{ at: T(5), state: "running" }, { at: T(12), state: "done" }]), mission("assignment:9", "d1-bis", [{ at: T(20), state: "running" }])], states: [{ at: T(5), state: "running" }, { at: T(12), state: "done" }, { at: T(20), state: "running" }] });
+  Object.assign(r.parties[4]!, { owner: "assignment:3", owner_name: "d2", also: ["assignment:2"] });
+  return r;
+}
+
+test("a party of several missions is one stacked bubble, with its badge and the count of its missions that run", async () => {
+  const { find, findAll } = await mount(Relations, { relations: stacked(), centre: "assignment:1", selected: null });
+  const node = nodes(find, "assignment:2")!;
+  assert.equal(node.querySelector("[data-test=relations-sessions]")!.textContent, "2 missions · 5 sessions");
+  assert.equal(node.querySelectorAll(".card-rel__ghost").length, 1, "one shadow of disc per mission more");
+  assert.match(node.textContent!, /● 1 en cours/);
+  assert.equal(nodes(find, "assignment:3")!.querySelectorAll(".card-rel__ghost").length, 0);
+  assert.equal(findAll("[data-test=relations-node]").length, 5, "d1 is one bubble, whatever its missions");
+});
+
+test("the tooltip of an agent that also works under another parent says under whom", async () => {
+  const { find } = await mount(Relations, { relations: stacked(), centre: "assignment:1", selected: null });
+  assert.match(nodes(find, "assignment:2")!.querySelector("title")!.textContent!, /aussi sous d2/);
+  assert.doesNotMatch(nodes(find, "assignment:3")!.querySelector("title")!.textContent!, /aussi sous/);
+});
+
+test("the running count follows the cursor in the replay", async () => {
+  const r = stacked();
+  const shown = async (min: number) => nodes((await mount(Relations, { relations: cardRelationsAtFor(r, min), centre: "assignment:1", selected: null, at: Date.parse(T(min)) })).find, "assignment:2")!.textContent!;
+  assert.match(await shown(8), /● 1 en cours/);
+  assert.doesNotMatch(await shown(15), /en cours/, "at 10:15 both missions are over");
+  assert.match(await shown(25), /● 1 en cours/);
 });

@@ -2,9 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { relationsFixture } from "../../../../test/relations.ts";
 import { roleHue } from "../../../../app/utils/role.ts";
-import { cardInstrumentRows, cardInstrumentsEmpty, cardInstrumentsSummary, cardRelationsTray, cardExchangeView, cardLecture, cardPartyMark, cardPartyPersona, cardPartyState, cardRelationsAround, cardRelationsCentre, cardRelationsLabel, cardRelationsLayout, cardRelationsLegend, cardRelationsNote, cardRelationsStep, cardRelationsTrail, cardRelationsUp, cardActivations, cardExchangeCounts, cardFrieze, cardGlideStep, cardInstrumentsAt, cardRelationsAt, cardHues, cardPairKey, cardPickedOf, cardDeposits, cardArtifactRows, cardArtifactsSummary } from "./cardRelations.ts";
+import { cardInstrumentRows, cardInstrumentsEmpty, cardInstrumentsSummary, cardRelationsTray, cardExchangeView, cardLecture, cardPartyMark, cardPartyPersona, cardPartyState, cardRelationsAround, cardRelationsCentre, cardMissionsRunning, cardPartyBadge, cardAlsoNote, cardRelationsLabel, cardRelationsLayout, cardRelationsLegend, cardRelationsNote, cardRelationsStep, cardRelationsTrail, cardRelationsUp, cardActivations, cardExchangeCounts, cardFrieze, cardGlideStep, cardInstrumentsAt, cardRelationsAt, cardHues, cardPairKey, cardPickedOf, cardDeposits, cardArtifactRows, cardArtifactsSummary } from "./cardRelations.ts";
 
-const { deposit, artifact, T, party, exchange, message, card, instruments, servers, staircase, DIRECTOR } = relationsFixture;
+const { deposit, artifact, mission, T, party, exchange, message, card, instruments, servers, staircase, DIRECTOR } = relationsFixture;
 
 const overlap = (nodes: { x: number; y: number; r: number }[]) => nodes.some((a, i) => nodes.slice(i + 1).some((b) => Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r));
 
@@ -481,4 +481,48 @@ test("the ring says its deposits, and its pills are a label and version per type
   assert.deepEqual(cardArtifactRows(p).map((r) => [r.id, r.label, r.n]), [["art:spec", "Spec v2", 1], ["art:code", "Code v1", 1]]);
   assert.equal(cardArtifactsSummary(party("x")), "aucun");
   assert.deepEqual(cardArtifactRows(party("x")), []);
+});
+
+
+// ---- a party of several missions: one stacked bubble (card 97)
+
+/** A card whose d1 is one party of two missions (the older `assignment:2`, the newer `assignment:9`), over 5 sessions; the older is over, the newer runs. */
+function stacked() {
+  const r = card(2);
+  const d1 = r.parties[2]!;
+  d1.sessions = 5;
+  d1.missions = [mission("assignment:2", "d1", [{ at: T(5), state: "running" }, { at: T(12), state: "done" }]), mission("assignment:9", "d1-bis", [{ at: T(20), state: "running" }])];
+  return r;
+}
+
+test("the address names the centre by any mission of a party, the older's name or the newer's", () => {
+  const r = stacked();
+  assert.equal(cardRelationsCentre(r, "d1"), "assignment:2");
+  assert.equal(cardRelationsCentre(r, "d1-bis"), "assignment:2");
+  assert.equal(cardRelationsCentre(r, "d2"), "assignment:3");
+});
+
+test("a stacked bubble counts its missions that run, read at the instant shown: live, then at the cursor", () => {
+  const r = stacked(), d1 = r.parties[2]!;
+  assert.equal(cardMissionsRunning(d1), 1);
+  assert.equal(cardMissionsRunning(cardRelationsAt(r, Date.parse(T(8)), "assignment:2").parties[2]!), 1, "at 10:08 the older one runs");
+  assert.equal(cardMissionsRunning(cardRelationsAt(r, Date.parse(T(15)), "assignment:2").parties[2]!), 0, "at 10:15 both are over");
+  assert.equal(cardMissionsRunning(cardRelationsAt(r, Date.parse(T(25)), "assignment:2").parties[2]!), 1, "at 10:25 the newer runs");
+});
+
+test("the badge says the missions and the sessions of a party, and the sessions alone when it has one mission", () => {
+  const r = stacked();
+  assert.equal(cardPartyBadge(r.parties[2]!), "2 missions · 5 sessions");
+  r.parties[3]!.sessions = 3;
+  assert.equal(cardPartyBadge(r.parties[3]!), "3 sessions");
+  assert.equal(cardPartyBadge(r.parties[1]!), "");
+});
+
+test("a party of an agent that also works under another parent says under whom", () => {
+  const r = card(2);
+  r.parties.push(party("assignment:7", { name: "d1-ailleurs", role: "architect", owner: "assignment:3", owner_name: "d2", also: ["assignment:2"] }) as never);
+  r.parties[2]!.also = ["assignment:7"];
+  assert.equal(cardAlsoNote(r, r.parties[2]!), "aussi sous d2");
+  assert.equal(cardAlsoNote(r, r.parties[4]!), "aussi sous card-42");
+  assert.equal(cardAlsoNote(r, r.parties[3]!), "");
 });
