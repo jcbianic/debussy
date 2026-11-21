@@ -540,7 +540,7 @@ class Sessions:
             named = self._store.names(ids)
         return self._read(named)
 
-    def sent(self, ids: Iterable[str]) -> list[SentView]:
+    def sent(self, ids: Iterable[str]) -> builtins.list[SentView]:
         """The messages these sessions told, in the ledger's order, each with the session it went to and its name: a read of the ledger,
         by an index, that writes nothing. No session, nothing."""
         with self._lock:
