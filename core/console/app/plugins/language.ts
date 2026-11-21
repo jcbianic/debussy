@@ -15,7 +15,9 @@ export default defineNuxtPlugin({
     const known = useState<Schemas["Director"] | null>("director", () => null);
     if (import.meta.server) known.value = await useRequestFetch()<Schemas["Director"]>("/api/director").catch(() => null);
     const language = useState<string>("language", () => "");
-    if (import.meta.server) {
+    // A page drawn in the browser alone (`/`, cold start: `ssr: false`) has no server to decide: nothing to mismatch, the browser decides, with the same rule.
+    if (import.meta.client && !language.value) known.value ??= await $fetch<Schemas["Director"]>("/api/director").catch(() => null);
+    if (import.meta.server || !language.value) {
       const cookie = known.value?.instance ? useCookie<string | null>(languageCookie(known.value.instance)).value : null;
       language.value = languageOf(cookie, known.value?.language);
     }
