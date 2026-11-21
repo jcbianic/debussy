@@ -29,7 +29,7 @@ const recent = computed(() => boardRecentConversations(props.detail.conversation
           <span class="board-conversation__name">{{ boardConversationTitle(c) }}</span>
           <span class="board-conversation__facts">
             <BasePill v-if="c.current">{{ c.current.status }}</BasePill>
-            <small>{{ c.name }} · {{ ago(c.current?.started_at ?? c.born_at, now) }}</small>
+            <small>{{ c.label || c.name }} · {{ ago(c.current?.started_at ?? c.born_at, now) }}</small>
           </span>
         </button>
       </li>
