@@ -586,6 +586,7 @@
     },
     "decide": {
       "answers": "Answers",
+      "aimed": "Subject of the verdict",
       "handlerOwes": "Nothing to decide: its handler must {what}",
       "taken": "Already decided: {verdict}, {time}",
       "none": "Nothing to decide on this card.",
@@ -597,7 +598,7 @@
       "reading": "Reading the card…",
       "about": "{board} · card {n}",
       "page": "Its page",
-      "pieces": "Pieces of the verdict",
+      "pieces": "Pieces of the card",
       "fileReading": "Reading the file…",
       "seeDeposit": "See this deposit on the card's page",
       "theirAnswers": "Its answers"

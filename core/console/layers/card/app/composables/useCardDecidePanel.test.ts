@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gateway, mountComposable, nuxt, settle, startEach } from "../../../../test/composable.ts";
-import { detail } from "../../test/fixtures.ts";
+import { detail, GROUPS } from "../../test/fixtures.ts";
 import { useCardDecidePanel } from "./useCardDecidePanel.ts";
 
 startEach(import.meta.url);
@@ -157,15 +157,20 @@ test("a pill or a tile opens the panel on a card: show(id) writes it in the addr
   await unmount();
 });
 
-test("the pieces of the verdict are read as text, once, while the panel shows the card", async () => {
-  const piece = { ...detail().awaited[0]!.deposits[0]!, id: 5, type: "framing", name: "cadrage.md" };
-  gateway.on("GET /api/cards/1", detail({ awaited: [{ ...detail().awaited[0]!, deposits: [piece] }] }));
+test("the texts read are those of the markdown and text pieces of the whole card, each once; a piece drawn as a link is not read", async () => {
+  const filed = (id: number, type: string, name: string) => ({ ...detail().awaited[0]!.deposits[0]!, id, type, name });
+  const shelf = (type: string, form: string, deposit: ReturnType<typeof filed>) => ({ ...GROUPS[0]!.types[0]!, type, form, versions: [{ ...GROUPS[0]!.types[0]!.versions[0]!, n: 1, deposits: [deposit] }] });
+  const groups = [{ label: "Cadrage", types: [shelf("framing", "file", filed(5, "framing", "cadrage.md")), shelf("plan", "file", filed(6, "plan", "plan.md")), shelf("notes", "file", filed(7, "notes", "notes.txt")), shelf("demo", "captures", filed(8, "demo", "avant.png"))] }];
+  gateway.on("GET /api/cards/1", detail({ groups, awaited: [{ ...detail().awaited[0]!, deposits: [filed(5, "framing", "cadrage.md")] }] }));
   gateway.on("GET /api/cards/1/artifacts/5", "# Le cadrage");
+  gateway.on("GET /api/cards/1/artifacts/6", "# Le plan");
+  gateway.on("GET /api/cards/1/artifacts/7", "Notes");
   lists(waiting(1));
   nuxt.route.query = { decide: "1" };
   const { result, unmount } = await mountComposable(() => useCardDecidePanel());
   await settle();
-  assert.deepEqual(result.pieces.value.map((d) => d.id), [5]);
-  assert.equal(result.texts.value[5], "# Le cadrage");
+  assert.deepEqual(result.pieces.value.map((p) => p.deposit.id), [5, 6, 7, 8]);
+  assert.deepEqual(result.texts.value, { 5: "# Le cadrage", 6: "# Le plan", 7: "Notes" });
+  assert.deepEqual(gateway.calls.map((c) => c.path).filter((p) => p.includes("/artifacts/")).sort(), ["/api/cards/1/artifacts/5", "/api/cards/1/artifacts/6", "/api/cards/1/artifacts/7"]);
   await unmount();
 });

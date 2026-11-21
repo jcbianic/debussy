@@ -780,16 +780,32 @@ export function cardVersionState(shelf: { awaited: boolean; versions: readonly {
 }
 
 
-/** The pieces a verdict is taken on, as the panel shows them: the last deposit of each type its decisions are taken on, in the order they come. */
-export function cardDecidePieces(awaited: readonly { deposits: readonly Schemas["ArtifactView"][] }[]): Schemas["ArtifactView"][] {
-  const last = new Map<string, Schemas["ArtifactView"]>();
-  for (const d of awaited.flatMap((x) => x.deposits)) if (d.id > (last.get(d.type)?.id ?? 0)) last.set(d.type, d);
-  return [...last.values()];
+/** A piece of the panel's reading zone: the deposit shown, the version it is of, whether the verdict is taken on it, and how it is drawn
+ *  (`markdown`, `text` as a `<pre>`, or `link` to its page: what the panel cannot draw). */
+export type CardDecidePiece = { deposit: CardArtifact; version: number; aimed: boolean; shows: "markdown" | "text" | "link" };
+
+/** The pieces the panel shows, in order: those the verdict is taken on (the last deposit of each type its decisions are taken on), then the last deposit of
+ *  the last version of each other type, in the board's order (the groups'). A type with no version has none, nor has a questionnaire (its answers are
+ *  read apart). How one is drawn comes from its form first (only a `file` is read), then its name. */
+export function cardDecidePieces(card: Pick<CardDetail, "awaited" | "groups">): CardDecidePiece[] {
+  const shelves = card.groups.flatMap((g) => g.types);
+  const last = new Map<string, CardArtifact>();
+  for (const d of card.awaited.flatMap((x) => x.deposits)) if (d.id > (last.get(d.type)?.id ?? 0)) last.set(d.type, d);
+  const piece = (deposit: CardArtifact, aimed: boolean): CardDecidePiece => {
+    const shelf = shelves.find((s) => s.type === deposit.type);
+    const version = shelf?.versions.find((v) => v.deposits.some((d) => d.id === deposit.id))?.n ?? shelf?.versions.at(-1)?.n ?? 1;
+    const shows = shelf?.form !== "file" ? "link" : cardArtifactIsMarkdown(deposit) ? "markdown" : cardArtifactIsText(deposit) ? "text" : "link";
+    return { deposit, version, aimed, shows };
+  };
+  const others = shelves.filter((s) => s.form !== "questionnaire" && !last.has(s.type))
+    .flatMap((s) => { const d = s.versions.at(-1)?.deposits.at(-1); return d ? [piece(d, false)] : []; });
+  return [...[...last.values()].map((d) => piece(d, true)), ...others];
 }
 
-/** The tabs of the panel's reading zone: one per piece (its name), then « Réponses » when the Director answered something. The ids are `piece:<id>` and `answers`. */
-export function cardDecideTabs(pieces: readonly { id: number; name: string }[], answers: readonly unknown[], { t }: Tongue): { id: string; label: string }[] {
-  const tabs = pieces.map((p) => ({ id: `piece:${p.id}`, label: p.name }));
+/** The tabs of the panel's reading zone: one per piece (its name; the gavel, said « Objet du verdict », on a piece the verdict is taken on), then « Réponses »
+ *  when the Director answered something. The ids are `piece:<id>` and `answers`. */
+export function cardDecideTabs(pieces: readonly CardDecidePiece[], answers: readonly unknown[], { t }: Tongue): { id: string; label: string; icon?: string; iconLabel?: string }[] {
+  const tabs = pieces.map((p) => ({ id: `piece:${p.deposit.id}`, label: p.deposit.name, ...(p.aimed ? { icon: "i-lucide-gavel", iconLabel: t("card.decide.aimed") } : {}) }));
   return answers.length ? [...tabs, { id: "answers", label: t("card.decide.answers") }] : tabs;
 }
 

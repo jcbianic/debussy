@@ -1,6 +1,6 @@
 // The verdict of a card, taken in a panel the layout holds (any page opens it by putting `?decide=N` in the address: the board's tiles and
 // pill do): its detail is read while the panel is open (under the key of the card's page, so that both share it), its verdict is the card's
-// own (useCardDecide). The next card is the first of the open card's board that awaits a verdict (never one that asks: an answer is given
+// own (useCardDecide). Its pieces are all the card's artifacts (cardDecidePieces): those the verdict is taken on first, then the others. The next card is the first of the open card's board that awaits a verdict (never one that asks: an answer is given
 // on the card's page), the longest wait first, leaving out the one open. The panel chains: after a verdict the board's cards are read
 // again; the card left awaiting nothing, the panel moves on to the next one (read before it goes, so that it never shows « reading » nor
 // the old card under the new number), and with none left it closes. A toast tells the verdict. « Carte suivante » goes the same way.
@@ -29,9 +29,9 @@ export function useCardDecidePanel() {
     return ahead.value && ahead.value.card.id === id.value ? ahead.value : null;
   });
   const awaited = computed(() => detail.value?.awaited ?? []);
-  const pieces = computed(() => cardDecidePieces(awaited.value));
+  const pieces = computed(() => (detail.value ? cardDecidePieces(detail.value) : []));
   const answers = computed(() => cardDecideAnswers(detail.value?.groups ?? []));
-  const texts = useCardTexts(() => String(id.value), () => pieces.value);   // read apart from the card, as the card's page reads a deposit
+  const texts = useCardTexts(() => String(id.value), () => pieces.value.filter((p) => p.shows !== "link").map((p) => p.deposit));   // read apart from the card, as the card's page reads a deposit
   const awaiting = useCardsAwaiting(() => open.value);
   const others = computed(() => awaiting.cards.value.filter((a) => a.word === "awaits" && a.card.board === detail.value?.card.board && a.card.id !== id.value));
   const next = computed(() => others.value[0]);

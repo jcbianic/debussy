@@ -757,7 +757,11 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .card-decide__foot { display: block; max-height: 45vh; overflow-y: auto; }
 .card-decide__foot-in { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .card-decide__piece { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.card-decide__name { margin: 0; font: 600 12px var(--sk-font-mono); color: var(--sk-ink2); }
+.card-decide__name { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font: 600 12px var(--sk-font-mono); color: var(--sk-ink2); }
+.card-decide__aimed { display: inline-flex; padding: 1px 8px; border: var(--sk-stroke) solid var(--sk-line2); border-radius: 999px; font: 600 11px var(--sk-font); color: var(--sk-ink); }
+/* Five or six tabs overflow: the bar scrolls sideways here (the pieces' bar, not every segmented control), its buttons on one line. */
+.card-decide .segmented { max-width: 100%; overflow-x: auto; flex-shrink: 0; }
+.card-decide .segmented button { flex-shrink: 0; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
 .card-decide__quiet { margin: 0; color: var(--sk-ink2); font-size: 13px; }
 .card-decide__answers { display: flex; flex-direction: column; gap: 8px; }
 .card-decide__title:focus { outline: none; }   /* the focus lands here for a reader of the screen, after a card arrives: it is not a control */

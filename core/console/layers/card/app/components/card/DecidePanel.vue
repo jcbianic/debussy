@@ -1,17 +1,17 @@
 <script setup lang="ts">
 // The verdict of a card, in a panel the layout holds (like the steward's one on a board): the card's title and a way to its page. The body is
-// one reading zone, the only part that scrolls: a bar of tabs when there are several (a piece each, the last deposit the verdict is taken on,
-// markdown formatted, then the answers the Director gave to its questionnaire). The foot stays put: the card's own decisions (CardDecisions,
+// one reading zone, the only part that scrolls: a bar of tabs when there are several (a piece each, the last deposit of each of the card's artifacts: those the verdict
+// is taken on first, marked by the gavel and a badge, then the others in the board's order; markdown formatted, text as is, what it cannot draw as a link to the card's page; then the answers the Director gave to its questionnaire). The foot stays put: the card's own decisions (CardDecisions,
 // as its page draws them), a failure, « Carte suivante ». A card with no verdict to take (already taken, or its handler owes a deposit) says
 // so in the foot and offers none. The panel chains from card to card (useCardDecidePanel changes the card, this presenter says how): the new
 // card's title, description and body slide in from the right (only the entry moves, the exit is at once) while the foot stays inactive, so that
 // a second click cannot land on the card that is going; then the focus is on the title, a live region says « Carte #n : … » and the number is
 // marked a moment (coloured under reduced motion, which has no slide: the change is immediate). None of it on the first opening.
 // Presenter: the page reads and acts (useCardDecidePanel).
-import type { CardChoice } from "../../utils/cards";
+import type { CardChoice, CardDecidePiece } from "../../utils/cards";
 
 const props = defineProps<{
-  detail: CardDetail | null; pieces: readonly CardArtifact[]; texts: Record<number, string>; answers: readonly CardQuestion[]; left: number; busy: boolean; failure: string;
+  detail: CardDetail | null; pieces: readonly CardDecidePiece[]; texts: Record<number, string>; answers: readonly CardQuestion[]; left: number; busy: boolean; failure: string;
 }>();
 const { t } = useI18n();
 const tongue = useTongue();
@@ -48,7 +48,7 @@ const entered = async () => {
   await nextTick();
   title.value?.focus();
 };
-const shown = computed(() => props.pieces.filter((p) => `piece:${p.id}` === tab.value));
+const shown = computed(() => props.pieces.filter((p) => `piece:${p.deposit.id}` === tab.value));
 </script>
 
 <template>
@@ -75,12 +75,14 @@ const shown = computed(() => props.pieces.filter((p) => `piece:${p.id}` === tab.
       <div v-else :key="detail.card.id" class="card-decide__layout">
         <BaseSegmented v-if="tabs.length > 1" :model-value="tab" :options="tabs" :label="t('card.decide.pieces')" data-test="card-decide-tabs" @update:model-value="picked = $event" />
         <div class="card-decide__read" data-test="card-decide-read">
-          <section v-for="p in shown" :key="p.id" class="card-decide__piece" data-test="card-decide-piece">
-            <h3 class="card-decide__name" data-test="card-decide-piece-name">{{ p.name }}</h3>
-            <BaseMarkdown v-if="cardArtifactIsMarkdown(p) && texts[p.id] !== undefined" :text="texts[p.id]!" class="card-doc card-doc--md" />
-            <pre v-else-if="cardArtifactIsText(p) && texts[p.id] !== undefined" class="card-doc">{{ texts[p.id] }}</pre>
-            <p v-else-if="cardArtifactIsText(p)" class="card-decide__quiet">{{ t("card.decide.fileReading") }}</p>
-            <NuxtLink v-else :to="cardArtifactPath(detail.card, p.type, detail.groups.flatMap((g) => g.types).find((t) => t.type === p.type)?.versions.at(-1)?.n ?? 1)" class="card-link">{{ t("card.decide.seeDeposit") }}</NuxtLink>
+          <section v-for="p in shown" :key="p.deposit.id" class="card-decide__piece" data-test="card-decide-piece">
+            <h3 class="card-decide__name"><span data-test="card-decide-piece-name">{{ p.deposit.name }}</span><span v-if="p.aimed" class="card-decide__aimed" data-test="card-decide-aimed">{{ t("card.decide.aimed") }}</span></h3>
+            <template v-if="p.shows === 'link'">
+              <NuxtLink :to="cardArtifactPath(detail.card, p.deposit.type, p.version)" class="card-link">{{ t("card.decide.seeDeposit") }}</NuxtLink>
+            </template>
+            <p v-else-if="texts[p.deposit.id] === undefined" class="card-decide__quiet">{{ t("card.decide.fileReading") }}</p>
+            <BaseMarkdown v-else-if="p.shows === 'markdown'" :text="texts[p.deposit.id]!" class="card-doc card-doc--md" />
+            <pre v-else class="card-doc">{{ texts[p.deposit.id] }}</pre>
           </section>
           <section v-if="tab === 'answers'" class="card-decide__answers" :aria-label="t('card.decide.theirAnswers')">
             <CardQuestionAnswered v-for="q in answers" :key="q.id" :question="q" />
