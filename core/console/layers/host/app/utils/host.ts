@@ -3,7 +3,7 @@
 // tested by `pnpm test`.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { Tone } from "~/utils/tone";
-import { dayTime, FRENCH, type Tongue } from "../../../../app/utils/format.ts";
+import { dayTime, type Tongue } from "../../../../app/utils/format.ts";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 
 /** The machine now: its numbers (null: not read), its measures, its level (the worst measure's). */
@@ -32,11 +32,11 @@ const dec = (x: number, digits: number, { language }: Tongue) => (language === "
 const gib = (x: number, tongue: Tongue) => { const { t } = tongue; return t("host.size", { n: dec(x / GIB, 1, tongue) }); };
 
 export const hostTone = (level: HostView["level"]): Tone => level;
-export const hostLevelWords = (level: HostView["level"], { label }: Tongue = FRENCH): string => label(LEVEL_WORDS[level]);
+export const hostLevelWords = (level: HostView["level"], { label }: Tongue): string => label(LEVEL_WORDS[level]);
 export const hostPct = (pct: number): string => `${Math.round(pct)} %`;
 
 /** The numbers behind a measure, in words: what a person checks the share against. */
-export function hostDetail(v: HostView, key: HostKey, tongue: Tongue = FRENCH): string {
+export function hostDetail(v: HostView, key: HostKey, tongue: Tongue): string {
   const { t } = tongue;
   if (key === "cpu") return `${t("host.load", { load: dec(v.load ?? 0, 2, tongue), n: v.cores })}${v.cpu_wait !== null ? ` · ${t("host.wait", { wait: dec(v.cpu_wait, 1, tongue) })}` : ""}`;
   if (key === "mem" && v.mem_total !== null && v.mem_used !== null) return `${gib(v.mem_used, tongue)} / ${gib(v.mem_total, tongue)}`;
@@ -46,7 +46,7 @@ export function hostDetail(v: HostView, key: HostKey, tongue: Tongue = FRENCH): 
 }
 
 /** What the history says of itself: its step, since when it holds samples, or that it holds none yet. */
-export function hostHistoryStatus(h: HostHistoryView, zone: string, tongue: Tongue = FRENCH): string {
+export function hostHistoryStatus(h: HostHistoryView, zone: string, tongue: Tongue): string {
   const { t } = tongue;
   if (!h.points.length) return t("host.noHistory");
   const step = h.step < 3600 ? t("host.everyMin", { n: h.step / 60 }) : t("host.everyHour");
@@ -55,7 +55,7 @@ export function hostHistoryStatus(h: HostHistoryView, zone: string, tongue: Tong
 
 /** The machine's history as the chart draws it: a series per measure, in pieces as (t in ms, % used); a piece stops at a gap and where
  * the measure was not read, never drawn through it. */
-export function hostSeries(points: readonly HostPoint[], { label }: Tongue = FRENCH): { key: HostKey; label: string; pieces: { t: number; v: number }[][] }[] {
+export function hostSeries(points: readonly HostPoint[], { label }: Tongue): { key: HostKey; label: string; pieces: { t: number; v: number }[][] }[] {
   return HOST_KEYS.map((key) => ({ key, label: label(HOST_LABELS[key]), pieces: hostSegments(points, key) }));
 }
 

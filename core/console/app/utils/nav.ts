@@ -1,6 +1,6 @@
 // The shell's navigation, without Vue or Nuxt: the entry a brick gives the sidebar, and the crumbs a page declares
 // (`definePageMeta({ crumbs })`, resolved by the layout). Tested by `pnpm test`.
-import { FRENCH, type Tongue } from "./format.ts";
+import type { Tongue } from "./format.ts";
 import type { MessageKey } from "./i18n.ts";
 
 /** A brick's entry in the sidebar. `match`: the start of the paths where it is the current page; `image`: an image in place of the
@@ -48,7 +48,7 @@ export function resolveCrumbs(specs: readonly CrumbSpec[] | undefined, params: P
 
 /** The trail as the header shows it: each step starts with a capital (a board's id, `debussy`, reads `Debussy`; the rest of the word is left as it is),
  * and every page but the home itself starts from the home (`home`: drawn as an icon, its label said to screen readers). */
-export function shapeCrumbs(crumbs: readonly Crumb[], { t }: Tongue = FRENCH): Crumb[] {
+export function shapeCrumbs(crumbs: readonly Crumb[], { t }: Tongue): Crumb[] {
   const home = t("shell.home.title");
   const cap = (c: Crumb): Crumb => ({ ...c, label: c.label.charAt(0).toLocaleUpperCase() + c.label.slice(1) });
   if (!crumbs.length || (crumbs.length === 1 && !crumbs[0]!.to && crumbs[0]!.label === home)) return crumbs.map(cap);

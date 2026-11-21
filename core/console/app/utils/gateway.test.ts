@@ -1,13 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { errorText, isNotFound } from "./gateway.ts";
+import { tongueOf } from "../../test/i18n.ts";
+const FR_TONGUE = tongueOf("fr");
 
 test("errorText reads a string, a validation list, or falls back", () => {
-  assert.equal(errorText({ data: { detail: "NOT_FOUND: pas de session" } }), "NOT_FOUND: pas de session");
-  assert.equal(errorText({ data: { detail: [{ msg: "a" }, { msg: "b" }] } }), "a, b");
-  assert.equal(errorText({ data: { detail: [{}] } }), "requête invalide");
-  assert.equal(errorText({ message: "boom" }), "boom");
-  assert.equal(errorText(null), "erreur");
+  assert.equal(errorText({ data: { detail: "NOT_FOUND: pas de session" } }, FR_TONGUE), "NOT_FOUND: pas de session");
+  assert.equal(errorText({ data: { detail: [{ msg: "a" }, { msg: "b" }] } }, FR_TONGUE), "a, b");
+  assert.equal(errorText({ data: { detail: [{}] } }, FR_TONGUE), "requête invalide");
+  assert.equal(errorText({ message: "boom" }, FR_TONGUE), "boom");
+  assert.equal(errorText(null, FR_TONGUE), "erreur");
 });
 
 test("isNotFound is true for a 404 alone: a gateway that is down is asked again", () => {

@@ -3,7 +3,7 @@
 // never recomputed: this only sorts what it said and words it. Without Vue or Nuxt; tested by `pnpm test`.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { Tone } from "~/utils/tone";
-import { duration, FRENCH, lasting, type Tongue } from "../../../../app/utils/format.ts";
+import { duration, lasting, type Tongue } from "../../../../app/utils/format.ts";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 
 /** A job: who asked for a command, when it was asked, started and ended, how it ended, its place in line and why it waits. */
@@ -25,7 +25,7 @@ const STATE_WORDS: Record<QueueState, MessageKey> = {
 };
 
 /** What a person reads for a job's state. */
-export const queueStateWords = (state: QueueState, { label }: Tongue = FRENCH): string => label(STATE_WORDS[state]);
+export const queueStateWords = (state: QueueState, { label }: Tongue): string => label(STATE_WORDS[state]);
 
 /** The jobs that run now. */
 export const queueWorking = (jobs: readonly QueueJob[]): QueueJob[] => jobs.filter((j) => j.state === "running");
@@ -37,10 +37,10 @@ export const queueRecent = (jobs: readonly QueueJob[]): QueueJob[] => jobs.filte
 export const queueBusy = (jobs: readonly QueueJob[]): boolean => jobs.some((j) => j.state === "queued" || j.state === "running");
 
 /** Since when a running job runs: « 5 min 00 s ». */
-export const queueSince = (j: QueueJob, now: number, tongue: Tongue = FRENCH): string => (j.started_at ? duration(j.started_at, null, now, tongue) : "—");
+export const queueSince = (j: QueueJob, now: number, tongue: Tongue): string => (j.started_at ? duration(j.started_at, null, now, tongue) : "—");
 
 /** The time a running job has left before its timeout, or that it is past it; nothing for a job that does not run. */
-export function queueRemaining(j: QueueJob, now: number, tongue: Tongue = FRENCH): string {
+export function queueRemaining(j: QueueJob, now: number, tongue: Tongue): string {
   const { t } = tongue;
   if (j.state !== "running" || !j.started_at) return "";
   const left = j.timeout_s - (now - Date.parse(j.started_at)) / 1000;
@@ -48,16 +48,16 @@ export function queueRemaining(j: QueueJob, now: number, tongue: Tongue = FRENCH
 }
 
 /** A size in MiB in Gio, as the rail and the history say it: « 12 Gio », « 12,3 Gio », « 0,5 Gio ». */
-export function queueGio(mib: number, { t, language }: Tongue = FRENCH): string {
+export function queueGio(mib: number, { t, language }: Tongue): string {
   const gio = mib / 1024;
   return t("queue.size", { n: Number.isInteger(gio) ? gio : language === "fr" ? gio.toFixed(1).replace(".", ",") : gio.toFixed(1) });
 }
 
 /** The most a job's tree weighed, or a dash for a job that was never measured (too short, or from before the measure). */
-export const queuePeak = (j: QueueJob, tongue: Tongue = FRENCH): string => (j.peak_mib === null ? "—" : queueGio(j.peak_mib, tongue));
+export const queuePeak = (j: QueueJob, tongue: Tongue): string => (j.peak_mib === null ? "—" : queueGio(j.peak_mib, tongue));
 
 /** How a job ended, in words. */
-export function queueEnded(j: QueueJob, tongue: Tongue = FRENCH): string {
+export function queueEnded(j: QueueJob, tongue: Tongue): string {
   const { t } = tongue;
   if (j.stopped_by === "memory") return j.peak_mib === null ? t("queue.ended.memory", { limit: queueGio(j.mem_limit_mib, tongue) }) : t("queue.ended.memoryPeak", { peak: queueGio(j.peak_mib, tongue), limit: queueGio(j.mem_limit_mib, tongue) });
   if (j.lost) return t("queue.ended.lost");
@@ -76,7 +76,7 @@ export function queueTone(j: QueueJob): Tone {
 
 const SOURCE_WORDS = { ledger: tk("queue.source.ledger"), env: tk("queue.source.env"), default: tk("queue.source.default") } as const;
 /** Where a ceiling comes from, in words. */
-export const queueSourceWords = (source: QueueCeilings["cap_source"], { label }: Tongue = FRENCH): string => label(SOURCE_WORDS[source]);
+export const queueSourceWords = (source: QueueCeilings["cap_source"], { label }: Tongue): string => label(SOURCE_WORDS[source]);
 
 /** A timeout of the ceilings in minutes, as the rail's field says it (the gateway keeps seconds). */
 export const queueMinutes = (seconds: number): number => Math.round(seconds / 60);

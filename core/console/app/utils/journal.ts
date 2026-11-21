@@ -2,7 +2,7 @@
 // words (the console writes the sentence, from the line's owner and kind), its icon (its role's) and hour, and the lines by day. The pages
 // that show a journal (a card's, a board's, the instance's) share it; the links are theirs. Tested by `pnpm test`.
 import type { Schemas } from "~/utils/gateway.gen";
-import { dayLabel, dayOf, FRENCH, type Tongue } from "./format.ts";
+import { dayLabel, dayOf, type Tongue } from "./format.ts";
 
 /** A line of a journal, as a person reads it: its owner (a card, a board), the state it was at, who wrote it, its data. */
 export type JournalLine = Schemas["Line"];
@@ -53,7 +53,7 @@ function boardText(l: Said, { t }: Tongue): string {
 
 /** A line in words, after who wrote it, by what it belongs to and its kind: « a passé la carte à Construction ». A line given no owner
  *  (a row of a card's timeline) is a card's. */
-export function journalLineText(l: Said, tongue: Tongue = FRENCH): string {
+export function journalLineText(l: Said, tongue: Tongue): string {
   const { t } = tongue;
   const text = l.text;
   if (l.owner && journalOwner({ owner: l.owner }).kind === "board") return boardText(l, tongue);
@@ -169,7 +169,7 @@ const REPLIES_SHOWN = 3;
 
 /** An episode's lines split: the facts as they come (its replies grouped), and the traces (deposits put together by file name with their
  *  versions, progress notes, the others) in a fold the summary names. */
-export function journalFold(e: JournalEpisode, { t }: Tongue = FRENCH): JournalFold {
+export function journalFold(e: JournalEpisode, { t }: Tongue): JournalFold {
   const items: JournalItem[] = [];
   let replies: Extract<JournalItem, { type: "replies" }> | undefined;
   const files = new Map<string, JournalFile>();
@@ -211,7 +211,7 @@ export function journalStateStep(l: Pick<JournalLine, "state_rank" | "state_rank
 }
 
 /** A journal's lines (given oldest first) as they are read: by day in the reader's zone, the newest day first, each day its episodes, the newest first. */
-export function journalDays(lines: readonly JournalLine[], now: number, zone: string, tongue: Tongue = FRENCH): { day: string; label: string; episodes: JournalEpisode[] }[] {
+export function journalDays(lines: readonly JournalLine[], now: number, zone: string, tongue: Tongue): { day: string; label: string; episodes: JournalEpisode[] }[] {
   const days: { day: string; label: string; episodes: JournalEpisode[] }[] = [];
   for (const e of journalEpisodes(lines, zone)) {
     const last = days[days.length - 1];
@@ -251,7 +251,7 @@ export function journalToday(digest: JournalDigest, day: string) {
 }
 
 /** A duration in seconds, in words, the two largest units at most: « 40 min », « 2 h 10 », « 1 j 2 h ». */
-export function journalDuration(seconds: number, { t }: Tongue = FRENCH): string {
+export function journalDuration(seconds: number, { t }: Tongue): string {
   const m = Math.floor(seconds / 60);
   if (m < 1) return t("shell.journal.duration.under");
   const [j, h, mn] = [Math.floor(m / 1440), Math.floor((m % 1440) / 60), m % 60];

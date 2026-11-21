@@ -5,7 +5,7 @@ import type { Schemas } from "~/utils/gateway.gen";
 import type { CatalogueEntry, Destination, PageCommands } from "~/utils/keys";
 import type { Brand, NavItem } from "~/utils/nav";
 import { changeSaid } from "../../../../app/utils/attention.ts";
-import { FRENCH, type Tongue } from "../../../../app/utils/format.ts";
+import type { Tongue } from "../../../../app/utils/format.ts";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import type { Tone } from "~/utils/tone";
 
@@ -50,12 +50,12 @@ export type DirectorPersona = Schemas["Persona"];
 export interface Fact { label: string; value: string; mono?: boolean; changed?: boolean }
 
 /** How many versions (or commits, for a dev instance) Debussy is behind, in words. */
-export function updateLag(c: UpdateCheck, { t }: Tongue = FRENCH): string {
+export function updateLag(c: UpdateCheck, { t }: Tongue): string {
   return c.by === "commit" ? t("instance.update.lagCommit", { n: c.behind.length }) : t("instance.update.lagVersion", { n: c.behind.length });
 }
 
 /** What a check says: up to date, N versions (or commits) behind, or nothing published yet; on the nightly channel, it says so. */
-export function updateVerdict(c: UpdateCheck, tongue: Tongue = FRENCH): { tone: Tone; text: string } {
+export function updateVerdict(c: UpdateCheck, tongue: Tongue): { tone: Tone; text: string } {
   const { t } = tongue;
   if (c.latest === null) return { tone: "neutral", text: t("instance.update.nothing") };
   if (c.by === "commit") {
@@ -83,7 +83,7 @@ export const ledgerMismatch = (u: Pick<Upkeep, "attention"> | null | undefined):
 export const instancePillTone = (verdict: Tone | null | undefined, mismatch: Attention | null): Tone => (mismatch ? "bad" : (verdict ?? "neutral"));
 
 /** What Debussy's lag is, said in the header's pill; null: nothing to say (up to date, nothing published, not checked yet). */
-export function updatePill(c: UpdateCheck | null | undefined, tongue: Tongue = FRENCH): string | null {
+export function updatePill(c: UpdateCheck | null | undefined, tongue: Tongue): string | null {
   const { t } = tongue;
   if (!c?.behind.length) return null;
   return c.by === "commit" ? t("instance.update.pillCommit", { lag: updateLag(c, tongue) }) : t("instance.update.pillTag", { latest: c.latest });
@@ -106,7 +106,7 @@ export const instanceTag = (a: About | null | undefined): string | undefined => 
 
 /** What the instance's link says under its name: Debussy's lag when behind; else, for a dev instance, the commit its checkout runs
  * (`About.commit`; nothing when git does not answer: never a made-up number), otherwise Debussy's version. */
-export function instanceHint(a: About | null | undefined, u: UpdateCheck | null | undefined, tongue: Tongue = FRENCH): string {
+export function instanceHint(a: About | null | undefined, u: UpdateCheck | null | undefined, tongue: Tongue): string {
   const { t } = tongue;
   if (u?.behind.length) return t("instance.update.hintLag", { lag: updateLag(u, tongue) });
   if (a?.dev) return a.commit ?? "";
@@ -150,14 +150,14 @@ export function instanceTitle(page: string | null | undefined, a: About | null |
 export const instanceProductUrl = (product: string): string => `https://github.com/${product}`;
 
 /** Where Debussy runs from, in a word: a dev instance's checkout, a checkout, or installed (and the version its instance pins). */
-export function instanceEngine(a: About, { t }: Tongue = FRENCH): string {
+export function instanceEngine(a: About, { t }: Tongue): string {
   if (a.dev) return t("instance.update.engineDev");
   if (a.checkout) return t("instance.update.engineCheckout");
   return a.pinned ? t("instance.update.enginePinned", { pinned: a.pinned }) : t("instance.update.engineInstalled");
 }
 
 /** The definition's facts (the file as it is now, else what runs), the changed fields marked. */
-export function instanceDefinitionFacts(i: Instance, changes: readonly Change[] = [], { t }: Tongue = FRENCH): Fact[] {
+export function instanceDefinitionFacts(i: Instance, changes: readonly Change[] = [], { t }: Tongue): Fact[] {
   const changed = new Set(changes.map((c) => c.field));
   return [
     { label: t("instance.definition.name"), value: i.name, changed: changed.has("name") },
@@ -175,7 +175,7 @@ const STAGE_WORDS: Record<string, MessageKey> = {
 };
 
 /** How the cycle goes, in a line; null: nothing yet. `ago` says since when (utils/format.ts, at the page's time). */
-export function instanceLastRestart(p: Phase | null | undefined, ago: (iso: string) => string, { t, label }: Tongue = FRENCH): { tone: Tone; text: string } | null {
+export function instanceLastRestart(p: Phase | null | undefined, ago: (iso: string) => string, { t, label }: Tongue): { tone: Tone; text: string } | null {
   if (!p || p.state === "nothing" || !p.kind) return null;
   const update = p.kind === "update";
   if (p.state === "asked" || p.state === "going" || !p.done_at) {
@@ -202,7 +202,7 @@ export const instanceBusy = (u: Upkeep | null | undefined, kind: Transition["kin
   !!u && (u.phase.state === "asked" || u.phase.state === "going") && u.phase.kind === kind;
 
 /** The label and icon of an act's button; `confirm`: the confirmation's label when the act wants one (it restarts everything). */
-export function instanceActButton(act: AttentionAct, { t }: Tongue = FRENCH): { label: string; icon: string; confirm?: string } | null {
+export function instanceActButton(act: AttentionAct, { t }: Tongue): { label: string; icon: string; confirm?: string } | null {
   switch (act) {
     case "restart": return { label: t("instance.acts.restart"), icon: "i-lucide-rotate-cw", confirm: t("instance.acts.restartConfirm") };
     case "update": return { label: t("instance.acts.update"), icon: "i-lucide-download", confirm: t("instance.acts.updateConfirm") };
@@ -222,7 +222,7 @@ const STAGE_AT: Record<string, number> = { preparing: 0, ready: 1, switching: 2,
 /** A transition's steps, each done, going on, to come or (an update that failed, in its preparation) failed. An update's steps are those of
  * its cycle: preparation, ready, switch, and for an installed Debussy (it has a `target`) the pin pushed once up; `phase` says which one it is
  * at. Down (the gateway no longer answers) is at the switch at least, whatever the last stage read. */
-export function instanceTransitionSteps(tr: Transition, phase?: Phase | null, { t }: Tongue = FRENCH): { label: string; state: "done" | "now" | "todo" | "bad" }[] {
+export function instanceTransitionSteps(tr: Transition, phase: Phase | null | undefined, { t }: Tongue): { label: string; state: "done" | "now" | "todo" | "bad" }[] {
   if (tr.kind === "restart") {
     const at = { asked: 0, going: 1, down: 1, back: 3 }[tr.phase];
     return [t("instance.transition.asked"), t("instance.transition.going"), t("instance.transition.back")].map((label, i) => ({ label, state: i < at ? "done" : i === at ? "now" : "todo" }));
@@ -239,7 +239,7 @@ export function instanceTransitionSteps(tr: Transition, phase?: Phase | null, { 
 }
 
 /** A transition's title. */
-export function instanceTransitionTitle(tr: Transition, phase?: Phase | null, { t }: Tongue = FRENCH): string {
+export function instanceTransitionTitle(tr: Transition, phase: Phase | null | undefined, { t }: Tongue): string {
   if (tr.kind === "restart") return tr.phase === "back" ? t("instance.transition.restartBack") : t("instance.transition.restarting");
   if (tr.phase === "back") return phase?.state === "failed" ? t("instance.transition.updateFailed") : t("instance.transition.updateBack");
   return phase?.kind === "update" && phase.target ? t("instance.transition.updatingTo", { target: phase.target }) : t("instance.transition.updating");
@@ -300,7 +300,7 @@ export const instanceShortcutCommands = (catalogue: readonly CatalogueEntry[]): 
   catalogue.map((e) => ({ id: e.id, label: e.label, page: e.page, keys: [...e.own] }));
 
 /** What the instance chooses, in a line: how many commands, or none (the console's own keys), or why its tables do not read. */
-export function instanceShortcutsSaid(s: InstanceShortcuts | null | undefined, { t }: Tongue = FRENCH): string {
+export function instanceShortcutsSaid(s: InstanceShortcuts | null | undefined, { t }: Tongue): string {
   if (!s) return "";
   if (s.problem) return t("instance.shortcut.problem", { problem: s.problem });
   const n = Object.keys(s.chosen).length;
@@ -316,7 +316,7 @@ export function stewardWork(sessions: readonly InstanceSession[]): { running: nu
 }
 
 /** The pill's words: « à démarrer » until a subject has made the steward born, then what is at work, or that it rests. */
-export function stewardText(sessions: readonly InstanceSession[], { t }: Tongue = FRENCH): string {
+export function stewardText(sessions: readonly InstanceSession[], { t }: Tongue): string {
   if (!sessions.length) return t("instance.stewardPill.toStart");
   const { running, pending } = stewardWork(sessions);
   const parts = [running ? t("instance.stewardPill.running", { n: running }) : "", pending ? t("instance.stewardPill.pending", { n: pending }) : ""].filter(Boolean);
@@ -334,19 +334,19 @@ const EXTENSION_STATES: Record<InstanceExtension["state"], { label: MessageKey; 
 };
 
 /** How an extension's state is said, and its tone. */
-export const extensionState = (e: Pick<InstanceExtension, "state">, { label }: Tongue = FRENCH): { label: string; tone: Tone } => {
+export const extensionState = (e: Pick<InstanceExtension, "state">, { label }: Tongue): { label: string; tone: Tone } => {
   const s = EXTENSION_STATES[e.state];
   return { label: label(s.label), tone: s.tone };
 };
 
 /** What an extension's card says it is: where it stands, and, when it is not loaded as declared, why. */
-export function extensionWhy(e: InstanceExtension, { t }: Tongue = FRENCH): string {
+export function extensionWhy(e: InstanceExtension, { t }: Tongue): string {
   if (e.why) return e.why;
   return e.state === "off" ? t("instance.extension.offWhy") : "";
 }
 
 /** The suggestions of a conversation, by the state of the extension it is about (a question the Director may put as it is). */
-export function extensionSuggestions(e: InstanceExtension | null, { t }: Tongue = FRENCH): string[] {
+export function extensionSuggestions(e: InstanceExtension | null, { t }: Tongue): string[] {
   if (!e) return [t("instance.extension.suggestGeneral1"), t("instance.extension.suggestGeneral2")];
   if (e.state === "loaded") return [t("instance.extension.suggestLoaded1"), t("instance.extension.suggestLoaded2")];
   if (e.state === "off") return [t("instance.extension.suggestOff1"), t("instance.extension.suggestOff2")];
@@ -354,14 +354,14 @@ export function extensionSuggestions(e: InstanceExtension | null, { t }: Tongue 
 }
 
 /** What the extensions are, in a line: how many, and how many are loaded. */
-export function instanceExtensionsSaid(es: readonly InstanceExtension[], { t }: Tongue = FRENCH): string {
+export function instanceExtensionsSaid(es: readonly InstanceExtension[], { t }: Tongue): string {
   if (!es.length) return t("instance.extension.none_said");
   const loaded = es.filter((e) => e.state === "loaded").length;
   return `${t("instance.extension.declared", { n: es.length })} · ${t("instance.extension.loadedCount", { n: loaded })}`;
 }
 
 /** What a restart would apply, said for the Extensions page's banner (what the domain counts as changed since the start); "" when nothing waits for it. */
-export function instanceExtensionsRestart(u: Pick<Upkeep, "changed" | "changes"> | null | undefined, tongue: Tongue = FRENCH): string {
+export function instanceExtensionsRestart(u: Pick<Upkeep, "changed" | "changes"> | null | undefined, tongue: Tongue): string {
   const { t } = tongue;
   if (!u?.changed) return "";
   return u.changes.map((c) => changeSaid(c, tongue)).join(" · ") || t("instance.extension.restartChanges");

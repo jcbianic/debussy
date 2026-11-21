@@ -3,7 +3,7 @@
 // Tested by `pnpm test`. The utilities shared by every brick are in app/utils/ (format, gateway, tone).
 import type { Schemas } from "~/utils/gateway.gen";
 import type { PageCommands } from "~/utils/keys";
-import { FRENCH, type Tongue } from "../../../../app/utils/format.ts";
+import type { Tongue } from "../../../../app/utils/format.ts";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import type { Tone } from "~/utils/tone";
 
@@ -32,7 +32,7 @@ export type SetCeilings = Schemas["SetCeilings"];
 export type Period = Ceilings["period"];
 /** The sliding windows of a budget as a person reads them: display only, the domain holds the rule (`session.model.PERIODS`, the ids `Period`). */
 export const PERIODS: readonly { id: Period; label: MessageKey }[] = [{ id: "day", label: tk("session.period.day") }, { id: "week", label: tk("session.period.week") }, { id: "month", label: tk("session.period.month") }];
-export const periodLabel = (period: Period, { label }: Tongue = FRENCH) => { const key = PERIODS.find((p) => p.id === period)?.label; return key ? label(key) : period; };
+export const periodLabel = (period: Period, { label }: Tongue) => { const key = PERIODS.find((p) => p.id === period)?.label; return key ? label(key) : period; };
 /** Where the cap on the runs at once comes from, as a person reads it: a table of keys, said by `label()`. */
 export const CAP_SOURCES = { ledger: tk("session.source.ledger"), env: tk("session.source.env"), default: tk("session.source.default") } as const;
 
@@ -133,7 +133,7 @@ export const sessionTab = (query: RouteQuery): SessionTab => (first(query.view) 
 export const sessionTabQuery = (tab: SessionTab): Record<string, string> => (tab === "tree" ? { view: "tree" } : {});
 
 /** The tabs of a session's page; the tree's counts its sessions once there are sub-sessions. */
-export const sessionTabs = (sessions: number, { t }: Tongue = FRENCH): { id: SessionTab; label: string; hint: string }[] => [
+export const sessionTabs = (sessions: number, { t }: Tongue): { id: SessionTab; label: string; hint: string }[] => [
   { id: "chat", label: t("session.tabs.chat"), hint: t("session.tabs.chatHint") },
   { id: "tree", label: sessions > 1 ? t("session.tabs.treeCount", { n: sessions }) : t("session.tabs.tree"), hint: t("session.tabs.treeHint") },
 ];

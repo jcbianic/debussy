@@ -26,7 +26,7 @@ const shown = computed(() => skillsFiltered(props.catalogue, text.value, filter.
           <NuxtLink :to="skillPath(s.name)" class="agent-skill-name" data-test="skills-open">{{ s.name }}</NuxtLink>
           <span class="agent-title skills-row__desc" :title="s.description">{{ s.description || "—" }}</span>
           <span class="skills-row__meta">
-            <BasePill :tone="skillState(s).tone" data-test="skills-state">{{ skillState(s, tongue).label }}</BasePill>
+            <BasePill :tone="skillState(s, tongue).tone" data-test="skills-state">{{ skillState(s, tongue).label }}</BasePill>
             <BasePill v-if="s.update" tone="warn" outline data-test="skills-update">{{ skillUpdate(s, tongue) }}</BasePill>
             <span>{{ s.source }}</span>
             <span v-if="s.state !== 'library'">· {{ skillAgents(s, tongue) }}</span>

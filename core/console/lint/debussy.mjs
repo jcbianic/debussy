@@ -8,7 +8,7 @@
 //   - a brick's page draws itself in <AppPage> (header, content, rail as slots): the shell holds its width, its header, its rail;
 //   - the look lives in app/assets/css/: neither <style> nor utility class in a .vue;
 //   - a session's page is built in one place, `sessionPath(session)`: its link follows its id, never its name, which archiving frees;
-//   - no text written in a template: it is a message of the catalogues (ADR 0080), except in the folders not migrated yet (I18N_PENDING);
+//   - no text written in a template: it is a message of the catalogues (ADR 0080), everywhere;
 //   - a layer's messages are its own: a key of another layer's is refused as its composable is (layer-calls);
 //   - only utils/format.ts reads a time zone (`debussy/time-zone`): the rest formats through `useFormat()`;
 //   - the keyboard is one keymap, bound by the layout (ADR 0031): a brick declares its commands (its page's meta and useCommands, NavItem.keys), it binds none.
@@ -18,14 +18,6 @@ import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-
-/** The folders whose templates `no-raw-text` does not read yet, one per line, sorted: the console is migrated a folder at a time (ADR 0080),
- * each ticket takes its folder off this list, and the last one empties it. It only shrinks. A path under one of them is exempt. */
-export const I18N_PENDING = [
-  "app/pages",
-  "layers/board/app/components/board/Definition.vue",
-  "layers/board/app/pages/instance/boards/[id].vue",
-];
 
 /** What a template says that is text: its content, and the attributes that carry some. Punctuation, figures and symbols alone are not text. */
 export const RAW_TEXT = {

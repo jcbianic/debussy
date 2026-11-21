@@ -3,7 +3,7 @@
 import type { Schemas } from "~/utils/gateway.gen";
 import type { PageCommands } from "~/utils/keys";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
-import { FRENCH, type Tongue } from "../../../../app/utils/format.ts";
+import type { Tongue } from "../../../../app/utils/format.ts";
 
 export type AgentDepartment = Schemas["DepartmentView"];
 export type AgentPostBox = Schemas["PostBox"];
@@ -16,7 +16,7 @@ export const ORGANISATION_VIEWS: { id: OrganisationView; label: MessageKey; hint
 ];
 
 /** The views to choose from, said in the reader's language. */
-export const organisationViews = ({ label }: Tongue = FRENCH): { id: OrganisationView; label: string; hint: string }[] =>
+export const organisationViews = ({ label }: Tongue): { id: OrganisationView; label: string; hint: string }[] =>
   ORGANISATION_VIEWS.map((v) => ({ id: v.id, label: label(v.label), hint: label(v.hint) }));
 type OrganisationQuery = Record<string, string | (string | null)[] | null | undefined>;
 const first = (v: OrganisationQuery[string]) => (Array.isArray(v) ? (v[0] ?? "") : (v ?? ""));

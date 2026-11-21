@@ -77,7 +77,7 @@ const working = computed(() => (atWork.value ? recruited.recruits.value.filter((
 // The agent that plays each card's handler, as the tiles draw it: its face and name from the recruits, its state from who is at work.
 const handlers = computed(() => Object.fromEntries(recruited.recruits.value.map((r) => {
   const presence = boardPresence(atWork.value, r.agent);
-  return [r.agent, { id: r.agent, name: r.agent_name, has_face: r.has_face, state: boardPresenceText(presence), presence }];
+  return [r.agent, { id: r.agent, name: r.agent_name, has_face: r.has_face, state: boardPresenceText(presence, tongue.value), presence }];
 })));
 const stewardPresence = computed(() => (head.value ? boardPresence(atWork.value, head.value) : undefined));
 // The number of a recruit filters the cards to its own (a second click, the chip's cross or another number take it off or replace it); from the journal it goes to the cards.

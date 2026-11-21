@@ -5,6 +5,7 @@
 // Director picks one.
 /** `detail`: the board as read; `reload`: reads it again (after an archiving). */
 export function useBoardSteward(detail: Ref<BoardDetail | null | undefined>, reload: () => Promise<unknown>) {
+  const tongue = useTongue();
   const api = useBoardsApi();
   const open = ref(false);
   const picked = ref("");   // a conversation's name; "": the board's default
@@ -39,7 +40,7 @@ export function useBoardSteward(detail: Ref<BoardDetail | null | undefined>, rel
   // The default steward's, for the pill and the rail: read once, whether the panel is open or not.
   const { persona: stewardPersona } = usePersona(() => detail.value?.steward?.owner ?? "");
   const who = useChatWho(() => read.data.value?.messages);
-  const chat = computed(() => (read.data.value ? buildChat(read.data.value, traced.data.value ?? null, persona.value, who.value) : null));
+  const chat = computed(() => (read.data.value ? buildChat(read.data.value, traced.data.value ?? null, persona.value, who.value, tongue.value) : null));
   /** Show a conversation of the board's. */
   const pick = (name: string) => { picked.value = name; fresh.value = false; };
   /** Show the conversation `by` rows below the one shown (above when negative), stopping at the ends; with none shown, the first. */

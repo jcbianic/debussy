@@ -3,7 +3,7 @@
 // `pnpm test`.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { Tone } from "~/utils/tone";
-import { FRENCH, type Tongue } from "../../../../app/utils/format.ts";
+import type { Tongue } from "../../../../app/utils/format.ts";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import { boardUntilText } from "./boards.ts";
 import { lasting } from "../../../../app/utils/format.ts";
@@ -30,11 +30,11 @@ export const boardStewardFor = (stewards: readonly BoardStewardState[] | undefin
 export const boardStewardAgent = (m: Pick<BoardStewardState, "post">): string => m.post.agents[0]?.agent ?? m.post.function ?? "";
 
 /** A duration of minutes: « 5 min », « 1 h », « 1 h 30 ». */
-export const boardMinutesText = (m: number, { t }: Tongue = FRENCH): string =>
+export const boardMinutesText = (m: number, { t }: Tongue): string =>
   m < 60 ? t("board.minutes.minutes", { n: m }) : m % 60 ? t("board.minutes.hoursMinutes", { h: Math.floor(m / 60), m: m % 60 }) : t("board.minutes.hours", { n: m / 60 });
 
 /** What a task steward or a stage steward does, in a sentence turned from the fields of its entry (`stateLabel`: its state's label). */
-export function boardStewardDoes(m: BoardStewardState, stateLabel: string, tongue: Tongue = FRENCH): string {
+export function boardStewardDoes(m: BoardStewardState, stateLabel: string, tongue: Tongue): string {
   const { t } = tongue;
   if (m.kind === "task") return t("board.stewards.doesTask", { stalled: boardMinutesText(m.stalled, tongue), n: m.pool });
   const when = m.after ? t("board.stewards.afterStay", { after: boardMinutesText(m.after, tongue) }) : t("board.stewards.atEntry");
@@ -43,7 +43,7 @@ export function boardStewardDoes(m: BoardStewardState, stateLabel: string, tongu
 }
 
 /** The next card to tell: « n° 57 dans 4 min », « n° 57 · due », or « à la prochaine entrée » when the brick knows none. */
-export function boardStewardNext(m: BoardStewardState, now: number, tongue: Tongue = FRENCH): string {
+export function boardStewardNext(m: BoardStewardState, now: number, tongue: Tongue): string {
   const { t } = tongue;
   if (!m.next_card) return t("board.stewards.nextEntry");
   return Date.parse(m.next_at) <= now ? t("board.stewards.nextDue", { card: m.next_card }) : t("board.stewards.nextAt", { card: m.next_card, until: boardUntilText(m.next_at, now, tongue) });
@@ -54,13 +54,13 @@ export const BOARD_STEWARD_STATUS: Record<string, MessageKey> = {
   running: tk("board.stewards.status.running"), idle: tk("board.stewards.status.idle"), unborn: tk("board.stewards.status.unborn"), failed: tk("board.stewards.status.failed"), off: tk("board.stewards.status.off"),
 };
 /** A status said: the word of the table, or the brick's own when the console does not know it. */
-export const boardStewardStatus = (status: string, { label }: Tongue = FRENCH): string => (BOARD_STEWARD_STATUS[status] ? label(BOARD_STEWARD_STATUS[status]) : status);
+export const boardStewardStatus = (status: string, { label }: Tongue): string => (BOARD_STEWARD_STATUS[status] ? label(BOARD_STEWARD_STATUS[status]) : status);
 
 /** The minute an instant fell in, « 09:05 » (UTC, as the console's day times); nothing for an instant that is not one. */
 export const boardClock = (at: string): string => (Number.isNaN(Date.parse(at)) ? "" : new Date(at).toISOString().slice(11, 16));
 
 /** What a switched-off steward's mark says: « suspendu depuis 09:05 ». */
-export const boardOffText = (m: Pick<BoardStewardState, "off_since">, { t }: Tongue = FRENCH): string => t("board.stewards.offText", { at: boardClock(m.off_since ?? "") });
+export const boardOffText = (m: Pick<BoardStewardState, "off_since">, { t }: Tongue): string => t("board.stewards.offText", { at: boardClock(m.off_since ?? "") });
 
 /** The keeper a panel is about: the one chosen (`name`), else the one at work, else the one that failed, else the first; undefined while there is none. */
 export const boardKeeperShown = (m: BoardStewardState, name: string): BoardKeeper | undefined =>
@@ -70,7 +70,7 @@ export const boardKeeperShown = (m: BoardStewardState, name: string): BoardKeepe
 export const boardKeeperStatus = (m: BoardStewardState, k: BoardKeeper): string => (m.status === "off" ? "off" : k.status || "idle");
 
 /** The sessions a post has had, its reliefs included, and what they cost: « 3 sessions, relèves comprises ». */
-export const boardSessionsText = (m: BoardStewardState, { t }: Tongue = FRENCH): string => {
+export const boardSessionsText = (m: BoardStewardState, { t }: Tongue): string => {
   const n = m.agents.reduce((sum, a) => sum + a.sessions, 0);
   return m.status === "unborn" || !n ? t("board.stewards.spentNone") : t("board.stewards.sessions", { n });
 };
@@ -79,7 +79,7 @@ export const boardSessionsText = (m: BoardStewardState, { t }: Tongue = FRENCH):
 export const boardKeeperSession = (m: BoardStewardState, k: BoardKeeper) => m.agents.find((a) => a.name === k.name)?.current ?? null;
 
 /** Where the state line of the header stands: since when a steward is off, how many keepers work, fail or rest, or since when the one keeper has. */
-export function boardSinceText(m: BoardStewardState, now: number, tongue: Tongue = FRENCH): string {
+export function boardSinceText(m: BoardStewardState, now: number, tongue: Tongue): string {
   const { t } = tongue;
   if (m.status === "off") return t("board.stewards.offHere", { at: boardClock(m.off_since ?? "") });
   if (m.status === "unborn") return t("board.stewards.bornAtFirst");
@@ -95,7 +95,7 @@ export function boardSinceText(m: BoardStewardState, now: number, tongue: Tongue
 export interface BoardQueueRow { card: number; title: string; sub: string; tone: Tone; label: string; outline: boolean; due?: string }
 
 /** The word and tone of a handled card's outcome. */
-export function boardIssue(h: BoardHandled, label: (state: string) => string, { t }: Tongue = FRENCH): { label: string; tone: Tone } {
+export function boardIssue(h: BoardHandled, label: (state: string) => string, { t }: Tongue): { label: string; tone: Tone } {
   switch (h.outcome) {
     case "lifted": return { label: t("board.stewards.issue.lifted"), tone: "ok" };
     case "raised": return { label: t("board.stewards.issue.raised"), tone: "neutral" };
@@ -110,7 +110,7 @@ const titleOf = (m: BoardStewardState, card: number): string =>
   m.cards.find((c) => c.card === card)?.title ?? m.keepers.flatMap((k) => k.cards).find((c) => c.id === card)?.title ?? "";
 
 /** The queue of a steward, filtered to a keeper's when one is chosen: the cards at work (those a keeper at work or failed was told of last), the cards to tell, the cards handled with their outcome. */
-export function boardQueue(m: BoardStewardState, keeper: string, now: number, label: (state: string) => string, tongue: Tongue = FRENCH) {
+export function boardQueue(m: BoardStewardState, keeper: string, now: number, label: (state: string) => string, tongue: Tongue) {
   const { t } = tongue;
   const mine = (name: string) => !keeper || name === keeper;
   const current = m.keepers.filter((k) => mine(k.name) && (k.status === "running" || k.status === "failed") && k.last_card && m.status !== "off").map((k): BoardQueueRow => ({
@@ -138,7 +138,7 @@ export function boardRunOf(run: Schemas["Detail"] | null | undefined, now: numbe
 }
 
 /** Why relieving is refused to the Director, or "" when it is offered: the post suspended, nobody born, the keeper at work. The brick decides (409 WORKING, OFF), this only says it before the ask. */
-export function boardReliefRefusal(m: BoardStewardState, k: BoardKeeper | undefined, now: number, tongue: Tongue = FRENCH): string {
+export function boardReliefRefusal(m: BoardStewardState, k: BoardKeeper | undefined, now: number, tongue: Tongue): string {
   const { t } = tongue;
   if (m.status === "off") return t("board.stewards.refusal.off");
   if (!k) return t("board.stewards.refusal.unborn");
@@ -148,7 +148,7 @@ export function boardReliefRefusal(m: BoardStewardState, k: BoardKeeper | undefi
 }
 
 /** The cards a keeper keeps, which its relief is told as data: « n° 57, n° 61 ». */
-export const boardKeptText = (k: BoardKeeper, { t }: Tongue = FRENCH): string => k.cards.map((c) => t("board.stewards.cardNo", { n: c.id })).join(", ");
+export const boardKeptText = (k: BoardKeeper, { t }: Tongue): string => k.cards.map((c) => t("board.stewards.cardNo", { n: c.id })).join(", ");
 
 /** The cards held back by a suspension, to be told at once on resume: those not told yet, « n° 61 « Titre » ». */
 export const boardHeldCards = (m: BoardStewardState): BoardStewardCard[] => m.cards.filter((c) => !c.told);

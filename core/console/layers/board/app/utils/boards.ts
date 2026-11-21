@@ -2,7 +2,7 @@
 // app/utils/gateway.gen.ts) and the display rules. Tested by `pnpm test`. The console decides nothing: the cards reach it sorted into the
 // board's columns; how a card and its moves are drawn is shared with every page that draws a board's cards (app/utils/tile.ts).
 import type { Schemas } from "~/utils/gateway.gen";
-import { FRENCH, lasting, usd, type Tongue } from "../../../../app/utils/format.ts";
+import { lasting, usd, type Tongue } from "../../../../app/utils/format.ts";
 // A relative path, not `~/utils/ask`: `pnpm test` runs under Node, which does not resolve Nuxt's `~` (only type imports may use it).
 import type { TileWatch } from "../../../../app/utils/tile.ts";
 import { askBody, emptyAsk } from "../../../../app/utils/ask.ts";
@@ -26,7 +26,7 @@ export type BoardTurns = Schemas["TurnsView"];
 export type BoardStateLine = Schemas["StateLineView"];
 
 /** A state's capacity as its page says it: the places taken over the places it has, and what is in line; without a limit, only who is at it. */
-export function boardStateLineText(l: BoardStateLine | undefined, { t }: Tongue = FRENCH): string {
+export function boardStateLineText(l: BoardStateLine | undefined, { t }: Tongue): string {
   if (!l || (!l.capacity && !l.paused)) return t("board.limit.noLimit");
   const places = l.capacity ? t("board.limit.places", { placed: l.placed.length, capacity: l.capacity }) : t("board.limit.noLimit");
   return [places, l.paused ? t("board.limit.paused") : "", l.queue.length ? t("board.limit.queued", { n: l.queue.length }) : ""].filter(Boolean).join(" · ");
@@ -101,7 +101,7 @@ export const boardPresence = (atWork: readonly string[] | null | undefined, agen
 
 /** The two words that say it, always the same ones. */
 export const BOARD_PRESENCE: Record<BoardPresence, MessageKey> = { working: tk("board.presence.working"), quiet: tk("board.presence.quiet") };
-export const boardPresenceText = (p: BoardPresence | undefined, { label }: Tongue = FRENCH): string => (p ? label(BOARD_PRESENCE[p]) : "");
+export const boardPresenceText = (p: BoardPresence | undefined, { label }: Tongue): string => (p ? label(BOARD_PRESENCE[p]) : "");
 
 /** What a recruit's line says under its name: the posts it holds, or its department when it holds none (empty when it says neither). */
 export const boardRecruitSub = (r: Pick<BoardRecruit, "posts" | "department">): string => r.posts.join(", ") || r.department || "";
@@ -110,7 +110,7 @@ export const boardRecruitSub = (r: Pick<BoardRecruit, "posts" | "department">): 
 export const boardRecruitPage = (agent: string): string => `/organisation/${encodeURIComponent(agent)}`;
 
 /** Why a recruit cannot be sent away, or "" when it can: a holder is freed from the Configurer page, never from the team's list. */
-export const boardRecruitKept = (r: Pick<BoardRecruit, "agent_name" | "posts">, { t }: Tongue = FRENCH): string =>
+export const boardRecruitKept = (r: Pick<BoardRecruit, "agent_name" | "posts">, { t }: Tongue): string =>
   r.posts.length ? t("board.recruit.kept", { name: r.agent_name, post: r.posts[0] }) : "";
 
 /** Who the board's steward is: the first holder of its post (the head of its recruits), none for a board without one. */
@@ -124,19 +124,19 @@ export const boardFaceOf = (recruits: readonly BoardRecruit[], agent: string): {
 
 /** What a recruit's line says to a screen reader: its name, « au travail » when a session of its missions or reliefs runs here, « vous attend » when a
  *  conversation of the board has its last word (the brick's `awaits`: a mark of its own, not the dot at work), and its cards in progress. */
-export const boardRecruitState = (r: Pick<BoardRecruit, "agent_name" | "working" | "awaits" | "missions">, { t }: Tongue = FRENCH): string =>
+export const boardRecruitState = (r: Pick<BoardRecruit, "agent_name" | "working" | "awaits" | "missions">, { t }: Tongue): string =>
   [r.agent_name, r.working ? t("board.presence.working") : "", r.awaits ? t("board.recruit.awaits") : "", r.missions ? t("board.recruit.missions", { n: r.missions }) : ""].filter(Boolean).join(", ");
 
 /** What the button of the number says to a screen reader: what it shows, the cards in progress of that agent. */
-export const boardRecruitFilterText = (r: Pick<BoardRecruit, "agent_name" | "missions">, { t }: Tongue = FRENCH): string =>
+export const boardRecruitFilterText = (r: Pick<BoardRecruit, "agent_name" | "missions">, { t }: Tongue): string =>
   t("board.recruit.filter", { n: r.missions, name: r.agent_name });
 
 /** The tip of the number on a recruit's line: its cards in progress, then the reliefs it holds, which the number does not count. */
-export const boardRecruitTip = (r: Pick<BoardRecruit, "missions" | "reliefs">, { t }: Tongue = FRENCH): string =>
+export const boardRecruitTip = (r: Pick<BoardRecruit, "missions" | "reliefs">, { t }: Tongue): string =>
   [t("board.recruit.missions", { n: r.missions }), r.reliefs ? t("board.recruit.reliefs", { n: r.reliefs }) : ""].filter(Boolean).join(", ");
 
 /** What a recruit's face says: who it is, its state if the board says one, that a click opens the conversation, and « vous attend » when its agent has the last word of a conversation of the board. */
-export const boardRecruitText = (r: Pick<BoardRecruit, "agent_name" | "awaits">, presence?: BoardPresence, tongue: Tongue = FRENCH): string => {
+export const boardRecruitText = (r: Pick<BoardRecruit, "agent_name" | "awaits">, presence: BoardPresence | undefined, tongue: Tongue): string => {
   const { t } = tongue;
   return (presence ? t("board.recruit.talkPresence", { name: r.agent_name, presence: boardPresenceText(presence, tongue) }) : t("board.recruit.talk", { name: r.agent_name })) + (r.awaits ? t("board.recruit.awaitsSuffix") : "");
 };
@@ -146,7 +146,7 @@ export const boardTalkTitle = (agent: string, board: string): string => `${agent
 
 /** What the panel says of the rights of the recruit it talks to. The word is the brick's (`Talks.read_only`: `declared` or `real`): the
  *  console only phrases it. */
-export const boardTalkContext = (readOnly: BoardTalks["read_only"], { t }: Tongue = FRENCH): string =>
+export const boardTalkContext = (readOnly: BoardTalks["read_only"], { t }: Tongue): string =>
   readOnly === "declared" ? t("board.talk.contextDeclared") : t("board.talk.context");
 
 /** Who a message to the steward is for (POST /boards/{id}/steward): a conversation by its name, or a new one; none: the gateway's default. */
@@ -171,7 +171,7 @@ export const toBoardRequest = (f: NewBoard): Schemas["NewBoard"] => ({
 });
 
 /** The board's repositories as facts: one is « Dépôt »; several, each « Dépôt <id> », the default one marked, with its role; the Product said. */
-export function boardRepositoryFacts(b: BoardView, { t }: Tongue = FRENCH): { label: string; value: string; mono: boolean }[] {
+export function boardRepositoryFacts(b: BoardView, { t }: Tongue): { label: string; value: string; mono: boolean }[] {
   const all = b.repositories;
   if (!all.length) return [{ label: t("board.repositoryFacts.label"), value: t("board.repositoryFacts.none"), mono: false }];
   return all.map((r) => ({
@@ -185,7 +185,7 @@ export function boardRepositoryFacts(b: BoardView, { t }: Tongue = FRENCH): { la
 export const boardDefaultRepository = (b: BoardView): string => b.repositories.find((r) => r.default)?.repository ?? "";
 
 /** The board's clone in words: who put it where it is, and whether it is made. */
-export function boardCloneText(c: BoardClone, { t }: Tongue = FRENCH): string {
+export function boardCloneText(c: BoardClone, { t }: Tongue): string {
   if (!c.path) return t("board.clonePath.nowhere");
   return t("board.clonePath.state", { where: c.designated ? t("board.clonePath.designated") : t("board.clonePath.runtime"), made: c.present ? t("board.clonePath.made") : t("board.clonePath.notMade") });
 }
@@ -210,7 +210,7 @@ export type BoardRemoval = Schemas["Removal"];
 export const canRemoveBoard = (typed: string, board: Pick<BoardView, "name">): boolean => typed !== "" && typed === board.name;
 
 /** What the deletion takes, in words: « 3 cartes », « aucune carte » for a board with none. */
-export function boardRemovalText(r: Pick<BoardRemoval, "cards">, { t }: Tongue = FRENCH): string {
+export function boardRemovalText(r: Pick<BoardRemoval, "cards">, { t }: Tongue): string {
   return t("board.remove.cards", { n: r.cards });
 }
 
@@ -237,16 +237,16 @@ export const boardsOfPosts = <B extends Pick<BoardView, "post">>(boards: readonl
 export const boardArmOffered = (b: Pick<BoardView, "issues" | "types">): boolean => b.issues.length > 0 && b.types.length > 0;
 
 /** The words of a card on a board: a post's board holds requests, any other cards. */
-export const boardCardWord = (b: Pick<BoardView, "post">, { t }: Tongue = FRENCH): { new: string } => ({ new: boardIsPost(b) ? t("board.card.newRequest") : t("board.card.new") });
+export const boardCardWord = (b: Pick<BoardView, "post">, { t }: Tongue): { new: string } => ({ new: boardIsPost(b) ? t("board.card.newRequest") : t("board.card.new") });
 
 /** Why a post's board has no definition to edit: it comes from the core, the same for every post. */
-export const BOARD_POST_MODEL_TEXT = "Ce board est celui d'un poste : sa définition (états, type de requête) est celle du modèle de Debussy, la même pour tous les postes. Seuls son nom, sa description, son icône et sa couleur sont à l'instance.";
+export const BOARD_POST_MODEL_TEXT = tk("board.config.postModel");
 
 /** The boards' entries in the sidebar: one per board defined (most instances have one), in the list's order (by id), each with its
  * look (its icon, on a tile of its colour when it has one). Once its cards are counted (`counts`, by board id; null: not yet), a board
  * shows how many and how they are spread, and how many await the Director (a warning badge); the groups the instance sets (`[[groups]]`) are marked by a heading for a named group, a divider
  * between unnamed ones; the instance's own board (`is_self`) wears a `self` tag; a paused one, dimmed on one line with no hint (its tooltip says it), offers to resume; one whose definition no longer reads says so. The first is reached by « g b ». */
-export const boardNavItems = (boards: readonly BoardView[], counts: Readonly<BoardCounts> | null = null, { t }: Tongue = FRENCH): NavItem[] =>
+export const boardNavItems = (boards: readonly BoardView[], counts: Readonly<BoardCounts> | null = null, { t }: Tongue): NavItem[] =>
   boardsOwn(boards).map((b, n, own) => {
     const by = counts && !b.problem ? (counts.boards[b.id] ?? {}) : null;
     const waiting = counts && !b.problem && !b.paused ? (counts.awaiting[b.id] ?? 0) : 0;   // the brick leaves a paused board out: so does the console, until it is read again
@@ -268,7 +268,7 @@ export const BOARDS_NAV: NavItem = { id: "boards", to: "/instance/boards", match
 
 /** Why a board's definition no longer reads (Debussy's grammar changed since it was adopted), as the brick says it, and what to do:
  * its cards wait for its file to be repaired, which its steward helps with. Empty: it reads. */
-export const boardUnreadableText = (b: Pick<BoardView, "problem">, { t }: Tongue = FRENCH): string =>
+export const boardUnreadableText = (b: Pick<BoardView, "problem">, { t }: Tongue): string =>
   b.problem ? t("board.unreadable", { problem: b.problem }) : "";
 
 /** The form that changes a board's own words (PATCH /boards/{id}): its name, description, icon and colour as they are now. */
@@ -314,7 +314,7 @@ export type BoardRepository = Schemas["RepositoryView"];
 export const emptyBoardGroup = (): BoardGroupForm => ({ id: "", label: "", state: "open", assignee: "@me", milestone: "", status: "", repository: "" });
 /** The states a group may filter on, in words. */
 export const BOARD_ISSUE_STATES: { value: string; label: MessageKey }[] = [{ value: "open", label: tk("board.issue.states.open") }, { value: "closed", label: tk("board.issue.states.closed") }, { value: "all", label: tk("board.issue.states.all") }];
-export const boardIssueStateText = (state: string, { label }: Tongue = FRENCH): string => { const s = BOARD_ISSUE_STATES.find((x) => x.value === state); return s ? label(s.label) : state; };
+export const boardIssueStateText = (state: string, { label }: Tongue): string => { const s = BOARD_ISSUE_STATES.find((x) => x.value === state); return s ? label(s.label) : state; };
 /** A group's form filled from the group, to change its label or filters. */
 export const boardGroupForm = (g: BoardIssueGroup): BoardGroupForm => ({ id: g.id, label: g.label, state: g.state, assignee: g.assignee, milestone: g.milestone, status: g.status, repository: g.connected ? g.repository : "" });
 /** The issues of one of the board's groups, read on GitHub now, each with the card armed from it (GET /cards/board/{id}/issues). */
@@ -348,19 +348,19 @@ export function boardArmableIssues(armable: BoardArmable, f: BoardArming, status
   });
 }
 /** What an issue says besides its title, in a line: its labels, whom it is assigned to, its milestone, and whether it is closed. */
-export function boardIssueFacts(i: BoardIssue, { t }: Tongue = FRENCH): string {
+export function boardIssueFacts(i: BoardIssue, { t }: Tongue): string {
   return [i.state === "closed" ? t("board.issue.closed") : "", i.labels.join(", "), i.assignees.map((a) => `@${a}`).join(" "), i.milestone && t("board.issue.milestone", { name: i.milestone })]
     .filter(Boolean).join(" · ");
 }
 
 /** Whence a state is entered, in words. */
-export function boardSources(s: BoardState, { t }: Tongue = FRENCH): string {
+export function boardSources(s: BoardState, { t }: Tongue): string {
   if (s.sources === null) return t("board.sources.any");
   return s.sources.length ? t("board.sources.from", { states: s.sources.join(", ") }) : t("board.sources.none");
 }
 
 /** The board's file beside its active definition, in words. */
-export function boardFileText(f: BoardFile, { t }: Tongue = FRENCH): string {
+export function boardFileText(f: BoardFile, { t }: Tongue): string {
   switch (f.status) {
     case "same": return f.problem ? t("board.file.sameProblem") : t("board.file.same");
     case "changed": return t("board.file.changed");
@@ -383,13 +383,13 @@ export type BoardPreset = Schemas["PresetView"];
 export type BoardRoutine = Schemas["RoutineState"];
 
 /** An interval, as a person says it: « 30 min », « 2 h », « 1 j » (the largest unit that divides it). */
-export function boardEveryText(minutes: number, { t }: Tongue = FRENCH): string {
+export function boardEveryText(minutes: number, { t }: Tongue): string {
   if (minutes % 1440 === 0) return t("board.every.days", { n: minutes / 1440 });
   return minutes % 60 === 0 ? t("board.every.hours", { n: minutes / 60 }) : t("board.every.minutes", { n: minutes });
 }
 
 /** The time until an instant of the ledger, as the page says it: « dans moins d'une minute », « dans 12 min », « dans 2 h 05 ». */
-export function boardUntilText(at: string, now: number, { t }: Tongue = FRENCH): string {
+export function boardUntilText(at: string, now: number, { t }: Tongue): string {
   const s = Math.ceil((Date.parse(at) - now) / 1000);
   if (Number.isNaN(s) || s <= 0) return t("board.until.pass");
   if (s < 60) return t("board.until.lessThanAMinute");
@@ -407,17 +407,17 @@ export const BOARD_ROUTINE_HELD: Record<string, MessageKey> = {
   places: tk("board.routines.held.places"),
 };
 /** What holds a routine back, said: the word of the table, or the reason as the brick gives it when the console does not know it. */
-export const boardRoutineHeld = (held: string, { label }: Tongue = FRENCH): string => (BOARD_ROUTINE_HELD[held] ? label(BOARD_ROUTINE_HELD[held]) : held);
+export const boardRoutineHeld = (held: string, { label }: Tongue): string => (BOARD_ROUTINE_HELD[held] ? label(BOARD_ROUTINE_HELD[held]) : held);
 
 /** When a routine opens its next card, or why not now: « prochaine dans 12 min », what holds it, or « prête : à la prochaine passe ». */
-export function boardRoutineNext(r: BoardRoutine, now: number, tongue: Tongue = FRENCH): string {
+export function boardRoutineNext(r: BoardRoutine, now: number, tongue: Tongue): string {
   const { t } = tongue;
   if (r.held === "waiting") return t("board.routines.next", { until: boardUntilText(r.next_at, now, tongue) });
   return r.held ? r.why : t("board.routines.ready");
 }
 
 /** What a routine asks besides its interval, as a person reads it: « quota ok au pire · 2 places libres »; empty when nothing. */
-export function boardRoutineAsks(r: BoardRoutine["routine"], { t }: Tongue = FRENCH): string {
+export function boardRoutineAsks(r: BoardRoutine["routine"], { t }: Tongue): string {
   const quota = r.quota ? t("board.routines.asksQuota", { quota: r.quota }) : "";
   const places = r.places ? t("board.routines.asksPlaces", { n: r.places }) : "";
   return [quota, places].filter(Boolean).join(" · ");
@@ -425,7 +425,7 @@ export function boardRoutineAsks(r: BoardRoutine["routine"], { t }: Tongue = FRE
 
 /** A board's capacity as its page says it: the places taken over the places it has, and what waits; without a limit, only who works. A
  * paused board says so first: its capacity is not changed by it, and stays readable. */
-export function boardCapacityText(turns: BoardTurns, { t }: Tongue = FRENCH): string {
+export function boardCapacityText(turns: BoardTurns, { t }: Tongue): string {
   const waiting = turns.queue.length ? ` · ${t("board.capacity.queued", { n: turns.queue.length })}` : "";
   const places = turns.capacity
     ? `${t("board.capacity.limited", { active: turns.active.length, capacity: turns.capacity })}${waiting}`
@@ -454,7 +454,7 @@ export type BoardWaiting = Schemas["WaitingCard"];
 export type BoardStats = Schemas["BoardStats"];
 
 /** What a board has cost and delivered as the rail's facts: the brick computed every figure, this words them (« — »: nothing to draw it from). */
-export function boardStatsFacts(s: BoardStats, tongue: Tongue = FRENCH) {
+export function boardStatsFacts(s: BoardStats, tongue: Tongue) {
   const { t } = tongue;
   return [
     { label: t("board.stats.cost24h"), value: usd(s.cost_24h_usd) },
@@ -472,7 +472,7 @@ export function boardStatsFacts(s: BoardStats, tongue: Tongue = FRENCH) {
 /** A board's types that have a target as the rail's « Par type » rows (ADR 0078): each measure's median beside its target (« $1.80 / $2.00 »), « — » when
  * no card ended, the target « — » (titled « sans cible ») when the board sets none; `miss`: the median is above its target, the one comparison here: the aggregate
  * warns no one. */
-export function boardTargetRows(types: readonly BoardStats["by_type"][number][], tongue: Tongue = FRENCH) {
+export function boardTargetRows(types: readonly BoardStats["by_type"][number][], tongue: Tongue) {
   const { t } = tongue;
   const cell = (median: number | null, target: number | null, say: (n: number) => string) => ({
     text: median === null ? "—" : `${say(median)} / ${target === null ? "—" : say(target)}`,
@@ -491,7 +491,7 @@ const BOARD_WAIT_REASONS: [BoardWaiting["reason"], MessageKey][] = [
 ];
 
 /** What waits, grouped by reason in the order the Director reads them; the brick's order is kept in each group, and a reason with no card is left out. */
-export const boardWaitingGroups = (cards: BoardWaiting[], { label }: Tongue = FRENCH) =>
+export const boardWaitingGroups = (cards: BoardWaiting[], { label }: Tongue) =>
   BOARD_WAIT_REASONS.map(([reason, key]) => ({ reason, label: label(key), cards: cards.filter((c) => c.reason === reason) })).filter((g) => g.cards.length);
 
 /** The views of a board's page, chosen in its header: its cards in their columns, or its own journal. It lives in the URL (`?view=journal`). */
@@ -503,7 +503,7 @@ export const BOARD_TABS: readonly { id: BoardTab; label: MessageKey; hint: Messa
   { id: "journal", label: tk("board.tabs.journal"), hint: tk("board.tabs.journalHint") },
 ];
 /** The views as the header's switch draws them, in the reader's language. */
-export const boardTabs = ({ label }: Tongue = FRENCH): { id: BoardTab; label: string; hint: string }[] => BOARD_TABS.map((t) => ({ id: t.id, label: label(t.label), hint: label(t.hint) }));
+export const boardTabs = ({ label }: Tongue): { id: BoardTab; label: string; hint: string }[] => BOARD_TABS.map((t) => ({ id: t.id, label: label(t.label), hint: label(t.hint) }));
 
 /** What the URL asks the page to show; an odd value is its cards. */
 export function boardTab(query: RouteQuery): BoardTab {
@@ -536,7 +536,7 @@ export const boardAgentQuery = (agent: string): Record<string, string> => (agent
 export const boardAgentFilter = (current: string, clicked: string): string => (current === clicked ? "" : clicked);
 
 /** What a click on the steward's pill does, in words, for its tooltip: its post's name (ADR 0074), its state when the board says one. */
-export const boardStewardText = (b: Pick<BoardView, "name">, steward: Pick<Schemas["SessionView"], "name"> | null, presence?: BoardPresence, tongue: Tongue = FRENCH): string => {
+export const boardStewardText = (b: Pick<BoardView, "name">, steward: Pick<Schemas["SessionView"], "name"> | null, presence: BoardPresence | undefined, tongue: Tongue): string => {
   const { t } = tongue;
   return (steward ? t("board.stewardPill.talk", { board: b.name, name: steward.name }) : t("board.stewardPill.start", { board: b.name })) + (presence ? ` · ${boardPresenceText(presence, tongue)}` : "");
 };

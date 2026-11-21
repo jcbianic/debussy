@@ -1,7 +1,7 @@
 // The words of a board's quality trend (ADR 0070): the brick measured every figure, this picks the series a person follows week after week
 // and words their last value and their gap over the window. A figure no point gives is absent, never 0. Pure.
 import type { Schemas } from "~/utils/gateway.gen";
-import { FRENCH, type Tongue } from "../../../../app/utils/format.ts";
+import type { Tongue } from "../../../../app/utils/format.ts";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 
 export type BoardQuality = Schemas["QualityTrend"];
@@ -37,7 +37,7 @@ function gapped(unit: string, n: number, tongue: Tongue): string {
 }
 
 /** The series of the trend, each with its last value, its gap from the first point that has it to the last (« — »: one point alone) and a bar per point. */
-export function boardQualitySeries(trend: BoardQuality, tongue: Tongue = FRENCH) {
+export function boardQualitySeries(trend: BoardQuality, tongue: Tongue) {
   const { t } = tongue;
   return SERIES.flatMap((s) => {
     const have = trend.points.filter((p) => s.key in p.values);
@@ -58,7 +58,7 @@ export function boardQualitySeries(trend: BoardQuality, tongue: Tongue = FRENCH)
 }
 
 /** The first five hot spots with what weighs each (the cards that touched it × its lines), and the share of the weight they carry together. */
-export function boardQualityHot(trend: BoardQuality, tongue: Tongue = FRENCH) {
+export function boardQualityHot(trend: BoardQuality, tongue: Tongue) {
   const { t } = tongue;
   return {
     spots: trend.hot.slice(0, 5).map((h) => ({ path: h.path, weight: `${h.cards} × ${grouped(h.lines, tongue)}` })),

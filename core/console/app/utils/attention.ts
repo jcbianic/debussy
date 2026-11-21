@@ -2,7 +2,7 @@
 // writes the sentences, once, for the Home and the Instance page. `why` is the one text that is not ours (another module wrote it): shown
 // as it comes. Without Vue or Nuxt.
 import type { Schemas } from "./gateway.gen";
-import { FRENCH, type Tongue } from "./format.ts";
+import type { Tongue } from "./format.ts";
 
 export type Attention = Schemas["Attention"];
 export type AttentionChange = Schemas["Change"];
@@ -12,7 +12,7 @@ const FILE = "debussy.toml";
 
 /** A field of `debussy.toml` that differs, in a line: « version : 0.3.0 → 0.4.0 ». An extension's names say which are off, and that a
  * configuration moved (never its content). */
-export function changeSaid(c: AttentionChange, { t }: Tongue = FRENCH): string {
+export function changeSaid(c: AttentionChange, { t }: Tongue): string {
   const names = (list: string | null, off: readonly string[]) => (list ?? "").split(", ").filter(Boolean).map((n) => (off.includes(n) ? `${n} (${t("shell.attention.off")})` : n)).join(", ");
   const running = c.field === "extensions" ? names(c.running, c.running_off ?? []) : c.running;
   const defined = c.field === "extensions" ? names(c.defined, c.defined_off ?? []) : c.defined;
@@ -21,7 +21,7 @@ export function changeSaid(c: AttentionChange, { t }: Tongue = FRENCH): string {
 }
 
 /** The title and the detail of an attention ("" when it has none), from its kind and its facts. */
-export function attentionWords(a: Attention, tongue: Tongue = FRENCH): { title: string; detail: string } {
+export function attentionWords(a: Attention, tongue: Tongue): { title: string; detail: string } {
   const { t } = tongue;
   switch (a.kind) {
     case "ledger_mismatch": {

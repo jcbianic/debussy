@@ -2,7 +2,7 @@
 // (lint/debussy.mjs). `pnpm lint`; the proof that each rule bites is in lint/rules.test.mjs.
 import vueI18n from "@intlify/eslint-plugin-vue-i18n";
 import withNuxt from "./.nuxt/eslint.config.mjs";
-import { BRICKS, I18N_PENDING, RAW_TEXT, SESSION_PATH_HOME, TIME_ZONE_HOME, UTILITY_CLASSES, keymapSyntax, pageSyntax, plugin, presenterSyntax, shellSyntax } from "./lint/debussy.mjs";
+import { BRICKS, RAW_TEXT, SESSION_PATH_HOME, TIME_ZONE_HOME, UTILITY_CLASSES, keymapSyntax, pageSyntax, plugin, presenterSyntax, shellSyntax } from "./lint/debussy.mjs";
 
 const CATALOGUES = ["i18n/locales/*.json", "layers/*/i18n/locales/*.json", "e2e/probe/*/console/i18n/locales/*.json"];
 
@@ -11,7 +11,6 @@ export default withNuxt(
   {
     name: "debussy/i18n-no-raw-text",
     files: ["**/*.vue"],
-    ignores: I18N_PENDING.map((path) => path.replace(/[[\]]/g, "\\$&")).flatMap((path) => [path, `${path}/**`]),   // a folder, or a file of a folder half migrated
     rules: { "@intlify/vue-i18n/no-raw-text": ["error", RAW_TEXT] },
   },
   {

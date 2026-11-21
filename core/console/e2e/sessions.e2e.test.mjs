@@ -239,6 +239,56 @@ test("a cookie written while the browser still waits for its catalogue does not 
   }
 });
 
+// The console in English, page by page, as a reader whose browser says « en »: each page names what it shows in English (`says`) and carries no
+// word of French from its list (`never`, sentinels of what the page said in French before). Small groups, no board: the pages of a bare instance.
+const ENGLISH_PAGES = [
+  { group: "home, the palette", path: "/", says: /To deal with|Nothing to deal with/, never: /À traiter|Rien à traiter|Bonjour|Aujourd'hui/ },
+  { group: "the instance", path: "/instance", says: /Definition|Director/, never: /Définition|Directeur de|Redémarrer|Mettre à jour/ },
+  { group: "the instance", path: "/instance/shortcuts", says: /Shortcuts|Go to/, never: /Raccourcis|Aller à/ },
+  { group: "the instance", path: "/extensions", says: /Extensions/, never: /Aucune extension|Activer/ },
+  { group: "the account", path: "/account", says: /Account|Claude Code/, never: /Compte|Connexion|déconnecter/ },
+  { group: "the machine and the queue", path: "/observability/host", says: /Machine|Load|Processor/i, never: /Charge de|Processeur|Mémoire vive|Aucun/ },
+  { group: "the machine and the queue", path: "/observability/queue", says: /Queue|Jobs/i, never: /File d'attente|Travaux en|Aucun travail/ },
+  { group: "the agents", path: "/organisation", says: /Organisation|Agents/, never: /Aucun agent|Affectations|Départements/ },
+  { group: "the sessions", path: "/observability/sessions", says: /Sessions/, never: /Aucune session|Archivées|Statut/ },
+];
+
+for (const group of [...new Set(ENGLISH_PAGES.map((p) => p.group))]) {
+  test(`the console is in English on ${group}: what it says is English, and no sentinel of French is left`, async () => {
+    const context = await browser.newContext();
+    await context.addCookies([
+      { name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true },
+      { name: "debussy-lang-demo", value: "en", url: BASE },
+    ]);
+    const walk = await context.newPage();
+    const seen = [];
+    walk.on("pageerror", (e) => seen.push(e.message));
+    walk.on("console", (m) => m.type() === "error" && seen.push(m.text()));
+    try {
+      for (const p of ENGLISH_PAGES.filter((x) => x.group === group)) {
+        await walk.goto(`${BASE}${p.path}`);
+        await walk.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+        await walk.locator("main, [role=main], body").first().waitFor();
+        assert.equal(await walk.locator("html").getAttribute("lang"), "en", p.path);
+        const text = await walk.locator("body").innerText();
+        assert.match(text, p.says, `${p.path} says what it shows in English`);
+        assert.doesNotMatch(text, p.never, `${p.path} has no French left`);
+      }
+      if (group === "home, the palette") {
+        await walk.goto(BASE);
+        await walk.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+        await walk.keyboard.press(`${metaKey()}+k`);
+        await walk.getByRole("option", { name: /Go to the instance|Open the Instance page|Instance/ }).first().waitFor();
+        assert.doesNotMatch(await walk.locator("[role=dialog]").innerText(), /Aller à|Ouvrir|Recherche/);
+        await walk.keyboard.press("Escape");
+      }
+      assert.deepEqual(seen.filter((e) => !/401/.test(e)), [], "no page error");
+    } finally {
+      await context.close();
+    }
+  });
+}
+
 test("the old address of the sessions redirects, its query with it, and so does the return of the login", async () => {
   const before = errors.length;
   await page.context().clearCookies({ name: (await page.context().cookies()).find((c) => c.httpOnly).name });

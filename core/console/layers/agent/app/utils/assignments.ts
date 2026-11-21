@@ -4,7 +4,7 @@
 import type { Schemas } from "~/utils/gateway.gen";
 import type { PageCommands } from "~/utils/keys";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
-import { FRENCH, usd, type Tongue } from "../../../../app/utils/format.ts";
+import { usd, type Tongue } from "../../../../app/utils/format.ts";
 
 export type AssignmentView = Schemas["AssignmentView"];
 export type AssignmentListing = Schemas["AssignmentListing"];
@@ -38,7 +38,7 @@ export const agentTabQuery = (tab: AgentTab): Record<string, string> => (tab ===
 
 /** The views of an agent's page, each list with its count, said in the reader's language. */
 export const agentTabs = (
-  assignments: number, versions: number, posts: number, proposals = 0, delegations = 0, skills = 0, documents = 0, { t }: Tongue = FRENCH,
+  assignments: number, versions: number, posts: number, proposals = 0, delegations = 0, skills = 0, documents = 0, { t }: Tongue,
 ): { id: AgentTab; label: string; hint: string }[] => [
   { id: "assignments", label: t("agent.tab.assignments", { n: assignments }), hint: t("agent.tabHint.assignments") },
   { id: "delegations", label: t("agent.tab.delegations", { n: delegations }), hint: t("agent.tabHint.delegations") },
@@ -82,7 +82,7 @@ export const LEARNING_AMONG: { id: LearningAmong; label: MessageKey }[] = [
 ];
 
 /** The dialog's choices, said in the reader's language. */
-export const learningAmong = ({ label }: Tongue = FRENCH): { id: LearningAmong; label: string }[] => LEARNING_AMONG.map((a) => ({ id: a.id, label: label(a.label) }));
+export const learningAmong = ({ label }: Tongue): { id: LearningAmong; label: string }[] => LEARNING_AMONG.map((a) => ({ id: a.id, label: label(a.label) }));
 
 /** The dialog's form before the Director touches it: the assignments born of its version now, five when it is the last ones. */
 export const emptyLearning = (): Required<Learning> => ({ among: "version", last: 5 });
@@ -95,11 +95,11 @@ const CHANGED: Record<string, MessageKey> = {
 };
 
 /** Whether a proposal makes a new version, and what of the agent it changes; or the same version. */
-export const agentProposalMakes = (p: Pick<AgentProposal, "version" | "changes">, { t, label }: Tongue = FRENCH): string =>
+export const agentProposalMakes = (p: Pick<AgentProposal, "version" | "changes">, { t, label }: Tongue): string =>
   p.version ? t("agent.proposal.newVersion", { changes: p.changes.map((c) => (CHANGED[c] ? label(CHANGED[c]) : c)).join(", ") }) : t("agent.proposal.sameVersion");
 
 /** The Director's decision on a proposal, or that it waits for it. */
-export const agentProposalDecision = (decision: string, { t }: Tongue = FRENCH): { label: string; tone: "warn" | "ok" | "neutral" } =>
+export const agentProposalDecision = (decision: string, { t }: Tongue): { label: string; tone: "warn" | "ok" | "neutral" } =>
   decision === "accepted" ? { label: t("agent.proposal.accepted"), tone: "ok" } : decision === "refused" ? { label: t("agent.proposal.refused"), tone: "neutral" } : { label: t("agent.proposal.waiting"), tone: "warn" };
 
 /** A row of a post's comparison: an agent, then each of its versions under it, the figures the brick tallied (ADR 0042, D9). */
@@ -115,7 +115,7 @@ export const comparedRows = (p: PostComparison): ComparedRow[] =>
 const OUTCOMES: Record<string, MessageKey> = { success: tk("agent.outcome.success"), failure: tk("agent.outcome.failure") };
 
 /** How the finished assignments ended, in words: « 2 réussies · 1 échouée »; an outcome the console does not know, as the brick above says it. */
-export const comparedOutcomes = (outcomes: Record<string, number>, { label }: Tongue = FRENCH): string =>
+export const comparedOutcomes = (outcomes: Record<string, number>, { label }: Tongue): string =>
   Object.entries(outcomes).map(([o, n]) => (OUTCOMES[o] ? label(OUTCOMES[o], { n }) : label(tk("agent.outcome.other"), { n, outcome: o }))).join(" · ") || "—";
 
 /** The windows an agent's costs are read over, by the days they take: 30 is the brick's own, "all" starts at the first session. */
@@ -125,7 +125,7 @@ export const COST_WINDOWS: { id: CostWindow; label: MessageKey }[] = [
 ];
 
 /** The windows to choose from, said in the reader's language. */
-export const costWindows = ({ label }: Tongue = FRENCH): { id: CostWindow; label: string }[] => COST_WINDOWS.map((w) => ({ id: w.id, label: label(w.label) }));
+export const costWindows = ({ label }: Tongue): { id: CostWindow; label: string }[] => COST_WINDOWS.map((w) => ({ id: w.id, label: label(w.label) }));
 
 /** The window the URL asks for; none, or an odd one, is 30 days. */
 export const costWindow = (query: AgentQuery): CostWindow => COST_WINDOWS.find((w) => w.id === first(query.window))?.id ?? "30";
@@ -141,17 +141,17 @@ export const toCostsQuery = (w: CostWindow, today: Date = new Date()): Record<st
 };
 
 /** The bars of the histogram of what a session costs: each from-to in dollars, with its number of sessions. */
-export const costBars = (c: AgentCosts, { t }: Tongue = FRENCH) =>
+export const costBars = (c: AgentCosts, { t }: Tongue) =>
   c.sessions.histogram.map((b, i) => ({ key: i, label: t("agent.cost.range", { low: usd(b.low), high: usd(b.high) }), value: b.count, text: String(b.count) }));
 
 /** The bars of the histogram of the runs it takes to solve a task: a bar for each number of runs, with its assignments. */
-export const runBars = (c: AgentCosts, { t }: Tongue = FRENCH) =>
+export const runBars = (c: AgentCosts, { t }: Tongue) =>
   c.runs.histogram.map((b) => ({ key: b.runs, label: t("agent.cost.runs", { n: b.runs }), value: b.count, text: String(b.count) }));
 
 /** The bars of the series: a day each, the dollars its sessions cost. */
-export const costDays = (c: AgentCosts, { t }: Tongue = FRENCH) =>
+export const costDays = (c: AgentCosts, { t }: Tongue) =>
   c.series.map((d) => ({ key: d.day, label: d.day, value: d.cost_usd, text: `${usd(d.cost_usd)} · ${t("agent.cost.session", { n: d.sessions })}` }));
 
 /** Where a conversation of the agent is held, from its owner: « instance » for the Director's own (ADR 0050); for any other, the name the brick gives
  *  its owner (`AgentDetail.places`), the owner as the brick wrote it when it names none. */
-export const agentPlace = (owner: string, places: Readonly<Record<string, string>>, { t }: Tongue = FRENCH): string => (owner === "director" ? t("agent.place.instance") : (places[owner] ?? owner));
+export const agentPlace = (owner: string, places: Readonly<Record<string, string>>, { t }: Tongue): string => (owner === "director" ? t("agent.place.instance") : (places[owner] ?? owner));

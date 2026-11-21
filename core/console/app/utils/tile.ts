@@ -3,7 +3,7 @@
 // Tested by `pnpm test`. The console decides nothing: the cards reach it sorted into the board's columns, each with what it is doing,
 // which the brick computes; the console words it.
 import type { Schemas } from "~/utils/gateway.gen";
-import { ago, FRENCH, usd, type Tongue } from "./format.ts";
+import { ago, usd, type Tongue } from "./format.ts";
 import { tk, type MessageKey } from "./i18n.ts";
 
 /** A column of a board, its states and their cards (GET /cards/board/{id}). */
@@ -24,7 +24,7 @@ export interface TileAgent { id: string; name: string; has_face: boolean; state:
 
 /** What a card on the board awaits, in words (empty: nothing): the decisions its board names, then the lines that wait for the
  * Director's answer (their kinds' labels), as the brick computed them. */
-export const tileAwaitedText = (p: Pick<PlacedCard, "awaited" | "waiting">, { t }: Tongue = FRENCH): string => {
+export const tileAwaitedText = (p: Pick<PlacedCard, "awaited" | "waiting">, { t }: Tongue): string => {
   const labels = [...p.awaited, ...p.waiting].map((x) => x.label);
   return labels.length ? t("shell.tile.awaited", { labels: labels.join(", ") }) : "";
 };
@@ -45,17 +45,17 @@ const ACTIVITIES: Record<PlacedActivityWord, { label: MessageKey | ""; icon: str
   idle: { label: tk("shell.tile.activities.idle"), icon: "i-lucide-pause", act: "relaunch" },
   manual: { label: tk("shell.tile.activities.manual"), icon: "i-lucide-user", act: "open" },
 };
-export const tileActivity = (word: PlacedActivityWord, { label }: Tongue = FRENCH) => ({ ...ACTIVITIES[word], label: ACTIVITIES[word].label ? label(ACTIVITIES[word].label) : "" });
+export const tileActivity = (word: PlacedActivityWord, { label }: Tongue) => ({ ...ACTIVITIES[word], label: ACTIVITIES[word].label ? label(ACTIVITIES[word].label) : "" });
 
 /** The band's words: the activity's, and for a card in its board's line its place in it (« En file · n° 2 »). */
-export const tileBand = (a: PlacedActivity, fallback = "", tongue: Tongue = FRENCH): string => {
+export const tileBand = (a: PlacedActivity, fallback = "", tongue: Tongue): string => {
   const { t } = tongue;
   const label = tileActivity(a.word, tongue).label || fallback;
   return a.turn ? t("shell.tile.band", { label, turn: a.turn }) : label;
 };
 
 /** A span of time, short, for a tile: « 40 s », « 12 min », « 3 h », « 2 j ». */
-export function tileSpan(start: string, end: string | null, now: number, { t }: Tongue = FRENCH): string {
+export function tileSpan(start: string, end: string | null, now: number, { t }: Tongue): string {
   const from = Date.parse(start);
   const to = end === null ? now : Date.parse(end);
   if (Number.isNaN(from) || Number.isNaN(to)) return "—";
@@ -66,20 +66,20 @@ export function tileSpan(start: string, end: string | null, now: number, { t }: 
 }
 
 /** Since when the card does what its band says: « depuis 12 min »; a card that is done, « il y a 2 j ». */
-export const tileSince = (a: PlacedActivity, now: number, tongue: Tongue = FRENCH) => {
+export const tileSince = (a: PlacedActivity, now: number, tongue: Tongue) => {
   const { t } = tongue;
   return a.word === "done" ? ago(a.since, now, tongue) : t("shell.tile.since", { span: tileSpan(a.since, null, now, tongue) });
 };
 
 /** The card's time, from its creation to its end state, or until now. */
-export const tileTime = (p: PlacedCard, now: number, tongue: Tongue = FRENCH) => tileSpan(p.card.created_at, p.activity.word === "done" ? p.activity.since : null, now, tongue);
+export const tileTime = (p: PlacedCard, now: number, tongue: Tongue) => tileSpan(p.card.created_at, p.activity.word === "done" ? p.activity.since : null, now, tongue);
 
 /** What its sessions cost; « — » when it owns none (never « $0.00 » in place of nothing). */
 export const tileCost = (a: PlacedActivity) => (a.handler || a.cost_usd ? usd(a.cost_usd) : "—");
 
 /** The words of a figure over its board's target (ADR 0078): the brick judged it (`missed`: `cost`, `lead`, `stay`), the tile only says it, in the
  * figure's `title` and `aria-label`; empty: not over. The tile carries no value nor target, so the words name none. */
-export const tileMiss = (a: Pick<PlacedActivity, "missed">, { t }: Tongue = FRENCH): Record<"cost" | "lead" | "stay", string> => ({
+export const tileMiss = (a: Pick<PlacedActivity, "missed">, { t }: Tongue): Record<"cost" | "lead" | "stay", string> => ({
   cost: a.missed.includes("cost") ? t("shell.tile.miss.cost") : "",
   lead: a.missed.includes("lead") ? t("shell.tile.miss.lead") : "",
   stay: a.missed.includes("stay") ? t("shell.tile.miss.stay") : "",
@@ -87,7 +87,7 @@ export const tileMiss = (a: Pick<PlacedActivity, "missed">, { t }: Tongue = FREN
 
 /** What a card waits for that is not the Director, as a sentence (empty: nothing, or the Director): the brick says who (`waits_for`)
  * and what (`waits_on`); the tile only adds the prefix of who. */
-export function tileWait(a: PlacedActivity, { t }: Tongue = FRENCH): string {
+export function tileWait(a: PlacedActivity, { t }: Tongue): string {
   const on = a.waits_on;
   if (a.waits_for === "stage") return t("shell.tile.wait.stage");   // not `waits_on`: it is the state's id
   if (!on) return "";
@@ -101,7 +101,7 @@ export function tileWait(a: PlacedActivity, { t }: Tongue = FRENCH): string {
 export type TileMessage = { kind: "asks" | "awaits" | "failed" | "kept" | "progress" | "stale" | "quiet"; text: string; when: string };
 /** The one thing a tile says under its title, by the card's activity: what it awaits, its handler's failure, the gate that holds
  * it, what it waits for (a job, a delegation, a place, a deposit), or its last progress (else what it awaits from anyone); null when there is nothing to say. */
-export function tileMessage(p: PlacedCard, now: number, tongue: Tongue = FRENCH): TileMessage | null {
+export function tileMessage(p: PlacedCard, now: number, tongue: Tongue): TileMessage | null {
   const { t } = tongue;
   const a = p.activity;
   const say = (kind: TileMessage["kind"], text: string, when = ""): TileMessage => ({ kind, text, when });
@@ -125,7 +125,7 @@ export function tileMessage(p: PlacedCard, now: number, tongue: Tongue = FRENCH)
 export type TileWatch = { keeper: string; told_at: string; n: number; tries: number };
 
 /** The tooltip of the « sans un mot » badge: why, then who was told, when (the ledger's UTC hour) and at which try, or that nobody was yet. */
-export function tileStalledTip(watch?: TileWatch | null, { t }: Tongue = FRENCH): string {
+export function tileStalledTip(watch: TileWatch | null | undefined, { t }: Tongue): string {
   const hour = /T(\d{2}:\d{2})/.exec(watch?.told_at ?? "")?.[1];
   return `${t("shell.tile.stalledTitle")} ${watch && hour ? t("shell.tile.stalledTold", { keeper: watch.keeper, hour, n: watch.n, tries: watch.tries }) : t("shell.tile.stalledNotYet")}`;
 }

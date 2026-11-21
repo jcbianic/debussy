@@ -10,7 +10,7 @@ const emit = defineEmits<{ act: [act: AttentionAct] }>();
 const confirming = ref<string | null>(null);
 function press(a: Attention) {
   const act = a.act ?? "";
-  if (instanceActButton(act)?.confirm && confirming.value !== a.kind) { confirming.value = a.kind; return; }
+  if (instanceActButton(act, tongue.value)?.confirm && confirming.value !== a.kind) { confirming.value = a.kind; return; }
   confirming.value = null;
   emit("act", act);
 }

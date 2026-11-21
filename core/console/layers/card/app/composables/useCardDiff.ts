@@ -4,6 +4,7 @@
 import { cardChangeKey, cardReviewQueue, cardReviewStore, type CardChange, type CardReviewComment } from "../utils/cards";
 
 export function useCardDiff(card: () => string, open: () => boolean, moved: () => unknown) {
+  const tongue = useTongue();
   const api = useCardsApi();
   const files = ref<CardChange[] | null>(null);   // null: not read yet
   const branch = ref<string | null>(null);   // the branch read, "" when the card has none; null: not read yet
@@ -47,7 +48,7 @@ export function useCardDiff(card: () => string, open: () => boolean, moved: () =
       branch.value = d.branch;
       failure.value = "";
     } catch (e) {
-      failure.value = errorText(e);
+      failure.value = errorText(e, tongue.value);
     } finally {
       busy.value = false;
     }

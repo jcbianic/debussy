@@ -4,6 +4,8 @@ import {
   DEFAULT_SIZE, emptyNewSession, flatRows, isFiltered, isOngoing, isRunning, isTree, nextSort, ownerSession, parseTableState, sessionPath, sessionTab, sessionTabQuery,
   SESSION_COMMANDS, SESSIONS_COMMANDS, sessionActs, sessionFileUrl, sessionPageActs, sessionTabs, statusTone, subSessionsQuery, toListQuery, toRouteQuery, treeRows, type SessionStatus, type SessionView, type TableState,
 } from "./sessions.ts";
+import { tongueOf } from "../../../../test/i18n.ts";
+const FR_TONGUE = tongueOf("fr");
 
 test("statusTone groups the statuses by what they mean", () => {
   assert.equal(statusTone("running"), "active");
@@ -120,8 +122,8 @@ test("a session's page opens on its conversation; `?view=tree` opens it on its t
 });
 
 test("the tree's tab is always offered, and counts the sessions once there are sub-sessions", () => {
-  assert.deepEqual(sessionTabs(1).map((t) => [t.id, t.label]), [["chat", "Conversation"], ["tree", "Arbre"]]);
-  assert.deepEqual(sessionTabs(3).map((t) => t.label), ["Conversation", "Arbre · 3"]);
+  assert.deepEqual(sessionTabs(1, FR_TONGUE).map((t) => [t.id, t.label]), [["chat", "Conversation"], ["tree", "Arbre"]]);
+  assert.deepEqual(sessionTabs(3, FR_TONGUE).map((t) => t.label), ["Conversation", "Arbre · 3"]);
 });
 
 test("a session's page declares a command per tab (c, a) and the links' steps (j, k); the steps act in the tree alone", () => {

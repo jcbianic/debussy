@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { flowFacts, flowKey, flowLayout, FLOW_BOX } from "./boardWorkflow.ts";
 import type { BoardFlow } from "./boards.ts";
+import { tongueOf } from "../../../../test/i18n.ts";
+const FR_TONGUE = tongueOf("fr");
 
 const st = (id: string, rank: number, more = {}) => ({ id, label: id.toUpperCase(), stage: id, start: false, end: "" as const, rank, line: rank + 3, anywhere: false, needs: [], types: ["work"], ...more });
 const flow: BoardFlow = {
@@ -151,16 +153,16 @@ test("an empty workflow is an empty page", () => {
 });
 
 test("a state says what it takes and where it is come from, a link what types take it", () => {
-  const s = flowFacts(flow, "b")!;
+  const s = flowFacts(flow, "b", FR_TONGUE)!;
   assert.equal(s.title, "B");
   assert.equal(s.line, 4);
   assert.deepEqual(s.lines, ["On y vient de : a, d.", "Il faut un artefact « X ».", "Types de carte qui y passent : work."]);
-  assert.deepEqual(flowFacts(flow, "a")!.lines.slice(0, 3), ["Une carte y naît.", "On y vient de partout.", "Rien n'est exigé pour y entrer."]);
-  assert.equal(flowFacts(flow, "c")!.lines[0], "Une carte y a fini, échouée.");
-  const e = flowFacts(flow, "d>b")!;
+  assert.deepEqual(flowFacts(flow, "a", FR_TONGUE)!.lines.slice(0, 3), ["Une carte y naît.", "On y vient de partout.", "Rien n'est exigé pour y entrer."]);
+  assert.equal(flowFacts(flow, "c", FR_TONGUE)!.lines[0], "Une carte y a fini, échouée.");
+  const e = flowFacts(flow, "d>b", FR_TONGUE)!;
   assert.deepEqual(e.lines, ["Un retour en arrière.", "Aucun type ne la prend.", "Pour entrer en B : un artefact « X »."]);
-  assert.equal(flowFacts(flow, "b>d")!.lines[0], "Types de carte qui la prennent : work.");
-  assert.equal(flowFacts(flow, "zz"), null);
+  assert.equal(flowFacts(flow, "b>d", FR_TONGUE)!.lines[0], "Types de carte qui la prennent : work.");
+  assert.equal(flowFacts(flow, "zz", FR_TONGUE), null);
 });
 
 // Three big steps in a row, the first leading to the last: folded, the link must go round the one between.

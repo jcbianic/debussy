@@ -2,24 +2,12 @@
 // (their language and the `t` of vue-i18n; `useFormat()` binds it for the components) and stays pure. Dates go through `Intl` and the
 // durations and relative times through messages (`shell.time.*`): `Intl.RelativeTimeFormat`'s CLDR tables may differ between Node and the
 // browser, and would break the hydration.
-import fr from "../../i18n/locales/fr.json" with { type: "json" };
 import type { MessageKey } from "./i18n";
 import type { Language } from "./locale";
 
 /** What a function that writes text needs of the reader: their language, and how to turn a message key into its text: `t` for a literal
  * key, `label` for a key a table carries (`tk`), the one dynamic call (composables/useLabel.ts builds both). */
-export interface Tongue { language: Language; t: (key: MessageKey, params?: Record<string, unknown>) => string; label: (key: MessageKey, params?: Record<string, unknown>) => string; has: (key: string) => boolean }
-
-/** French, from the reference catalogue. TRANSITION: the default of every function below while the bricks are not migrated (T16 removes it). */
-const inFrench = (key: MessageKey, params: Record<string, unknown> = {}): string =>
-  String(key.split(".").reduce<unknown>((messages, part) => (messages as Record<string, unknown>)[part], fr)).replace(/\{(\w+)\}/g, (_, k) => String(params[k]));
-let french: Tongue["t"] = inFrench;
-/** In the browser the locale files are compiled into message functions (the module above is no longer plain text): the console then lends
- * its own French messages (composables/useLabel.ts, `provideFrench`). TRANSITION, like FRENCH itself. */
-export const speakFrenchWith = (t: Tongue["t"]): void => { french = t; };
-const sayInFrench: Tongue["t"] = (key, params) => french(key, params);
-const inFrenchCatalogue = (key: string): boolean => typeof key.split(".").reduce<unknown>((messages, part) => (messages as Record<string, unknown> | undefined)?.[part], fr) === "string";
-export const FRENCH: Tongue = { language: "fr", t: sayInFrench, label: sayInFrench, has: inFrenchCatalogue };
+export interface Tongue { language: Language; t: (key: MessageKey, params?: Record<string, unknown>) => string; label: (key: MessageKey, params?: Record<string, unknown>) => string }
 
 /** The first 8 characters of an identifier: enough to recognise it, and to address it (4 are enough for the CLI). */
 export const shortId = (id: string) => id.slice(0, 8);
@@ -77,7 +65,7 @@ const NAMES: Record<Language, { months: string[]; short: string[]; weekdays: str
 };
 
 /** An instant as a person reads it, in their language, to the minute: « 9 nov., 14:05 », « Nov 9, 14:05 »; « — » when unreadable. */
-export function dayTime(at: string | number, zone: string, { language }: Tongue = FRENCH): string {
+export function dayTime(at: string | number, zone: string, { language }: Tongue): string {
   const p = parts(at, zone);
   if (!p) return "—";
   const month = NAMES[language].short[Number(p.month) - 1];
@@ -92,7 +80,7 @@ export function dayOf(at: string | number | null | undefined, zone: string): str
 
 /** A day's key in words, from `now` (ms): « Aujourd'hui », « Hier », « samedi 7 novembre »; « Today », « Yesterday », « Saturday, November 7 ». Yesterday is the eve of today's key on the
  *  calendar, never `now` minus 24 h, which is wrong around a change of hour. An unreadable key is given back as it is. */
-export function dayLabel(day: string, now: number, zone: string, { language, t }: Tongue = FRENCH): string {
+export function dayLabel(day: string, now: number, zone: string, { language, t }: Tongue): string {
   const today = dayOf(now, zone);
   const noon = Date.parse(`${day}T12:00:00Z`);
   if (day === today) return t("shell.time.today");
@@ -110,7 +98,7 @@ export const minutes = (a: string, b: string | number) => Math.round(((typeof b 
 export const usd = (n: number) => `$${n.toFixed(2)}`;
 
 /** The time between two stamps of the ledger: « 45 s », « 3 min 36 s », « 2 h 54 »; with no end, until `now`. */
-export function duration(start: string, end: string | null, now: number = Date.now(), { t }: Tongue = FRENCH): string {
+export function duration(start: string, end: string | null, now: number = Date.now(), { t }: Tongue): string {
   const from = Date.parse(start);
   const to = end === null ? now : Date.parse(end);
   if (Number.isNaN(from) || Number.isNaN(to)) return "—";
@@ -121,7 +109,7 @@ export function duration(start: string, end: string | null, now: number = Date.n
 }
 
 /** A time spent, in seconds, short: « 51 min », « 4 h 09 », « 1 j 14 h »; « — » for none. */
-export function lasting(seconds: number, { t }: Tongue = FRENCH): string {
+export function lasting(seconds: number, { t }: Tongue): string {
   if (!(seconds > 0)) return "—";
   const m = Math.max(1, Math.round(seconds / 60));
   if (m < 60) return t("shell.time.minutes", { n: m });
@@ -134,7 +122,7 @@ export function lasting(seconds: number, { t }: Tongue = FRENCH): string {
 export const tokens = (n: number) => (n < 1000 ? String(n) : n < 1_000_000 ? `${(n / 1000).toFixed(1)}k` : `${(n / 1_000_000).toFixed(1)}M`);
 
 /** Since when, in words: « à l'instant », « il y a 5 min », « il y a 2 h », « il y a 3 j »; « — » without a readable date. */
-export function ago(iso: string | null | undefined, now: number = Date.now(), { t }: Tongue = FRENCH): string {
+export function ago(iso: string | null | undefined, now: number = Date.now(), { t }: Tongue): string {
   const at = Date.parse(iso ?? "");
   if (Number.isNaN(at)) return "—";
   const s = Math.max(0, Math.round((now - at) / 1000));

@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createI18n } from "vue-i18n";
-import { speakFrenchWith, type Tongue } from "../app/utils/format.ts";
+import type { Tongue } from "../app/utils/format.ts";
 import { pluralRules, type Language } from "../app/utils/locale.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -74,9 +74,5 @@ export async function inLanguage<T>(language: Language, fn: () => T | Promise<T>
 export function tongueOf(language: Language): Tongue {
   // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -- the harness says any key of the catalogue
   const say: Tongue["t"] = (key, params) => i18n.global.t(key, params ?? {}, { locale: language });
-  return { language, t: say, label: say, has: (key) => i18n.global.te(key, language) };
+  return { language, t: say, label: say };
 }
-
-// What the utils' French default (FRENCH) says in every test: the catalogues of every layer, in French, like the browser's (`provideFrench`).
-// eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -- any key of the catalogues, like `tongueOf`
-speakFrenchWith((key, params) => i18n.global.t(key, params ?? {}, { locale: "fr" }));

@@ -3,6 +3,7 @@
 // again, its trace while a run goes and when a run starts or ends.
 /** `id`: the handler's session id ("": none yet); `open`: whether its tab is the open one. */
 export function useCardTalk(id: () => string, open: () => boolean) {
+  const tongue = useTongue();
   const api = useCardsApi();
   const shown = computed(() => (open() ? id() : ""));
   const detail = usePolledRead(() => `card-talk-${shown.value}`, () => (shown.value ? api.cardHandler(shown.value) : Promise.resolve(null)), {
@@ -18,7 +19,7 @@ export function useCardTalk(id: () => string, open: () => boolean) {
 
   const { persona } = usePersona(() => (shown.value ? detail.data.value?.session.owner ?? "" : ""));
   const who = useChatWho(() => (shown.value ? detail.data.value?.messages : undefined));
-  const chat = computed(() => (shown.value && detail.data.value ? buildChat(detail.data.value, traced.data.value ?? null, persona.value, who.value) : null));
+  const chat = computed(() => (shown.value && detail.data.value ? buildChat(detail.data.value, traced.data.value ?? null, persona.value, who.value, tongue.value) : null));
   /** Read again now: after a message told to it. */
   const refresh = () => detail.refresh();
   return { chat, session: computed(() => (shown.value ? detail.data.value?.session ?? null : null)), refresh };

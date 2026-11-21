@@ -54,12 +54,12 @@ l'interdit. Une couche n'emploie que ses clés et celles de `shell.`. Un message
 **D7. `tk` et `label`.** `definePageMeta`, `app.config` et les tables d'énumérés ne peuvent pas appeler `t()`. `tk("clé")`
 (`utils/i18n.ts`) marque une clé dans une donnée sans la traduire, et le typecheck refuse une clé absente du catalogue `fr`. `label(clé)`,
 rendu par `useLabel()`, est le seul point de traduction d'une clé portée par une donnée : partout ailleurs, `t("littéral")`. Un util qui
-écrit du texte reste pur : il reçoit `t` (et la langue) en paramètre.
+écrit du texte reste pur : il reçoit le `Tongue` du lecteur (sa langue et `t`) en paramètre, sans langue par défaut : un appelant qui l'oublie ne type pas.
 
 **D8. Les gardes.** Un texte en dur ne revient pas, et chaque garde nomme sa raison :
 - `@intlify/vue-i18n/no-raw-text` refuse le texte d'un gabarit et des attributs qui en portent (`label`, `title`, `placeholder`,
-  `aria-label`, `description`, `alt`…), sauf dans les dossiers de `I18N_PENDING` (`lint/debussy.mjs`) : ceux qui ne sont pas encore
-  migrés, un par ligne et triés. La liste ne fait que rétrécir, chaque tranche retire son dossier, la dernière la vide ;
+  `aria-label`, `description`, `alt`…), dans tous les dossiers : la migration s'est faite un dossier à la fois, par une liste de
+  dossiers exemptés (`I18N_PENDING`) que chaque tranche raccourcissait ; la dernière l'a supprimée, avec sa plomberie ;
 - `valid-message-syntax` (un `@agent` non échappé), `no-dynamic-keys` (sauf dans `useLabel`) ;
 - `debussy/layer-calls` refuse la clé d'une autre couche, comme son composable : la règle des couches, appliquée aux clés ;
 - `lint/catalogues.test.mjs` (lancé par `pnpm test`) : le préfixe de la couche, les mêmes clés en `fr` et en `en`, chaque clé employée,
@@ -74,7 +74,9 @@ rares cas anglais.
 ## Les conséquences
 
 - Aucune chaîne ne change en français ; les textes de Nuxt UI passent au français.
-- La migration est une pile de tranches (carte 40) : après chacune la console marche, et le lecteur d'une console en anglais voit les deux
-  langues mêlées entre deux paliers.
+- La migration a été une pile de tranches (carte 40) : après chacune la console marchait, et le lecteur d'une console en anglais voyait
+  les deux langues mêlées entre deux paliers. Elle est finie : plus de liste d'exemptions, plus de français par défaut dans les utils
+  (`FRENCH`, `provideFrench` supprimés), et un e2e « console en anglais » parcourt les pages d'une instance nue avec des sentinelles de
+  français par page. Un texte français ajouté à la console sans clé échoue au lint ou, dans un util, au typecheck.
 - Toute carte qui touche la console touche ses textes : on migre une brique quand elle est calme.
 - Les extensions changent d'API : les clés dans les métadonnées de page (ADR 0057, D11), en `tk`.

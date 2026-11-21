@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../test/i18n.ts";
 import { homeBoardOf, homeGesture, homeGroups, homeHealth } from "./home.ts";
+const FR_TONGUE = tongueOf("fr");
 
 const wait = (id: number, board: string, since: string, o: { word?: string; late?: boolean } = {}) =>
   ({ card: { id, board, title: `Carte ${id}` }, word: o.word ?? "awaits", since, late: o.late ?? false }) as never;
@@ -39,15 +40,15 @@ test("a board the list does not know is drawn by its id, and a card of none by a
 test("nothing awaiting is no group", () => assert.deepEqual(homeGroups([], boards), []));
 
 test("the gesture is to answer a card that asks, and to rule on one that awaits a verdict", () => {
-  assert.equal(homeGesture({ word: "asks" }), "Répondre");
-  assert.equal(homeGesture({ word: "awaits" }), "Trancher");
-  assert.equal(homeGesture({ word: "failed" }), "Voir pourquoi");   // its handler was stopped for a missing tool: look, then relaunch
+  assert.equal(homeGesture({ word: "asks" }, FR_TONGUE), "Répondre");
+  assert.equal(homeGesture({ word: "awaits" }, FR_TONGUE), "Trancher");
+  assert.equal(homeGesture({ word: "failed" }, FR_TONGUE), "Voir pourquoi");   // its handler was stopped for a missing tool: look, then relaunch
 });
 
 const calm = { running: 1, cap: 3, waiting: 0, paused: false, budget_held: false } as never;
 const host = (level: string) => ({ level }) as never;
 const quota = (level: string) => ({ level }) as never;
-const read = (o: Record<string, unknown> = {}) => homeHealth({ capacity: calm, host: host("ok"), quota: quota("ok"), held: false, ...o } as never);
+const read = (o: Record<string, unknown> = {}) => homeHealth({ capacity: calm, host: host("ok"), quota: quota("ok"), held: false, ...o } as never, FR_TONGUE);
 
 test("everything read and fine is the one green light", () => {
   const h = read();

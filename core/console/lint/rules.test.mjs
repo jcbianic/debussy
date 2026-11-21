@@ -2,7 +2,6 @@
 // given in memory, under a path that says where they would live (the rules' scope depends on it).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { ESLint } from "eslint";
 import stylelint from "stylelint";
@@ -191,14 +190,14 @@ async function reports(path, code) {
 }
 const RAW = "@intlify/vue-i18n/no-raw-text";
 
-test("a text written in a template is refused outside the folders not migrated yet, and passes inside them", async () => {
+test("a text written in a template is refused, whatever the folder", async () => {
   const bad = await reports("app/components/fresh/Bad.vue", vue("", "<p>Bonjour</p>"));
   assert.deepEqual(bad.map((r) => r.rule), [RAW]);
   assert.match(bad[0].text, /raw text/i);   // « raw text (Bonjour) is used »
   for (const template of ['<UButton label="Valider" />', '<input aria-label="Nom">', '<img alt="Logo">', '<UInput placeholder="Chercher" />', '<p title="Aide">{{ n }}</p>'])
     assert.ok((await eslintRules("app/components/fresh/Bad.vue", vue("", template))).includes(RAW), template);
   for (const path of ["layers/board/app/components/board/Definition.vue", "app/pages/observability/Bad.vue"])
-    assert.ok(!(await eslintRules(path, vue("", "<p>Bonjour</p>"))).includes(RAW), path);
+    assert.ok((await eslintRules(path, vue("", "<p>Bonjour</p>"))).includes(RAW), path);
 });
 
 test("the shell's folders are migrated: a text written in a template of app/components or the layout is refused", async () => {
@@ -217,13 +216,6 @@ test("a text written in a template of an extension's console layer is refused, i
   assert.deepEqual(await rules("some/debussy_some/console/app/components/Bad.vue", vue("", "<p>Bonjour</p>")), [RAW]);
   assert.deepEqual(await rules("some/debussy_some/console/app/components/Good.vue", vue("const { t } = useI18n();", "<p>{{ t('some.hello') }}</p>")), []);
   assert.deepEqual(await rules("some/debussy_some/console/app/components/Dynamic.vue", vue("const { t } = useI18n(); const k = 'a';", "<p>{{ t(k) }}</p>")), ["@intlify/vue-i18n/no-dynamic-keys"]);
-});
-
-test("the folders not migrated yet are listed one per line and sorted, each of them a folder that exists", async () => {
-  const { I18N_PENDING } = await import("./debussy.mjs");
-  assert.deepEqual([...I18N_PENDING].sort(), I18N_PENDING);
-  assert.equal(new Set(I18N_PENDING).size, I18N_PENDING.length);
-  for (const dir of I18N_PENDING) assert.ok(existsSync(resolve(ROOT, dir)), `${dir} is pending and does not exist: remove it from the list`);
 });
 
 test("an unescaped @ in a catalogue is refused, an escaped one passes", async () => {

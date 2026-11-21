@@ -3,7 +3,7 @@
 // is flat: a box per state in the column of its rank, a curve per `from`. Otherwise a zone per column, left to right: unfolded, its
 // states stacked, with their links and their returns; folded, one box, and the links in or out of it become one per pair of zones.
 // Without Vue or Nuxt: tested by `pnpm test`.
-import { FRENCH, type Tongue } from "../../../../app/utils/format.ts";
+import type { Tongue } from "../../../../app/utils/format.ts";
 import type { BoardFlow, WorkflowEdge, WorkflowStage, WorkflowState } from "./boards";
 
 export const FLOW_BOX = { w: 156, h: 48, gapX: 64, gapY: 28, pad: 16 };
@@ -119,7 +119,7 @@ function zonedLayout(flow: BoardFlow, type: string, folded: readonly string[]): 
 }
 
 /** What a selected state or link says, for the rail: a line per fact, in words. */
-export function flowFacts(flow: BoardFlow, selected: string, { t }: Tongue = FRENCH): { title: string; lines: string[]; line: number } | null {
+export function flowFacts(flow: BoardFlow, selected: string, { t }: Tongue): { title: string; lines: string[]; line: number } | null {
   const and = t("board.flowFacts.and");
   const s = flow.states.find((x) => x.id === selected);
   if (s) {

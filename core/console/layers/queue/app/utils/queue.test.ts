@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { queueBusy, queueEnded, queueGio, queueMinutes, queuePeak, queueRecent, queueRemaining, queueSince, queueSourceWords, queueStateWords, queueTone, queueWaiting, queueWorking, type QueueJob } from "./queue.ts";
+import { tongueOf } from "../../../../test/i18n.ts";
+const FR_TONGUE = tongueOf("fr");
 
 const job = (over: Partial<QueueJob> = {}): QueueJob => ({
   id: 1, owner: "director", owner_name: "director", command: "pnpm e2e", cwd: "/w", state: "queued", requested_at: "2026-11-11T10:00:00Z", started_at: null, ended_at: null,
@@ -9,11 +11,11 @@ const job = (over: Partial<QueueJob> = {}): QueueJob => ({
 const at = (iso: string) => Date.parse(iso);
 
 test("queueStateWords says each state of a job in French", () => {
-  assert.equal(queueStateWords("queued"), "en attente");
-  assert.equal(queueStateWords("running"), "en cours");
-  assert.equal(queueStateWords("done"), "terminé");
-  assert.equal(queueStateWords("cancelled"), "annulé");
-  assert.equal(queueStateWords("expired"), "délai dépassé");
+  assert.equal(queueStateWords("queued", FR_TONGUE), "en attente");
+  assert.equal(queueStateWords("running", FR_TONGUE), "en cours");
+  assert.equal(queueStateWords("done", FR_TONGUE), "terminé");
+  assert.equal(queueStateWords("cancelled", FR_TONGUE), "annulé");
+  assert.equal(queueStateWords("expired", FR_TONGUE), "délai dépassé");
 });
 
 test("what runs, what waits in line and what ended are told apart, the latest ended first", () => {
@@ -28,18 +30,18 @@ test("what runs, what waits in line and what ended are told apart, the latest en
 
 test("a running job says since when it runs and what time it has left, a late one says it is past", () => {
   const running = job({ state: "running", started_at: "2026-11-11T10:00:00Z", timeout_s: 1800 });
-  assert.equal(queueSince(running, at("2026-11-11T10:05:00Z")), "5 min 00 s");
-  assert.equal(queueRemaining(running, at("2026-11-11T10:05:00Z")), "reste 25 min");
-  assert.equal(queueRemaining(running, at("2026-11-11T10:31:00Z")), "délai dépassé");
-  assert.equal(queueRemaining(job(), at("2026-11-11T10:05:00Z")), "");  // a job that waits has no clock yet
+  assert.equal(queueSince(running, at("2026-11-11T10:05:00Z"), FR_TONGUE), "5 min 00 s");
+  assert.equal(queueRemaining(running, at("2026-11-11T10:05:00Z"), FR_TONGUE), "reste 25 min");
+  assert.equal(queueRemaining(running, at("2026-11-11T10:31:00Z"), FR_TONGUE), "délai dépassé");
+  assert.equal(queueRemaining(job(), at("2026-11-11T10:05:00Z"), FR_TONGUE), "");  // a job that waits has no clock yet
 });
 
 test("an ended job says how it ended: its return code, past its timeout, cancelled, or lost", () => {
-  assert.equal(queueEnded(job({ state: "done", returncode: 0 })), "terminé, code 0");
-  assert.equal(queueEnded(job({ state: "done", returncode: 2 })), "échoué, code 2");
-  assert.equal(queueEnded(job({ state: "done", returncode: null, lost: true })), "perdu : son processus a disparu");
-  assert.equal(queueEnded(job({ state: "expired" })), "délai dépassé, arrêté");
-  assert.equal(queueEnded(job({ state: "cancelled" })), "annulé");
+  assert.equal(queueEnded(job({ state: "done", returncode: 0 }), FR_TONGUE), "terminé, code 0");
+  assert.equal(queueEnded(job({ state: "done", returncode: 2 }), FR_TONGUE), "échoué, code 2");
+  assert.equal(queueEnded(job({ state: "done", returncode: null, lost: true }), FR_TONGUE), "perdu : son processus a disparu");
+  assert.equal(queueEnded(job({ state: "expired" }), FR_TONGUE), "délai dépassé, arrêté");
+  assert.equal(queueEnded(job({ state: "cancelled" }), FR_TONGUE), "annulé");
 });
 
 test("a job's tone: running is active, waiting is neutral, a failure is bad, past its timeout warns", () => {
@@ -51,25 +53,25 @@ test("a job's tone: running is active, waiting is neutral, a failure is bad, pas
 });
 
 test("where a ceiling comes from, and a timeout in the minutes the field takes", () => {
-  assert.deepEqual((["ledger", "env", "default"] as const).map((s) => queueSourceWords(s)), ["réglé ici", "valeur de l'environnement", "valeur par défaut"]);
+  assert.deepEqual((["ledger", "env", "default"] as const).map((s) => queueSourceWords(s, FR_TONGUE)), ["réglé ici", "valeur de l'environnement", "valeur par défaut"]);
   assert.equal(queueMinutes(1800), 30);
   assert.equal(queueMinutes(90), 2);
 });
 
 test("a job the queue killed for its memory says so, with what it weighed and its limit, and is bad whatever its code", () => {
   const killed = job({ state: "done", returncode: 137, stopped_by: "memory", peak_mib: 12595, mem_limit_mib: 12288 });
-  assert.equal(queueEnded(killed), "tué par la file : mémoire 12,3 Gio au-delà de 12 Gio");
+  assert.equal(queueEnded(killed, FR_TONGUE), "tué par la file : mémoire 12,3 Gio au-delà de 12 Gio");
   assert.equal(queueTone(killed), "bad");
   assert.equal(queueTone({ ...killed, returncode: 0 }), "bad");
-  assert.equal(queueEnded({ ...killed, peak_mib: null }), "tué par la file : mémoire au-delà de 12 Gio");
-  assert.equal(queueEnded(job({ state: "done", returncode: 137 })), "échoué, code 137");  // killed by another hand
+  assert.equal(queueEnded({ ...killed, peak_mib: null }, FR_TONGUE), "tué par la file : mémoire au-delà de 12 Gio");
+  assert.equal(queueEnded(job({ state: "done", returncode: 137 }), FR_TONGUE), "échoué, code 137");  // killed by another hand
 });
 
 test("a peak is a size in Gio, and a dash for a job that was never measured", () => {
-  assert.equal(queuePeak(job({ peak_mib: 1434 })), "1,4 Gio");
-  assert.equal(queuePeak(job({ peak_mib: 2048 })), "2 Gio");
-  assert.equal(queuePeak(job({ peak_mib: null })), "—");
-  assert.equal(queuePeak(job({ peak_mib: 0 })), "0 Gio");
-  assert.equal(queueGio(512), "0,5 Gio");
-  assert.equal(queueGio(8192), "8 Gio");
+  assert.equal(queuePeak(job({ peak_mib: 1434 }), FR_TONGUE), "1,4 Gio");
+  assert.equal(queuePeak(job({ peak_mib: 2048 }), FR_TONGUE), "2 Gio");
+  assert.equal(queuePeak(job({ peak_mib: null }), FR_TONGUE), "—");
+  assert.equal(queuePeak(job({ peak_mib: 0 }), FR_TONGUE), "0 Gio");
+  assert.equal(queueGio(512, FR_TONGUE), "0,5 Gio");
+  assert.equal(queueGio(8192, FR_TONGUE), "8 Gio");
 });

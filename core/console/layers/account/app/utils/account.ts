@@ -4,7 +4,7 @@
 import type { Schemas } from "~/utils/gateway.gen";
 import type { Destination } from "~/utils/keys";
 import type { Tone } from "~/utils/tone";
-import { ago, dayTime, FRENCH, shortTime, type Tongue } from "../../../../app/utils/format.ts";
+import { ago, dayTime, shortTime, type Tongue } from "../../../../app/utils/format.ts";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 
 /** The Claude Code account the sessions run under; `login`: a login under way, waiting for its code. */
@@ -24,20 +24,20 @@ export const ACCOUNT_PAGE = { to: "/account", label: tk("account.title"), icon: 
 
 /** What the account says in one pill: logged in (as whom), or not, which stops the sessions; to another account than the one the
  * instance expects, a warning. */
-export function accountVerdict(a: Account, { t }: Tongue = FRENCH): { tone: Tone; text: string } {
+export function accountVerdict(a: Account, { t }: Tongue): { tone: Tone; text: string } {
   if (!a.logged_in) return { tone: "bad", text: t("account.verdict.out") };
   if (a.expected.differs) return { tone: "warn", text: t("account.verdict.differs", { email: a.email, expected: a.expected.email }) };
   return { tone: "ok", text: a.email ? t("account.verdict.in", { email: a.email }) : t("account.verdict.connected") };
 }
 
 /** The warning, in words, when Claude Code is logged in to another account than the one the instance expects; "" when it is not. */
-export function accountExpectedSaid(e: AccountExpected, { t }: Tongue = FRENCH): string {
+export function accountExpectedSaid(e: AccountExpected, { t }: Tongue): string {
   if (!e.differs) return "";
   return t("account.expectedSaid", { seen: e.seen, email: e.email });
 }
 
 /** The facts of a logged-in account, in the order they are read; what Claude Code does not say is left out. */
-export function accountFacts(a: Account, { t }: Tongue = FRENCH): Fact[] {
+export function accountFacts(a: Account, { t }: Tongue): Fact[] {
   const facts: Fact[] = [
     { label: t("account.fact.email"), value: a.email },
     { label: t("account.fact.organization"), value: a.organization },
@@ -58,14 +58,14 @@ const WINDOW_LABELS: Record<string, MessageKey> = { five_hour: tk("account.windo
 const windowWord = (table: Record<string, MessageKey>, kind: string, { label }: Tongue) => (table[kind] ? label(table[kind]!) : kind);
 
 /** A window in a few characters (the header), and in words (the page); an unknown kind as Claude Code names it. */
-export const quotaShort = (w: AccountQuotaWindow, tongue: Tongue = FRENCH) => windowWord(WINDOW_SHORT, w.kind, tongue);
-export const quotaLabel = (w: AccountQuotaWindow, tongue: Tongue = FRENCH) => windowWord(WINDOW_LABELS, w.kind, tongue);
+export const quotaShort = (w: AccountQuotaWindow, tongue: Tongue) => windowWord(WINDOW_SHORT, w.kind, tongue);
+export const quotaLabel = (w: AccountQuotaWindow, tongue: Tongue) => windowWord(WINDOW_LABELS, w.kind, tongue);
 
 /** The share used, « 77 % »; a window that started again since it was read is not known: « — ». */
 export const quotaPct = (w: AccountQuotaWindow) => (w.reset ? "—" : `${Math.round(w.used * 100)} %`);
 
 /** Where a window stands against its target, in words (the brick computes the target and the pace); "" when it has none. */
-export function quotaPace(w: AccountQuotaWindow, { t }: Tongue = FRENCH): string {
+export function quotaPace(w: AccountQuotaWindow, { t }: Tongue): string {
   if (w.target == null || w.pace === "unknown") return "";
   const target = Math.round(w.target * 100);
   return w.pace === "on" ? t("account.pace.on", { target }) : w.pace === "above" ? t("account.pace.above", { target }) : t("account.pace.below", { target });
@@ -75,7 +75,7 @@ export function quotaPace(w: AccountQuotaWindow, { t }: Tongue = FRENCH): string
 export const accountTone = (level: AccountQuota["level"]): Tone => level;
 
 /** Who read it and when, in words: « lu il y a 12 min par la session alpha », « … par la sonde »; and whether it is stale. */
-export function quotaSeen(q: AccountQuota, now: number = Date.now(), tongue: Tongue = FRENCH): string {
+export function quotaSeen(q: AccountQuota, now: number = Date.now(), tongue: Tongue): string {
   const { t } = tongue;
   const r = q.reading;
   if (!r) return t("account.seen.never");
@@ -84,7 +84,7 @@ export function quotaSeen(q: AccountQuota, now: number = Date.now(), tongue: Ton
 }
 
 /** When a window starts again, in words: « repart dans 4 h », « repart le 12/11 08:00 » past a day; « — » when not said. */
-export function quotaResets(w: AccountQuotaWindow, now: number, zone: string, { t }: Tongue = FRENCH): string {
+export function quotaResets(w: AccountQuotaWindow, now: number, zone: string, { t }: Tongue): string {
   const at = Date.parse(w.resets_at);
   if (Number.isNaN(at)) return "—";
   if (at <= now) return t("account.resets.done");
@@ -105,7 +105,7 @@ export const QUOTA_PERIODS: readonly { id: AccountQuotaPeriod; label: MessageKey
 
 /** The history as the chart draws it: a series per window, in % used, in pieces as (t in ms, %): a piece stops where the window started
  * again, never drawn through it. */
-export function quotaSeries(h: AccountQuotaHistory, tongue: Tongue = FRENCH): { key: string; label: string; pieces: { t: number; v: number }[][] }[] {
+export function quotaSeries(h: AccountQuotaHistory, tongue: Tongue): { key: string; label: string; pieces: { t: number; v: number }[][] }[] {
   return h.series.map((s) => {
     const pieces: { t: number; v: number }[][] = [];
     for (const p of s.points) {
@@ -117,7 +117,7 @@ export function quotaSeries(h: AccountQuotaHistory, tongue: Tongue = FRENCH): { 
 }
 
 /** What the history says of itself: its step, since when it holds readings, or that it holds none yet. */
-export function quotaHistoryStatus(h: AccountQuotaHistory, zone: string, tongue: Tongue = FRENCH): string {
+export function quotaHistoryStatus(h: AccountQuotaHistory, zone: string, tongue: Tongue): string {
   const { t } = tongue;
   if (!h.series.length || !h.since) return t("account.noHistory");
   const step = h.step < 3600 ? t("account.everyMin", { n: h.step / 60 }) : t("account.everyHour");

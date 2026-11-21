@@ -7,6 +7,7 @@
 // `discussion` by default), told through its own route; the agent's own conversations are left alone.
 /** `detail`: the agent as read; `reload`: reads it again (after a conversation is born); `about`: who is spoken to, the agent or the steward. */
 export function useAgentConversation(detail: Ref<AgentDetail | null | undefined>, reload: () => Promise<unknown>, about: "agent" | "steward" = "agent") {
+  const tongue = useTongue();
   const api = useAssignmentsApi();
   const open = ref(false);
   const message = ref("");
@@ -37,7 +38,7 @@ export function useAgentConversation(detail: Ref<AgentDetail | null | undefined>
   watch(runs, (now, before) => { if (changed(before, now)) void traced.refresh(); });
 
   const who = useChatWho(() => read.data.value?.messages);
-  const chat = computed(() => (read.data.value ? buildChat(read.data.value, traced.data.value ?? null, null, who.value) : null));
+  const chat = computed(() => (read.data.value ? buildChat(read.data.value, traced.data.value ?? null, null, who.value, tongue.value) : null));
   /** Show a conversation of the agent's. */
   const pick = (name: string) => { picked.value = name; fresh.value = false; };
   /** Begin another one: its first message makes it born. */

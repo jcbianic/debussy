@@ -20,7 +20,7 @@ const { ago } = useFormat();
         <span class="num">{{ t('board.routines.every', { every: boardEveryText(r.routine.every, tongue) }) }}</span>
         <BasePill v-if="r.held" :tone="r.held === 'waiting' || r.held === 'running' ? undefined : 'warn'" data-test="board-routine-held">{{ boardRoutineHeld(r.held, tongue) }}</BasePill>
       </p>
-      <small v-if="boardRoutineAsks(r.routine)" class="board-routine__asks" data-test="board-routine-asks">{{ t('board.routines.asks', { asks: boardRoutineAsks(r.routine, tongue) }) }}</small>
+      <small v-if="boardRoutineAsks(r.routine, tongue)" class="board-routine__asks" data-test="board-routine-asks">{{ t('board.routines.asks', { asks: boardRoutineAsks(r.routine, tongue) }) }}</small>
       <small data-test="board-routine-next">{{ boardRoutineNext(r, now, tongue) }}</small>
       <small v-if="r.card" data-test="board-routine-last">
         <i18n-t keypath="board.routines.last" tag="span"><template #card><NuxtLink :to="cardPath({ id: r.card })" class="board-link">{{ t('board.line.rank', { rank: r.card }) }}</NuxtLink></template><template #ago>{{ ago(r.last_at, now) }}</template></i18n-t>

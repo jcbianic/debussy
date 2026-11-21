@@ -19,9 +19,6 @@ export default defineNuxtPlugin({
       const cookie = known.value?.instance ? useCookie<string | null>(languageCookie(known.value.instance)).value : null;
       language.value = languageOf(cookie, known.value?.language);
     }
-    // The utils that still default to French (until the bricks are migrated) read the console's French messages, loaded whatever the language.
-    await (nuxtApp.$i18n as { loadLocaleMessages(language: string): Promise<void> }).loadLocaleMessages("fr");
-    provideFrench(nuxtApp.$i18n as never);
     await (nuxtApp.$i18n as { setLocale(language: string): Promise<void> }).setLocale(language.value);
   },
 });

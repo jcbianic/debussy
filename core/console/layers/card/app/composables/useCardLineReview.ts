@@ -4,6 +4,7 @@
 import { cardLineQueue, cardLineStore, type CardLineComment } from "../utils/cards";
 
 export function useCardLineReview(card: () => string, artifact: () => number, active: () => boolean, refresh: () => Promise<unknown>) {
+  const tongue = useTongue();
   const api = useCardsApi();
   const lines = ref<string[] | null>(null);   // null: not read (yet, or no margin)
   const failure = ref("");
@@ -34,7 +35,7 @@ export function useCardLineReview(card: () => string, artifact: () => number, ac
       lines.value = (await api.source(card(), artifact())).lines;
       failure.value = "";
     } catch (e) {
-      failure.value = errorText(e);
+      failure.value = errorText(e, tongue.value);
     }
   }
   const spot = () => `${card()}|${artifact()}`;

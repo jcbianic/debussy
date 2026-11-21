@@ -5,6 +5,7 @@
 /** `board`: the board's id; `changed`: what says its definition changed (its stamp), so the recruits are read again; `bounded`: whether its
  *  file already says `recruits` (the brick says so), which the first recruitment changes and the panel then warns of. */
 export function useBoardRecruits(board: MaybeRefOrGetter<string>, changed: MaybeRefOrGetter<string>, bounded: MaybeRefOrGetter<boolean> = true, boardName: MaybeRefOrGetter<string> = "") {
+  const tongue = useTongue();
   const api = useBoardsApi();
   const recruited = useAsyncData(() => `board-recruits-${toValue(board)}`, () => api.recruits(toValue(board)), {
     default: () => [], watch: [() => toValue(changed)],
@@ -59,7 +60,7 @@ export function useBoardRecruits(board: MaybeRefOrGetter<string>, changed: Maybe
   const spoken = computed(() => recruits.value.find((r) => r.agent === agent.value)?.agent_name || agent.value);
   const title = computed(() => boardTalkTitle(spoken.value, toValue(boardName) || toValue(board)));
   /** What the panel says of the rights: the brick's word (`read_only`), not decided here; "" until it is read. */
-  const context = computed(() => (detail.value ? boardTalkContext(detail.value.read_only) : ""));
+  const context = computed(() => (detail.value ? boardTalkContext(detail.value.read_only, tongue.value) : ""));
 
   const id = computed(() => (open.value ? session.value?.id ?? "" : ""));
   const { read, chat } = useBoardSessionChat(id, "board-recruit");

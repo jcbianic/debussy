@@ -6,7 +6,7 @@
 // A shortcut, as the domain normalizes it: a key and its modifiers (`meta+k`, `?`, `ctrl+alt+b`; meta is ⌘ on macOS, Ctrl elsewhere)
 // or two plain keys one after the other (`g s`).
 
-import { FRENCH, type Tongue } from "./format.ts";
+import type { Tongue } from "./format.ts";
 import { tk, type MessageKey } from "./i18n.ts";
 /** Where a command is shown in the palette: a view or a step of the page shown, going to a page, a gesture of the console. */
 export type CommandGroup = "page" | "go" | "console";
@@ -22,9 +22,8 @@ export type Said<T extends { label: MessageKey }> = Omit<T, "label"> & { label: 
 /** What a page declares of its commands: its name (a message key), as the Raccourcis page says it, and the commands. */
 export interface PageCommands { page: MessageKey; list: readonly CommandSpec[] }
 
-/** What an extension's console layer declares (`extensionCommands`). TRANSITION (T16 removes it): its label may still be a text and not a key,
- * until T15 migrates the extensions; `extensionSpecs` shows a label that is not a key as it is. */
-export type ExtensionCommandSpec = Omit<CommandSpec, "label"> & { label: string };
+/** What an extension's console layer declares (`extensionCommands`): a command like the console's own, its label a key of the extension's catalogue (`tk`). */
+export type ExtensionCommandSpec = CommandSpec;
 
 /** Something the console does on request, now: a command with its group and its act. */
 export interface Command extends Said<CommandSpec> { group: CommandGroup; run: () => void }
@@ -56,20 +55,20 @@ export type ConsoleCommandId = keyof typeof CONSOLE_COMMANDS;
 const consoleGroup = (id: ConsoleCommandId): CommandGroup => (id === "up" ? "go" : "console");   // up goes to a page
 
 /** Every gesture of the console, with its group, whether it has an act or not: what the catalogue lists. */
-export const consoleSpecs = ({ label }: Tongue = FRENCH): (Said<CommandSpec> & { group: CommandGroup; id: ConsoleCommandId })[] =>
+export const consoleSpecs = ({ label }: Tongue): (Said<CommandSpec> & { group: CommandGroup; id: ConsoleCommandId })[] =>
   (Object.keys(CONSOLE_COMMANDS) as ConsoleCommandId[]).map((id) => ({ id, ...CONSOLE_COMMANDS[id], label: label(CONSOLE_COMMANDS[id].label), group: consoleGroup(id) }));
 
 /** The console's commands that have an act now, in their order. */
-export const consoleCommands = (acts: Partial<Record<ConsoleCommandId, () => void>>, tongue: Tongue = FRENCH): Command[] =>
+export const consoleCommands = (acts: Partial<Record<ConsoleCommandId, () => void>>, tongue: Tongue): Command[] =>
   consoleSpecs(tongue).flatMap((c) => { const run = acts[c.id]; return run ? [{ ...c, run }] : []; });
 
 /** The commands an extension's console layer declares (in its app config, `extensionCommands`), with the group of the console's own gestures:
  * what the catalogue lists, whether the extension has given them an act yet or not. Their ids are the extension's own (`<name>.<verb>`). */
-export const extensionSpecs = (declared: readonly ExtensionCommandSpec[], { label, has }: Tongue = FRENCH): (Said<CommandSpec> & { group: CommandGroup })[] =>
-  declared.map((c) => ({ ...c, label: has(c.label) ? label(c.label as MessageKey) : c.label, group: "console" as const }));   // TRANSITION: a label that is not a key stays as it is
+export const extensionSpecs = (declared: readonly ExtensionCommandSpec[], { label }: Tongue): (Said<CommandSpec> & { group: CommandGroup })[] =>
+  declared.map((c) => ({ ...c, label: label(c.label), group: "console" as const }));
 
 /** Those of them that have an act now (an extension gives them while its layer is up), in the order declared. */
-export const extensionCommands = (declared: readonly ExtensionCommandSpec[], acts: Readonly<Record<string, (() => void) | undefined>>, tongue: Tongue = FRENCH): Command[] =>
+export const extensionCommands = (declared: readonly ExtensionCommandSpec[], acts: Readonly<Record<string, (() => void) | undefined>>, tongue: Tongue): Command[] =>
   extensionSpecs(declared, tongue).flatMap((c) => { const run = acts[c.id]; return run ? [{ ...c, run }] : []; });
 
 /** A page's commands that have an act now (those it gives while it is shown), in the order it declared them. */
@@ -112,7 +111,7 @@ export function keyCatalogue(global: readonly (Said<CommandSpec> & { group: Comm
 }
 
 /** The catalogue in sections, as the Raccourcis page shows it: where to go, the console's gestures, then each page's commands. */
-export function catalogueSections(entries: readonly CatalogueEntry[], { t }: Tongue = FRENCH): { title: string; entries: CatalogueEntry[] }[] {
+export function catalogueSections(entries: readonly CatalogueEntry[], { t }: Tongue): { title: string; entries: CatalogueEntry[] }[] {
   const pages = [...new Set(entries.filter((e) => e.page).map((e) => e.page))];
   return [
     { title: t("shell.palette.groups.go"), entries: entries.filter((e) => e.group === "go") },
@@ -140,7 +139,7 @@ export const commandKbds = (bound: readonly BoundCommand[], id: string): string[
 /** The palette's groups, in this order, without the empty ones; each command with its first shortcut. */
 export const PALETTE_GROUPS: Record<CommandGroup, MessageKey> = { page: tk("shell.palette.groups.page"), go: tk("shell.palette.groups.go"), console: tk("shell.palette.groups.console") };
 export interface PaletteItem { id: string; label: string; icon?: string; kbds: string[] }
-export const paletteGroups = (bound: readonly BoundCommand[], { label }: Tongue = FRENCH): { id: CommandGroup; label: string; items: PaletteItem[] }[] =>
+export const paletteGroups = (bound: readonly BoundCommand[], { label }: Tongue): { id: CommandGroup; label: string; items: PaletteItem[] }[] =>
   (Object.keys(PALETTE_GROUPS) as CommandGroup[])
     .map((g) => ({ id: g, label: label(PALETTE_GROUPS[g]), items: bound.filter((c) => c.group === g).map((c) => ({ id: c.id, label: c.label, icon: c.icon, kbds: kbds(c.keys[0]) })) }))
     .filter((g) => g.items.length);

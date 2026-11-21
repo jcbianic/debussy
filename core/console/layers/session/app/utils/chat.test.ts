@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { TICKS_AFTER, buildChat, currentRun, ticksShown, isSessionSender, senderSpeaker, runWork, toolIcon, toolName, toolSummary } from "./chat.ts";
 import type { Detail, MessageView, RunView, SessionView, ToolView, Trace, TracedRun } from "./sessions.ts";
+import { tongueOf } from "../../../../test/i18n.ts";
+const FR_TONGUE = tongueOf("fr");
 
 const session = { id: "81b7ec4a", name: "alpha", status: "running" } as SessionView;
 const run = (n: number, o: Partial<RunView> = {}): RunView => ({
@@ -20,13 +22,13 @@ test("a series of tools is summed up by name, in order of first appearance", () 
 });
 
 test("each run holds what it was asked and what it answered; the pending messages wait apart", () => {
-  const chat = buildChat(detail([run(1), run(2)], [msg("un", { run: "r1" }), msg("deux", { run: "r2" }), msg("trois", { state: "pending" })]));
+  const chat = buildChat(detail([run(1), run(2)], [msg("un", { run: "r1" }), msg("deux", { run: "r2" }), msg("trois", { state: "pending" })]), undefined, undefined, undefined, FR_TONGUE);
   assert.deepEqual(chat.runs.map((r) => [r.n, r.asked.map((m) => m.body), r.result]), [[1, ["un"], "résultat 1"], [2, ["deux"], "résultat 2"]]);
   assert.deepEqual(chat.queue.map((m) => m.body), ["trois"]);
 });
 
 test("a run that is starting or running is live, the others are not", () => {
-  const chat = buildChat(detail([run(1), run(2, { status: "running", ended_at: null, result: "", cost_usd: null })], []));
+  const chat = buildChat(detail([run(1), run(2, { status: "running", ended_at: null, result: "", cost_usd: null })], []), undefined, undefined, undefined, FR_TONGUE);
   assert.deepEqual(chat.runs.map((r) => r.live), [false, true]);
   assert.equal(chat.runs[1]?.end, null);
 });
@@ -37,24 +39,24 @@ const call = (t: ToolView) => ({ say: "", tool: t });
 test("every run keeps its own steps from the trace: what it said and the tools it called, in order", () => {
   const read = tool("Read", "/w/a.py", "42 lignes");
   const trace = traced([{ id: "r1", n: 1, steps: [say("je lis"), call(read), say("je corrige")] }, { id: "r2", n: 2, steps: [call(tool("Edit"))] }]);
-  const chat = buildChat(detail([run(1), run(2)], []), trace);
+  const chat = buildChat(detail([run(1), run(2)], []), trace, undefined, undefined, FR_TONGUE);
   assert.deepEqual(chat.runs[0]?.steps, [say("je lis"), call(read), say("je corrige")]);
   assert.deepEqual(chat.runs[1]?.steps.map((s) => s.tool?.name), ["Edit"]);
 });
 
 test("before the trace is read, a run has no step yet", () => {
-  assert.deepEqual(buildChat(detail([run(1)], [])).runs[0]?.steps, []);
+  assert.deepEqual(buildChat(detail([run(1)], []), undefined, undefined, undefined, FR_TONGUE).runs[0]?.steps, []);
 });
 
 test("a run that failed or was lost failed; a stopped one did not", () => {
-  const chat = buildChat(detail([run(1, { status: "failed" }), run(2, { status: "lost" }), run(3, { status: "stopped" }), run(4)], []));
+  const chat = buildChat(detail([run(1, { status: "failed" }), run(2, { status: "lost" }), run(3, { status: "stopped" }), run(4)], []), undefined, undefined, undefined, FR_TONGUE);
   assert.deepEqual(chat.runs.map((r) => r.failed), [true, true, false, false]);
 });
 
 test("what a run did on the way is counted, its tools summed up, and the last thing it said kept", () => {
   const steps = [say("je lis"), call(tool("Read")), call(tool("Bash", "", "", false)), say("je corrige"), call(tool("Read"))];
-  assert.deepEqual(runWork(steps), { count: "2 remarques · 3 outils · 1 échec", tools: "Read ×2, Bash", latest: "je corrige" });
-  assert.deepEqual(runWork([call(tool("mcp__github__get_me"))]), { count: "1 outil", tools: "github · get_me", latest: "" });
+  assert.deepEqual(runWork(steps, FR_TONGUE), { count: "2 remarques · 3 outils · 1 échec", tools: "Read ×2, Bash", latest: "je corrige" });
+  assert.deepEqual(runWork([call(tool("mcp__github__get_me"))], FR_TONGUE), { count: "1 outil", tools: "github · get_me", latest: "" });
 });
 
 test("a connector's tool is named under its connector; the others keep their name", () => {
@@ -63,12 +65,12 @@ test("a connector's tool is named under its connector; the others keep their nam
 });
 
 test("a run stopped without a result answers with the stop and its reason", () => {
-  const chat = buildChat(detail([run(1, { status: "stopped", result: "", stop_reason: "fausse piste" }), run(2, { status: "stopped", result: "" }), run(3, { result: "" })], []));
+  const chat = buildChat(detail([run(1, { status: "stopped", result: "", stop_reason: "fausse piste" }), run(2, { status: "stopped", result: "" }), run(3, { result: "" })], []), undefined, undefined, undefined, FR_TONGUE);
   assert.deepEqual(chat.runs.map((r) => r.result), ["arrêté : fausse piste", "arrêté", ""]);
 });
 
 test("a session with no run has an empty conversation", () => {
-  const chat = buildChat(detail([], [msg("premier", { state: "pending" })]));
+  const chat = buildChat(detail([], [msg("premier", { state: "pending" })]), undefined, undefined, undefined, FR_TONGUE);
   assert.deepEqual([chat.runs.length, chat.queue.length, chat.last], [0, 1, null]);
 });
 
@@ -94,8 +96,8 @@ test("a known tool has its icon, an unknown one a wrench", () => {
 
 test("the conversation carries the persona it is given, none by default", () => {
   const persona = { id: "lead", name: "Ravel", has_face: false };
-  assert.equal(buildChat(detail([run(1)], [])).persona, null);
-  assert.deepEqual(buildChat(detail([run(1)], []), null, persona).persona, persona);
+  assert.equal(buildChat(detail([run(1)], []), undefined, undefined, undefined, FR_TONGUE).persona, null);
+  assert.deepEqual(buildChat(detail([run(1)], []), null, persona, undefined, FR_TONGUE).persona, persona);
 });
 
 test("a message is said by its sender's key: the Director to the right, the engine and a session to the left in a bubble of their own", () => {
@@ -110,5 +112,5 @@ test("a message is said by its sender's key: the Director to the right, the engi
 
 test("only a session's key is a session sender", () => {
   assert.deepEqual(["81b7ec4a", "director", "engine:sweep", "external", "ticket:12"].map(isSessionSender), [true, false, false, false, false]);
-  assert.deepEqual(buildChat(detail([], []), null, null, { director: null, agents: {} }).who, { director: null, agents: {} });
+  assert.deepEqual(buildChat(detail([], []), null, null, { director: null, agents: {} }, FR_TONGUE).who, { director: null, agents: {} });
 });

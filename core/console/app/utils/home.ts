@@ -3,7 +3,7 @@
 // only groups, orders groups and takes the worst of the levels already judged. A read that failed is « unknown », never « ok ».
 import type { Ref } from "vue";
 import type { Schemas } from "./gateway.gen";
-import { FRENCH, type Tongue } from "./format.ts";
+import type { Tongue } from "./format.ts";
 import { tk, type MessageKey } from "./i18n.ts";
 
 type Awaiting = Schemas["AwaitingCard"];
@@ -47,7 +47,7 @@ export function homeGroups(cards: readonly Awaiting[], boards: readonly HomeBoar
 }
 
 /** What the Director does on a card that awaits: answer when it asks, rule when it awaits a verdict, look when its handler was stopped for a missing tool. */
-export const homeGesture = (a: Pick<Awaiting, "word">, { t }: Tongue = FRENCH): string => (a.word === "asks" ? t("shell.home.answer") : a.word === "failed" ? t("shell.home.look") : t("shell.home.decide"));
+export const homeGesture = (a: Pick<Awaiting, "word">, { t }: Tongue): string => (a.word === "asks" ? t("shell.home.answer") : a.word === "failed" ? t("shell.home.look") : t("shell.home.decide"));
 
 export type HomeLevel = "ok" | "warn" | "bad" | "unknown";
 export interface HomePart { id: "capacity" | "host" | "quota" | "queue"; label: string; level: HomeLevel | "none"; said: string; to: string }
@@ -88,7 +88,7 @@ function queuePart(held: boolean | null, { t }: Tongue): HomePart {
 }
 
 /** The one level and its reason: the worst of the parts that judged (bad, warn, unknown, then ok); ok only when every part read and said ok. */
-export function homeHealth(i: { capacity: Capacity | null | undefined; host: Host | null | undefined; quota: Quota | null | undefined; held: boolean | null }, tongue: Tongue = FRENCH): HomeHealth {
+export function homeHealth(i: { capacity: Capacity | null | undefined; host: Host | null | undefined; quota: Quota | null | undefined; held: boolean | null }, tongue: Tongue): HomeHealth {
   const { t } = tongue;
   const parts = [capacityPart(i.capacity, tongue), hostPart(i.host, tongue), quotaPart(i.quota, tongue), queuePart(i.held, tongue)];
   const judged = parts.filter((p): p is HomePart & { level: HomeLevel } => p.level !== "none");

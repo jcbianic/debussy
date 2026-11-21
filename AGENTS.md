@@ -78,11 +78,11 @@ Each rule names what holds it: a test, a lint rule or a contract. A new rule com
 - **One language per surface.** The console's text is French and English, held in the catalogues `i18n/locales/{fr,en}.json` of each layer
   (the shell, a brick, an extension, the probe), every key under its layer's prefix; French is the reference, the reader chooses (ADR 0080).
   No text is written in a template or a script: `t("key")`, `$t`, `<i18n-t keypath>`, and `tk("key")` where `t()` cannot be called (page meta,
-  tables of enums), translated in `useLabel` alone. A util that writes text stays pure: it takes the reader's `Tongue` (`utils/format.ts`, bound by `useTongue()`; `useFormat()` binds the date and duration functions), French by default while a brick is not migrated; a presenter may bind these three composables, they have no effect. French: a `DomainError`'s `why` (the CLI prints it after its code), whatever the instance
+  tables of enums), translated in `useLabel` alone. A util that writes text stays pure: it takes the reader's `Tongue` (`utils/format.ts`, bound by `useTongue()`; `useFormat()` binds the date and duration functions), with no default language: a caller that forgets it does not type; a presenter may bind these three composables, they have no effect. French: a `DomainError`'s `why` (the CLI prints it after its code), whatever the instance
   writes (boards, briefs, journals). English: the CLI's output and help (a command's docstring is its help; sessions read the CLI as much
   as the Director does), identifiers, comments, docstrings, test names, lint messages, commit messages. Error codes (`NOT_FOUND`) stay as
-  they are; the ADRs and the glossary keep theirs. Guards: `no-raw-text` (outside `I18N_PENDING` of `lint/debussy.mjs`, a list of folders
-  not yet migrated that only shrinks), `valid-message-syntax`, `no-dynamic-keys` (except `useLabel`), `debussy/layer-calls` (a layer uses
+  they are; the ADRs and the glossary keep theirs. Guards: `no-raw-text` (everywhere: no folder is exempt),
+  `valid-message-syntax`, `no-dynamic-keys` (except `useLabel`), `debussy/layer-calls` (a layer uses
   its own keys and the shell's), `lint/catalogues.test.mjs` (prefix, the same keys in both languages, each used and each known), `tk`
   at `pnpm typecheck`. (The rest, comments and identifiers, the review holds: the CLI quotes the console's labels and passes on the French
   `why`s, so a lint cannot tell.)

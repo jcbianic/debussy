@@ -26,7 +26,7 @@ const { zone } = useFormat();
         <template #cell-name="{ row }">
           <button type="button" class="agent-skill-name" data-test="agent-skill-explore" @click="$emit('explore', row.name)">{{ row.name }}</button>
           <span v-if="!row.installed" class="agent-title">{{ t("agent.skills.calledNotInstalled") }}</span>
-          <span v-if="skillProblem(row)" class="agent-error" data-test="agent-skill-problem">{{ skillProblem(row, tongue) }}</span>
+          <span v-if="skillProblem(row, tongue)" class="agent-error" data-test="agent-skill-problem">{{ skillProblem(row, tongue) }}</span>
         </template>
         <template #cell-use="{ row }"><span data-test="agent-skill-use">{{ skillUse(row, zone, tongue) }}</span></template>
         <template #cell-act="{ row }">
@@ -40,7 +40,7 @@ const { zone } = useFormat();
       <ul v-if="installable(catalogue).length" class="agent-skill-catalogue" role="list" data-test="agent-skills-catalogue">
         <li v-for="s in installable(catalogue)" :key="s.name" class="agent-skill-entry" data-test="agent-skill-entry">
           <button type="button" class="agent-skill-name" data-test="agent-skill-explore" @click="$emit('explore', s.name)">{{ s.name }}</button>
-          <BasePill :tone="skillState(s).tone">{{ skillState(s, tongue).label }}</BasePill>
+          <BasePill :tone="skillState(s, tongue).tone">{{ skillState(s, tongue).label }}</BasePill>
           <span class="agent-title">{{ s.description || "—" }} · {{ s.source }}</span>
           <UButton size="xs" icon="i-lucide-plus" :label="t('agent.skills.install')" :disabled="busy" data-test="agent-skill-install" @click="$emit('install', [s.name])" />
         </li>

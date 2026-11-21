@@ -4,6 +4,7 @@ import { goId } from "./keys.ts";
 import { HOME_NAV, isCurrent, navItems, parentPath, resolveCrumbs, shapeCrumbs, type NavSection } from "./nav.ts";
 import { tk } from "./i18n.ts";
 import { tongueOf } from "../../test/i18n.ts";
+const FR_TONGUE = tongueOf("fr");
 
 const OBSERVABILITY = tk("shell.observability.label");
 const french = tongueOf("fr");
@@ -66,9 +67,9 @@ test("the sections' entries make one flat list, in the order of the sidebar: wha
 });
 
 test("the header's trail starts from the home, and each step starts with a capital", () => {
-  assert.deepEqual(shapeCrumbs([{ label: "debussy", to: "/boards/debussy" }, { label: "19" }]), [{ label: "Accueil", to: "/", home: true }, { label: "Debussy", to: "/boards/debussy" }, { label: "19" }]);
-  assert.deepEqual(shapeCrumbs([{ label: "Accueil" }]), [{ label: "Accueil" }]);
-  assert.deepEqual(shapeCrumbs([]), []);
+  assert.deepEqual(shapeCrumbs([{ label: "debussy", to: "/boards/debussy" }, { label: "19" }], FR_TONGUE), [{ label: "Accueil", to: "/", home: true }, { label: "Debussy", to: "/boards/debussy" }, { label: "19" }]);
+  assert.deepEqual(shapeCrumbs([{ label: "Accueil" }], FR_TONGUE), [{ label: "Accueil" }]);
+  assert.deepEqual(shapeCrumbs([], FR_TONGUE), []);
 });
 
 test("the home is said in the reader's language, and a trail that is only the home is not given it twice", () => {
@@ -78,5 +79,5 @@ test("the home is said in the reader's language, and a trail that is only the ho
 });
 
 test("up from a first-level page leads to the home", () => {
-  assert.equal(parentPath(shapeCrumbs([{ label: "Observabilité" }])), "/");
+  assert.equal(parentPath(shapeCrumbs([{ label: "Observabilité" }], FR_TONGUE)), "/");
 });

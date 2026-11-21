@@ -21,7 +21,7 @@ useHead({ title: name });
     <template #title>{{ name }}</template>
     <template v-if="s" #meta>
       <BaseMeta class="meta--fixed">
-        <BasePill :tone="skillState(s).tone" data-test="skill-state">{{ skillState(s, tongue).label }}</BasePill>
+        <BasePill :tone="skillState(s, tongue).tone" data-test="skill-state">{{ skillState(s, tongue).label }}</BasePill>
         <BasePill v-if="s.update" tone="warn" outline>{{ skillUpdate(s, tongue) }}</BasePill>
         <span class="mono">{{ s.source }}{{ s.path ? ` · ${s.path}` : "" }}</span>
         <span>{{ s.description }}</span>

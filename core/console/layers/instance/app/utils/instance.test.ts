@@ -8,6 +8,8 @@ import {
   type About, type Attention, type Instance, type Phase, type Transition, type UpdateCheck, type Upkeep,
 } from "./instance.ts";
 import { isCurrent } from "../../../../app/utils/nav.ts";
+import { tongueOf } from "../../../../test/i18n.ts";
+const FR_TONGUE = tongueOf("fr");
 
 const check = (o: Partial<UpdateCheck>): UpdateCheck =>
   ({ by: "tag", channel: "stable", running: "0.1.0", latest: "0.1.0", behind: [], up_to_date: true, source: "u", checked_at: "t", ...o });
@@ -17,26 +19,26 @@ const demo: Instance = { folder: "/m", id: "demo", name: "Démo", version: "0.3.
 const about = (o: Partial<About> = {}): About => ({ debussy: "0.1.0", checkout: null, commit: null, instance: demo, runtime: "/s", dev: null, updatable: false, extensions: [], claude_dir: null, pinned: null, ...o });
 
 test("the verdict of a check: nothing published, up to date, or behind", () => {
-  assert.equal(updateVerdict(check({ latest: null })).tone, "neutral");
-  assert.deepEqual(updateVerdict(check({})), { tone: "ok", text: "À jour (dernière version : 0.1.0)." });
-  assert.deepEqual(updateVerdict(check({ latest: "0.3.0", behind: ["0.2.0", "0.3.0"], up_to_date: false })), { tone: "warn", text: "2 versions en retard : 0.2.0, 0.3.0." });
-  assert.equal(updateVerdict(check({ latest: "0.2.0", behind: ["0.2.0"], up_to_date: false })).text, "1 version en retard : 0.2.0.");
+  assert.equal(updateVerdict(check({ latest: null }), FR_TONGUE).tone, "neutral");
+  assert.deepEqual(updateVerdict(check({}), FR_TONGUE), { tone: "ok", text: "À jour (dernière version : 0.1.0)." });
+  assert.deepEqual(updateVerdict(check({ latest: "0.3.0", behind: ["0.2.0", "0.3.0"], up_to_date: false }), FR_TONGUE), { tone: "warn", text: "2 versions en retard : 0.2.0, 0.3.0." });
+  assert.equal(updateVerdict(check({ latest: "0.2.0", behind: ["0.2.0"], up_to_date: false }), FR_TONGUE).text, "1 version en retard : 0.2.0.");
 });
 
 test("on the nightly channel, the verdict counts the nightlies and says so", () => {
-  assert.equal(updateVerdict(check({ channel: "nightly", latest: "0.2.0-nightly.2" })).text, "À jour (dernière version, nightlies comprises : 0.2.0-nightly.2).");
+  assert.equal(updateVerdict(check({ channel: "nightly", latest: "0.2.0-nightly.2" }), FR_TONGUE).text, "À jour (dernière version, nightlies comprises : 0.2.0-nightly.2).");
   assert.equal(
-    updateVerdict(check({ channel: "nightly", latest: "0.2.0-nightly.2", behind: ["0.2.0-nightly.2"], up_to_date: false })).text,
+    updateVerdict(check({ channel: "nightly", latest: "0.2.0-nightly.2", behind: ["0.2.0-nightly.2"], up_to_date: false }), FR_TONGUE).text,
     "1 version en retard, nightlies comprises : 0.2.0-nightly.2.",
   );
 });
 
 test("a dev instance is behind by the commits of its checkout's branch", () => {
-  assert.deepEqual(updateVerdict(commits([])), { tone: "ok", text: "À jour avec origin/v5 (h0)." });
-  assert.deepEqual(updateVerdict(commits(["a1", "b2"])), { tone: "warn", text: "2 commits en retard sur origin/v5 (dernier : b2)." });
-  assert.equal(updateLag(commits(["a1"])), "1 commit");
-  assert.equal(updatePill(commits(["a1", "b2"])), "2 commits à tirer");
-  assert.equal(updatePill(commits([])), null);
+  assert.deepEqual(updateVerdict(commits([]), FR_TONGUE), { tone: "ok", text: "À jour avec origin/v5 (h0)." });
+  assert.deepEqual(updateVerdict(commits(["a1", "b2"]), FR_TONGUE), { tone: "warn", text: "2 commits en retard sur origin/v5 (dernier : b2)." });
+  assert.equal(updateLag(commits(["a1"]), FR_TONGUE), "1 commit");
+  assert.equal(updatePill(commits(["a1", "b2"]), FR_TONGUE), "2 commits à tirer");
+  assert.equal(updatePill(commits([]), FR_TONGUE), null);
 });
 
 test("a ledger the code does not read is the attention's own element, and it takes the pill's tone over the verdict", () => {
@@ -50,10 +52,10 @@ test("a ledger the code does not read is the attention's own element, and it tak
 });
 
 test("the header's pill says a lag only when Debussy lags", () => {
-  assert.equal(updatePill(null), null);
-  assert.equal(updatePill(check({})), null);
-  assert.equal(updatePill(check({ latest: null })), null);
-  assert.equal(updatePill(check({ latest: "0.3.0", behind: ["0.2.0", "0.3.0"], up_to_date: false })), "Debussy 0.3.0 disponible");
+  assert.equal(updatePill(null, FR_TONGUE), null);
+  assert.equal(updatePill(check({}), FR_TONGUE), null);
+  assert.equal(updatePill(check({ latest: null }), FR_TONGUE), null);
+  assert.equal(updatePill(check({ latest: "0.3.0", behind: ["0.2.0", "0.3.0"], up_to_date: false }), FR_TONGUE), "Debussy 0.3.0 disponible");
 });
 
 test("the version of Debussy that runs: its package's, and from a checkout its commit", () => {
@@ -66,7 +68,7 @@ test("one version runs on a page: the check's, when it counts by tag, over an Ab
   assert.equal(debussyVersion(stale, check({ running: "0.2.0-nightly.4" })), "0.2.0-nightly.4");
   assert.equal(debussyVersion(stale, null), "0.2.0-nightly.2");
   assert.equal(debussyVersion(about({ checkout: "/src/debussy", commit: "4853a38" }), check({ running: "x" })), "0.1.0+4853a38");
-  assert.equal(instanceHint(stale, check({ running: "0.2.0-nightly.4" })), "Debussy 0.2.0-nightly.4");
+  assert.equal(instanceHint(stale, check({ running: "0.2.0-nightly.4" }), FR_TONGUE), "Debussy 0.2.0-nightly.4");
 });
 
 test("the track of versions: the running one, then those above, the middle ones counted past three", () => {
@@ -121,15 +123,15 @@ test("the tab's title is the page's then the instance's, tagged for a dev instan
 });
 
 test("where Debussy runs from, in a word, and the Product's page", () => {
-  assert.equal(instanceEngine(about()), "installé");
-  assert.equal(instanceEngine(about({ pinned: "0.2.0-nightly.3" })), "installé, épinglé sur v0.2.0-nightly.3");
-  assert.equal(instanceEngine(about({ checkout: "/src/debussy" })), "checkout");
-  assert.equal(instanceEngine(about({ checkout: "/src/debussy", dev: "/src/debussy" })), "instance de dev");
+  assert.equal(instanceEngine(about(), FR_TONGUE), "installé");
+  assert.equal(instanceEngine(about({ pinned: "0.2.0-nightly.3" }), FR_TONGUE), "installé, épinglé sur v0.2.0-nightly.3");
+  assert.equal(instanceEngine(about({ checkout: "/src/debussy" }), FR_TONGUE), "checkout");
+  assert.equal(instanceEngine(about({ checkout: "/src/debussy", dev: "/src/debussy" }), FR_TONGUE), "instance de dev");
   assert.equal(instanceProductUrl("acme/demo"), "https://github.com/acme/demo");
 });
 
 test("the definition's facts mark the fields a restart would change", () => {
-  const facts = instanceDefinitionFacts({ ...demo, name: "Démo II" }, [{ field: "name", running: "Démo", defined: "Démo II", running_off: [], defined_off: [], reconfigured: false }]);
+  const facts = instanceDefinitionFacts({ ...demo, name: "Démo II" }, [{ field: "name", running: "Démo", defined: "Démo II", running_off: [], defined_off: [], reconfigured: false }], FR_TONGUE);
   assert.deepEqual(facts.map((f) => f.label), ["Nom", "Id", "Version", "Product", "Icône", "Ports (debussy.toml)"]);   // the mode is this machine's, not the file's
   assert.deepEqual(facts.filter((f) => f.changed).map((f) => f.value), ["Démo II"]);
   assert.equal(facts[4]!.value, "");   // no icon: BaseFacts shows « — »
@@ -138,32 +140,32 @@ test("the definition's facts mark the fields a restart would change", () => {
 
 test("the ports are one fact, marked when the file moves one of them", () => {
   const moved = { ...demo, ports: { gateway: 3251, console: 3150 } };
-  const facts = instanceDefinitionFacts(moved, [{ field: "ports", running: "gateway 3151 · console 3150", defined: "gateway 3251 · console 3150", running_off: [], defined_off: [], reconfigured: false }]);
+  const facts = instanceDefinitionFacts(moved, [{ field: "ports", running: "gateway 3151 · console 3150", defined: "gateway 3251 · console 3150", running_off: [], defined_off: [], reconfigured: false }], FR_TONGUE);
   assert.deepEqual(facts.filter((f) => f.changed).map((f) => [f.label, f.value]), [["Ports (debussy.toml)", "gateway 3251 · console 3150"]]);
 });
 
 test("the last restart or update, in a line", () => {
   const ago = (iso: string) => `(${iso})`;
   const r = (o: Partial<Phase>): Phase => ({ state: "done", kind: "restart", asked_at: "a", done_at: "d", why: "", debussy: "0.2.0", target: "", stage: "", pin: "", ...o });
-  assert.equal(instanceLastRestart(null, ago), null);
-  assert.equal(instanceLastRestart(r({ state: "nothing", kind: null }), ago), null);
-  assert.deepEqual(instanceLastRestart(r({}), ago), { tone: "ok", text: "Redémarré (d)" });
-  assert.deepEqual(instanceLastRestart(r({ kind: "update" }), ago), { tone: "ok", text: "Mis à jour (d), Debussy 0.2.0" });
-  assert.deepEqual(instanceLastRestart(r({ kind: "update", state: "failed", why: "not a fast-forward" }), ago), { tone: "bad", text: "Mise à jour échouée (d) : not a fast-forward" });
-  assert.deepEqual(instanceLastRestart(r({ state: "failed" }), ago), { tone: "bad", text: "Redémarrage échoué (d)" });
-  assert.deepEqual(instanceLastRestart(r({ state: "going", done_at: null }), ago), { tone: "active", text: "Redémarrage en cours, demandé (a)" });
-  assert.equal(instanceLastRestart(r({ kind: "update", state: "asked", done_at: null }), ago)!.text, "Mise à jour en cours, demandée (a)");
+  assert.equal(instanceLastRestart(null, ago, FR_TONGUE), null);
+  assert.equal(instanceLastRestart(r({ state: "nothing", kind: null }), ago, FR_TONGUE), null);
+  assert.deepEqual(instanceLastRestart(r({}), ago, FR_TONGUE), { tone: "ok", text: "Redémarré (d)" });
+  assert.deepEqual(instanceLastRestart(r({ kind: "update" }), ago, FR_TONGUE), { tone: "ok", text: "Mis à jour (d), Debussy 0.2.0" });
+  assert.deepEqual(instanceLastRestart(r({ kind: "update", state: "failed", why: "not a fast-forward" }), ago, FR_TONGUE), { tone: "bad", text: "Mise à jour échouée (d) : not a fast-forward" });
+  assert.deepEqual(instanceLastRestart(r({ state: "failed" }), ago, FR_TONGUE), { tone: "bad", text: "Redémarrage échoué (d)" });
+  assert.deepEqual(instanceLastRestart(r({ state: "going", done_at: null }), ago, FR_TONGUE), { tone: "active", text: "Redémarrage en cours, demandé (a)" });
+  assert.equal(instanceLastRestart(r({ kind: "update", state: "asked", done_at: null }), ago, FR_TONGUE)!.text, "Mise à jour en cours, demandée (a)");
 });
 
 test("an installed Debussy's update says its target, its stage and a pin that could not be pushed", () => {
   const ago = (iso: string) => `(${iso})`;
   const u = (o: Partial<Phase>): Phase => ({ state: "going", kind: "update", asked_at: "a", done_at: null, why: "", debussy: "", target: "0.4.0", stage: "", pin: "", ...o });
-  assert.deepEqual(instanceLastRestart(u({ stage: "preparing" }), ago), { tone: "active", text: "Mise à jour vers 0.4.0 en cours (préparation), demandée (a)" });
-  assert.equal(instanceLastRestart(u({ stage: "ready" }), ago)!.text, "Mise à jour vers 0.4.0 en cours (prête), demandée (a)");
-  assert.equal(instanceLastRestart(u({ stage: "pinning" }), ago)!.text, "Mise à jour vers 0.4.0 en cours (épingle), demandée (a)");
-  assert.deepEqual(instanceLastRestart(u({ state: "done", done_at: "d", debussy: "0.4.0" }), ago), { tone: "ok", text: "Mis à jour (d), Debussy 0.4.0" });
+  assert.deepEqual(instanceLastRestart(u({ stage: "preparing" }), ago, FR_TONGUE), { tone: "active", text: "Mise à jour vers 0.4.0 en cours (préparation), demandée (a)" });
+  assert.equal(instanceLastRestart(u({ stage: "ready" }), ago, FR_TONGUE)!.text, "Mise à jour vers 0.4.0 en cours (prête), demandée (a)");
+  assert.equal(instanceLastRestart(u({ stage: "pinning" }), ago, FR_TONGUE)!.text, "Mise à jour vers 0.4.0 en cours (épingle), demandée (a)");
+  assert.deepEqual(instanceLastRestart(u({ state: "done", done_at: "d", debussy: "0.4.0" }), ago, FR_TONGUE), { tone: "ok", text: "Mis à jour (d), Debussy 0.4.0" });
   assert.deepEqual(
-    instanceLastRestart(u({ state: "done", done_at: "d", debussy: "0.4.0", pin: "le distant a avancé" }), ago),
+    instanceLastRestart(u({ state: "done", done_at: "d", debussy: "0.4.0", pin: "le distant a avancé" }), ago, FR_TONGUE),
     { tone: "warn", text: "Mis à jour (d), Debussy 0.4.0 ; l'épingle n'est pas poussée : le distant a avancé" },
   );
 });
@@ -178,11 +180,11 @@ test("the versions an installed Debussy may be updated to: those its channel off
 });
 
 test("each act has its button, and those that restart everything want a confirmation", () => {
-  assert.equal(instanceActButton("restart")!.confirm, "Confirmer le redémarrage");
-  assert.match(instanceActButton("update")!.confirm!, /mise à jour et le redémarrage/);
-  for (const act of ["start", "open"] as const) assert.ok(instanceActButton(act)!.label && !instanceActButton(act)!.confirm);
-  assert.equal(instanceActButton("start")!.label, "Nouvelle session");
-  assert.equal(instanceActButton(""), null);
+  assert.equal(instanceActButton("restart", FR_TONGUE)!.confirm, "Confirmer le redémarrage");
+  assert.match(instanceActButton("update", FR_TONGUE)!.confirm!, /mise à jour et le redémarrage/);
+  for (const act of ["start", "open"] as const) assert.ok(instanceActButton(act, FR_TONGUE)!.label && !instanceActButton(act, FR_TONGUE)!.confirm);
+  assert.equal(instanceActButton("start", FR_TONGUE)!.label, "Nouvelle session");
+  assert.equal(instanceActButton("", FR_TONGUE), null);
 });
 
 const upkeepAt = (state: Phase["state"], kind: Phase["kind"] = null): Upkeep => ({
@@ -230,7 +232,7 @@ test("a restart or an update waits for its button while it is asked or going on,
 });
 
 test("the steps of a transition, and its title", () => {
-  const states = (t: Transition, p?: Phase | null) => instanceTransitionSteps(t, p).map((s) => s.state);
+  const states = (t: Transition, p?: Phase | null) => instanceTransitionSteps(t, p, FR_TONGUE).map((s) => s.state);
   assert.deepEqual(states({ kind: "restart", phase: "asked" }), ["now", "todo", "todo"]);
   assert.deepEqual(states({ kind: "restart", phase: "going" }), ["done", "now", "todo"]);   // stopping
   assert.deepEqual(states({ kind: "update", phase: "asked" }), ["now", "todo", "todo", "todo"]);   // a checkout: pulling, building
@@ -238,17 +240,17 @@ test("the steps of a transition, and its title", () => {
   assert.deepEqual(states({ kind: "update", phase: "down" }), ["done", "done", "now", "todo"]);   // it stops to switch
   assert.deepEqual(states({ kind: "update", phase: "back" }), ["done", "done", "done", "done"]);
   assert.deepEqual(states({ kind: "restart", phase: "back" }), ["done", "done", "done"]);
-  assert.match(instanceTransitionSteps({ kind: "update", phase: "asked" })[0]!.label, /git pull/);   // prepared while Debussy runs
-  assert.equal(instanceTransitionSteps({ kind: "update", phase: "down" })[2]!.label, "Bascule sur le nouveau code");
-  assert.equal(instanceTransitionTitle({ kind: "restart", phase: "asked" }), "Redémarrage de Debussy");
-  assert.equal(instanceTransitionTitle({ kind: "update", phase: "back" }), "Debussy est revenu après sa mise à jour");
-  assert.equal(instanceTransitionTitle({ kind: "restart", phase: "back" }), "Debussy est revenu");
+  assert.match(instanceTransitionSteps({ kind: "update", phase: "asked" }, undefined, FR_TONGUE)[0]!.label, /git pull/);   // prepared while Debussy runs
+  assert.equal(instanceTransitionSteps({ kind: "update", phase: "down" }, undefined, FR_TONGUE)[2]!.label, "Bascule sur le nouveau code");
+  assert.equal(instanceTransitionTitle({ kind: "restart", phase: "asked" }, undefined, FR_TONGUE), "Redémarrage de Debussy");
+  assert.equal(instanceTransitionTitle({ kind: "update", phase: "back" }, undefined, FR_TONGUE), "Debussy est revenu après sa mise à jour");
+  assert.equal(instanceTransitionTitle({ kind: "restart", phase: "back" }, undefined, FR_TONGUE), "Debussy est revenu");
 });
 
 test("an installed Debussy's update goes through preparation, ready, switch and pin, as its cycle says, and is back done", () => {
   const phase = (o: Partial<Phase>): Phase => ({ state: "going", kind: "update", asked_at: "a", done_at: null, why: "", debussy: "", target: "0.4.0", stage: "preparing", pin: "", ...o });
-  const at = (t: Transition["phase"], p: Partial<Phase>) => instanceTransitionSteps({ kind: "update", phase: t }, phase(p)).map((s) => s.state);
-  assert.deepEqual(instanceTransitionSteps({ kind: "update", phase: "going" }, phase({})).map((s) => s.label),
+  const at = (t: Transition["phase"], p: Partial<Phase>) => instanceTransitionSteps({ kind: "update", phase: t }, phase(p), FR_TONGUE).map((s) => s.state);
+  assert.deepEqual(instanceTransitionSteps({ kind: "update", phase: "going" }, phase({}), FR_TONGUE).map((s) => s.label),
     ["Préparation : épingle, paquets, console à côté", "Prête", "Bascule sur le nouveau code", "Épingle poussée", "Réussie"]);
   assert.deepEqual(at("going", { stage: "preparing" }), ["now", "todo", "todo", "todo", "todo"]);
   assert.deepEqual(at("going", { stage: "ready" }), ["done", "now", "todo", "todo", "todo"]);
@@ -256,24 +258,24 @@ test("an installed Debussy's update goes through preparation, ready, switch and 
   assert.deepEqual(at("down", { stage: "ready" }), ["done", "done", "now", "todo", "todo"]);   // the gateway is gone: the last stage read is behind
   assert.deepEqual(at("down", { stage: "pinning" }), ["done", "done", "done", "now", "todo"]);   // the new code answers, not settled: its pin goes
   assert.deepEqual(at("back", { state: "done", stage: "", debussy: "0.4.0" }), ["done", "done", "done", "done", "done"]);
-  assert.equal(instanceTransitionTitle({ kind: "update", phase: "going" }, phase({})), "Mise à jour de Debussy vers 0.4.0");
+  assert.equal(instanceTransitionTitle({ kind: "update", phase: "going" }, phase({}), FR_TONGUE), "Mise à jour de Debussy vers 0.4.0");
 });
 
 test("an update that failed is back with its preparation failed, and the title says so", () => {
   const failed: Phase = { state: "failed", kind: "update", asked_at: "a", done_at: "d", why: "sync failed (exit 1)", debussy: "0.3.0", target: "0.4.0", stage: "", pin: "" };
-  assert.deepEqual(instanceTransitionSteps({ kind: "update", phase: "back" }, failed).map((s) => s.state), ["bad", "todo", "todo", "todo", "todo"]);
-  assert.equal(instanceTransitionTitle({ kind: "update", phase: "back" }, failed), "La mise à jour a échoué : Debussy tourne comme avant");
+  assert.deepEqual(instanceTransitionSteps({ kind: "update", phase: "back" }, failed, FR_TONGUE).map((s) => s.state), ["bad", "todo", "todo", "todo", "todo"]);
+  assert.equal(instanceTransitionTitle({ kind: "update", phase: "back" }, failed, FR_TONGUE), "La mise à jour a échoué : Debussy tourne comme avant");
 });
 
 test("the instance's link says the commit of a dev instance, the version of the others, the lag when behind", () => {
   const dev = about({ dev: "/c", checkout: "/c", commit: "h0" });
-  assert.equal(instanceHint(dev, commits([])), "h0");
-  assert.equal(instanceHint(dev, null), "h0");   // the commit that runs is known before any check
-  assert.equal(instanceHint({ ...dev, commit: null }, null), "");   // git did not answer: no made-up number
-  assert.equal(instanceHint(dev, commits(["a1", "b2"])), "2 commits de Debussy en retard");
-  assert.equal(instanceHint(about(), check({})), "Debussy 0.1.0");
-  assert.equal(instanceHint(about({ checkout: "/c", commit: "h0" }), null), "Debussy 0.1.0+h0");
-  assert.equal(instanceHint(null, null), "Debussy");
+  assert.equal(instanceHint(dev, commits([]), FR_TONGUE), "h0");
+  assert.equal(instanceHint(dev, null, FR_TONGUE), "h0");   // the commit that runs is known before any check
+  assert.equal(instanceHint({ ...dev, commit: null }, null, FR_TONGUE), "");   // git did not answer: no made-up number
+  assert.equal(instanceHint(dev, commits(["a1", "b2"]), FR_TONGUE), "2 commits de Debussy en retard");
+  assert.equal(instanceHint(about(), check({}), FR_TONGUE), "Debussy 0.1.0");
+  assert.equal(instanceHint(about({ checkout: "/c", commit: "h0" }), null, FR_TONGUE), "Debussy 0.1.0+h0");
+  assert.equal(instanceHint(null, null, FR_TONGUE), "Debussy");
 });
 
 test("the Raccourcis page's fields say the instance's choice, and say it back: empty, the command's own keys; « aucun », none", () => {
@@ -290,10 +292,10 @@ test("the Raccourcis page's fields say the instance's choice, and say it back: e
 test("the console's commands are told a session of the instance by id, label, page and own keys; what it chooses is said in a line", () => {
   const entry = { id: "session.tree", label: "Arbre", icon: "i", group: "page" as const, page: "Session", own: ["a"], keys: ["t"], chosen: true };
   assert.deepEqual(instanceShortcutCommands([entry]), [{ id: "session.tree", label: "Arbre", page: "Session", keys: ["a"] }]);
-  assert.equal(instanceShortcutsSaid(null), "");
-  assert.equal(instanceShortcutsSaid({ chosen: {}, problem: "" }), "Les touches de la console : l'instance n'en choisit aucune");
-  assert.equal(instanceShortcutsSaid({ chosen: { a: ["x"], b: [] }, problem: "" }), "2 commandes aux touches choisies par l'instance");
-  assert.match(instanceShortcutsSaid({ chosen: {}, problem: "bad" }), /^Les tables \[shortcuts\] ne se lisent pas : la console garde ses touches\. bad$/);
+  assert.equal(instanceShortcutsSaid(null, FR_TONGUE), "");
+  assert.equal(instanceShortcutsSaid({ chosen: {}, problem: "" }, FR_TONGUE), "Les touches de la console : l'instance n'en choisit aucune");
+  assert.equal(instanceShortcutsSaid({ chosen: { a: ["x"], b: [] }, problem: "" }, FR_TONGUE), "2 commandes aux touches choisies par l'instance");
+  assert.match(instanceShortcutsSaid({ chosen: {}, problem: "bad" }, FR_TONGUE), /^Les tables \[shortcuts\] ne se lisent pas : la console garde ses touches\. bad$/);
 });
 
 test("the Instance Steward's entry goes to the instance's sessions, names its command and keys, and is never the current page (the Instance at the foot is)", () => {
@@ -308,24 +310,24 @@ test("the Instance Steward's entry goes to the instance's sessions, names its co
 });
 
 test("an extension's state is said, with a tone, and its cause when it is not loaded as declared", () => {
-  assert.deepEqual(extensionState({ state: "loaded" }), { label: "chargée", tone: "ok" });
-  assert.deepEqual(["off", "absent", "failed"].map((state) => extensionState({ state: state as "off" }).label), ["éteinte", "absente", "en faute"]);
-  assert.equal(extensionWhy({ name: "a", state: "failed", why: "ne se charge pas : boom" }), "ne se charge pas : boom");
-  assert.match(extensionWhy({ name: "a", state: "off", why: "" }), /enabled = false/);
-  assert.equal(extensionWhy({ name: "a", state: "loaded", why: "" }), "");
-  assert.deepEqual(extensionSuggestions({ name: "a", state: "loaded", why: "" }), ["Éteins-la", "Que fait-elle ?"]);
-  assert.equal(extensionSuggestions({ name: "a", state: "off", why: "" })[0], "Active-la");
-  assert.equal(extensionSuggestions({ name: "a", state: "absent", why: "x" })[0], "Pourquoi est-elle dans cet état ?");
-  assert.equal(extensionSuggestions(null)[1], "Installer une extension");
+  assert.deepEqual(extensionState({ state: "loaded" }, FR_TONGUE), { label: "chargée", tone: "ok" });
+  assert.deepEqual(["off", "absent", "failed"].map((state) => extensionState({ state: state as "off" }, FR_TONGUE).label), ["éteinte", "absente", "en faute"]);
+  assert.equal(extensionWhy({ name: "a", state: "failed", why: "ne se charge pas : boom" }, FR_TONGUE), "ne se charge pas : boom");
+  assert.match(extensionWhy({ name: "a", state: "off", why: "" }, FR_TONGUE), /enabled = false/);
+  assert.equal(extensionWhy({ name: "a", state: "loaded", why: "" }, FR_TONGUE), "");
+  assert.deepEqual(extensionSuggestions({ name: "a", state: "loaded", why: "" }, FR_TONGUE), ["Éteins-la", "Que fait-elle ?"]);
+  assert.equal(extensionSuggestions({ name: "a", state: "off", why: "" }, FR_TONGUE)[0], "Active-la");
+  assert.equal(extensionSuggestions({ name: "a", state: "absent", why: "x" }, FR_TONGUE)[0], "Pourquoi est-elle dans cet état ?");
+  assert.equal(extensionSuggestions(null, FR_TONGUE)[1], "Installer une extension");
 });
 
 test("the extensions are counted in a line, and a restart is announced only when the file differs from what runs", () => {
-  assert.equal(instanceExtensionsSaid([]), "aucune déclarée");
-  assert.equal(instanceExtensionsSaid([{ name: "a", state: "loaded", why: "" }, { name: "b", state: "off", why: "" }]), "2 déclarées · 1 chargée");
-  assert.equal(instanceExtensionsRestart(null), "");
-  assert.equal(instanceExtensionsRestart({ changed: false, changes: [] }), "");
-  assert.equal(instanceExtensionsRestart({ changed: true, changes: [{ field: "extensions", running: "a", defined: "a", running_off: [], defined_off: ["a"], reconfigured: false }] }), "extensions : a → a (éteinte)");
-  assert.equal(instanceExtensionsRestart({ changed: true, changes: [] }), "les changements de debussy.toml");
+  assert.equal(instanceExtensionsSaid([], FR_TONGUE), "aucune déclarée");
+  assert.equal(instanceExtensionsSaid([{ name: "a", state: "loaded", why: "" }, { name: "b", state: "off", why: "" }], FR_TONGUE), "2 déclarées · 1 chargée");
+  assert.equal(instanceExtensionsRestart(null, FR_TONGUE), "");
+  assert.equal(instanceExtensionsRestart({ changed: false, changes: [] }, FR_TONGUE), "");
+  assert.equal(instanceExtensionsRestart({ changed: true, changes: [{ field: "extensions", running: "a", defined: "a", running_off: [], defined_off: ["a"], reconfigured: false }] }, FR_TONGUE), "extensions : a → a (éteinte)");
+  assert.equal(instanceExtensionsRestart({ changed: true, changes: [] }, FR_TONGUE), "les changements de debussy.toml");
 });
 
 test("the Extensions entry is the current page on its path, not the Instance's", () => {

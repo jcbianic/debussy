@@ -2,7 +2,7 @@
 // runs said and did, read again while a run goes) to the runs the conversation shows. A run carries what was asked of it (the messages
 // it read), its steps (what it said on the way and the tools it called, in order) and its answer; the messages not read yet wait apart.
 // Tested by `pnpm test`.
-import { FRENCH, type Tongue } from "../../../../app/utils/format.ts";
+import type { Tongue } from "../../../../app/utils/format.ts";
 import { tk } from "../../../../app/utils/i18n.ts";
 import { agentVoice, directorVoice, ENGINE_VOICE, type DirectorSpeaker, type Persona, type Voice } from "../../../../app/utils/persona.ts";
 import { isRunning, statusTone, type Detail, type MessageView, type RunStatus, type RunView, type ToolView, type Trace, type TraceStep } from "./sessions.ts";
@@ -36,7 +36,7 @@ export const toolName = (name: string) => (/^mcp__[^_]/.test(name) ? name.slice(
 const COUNTED = { notes: tk("session.work.notes"), tools: tk("session.work.tools"), failures: tk("session.work.failures") } as const;
 
 /** What a run did on the way: counted (« 2 remarques · 7 outils · 1 échec »), its tools summed up, the last thing it said. */
-export function runWork(steps: readonly TraceStep[], { label }: Tongue = FRENCH): { count: string; tools: string; latest: string } {
+export function runWork(steps: readonly TraceStep[], { label }: Tongue): { count: string; tools: string; latest: string } {
   const counted = (n: number, key: keyof typeof COUNTED) => (n ? label(COUNTED[key], { n }) : "");
   const tools = steps.flatMap((s) => (s.tool ? [s.tool] : []));
   const says = steps.flatMap((s) => (s.tool ? [] : [s.say]));
@@ -59,7 +59,7 @@ function outcome(r: RunView, { t }: Tongue): string {
 
 /** The conversation: a run per run of the ledger (the messages it read, its steps taken from the trace when it is there, its answer;
  * failed or lost, it failed), the queue apart; `persona`: the agent that speaks in it, none when no agent owns the session; `who`: the senders. */
-export function buildChat(d: Detail, trace: Trace | null = null, persona: Persona | null = null, who?: Who, tongue: Tongue = FRENCH): Chat {
+export function buildChat(d: Detail, trace: Trace | null = null, persona: Persona | null = null, who: Who | undefined, tongue: Tongue): Chat {
   const traced = new Map((trace?.runs ?? []).map((r) => [r.id, r]));
   const runs = d.runs.map((r): ChatRun => ({
     n: r.n, id: r.id, status: r.status, live: isRunning(r.status), failed: statusTone(r.status) === "bad", start: r.started_at, end: r.ended_at,
