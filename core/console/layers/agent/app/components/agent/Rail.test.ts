@@ -8,7 +8,7 @@ const agent = (o: Partial<AgentView>): AgentView =>
   ({
     id: "lead", declared_by: ["core", "instance"], name: "Ravel", face: "imagery/ravel.png", personality: "Précis, sobre.", instructions: "",
     model: "opus", effort: "high", skills: ["tdd", "pr"], allowed_tools: [], disallowed_tools: ["WebFetch"], error: "", assignments: 2, cost_usd: 0.5,
-    department: "", ...o,
+    department: "", shown: "Ravel", ...o,
   }) as AgentView;
 
 test("its persona shows its face, its name and its personality; its permissions, who declares it, its model, its skills and its tools", async () => {
@@ -20,7 +20,7 @@ test("its persona shows its face, its name and its personality; its permissions,
 });
 
 test("an agent without a persona or a face says so, and its tools when it restricts them", async () => {
-  const { find } = await mount(Rail, { agent: agent({ name: "", face: "", personality: "", declared_by: [], allowed_tools: ["Read"], disallowed_tools: [] }), face: null, posts: [] });
+  const { find } = await mount(Rail, { agent: agent({ name: "", shown: "lead", face: "", personality: "", declared_by: [], allowed_tools: ["Read"], disallowed_tools: [] }), face: null, posts: [] });
   assert.equal(find("[data-test=agent-face]"), null);
   assert.match(find("[data-test=agent-persona]")!.textContent!, /Aucun persona/);
   assert.match(find("[data-test=agent-permissions]")!.textContent!, /personne[\s\S]*Read[\s\S]*aucun/);

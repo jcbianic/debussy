@@ -138,7 +138,7 @@ test("a bubble has a tooltip and a full aria-label", async () => {
   const { find } = await mount(Relations, { relations: card(2), centre: "assignment:1", selected: null });
   const bubble = nodes(find, "assignment:3")!;
   assert.match(bubble.querySelector("title")!.textContent!, /d2/);
-  assert.match(bubble.getAttribute("aria-label")!, /d2, reviewer, entré n° 2, fait, ↓1 ↑0\. Espace : l'échange/);
+  assert.match(bubble.getAttribute("aria-label")!, /d2, entré n° 2, fait, ↓1 ↑0\. Espace : l'échange/);
 });
 
 test("the chosen exchange stands out and the others fall back", async () => {

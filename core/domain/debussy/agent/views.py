@@ -217,6 +217,7 @@ class AgentView(View):
     id: str
     declared_by: list[str]  # `instance` when its file declares it, none otherwise
     name: str = ""  # its persona's
+    shown: str = ""  # what a person reads of it: its name, else its template's word, never its id (`Assignments.agent_names`)
     face: str = ""  # a relative path in the instance's repository: the image the gateway serves (`Assignments.face`)
     personality: str = ""
     instructions: str = ""
@@ -240,6 +241,7 @@ class AgentView(View):
         error: str,
         assignments: int,
         cost_usd: float,
+        shown: str = "",
     ) -> AgentView:
         """The role `id` as the instance declares it (None: not declared there)."""
         r = instance or Agent(id)
@@ -247,6 +249,7 @@ class AgentView(View):
             id=id,
             declared_by=["instance"] if instance is not None else [],
             name=r.persona.name or "",
+            shown=shown,
             face=r.persona.face or "",
             personality=r.persona.personality or "",
             instructions=(r.instructions or "").strip(),

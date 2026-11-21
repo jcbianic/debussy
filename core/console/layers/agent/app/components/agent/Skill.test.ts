@@ -45,7 +45,7 @@ test("a skill of the instance is edited and its text saved", async () => {
 test("the agents it is on are ticked: ticking installs, unticking uninstalls; a refusal is shown", async () => {
   const { find, findAll, emitted } = await mount(Skill, { detail: detail(), agents: [{ id: "lead", name: "Ravel" }, { id: "dev", name: "dev" }], error: "tdd est installé sur lead" });
   assert.match(find("[data-test=skill-error]")!.textContent!, /installé sur lead/);
-  assert.deepEqual(findAll("[data-test=skill-agent]").map((a) => a.textContent), ["Ravellead", "dev"]);   // its name, its id beside it
+  assert.deepEqual(findAll("[data-test=skill-agent]").map((a) => a.textContent), ["Ravel", "dev"]);   // its name alone, never its id
   const [lead, dev] = findAll("[data-test=skill-agent] input") as HTMLInputElement[];
   assert.equal(lead!.checked, true);
   lead!.click();

@@ -20,7 +20,7 @@ test("its id is not in the text, and the copy button gives it whole", async () =
   assert.deepEqual(emitted.copy, [["3a1b9c0d-0000-0000-0000-000000000000"]]);
 });
 
-test("without a persona it says its role as before", async () => {
+test("without a persona it says no role: an agent's id is not read", async () => {
   const { find } = await mount(Meta, { session });
-  assert.match(find("[data-test=meta]")?.textContent ?? "", /rôle lead/);
+  assert.doesNotMatch(find("[data-test=meta]")?.textContent ?? "", /lead(?!-)/);
 });

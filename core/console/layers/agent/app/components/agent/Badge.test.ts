@@ -7,14 +7,15 @@ import Badge from "./Badge.vue";
 const agent = (id: string, o: Partial<AgentView> = {}): AgentView =>
   ({
     id, declared_by: ["instance"], name: "", face: "", personality: "", instructions: "", model: "", effort: "", skills: [], allowed_tools: [],
-    disallowed_tools: [], error: "", assignments: 0, cost_usd: 0, department: "", ...o,
+    disallowed_tools: [], error: "", assignments: 0, cost_usd: 0, department: "", ...o, shown: o.shown || o.name || id,
   }) as AgentView;
 
-test("a badge: its face or its initial, its name leading to its page, its id beside a name of its own", async () => {
+test("a badge: its face or its initial, its name leading to its page, no id", async () => {
   const { find } = await mount(Badge, { agent: agent("ravel", { name: "Maurice Ravel", face: "x.png" }) });
   assert.equal(find("img")!.getAttribute("src"), "/api/agents/ravel/face");
   assert.equal(find("a")!.getAttribute("href"), "/organisation/ravel");
-  assert.match(find("[data-test=agent-badge]")!.textContent!, /Maurice Ravel[\s\S]*ravel/);
+  assert.match(find("[data-test=agent-badge]")!.textContent!, /Maurice Ravel/);
+  assert.doesNotMatch(find("[data-test=agent-badge]")!.textContent!, /ravel$/);   // its id is not drawn
   assert.equal((await mount(Badge, { agent: agent("satie") })).find(".agent-badge-initial")!.textContent, "S");
 });
 

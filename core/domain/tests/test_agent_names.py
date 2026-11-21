@@ -46,3 +46,10 @@ def test_a_second_call_with_nothing_changed_opens_nothing(world):
     with touching() as touched:
         assert world.assignments.agent_names([one]) == {one: "Verdi"}
     assert touched == []
+
+
+def test_the_listing_gives_each_agent_its_shown_name_and_its_post_holders_too(world):
+    hr = born(world, 'template = "hr"\n')
+    verdi = born(world, '[persona]\nname = "Verdi"\n')
+    listed = {a.id: a for a in world.assignments.agents().agents}
+    assert (listed[hr].shown, listed[hr].name, listed[verdi].shown) == ("hr", "", "Verdi")

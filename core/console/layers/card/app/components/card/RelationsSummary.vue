@@ -23,7 +23,7 @@ const runs = computed(() => {
   <aside v-if="me" class="card-rel__summary" data-test="relations-summary" aria-label="Le résumé de l'agent au centre">
     <header class="card-rel__sumhead" :data-hue="cardPartyHue(me, hues)">
       <b>{{ me.name }}<template v-if="me.persona"> · {{ me.persona }}</template></b>
-      <span>au centre · {{ me.role }}</span>
+      <span>au centre</span>
     </header>
     <dl class="card-rel__facts">
       <dt>État</dt><dd data-test="summary-state">{{ CARD_STATE_WORD[cardPartyState(me)] ?? "—" }}</dd>

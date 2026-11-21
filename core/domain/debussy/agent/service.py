@@ -956,7 +956,7 @@ class Assignments:
     def _organisation(self, played: set[str]) -> _Organisation:
         """Every agent the instance declares, or an assignment plays (`played`), as declared (a read of every file)."""
         ids = sorted({*self._files(), *played})
-        return _Organisation({id: self._declarations(id) for id in ids})
+        return _Organisation({id: self._declarations(id) for id in ids}, self.agent_names(ids))
 
     def agent_names(self, ids: Iterable[str]) -> dict[str, str]:
         """The name of each of these agents, by id, as a person reads it (`identity.shown_names`): worked out once for the instance, from
@@ -1184,16 +1184,16 @@ class Assignments:
 class _Organisation:
     """The agents known, each as the instance declares it,"""
 
-    def __init__(self, declared: dict[str, tuple[Agent | None, str]]):
+    def __init__(self, declared: dict[str, tuple[Agent | None, str]], names: Mapping[str, str]):
         self.declared = declared
         agents = {id: mine or Agent(id) for id, (mine, _) in declared.items()}
         self.department = {id: a.department or "" for id, a in agents.items()}
-        self.names = {id: a.persona.name or id for id, a in agents.items()}
+        self.names = dict(names)  # what a person reads of each, `Assignments.agent_names`
 
     def view(self, id: str, held: Sequence[Listed]) -> AgentView:
         """The agent `id` as declared, with the assignments that play it (`held`) and what they cost."""
         mine, error = self.declared[id]
-        return AgentView.of(id, mine, error, len(held), sum(x.cost_usd for x in held))
+        return AgentView.of(id, mine, error, len(held), sum(x.cost_usd for x in held), self.names[id])
 
 
 _GOING = ("starting", "running")
