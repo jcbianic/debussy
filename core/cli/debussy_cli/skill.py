@@ -17,6 +17,7 @@ options, calls `Assignments.skills`, prints.
                                                          one folder of it (`owner/repo/<folder>`, or GitHub's `…/tree/<branch>/
                                                          <folder>` on its default branch); a folder of this machine, or a library
                                                          with no skill, is refused (2)
+    debussy instance avatars list|pull                   see instance_avatars.py: the avatars those libraries offer in avatars/
     debussy skills source list|remove|update [--source REF]    the libraries, one unplugged, their copies read again
 
 All but reading are the Director's (3 from a session). A session born afterwards has the new skills."""
@@ -27,7 +28,7 @@ from typing import Annotated
 
 import typer
 
-from debussy.agent import LibrarySkill, SkillUsage
+from debussy.agent import LibrarySkill, SkillSource, SkillUsage
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 
@@ -157,15 +158,19 @@ def drop(skill: Names) -> None:
     typer.echo("dropped: " + ", ".join(d.assignments.skills.drop(skill, caller_of(d))))
 
 
+def _avatars(s: SkillSource) -> str:
+    return f", {s.avatars} avatar(s)" if s.avatars else ""
+
+
 @source.command("add")
 @guarded
 def source_add(source: Source, as_json: Json = False) -> None:
-    """Plug a library in: its SKILL.md files are indexed; a source with no skill is refused."""
+    """Plug a library in: its SKILL.md files and its avatars/ are indexed; a source with neither is refused."""
     d = wiring.debussy()
     output(
         d.assignments.skills.add(source, caller_of(d)),
         as_json,
-        lambda s: f"plugged {s.source}: {s.skills} skill(s) offered; pull the ones the instance wants",
+        lambda s: f"plugged {s.source}: {s.skills} skill(s) offered{_avatars(s)}; pull the ones the instance wants",
     )
 
 
@@ -178,7 +183,10 @@ def source_list(as_json: Json = False) -> None:
         typer.echo("[" + ",".join(s.model_dump_json() for s in found) + "]")
     else:
         typer.echo(
-            "\n".join(f"{s.source:<40} {s.commit or '-':<8} {s.skills} skill(s)" + (f"  {s.problem}" if s.problem else "") for s in found)
+            "\n".join(
+                f"{s.source:<40} {s.commit or '-':<8} {s.skills} skill(s){_avatars(s)}" + (f"  {s.problem}" if s.problem else "")
+                for s in found
+            )
             or "no library plugged in"
         )
 

@@ -14,15 +14,17 @@ tree a folder is in (a look at the folders, no process).
     revision(repo, ref)    the full id `ref` names in a copy (a commit, or `<commit>:<path>`: a folder's tree at that commit), or None
     fetch(repo, commit)    that commit had in a shallow copy, fetched from its remote when it is not there; False when it cannot be
     export(repo, commit, path, folder)    a folder of the copy as it is at a commit, written in `folder` (a skill pulled, ADR 0077)
-    changes(repo, old, new, path)         the diff of a folder between two commits, line by line (a skill's update)"""
+    changes(repo, old, new, path)         the diff of a folder between two commits, line by line (a skill's update)
+    blob(repo, commit, path, limit)       a file of the copy as it is at a commit, its bytes; None when it is no file there; INVALID (TOO_BIG)
+                                          when it is over `limit` bytes, its size read before its content (an avatar pulled, ADR 0083)"""
 
 from __future__ import annotations
 
 import tarfile
 from pathlib import Path
 
-from debussy.git._process import git
-from debussy.kernel.errors import not_found
+from debussy.git._process import content, git
+from debussy.kernel.errors import invalid, not_found
 
 CLONE_TIMEOUT = 120.0  # a whole copy of a repository, not a question: longer than the launcher's default
 PULL = ("git", "pull", "--ff-only")
@@ -104,3 +106,18 @@ def changes(repo: Path, old: str, new: str, path: str) -> list[str]:
     when nothing did or git cannot say."""
     r = git("diff", "--no-color", f"--relative={path}" if path else "--relative", old, new, "--", path or ".", folder=repo)
     return r.out.splitlines() if r.ok else []
+
+
+def blob(repo: Path, commit: str, path: str, limit: int) -> bytes | None:
+    """The file `path` of `repo` at `commit`, as bytes. None when there is no such file (a folder is none); INVALID (TOO_BIG) when it is
+    over `limit` bytes: its size is read first, so a huge file is never read."""
+    spec = f"{commit}:{path}"
+    kind = git("cat-file", "-t", spec, folder=repo)
+    if not kind.ok or kind.out.strip() != "blob":
+        return None
+    size = git("cat-file", "-s", spec, folder=repo)
+    if not size.ok:
+        return None
+    if int(size.out) > limit:
+        raise invalid("TOO_BIG", f"{path} fait {int(size.out)} octets : {limit} au plus")
+    return content("cat-file", "blob", spec, folder=repo)

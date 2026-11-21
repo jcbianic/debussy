@@ -660,6 +660,17 @@ class SkillSource(View):
     commit: str
     path: str
     problem: str = ""
+    avatars: int = 0  # the images its `avatars/` offers (ADR 0083)
+
+
+class AvatarView(View):
+    """An avatar of a source's `avatars/` (state `offered`) or pulled into the instance's (`pulled`): its file's name, the source, the version
+    it was pulled at (short; empty while offered)."""
+
+    name: str
+    source: str
+    state: str
+    version: str = ""
 
 
 class LibrarySkill(View):

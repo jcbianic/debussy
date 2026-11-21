@@ -40,6 +40,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from debussy.agent import context
+from debussy.agent.avatars import offers
 from debussy.agent.identity import AGENTS, Agent
 from debussy.agent.lockfile import FILE, Line, Source, is_folder, parse_source
 from debussy.agent.skills import OWN, SKILL, checked_skill, front_matter, new_skill, set_skills, skills_of
@@ -378,12 +379,15 @@ class Library:
             return SkillSource(
                 source=ref, skills=0, commit=commit, path=str(root), problem=f"{parse_source(ref).folder} n'est plus un dossier du dépôt"
             )
-        return SkillSource(source=ref, skills=len(_scan(root)), commit=commit, path=str(root))
+        return SkillSource(source=ref, skills=len(_scan(root)), commit=commit, path=str(root), avatars=len(offers(root)))
 
     def _unfit(self, source: Source, root: Path) -> DomainError | None:
         """Why the folder `root` of a library just copied is no library, None when it is one."""
-        if not _scan(root):
-            return invalid("EMPTY_SOURCE", f"{source.ref} ne contient aucun skill (aucun {SKILL}) : une bibliothèque vide est refusée")
+        if not _scan(root) and not offers(root):
+            return invalid(
+                "EMPTY_SOURCE",
+                f"{source.ref} ne contient ni skill (aucun {SKILL}) ni avatar (avatars/) : une bibliothèque vide est refusée",
+            )
         return None
 
     def _own_skills(self) -> dict[str, Path]:

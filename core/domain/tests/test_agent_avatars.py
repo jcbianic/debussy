@@ -1,0 +1,108 @@
+"""The avatars an instance pulls from a library (ADR 0083), through `Assignments.avatars`: a source plugged in (a local Git repository plays
+it) that offers images in `avatars/`, each pulled at the same path of the instance, its line `[[avatar]]` written in `library.toml`; nothing
+that is no image, nothing too big, and nothing already there is ever written over."""
+
+import subprocess
+import tomllib
+from pathlib import Path
+
+import pytest
+
+from debussy import git
+from debussy.agent import Avatars, Library
+from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.errors import DomainError, Kind
+
+SESSION = Caller("session", "s1")
+PNG = b"\x89PNG\r\n\x1a\n" + b"portrait"
+
+
+def refusal(fn):
+    with pytest.raises(DomainError) as e:
+        fn()
+    return e.value.kind, e.value.code
+
+
+def commit(root: Path) -> str:
+    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(root), "commit", "-q", "-m", "avatars"], check=True)
+    return subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+
+
+@pytest.fixture
+def remote(tmp_path):
+    root = tmp_path / "remote"
+    subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
+    (root / "avatars").mkdir(parents=True)
+    (root / "avatars" / "bach.png").write_bytes(PNG)
+    (root / "avatars" / "liszt.jpg").write_bytes(b"jpeg")
+    commit(root)
+    return root
+
+
+@pytest.fixture
+def instance(world, tmp_path, remote):
+    """The instance's repository, its libraries and its avatars on one runtime, every source played by the local repository."""
+
+    def fetch(url, here):
+        git.clone(f"file://{remote}", here)
+
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    world.assignments.skills = Library(world.folder.parent / "agents", tmp_path / "rt", fetch=fetch)
+    world.assignments.avatars = Avatars(world.folder.parent, tmp_path / "rt", fetch=fetch)
+    return world
+
+
+def lockfile(world):
+    return tomllib.loads((world.folder.parent / "library.toml").read_text())
+
+
+def test_an_avatar_is_offered_by_a_source_that_holds_no_skill_and_pulled_at_the_same_path(instance, remote):
+    a = instance.assignments
+    s = a.skills.add("acme/templates", DIRECTOR)  # a source that offers only avatars is accepted
+    assert (s.skills, s.avatars) == (0, 2)
+    assert [(v.name, v.state) for v in a.avatars.list()] == [("bach.png", "offered"), ("liszt.jpg", "offered")]
+    assert a.avatars.pull(["bach.png"], DIRECTOR) == ["bach.png"]
+    assert (instance.folder.parent / "avatars" / "bach.png").read_bytes() == PNG
+    assert not (instance.folder.parent / "avatars" / "liszt.jpg").exists()
+    line = lockfile(instance)["avatar"][0]
+    assert (line["name"], line["source"], line["path"]) == ("bach.png", "acme/templates", "avatars/bach.png")
+    assert len(line["version"]) == 40
+    assert [(v.name, v.state, len(v.version)) for v in a.avatars.list()] == [("bach.png", "pulled", 7), ("liszt.jpg", "offered", 0)]
+
+
+def test_a_source_that_offers_a_skill_and_an_avatar_keeps_both_lines_in_the_lockfile(instance, remote):
+    (remote / "tdd").mkdir()
+    (remote / "tdd" / "SKILL.md").write_text("---\nname: tdd\ndescription: Test first\n---\nBody\n")
+    commit(remote)
+    a = instance.assignments
+    assert (a.skills.add("acme/templates", DIRECTOR).skills, a.skills.sources()[0].avatars) == (1, 2)
+    a.avatars.pull(["bach.png"], DIRECTOR)
+    a.skills.pull(["tdd"], DIRECTOR)  # the skills' table is written: the avatar's stays
+    table = lockfile(instance)
+    assert [x["name"] for x in table["avatar"]] == ["bach.png"] and [x["name"] for x in table["skill"]] == ["tdd"]
+    a.skills.drop(["tdd"], DIRECTOR)
+    assert [x["name"] for x in lockfile(instance)["avatar"]] == ["bach.png"]
+
+
+def test_an_avatar_that_is_no_raster_image_or_too_big_or_already_there_is_refused_and_nothing_is_written(instance, remote):
+    (remote / "avatars" / "logo.svg").write_text("<svg onload='alert(1)'/>")
+    (remote / "avatars" / "huge.png").write_bytes(b"x" * (2 * 1024 * 1024 + 1))
+    commit(remote)
+    a = instance.assignments
+    a.skills.add("acme/templates", DIRECTOR)
+    here = instance.folder.parent / "avatars"
+    assert refusal(lambda: a.avatars.pull(["bach.png", "logo.svg"], DIRECTOR)) == (Kind.INVALID, "BAD_AVATAR")
+    assert refusal(lambda: a.avatars.pull(["bach.png", "huge.png"], DIRECTOR)) == (Kind.INVALID, "TOO_BIG")
+    assert refusal(lambda: a.avatars.pull(["nope.png"], DIRECTOR)) == (Kind.NOT_FOUND, "NO_AVATAR")
+    assert not here.exists() and not (instance.folder.parent / "library.toml").read_text().count("[[avatar]]")
+    here.mkdir()
+    (here / "bach.png").write_bytes(b"mine")
+    assert refusal(lambda: a.avatars.pull(["bach.png"], DIRECTOR)) == (Kind.REFUSED, "EXISTS")
+    assert (here / "bach.png").read_bytes() == b"mine"  # never written over
+
+
+def test_only_the_director_pulls_an_avatar(instance):
+    instance.assignments.skills.add("acme/templates", DIRECTOR)
+    assert refusal(lambda: instance.assignments.avatars.pull(["bach.png"], SESSION)) == (Kind.REFUSED, "DIRECTOR")
+    assert not (instance.folder.parent / "avatars").exists()

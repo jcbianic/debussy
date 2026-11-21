@@ -63,6 +63,7 @@ from typing import cast
 from debussy.agent import identity, learning, rewording
 from debussy.agent import model as d
 from debussy.agent import skills as words
+from debussy.agent.avatars import Avatars
 from debussy.agent.conversation import free, live
 from debussy.agent.conversation import pick as chosen
 from debussy.agent.documents import Documents
@@ -171,6 +172,10 @@ class Assignments:
         self.skills = skills or Library(
             agents, agents.parent / "runtime" if agents is not None else Path("runtime")
         )  # the libraries, the catalogue, what is installed
+        self.avatars = Avatars(
+            agents.parent if agents is not None else None,
+            runtime or (agents.parent / "runtime" if agents is not None else Path("runtime")),
+        )  # the avatars pulled from the libraries (ADR 0083)
         self.documents = Documents(
             agents, runtime or (agents.parent / "runtime" if agents is not None else Path("runtime")), self._owned, repo, clock
         )  # the documents an agent keeps, read and edited from its page (ADR 0068); `repo`: where the Product's clone is

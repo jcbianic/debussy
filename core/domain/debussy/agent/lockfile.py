@@ -10,9 +10,11 @@ lockfile (committed): the source, the item's path there and the commit it is at,
     is_folder(ref)              whether a source written in the lockfile is a folder: said, never read
     slug(source)                the name of the folder a source's copy is kept in
     Line(name, source, path, version, own)    an item pulled, as the lockfile says it
-    read(text, kind, check); write(refs, lines, kind)    the lockfile: its sources, in the order they were plugged, and its lines, one
-                                table per `kind` (`[[skill]]`); `check` is the kind's rule for a name. `skills.toml` (LEGACY) is read when
-                                there is no `library.toml`"""
+    read(text, kind, check); write(refs, lines, kind, kept)    the lockfile: its sources, in the order they were plugged, and its lines, one
+                                table per `kind` (`[[skill]]`, `[[avatar]]`); `check` is the kind's rule for a name. `write` gives, after
+                                its own, the lines of the other kinds (`kept`, from `others`): a kind writes its table, never another's.
+                                `skills.toml` (LEGACY) is read when there is no `library.toml`
+    others(text, kind)          the lines of the kinds but `kind`, unchecked, as the lockfile says them (empty when it does not read)"""
 
 from __future__ import annotations
 
@@ -24,6 +26,7 @@ from dataclasses import dataclass
 
 from debussy.kernel.errors import invalid
 
+KINDS = ("skill", "avatar", "agent")  # a table each
 FILE = "library.toml"  # in the instance's repository: `[[source]]` tables (`source = "<ref>"`) and a table per kind (a `Line`)
 LEGACY = "skills.toml"  # its name before ADR 0083: read when FILE is absent, removed at the first write
 PART = r"[A-Za-z0-9][A-Za-z0-9._-]*"  # a name GitHub takes for an owner or a repository
@@ -112,11 +115,28 @@ def read(text: str, kind: str, check: Callable[[str], str], file: str = FILE) ->
     return [str(r).strip() for r in refs], lines
 
 
-def write(refs: list[str], lines: list[Line], kind: str) -> str:
+def others(text: str, kind: str) -> list[tuple[str, Line]]:
+    try:
+        table = tomllib.loads(text)
+    except tomllib.TOMLDecodeError:
+        return []
+    found = []
+    for k in KINDS:
+        for t in table.get(k, []) if k != kind else []:
+            if isinstance(t, dict) and all(isinstance(t.get(f), str) for f in ("name", "source", "path", "version")):
+                found.append((k, Line(t["name"], t["source"], t["path"], t["version"], t.get("own") is True)))
+    return found
+
+
+def write(refs: list[str], lines: list[Line], kind: str, kept: list[tuple[str, Line]] | None = None) -> str:
     sources = [f"[[source]]\nsource = {json.dumps(r)}\n" for r in refs]
-    items = [
+    items = [_table(kind, p) for p in sorted(lines, key=lambda p: p.name)]
+    items += [_table(k, p) for k, p in sorted(kept or [], key=lambda x: (KINDS.index(x[0]), x[1].name))]
+    return "\n".join([*sources, *items])
+
+
+def _table(kind: str, p: Line) -> str:
+    return (
         f"[[{kind}]]\nname = {json.dumps(p.name)}\nsource = {json.dumps(p.source)}\npath = {json.dumps(p.path)}\n"
         f"version = {json.dumps(p.version)}\n" + ("own = true\n" if p.own else "")
-        for p in sorted(lines, key=lambda p: p.name)
-    ]
-    return "\n".join([*sources, *items])
+    )

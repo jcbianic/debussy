@@ -46,6 +46,9 @@ Its interface is this package, and nothing else may be imported from outside the
                                   `.show(name)`, `.pull(names, caller)`, `.upgrade`, `.drop`, `.own(name, caller)`, `.write`, `.edit`,
                                   `.installed(id)`, `.install(id, names, caller)`, `.uninstall`; a session of an agent runs on those alone
 
+    assignments.avatars               the avatars the libraries offer in `avatars/` and the instance pulls (ADR 0083): `.list()` (`AvatarView`),
+                                  `.pull(names, caller)` (`avatars/<name>`, the Director's, no .svg, 2 MiB at most, nothing written over)
+
     assignments.documents             the documents an agent keeps (`owns`, ADR 0068), read and edited from its page: `.listing(id)`, `.read(id, path)`,
                                   `.write(id, path, text, caller)` (the Director's, traced; its keeper is told at its next session)
 
@@ -90,6 +93,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
+from debussy.agent.avatars import Avatars
 from debussy.agent.conversation import free as free_conversation
 from debussy.agent.conversation import live as live_conversation
 from debussy.agent.conversation import pick as pick_conversation
@@ -214,6 +218,7 @@ __all__ = [
     "AssignmentView",
     "Assignments",
     "Attachment",
+    "Avatars",
     "Birth",
     "Citation",
     "Delegation",

@@ -17,7 +17,9 @@ plugged, the check of what the source holds. Only the Director writes: the rule 
     .at(line)                       the folder of a line at its version, downloaded when it is not there yet; None when it cannot be
     .shown(line)                    that folder when it is there, else the line's path in the source's copy, to show
     .moved(line)                    the version the source holds when the line's path differs there, as shown; empty otherwise
-    .changes(line)                  the files that differ between the line's version and the source's"""
+    .changes(line)                  the files that differ between the line's version and the source's
+    .blob(ref, path, limit)         a file of a source's copy at the version it holds, as (version, bytes); INVALID (TOO_BIG) over `limit`;
+                                    NOT_FOUND (UPSTREAM) when the copy cannot say"""
 
 from __future__ import annotations
 
@@ -77,7 +79,8 @@ class Upstream:
 
     def save(self, refs: list[str], lines: list[Line]) -> None:
         file = self.writable()
-        file.write_text(lockfile.write(refs, lines, self._kind))
+        before = next((h.read_text() for h in (file, file.with_name(lockfile.LEGACY)) if h.is_file()), "")
+        file.write_text(lockfile.write(refs, lines, self._kind, lockfile.others(before, self._kind)))  # the other kinds' lines stay
         file.with_name(lockfile.LEGACY).unlink(missing_ok=True)  # migrated
 
     # ------------------------------------------------------------------------------------------------------------------ the sources
@@ -204,3 +207,10 @@ class Upstream:
     def changes(self, line: Line) -> list[str]:
         copy = self.copy(line.source)
         return git.changes(copy, line.version, git.revision(copy) or "", line.path)
+
+    def blob(self, ref: str, path: str, limit: int) -> tuple[str, bytes]:
+        version = self.head(ref)
+        data = git.blob(self.copy(ref), version, path, limit) if version else None
+        if version is None or data is None:
+            raise not_found("UPSTREAM", f"{path} ne se lit pas dans la copie de {ref} : « Vérifier » la refait")
+        return version, data
