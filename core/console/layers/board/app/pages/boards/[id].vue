@@ -68,6 +68,12 @@ const stewardFace = computed(() => (head.value ? boardFaceOf(recruited.recruits.
 const pills = computed(() => boardRecruitPills(recruited.recruits.value, head.value));
 const teamOpen = ref(false);   // the team behind « +N », which `e` also opens
 const atWork = veille.atWork;   // who has a session at work (none while the board is unreadable: no state is said)
+const working = computed(() => (atWork.value ? recruited.recruits.value.filter((r) => atWork.value!.includes(r.agent)).length : null));   // how many of the team are at work
+// The agent that plays each card's handler, as the tiles draw it: its face and name from the recruits, its state from who is at work.
+const handlers = computed(() => Object.fromEntries(recruited.recruits.value.map((r) => {
+  const presence = boardPresence(atWork.value, r.agent);
+  return [r.agent, { id: r.agent, name: r.agent_name, has_face: r.has_face, state: boardPresenceText(presence), presence }];
+})));
 const stewardPresence = computed(() => (head.value ? boardPresence(atWork.value, head.value) : undefined));
 // From the Veille: the steward's panel, or the steward asked for a guard (the message written for it), or a change to a brief.
 const askGuard = () => { message.value = "Ajoute une garde [watch] à ce board."; talk.open.value = true; };
@@ -101,7 +107,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
     <template #actions>
       <BoardToDecide v-if="!data.board.problem" :verdicts="toDecide.verdicts" :answers="toDecide.answers" :first="longest" @open="decide" />
       <BoardStewardPill v-if="data.board.steward" :board="data.board" :steward="data.steward ?? null" :persona="stewardFace ?? talk.stewardPersona.value" :waiting="talk.waiting.value" :presence="stewardPresence" @open="openAgent(head ?? '')" />
-      <BoardRecruitPills v-model:open="teamOpen" :shown="pills.shown" :more="pills.more.length" :all="recruited.recruits.value.length" :at-work="atWork" @open="openAgent">
+      <BoardRecruitPills v-model:open="teamOpen" :shown="pills.shown" :more="pills.more.length" :all="recruited.recruits.value.length" :working="working" :at-work="atWork" @open="openAgent">
         <template #team>
           <BoardTeam :recruits="recruited.recruits.value" :head="head" :at-work="atWork" :adding="recruited.adding.value" :options="recruited.options.value" :step="recruited.step.value" :added="recruited.added.value"
                      :busy="recruited.recruiting.busy.value" :failure="recruited.recruiting.failure.value" @open="openAgent" @toggle="recruited.toggle" @choose="recruited.choose" @back="recruited.back" @recruit="recruited.recruit" @copy="copy" />
@@ -131,8 +137,8 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       <BaseNotice v-if="!data.board.types.length" tone="info" icon="i-lucide-shapes" data-test="board-no-type">Ce board n'a pas encore de type de carte : aucune carte ne s'y pose avant. Demandez-en un à son Steward.</BaseNotice>
       <BaseNotice v-if="capacitating.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-capacity-error">{{ capacitating.failure.value }}</BaseNotice>
       <BaseNotice v-if="relaunching.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-relaunch-error">{{ relaunching.failure.value }}</BaseNotice>
-      <BaseColumns :columns="columns" :strays="strays" :splits="splits" :watched="b.watchedByCard.value" :board="id" :busy="relaunching.busy.value" :now="now" :dense="dense" :folded="folded"
-                   :card-to="cardTo" :session-to="sessionTo" @relaunch="b.relaunch" @decide="decide" @fold="fold" @keeper="veille.keeper">
+      <BaseColumns :columns="columns" :agents="handlers" :strays="strays" :splits="splits" :watched="b.watchedByCard.value" :board="id" :busy="relaunching.busy.value" :now="now" :dense="dense" :folded="folded"
+                   :card-to="cardTo" :session-to="sessionTo" @relaunch="b.relaunch" @decide="decide" @fold="fold" @keeper="veille.keeper" @agent="openAgent">
         <template #limit="{ state }">
           <BoardStageMark :state="{ id: state, label: data.board.states.find((s) => s.id === state)?.label ?? state }" :steward="boardStewardFor(veille.stewards.value, state)" :face="markFace(state)" :presence="markPresence(state)" @open="openPost" />
           <BoardColumnLimit v-if="boardLimitedState(data.board.states, state)" :state="boardLimitedState(data.board.states, state)!" :line="stateLines[state]" :busy="capacitating.busy.value" @capacity="setStateCapacity" @pause="setStatePause" />
@@ -148,6 +154,8 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       </BaseColumns>
     </template>
     <template #rail>
+      <BoardTeamFold v-if="recruited.recruits.value.length" :recruits="recruited.recruits.value" :head="head" :at-work="atWork" :adding="recruited.adding.value" :options="recruited.options.value" :step="recruited.step.value" :added="recruited.added.value"
+                     :busy="recruited.recruiting.busy.value" :failure="recruited.recruiting.failure.value" @open="openAgent" @toggle="recruited.toggle" @choose="recruited.choose" @back="recruited.back" @recruit="recruited.recruit" @copy="copy" />
       <BaseFold v-if="!data.board.problem" title="En attente" icon="i-lucide-clock" :count="waiting.length">
         <BoardLine :board="data.board.id" :cards="waiting" />
       </BaseFold>

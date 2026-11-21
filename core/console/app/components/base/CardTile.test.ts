@@ -6,7 +6,7 @@ import CardTile from "./CardTile.vue";
 
 const NOW = Date.parse("2026-11-09T12:00:00Z");
 const quiet: PlacedActivity = {
-  word: "manual", since: "2026-11-09T11:48:00Z", late: false, stalled: false, handler: "", handler_name: "", active: 0, cost_usd: 0,
+  word: "manual", since: "2026-11-09T11:48:00Z", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, cost_usd: 0,
   deposited: [{ id: "framing", label: "Le cadrage", count: 0 }, { id: "demo", label: "La démo", count: 0 }], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "",
 };
 const FRAMING = { id: "framing", label: "Verdict de cadrage", on: ["framing"], by: "director", options: [{ id: "go", label: "Go", green: true, note: false }] };
@@ -279,4 +279,29 @@ test("folded, a card running only a job shows its LED without a « 0 »", async 
   const { find } = await mount(CardTile, props(placed({ word: "running", active: 0, waits_for: "job", waits_on: "415 « x », en cours depuis 3 min" }), { folded: true }));
   assert.equal(text(find(".cardtile__live")), "");
   assert.notEqual(find(".cardtile__led"), null);
+});
+
+const RAVEL = { id: "ravel", name: "Ravel", has_face: false, state: "au travail", presence: "working" as const };
+
+test("a card with an agent at its handler shows it: face, name and state, in place of the sessions count, and a click opens it", async () => {
+  const { find, emitted } = await mount(CardTile, props(placed({ word: "running", handler: "id-12", handler_name: "card-12", handler_agent: "ravel", active: 1 }), { agent: RAVEL }));
+  const who = find("[data-test=board-card-agent]")!;
+  assert.equal(text(who.querySelector("b")), "Ravel");
+  assert.equal(text(who.querySelector("span:not(.persona__face)")), "au travail");
+  assert.equal(who.getAttribute("data-presence"), "working");
+  assert.equal(who.getAttribute("aria-label"), "Parler à Ravel (au travail)");
+  assert.equal(who.querySelector(".persona__initial")!.textContent, "R");
+  assert.equal(find("[title='Ses sessions au travail']"), null);
+  (who as HTMLButtonElement).click();
+  assert.deepEqual(emitted.agent, [["ravel"]]);
+});
+
+test("a card whose agent is silent says so, and one with no agent keeps its sessions count", async () => {
+  const quietRavel = { ...RAVEL, state: "silencieux", presence: "quiet" as const };
+  const { find } = await mount(CardTile, props(placed({ handler: "id-12", handler_name: "card-12", handler_agent: "ravel" }), { agent: quietRavel }));
+  assert.equal(text(find("[data-test=board-card-agent] span:not(.persona__face)")), "silencieux");
+  assert.equal(find("[data-test=board-card-agent]")!.getAttribute("data-presence"), "quiet");
+  const none = await mount(CardTile, props(placed()));
+  assert.equal(none.find("[data-test=board-card-agent]"), null);
+  assert.equal(text(none.find("[title='Ses sessions au travail']")), "—");
 });
