@@ -25,6 +25,8 @@ const RUNNING = `${VERSION}+${execFileSync("git", ["-C", core, "rev-parse", "--s
 
 const procs = [];
 let tmp, aside, instance, env, browser, page, errors, key, cookie, running = "";
+// The boards the instance holds from the start: files at ids of the emitted form, which a new ledger adopts (ADR 0076); a word would be left aside.
+const SELF = "sefbrd", DRAFT = "brw1nn";
 let fluxId;   // the id the system emitted for the board « Le flux » (ADR 0076), read once it is asked for
 // The gateway answers only whoever presents the Director's session (ADR 0027): the tests that speak to it directly carry its cookie.
 const gateway = (path, init = {}) => fetch(`http://127.0.0.1:${GATEWAY}${path}`, { ...init, headers: { ...init.headers, cookie } });
@@ -54,13 +56,14 @@ before(async () => {
   writeFileSync(join(instance, "debussy.toml"),
     '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.3.0"\nproduct = "acme/demo"\n\n[extensions.probe]\n\n[extensions.ghost]\n\n[shortcuts]\ngo.instance = "g d"\n');
   // It turns on an extension, « probe » (e2e/probe: a fake one that brings a console layer): its package is « installed » by the PYTHONPATH below.
-  // Its board « self », a file of the instance (boards/self.toml): the engine's pass registers it at start.
+  // Its board « Auto-amélioration », a file of the instance at an id of the emitted form (boards/<SELF>.toml), which a new ledger adopts (ADR 0076):
+  // the engine's pass registers it at start.
   mkdirSync(join(instance, "boards"));
-  writeFileSync(join(instance, "boards", "self.toml"),
+  writeFileSync(join(instance, "boards", `${SELF}.toml`),
     '[board]\nname = "Auto-amélioration"\nicon = "rocket"\ncolor = "teal"\n[[states]]\nid = "draft"\nlabel = "Brouillon"\n[[states]]\nid = "on-hold"\nlabel = "En attente"\n'
     + '[[types]]\nid = "carte"\nlabel = "Carte"\n[[types.artifacts]]\nid = "pr"\nlabel = "La PR"\nform = "link"\n'
 );
-  writeFileSync(join(instance, "boards", "brouillon.toml"), "[board]\nname = 'sans états'\n");
+  writeFileSync(join(instance, "boards", `${DRAFT}.toml`), "[board]\nname = 'sans états'\n");
   execFileSync("git", ["init", "-q", upstream]);
   execFileSync("git", [...NO_SIGN, "-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "v"], { cwd: upstream });
   for (const tag of ["v0.0.0", "v99.0.0"]) execFileSync("git", [...NO_SIGN, "tag", tag], { cwd: upstream });   // 99.0.0: above any version that runs
@@ -920,7 +923,7 @@ test("the keyboard goes everywhere: g and a letter, u a level up, / to the searc
   await keys(`${metaKey()}+b`);
   await page.waitForSelector(".shell:not([data-collapsed])");
   // « u » goes a level up the crumbs: from a board's configuration to the instance's boards
-  await page.goto(`${BASE}/instance/boards/self`);
+  await page.goto(`${BASE}/instance/boards/${SELF}`);
   await page.locator("nav[aria-label=\"Fil d'Ariane\"] a", { hasText: "Boards" }).waitFor();
   await keys("u");
   await page.waitForURL(/\/instance\/boards$/);
@@ -943,8 +946,8 @@ test("every card is explored from a tab of Observabilité, none at first", async
 });
 
 test("a card is created in its board and seen there: what is asked, its state as a plain word, its journal", async () => {
-  await page.locator("#rail nav a[data-test=nav-board-self]").click();
-  await page.waitForURL(/\/boards\/self$/);
+  await page.locator(`#rail nav a[data-test=nav-board-${SELF}]`).click();
+  await page.waitForURL(new RegExp(`/boards/${SELF}$`));
   await page.click("[data-test=board-new-card]");
   assert.equal(await page.locator("button:has-text('Poser')").isDisabled(), true);   // the title is the only required field
   await page.fill("[data-test=board-new-card-title]", "Le tableau des cartes");
@@ -967,7 +970,7 @@ test("a card is created in its board and seen there: what is asked, its state as
   await toggle.click();
   assert.equal(await page.locator("[data-test=card-brief]").count(), 0);
   assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "draft");   // born in its board's first state
-  assert.match(await page.locator("[data-test=card-meta]").innerText(), /n° 1\s+board self\s+Carte\s+créée par director/);
+  assert.match(await page.locator("[data-test=card-meta]").innerText(), new RegExp(`n° 1\\s+board ${SELF}\\s+Carte\\s+créée par director`));
   assert.equal(await page.locator("[data-test=journal] li").count(), 2);
   await crumbs().locator("[aria-current=page]", { hasText: "Journal" }).waitFor();   // Board › Carte › the tab open
   assert.match(await crumbs().innerText(), /Auto-amélioration\s+Le tableau des cartes\s+Journal/);
@@ -975,7 +978,7 @@ test("a card is created in its board and seen there: what is asked, its state as
   await crumbs().locator("[aria-current=page]", { hasText: "Diff" }).waitFor();
   await page.click("[data-test=card-tab-journal]");   // back to the journal, where the next tests read the card
   await crumbs().locator("[aria-current=page]", { hasText: "Journal" }).waitFor();
-  await page.locator("[data-test=nav-board-self][aria-current=page]").waitFor();   // seen in its board
+  await page.locator(`[data-test=nav-board-${SELF}][aria-current=page]`).waitFor();   // seen in its board
 });
 
 test("the reader's time zone is the browser's from the first render: Tokyo's hours from a Debussy in UTC, and no hydration warning", async () => {
@@ -989,7 +992,7 @@ test("the reader's time zone is the browser's from the first render: Tokyo's hou
     const problems = [];
     visit.on("console", (m) => m.type() === "error" && problems.push(m.text()));
     visit.on("pageerror", (e) => problems.push(e.message));
-    await visit.goto(`${BASE}/boards/self/cards/1`);
+    await visit.goto(`${BASE}/boards/${SELF}/cards/1`);
     await visit.locator("[data-test=journal] time").first().waitFor();
     await visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
     // (a) the browser's zone is kept, once the page is hydrated
@@ -1000,7 +1003,7 @@ test("the reader's time zone is the browser's from the first render: Tokyo's hou
     assert.ok(shownNow.length > 0);
     for (const [at, shown] of shownNow) assert.equal(shown, tokyo(at), at);
     // (b) the server's own HTML, asked with the cookie the browser now holds, already draws Tokyo's hours
-    const html = await (await context.request.get(`${BASE}/boards/self/cards/1`)).text();
+    const html = await (await context.request.get(`${BASE}/boards/${SELF}/cards/1`)).text();
     const drawn = times(html);
     assert.ok(drawn.length > 0, "the server draws the journal's times");
     for (const [at, shown] of drawn) assert.equal(shown, tokyo(at), `server: ${at}`);
@@ -1021,7 +1024,7 @@ test("demo: the card's journal and the machine, read from Tokyo", { skip: !proce
   try {
     await context.addCookies([{ name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true }]);
     const shot = await context.newPage();
-    for (const [screen, path, ready] of [["carte", "/boards/self/cards/1", "[data-test=journal] time"], ["hote", "/observability/host", "text=relevé le"]]) {
+    for (const [screen, path, ready] of [["carte", `/boards/${SELF}/cards/1`, "[data-test=journal] time"], ["hote", "/observability/host", "text=relevé le"]]) {
       await shot.goto(`${BASE}${path}`);
       await shot.locator(ready).first().waitFor();
       await shot.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
@@ -1064,10 +1067,10 @@ test("the sessions a card owns are in its rail", async () => {
 test("the list shows the cards, each opening in its board; a card is archived in two steps, leaves its board and keeps its page", async () => {
   await page.goto(`${BASE}/observability/cards`);
   await cardRow("Le tableau des cartes").waitFor();
-  assert.match(await cardRow("Le tableau des cartes").innerText(), /on-hold\t[^\t]+\tself/);   // its state, then what it is doing (any word: Table.test.ts says which), then its board
+  assert.match(await cardRow("Le tableau des cartes").innerText(), new RegExp(`on-hold\t[^\t]+\t${SELF}`));   // its state, then what it is doing (any word: Table.test.ts says which), then its board
   await cardRow("Le tableau des cartes").locator("a").click();
   await page.waitForURL("**/cards/1");
-  await page.goto(`${BASE}/boards/self`);
+  await page.goto(`${BASE}/boards/${SELF}`);
   // The board's journal, in its rail: its cards' lines, each naming its card; a state keeps those written while a card was there.
   const journal = page.locator("[data-test=page-rail] [data-test=journal]");
   await journal.locator("[data-test=journal-owner]", { hasText: "n° 1 · Le tableau des cartes" }).first().waitFor();
@@ -1082,7 +1085,7 @@ test("the list shows the cards, each opening in its board; a card is archived in
   const search = page.locator("[data-test=board-search]");
   await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).waitFor();
   await search.fill("tableau");
-  await page.waitForURL(/\/boards\/self\?q=tableau$/);
+  await page.waitForURL(new RegExp(`/boards/${SELF}\\?q=tableau$`));
   await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).waitFor({ state: "detached" });
   assert.equal(await page.locator("[data-test=board-card]").count(), 1);
   await search.fill("#2");
@@ -1091,7 +1094,7 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await search.fill("zzz");
   await page.locator("[data-test=board-no-match]").waitFor();
   await search.fill("");
-  await page.waitForURL(/\/boards\/self$/);
+  await page.waitForURL(new RegExp(`/boards/${SELF}$`));
   await page.waitForFunction(() => document.querySelectorAll("[data-test=board-card]").length === 2);
   await page.locator("[data-test=board-card] a", { hasText: "Une carte de trop" }).click();
   await page.waitForURL("**/cards/2");
@@ -1099,7 +1102,7 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await openFold("Réglages");
   await page.click("[data-test=archive]");
   await page.click("[data-test=archive-confirm]");
-  await page.waitForURL(/\/boards\/self$/);
+  await page.waitForURL(new RegExp(`/boards/${SELF}$`));
   await page.locator("[data-test=board-card]", { hasText: "Le tableau des cartes" }).waitFor();
   assert.equal(await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).count(), 0);
   await page.goto(`${BASE}/observability/cards`);
@@ -1129,7 +1132,7 @@ test("the archived cards are listed apart; one is unarchived from its page and i
   await page.locator("[data-test=archive]").waitFor();   // back: it may be archived again, and its state changes again
   assert.equal(await page.locator("[data-test=card-archived]").count(), 0);
   await page.locator("[data-test=journal] li", { hasText: /director a désarchivé la carte/ }).waitFor();
-  await page.goto(`${BASE}/boards/self`);
+  await page.goto(`${BASE}/boards/${SELF}`);
   await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).waitFor();
 });
 
@@ -1179,25 +1182,25 @@ test("the boards are a page of the instance: it lists them, says which files are
   await page.goto(`${BASE}/instance`);
   await page.click("[data-test=instance-boards-link]");
   await page.waitForURL("**/instance/boards");
-  await page.locator("[data-test=board-row]", { hasText: "self" }).waitFor();
-  assert.match(await page.locator("[data-test=board-row]").innerText(), /self\s+Auto-amélioration\s+Brouillon → En attente/);
-  assert.match(await page.locator("[data-test=board-unloaded]").innerText(), /brouillon\.toml\s+— .*au moins un état/);
+  await page.locator("[data-test=board-row]", { hasText: SELF }).waitFor();
+  assert.match(await page.locator("[data-test=board-row]").innerText(), new RegExp(`${SELF}\\s+Auto-amélioration\\s+Brouillon → En attente`));
+  assert.match(await page.locator("[data-test=board-unloaded]").innerText(), new RegExp(`${DRAFT}\\.toml\\s+— .*au moins un état`));
   await page.fill("[data-test=board-search]", "zzz");
   await page.getByText("Aucun board ne correspond.").waitFor();
   await page.fill("[data-test=board-search]", "AUTO");
-  await page.locator("[data-test=board-row]", { hasText: "self" }).waitFor();
+  await page.locator("[data-test=board-row]", { hasText: SELF }).waitFor();
   assert.match(await crumbs().innerText(), /Instance\s+Boards/);
 });
 
 test("a board's row opens its configuration; its entry in the sidebar opens its cards, with the board's rail", async () => {
   await page.locator("[data-test=board-row] td", { hasText: "Brouillon" }).click();
-  await page.waitForURL("**/instance/boards/self");
+  await page.waitForURL(`**/instance/boards/${SELF}`);
   await page.locator("[data-test=board-editor]").waitFor();
-  await page.locator("#rail nav a[data-test=nav-board-self]", { hasText: "Auto-amélioration" }).click();
-  await page.waitForURL(/\/boards\/self$/);
-  await page.locator("[data-test=nav-board-self][aria-current=page]").waitFor();
+  await page.locator(`#rail nav a[data-test=nav-board-${SELF}]`, { hasText: "Auto-amélioration" }).click();
+  await page.waitForURL(new RegExp(`/boards/${SELF}$`));
+  await page.locator(`[data-test=nav-board-${SELF}][aria-current=page]`).waitFor();
   // its look, its file's: its icon on a tile of its colour, in its entry of the sidebar and beside its title
-  assert.equal(await page.locator("[data-test=nav-board-self-mark]").getAttribute("data-tint"), "teal");
+  assert.equal(await page.locator(`[data-test=nav-board-${SELF}-mark]`).getAttribute("data-tint"), "teal");
   await page.locator("[data-test=board-mark][data-tint=teal][data-size=l]").waitFor();
   const tile = await page.locator("[data-test=board-mark]").evaluate((m) => [getComputedStyle(m).backgroundColor, m.querySelector(".mark__icon").getBoundingClientRect().width]);
   assert.notEqual(tile[0], "rgba(0, 0, 0, 0)");   // a tint of the palette, not transparent
@@ -1208,12 +1211,12 @@ test("a board's row opens its configuration; its entry in the sidebar opens its 
   assert.equal(await page.locator("[data-test=page-rail] [data-test=board-tell]").count(), 0);   // the composer is in the panel alone
   await page.click("[data-test=board-more]");   // the rare actions are in the « ⋯ » menu
   await page.click("[data-test=board-configure]");
-  await page.waitForURL("**/instance/boards/self");
+  await page.waitForURL(`**/instance/boards/${SELF}`);
   await page.goto(`${BASE}/instance/boards`);
 });
 
 test("a board's configuration draws its workflow above its definition: a state says what it takes, a draft redraws it", async () => {
-  await page.goto(`${BASE}/instance/boards/self`);
+  await page.goto(`${BASE}/instance/boards/${SELF}`);
   await page.locator("[data-test=board-flow-state-draft]").waitFor();
   await page.locator("[data-test=board-flow-state-on-hold]").waitFor();
   assert.match(await page.locator("[data-test=board-flow-facts]").innerText(), /Cliquez un état/);
@@ -1424,7 +1427,7 @@ test("a board's steward has its pill in the Veille band of its page, not in a he
   await panel.waitFor({ state: "detached" });
   await page.goto(`${BASE}/instance/boards/${fluxId}`);   // its configuration has the pill too
   await page.locator("[data-test=board-steward-pill] [data-test=status]").waitFor();
-  await page.goto(`${BASE}/boards/self`);   // another board's: its first message not yet told
+  await page.goto(`${BASE}/boards/${SELF}`);   // another board's: its first message not yet told
   await page.locator("[data-test=board-steward-pill]", { hasText: "à démarrer" }).waitFor();
 });
 
@@ -2853,7 +2856,7 @@ test("the floating button puts a card on a board from a page that is none, and s
   if (process.env.E2E_SHOTS) { await page.waitForTimeout(600); await page.screenshot({ path: join(process.env.E2E_SHOTS, "fab-2-toast.png") }); }
   await page.getByText("Voir", { exact: true }).click();
   await page.waitForURL(/\/cards\/\d+$/);
-  await page.locator("[data-test=card-meta]", { hasText: "board self" }).waitFor();
+  await page.locator("[data-test=card-meta]", { hasText: `board ${SELF}` }).waitFor();
   await page.keyboard.press("c");   // the command opens the form from the keyboard
   await page.locator("[data-test=board-new-card-title]").waitFor();
   await page.keyboard.press("Escape");
@@ -3302,7 +3305,7 @@ test("what a prototype proposes is written only when the Director sends it: a ch
 const shot = (name) => process.env.E2E_SHOTS && page.screenshot({ path: join(process.env.E2E_SHOTS, `${name}.png`) });
 
 test("a board's routine opens its card by itself; the rail says where it is, runs it now, and switches it off", async () => {
-  await page.goto(`${BASE}/boards/self`);
+  await page.goto(`${BASE}/boards/${SELF}`);
   await page.locator("[data-test=board-new-card]").waitFor();
   assert.equal(await page.locator("[data-test=board-routines]").count(), 0);   // the board declares none: no section
   await shot("avant-sans-routine");
@@ -4020,10 +4023,10 @@ test("a board of two repositories: each clone is there once an agent makes it, a
 });
 
 test("a card is renamed in place from its header; the shortcut letters are text there, and Escape leaves the title as it was", async () => {
-  const made = await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une idée vague", board: "self" }) });
+  const made = await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une idée vague", board: SELF }) });
   assert.equal(made.status, 201);
   const { id } = await made.json();
-  await page.goto(`${BASE}/boards/self/cards/${id}`);
+  await page.goto(`${BASE}/boards/${SELF}/cards/${id}`);
   const edit = page.locator("[data-test=card-title-edit]");
   const field = page.locator("[data-test=card-title-field]");
   const renamed = () => page.locator("[data-test=journal] li", { hasText: "a renommé la carte" });
@@ -4049,10 +4052,10 @@ test("a card is renamed in place from its header; the shortcut letters are text 
   await page.reload();
   assert.equal(await page.locator("[data-test=card-title]").innerText(), "Un titre précis");
   assert.equal(await renamed().count(), 1);
-  await page.goto(`${BASE}/boards/self`);
+  await page.goto(`${BASE}/boards/${SELF}`);
   await page.locator("[data-test=board-card]", { hasText: "Un titre précis" }).waitFor();
   assert.equal(await page.locator("[data-test=board-card]", { hasText: "Une idée vague" }).count(), 0);
-  await page.goto(`${BASE}/boards/self/cards/${id}`);   // a refusal keeps the editor open, with its why and the text
+  await page.goto(`${BASE}/boards/${SELF}/cards/${id}`);   // a refusal keeps the editor open, with its why and the text
   await edit.click();
   await field.fill("   ");
   await page.keyboard.press("Enter");
@@ -4193,7 +4196,7 @@ test("on an 800 px window the composer's area grows with the lines typed", async
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));
 
 test("a # in a composer opens the cards as a dropdown above the composer, and choosing one writes « carte Titre (id: n) » without the sign", async () => {
-  assert.equal((await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "À citer", board: "self" }) })).status, 201);
+  assert.equal((await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "À citer", board: SELF }) })).status, 201);
   await page.goto(`${BASE}/instance`);
   await hydrated();
   const area = page.locator("textarea").first();
