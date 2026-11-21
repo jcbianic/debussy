@@ -1,4 +1,4 @@
-// The keys of the messages (ADR 0073). French is the reference: a key exists when `i18n/locales/fr.json` has it, and the typecheck
+// The keys of the messages (ADR 0080). French is the reference: a key exists when `i18n/locales/fr.json` has it, and the typecheck
 // refuses any other. `tk` marks a key held in data, where `t()` cannot be called (`definePageMeta`, `app.config`, the tables of
 // enums); `label` (composables/useLabel.ts) is the one place that turns such a key into its text.
 import type fr from "../../i18n/locales/fr.json";
