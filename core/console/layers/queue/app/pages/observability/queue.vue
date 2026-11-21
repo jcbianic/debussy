@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Orchestrator: the Observabilité page's tab File, the line of the long commands: what runs (since when, the time it has left), what waits
+// Orchestrator: the Observabilité page's tab File, the line of the long commands: what runs (its wait, its run, the time it has left), what waits
 // (its place, why), what ended lately (the gateway bounds it), the output of the job chosen, and « Annuler » (confirmed). The list is read
 // again every few seconds and an answer that says the same is not drawn again; the output is read when a job is chosen, when its state
 // changes, and while it runs. In its rail, the instance's settings: the cap, the default timeout, the level of the machine that holds the
@@ -38,7 +38,7 @@ const recent = computed(() => queueRecent(jobs.value ?? []));
       <BaseNotice v-if="pausedAt" tone="warn" icon="i-lucide-circle-pause" data-test="queue-paused">{{ queuePausedSince(pausedAt, zone) }}</BaseNotice>
       <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="queue-failure">{{ failure }}</BaseNotice>
       <QueueJobs :working="working" :waiting="waiting" :now="now" :chosen="chosenId" :busy="cancelling" @choose="choose" @cancel="cancel" />
-      <QueueHistory :jobs="recent" :chosen="chosenId" @choose="choose" />
+      <QueueHistory :jobs="recent" :chosen="chosenId" :now="now" @choose="choose" />
       <QueueOutput :job="chosen" :text="text" :failed="failed" />
     </template>
     <template #rail>

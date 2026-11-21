@@ -3700,6 +3700,9 @@ test("the File tab shows the line of jobs: one runs, one waits and says why, and
     assert.match(await running.innerText(), /sleep 120/);
     await waiting.waitFor();
     assert.match(await waiting.innerText(), /1 job en cours sur 1 : en attente d'une place/);
+    await waiting.locator("[data-test=queue-waited]").waitFor();   // « Attente » on the waiting row, its « Exécution » empty
+    assert.equal(await waiting.locator("[data-test=queue-ran]").innerText(), "");
+    await page.getByRole("columnheader", { name: "Attente" }).first().waitFor();
     await waiting.click();   // its output: it has not begun
     await page.locator("[data-test=queue-output-empty]").getByText("Il n'a pas commencé.").waitFor();
     await waiting.locator("[data-test=queue-cancel]").click();   // confirmed in a second step

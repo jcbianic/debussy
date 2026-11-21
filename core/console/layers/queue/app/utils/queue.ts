@@ -36,8 +36,11 @@ export const queueRecent = (jobs: readonly QueueJob[]): QueueJob[] => jobs.filte
 /** Whether something runs or waits: the list is read again only then, the console rests otherwise. */
 export const queueBusy = (jobs: readonly QueueJob[]): boolean => jobs.some((j) => j.state === "queued" || j.state === "running");
 
-/** Since when a running job runs: « 5 min 00 s ». */
-export const queueSince = (j: QueueJob, now: number): string => (j.started_at ? duration(j.started_at, null, now) : "—");
+/** How long a job waited: from its request to its start, else to its end (a job cancelled in line), else until `now`: « 3 min 00 s ». */
+export const queueWaited = (j: QueueJob, now: number): string => duration(j.requested_at, j.started_at ?? j.ended_at, now);
+
+/** How long a job ran: from its start to its end, or until `now`; nothing for a job that never started. */
+export const queueRan = (j: QueueJob, now: number): string => (j.started_at ? duration(j.started_at, j.ended_at, now) : "");
 
 /** The time a running job has left before its timeout, or that it is past it; nothing for a job that does not run. */
 export function queueRemaining(j: QueueJob, now: number): string {
