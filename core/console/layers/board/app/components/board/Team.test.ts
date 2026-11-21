@@ -14,11 +14,14 @@ test("the team lists every agent with its posts and its state, the Steward first
   assert.equal(find("[data-test=board-team]")!.getAttribute("aria-label"), "Équipe du board");
   assert.equal(rows.length, 2);
   assert.match(rows[0]!.textContent!, /RAVEL\s*Board Steward\s*silencieux/);   // the Steward heads the list
-  assert.match(rows[1]!.textContent!, /SATIE\s*Stage Steward todo, Stage Steward done\s*au travail/);
+  assert.match(rows[1]!.textContent!, /SATIE\s*(en service)?\s*Stage Steward todo, Stage Steward done\s*au travail/);
   assert.ok(rows[0]!.querySelector("[data-head]"));
   assert.equal(rows[1]!.querySelector("[data-head]"), null);
   assert.equal(rows[0]!.querySelector("[data-test=board-recruit-duty]"), null);
   assert.ok(rows[1]!.querySelector("[data-test=board-recruit-duty]"));
+  // every mark sits in the text block, beside the name: the side holds « Sa page » and the id alone, so no row grows a line
+  assert.ok(rows[1]!.querySelector(".board-recruit__name [data-test=board-recruit-duty]"));
+  assert.equal(rows[1]!.querySelector(".board-recruit__side [data-test=board-recruit-duty]"), null);
 });
 
 test("on an unreadable board the lines carry no state", async () => {

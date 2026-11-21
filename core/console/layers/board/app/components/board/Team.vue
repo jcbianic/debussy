@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // « Équipe du board »: every agent that holds a post of the board, the Steward (crowned) first, drawn in the popover behind the header's « +N ». A line each:
-// its face, name and posts, its state under them (au travail, silencieux: none while the board cannot say); to the right, « Sa page », its id to copy, a mark while a relief of it lives and the
+// its face, name and posts, its state under them (au travail, silencieux: none while the board cannot say); to the right, « Sa page », its id to copy; beside its name, a mark while a relief of it lives and the
 // number of its live assignments; a click on the line opens the conversation. Then « Recruter » (an agent that holds no post of the board takes one: the agents
 // available, then the post asked when it fits several). Presenter: it emits whom to talk to, and what the recruiting asks.
 import type { BoardPresence, BoardRecruit, BoardRecruitable } from "../../utils/boards";
@@ -51,7 +51,10 @@ const presence = (r: BoardRecruit): BoardPresence | undefined => boardPresence(p
             <UIcon v-if="r.agent === head" name="i-lucide-crown" class="icon-s board-recruit__crown" data-head />
           </span>
           <span class="board-recruit__text">
-            <span class="board-recruit__name">{{ r.agent_name }}</span>
+            <span class="board-recruit__name">{{ r.agent_name }}
+              <BasePill v-if="r.on_duty" tone="ok" data-test="board-recruit-duty">en service</BasePill>
+              <span v-if="r.assignments" class="board-recruit__count num" :title="`${r.assignments} affectation${r.assignments > 1 ? 's' : ''} en cours`" data-test="board-recruit-assignments">{{ r.assignments }}</span>
+            </span>
             <small class="board-recruit__posts">{{ r.posts.join(", ") }}</small>
             <small v-if="presence(r)" class="board-recruit__state" data-test="board-recruit-state">{{ boardPresenceText(presence(r)) }}</small>
           </span>
@@ -59,8 +62,6 @@ const presence = (r: BoardRecruit): BoardPresence | undefined => boardPresence(p
         <span class="board-recruit__side">
         <NuxtLink :to="agentPath(r.agent)" class="board-recruit__page" :aria-label="`Voir ${r.agent_name} : sa page`" data-test="board-recruit-page">Sa page</NuxtLink>
         <BaseCopyId :id="r.agent" class="board-recruit__id" @copy="(id) => $emit('copy', id)" />
-        <BasePill v-if="r.on_duty" tone="ok" data-test="board-recruit-duty">en service</BasePill>
-        <span v-if="r.assignments" class="board-recruit__count num" :title="`${r.assignments} affectation${r.assignments > 1 ? 's' : ''} en cours`" data-test="board-recruit-assignments">{{ r.assignments }}</span>
         </span>
       </li>
     </ul>
