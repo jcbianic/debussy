@@ -184,6 +184,22 @@ test("the cards open are the board's, whatever is searched: the badge does not f
   await unmount();
 });
 
+test("the cards of an agent are asked with the search, and read again when either changes", async () => {
+  gateway.on("GET /api/boards/b1", { board: { id: "b1" }, definition: "" });
+  gateway.on("GET /api/cards/board/b1", { ...cards(0), total: 2 });
+  const [search, agent] = [ref(""), ref("")];
+  const { result, unmount } = await mountComposable(() => useBoard(ref("b1"), search, agent));
+  assert.equal(gateway.to("GET /api/cards/board/b1").at(-1)?.query?.agent, undefined);   // no agent, no parameter
+  agent.value = "farrenc";
+  await settle();
+  assert.deepEqual(gateway.to("GET /api/cards/board/b1").at(-1)?.query, { agent: "farrenc" });
+  search.value = "garde";
+  await settle();
+  assert.deepEqual(gateway.to("GET /api/cards/board/b1").at(-1)?.query, { query: "garde", agent: "farrenc" });
+  assert.equal(result.count.value, 2);
+  await unmount();
+});
+
 test("the look form opens on the board's words and sends them; the board and the sidebar's list are read again", async () => {
   gateway.on("GET /api/boards/b1", { board: { id: "b1", name: "Flux", description: "Dit.", icon: "kanban", color: "" }, definition: "" });
   gateway.on("GET /api/cards/board/b1", cards(0));

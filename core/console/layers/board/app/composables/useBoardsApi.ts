@@ -4,8 +4,7 @@
 import type { Schemas } from "~/utils/gateway.gen";
 import type { BoardQuality } from "../utils/boardQuality";
 import type { BoardStewards } from "../utils/boardStewards";
-import type { BoardRecruit, BoardRecruitable, BoardRecruitAgent, BoardRecruitTalk, BoardTalk, BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardWaiting, BoardStats, BoardClone, BoardRoutine, BoardWatch, BoardDetail, BoardFile, BoardListing, BoardRemoval, BoardTold, BoardView, BoardChecked, NewBoardCard } from "../utils/boards";
-
+import type { BoardRecruit, BoardRecruitable, BoardTalks, BoardRecruitTalk, BoardTalk, BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardWaiting, BoardStats, BoardClone, BoardRoutine, BoardDetail, BoardFile, BoardListing, BoardRemoval, BoardTold, BoardView, BoardChecked, NewBoardCard } from "../utils/boards";
 const at = (id: string) => `/api/boards/${encodeURIComponent(id)}`;
 
 export const useBoardsApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
@@ -36,18 +35,22 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   /** The board's steward, by its session's id: its runs and its messages (light, read again while its panel is open). */
   steward: (id: string) => gateway<Schemas["Detail"]>(`/api/sessions/${encodeURIComponent(id)}`, { query: { steps: 0 } }),
   /** What its runs said and did (dearer: read when a run starts or ends, and while one goes). */
+  /** A steward's session with the last step of its latest run (`steps=1`): the panel's « Maintenant », read when its runs change. */
+  stewardRun: (id: string) => gateway<Schemas["Detail"]>(`/api/sessions/${encodeURIComponent(id)}`, { query: { steps: 1 } }),
   stewardTrace: (id: string) => gateway<Schemas["Trace"]>(`/api/sessions/${encodeURIComponent(id)}/trace`),
   /** The agents that hold a post of the board, its head first: their files are read, so it is read once, never polled. */
   recruits: (id: string) => gateway<BoardRecruit[]>(`${at(id)}/recruits`),
-  /** The agents the board could recruit, each with the posts of its function: read when the Director opens the list. */
+  /** The agents the board could recruit (declared by the instance, not of its team): read when the Director opens the list. */
   recruitable: (id: string) => gateway<BoardRecruitable[]>(`${at(id)}/recruitable`),
-  /** An agent added to a post of the board's file (`post` may be empty when only one fits): the board's file is edited. */
-  recruitInto: (id: string, agent: string, post: string) => gateway<BoardView>(`${at(id)}/recruits`, { method: "POST", body: { agent, post } }),
-  /** A recruit as the Agent brick reads it, with its conversations: read when its panel is opened. */
-  recruit: (agent: string) => gateway<BoardRecruitAgent>(`/api/agents/${encodeURIComponent(agent)}`),
-  /** A message from the Director to a recruit, in the conversation `talk` names, a new one, or by default the newest not archived (ADR 0050). */
-  recruitTell: (agent: string, text: string, talk: BoardRecruitTalk = {}) =>
-    gateway<BoardTold>(`/api/agents/${encodeURIComponent(agent)}/conversations`, { method: "POST", body: { text, ...talk } }),
+  /** An agent recruited into the team (`[board] recruits` of its file), or with `post` to hold that post of the board. */
+  recruitInto: (id: string, agent: string, post = "") => gateway<BoardView>(`${at(id)}/recruits`, { method: "POST", body: post ? { agent, post } : { agent } }),
+  /** A recruit sent away from the team; a holder is refused (409) with the reason. */
+  dismiss: (id: string, agent: string) => gateway<BoardView>(`${at(id)}/recruits/${encodeURIComponent(agent)}`, { method: "DELETE" }),
+  /** The conversations of a recruit about this board, newest first, and how it is held to read: read when its panel is opened. */
+  recruitTalks: (id: string, agent: string) => gateway<BoardTalks>(`${at(id)}/recruits/${encodeURIComponent(agent)}/conversations`),
+  /** A message from the Director to a recruit about this board (read-only, at its place), in the conversation `talk` names, a new one, or by default the newest not archived (ADR 0050). */
+  recruitTell: (id: string, agent: string, text: string, talk: BoardRecruitTalk = {}) =>
+    gateway<BoardTold>(`${at(id)}/recruits/${encodeURIComponent(agent)}/conversations`, { method: "POST", body: { text, ...talk } }),
   /** The path of the clone of one of the board's repositories (its id) on this machine, absolute; empty: Debussy's, in the instance's runtime. */
   designate: (id: string, path: string, repository: string) => gateway<BoardClone>(`${at(id)}/clone`, { method: "PUT", body: { path, repository } }),
   /** How many of the board's cards may work at once (0: no limit); this machine's, kept by the ledger. */
@@ -63,12 +66,12 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   /** The repository's quality over the board's cards (ADR 0070): read from the ledger, when its section opens. */
   quality: (id: string) => gateway<BoardQuality>(`/api/cards/board/${encodeURIComponent(id)}/quality`),
   stats: (id: string) => gateway<BoardStats>(`/api/cards/board/${encodeURIComponent(id)}/stats`),
-  /** The board's watch: its task stewards and the cards each keeps, try n of N (ledger only: read on a tick of its own, and only when the board declares a `[watch]`). */
-  watch: (id: string) => gateway<BoardWatch>(`${at(id)}/watch`),
   /** The board's routines, each where it is: its last card, when it is due, what holds it back. The quota is read for it: apart from the cards. */
   routines: (id: string) => gateway<Schemas["Routines"]>(`${at(id)}/routines`),
-  /** What watches the board: its task stewards and its stage stewards, each with its post, its status, its cards and its next due card (the ledger alone). */
+  /** What watches the board: its task stewards and its stage stewards, each with its post, its status, its cost, its stewards and the cards each keeps (try n of N), its cards and its next due card (the ledger alone). */
   stewards: (id: string) => gateway<BoardStewards>(`${at(id)}/stewards`),
+  /** A steward relieved now, by the Director, a reason required (the brick refuses it while it works or its post is off): a new session of its post, told what its former kept. `name`: which task steward. */
+  relieveSteward: (id: string, post: string, reason: string, name = "") => gateway<Schemas["Told"]>(`${at(id)}/stewards/${encodeURIComponent(post)}/relieve`, { method: "POST", body: { reason, name } }),
   /** A message said to a session, by its id (the Session brick's route): a steward's session, whose panel is open. */
   say: (session: string, text: string) => gateway<Schemas["Told"]>(`/api/sessions/${encodeURIComponent(session)}/messages`, { method: "POST", body: { text } }),
   /** A post (`watch`, `stage:<state>`) switched off or on on this machine: what watches the board, as it is now. */
@@ -78,7 +81,8 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   /** A routine switched on or off on this machine: off, the pass opens none of its cards. */
   switchRoutine: (id: string, routine: string, on: boolean) => gateway<BoardRoutine>(`${at(id)}/routines/${encodeURIComponent(routine)}`, { method: "PUT", body: { on } }),
   /** The board's cards in its columns, each with the states it may go to; with `query`, those whose title, brief or number match it. */
-  cards: (id: string, query = "") => gateway<BoardCards>(`/api/cards/board/${encodeURIComponent(id)}`, { query: query.trim() ? { query: query.trim() } : {} }),
+  cards: (id: string, query = "", agent = "") =>
+    gateway<BoardCards>(`/api/cards/board/${encodeURIComponent(id)}`, { query: { ...(query.trim() ? { query: query.trim() } : {}), ...(agent ? { agent } : {}) } }),
   /** Every board's cards not archived, counted by state: one light read of the ledger for the sidebar's bars. */
   counts: () => gateway<Schemas["CardCounts"]>("/api/cards/counts"),
   /** A card put on the board: it is born in its first state. */

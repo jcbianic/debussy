@@ -377,6 +377,7 @@ def test_a_cards_handler_works_in_the_boards_clone_once_it_is_there(world):
         "Fais avancer la carte.\n\n## Le board « Auto » (`auto`)"
     )  # its post's brief, then the data and "debussy board show --id auto --workflow" in o.brief
     assert "--card-type work" in o.brief
+    assert "L'équipe du board : `board-steward`, `card-handler`." in o.brief  # the rules pass the team on (card 42, D)
     assert world.boards.workdir("auto") == str(world.folder.parent)  # the instance's repository, until its clone is there
     world.remote("acme/produit")
     where = world.clone("auto").path

@@ -42,7 +42,6 @@ html { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .page[data-compact] .page-head[data-tools] .page-head__below { display: none; }
 .page[data-compact] .page-head[data-tools] .page-head__actions { max-width: none; overflow: visible; }
 .page[data-compact] .page-head .page-head__compact { display: inline-flex; }
-.page[data-compact] .page-head[data-tools] .recruit-pills { display: none; }
 @media (prefers-reduced-motion: reduce) { .page .page-head { transition: none; } }
 .page-title { margin: 0; font: var(--sk-title-weight) var(--sk-title-size)/1.15 var(--sk-font-display); letter-spacing: var(--sk-title-tracking); text-transform: var(--sk-title-case); overflow-wrap: anywhere; }
 

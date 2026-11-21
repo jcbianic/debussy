@@ -1,0 +1,189 @@
+"""A card read against its board's targets (ADR 0078), `Cards.get` and `Cards.stats`: the cost, the lead and the stay of a card beside
+the target each has, the gap of those that have one; and, by type, a board's medians beside its targets. Through the interface, on
+an in-memory ledger, the clock held still by the test. The lead and the stay of a card under way are read at the moment of the read."""
+
+from debussy.card import NewCard, Split, SubCard
+
+BOARD = """
+[board]
+name = "Écarts"
+
+[[types]]
+id = "work"
+label = "Travail"
+handler = "card-handler"
+
+[[types]]
+id = "plain"
+label = "Simple"
+
+[[states]]
+id = "framing"
+label = "Cadrage"
+
+[[states]]
+id = "build"
+label = "Construction"
+
+[[states]]
+id = "done"
+end = "success"
+
+[[states]]
+id = "dropped"
+end = "failure"
+"""
+
+TARGETS = """
+[targets]
+cost = { work = 2.0 }
+lead = { work = "1h" }
+stay = { build = "15m" }
+"""
+
+
+def at(hour: int, minute: int = 0) -> str:
+    return f"2026-11-20T{hour:02d}:{minute:02d}:00Z"
+
+
+def born(w, when, *, type="work", cost=0.0) -> int:
+    """A card born at `when`, its handler's run (if its type has one) costing `cost`."""
+    w.at = when
+    n: int = w.cards.create(NewCard(title="Une carte", board="gaps", type=type)).id
+    if type == "work":
+        w.agent.finish(w.sessions.get(f"card-{n}").runs[0].id, cost=cost)
+        w.sessions.sweep()
+    return n
+
+
+def gaps(w, n, now):
+    w.at = now
+    return {(g.measure, g.state): g for g in w.cards.get(str(n)).targets}
+
+
+def test_a_card_shows_each_target_that_applies_with_its_value(world):
+    world.define("gaps", BOARD + TARGETS)
+    n = born(world, at(10), cost=3.0)
+    world.at = at(10, 10)
+    world.cards.set_state(str(n), "build")
+    got = gaps(world, n, at(11, 30))
+    assert list(got) == [("cost", ""), ("lead", ""), ("stay", "build")]
+    cost, lead, stay = got.values()
+    assert (cost.value, cost.target, cost.over, cost.delta) == (3.0, 2.0, True, 1.0)
+    assert (lead.value, lead.target, lead.over, lead.delta) == (5400, 3600, True, 1800)  # born 1 h 30 before the read
+    assert (stay.value, stay.target, stay.state_label, stay.over) == (4800, 900, "Construction", True)
+
+
+def test_a_card_under_its_targets_says_so(world):
+    world.define("gaps", BOARD + TARGETS)
+    n = born(world, at(10), cost=1.0)
+    got = gaps(world, n, at(10, 5))
+    assert [(g.value, g.over, g.delta) for g in got.values()][:2] == [(1.0, False, -1.0), (300, False, -3300)]
+    assert ("stay", "build") not in got  # it is not in `build`: no stay to read
+
+
+def test_the_stay_is_the_time_in_the_state_less_the_directors_wait_and_the_pause(world):
+    world.define("gaps", BOARD + "[targets]\nstay = { build = '1h' }\n")
+    n = born(world, at(10))
+    world.at = at(10, 10)
+    world.cards.set_state(str(n), "build")
+    world.at = at(10, 20)
+    world.cards.pause(str(n))
+    world.at = at(11)
+    world.cards.resume(str(n))
+    stay = gaps(world, n, at(11, 30))[("stay", "build")]
+    assert (stay.value, stay.over) == (40 * 60, False)  # 80 min in the state, 40 of them put aside: the card is not late
+    stay = gaps(world, n, at(12, 30))[("stay", "build")]
+    assert (stay.value, stay.over) == (100 * 60, True)
+
+
+def test_the_stay_of_a_card_not_over_its_target_reads_no_timeline_and_is_the_raw_time(world):
+    world.define("gaps", BOARD + "[targets]\nstay = { build = '1h' }\n")
+    n = born(world, at(10))
+    world.at = at(10, 10)
+    world.cards.set_state(str(n), "build")
+    stay = gaps(world, n, at(10, 40))[("stay", "build")]
+    assert (stay.value, stay.over) == (30 * 60, False)
+
+
+def test_a_finished_card_s_lead_is_frozen_at_its_success(world):
+    world.define("gaps", BOARD + TARGETS)
+    n = born(world, at(10), cost=1.0)
+    world.at = at(10, 40)
+    world.cards.set_state(str(n), "done")
+    first = gaps(world, n, at(11))
+    later = gaps(world, n, at(15))
+    assert first[("lead", "")].value == later[("lead", "")].value == 2400
+    assert ("stay", "build") not in later  # a card that ended stays nowhere
+
+
+def test_a_card_that_failed_has_a_cost_and_no_lead(world):
+    world.define("gaps", BOARD + TARGETS)
+    n = born(world, at(10), cost=5.0)
+    world.at = at(10, 20)
+    world.cards.set_state(str(n), "dropped")
+    got = gaps(world, n, at(12))
+    assert [(g.measure, g.over) for g in got.values()] == [("cost", True)]
+
+
+def test_a_card_on_a_board_without_targets_shows_none(world):
+    world.define("gaps", BOARD)
+    n = born(world, at(10), cost=9.0)
+    assert gaps(world, n, at(12)) == {}
+
+
+def test_a_type_with_no_target_shows_none(world):
+    world.define("gaps", BOARD + TARGETS)
+    n = born(world, at(10), type="plain")
+    assert gaps(world, n, at(12)) == {}
+
+
+def test_a_parent_card_s_cost_is_read_against_its_target_with_its_sub_cards(world):
+    world.define("gaps", BOARD + TARGETS)
+    n = born(world, at(10), cost=1.5)
+    world.cards.split(str(n), Split(cards=[SubCard(title=t) for t in ("A", "B")]))
+    kid = world.cards.get(str(n)).split.cards[0].id
+    world.agent.finish(world.sessions.get(f"card-{kid}").runs[0].id, cost=1.0)
+    world.sessions.sweep()
+    assert gaps(world, n, at(11))[("cost", "")].value == 2.5
+
+
+def test_the_board_s_stats_give_each_type_its_medians_beside_its_targets(world):
+    world.define("gaps", BOARD + TARGETS)
+    for hour, cost, to in ((10, 1.0, "done"), (11, 5.0, "done"), (12, 9.0, "dropped")):
+        n = born(world, at(hour), cost=cost)
+        world.at = at(hour, 20 + hour - 10)  # 20, 21, 22 minutes later
+        world.cards.set_state(str(n), to)
+    born(world, at(13), cost=40.0)  # under way: in no median
+    world.at = at(14)
+    by = world.cards.stats("gaps").by_type
+    assert len(by) == 1  # `plain` has no target
+    row = by[0]
+    assert (row.type, row.label, row.cards) == ("work", "Travail", 3)
+    assert (row.cost_median_usd, row.cost_target_usd) == (5.0, 2.0)  # successes and failures
+    assert (row.lead_median_s, row.lead_target_s) == (1230, 3600)  # successes alone: 20 and 21 min, the mean of the two
+
+
+def test_a_type_that_delivered_nothing_has_a_cost_median_and_no_lead_median(world):
+    world.define("gaps", BOARD + TARGETS)
+    n = born(world, at(10), cost=3.0)
+    world.at = at(10, 30)
+    world.cards.set_state(str(n), "dropped")
+    row = world.cards.stats("gaps").by_type[0]
+    assert (row.cost_median_usd, row.lead_median_s, row.lead_target_s) == (3.0, None, 3600)
+
+
+def test_the_medians_look_at_the_last_30_days_only(world):
+    world.define("gaps", BOARD + TARGETS)
+    n = born(world, at(10), cost=3.0)
+    world.at = at(11)
+    world.cards.set_state(str(n), "done")
+    world.at = "2026-12-30T12:00:00Z"
+    row = world.cards.stats("gaps").by_type[0]
+    assert (row.cards, row.cost_median_usd, row.lead_median_s) == (0, None, None)
+
+
+def test_a_board_without_targets_has_no_type_in_its_stats(world):
+    world.define("gaps", BOARD)
+    born(world, at(10))
+    assert world.cards.stats("gaps").by_type == []
