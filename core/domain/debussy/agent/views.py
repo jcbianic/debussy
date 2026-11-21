@@ -29,6 +29,7 @@ class Birth(BaseModel):
     threshold: int = Field(default=0, ge=0, le=100)  # its post's threshold, in percent of the window (ADR 0042, D6); 0: its post says none
     relief: bool = False  # its post relieves it at its threshold (a steward's: ADR 0042, D5), rather than it starting a new session
     thread: str = ""  # what its owner gives it to hold (ADR 0076, H6), kept at its birth: `steward`, `stage:<state>`, `task:<n>`, `talk`, `about:<agent>`
+    read_only: bool = False  # it is launched without the tools that write or delegate (a conversation held at a brick above: ADR 0079)
 
     model_config = ConfigDict(extra="forbid")  # a model or an effort is the role's, not the birth's
 
@@ -574,8 +575,12 @@ class AgentDetail(View):
     comparisons: list[PostComparison] = []  # the agents of each post it holds compared, as the bricks above give their work
     learnings: list[AssignmentView] = []  # the learnings that studied it, newest first (ADR 0042, D8)
     proposals: list[AgentProposal] = []  # what they proposed, newest first
-    conversations: list[AssignmentView] = []  # the Director's conversations with it, newest first (ADR 0050)
+    # the Director's conversations with it, newest first, each at its place: its `owner` (the instance's, ADR 0050, or a brick above's, ADR 0079)
+    conversations: list[AssignmentView] = []
     conversation: AssignmentView | None = None  # the one a message reaches by default: the newest not archived
+    places: dict[
+        str, str
+    ] = {}  # what the owners of the conversations held elsewhere than the instance are called, by owner (an unknown one is left out)
     discussions: list[AssignmentView] = []  # the Director's threads with the instance's steward about it, newest first
     discussion: AssignmentView | None = None  # the one a message reaches by default: the newest not archived
     file: str = ""  # its file in the instance's `agents/`, as written; empty when the instance writes none
@@ -621,31 +626,43 @@ class Unfilled(View):
 
 
 class SkillSource(View):
-    """A library of skills the instance plugs in (`skills.toml`): where it is read from and how many skills it holds."""
+    """A library of skills the instance plugs in (`skills.toml`): where it is read from, how many skills its copy holds and the version
+    it is at (the short id of its commit; empty when it is not copied on this machine). `problem` says why it gives nothing, if it does
+    not: a folder (no longer a library, ADR 0077), or a copy not made yet."""
 
     source: str
-    kind: Literal["remote", "path"]
     skills: int
+    commit: str
     path: str
+    problem: str = ""
 
 
 class LibrarySkill(View):
-    """A skill of the instance's catalogue: its name, what it is for (the head of its `SKILL.md`) and the source it comes from."""
+    """A skill of the instance's catalogue (ADR 0077): `own`, in its `skills/` folder (written there, or made its own: `origin` says from
+    where); `pulled`, pinned in `skills.toml` at `version`; or `library`, offered by a library it has not pulled. `source` is the library
+    (`skills/` for one of the instance's own), `path` its folder there; `update`, the short id of a newer version of that folder in the
+    library's copy (for one made its own: the library moved since); `agents`, those that install it."""
 
     name: str
     description: str
     source: str
+    path: str = ""
+    state: Literal["own", "pulled", "library"] = "library"
+    version: str = ""
+    update: str = ""
+    origin: str = ""
+    agents: list[str] = []
     installed: bool = False  # on the agent the catalogue was read for
 
 
 class SkillDetail(View):
-    """A skill to read before it is installed: its `SKILL.md` and the other files of its folder (relative paths)."""
+    """A skill to read: its line of the catalogue, its `SKILL.md`, the other files of its folder (relative paths), and `diff`, the lines
+    of what its update changes (for one made its own: what its library changed since), empty when there is none."""
 
-    name: str
-    description: str
-    source: str
+    skill: LibrarySkill
     text: str
     files: list[str]
+    diff: list[str] = []
 
 
 class SkillUsage(View):

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from typing import Literal
 
 from debussy.cycle import Post
 from debussy.kernel.errors import invalid, not_found
@@ -20,6 +21,7 @@ LOGIN = re.compile(r"@me|[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})")  # an issue group's
 EVERY = re.compile(r"(\d{1,4})([mhd])")  # a routine's interval: a number, then m (minutes), h (hours) or d (days)
 EVERY_UNIT = {"m": 1, "h": 60, "d": 24 * 60}  # in minutes
 EVERY_MAX = 7 * 24 * 60  # a routine's interval, in minutes: a week at most (a minute at least)
+LEAD_MAX = 90 * 24 * 60  # a lead target (`[targets]`, ADR 0078), in minutes: 90 days at most (a minute at least)
 ROUTINE_QUOTAS = ("ok", "warn")  # the levels of the account's quota a routine may ask at worst (`bad` would ask for nothing)
 TEST_STEPS_MAX = 30  # the most test steps a board declares (`[[test]]`, ADR 0052)
 SHELL_OPERATORS = frozenset(
@@ -30,6 +32,8 @@ ISSUE_STATES = {"open": "ouvertes", "closed": "fermées", "all": "ouvertes ou fe
 WORD = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")  # a state, a column, an artifact type, a decision, an option (a card's word)
 LABEL_MAX = 60
 DESCRIPTION_MAX = 600  # what a type of artifact may say of what it holds
+# How a recruit is held to read in a conversation of the board: declared, Bash staying whole (measured 2026-11-19).
+READ_ONLY: Literal["declared", "real"] = "declared"
 STEWARD_ROLE = "board-steward"
 STEWARD_TALK = "steward"  # the head of the names of a board steward's conversations: `steward-<board>`, `steward-<board>.2`…
 HANDLER_ROLE = "card-handler"  # the session a card of the board owns, started with it

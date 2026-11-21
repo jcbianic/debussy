@@ -89,6 +89,12 @@ export function cardCaptureKeys(proofs: readonly CardProof[]): CardCaptureKey[] 
   return keys;
 }
 
+/** Where a pointer at `x` puts the sweep's curtain: a per cent of the frame, rounded and kept in 0–100 (50 for a frame with no width). */
+export function cardSweepAt(x: number, rect: { left: number; width: number }): number {
+  if (rect.width <= 0) return 50;
+  return Math.min(100, Math.max(0, Math.round(((x - rect.left) / rect.width) * 100)));
+}
+
 /** A config as a person reads it: « device=mobile,theme=dark » → « mobile · dark »; « sans axe » for none. */
 export const cardConfigText = (config: string) => config ? config.split(",").map((c) => c.split("=")[1] ?? c).join(" · ") : "sans axe";
 
@@ -364,8 +370,15 @@ export const CARD_COMMANDS: PageCommands = { page: "Carte", list: [
   ...CARD_DAG_MOVES,
 ] };
 
-/** The commands of an artifact's page (a questionnaire, a dag): the same `c`, which creates no card there, and those of the dag. */
-export const CARD_ARTIFACT_COMMANDS: PageCommands = { page: "Artefact", list: [CARD_QUESTION_CONTEXT, CARD_DAG_BACK, CARD_DAG_NEXT, ...CARD_DAG_MOVES] };
+/** Full screen for the viewer of an artifact's page (`f`; card 79): on the card's page `f` opens the artifact's page, which is where this one lives. */
+const CARD_VIEWER_FULL = { id: "card.viewer.full", label: "Plein écran", icon: "i-lucide-maximize", keys: ["f"] } as const;
+
+/** The commands of an artifact's page (a questionnaire, a dag, a viewer): the same `c`, which creates no card there, those of the dag, and full screen. */
+export const CARD_ARTIFACT_COMMANDS: PageCommands = { page: "Artefact", list: [CARD_QUESTION_CONTEXT, CARD_DAG_BACK, CARD_DAG_NEXT, ...CARD_DAG_MOVES, CARD_VIEWER_FULL] };
+
+/** Whether the page of a version draws a viewer: captures, or an image that is not pruned away, of no prototype, questionnaire, dag or link. */
+export const cardArtifactViewed = (form: string, deposit?: Pick<CardArtifact, "name" | "pruned">) =>
+  form === "captures" || (!["prototype", "questionnaire", "dag", "link"].includes(form) && !!deposit && !deposit.pruned && cardArtifactIsImage(deposit));
 
 /** Their acts: those of the Diff tab, only with two files or more to go between (`step` takes 1 or −1), the artifact's page, only when
  *  the open tab holds a version that has one (`open`), `pause`, which puts the card aside or takes it back when it is not archived, and
@@ -580,7 +593,7 @@ export function cardPrototypeProposal(m: CardPrototypeMessage, groups: readonly 
   return `Le prototype propose : réponse « ${option} » à « ${asked?.text ?? m.question} »` + (m.note ? `, avec la note « ${m.note} »` : "");
 }
 
-const COST_PARTS: Record<CardCost["parts"][number]["part"], string> = { handler: "Handler", delegation: "Délégation", direct: "Donnée à la main" };
+const COST_PARTS: Record<CardCost["parts"][number]["part"], string> = { handler: "Handler", delegation: "Délégation", direct: "Donnée à la main", "sub-cards": "Sous-cartes" };
 const COST_FAMILIES: Record<string, string> = { opus: "Opus", sonnet: "Sonnet", haiku: "Haiku", other: "Autre" };
 
 /** A line of the split by who worked: its part, and the agent when there is one (several assignments of it: how many). */
@@ -633,13 +646,25 @@ export function cardRailArtifacts(groups: readonly CardGroup[]): { type: string;
 
 /** The cost's split in a bar: who worked, by part (the handler, the delegations together, what was given by hand), each with its
  * share of the total; the models in a line (« Sonnet 83 % · Opus 17 % »). */
-export function cardRailCost(c: CardCost): { parts: { part: "handler" | "delegation" | "direct"; label: string; cost_usd: number; pct: number }[]; models: string } {
-  const labels = { handler: "Handler", delegation: "Délégations", direct: "À la main" } as const;
-  const sum = (p: "handler" | "delegation" | "direct") => c.parts.filter((x) => x.part === p).reduce((n, x) => n + x.cost_usd, 0);
+export function cardRailCost(c: CardCost): { parts: { part: CardCost["parts"][number]["part"]; label: string; cost_usd: number; pct: number }[]; models: string } {
+  const labels = { handler: "Handler", delegation: "Délégations", direct: "À la main", "sub-cards": "Sous-cartes" } as const;
+  const sum = (p: keyof typeof labels) => c.parts.filter((x) => x.part === p).reduce((n, x) => n + x.cost_usd, 0);
   const pct = (n: number) => (c.total_usd ? Math.round((n / c.total_usd) * 100) : 0);
-  const parts = (["handler", "delegation", "direct"] as const).map((p) => ({ part: p, label: labels[p], cost_usd: sum(p), pct: pct(sum(p)) })).filter((p) => p.cost_usd > 0);
+  const parts = (Object.keys(labels) as (keyof typeof labels)[]).map((p) => ({ part: p, label: labels[p], cost_usd: sum(p), pct: pct(sum(p)) })).filter((p) => p.cost_usd > 0);
   const models = c.families.filter((f) => f.cost_usd > 0).map((f) => `${cardCostFamilyLabel(f)} ${pct(f.cost_usd)} %`).join(" · ");
   return { parts, models };
+}
+
+/** The rail's targets (ADR 0078): a row per target that applies, the brick's `GapView` worded (a lead and a stay are the time elapsed when the card was
+ * read); `gap` is signed (« +$1.20 ») or « dans la cible »; `over`: how many rows are over their target. */
+export function cardRailTargets(targets: readonly CardDetail["targets"][number][]): { rows: { key: string; label: string; value: string; target: string; gap: string; over: boolean }[]; over: number } {
+  const say = (g: CardDetail["targets"][number], n: number) => (g.measure === "cost" ? usd(n) : lasting(n));
+  const label = (g: CardDetail["targets"][number]) => (g.measure === "cost" ? "Coût" : g.measure === "lead" ? "Délai" : `Séjour · ${g.state_label || g.state}`);
+  const rows = targets.map((g) => ({
+    key: `${g.measure}:${g.state}`, label: label(g), value: say(g, g.value), target: say(g, g.target),
+    gap: g.over ? `+${say(g, g.delta)}` : "dans la cible", over: g.over,
+  }));
+  return { rows, over: rows.filter((r) => r.over).length };
 }
 
 export type CardMeasureRow = Schemas["MeasureRow"];

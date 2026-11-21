@@ -39,8 +39,8 @@ export function useBoardStewards(board: MaybeRefOrGetter<string>, problem: () =>
   });
   /** Open the panel on an entry, on its activity, with a keeper chosen if one is named. */
   const show = (key: string, by = "") => { shown.value = key; keeperName.value = by; view.value = "activity"; };
-  /** A tile's keeper: the task steward's panel with that keeper chosen, its queue filtered and its conversation the one to open. */
-  const keeper = (_card: number, by: string) => show("watch", by);
+  /** A tile's keeper: the panel of the post whose agent is named `by` (a stage steward's, found among what the brick already paired, the name never cut here), the task steward's by default, with that keeper chosen, its queue filtered and its conversation the one to open. */
+  const keeper = (_card: number, by: string) => show(stewards.value.find((m) => m.agents.some((a) => a.name === by))?.id ?? "watch", by);
   /** A keeper chosen, or chosen again to let the filter go. */
   const choose = (name: string) => { keeperName.value = keeperName.value === name ? "" : name; };
 

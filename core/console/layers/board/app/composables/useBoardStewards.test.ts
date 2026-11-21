@@ -154,6 +154,19 @@ test("a keeper at rest has no run to read", async () => {
   await unmount();
 });
 
+test("opening on the keeper of a card handed to its stage steward shows that steward's panel, not the task steward's", async () => {
+  const landing = entry("stage:landing", { state: "landing", agents: [{ id: 2, name: "stage-flux-landing", current: { id: "s3", name: "stage-flux-landing", status: "running" } }] });
+  gateway.on("GET /api/boards/flux/stewards", { ...stewards, stewards: [stewards.stewards[0], landing] });
+  const { result, unmount } = await mountComposable(() => useBoardStewards("flux", () => false));
+  await tick(2000);
+  result.keeper(58, "stage-flux-landing");
+  assert.equal(result.current.value?.id, "stage:landing");
+  assert.equal(result.tab.value, "cards");
+  assert.equal(result.highlight.value, 58);
+  assert.equal(result.session.value?.id, "s3");
+  await unmount();
+});
+
 test("switching a post puts the answer in place of what was read, without reading again", async () => {
   gateway.on("GET /api/boards/flux/stewards", stewards);
   const off = { ...stewards, stewards: [entry("watch", { status: "off", off_since: "2026-11-19T09:05:00Z" }), stewards.stewards[1]] };

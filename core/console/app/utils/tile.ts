@@ -35,6 +35,7 @@ const ACTIVITIES: Record<PlacedActivityWord, { label: string; icon: string; act:
   failed: { label: "En échec", icon: "i-lucide-triangle-alert", act: "relaunch" },
   running: { label: "En cours", icon: "i-lucide-activity", act: "open" },
   queued: { label: "En file", icon: "i-lucide-clock", act: "open" },
+  handed: { label: "En charge", icon: "i-lucide-flag", act: "open" },
   unstarted: { label: "Sans handler", icon: "i-lucide-play", act: "start" },
   idle: { label: "À l'arrêt", icon: "i-lucide-pause", act: "relaunch" },
   manual: { label: "À la main", icon: "i-lucide-user", act: "open" },
@@ -64,10 +65,19 @@ export const tileTime = (p: PlacedCard, now: number) => tileSpan(p.card.created_
 /** What its sessions cost; « — » when it owns none (never « $0.00 » in place of nothing). */
 export const tileCost = (a: PlacedActivity) => (a.handler || a.cost_usd ? usd(a.cost_usd) : "—");
 
+/** The words of a figure over its board's target (ADR 0078): the brick judged it (`missed`: `cost`, `lead`, `stay`), the tile only says it, in the
+ * figure's `title` and `aria-label`; empty: not over. The tile carries no value nor target, so the words name none. */
+export const tileMiss = (a: Pick<PlacedActivity, "missed">): Record<"cost" | "lead" | "stay", string> => ({
+  cost: a.missed.includes("cost") ? "Hors cible : le coût de la carte dépasse la cible de son board" : "",
+  lead: a.missed.includes("lead") ? "Hors cible : le délai de la carte dépasse la cible de son board" : "",
+  stay: a.missed.includes("stay") ? "Hors cible : le séjour de la carte dans cet état dépasse la cible de son board" : "",
+});
+
 /** What a card waits for that is not the Director, as a sentence (empty: nothing, or the Director): the brick says who (`waits_for`)
  * and what (`waits_on`); the tile only adds the prefix of who. */
 export function tileWait(a: PlacedActivity): string {
   const on = a.waits_on;
+  if (a.waits_for === "stage") return "Son stage steward l'a en charge";   // not `waits_on`: it is the state's id
   if (!on) return "";
   if (a.waits_for === "handler") return `Son handler doit ${on}`;
   if (a.waits_for === "job") return `Job ${on}`;
@@ -76,7 +86,7 @@ export function tileWait(a: PlacedActivity): string {
   return "";
 }
 
-export type TileMessage = { kind: "asks" | "awaits" | "failed" | "progress" | "stale" | "quiet"; text: string; when: string };
+export type TileMessage = { kind: "asks" | "awaits" | "failed" | "kept" | "progress" | "stale" | "quiet"; text: string; when: string };
 /** The one thing a tile says under its title, by the card's activity: what it awaits, its handler's failure, the gate that holds
  * it, what it waits for (a job, a delegation, a place, a deposit), or its last progress (else what it awaits from anyone); null when there is nothing to say. */
 export function tileMessage(p: PlacedCard, now: number): TileMessage | null {
@@ -90,6 +100,7 @@ export function tileMessage(p: PlacedCard, now: number): TileMessage | null {
   if (a.word === "queued" && a.turn && a.handler) return say("quiet", `Son état est plein : elle attend, en file, que la carte qui l'occupe en sorte (n° ${a.turn}).`);
   if (a.word === "queued" && a.turn) return say("quiet", `Le board est plein : son handler part dès qu'une place se libère (n° ${a.turn}).`);
   if (a.word === "unstarted") return say("quiet", "Son type lui donne un handler ; il n'a pas démarré.");
+  if (a.word === "handed") return say("kept", "Son stage steward l'a en charge :");   // the tile adds the way to its panel
   const wait = tileWait(a);
   if (wait) return say("quiet", wait);   // what a card waits for that is not the Director, said before its last progress
   if (a.progress) return say(a.word === "running" ? "progress" : "stale", a.progress, `avancement · ${ago(a.progress_at, now)}`);

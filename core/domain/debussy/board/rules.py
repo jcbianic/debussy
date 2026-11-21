@@ -121,12 +121,14 @@ class Posts:
 @dataclass(frozen=True)
 class Rules:
     """What is a board's own, its active definition read once (`Boards.rules`): its `name` and `icon`, what the posts of the cycle of its
-    cards give (`cards`), and its `routines`, the cards it opens by itself (ADR 0041)."""
+    cards give (`cards`), and its `routines`, the cards it opens by itself (ADR 0041); `steward`: whether
+    it has a Board Steward to tell (`steward = false`: none)."""
 
     name: str
     icon: str
     cards: Posts
     routines: list[RoutineView] = field(default_factory=list)
+    steward: bool = True
 
     @classmethod
     def of(cls, board: str, x: definition.Definition, chance: Draw = weighted, archive: Archive | None = None) -> Rules:
@@ -136,10 +138,11 @@ class Rules:
             icon=x.icon,
             cards=Posts(board, x, x.cards, chance=chance, archive=archive),
             routines=[RoutineView.of(y) for y in x.routines],
+            steward=x.steward is not None,
         )
 
 
 def cycles(x: definition.Definition) -> Cycles:
     """What a board's definition gives of its cycles (`Boards.cycles`): the cycle of its cards, the columns of its
     cards' states, weighed by its `[activity]` and its `[watch]`."""
-    return Cycles.of(x.cards, x.columns, x.activity, x.watch)
+    return Cycles.of(x.cards, x.columns, x.activity, x.watch, x.targets)

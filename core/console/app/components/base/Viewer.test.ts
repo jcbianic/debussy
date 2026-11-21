@@ -42,14 +42,85 @@ test("a key typed in a field is left to the field", async () => {
   assert.equal(emitted.step, undefined);
 });
 
-test("it has no full screen button or key: the page of an artifact is the large view", async () => {
+/** The browser's full screen API, simulated on the document: what was asked, and the change it tells. */
+function fullscreenApi() {
+  const doc = document.documentElement as unknown as { requestFullscreen?: () => Promise<void> };
+  const d = document as unknown as { fullscreenElement: Element | null; exitFullscreen?: () => Promise<void> };
+  const log = { asked: 0, left: 0 };
+  doc.requestFullscreen = () => { log.asked++; d.fullscreenElement = document.documentElement; return Promise.resolve(); };
+  d.exitFullscreen = () => { log.left++; d.fullscreenElement = null; return Promise.resolve(); };
+  d.fullscreenElement = null;
+  return { log, leaveByBrowser: () => { d.fullscreenElement = null; document.dispatchEvent(new Event("fullscreenchange")); }, remove: () => { delete doc.requestFullscreen; delete d.exitFullscreen; } };
+}
+
+test("the full screen button puts the document and the frame in full screen, takes the focus, and toggles back", async () => {
+  const api = fullscreenApi();
+  const { find, emitted } = await mount(Viewer);
+  const root = find("[data-test=viewer]") as HTMLElement;
+  const button = () => find("[data-test=viewer-full]") as HTMLButtonElement;
+  assert.equal(root.hasAttribute("data-full"), false);
+  assert.equal(button().getAttribute("aria-label"), "Plein écran");
+  click(button());
+  await Promise.resolve();
+  assert.equal(api.log.asked, 1);
+  assert.equal(root.hasAttribute("data-full"), true);
+  assert.equal(button().getAttribute("aria-label"), "Quitter le plein écran (Échap)");
+  assert.ok(document.activeElement === root);   // the arrows reach the frame at once
+  assert.deepEqual(emitted["update:full"], [[true]]);
+  click(button());
+  await Promise.resolve();
+  assert.equal(api.log.left, 1);
+  assert.equal(root.hasAttribute("data-full"), false);
+  api.remove();
+});
+
+test("the browser leaving full screen (Escape) puts the frame back and says so", async () => {
+  const api = fullscreenApi();
+  const { find, emitted } = await mount(Viewer);
+  click(find("[data-test=viewer-full]"));
+  await Promise.resolve();
+  api.leaveByBrowser();
+  await Promise.resolve();
+  assert.equal(find("[data-test=viewer]")!.hasAttribute("data-full"), false);
+  assert.deepEqual(emitted["update:full"], [[true], [false]]);
+  api.remove();
+});
+
+test("without the full screen API the frame is full all the same, and Escape leaves it", async () => {
   const { find } = await mount(Viewer);
   const root = find("[data-test=viewer]") as HTMLElement;
-  let asked = 0;
-  root.requestFullscreen = () => { asked++; return Promise.resolve(); };
-  assert.ok(find("[data-test=viewer-full]") === null);
-  key(root, "f");
-  assert.equal(asked, 0);
+  click(find("[data-test=viewer-full]"));
+  await Promise.resolve();
+  assert.equal(root.hasAttribute("data-full"), true);
+  key(root, "Escape");
+  await Promise.resolve();
+  assert.equal(root.hasAttribute("data-full"), false);
+  key(root, "Escape");   // not full: nothing to leave, the key is left alone
+  assert.equal(root.hasAttribute("data-full"), false);
+});
+
+test("a refused full screen is ignored; the arrows still step in full screen; the user's model drives it", async () => {
+  const doc = document.documentElement as unknown as { requestFullscreen?: () => Promise<void> };
+  doc.requestFullscreen = () => Promise.reject(new Error("refused"));
+  const { find, emitted } = await mount(Viewer, { count: 3, index: 0, full: true });
+  const root = find("[data-test=viewer]") as HTMLElement;
+  assert.equal(root.hasAttribute("data-full"), true);   // given by the model
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(root.hasAttribute("data-full"), true);   // the refusal leaves the CSS alone enough
+  key(root, "ArrowRight");
+  key(root, "ArrowLeft");
+  assert.deepEqual(emitted.step, [[1], [-1]]);
+  delete doc.requestFullscreen;
+});
+
+test("unmounting leaves the full screen", async () => {
+  const api = fullscreenApi();
+  const { find, unmount } = await mount(Viewer);
+  click(find("[data-test=viewer-full]"));
+  await Promise.resolve();
+  unmount();
+  assert.equal(api.log.left, 1);
+  api.remove();
 });
 
 test("it takes the focus on opening when asked, so the arrows work without a click", async () => {

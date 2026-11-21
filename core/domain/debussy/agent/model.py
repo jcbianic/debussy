@@ -93,6 +93,7 @@ class AssignmentEntry:
     thread: str = (
         ""  # what its owner gave it to hold (ADR 0076, H6): `steward`, `stage:<state>`, `task:<n>`, `talk`, `about:<agent>`; '' for none
     )
+    read_only: bool = False  # born read-only (`Birth.read_only`, ADR 0079): every launch of its sessions loses the tools that write
     id: int | None = None  # the ledger's, None before it is added
 
 
