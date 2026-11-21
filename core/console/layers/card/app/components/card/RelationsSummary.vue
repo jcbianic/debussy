@@ -22,7 +22,7 @@ const runs = computed(() => {
 <template>
   <aside v-if="me" class="card-rel__summary" data-test="relations-summary" aria-label="Le résumé de l'agent au centre">
     <header class="card-rel__sumhead" :data-hue="cardPartyHue(me, hues)">
-      <b>{{ me.name }}<template v-if="me.persona"> · {{ me.persona }}</template></b>
+      <b>{{ me.name }}<template v-if="cardPartyPersona(me)"> · {{ cardPartyPersona(me) }}</template></b>
       <span>au centre</span>
     </header>
     <dl class="card-rel__facts">
@@ -36,7 +36,7 @@ const runs = computed(() => {
     <ul v-else class="card-rel__talks">
       <li v-for="t in talks" :key="t.key">
         <button type="button" :data-hue="t.hue" data-test="summary-exchange" :data-key="t.key" @click="emit('select', t.key)">
-          <b><template v-if="t.p.entered">{{ t.p.entered }}. </template>{{ t.p.name }}<small v-if="t.p.persona"> · {{ t.p.persona }}</small></b>
+          <b><template v-if="t.p.entered">{{ t.p.entered }}. </template>{{ t.p.name }}<small v-if="cardPartyPersona(t.p)"> · {{ cardPartyPersona(t.p) }}</small></b>
           <span>{{ t.live ? "● " : "" }}↓{{ t.down }} ↑{{ t.up }}</span>
         </button>
       </li>

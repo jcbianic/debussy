@@ -553,8 +553,8 @@ export const boardAgentQuery = (agent: string): Record<string, string> => (agent
 export const boardAgentFilter = (current: string, clicked: string): string => (current === clicked ? "" : clicked);
 
 /** What a click on the steward's pill does, in words, for its tooltip: its post's name (ADR 0074), its state when the board says one. */
-export const boardStewardText = (b: Pick<BoardView, "name">, steward: Pick<Schemas["SessionView"], "name"> | null, presence?: BoardPresence): string =>
-  (steward ? `Parler au Board Steward du board ${b.name} (${steward.name})` : `Démarrer le Board Steward du board ${b.name}`) + (presence ? ` · ${BOARD_PRESENCE[presence]}` : "");
+export const boardStewardText = (b: Pick<BoardView, "name">, steward: Pick<Schemas["SessionView"], "label"> | null, presence?: BoardPresence): string =>
+  (steward ? `Parler au Board Steward du board ${b.name} (${steward.label})` : `Démarrer le Board Steward du board ${b.name}`) + (presence ? ` · ${BOARD_PRESENCE[presence]}` : "");
 
 /** The board page's commands (ADR 0031): the steward's conversation (`s`) and the team (`e`), the previous and the next conversation with the steward while its panel is open, and the board's deletion. */
 export const BOARD_COMMANDS: PageCommands = { page: "Board", list: [

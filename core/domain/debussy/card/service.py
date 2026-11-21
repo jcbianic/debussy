@@ -1926,7 +1926,9 @@ class Cards:
             cards = [(c.id, c.title, c.state, c.since, c.n, c.tries) for c in keepers.get(keeper.name, [])]
         else:
             cards = [(c.card, c.title, found.state, c.since, 0, 0) for c in found.cards if c.told]
-        return self._boards.relieve(board, keeper.name, reason, d.relief_text(board, keeper.name, cards), caller)
+        return self._boards.relieve(
+            board, keeper.name, reason, d.relief_text(board, keeper.name, cards, self._board_names([board])[board]), caller
+        )
 
     def run_routine(self, board: str, id: str, caller: Caller = DIRECTOR) -> CardView:
         """The routine's card opened now, written as the caller's (the Director's by default): nothing holds it back, neither its

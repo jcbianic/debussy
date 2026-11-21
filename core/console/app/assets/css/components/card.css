@@ -644,6 +644,13 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .card-rel__talks span { color: var(--sk-ink2); font: 11.5px var(--sk-font-mono); white-space: nowrap; }
 .card-rel__stage[data-compact] :is(.card-rel__l1, .card-rel__l2, .card-rel__l3) { font-size: 17px; }
 .card-rel__stage[data-compact] .card-rel__keys { display: none; }
+/* The page's rail and the handler's column take the width: the star and its panel stack when their own room is short, not the screen's. */
+.card-rel-host { container-type: inline-size; }
+@container (max-width: 820px) {
+  .card-rel { display: block; }
+  .card-rel__summary, .card-rel .linkpanel { margin-top: 12px; }
+  .card-rel .linkpanel { position: static; max-height: 440px; }
+}
 @media (max-width: 1000px) {
   .card-rel { display: block; }
   .card-rel__summary { margin-top: 12px; }

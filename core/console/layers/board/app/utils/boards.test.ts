@@ -248,8 +248,8 @@ test("the journal tab says what it holds: what happened to the board and to its 
 });
 
 test("a steward's pill says in its tooltip what a click does", () => {
-  assert.equal(boardStewardText({ name: "Flux" }, { name: "steward-flux" }), "Parler au Board Steward du board Flux (steward-flux)");
-  assert.equal(boardStewardText({ name: "Flux" }, { name: "steward-flux" }, "working"), "Parler au Board Steward du board Flux (steward-flux) · au travail");
+  assert.equal(boardStewardText({ name: "Flux" }, { label: "Ravel · steward · Flux" }), "Parler au Board Steward du board Flux (Ravel · steward · Flux)");
+  assert.equal(boardStewardText({ name: "Flux" }, { label: "Ravel · steward · Flux" }, "working"), "Parler au Board Steward du board Flux (Ravel · steward · Flux) · au travail");
   assert.equal(boardStewardText({ name: "Flux" }, null), "Démarrer le Board Steward du board Flux");
 });
 
