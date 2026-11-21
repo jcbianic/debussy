@@ -2,7 +2,7 @@
 // other composables call it; the pages go through them.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { CardInstrumentsRead, CardRelationsRead } from "../utils/cardRelations";
-import type { CardCost, CardRecap, CardAnswer, CardAnswers, CardAwaiting, CardChoice, CardComment, CardDecided, CardDetail, CardDiff, CardListing, CardReviewComment, CardTimelineView, CardView, CardWrite, SessionHome } from "../utils/cards";
+import type { CardCost, CardRecap, CardAnswer, CardAnswers, CardsAwaiting, CardChoice, CardComment, CardDecided, CardDetail, CardDiff, CardListing, CardReviewComment, CardTimelineView, CardView, CardWrite, SessionHome } from "../utils/cards";
 
 const at = (id: string | number) => `/api/cards/${encodeURIComponent(String(id))}`;
 
@@ -10,7 +10,7 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
   /** The cards, newest first, and how many there are. */
   list: (query: Record<string, string | number> = {}) => gateway<CardListing>("/api/cards", { query }),
   /** The cards that await the Director, on every board, the longest wait first. */
-  awaiting: () => gateway<{ cards: CardAwaiting[] }>("/api/cards/awaiting"),
+  awaiting: () => gateway<CardsAwaiting>("/api/cards/awaiting"),
   detail: (id: string) => gateway<CardDetail>(at(id)),
   /** What its sessions changed: dearer than the detail (their streams are read), asked apart. */
   diff: (id: string) => gateway<CardDiff>(`${at(id)}/diff`),

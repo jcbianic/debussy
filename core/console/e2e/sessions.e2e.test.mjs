@@ -1995,13 +1995,14 @@ test("the header leads to the next card that awaits the Director, and so does a 
   const second = await open("Seconde à décider");
   await page.goto(`${BASE}/boards/livraison/cards/${second}`);
   const link = page.locator("[data-test=card-awaiting]");
-  await link.waitFor();   // the other one waits: the header counts it and leads to it
-  assert.match(await link.innerText(), /À vous : 1/);
+  await link.waitFor();   // the other one waits: the header counts the board's figure (both cards) and leads to it
+  assert.match(await link.innerText(), /À vous : 2/);
   assert.equal(await link.getAttribute("href"), `/cards/${first}`);   // a card's one address
   await page.click("[data-test=card-option-validation-ok]");   // decided: led to the one that waited longest
   await page.waitForURL(`**/cards/${first}`);
   await page.locator("[data-test=card-option-validation-ok]").waitFor();
-  assert.equal(await page.locator("[data-test=card-awaiting]").count(), 0);   // none other waits
+  await page.locator("[data-test=card-awaiting]", { hasText: "À vous : 1" }).waitFor();   // it alone waits: counted, leading nowhere
+  assert.equal(await page.locator("[data-test=card-awaiting]").getAttribute("href"), null);
   await page.click("[data-test=card-option-validation-ok]");   // nothing waits: the card stays
   await page.locator("[data-test=journal], [data-test=card-version-1] [data-test=card-version-meta]", { hasText: /Validation : Validé/ }).first().waitFor();
   assert.ok(page.url().endsWith(`/cards/${first}`));

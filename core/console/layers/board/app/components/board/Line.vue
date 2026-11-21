@@ -22,5 +22,5 @@ const groups = computed(() => boardWaitingGroups(props.cards));
       </ul>
     </section>
   </div>
-  <p v-else class="board-none" data-test="board-line-none">Rien n'attend.</p>
+  <p v-else class="board-none" data-test="board-line-none">Aucune carte en file.</p>
 </template>

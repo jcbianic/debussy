@@ -22,5 +22,5 @@ test("what waits is grouped by reason, each card a link to its card with its pla
 
 test("an empty line says nothing waits", async () => {
   const { find } = await mount(Line, { board: "flux", cards: [] });
-  assert.equal(find("[data-test=board-line-none]")!.textContent, "Rien n'attend.");
+  assert.equal(find("[data-test=board-line-none]")!.textContent, "Aucune carte en file.");
 });

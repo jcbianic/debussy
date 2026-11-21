@@ -113,7 +113,7 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
     </template>
     <template #description><BoardDescription :text="data.board.description" line /></template>
     <template #actions>
-      <BoardToDecide v-if="!data.board.problem" :verdicts="toDecide.verdicts" :answers="toDecide.answers" :first="longest" @open="decide" />
+      <BoardToDecide v-if="!data.board.problem" :tally="toDecide" :first="longest" @open="decide" />
       <BoardStewardPill v-if="data.board.steward" :board="data.board" :steward="data.steward ?? null" :persona="stewardFace ?? talk.stewardPersona.value" :waiting="talk.waiting.value" :presence="stewardPresence" @open="openAgent(head ?? '')" />
       <BoardRecruitPills v-model:open="teamOpen" :shown="pills.shown" :more="pills.more.length" :all="recruited.recruits.value.length" :working="working" :at-work="atWork" :awaiting="moreAwait" @open="openAgent">
         <template #team>
@@ -167,7 +167,7 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
       </BaseColumns>
     </template>
     <template #rail>
-      <BaseFold v-if="!data.board.problem" title="En attente" icon="i-lucide-clock" :count="waiting.length">
+      <BaseFold v-if="!data.board.problem" title="En file" icon="i-lucide-clock" :count="waiting.length">
         <BoardLine :board="data.board.id" :cards="waiting" />
       </BaseFold>
       <BaseFold v-if="!data.board.problem" title="Stats" icon="i-lucide-chart-column">

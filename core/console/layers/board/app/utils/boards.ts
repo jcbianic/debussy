@@ -47,13 +47,13 @@ export function boardStateChip(l: BoardStateLine | undefined): string {
 export type BoardSteward = Schemas["SessionView"];
 
 /** A board's watch (ADR 0046), read from its stewards (`GET /boards/{id}/stewards`, the post `watch`): its task stewards, the cards each keeps
- * (try n of N, since when), the cards stalled not told yet. */
-export type BoardWatch = { board: string; keepers: Schemas["Keeper"][]; unsaid: number[] };
+ * (try n of N, since when), the cards stopped whose stop is due and not told yet, and how many cards it has to do with (`stopped`, each once): the brick's figures. */
+export type BoardWatch = { board: string; keepers: Schemas["Keeper"][]; unsaid: number[]; stopped: number };
 
-/** The watch of a board's stewards: its task stewards and the cards stalled not told yet; null when the board has no `[watch]`. */
+/** The watch of a board's stewards: its task stewards and the brick's figures of it; null when the board has no `[watch]`. */
 export function boardWatchOf(stewards: { board: string; stewards: readonly Schemas["StewardState"][] } | null | undefined): BoardWatch | null {
   const watch = stewards?.stewards.find((m) => m.id === "watch");
-  return stewards && watch ? { board: stewards.board, keepers: watch.keepers, unsaid: watch.cards.filter((c) => !c.told).map((c) => c.card) } : null;
+  return stewards && watch ? { board: stewards.board, keepers: watch.keepers, unsaid: watch.unsaid, stopped: watch.stopped } : null;
 }
 
 /** The watch's cards by number, each with its keeper and its round: what a card's tile needs for its badge. */
@@ -431,22 +431,22 @@ export function boardCapacityText(t: BoardTurns): string {
   return t.paused ? `En pause · ${places}` : places;
 }
 
-/** The cards of the board that ask the Director an answer or await his verdict, by number: their place in the board's capacity is drawn with a ring. */
-export const boardAwaiting = (cards: BoardCards | null | undefined): number[] =>
-  (cards?.columns ?? []).flatMap((c) => c.states.flatMap((s) => s.cards.filter((p) => p.activity.word === "asks" || p.activity.word === "awaits").map((p) => p.card.id)));
+/** What waits for the Director on a board (`GET /cards/awaiting?board=`): its cards, those that ask an answer first, and its tally (`boards[id]`),
+ * the same figure the sidebar's badge counts. The brick computes it all, whatever the page searches or filters. */
+export type BoardAwaiting = Schemas["AwaitingCards"];
+export type BoardAwaitingTally = Schemas["AwaitingBoard"];
 
-/** What the Director has to do on a board's cards: the verdicts they await and the answers they ask (the same cards the sidebar's badge counts, in
- * all: `boardAwaiting`). A card that is due its handler's deposit is neither: it is idle, and says so. */
-export const boardToDecide = (cards: BoardCards | null | undefined): { verdicts: number; answers: number } => {
-  const of = (word: string) => boardPlaced(cards).filter((p) => p.activity.word === word).length;
-  return { verdicts: of("awaits"), answers: of("asks") };
-};
-
-const boardPlaced = (cards: BoardCards | null | undefined) => (cards?.columns ?? []).flatMap((c) => c.states.flatMap((s) => s.cards)).concat(cards?.strays ?? []);
-
-/** The card of the board that has waited longest for a verdict (the one the header's pill leads to), as the brick lists them (`since`, then the number). */
-export const boardLongestAwaiting = (cards: BoardCards | null | undefined): BoardCards["strays"][number]["card"] | undefined =>
-  boardPlaced(cards).filter((p) => p.activity.word === "awaits").sort((a, b) => a.activity.since.localeCompare(b.activity.since) || a.card.id - b.card.id)[0]?.card;
+/** What a board's header says of what waits for the Director: « À vous : 4 · 2 à trancher · 1 réponse · 1 outil manquant » (a part at zero left
+ * out); empty when nothing waits. The brick counted every part. */
+export function boardAwaitingText(t: BoardAwaitingTally | null | undefined): string {
+  if (!t?.total) return "";
+  const parts = [
+    t.awaits ? `${t.awaits} à trancher` : "",
+    t.asks ? `${t.asks} réponse${t.asks > 1 ? "s" : ""}` : "",
+    t.failed ? `${t.failed} outil${t.failed > 1 ? "s" : ""} manquant${t.failed > 1 ? "s" : ""}` : "",
+  ];
+  return [`À vous : ${t.total}`, ...parts].filter(Boolean).join(" · ");
+}
 
 export type BoardWaiting = Schemas["WaitingCard"];
 export type BoardStats = Schemas["BoardStats"];

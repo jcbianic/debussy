@@ -17,6 +17,8 @@ export type CardCost = Schemas["CardCost"];
 export type CardRecap = Schemas["RecapView"];
 /** A card that waits for the Director (`word`: `asks` an answer or `awaits` a verdict), since when; the brick lists them, those that ask first, the longest wait first in each. */
 export type CardAwaiting = Schemas["AwaitingCard"];
+/** Every card that waits for the Director, and each board's tally of them (`boards`): the one figure the sidebar, a board and a card's page show. */
+export type CardsAwaiting = Schemas["AwaitingCards"];
 /** A file deposited on the card. */
 export type CardArtifact = Schemas["ArtifactView"];
 /** What GitHub says now of a link deposited on the card, by the line of its journal (`state`: open, merged, closed; none: it cannot say). */
