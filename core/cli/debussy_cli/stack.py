@@ -265,7 +265,9 @@ def commands(s: Site, *, dev: bool = False, console: bool = True) -> list[Comman
         )
     ]
     if console:
-        env = {**s.console_env, "HOST": "127.0.0.1"}
+        # NITRO_SHUTDOWN_TIMEOUT: the stream each browser holds (`/api/changes`, ADR 0087) never ends, and Nitro waits 30 s for it by
+        # default; a second, as the gateway does, and the stop is not left to `down`'s SIGKILL
+        env = {**s.console_env, "HOST": "127.0.0.1", "NITRO_SHUTDOWN_TIMEOUT": "1000"}
         argv = (
             ("pnpm", "exec", "nuxt", "dev", "--port", str(s.console_port), "--host", "127.0.0.1")
             if dev

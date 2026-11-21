@@ -3,7 +3,8 @@
 // timer is keyed by the data it refreshes: `follow` holds the timer of a key that changes (a search typed), giving the old one back and
 // taking the new one. A key's timer ticks the newest of its holders still there. By default a timer does not tick while the page is
 // hidden (`whileShown`). `keepSame` keeps the data already there when a read answers the same; `changed` says when a read said
-// something new, the first read aside. Tested by `pnpm test`.
+// something new, the first read aside. A clock of the ledger (`changing`) ticks when the gateway says the ledger moved (ADR 0087: `ledgerFeed`,
+// which the plugin `changes.client.ts` feeds from `/api/changes`), and on its period only while that stream is closed. Tested by `pnpm test`.
 
 export interface Clock { start: (tick: () => void, ms: number) => unknown; stop: (handle: unknown) => void }
 
@@ -16,7 +17,7 @@ export interface Page {
   removeEventListener: (type: "visibilitychange", listener: () => void) => void;
 }
 
-const intervals: Clock = {
+export const intervals: Clock = {
   start: (tick, ms) => setInterval(tick, ms),
   stop: (handle) => clearInterval(handle as ReturnType<typeof setInterval>),
 };
@@ -36,6 +37,60 @@ export function whileShown(clock: Clock, page: () => Page = () => document): Clo
       const h = handle as { inner: unknown; doc: Page; shown: () => void };
       clock.stop(h.inner);
       h.doc.removeEventListener("visibilitychange", h.shown);
+    },
+  };
+}
+
+/** Longest a read of the ledger waits while the stream is open: what a view judges by time (a card late, a wait that lasts) moves with
+ *  no line written, so it is read again all the same. */
+export const LEDGER_QUIET_MS = 30_000;
+
+/** What the gateway's stream says of the ledger (ADR 0087): whether it is open, and each time its mark moved, to whoever hears. The first
+ *  mark is no move (what was read is fresh); a mark heard after the stream was lost and found again is one when it differs (a restart of
+ *  the gateway, or a move while it was lost). What moved is never said: whoever hears reads again what it shows. */
+export function ledgerFeed() {
+  let live = false;
+  let mark = "";
+  const heard = new Set<() => void>();
+  return {
+    get live() { return live; },
+    said(now: string) {
+      live = true;
+      const moved = mark !== "" && now !== mark;
+      mark = now;
+      if (moved) for (const hear of [...heard]) hear();
+    },
+    lost() { live = false; },
+    /** Hears every move until the returned function is called. */
+    hear(f: () => void): () => void {
+      heard.add(f);
+      return () => { heard.delete(f); };
+    },
+  };
+}
+
+export type LedgerFeed = ReturnType<typeof ledgerFeed>;
+
+/** The console's one feed, fed by `plugins/changes.client.ts` and heard by every read of the ledger (`usePolling`). */
+export const LEDGER = ledgerFeed();
+
+/** A clock for a read of the ledger: when `feed` says the ledger moved, it ticks at once if a period has gone since the last tick, else at
+ *  the period's next tick (a busy ledger, moving every second, is read no more often than polling read it); on its period while the stream
+ *  is closed; while it is open and nothing moves, once `LEDGER_QUIET_MS` (or the period, if longer) have gone since the last tick. */
+export function changing(clock: Clock, feed: LedgerFeed, now: () => number = () => Date.now()): Clock {
+  return {
+    start(tick, ms) {
+      let last = now();
+      let moved = false;   // the ledger moved since the last tick, within its period
+      const read = () => { last = now(); moved = false; tick(); };
+      const leave = feed.hear(() => { if (now() - last >= ms) read(); else moved = true; });
+      const inner = clock.start(() => { if (!feed.live || moved || now() - last >= Math.max(ms, LEDGER_QUIET_MS)) read(); }, ms);
+      return { inner, leave };
+    },
+    stop(handle) {
+      const h = handle as { inner: unknown; leave: () => void };
+      h.leave();
+      clock.stop(h.inner);
     },
   };
 }
