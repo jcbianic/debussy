@@ -402,3 +402,10 @@ def test_session_tell_by_name_launches_a_run_of_an_assignment_that_expects_the_t
     r = agent(world, monkeypatch, "tell", "--name", "lead-7", "encore", noun="session")  # the direct path, no owner given
     assert r.exit_code == 0, r.output
     assert world.sessions.get("lead-7").runs[-1].expects == ["Bash", "Read"]
+
+
+def test_list_prints_the_title_of_the_card_an_agent_works_for(world, monkeypatch):
+    world.cards.create(NewCard(title="Repenser l'onglet"))
+    world.assignments.birth("lead-1", Birth(role="lead", owner="card:1"))
+    line = agent(world, monkeypatch, "list").output.splitlines()[0]
+    assert "for Repenser l'onglet" in line and "card:1" not in line

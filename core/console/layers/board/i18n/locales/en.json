@@ -65,8 +65,6 @@
     },
     "line": {
       "rank": "no. {rank}",
-      "since": "since {time}",
-      "none": "Nothing is waiting.",
       "reasons": {
         "capacity": "Board full",
         "start": "Start to come",
@@ -331,8 +329,8 @@
       "where": "Where is the board at?",
       "reading": "Reading the conversation…",
       "freshStart": "New conversation: the first message gives birth to it, with the board's instructions.",
-      "noSteward": "No Steward yet: the first message gives birth to it, an assignment of the board, with the board's instructions.",
-      "railNone": "No Steward yet: the first message gives birth to it, an assignment of the board (owner {owner}).",
+      "noSteward": "No Steward yet: the first message gives birth to it, an mission of the board, with the board's instructions.",
+      "railNone": "No Steward yet: the first message gives birth to it, an mission of the board (owner {owner}).",
       "new": "New conversation"
     },
     "talks": {
@@ -691,6 +689,18 @@
       "write": "Write to the steward…",
       "reading": "The conversation is being read…",
       "nobody": "Nobody to talk to: it is not born yet."
+    },
+    "awaiting": {
+      "label": "{n} card waits for you | {n} cards wait for you",
+      "since": "for {span}",
+      "late": "late",
+      "loading": "Reading…",
+      "failed": "What waits on this board could not be read: the absence of a card says nothing.",
+      "paused": "Board paused: what waits for you is not counted here.",
+      "none": "Nothing waits for you.",
+      "held": "Held by the machine · {n}",
+      "asks": "Answer",
+      "awaits": "Decide"
     }
   }
 }
