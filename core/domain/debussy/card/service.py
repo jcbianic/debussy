@@ -2427,7 +2427,9 @@ class Cards:
                 seen[ref] = self._sessions.get(ref).session
             except DomainError:
                 continue  # a session the ledger no longer knows
-        served, persona, mine, loose = [], {}, {}, []
+        served, persona = [], {}
+        mine: dict[str, builtins.list[SessionView]] = {}
+        loose: builtins.list[SessionView] = []
         for s in seen.values():
             if s.owner not in persona:
                 try:
