@@ -179,3 +179,25 @@ test("the Director is drawn with their name and image in the steward's conversat
   assert.equal(directorVoice(chat?.who?.director).face, "/api/director/avatar");
   await unmount();
 });
+
+test("retitling annotates the session shown, then reads the board and the conversation again", async () => {
+  gateway.on("GET /api/sessions/s1", session("done"));
+  gateway.on("POST /api/sessions/s1/annotate", { id: "s1" });
+  let reloaded = 0;
+  const { result, unmount } = await mountComposable(() => useBoardSteward(board([talk("steward-flux", "s1")]), async () => { reloaded++; }));
+  result.open.value = true;
+  await tick(0);
+  const before = gateway.to("GET /api/sessions/s1").length;
+  assert.equal(await result.retitle("Mon titre"), true);
+  assert.deepEqual(gateway.to("POST /api/sessions/s1/annotate")[0]!.body, { title: "Mon titre" });
+  assert.equal(reloaded, 1);
+  assert.equal(gateway.to("GET /api/sessions/s1").length, before + 1);
+  await unmount();
+});
+
+test("nothing is asked to retitle when no conversation is shown", async () => {
+  const { result, unmount } = await mountComposable(() => useBoardSteward(board([]), noop));
+  assert.equal(await result.retitle("x"), true);
+  assert.equal(gateway.calls.filter((c) => c.path.endsWith("/annotate")).length, 0);
+  await unmount();
+});

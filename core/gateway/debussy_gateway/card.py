@@ -4,7 +4,7 @@ GET    /cards?board=&state=&q=&agent=&archived=&all=&limit=&offset=
                                                  a page of cards not archived (archived: the archived ones only; all: every card),
                                                  newest first (limit: 50, at most 200), and how many match (agent: the cards it serves on the
                                                  board, 422 BOARD without one)
-POST   /cards                                   {title, brief?, board?, state?}  create (201)
+POST   /cards                                   {title?, brief?, board?, state?}  create (201): a title or a brief (422 for neither)
 POST   /cards/arm                               {board, group?, issue, type?}  a card armed from an issue of one of its board's groups
                                                  (201); 409 ARMED, NOT_IN_GROUP, GITHUB
 GET    /cards/board/{board}?query=&agent=       a board's cards not archived (those that match `query`, those `agent` serves) in its columns, each with its moves: every other state, and

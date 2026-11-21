@@ -20,7 +20,7 @@ const drawn = computed(() => props.conversations.filter((c) => archived.value ||
     <ul class="board-talks__list">
       <li v-for="c in drawn" :key="c.name" class="board-talks__row" data-test="board-talk-row" :data-archived="c.archived ? '' : undefined" :aria-current="!fresh && c.name === selected ? 'true' : undefined">
         <button type="button" class="board-talks__pick" data-test="board-talk-pick" @click="$emit('pick', c.name)">
-          <span class="board-talks__title">{{ c.current?.title || c.title }}</span>
+          <span class="board-talks__title">{{ boardConversationTitle(c) }}</span>
           <small>{{ c.name }}</small>
           <span class="board-talks__facts">
             <SessionStatus v-if="c.current" :status="c.current.status" :pending="c.current.pending" />
