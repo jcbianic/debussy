@@ -66,10 +66,9 @@ poste.
 
 Lu par `GET /boards/{id}/masters` et `debussy board masters`. Lire ne fait naître aucune affectation ni session.
 
-La console le dessine (carte 56) : **chaque état porte sa marque de veille** dans l'en-tête de sa colonne, les états repliés et les
+La console le dessine (carte 56) : **chaque état veillé porte sa marque** dans l'en-tête de sa colonne, les états repliés et les
 états de fin compris. Un état veillé, l'archiviste compris, porte la pastille de son stage master (son agent, son délai `master_after`,
-les cartes en charge, son statut), qui ouvre son panneau ; un état sans stage master porte « sans veille », une marque passive : ni
-bouton, ni survol, ni action. La bande « Veille » de la page résume (« N états veillés sur M ») et mène aux colonnes. La console ne
+les cartes en charge, son statut), qui ouvre son panneau ; un état sans stage master ne porte rien (amendement carte 91). La bande « Veille » de la page résume (« N états veillés sur M ») et mène aux colonnes. La console ne
 porte aucune règle : elle cherche l'entrée `stage:<état>` de `Masters` et dit ce que le core a dit.
 
 ## Amendement (carte 56) : suspendre un stage master
@@ -81,3 +80,11 @@ fichier du board ; le Directeur le tourne par `PUT /boards/{id}/masters/{post}` 
 Ce qui est dû reste dû : la preuve (`card_told`) ne s'écrit qu'à la livraison, donc ce que la suspension a retenu part **une fois** à la reprise,
 d'un coup. Une session déjà au travail continue : on n'arrête rien. La vue dit `off` (qui prime sur le statut) et `off_since` ; la console
 barre la puce ou la pastille, montre le bandeau et le bouton Suspendre / Reprendre, et ne calcule aucun nombre.
+
+## Amendement (carte 91) : un état sans stage master n'affiche rien
+
+La carte 56 donnait à chaque état une marque, et « sans veille » à ceux qu'aucun stage master ne veille. Sur un board sans master, ou peu veillé,
+cette marque se répétait dans toutes les colonnes et noyait les vraies pastilles sans rien apprendre. Désormais un état sans stage master n'affiche
+**rien** dans l'en-tête de sa colonne ; les états veillés (l'archiviste et le master suspendu compris) gardent leur pastille, inchangée. `StageMark`
+ne rend rien sans master, et la page l'appelle toujours : c'est aussi le cas tant que la Veille n'est pas lue, ou si sa lecture échoue (plus de « sans
+veille » faux). Pour savoir quels états sont veillés, le Directeur a la Veille du rail (« États veillés »). Rien ne change au core, à l'API ni à la CLI.

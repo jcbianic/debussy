@@ -94,7 +94,8 @@
       "openPull": "Ouvrir la PR",
       "nothingHeld": "Rien n'a encore été déposé.",
       "where": "Où en est la carte",
-      "step": "étape {at}/{of}"
+      "step": "étape {at}/{of}",
+      "targets": "Cibles"
     },
     "agents": {
       "talkTo": "Parler à {name} de cette carte",

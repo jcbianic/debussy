@@ -123,6 +123,12 @@ SCHEMA_V9 = """
         OR (instr(name, '.') > 7 AND substr(name, instr(name, '.') + 1) != '' AND substr(name, instr(name, '.') + 1) NOT GLOB '*[^0-9]*'));
 """
 
+# 10. Whether an assignment is read-only (ADR 0079): the mark of its birth, kept, so that each launch (which works its arguments and the
+# tools it expects out from the agent it keeps) goes on without the tools that write; 0 for every assignment born before.
+SCHEMA_V10 = """
+    ALTER TABLE assignments ADD COLUMN read_only INTEGER NOT NULL DEFAULT 0;
+"""
+
 # An agent's sessions, counted and summed, and what an agent owner is called.
 _OWN = "s.owner_kind = 'assignment' AND s.owner_ref = CAST(a.id AS TEXT)"
 _LISTED = f"""
@@ -168,6 +174,7 @@ def _load(r: sqlite3.Row) -> Listed:
         threshold=r["threshold"],
         relief=bool(r["relief"]),
         thread=r["thread"],
+        read_only=bool(r["read_only"]),
         id=r["id"],
     )
     return Listed(
@@ -192,7 +199,7 @@ class AssignmentStore:
     def add(self, a: AssignmentEntry) -> AssignmentEntry:
         cur = self._db.execute(
             "INSERT INTO assignments (name, born_at, role, owner_kind, owner_ref, requester_kind, requester_ref, title, model, effort, cwd, brief,"
-            " args, agent, threshold, relief, thread) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " args, agent, threshold, relief, thread, read_only) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 a.name,
                 a.born_at,
@@ -211,6 +218,7 @@ class AssignmentStore:
                 a.threshold,
                 int(a.relief),
                 a.thread,
+                int(a.read_only),
             ),
         )
         return replace(a, id=cur.lastrowid)
