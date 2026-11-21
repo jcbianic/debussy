@@ -4,7 +4,8 @@ the root `conftest.py` (a `conftest.py` of its own would clash with the root's f
 The gateway's tests check its translation (a request reaches the right brick verb as the Director, the brick's view is served as its
 JSON, a refusal gets its status), not what a brick does: that is the bricks' own tests (`domain/tests/`)."""
 
-from collections.abc import Callable
+import contextlib
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
@@ -38,11 +39,13 @@ GATEWAYS: list[tuple[FastAPI, Served]] = []
 
 
 @pytest.fixture
-def gateway(world: World) -> Callable[..., TestClient]:
+def gateway(world: World) -> Iterator[Callable[..., TestClient]]:
     """A client on the gateway for `debussy` (default: the world's), with no background pass or update check unless asked for, and no
     door unless the Director's `credentials` are given (ADR 0027). Without them, the gateway is one of the suite's (`GATEWAYS`): the
-    first a test asks for, its second…, each serving the `debussy` it was asked for."""
+    first a test asks for, its second…, each serving the `debussy` it was asked for, its client open for the test (a client not
+    entered starts a thread and an event loop for each request: 1.5 ms of CPU, for some 1600 requests)."""
     held = 0
+    opened = contextlib.ExitStack()
 
     def make(
         debussy: Debussy | None = None, *, credentials: Credentials | None = None, sweep_every: float = 0, update_every: float = 0
@@ -57,9 +60,11 @@ def gateway(world: World) -> Callable[..., TestClient]:
             GATEWAYS.append((create_app(cast(Debussy, served), sweep_every=0, update_every=0), served))
         app, served = GATEWAYS[held]
         served.now, held = debussy or world.debussy, held + 1
-        return TestClient(app)
+        opened.callback(setattr, served, "now", None)  # the test's bricks let go with it
+        return opened.enter_context(TestClient(app))  # its lifespan starts nothing: no pass, no update check
 
-    return make
+    with opened:
+        yield make
 
 
 @pytest.fixture
