@@ -1,11 +1,12 @@
 <script setup lang="ts">
 // The messages no run has read yet, after the last run, under a dashed line (the run to come): outlined, each saying the next run will
-// read it, each by its sender as a run draws it (BasePersona). Nothing when none waits.
+// read it, each by its sender as a run draws it (BasePersona). While no run is live (`waiting`), the agent's dots close the list. Nothing when none waits.
+import type { Persona } from "~/utils/persona";
 import type { Who } from "../../utils/chat";
 import type { MessageView } from "../../utils/sessions";
 const { shortTime } = useFormat();
 
-defineProps<{ queue: MessageView[]; session: string; who?: Who }>();
+defineProps<{ queue: MessageView[]; session: string; who?: Who; waiting?: boolean; persona?: Persona | null }>();
 </script>
 
 <template>
@@ -20,5 +21,8 @@ defineProps<{ queue: MessageView[]; session: string; who?: Who }>();
       </BasePersona>
       <small class="chat__seen"><UIcon name="i-lucide-clock" class="icon-s" />{{ m.sender_name }} · {{ shortTime(m.at) }} · pas encore lu, le prochain run le lira</small>
     </div>
+    <BasePersona v-if="waiting" class="chat__agent" :persona="persona ?? null">
+      <BaseBubble side="in" typing data-test="bubble-coming" />
+    </BasePersona>
   </section>
 </template>
