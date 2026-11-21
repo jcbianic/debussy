@@ -74,7 +74,7 @@ Its interface is this package, and nothing else may be imported from outside the
                               the instance's agents in its `agents/` (the core declares none; `hr` is a template),
                               the kinds of post they give (labels), the posts they hold and their work as the
                               bricks above say them, the thresholds of its `[relief]`
-    SCHEMA_V1…SCHEMA_V9       its tables, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
+    SCHEMA_V1…SCHEMA_V10      its tables, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), store.py (its table), service.py (`Assignments`), views.py
 (what crosses the interface), identity.py (a declared agent: its grammar, its completion, its words for Claude Code, its face),
@@ -95,7 +95,18 @@ from debussy.agent.identity import AGENTS, Agent, Persona
 from debussy.agent.identity import parse as parse_agent
 from debussy.agent.library import Library
 from debussy.agent.service import Assignments
-from debussy.agent.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9
+from debussy.agent.store import (
+    SCHEMA_V1,
+    SCHEMA_V2,
+    SCHEMA_V3,
+    SCHEMA_V4,
+    SCHEMA_V5,
+    SCHEMA_V6,
+    SCHEMA_V7,
+    SCHEMA_V8,
+    SCHEMA_V9,
+    SCHEMA_V10,
+)
 from debussy.agent.views import (
     AgentComparisons,
     AgentCosts,
@@ -139,12 +150,15 @@ def wire(
     posts: Callable[[], Sequence[AgentPost]] = lambda: (),
     works: Callable[[str], Sequence[PostWork]] = lambda id: (),
     denied: Sequence[str] = (),
+    reads: Sequence[str] = (),
+    places: Callable[[Sequence[str]], Mapping[str, str]] = lambda owners: {},
+    team: Callable[[str], Sequence[str] | None] = lambda owner: None,
     repo: Callable[[], Path | None] = lambda: None,
 ) -> Assignments:
     """The brick on the ledger, its sessions run by Session, the agents the instance declares read from its `agents/`; `labels`: what a person reads for each kind of post they give (a word with none shows as itself);
     `posts`: every post they give and the agents who hold it, as they say them; `works`: the work of those posts, as they say it (ADR
     0042, D9); `denied`: the tools no agent ever has, which they give (ADR 0065, D6). The brick names none of them: `build.py` hands
-    them down."""
+    them down; `reads`: what Bash is read as when a birth is marked read-only (ADR 0079), which they give too; `places`: what the owners of a conversation held elsewhere are called, which they name; `team`: the agents a root owner bounds a new delegation to (ADR 0079), none for one that bounds nothing."""
     folder = settings.instance.folder / AGENTS if settings.instance else None
     relief = settings.instance.relief if settings.instance else Relief()
     library = Library(folder, settings.runtime) if settings.instance else None
@@ -157,6 +171,9 @@ def wire(
         works=works,
         relief=relief,
         denied=denied,
+        reads=reads,
+        places=places,
+        team=team,
         skills=library,
         runtime=settings.runtime,
         repo=repo,
@@ -174,6 +191,7 @@ __all__ = [
     "SCHEMA_V7",
     "SCHEMA_V8",
     "SCHEMA_V9",
+    "SCHEMA_V10",
     "Agent",
     "AgentComparisons",
     "AgentCosts",

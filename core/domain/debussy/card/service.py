@@ -212,6 +212,11 @@ Awake = Callable[
 ]  # (board, state) -> whom a card entering it is told to: text, caller -> told
 
 
+def _busy(session: SessionView | None) -> bool:
+    """Whether a session runs, or has a sub-session that does or a message waiting: an agent is at work through it."""
+    return session is not None and bool(session.status in ("held", "starting", "running") or session.tree_active or session.tree_pending)
+
+
 class Cards:
     def __init__(
         self,
@@ -427,6 +432,21 @@ class Cards:
                 self._store.archive(c.id, None, at)
                 self._journals.write(Entry(d.owner(c.id), at, caller, "unarchived", reason.strip(), state=c.state))
             return self._view(self._need(key))
+
+    def served(self, board: str) -> dict[str, tuple[builtins.list[int], bool]]:
+        """What each agent serves on the board (card 42): the cards neither archived nor at an end state that it handles (its
+        assignments of the card, archived ones too) or that it serves by a delegation, at any depth; each card once, and whether a
+        session of those assignments runs. One grouped read of the cards' assignments, then one per level of delegations."""
+        ends = [s.id for s in self._cycle_for(board).cards.states if s.end]
+        with self._lock:
+            live = self._store.listed(board=board, outside=ends)
+        owners = [d.owner(c.id) for c in live]
+        owned = self._agents.owned_by(owners) if owners else {}
+        card = {d.owner(c.id): c.id for c in live}
+        below = self._pass.delegations({o: owned[o] for o in owners})
+        links = [(card[o], a.role, _busy(a.current)) for o in owners for a in owned[o].assignments]
+        links += [(card[o], a.role, any(_busy(s) for s in mine)) for o in owners for _, a, mine in below[o]]
+        return d.served(links)
 
     def held(self, board: str) -> int:
         """How many cards the board has, archived ones too: what goes with it when it is deleted."""
@@ -1359,17 +1379,22 @@ class Cards:
         query: str = "",
         archived: bool | None = False,
         ids: Sequence[int] | None = None,
+        agent: str = "",
         limit: int = 0,
         offset: int = 0,
         activity: bool = False,
     ) -> CardListing:
         """The cards, newest first, narrowed by what is given (`query`: a text searched in the title and the brief; `archived`: by
-        default the cards not archived, True the archived ones, None all; `ids`: only these numbers, none named is none). A page:
+        default the cards not archived, True the archived ones, None all; `ids`: only these numbers, none named is none; `agent`: only the cards that agent serves on the `board`, what `served`
+        counts, which asks for a board). A page:
         `limit` cards (0: all) after `offset` skipped; `total` says how many match, whatever the page. With `activity`, what each card
         of the page is doing (`CardListing.activity`), read as its board reads it (`on_board`); an archived card, one without a board
         or whose board no longer reads has none."""
         if limit < 0 or offset < 0:
             raise invalid("PAGE", f"page invalide : limit et offset comptent des cartes, pas {limit}, {offset}")
+        if agent and not board:
+            raise invalid("BOARD", "--agent demande un board : ce qu'un agent sert se compte board par board")
+        ids = self._only(board, ids, agent)
         with self._lock:
             found = self._store.listed(board=board, state=state, query=query, archived=archived, ids=ids, limit=limit, offset=offset)
             total = self._store.counted(board=board, state=state, query=query, archived=archived, ids=ids)
@@ -1409,12 +1434,21 @@ class Cards:
             issues=[ArmableIssue(issue=i, card=armed.get(i.ref)) for i in found],
         )
 
-    def on_board(self, board: str, query: str = "", only: Sequence[int] | None = None) -> CardsOnBoard:
+    def _only(self, board: str, ids: Sequence[int] | None, agent: str) -> Sequence[int] | None:
+        """`ids` narrowed to the cards `agent` serves on the board (the same `served` as its count); `ids` itself when no agent is named."""
+        if not agent:
+            return ids
+        mine = self.served(board).get(agent, ([], False))[0]
+        return mine if ids is None else [i for i in mine if i in set(ids)]
+
+    def on_board(self, board: str, query: str = "", only: Sequence[int] | None = None, agent: str = "") -> CardsOnBoard:
         """A board's cards not archived (the 500 newest, cut by number before the sort of each state, card 84; `only` names the cards wanted, those of the board among them, no cap), placed in its columns at their state, each with the states it may be moved to
         and why its board refuses the others (`moves`, asked for each card on what its journal holds) and the decisions it awaits
         (`awaited`); those off their type's path (a state it does not go through, or the board does not declare) or off their type
         are `strays`, which the board's steward puts back. Its board's cycles are asked once (`cycle_for`), from
-        the ledger alone: the console polls it. `query` keeps only the cards whose title, brief or number it matches (`total` counts them)."""
+        the ledger alone: the console polls it. `query` keeps only the cards whose title, brief or number it matches (`total` counts them);
+        `agent`, only the cards that agent serves (`only` narrowed to what `served` says, before the query and the count)."""
+        only = self._only(board, only, agent)
         cycles = self._cycle_for(board)  # the ledger's, read once: what the board's page polls reads no file
         capacity, halted = self._boards.capacity(board), self._boards.paused(board)
         with self._lock:
@@ -1925,15 +1959,11 @@ class Cards:
         """The card, or else the board, a session belongs to: up through its owners, sub-sessions to the root, then the agent that
         played it and the agents that delegated to it, to what owns that agent or the session itself (`card:<n>`, `board:<id>`). Empty when
         it is no one's but the Director's, or of a brick Card does not read (`<kind>:<ref>`, kept and never looked into)."""
-        owner, seen = self._sessions.get(session).session.owner, {session}
-        while owner not in seen:  # a session owner is its bare id; an assignment's owner is read from it; any other owner ends the climb
-            seen.add(owner)
-            if owner.startswith("assignment:"):
-                owner = self._agents.get(owner).assignment.owner
-            elif ":" in owner or owner in ("director", "external"):
-                break
-            else:
-                owner = self._sessions.get(owner).session.owner
+        return self._home(session)[0]
+
+    def _home(self, session: str) -> tuple[SessionHome, bool]:
+        """`home`, and whether the session is a conversation of a board's (`_root`)."""
+        owner, talk = self._root(session)
         kind, _, ref = owner.partition(":")
         with self._lock:
             c = self._store.card(int(ref)) if kind == "card" and ref.isdigit() else None
@@ -1943,7 +1973,23 @@ class Cards:
                 name = self._boards.get(board).board.name
             except DomainError:  # a board not registered (yet): its steward's session belongs to nothing shown
                 board = ""
-        return SessionHome(card=c.id if c else 0, card_title=c.title if c else "", board=board, board_name=name)
+        return SessionHome(card=c.id if c else 0, card_title=c.title if c else "", board=board, board_name=name), talk
+
+    def _root(self, session: str) -> tuple[str, bool]:
+        """The owner a session belongs to, climbing up through its owners (sub-sessions to the root, then the agent that played it and the
+        agents that delegated to it), and whether the climb went through a conversation of a board (`model.is_board_talk`)."""
+        owner, seen, talk = self._sessions.get(session).session.owner, {session}, False
+        while owner not in seen:  # a session owner is its bare id; an assignment's owner is read from it; any other owner ends the climb
+            seen.add(owner)
+            if owner.startswith("assignment:"):
+                a = self._agents.get(owner).assignment
+                talk = talk or d.is_board_talk(a.name, a.owner)
+                owner = a.owner
+            elif ":" in owner or owner in ("director", "external"):
+                break
+            else:
+                owner = self._sessions.get(owner).session.owner
+        return owner, talk
 
     def converse(self, key: str, agent: str, text: str, caller: Caller = DIRECTOR, *, conversation: str = "", new: bool = False) -> Told:
         """The Director's message to the agent `agent`, in one of their conversations (ADR 0050), the card in its context: the message
@@ -2267,8 +2313,12 @@ class Cards:
             if e.kind != Kind.NOT_FOUND:
                 raise
             return  # the caller's own session is unknown to the ledger: it belongs to no card, so it is held to none
-        home = self.home(caller.ref).card  # a chain broken above it fails (not found), never opens the guard
-        d.own_card(home, d.key(key))
+        home, talk = self._home(caller.ref)  # a chain broken above it fails (not found), never opens the guard
+        if talk:
+            raise refused(
+                "READ_ONLY", "cette session est une conversation du board avec le Directeur : elle lit les cartes, n'en écrit aucune"
+            )
+        d.own_card(home.card, d.key(key))
 
     def _names(self, parties: Iterable[Caller]) -> dict[str, str]:
         """The names of the sessions among `parties`, which a view shows by their names (`kernel.caller.shown`)."""

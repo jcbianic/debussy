@@ -612,6 +612,19 @@ def test_the_director_talks_to_an_agent_with_the_card_in_its_context(client, wor
     assert client.post("/cards/9/agents/reviewer/conversations", json={"text": "x"}).status_code == 404
 
 
+def test_the_cards_of_an_agent_are_read_by_both_routes_and_a_list_without_a_board_refuses(client, world):
+    world.define("ms", '[board]\nname = "ms"\n[[types]]\nid = "work"\norchestrator = "bach"\n[[states]]\nid = "build"\n')
+    n = client.post("/cards", json={"title": "Une", "board": "ms"}).json()["id"]
+    client.post("/cards", json={"title": "Deux", "board": "ms"})
+    own = client.get("/cards", params={"board": "ms", "agent": "bach", "limit": 1}).json()
+    assert own["total"] == 2 and len(own["cards"]) == 1
+    assert client.get("/cards", params={"board": "ms", "agent": "ravel"}).json()["total"] == 0
+    assert client.get("/cards", params={"agent": "bach"}).status_code == 422
+    on = client.get("/cards/board/ms", params={"agent": "bach", "query": "Une"}).json()
+    assert [c["card"]["id"] for c in on["columns"][0]["states"][0]["cards"]] == [n] and on["total"] == 1
+    assert client.get("/cards/board/ms", params={"agent": "ravel"}).json()["total"] == 0
+
+
 def test_a_cards_relations_are_read_apart_from_the_registry_and_an_unknown_card_is_not_found(client, world):
     world.add_board("self", "todo", "draft")
     client.post("/cards", json={"title": "Le tableau", "board": "self"})

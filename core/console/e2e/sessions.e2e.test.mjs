@@ -4,7 +4,7 @@ import { test, before, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import zlib from "node:zlib";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -1730,6 +1730,19 @@ by = "director"
 // A PNG of one pixel: an artifact the card's page draws.
 const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 const debussy = (...args) => spawnSync("uv", ["run", "debussy", ...args], { cwd: core, env, encoding: "utf8" });
+/** An agent asked for by its name, as ADR 0076 wants: the system emits its id, and its file carries the name (`extra` is added to it). */
+const agentNamed = (name, extra = "") => {
+  const id = JSON.parse(debussy("agent", "create", "--name", name, "--json").stdout).id;
+  if (extra) appendFileSync(join(instance, "agents", `${id}.toml`), extra);
+  return id;
+};
+/** A board asked for by its name: the system emits its id; its definition (a function of that id) is written to `boards/<id>.toml`, and the pass registers it. */
+const boardNamed = async (name, definition) => {
+  const id = (await (await gateway("/boards", { method: "POST", headers: json, body: JSON.stringify({ name, brief: "Un board pour l'essai." }) })).json()).board;
+  writeFileSync(join(instance, "boards", `${id}.toml`), definition(id));
+  for (let n = 0; n < 100 && (await gateway(`/boards/${id}`)).status !== 200; n++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file: a page that finds no board is not read again
+  return id;
+};
 
 test("a card's handler deposits a demo, the Director decides on it from the card's page, and the green decision opens the way", async () => {
   writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
@@ -3750,6 +3763,23 @@ test("the task steward's post is suspended from its panel, struck on the band wi
   await veille.locator("[data-test=board-stewards-switch]", { hasText: "Suspendre" }).waitFor();
 });
 
+test("a handler refused a delegation outside its board's team asks the Director on its card instead of looping or going around", async () => {
+  mkdirSync(join(instance, "agents"), { recursive: true });
+  const writer = agentNamed("Écrivain"), stranger = agentNamed("Étranger");
+  const borne = await boardNamed("Borne", () => LIVRAISON.replace('name = "Livraison"\n', `name = "Borne"\nrecruits = ["${writer}"]\n`).replace('id = "answer"', 'id = "answer"\nanswers = "question"').replace(
+    "[[types.journal]]", '[[types.journal]]\nid = "question"\nlabel = "Question"\nby = "session"\n\n[[types.journal]]'));
+  const brief = `Livre.\nASSIGN_OR_ASK to=${stranger} name=refusee ask=Puis-je confier ceci à l'Étranger, qui n'est pas de l'équipe ?`;
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une délégation hors équipe", board: borne, brief }) })).json();
+  let journal = [];
+  for (let i = 0; i < 300 && !journal.some((l) => l.kind === "question"); i++) {
+    journal = (await (await gateway(`/cards/${id}`)).json().catch(() => ({}))).journal ?? [];
+    if (!journal.some((l) => l.kind === "question")) await new Promise((r) => setTimeout(r, 200));
+  }
+  assert.match(journal.find((l) => l.kind === "question")?.text ?? "", /Puis-je confier ceci à l'Étranger/);   // the question to the Director
+  const born = JSON.parse(debussy("session", "list", "--json").stdout).sessions.map((x) => x.name);
+  assert.ok(!born.some((n) => n.includes("refusee")), `nothing was born of the refused delegation: ${born}`);
+});
+
 test("what an agent's sessions cost is read in its Coûts tab, and what a card that delegated cost, split on its timeline", async () => {
   // a card whose handler delegates once (the fake claude runs the line); each run costs 0.03 $, so there is a figure to read
   writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
@@ -3865,18 +3895,14 @@ test("« Converser » on an agent's badge of the Organisation page opens its con
 test("a board lists its recruits: the steward and two pills in its header, +N for the others, all in the rail; a recruit is conversed with from its pill", async () => {
   // the agents that hold its posts: each face leads to its page, « Converser » beside it opens its panel (ADR 0050)
   mkdirSync(join(instance, "agents"), { recursive: true });
-  const agent = (name) => `[persona]\nname = "${name}"\n`;
-  writeFileSync(join(instance, "agents", "ravel.toml"), agent("RAVEL"));
-  writeFileSync(join(instance, "agents", "satie.toml"), agent("SATIE"));
-  for (const id of ["lucie", "faure"]) writeFileSync(join(instance, "agents", `${id}.toml`), "");
-  writeFileSync(join(instance, "boards", "equipe.toml"), [
-    '[board]\nname = "Équipe"\nsteward = "ravel"',
-    '[[states]]\nid = "todo"\nsteward = "satie"\n[[states]]\nid = "done"\nfrom = ["todo"]',
-    '[[types]]\nid = "carte"\nhandler = "lucie"',
-    '[watch]\nsteward = "faure"\nstalled = "30m"',
+  const [ravelId, satieId, lucieId, faureId] = ["RAVEL", "SATIE", "lucie", "faure"].map((name) => agentNamed(name));   // the system emits their ids
+  const equipe = await boardNamed("Équipe", () => [
+    `[board]\nname = "Équipe"\nsteward = "${ravelId}"`,
+    `[[states]]\nid = "todo"\nsteward = "${satieId}"\n[[states]]\nid = "done"\nfrom = ["todo"]`,
+    `[[types]]\nid = "carte"\nhandler = "${lucieId}"`,
+    `[watch]\nsteward = "${faureId}"\nstalled = "30m"`,
   ].join("\n") + "\n");
-  for (let i = 0; i < 100 && (await gateway("/boards/equipe")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file: a page that finds no board is not read again
-  await page.goto(`${BASE}/boards/equipe`);
+  await page.goto(`${BASE}/boards/${equipe}`);
   await hydrated();
   const pills = page.locator("[data-test=board-recruit-pills]");
   await pills.waitFor();
@@ -3901,10 +3927,18 @@ test("a board lists its recruits: the steward and two pills in its header, +N fo
   await satie.locator("[data-test=talk-button]").click();
   const panel = page.locator("[role=dialog]");
   await panel.locator("[data-test=talk-start]").waitFor();
+  await panel.getByText("SATIE · Équipe", { exact: true }).first().waitFor();   // who, and where
+  assert.equal((await panel.locator("[data-test=talk-context]").innerText()).trim(), "Voit les cartes et l'équipe du board · lecture seule déclarée");   // the brick's word
   await panel.locator("[data-test=talk]").fill("Où en sont tes états ?");
   await panel.getByRole("button", { name: "Dire à l'agent" }).click();
   await panel.locator("[data-test=chat]").getByText("Où en sont tes états ?").first().waitFor();
   await panel.locator("[data-test=chat]").getByText("Réponse à : Où en sont tes états ?").first().waitFor({ timeout: 20000 });   // its answer, which stays
+  await page.keyboard.press("Escape");
+  await panel.waitFor({ state: "detached" });
+  // the rail's « Converser » opens the same panel, on the conversation the pill began: only this agent's on this board
+  await page.locator("[data-test=board-recruit]", { hasText: "SATIE" }).locator("[data-test=talk-button]").click();
+  await panel.locator("[data-test=chat]").getByText("Où en sont tes états ?").first().waitFor();
+  assert.equal(await panel.locator("[data-test=talk-pick] button").count(), 2);   // « talk-equipe-satie » and « Nouvelle conversation »
   await page.keyboard.press("Escape");
   await panel.waitFor({ state: "detached" });
   // the head, from the rail, opens the steward's own panel
@@ -3913,15 +3947,13 @@ test("a board lists its recruits: the steward and two pills in its header, +N fo
   await page.keyboard.press("Escape");
 });
 
-test("the + of a board's recruits lists the agents it could recruit; one that fits two posts is asked which, then enters the file and the rail", async () => {
+test("the + of a board's recruits lists the agents it could recruit; one click puts one in the team (not in a post), the menu sends it away, a holder stays", async () => {
   mkdirSync(join(instance, "agents"), { recursive: true });
-  for (const [id, name] of [["dukas", "DUKAS"], ["vivaldi", "VIVALDI"]]) {
-    writeFileSync(join(instance, "agents", `${id}.toml`), `[persona]\nname = "${name}"\n`);
-  }
-  const file = join(instance, "boards", "renfort.toml");
-  writeFileSync(file, '[board]\nname = "Renfort"\nsteward = false\n[[states]]\nid = "todo"\nsteward = "dukas"  # le premier\n[[states]]\nid = "done"\nfrom = ["todo"]\nsteward = "dukas"\n[[types]]\nid = "carte"\n');
-  for (let n = 0; n < 60 && (await page.request.get(`${BASE}/api/boards/renfort`)).status() !== 200; n++) await page.waitForTimeout(500);   // the pass registers the file
-  await page.goto(`${BASE}/boards/renfort`);
+  const [dukasId, vivaldiId] = ["DUKAS", "VIVALDI"].map((name) => agentNamed(name));   // the system emits their ids
+  const said = `[board]\nname = "Renfort"\nsteward = false\n[[states]]\nid = "todo"\nsteward = "${dukasId}"  # le premier\n[[states]]\nid = "done"\nfrom = ["todo"]\nsteward = "${dukasId}"\n[[types]]\nid = "carte"\n`;
+  const renfort = await boardNamed("Renfort", () => said);
+  const file = join(instance, "boards", `${renfort}.toml`);
+  await page.goto(`${BASE}/boards/${renfort}`);
   await hydrated();
   const rows = page.locator("[data-test=board-recruit]");
   await rows.first().waitFor();
@@ -3930,16 +3962,63 @@ test("the + of a board's recruits lists the agents it could recruit; one that fi
   const options = page.locator("[data-test=board-recruit-option]");
   await options.first().waitFor();
   assert.ok(!(await options.allInnerTexts()).some((t) => t.includes("DUKAS")));   // dukas holds a post already
-  await options.filter({ hasText: "VIVALDI" }).click();
-  const posts = page.locator("[data-test=board-recruit-post]");
-  assert.equal(await posts.count(), 2);   // two stage stewards' posts: the second step asks which
-  await posts.nth(1).click();
+  await options.filter({ hasText: "VIVALDI" }).click();   // one click: no post to choose
   await page.locator("[data-test=board-recruit]", { hasText: "VIVALDI" }).waitFor();
   assert.equal(await rows.count(), before + 1);
   assert.equal(await page.locator("[data-test=board-recruit-pick]").count(), 0);
+  assert.match(await page.locator("[data-test=board-recruit-written]").innerText(), new RegExp(`Écrit dans boards/${renfort}\\.toml, pas encore commité\\.`));
+  assert.match(await page.locator("[data-test=board-recruit-bound]").innerText(), /borne désormais les délégations/);   // the file had no `recruits`
   const text = readFileSync(file, "utf8");
-  assert.match(text, /steward = "dukas" {2}# le premier/);   // the other post and its comment are as they were
-  assert.match(text, /steward = \["dukas", "vivaldi"\]/);
+  assert.equal(text, said.replace('steward = false\n', `steward = false\nrecruits = ["${vivaldiId}"]\n`));   // the posts and their comments are as they were
+  const vivaldi = rows.filter({ hasText: "VIVALDI" });
+  await vivaldi.locator("[data-test=board-recruit-more]").click();
+  await vivaldi.locator("[data-test=board-recruit-dismiss]").click();   // asks first
+  assert.equal(await rows.count(), before + 1);
+  await vivaldi.locator("[data-test=board-recruit-dismiss]").click();
+  await rows.filter({ hasText: "VIVALDI" }).waitFor({ state: "detached" });
+  assert.equal(await rows.count(), before);
+  assert.match(readFileSync(file, "utf8"), /recruits = \[\]/);
+  const holder = rows.filter({ hasText: "DUKAS" });
+  await holder.locator("[data-test=board-recruit-more]").click();
+  assert.equal(await holder.locator("[data-test=board-recruit-dismiss]").isDisabled(), true);   // a holder is freed from the Configurer page
+  assert.match(await holder.locator("[data-test=board-recruit-kept]").innerText(), /page Configurer/);
+});
+
+test("the number of a recruit filters the board to its cards: the chip says how many, a reload keeps it, a search narrows it, three ways take it off", async () => {
+  mkdirSync(join(instance, "agents"), { recursive: true });
+  const [claraId, weberId] = ["CLARA", "WEBER"].map((name) => agentNamed(name));   // the system emits their ids
+  const filtre = await boardNamed("Filtre", () => [
+    `[board]\nname = "Filtre"\nsteward = false\nrecruits = ["${claraId}", "${weberId}"]`,
+    '[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["todo"]',
+    `[[types]]\nid = "carte"\nhandler = "${claraId}"`,
+  ].join("\n") + "\n");
+  for (const title of ["Alpha", "Beta", "Gamma"]) await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title, board: filtre }) });
+  await page.goto(`${BASE}/boards/${filtre}`);
+  await hydrated();
+  const cards = page.locator("[data-test=board-card]");
+  const clara = page.locator("[data-test=board-recruit]", { hasText: "CLARA" }).locator("[data-test=board-recruit-missions]");
+  await clara.waitFor();
+  const n = (await clara.innerText()).trim();
+  assert.equal(n, "3");
+  assert.equal(await page.locator("[data-test=board-recruit]", { hasText: "WEBER" }).locator("[data-test=board-recruit-missions]").count(), 0);
+  await clara.click();
+  const chip = page.locator("[data-test=board-agent-chip]");
+  await chip.waitFor();
+  assert.match(await chip.innerText(), new RegExp(`Cartes de CLARA · ${n}`));
+  assert.equal(await clara.getAttribute("aria-pressed"), "true");
+  await page.waitForURL(new RegExp(`agent=${claraId}`));
+  await page.reload();
+  await hydrated();
+  await chip.waitFor();   // it survives a reload
+  assert.equal(await cards.count(), 3);
+  await page.locator("[data-test=board-search]").fill("Beta");
+  await page.waitForFunction(() => document.querySelectorAll("[data-test=board-card]").length === 1);
+  await chip.locator("[data-test=board-agent-clear]").click();   // the cross
+  await chip.waitFor({ state: "detached" });
+  await clara.click();
+  await chip.waitFor();
+  await clara.click();   // a second click on the same number
+  await chip.waitFor({ state: "detached" });
 });
 
 test("the File tab shows the line of jobs: one runs, one waits and says why, and cancelling each is confirmed", async () => {
