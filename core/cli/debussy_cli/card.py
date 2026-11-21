@@ -31,7 +31,7 @@
         first exchange, one line each: its rank, name, persona · agent, state now, runs, cost, what went down (↓) and came back (↑)
         between it and the party above it, and when they first spoke
     debussy card instruments --id N [--party NAME] [--json]
-        what a party used on the card, over its sessions: its tools most used first (Bash with its commands), its skills, its connectors;
+        what a party used on the card, over its sessions: its tools most used first (Bash with its commands), its skills, its connectors (MCP servers, each with its tools);
         the party is the name or key of an assignment of the card (default: its handler). Read from their traces: dearer than the others
     debussy card list [--board B [--agent A]] [--state S] [-q TEXT] [-a] [--limit N] [--offset N] [--json]
         the cards not archived, newest first (-a: the archived ones too; --agent: those A serves on the board, as its count in `board show`)
@@ -494,7 +494,9 @@ def instruments(id: Id = "", party: Party = "", as_json: Json = False) -> None:
             top = ", ".join(f"{c.name} {c.uses}" for c in t.commands[:4]) + ("…" if len(t.commands) > 4 else "")
             lines.append(f"{t.name} {t.uses}" + (f" : {top}" if top else ""))
         lines += [f"skill {s.name} {s.uses}" for s in i.skills] or ["no skill"]
-        lines += [f"connector {c.name} {c.status} {c.calls}" for c in i.connectors]
+        for c in i.connectors:
+            lines.append(f"connector {c.name} {c.status} {c.calls}")
+            lines += [f"  {t.name} {t.uses}" for t in c.tools]
         return "\n".join(lines)
 
     output(wiring.debussy().cards.instruments(_needed(id), party), as_json, text)

@@ -21,6 +21,7 @@ import re
 from collections import Counter
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from typing import Literal
 
 from debussy.card.views import (
     CardConnector,
@@ -357,18 +358,27 @@ class Call:
     name: str
     arg: str = ""
     ok: bool = True
+    server: str = ""  # the MCP server of the tool, empty for a tool of none (the Session brick reads the name, never this one)
+    server_tool: str = ""
+    timed: bool = True  # `at` is the call's own stamp, not the start of its run
+
+
+FAILING = ("failed", "needs-auth")  # the statuses of an MCP server that does not serve
 
 
 @dataclass(frozen=True)
 class Used:
     """What one session of the party did, read from its trace: its calls in order, its skills (name, uses, the start of each run that
-    activated it) and its connectors (name, status, calls). `readable` is false when its trace did not read: the rest is empty."""
+    activated it) and the MCP servers its latest `init` listed (name, status), `servers_read` saying an `init` was read at all.
+    `readable` is false when its trace did not read: the rest is empty."""
 
     session: str
     readable: bool = True
     calls: Sequence[Call] = ()
     skills: Sequence[tuple[str, int, Sequence[str]]] = ()
-    connectors: Sequence[tuple[str, str, int]] = ()
+    servers: Sequence[tuple[str, str]] = ()
+    servers_read: bool = True
+    at: str = ""  # when its latest run began: of two sessions naming a server, the later gives its status
 
 
 def instruments(card: int, party: str, party_name: str, used: Iterable[Used]) -> CardInstruments:
@@ -376,10 +386,58 @@ def instruments(card: int, party: str, party_name: str, used: Iterable[Used]) ->
     first (ties by name)."""
     used = list(used)
     calls: dict[str, list[CardToolCall]] = {}
-    for c in sorted((c for u in used for c in u.calls), key=lambda c: c.at):  # in time, a run's calls keeping their order
+    served_calls: dict[str, dict[str, list[CardToolCall]]] = {}  # server -> its tool -> calls
+    every = sorted((c for u in used for c in u.calls), key=lambda c: c.at)  # in time, a run's calls keeping their order
+    for c in every:
         made = CardToolCall(at=c.at, session=c.session, run=c.run, arg=c.arg, ok=c.ok, command=command(c.arg) if c.name == "Bash" else "")
-        calls.setdefault(c.name, []).append(made)
-    tools = [
+        if c.server:
+            served_calls.setdefault(c.server, {}).setdefault(c.server_tool, []).append(made)
+        else:
+            calls.setdefault(c.name, []).append(made)
+    tools = _tools(calls)
+    skills: dict[str, tuple[int, list[str]]] = {}
+    for u in used:
+        for name, uses, at in u.skills:
+            n, starts = skills.get(name, (0, []))
+            skills[name] = (n + uses, [*starts, *at])
+    status: dict[str, str] = {}
+    for u in sorted(used, key=lambda u: u.at):  # the latest run to name a server gives its status
+        status.update(u.servers)
+    connectors = [
+        CardConnector(
+            name=name,
+            status=status.get(name, ""),
+            calls=sum(len(made) for made in served_calls.get(name, {}).values()),
+            failing=status.get(name, "") in FAILING,
+            tools=_tools(served_calls.get(name, {})),
+        )
+        for name in {*status, *served_calls}
+    ]
+    connectors.sort(key=lambda c: (c.calls == 0, -c.calls, c.name))
+    readable = all(u.readable for u in used)
+    mcp: Literal["used", "unused", "none", "unreadable"]
+    if any(c.calls for c in connectors):
+        mcp = "used"
+    elif connectors:
+        mcp = "unused"
+    else:
+        mcp = "none" if readable and all(u.servers_read for u in used) else "unreadable"
+    return CardInstruments(
+        card=card,
+        party=party,
+        party_name=party_name,
+        readable=readable,
+        tools=tools,
+        skills=[CardSkill(name=n, uses=k, at=at) for n, (k, at) in sorted(skills.items(), key=lambda kv: (-kv[1][0], kv[0]))],
+        connectors=connectors,
+        mcp=mcp,
+        mcp_timed=all(c.timed for c in every if c.server),
+    )
+
+
+def _tools(calls: dict[str, list[CardToolCall]]) -> list[CardTool]:
+    """The tools of some calls by name, the most used first (ties by name), `Bash` also by command."""
+    return [
         CardTool(
             name=name,
             uses=len(made),
@@ -388,24 +446,6 @@ def instruments(card: int, party: str, party_name: str, used: Iterable[Used]) ->
         )
         for name, made in sorted(calls.items(), key=lambda kv: (-len(kv[1]), kv[0]))
     ]
-    skills: dict[str, tuple[int, list[str]]] = {}
-    for u in used:
-        for name, uses, at in u.skills:
-            n, starts = skills.get(name, (0, []))
-            skills[name] = (n + uses, [*starts, *at])
-    served: dict[str, tuple[str, int]] = {}
-    for u in used:
-        for name, status, n in u.connectors:
-            served[name] = (status, served.get(name, ("", 0))[1] + n)
-    return CardInstruments(
-        card=card,
-        party=party,
-        party_name=party_name,
-        readable=all(u.readable for u in used),
-        tools=tools,
-        skills=[CardSkill(name=n, uses=k, at=at) for n, (k, at) in sorted(skills.items(), key=lambda kv: (-kv[1][0], kv[0]))],
-        connectors=[CardConnector(name=n, status=st, calls=k) for n, (st, k) in sorted(served.items(), key=lambda kv: (-kv[1][1], kv[0]))],
-    )
 
 
 def _most(counts: Counter[str]) -> list[tuple[str, int]]:

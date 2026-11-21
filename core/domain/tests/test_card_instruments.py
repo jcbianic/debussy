@@ -101,18 +101,17 @@ def test_calls_are_added_up_by_name_most_used_first_and_bash_by_command():
     assert got.tools[2].commands == []
 
 
-def test_skills_and_connectors_add_up_over_sessions_and_an_unread_trace_is_said_so():
+def test_skills_add_up_over_sessions_and_an_unread_trace_is_said_so():
     got = rel.instruments(
         1,
         "p",
         "P",
         [
-            rel.Used("s1", True, skills=[("tdd", 2, ["t1", "t2"])], connectors=[("gh", "connected", 3)]),
-            rel.Used("s2", False, skills=[("tdd", 1, ["t3"]), ("plan", 5, ["t3"])], connectors=[("gh", "connected", 4)]),
+            rel.Used("s1", True, skills=[("tdd", 2, ["t1", "t2"])]),
+            rel.Used("s2", False, skills=[("tdd", 1, ["t3"]), ("plan", 5, ["t3"])]),
         ],
     )
     assert [(s.name, s.uses, s.at) for s in got.skills] == [("plan", 5, ["t3"]), ("tdd", 3, ["t1", "t2", "t3"])]
-    assert [(c.name, c.status, c.calls) for c in got.connectors] == [("gh", "connected", 7)]
     assert got.readable is False
 
 
@@ -201,3 +200,97 @@ def test_a_card_without_handler_has_no_party_to_default_to(world):
     with pytest.raises(DomainError) as e:
         world.cards.instruments(str(n))
     assert e.value.code == "PARTY"
+
+
+# ---- the MCP servers: connectors carry their tools, an MCP call is no tool
+
+
+def mcp(world, run, server, tool, **kw):
+    world.agent.call(run, f"mcp__{server}__{tool}", "", **kw)
+
+
+def test_an_mcp_call_leaves_the_tools_for_its_connector_and_the_tools_add_up_to_the_old_total(world, card):
+    told = delegate(world, card, "dev-1")
+    world.agent.init(told.run, servers=(("github", "connected"),))
+    world.agent.call(told.run, "Read", "/w/a")
+    mcp(world, told.run, "github", "get_issue", at="2026-11-08T10:00:01Z")
+    mcp(world, told.run, "github", "get_issue", at="2026-11-08T10:00:02Z")
+    mcp(world, told.run, "github", "list_prs", at="2026-11-08T10:00:03Z", ok=False)
+    got = world.cards.instruments(str(card), party="dev-1")
+    assert [(t.name, t.uses) for t in got.tools] == [("Read", 1)]
+    [gh] = got.connectors
+    assert (gh.name, gh.status, gh.calls, gh.failing) == ("github", "connected", 3, False)
+    assert [(t.name, t.uses) for t in gh.tools] == [("get_issue", 2), ("list_prs", 1)]
+    assert [(c.at, c.ok) for c in gh.tools[1].calls] == [("2026-11-08T10:00:03Z", False)]
+    assert sum(t.uses for t in got.tools) + gh.calls == 4
+
+
+def test_a_server_of_the_init_never_called_stays_last_with_no_call_and_one_only_called_has_no_status(world, card):
+    told = delegate(world, card, "dev-1")
+    world.agent.init(told.run, servers=(("zulip", "connected"), ("gmail", "connected"), ("github", "connected")))
+    mcp(world, told.run, "github", "get_me")
+    mcp(world, told.run, "slack", "post")
+    mcp(world, told.run, "slack", "post")
+    got = world.cards.instruments(str(card), party="dev-1")
+    assert [(c.name, c.status, c.calls) for c in got.connectors] == [
+        ("slack", "", 2),
+        ("github", "connected", 1),
+        ("gmail", "connected", 0),  # no call: last, by name
+        ("zulip", "connected", 0),
+    ]
+    assert got.connectors[2].tools == []
+
+
+def test_a_server_failed_or_needing_auth_is_failing(world, card):
+    told = delegate(world, card, "dev-1")
+    world.agent.init(told.run, servers=(("a", "failed"), ("b", "needs-auth"), ("c", "connected"), ("d", "pending")))
+    got = world.cards.instruments(str(card), party="dev-1")
+    assert {c.name: c.failing for c in got.connectors} == {"a": True, "b": True, "c": False, "d": False}
+
+
+def test_mcp_is_none_unused_used_or_unreadable(world, card):
+    told = delegate(world, card, "dev-1")
+    run = told.run
+    key = lambda: world.cards.instruments(str(card), party="dev-1")  # noqa: E731
+    assert key().mcp == "unreadable"  # no init read: nothing says there is none
+    world.agent.init(run, servers=())
+    assert key().mcp == "none"
+    world.agent.init(run, servers=(("github", "connected"),))
+    assert key().mcp == "unused"
+    mcp(world, run, "github", "get_me")
+    assert key().mcp == "used"
+    observe = world.agent.observe
+
+    def failing(ref, steps=0):
+        raise OSError("flux illisible")
+
+    world.agent.observe = failing
+    assert key().mcp == "unreadable"
+    world.agent.observe = observe
+
+
+def test_mcp_is_timed_unless_a_call_of_a_server_has_no_stamp_of_its_own(world, card):
+    told = delegate(world, card, "dev-1")
+    assert world.cards.instruments(str(card), party="dev-1").mcp_timed is True  # no call: nothing is untimed
+    mcp(world, told.run, "github", "get_me", at="2026-11-08T10:00:01Z")
+    assert world.cards.instruments(str(card), party="dev-1").mcp_timed is True
+    mcp(world, told.run, "github", "get_me")
+    assert world.cards.instruments(str(card), party="dev-1").mcp_timed is False
+
+
+def test_the_mcp_calls_of_two_sessions_of_the_party_add_up_and_the_latest_status_wins(world, card):
+    world.at = "2026-11-08T10:01:00Z"
+    told = delegate(world, card, "dev-1")
+    world.agent.init(told.run, servers=(("github", "failed"),))
+    mcp(world, told.run, "github", "get_me")
+    world.agent.finish(told.run)
+    world.sessions.sweep()
+    key = world.assignments.get("dev-1").assignment.key
+    world.at = "2026-11-08T10:05:00Z"
+    second = world.sessions.tell(
+        Tell(name="dev-1-bis", text="Reprends.", start=Start(owner=key, role="developer", cwd="/w")), Caller("session", told.session)
+    )
+    world.agent.init(second.run, servers=(("github", "connected"),))
+    mcp(world, second.run, "github", "get_me")
+    [gh] = world.cards.instruments(str(card), party="dev-1").connectors
+    assert (gh.calls, gh.status, gh.failing, [t.uses for t in gh.tools]) == (2, "connected", False, [2])

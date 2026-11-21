@@ -1348,9 +1348,14 @@ class CardSkill(View):
 
 
 class CardConnector(View):
+    """An MCP server a party had or used on the card: the status its latest `init` gave it (empty: seen only in calls), its calls
+    (a call of a server is no tool's), and its tools with their calls, the most used first. `failing`: failed or needs-auth."""
+
     name: str
     status: str
     calls: int
+    failing: bool = False
+    tools: list[CardTool] = []
 
 
 class CardInstruments(View):
@@ -1364,3 +1369,5 @@ class CardInstruments(View):
     tools: list[CardTool] = []
     skills: list[CardSkill] = []
     connectors: list[CardConnector] = []
+    mcp: Literal["used", "unused", "none", "unreadable"] = "none"  # some call | servers but no call | no server | not known
+    mcp_timed: bool = True  # every MCP call carries its own stamp (true when there is none)

@@ -2291,13 +2291,25 @@ class Cards:
                 rel.Used(
                     s.id,
                     calls=[
-                        rel.Call(starts.get(r.n, ""), s.id, r.n, step.tool.name, step.tool.arg, step.tool.ok)
+                        rel.Call(
+                            step.tool.at or starts.get(r.n, ""),
+                            s.id,
+                            r.n,
+                            step.tool.name,
+                            step.tool.arg,
+                            step.tool.ok,
+                            step.tool.server,
+                            step.tool.server_tool,
+                            bool(step.tool.at),
+                        )
                         for r in t.runs
                         for step in r.steps
                         if step.tool
                     ],
                     skills=[(k.name, k.count, [starts[n] for n in k.runs if n in starts]) for k in t.skills],
-                    connectors=[(x.name, x.status, x.calls) for x in t.connectors],
+                    servers=[(x.name, x.status) for x in t.connectors],
+                    servers_read=t.servers_read,
+                    at=max(starts.values(), default=""),
                 )
             )
         return rel.instruments(c.id, a.key, a.name, used)

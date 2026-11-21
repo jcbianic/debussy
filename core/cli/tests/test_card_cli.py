@@ -933,8 +933,36 @@ def test_instruments_tell_a_partys_tools_with_bash_by_command_its_skills_and_tha
     got = json.loads(cli("card", "instruments", "--id", "1", "--party", "dev-1", "--json").output)
     assert (got["party_name"], got["readable"], [t["name"] for t in got["tools"]]) == ("dev-1", True, ["Bash", "Monitor"])
     assert cli("card", "instruments", "--id", "1").output.splitlines()[0] == "card 1  card-1"
+    assert (got["mcp"], got["mcp_timed"], got["connectors"]) == ("unreadable", True, [])
     assert cli("card", "instruments", "--id", "1", "--party", "nobody").exit_code == 1
     assert cli("card", "instruments", "--id", "9").exit_code == 1
+
+
+def test_instruments_tell_the_servers_then_their_tools_indented_and_no_mcp_line_among_the_tools(world, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    me = world.sessions.get("card-1").session.id
+    key = world.assignments.owned("card:1").assignments[0].key
+    told = world.assignments.tell(
+        AssignmentTell(name="dev-1", text="Fais-le.", birth=Birth(role="reviewer", owner=key)), Caller("session", me)
+    )
+    world.agent.init(told.run, servers=(("gmail", "connected"), ("github", "failed")))
+    world.agent.call(told.run, "Read", "/w/a")
+    for tool in ("get_issue", "get_issue", "list_prs"):
+        world.agent.call(told.run, f"mcp__github__{tool}", "")
+    out = cli("card", "instruments", "--id", "1", "--party", "dev-1").output.splitlines()
+    assert out == [
+        "card 1  dev-1",
+        "Read 1",
+        "no skill",
+        "connector github failed 3",
+        "  get_issue 2",
+        "  list_prs 1",
+        "connector gmail connected 0",
+    ]
+    got = json.loads(cli("card", "instruments", "--id", "1", "--party", "dev-1", "--json").output)
+    assert (got["mcp"], got["mcp_timed"], got["connectors"][0]["failing"]) == ("used", False, True)
+    assert [t["name"] for t in got["connectors"][0]["tools"]] == ["get_issue", "list_prs"]
 
 
 FRAMED = """

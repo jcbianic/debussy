@@ -760,7 +760,7 @@ What two parties said to each other, in order, word for word: `a` is the one abo
 _Avoid_: Link (that is Session's word, for a sub-session and its owner), edge
 
 **Instruments**:
-The tools, skills and connectors a **party** used on a card, added up over its sessions, with `Bash` told by command (the first simple command of its line: `git`, `debussy run`). A read of Card of its own, from the sessions' traces and on demand, never polled: it is dearer than the **relations of a card**, which it completes. A trace that does not read leaves `readable` false and the rest is given.
+The tools, skills and connectors a **party** used on a card, added up over its sessions, with `Bash` told by command (the first simple command of its line: `git`, `debussy run`). A read of Card of its own, from the sessions' traces and on demand, never polled: it is dearer than the **relations of a card**, which it completes. A trace that does not read leaves `readable` false and the rest is given. The connectors are the MCP servers: those the `init` of the party's sessions declare (the status is the latest run's) and those only seen in calls. **A connector carries its tools, and an MCP call is no tool**: it is in its connector's tools, never in `tools`. A call has its own time when its stream gave one (`mcp_timed`), else the start of its run.
 
 **Decision**:
 What the Director chooses about a card, among the **options** its card type declares for it, and the Director alone: an agent asks

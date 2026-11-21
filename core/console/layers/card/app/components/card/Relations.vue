@@ -5,7 +5,7 @@
 // (`recentre`), a click on the breadcrumb too; Backspace, Alt+← and Escape (when nothing is chosen) ask to go one step up (`up`), Escape
 // first lets go of a choice. The keys are caught on the graph while the focus is in it, none on the page (ADR 0031). It draws what it is
 // given and reads nothing: the page reads, the dashboard holds the choice, the centre and the panel. Nothing moves for good: the active one has a fixed ring and a dashed line, and rings three times when it starts.
-// The centre has two rings on the circle, Tools (10 o'clock) and Skills (11); a delegate that is chosen has two small ones at its own. A click
+// The centre has three rings on the circle, MCP (9 o'clock), Tools (10) and Skills (11); a delegate that is chosen has small ones at its own (MCP at 8). A click
 // unfolds one (`unfold`, one at a time), its pills come in a column on the left (`pill` asks for one); Escape goes by notches: the pill, the ring, the
 // chosen agent, then up. What the rings hold (`instruments`, by party) is read by the page, after the agents are drawn.
 // The replay: given the card as it stood at `at` (ms), the bubbles slide to their place when the arc closes and a newcomer grows from nothing;
@@ -78,18 +78,21 @@ watch(() => props.at, (now, before) => {
 });
 onBeforeUnmount(() => { if (frame) cancelAnimationFrame(frame); });
 const nameOf = (key: string) => props.relations.parties.find((p) => p.key === key)?.name ?? "";
-const WORD: Record<CardInstrumentKind, string> = { tools: "Outils", skills: "Skills" };
+const WORD: Record<CardInstrumentKind, string> = { tools: "Outils", skills: "Skills", mcp: "MCP" };
 const ICON: Record<string, string> = {
   tools: "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z",
   skills: "M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z",
   agent: "M12 8V4H8M4 8h16v12H4zM2 14h2M20 14h2M15 13v2M9 13v2",
+  mcp: "M12 22v-5M9 8V2M15 8V2M18 8v5a6 6 0 0 1-12 0V8z",
 };
-const total = (r: CardInstrumentsRead | undefined, k: CardInstrumentKind) => (r ? (k === "tools" ? r.tools : r.skills).reduce((n, x) => n + x.uses, 0) : 0);
+const total = (r: CardInstrumentsRead | undefined, k: CardInstrumentKind) => (r ? k === "mcp" ? r.connectors.reduce((n, x) => n + x.calls, 0) : (k === "tools" ? r.tools : r.skills).reduce((n, x) => n + x.uses, 0) : 0);
 const rings = computed(() => layout.value.rings.map((g) => {
-  const read = props.instruments?.[g.who], summary = cardInstrumentsSummary(read, g.kind), isOpen = props.open?.who === g.who && props.open.kind === g.kind;
-  const count = !total(read, g.kind) ? (read ? "aucun" : "…") : String(total(read, g.kind));   // what a small ring says; not `mini`, which is the ring's own flag
+  const read = props.instruments?.[g.who], summary = cardInstrumentsSummary(read, g.kind, props.at !== null), isOpen = props.open?.who === g.who && props.open.kind === g.kind;
+  const unread = g.kind === "mcp" && read?.mcp === "unreadable", none = g.kind === "mcp" && read?.mcp === "none";
+  const count = unread ? "?" : none ? "—" : !total(read, g.kind) ? (read ? "aucun" : "…") : String(total(read, g.kind));   // what a small ring says; not `mini`, which is the ring's own flag
+  const bad = g.kind === "mcp" && !!read?.connectors.some((c) => c.failing) && read.mcp === "used" && !(props.at !== null && !read.mcp_timed);
   const title = `${WORD[g.kind]} de ${nameOf(g.who)}`;
-  return { ...g, read, summary, isOpen, count, title, aria: `${title} : ${summary}. Entrée : ${isOpen ? "replier" : "déplier"}`, empty: !!read && !total(read, g.kind) };
+  return { ...g, read, summary, isOpen, count, title, aria: `${title} : ${summary}. Entrée : ${isOpen ? "replier" : "déplier"}`, empty: !!read && !total(read, g.kind), unread, bad };
 }));
 const openRead = computed(() => (props.open ? props.instruments?.[props.open.who] : undefined));
 const tray = computed(() => {
@@ -186,7 +189,7 @@ const y = (side: string, n: number, i: number, running: boolean) =>
           <line class="card-rel__hit" :x1="e.x1" :y1="e.y1" :x2="e.x2" :y2="e.y2" />
         </g>
         <g
-          v-for="g in rings" :key="`${g.who}-${g.kind}`" class="card-rel__ring" :data-who="g.who" :data-kind="g.kind" :data-mini="g.mini || undefined" :data-empty="g.empty || undefined"
+          v-for="g in rings" :key="`${g.who}-${g.kind}`" class="card-rel__ring" :data-who="g.who" :data-kind="g.kind" :data-mini="g.mini || undefined" :data-empty="g.empty || undefined" :data-unread="g.unread || undefined"
           :data-open="g.isOpen || undefined" tabindex="0" role="button" :aria-expanded="g.isOpen" :aria-label="g.aria" :transform="`translate(${g.x.toFixed(1)} ${g.y.toFixed(1)})`"
           data-test="relations-ring" @click="unfold(g)" @keydown="onRingKey($event, g)"
         >
@@ -194,10 +197,10 @@ const y = (side: string, n: number, i: number, running: boolean) =>
           <g class="card-rel__pop">
             <circle :r="g.r" />
             <path :d="ICON[g.kind]" :transform="`translate(${-g.r * 0.4} ${-g.r * 0.4}) scale(${(g.r * 0.8) / 24})`" />
-            <text v-if="g.mini" class="card-rel__mlbl" text-anchor="end" :x="-g.r - 5" y="4">{{ WORD[g.kind] }}<tspan class="card-rel__l3" dx="4">{{ g.count }}</tspan> {{ g.isOpen ? "▾" : "▸" }}</text>
+            <text v-if="g.mini" class="card-rel__mlbl" text-anchor="end" :x="-g.r - 5" y="4">{{ WORD[g.kind] }}<tspan class="card-rel__l3" dx="4" :data-tone="g.bad ? 'bad' : undefined">{{ g.count }}</tspan> {{ g.isOpen ? "▾" : "▸" }}</text>
             <template v-else>
               <text class="card-rel__l1" text-anchor="end" :x="-g.r - 8" y="-3">{{ WORD[g.kind] }} {{ g.isOpen ? "▾" : "▸" }}</text>
-              <text v-if="!layout.compact" class="card-rel__l3" text-anchor="end" :x="-g.r - 8" y="12">{{ g.summary }}</text>
+              <text v-if="!layout.compact" class="card-rel__l3" text-anchor="end" :x="-g.r - 8" y="12" :data-tone="g.bad ? 'bad' : undefined">{{ g.summary }}</text>
             </template>
           </g>
         </g>
@@ -209,7 +212,7 @@ const y = (side: string, n: number, i: number, running: boolean) =>
               <text :x="row.x + 12" :y="row.y" data-test="relations-pill-empty">{{ row.label }}</text>
             </g>
             <g
-              v-else class="card-rel__row" :data-row="row.id" :data-sub="row.sub || undefined" :data-selected="pill === row.id || undefined" tabindex="0" role="button"
+              v-else class="card-rel__row" :data-row="row.id" :data-sub="row.sub || undefined" :data-tone="row.tone" :data-selected="pill === row.id || undefined" tabindex="0" role="button"
               :aria-pressed="pill === row.id" :aria-label="`${row.label}, ${row.n}`" data-test="relations-pill" @click="askPill(row.id)" @keydown="onPillKey($event, row.id)"
             >
               <path v-if="row.sub" class="card-rel__tree" :d="`M${row.x - 14} ${row.y}H${row.x}`" />

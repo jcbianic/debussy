@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import { relationsFixture } from "../../../../../test/relations.ts";
 import RelationsInstruments from "./RelationsInstruments.vue";
 
-const { instruments } = relationsFixture;
+const { instruments, servers } = relationsFixture;
 const click = (el: Element | null) => el!.dispatchEvent(new Event("click", { bubbles: true }));
 const base = { name: "card-42", kind: "tools", read: instruments(), command: null, tool: null };
 
@@ -52,4 +52,37 @@ test("the states: being read, unreadable, no tool called, no skill activated", a
   assert.equal(await text({ read: instruments({ skills: [] }), kind: "skills" }), "aucun skill activé par card-42");
   assert.equal(await text({}), undefined);
   assert.equal(await text({ read: instruments({ readable: false }) }), undefined, "what was read is listed all the same");
+});
+
+test("the MCP panel lists the servers, then their tools, then the calls: the run, the argument, a failed call marked", async () => {
+  const { find, findAll } = await mount(RelationsInstruments, { ...base, kind: "mcp", read: servers() });
+  assert.equal(find("[data-test=instruments-head]")!.textContent, "MCP de card-42");
+  assert.deepEqual(findAll("[data-test=instruments-server]").map((e) => e.getAttribute("data-server")), ["github", "sentry", "linear"]);
+  const github = find("[data-test=instruments-server][data-server=github]")!;
+  assert.deepEqual([...github.querySelectorAll("[data-test=instruments-mcp-tool]")].map((e) => e.getAttribute("data-tool")), ["get_pull_request", "create_pull_request"]);
+  assert.equal(github.querySelectorAll("[data-test=instruments-call]").length, 5);
+  assert.match(github.querySelector("[data-test=instruments-call]")!.textContent!, /run 1.*#1/);
+});
+
+test("in the MCP panel a server never called is grey and says so, a failing one has the bad tone, and its failed calls are marked", async () => {
+  const { find } = await mount(RelationsInstruments, { ...base, kind: "mcp", read: servers() });
+  const linear = find("[data-test=instruments-server][data-server=linear]")!;
+  assert.equal(linear.getAttribute("data-tone"), "unused");
+  assert.match(linear.textContent!, /non utilisé/);
+  const sentry = find("[data-test=instruments-server][data-server=sentry]")!;
+  assert.equal(sentry.getAttribute("data-tone"), "bad");
+  assert.match(sentry.textContent!, /en échec/);
+  assert.equal(sentry.querySelectorAll("[data-test=instruments-call][data-failed]").length, 2);
+  assert.equal(find("[data-test=instruments-server][data-server=github]")!.getAttribute("data-tone"), null);
+});
+
+test("the MCP panel's states: being read, no MCP configured, no call, unreadable; and the replay's caveat", async () => {
+  const text = async (o: object) => (await mount(RelationsInstruments, { ...base, kind: "mcp", ...o })).find("[data-test=instruments-empty]")?.textContent;
+  assert.equal(await text({ read: undefined }), "Les MCP se lisent…");
+  assert.equal(await text({ read: instruments({ mcp: "none" }) }), "aucun MCP configuré");
+  assert.equal(await text({ read: instruments({ mcp: "unused" }) }), "aucun appel");
+  assert.equal(await text({ read: instruments({ mcp: "unreadable" }) }), "MCP illisibles");
+  assert.equal(await text({ read: servers() }), undefined);
+  const final = await mount(RelationsInstruments, { ...base, kind: "mcp", read: servers({ mcp_timed: false }), replay: true });
+  assert.match(final.find("[data-test=instruments-head]")!.nextElementSibling!.textContent!, /MCP : total final/);
 });

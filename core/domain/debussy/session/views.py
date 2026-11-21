@@ -93,6 +93,9 @@ class ToolView(View):
     arg: str = ""
     output: str = ""
     ok: bool = True
+    at: str = ""  # when the call was made (its event's stamp); empty when the stream did not say
+    server: str = ""  # the MCP server it belongs to; empty for a tool of none
+    server_tool: str = ""  # its name within that server
 
 
 class RunModelView(View):
@@ -386,6 +389,7 @@ class Trace(View):
     changes: list[ChangeView] = []
     skills: list[SkillView] = []
     connectors: list[ConnectorView] = []
+    servers_read: bool = False  # the `init` of one of its runs was read: the servers it lists (none, maybe) are known
     access: AccessView | None = None
     context: ContextView | None = None
 

@@ -4,7 +4,7 @@ import { relationsFixture } from "../../../../test/relations.ts";
 import { roleHue } from "../../../../app/utils/role.ts";
 import { cardInstrumentRows, cardInstrumentsEmpty, cardInstrumentsSummary, cardRelationsTray, cardExchangeView, cardLecture, cardPartyMark, cardPartyPersona, cardPartyState, cardRelationsAround, cardRelationsCentre, cardRelationsLabel, cardRelationsLayout, cardRelationsLegend, cardRelationsNote, cardRelationsStep, cardRelationsTrail, cardRelationsUp, cardActivations, cardExchangeCounts, cardFrieze, cardGlideStep, cardInstrumentsAt, cardRelationsAt, cardHues, cardPairKey, cardPickedOf } from "./cardRelations.ts";
 
-const { T, party, exchange, message, card, instruments, staircase, DIRECTOR } = relationsFixture;
+const { T, party, exchange, message, card, instruments, servers, staircase, DIRECTOR } = relationsFixture;
 
 const overlap = (nodes: { x: number; y: number; r: number }[]) => nodes.some((a, i) => nodes.slice(i + 1).some((b) => Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r));
 
@@ -219,20 +219,22 @@ test("on a narrow stage the geometry is the compact one: a smaller circle, bigge
 
 // ---------------------------------------------------------------- tools and skills
 
-test("the two rings of the centre sit on the same circle as the others, Tools at 10 o'clock and Skills at 11", () => {
+test("the rings of the centre sit on the same circle as the others, MCP at 9 o'clock, Tools at 10 and Skills at 11", () => {
   const l = cardRelationsLayout(card(2), "assignment:1", 900);
-  assert.deepEqual(l.rings.map((g) => [g.who, g.kind, g.mini]), [["assignment:1", "tools", false], ["assignment:1", "skills", false]]);
-  const [tools, skills] = l.rings as [typeof l.rings[0], typeof l.rings[0]];
+  assert.deepEqual(l.rings.map((g) => [g.who, g.kind, g.mini]), [["assignment:1", "tools", false], ["assignment:1", "skills", false], ["assignment:1", "mcp", false]]);
+  const [tools, skills, mcp] = l.rings as [typeof l.rings[0], typeof l.rings[0], typeof l.rings[0]];
+  assert.ok(Math.abs(mcp.x + 262) < 0.1 && Math.abs(mcp.y) < 0.1, "9 o'clock: straight left of the centre");
   assert.ok(Math.abs(Math.hypot(tools.x, tools.y) - 262) < 0.1 && Math.abs(tools.x / 262 - Math.cos((-150 * Math.PI) / 180)) < 0.01);
   assert.ok(Math.abs(skills.y / 262 - Math.sin((-120 * Math.PI) / 180)) < 0.01);
   assert.equal(overlap([...l.nodes, ...l.rings.map((g) => ({ x: g.x, y: g.y, r: g.r }))]), false);
 });
 
-test("a chosen delegate has its two mini rings at its own 10 and 11 o'clock; the Director and the centre have none", () => {
+test("a chosen delegate has its three mini rings, Tools and Skills at its own 10 and 11 o'clock and MCP at 8; the Director and the centre have none", () => {
   const l = cardRelationsLayout(card(3), "assignment:1", 900, "assignment:3");
   const minis = l.rings.filter((g) => g.mini);
-  assert.deepEqual(minis.map((g) => [g.who, g.kind]), [["assignment:3", "tools"], ["assignment:3", "skills"]]);
+  assert.deepEqual(minis.map((g) => [g.who, g.kind]), [["assignment:3", "tools"], ["assignment:3", "skills"], ["assignment:3", "mcp"]]);
   const at = l.nodes.find((n) => n.key === "assignment:3")!;
+  assert.ok(minis[2]!.y > at.y, "8 o'clock is below the bubble's middle");
   assert.ok(minis.every((g) => Math.hypot(g.x - at.x, g.y - at.y) > at.r && g.x < at.x), "to its left");
   assert.equal(cardRelationsLayout(card(3), "assignment:1", 900, "director").rings.filter((g) => g.mini).length, 0);
   assert.equal(cardRelationsLayout(card(3), "assignment:1", 900, "assignment:1").rings.filter((g) => g.mini).length, 0);
@@ -339,6 +341,53 @@ test("at T, the tools and skills count only the calls before T, and Bash recount
   assert.deepEqual(cardInstrumentsAt(read, ms(1)).skills.map((s) => [s.name, s.uses]), [["tdd", 1]]);
   assert.equal(cardInstrumentsAt(read, ms(0)).skills.length, 0);
   assert.equal(cardInstrumentsAt(read, ms(59)).tools[0]!.uses, 5, "after the last call, all of them");
+});
+
+// ---------------------------------------------------------------- MCP
+
+test("the MCP ring says its calls, its servers and how many fail; the three empty states are told apart; a trace without stamps says its total is final", () => {
+  assert.equal(cardInstrumentsSummary(servers(), "mcp"), "7 appels · 2 serveurs · 1 en échec");
+  assert.equal(cardInstrumentsSummary(servers({ connectors: [servers().connectors[0]!, servers().connectors[2]!] }), "mcp"), "5 appels · 1 serveur");
+  assert.equal(cardInstrumentsSummary(instruments({ mcp: "none" }), "mcp"), "aucun MCP configuré");
+  assert.equal(cardInstrumentsSummary(instruments({ mcp: "unused" }), "mcp"), "aucun appel");
+  assert.equal(cardInstrumentsSummary(instruments({ mcp: "unreadable" }), "mcp"), "MCP illisibles");
+  assert.equal(cardInstrumentsSummary(undefined, "mcp"), "se lit…");
+  assert.equal(cardInstrumentsSummary(servers({ mcp_timed: false }), "mcp", true), "MCP : total final");
+  assert.equal(cardInstrumentsSummary(servers({ mcp_timed: false }), "mcp", false), "7 appels · 2 serveurs · 1 en échec", "the card as it is: no replay, no caveat");
+  assert.equal(cardInstrumentsSummary(servers(), "mcp", true), "7 appels · 2 serveurs · 1 en échec", "stamped: the cursor moves it");
+});
+
+test("an open MCP ring with nothing to list says why", () => {
+  assert.equal(cardInstrumentsEmpty(instruments({ mcp: "none" }), "mcp", "Ravel"), "aucun MCP configuré");
+  assert.equal(cardInstrumentsEmpty(instruments({ mcp: "unused" }), "mcp", "Ravel"), "aucun appel");
+  assert.equal(cardInstrumentsEmpty(instruments({ mcp: "unreadable" }), "mcp", "Ravel"), "MCP illisibles");
+  assert.equal(cardInstrumentsEmpty(undefined, "mcp", "Ravel"), "Les MCP se lisent…");
+  assert.equal(cardInstrumentsEmpty(servers(), "mcp", "Ravel"), "", "servers to list: nothing to say");
+});
+
+test("the MCP pills: a pill per server, its tools under it as sub-pills, a server never called grey and a failing one bad", () => {
+  const rows = cardInstrumentRows(servers(), "mcp");
+  assert.deepEqual(rows.map((r) => [r.id, r.label, r.n, r.sub]), [
+    ["srv:github", "github", 5, false], ["srv:github:get_pull_request", "get_pull_request", 3, true], ["srv:github:create_pull_request", "create_pull_request", 2, true],
+    ["srv:sentry", "sentry · en échec", 2, false], ["srv:sentry:search", "search", 2, true],
+    ["srv:linear", "linear · non utilisé", 0, false],
+  ]);
+  assert.deepEqual(rows.filter((r) => !r.sub).map((r) => r.tone), [undefined, "bad", "unused"]);
+  assert.ok(rows.filter((r) => !r.sub).every((r) => r.icon === "mcp"));
+  assert.equal(rows[0]!.frac, 1);
+  assert.deepEqual(cardInstrumentRows(instruments(), "mcp"), []);
+});
+
+test("replaying, the MCP calls stop at the cursor when every one is stamped, and keep their totals when one is not", () => {
+  const at = (min: number, read = servers()) => cardInstrumentsAt(read, ms(min));
+  assert.equal(at(0).connectors.reduce((n, c) => n + c.calls, 0), 0);
+  const one = at(1);
+  assert.deepEqual(one.connectors.map((c) => [c.name, c.calls]), [["github", 1], ["linear", 0], ["sentry", 0]], "a server declared stays, with no call yet, last and by name");
+  assert.deepEqual(one.connectors[0]!.tools.map((x) => [x.name, x.uses]), [["get_pull_request", 1]]);
+  assert.equal(one.connectors[2]!.failing, true, "its status is not a thing of time");
+  assert.equal(at(5).connectors.reduce((n, c) => n + c.calls, 0), 7);
+  const final = at(0, servers({ mcp_timed: false }));
+  assert.deepEqual(final.connectors.map((c) => c.calls), [5, 2, 0], "an untimed trace: the totals at any cursor");
 });
 
 test("between two times, each run begun is an activation, with who set it off", () => {

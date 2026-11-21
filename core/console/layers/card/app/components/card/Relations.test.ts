@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import { relationsFixture } from "../../../../../test/relations.ts";
 import Relations from "./Relations.vue";
 
-const { card, T, instruments } = relationsFixture;
+const { card, T, instruments, servers } = relationsFixture;
 const click = (el: Element | null) => el!.dispatchEvent(new Event("click", { bubbles: true }));
 const nodes = (find: (s: string) => Element | null, key: string) => find(`[data-test=relations-node][data-key="${key}"]`);
 
@@ -161,16 +161,48 @@ test("a card that has asked no one says so, and draws only the Director and itse
 // ---------------------------------------------------------------- tools and skills
 
 const ring = (find: (s: string) => Element | null, who: string, kind: string) => find(`[data-test=relations-ring][data-who="${who}"][data-kind=${kind}]`);
-const all = { "assignment:1": instruments(), "assignment:3": instruments({ party: "assignment:3", skills: [] }) };
+const all = { "assignment:1": servers(), "assignment:3": instruments({ party: "assignment:3", skills: [] }) };
 
-test("the centre has two rings, Tools and Skills, with what they hold; the agents are drawn before the tools are read", async () => {
+test("the centre has three rings, Tools, Skills and MCP, with what they hold; the agents are drawn before the tools are read", async () => {
   const { find, findAll } = await mount(Relations, { relations: card(2), centre: "assignment:1", selected: null, instruments: {} });
   assert.equal(findAll("[data-test=relations-node]").length, 4, "the agents do not wait for the tools");
   assert.match(ring(find, "assignment:1", "tools")!.textContent!, /Outils.*se lit…/);
   const read = await mount(Relations, { relations: card(2), centre: "assignment:1", selected: null, instruments: all });
   assert.match(ring(read.find, "assignment:1", "tools")!.textContent!, /Outils.*2 outils · 7 appels/);
   assert.match(ring(read.find, "assignment:1", "skills")!.textContent!, /Skills.*1 skill · 2 activations/);
+  assert.match(ring(read.find, "assignment:1", "mcp")!.textContent!, /MCP.*7 appels · 2 serveurs · 1 en échec/);
+  assert.match(ring(find, "assignment:1", "mcp")!.textContent!, /MCP.*se lit…/);
   assert.equal(read.findAll("[data-test=relations-ring][data-mini]").length, 0, "no mini ring until an agent is chosen");
+});
+
+test("the MCP ring is drawn on a delegate only when it is chosen, empty states told apart, and in dashes when unreadable", async () => {
+  const none = await mount(Relations, { relations: card(3), centre: "assignment:1", selected: null, instruments: all });
+  assert.equal(ring(none.find, "assignment:3", "mcp"), null);
+  const { find } = await mount(Relations, { relations: card(3), centre: "assignment:1", selected: "assignment:3", instruments: all });
+  assert.equal(ring(find, "assignment:3", "mcp")!.getAttribute("data-mini"), "true");
+  assert.match(ring(find, "assignment:3", "mcp")!.textContent!, /MCP.*aucun/);
+  const unread = await mount(Relations, { relations: card(2), centre: "assignment:1", selected: null, instruments: { "assignment:1": instruments({ mcp: "unreadable" }) } });
+  assert.equal(ring(unread.find, "assignment:1", "mcp")!.getAttribute("data-unread"), "true");
+  assert.match(ring(unread.find, "assignment:1", "mcp")!.textContent!, /MCP illisibles/);
+  const unused = await mount(Relations, { relations: card(2), centre: "assignment:1", selected: null, instruments: { "assignment:1": instruments({ mcp: "unused" }) } });
+  assert.match(ring(unused.find, "assignment:1", "mcp")!.textContent!, /aucun appel/);
+});
+
+test("an open MCP ring lists the servers then their tools: a server never called is grey, a failing one is bad", async () => {
+  const { find, findAll } = await mount(Relations, { relations: card(2), centre: "assignment:1", selected: null, instruments: all, open: { who: "assignment:1", kind: "mcp" } });
+  assert.equal(find("[data-test=relations-colhead]")!.textContent, "MCP DE CARD-42");
+  assert.deepEqual(findAll("[data-test=relations-pill]").map((e) => e.getAttribute("data-row")), [
+    "srv:github", "srv:github:get_pull_request", "srv:github:create_pull_request", "srv:sentry", "srv:sentry:search", "srv:linear",
+  ]);
+  assert.equal(find(`[data-row="srv:linear"]`)!.getAttribute("data-tone"), "unused");
+  assert.equal(find(`[data-row="srv:sentry"]`)!.getAttribute("data-tone"), "bad");
+  assert.equal(find(`[data-row="srv:github"]`)!.getAttribute("data-tone"), null);
+  assert.match(find(`[data-row="srv:linear"]`)!.textContent!, /linear · non utilisé/);
+});
+
+test("replaying an untimed trace, the MCP ring says its total is final", async () => {
+  const { find } = await mount(Relations, { relations: card(2), centre: "assignment:1", selected: null, at: Date.parse(T(1)), instruments: { "assignment:1": servers({ mcp_timed: false }) } });
+  assert.match(ring(find, "assignment:1", "mcp")!.textContent!, /MCP : total final/);
 });
 
 test("a click on a ring asks to unfold it, and to fold it when it is the one open; Enter and Space do the same", async () => {

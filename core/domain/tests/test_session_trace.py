@@ -1,3 +1,5 @@
+import json
+
 from debussy.session.model import DEFAULT_WINDOW, Run
 from debussy.session.trace import Call, Edit, Init, RunTrace, Usage
 from debussy.session.trace import digest as digest_of
@@ -121,3 +123,36 @@ def test_nothing_traced_digests_to_nothing():
     d = digest([])
     assert (d.runs, d.changes, d.skills, d.connectors, d.access, d.context) == ([], [], [], [], None, None)
     assert (d.session, d.cwd) == ("s1", "/w")
+
+
+# ---- the call's own time, and the MCP server it belongs to
+
+
+def stream(*events):
+    from debussy.session.stream import parse_stream
+
+    return parse_stream([json.dumps(e) for e in events])[2]
+
+
+def use(name, at=None):
+    ev = {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t", "name": name, "input": {}}]}}
+    return {**ev, **({"timestamp": at} if at else {})}
+
+
+def test_a_call_is_dated_by_the_event_that_carries_it_and_empty_without():
+    t = stream(use("Read", "2026-11-08T10:00:03.250Z"), use("Read"))
+    (run,) = digest([(1, t)]).runs
+    assert [s.tool.at for s in run.steps if s.tool] == ["2026-11-08T10:00:03Z", ""]
+
+
+def test_a_tool_of_an_mcp_server_says_its_server_and_its_tool_and_another_says_neither():
+    t = stream(use("mcp__github__get_issue"), use("Read"))
+    (run,) = digest([(1, t)]).runs
+    assert [(s.tool.server, s.tool.server_tool) for s in run.steps if s.tool] == [("github", "get_issue"), ("", "")]
+
+
+def test_servers_are_read_when_an_init_of_a_run_was_read():
+    init = {"type": "system", "subtype": "init", "mcp_servers": []}
+    assert digest([(1, stream(init))]).servers_read is True
+    assert digest([(1, stream(use("Read")))]).servers_read is False
+    assert digest([(1, stream(use("Read"))), (2, stream(init))]).servers_read is True

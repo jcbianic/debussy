@@ -31,8 +31,21 @@ function instruments(o: object = {}): CardInstrumentsRead {
       { name: "Bash", uses: 5, commands: [{ name: "sed", uses: 3 }, { name: "grep", uses: 2 }], calls: [call(1, "sed -n 1p a", { command: "sed" }), call(1, "grep x a", { command: "grep" }), call(2, "sed -n 2p a", { command: "sed" }), call(2, "sed -n 3p a", { command: "sed" }), call(3, "grep y a", { command: "grep", ok: false })] },
       { name: "Read", uses: 2, commands: [], calls: [call(1, "a.py"), call(2, "b.py")] },
     ],
-    skills: [{ name: "tdd", uses: 2, at: [T(1), T(2)] }], connectors: [], ...o,
+    skills: [{ name: "tdd", uses: 2, at: [T(1), T(2)] }], connectors: [], mcp: "none", mcp_timed: true, ...o,
   } as unknown as CardInstrumentsRead;
+}
+
+/** What a party used on MCP servers: github (5 calls in two tools), sentry (failed, 2 calls that failed) and linear (declared, never called). */
+export function servers(o: object = {}): CardInstrumentsRead {
+  const tool = (name: string, runs: number[], ok = true) => ({ name, uses: runs.length, commands: [], calls: runs.map((r) => call(r, `#${r}`, { ok })) });
+  return instruments({
+    connectors: [
+      { name: "github", status: "connected", calls: 5, failing: false, tools: [tool("get_pull_request", [1, 2, 3]), tool("create_pull_request", [2, 4])] },
+      { name: "sentry", status: "failed", calls: 2, failing: true, tools: [tool("search", [3, 5], false)] },
+      { name: "linear", status: "connected", calls: 0, failing: false, tools: [] },
+    ],
+    mcp: "used", ...o,
+  });
 }
 
 /** A card read as it stands at 10:59: d1 comes in at 10:05 (active, done at 10:12), d2 at 10:15, d3 at 10:25; d1 answers at 10:20. */
@@ -52,4 +65,4 @@ function staircase(): CardRelationsRead {
   return r;
 }
 
-export const relationsFixture = { T, party, exchange, message, card, instruments, staircase, DIRECTOR, ROOT };
+export const relationsFixture = { T, party, exchange, message, card, instruments, servers, staircase, DIRECTOR, ROOT };

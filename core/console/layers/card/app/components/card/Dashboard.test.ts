@@ -416,7 +416,7 @@ test("a delegate that is chosen offers « Ce qu'a utilisé » at the head of its
   clicked(bubble(find, "assignment:2"));
   await nextTick();
   assert.match(find("[data-test=link-actions]")!.textContent!, /Ce qu'a utilisé d1/);
-  assert.deepEqual(findAll("[data-test=relations-used]").map((b) => b.textContent!.trim()), ["Outils · 2 outils · 7 appels", "Skills · aucun"]);
+  assert.deepEqual(findAll("[data-test=relations-used]").map((b) => b.textContent!.trim()), ["MCP · aucun MCP configuré", "Outils · 2 outils · 7 appels", "Skills · aucun"]);
   clicked(find("[data-test=relations-used][data-kind=skills]"));
   await nextTick();
   assert.equal(find("[data-test=instruments-head]")!.textContent, "Skills de d1");

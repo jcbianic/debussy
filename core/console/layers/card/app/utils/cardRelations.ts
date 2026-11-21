@@ -95,8 +95,8 @@ const rad = (deg: number) => (deg * Math.PI) / 180;
 export type CardLabelSide = "centre" | "top" | "right" | "below";
 export interface CardRelationsNode { key: string; slot: "centre" | "top" | "right"; x: number; y: number; r: number; label: { side: CardLabelSide; lines: number } }
 export interface CardRelationsEdge { key: string; x1: number; y1: number; x2: number; y2: number; width: number; live: boolean }
-/** What a ring holds: tools or skills. */
-export type CardInstrumentKind = "tools" | "skills";
+/** What a ring holds: tools, skills or the calls of MCP servers. */
+export type CardInstrumentKind = "tools" | "skills" | "mcp";
 /** A ring (Tools, Skills): at the centre, or a mini one beside the delegate chosen; `who` is the party it speaks of. */
 export interface CardRelationsRing { who: string; kind: CardInstrumentKind; x: number; y: number; r: number; mini: boolean }
 /** The ring that is unfolded (one at a time). */
@@ -141,11 +141,11 @@ export function cardRelationsLayout(r: CardRelationsRead, centre: string, width:
     key: p.key, ...rim(nodes[0]!, p), width: 1 + 3.5 * Math.sqrt(volume(p.key) / busiest),
     live: cardPartyState(party(r, p.key) ?? ({ states: [] } as never)) === "running" || (centreRuns && p.slot === "top"),
   }));
-  // Tools at 10 o'clock and Skills at 11 on the same circle; the delegate chosen has two small ones at its own 10 and 11.
-  const KINDS: [CardInstrumentKind, number][] = [["tools", -150], ["skills", -120]];
+  // MCP at 9 o'clock, Tools at 10 and Skills at 11 on the same circle; the delegate chosen has small ones at its own 10 and 11, and MCP at 8.
+  const KINDS: [CardInstrumentKind, number][] = [["tools", -150], ["skills", -120], ["mcp", -180]];
   const rings: CardRelationsRing[] = KINDS.map(([kind, a]) => ({ who: centre, kind, ...on(a), r: compact ? 28 : 30, mini: false }));
   const chosen = nodes.find((n) => n.slot !== "centre" && n.key === selected && n.key !== DIRECTOR);
-  if (chosen) for (const [kind, a] of KINDS) rings.push({ who: chosen.key, kind, x: chosen.x + (chosen.r + 24) * Math.cos(rad(a)), y: chosen.y + (chosen.r + 24) * Math.sin(rad(a)), r: 16, mini: true });
+  if (chosen) for (const [kind, a] of [["tools", -150], ["skills", -120], ["mcp", 150]] as [CardInstrumentKind, number][]) rings.push({ who: chosen.key, kind, x: chosen.x + (chosen.r + 24) * Math.cos(rad(a)), y: chosen.y + (chosen.r + 24) * Math.sin(rad(a)), r: 16, mini: true });
   const [x0, top0, x1, bottom0] = compact ? [-295, -290, 395, 300] : [-515, -340, 590, 345];
   let y0 = top0, y1 = bottom0;
   for (const p of nodes) {
@@ -228,34 +228,44 @@ export function cardExchangeView(r: CardRelationsRead, centre: string, key: stri
 
 // ---------------------------------------------------------------- tools and skills
 
-const KIND_WORD: Record<CardInstrumentKind, { one: string; use: string }> = { tools: { one: "outil", use: "appel" }, skills: { one: "skill", use: "activation" } };
-const held = (read: CardInstrumentsRead, kind: CardInstrumentKind) => (kind === "tools" ? read.tools : read.skills);
+const KIND_WORD: Record<CardInstrumentKind, { one: string; use: string }> = { tools: { one: "outil", use: "appel" }, skills: { one: "skill", use: "activation" }, mcp: { one: "serveur", use: "appel" } };
+const held = (read: CardInstrumentsRead, kind: CardInstrumentKind) => (kind === "tools" ? read.tools : kind === "skills" ? read.skills : read.connectors);
+const MCP_EMPTY: Record<string, string> = { none: "aucun MCP configuré", unused: "aucun appel", unreadable: "MCP illisibles" };
 
-/** What a ring says under its name: « 1 outil · 48 appels », « aucun », « illisibles », or « se lit… » while the reading is awaited. */
-export function cardInstrumentsSummary(read: CardInstrumentsRead | undefined, kind: CardInstrumentKind): string {
+/** What a ring says under its name: « 1 outil · 48 appels », « aucun », « illisibles », or « se lit… » while the reading is awaited. MCP says its calls,
+ * its servers and « k en échec », or which of its three empty states it is in; `replay`, on a trace whose MCP calls are not all stamped, « MCP : total final ». */
+export function cardInstrumentsSummary(read: CardInstrumentsRead | undefined, kind: CardInstrumentKind, replay = false): string {
   if (!read) return "se lit…";
-  const list = held(read, kind), w = KIND_WORD[kind];
+  if (kind === "mcp") {
+    if (read.mcp !== "used") return MCP_EMPTY[read.mcp] ?? "";
+    if (replay && !read.mcp_timed) return "MCP : total final";
+    const failing = read.connectors.filter((c) => c.failing).length, served = read.connectors.filter((c) => c.calls).length;
+    return [plural(read.connectors.reduce((n, c) => n + c.calls, 0), "appel"), plural(served, "serveur"), ...(failing ? [`${failing} en échec`] : [])].join(" · ");
+  }
+  const list = held(read, kind) as { uses: number }[], w = KIND_WORD[kind];
   if (!list.length) return read.readable ? "aucun" : "illisibles";
   return `${plural(list.length, w.one)} · ${plural(list.reduce((n, x) => n + x.uses, 0), w.use)}`;
 }
 
 /** The sentence of an open ring that has nothing to list: being read, unreadable, no tool called, no skill activated by `name`; "" when there is something. */
 export function cardInstrumentsEmpty(read: CardInstrumentsRead | undefined, kind: CardInstrumentKind, name: string): string {
-  const what = kind === "tools" ? "outils" : "skills";
+  const what = kind === "tools" ? "outils" : kind === "skills" ? "skills" : "MCP";
   if (!read) return `Les ${what} se lisent…`;
+  if (kind === "mcp") return read.mcp === "used" ? "" : MCP_EMPTY[read.mcp] ?? "";
   if (held(read, kind).length) return "";
   if (!read.readable) return `${what} illisibles`;
   return kind === "tools" ? "aucun outil appelé" : `aucun skill activé par ${name}`;
 }
 
-export interface CardInstrumentRow { id: string; label: string; n: number; frac: number; sub: boolean; icon?: "tools" | "skills" | "agent"; empty?: boolean }
+export interface CardInstrumentRow { id: string; label: string; n: number; frac: number; sub: boolean; icon?: "tools" | "skills" | "agent" | "mcp"; tone?: "unused" | "bad"; empty?: boolean }
 const COMMANDS_SHOWN = 8;
 
 /** The pills of an open ring, in the order read (most used first): a pill per tool with its share of the busiest, a pill per command
  * under `Bash` (8 at most, then « + n autres »), `Agent` with its own icon; a pill per skill. */
 export function cardInstrumentRows(read: CardInstrumentsRead | undefined, kind: CardInstrumentKind): CardInstrumentRow[] {
   if (!read) return [];
-  const list = held(read, kind), most = Math.max(1, ...list.map((x) => x.uses));
+  if (kind === "mcp") return mcpRows(read);
+  const list = held(read, kind) as { name: string; uses: number }[], most = Math.max(1, ...list.map((x) => x.uses));
   return list.flatMap((x): CardInstrumentRow[] => {
     const tool = x as { name: string; uses: number; commands?: { name: string; uses: number }[] };
     const head: CardInstrumentRow = { id: `${kind === "tools" ? "tool" : "skill"}:${x.name}`, label: x.name, n: x.uses, frac: x.uses / most, sub: false, icon: kind === "skills" ? "skills" : x.name === "Agent" ? "agent" : "tools" };
@@ -265,6 +275,18 @@ export function cardInstrumentRows(read: CardInstrumentsRead | undefined, kind: 
       head,
       ...commands.slice(0, COMMANDS_SHOWN).map((c): CardInstrumentRow => ({ id: `cmd:${c.name}`, label: c.name, n: c.uses, frac: c.uses / x.uses, sub: true })),
       ...(rest.length ? [{ id: "tool:Bash", label: `+ ${plural(rest.length, "autre")}`, n: rest.reduce((n, c) => n + c.uses, 0), frac: 0, sub: true }] : []),
+    ];
+  });
+}
+
+/** The MCP pills: a pill per server (the most called first, as read) with its tools under it; a server never called is grey, a failing one bad. */
+function mcpRows(read: CardInstrumentsRead): CardInstrumentRow[] {
+  const most = Math.max(1, ...read.connectors.map((c) => c.calls));
+  return read.connectors.flatMap((c): CardInstrumentRow[] => {
+    const tone = c.failing ? "bad" : c.calls ? undefined : "unused", word = c.failing ? " · en échec" : c.calls ? "" : " · non utilisé";
+    return [
+      { id: `srv:${c.name}`, label: `${c.name}${word}`, n: c.calls, frac: c.calls / most, sub: false, icon: "mcp", ...(tone ? { tone } : {}) },
+      ...c.tools.map((t): CardInstrumentRow => ({ id: `srv:${c.name}:${t.name}`, label: t.name, n: t.uses, frac: t.uses / c.calls, sub: true, ...(c.failing ? { tone: "bad" as const } : {}) })),
     ];
   });
 }
@@ -323,7 +345,12 @@ export function cardInstrumentsAt(read: CardInstrumentsRead, t: number): CardIns
     return [{ ...x, calls, uses: calls.length, commands: [...commands].map(([name, uses]) => ({ name, uses })).sort((a, b) => b.uses - a.uses) }];
   }).sort((a, b) => b.uses - a.uses);
   const skills = read.skills.flatMap((s) => { const at = s.at.filter((a) => stamp(a) <= t); return at.length ? [{ ...s, at, uses: at.length }] : []; });
-  return { ...read, tools, skills };
+  if (!read.mcp_timed) return { ...read, tools, skills };   // a call without a stamp of its own: the totals at any cursor
+  const connectors = read.connectors.map((c) => {
+    const served = c.tools.flatMap((x) => { const calls = x.calls.filter((k) => stamp(k.at) <= t); return calls.length ? [{ ...x, calls, uses: calls.length }] : []; }).sort((a, b) => b.uses - a.uses);
+    return { ...c, tools: served, calls: served.reduce((n, x) => n + x.uses, 0) };
+  }).sort((a, b) => Number(a.calls === 0) - Number(b.calls === 0) || b.calls - a.calls || a.name.localeCompare(b.name));
+  return { ...read, tools, skills, connectors };
 }
 
 /** The runs begun after `t0` and up to `t1`, in time order, each with who set it off (`by`): the sign the star makes of them. Going back: none. */

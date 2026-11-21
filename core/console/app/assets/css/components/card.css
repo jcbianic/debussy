@@ -677,6 +677,14 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .card-rel__row { cursor: pointer; outline: none; }
 .card-rel__row text { fill: var(--sk-ink); font-size: 12.5px; font-weight: 550; dominant-baseline: central; pointer-events: none; }
 .card-rel__row[data-sub] text { fill: var(--sk-ink2); font: 11.5px var(--sk-font-mono); }
+.card-rel__ring[data-unread] circle { stroke-dasharray: 3 3; }
+.card-rel__ring .card-rel__l3[data-tone="bad"] { fill: var(--sk-bad); }
+.card-rel__row[data-tone="unused"] .card-rel__pill { fill: var(--sk-sunk); stroke: var(--sk-line); stroke-dasharray: 3 3; }
+.card-rel__row[data-tone="unused"] text { fill: var(--sk-ink3); font-weight: 400; }
+.card-rel__row[data-tone="bad"] .card-rel__pill { stroke: var(--sk-bad); }
+.card-rel__row[data-tone="bad"] text { fill: var(--sk-bad); }
+.card-rel__tools [data-tone="unused"] { opacity: .65; }
+.card-rel__tools [data-tone="bad"] > summary b { color: var(--sk-bad); }
 .card-rel__row[data-empty] { cursor: default; }
 .card-rel__row[data-empty] text { fill: var(--sk-ink3); font-weight: 400; }
 .card-rel__pill { fill: var(--sk-surface); stroke: var(--sk-line2); }
