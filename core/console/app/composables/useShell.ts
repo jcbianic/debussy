@@ -74,6 +74,7 @@ export function useAsideClaim() {
   const aside = useAside();
   const me = ++owners;
   aside.owner.value = me;
+  aside.squeezed.value = false;   // a fold for room is the page's that asked it: the next page starts unfolded, and folds again if it needs to
   onBeforeUnmount(() => { if (aside.owner.value === me) { aside.owner.value = 0; aside.open.value = false; aside.squeezed.value = false; } });
   return aside;
 }

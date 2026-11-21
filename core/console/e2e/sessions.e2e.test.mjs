@@ -143,8 +143,14 @@ const row = (name) => page.locator("[data-test=session-row]").filter({ has: page
 const choose = (r) => r.click({ position: { x: 4, y: 4 } });
 // A tab of a session's page, in its header: « Conversation » or « Arbre » (its count after it).
 const tab = (label) => page.locator("[data-test=session-tab] button", { hasText: label });
-// A section of a card's rail, opened when it is folded (Réglages, Sessions and Demandes start folded).
-const openFold = async (title) => { const head = page.locator(".fold__head", { hasText: title }).first(); if ((await head.getAttribute("aria-expanded")) === "false") await head.click(); };
+// A section of a card's rail, opened when it is folded (Réglages, Sessions and Demandes start folded); the rail first, when the page folded it
+// for room (a board whose columns need the width, AppPage's `needs`).
+const openFold = async (title) => {
+  const rail = page.locator("[data-test=aside-fold][aria-expanded=false]");
+  if (await rail.count()) await rail.click({ timeout: 2000 }).catch(() => {});   // just after a navigation, the page left may still show its own, folded
+  const head = page.locator(".fold__head", { hasText: title }).first();
+  if ((await head.getAttribute("aria-expanded")) === "false") await head.click();
+};
 
 test("`debussy start` created the ledger in the runtime folder", () => {
   assert.ok(existsSync(join(tmp, "runtime", "debussy.sqlite")));
@@ -2035,7 +2041,7 @@ test("on a desktop board, « Trancher » opens a panel: Go, then « Carte suivan
   const box = await foot.boundingBox();
   assert.ok(box && box.y >= 0 && box.y + box.height <= 900, "the decisions fit in the window");
   await page.waitForURL(`**/boards/livraison?decide=${first}`);
-  await page.locator("[data-test=card-decide-next]", { hasText: "Carte suivante (1 restante)" }).waitFor();
+  await page.locator("[data-test=card-decide-next]", { hasText: "Carte suivante (1 autre à trancher)" }).waitFor();
   await page.keyboard.press("Escape");   // Escape closes the panel
   await panel.waitFor({ state: "detached" });
   assert.ok(!page.url().includes("decide="));
