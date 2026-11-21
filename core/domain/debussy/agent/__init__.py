@@ -160,7 +160,6 @@ def wire(
         skills=library,
         runtime=settings.runtime,
         repo=repo,
-        adopt=ledger.migrated_from == 0,  # a ledger new on this machine: the agents its repository carries are adopted (ADR 0076, D7)
     )
 
 

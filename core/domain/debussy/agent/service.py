@@ -139,14 +139,13 @@ class Assignments:
         repo: Callable[[], Path | None] = lambda: None,
         clock: Callable[[], str] = now,
         ids: Ids | None = None,
-        adopt: bool = False,
     ):
         """`agents`: the instance's `agents/` folder, where it declares its agents (None: Debussy runs bare, no instance declares any);
         `labels`: what a person reads for each kind of post the bricks above give (a word with none is read as itself); `posts`: every post they give and the agents who hold
         it, read by the bricks above (a read of their ledger: this brick names none of them); `works`: the work of the posts an agent
         holds that a brick above can compare (ADR 0042, D9), as it says it; `relief`: the instance's thresholds (none: the default one's);
-        `ids`: the registry that emits an agent's id (ADR 0076; default: the ledger's own); `adopt`: the ledger is new on this machine, so the
-        files of `agents/` at the form of an emitted id are adopted by the registry now (ADR 0076, D7; default: no)."""
+        `ids`: the registry that emits an agent's id (ADR 0076; default: the ledger's own).
+        The files of `agents/` at the form of an emitted id are seeded into a registry that holds no agent yet (ADR 0076, D7)."""
         self._store, self._sessions, self._agents, self._clock = AssignmentStore(ledger), sessions, agents, clock
         self._posts, self._relief = posts, relief or Relief()
         self._works, self._labels, self._denied = works, dict(labels or {}), tuple(denied)
@@ -160,8 +159,8 @@ class Assignments:
             agents, runtime or (agents.parent / "runtime" if agents is not None else Path("runtime")), self._owned, repo, clock
         )  # the documents an agent keeps, read and edited from its page (ADR 0068); `repo`: where the Product's clone is
         self._ids = ids or Ids(ledger)
-        if adopt and agents is not None and agents.is_dir():
-            self._ids.adopt([f.stem for f in agents.glob("*.toml") if is_issued(f.stem)], "agent")
+        if agents is not None and agents.is_dir():
+            self._ids.seed([f.stem for f in agents.glob("*.toml") if is_issued(f.stem)], "agent")
         self.templates = Templates(agents, self._ids)  # the templates the package carries: list, pull, diff, cited (ADR 0032, D6 bis)
         self._lock = ledger.lock
 

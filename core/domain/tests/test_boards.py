@@ -964,15 +964,15 @@ def test_a_ledger_new_on_this_machine_adopts_the_boards_its_repository_carries_a
     settings = Settings(home=None, runtime=tmp_path / "r", instance=inst)
     (tmp_path / "boards").mkdir()
     (tmp_path / "boards" / "k7m2qx.toml").write_text(TWO)
-    ledger = open_ledger(tmp_path / "r" / "debussy.sqlite")
-    assert ledger.migrated_from == 0  # created now
-    assert wire(ledger, settings, world.assignments).sync().registered[0] == "k7m2qx"
-    again = open_ledger(tmp_path / "r" / "debussy.sqlite")  # the same ledger, opened another day
-    assert again.migrated_from != 0
+    open_ledger(tmp_path / "r" / "debussy.sqlite")  # created by another process (`debussy start`), the boards not wired
+    ledger = open_ledger(tmp_path / "r" / "debussy.sqlite")  # opened again, up to date: wired now, as the gateway does
+    assert ledger.migrated_from != 0
+    boards = wire(ledger, settings, world.assignments)
+    assert boards.sync().registered[0] == "k7m2qx"
     (tmp_path / "boards" / "m2k7qx.toml").write_text(TWO)  # the same file, written by hand now
-    boards = wire(again, settings, world.assignments)
-    assert boards.sync().registered == [] and [b.id for b in boards.list().boards if not b.model] == ["k7m2qx"]
-    assert [u.id for u in boards.list().unloaded] == ["m2k7qx"]
+    again = wire(open_ledger(tmp_path / "r" / "debussy.sqlite"), settings, world.assignments)
+    assert again.sync().registered == [] and [b.id for b in again.list().boards if not b.model] == ["k7m2qx"]
+    assert [u.id for u in again.list().unloaded] == ["m2k7qx"]
 
 
 def test_wire_without_an_instance_has_no_folder(world, tmp_path):
@@ -1038,7 +1038,7 @@ def test_a_definition_stored_in_the_former_form_reads_as_before_and_is_flagged(w
     before = world.define("old", plain)
     legacy = plain.replace('name = "Deux"', 'name = "Deux"\nrepository = "acme/site"')
     world.outdate("old", legacy)  # what a ledger from before the lot holds: the former form, never read by this grammar's pass
-    restarted = Boards(world.store._ledger, world.assignments, world.folder, product="acme/produit", clock=world.clock)
+    restarted = Boards(world.store._ledger, world.assignments, BoardFiles(world.folder), product="acme/produit", clock=world.clock)
     after = restarted.get("old").board
     for field in ("states", "columns", "types", "start"):
         assert getattr(after, field) == getattr(before, field)
