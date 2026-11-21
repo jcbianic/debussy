@@ -39,6 +39,7 @@
 @import "./components/host.css";
 @import "./components/queue.css";
 @import "./components/instance.css";
+@import "./components/curtain.css";
 @import "./components/home.css";
 @import "./components/account.css";
 @import "./components/capacity.css";

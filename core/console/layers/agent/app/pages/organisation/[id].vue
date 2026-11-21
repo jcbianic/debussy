@@ -9,6 +9,7 @@
 import { AGENT_COMMANDS, costWindow, costWindows, costWindowQuery, type AgentTab, type CostWindow } from "../../utils/assignments";
 
 const copy = useCopyId();
+const owners = useOwners();   // how the shell shows whom a mission works for
 definePageMeta({ crumbs: [{ label: tk("agent.organisation"), to: "/organisation" }, { param: "id" }], commands: AGENT_COMMANDS });
 const tongue = useTongue();
 const windows = computed(() => costWindows(tongue.value));
@@ -60,11 +61,11 @@ useCrumbName(id, () => data.value?.agent.name);   // reached by its emitted id, 
       <BaseFold v-if="data.conversations.length" :title="$t('agent.conversations.title')" icon="i-lucide-message-square" :count="data.conversations.length" data-test="agent-conversations">
         <AgentConversations :conversations="data.conversations" :places="data.places" />
       </BaseFold>
-      <AgentTable v-if="data.assignments.length" :assignments="data.assignments" version />
+      <AgentTable v-if="data.assignments.length" :assignments="data.assignments" :owners="owners" version />
       <BaseEmpty v-else>{{ $t('agent.page.noAssignmentYet') }}</BaseEmpty>
     </template>
     <template v-else-if="tab === 'delegations'">
-      <AgentDelegations :given="data.given" :received="data.received" />
+      <AgentDelegations :given="data.given" :received="data.received" :owners="owners" />
     </template>
     <template v-else-if="tab === 'versions'">
       <AgentVersions v-if="data.versions.length" :versions="data.versions" />
@@ -92,7 +93,7 @@ useCrumbName(id, () => data.value?.agent.name);   // reached by its emitted id, 
       <AgentProposals v-if="data.proposals.length" :proposals="data.proposals" :busy="decision.busy.value" :error="decision.failure.value" @decide="decision.decide" />
       <BaseEmpty v-else>{{ $t('agent.page.noProposal') }}</BaseEmpty>
       <BaseFold v-if="data.learnings.length" :title="$t('agent.learn.reviews')" icon="i-lucide-graduation-cap" :count="data.learnings.length" data-test="agent-learnings">
-        <AgentTable :assignments="data.learnings" />
+        <AgentTable :assignments="data.learnings" :owners="owners" />
       </BaseFold>
     </template>
     <template v-else>
