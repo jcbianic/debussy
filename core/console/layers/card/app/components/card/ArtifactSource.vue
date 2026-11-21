@@ -55,7 +55,7 @@ watch(() => props.deposit.id, () => { open.value = null; draft.value = ""; });
       </div>
     </template>
     <div v-if="old.length" class="card-notes" data-test="source-old">
-      <p v-for="(c, j) in old" :key="`o${j}`" class="card-note" data-test="source-note-old"><small>{{ t("card.diff.old", { line: c.line, anchor: c.anchor }) }}</small>{{ c.text }}</p>
+      <p v-for="(c, j) in old" :key="`o${j}`" class="card-note" data-test="source-note-old"><small>{{ t("card.diff.oldLine", { line: c.line, anchor: c.anchor }) }}</small>{{ c.text }}</p>
     </div>
   </section>
 </template>

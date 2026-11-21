@@ -307,7 +307,9 @@
       "oneLine": "ligne {line}",
       "manyLines": "lignes {span}",
       "yourCommentOn": "Votre commentaire sur {label}",
-      "placeholderRange": "Commentaire sur ces lignes…"
+      "placeholderRange": "Commentaire sur ces lignes…",
+      "yourComment": "Votre commentaire sur {path}:{line}",
+      "oldLine": "Envoyé sur une ancienne version · ligne {line} : {anchor}"
     },
     "queue": {
       "label": "Commentaires en attente",

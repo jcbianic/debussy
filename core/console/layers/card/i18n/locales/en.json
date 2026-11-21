@@ -307,7 +307,9 @@
       "oneLine": "line {line}",
       "manyLines": "lines {span}",
       "yourCommentOn": "Your comment on {label}",
-      "placeholderRange": "Comment on these lines…"
+      "placeholderRange": "Comment on these lines…",
+      "yourComment": "Your comment on {path}:{line}",
+      "oldLine": "Sent on an earlier version · line {line}: {anchor}"
     },
     "queue": {
       "label": "Pending comments",
