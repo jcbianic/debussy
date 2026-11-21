@@ -7,7 +7,7 @@ const FR_TONGUE = tongueOf("fr");
 const GIB = 2 ** 30;
 const machine: HostView = {
   at: "2026-11-09T12:00:00Z", cores: 8, load: 2, cpu_wait: 1.5, mem_total: 32 * GIB, mem_available: 8 * GIB, mem_used: 24 * GIB, swap_total: null, swap_used: null,
-  disk_used: 450 * GIB, disk_free: 50 * GIB, measures: [], level: "ok", strain: { level: "ok", said: "" },
+  disk_used: 450 * GIB, disk_free: 50 * GIB, measures: [], level: "ok", strain: { level: "ok", said: "" }, thermal: null,
 };
 const point = (at: string, cpu: number | null, gap = false): HostPoint => ({ at, cpu, mem: null, swap: null, disk: null, gap });
 

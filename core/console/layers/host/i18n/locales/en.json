@@ -40,6 +40,19 @@
     "unit": "from 0 to 100 % used",
     "chartLabel": "The machine's history: CPU, memory, swap and disk, as a percentage used",
     "meta": "The machine that runs Debussy, its measures and their history.",
-    "gatewayDown": "The gateway is not answering."
+    "gatewayDown": "The gateway is not answering.",
+    "thermal": {
+      "label": "Temperature",
+      "pressure": "pressure {words}",
+      "celsius": "{n} °C",
+      "sensor": "{kind} {label}",
+      "words": {
+        "l0": "nominal",
+        "l1": "moderate",
+        "l2": "heavy",
+        "l3": "critical",
+        "l4": "extreme"
+      }
+    }
   }
 }

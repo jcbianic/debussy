@@ -27,6 +27,9 @@ export const HOST_LABELS: Record<HostKey, MessageKey> = { cpu: tk("host.measure.
 export const HOST_SHORT: Record<HostKey, MessageKey> = { cpu: tk("host.short.cpu"), mem: tk("host.short.mem"), swap: tk("host.short.swap"), disk: tk("host.short.disk") };
 const LEVEL_WORDS: Record<HostView["level"], MessageKey> = { ok: tk("host.level.ok"), warn: tk("host.level.warn"), bad: tk("host.level.bad") };
 
+/** The macOS thermal pressure, 0 to 4, in words. */
+const PRESSURE_WORDS: readonly MessageKey[] = [tk("host.thermal.words.l0"), tk("host.thermal.words.l1"), tk("host.thermal.words.l2"), tk("host.thermal.words.l3"), tk("host.thermal.words.l4")];
+
 const GIB = 2 ** 30;
 const dec = (x: number, digits: number, { language }: Tongue) => (language === "fr" ? x.toFixed(digits).replace(".", ",") : x.toFixed(digits));
 const gib = (x: number, tongue: Tongue) => { const { t } = tongue; return t("host.size", { n: dec(x / GIB, 1, tongue) }); };
@@ -43,6 +46,16 @@ export function hostDetail(v: HostView, key: HostKey, tongue: Tongue): string {
   if (key === "swap" && v.swap_total !== null && v.swap_used !== null) return `${gib(v.swap_used, tongue)} / ${gib(v.swap_total, tongue)}`;
   if (key === "disk" && v.disk_used !== null && v.disk_free !== null) return t("host.free", { size: gib(v.disk_free, tongue) });
   return "";
+}
+
+/** The thermal line of the popover, never a share: the pressure in words on a Mac, else the worst temperature in °C with its component. */
+export function hostThermalLine(thermal: NonNullable<HostView["thermal"]>, tongue: Tongue): { value: string; detail: string } {
+  const { t, label } = tongue;
+  const { pressure, temperatures } = thermal;
+  const worst = temperatures[0];
+  if (pressure !== null) return { value: t("host.thermal.pressure", { words: label(PRESSURE_WORDS[pressure]!) }), detail: "" };
+  if (worst) return { value: t("host.thermal.celsius", { n: dec(worst.celsius, 1, tongue) }), detail: t("host.thermal.sensor", { kind: worst.kind, label: worst.label }) };
+  return { value: "", detail: "" };
 }
 
 /** What the history says of itself: its step, since when it holds samples, or that it holds none yet. */

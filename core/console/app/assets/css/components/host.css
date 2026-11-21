@@ -40,6 +40,11 @@
 .host-pop__bar[data-tone="warn"] .host-pop__fill { fill: var(--sk-warn); }
 .host-pop__bar[data-tone="bad"] .host-pop__fill { fill: var(--sk-bad); }
 .host-pop__pct { text-align: right; }
+.host-pop__row--thermal { grid-template-columns: 64px 1fr; }
+.host-pop__reading { font-weight: 600; }
+.host-pop__row--thermal[data-tone="ok"] .host-pop__reading { color: var(--sk-ok); }
+.host-pop__row--thermal[data-tone="warn"] .host-pop__reading { color: var(--sk-warn); }
+.host-pop__row--thermal[data-tone="bad"] .host-pop__reading { color: var(--sk-bad); }
 .host-pop__detail { grid-column: 2 / -1; color: var(--sk-ink3); font-size: 11.5px; }
 .host-pop__link { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-ink); font-size: 13px; font-weight: 600; text-decoration: none; }
 .host-pop__link:hover { text-decoration: underline; text-underline-offset: 3px; }
