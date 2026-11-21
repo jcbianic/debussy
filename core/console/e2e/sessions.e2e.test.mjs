@@ -3741,6 +3741,9 @@ test("the File tab's panel follows a job: « un » is there, « deux » arrives 
     await page.goto(`${BASE}/observability/queue?job=2`);
     await page.locator("[data-test=queue-result] [data-test=queue-ended]").getByText("code 3").waitFor();
     await page.locator("[data-test=queue-output-text]").getByText("Error").waitFor();
+    await page.fill("[data-test=queue-search]", "error");   // literal, any case: the output's « Error » is marked
+    await page.locator("[data-test=queue-output-text] mark").first().waitFor();
+    assert.match(await page.locator("[data-test=queue-matches]").innerText(), /1 occurrence/);
     await page.keyboard.press("Escape");
     await page.locator("[data-test=queue-result]").waitFor({ state: "detached" });
   } finally {

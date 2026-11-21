@@ -19,6 +19,11 @@ const { text, truncated, failed } = useQueueOutput(chosen);
 const closeOnEscape = (e: KeyboardEvent) => { if (e.key === "Escape" && chosenId.value !== null) void close(); };
 onMounted(() => window.addEventListener("keydown", closeOnEscape));
 onBeforeUnmount(() => window.removeEventListener("keydown", closeOnEscape));
+const toast = useToast();
+const copy = async (out: string) => {
+  const done = await copyText(out);
+  toast.add(done ? { title: "Sortie copiée" } : { title: "Copie impossible", color: "error" });
+};
 const ceilings = useQueueCeilings();
 await ceilings.ready;
 const pausedAt = computed(() => ceilings.ceilings.value?.paused_at ?? null);
@@ -45,7 +50,7 @@ const recent = computed(() => queueRecent(jobs.value ?? []));
           <QueueJobs :working="working" :waiting="waiting" :now="now" :chosen="chosenId" :busy="cancelling" @choose="choose" @cancel="cancel" />
           <QueueHistory :jobs="recent" :chosen="chosenId" :now="now" @choose="choose" />
         </div>
-        <QueueResult v-if="chosen" :job="chosen" :text="text" :failed="failed" :truncated="truncated" :now="now" @close="close" />
+        <QueueResult v-if="chosen" :job="chosen" :text="text" :failed="failed" :truncated="truncated" :now="now" @close="close" @copy="copy" />
       </div>
     </template>
     <template #rail>

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { queueBusy, queueEnded, queueGio, queuePauseLabel, queuePausedSince, queueMinutes, queuePeak, queuePlacePath, queueRecent, queueRan, queueRemaining, queueWaited, queueWindow, queueRawUrl, queueSourceWords, queueStateWords, queueTone, queueWaiting, queueWorking, type QueueJob } from "./queue.ts";
+import { queueBusy, queueEnded, queueGio, queuePauseLabel, queuePausedSince, queueMinutes, queuePeak, queuePlacePath, queueRecent, queueRan, queueRemaining, queueWaited, queueMatches, queueWindow, queueRawUrl, queueSourceWords, queueStateWords, queueTone, queueWaiting, queueWorking, type QueueJob } from "./queue.ts";
 
 const job = (over: Partial<QueueJob> = {}): QueueJob => ({
   id: 1, owner: "director", owner_name: "director", owner_where: [], command: "pnpm e2e", cwd: "/w", state: "queued", requested_at: "2026-11-11T10:00:00Z", started_at: null, ended_at: null,
@@ -139,4 +139,32 @@ test("a window once cut stays said to be cut, however little is added after", ()
 
 test("the raw file of a job is a link of the gateway, never a path", () => {
   assert.equal(queueRawUrl(7), "/api/queue/jobs/7/output/raw");
+});
+
+test("a search marks every occurrence, whatever the case, and says how many", () => {
+  const found = queueMatches("Error: boom\nerror again\nERROR", "error");
+  assert.equal(found.count, 3);
+  assert.deepEqual(found.segments.filter((s) => s.match).map((s) => s.text), ["Error", "error", "ERROR"]);
+  assert.equal(found.segments.map((s) => s.text).join(""), "Error: boom\nerror again\nERROR");
+});
+
+test("an empty query marks nothing and leaves the text whole", () => {
+  assert.deepEqual(queueMatches("abc", ""), { segments: [{ text: "abc", match: false }], count: 0 });
+  assert.deepEqual(queueMatches("", "x"), { segments: [], count: 0 });
+});
+
+test("the characters of a regex are taken literally", () => {
+  const found = queueMatches("a.c abc a+c (x) [y]", ".");
+  assert.equal(found.count, 1);
+  assert.equal(queueMatches("a+c a+c", "a+c").count, 2);
+  assert.equal(queueMatches("(x) [y]", "(x)").count, 1);
+  assert.equal(queueMatches("(x) [y]", "[y]").count, 1);
+  assert.equal(queueMatches("aaa", "aa").count, 1);  // occurrences do not overlap
+});
+
+test("past 1 000 occurrences the count stays exact and the rest is not marked", () => {
+  const found = queueMatches("x".repeat(1500), "x");
+  assert.equal(found.count, 1500);
+  assert.equal(found.segments.filter((s) => s.match).length, 1000);
+  assert.equal(found.segments.map((s) => s.text).join(""), "x".repeat(1500));
 });

@@ -76,3 +76,48 @@ test("× closes the panel", async () => {
   (find("[data-test=queue-result-close]") as HTMLElement).click();
   assert.equal(emitted.close?.length, 1);
 });
+
+const settle = () => new Promise((r) => setTimeout(r, 2));
+const type = async (el: HTMLInputElement, value: string) => { el.value = value; el.dispatchEvent(new Event("input", { bubbles: true })); await settle(); };
+
+test("searching marks the occurrences in the output and counts them, whatever the case", async () => {
+  const { find, findAll } = await mount(Result, props({ text: "Error: a\nerror: b\nfine\n" }));
+  assert.equal(findAll("mark").length, 0);
+  await type(find("[data-test=queue-search]") as HTMLInputElement, "ERROR");
+  assert.equal(findAll("[data-test=queue-output-text] mark").length, 2);
+  assert.match(find("[data-test=queue-matches]")!.textContent!, /2 occurrences/);
+  assert.equal(find("[data-test=queue-output-text]")!.textContent, "Error: a\nerror: b\nfine\n");
+});
+
+test("Enter goes to the next occurrence and Shift+Enter to the previous, round the ring, the current one brought into view", async () => {
+  const { find, findAll } = await mount(Result, props({ text: "e e e" }));
+  const seen: Element[] = [];
+  (Element.prototype as unknown as { scrollIntoView: () => void }).scrollIntoView = function (this: Element) { seen.push(this); };
+  const field = find("[data-test=queue-search]") as HTMLInputElement;
+  await type(field, "e");
+  const current = () => findAll("mark").findIndex((m) => m.hasAttribute("data-current"));
+  assert.equal(current(), 0);
+  const press = async (shiftKey: boolean) => { field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", shiftKey, bubbles: true })); await settle(); };
+  await press(false); assert.equal(current(), 1);
+  await press(false); await press(false); assert.equal(current(), 0);
+  await press(true); assert.equal(current(), 2);
+  assert.equal(seen.at(-1), findAll("mark")[2]);
+});
+
+test("a search that finds nothing says so, and searching suspends « Suivre la fin »", async () => {
+  const { find } = await mount(Result, props({ job: job({ state: "running", ended_at: null, returncode: null }) }));
+  assert.equal((find("[data-test=queue-follow]") as HTMLInputElement).checked, true);
+  await type(find("[data-test=queue-search]") as HTMLInputElement, "zzz");
+  assert.match(find("[data-test=queue-matches]")!.textContent!, /0 occurrence/);
+  assert.equal((find("[data-test=queue-follow]") as HTMLInputElement).checked, false);
+});
+
+test("« Copier » emits the window shown, whole, and says when it is only the end", async () => {
+  const { find, emitted, set } = await mount(Result, props({ text: "Error: boom\n" }));
+  const button = find("[data-test=queue-copy]") as HTMLButtonElement;
+  assert.equal(button.textContent!.trim(), "Copier");
+  button.click();
+  assert.deepEqual(emitted.copy, [["Error: boom\n"]]);
+  await set({ truncated: true });
+  assert.equal(find("[data-test=queue-copy]")!.textContent!.trim(), "Copier (fin seulement)");
+});

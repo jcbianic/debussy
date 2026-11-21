@@ -119,3 +119,30 @@ export function queueWindow(text: string, added: string, max: number, was = fals
 
 /** The whole file a job wrote, by chunks, from the gateway: a link for a new tab, never a path. */
 export const queueRawUrl = (id: number): string => `/api/queue/jobs/${id}/output/raw`;
+
+/** The most occurrences of a search that are marked: past it the count stays exact and the rest is plain text. */
+export const QUEUE_MARKS = 1000;
+
+/**
+ * An output cut at the occurrences of `query` (literal, whatever the case, never a regex, no overlap): `segments` join back to `text`,
+ * `count` is every occurrence, and only the first `QUEUE_MARKS` are marked.
+ */
+export function queueMatches(text: string, query: string): { segments: { text: string; match: boolean }[]; count: number } {
+  if (!text) return { segments: [], count: 0 };
+  if (!query) return { segments: [{ text, match: false }], count: 0 };
+  const hay = text.toLowerCase(), needle = query.toLowerCase();
+  if (hay.length !== text.length) return { segments: [{ text, match: false }], count: 0 };  // a case change that moves offsets: no search rather than a wrong one
+  const segments: { text: string; match: boolean }[] = [];
+  let count = 0, from = 0, at = hay.indexOf(needle);
+  while (at >= 0) {
+    count++;
+    if (count <= QUEUE_MARKS) {
+      if (at > from) segments.push({ text: text.slice(from, at), match: false });
+      segments.push({ text: text.slice(at, at + needle.length), match: true });
+      from = at + needle.length;
+    }
+    at = hay.indexOf(needle, at + needle.length);
+  }
+  if (from < text.length) segments.push({ text: text.slice(from), match: false });
+  return { segments, count };
+}
