@@ -1,4 +1,4 @@
-// The languages of the console and their plural rules (ADR 0073). Pure: the module's config (i18n/i18n.config.ts) and the test harness
+// The languages of the console and their plural rules (ADR 0080). Pure: the module's config (i18n/i18n.config.ts) and the test harness
 // (test/i18n.ts) both read it, so a test counts as the console does.
 export const LANGUAGES = ["fr", "en"] as const;
 export type Language = (typeof LANGUAGES)[number];
