@@ -69,6 +69,9 @@ test("a peak is a size in Gio, and a dash for a job that was never measured", ()
   assert.equal(queuePeak(job({ peak_mib: 2048 })), "2 Gio");
   assert.equal(queuePeak(job({ peak_mib: null })), "—");
   assert.equal(queuePeak(job({ peak_mib: 0 })), "0 Gio");
+  assert.equal(queuePeak(job({ peak_mib: 38 })), "38 Mio");
+  assert.equal(queuePeak(job({ peak_mib: 0.4 })), "0 Mio");
+  assert.equal(queuePeak(job({ peak_mib: 102.4 })), "0,1 Gio");
   assert.equal(queueGio(512), "0,5 Gio");
   assert.equal(queueGio(8192), "8 Gio");
 });

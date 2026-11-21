@@ -55,8 +55,11 @@ export function queueGio(mib: number): string {
   return `${Number.isInteger(gio) ? gio : gio.toFixed(1).replace(".", ",")} Gio`;
 }
 
-/** The most a job's tree weighed, or a dash for a job that was never measured (too short, or from before the measure). */
-export const queuePeak = (j: QueueJob): string => (j.peak_mib === null ? "—" : queueGio(j.peak_mib));
+/** The most a job's tree weighed (in Mio under a tenth of a Gio, so a small job is not « 0,0 Gio »), or a dash for a job that was never measured (too short, or from before the measure). */
+export function queuePeak(j: QueueJob): string {
+  if (j.peak_mib === null) return "—";
+  return j.peak_mib > 0 && j.peak_mib < 102.4 ? `${Math.round(j.peak_mib)} Mio` : queueGio(j.peak_mib);
+}
 
 /** How a job ended, in words. */
 export function queueEnded(j: QueueJob): string {
