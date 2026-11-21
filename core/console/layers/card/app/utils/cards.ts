@@ -594,11 +594,12 @@ export function cardPrototypeMessage(data: unknown): CardPrototypeMessage | null
 
 /** What a prototype proposes, said to the Director who confirms it: the answer with the question and the option as the questionnaire says
  *  them (by their ids when the questionnaire is not found), or the note. */
-export function cardPrototypeProposal(m: CardPrototypeMessage, groups: readonly CardGroup[]): string {
-  if (m.type === "note") return `Le prototype propose d'écrire cette note au journal : « ${m.text} »`;
+export function cardPrototypeProposal(m: CardPrototypeMessage, groups: readonly CardGroup[], { t }: Tongue = FRENCH): string {
+  if (m.type === "note") return t("card.proposal.note", { text: m.text });
   const asked = groups.flatMap((g) => g.types).flatMap((t) => t.versions).flatMap((v) => v.deposits).find((d) => d.id === m.artifact)?.questions.find((q) => q.id === m.question);
   const option = asked?.options.find((o) => o.id === m.option)?.label ?? m.option;
-  return `Le prototype propose : réponse « ${option} » à « ${asked?.text ?? m.question} »` + (m.note ? `, avec la note « ${m.note} »` : "");
+  const question = asked?.text ?? m.question;
+  return m.note ? t("card.proposal.answerNote", { option, question, note: m.note }) : t("card.proposal.answer", { option, question });
 }
 
 const COST_PARTS: Record<CardCost["parts"][number]["part"], string> = { handler: "Handler", delegation: "Délégation", direct: "Donnée à la main" };
@@ -752,9 +753,9 @@ export function cardDecidePieces(awaited: readonly { deposits: readonly Schemas[
 }
 
 /** The tabs of the panel's reading zone: one per piece (its name), then « Réponses » when the Director answered something. The ids are `piece:<id>` and `answers`. */
-export function cardDecideTabs(pieces: readonly { id: number; name: string }[], answers: readonly unknown[]): { id: string; label: string }[] {
+export function cardDecideTabs(pieces: readonly { id: number; name: string }[], answers: readonly unknown[], { t }: Tongue = FRENCH): { id: string; label: string }[] {
   const tabs = pieces.map((p) => ({ id: `piece:${p.id}`, label: p.name }));
-  return answers.length ? [...tabs, { id: "answers", label: "Réponses" }] : tabs;
+  return answers.length ? [...tabs, { id: "answers", label: t("card.decide.answers") }] : tabs;
 }
 
 /** The answers given to the card's questionnaires (the last deposit of each one's current version): what the Director said, read beside the pieces. */
@@ -764,12 +765,12 @@ export function cardDecideAnswers(groups: readonly Schemas["ArtifactGroup"][]): 
 }
 
 /** What the panel says when a card has no verdict to take: its handler owes a deposit (the card's own `waits_on`), else the verdict already taken (« Déjà tranchée : Go, 12:50 »), else nothing. */
-export function cardDecideNothing(card: Pick<Schemas["CardDetail"], "activity" | "decisions">): string {
-  if (card.activity.waits_for === "handler") return `Rien à trancher : son handler doit ${card.activity.waits_on}`;
+export function cardDecideNothing(card: Pick<Schemas["CardDetail"], "activity" | "decisions">, { t }: Tongue = FRENCH): string {
+  if (card.activity.waits_for === "handler") return t("card.decide.handlerOwes", { what: card.activity.waits_on });
   const taken = card.decisions.at(-1);
-  if (taken) return `Déjà tranchée : ${taken.text.split(" : ").pop()}, ${taken.at.slice(11, 16)}`;
-  return "Rien à trancher sur cette carte.";
+  if (taken) return t("card.decide.taken", { verdict: taken.text.split(" : ").pop(), time: taken.at.slice(11, 16) });
+  return t("card.decide.none");
 }
 
 /** The button that leaves a card for the next, with how many wait. */
-export const cardDecideNextText = (left: number) => `Carte suivante (${left} restante${left > 1 ? "s" : ""})`;
+export const cardDecideNextText = (left: number, { t }: Tongue = FRENCH) => t("card.decide.next", { n: left });

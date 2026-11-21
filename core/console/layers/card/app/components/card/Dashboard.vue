@@ -10,6 +10,7 @@ import type { CardAnswerDrafts, CardBoxDrafts, CardCaptureDrafts, CardAnswers, C
 import type { JournalDigest, JournalLine, JournalWho } from "~/utils/journal";
 
 const { t } = useI18n();
+const tongue = useTongue();
 const props = defineProps<{
   detail: CardDetail; tab: string; focus: string | null; now: number; texts: Readonly<Record<number, string>>; shown?: number; fresh?: readonly number[]; timeline?: CardTimelineView | null; cost?: CardCost | null; recap?: CardRecap | null; chat?: Chat | null; relations?: CardRelationsRead | null; instruments?: Readonly<Record<string, CardInstrumentsRead>>;
   telling?: boolean; told?: string; unread?: boolean;
@@ -157,7 +158,7 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
           <CardCaptures v-else-if="shelf.form === 'captures'" v-model:queue="captureDrafts" :shelf="shelf" :card="detail.card.id" :busy="commenting ?? false" :failure="commentFailure ?? ''" @comment="(batch) => emit('comment', batch)" />
           <template v-else>
             <template v-if="shelf.form === 'prototype'">
-              <CardPrototypeProposal v-if="proposal" :text="cardPrototypeProposal(proposal, detail.groups)" :busy="prototyping ?? false" @send="emit('sendPrototype')" @ignore="emit('dropPrototype')" />
+              <CardPrototypeProposal v-if="proposal" :text="cardPrototypeProposal(proposal, detail.groups, tongue)" :busy="prototyping ?? false" @send="emit('sendPrototype')" @ignore="emit('dropPrototype')" />
               <BaseNotice v-if="prototypeFailure" tone="bad" icon="i-lucide-circle-alert" data-test="card-prototype-failure">{{ prototypeFailure }}</BaseNotice>
             </template>
             <CardVersions :shelf="shelf" :card="detail.card.id" :board="detail.card.board" :texts="texts" :links="links" :shown="shown" :fresh="fresh" @show="(n) => emit('version', n)" @frame="(el, mounted) => emit('frame', el, mounted)" />

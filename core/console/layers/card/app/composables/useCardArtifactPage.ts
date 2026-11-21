@@ -9,7 +9,7 @@ export function useCardArtifactPage(id: Ref<string>, type: Ref<string>, n: Ref<n
   const { data } = card;
   const drafts = useCardDrafts(() => id.value);
   const inbox = useCardPrototypeInbox(() => id.value);
-  const proposal = computed(() => (inbox.proposal.value && data.value ? cardPrototypeProposal(inbox.proposal.value, data.value.groups) : ""));
+  const proposal = computed(() => (inbox.proposal.value && data.value ? cardPrototypeProposal(inbox.proposal.value, data.value.groups, tongue.value) : ""));
   /** What the prototype proposed, sent: taken off the page first, so that a next proposal may come. */
   const sendPrototype = async () => {
     const m = inbox.proposal.value;

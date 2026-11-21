@@ -3,9 +3,8 @@
 // own (useCardDecide). The next card is the first of the open card's board that awaits a verdict (never one that asks: an answer is given
 // on the card's page), the longest wait first, leaving out the one open. After a verdict the board's cards are read again and the panel stays on the card, which offers « Carte suivante » (a button, never
 // by itself); with none left, it closes and says so in a toast.
-const NOTHING_LEFT = "Plus rien à trancher sur ce board.";
-
 export function useCardDecidePanel() {
+  const { t } = useI18n();
   const api = useCardsApi();
   const route = useRoute();
   const router = useRouter();
@@ -35,7 +34,7 @@ export function useCardDecidePanel() {
    *  closes, saying nothing is left to decide. */
   const decide = async (choice: CardChoice) => {
     if (!(await send(choice)) || next.value) return;
-    toast.add({ title: NOTHING_LEFT });
+    toast.add({ title: t("card.decide.nothingLeft") });
     await go(0);
   };
   /** Leaves this card for the next one, undecided. */
