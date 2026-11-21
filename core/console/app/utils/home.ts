@@ -76,15 +76,15 @@ function quotaPart(q: Quota | null | undefined): HomePart {
   return { ...base, level: q.level, said: { ok: "quota tenu", warn: "quota à surveiller", bad: "quota atteint" }[q.level] };
 }
 
-/** `held`: the line of long commands is held by the machine (the instance's attention says it); null: that read failed. */
-function queuePart(held: boolean | null): HomePart {
+/** `held`: why the line of long commands is held, the Director's pause or the machine (the `detail` of the instance's attention; « » when it is not); null: that read failed. */
+function queuePart(held: string | null): HomePart {
   const base = { id: "queue", label: "File", to: "/observability/queue" } as const;
   if (held === null) return { ...base, level: "unknown", said: "lecture impossible" };
-  return held ? { ...base, level: "warn", said: "file retenue par la machine" } : { ...base, level: "ok", said: "file libre" };
+  return held ? { ...base, level: "warn", said: held } : { ...base, level: "ok", said: "file libre" };
 }
 
 /** The one level and its reason: the worst of the parts that judged (bad, warn, unknown, then ok); ok only when every part read and said ok. */
-export function homeHealth(i: { capacity: Capacity | null | undefined; host: Host | null | undefined; quota: Quota | null | undefined; held: boolean | null }): HomeHealth {
+export function homeHealth(i: { capacity: Capacity | null | undefined; host: Host | null | undefined; quota: Quota | null | undefined; held: string | null }): HomeHealth {
   const parts = [capacityPart(i.capacity), hostPart(i.host), quotaPart(i.quota), queuePart(i.held)];
   const judged = parts.filter((p): p is HomePart & { level: HomeLevel } => p.level !== "none");
   const worst = judged.reduce((w, p) => (RANK[p.level] > RANK[w.level] ? p : w), judged[0]!);

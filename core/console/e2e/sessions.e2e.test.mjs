@@ -3716,6 +3716,32 @@ test("the File tab shows the line of jobs: one runs, one waits and says why, and
   }
 });
 
+test("the File tab pauses the line: a job asked then waits with « file en pause », the Home says it, and « Relancer la file » starts it", async () => {
+  const run = (...args) => spawnSync("uv", ["run", "debussy", "run", "--detach", "--", ...args], { cwd: core, env, encoding: "utf8" });
+  try {
+    await page.goto(`${BASE}/observability`);
+    await page.locator("[data-test=tab-File]").click();
+    await page.locator("[data-test=queue-pause]").click();   // no confirmation: the gesture is reversible
+    await page.locator("[data-test=queue-paused]").waitFor();
+    assert.match(await page.locator("[data-test=queue-pause]").innerText(), /Relancer la file/);
+    assert.equal(run("sleep", "120").status, 0);
+    const waiting = page.locator("[data-test=queue-waiting] [data-test^=queue-job-]");
+    await waiting.waitFor();
+    assert.match(await waiting.innerText(), /file en pause/);
+    await page.goto(BASE);
+    await page.locator("[data-test=home-health-queue]").getByText("file en pause").waitFor();
+    await page.goto(`${BASE}/observability/queue`);
+    await page.locator("[data-test=queue-pause]").click();   // « Relancer la file »
+    await page.locator("[data-test=queue-working] [data-test^=queue-job-]").waitFor();
+    assert.equal(await page.locator("[data-test=queue-paused]").count(), 0);
+  } finally {   // whatever the test left: the line runs again and the job is stopped
+    await gateway("/queue/resume", { method: "POST", headers: json, body: "{}" }).catch(() => {});
+    for (const j of await (await gateway("/queue/jobs")).json().catch(() => [])) {
+      if (j.state === "queued" || j.state === "running") await gateway(`/queue/jobs/${j.id}/cancel`, { method: "POST", headers: json, body: "{}" }).catch(() => {});
+    }
+  }
+});
+
 test("a board of two repositories: each clone is there once an agent makes it, a group reads the second, and a card's diff shows the files of both", async () => {
   const gitIn = (cwd, ...args) => execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", ...NO_SIGN, ...args], { cwd });
   const api = join(aside, "github", "acme", "api.git");   // the second repository, where `github.com/acme/api` is found

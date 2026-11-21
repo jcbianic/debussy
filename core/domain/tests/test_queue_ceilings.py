@@ -256,3 +256,12 @@ def test_under_the_global_pause_a_submit_is_still_refused(world):
     with pytest.raises(DomainError) as e:
         paused.submit(["x"], "/w", DIRECTOR)
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "PAUSE")
+
+
+def test_a_paused_line_is_held_with_or_without_a_job_waiting_and_the_machines_reason_comes_back_with_the_lift(world):
+    world.queue.pause(DIRECTOR)
+    assert world.queue.held() == "file en pause"  # nothing waits: the Director is still told
+    world.queue.submit(["x"], "/w", DIRECTOR)
+    assert world.queue.held() == "file en pause"
+    world.queue.resume(DIRECTOR)
+    assert world.queue.held() == ""

@@ -13,7 +13,7 @@
                                          code's; the Director sets them, anyone reads, the next decision reads them (ADR 0052)
   pause(caller) / resume(caller)         the Director holds the line (what is asked is accepted and waits, `file en pause`; what runs goes on) or lets it run
                                          again, and the pass starts what waits; idempotent, kept in the ledger, so it outlives a restart. Not `<runtime>/PAUSE`, which refuses
-  held()                                 why the machine holds the line now (what the last pass saw), empty when it holds none or nothing waits
+  held()                                 why the line is held now: the Director's pause, else the machine (what the last pass saw), empty when it holds none or nothing waits
   report(tell)                           the engine's pass after `sweep`: each detached job that ended is handed once to `tell` (its owner's word); marked told only when it says yes
   sweep()                                the engine's pass: the jobs that ended, the lost ones, those past their timeout (stopped, `expired`),
                                          then as many starts as the cap and the machine's pressure allow (read once, with the lock released)
@@ -149,9 +149,11 @@ class Queue:
         return OutputView(text=text, offset=next_offset)
 
     def held(self) -> str:
-        """Why the machine holds the line now, from what the last pass saw of it, in words; empty when no job waits or the machine lets one start.
-        The ledger and memory alone: the instance's page, which says it, is polled."""
+        """Why the line is held now, in words: the Director's pause (even with nothing waiting, so it is not forgotten), else the machine, from what
+        the last pass saw of it; empty when it holds none or no job waits. The ledger and memory alone: the instance's page, which says it, is polled."""
         with self._lock:
+            if self._queue_paused():
+                return d.PAUSED_WHY
             if not any(r["state"] == "queued" for r in self._store.jobs()):
                 return ""
             now_ = self._now()

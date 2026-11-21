@@ -46,7 +46,7 @@ test("the gesture is to answer a card that asks, and to rule on one that awaits 
 const calm = { running: 1, cap: 3, waiting: 0, paused: false, budget_held: false } as never;
 const host = (level: string) => ({ level }) as never;
 const quota = (level: string) => ({ level }) as never;
-const read = (o: Record<string, unknown> = {}) => homeHealth({ capacity: calm, host: host("ok"), quota: quota("ok"), held: false, ...o } as never);
+const read = (o: Record<string, unknown> = {}) => homeHealth({ capacity: calm, host: host("ok"), quota: quota("ok"), held: "", ...o } as never);
 
 test("everything read and fine is the one green light", () => {
   const h = read();
@@ -80,10 +80,13 @@ test("capacity: full or queueing is a warning, a pause too, the budget holding i
   assert.equal(level({ budget_held: true }), "bad");
 });
 
-test("a line of commands held by the machine is a warning", () => {
-  const h = read({ held: true });
-  assert.equal(h.level, "warn");
-  assert.equal(h.parts.find((p) => p.id === "queue")!.said, "file retenue par la machine");
+test("a held line of commands is a warning that says why: the Director's pause or the machine's reason", () => {
+  for (const why of ["file en pause", "machine saturée : cpu 91 % : en attente"]) {
+    const h = read({ held: why });
+    assert.equal(h.level, "warn");
+    assert.equal(h.parts.find((p) => p.id === "queue")!.said, why);
+  }
+  assert.deepEqual([read().parts[3]!.level, read().parts[3]!.said], ["ok", "file libre"]);
 });
 
 test("a quota never measured judges nothing: it is neither a failure nor a reason for a green light by itself", () => {

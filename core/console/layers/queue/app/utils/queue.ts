@@ -2,8 +2,9 @@
 // state, since when it runs and what time it has left, how it ended. What the brick computed (a job's place in line, why it waits) is shown,
 // never recomputed: this only sorts what it said and words it. Without Vue or Nuxt; tested by `pnpm test`.
 import type { Schemas } from "~/utils/gateway.gen";
+import type { PageCommands } from "~/utils/keys";
 import type { Tone } from "~/utils/tone";
-import { duration, lasting } from "../../../../app/utils/format.ts";
+import { duration, hour, lasting } from "../../../../app/utils/format.ts";
 
 /** A job: who asked for a command, when it was asked, started and ended, how it ended, its place in line and why it waits. */
 export type QueueJob = Schemas["JobView"];
@@ -77,3 +78,14 @@ export const queueSourceWords = (source: QueueCeilings["cap_source"]): string =>
 
 /** A timeout of the ceilings in minutes, as the rail's field says it (the gateway keeps seconds). */
 export const queueMinutes = (seconds: number): number => Math.round(seconds / 60);
+
+/** The switch's label: pausing the line, or starting it again once the Director's pause is set (`paused_at`). */
+export const queuePauseLabel = (pausedAt: string | null): string => (pausedAt ? "Relancer la file" : "Mettre la file en pause");
+
+/** The notice of a paused line, the time in the reader's `zone`; nothing when the line runs. */
+export const queuePausedSince = (pausedAt: string | null, zone: string): string => (pausedAt ? `File en pause depuis ${hour(pausedAt, zone)} : aucun job ne démarre` : "");
+
+/** The page's commands (ADR 0031): pausing the line, or starting it again, as the card's pause (shift+p) does for a card. */
+export const QUEUE_COMMANDS: PageCommands = { page: "File", list: [
+  { id: "queue.pause", label: "Mettre la file en pause, ou la relancer", icon: "i-lucide-circle-pause", keys: ["shift+p"] },
+] };

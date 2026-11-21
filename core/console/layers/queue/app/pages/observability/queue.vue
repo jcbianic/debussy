@@ -3,12 +3,13 @@
 // (its place, why), what ended lately (the gateway bounds it), the output of the job chosen, and « Annuler » (confirmed). The list is read
 // again every few seconds and an answer that says the same is not drawn again; the output is read when a job is chosen, when its state
 // changes, and while it runs. In its rail, the instance's settings: the cap, the default timeout, the level of the machine that holds the
-// line, read by everyone and set by the Director. It alone speaks to the queue's composables; the queue/ components show.
-definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "File" }], observability: { label: "File", order: 30 } });
+// line, read by everyone and set by the Director. In its actions, the switch of the line (« Mettre la file en pause » / « Relancer la file », key shift+p). It alone speaks to the queue's composables; the queue/ components show.
+definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "File" }], observability: { label: "File", order: 30 }, commands: QUEUE_COMMANDS });
 useHead({ title: "File · Observabilité" });
 const tabs = useObservabilityTabs();
 const counts = useObservabilityCounts();
 const now = useNow();
+const { zone } = useFormat();
 
 const { ready, jobs, error, cancel, cancelling, failure } = useQueueJobs();
 await ready;
@@ -18,6 +19,9 @@ const choose = (id: number) => { chosenId.value = chosenId.value === id ? null :
 const { text, failed } = useQueueOutput(chosen);
 const ceilings = useQueueCeilings();
 await ceilings.ready;
+const pausedAt = computed(() => ceilings.ceilings.value?.paused_at ?? null);
+const togglePause = () => (pausedAt.value ? ceilings.resume() : ceilings.pause());
+useCommands(() => ({ "queue.pause": togglePause }));
 const working = computed(() => queueWorking(jobs.value ?? []));
 const waiting = computed(() => queueWaiting(jobs.value ?? []));
 const recent = computed(() => queueRecent(jobs.value ?? []));
@@ -27,9 +31,11 @@ const recent = computed(() => queueRecent(jobs.value ?? []));
   <AppPage rail-label="File">
     <template #title>Observabilité</template>
     <template #meta><BaseMeta class="meta--fixed"><span>La file des commandes longues : ce qui tourne, ce qui attend et ce qui s'est terminé.</span></BaseMeta></template>
+    <template #actions><QueuePause :paused-at="pausedAt" :busy="ceilings.busy.value" @pause="ceilings.pause" @resume="ceilings.resume" /></template>
     <BaseTabs :tabs="tabs" label="Observabilité" :counts="counts" />
     <BaseNotice v-if="error && !jobs" tone="bad" icon="i-lucide-unplug">La passerelle ne répond pas.</BaseNotice>
     <template v-else>
+      <BaseNotice v-if="pausedAt" tone="warn" icon="i-lucide-circle-pause" data-test="queue-paused">{{ queuePausedSince(pausedAt, zone) }}</BaseNotice>
       <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="queue-failure">{{ failure }}</BaseNotice>
       <QueueJobs :working="working" :waiting="waiting" :now="now" :chosen="chosenId" :busy="cancelling" @choose="choose" @cancel="cancel" />
       <QueueHistory :jobs="recent" :chosen="chosenId" @choose="choose" />

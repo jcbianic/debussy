@@ -42,6 +42,7 @@ HOLD_LEVELS = ("warn", "bad")
 HOLD_DEFAULT = "bad"
 CEILINGS = ("cap", "timeout", "hold_at", "mem")  # what the Director sets, and hands back by these names
 MEM_MIN_MIB, MEM_MAX_MIB = 64, 1 << 20
+PAUSED_WHY = "file en pause"  # why a job waits while the Director holds the line, and what the instance's attention says of it
 START_GRACE = 60
 JOB_ENV = "DEBUSSY_JOB_ID"
 
@@ -204,7 +205,7 @@ def admit(f: Facts) -> Verdict:
     if f.paused:
         return Refused("PAUSE", "Debussy est en pause (<runtime>/PAUSE)")
     if f.queue_paused:
-        return Held("PAUSED", "file en pause")
+        return Held("PAUSED", PAUSED_WHY)
     if f.running >= f.cap:
         return Held("CAPACITY", f"{f.running} job{'s' if f.running > 1 else ''} en cours sur {f.cap} : en attente d'une place")
     if f.group and f.group_share and f.group_running >= f.group_share:

@@ -12,7 +12,8 @@
         budget          warn   the sessions' budget is reached: nothing starts  —
         budget_recomputed warn the budget counts costs recomputed without the     —
                                sessions' cumulative, for one period
-        queue_held      warn   the machine holds the line of long commands      —
+        queue_held      warn   the line of long commands is held: the Director's   —
+                               pause or the machine
         no_product      warn   the instance has no Product                     start
         behind          warn   a newer Debussy is there to take                update (from a checkout, or pinned on a tag)
         changed         info   the file says something else than what runs     restart
@@ -207,7 +208,7 @@ def attention(
             Attention(
                 kind="queue_held",
                 tone="warn",
-                text="La file des commandes longues est retenue par la machine",
+                text="La file des commandes longues est retenue",
                 detail=queue_held,
             )
         )

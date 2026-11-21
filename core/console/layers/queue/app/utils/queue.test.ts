@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { queueBusy, queueEnded, queueGio, queueMinutes, queuePeak, queueRecent, queueRemaining, queueSince, queueSourceWords, queueStateWords, queueTone, queueWaiting, queueWorking, type QueueJob } from "./queue.ts";
+import { queueBusy, queueEnded, queueGio, queuePauseLabel, queuePausedSince, queueMinutes, queuePeak, queueRecent, queueRemaining, queueSince, queueSourceWords, queueStateWords, queueTone, queueWaiting, queueWorking, type QueueJob } from "./queue.ts";
 
 const job = (over: Partial<QueueJob> = {}): QueueJob => ({
   id: 1, owner: "director", owner_name: "director", command: "pnpm e2e", cwd: "/w", state: "queued", requested_at: "2026-11-11T10:00:00Z", started_at: null, ended_at: null,
@@ -72,4 +72,11 @@ test("a peak is a size in Gio, and a dash for a job that was never measured", ()
   assert.equal(queuePeak(job({ peak_mib: 0 })), "0 Gio");
   assert.equal(queueGio(512), "0,5 Gio");
   assert.equal(queueGio(8192), "8 Gio");
+});
+
+test("the pause is worded for the switch and for the notice, in the reader's zone; nothing when the line runs", () => {
+  assert.equal(queuePauseLabel(null), "Mettre la file en pause");
+  assert.equal(queuePauseLabel("2026-11-21T10:00:00Z"), "Relancer la file");
+  assert.equal(queuePausedSince(null, "Europe/Paris"), "");
+  assert.equal(queuePausedSince("2026-11-21T10:05:00Z", "Europe/Paris"), "File en pause depuis 11:05 : aucun job ne démarre");
 });
