@@ -65,7 +65,7 @@
 .instance-transition[data-tone="warn"] { border-color: var(--sk-warn); }
 .instance-transition[data-tone="bad"] { border-color: var(--sk-bad); }
 .instance-transition__head { display: flex; align-items: center; gap: 8px; }
-/* stylelint-disable-next-line declaration-property-value-disallowed-list -- the one loop: a restart's wait, which ends with it */
+/* stylelint-disable-next-line declaration-property-value-disallowed-list -- a loop: a restart's wait, which ends with it */
 .instance-transition__head [data-spin] { animation: instance-spin 1.2s linear infinite; }
 .instance-transition__close { margin-left: auto; padding: 2px; border: 0; background: none; color: var(--sk-ink2); cursor: pointer; }
 .instance-transition__outcome { margin: 0; font-size: 13.5px; }
