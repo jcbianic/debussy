@@ -303,8 +303,26 @@ test("an agent at work is at work on the cards it runs on, and silent on the oth
     placed(1, "todo", [], [], { handler: "id-1", handler_name: "card-1", handler_agent: "ravel", active: 1 }), placed(2, "todo", [], [], { handler: "id-2", handler_name: "card-2", handler_agent: "ravel" }),
   ] }] }];
   const agents = { ravel: { id: "ravel", name: "Ravel", has_face: false, state: "au travail", presence: "working" as const } };
-  const { findAll } = await mount(Columns, props({ columns, agents }));
+  const { findAll } = await mount(Columns, props({ columns, agents, presence: { working: "au travail", quiet: "silencieux" } }));
   const who = findAll("[data-test=board-card-agent]");
   assert.deepEqual(who.map((w) => w.getAttribute("data-presence")), ["working", "quiet"]);
   assert.deepEqual(who.map((w) => text(w.querySelector("span:not(.persona__face)"))), ["au travail", "silencieux"]);
+});
+
+test("the agents at work on a card are faces after its handler, those off the team link to their session, and a deposit's pill leads to its tab", async () => {
+  const columns: CardColumn[] = [{ id: "todo", label: "À faire", count: 1, groups: [], states: [{ state: "todo", label: "À faire", start: false, fold: false, grouped: 0, cards: [
+    placed(1, "todo", [], [], { handler: "id-1", handler_name: "card-1", handler_agent: "ravel", active: 3, deposited: [{ id: "plan", label: "Plan", count: 2 }],
+      at_work: [{ agent: "satie", agent_name: "satie", session: "s-satie" }, { agent: "zz", agent_name: "Zoé", session: "s-zz" }] }),
+  ] }] }];
+  const agents = {
+    ravel: { id: "ravel", name: "Ravel", has_face: false, state: "au travail", presence: "working" as const },
+    satie: { id: "satie", name: "Satie", has_face: false, state: "silencieux", presence: "quiet" as const },
+  };
+  const { findAll, find, emitted } = await mount(Columns, props({ columns, agents, presence: { working: "au travail", quiet: "silencieux" }, depositTo: (c: { id: number }, type: string) => `/cards/${c.id}?vue=${type}` }));
+  const faces = findAll("[data-test=board-card-face]");
+  assert.deepEqual(faces.map((f) => f.getAttribute("aria-label")), ["Parler à Satie (au travail)", "Ouvrir la session de Zoé (hors équipe)"]);
+  assert.equal(faces[1]!.getAttribute("href"), "/sessions/s-zz");
+  (faces[0] as HTMLButtonElement).click();
+  assert.deepEqual(emitted.agent, [["satie"]]);
+  assert.equal(find(".cardtile__deposit")!.getAttribute("href"), "/cards/1?vue=plan");
 });

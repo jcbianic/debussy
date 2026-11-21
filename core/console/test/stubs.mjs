@@ -12,6 +12,8 @@ const field = (emit) => (e) => emit("update:modelValue", e.target.value);
 const address = (to) => (typeof to === "string" ? to : `${to.path ?? ""}${to.query && Object.keys(to.query).length ? `?${new URLSearchParams(to.query)}` : ""}${to.hash ?? ""}`);
 export const NuxtLink = element("NuxtLink", "a", ["to", "replace"], (p) => ({ href: address(p.to), "data-replace": p.replace === undefined || p.replace === false ? undefined : "" }));
 export const UIcon = element("UIcon", "span", ["name"], (p) => ({ "data-icon": p.name }));
+/** A group that animates its children, reduced to the `div` that holds them. */
+export const TransitionGroup = element("TransitionGroup", "div", ["tag", "name"], () => ({}));
 export const UInput = element("UInput", "input", ["modelValue"], (p, emit) => ({ value: p.modelValue, onInput: field(emit) }));
 export const UTextarea = element("UTextarea", "textarea", ["modelValue"], (p, emit) => ({ value: p.modelValue, onInput: field(emit) }));
 export const UButton = defineComponent({

@@ -22,7 +22,27 @@ export type TileAtWork = Schemas["AgentAtWork"];
 
 /** The agent that plays a card's handler, as the page draws it (its recruits' face and name, who is at work): what the tile shows of it
  * and says of its state (`presence`: none while the board cannot say). A click opens it, the page's act. */
-export interface TileAgent { id: string; name: string; has_face: boolean; state: string; presence?: "working" | "quiet" }
+export interface TileAgent { id: string; name: string; has_face: boolean; state: string; presence?: "working" | "quiet"; to?: string }
+
+/** The faces of a tile (`tileFaces`). */
+export interface TileFaces { handler: TileAgent | null; others: TileAgent[]; more: TileAgent[] }
+
+/** How many faces a tile draws before it counts the rest (« +N »). */
+export const TILE_FACES = 3;
+
+/** The faces of a card's tile: its handler (from `team`, quiet in the reader's words when no session of the card runs; none when the team does not know it),
+ * then the agents at work on it in the brick's order, `TILE_FACES` at most with the handler counted, the rest in `more`. An agent of the team is drawn from
+ * the team, at work; one off the team by the name the brick gave, linked to its session (`to`). */
+export function tileFaces(p: Pick<PlacedActivity, "handler_agent" | "active" | "at_work">, team: Record<string, TileAgent>, presence: { working: string; quiet: string }, sessionTo: (id: string) => string): TileFaces {
+  const known = team[p.handler_agent];
+  const handler: TileAgent | null = known && known.presence === "working" && !p.active ? { ...known, presence: "quiet", state: presence.quiet } : (known ?? null);
+  const all = p.at_work.map((x): TileAgent => {
+    const member = team[x.agent];
+    return member ? { ...member, state: presence.working, presence: "working" } : { id: x.agent, name: x.agent_name, has_face: false, state: "", to: sessionTo(x.session) };
+  });
+  const room = TILE_FACES - (handler ? 1 : 0);
+  return { handler, others: all.slice(0, room), more: all.slice(room) };
+}
 
 /** What a card on the board awaits, in words (empty: nothing): the decisions its board names, then the lines that wait for the
  * Director's answer (their kinds' labels), as the brick computed them. */

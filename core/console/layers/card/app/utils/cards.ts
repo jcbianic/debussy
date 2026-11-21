@@ -205,6 +205,8 @@ export const cardHome = (c: Pick<CardView, "board">) => (c.board ? `/boards/${en
 
 /** A card's page: `/cards/<n>`, whatever its board (the number is the address; the board is only shown). */
 export const cardPath = (c: Pick<CardView, "id">) => `/cards/${c.id}`;
+/** The card's page opened on a type's tab (`?vue=`), on its latest version. */
+export const cardTabPath = (c: Pick<CardView, "id">, type: string) => `${cardPath(c)}?vue=${encodeURIComponent(type)}`;
 
 /** Where the old address of a card, `/boards/<any>/cards/<n>[/artifacts/<type>/<n>]`, leads: the canonical one. The board in the old
  *  address is never read (it may be wrong, or the card may have moved). */
@@ -227,7 +229,7 @@ export function cardArtifactCrumbs(card: Pick<CardView, "id" | "title" | "board"
   return [
     ...(card.board ? [{ label: boardName || card.board, to: cardHome(card) }] : [{ label: t("shell.observability.label"), to: "/observability" }, { label: t("card.title"), to: CARDS_LIST }]),
     { label: card.title, to: cardPath(card) },
-    { label, to: `${cardPath(card)}?vue=${encodeURIComponent(type)}` },
+    { label, to: cardTabPath(card, type) },
     { label: t("card.artifactPage.version", { n }) },
   ];
 }

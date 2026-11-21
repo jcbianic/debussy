@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../test/mount.ts";
-import type { PlacedActivity, PlacedCard } from "../../utils/tile.ts";
+import type { PlacedActivity, PlacedCard, TileAgent } from "../../utils/tile.ts";
 import { tileMiss } from "../../utils/tile.ts";
 import CardTile from "./CardTile.vue";
-import { tongueOf } from "../../../test/i18n.ts";
+import { inLanguage, tongueOf } from "../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
 const NOW = Date.parse("2026-11-09T12:00:00Z");
@@ -285,10 +285,16 @@ test("folded, a card running only a job shows its LED without a « 0 »", async 
   assert.notEqual(find(".cardtile__led"), null);
 });
 
-const RAVEL = { id: "ravel", name: "Ravel", has_face: false, state: "au travail", presence: "working" as const };
+const RAVEL: TileAgent = { id: "ravel", name: "Ravel", has_face: false, state: "au travail", presence: "working" };
+const member = (id: string, name: string): TileAgent => ({ id, name, has_face: false, state: "au travail", presence: "working" });
+const VERDI = member("verdi", "Verdi");
+const BACH = member("bach", "Bach");
+const OUTSIDER: TileAgent = { id: "zz", name: "Zoé", has_face: false, state: "", to: "/sessions/s-zz" };
+const faces = (handler: TileAgent | null, others: TileAgent[] = [], more: TileAgent[] = []) => ({ faces: { handler, others, more } });
+const RUNNING = { word: "running" as const, handler: "id-12", handler_name: "card-12", handler_agent: "ravel", active: 1 };
 
 test("a card with an agent at its handler shows it: face, name and state, in place of the sessions count, and a click opens it", async () => {
-  const { find, emitted } = await mount(CardTile, props(placed({ word: "running", handler: "id-12", handler_name: "card-12", handler_agent: "ravel", active: 1 }), { agent: RAVEL }));
+  const { find, emitted } = await mount(CardTile, props(placed(RUNNING), faces(RAVEL)));
   const who = find("[data-test=board-card-agent]")!;
   assert.equal(text(who.querySelector("b")), "Ravel");
   assert.equal(text(who.querySelector("span:not(.persona__face)")), "au travail");
@@ -300,14 +306,82 @@ test("a card with an agent at its handler shows it: face, name and state, in pla
   assert.deepEqual(emitted.agent, [["ravel"]]);
 });
 
-test("a card whose agent is silent says so, and one with no agent keeps its sessions count", async () => {
-  const quietRavel = { ...RAVEL, state: "silencieux", presence: "quiet" as const };
-  const { find } = await mount(CardTile, props(placed({ handler: "id-12", handler_name: "card-12", handler_agent: "ravel" }), { agent: quietRavel }));
-  assert.equal(text(find("[data-test=board-card-agent] span:not(.persona__face)")), "silencieux");
-  assert.equal(find("[data-test=board-card-agent]")!.getAttribute("data-presence"), "quiet");
+test("a handler and two delegations at work show three faces, the handler first; a click on a delegated face opens that agent", async () => {
+  const { findAll, find, emitted } = await mount(CardTile, props(placed({ ...RUNNING, active: 3 }), faces(RAVEL, [VERDI, BACH])));
+  assert.equal(find("[role=group]")!.getAttribute("aria-label"), "Agents à l'œuvre");
+  const all = findAll("[data-test=board-card-face], [data-test=board-card-agent]");
+  assert.deepEqual(all.map((x) => x.getAttribute("data-test")), ["board-card-agent", "board-card-face", "board-card-face"]);
+  assert.equal(findAll("[data-test=board-card-face]").length, 2);
+  const second = findAll("[data-test=board-card-face]")[0]!;
+  assert.equal(second.getAttribute("aria-label"), "Parler à Verdi (au travail)");
+  assert.equal(second.getAttribute("title"), "Verdi");
+  (second as HTMLButtonElement).click();
+  assert.deepEqual(emitted.agent, [["verdi"]]);
+});
+
+test("beyond three faces, +N names the others on hover and lists them in a popover", async () => {
+  const { find, findAll, emitted } = await mount(CardTile, props(placed({ ...RUNNING, active: 5 }), faces(RAVEL, [VERDI, BACH], [member("liszt", "Liszt"), member("satie", "Satie")])));
+  const more = find("[data-test=board-card-more]")!;
+  assert.equal(text(more), "+2");
+  assert.equal(more.getAttribute("title"), "Aussi à l'œuvre : Liszt, Satie");
+  assert.equal(more.getAttribute("aria-label"), "Aussi à l'œuvre : Liszt, Satie");
+  const listed = findAll("[data-test=board-card-more-item]");
+  assert.deepEqual(listed.map((x) => text(x)), ["Liszt", "Satie"]);
+  (listed[1] as HTMLButtonElement).click();
+  assert.deepEqual(emitted.agent, [["satie"]]);
+  assert.equal((await mount(CardTile, props(placed(RUNNING), faces(RAVEL, [VERDI])))).find("[data-test=board-card-more]"), null);
+});
+
+test("an agent off the team shows its initial and links to its session", async () => {
+  const { find } = await mount(CardTile, props(placed(RUNNING), faces(RAVEL, [OUTSIDER])));
+  const face = find("[data-test=board-card-face]")!;
+  assert.equal(face.tagName, "A");
+  assert.equal(face.getAttribute("href"), "/sessions/s-zz");
+  assert.equal(face.getAttribute("aria-label"), "Ouvrir la session de Zoé (hors équipe)");
+  assert.equal(face.querySelector(".persona__initial")!.textContent, "Z");
+});
+
+test("the sessions' count stays only when the row is empty", async () => {
+  const quietRavel: TileAgent = { ...RAVEL, state: "silencieux", presence: "quiet" };
+  const alone = await mount(CardTile, props(placed({ handler: "id-12", handler_name: "card-12", handler_agent: "ravel" }), faces(quietRavel)));
+  assert.equal(text(alone.find("[data-test=board-card-agent] span:not(.persona__face)")), "silencieux");
+  assert.equal(alone.find("[data-test=board-card-agent]")!.getAttribute("data-presence"), "quiet");
+  assert.equal(alone.find("[title='Ses sessions au travail']"), null);
+  const headless = await mount(CardTile, props(placed({ active: 2 }), faces(null, [VERDI])));
+  assert.equal(headless.find("[data-test=board-card-agent]"), null);
+  assert.equal(headless.findAll("[data-test=board-card-face]").length, 1);
+  assert.equal(headless.find("[title='Ses sessions au travail']"), null);
   const none = await mount(CardTile, props(placed()));
-  assert.equal(none.find("[data-test=board-card-agent]"), null);
+  assert.equal(none.find("[role=group]"), null);
   assert.equal(text(none.find("[title='Ses sessions au travail']")), "—");
+});
+
+const depositTo = (type: string) => `/cards/12?vue=${type}`;
+
+test("a pill with a deposit is a link to its type's tab, one with none is inert", async () => {
+  const { findAll } = await mount(CardTile, props(placed({ deposited: [{ id: "framing", label: "Le cadrage", count: 0 }, { id: "demo", label: "La démo", count: 3 }] }), { depositTo }));
+  const [none, demo] = findAll(".cardtile__deposit");
+  assert.equal(demo!.tagName, "A");
+  assert.equal(demo!.getAttribute("href"), "/cards/12?vue=demo");
+  assert.equal(demo!.getAttribute("aria-label"), "Ouvrir La démo, 3 fichiers");
+  assert.equal(none!.tagName, "SPAN");
+  assert.equal(none!.getAttribute("href"), null);
+  assert.equal(none!.getAttribute("tabindex"), null);
+  assert.equal(none!.getAttribute("aria-label"), "Le cadrage : aucun dépôt");
+  const one = await mount(CardTile, props(placed({ deposited: [{ id: "plan", label: "Plan", count: 1 }] }), { depositTo }));
+  assert.equal(one.find(".cardtile__deposit")!.getAttribute("aria-label"), "Ouvrir Plan, 1 fichier");
+});
+
+test("faces and pills are named in English too", async () => {
+  await inLanguage("en", async () => {
+    const { find, findAll } = await mount(CardTile, props(placed({ ...RUNNING, deposited: [{ id: "framing", label: "Framing", count: 0 }, { id: "plan", label: "Plan", count: 2 }] }),
+      { ...faces({ ...RAVEL, state: "at work" }, [OUTSIDER, { ...VERDI, state: "at work" }], [{ ...BACH, state: "at work" }]), depositTo })); 
+    assert.equal(find("[role=group]")!.getAttribute("aria-label"), "Agents at work");
+    assert.equal(find("[data-test=board-card-face]")!.getAttribute("aria-label"), "Open Zoé's session (outside the team)");
+    assert.equal(find("[data-test=board-card-more]")!.getAttribute("aria-label"), "Also at work: Bach");
+    const [none, plan] = findAll(".cardtile__deposit");
+    assert.deepEqual([plan!.getAttribute("aria-label"), none!.getAttribute("aria-label")], ["Open Plan, 2 files", "Framing: nothing deposited"]);
+  });
 });
 
 test("a card over its cost or lead target marks that figure, with its words, and the tile shows no other signal for it", async () => {
