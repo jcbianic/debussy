@@ -1,11 +1,11 @@
 {
   "agent": {
     "organisation": "Organization",
-    "assignments": "Assignments",
+    "assignments": "Missions",
     "one": "Agent",
     "skills": "Skills",
     "commands": {
-      "assignments": "Assignments",
+      "assignments": "Missions",
       "delegations": "Delegations",
       "versions": "Versions",
       "skills": "Skills",
@@ -18,7 +18,7 @@
       "comparison": "Comparison",
       "instructions": "Instructions",
       "learning": "Learning",
-      "learn": "Learn from its assignments",
+      "learn": "Learn from its missions",
       "posts": "Posts",
       "departments": "Departments",
       "list": "List"
