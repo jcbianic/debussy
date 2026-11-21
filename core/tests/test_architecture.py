@@ -78,7 +78,7 @@ def test_outside_a_brick_nothing_reaches_its_files():
 # What touches the outside (the ledger, a file, a process, the network) or wires it, in each brick and module: its adapters. Every
 # other file of it is pure, under one of the two purity contracts (core/pyproject.toml), so that it stays so.
 ADAPTERS = {
-    "session": {"service", "store", "runner", "claude", "_supervise", "fake"},
+    "session": {"service", "store", "runner", "claude", "vibe", "harnesses", "_supervise", "fake"},
     "agent": {"service", "store", "templates", "folder", "library", "context", "documents"},
     "board": {"service", "store", "files"},
     "card": {"service", "store", "pass_"},
@@ -269,6 +269,8 @@ NAMED_ABOVE = {
     ("domain/debussy/git/github.py", "--state"),
     # Claude Code's own flag, `--agent <id>`, which its adapter passes to `claude`: the word is the same as `debussy board recruit`'s.
     ("domain/debussy/session/claude.py", "--agent"),
+    # Mistral Vibe's own flag, `--agent <name>`, which its adapter passes to `vibe` (the profile of the agent's instructions and skills).
+    ("domain/debussy/session/vibe.py", "--agent"),
 }
 
 
@@ -441,9 +443,9 @@ def test_the_interface_guard_bites():
 # when the interface shrinks; raise it only in a commit that says why the interface must grow, which the review weighs.
 INTERFACE = {
     "session": (
-        47,
+        48,
         23,
-    ),  # + Kit, SCHEMA_V17: what a session is given to run on, in no harness's words, which Agent works out and hands to Start and LaunchTerms, and which each harness's adapter translates, so that Agent composes no command line any more (card 101, ADR 0085);; + SCHEMA_V16 and sent: the messages some sessions sent, each with the session it went to, which Card reads to show a card's contacts outside it (card 97); + check_files, with_files: the bounds and the wording of attached files, which Card applies to the files of a card's brief (card 94, ADR 0080); + SCHEMA_V15: the indexes of the live runs, a period's spend and a session's messages, which scanned tables that only grow; + SCHEMA_V14: runs.debussy, the Debussy that launched a run (card 77); + SCHEMA_V13: runs.expects and runs.missing, so a run fails for a tool its owner expected and Card says why (card 41)
+    ),  # + SCHEMA_V18: sessions.harness and native, the harness a session runs on and the id it gave the session, which the Session tables keep (card 101, ADR 0085); + Kit, SCHEMA_V17: what a session is given to run on, in no harness's words, which Agent works out and hands to Start and LaunchTerms, and which each harness's adapter translates, so that Agent composes no command line any more (card 101, ADR 0085);; + SCHEMA_V16 and sent: the messages some sessions sent, each with the session it went to, which Card reads to show a card's contacts outside it (card 97); + check_files, with_files: the bounds and the wording of attached files, which Card applies to the files of a card's brief (card 94, ADR 0080); + SCHEMA_V15: the indexes of the live runs, a period's spend and a session's messages, which scanned tables that only grow; + SCHEMA_V14: runs.debussy, the Debussy that launched a run (card 77); + SCHEMA_V13: runs.expects and runs.missing, so a run fails for a tool its owner expected and Card says why (card 41)
     # + names, last_said, SessionView, Told, Attachment: what Board reads of Session, through Agent (ADR 0065, D5);
     # + Library, SkillUsage, skill_usage, SkillSource, LibrarySkill, SkillDetail, Installed: the libraries of skills an agent installs from,
     # their catalogue, and what it did with them, which the gateway answers (ADR 0066); + retire: the same down the line of an owner's
@@ -561,7 +563,23 @@ REACHED_BY_TESTS: dict[str, set[str]] = {
     },  # the probe on a made-up /proc and a made-up /sys and a made-up Mac: its seams (`proc`, `sys`, `run`), which `wire` does not open
     # the runners and the fake tested alone against their contract; the pure rules, the views and the store reached past the package
     # + claude: the adapter of Claude Code, its kit translation and its plugin tested alone (card 101)
-    "session": {"_supervise", "fake", "runner", "claude", "gates", "model", "store", "stream", "trace", "tree"},
+    # + vibe, vibe_stream, harnesses: the adapter of Mistral Vibe on a stand-in `vibe`, its pure reader on the recorded streams, and the router
+    # of the runners on two fakes: each tested alone against its contract (card 101, T3)
+    "session": {
+        "_supervise",
+        "fake",
+        "runner",
+        "claude",
+        "vibe",
+        "vibe_stream",
+        "harnesses",
+        "gates",
+        "model",
+        "store",
+        "stream",
+        "trace",
+        "tree",
+    },
     "agent": {"templates", "model"},  # the templates' folder played; the costs' computations reached past the package
     # the grammar, the rules, the prompts and the store reached past the package (Board reads GitHub no more, ADR 0065 D8)
     "board": {"definition", "grammar", "model", "poste", "prompts", "store"},

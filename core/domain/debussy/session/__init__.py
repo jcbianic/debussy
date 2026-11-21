@@ -61,9 +61,8 @@ from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.work import Work
 from debussy.session.claude import ClaudeLocal
-from debussy.session.harnesses import Harnesses
-from debussy.session.vibe import VibeLocal
 from debussy.session.fake import FakeAgent
+from debussy.session.harnesses import Harnesses
 from debussy.session.model import SESSION_STATUSES as STATUSES
 from debussy.session.model import Effort, check_files, env_cap, with_files
 from debussy.session.service import LabelsFor, Rank, Sessions, TermsFor
@@ -88,6 +87,7 @@ from debussy.session.store import (
     SCHEMA_V18,
 )
 from debussy.session.stream import parse_stream
+from debussy.session.vibe import VibeLocal
 from debussy.session.views import (
     Archived,
     Attachment,

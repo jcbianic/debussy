@@ -78,7 +78,14 @@ def test_vibe_says_nothing_of_its_tools_context_or_models_so_nothing_is_judged()
 
 
 def test_the_last_version_of_an_entry_wins():
-    first = {"type": "message", "id": "m", "sessionId": "S", "role": "assistant", "generationStatus": "in_progress", "content": [{"type": "text", "text": "Bon"}]}
+    first = {
+        "type": "message",
+        "id": "m",
+        "sessionId": "S",
+        "role": "assistant",
+        "generationStatus": "in_progress",
+        "content": [{"type": "text", "text": "Bon"}],
+    }
     last = {**first, "generationStatus": "completed", "content": [{"type": "text", "text": "Bonjour"}]}
     r = parse_vibe([json.dumps(first), "pas du json", json.dumps(last)], None)
     assert r.trace.says == ("Bonjour",)

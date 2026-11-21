@@ -5,8 +5,8 @@ on a FakeAgent."""
 import pytest
 
 from debussy import session
-from debussy.kernel.errors import DomainError
 from debussy.kernel.caller import DIRECTOR
+from debussy.kernel.errors import DomainError
 from debussy.kernel.sqlite import Ledger
 from debussy.schema import MIGRATIONS, open_ledger
 from debussy.session import LaunchTerms, Start, Tell
@@ -87,9 +87,7 @@ def test_without_a_native_id_the_next_run_opens_a_new_session_of_the_harness_and
 
 def test_the_session_that_takes_over_keeps_the_harness_not_the_native_id(world):
     world.sessions._terms = lambda owner, role: LaunchTerms(at=0.7)
-    first = world.sessions.tell(
-        Tell(owner="ticket:7", role="lead", name="s", text="go", start=Start(cwd="/w", harness="vibe")), DIRECTOR
-    )
+    first = world.sessions.tell(Tell(owner="ticket:7", role="lead", name="s", text="go", start=Start(cwd="/w", harness="vibe")), DIRECTOR)
     world.agent.native(first.run, "vibe-1")
     world.agent.usage(first.run, used=170_000, window=200_000)
     world.agent.finish(first.run)

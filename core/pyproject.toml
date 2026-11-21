@@ -152,12 +152,12 @@ forbidden_modules = ["debussy.git", "debussy.session"]
 [[tool.importlinter.contracts]]
 name = "A brick's pure rules touch no file, no process, no adapter (they may build its views: pydantic is data)"
 type = "forbidden"
-source_modules = ["debussy.session.model", "debussy.session.gates", "debussy.session.trace", "debussy.session.tree", "debussy.session.stream",
+source_modules = ["debussy.session.model", "debussy.session.gates", "debussy.session.trace", "debussy.session.tree", "debussy.session.stream", "debussy.session.vibe_stream",
     "debussy.session.views", "debussy.card.stats", "debussy.board.poste", "debussy.board.records",
     "debussy.host.model", "debussy.host.views", "debussy.queue.model", "debussy.queue.views", "debussy.account.model", "debussy.agent.model", "debussy.agent.conversation",
     "debussy.agent.rewording", "debussy.agent.skills", "debussy.artifact.model", "debussy.runtime.pin", "debussy.artifact.views", "debussy.journal.model", "debussy.journal.views", "debussy.journal.digest", "debussy.git.model", "debussy.git.patch", "debussy.git.reads", "debussy.ids.model"]
 forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket", "pathlib",
-    "debussy.session.store", "debussy.session.runner", "debussy.session.claude", "debussy.session._supervise", "debussy.session.fake",
+    "debussy.session.store", "debussy.session.runner", "debussy.session.claude", "debussy.session.vibe", "debussy.session.harnesses", "debussy.session._supervise", "debussy.session.fake",
     "debussy.session.service", "debussy.kernel.sqlite", "debussy.kernel.settings", "debussy.kernel.work",
     "debussy.card.store", "debussy.card.service", "debussy.card.pass_", "debussy.kernel.media",
     "debussy.board.store", "debussy.board.files", "debussy.board.service",
@@ -180,7 +180,7 @@ source_modules = ["debussy.board.prompts", "debussy.agent.identity", "debussy.ag
     "debussy.card.recap", "debussy.card.relations", "debussy.card.prune", "debussy.card.measure", "debussy.card.boxes", "debussy.card.views", "debussy.card.model", "debussy.card.timeline",
     "debussy.instance.attention", "debussy.instance.extensions", "debussy.instance.rename", "debussy.cycle.model", "debussy.cycle.judge", "debussy.cycle.views", "debussy.cycle.rules", "debussy.worksite.model"]
 forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket", "pathlib",
-    "debussy.session.store", "debussy.session.runner", "debussy.session.claude", "debussy.session._supervise", "debussy.session.fake",
+    "debussy.session.store", "debussy.session.runner", "debussy.session.claude", "debussy.session.vibe", "debussy.session.harnesses", "debussy.session._supervise", "debussy.session.fake",
     "debussy.session.service", "debussy.kernel.sqlite", "debussy.kernel.settings", "debussy.kernel.work",
     "debussy.card.store", "debussy.card.service", "debussy.card.pass_", "debussy.kernel.media",
     "debussy.board.store", "debussy.board.files", "debussy.board.service",

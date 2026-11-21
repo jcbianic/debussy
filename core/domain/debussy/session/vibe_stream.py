@@ -68,7 +68,9 @@ def parse_vibe(lines: Sequence[str], export: dict[str, Any] | None) -> VibeRead:
     edits = []
     for ev in entries.values():
         if ev.get("type") == "message" and ev.get("role") == "assistant":
-            text = "\n\n".join(b["text"] for b in ev.get("content") or [] if isinstance(b, dict) and b.get("type") == "text" and b.get("text"))
+            text = "\n\n".join(
+                b["text"] for b in ev.get("content") or [] if isinstance(b, dict) and b.get("type") == "text" and b.get("text")
+            )
             if text.strip():
                 steps.append(Step("say", text.strip()[:STEP_TEXT_MAX]))
                 says.append(text.strip()[:STEP_TEXT_MAX])

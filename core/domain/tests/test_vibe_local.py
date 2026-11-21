@@ -10,6 +10,7 @@ import sys
 import time
 import tomllib
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -45,7 +46,7 @@ def values(args: list[str], flag: str) -> list[str]:
     return [args[i + 1] for i, a in enumerate(args) if a == flag]
 
 
-def profile(tmp_path, args: list[str]) -> dict:
+def profile(tmp_path: Path, args: list[str]) -> dict[str, Any]:
     (name,) = values(args, "--agent")
     return tomllib.loads((tmp_path / "vibe-home" / "agents" / f"{name}.toml").read_text())
 
@@ -55,7 +56,15 @@ def profile(tmp_path, args: list[str]) -> dict:
 
 def test_a_session_with_no_kit_adds_only_the_run_flags_and_trusts_the_folder(tmp_path):
     args = words(tmp_path)
-    assert args[:7] == ["-p", "--prompt-file", str(tmp_path / "logs" / "r-1.prompt"), "--output", "streaming", "--output-dir", str(tmp_path / "logs" / "r-1.out")]
+    assert args[:7] == [
+        "-p",
+        "--prompt-file",
+        str(tmp_path / "logs" / "r-1.prompt"),
+        "--output",
+        "streaming",
+        "--output-dir",
+        str(tmp_path / "logs" / "r-1.out"),
+    ]
     assert "--auto-approve" in args and "--trust" in args
     assert "--agent" not in args and "--enabled-tools" not in args and "--disabled-tools" not in args
     assert "--model" not in args  # the model of the launch is the instance's Claude default: not a Vibe alias
@@ -80,7 +89,12 @@ def test_a_resume_goes_by_the_native_id(tmp_path):
 
 def test_the_tools_an_agent_has_are_the_only_ones_enabled_in_vibe_names(tmp_path):
     args = words(tmp_path, Kit(agent="a", tools=("Read", "Edit", "Bash", "Glob", "Grep", "NotebookEdit")))
-    assert values(args, "--enabled-tools") == ["read_file", "edit", "bash", "grep"]  # Glob and Grep are one tool; one with no twin is left out
+    assert values(args, "--enabled-tools") == [
+        "read_file",
+        "edit",
+        "bash",
+        "grep",
+    ]  # Glob and Grep are one tool; one with no twin is left out
 
 
 def test_an_agent_with_no_tool_at_all_has_none_enabled(tmp_path):
@@ -180,7 +194,7 @@ def test_the_environment_of_a_run_has_the_instance_s_vibe_home_and_not_the_shell
     stub = _stub(tmp_path, "pass")
     monkeypatch.setenv("MISTRAL_API_KEY", SHELL_KEY)
     monkeypatch.setenv("VIBE_HOME", "/home/dev/.vibe")
-    seen: dict = {}
+    seen: dict[str, str] = {}
     real = subprocess.Popen
 
     def spy(*a, **kw):
@@ -199,7 +213,7 @@ def test_the_environment_of_a_run_has_the_instance_s_vibe_home_and_not_the_shell
 # ------------------------------------------------------------------ a whole run, through the supervisor, on a stand-in vibe
 
 
-def _stub(tmp_path, body: str) -> Path:
+def _stub(tmp_path: Path, body: str) -> Path:
     stub = tmp_path / "bin" / "vibe"
     stub.parent.mkdir(exist_ok=True)
     stub.write_text(f"#!{sys.executable}\nimport json, os, sys, signal, subprocess, shutil, time\nfrom pathlib import Path\n{body}\n")
@@ -260,7 +274,7 @@ def stop(*_):
     sys.exit(3)
 signal.signal(signal.SIGTERM, stop)
 sys.stdout.write((fixture / 'stdout.jsonl').read_text()); sys.stdout.flush()
-Path({str(tmp_path / 'up')!r}).write_text('1')
+Path({str(tmp_path / "up")!r}).write_text('1')
 time.sleep(30)
 """
     r = runner(tmp_path, vibe=str(_stub(tmp_path, body)))

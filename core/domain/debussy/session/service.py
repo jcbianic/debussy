@@ -873,7 +873,9 @@ class Sessions:
             else:
                 self._store.save_run_models(
                     r.id,
-                    d.model_deltas(ev.summary.models, self._store.model_bases(r.session), counted.cost if counted else 0.0, s.cost_base_usd),
+                    d.model_deltas(
+                        ev.summary.models, self._store.model_bases(r.session), counted.cost if counted else 0.0, s.cost_base_usd
+                    ),
                 )
                 self._store.save_model_bases(r.session, ev.summary.models)
             u = ev.trace.usage

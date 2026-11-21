@@ -18,7 +18,11 @@ from debussy.kernel.instance import CLAUDE_FOLDER, FILE, LOCAL, PRODUCT, VIBE_FO
 from debussy.kernel.views import View
 
 FIRST_VERSION = "0.1.0"
-IGNORED = (LOCAL, f"/{CLAUDE_FOLDER}/", f"/{VIBE_FOLDER}/")  # what an instance's repository never versions: this machine's settings, the Claude Code and Mistral Vibe folders
+IGNORED = (
+    LOCAL,
+    f"/{CLAUDE_FOLDER}/",
+    f"/{VIBE_FOLDER}/",
+)  # what an instance's repository never versions: this machine's settings, the Claude Code and Mistral Vibe folders
 META_BOARD = Path(__file__).with_name("meta.toml")  # the board every new instance ships with, `boards/meta.toml`
 
 

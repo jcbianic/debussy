@@ -59,7 +59,9 @@ def test_the_brick_is_wired_on_both_harnesses_each_with_its_instances_folder(tmp
     from debussy.session.claude import ClaudeLocal
     from debussy.session.vibe import VibeLocal
 
-    settings = Settings.from_env({"DEBUSSY_HOME": str(tmp_path), "DEBUSSY_RUNTIME": str(tmp_path / "r"), "DEBUSSY_VIBE": "/opt/vibe"}, cwd=tmp_path)
+    settings = Settings.from_env(
+        {"DEBUSSY_HOME": str(tmp_path), "DEBUSSY_RUNTIME": str(tmp_path / "r"), "DEBUSSY_VIBE": "/opt/vibe"}, cwd=tmp_path
+    )
     runner = wire(open_ledger(":memory:"), settings)._runner
     assert isinstance(runner, Harnesses)
     claude, vibe = runner._runners["claude"], runner._runners["vibe"]

@@ -195,7 +195,9 @@ LOCAL_KEYS = ("DEBUSSY_GATEWAY_PORT", "DEBUSSY_CONSOLE_PORT", "DEBUSSY_CLAUDE_DI
 CLAUDE_FOLDER = (
     ".claude-instance"  # Claude Code's folder of the instance, by default: its login and its transcripts, at its root, never versioned
 )
-VIBE_FOLDER = ".vibe-instance"  # Mistral Vibe's folder of the instance, by default (its `VIBE_HOME`): its key and its session logs, never versioned
+VIBE_FOLDER = (
+    ".vibe-instance"  # Mistral Vibe's folder of the instance, by default (its `VIBE_HOME`): its key and its session logs, never versioned
+)
 
 
 def read_local(folder: Path) -> dict[str, str]:

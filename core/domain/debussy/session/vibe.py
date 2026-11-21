@@ -42,8 +42,8 @@ from debussy.session._supervise import alive as process_alive
 from debussy.session.runner import Events, Launch, LaunchError, Ref
 from debussy.session.stream import Step, Summary
 from debussy.session.trace import RunTrace
-from debussy.session.views import Kit
 from debussy.session.vibe_stream import parse_vibe
+from debussy.session.views import Kit
 
 KEY = "MISTRAL_API_KEY"
 INSTRUCTIONS_MAX = 65_536  # what a Vibe profile's `instructions` may hold
@@ -302,7 +302,7 @@ def _parsed(stream: str, _s: tuple[int, int], export: str, _e: tuple[int, int]) 
         lines = []
     try:
         given = json.loads(Path(export).read_text())
-    except (OSError, ValueError):
+    except OSError, ValueError:
         given = None
     read = parse_vibe(lines, given if isinstance(given, dict) else None)
     return read.summary, read.steps, read.trace, read.native

@@ -462,7 +462,9 @@ def test_without_env_local_the_instance_has_its_own_hidden_vibe_folder(tmp_path)
     folder = _acme(tmp_path)
     s = Settings.from_env({"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(tmp_path / "r")})
     assert s.vibe_dir == folder / ".vibe-instance"
-    assert Settings.from_env({"DEBUSSY_HOME": "/h", "HOME": "/u"}, cwd=tmp_path).vibe_dir == Path("/h/runtime/.vibe-instance")  # never ~/.vibe
+    assert Settings.from_env({"DEBUSSY_HOME": "/h", "HOME": "/u"}, cwd=tmp_path).vibe_dir == Path(
+        "/h/runtime/.vibe-instance"
+    )  # never ~/.vibe
 
 
 def test_env_local_places_the_vibe_folder_and_names_its_executable(tmp_path):
@@ -475,6 +477,8 @@ def test_env_local_places_the_vibe_folder_and_names_its_executable(tmp_path):
 
 def test_the_instance_says_which_vibe_folder_it_runs_under(tmp_path):
     folder = _acme(tmp_path)
-    s = Settings.from_env({"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(tmp_path / "r"), "DEBUSSY_CLAUDE": "/nonexistent/claude"})
+    s = Settings.from_env(
+        {"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(tmp_path / "r"), "DEBUSSY_CLAUDE": "/nonexistent/claude"}
+    )
     build.init_ledger(s)
     assert build.build(s).instance.about().vibe_dir == folder / ".vibe-instance"

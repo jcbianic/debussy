@@ -83,7 +83,15 @@ def wire(
         paused=settings.paused,
         queue_held=queue_held,
     )
-    return Keeper(settings.instance, runtime, upkeep, folder=settings.runtime, claude_dir=settings.claude_dir, vibe_dir=settings.vibe_dir, extensions=extensions)
+    return Keeper(
+        settings.instance,
+        runtime,
+        upkeep,
+        folder=settings.runtime,
+        claude_dir=settings.claude_dir,
+        vibe_dir=settings.vibe_dir,
+        extensions=extensions,
+    )
 
 
 def create(folder: Path, name: str, product: str, settings: Settings, *, dev: bool = False, language: str = "fr") -> Created:
