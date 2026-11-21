@@ -119,7 +119,7 @@ YOURS = (  # the state `landing` awaits the verdict on the framing
     WAIT.replace("[[states]]", EXTRA + "[[states]]", 1).replace('id = "landing"', 'id = "landing"\nwhen = { decision = "framing" }')
     + "\n[activity]\nlate = 1\n"
 )
-ORCHESTRATOR = Caller("session", "id-0001")  # the first session of the world: the orchestrator of the first card
+HANDLER = Caller("session", "id-0001")  # the first session of the world: the handler of the first card
 FREE = Caller("session", "id-0099")  # a session no card owns: the card's own rule holds it to none
 
 
@@ -134,7 +134,7 @@ def answer(w, c, q):
 def verdict(w, c, tmp_path):
     f = tmp_path / "cadrage.md"
     f.write_text("le cadrage")
-    w.cards.deposit(str(c), "framing", f, ORCHESTRATOR)  # only the first card has an orchestrator that deposits
+    w.cards.deposit(str(c), "framing", f, HANDLER)  # only the first card has an handler that deposits
 
 
 def tick(w, minutes):
@@ -149,7 +149,7 @@ def yours(w, board="wait"):
 def test_what_waits_for_the_director_comes_first_asks_then_awaits_then_what_the_machine_holds(world, tmp_path):
     world.define("wait", YOURS)
     world.boards.set_capacity("wait", SetCapacity(value=2))
-    awaits = new(world)  # the first card: its orchestrator deposits
+    awaits = new(world)  # the first card: its handler deposits
     verdict(world, awaits, tmp_path)
     asks = new(world)
     q = ask(world, asks)

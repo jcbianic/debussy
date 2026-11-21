@@ -398,9 +398,9 @@ def test_waiting_lists_what_waits_for_the_director_first_and_says_when_it_is_lat
     cli("card", "create", "--title", "La question", "--board", "auto")
     f = tmp_path / "demo.gif"
     f.write_bytes(b"GIF89a")
-    orchestrator = lambda c: {"DEBUSSY_SESSION_ID": world.cards.get(c).orchestrator.id}  # noqa: E731
-    cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(f), env=orchestrator("1"))
-    cli("card", "write", "--id", "2", "--kind", "question", "Une", "page", "?", env=orchestrator("2"))
+    handler = lambda c: {"DEBUSSY_SESSION_ID": world.cards.get(c).handler.id}  # noqa: E731
+    cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(f), env=handler("1"))
+    cli("card", "write", "--id", "2", "--kind", "question", "Une", "page", "?", env=handler("2"))
     assert "late" not in cli("card", "waiting", "--board", "auto").output
     for _ in range(61):
         world.clock()
