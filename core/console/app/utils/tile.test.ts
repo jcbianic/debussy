@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { PlacedActivity, PlacedCard } from "./tile.ts";
-import { tileActivity, tileAwaitedText, tileBand, tileCost, tileMessage, tileMiss, tileSince, tileSpan, tileTime, tileWait } from "./tile.ts";
+import { columnsNeed, tileActivity, tileAwaitedText, tileBand, tileCost, tileMessage, tileMiss, tileSince, tileSpan, tileTime, tileWait } from "./tile.ts";
 
 const QUIET: PlacedActivity = { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "", missed: [] };
 const NOW = Date.parse("2026-11-09T12:00:00Z");
@@ -129,4 +129,10 @@ test("a tile marks the figures the brick judged over their target, each with its
   assert.match(miss(["stay"]).stay, /^Hors cible : le séjour/);
   const all = miss(["cost", "lead", "stay"]);
   assert.deepEqual([!!all.cost, !!all.lead, !!all.stay], [true, true, true]);
+});
+
+test("a board's columns need their minimum width each and the gaps between them, which the page asks beside its rail", () => {
+  assert.equal(columnsNeed(4), 922);   // at 1440 px with the sidebar and the rail open, the room was 736 px: the last column was cut
+  assert.equal(columnsNeed(1), 220);
+  assert.equal(columnsNeed(0), 0);
 });

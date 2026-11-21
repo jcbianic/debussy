@@ -123,3 +123,7 @@ export function tileStalledTip(watch?: TileWatch | null): string {
   const hour = /T(\d{2}:\d{2})/.exec(watch?.told_at ?? "")?.[1];
   return watch && hour ? `${STALLED} Signalée à ${watch.keeper} à ${hour}, essai ${watch.n}/${watch.tries}` : `${STALLED} Pas encore signalée`;
 }
+
+/** The width a board's columns need side by side (BaseColumns: each at least 220 px, 14 px apart, base.css): what its page asks of the
+ * room beside its rail (AppPage's `needs`). No column, no need. */
+export const columnsNeed = (columns: number): number => (columns > 0 ? columns * 220 + (columns - 1) * 14 : 0);

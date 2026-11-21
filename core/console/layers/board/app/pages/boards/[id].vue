@@ -106,7 +106,7 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
 </script>
 
 <template>
-  <AppPage v-if="data" rail-label="Board">
+  <AppPage v-if="data" rail-label="Board" :needs="columnsNeed(columns.length)">
     <template #title><BaseMark :icon="boardIcon(data.board)" :tint="data.board.color" size="l" data-test="board-mark" />{{ data.board.name }}<BasePill v-if="openCards" class="board-open num" data-test="board-open-count" :title="`${openCards} carte(s) ouverte(s)`">{{ openCards }}</BasePill></template>
     <template #meta>
       <BaseMeta data-test="board-meta"><BaseCopyId :id="data.board.id" @copy="copy" /><span v-if="data.board.problem">définition illisible</span></BaseMeta>

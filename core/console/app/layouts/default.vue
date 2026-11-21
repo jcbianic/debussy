@@ -65,7 +65,7 @@ const bound = useKeymap({
     search: focusSearch,
     up: parent.value ? () => void navigateTo(parent.value!) : undefined,
     sidebar: () => (drawer.narrow.value ? (drawer.open.value = !drawer.open.value) : toggle()),
-    rail: aside.owner.value ? () => (aside.narrow.value ? (aside.open.value = !aside.open.value) : (aside.folded.value = !aside.folded.value)) : undefined,
+    rail: aside.owner.value ? () => (aside.narrow.value ? (aside.open.value = !aside.open.value) : asideToggle(aside)) : undefined,
   }),
   chosen: () => shortcuts.value?.chosen,
 });

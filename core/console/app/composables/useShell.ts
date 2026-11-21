@@ -31,9 +31,18 @@ export function useNavDrawer() {
 }
 
 /** A page's rail: the page that carries it (0: none), whether it is a panel (narrow width) or a column, the panel open or not, the column
- *  folded or not (remembered, shared by every page). */
+ *  folded or not (remembered, shared by every page), and folded for room (`squeezed`: the page's content needs the rail's width, AppPage's
+ *  `needs`; never remembered, the Director's unfold wins until the room changes). */
 export const useAside = () => ({ owner: useState("aside-owner", () => 0), open: useState("aside-open", () => false),
-  narrow: useState("aside-narrow", () => false), folded: useState("aside-folded", () => false) });
+  narrow: useState("aside-narrow", () => false), folded: useState("aside-folded", () => false), squeezed: useState("aside-squeezed", () => false) });
+
+/** Whether the rail's column is drawn folded: by the Director's choice, or for the page's room. */
+export const asideFolded = (aside: ReturnType<typeof useAside>) => aside.folded.value || aside.squeezed.value;
+
+/** The rail's button: unfolds a rail folded either way (the Director's unfold also lifts the fold for room), folds an open one. */
+export function asideToggle(aside: ReturnType<typeof useAside>) {
+  if (asideFolded(aside)) { aside.folded.value = false; aside.squeezed.value = false; } else aside.folded.value = true;
+}
 
 /** For the layout: under 1100 px a page's rail is a panel, opened by the header's button, that closes on every navigation and with Escape
  *  and gives the focus back to that button; above, a column that its own button folds into a gutter and unfolds (the shell remembers it). */
@@ -65,7 +74,7 @@ export function useAsideClaim() {
   const aside = useAside();
   const me = ++owners;
   aside.owner.value = me;
-  onBeforeUnmount(() => { if (aside.owner.value === me) { aside.owner.value = 0; aside.open.value = false; } });
+  onBeforeUnmount(() => { if (aside.owner.value === me) { aside.owner.value = 0; aside.open.value = false; aside.squeezed.value = false; } });
   return aside;
 }
 
