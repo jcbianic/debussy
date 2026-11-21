@@ -363,6 +363,10 @@
       "session": "Session courante",
       "awaits": "vous attend"
     },
+    "discussions": {
+      "title": "Discussions avec le steward",
+      "name": "Discussion"
+    },
     "skills": {
       "info": "Une session de l'agent n'a que ces skills, jamais ceux du dépôt où elle travaille. Un changement vaut pour les missions nées après ; le fichier de l'agent est écrit, à committer.",
       "installed": "Installés",

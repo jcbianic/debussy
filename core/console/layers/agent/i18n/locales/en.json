@@ -363,6 +363,10 @@
       "session": "Current session",
       "awaits": "waits for you"
     },
+    "discussions": {
+      "title": "Discussions with the steward",
+      "name": "Discussion"
+    },
     "skills": {
       "info": "A session of the agent has only these skills, never those of the repository it works in. A change holds for the missions born after it; the agent's file is written, to be committed.",
       "installed": "Installed",

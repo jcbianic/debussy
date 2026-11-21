@@ -41,6 +41,8 @@ export function useAgentConversation(detail: Ref<AgentDetail | null | undefined>
   const chat = computed(() => (read.data.value ? buildChat(read.data.value, traced.data.value ?? null, null, who.value, tongue.value) : null));
   /** Show a conversation of the agent's. */
   const pick = (name: string) => { picked.value = name; fresh.value = false; };
+  /** Open the panel on one of the agent's threads, by name (the page's tables lead here). */
+  const show = (name: string) => { picked.value = name; fresh.value = false; open.value = true; };
   /** Begin another one: its first message makes it born. */
   const begin = () => { fresh.value = true; };
   /** Say what is written to the conversation aimed at (`doc`: a document the agent keeps, which it is about, ADR 0068), then read the agent again: a conversation born by it is the one shown. */
@@ -53,5 +55,5 @@ export function useAgentConversation(detail: Ref<AgentDetail | null | undefined>
     await read.refresh();
     return true;
   };
-  return { open, message, files, fresh, conversations, selected, session, target, telling, chat, pick, begin, tell };
+  return { open, message, files, fresh, conversations, selected, session, target, telling, chat, pick, show, begin, tell };
 }
