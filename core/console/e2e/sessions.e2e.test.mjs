@@ -11,6 +11,10 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { cleanEnv, e2ePorts, metaKey, onKilled } from "./env.mjs";
 
+// Each test's own limit, given in place so that node keeps its line: the run's `--test-timeout` bounds a whole file, which node runs in a process
+// of its own as one test of the run; `before` has its own.
+const EACH = { timeout: 120_000 };
+
 const here = dirname(fileURLToPath(import.meta.url));
 const consoleDir = join(here, "..");
 const core = join(consoleDir, "..");
@@ -103,7 +107,7 @@ before(async () => {
   page.on("pageerror", (e) => errors.push(e.message));
   // A failed resource says its address, so that an error in the console is traced to the request that caused it.
   page.on("console", (m) => m.type() === "error" && errors.push((m.location().url ? `${m.text()} (${m.location().url})` : m.text()) + (/Hydration/.test(m.text()) ? ` [during: ${running}]` : "")));
-});
+}, { timeout: 600_000 });   // the first `debussy start` builds the console
 
 beforeEach((t) => { running = t.name; });   // a hydration mismatch says which test was running (the page's own timing is not touched)
 
@@ -152,11 +156,11 @@ const openFold = async (title) => {
   if ((await head.getAttribute("aria-expanded")) === "false") await head.click();
 };
 
-test("`debussy start` created the ledger in the runtime folder", () => {
+test("`debussy start` created the ledger in the runtime folder", EACH, () => {
   assert.ok(existsSync(join(tmp, "runtime", "debussy.sqlite")));
 });
 
-test("the console opens to the Director's login: its door gives the browser a session of a day", async () => {
+test("the console opens to the Director's login: its door gives the browser a session of a day", EACH, async () => {
   for (const url of [`http://127.0.0.1:${GATEWAY}/sessions`, `${BASE}/api/sessions`]) assert.equal((await fetch(url)).status, 401, url);
   await page.goto(`${BASE}/observability/sessions`);
   await page.waitForURL(/\/login\?then=(%2F|\/)observability(%2F|\/)sessions$/);
@@ -172,7 +176,7 @@ test("the console opens to the Director's login: its door gives the browser a se
   assert.ok(Math.abs(kept.expires - (Date.now() / 1000 + 24 * 3600)) < 120, "for a day");
 });
 
-test("the door asks the Director's login, and the key no more", async () => {
+test("the door asks the Director's login, and the key no more", EACH, async () => {
   const keyRefused = await fetch(`${BASE}/api/director`, { method: "POST", headers: json, body: JSON.stringify({ key }) });
   assert.equal((await keyRefused.json()).code, "WRONG_LOGIN");
   const before = errors.length;
@@ -192,7 +196,122 @@ test("the door asks the Director's login, and the key no more", async () => {
   errors.splice(before).forEach((e) => assert.match(e, /401/));   // the wrong password, which the browser said
 });
 
-test("the old address of the sessions redirects, its query with it, and so does the return of the login", async () => {
+test("the instance's language is the page's for a browser with no cookie, a cookie keeps its own, and a reload changes it without a restart", EACH, async () => {
+  const file = join(instance, "debussy.toml");
+  const written = readFileSync(file, "utf8");
+  const open = () => fetch(`http://127.0.0.1:${GATEWAY}/director`).then((r) => r.json());   // the open route: no session, no cookie
+  const reload = async () => (await (await gateway("/instance/reload", { method: "POST" })).json()).applied.map((c) => c.field);
+  const context = await browser.newContext();
+  const door = await context.newPage();
+  const seen = [];
+  door.on("pageerror", (e) => seen.push(e.message));
+  door.on("console", (m) => m.type() === "error" && seen.push(m.text()));
+  // The door is there as soon as the server has drawn it: the language is read once the browser has hydrated it (and a next visit does not interrupt it).
+  const lang = async () => { await door.goto(`${BASE}/login`); await door.locator("[data-test=director-door]").waitFor(); await door.waitForFunction(() => window.useNuxtApp?.().isHydrating === false); return door.locator("html").getAttribute("lang"); };
+  try {
+    assert.deepEqual(await open(), { director: false, asks: "login", instance: "demo", language: "fr" });
+    assert.equal(await lang(), "fr");
+    writeFileSync(file, written.replace('version = "0.3.0"', 'version = "0.3.0"\nlanguage = "en"'));
+    assert.deepEqual(await reload(), ["language"]);   // applied at once, nothing waits for a restart
+    assert.equal((await open()).language, "en");
+    assert.equal(await lang(), "en");
+    await context.addCookies([{ name: "debussy-lang-demo", value: "fr", url: BASE }]);   // a reader's own choice beats the instance's
+    assert.equal(await lang(), "fr");
+  } finally {
+    writeFileSync(file, written);
+    await reload();
+  }
+  await context.clearCookies();
+  assert.equal(await lang(), "fr");   // back in French, for every browser with no cookie
+  assert.deepEqual(seen.filter((e) => !/401/.test(e)), [], "no hydration error");
+  await context.close();
+});
+
+test("a cookie written while the browser still waits for its catalogue does not change the language the server drew: no hydration mismatch", EACH, async () => {
+  const file = join(instance, "debussy.toml");
+  const written = readFileSync(file, "utf8");
+  const reload = async () => (await (await gateway("/instance/reload", { method: "POST" })).json()).applied.map((c) => c.field);
+  const context = await browser.newContext();
+  const door = await context.newPage();
+  const seen = [];
+  door.on("pageerror", (e) => seen.push(e.message));
+  door.on("console", (m) => m.type() === "error" && seen.push(m.text()));
+  let delayed = 0;
+  // The catalogue is slow (500 ms): the browser's script waits for it, and the reader's choice (French) is written meanwhile, as another tab does.
+  await door.route("**/_i18n/**", async (route) => {
+    delayed++;
+    await context.addCookies([{ name: "debussy-lang-demo", value: "fr", url: BASE }]);
+    await new Promise((r) => setTimeout(r, 500));
+    await route.continue();
+  });
+  try {
+    writeFileSync(file, written.replace('version = "0.3.0"', 'version = "0.3.0"\nlanguage = "en"'));
+    assert.deepEqual(await reload(), ["language"]);
+    await door.goto(`${BASE}/login`);
+    await door.locator("[data-test=director-door]").waitFor();
+    await door.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+    assert.ok(delayed > 0, "the catalogue was not asked for through /_i18n/: the route does not delay it");
+    assert.equal(await door.locator("html").getAttribute("lang"), "en");   // the server's language, kept: the cookie came after it drew the page
+    assert.deepEqual(seen.filter((e) => !/401/.test(e)), [], "no hydration error");
+  } finally {
+    writeFileSync(file, written);
+    await reload();
+    await context.close();
+  }
+});
+
+// The console in English, page by page, as a reader whose browser says « en »: each page names what it shows in English (`says`) and carries no
+// word of French from its list (`never`, sentinels of what the page said in French before). Small groups, no board: the pages of a bare instance.
+const ENGLISH_PAGES = [
+  { group: "home, the palette", path: "/", says: /Home/, never: /Accueil|À traiter|Rien à traiter|Aujourd'hui/ },
+  { group: "the instance", path: "/instance", says: /Definition|Director/, never: /Définition|Directeur de|Redémarrer|Mettre à jour/ },
+  { group: "the instance", path: "/instance/shortcuts", says: /Shortcuts|Go to/, never: /Raccourcis|Aller à/ },
+  { group: "the instance", path: "/extensions", says: /Extensions/, never: /Aucune extension|Activer/ },
+  { group: "the account", path: "/account", says: /Account|Claude Code/, never: /Compte|Connexion|déconnecter/ },
+  { group: "the machine and the queue", path: "/observability/host", says: /Machine|Load|Processor/i, never: /Charge de|Processeur|Mémoire vive|Aucun/ },
+  { group: "the machine and the queue", path: "/observability/queue", says: /Queue|Jobs/i, never: /File d'attente|Travaux en|Aucun travail/ },
+  { group: "the agents", path: "/organisation", says: /Organization/, never: /Organisation|Aucun agent|Affectations|Départements/ },
+  { group: "the sessions", path: "/observability/sessions", says: /Sessions/, never: /Aucune session|Archivées|Statut/ },
+];
+
+for (const group of [...new Set(ENGLISH_PAGES.map((p) => p.group))]) {
+  test(`the console is in English on ${group}: what it says is English, and no sentinel of French is left`, EACH, async () => {
+    const context = await browser.newContext();
+    await context.addCookies([
+      { name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true },
+      { name: "debussy-lang-demo", value: "en", url: BASE },
+    ]);
+    const walk = await context.newPage();
+    const seen = [];
+    walk.on("pageerror", (e) => seen.push(e.message));
+    walk.on("console", (m) => m.type() === "error" && seen.push(m.text()));
+    try {
+      for (const p of ENGLISH_PAGES.filter((x) => x.group === group)) {
+        await walk.goto(`${BASE}${p.path}`);
+        await walk.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+        await walk.locator("main, [role=main], body").first().waitFor();
+        await walk.waitForFunction(() => document.documentElement.lang === "en", null, { timeout: 5000 }).catch(() => {});   // `/` is drawn in the browser (no server render): the tag follows the language a moment after hydration
+        assert.equal(await walk.locator("html").getAttribute("lang"), "en", p.path);
+        const text = await walk.locator("body").innerText();
+        assert.match(text, p.says, `${p.path} says what it shows in English`);
+        assert.doesNotMatch(text, p.never, `${p.path} has no French left`);
+      }
+      if (group === "home, the palette") {
+        await walk.goto(BASE);
+        await walk.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+        await walk.keyboard.press(`${metaKey()}+k`);
+        await walk.getByRole("option", { name: /Go to the instance|Open the Instance page|Instance/ }).first().waitFor();
+        assert.doesNotMatch(await walk.locator("[role=dialog]").innerText(), /Aller à|Ouvrir|Recherche/);
+        await walk.keyboard.press("Escape");
+      }
+      assert.deepEqual(seen.filter((e) => !/401/.test(e)), [], "no page error");
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+test("the old address of the sessions redirects, its query with it, and so does the return of the login", EACH, async () => {
   const before = errors.length;
   await page.context().clearCookies({ name: (await page.context().cookies()).find((c) => c.httpOnly).name });
   await page.goto(`${BASE}/sessions/demo?view=tree`);   // the redirection comes before the door: `then` is already the new address
@@ -208,7 +327,7 @@ test("the old address of the sessions redirects, its query with it, and so does 
   errors.splice(before).forEach((e) => assert.match(e, /40[14]/));   // the reads refused at the door, the session that does not exist
 });
 
-test("the home page is the Director's: it redirects nowhere, shows the health band, and the brand leads back to it", async () => {
+test("the home page is the Director's: it redirects nowhere, shows the health band, and the brand leads back to it", EACH, async () => {
   await page.goto(BASE);
   await page.locator("[data-test=home-health]").waitFor();
   assert.equal(new URL(page.url()).pathname, "/");   // no redirection to the Sessions any more
@@ -220,7 +339,7 @@ test("the home page is the Director's: it redirects nowhere, shows the health ba
   await page.locator("[data-test=home-health]").waitFor();
 });
 
-test("the index is empty at first, with the shell of the V2: sidebar and header", async () => {
+test("the index is empty at first, with the shell of the V2: sidebar and header", EACH, async () => {
   await page.goto(`${BASE}/observability/sessions`);
   await page.getByText("Aucune session.").waitFor();
   assert.match(await page.locator("[data-test=capacity]").innerText(), /0\/4 en cours/);
@@ -244,7 +363,7 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
   await page.locator("[data-test=nav-observability][aria-current=page]").waitFor();
 });
 
-test("creating a session lands on its page and the answer comes", async () => {
+test("creating a session lands on its page and the answer comes", EACH, async () => {
   await page.click("[data-test=new-session]");
   assert.equal(await page.locator("button[type=submit]:has-text('Démarrer')").isDisabled(), true);   // the first message is the only required field
   await page.fill("textarea", "bonjour la session");
@@ -258,7 +377,7 @@ test("creating a session lands on its page and the answer comes", async () => {
   assert.match(await page.locator("nav.crumbs").innerText(), /Observabilité[\s\S]*Sessions[\s\S]*Demo/);   // reached by its id, shown by its name
   assert.equal(await page.title(), "demo · Démo");
   assert.match(await page.locator("[data-test=status]").innerText(), /done/);
-  assert.match(await page.locator("[data-test=id]").innerText(), /^[0-9a-f-]{36}$/);
+  assert.match(await page.locator("[data-test=meta] [data-test=copy-id]").getAttribute("title"), /[0-9a-f-]{36}$/);   // the uuid is copied, no longer read (card 87)
   const head = await page.locator("[data-test=meta]").innerText();
   assert.match(head, /owner director/);
   assert.match(head, /fil fil-1/);
@@ -270,7 +389,7 @@ test("creating a session lands on its page and the answer comes", async () => {
   assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /Observabilité\s+Sessions\s+Demo/);
 });
 
-test("a session's page has two tabs in its header: the conversation, and the tree, flat and saying so while there is no sub-session", async () => {
+test("a session's page has two tabs in its header: the conversation, and the tree, flat and saying so while there is no sub-session", EACH, async () => {
   assert.equal(await tab("Conversation").getAttribute("aria-pressed"), "true");
   assert.equal(await tab("Arbre").innerText(), "Arbre");   // no count: the session is alone in its tree
   await tab("Arbre").click();
@@ -286,7 +405,7 @@ test("a session's page has two tabs in its header: the conversation, and the tre
   await said("Réponse à : bonjour la session").waitFor();
 });
 
-test("the old address of a session leads to its page, its tab kept; `g s` and the tab Sessions go to the sessions", async () => {
+test("the old address of a session leads to its page, its tab kept; `g s` and the tab Sessions go to the sessions", EACH, async () => {
   const id = /\/sessions\/([^/?]+)/.exec(page.url())[1];
   await page.goto(`${BASE}/sessions/${id}?view=tree`);
   await page.waitForURL(`${BASE}/observability/sessions/${id}?view=tree`);
@@ -303,7 +422,7 @@ test("the old address of a session leads to its page, its tab kept; `g s` and th
   await page.waitForURL(`${BASE}/observability/sessions`);
 });
 
-test("« Gérer les boards » goes to the boards' page; the Instance Steward, to the instance's sessions by `g m`, and is never the current page", async () => {
+test("« Gérer les boards » goes to the boards' page; the Instance Steward, to the instance's sessions by `g m`, and is never the current page", EACH, async () => {
   await page.goto(`${BASE}/observability/sessions`);
   await hydrated();
   await page.locator("[data-test=nav-boards]").click();
@@ -321,7 +440,7 @@ test("« Gérer les boards » goes to the boards' page; the Instance Steward, to
   assert.equal(await page.locator("[data-test=nav-instance-steward]").getAttribute("aria-current"), null);   // by its path alone, as the link of the foot
 });
 
-test("folded, the sidebar keeps its section headers in the page, drawn as a rule", async () => {
+test("folded, the sidebar keeps its section headers in the page, drawn as a rule", EACH, async () => {
   await page.goto(`${BASE}/observability/sessions`);
   await hydrated();
   await page.getByRole("button", { name: "Replier la barre" }).click();
@@ -334,7 +453,7 @@ test("folded, the sidebar keeps its section headers in the page, drawn as a rule
   await page.waitForSelector("#rail:not([data-collapsed])");
 });
 
-test("the index shows the session's characteristics: thread, folder, model, cost; its row, chosen, shows the rest in the rail", async () => {
+test("the index shows the session's characteristics: thread, folder, model, cost; its row, chosen, shows the rest in the rail", EACH, async () => {
   await page.goto(`${BASE}/observability/sessions`);
   const r = row("demo");
   await r.waitFor();
@@ -347,14 +466,14 @@ test("the index shows the session's characteristics: thread, folder, model, cost
   assert.match(await page.locator("[data-test=state]").innerText(), /done\s+1/);   // no session chosen: the state of the sessions
   await choose(r);
   const peek = page.locator("[data-test=peek]");
-  assert.match(await peek.innerText(), /ID\s+[0-9a-f-]{36}/);
+  assert.match(await peek.locator("[data-test=copy-id]").getAttribute("title"), /[0-9a-f-]{36}$/);   // the uuid is copied, no longer read (card 87)
   assert.match(await peek.innerText(), /Owner\s+director/);
   assert.match(await peek.innerText(), /Demandée par\s+director/);
   await page.click("[data-test=peek-close]");
   await page.locator("[data-test=state]").waitFor();
 });
 
-test("the search and the status filter narrow the table", async () => {
+test("the search and the status filter narrow the table", EACH, async () => {
   await page.fill("[data-test=search]", "inconnu");
   await page.getByText("Aucune session ne correspond.").waitFor();
   await page.fill("[data-test=search]", "fil-1");
@@ -367,7 +486,7 @@ test("the search and the status filter narrow the table", async () => {
   await page.click("button:has-text('Toutes')");
 });
 
-test("a sub-session is under its owner, which unfolds; flat, it says whose it is; the rail lists it", async () => {
+test("a sub-session is under its owner, which unfolds; flat, it says whose it is; the rail lists it", EACH, async () => {
   const r = await gateway(`/sessions`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "aide", text: "aide-moi", start: { cwd: tmp, owner: "session:demo" } }) });
   assert.equal(r.status, 201);
   for (let i = 0; i < 100 && (await (await gateway(`/sessions/aide`)).json()).session.status !== "done"; i++) await new Promise((ok) => setTimeout(ok, 200));
@@ -397,7 +516,7 @@ test("a sub-session is under its owner, which unfolds; flat, it says whose it is
   await page.waitForFunction(() => !location.search.includes("q="));
 });
 
-test("the rail filters the table by a status, and the headers sort it", async () => {
+test("the rail filters the table by a status, and the headers sort it", EACH, async () => {
   await page.locator("[data-test=state] button", { hasText: "done" }).click();
   await page.waitForURL(/status=done/);
   await page.waitForFunction(() => document.querySelectorAll("[data-test=session-row]").length === 2);   // a status lists every session, sub-sessions too
@@ -410,7 +529,7 @@ test("the rail filters the table by a status, and the headers sort it", async ()
   await page.goto(`${BASE}/observability/sessions`);
 });
 
-test("a message sent from the detail page is answered by a new run", async () => {
+test("a message sent from the detail page is answered by a new run", EACH, async () => {
   await row("demo").locator("a").click();
   await atSession("demo");
   await page.fill("[data-test=message]", "deuxième message");
@@ -419,7 +538,7 @@ test("a message sent from the detail page is answered by a new run", async () =>
   assert.equal(await page.locator("[data-test=bubble]").count(), 6);   // each run: what was asked, what it answered (run 2: aide's end)
 });
 
-test("what every run did is folded beside the agent, and unfolds on a click: its words and its tools, in order", async () => {
+test("what every run did is folded beside the agent, and unfolds on a click: its words and its tools, in order", EACH, async () => {
   await page.goto(`${BASE}/observability/sessions/demo`);
   const all = page.locator("[data-test=work]");
   await all.first().waitFor();
@@ -440,7 +559,7 @@ test("what every run did is folded beside the agent, and unfolds on a click: its
   await work.getByText("boom").waitFor();
 });
 
-test("the thread opens on the latest message, and the run bar jumps between runs", async () => {
+test("the thread opens on the latest message, and the run bar jumps between runs", EACH, async () => {
   await page.goto(`${BASE}/observability/sessions/demo`);
   await page.locator("[data-test=runnav]").waitFor();
   await hydrated();   // the bar is drawn by the server: a click before the page is hydrated does nothing
@@ -452,7 +571,7 @@ test("the thread opens on the latest message, and the run bar jumps between runs
   await page.waitForFunction(() => document.querySelector("[data-test=runnav] .runnav__now b")?.textContent === "run 1");
 });
 
-test("the rail says where the session works, how full its context is, its permissions and its skills", async () => {
+test("the rail says where the session works, how full its context is, its permissions and its skills", EACH, async () => {
   await page.goto(`${BASE}/observability/sessions/demo`);
   const env = page.locator("[data-test=env]");
   await env.waitFor();
@@ -468,7 +587,7 @@ test("the rail says where the session works, how full its context is, its permis
   assert.match(await page.locator("[data-test=connectors]").innerText(), /non utilisé/);
 });
 
-test("the files the session changed are listed and unfold into their diff", async () => {
+test("the files the session changed are listed and unfold into their diff", EACH, async () => {
   await page.goto(`${BASE}/observability/sessions/demo`);
   const changes = page.locator("[data-test=changes]");
   await changes.waitFor();
@@ -481,7 +600,7 @@ test("the files the session changed are listed and unfold into their diff", asyn
   assert.match(await page.locator(".diff").first().innerText(), /-ancien/);
 });
 
-test("the rail folds as a whole and section by section", async () => {
+test("the rail folds as a whole and section by section", EACH, async () => {
   await page.goto(`${BASE}/observability/sessions/demo`);
   await page.locator("[data-test=env]").waitFor();
   assert.match(await page.locator("[data-test=metrics]").innerText(), /coût/i);
@@ -495,8 +614,9 @@ test("the rail folds as a whole and section by section", async () => {
   await page.locator("[data-test=metrics]").waitFor();
 });
 
-test("a page opened while a run is live hydrates without error and shows the run going", async () => {
+test("a page opened while a run is live hydrates without error and shows the run going", EACH, async () => {
   await page.goto(`${BASE}/observability/sessions/demo`);
+  await hydrated();   // a text typed before the page is hydrated is lost: the form starts from empty
   await page.fill("[data-test=message]", "un run un peu long [lent]");
   await page.click("button[type=submit][aria-label='Envoyer']");
   await page.locator(".bubble__typing").waitFor();
@@ -505,6 +625,19 @@ test("a page opened while a run is live hydrates without error and shows the run
   await page.locator(".bubble__typing").waitFor();
   await page.waitForTimeout(1500);
   assert.deepEqual(errors.slice(before), []);
+  // The dots are the one loop, and only they move: the bubble's glass is off (a blur redone each frame), and what loops is three animations of opacity and transform.
+  assert.equal(await page.locator(".bubble:has(> .bubble__typing)").evaluate((el) => getComputedStyle(el).backdropFilter), "none");
+  const loops = () => page.evaluate(() => document.getAnimations()
+    .filter((a) => a.effect.getComputedTiming().iterations === Infinity)
+    .map((a) => ({ on: a.effect.target.matches(".bubble__typing i"), props: [...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k)))].filter((k) => !["offset", "easing", "composite", "computedOffset"].includes(k)).sort() })));
+  const looping = await loops();
+  assert.equal(looping.length, 3);
+  assert.ok(looping.every((a) => a.on));
+  assert.ok(looping.every((a) => a.props.join() === "opacity,transform"));
+  await page.emulateMedia({ reducedMotion: "reduce" });   // still dots, no motion
+  assert.equal(await page.locator(".bubble__typing i").count(), 3);
+  assert.deepEqual(await loops(), []);
+  await page.emulateMedia({ reducedMotion: null });
   // The run going is a badge on the tab Sessions, on any tab of Observabilité (the layout gives the count), and it goes when the run ends.
   await page.goto(`${BASE}/observability/host`);
   assert.equal(await page.locator("[data-test=tab-count-Sessions]").innerText(), "1");
@@ -512,10 +645,12 @@ test("a page opened while a run is live hydrates without error and shows the run
   await page.goto(`${BASE}/observability/sessions/demo`);
   await said("Réponse à : un run un peu long [lent]").waitFor({ timeout: 20000 });
   await page.locator(".bubble__typing").waitFor({ state: "hidden" });
+  assert.deepEqual(await loops(), []);   // the answer is in: nothing loops any more
 });
 
-test("stopping interrupts the run and keeps the session; archiving takes it off the index", async () => {
+test("stopping interrupts the run and keeps the session; archiving takes it off the index", EACH, async () => {
   await page.goto(`${BASE}/observability/sessions/demo`);
+  await hydrated();
   await page.fill("[data-test=message]", "encore un [lent]");
   await page.click("button[type=submit][aria-label='Envoyer']");
   await page.click("button:has-text('Arrêter')");
@@ -530,7 +665,7 @@ test("stopping interrupts the run and keeps the session; archiving takes it off 
   assert.match(await row("demo").innerText(), /archivée/);
 });
 
-test("an archived session is woken by a message, and stays archived", async () => {
+test("an archived session is woken by a message, and stays archived", EACH, async () => {
   await row("demo").locator("a").click();
   await atSession("demo");
   await page.fill("[data-test=message]", "réveille-toi");
@@ -539,7 +674,7 @@ test("an archived session is woken by a message, and stays archived", async () =
   assert.equal(await page.locator("button:has-text('Archiver')").count(), 0);
 });
 
-test("a file joined to a message is drawn in the conversation, and the run is told where it is", async () => {
+test("a file joined to a message is drawn in the conversation, and the run is told where it is", EACH, async () => {
   await page.goto(`${BASE}/observability/sessions/demo`);
   await page.locator("[data-test=message]").waitFor();
   const png = solid(240, 140, [30, 120, 160]);
@@ -556,7 +691,7 @@ test("a file joined to a message is drawn in the conversation, and the run is to
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "conversation-files.png") });   // for a demo, not a check
 });
 
-test("the sidebar folds and remembers it", async () => {
+test("the sidebar folds and remembers it", EACH, async () => {
   await page.getByRole("button", { name: "Replier la barre" }).click();
   await page.waitForSelector(".shell[data-collapsed]");
   await page.reload();
@@ -564,7 +699,7 @@ test("the sidebar folds and remembers it", async () => {
   await page.getByRole("button", { name: "Déplier la barre" }).click();
 });
 
-test("above 1100 px the rail folds into a gutter: its button, and an icon per section that unfolds it on that section; every page remembers it", async () => {
+test("above 1100 px the rail folds into a gutter: its button, and an icon per section that unfolds it on that section; every page remembers it", EACH, async () => {
   const rail = page.locator("[data-test=page-rail]");
   const fold = page.locator("[data-test=aside-fold]");
   const gutter = page.locator("[data-test=rail-gutter] button");
@@ -620,7 +755,7 @@ test("above 1100 px the rail folds into a gutter: its button, and an icon per se
   }
 });
 
-test("on a wide screen the page takes the whole main column, beside the sidebar and with its rail", async () => {
+test("on a wide screen the page takes the whole main column, beside the sidebar and with its rail", EACH, async () => {
   await page.setViewportSize({ width: 2400, height: 900 });
   const gap = () => page.evaluate(() => {
     const main = document.querySelector("#main").getBoundingClientRect();
@@ -638,7 +773,7 @@ test("on a wide screen the page takes the whole main column, beside the sidebar 
   }
 });
 
-test("on a phone the rail is a panel: hidden, opened from the header, closed by its cross, the scrim or Escape", async () => {
+test("on a phone the rail is a panel: hidden, opened from the header, closed by its cross, the scrim or Escape", EACH, async () => {
   await page.setViewportSize({ width: 390, height: 844 });
   const rail = page.locator("[data-test=page-rail]");
   const open = page.locator("[data-test=aside-open]");
@@ -674,7 +809,7 @@ test("on a phone the rail is a panel: hidden, opened from the header, closed by 
   assert.equal(await open.count(), 0);
 });
 
-test("the palette, the style and the mode are chosen at the foot of the sidebar, not in the header, and remembered; a browser with no choice has Orbite, dark", async () => {
+test("the palette, the style and the mode are chosen at the foot of the sidebar, not in the header, and remembered; a browser with no choice has Orbite, dark", EACH, async () => {
   const dataset = (key) => page.evaluate((k) => document.documentElement.dataset[k], key);
   const dark = () => page.evaluate(() => document.documentElement.classList.contains("dark"));
   assert.equal(await page.locator(".topbar [data-test=appearance-palette], .topbar [data-test=appearance-style], .topbar [data-test=appearance-mode]").count(), 0);
@@ -707,7 +842,7 @@ test("the palette, the style and the mode are chosen at the foot of the sidebar,
   await page.keyboard.press("Escape");
 });
 
-test("the skin remembered before the split is read as the palette and the style of its name, and written as the new cookies", async () => {
+test("the skin remembered before the split is read as the palette and the style of its name, and written as the new cookies", EACH, async () => {
   const context = await browser.newContext({ viewport: { width: 1200, height: 800 } });
   try {
     await context.addCookies([{ name: "debussy-skin", value: "partition", url: BASE }, { name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true }]);
@@ -724,7 +859,7 @@ test("the skin remembered before the split is read as the palette and the style 
   }
 });
 
-test("a session created without a name gets one, with the chosen model and effort", async () => {
+test("a session created without a name gets one, with the chosen model and effort", EACH, async () => {
   await page.goto(`${BASE}/observability/sessions`);
   await page.click("[data-test=new-session]");
   await page.fill("textarea", "sans nom");
@@ -737,7 +872,7 @@ test("a session created without a name gets one, with the chosen model and effor
   assert.match(await page.locator("[data-test=env]").innerText(), /Opus 5\.5 · high/);   // asked opus: the model served and the effort are in the rail
 });
 
-test("a session that delegates shows its tree: the sequence, and the exact brief in the panel beside it", async () => {
+test("a session that delegates shows its tree: the sequence, and the exact brief in the panel beside it", EACH, async () => {
   await page.setViewportSize({ width: 1800, height: 900 });   // the rail takes its share: the tree is wide enough for the panel beside it
   await page.goto(`${BASE}/observability/sessions`);
   await page.click("[data-test=new-session]");
@@ -768,7 +903,7 @@ test("a session that delegates shows its tree: the sequence, and the exact brief
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
-test("on a narrow screen the link panel is a sheet that a click opens and Escape closes", async () => {
+test("on a narrow screen the link panel is a sheet that a click opens and Escape closes", EACH, async () => {
   await page.setViewportSize({ width: 600, height: 800 });
   await page.goto(`${BASE}/observability/sessions/mere?view=tree`);
   await page.locator("[data-test=tree]").waitFor();
@@ -784,7 +919,7 @@ test("on a narrow screen the link panel is a sheet that a click opens and Escape
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
-test("a click on a sub-session's column inspects it beside the tree: its conversation, its page one click away, Escape closes it", async () => {
+test("a click on a sub-session's column inspects it beside the tree: its conversation, its page one click away, Escape closes it", EACH, async () => {
   await page.setViewportSize({ width: 1800, height: 900 });
   await page.goto(`${BASE}/observability/sessions/mere?view=tree`);
   await page.locator("[data-test=tree]").waitFor();
@@ -804,7 +939,7 @@ test("a click on a sub-session's column inspects it beside the tree: its convers
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
-test("the title is edited from the page header and the tree shows the new one", async () => {
+test("the title is edited from the page header and the tree shows the new one", EACH, async () => {
   await page.goto(`${BASE}/observability/sessions/sous-a`);
   assert.equal(await page.locator("[data-test=title-text]").innerText(), "Partie A : le store");
   await page.click("[data-test=title-edit]");
@@ -820,7 +955,7 @@ test("the title is edited from the page header and the tree shows the new one", 
   await page.getByText("sans titre").waitFor();
 });
 
-test("the table is paged by the gateway, and the page, the search and the size live in the URL", async () => {
+test("the table is paged by the gateway, and the page, the search and the size live in the URL", EACH, async () => {
   for (let i = 1; i <= 12; i++) {   // more than a page of 10 (the gateway holds what the cap does not let run)
     const r = await gateway(`/sessions`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: `pg-${String(i).padStart(2, "0")}`, text: "page", start: { cwd: tmp } }) });
     assert.equal(r.status, 201);
@@ -850,7 +985,7 @@ test("the table is paged by the gateway, and the page, the search and the size l
   await page.waitForFunction((t) => document.querySelectorAll("[data-test=session-row]").length === t, total);
 });
 
-test("the header says on every page which Debussy runs and that a newer one is published; its popover checks, and leads to the instance's page", async () => {
+test("the header says on every page which Debussy runs and that a newer one is published; its popover checks, and leads to the instance's page", EACH, async () => {
   await page.goto(`${BASE}/observability/cards`);   // nobody checked: the gateway did, on its own, at start
   const pill = page.locator("[data-test=update-pill]");
   await pill.waitFor();
@@ -867,7 +1002,7 @@ test("the header says on every page which Debussy runs and that a newer one is p
   assert.match(await page.locator("[data-test=verdict]").innerText(), /1 version en retard : 99\.0\.0\./);   // already known there too
 });
 
-test("the instance's page says which instance runs, on which Debussy, and what waits for the Director", async () => {
+test("the instance's page says which instance runs, on which Debussy, and what waits for the Director", EACH, async () => {
   await page.goto(BASE);
   await page.locator("#rail [data-test=nav-instance]").click();
   await page.waitForURL(/\/instance$/);
@@ -890,7 +1025,7 @@ test("the instance's page says which instance runs, on which Debussy, and what w
   assert.match(await page.locator("[data-test=rail-state]").innerText(), /Pause\s+non/);
 });
 
-test("the keyboard goes everywhere: g and a letter, u a level up, / to the search, ⌘K or ? the palette; the instance chooses its keys", async () => {
+test("the keyboard goes everywhere: g and a letter, u a level up, / to the search, ⌘K or ? the palette; the instance chooses its keys", EACH, async () => {
   const keys = async (...ks) => { for (const k of ks) await page.keyboard.press(k); };
   await page.goto(`${BASE}/observability/sessions`);
   await page.locator("[data-test=search]").waitFor();
@@ -949,7 +1084,7 @@ test("the keyboard goes everywhere: g and a letter, u a level up, / to the searc
 const cardRow = (title) => page.locator("[data-test=card-row]", { hasText: title });
 const crumbs = () => page.locator("nav[aria-label=\"Fil d'Ariane\"]");
 
-test("every card is explored from a tab of Observabilité, none at first", async () => {
+test("every card is explored from a tab of Observabilité, none at first", EACH, async () => {
   await page.goto(`${BASE}/observability/sessions`);
   await page.click("#rail nav a:has-text('Observabilité')");
   await page.click("[data-test=tab-Cartes]");
@@ -960,7 +1095,7 @@ test("every card is explored from a tab of Observabilité, none at first", async
   assert.equal(await page.locator("[data-test=new-card]").count(), 0);   // a card is created in its board, not here
 });
 
-test("a card is created in its board and seen there: what is asked, its state as a plain word, its journal", async () => {
+test("a card is created in its board and seen there: what is asked, its state as a plain word, its journal", EACH, async () => {
   await page.locator(`#rail nav a[data-test=nav-board-${SELF}]`).click();
   await page.waitForURL(new RegExp(`/boards/${SELF}$`));
   await page.click("[data-test=board-new-card]");
@@ -985,7 +1120,7 @@ test("a card is created in its board and seen there: what is asked, its state as
   await toggle.click();
   assert.equal(await page.locator("[data-test=card-brief]").count(), 0);
   assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "draft");   // born in its board's first state
-  assert.match(await page.locator("[data-test=card-meta]").innerText(), new RegExp(`n° 1\\s+board ${SELF}\\s+Carte\\s+créée par director`));
+  assert.match(await page.locator("[data-test=card-meta]").innerText(), /n° 1\s+board Auto-amélioration\s+Carte\s+créée par director/);
   assert.equal(await page.locator("[data-test=journal] li").count(), 2);
   await crumbs().locator("[aria-current=page]", { hasText: "Journal" }).waitFor();   // Board › Carte › the tab open
   assert.match(await crumbs().innerText(), /Auto-amélioration\s+Le tableau des cartes\s+Journal/);
@@ -996,7 +1131,7 @@ test("a card is created in its board and seen there: what is asked, its state as
   await page.locator(`[data-test=nav-board-${SELF}][aria-current=page]`).waitFor();   // seen in its board
 });
 
-test("the reader's time zone is the browser's from the first render: Tokyo's hours from a Debussy in UTC, and no hydration warning", async () => {
+test("the reader's time zone is the browser's from the first render: Tokyo's hours from a Debussy in UTC, and no hydration warning", EACH, async () => {
   const context = await browser.newContext({ viewport: { width: 1200, height: 800 }, timezoneId: "Asia/Tokyo" });
   const jar = [{ name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true }];   // the Director's session, and no cookie of zone
   const tokyo = (iso) => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Tokyo", hourCycle: "h23", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
@@ -1034,7 +1169,7 @@ test("the reader's time zone is the browser's from the first render: Tokyo's hou
 });
 
 // For a demo, not a check (E2E_SHOTS, E2E_SHOT_PREFIX): the screens a browser in Tokyo reads, drawn by a Debussy in UTC.
-test("demo: the card's journal and the machine, read from Tokyo", { skip: !process.env.E2E_SHOTS }, async () => {
+test("demo: the card's journal and the machine, read from Tokyo", { ...EACH, skip: !process.env.E2E_SHOTS }, async () => {
   const context = await browser.newContext({ viewport: { width: 1200, height: 800 }, timezoneId: "Asia/Tokyo" });
   try {
     await context.addCookies([{ name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true }]);
@@ -1051,7 +1186,7 @@ test("demo: the card's journal and the machine, read from Tokyo", { skip: !proce
   }
 });
 
-test("the rail offers no move: the state is changed by the CLI, as a handler does, and the journal says so", async () => {
+test("the rail offers no move: the state is changed by the CLI, as a handler does, and the journal says so", EACH, async () => {
   await openFold("Réglages");
   assert.equal(await page.locator("[data-test=card-move]").count(), 0);   // the Director moves no card (ADR 0065)
   assert.equal(debussy("card", "state", "--id", "1", "--to", "on-hold").status, 0);
@@ -1061,7 +1196,7 @@ test("the rail offers no move: the state is changed by the CLI, as a handler doe
   await page.locator("[data-test=journal] li", { hasText: /director a passé la carte à En attente/ }).waitFor();   // in its episode, in the order they came
 });
 
-test("the sessions a card owns are in its rail", async () => {
+test("the sessions a card owns are in its rail", EACH, async () => {
   const r = await gateway(`/sessions`, {
     method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ name: "orch-1", text: "au travail", start: { owner: "card:1", cwd: tmp } }),
@@ -1079,7 +1214,15 @@ test("the sessions a card owns are in its rail", async () => {
   await page.waitForURL("**/cards/1");
 });
 
-test("the list shows the cards, each opening in its board; a card is archived in two steps, leaves its board and keeps its page", async () => {
+test("a mission a card owns shows « #<id> <title> » in the Missions table and leads to the card", EACH, async () => {
+  await page.goto(`${BASE}/observability/assignments`);
+  const owner = page.locator("[data-test=assignment-owner] a", { hasText: "#1 Le tableau des cartes" }).first();
+  await owner.waitFor();
+  await owner.click();
+  await page.waitForURL("**/cards/1");
+});
+
+test("the list shows the cards, each opening in its board; a card is archived in two steps, leaves its board and keeps its page", EACH, async () => {
   await page.goto(`${BASE}/observability/cards`);
   await cardRow("Le tableau des cartes").waitFor();
   assert.match(await cardRow("Le tableau des cartes").innerText(), new RegExp(`on-hold\t[^\t]+\t${SELF}`));   // its state, then what it is doing (any word: Table.test.ts says which), then its board
@@ -1122,9 +1265,9 @@ test("the list shows the cards, each opening in its board; a card is archived in
   assert.equal(await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).count(), 0);
   await page.goto(`${BASE}/observability/cards`);
   assert.equal(await page.locator("[data-test=tab-count-Cartes]").innerText(), "1");
-  await page.goto(`${BASE}/observability/host`);   // the badges of Cartes and Affectations are on every tab of the page, so their tabs do not jump from one to the next
+  await page.goto(`${BASE}/observability/host`);   // the badges of Cartes and Missions are on every tab of the page, so their tabs do not jump from one to the next
   await page.locator("[data-test=tab-count-Cartes]").waitFor();
-  assert.match(await page.locator("[data-test=tab-count-Affectations]").innerText(), /^[\d–]+$/);
+  assert.match(await page.locator("[data-test=tab-count-Missions]").innerText(), /^[\d–]+$/);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "observability-badges.png") });   // for a demo, not a check
   await page.goto(`${BASE}/cards/2`);   // its own address; kept: its page says it is archived, and its journal says who did it
   await page.waitForURL("**/cards/2");
@@ -1133,7 +1276,7 @@ test("the list shows the cards, each opening in its board; a card is archived in
   assert.equal(await page.locator("[data-test=archive]").count(), 0);
 });
 
-test("the archived cards are listed apart; one is unarchived from its page and is back on its board", async () => {
+test("the archived cards are listed apart; one is unarchived from its page and is back on its board", EACH, async () => {
   await page.goto(`${BASE}/observability/cards`);
   await page.locator("[data-test=card-filters] button", { hasText: "Archivées" }).click();
   await page.waitForURL("**/observability/cards?archived=1");
@@ -1151,7 +1294,7 @@ test("the archived cards are listed apart; one is unarchived from its page and i
   await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).waitFor();
 });
 
-test("a card with no board is seen among the cards, and archived leads back to them", async () => {
+test("a card with no board is seen among the cards, and archived leads back to them", EACH, async () => {
   const r = await gateway(`/cards`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Une carte sans board" }),
   });
@@ -1166,7 +1309,7 @@ test("a card with no board is seen among the cards, and archived leads back to t
   await page.waitForURL(/\/observability\/cards$/);
 });
 
-test("a pull request deposited on a card is seen on it with its state read from GitHub, opens in another tab, and is read again on demand", async () => {
+test("a pull request deposited on a card is seen on it with its state read from GitHub, opens in another tab, and is read again on demand", EACH, async () => {
   const url = "https://github.com/acme/demo/pull/12";
   const deposited = debussy("card", "artifact", "--id", "1", "--type", "pr", "--url", url, "--title", "Le tableau des cartes (PR)");
   assert.equal(deposited.status, 0, deposited.stderr);
@@ -1193,7 +1336,7 @@ async function expected(status, route) {
   if (at() >= 0) errors.splice(at(), 1);
 }
 
-test("the boards are a page of the instance: it lists them, says which files are none, and searches", async () => {
+test("the boards are a page of the instance: it lists them, says which files are none, and searches", EACH, async () => {
   await page.goto(`${BASE}/instance`);
   await page.click("[data-test=instance-boards-link]");
   await page.waitForURL("**/instance/boards");
@@ -1207,7 +1350,7 @@ test("the boards are a page of the instance: it lists them, says which files are
   assert.match(await crumbs().innerText(), /Instance\s+Boards/);
 });
 
-test("a board's row opens its configuration; its entry in the sidebar opens its cards, with the board's rail", async () => {
+test("a board's row opens its configuration; its entry in the sidebar opens its cards, with the board's rail", EACH, async () => {
   await page.locator("[data-test=board-row] td", { hasText: "Brouillon" }).click();
   await page.waitForURL(`**/instance/boards/${SELF}`);
   await page.locator("[data-test=board-editor]").waitFor();
@@ -1232,7 +1375,7 @@ test("a board's row opens its configuration; its entry in the sidebar opens its 
   await page.goto(`${BASE}/instance/boards`);
 });
 
-test("a board's configuration draws its workflow above its definition: a state says what it takes, a draft redraws it", async () => {
+test("a board's configuration draws its workflow above its definition: a state says what it takes, a draft redraws it", EACH, async () => {
   await page.goto(`${BASE}/instance/boards/${SELF}`);
   await page.locator("[data-test=board-flow-state-draft]").waitFor();
   await page.locator("[data-test=board-flow-state-on-hold]").waitFor();
@@ -1259,7 +1402,7 @@ test("a board's configuration draws its workflow above its definition: a state s
   await page.goto(`${BASE}/instance/boards`);
 });
 
-test("asking for a board starts its Board Steward in the instance's repository, and the board is pending", async () => {
+test("asking for a board starts its Board Steward in the instance's repository, and the board is pending", EACH, async () => {
   await page.fill("[data-test=board-search]", "");
   await page.click("[data-test=new-board]");
   assert.equal(await page.locator("[data-test=new-board-id]").count(), 0);   // no id is asked: the system emits it
@@ -1280,7 +1423,7 @@ test("asking for a board starts its Board Steward in the instance's repository, 
   assert.match(await page.locator("[data-test=board-pending]").innerText(), new RegExp(`${fluxId}\\s+— son Steward\\s+steward-${fluxId}\\s+écrit son fichier`));
 });
 
-test("once its file is written, the pass registers the board: its sidebar entry, the starter's columns, empty", async () => {
+test("once its file is written, the pass registers the board: its sidebar entry, the starter's columns, empty", EACH, async () => {
   // What its steward does (the fake `claude` writes nothing): the file, in the instance's repository.
   writeFileSync(join(instance, "boards", `${fluxId}.toml`), '[board]\nname = "Le flux"\n[[states]]\nid = "todo"\nlabel = "À faire"\nfrom = ["doing"]\n'
     + '[[states]]\nid = "doing"\nlabel = "En cours"\nfrom = ["todo", "done"]\n[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["doing"]\n'
@@ -1299,7 +1442,7 @@ test("once its file is written, the pass registers the board: its sidebar entry,
   assert.deepEqual(await page.locator("[data-test=board-columns] .columns__head b").allInnerTexts(), ["À faire", "En cours", "Fait"]);
 });
 
-test("on a wide screen the board's three columns share the whole width beside its rail, and take its width when it folds", async () => {
+test("on a wide screen the board's three columns share the whole width beside its rail, and take its width when it folds", EACH, async () => {
   const fold = page.locator("[data-test=aside-fold]");
   const rules = page.locator("[data-test=page-rail] [data-test=board-facts]");
   const measure = () => page.evaluate(() => {
@@ -1333,7 +1476,7 @@ test("on a wide screen the board's three columns share the whole width beside it
   }
 });
 
-test("a card is put on the board in its first state, and moved by the CLI to a state its board allows, as its handler does", async () => {
+test("a card is put on the board in its first state, and moved by the CLI to a state its board allows, as its handler does", EACH, async () => {
   await page.click("[data-test=board-new-card]");
   await page.fill("[data-test=board-new-card-title]", "Une carte du flux");
   await page.click("button:has-text('Poser')");
@@ -1345,7 +1488,7 @@ test("a card is put on the board in its first state, and moved by the CLI to a s
   assert.equal((await page.locator("[data-test=board-open-count]").innerText()).trim(), "1");   // the badge: the cards not at an end
 });
 
-test("a board's header docks at the height of its rail, in the same panel", async () => {
+test("a board's header docks at the height of its rail, in the same panel", EACH, async () => {
   const docks = await page.evaluate(() => {
     const top = (sel) => getComputedStyle(document.querySelector(sel)).top;
     const look = (sel) => { const c = getComputedStyle(document.querySelector(sel)); return [c.borderTopWidth, c.borderTopLeftRadius]; };
@@ -1355,7 +1498,7 @@ test("a board's header docks at the height of its rail, in the same panel", asyn
   assert.deepEqual(docks.looks[0], docks.looks[1]);
 });
 
-test("the definition is edited on its configuration: a mistake is refused with its place, a valid one reshapes the board", async () => {
+test("the definition is edited on its configuration: a mistake is refused with its place, a valid one reshapes the board", EACH, async () => {
   await page.click("[data-test=board-more]");   // the rare actions are in the « ⋯ » menu
   await page.click("[data-test=board-configure]");
   await page.waitForURL(`**/instance/boards/${fluxId}`);
@@ -1385,7 +1528,7 @@ test("the definition is edited on its configuration: a mistake is refused with i
   assert.deepEqual(await page.locator("[data-test=board-columns] .columns__head b").allInnerTexts(), ["Tout"]);
 });
 
-test("the board's steward, born with the board, is told in its panel opened from the rail of its configuration", async () => {
+test("the board's steward, born with the board, is told in its panel opened from the rail of its configuration", EACH, async () => {
   await page.click("[data-test=board-more]");   // the rare actions are in the « ⋯ » menu
   await page.click("[data-test=board-configure]");
   await page.waitForURL(`**/instance/boards/${fluxId}`);   // the cards' rail leads to the steward too: wait for the configuration's
@@ -1402,7 +1545,7 @@ test("the board's steward, born with the board, is told in its panel opened from
   await said("Où en est le flux ?").first().waitFor();
 });
 
-test("a board's steward has its crowned pill first in the header of its page, which stays at the top: its panel shows the talk and tells it, and `s` opens it", async () => {
+test("a board's steward has its crowned pill first in the header of its page, which stays at the top: its panel shows the talk and tells it, and `s` opens it", EACH, async () => {
   await page.goto(`${BASE}/boards/${fluxId}`);
   const pill = page.locator(".page-head [data-test=board-steward-pill]");
   await pill.locator("[data-test=board-steward-presence]").waitFor();   // its steward, started from the rail of its configuration above
@@ -1431,7 +1574,7 @@ test("a board's steward has its crowned pill first in the header of its page, wh
   await page.locator(".page-head [data-test=board-steward-pill]", { hasText: "à démarrer" }).waitFor();
 });
 
-test("a board's steward has several conversations: a new one is begun, each is read apart, one is archived and found again", async () => {
+test("a board's steward has several conversations: a new one is begun, each is read apart, one is archived and found again", EACH, async () => {
   await page.goto(`${BASE}/boards/${fluxId}`);
   await page.locator("[data-test=board-steward-pill]").click();
   const panel = page.locator("[role=dialog]");
@@ -1460,7 +1603,7 @@ test("a board's steward has several conversations: a new one is begun, each is r
 // The tabs of a board are in its header, or, once the page has scrolled and the header is compact, in its compact copy: the one in view.
 const showTab = (name) => page.locator("[data-test=board-tab], [data-test=board-tab-compact]").locator("button:visible", { hasText: name }).first().click();
 
-test("a board's journal, a view of its page, is the frieze of what happened to it and to its cards, and the Director writes nothing in it himself", async () => {
+test("a board's journal, a view of its page, is the frieze of what happened to it and to its cards, and the Director writes nothing in it himself", EACH, async () => {
   await page.goto(`${BASE}/boards/${fluxId}`);
   await showTab("Journal");
   await page.waitForURL(new RegExp(`/boards/${fluxId}\\?view=journal$`));
@@ -1513,7 +1656,7 @@ test("a board's journal, a view of its page, is the frieze of what happened to i
   await page.locator("[data-test=board-columns]").waitFor();
 });
 
-test("a message told to a board's steward is a line in the journal of its board, and the page then reads only what is newer", async () => {
+test("a message told to a board's steward is a line in the journal of its board, and the page then reads only what is newer", EACH, async () => {
   const reads = [];
   const listen = (req) => { const u = new URL(req.url()); if (u.pathname === "/api/journal") reads.push(u.searchParams); };
   page.on("request", listen);
@@ -1539,7 +1682,7 @@ test("a message told to a board's steward is a line in the journal of its board,
   await page.locator("[data-test=instance-journal] li", { hasText: "director a dit au Steward : Et la revue ?" }).waitFor();
 });
 
-test("a board with two card types: a card is put on it of the type chosen, and framing changes its type from its page", async () => {
+test("a board with two card types: a card is put on it of the type chosen, and framing changes its type from its page", EACH, async () => {
   writeFileSync(join(instance, "boards", "deux.toml"), '[board]\nname = "Deux types"\n[[states]]\nid = "todo"\nlabel = "À faire"\n'
     + '[[states]]\nid = "conception"\nlabel = "Conception"\n[[states]]\nid = "done"\nlabel = "Fait"\nend = "success"\n'
     + '[[types]]\nid = "rapide"\nlabel = "Rapide"\nstates = ["todo", "done"]\n'
@@ -1564,7 +1707,7 @@ test("a board with two card types: a card is put on it of the type chosen, and f
   await page.locator("[data-test=card-facts]", { hasText: "finie, réussie" }).waitFor();
 });
 
-test("a board without a card type takes no card: it asks its steward for one", async () => {
+test("a board without a card type takes no card: it asks its steward for one", EACH, async () => {
   writeFileSync(join(instance, "boards", "nu.toml"), '[board]\nname = "Sans type"\n[[states]]\nid = "todo"\n');
   await page.goto(`${BASE}/instance/boards`);
   await page.locator("[data-test=board-row]", { hasText: "nu" }).waitFor();
@@ -1579,7 +1722,7 @@ test("a board without a card type takes no card: it asks its steward for one", a
   await said("De todo à todo.").first().waitFor();
 });
 
-test("an unknown board says so, on its cards and on its configuration", async () => {
+test("an unknown board says so, on its cards and on its configuration", EACH, async () => {
   await page.goto(`${BASE}/boards/absent`);
   await page.getByText("Board introuvable : absent").waitFor();
   await page.goto(`${BASE}/instance/boards/absent`);
@@ -1609,7 +1752,7 @@ async function confirmDeletion(name, counts, demo = "") {
   await page.waitForURL(`${BASE}/instance/boards`);
 }
 
-test("a board is deleted from its page's actions, with its cards, once its name is typed exactly", async () => {
+test("a board is deleted from its page's actions, with its cards, once its name is typed exactly", EACH, async () => {
   const file = join(instance, "boards", "ephemere.toml");
   writeFileSync(file, '[board]\nname = "Éphémère"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[types]]\nid = "carte"\nlabel = "Carte"\n');
   await page.goto(`${BASE}/instance/boards`);
@@ -1633,7 +1776,7 @@ test("a board is deleted from its page's actions, with its cards, once its name 
   assert.equal(await page.locator("[data-test=nav-board-ephemere]").count(), 0);
 });
 
-test("a board is deleted from « Gérer les boards » by its row's trash, and from the palette on its page", async () => {
+test("a board is deleted from « Gérer les boards » by its row's trash, and from the palette on its page", EACH, async () => {
   const text = (name) => `[board]\nname = "${name}"\n[[states]]\nid = "todo"\nlabel = "À faire"\n`;
   writeFileSync(join(instance, "boards", "rangee.toml"), text("Rangée"));
   writeFileSync(join(instance, "boards", "palette.toml"), text("Palette"));
@@ -1658,7 +1801,7 @@ test("a board is deleted from « Gérer les boards » by its row's trash, and fr
   assert.equal((await gateway("/boards/palette")).status, 404);
 });
 
-test("an unknown card says so", async () => {
+test("an unknown card says so", EACH, async () => {
   const before = errors.length;
   await page.goto(`${BASE}/cards/99`);
   await page.getByText("Carte introuvable : 99").waitFor();
@@ -1701,6 +1844,14 @@ by = "director"
 `;
 // A PNG of one pixel: an artifact the card's page draws.
 const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+/** A real restart, with no rebuild, leaves the gateway and the console away for about a second and a half: less than two polls of the page.
+ *  So that the curtain has an outage to draw over, the browser too cannot reach `/api` for `ms` (a refused connection, as a server that is
+ *  down answers it): the restart really happens underneath. */
+async function blackout(ms) {
+  const refuse = (route) => route.abort("connectionrefused");
+  await page.route("**/api/**", refuse);
+  setTimeout(() => page.unroute("**/api/**", refuse).catch(() => {}), ms);
+}
 const debussy = (...args) => spawnSync("uv", ["run", "debussy", ...args], { cwd: core, env, encoding: "utf8" });
 /** An agent asked for by its name, as ADR 0076 wants: the system emits its id, and its file carries the name (`extra` is added to it). */
 const agentNamed = (name, extra = "") => {
@@ -1716,7 +1867,7 @@ const boardNamed = async (name, definition) => {
   return id;
 };
 
-test("a card's handler deposits a demo, the Director decides on it from the card's page, and the green decision opens the way", async () => {
+test("a card's handler deposits a demo, the Director decides on it from the card's page, and the green decision opens the way", EACH, async () => {
   writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
   for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const r = await gateway(`/cards`, {
@@ -1861,7 +2012,7 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   await page.locator("[data-test=card-tab-count-questions]", { hasText: "1/1" }).waitFor();
 });
 
-test("a question's wider context is folded, unfolds by a click or `c` on the card and on the artifact's page, and `c` is « Nouvelle carte » where there is none", async () => {
+test("a question's wider context is folded, unfolds by a click or `c` on the card and on the artifact's page, and `c` is « Nouvelle carte » where there is none", EACH, async () => {
   const card = async (title) => (await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title, board: "livraison" }) })).json()).id;
   const deposit = (id, file, text) => {
     const path = join(tmp, file);
@@ -1913,7 +2064,7 @@ test("a question's wider context is folded, unfolds by a click or `c` on the car
   await page.keyboard.press("Escape");
 });
 
-test("a card whose handler ran opens on its talk until it is read, when no verdict has anything to show", async () => {
+test("a card whose handler ran opens on its talk until it is read, when no verdict has anything to show", EACH, async () => {
   const r = await gateway(`/cards`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Un message à lire", board: "livraison" }),
   });
@@ -1926,7 +2077,7 @@ test("a card whose handler ran opens on its talk until it is read, when no verdi
   await page.locator("[data-test=card-tab-journal][aria-selected=true]").waitFor();
 });
 
-test("on its board, a card says what it is doing: its last progress, then the Director's turn, decided from its page", async () => {
+test("on its board, a card says what it is doing: its last progress, then the Director's turn, decided from its page", EACH, async () => {
   const r = await gateway(`/cards`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Une carte qui avance", board: "livraison" }),
   });
@@ -1946,7 +2097,7 @@ test("on its board, a card says what it is doing: its last progress, then the Di
   await page.locator("[data-test=card-option-validation-ok]").waitFor();   // decided there
 });
 
-test("a board's journal opens on the glance: a verdict given meanwhile moves the boxes and ends the wait, with no reload", async () => {
+test("a board's journal opens on the glance: a verdict given meanwhile moves the boxes and ends the wait, with no reload", EACH, async () => {
   const r = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte au coup d'œil", board: "livraison" }) });
   const { id } = await r.json();
   const demo = join(tmp, "demo-glance.png");
@@ -1983,7 +2134,7 @@ test("a board's journal opens on the glance: a verdict given meanwhile moves the
   assert.equal(await page.locator("[data-test=journal-rhythm]").count(), 0);
 });
 
-test("the header leads to the next card that awaits the Director, and so does a decision", async () => {
+test("the header leads to the next card that awaits the Director, and so does a decision", EACH, async () => {
   const demo = join(tmp, "demo.png");
   writeFileSync(demo, PIXEL);
   const awaiting = () => JSON.parse(debussy("card", "awaiting", "--json").stdout).cards;
@@ -2015,7 +2166,7 @@ test("the header leads to the next card that awaits the Director, and so does a 
   assert.deepEqual(awaiting(), []);
 });
 
-test("on a desktop board, « Trancher » opens a panel: Go, then « Carte suivante », then nothing is left to decide", async () => {
+test("on a desktop board, « Trancher » opens a panel: Go, then « Carte suivante », then nothing is left to decide", EACH, async () => {
   const demo = join(tmp, "demo.png");
   writeFileSync(demo, PIXEL);
   const awaiting = () => JSON.parse(debussy("card", "awaiting", "--json").stdout).cards;
@@ -2118,7 +2269,7 @@ side = "after"
 ref = "card-8"
 `;
 
-test("the captures fill the window in full screen: the stage scrolls, the curtain's grip stays in sight from 150 to 400 %, f and Échap toggle it", async () => {
+test("the captures fill the window in full screen: the stage scrolls, the curtain's grip stays in sight from 150 to 400 %, f and Échap toggle it", EACH, async () => {
   writeFileSync(join(instance, "boards", "ecrans.toml"), ECRANS);
   for (let i = 0; i < 100 && (await gateway(`/boards/ecrans`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Des écrans en grand", board: "ecrans" }) })).json();
@@ -2176,7 +2327,7 @@ test("the captures fill the window in full screen: the stage scrolls, the curtai
 
 const PRODUIT = '[board]\nname = "Produit"\n[[states]]\nid = "framing"\nlabel = "Cadrage"\n[[states]]\nid = "build"\n[[types]]\nid = "carte"\n';
 
-test("a board's issue group is set on its configuration, not in its file", async () => {
+test("a board's issue group is set on its configuration, not in its file", EACH, async () => {
   writeFileSync(join(instance, "boards", "produit.toml"), PRODUIT);
   for (let i = 0; i < 100 && (await gateway(`/boards/produit`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   await page.goto(`${BASE}/instance/boards/produit`);
@@ -2190,7 +2341,7 @@ test("a board's issue group is set on its configuration, not in its file", async
   assert.ok(!readFileSync(join(instance, "boards", "produit.toml"), "utf8").includes("backlog"));   // this machine's, never committed
 });
 
-test("a card is armed from one issue of the group, seen before it is armed; it keeps the issue, which then shows its card", async () => {
+test("a card is armed from one issue of the group, seen before it is armed; it keeps the issue, which then shows its card", EACH, async () => {
   await page.goto(`${BASE}/boards/produit`);
   await page.locator("[data-test=board-state-framing] [data-test=board-arm]").waitFor();   // under « Nouvelle carte », in the birth state, not in the header
   assert.equal(await page.locator("[data-test=board-arm]").count(), 1);
@@ -2230,12 +2381,13 @@ test("a card is armed from one issue of the group, seen before it is armed; it k
 
 // ---- the instance's session and the restart
 
-test("the instance's subjects, a sub-agent each, start from its page and are held on their own session page", async () => {
+test("the instance's subjects, a sub-agent each, start from its page and are held on their own session page", EACH, async () => {
   await page.goto(`${BASE}/instance`);
   await page.click("[data-test=attention-act-start]");   // what waits offers to start one: its brief alone
   const first = await atSession("instance-1");
   await said("Réponse à : L'instance « Démo », c'est son dépôt").waitFor({ timeout: 20000 });
   await page.goto(`${BASE}/instance`);
+  await hydrated();   // a text typed before the page is hydrated is lost: the form starts from empty
   assert.equal(await page.locator("[data-test=attention-no_session]").count(), 0);
   await page.locator("[data-test=instance-session-new]").fill("Écris le README.");
   await page.getByRole("button", { name: "Nouvelle session" }).click();   // a second subject, a second sub-agent
@@ -2253,7 +2405,7 @@ test("the instance's subjects, a sub-agent each, start from its page and are hel
   assert.notEqual((await steward.textContent())?.trim(), "Claude");
 });
 
-test("the Raccourcis page lists every command with its keys, writes the instance's choice, which acts at once, and asks the instance", async () => {
+test("the Raccourcis page lists every command with its keys, writes the instance's choice, which acts at once, and asks the instance", EACH, async () => {
   const keys = async (...ks) => { for (const k of ks) await page.keyboard.press(k); };
   await page.goto(`${BASE}/instance`);
   await page.click("[data-test=instance-shortcuts-link]");
@@ -2289,7 +2441,7 @@ test("the Raccourcis page lists every command with its keys, writes the instance
   await said("g p pour le board produit").first().waitFor();
 });
 
-test("the Extensions page lists what the instance declares and how each loaded, talks to the agent about one or all, and announces the restart a change needs", async () => {
+test("the Extensions page lists what the instance declares and how each loaded, talks to the agent about one or all, and announces the restart a change needs", EACH, async () => {
   await page.goto(`${BASE}/instance`);
   await page.locator("#rail [data-test=nav-extensions]").click();   // beside the Instance, at the sidebar's foot
   await page.waitForURL(/\/extensions$/);
@@ -2345,7 +2497,7 @@ test("the Extensions page lists what the instance declares and how each loaded, 
   errors.splice(seen).forEach((e) => assert.match(e, /Failed to load resource|fetch|50\d/));
 });
 
-test("the header's card opens the machine's measures, and leads to its page", async () => {
+test("the header's card opens the machine's measures, and leads to its page", EACH, async () => {
   await page.click("[data-test=host-card]");
   await page.locator("[data-test=host-pop-cpu] .host-pop__bar").waitFor();
   await page.click("[data-test=host-pop-link]");
@@ -2353,7 +2505,7 @@ test("the header's card opens the machine's measures, and leads to its page", as
   await page.locator("[data-test=host-pop]").waitFor({ state: "detached" });   // the popover closes once it led there
 });
 
-test("Observabilité opens on its first tab, the Sessions; its tab Machine shows the measures now and their history, which the pass began", async () => {
+test("Observabilité opens on its first tab, the Sessions; its tab Machine shows the measures now and their history, which the pass began", EACH, async () => {
   await page.goto(`${BASE}/instance`);
   await page.click("#rail nav a:has-text('Observabilité')");
   await page.waitForURL(/\/observability\/sessions$/);   // the page leads to its first tab
@@ -2361,7 +2513,7 @@ test("Observabilité opens on its first tab, the Sessions; its tab Machine shows
   await page.click("[data-test=tab-Machine]");
   await page.waitForURL(/\/observability\/host$/);
   assert.equal(await page.locator("[data-test=tab-Machine]").getAttribute("aria-current"), "page");
-  await page.locator("[data-test=tab-count-Cartes]").waitFor();   // the badges of Cartes and Affectations are on every tab
+  await page.locator("[data-test=tab-count-Cartes]").waitFor();   // the badges of Cartes and Missions are on every tab
   await page.locator("[data-test=host-measure-cpu] .gauge").waitFor();
   assert.match(await page.locator("[data-test=host-level]").innerText(), /^machine /);
   await page.locator("[data-test=host-history] svg").waitFor();   // the gateway's pass sampled the machine when it started
@@ -2371,7 +2523,7 @@ test("Observabilité opens on its first tab, the Sessions; its tab Machine shows
   await page.locator("[data-test=host-history-status]", { hasText: "toutes les 30 min" }).waitFor();
 });
 
-test("an icon sent from the page and a definition changed are announced, and the restart from the page applies them and is followed", async () => {
+test("an icon sent from the page and a definition changed are announced, and the restart from the page applies them and is followed", EACH, async () => {
   await page.goto(`${BASE}/instance`);
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="teal"/></svg>';
   await page.setInputFiles("[data-test=instance-icon-file]", { name: "logo.svg", mimeType: "image/svg+xml", buffer: Buffer.from(svg) });
@@ -2387,10 +2539,13 @@ test("an icon sent from the page and a definition changed are announced, and the
   await page.click("[data-test=attention-act-restart]");
   assert.match(await page.locator("[data-test=attention-act-restart]").innerText(), /Confirmer le redémarrage/);   // a second click
   await page.click("[data-test=attention-act-restart]");
+  await blackout(5_000);   // once the request is on its way
   await page.locator("[data-test=transition]").waitFor();
+  await page.locator("[data-test=curtain]").waitFor({ timeout: 60_000 });   // the gateway and the console are away: the curtain
   await page.locator("h1.page-title", { hasText: "Démo II" }).waitFor({ timeout: 90_000 });
   await page.locator("#rail [data-test=nav-instance]", { hasText: "Démo II" }).waitFor();
   await page.locator("[data-test=transition-outcome]", { hasText: "Redémarré" }).waitFor();   // followed until back, and how it went
+  await page.locator("[data-test=curtain]").waitFor({ state: "detached" });   // and gone, with the server back
   assert.equal(await page.locator("[data-test=attention-changed]").count(), 0);
   assert.ok(await page.locator("h1.page-title [data-test=instance-icon]").isVisible());   // the icon, served from the instance's folder
   assert.ok(await page.locator("#rail [data-test=nav-instance] .rail__img").isVisible());   // and in the sidebar
@@ -2412,7 +2567,203 @@ test("an icon sent from the page and a definition changed are announced, and the
   errors.splice(before).forEach((e) => assert.match(e, /Failed to load resource|fetch|50\d/));
 });
 
-test("the Organisation page, reached from the sidebar, draws the agents of the instance in its views, the one chosen kept", async () => {
+test("a restart asked from the terminal draws the curtain on a page left open, which comes back by itself: the page is not reloaded, a draft is kept", EACH, async () => {
+  await page.goto(`${BASE}/observability/sessions`);
+  await hydrated();
+  await page.evaluate(() => { window.__curtainMark = "still here"; });   // a reload would lose it
+  await page.click("[data-test=steward-pill]");
+  const draft = page.locator("textarea[data-test=steward-new], [data-test=steward-new] textarea").first();
+  await draft.fill("un brouillon du Directeur");
+  const before = errors.length;
+  const asked = debussy("instance", "restart");   // the checkout's CLI, as a terminal would
+  assert.equal(asked.status, 0, asked.stderr);
+  await blackout(5_000);
+  await page.locator("[data-test=curtain]").waitFor({ timeout: 60_000 });
+  assert.equal(await page.locator("[data-test=curtain] [role=status]").innerText(), "Debussy redémarre…");
+  await page.locator("[data-test=curtain]").waitFor({ state: "detached", timeout: 90_000 });   // back by itself
+  assert.equal(await page.evaluate(() => window.__curtainMark), "still here");
+  assert.equal(await draft.inputValue(), "un brouillon du Directeur");
+  await page.locator("[data-test=tab-Sessions]").waitFor();   // and the page is there again
+  // While they restarted, the gateway and the console did not answer: the page's reads failed, and the browser said so.
+  errors.splice(before).forEach((e) => assert.match(e, /Failed to load resource|fetch|50\d/));
+});
+
+// The cold start: `/` is drawn in the browser behind the curtain (routeRules `ssr: false`, the template of nuxt.config.ts), the other pages on the server.
+/** A browser of its own, with the Director's session (`login: false`: without it), `options` of a context, `cookies` set before the first page. */
+async function visitor({ login = true, cookies = [], ...options } = {}) {
+  const context = await browser.newContext({ viewport: { width: 1200, height: 800 }, ...options });
+  const own = login ? [{ name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true }] : [];
+  await context.addCookies([...own, ...cookies.map((c) => ({ ...c, url: BASE }))]);
+  return { context, page: await context.newPage() };
+}
+
+test("cold start: the curtain stands from the first byte until the Accueil is drawn, with no bare page in between", EACH, async () => {
+  const demo = process.env.DEBUSSY_DEMO_DIR;   // a demo: the same walk, filmed and shot
+  const { context, page: cold } = await visitor(demo ? { recordVideo: { dir: `${demo}/video-froid`, size: { width: 1200, height: 800 } } } : {});
+  const shot = (name) => (demo ? cold.screenshot({ path: `${demo}/${name}.png` }) : undefined);
+  try {
+    // Slow reads: the layout waits for them (`steward.ready`, `settledReads`), so that the curtain has a wait to cover.
+    await cold.route("**/api/**", async (route) => { await new Promise((r) => setTimeout(r, 1_500)); await route.continue(); });
+    // Watch each frame: is the curtain there, is the title there? Neither at once would be a bare page.
+    await cold.addInitScript(() => {
+      window.__frames = [];
+      const look = () => {
+        const curtain = !!document.querySelector("[data-test=curtain]"), title = /^Accueil$/.test(document.querySelector("h1.page-title")?.textContent?.trim() ?? "");
+        const last = window.__frames.at(-1);
+        if (!last || last.curtain !== curtain || last.title !== title) window.__frames.push({ curtain, title, at: Math.round(performance.now()) });
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    const started = Date.now();
+    await cold.goto(BASE, { waitUntil: "commit" });
+    await cold.locator("[data-test=curtain]").waitFor({ state: "attached" });   // the first bytes carry it
+    assert.ok(Date.now() - started < 1_400, "it is there before any read answered");
+    await cold.waitForTimeout(300);
+    await shot("froid-1-rideau-apparait");
+    await cold.waitForTimeout(600);
+    await shot("froid-2-rideau-attend");
+    assert.equal(await cold.locator("[data-test=curtain]").count(), 1, "still there while the layout waits");
+    assert.equal(await cold.locator("h1.page-title").count(), 0, "and the Accueil is not drawn yet");
+    await cold.locator("h1.page-title", { hasText: "Accueil" }).waitFor({ timeout: 30_000 });
+    await cold.locator("[data-test=curtain]").waitFor({ state: "detached", timeout: 5_000 });
+    await shot("froid-3-accueil");
+    const frames = await cold.evaluate(() => window.__frames);
+    assert.ok(frames.every((f) => f.curtain || f.title), `a frame had neither the curtain nor the title: ${JSON.stringify(frames)}`);
+    assert.ok(frames.some((f) => f.curtain && !f.title), "the curtain was seen alone");
+    assert.equal(await cold.locator("body > [data-test=curtain]").count() + await cold.locator("#__nuxt [data-test=curtain]").count(), 0, "and it is gone, template included");
+  } finally {
+    await context.close();
+  }
+});
+
+// Only for a demo: a load that is quick shows no curtain at all (its 300 ms lag), which a shot cannot prove by itself: its opacity is read each frame.
+test("a quick load never shows the curtain: it is kept off for 300 ms and the Accueil comes first", { ...EACH, skip: !process.env.DEBUSSY_DEMO_DIR }, async () => {
+  const { context, page: quick } = await visitor();
+  try {
+    await quick.addInitScript(() => {
+      window.__seen = 0;
+      const look = () => { const c = document.querySelector("[data-test=curtain]"); if (c && Number(getComputedStyle(c).opacity) > 0) window.__seen++; requestAnimationFrame(look); };
+      requestAnimationFrame(look);
+    });
+    await quick.goto(BASE, { waitUntil: "commit" });
+    await quick.locator("h1.page-title", { hasText: "Accueil" }).waitFor();
+    await quick.waitForTimeout(400);
+    await quick.screenshot({ path: `${process.env.DEBUSSY_DEMO_DIR}/rapide-accueil.png` });
+    assert.equal(await quick.evaluate(() => window.__seen), 0, "no frame showed the curtain");
+  } finally {
+    await context.close();
+  }
+});
+
+test("cold start without the scripts: the curtain is drawn by the template alone, after 400 ms, and it moves; still under reduced motion", EACH, async () => {
+  const { context, page: bare } = await visitor();
+  try {
+    await bare.route("**/_nuxt/**/*.js", (route) => route.abort());   // the console never starts: only the template is there
+    await bare.goto(BASE);
+    await bare.waitForTimeout(400);
+    const curtain = bare.locator("[data-test=curtain]");
+    assert.equal(await curtain.isVisible(), true);
+    assert.equal(Number(await curtain.evaluate((el) => getComputedStyle(el).opacity)) > 0, true, "faded in");
+    const motion = (selector) => bare.locator(selector).first().evaluate((el) => getComputedStyle(el).animationName);
+    assert.notEqual(await motion(".curtain__moon"), "none");
+    assert.notEqual(await motion(".curtain__art--rise"), "none");
+    assert.equal(await bare.locator("[data-test=curtain] .curtain__art").count(), 23, "the whole drawing: six images, nine of the rise, eight of the sway");
+    assert.equal(await bare.locator("[data-test=curtain] .curtain__word").innerText(), "debussy");
+    assert.equal(await bare.locator("[data-test=curtain] [role=status]").innerText(), "Debussy démarre…", "a start, not a restart");
+  } finally {
+    await context.close();
+  }
+  const still = await visitor({ reducedMotion: "reduce" });
+  try {
+    await still.page.route("**/_nuxt/**/*.js", (route) => route.abort());
+    await still.page.goto(BASE);
+    await still.page.locator("[data-test=curtain]").waitFor();
+    await still.page.waitForTimeout(400);
+    for (const selector of [".curtain__moon", ".curtain__art--rise", ".curtain__art--sway"]) {
+      assert.equal(await still.page.locator(selector).first().evaluate((el) => getComputedStyle(el).animationName), "none", selector);
+    }
+  } finally {
+    await still.context.close();
+  }
+});
+
+test("cold start without the scripts: the curtain takes the palette and the style of the cookies, and the mode", EACH, async () => {
+  const ground = async (target, setup = {}) => {
+    const { context, page: p } = await visitor(setup);
+    try {
+      await p.route("**/_nuxt/**/*.js", (route) => route.abort());
+      await p.goto(`${BASE}${target}`);
+      await p.locator("[data-test=curtain]").waitFor();
+      const read = (selector, property) => p.locator(selector).first().evaluate((el, prop) => getComputedStyle(el)[prop], property);
+      return {
+        palette: await p.evaluate(() => document.documentElement.dataset.palette), style: await p.evaluate(() => document.documentElement.dataset.style),
+        dark: await p.evaluate(() => document.documentElement.classList.contains("dark")),
+        ground: await read(".curtain", "backgroundColor"), ink: await read(".curtain__word", "color"), moon: await read(".curtain__art--moon", "color"),
+      };
+    } finally {
+      await context.close();
+    }
+  };
+  const none = await ground("/");   // nothing chosen: the defaults, dark
+  assert.deepEqual([none.palette, none.style, none.dark], ["orbite", "orbite", true]);
+  const chosen = await ground("/", { cookies: [{ name: "debussy-palette", value: "estampe" }, { name: "debussy-style", value: "contraste" }] });
+  assert.deepEqual([chosen.palette, chosen.style], ["estampe", "contraste"]);
+  assert.notEqual(chosen.ground, none.ground, "the palette's ground");
+  assert.notEqual(chosen.ink, none.ink, "the palette's ink");
+  const unknown = await ground("/", { cookies: [{ name: "debussy-palette", value: "nope" }, { name: "debussy-style", value: "nope" }] });
+  assert.deepEqual([unknown.palette, unknown.style, unknown.ground], ["orbite", "orbite", none.ground], "an unknown value is the default");
+  // The mode: the system's light, chosen as « Auto », is the page's too (color-mode's own script, in the template's head).
+  const { context, page: light } = await visitor({ colorScheme: "light" });
+  try {
+    await light.addInitScript(() => localStorage.setItem("nuxt-color-mode", "system"));
+    await light.route("**/_nuxt/**/*.js", (route) => route.abort());
+    await light.goto(BASE);
+    await light.locator("[data-test=curtain]").waitFor();
+    assert.equal(await light.evaluate(() => document.documentElement.classList.contains("dark")), false);
+    assert.notEqual(await light.locator(".curtain").evaluate((el) => getComputedStyle(el).backgroundColor), none.ground, "the light mode's ground");
+  } finally {
+    await context.close();
+  }
+  // And the console itself, with the same cookies, has the curtain's ground: no jump when it takes over.
+  const { context: real, page: full } = await visitor({ cookies: [{ name: "debussy-palette", value: "estampe" }, { name: "debussy-style", value: "contraste" }] });
+  try {
+    await full.goto(BASE);
+    await full.locator("h1.page-title", { hasText: "Accueil" }).waitFor();
+    assert.equal(await full.evaluate(() => getComputedStyle(document.body).backgroundColor), chosen.ground);
+  } finally {
+    await real.close();
+  }
+});
+
+test("cold start: `/` without a session leads to the door, and the login brings back to the Accueil", EACH, async () => {
+  const { context, page: door } = await visitor({ login: false });
+  try {
+    await door.goto(BASE);
+    await door.waitForURL((u) => u.pathname === "/login");
+    await door.locator("[data-test=director-door]").waitFor();
+    await door.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+    await door.fill("[data-test=director-name]", "jc");
+    await door.fill("[data-test=director-password]", "un mot de passe");
+    await door.click("[data-test=director-give]");
+    await door.waitForURL((u) => u.pathname === "/");
+    await door.locator("h1.page-title", { hasText: "Accueil" }).waitFor();
+    await door.locator("[data-test=curtain]").waitFor({ state: "detached" });
+  } finally {
+    await context.close();
+  }
+});
+
+test("the other pages stay drawn by the server: `/instance` carries its title in the HTML, with no curtain", EACH, async () => {
+  const html = await (await fetch(`${BASE}/instance`, { headers: { cookie } })).text();
+  assert.match(html, /<h1[^>]*page-title[^>]*>[\s\S]*Démo/, "its title is in the first bytes");
+  assert.doesNotMatch(html, /data-test="curtain"/);
+  const home = await (await fetch(`${BASE}/`, { headers: { cookie } })).text();
+  assert.match(home, /data-test="curtain"/, "while `/` is the browser's, behind the curtain");
+  assert.doesNotMatch(home, /home-health/);
+});
+
+test("the Organisation page, reached from the sidebar, draws the agents of the instance in its views, the one chosen kept", EACH, async () => {
   await page.goto(`${BASE}/observability/sessions`);
   await page.click("[data-test=nav-organisation]");
   await page.waitForURL(/\/organisation$/);
@@ -2463,7 +2814,7 @@ test("the Organisation page, reached from the sidebar, draws the agents of the i
   assert.match(await page.locator("[data-test=meta]").innerText(), /(^|\n)hr(\n|$)/);   // its own line, not « owner hr-1 »
 });
 
-test("the account, reached from the sidebar's foot, is shown, expected, logged out, logged in to another, and that one warned of", async () => {
+test("the account, reached from the sidebar's foot, is shown, expected, logged out, logged in to another, and that one warned of", EACH, async () => {
   await page.goto(`${BASE}/observability/sessions`);
   await page.click("[data-test=account-link]");   // not an entry of the navigation: a link at the foot, beside the appearance
   await page.waitForURL(/\/account$/);
@@ -2491,7 +2842,7 @@ test("the account, reached from the sidebar's foot, is shown, expected, logged o
   await page.locator("[data-test=quota-card-other]").waitFor({ state: "detached" });
 });
 
-test("the quota the runs reported is in the header, and in its tab of Observabilité: its gauges, its consumption, the probe", async () => {
+test("the quota the runs reported is in the header, and in its tab of Observabilité: its gauges, its consumption, the probe", EACH, async () => {
   await page.goto(`${BASE}/observability/sessions`);
   const card = page.locator("[data-test=quota-card]");
   await card.waitFor();
@@ -2514,7 +2865,7 @@ test("the quota the runs reported is in the header, and in its tab of Observabil
   assert.match(await page.locator("[data-test=quota-seven_day]").innerText(), /42 %/);
 });
 
-test("the cap on the runs at once is set from the Sessions' rail: with one place, a second message is held by CAPACITY, and raising the cap delivers it", async () => {
+test("the cap on the runs at once is set from the Sessions' rail: with one place, a second message is held by CAPACITY, and raising the cap delivers it", EACH, async () => {
   for (let i = 0; i < 150 && (await (await gateway(`/sessions`)).json()).capacity.running; i++) await new Promise((r) => setTimeout(r, 200));   // nothing runs: the places are free
   await page.goto(`${BASE}/observability/sessions`);
   const cap = page.locator("[data-test=ceilings-cap]");
@@ -2541,7 +2892,7 @@ test("the cap on the runs at once is set from the Sessions' rail: with one place
   assert.equal((await cap.innerText()).trim(), "4");
 });
 
-test("a budget is set from the Sessions' rail: spent over the ceiling is drawn, a reached budget holds the message and waits for the Director on the instance's page, and « Sans budget » lifts it", async () => {
+test("a budget is set from the Sessions' rail: spent over the ceiling is drawn, a reached budget holds the message and waits for the Director on the instance's page, and « Sans budget » lifts it", EACH, async () => {
   await page.goto(`${BASE}/observability/sessions`);
   await page.locator("[data-test=ceilings-budget]").fill("0.01");   // a cent: the fake claude's runs cost 0.03 each, the ones before count too
   await page.selectOption("[data-test=ceilings-period]", "week");
@@ -2562,14 +2913,15 @@ test("a budget is set from the Sessions' rail: spent over the ceiling is drawn, 
   assert.equal((await (await gateway("/sessions/ceilings")).json()).budget_usd, null);
 });
 
-test("a board's capacity is set by the plus and the minus beside its pill: a card put on a full board waits its turn in the rail's line, and starts when a place frees up", async () => {
+test("a board's capacity is set by the plus and the minus beside its pill: a card put on a full board waits its turn in the rail's line, and starts when a place frees up", EACH, async () => {
   writeFileSync(join(instance, "boards", "capacite.toml"),
     '[board]\nname = "Capacité"\n[[types]]\nid = "work"\nlabel = "Travail"\nhandler = "card-handler"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n');
   for (let i = 0; i < 100 && (await gateway("/boards/capacite")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
   await page.goto(`${BASE}/boards/capacite`);
   const text = (t) => page.locator("[data-test=board-capacity-text]", { hasText: t });
   await text("Capacité : aucune").waitFor();
-  await page.locator("[data-test=board-line-none]").waitFor();   // the fold is there with no limit and nothing waiting
+  await page.locator("[data-test=board-awaiting-none]").waitFor();   // the fold is there with no limit and nothing waiting
+  assert.equal(await page.locator("[data-test=board-line]").count(), 0);   // the machine holds nothing: no part for it
   await page.click("[data-test=board-capacity-more]");   // a plus beside the pill sets it: one card at a time
   await text("0 / 1 actives").waitFor();
   // A card holds a place only while its handler works (ADR 0034): "[lent]" in its brief keeps each run going for 6 s, long
@@ -2584,11 +2936,12 @@ test("a board's capacity is set by the plus and the minus beside its pill: a car
   assert.match(await page.locator("[data-test=board-card]", { hasText: "Seconde" }).locator("[data-test=board-card-band]").innerText(), /en file · n° 1/i);   // the band is drawn in capitals
   await gateway(`/cards/${first.id}/archive`, { method: "POST", headers: json, body: "{}" });   // a place frees up: the pass starts the next
   await text("1 / 1 actives").waitFor();
-  await page.locator("[data-test=board-line-none]").waitFor();
+  await page.locator("[data-test=board-awaiting-none]").waitFor();   // nothing waits for him,
+  await page.locator("[data-test=board-line]").waitFor({ state: "detached" });   // and the machine holds nothing: the card started
   assert.equal(await page.locator("[data-test=board-card]", { hasText: "Seconde" }).locator("[data-test=board-card-band]", { hasText: "En file" }).count(), 0);
 });
 
-test("a board is paused from the button beside its pill: a card put on it waits in the rail's line with no session, and starts when it is resumed, its capacity as it was", async () => {
+test("a board is paused from the button beside its pill: a card put on it waits in the rail's line with no session, and starts when it is resumed, its capacity as it was", EACH, async () => {
   writeFileSync(join(instance, "boards", "pause.toml"),
     '[board]\nname = "Pause"\n[[types]]\nid = "work"\nlabel = "Travail"\nhandler = "card-handler"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n');
   for (let i = 0; i < 100 && (await gateway("/boards/pause")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
@@ -2603,17 +2956,20 @@ test("a board is paused from the button beside its pill: a card put on it waits 
   assert.equal(await page.locator("[data-test=board-capacity-pause]").getAttribute("aria-label"), "Reprendre le board");
   const card = await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Retenue", board: "pause" }) }).then((r) => r.json());
   await text("En pause · 0 / 2 actives · 1 en file").waitFor();   // a place is free, but the pause holds the card
+  await page.locator("[data-test=board-awaiting-paused]").waitFor();   // what waits for him is not counted on a paused board: it never says « Rien ne vous attend. » then
+  assert.equal(await page.locator("[data-test=board-awaiting-none]").count(), 0);
   await page.locator("[data-test=board-line] li", { hasText: "Retenue" }).waitFor();
   assert.equal(await page.locator("[data-test=board-line] li .num").innerText(), "n° 1");
   assert.equal((await gateway(`/cards/${card.id}`).then((r) => r.json())).handler, null);   // no session was started
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "board-pause-1-paused-card-in-line.png") });   // for a demo, not a check
   await page.click("[data-test=board-capacity-pause]");
   await text("1 / 2 actives").waitFor();   // resumed: the pass starts the card, the capacity is the one before
-  await page.locator("[data-test=board-line-none]").waitFor();
+  await page.locator("[data-test=board-awaiting-none]").waitFor();   // nothing waits for him,
+  await page.locator("[data-test=board-line]").waitFor({ state: "detached" });   // and the machine holds nothing: the card started
   assert.equal(await page.locator("[data-test=board-capacity-pause]").getAttribute("aria-label"), "Mettre le board en pause");
 });
 
-test("a paused board is folded in the sidebar, dimmed and with no pipeline, and its « Reprendre » button resumes it", async () => {
+test("a paused board is folded in the sidebar, dimmed and with no pipeline, and its « Reprendre » button resumes it", EACH, async () => {
   await page.goto(`${BASE}/boards/pause`);
   const shot = (name) => process.env.E2E_SHOTS && page.screenshot({ path: join(process.env.E2E_SHOTS, name), clip: { x: 0, y: 0, width: 330, height: 330 } });   // for a demo, not a check
   const entry = page.locator("[data-test=nav-board-pause]");
@@ -2635,7 +2991,7 @@ test("a paused board is folded in the sidebar, dimmed and with no pipeline, and 
   await shot("sidebar-pause-3-resumed.png");
 });
 
-test("a state's capacity is set from the chip in its column's head: the second card moved to a full state waits there in line, and is told its turn when the first leaves", async () => {
+test("a state's capacity is set from the chip in its column's head: the second card moved to a full state waits there in line, and is told its turn when the first leaves", EACH, async () => {
   writeFileSync(join(instance, "boards", "atterrissage.toml"),
     '[board]\nname = "Atterrissage"\n[[types]]\nid = "work"\nlabel = "Travail"\nhandler = "card-handler"\n[[states]]\nid = "build"\nlabel = "Construction"\n[[states]]\nid = "landing"\nlabel = "Atterrissage"\n[[states]]\nid = "done"\nend = "success"\n');
   for (let i = 0; i < 100 && (await gateway("/boards/atterrissage")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
@@ -2665,7 +3021,7 @@ test("a state's capacity is set from the chip in its column's head: the second c
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "state-capacity-3-its-turn.png") });
 });
 
-test("a state is paused from its popover: a card that arrives waits in line, and is told its turn when the pause is lifted", async () => {
+test("a state is paused from its popover: a card that arrives waits in line, and is told its turn when the pause is lifted", EACH, async () => {
   writeFileSync(join(instance, "boards", "pause.toml"),
     '[board]\nname = "Pause"\n[[types]]\nid = "work"\nlabel = "Travail"\nhandler = "card-handler"\n[[states]]\nid = "build"\nlabel = "Construction"\n[[states]]\nid = "done"\nend = "success"\n');
   for (let i = 0; i < 100 && (await gateway("/boards/pause")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
@@ -2693,7 +3049,7 @@ test("a state is paused from its popover: a card that arrives waits in line, and
   assert.match(await told(late.id), /À toi/);
 });
 
-test("the floating button puts a card on a board from a page that is none, and says where it went", async () => {
+test("the floating button puts a card on a board from a page that is none, and says where it went", EACH, async () => {
   await page.goto(`${BASE}/observability/host`);
   if (process.env.E2E_SHOTS) {   // for a demo, not a check: the page as it was, without the button, then as it is
     await page.addStyleTag({ content: ".card-fab { display: none }" });
@@ -2714,15 +3070,15 @@ test("the floating button puts a card on a board from a page that is none, and s
   if (process.env.E2E_SHOTS) { await page.waitForTimeout(600); await page.screenshot({ path: join(process.env.E2E_SHOTS, "fab-2-toast.png") }); }
   await page.getByText("Voir", { exact: true }).click();
   await page.waitForURL(/\/cards\/\d+$/);
-  await page.locator("[data-test=card-meta]", { hasText: `board ${SELF}` }).waitFor();
+  await page.locator("[data-test=card-meta]", { hasText: "board Auto-amélioration" }).waitFor();
   await page.keyboard.press("c");   // the command opens the form from the keyboard
   await page.locator("[data-test=board-new-card-title]").waitFor();
   await page.keyboard.press("Escape");
 });
 
-test("the tabs of Observabilité stay where they are from one tab to the next, the counts being badges", async () => {
+test("the tabs of Observabilité stay where they are from one tab to the next, the counts being badges", EACH, async () => {
   const tops = [];
-  for (const [path, tab] of [["host", "Machine"], ["cards", "Cartes"], ["quota", "Quota"], ["assignments", "Affectations"]]) {
+  for (const [path, tab] of [["host", "Machine"], ["cards", "Cartes"], ["quota", "Quota"], ["assignments", "Missions"]]) {
     const res = await page.goto(`${BASE}/observability/${path}`);
     // Where the page is when the tab is not current says why (a door, an error page, another address), which « waiting for » does not.
     await page.locator(`[data-test=tab-${tab}][aria-current=page]`).waitFor().catch(async (cause) => {
@@ -2733,10 +3089,10 @@ test("the tabs of Observabilité stay where they are from one tab to the next, t
   }
   assert.equal(new Set(tops).size, 1, `the tabs moved: ${tops}`);
   await page.goto(`${BASE}/observability/assignments`);
-  assert.match(await page.locator("[data-test=tab-count-Affectations]").innerText(), /^\d+$/);
+  assert.match(await page.locator("[data-test=tab-count-Missions]").innerText(), /^\d+$/);
 });
 
-test("the row of tabs of Observabilité fades where tabs are left to see: at 1200 px the last ones, then the first ones once scrolled; none when all fit", async () => {
+test("the row of tabs of Observabilité fades where tabs are left to see: at 1200 px the last ones, then the first ones once scrolled; none when all fit", EACH, async () => {
   await page.goto(`${BASE}/observability/sessions`);   // beside its rail the row has less room than on a page with none
   const row = page.locator("nav.tabs");
   await hydrated();   // the fade is measured by the browser, once the page is its own
@@ -2752,7 +3108,7 @@ test("the row of tabs of Observabilité fades where tabs are left to see: at 120
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
-test("the images of a demo open in a viewer: a step to the next, zoomed, closed back to the files", async () => {
+test("the images of a demo open in a viewer: a step to the next, zoomed, closed back to the files", EACH, async () => {
   writeFileSync(join(instance, "boards", "demos.toml"), ECRANS.replace('name = "Écrans"', 'name = "Démos"').replace('id = "screens"\nlabel = "Les écrans"\nform = "captures"\naxes = { device = ["mobile", "desktop"] }', 'id = "demo"\nlabel = "La démo"\nform = "file"'));
   for (let i = 0; i < 100 && (await gateway(`/boards/demos`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const r = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une démo à voir", board: "demos" }) });
@@ -2786,7 +3142,7 @@ test("the images of a demo open in a viewer: a step to the next, zoomed, closed 
   await page.locator("[data-test=card-image-open]").first().waitFor();
 });
 
-test("the version shown takes the window's height: its body alone scrolls from 700 px tall and 901 wide; under it the page does, and the Échange stays as it was", async () => {
+test("the version shown takes the window's height: its body alone scrolls from 700 px tall and 901 wide; under it the page does, and the Échange stays as it was", EACH, async () => {
   writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
   for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une note longue à valider", board: "livraison" }) })).json();
@@ -2863,7 +3219,7 @@ async function prototypeCard(title) {
   return id;
 }
 
-test("a prototype is played in a frame with no origin: it reads neither the cookie, nor the storage, nor the gateway", async () => {
+test("a prototype is played in a frame with no origin: it reads neither the cookie, nor the storage, nor the gateway", EACH, async () => {
   const id = await prototypeCard("Un prototype à jouer");
   const before = errors.length;
   await page.goto(`${BASE}/boards/proto/cards/${id}?vue=maquette`);
@@ -2877,7 +3233,7 @@ test("a prototype is played in a frame with no origin: it reads neither the cook
   blocked(before);
 });
 
-test("opened alone, the address of an artifact runs no script in the console's origin: a prototype in an opaque origin, any other file not at all", async () => {
+test("opened alone, the address of an artifact runs no script in the console's origin: a prototype in an opaque origin, any other file not at all", EACH, async () => {
   const id = await prototypeCard("Un prototype ouvert seul");
   const note = join(tmp, "note.html");
   writeFileSync(note, '<!doctype html><meta charset="utf-8"><title>vide</title><script>document.title = "a couru"</script>');
@@ -2900,7 +3256,7 @@ const PIEGE = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20" on
   <rect width="40" height="20" fill="teal"/>
 </svg>`;
 
-test("a trapped SVG is drawn in the tab, the viewer and the page of its artifact, and opened alone: no script runs, no request leaves", async () => {
+test("a trapped SVG is drawn in the tab, the viewer and the page of its artifact, and opened alone: no script runs, no request leaves", EACH, async () => {
   const id = await prototypeCard("Un SVG piégé");
   const piege = join(tmp, "piege.svg");
   writeFileSync(piege, PIEGE);
@@ -2939,7 +3295,7 @@ test("a trapped SVG is drawn in the tab, the viewer and the page of its artifact
   blocked(before);
 });
 
-test("a text artifact opens on a page of its own, from its version's button or by its address, and u leads back to its tab", async () => {
+test("a text artifact opens on a page of its own, from its version's button or by its address, and u leads back to its tab", EACH, async () => {
   const id = await prototypeCard("Une note à lire en pleine page");
   const note = join(tmp, "lecture.md");
   writeFileSync(note, "# Une note\n\nLe corps de la note.");
@@ -2959,7 +3315,7 @@ test("a text artifact opens on a page of its own, from its version's button or b
   assert.equal(errors.length, before, errors.slice(before).join("\n"));
 });
 
-test("a type with two versions shows one at a time: a chip chooses it, the address keeps it, and another tab comes back to the newest", async () => {
+test("a type with two versions shows one at a time: a chip chooses it, the address keeps it, and another tab comes back to the newest", EACH, async () => {
   const id = await prototypeCard("Deux versions d'une note");
   for (const [i, text] of ["Premier jet.", "Second jet."].entries()) {
     const note = join(tmp, `deux-${i}.md`);
@@ -2983,7 +3339,7 @@ test("a type with two versions shows one at a time: a chip chooses it, the addre
   assert.equal(errors.length, before, errors.slice(before).join("\n"));
 });
 
-test("the page of a Markdown artifact has a Sommaire: an address with a section opens on it once the text is there, a click in the Sommaire leads to another, and Back leaves the page", async () => {
+test("the page of a Markdown artifact has a Sommaire: an address with a section opens on it once the text is there, a click in the Sommaire leads to another, and Back leaves the page", EACH, async () => {
   const id = await prototypeCard("Un cadrage à parcourir");
   const filler = (n) => Array.from({ length: 40 }, (_, i) => `Paragraphe ${n}-${i} de remplissage pour que la page défile.`).join("\n\n");
   const doc = join(tmp, "cadrage.md");
@@ -3028,7 +3384,7 @@ test("the page of a Markdown artifact has a Sommaire: an address with a section 
   assert.equal(errors.length, before, errors.slice(before).join("\n"));
 });
 
-test("what a prototype proposes is written only when the Director sends it: a choice answers its questionnaire, a note is a line of the journal; what the page did not ask for is ignored", async () => {
+test("what a prototype proposes is written only when the Director sends it: a choice answers its questionnaire, a note is a line of the journal; what the page did not ask for is ignored", EACH, async () => {
   const id = await prototypeCard("Un prototype à trois variantes");
   const questions = join(tmp, "variantes.toml");
   writeFileSync(questions, '[[questions]]\nid = "variante"\ntext = "Quelle variante ?"\ncontext = "Ce qui est demandé, et ce qui change selon l option."\noptions = [{ id = "a", label = "A" }, { id = "b", label = "B" }, { id = "c", label = "C" }]\n');
@@ -3106,7 +3462,7 @@ test("what a prototype proposes is written only when the Director sends it: a ch
 // With E2E_SHOTS=<folder>, the page of the board is kept as a picture (the demo of the card): before its routine, then after.
 const shot = (name) => process.env.E2E_SHOTS && page.screenshot({ path: join(process.env.E2E_SHOTS, `${name}.png`) });
 
-test("a board's routine opens its card by itself; the rail says where it is, runs it now, and switches it off", async () => {
+test("a board's routine opens its card by itself; the rail says where it is, runs it now, and switches it off", EACH, async () => {
   await page.goto(`${BASE}/boards/${SELF}`);
   await page.locator("[data-test=board-new-card]").waitFor();
   assert.equal(await page.locator("[data-test=board-veille-routines]").count(), 0);   // the board declares none: no section in the Veille
@@ -3177,7 +3533,7 @@ from = ["build"]
 demandable = ["shots"]
 `;
 
-test("the Director asks for artifacts step by step, and the board keeps the card out of a step until the required ones are deposited", async () => {
+test("the Director asks for artifacts step by step, and the board keeps the card out of a step until the required ones are deposited", EACH, async () => {
   writeFileSync(join(instance, "boards", "demandes.toml"), DEMANDES);
   for (let i = 0; i < 100 && (await gateway(`/boards/demandes`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const shot = async (name) => { if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, `demande-${name}.png`) }); };   // for a demo, not a check
@@ -3234,7 +3590,7 @@ test("the Director asks for artifacts step by step, and the board keeps the card
   await shot("5-opened");
 });
 
-test("a card's header turns compact once its page is scrolled, and does not flip for ever on a page that overflows the window by 30 px", async () => {
+test("a card's header turns compact once its page is scrolled, and does not flip for ever on a page that overflows the window by 30 px", EACH, async () => {
   writeFileSync(join(instance, "boards", "demandes.toml"), DEMANDES);
   for (let i = 0; i < 100 && (await gateway(`/boards/demandes`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const made = await gateway(`/cards`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Un titre qui défile", board: "demandes" }) });
@@ -3297,7 +3653,7 @@ test("a card's header turns compact once its page is scrolled, and does not flip
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
-test("on a card's page the course and the tabs stay under its compact header, in that order, from the first tab to the last", async () => {
+test("on a card's page the course and the tabs stay under its compact header, in that order, from the first tab to the last", EACH, async () => {
   writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
   for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const made = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Des barres qui restent", board: "livraison" }) });
@@ -3324,7 +3680,7 @@ test("on a card's page the course and the tabs stay under its compact header, in
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
-test("a compact header docks to the bar across the whole column, square, and the course sticks to it with no gap; a page with a rail keeps its gutter", async () => {
+test("a compact header docks to the bar across the whole column, square, and the course sticks to it with no gap; a page with a rail keeps its gutter", EACH, async () => {
   writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
   for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const made = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un en-tête sans interstice", board: "livraison" }) });
@@ -3376,7 +3732,7 @@ test("a compact header docks to the bar across the whole column, square, and the
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
-test("on a card's Échange tab the page does not scroll: the thread alone does, and its composer stays in the window; on a window under 520 px tall the page scrolls instead", async () => {
+test("on a card's Échange tab the page does not scroll: the thread alone does, and its composer stays in the window; on a window under 520 px tall the page scrolls instead", EACH, async () => {
   writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
   for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const brief = Array.from({ length: 30 }, (_, i) => `Une ligne du brief, la ${i + 1}.`).join("\n\n");
@@ -3432,7 +3788,7 @@ test("on a card's Échange tab the page does not scroll: the thread alone does, 
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
-test("a link in the meta of a compact header is seen when Tab reaches it: the clip lifts while it holds the focus", async () => {
+test("a link in the meta of a compact header is seen when Tab reaches it: the clip lifts while it holds the focus", EACH, async () => {
   await page.setViewportSize({ width: 1200, height: 800 });
   await page.goto(`${BASE}/instance`);
   await page.locator("[data-test=product]").waitFor();
@@ -3456,7 +3812,7 @@ test("a link in the meta of a compact header is seen when Tab reaches it: the cl
   assert.ok(seen.width > 20 && seen.top >= 52 && seen.bottom <= seen.head + 1, `the link is at ${seen.top}–${seen.bottom}, under the bar or out of the header (${seen.head})`);
 });
 
-test("a handler refused a delegation outside its board's team asks the Director on its card instead of looping or going around", async () => {
+test("a handler refused a delegation outside its board's team asks the Director on its card instead of looping or going around", EACH, async () => {
   mkdirSync(join(instance, "agents"), { recursive: true });
   const writer = agentNamed("Écrivain"), stranger = agentNamed("Étranger");
   const borne = await boardNamed("Borne", () => LIVRAISON.replace('name = "Livraison"\n', `name = "Borne"\nrecruits = ["${writer}"]\n`).replace('id = "answer"', 'id = "answer"\nanswers = "question"').replace(
@@ -3473,7 +3829,7 @@ test("a handler refused a delegation outside its board's team asks the Director 
   assert.ok(!born.some((n) => n.includes("refusee")), `nothing was born of the refused delegation: ${born}`);
 });
 
-test("what an agent's sessions cost is read in its Coûts tab, and what a card that delegated cost, split on its timeline", async () => {
+test("what an agent's sessions cost is read in its Coûts tab, and what a card that delegated cost, split on its timeline", EACH, async () => {
   // a card whose handler delegates once (the fake claude runs the line); each run costs 0.03 $, so there is a figure to read
   writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
   for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
@@ -3510,7 +3866,7 @@ test("what an agent's sessions cost is read in its Coûts tab, and what a card t
   assert.ok((await page.locator("[data-test=card-cost-phases] [data-test=card-cost-row]").count()) >= 1);   // by phase
 });
 
-test("the Director converses with an agent from its page: a message and its answer, a new conversation, one archived", async () => {
+test("the Director converses with an agent from its page: a message and its answer, a new conversation, one archived", EACH, async () => {
   // last of the file: the agent it plays stays listed on the Organisation page; every agent is conversed with (ADR 0050)
   mkdirSync(join(instance, "agents"), { recursive: true });
   writeFileSync(join(instance, "agents", "air.toml"), 'instructions = "Tu crées des agents."\n[persona]\nname = "AIR"\n');
@@ -3548,7 +3904,7 @@ test("the Director converses with an agent from its page: a message and its answ
   await page.keyboard.press("Escape");
 });
 
-test("« Converser » on an agent's badge of the Organisation page opens its conversation in a panel on the spot: a first message and its answer; every agent has it", async () => {
+test("« Converser » on an agent's badge of the Organisation page opens its conversation in a panel on the spot: a first message and its answer; every agent has it", EACH, async () => {
   // air.toml was written by the test above; instance-steward's file says nothing about conversing: it does all the same
   await page.goto(`${BASE}/organisation?view=departments`);
   await hydrated();
@@ -3585,7 +3941,7 @@ test("« Converser » on an agent's badge of the Organisation page opens its con
   await page.keyboard.press("Escape");
 });
 
-test("a board's team is in its header: the steward's pill, three faces with their state, +N for the others, all in the team behind it; a face converses with its agent", async () => {
+test("a board's team is in its header: the steward's pill, three faces with their state, +N for the others, all in the team behind it; a face converses with its agent", EACH, async () => {
   // the agents that hold its posts: a click on a face opens the conversation with it (ADR 0050), its page is one click away in the team
   mkdirSync(join(instance, "agents"), { recursive: true });
   const [ravelId, satieId, lucieId, faureId, bizetId] = ["RAVEL", "SATIE", "lucie", "faure", "bizet"].map((name) => agentNamed(name));   // the system emits their ids
@@ -3649,7 +4005,7 @@ test("a board's team is in its header: the steward's pill, three faces with thei
   await page.keyboard.press("Escape");
 });
 
-test("the number of a recruit filters the board to its cards: the chip says how many, a reload keeps it, a search narrows it, three ways take it off", async () => {
+test("the number of a recruit filters the board to its cards: the chip says how many, a reload keeps it, a search narrows it, three ways take it off", EACH, async () => {
   mkdirSync(join(instance, "agents"), { recursive: true });
   const [claraId, weberId] = ["CLARA", "WEBER"].map((name) => agentNamed(name));   // the system emits their ids
   const filtre = await boardNamed("Filtre", () => [
@@ -3694,7 +4050,7 @@ test("the number of a recruit filters the board to its cards: the chip says how 
   await chip.waitFor({ state: "detached" });
 });
 
-test("the File tab shows the line of jobs: one runs, one waits and says why, and cancelling each is confirmed", async () => {
+test("the File tab shows the line of jobs: one runs, one waits and says why, and cancelling each is confirmed", EACH, async () => {
   const run = (...args) => spawnSync("uv", ["run", "debussy", "run", "--detach", "--", ...args], { cwd: core, env, encoding: "utf8" });
   try {
     assert.equal(run("sleep", "120").status, 0);
@@ -3707,8 +4063,13 @@ test("the File tab shows the line of jobs: one runs, one waits and says why, and
     assert.match(await running.innerText(), /sleep 120/);
     await waiting.waitFor();
     assert.match(await waiting.innerText(), /1 job en cours sur 1 : en attente d'une place/);
-    await waiting.click();   // its output: it has not begun
+    await waiting.locator("[data-test=queue-waited]").waitFor();   // « Attente » on the waiting row, its « Exécution » empty
+    assert.equal(await waiting.locator("[data-test=queue-ran]").innerText(), "");
+    await page.getByRole("columnheader", { name: "Attente" }).first().waitFor();
+    await waiting.click();   // its panel: it has not begun
     await page.locator("[data-test=queue-output-empty]").getByText("Il n'a pas commencé.").waitFor();
+    await page.locator("[data-test=queue-result-close]").click();   // on a narrow screen the panel is a sheet over the list: closed to reach its buttons
+    await page.locator("[data-test=queue-result]").waitFor({ state: "detached" });
     await waiting.locator("[data-test=queue-cancel]").click();   // confirmed in a second step
     await waiting.locator("[data-test=queue-cancel-confirm]").click();
     const gone = page.locator("[data-test=queue-history] [data-test=queue-job-2]");
@@ -3723,7 +4084,75 @@ test("the File tab shows the line of jobs: one runs, one waits and says why, and
   }
 });
 
-test("a board of two repositories: each clone is there once an agent makes it, a group reads the second, and a card's diff shows the files of both", async () => {
+test("the File tab's panel follows a job: « un » is there, « deux » arrives with no reload, a failure says its code, and ?job= reopens the panel", EACH, async () => {
+  const run = (...args) => spawnSync("uv", ["run", "debussy", "run", "--detach", "--", ...args], { cwd: core, env, encoding: "utf8" });
+  try {
+    const first = run("sh", "-c", "echo un; sleep 3; echo deux; sleep 60");   // its id is printed: the jobs of the tests before took the first ones
+    assert.equal(first.status, 0);
+    const one = Number(first.stdout.trim());
+    await page.goto(`${BASE}/observability/queue`);
+    await page.locator(`[data-test=queue-working] [data-test=queue-job-${one}]`).click();
+    const text = page.locator("[data-test=queue-output-text]");
+    await text.getByText("un").waitFor();
+    assert.equal(await page.locator("[data-test=queue-follow]").isChecked(), true);   // it runs: the end is followed
+    await text.getByText("deux").waitFor();   // read while the job runs, the page not reloaded
+    assert.match(page.url(), new RegExp(`[?&]job=${one}\\b`));
+    await page.reload();   // the job is in the address
+    await page.locator("[data-test=queue-result]").waitFor();
+    await page.locator("[data-test=queue-output-text]").getByText("un").waitFor();
+    await page.locator("[data-test=queue-result-close]").click();
+    await page.locator("[data-test=queue-result]").waitFor({ state: "detached" });
+    assert.doesNotMatch(page.url(), /job=/);
+    await gateway(`/queue/jobs/${one}/cancel`, { method: "POST", headers: json, body: "{}" });
+    const second = run("sh", "-c", "echo Error; exit 3");
+    assert.equal(second.status, 0);
+    await page.goto(`${BASE}/observability/queue?job=${Number(second.stdout.trim())}`);
+    await page.locator("[data-test=queue-result] [data-test=queue-ended]").getByText("code 3").waitFor();
+    await page.locator("[data-test=queue-output-text]").getByText("Error").waitFor();
+    await page.fill("[data-test=queue-search]", "error");   // literal, any case: the output's « Error » is marked
+    await page.locator("[data-test=queue-output-text] mark").first().waitFor();
+    assert.match(await page.locator("[data-test=queue-matches]").innerText(), /1 occurrence/);
+    await page.keyboard.press("Escape");
+    await page.locator("[data-test=queue-result]").waitFor({ state: "detached" });
+  } finally {
+    for (const j of await (await gateway("/queue/jobs")).json().catch(() => [])) {
+      if (j.state === "queued" || j.state === "running") await gateway(`/queue/jobs/${j.id}/cancel`, { method: "POST", headers: json, body: "{}" }).catch(() => {});
+    }
+  }
+});
+
+test("the File tab pauses the line: a job asked then waits with « file en pause », the Home says it, and « Relancer la file » starts it", EACH, async () => {
+  const run = (...args) => spawnSync("uv", ["run", "debussy", "run", "--detach", "--", ...args], { cwd: core, env, encoding: "utf8" });
+  try {
+    await page.goto(`${BASE}/observability`);
+    await page.locator("[data-test=tab-File]").click();
+    await page.locator("[data-test=queue-pause]").click();   // no confirmation: the gesture is reversible
+    await page.locator("[data-test=queue-paused]").waitFor();
+    assert.match(await page.locator("[data-test=queue-pause]").innerText(), /Relancer la file/);
+    await page.locator("[data-test=tab-mark-File]").waitFor();   // the tab File wears the pause, with no job running
+    assert.equal(await page.locator("[data-test=tab-mark-File]").getAttribute("aria-label"), "file en pause");
+    assert.equal(run("sleep", "120").status, 0);
+    const waiting = page.locator("[data-test=queue-waiting] [data-test^=queue-job-]");
+    await waiting.waitFor();
+    assert.match(await waiting.innerText(), /file en pause/);
+    await page.goto(BASE);
+    await page.locator("[data-test=home-health-queue]").getByText("file en pause").waitFor();
+    await page.goto(`${BASE}/observability/queue`);
+    await page.locator("[data-test=queue-pause]").click();   // « Relancer la file »
+    await page.locator("[data-test=queue-working] [data-test^=queue-job-]").waitFor();
+    assert.equal(await page.locator("[data-test=queue-paused]").count(), 0);
+    await page.locator("[data-test=tab-mark-File]").waitFor({ state: "detached" });
+    await page.goto(`${BASE}/observability/host`);   // from another tab, the badge counts the job that runs
+    assert.equal(await page.locator("[data-test=tab-count-File]").innerText(), "1");
+  } finally {   // whatever the test left: the line runs again and the job is stopped
+    await gateway("/queue/resume", { method: "POST", headers: json, body: "{}" }).catch(() => {});
+    for (const j of await (await gateway("/queue/jobs")).json().catch(() => [])) {
+      if (j.state === "queued" || j.state === "running") await gateway(`/queue/jobs/${j.id}/cancel`, { method: "POST", headers: json, body: "{}" }).catch(() => {});
+    }
+  }
+});
+
+test("a board of two repositories: each clone is there once an agent makes it, a group reads the second, and a card's diff shows the files of both", EACH, async () => {
   const gitIn = (cwd, ...args) => execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", ...NO_SIGN, ...args], { cwd });
   const api = join(aside, "github", "acme", "api.git");   // the second repository, where `github.com/acme/api` is found
   execFileSync("git", ["init", "-q", api]);
@@ -3771,7 +4200,7 @@ test("a board of two repositories: each clone is there once an agent makes it, a
   assert.match(shown[1], /^x\.py\s+api\/src/);   // the console says a file, then its folder: the second repository's id leads it
 });
 
-test("on a 560 px window the send button of the session page and of the board steward stays in view: Enter sends, Shift+Enter breaks the line, the area stops at eight lines, a failure does not push the button out", async () => {
+test("on a 560 px window the send button of the session page and of the board steward stays in view: Enter sends, Shift+Enter breaks the line, the area stops at eight lines, a failure does not push the button out", EACH, async () => {
   const before = errors.length;   // the refused sends below are logged by the browser: 409, expected
   await page.setViewportSize({ width: 1280, height: 560 });
   // The send button of the composer `field`, whole in the window.
@@ -3829,11 +4258,13 @@ test("on a 560 px window the send button of the session page and of the board st
   await page.goto(`${BASE}/sessions/demo`);
   const message = page.locator("[data-test=message]");
   await message.waitFor();
+  await hydrated();   // the layout's quota probe is a POST of its mount: it must not fall in the count below
   await converse(message, page.locator("[data-test=chat]"), "Page");
   await failing(message, "Page");
   // The board's steward, in its panel.
   await page.goto(`${BASE}/boards/${fluxId}`);
   await page.locator("[data-test=board-steward-pill] [data-test=board-steward-presence]").waitFor();
+  await hydrated();
   await page.locator("[data-test=board-steward-pill]").click();
   const panel = page.locator("[role=dialog]");
   const talk = panel.locator("[data-test=board-talk]");
@@ -3850,7 +4281,7 @@ test("on a 560 px window the send button of the session page and of the board st
   errors.splice(before).forEach((e) => assert.match(e, /409/));
 });
 
-test("on a card's Échange at 560 px tall the send button stays in view, with a long thread and after a failure", async () => {
+test("on a card's Échange at 560 px tall the send button stays in view, with a long thread and after a failure", EACH, async () => {
   writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
   for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const made = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un échange à l'étroit", board: "livraison" }) });
@@ -3883,7 +4314,7 @@ test("on a card's Échange at 560 px tall the send button stays in view, with a 
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
-test("on an 800 px window the composer's area grows with the lines typed", async () => {
+test("on an 800 px window the composer's area grows with the lines typed", EACH, async () => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${BASE}/sessions/demo`);
   const message = page.locator("[data-test=message]");
@@ -3898,7 +4329,7 @@ test("on an 800 px window the composer's area grows with the lines typed", async
   await message.fill("");
 });
 
-test("a # in a composer opens the cards as a dropdown above the composer, and choosing one writes « carte Titre (id: n) » without the sign", async () => {
+test("a # in a composer opens the cards as a dropdown above the composer, and choosing one writes « carte Titre (id: n) » without the sign", EACH, async () => {
   assert.equal((await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "À citer", board: SELF }) })).status, 201);
   await page.goto(`${BASE}/instance`);
   await hydrated();
@@ -3917,7 +4348,7 @@ test("a # in a composer opens the cards as a dropdown above the composer, and ch
   await list.waitFor({ state: "detached" });
 });
 
-test("an extension's console layer is in the build, attaches to the text fields by delegation, writes in them, and adds its command to the keyboard", async () => {
+test("an extension's console layer is in the build, attaches to the text fields by delegation, writes in them, and adds its command to the keyboard", EACH, async () => {
   const probe = page.locator("[data-test=probe-button]");
   const typed = async (selector, shown) => {   // a field of Nuxt UI, focused: the layer's button comes near it and writes in it
     await page.goto(`${BASE}/instance/shortcuts`);
@@ -3943,9 +4374,26 @@ test("an extension's console layer is in the build, attaches to the text fields 
   await page.keyboard.press(`${metaKey()}+k`);
   await page.getByRole("option", { name: /Écrire dans le champ actif \(sonde\)/ }).waitFor();   // in the palette (the page already lists it)
   await page.keyboard.press("Escape");
+  // In English the layer speaks English with no word of it in the core: its button, and its command in the palette and the Raccourcis page.
+  const lang = { name: "debussy-lang-demo", url: BASE };
+  await page.context().addCookies([{ ...lang, value: "en" }]);
+  try {
+    await page.goto(`${BASE}/instance/shortcuts`);
+    await hydrated();
+    await page.locator("[data-test=shortcuts-ask]").focus();
+    await probe.waitFor();
+    assert.doesNotMatch(await page.locator("[data-test=shortcuts]").innerText(), /Aller à/);   // the table's section titles too
+    assert.equal(await probe.getAttribute("aria-label"), "Write in the field (probe)");
+    assert.match(await page.locator("[data-test=\"shortcut-probe.fill\"]").innerText(), /Write in the active field \(probe\)/);
+    await page.keyboard.press(`${metaKey()}+k`);
+    await page.getByRole("option", { name: /Write in the active field \(probe\)/ }).waitFor();
+    await page.keyboard.press("Escape");
+  } finally {
+    await page.context().addCookies([{ ...lang, value: "fr" }]);
+  }
 });
 
-test("a video deposited on a card is played in the console, in its versions and on its own page", async () => {
+test("a video deposited on a card is played in the console, in its versions and on its own page", EACH, async () => {
   writeFileSync(join(instance, "boards", "video.toml"),
     '[board]\nname = "Vidéo"\n[[states]]\nid = "draft"\nlabel = "Brouillon"\n[[types]]\nid = "carte"\nlabel = "Carte"\n[[types.artifacts]]\nid = "demo"\nlabel = "La démo"\n');
   for (let i = 0; i < 100 && (await gateway(`/boards/video`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
@@ -3988,7 +4436,7 @@ test("a video deposited on a card is played in the console, in its versions and 
   await shot("apres-page");
 });
 
-test("a split is read on its board: its band above the columns, a halo with « k sur M ici » in each column that holds its sub-cards, the parent card as a meta tile at home and as a ghost elsewhere, none once a sub-card ended", async () => {
+test("a split is read on its board: its band above the columns, a halo with « k sur M ici » in each column that holds its sub-cards, the parent card as a meta tile at home and as a ghost elsewhere, none once a sub-card ended", EACH, async () => {
   writeFileSync(join(instance, "boards", "decoupe.toml"),
     '[board]\nname = "Découpe"\n[[types]]\nid = "work"\nlabel = "Travail"\n[[states]]\nid = "scope"\nlabel = "Cadrage"\n[[states]]\nid = "build"\nlabel = "Construction"\n[[states]]\nid = "done"\nlabel = "Livrée"\nend = "success"\n');
   for (let i = 0; i < 100 && (await gateway("/boards/decoupe")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
@@ -4060,7 +4508,7 @@ const dagFile = (title, boxQuestions = "") =>
   `[[nodes]]\nid = 'a'\nlabel = 'Périmètre'\nneeds = []\n${dagQuestion("q1", "Quelle cible ?")}${dagQuestion("q2", "Quel délai ?")}${dagQuestion("q3", "Quel stockage ?")}`
   + `[[nodes]]\nid = 'b'\nlabel = '${title}'\nneeds = ['a']\n${boxQuestions}`;
 
-test("a dag: the Director enters a box, answers, finds the draft after a new deposit, sends the box whole, and the console tells the follow-up", async () => {
+test("a dag: the Director enters a box, answers, finds the draft after a new deposit, sends the box whole, and the console tells the follow-up", EACH, async () => {
   writeFileSync(join(instance, "boards", "plan.toml"), DAG_BOARD);
   for (let i = 0; i < 100 && (await gateway(`/boards/plan`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un DAG à parcourir", board: "plan" }) })).json();
@@ -4116,7 +4564,52 @@ test("a dag: the Director enters a box, answers, finds the draft after a new dep
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
-test("the page Skills, reached from the sidebar: a skill written in skills/, opened, its SKILL.md edited, ticked on an agent, dropped once off it", async () => {
+test("the reader chooses their language in Apparence: no reload, it survives a reload and a new context, another instance's cookie is ignored", EACH, async () => {
+  const [name, value] = [cookie.split("=")[0], cookie.slice(cookie.indexOf("=") + 1)];
+  const session = { name, value, url: BASE, httpOnly: true };
+  const seen = [];
+  const watch = (p) => { p.on("pageerror", (e) => seen.push(e.message)); p.on("console", (m) => ["error", "warning"].includes(m.type()) && seen.push(m.text())); };
+  const open = async (context) => {
+    const p = await context.newPage();
+    watch(p);
+    await p.goto(`${BASE}/observability/sessions`);
+    await p.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+    return p;
+  };
+  const lang = (p) => p.locator("html").getAttribute("lang");
+  const choose = async (p, language) => { await p.click("[data-test=appearance]"); await p.locator("[data-test=appearance-language] button", { hasText: language }).click(); await p.keyboard.press("Escape"); };
+  const mine = await browser.newContext();
+  await mine.addCookies([session]);
+  const p = await open(mine);
+  assert.equal(await lang(p), "fr");
+  await p.evaluate(() => { window.__same = true; });   // a reload would lose it: no `load` event
+  await choose(p, "English");
+  await p.locator("[data-test=tab-Cards]").waitFor();   // the tabs, the palette's text and the title follow, at once
+  assert.equal(await lang(p), "en");
+  assert.equal(await p.evaluate(() => window.__same), true, "the page was not reloaded");
+  assert.match(await p.title(), /^Sessions · Observability · Démo/);   // an earlier test renames the instance « Démo II »: the title's language is what is checked
+  assert.ok((await mine.cookies()).some((c) => c.name === "debussy-lang-demo" && c.value === "en"));
+  await p.reload();
+  await p.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+  assert.equal(await lang(p), "en");   // the server drew it in English: kept across the reload
+  const other = await browser.newContext();   // a new context carrying the same cookies, and one with none
+  await other.addCookies([session, ...(await mine.cookies()).filter((c) => c.name === "debussy-lang-demo").map((c) => ({ name: c.name, value: c.value, url: BASE }))]);
+  const bare = await browser.newContext();
+  await bare.addCookies([session]);
+  const [a, b] = [await open(other), await open(bare)];
+  assert.deepEqual([await lang(a), await lang(b)], ["en", "fr"], "two contexts, each its own language");
+  await a.context().close();
+  const foreign = await browser.newContext();   // the cookie of an instance with another id counts for nothing
+  await foreign.addCookies([session, { name: "debussy-lang-elsewhere", value: "en", url: BASE }]);
+  assert.equal(await lang(await open(foreign)), "fr");
+  await choose(p, "Français");
+  await p.locator("[data-test=tab-Cartes]").waitFor();
+  assert.equal(await lang(p), "fr");   // and back
+  assert.deepEqual(seen.filter((e) => !/401/.test(e)), [], "no hydration warning");
+  for (const c of [mine, bare, foreign]) await c.close();
+});
+
+test("the page Skills, reached from the sidebar: a skill written in skills/, opened, its SKILL.md edited, ticked on an agent, dropped once off it", EACH, async () => {
   const created = debussy("agent", "create", "--name", "Scribe", "--json");   // an agent is born at an id the system emits (ADR 0076)
   assert.equal(created.status, 0, created.stderr);
   const scribeFile = join(instance, "agents", `${JSON.parse(created.stdout).id}.toml`);
@@ -4153,9 +4646,105 @@ test("the page Skills, reached from the sidebar: a skill written in skills/, ope
 });
 
 // Every test before has run its pages: none left an error in the browser's console (the stop below closes them).
-test("no error reached the browser's console", () => assert.deepEqual(errors, []));
+test("reword a draft: frozen then proposed beside the original, accepted (Ctrl/Cmd+Z puts it back), or rejected; nothing is sent, and the session is the Observabilité's", EACH, async () => {
+  await page.locator(`#rail nav a[data-test=nav-board-${SELF}]`).click();
+  await page.waitForURL(new RegExp(`/boards/${SELF}$`));
+  await page.click("[data-test=board-new-card]");
+  const brief = page.locator("[data-test=board-new-card-brief]");
+  const reword = page.locator("[data-test=reword]");
+  assert.equal(await reword.isDisabled(), true, "nothing to reword in an empty draft");
+  await brief.fill("une page qui liste les cartes");
+  await reword.click();
+  await page.locator("[data-test=reword-proposal]").waitFor({ timeout: 30000 });
+  assert.match(await page.locator("[data-test=reword-proposal]").innerText(), /Réponse à :/);
+  assert.equal(await brief.inputValue(), "une page qui liste les cartes", "the original stays while the proposal is shown");
+  await page.keyboard.press("Escape");   // rejects: the dialog stays, the text is intact
+  await page.locator("[data-test=reword-proposal]").waitFor({ state: "detached" });
+  assert.equal(await brief.inputValue(), "une page qui liste les cartes");
+  await reword.click();
+  await page.locator("[data-test=reword-accept]").click({ timeout: 30000 });
+  assert.match(await brief.inputValue(), /^Réponse à :/);
+  await brief.focus();
+  await page.keyboard.press(`${metaKey()}+z`);
+  assert.equal(await brief.inputValue(), "une page qui liste les cartes", "Ctrl/Cmd+Z puts the original back");
+  assert.equal(await page.locator("[data-test=board-card]", { hasText: "Réponse à" }).count(), 0, "nothing was sent");
+  const made = (await (await gateway("/assignments?owner=reword:card-brief&all=true")).json()).assignments;   // archived once their run ended
+  assert.equal(made.length >= 2, true, "one assignment each, owned by the surface");
+  const session = (await (await gateway(`/sessions/${made[0].name}`)).json()).session;
+  assert.equal(session.owner, made[0].key, "its session is the assignment's");
+  await page.goto(`${BASE}/observability/sessions/${session.id}`);
+  assert.match(await page.locator("[data-test=meta]").innerText(), /owner/);
+});
 
-test("`debussy stop` stops the gateway and the console, and `debussy start` with them", async () => {
+test("no error reached the browser's console", EACH, () => assert.deepEqual(errors, []));
+
+test("the console shows no emitted id: no page of the Director's reads one of the registry's", EACH, async () => {
+  // A board, a card and two agents of one name, all asked for by their names: the system emits their ids (ADR 0076).
+  const [verdi, autreVerdi] = [agentNamed("Verdi"), agentNamed("Verdi")];
+  const garde = await boardNamed("Garde", () => LIVRAISON.replace('name = "Livraison"\n', `name = "Garde"\nrecruits = ["${verdi}"]\n`));
+  const made = await (await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte sous garde", board: garde, brief: "Livre." }) })).json();
+  // A card at work, as the page of a card and of a session show it: its handler, and the stage steward of the state it entered (their
+  // sessions, their titles and their labels are born of the board's id, and say the board's name).
+  const [lucie, verdiQuai, ravel] = [agentNamed("Lucie"), agentNamed("Verdi"), agentNamed("Ravel")];
+  const quai = await boardNamed("Quai", () => [
+    `[board]\nname = "Quai"\nsteward = "${ravel}"`,
+    `[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "landing"\nlabel = "Atterrissage"\nfrom = ["todo"]\nsteward = "${verdiQuai}"\n[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["landing"]`,
+    `[[types]]\nid = "carte"\nlabel = "Carte"\nhandler = "${lucie}"`,
+  ].join("\n") + "\n");
+  const quaiCard = await (await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte à quai", board: quai, brief: "Livre." }) })).json();
+  assert.equal(debussy("card", "state", "--id", String(quaiCard.id), "--to", "landing").status, 0);
+  await gateway(`/cards/${quaiCard.id}/relaunch`, { method: "POST", headers: json, body: "{}" });   // its handler starts
+  let stage;
+  for (let n = 0; n < 150 && !stage; n++) {   // the stage steward of landing is told and starts a session
+    stage = ((await (await gateway("/sessions?size=100")).json()).sessions ?? []).find((x) => /^stage-/.test(x.name));
+    if (!stage) await new Promise((r) => setTimeout(r, 300));
+  }
+  assert.ok(stage, "the stage steward of landing was told the card and has a session");
+  // The ids as the CLI lists them: the boards and the agents of the instance, those of a word (a file of the former ids) apart.
+  const emitted = /^[a-hjkmnp-tv-z][0-9a-hjkmnp-tv-z]{5}$/;
+  const boards = JSON.parse(debussy("board", "list", "--json").stdout).boards.map((b) => b.id);
+  const agents = JSON.parse(debussy("agent", "list", "--json").stdout).agents.map((a) => a.id);
+  const ids = [...new Set([...boards, ...agents])].filter((id) => emitted.test(id));
+  for (const id of [garde, verdi, autreVerdi, quai, lucie, verdiQuai, ravel]) assert.ok(ids.includes(id), `the CLI lists ${id}`);
+  const pages = ["/", `/boards/${garde}`, `/boards/${garde}/cards/${made.id}`, `/cards/${quaiCard.id}`,
+    `/cards/${quaiCard.id}?vue=echange&lecture=relations`, `/observability/sessions/${stage.id}`, "/organisation", `/organisation/${verdi}`, `/organisation/${autreVerdi}`,
+    "/observability/sessions", "/observability/assignments", "/observability/host", "/observability/queue", "/observability/quota", "/instance", `/instance/boards/${garde}`];
+  for (const path of pages) {
+    await page.goto(`${BASE}${path}`);
+    await hydrated();
+    await page.waitForLoadState("networkidle");
+    // The text a person reads, the sessions' and assignments' labels included (87b).
+    const seen = await page.evaluate(() => {
+      const body = document.body.cloneNode(true);
+      body.querySelectorAll("script, style").forEach((e) => e.remove());   // the page's payload is data, not text
+      // An agent's brief, the system instructions of a run or the first message that opens with a Markdown title, is where it reads the
+      // addresses it is given (`board show --id …`): it is written for it, and the guard reads what is written for the Director.
+      body.querySelectorAll("[data-test=preamble]").forEach((e) => e.remove());
+      body.querySelectorAll("[data-test=bubble]").forEach((e) => { if (/^(Réponse à : )?## /.test(e.textContent)) e.remove(); });   // (the fake claude answers by repeating what it was told)
+      const said = [...body.querySelectorAll("[title], [aria-label]")].map((e) => `${e.getAttribute("title") ?? ""} ${e.getAttribute("aria-label") ?? ""}`)
+        .filter((t) => !/Copier l'identifiant|\.toml/.test(t));   // tooltips and names for readers, but the addresses that say they are: the copy button, a file's path
+      return `${body.textContent} ${said.join(" ")}`;
+    });
+    for (const id of ids) {
+      const at = new RegExp(`(^|[^0-9a-z])${id}([^0-9a-z]|$)`).exec(seen);
+      assert.ok(!at, `${path} shows the id ${id}: « ${at && seen.slice(Math.max(0, at.index - 400), at.index + 120).replace(/\s+/g, " ")} »`);
+    }
+  }
+  // The card's header names its board, and the star of its relations keeps its room (its panel stacks under it when the page's width is
+  // short) and says its centre's agent once: the label already begins with it.
+  await page.goto(`${BASE}/cards/${quaiCard.id}?vue=echange&lecture=relations`);
+  await hydrated();
+  assert.match(await page.locator("[data-test=card-meta]").innerText(), /board Quai/);
+  const star = page.locator("[data-test=relations]");
+  await star.waitFor();
+  const [starBox, panelBox] = [await star.boundingBox(), await page.locator(".card-rel__summary").boundingBox()];
+  assert.ok(panelBox.y >= starBox.y + starBox.height - 1 || panelBox.x >= starBox.x + starBox.width, "the star and its panel share no room");   // beside it or under it, never over it
+  assert.ok(starBox.width >= 200, `the star keeps room to be read: ${starBox.width}px`);   // not the strip a fixed column left it
+  const centre = (await star.locator("[data-center] text").allTextContents()).join(" ");   // the lines drawn, not the tooltip
+  assert.equal(centre.match(/Lucie/g)?.length, 1, `the centre says its agent once: « ${centre} »`);
+});
+
+test("`debussy stop` stops the gateway and the console, and `debussy start` with them", EACH, async () => {
   const stop = spawnSync("uv", ["run", "debussy", "stop"], { cwd: core, env, encoding: "utf8" });
   assert.equal(stop.status, 0, stop.stderr);
   assert.match(stop.stdout, /stopped \(pid \d+\)/);

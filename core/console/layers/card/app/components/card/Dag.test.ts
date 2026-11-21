@@ -117,3 +117,17 @@ test("entering a box brings the dag to the top of the page, so that its trail is
   assert.equal(seen.length, 1);   // back to the DAG: the page stays where it is
   assert.ok(find("[data-test=card-dag]"));
 });
+
+test("a box comment relays its files to the page", async () => {
+  const photo = new File(["x"], "photo.png", { type: "image/png" });
+  const { find, emitted } = await mount(Dag, props({ box: "canal" }));
+  const area = find("[data-test=card-dag-comment] textarea") as HTMLTextAreaElement;
+  area.value = "Un mot.";
+  area.dispatchEvent(new Event("input"));
+  const drop = new Event("drop", { bubbles: true, cancelable: true });
+  Object.defineProperty(drop, "dataTransfer", { value: { files: [photo] } });
+  find("[data-test=card-dag-comment] [data-test=composer]")!.dispatchEvent(drop);
+  await tick();
+  await click(find("[data-test=card-dag-comment-send]"));
+  assert.deepEqual(emitted.comment, [[{ artifact: 40, box: "canal", text: "Un mot.", files: [photo] }]]);
+});

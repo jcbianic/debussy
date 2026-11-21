@@ -7,7 +7,7 @@ import pytest
 
 from debussy import instance
 from debussy.agent import Unfilled
-from debussy.instance.attention import attention
+from debussy.instance.attention import Attention, attention
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError
 from debussy.kernel.instance import FILE, Instance, read
@@ -59,7 +59,7 @@ def test_a_reached_budget_waits_for_the_director(world, demo, tmp_path):
     world.agent.finish(t.run, cost=1.5)
     world.sessions.sweep()
     [a] = [a for a in k.state().attention if a.kind == "budget"]
-    assert (a.tone, a.act, a.text) == ("warn", "", "Budget atteint : rien de nouveau ne démarre")
+    assert (a.tone, a.act) == ("warn", "")
     world.sessions.set_ceilings(SetCeilings(no_budget=True), DIRECTOR)
     assert "budget" not in kinds(k)  # the gate opened: the line goes
 
@@ -72,7 +72,7 @@ def test_recomputed_costs_wait_with_a_budget_for_one_period_and_leave_when_it_is
     assert "budget_recomputed" not in kinds(k)  # no budget: nothing it counts
     world.sessions.set_ceilings(SetCeilings(budget_usd=50.0, period="day"), DIRECTOR)
     [a] = [a for a in k.state().attention if a.kind == "budget_recomputed"]  # the first read stamps it
-    assert (a.tone, a.act) == ("warn", "") and "sans le cumul de la session" in a.text
+    assert (a.tone, a.act) == ("warn", "")
     assert "budget" not in kinds(k)  # it does not hang on the budget being reached
     world.at = "2026-11-09T09:00:00Z"
     assert "budget_recomputed" in kinds(k)  # within the day
@@ -99,15 +99,20 @@ def test_a_line_held_by_the_machine_waits_for_the_director_with_nothing_to_press
     world.pressure = Pressure("bad", "cpu 91 %")
     world.queue.submit(["pnpm", "e2e"], "/w", DIRECTOR)  # the pass saw the machine bad: the job waits
     [a] = [a for a in k.state().attention if a.kind == "queue_held"]
-    assert (a.tone, a.act, a.text, a.detail) == (
-        "warn",
-        "",
-        "La file des commandes longues est retenue par la machine",
-        "machine saturée : cpu 91 % : en attente",
-    )
+    assert (a.tone, a.act, a.why) == ("warn", "", "machine saturée : cpu 91 % : en attente")
     world.pressure = Pressure()
     world.queue.sweep()
     assert "queue_held" not in kinds(k)  # the machine let the job start: the line goes
+
+
+def test_a_paused_line_is_told_to_the_director_even_with_nothing_waiting(world, demo, tmp_path):
+    k = keeper(world, demo, tmp_path)
+    k.start("")
+    world.queue.pause(DIRECTOR)
+    [a] = [a for a in k.state().attention if a.kind == "queue_held"]
+    assert (a.tone, a.act, a.why) == ("warn", "", "file en pause")
+    world.queue.resume(DIRECTOR)
+    assert "queue_held" not in kinds(k)
 
 
 def test_what_waits_comes_the_most_pressing_first_each_with_its_act(world, demo, tmp_path):
@@ -126,8 +131,9 @@ def test_what_waits_comes_the_most_pressing_first_each_with_its_act(world, demo,
         ("no_session", "info", "start"),
     ]
     by = {a.kind: a for a in k.state().attention}
-    assert (by["behind"].text, by["behind"].detail) == ("Debussy 0.2.0 est publié", "1 version au-dessus de 0.0.0")
-    assert by["changed"].detail == "name : Démo → Démo II"
+    b = by["behind"]
+    assert (b.by, b.latest, b.count, b.running) == ("tag", "0.2.0", 1, "0.0.0")
+    assert [(c.field, c.running, c.defined) for c in by["changed"].changes] == [("name", "Démo", "Démo II")]
     (demo / FILE).write_text("[instance]\n")  # the file does not read: the session can fix it
     k.start("")
     with world.ledger.lock:
@@ -136,7 +142,7 @@ def test_what_waits_comes_the_most_pressing_first_each_with_its_act(world, demo,
     with world.ledger.lock:
         world.ledger.db.execute(f"PRAGMA user_version={len(__import__('debussy.schema').schema.MIGRATIONS)}")
     first = k.state().attention[0]
-    assert (first.kind, first.tone, first.act, first.text) == ("unreadable", "bad", "start", "debussy.toml ne se lit pas")
+    assert (first.kind, first.tone, first.act) == ("unreadable", "bad", "start") and first.why
 
 
 def test_a_port_the_file_now_says_otherwise_is_a_change_a_restart_applies(world, demo, tmp_path):
@@ -146,7 +152,7 @@ def test_a_port_the_file_now_says_otherwise_is_a_change_a_restart_applies(world,
     [change] = k.state().changes
     assert (change.field, change.running, change.defined) == ("ports", "gateway 3151 · console 3150", "gateway 3251 · console 3250")
     [changed] = [a for a in k.state().attention if a.kind == "changed"]
-    assert changed.act == "restart" and changed.detail == "ports : gateway 3151 · console 3150 → gateway 3251 · console 3250"
+    assert changed.act == "restart" and changed.changes == [change]
 
 
 def test_an_extension_turned_on_or_off_in_the_file_is_a_change_a_restart_applies_and_its_configuration_is_never_shown(
@@ -158,12 +164,13 @@ def test_an_extension_turned_on_or_off_in_the_file_is_a_change_a_restart_applies
     assert k.state().changes == []
     (demo / FILE).write_text(TOML + '[extensions.alpha]\nkey = "secret"\nenabled = false\n[extensions.beta]\n')
     [change] = k.state().changes
-    assert (change.field, change.running, change.defined) == ("extensions", "alpha", "alpha (éteinte), beta")
+    assert (change.field, change.running, change.defined) == ("extensions", "alpha", "alpha, beta")
+    assert (change.running_off, change.defined_off, change.reconfigured) == ([], ["alpha"], False)
     [changed] = [a for a in k.state().attention if a.kind == "changed"]
-    assert changed.act == "restart" and "secret" not in changed.detail
+    assert changed.act == "restart" and "secret" not in str(changed.changes)
     (demo / FILE).write_text(TOML + '[extensions.alpha]\nkey = "other"\n')
     [change] = k.state().changes
-    assert (change.running, change.defined) == ("alpha", "alpha (configuration modifiée)")
+    assert (change.running, change.defined, change.reconfigured) == ("alpha", "alpha", True)
 
 
 def test_an_installed_debussy_behind_is_said_without_an_act_unless_its_instance_pins_a_tag(world, demo, tmp_path):
@@ -171,14 +178,14 @@ def test_an_installed_debussy_behind_is_said_without_an_act_unless_its_instance_
     world.published = ["0.1.0", "0.2.0"]
     here.updates(fresh=True)
     [behind] = [a for a in k.state().attention if a.kind == "behind"]
-    assert behind.act == "" and behind.detail.startswith("2 versions au-dessus de 0.0.0 ; un Debussy installé sans épingle de tag")
+    assert (behind.act, behind.updatable, behind.count, behind.running) == ("", False, 2, "0.0.0")
     (demo / "pyproject.toml").write_text(
         'debussy-cli = { git = "https://x/d.git", tag = "v0.0.0" }\n'
     )  # it pins a tag: its update moves it
     k, here = kept_and_runtime(world, demo, tmp_path)
     here.updates(fresh=True)
     [behind] = [a for a in k.state().attention if a.kind == "behind"]
-    assert behind.act == "update" and behind.detail == "2 versions au-dessus de 0.0.0"
+    assert (behind.act, behind.updatable, behind.count) == ("update", True, 2)
 
 
 def test_a_dev_instance_is_behind_by_commits():
@@ -197,7 +204,7 @@ def test_a_dev_instance_is_behind_by_commits():
         queue_held="",
         update=u,
     )[:1]
-    assert (a.kind, a.text, a.detail, a.act) == ("behind", "2 commits de Debussy à tirer sur origin/v5", "dernier : c3", "update")
+    assert (a.kind, a.by, a.count, a.source, a.latest, a.act) == ("behind", "commit", 2, "origin/v5", "c3", "update")
 
 
 def test_a_failed_restart_or_update_waits_until_the_next_one_goes_through(world, demo, tmp_path):
@@ -209,18 +216,12 @@ def test_a_failed_restart_or_update_waits_until_the_next_one_goes_through(world,
     cycle.fail("not a fast-forward")
     cycle.settle("0.1.0")
     [a] = k.state().attention
-    assert (a.kind, a.tone, a.text, a.detail) == (
-        "not_restarted",
-        "bad",
-        "La dernière mise à jour a échoué",
-        "not a fast-forward ; Debussy tourne toujours sur l'ancien code",
-    )
+    assert (a.kind, a.tone, a.cycle, a.why) == ("not_restarted", "bad", "update", "not a fast-forward")
     cycle.ask("restart")
     cycle.take()
     cycle.fail("")
     cycle.settle("0.1.0")
-    assert k.state().attention[0].text == "Le dernier redémarrage a échoué"
-    assert k.state().attention[0].detail == "Debussy est reparti sur l'ancienne définition"
+    assert (k.state().attention[0].cycle, k.state().attention[0].why) == ("restart", "")
     cycle.ask("restart")
     cycle.take()
     cycle.settle("0.1.0")
@@ -233,17 +234,12 @@ def test_a_failed_or_lost_session_of_the_instance_waits(world, demo, tmp_path):
     world.agent.finish(told.run, rc=1, error=True, result="boom")
     world.sessions.sweep()
     [a] = k.state().attention
-    assert (a.kind, a.act, a.text, a.detail) == (
-        "session_failed",
-        "open",
-        f"La session de l'instance {told.name} s'est arrêtée en erreur",
-        "L'instance Démo",
-    )
-    assert (a.session, a.session_name) == (told.session, told.name)
+    assert (a.kind, a.act, a.status, a.session_title) == ("session_failed", "open", "failed", "L'instance Démo")
+    assert (a.session, a.session_name) == (told.session, "instance · pour instance-steward")
     again = world.sessions.tell(Tell(name=told.session, text="encore"))
     world.agent.vanish(again.run)
     world.sessions.sweep()
-    assert k.state().attention[0].text == f"La session de l'instance {told.name} a été perdue (son processus a disparu)"
+    assert k.state().attention[0].status == "lost"
 
 
 def test_an_instance_without_a_product_says_so(world, tmp_path):
@@ -307,8 +303,8 @@ def test_agents_that_hold_posts_with_no_file_wait_with_the_template_to_pull():
         update=None,
         unfilled=unfilled,
     )[-1:]
-    assert (a.kind, a.tone, a.text) == ("unfilled", "info", "1 agent sans fichier tenant un poste : générique")
-    assert a.detail == "hr (Poste (B)) : debussy instance agents pull --template hr"
+    assert (a.kind, a.tone, a.count) == ("unfilled", "info", 1)
+    assert [(u.agent, u.posts) for u in a.unfilled] == [("hr", ["Poste (B)"])]
 
 
 def ledger_alert(ledger, reads):
@@ -333,11 +329,14 @@ def ledger_alert(ledger, reads):
 def test_a_ledger_ahead_of_the_code_or_behind_it_is_said_first_with_both_versions_and_nothing_to_press():
     [ahead, *others] = ledger_alert(89, 88)
     assert (ahead.kind, ahead.tone, ahead.act) == ("ledger_mismatch", "bad", "")
-    assert ahead.text == "Le ledger est en v89, ce Debussy lit jusqu'à v88 : un Debussy plus récent l'a migré"
-    assert ahead.detail == "redémarrer sur ce Debussy-là avant de laisser travailler l'instance"
+    assert (ahead.ledger, ahead.reads) == (89, 88)
     assert [a.kind for a in others][:1] == ["paused"]  # it comes before what else waits
     [behind, *_] = ledger_alert(87, 88)
-    assert behind.text == "Le ledger est en v87, ce Debussy lit jusqu'à v88 : il a été remplacé par une copie plus ancienne"
+    assert (behind.ledger, behind.reads) == (87, 88)
+
+
+def test_an_attention_carries_facts_and_no_sentence():
+    assert not {"text", "detail"} & set(Attention.model_fields)  # the console words it from the kind (ADR 0073)
 
 
 def test_a_ledger_the_code_reads_says_nothing():

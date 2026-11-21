@@ -5,6 +5,7 @@
 // its routines (read apart, run now, switched off or on). The board's cards page speaks to the gateway only through here; its configuration, through useBoardConfig; the steward's
 // conversation, through useBoardSteward. Its own words (name, description, icon, colour) are changed from a dialog it holds the form of.
 export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: Ref<string> = ref("")) {
+  const tongue = useTongue();
   const api = useBoardsApi();
   const boards = useBoardList();   // the sidebar reads the same list: a pause shows there at once
   const detail = usePolledRead(() => `board-${id.value}`, () => api.detail(id.value), { watch: [id] });
@@ -58,7 +59,7 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   const toDecide = computed<BoardAwaitingTally | null>(() => owed.data.value?.boards[id.value] ?? null);
   /** The card that has awaited a verdict longest, which the brick names (the one the header's pill leads to). */
   const longest = computed(() => owed.data.value?.cards.find((a) => a.card.id === toDecide.value?.verdict)?.card);
-  const waiting = computed<BoardWaiting[]>(() => waited.data.value?.cards ?? []);
+  const waiting = computed(() => boardWaitingFold(waited.data.value, !!waited.error.value, tongue.value));
   const capacitating = useAct();
   /** The board's capacity set to `value` (0: no limit), a card more or less: the cards read again; a refusal is in `capacitating.failure`. */
   const setCapacity = (value: number) => capacitating.run(async () => { await api.capacity(id.value, value); await refresh(); });
@@ -117,7 +118,7 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
 
   /** The form's type asked of the board's steward; the page goes to the steward's session, where it writes it with the Director. */
   const askType = () => asking.run(async () => {
-    const told = await api.askType(id.value, toBoardTypeRequest(newType.value));
+    const told = await api.askType(id.value, toBoardTypeRequest(newType.value), newType.value.files);
     typing.value = false;
     newType.value = emptyNewBoardType();
     await navigateTo(sessionPath({ id: told.session }));

@@ -1,16 +1,18 @@
 <script setup lang="ts">
-// Orchestrator: a board's configuration, a page of the instance (reached from the list of its boards). Its definition to edit, under the workflow it draws (and,
+// A board's configuration, a page of the instance (reached from the list of its boards). Its definition to edit, under the workflow it draws (and,
 // when it no longer reads, why, to repair it) and its issue groups (this machine's, kept by the ledger: what its cards are armed from);
 // in the rail, its steward's conversations (which open its panel), its facts and the agents that hold a post of it,
 // its repository and its clone. Its steward has its pill in the header, as on the board's own page, and its panel with the conversation. Its file is read when shown, not on every tick: « Relire le fichier » reads it again. It alone reads and
 // acts; the components present.
 import { BOARD_COMMANDS } from "../../../utils/boards";
 
-definePageMeta({ crumbs: [{ label: "Instance", to: "/instance" }, { label: "Boards", to: "/instance/boards" }, { param: "id" }], commands: BOARD_COMMANDS });
+definePageMeta({ crumbs: [{ label: tk("shell.crumbs.instance"), to: "/instance" }, { label: tk("shell.sidebar.boards"), to: "/instance/boards" }, { param: "id" }], commands: BOARD_COMMANDS });
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const c = useBoardConfig(id);
+const copy = useCopyId();
 const now = useNow();
+useCrumbName(id, () => c.data.value?.board.name);   // the crumb says the board's name, never its id
 const { data, error, file, flow, flowProblem, selected, flowType, zonesFolded, cursor, draft, dirty, message, files, editing, telling, paths, cloning, grouping, groupForm } = c;
 // Its steward's conversation, read while the panel is open; what is told is read again once told.
 const talk = useBoardSteward(data, c.refresh);
@@ -23,28 +25,31 @@ const team = useBoardRecruits(id, () => data.value?.board.updated_at ?? "");
 await Promise.all([c.ready, team.ready]);
 // Its commands' acts (ADR 0031): the previous and the next conversation with its steward, while the panel is open with two or more.
 useCommands(() => boardActs({ step: talk.open.value && talk.walkable.value.length > 1 ? talk.step : undefined, steward: data.value?.board.steward ? () => { talk.open.value = !talk.open.value; } : undefined }));
-useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · configuration`) });
+const { t } = useI18n();
+const tongue = useTongue();
+const label = useLabel();
+useHead({ title: () => t("board.configTitle", { name: data.value?.board.name ?? id.value }) });
 useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, its crumb says its name
 </script>
 
 <template>
-  <AppPage v-if="data" rail-label="Board">
+  <AppPage v-if="data" :rail-label="t('board.one')">
     <template #title><BaseMark :icon="boardIcon(data.board)" :tint="data.board.color" size="l" data-test="board-mark" />{{ data.board.name }}</template>
     <template #meta>
       <BaseMeta class="num" data-test="board-meta">
-        <span>{{ data.board.id }}</span>
-        <span>{{ data.board.problem ? "définition illisible" : `${data.board.states.length} état(s)` }}</span>
-        <span v-if="file && file.status !== 'same'" data-test="board-file-status">fichier {{ file.status === "invalid" ? "invalide" : file.status === "changed" ? "modifié" : "absent" }}</span>
+        <BaseCopyId :id="data.board.id" @copy="copy" />
+        <span>{{ data.board.problem ? t('board.unreadableShort') : t('board.config.states', { n: data.board.states.length }, data.board.states.length) }}</span>
+        <span v-if="file && file.status !== 'same'" data-test="board-file-status">{{ t('board.config.file', { status: file.status === 'invalid' ? t('board.config.fileInvalid') : file.status === 'changed' ? t('board.config.fileChanged') : t('board.config.fileMissing') }) }}</span>
       </BaseMeta>
     </template>
     <template #description><BoardDescription :text="data.board.description" /></template>
     <template #actions>
       <BoardStewardPill v-if="data.board.steward" :board="data.board" :steward="data.steward ?? null" :waiting="talk.waiting.value" @open="talk.open.value = true" />
-      <UButton icon="i-lucide-refresh-cw" color="neutral" variant="ghost" label="Relire le fichier" data-test="board-file-reread" @click="c.reread" />
-      <UButton :to="boardPath(data.board.id)" icon="i-lucide-kanban" color="neutral" variant="outline" label="Ses cartes" data-test="board-open" />
+      <UButton icon="i-lucide-refresh-cw" color="neutral" variant="ghost" :label="t('board.config.reread')" data-test="board-file-reread" @click="c.reread" />
+      <UButton :to="boardPath(data.board.id)" icon="i-lucide-kanban" color="neutral" variant="outline" :label="t('board.config.cards')" data-test="board-open" />
     </template>
-    <BaseNotice v-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board) }}</BaseNotice>
-    <BaseNotice v-if="boardIsPost(data.board)" tone="info" icon="i-lucide-lock" data-test="board-post-model">{{ BOARD_POST_MODEL_TEXT }}</BaseNotice>
+    <BaseNotice v-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board, tongue) }}</BaseNotice>
+    <BaseNotice v-if="boardIsPost(data.board)" tone="info" icon="i-lucide-lock" data-test="board-post-model">{{ label(BOARD_POST_MODEL_TEXT) }}</BaseNotice>
     <BoardIssueGroups v-if="!boardIsPost(data.board)"
       v-model:form="groupForm" :groups="data.board.issues" :repositories="data.board.repositories" :busy="grouping.busy.value" :failure="grouping.failure.value"
       @set="c.setGroup" @remove="c.removeGroup"
@@ -54,7 +59,7 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
       <BoardDefinition v-if="file" v-model="draft" :file="file" :busy="editing.busy.value" :failure="editing.failure.value" :dirty="dirty" :cursor="cursor" @save="c.save" @reset="c.reset" />
     </div>
     <template #rail>
-      <BaseFold title="Workflow" icon="i-lucide-workflow">
+      <BaseFold :title="t('board.config.workflow')" icon="i-lucide-workflow">
         <BoardWorkflowFacts :flow="flow" :selected="selected" @reveal="c.reveal" />
       </BaseFold>
       <BoardStewardRail :detail="data" :now="now" :persona="talk.stewardPersona.value" @pick="showTalk" @begin="beginTalk" />
@@ -66,6 +71,6 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
                  @tell="tell" @pick="talk.pick" @begin="talk.begin" @archive="talk.archive" @retitle="talk.retitle" />
   </AppPage>
   <AppPage v-else>
-    <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">Board introuvable : {{ id }}</BaseNotice>
+    <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">{{ t('board.page.notFound', { id }) }}</BaseNotice>
   </AppPage>
 </template>

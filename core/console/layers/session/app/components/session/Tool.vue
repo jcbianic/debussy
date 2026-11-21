@@ -13,7 +13,7 @@ const open = ref(false);
       <UIcon :name="toolIcon(tool.name)" class="icon-s call__icon" />
       <span class="call__name">{{ toolName(tool.name) }}</span>
       <span class="call__arg">{{ tool.arg }}</span>
-      <span v-if="!tool.ok" class="call__failed">échec</span>
+      <span v-if="!tool.ok" class="call__failed">{{ $t('session.failed') }}</span>
     </button>
     <div v-if="open" class="call__more">
       <pre class="tool-arg mono">{{ tool.arg || "—" }}</pre>

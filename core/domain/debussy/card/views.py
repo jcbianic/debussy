@@ -15,7 +15,7 @@ from debussy.board import IssueGroupView, RoutineView
 from debussy.card import stats as st
 from debussy.card import timeline as tl
 from debussy.card.measure import Metric
-from debussy.card.model import CardEntry, Part, issue_ref, issue_url
+from debussy.card.model import CardEntry, Part, brief_files, issue_ref, issue_url
 from debussy.cycle import (
     ActivityWord,
     CardTypeView,
@@ -30,10 +30,10 @@ from debussy.cycle import (
     WaitingView,
 )
 from debussy.git import Issue
-from debussy.journal import Entry
+from debussy.journal import Entry, FileRef
 from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
-from debussy.session import SessionView
+from debussy.session import Attachment, SessionView
 
 
 class Ask(BaseModel):
@@ -56,6 +56,7 @@ class NewCard(BaseModel):
     state: str = ""  # its first state, a word; on a board, its first state (the default)
     type: str = ""  # its card type, one its board declares; default: the board's first
     ask: Ask | None = None  # what the Director asks for the next step, written right after its birth (the Director alone)
+    files: list[Attachment] = []  # kept with the brief and told to its handler at their paths (ADR 0080); Session's bounds, per text
 
 
 class SubCard(BaseModel):
@@ -101,6 +102,7 @@ class CardView(View):
     issue_url: str = ""  # where that issue is read on GitHub
     routine: str = ""  # the routine of its board it was opened by (ADR 0041); empty: none
     parent: int = 0  # the card whose split it was born of (ADR 0069), fixed at birth; 0: none
+    brief_files: list[FileRef] = []  # the files it was created with (ADR 0080), served by `Cards.attachment`
 
     @classmethod
     def of(cls, c: CardEntry, names: Mapping[str, str], boards: Mapping[str, str] | None = None) -> CardView:
@@ -123,6 +125,7 @@ class CardView(View):
             issue_url=issue_url(c.issue),
             routine=c.routine,
             parent=c.parent,
+            brief_files=brief_files(c),
         )
 
 
@@ -220,6 +223,7 @@ class Write(BaseModel):
     kind: str = Field(min_length=1)
     text: str = Field(min_length=1)
     to: int = Field(default=0, ge=0)
+    files: list[Attachment] = []  # kept by the card, named by the line and told with its text (ADR 0080)
 
 
 class Written(View):
@@ -240,6 +244,7 @@ class Comment(BaseModel):
     validated: bool = False
     line: int = Field(default=0, ge=0)
     box: str = ""
+    files: list[Attachment] = []  # kept by the card, named by the comment's line and told under it (ADR 0080)
 
 
 class Commented(View):
@@ -252,13 +257,15 @@ class Commented(View):
 
 
 class ReviewComment(BaseModel):
-    """A comment on one line of the card's diff (ADR 0053): the file, the line's number on a side (`new`: what was added or kept;
-    `old`: what was removed), and the comment."""
+    """A comment on a line of the card's diff, or on a range of consecutive lines (ADR 0053): the file, the line's number on a side (`new`:
+    what was added or kept; `old`: what was removed), `end_line` its last line when it is a range, and the comment."""
 
     path: str = Field(min_length=1)
     line: int = Field(ge=1)
     side: Literal["new", "old"] = "new"
     text: str = Field(min_length=1)
+    files: list[Attachment] = []  # kept by the card, named by the comment's line and told under it (ADR 0080)
+    end_line: int | None = Field(default=None, ge=1)
 
 
 class Reviewed(View):
@@ -277,6 +284,7 @@ class Decide(BaseModel):
     option: str = Field(min_length=1)
     note: str = ""
     ask: Ask | None = None  # what the Director asks for the next step, written with the decision, or neither (the Director alone)
+    files: list[Attachment] = []  # kept by the card, named by the decision's line and told with its note (ADR 0080)
 
 
 class Pruned(View):
@@ -402,6 +410,7 @@ class Answers(BaseModel):
 
     answers: list[Answer]
     closing: str = ""
+    files: list[Attachment] = []  # one list for the whole send, carried by the closing line (ADR 0080)
 
 
 class DepositedFile(View):
@@ -677,10 +686,12 @@ class DiffRow(View):
 
 
 class DiffComment(View):
-    """A comment of a review on a line of a file's diff, as the card shows it: where, what, when and by whom. `anchor` is the line's
-    text when it was made; `outdated`: that line is no longer in the diff read now (the branch moved), so it is shown at the file's end."""
+    """A comment of a review on a line, or a range of lines, of a file's diff, as the card shows it: where (`end_line` is `line` for one
+    line), what, when and by whom. `anchor` is the text of its lines when it was made; `outdated`: they are no longer, whole and as they
+    were, in the diff read now (the branch moved), so it is shown at the file's end."""
 
     line: int
+    end_line: int
     side: Literal["new", "old"]
     text: str
     at: str
@@ -778,11 +789,12 @@ class AwaitingCards(View):
     boards: dict[str, AwaitingBoard] = {}
 
 
-WaitReason = Literal["capacity", "start", "state", "paused", "gate"]
+WaitReason = Literal["asks", "awaits", "capacity", "start", "state", "paused", "gate"]
 
 
 class WaitingCard(View):
-    """A card of a board that waits, and why (`reason`): `capacity` its board is full, `start` its handler will be started by the
+    """A card of a board that waits, and why (`reason`): `asks` it asks the Director an answer, `awaits` it awaits his verdict (and `late`
+    when it has waited as long as its board's threshold: the card's `activity.late`), `capacity` its board is full, `start` its handler will be started by the
     next pass, `state` its state is full, `paused` its board or its state is paused, `gate` a gate of Session holds its handler
     (or a message waits). `rank`: its place in the line it queues in, from 1 (0: it is in none), `since`: since when it waits."""
 
@@ -791,13 +803,17 @@ class WaitingCard(View):
     reason: WaitReason
     rank: int = 0
     since: str = ""
+    late: bool = False
 
 
 class WaitingCards(View):
-    """What waits on a board, whatever the reason: those of its board's queue first, by rank, then the others, the oldest first."""
+    """What waits on a board, whatever the reason: what waits for the Director first (`asks`, then `awaits`, the longest wait first),
+    then what the machine holds, those of its board's queue first, by rank, then the others, the oldest first. `paused`: the board is
+    paused, so the cards that wait for the Director are not listed, as `awaiting` leaves them out."""
 
     board: str
     cards: list[WaitingCard]
+    paused: bool = False
 
 
 class TypeStats(View):

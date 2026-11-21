@@ -1,0 +1,78 @@
+// A card's page presenters in English: the words are the catalogue's, the data (titles, names, what the agents wrote) stays as it is.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../../../test/mount.ts";
+import { inLanguage } from "../../../../../test/i18n.ts";
+import { AWAITED, CHANGES, GROUPS, WAITING } from "../../../test/fixtures.ts";
+import ChangeFiles from "./ChangeFiles.vue";
+import ChangeQueue from "./ChangeQueue.vue";
+import Course from "./Course.vue";
+import Decisions from "./Decisions.vue";
+import Filters from "./Filters.vue";
+import Pause from "./Pause.vue";
+import RailAgents from "./RailAgents.vue";
+import State from "./State.vue";
+import Tabs from "./Tabs.vue";
+import Waiting from "./Waiting.vue";
+
+const text = (find: (s: string) => Element | null, s: string) => find(s)!.textContent!.replace(/\s+/g, " ").trim();
+
+test("the agents of the rail count their interventions in English, at 1 and at 2, and say when none came", async () => {
+  const agent = (n: number) => ({ id: "id-1", name: "card-42", status: "done", interventions: n, has_face: false });
+  const props = { busy: false, failure: "", told: "" };
+  await inLanguage("en", async () => {
+    assert.match(text((await mount(RailAgents, { ...props, agents: [agent(1)] })).find, "[data-test=rail-agents]"), /card-42[\s\S]*1 intervention(?!s)/);
+    assert.match(text((await mount(RailAgents, { ...props, agents: [agent(2)] })).find, "[data-test=rail-agents]"), /card-42[\s\S]*2 interventions/);
+    assert.equal(text((await mount(RailAgents, { ...props, agents: [] })).find, "[data-test=rail-no-agent]"), "No agent has intervened on this card yet.");
+  });
+});
+
+test("the tabs, the pause, the state and the filters say their words in English", async () => {
+  await inLanguage("en", async () => {
+    const tabs = await mount(Tabs, { groups: GROUPS, active: "journal", journal: 3, diff: 2 });
+    assert.match(text(tabs.find, "[data-test=card-tabs]"), /Handler.*Talk.*Observability.*Diff2.*Journal3.*Timeline/);
+    assert.equal(tabs.find("[data-test=card-tabs]")!.getAttribute("aria-label"), "Card views");
+    const pause = await mount(Pause, { paused: true, reason: "", busy: false, failure: "" });
+    assert.equal(text(pause.find, "[data-test=card-paused]"), "Paused");
+    assert.equal(text(pause.find, "[data-test=card-resume]"), "Resume");
+    assert.equal(text((await mount(State, { state: "" })).find, "[data-test=card-state]"), "no state");
+    assert.equal(text((await mount(Filters, { shown: "current" })).find, "[data-test=card-filters]"), "ActiveYoursArchived");
+  });
+});
+
+test("the course names each step's status in English", async () => {
+  const course = [{ stage: "build", label: "Build", status: "current", seconds: 60, steps: [{ state: "doing", label: "Doing", status: "current", visits: [{ entered: "a", left: "b" }], seconds: 60 }] }];
+  await inLanguage("en", async () => {
+    const { find } = await mount(Course, { course, focus: null });
+    assert.equal(find("[data-test=card-step-doing]")!.getAttribute("aria-label"), "Doing: in progress");
+    assert.equal(find("[data-test=card-step-doing]")!.getAttribute("title"), "Doing · 1 visit · 1 min");
+  });
+});
+
+test("what waits for the Director is said in English, with the answer's button and what only a session answers", async () => {
+  const other = { ...WAITING, id: 16, answerable: [] };
+  await inLanguage("en", async () => {
+    const { find } = await mount(Waiting, { lines: [WAITING, other], now: Date.parse("2026-11-09T10:35:00Z"), busy: false, failure: "" });
+    assert.match(text(find, "[data-test=card-ticket-14]"), /card-42, for 30 min/);
+    assert.equal(find("[data-test=card-reply-14-answer]")!.textContent!.trim(), "Answer");
+    assert.equal(find("[data-test=card-reply-14]")!.getAttribute("placeholder"), "Your answer");
+    assert.equal(text(find, "[data-test=card-ticket-16] [data-test=card-ticket-other]"), "A session answers; the Director has nothing to write.");
+    const decisions = await mount(Decisions, { decisions: [AWAITED], busy: false, failure: "", card: { id: 7, title: "Le tri", state: "validation" } });
+    assert.match(text(decisions.find, "[data-test=card-decisions-id]"), /No\. 7/);
+    assert.equal(decisions.find("[data-test=card-note-validation]")!.getAttribute("placeholder"), "A note, for the handler");
+  });
+});
+
+test("the review's queue and its files count the comments in English, at 0, 1 and 2", async () => {
+  const comment = (text: string) => ({ path: "core/tri.py", line: 4, side: "new" as const, text });
+  await inLanguage("en", async () => {
+    const none = await mount(ChangeQueue, { queue: [] });
+    assert.equal(text(none.find, "[data-test=card-queue-title]"), "Pending (0)");
+    assert.match(text(none.find, ".card-review-queue__none"), /No comment queued\. Nothing is sent until you click “Send the batch”\./);
+    const two = await mount(ChangeQueue, { queue: [comment("a"), comment("b")], sending: true });
+    assert.equal(text(two.find, "[data-test=card-queue-send]"), "Sending…");
+    const pending = (n: number) => mount(ChangeFiles, { files: CHANGES, selected: CHANGES[0], pending: { "core/tri.py": n } });
+    assert.equal((await pending(1)).find("[data-test=card-change-pending]")!.getAttribute("title"), "1 comment queued");
+    assert.equal((await pending(2)).find("[data-test=card-change-pending]")!.getAttribute("title"), "2 comments queued");
+  });
+});

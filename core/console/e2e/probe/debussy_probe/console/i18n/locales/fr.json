@@ -1,0 +1,6 @@
+{
+  "probe": {
+    "fill": "Écrire dans le champ actif (sonde)",
+    "write": "Écrire dans le champ (sonde)"
+  }
+}

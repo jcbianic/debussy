@@ -391,17 +391,22 @@ def test_a_read_only_birth_under_the_built_instance_reads_bash_as_what_the_modul
 def test_the_end_of_a_detached_job_wakes_the_session_that_owns_it_once(tmp_path, monkeypatch):
     agent, executor = FakeAgent(), FakeExecutor()  # nothing runs for real: the test plays each end and each pass, so no clock decides it
     monkeypatch.setattr(
-        session, "wire", lambda ledger, s, terms=None: Sessions(ledger, agent, media=s.runtime / "media" / "sessions", terms=terms)
+        session,
+        "wire",
+        lambda ledger, s, terms=None, labels=None: Sessions(
+            ledger, agent, media=s.runtime / "media" / "sessions", terms=terms, labels=labels
+        ),
     )
     monkeypatch.setattr(
         queue,
         "wire",
-        lambda ledger, s, *, pressure=None, terms_for=lambda owner: queue.Terms(): Queue(
+        lambda ledger, s, *, pressure=None, terms_for=lambda owner: queue.Terms(), named_for=lambda owner: queue.Named(owner): Queue(
             ledger,
             executor,
             env=s.env,
             paused=s.paused,
             terms_for=terms_for,  # the machine's load is not read: it would hold a job
+            named_for=named_for,
         ),
     )
     d = build.build(Settings.from_env({"DEBUSSY_HOME": str(tmp_path)}))

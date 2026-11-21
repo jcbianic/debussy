@@ -2,10 +2,11 @@
 // words (the console writes the sentence, from the line's owner and kind), its icon (its role's) and hour, and the lines by day. The pages
 // that show a journal (a card's, a board's, the instance's) share it; the links are theirs. Tested by `pnpm test`.
 import type { Schemas } from "~/utils/gateway.gen";
-import { dayLabel, dayOf } from "./format.ts";
+import { dayLabel, dayOf, type Tongue } from "./format.ts";
 
 /** A line of a journal, as a person reads it: its owner (a card, a board), the state it was at, who wrote it, its data. */
 export type JournalLine = Schemas["Line"];
+export type JournalAttachment = Schemas["FileRef"];
 /** A journal read at a scope: a page of its lines, oldest first, and whether older ones remain. */
 export type JournalPage = Schemas["Page"];
 /** Whose lines a journal shows: everyone's, or the Director's alone (the gateway keeps them: `actor=director`). */
@@ -42,40 +43,43 @@ export function journalOwner(l: Pick<JournalLine, "owner">): { kind: string; ref
 type Said = Pick<JournalLine, "kind" | "text"> & Partial<Pick<JournalLine, "state_label" | "label" | "owner">>;
 
 /** A board's line in words, after who signed it. */
-function boardText(l: Said): string {
-  if (l.kind === "created") return `a enregistré le board « ${l.text} »`;
-  if (l.kind === "defined") return l.text ? `a adopté une définition : états ${l.text}` : "a adopté une définition, sans changer ses états";
-  if (l.kind === "told") return `a dit au steward : ${l.text}`;
-  if (l.kind === "handover") return `a passé la main à sa relève : ${l.text}`;   // a relief of a post that leaves (ADR 0042, D5)
-  return `a noté : ${l.text}`;
+function boardText(l: Said, { t }: Tongue): string {
+  const text = l.text;
+  if (l.kind === "created") return t("shell.journal.line.boardCreated", { text });
+  if (l.kind === "defined") return text ? t("shell.journal.line.boardDefined", { text }) : t("shell.journal.line.boardDefinedBare");
+  if (l.kind === "told") return t("shell.journal.line.boardTold", { text });
+  if (l.kind === "handover") return t("shell.journal.line.boardHandover", { text });   // a relief of a post that leaves (ADR 0042, D5)
+  return t("shell.journal.line.boardNoted", { text });
 }
 
 /** A line in words, after who wrote it, by what it belongs to and its kind: « a passé la carte à Construction ». A line given no owner
  *  (a row of a card's timeline) is a card's. */
-export function journalLineText(l: Said): string {
-  if (l.owner && journalOwner({ owner: l.owner }).kind === "board") return boardText(l);
-  if (l.kind === "created") return `a créé la carte « ${l.text} »`;
-  if (l.kind === "renamed") return `a renommé la carte : « ${l.text} »`;
-  if (l.kind === "split") return `a découpé la carte en sous-cartes : ${l.text.split(" : ").pop()}`;
-  if (l.kind === "archived") return l.text ? `a archivé la carte : ${l.text}` : "a archivé la carte";
-  if (l.kind === "unarchived") return l.text ? `a désarchivé la carte : ${l.text}` : "a désarchivé la carte";
-  if (l.kind === "paused") return l.text ? `a mis la carte en pause : ${l.text}` : "a mis la carte en pause";
-  if (l.kind === "resumed") return "a repris la carte";
-  if (l.kind === "relieved") return `a relevé le handler : ${l.text}`;
-  if (l.kind === "recap") return `a écrit le récap : ${l.text}`;
-  if (l.kind === "pruned") return `a élagué les anciennes versions : ${l.text}`;
-  if (l.kind === "measured") return `a mesuré l'arbre : ${l.text}`;
-  if (l.kind === "artifact") return `a déposé « ${l.text} »`;
-  if (l.kind === "decision") return `a décidé : ${l.text}`;
-  if (l.kind === "reply") return `a répondu : ${l.text}`;
-  if (l.kind === "progress") return `a dit où en est la carte : ${l.text}`;
-  if (l.kind === "state") return `a passé la carte à ${l.state_label || l.text}`;
-  if (l.kind === "type") return `a changé le type de la carte : ${l.text}`;
+export function journalLineText(l: Said, tongue: Tongue): string {
+  const { t } = tongue;
+  const text = l.text;
+  if (l.owner && journalOwner({ owner: l.owner }).kind === "board") return boardText(l, tongue);
+  if (l.kind === "created") return t("shell.journal.line.created", { text });
+  if (l.kind === "renamed") return t("shell.journal.line.renamed", { text });
+  if (l.kind === "split") return t("shell.journal.line.split", { text: text.split(" : ").pop() });
+  if (l.kind === "archived") return text ? t("shell.journal.line.archived", { text }) : t("shell.journal.line.archivedBare");
+  if (l.kind === "unarchived") return text ? t("shell.journal.line.unarchived", { text }) : t("shell.journal.line.unarchivedBare");
+  if (l.kind === "paused") return text ? t("shell.journal.line.paused", { text }) : t("shell.journal.line.pausedBare");
+  if (l.kind === "resumed") return t("shell.journal.line.resumed");
+  if (l.kind === "relieved") return t("shell.journal.line.relieved", { text });
+  if (l.kind === "recap") return t("shell.journal.line.recap", { text });
+  if (l.kind === "pruned") return t("shell.journal.line.pruned", { text });
+  if (l.kind === "measured") return t("shell.journal.line.measured", { text });
+  if (l.kind === "artifact") return t("shell.journal.line.artifact", { text });
+  if (l.kind === "decision") return t("shell.journal.line.decision", { text });
+  if (l.kind === "reply") return t("shell.journal.line.reply", { text });
+  if (l.kind === "progress") return t("shell.journal.line.progress", { text });
+  if (l.kind === "state") return t("shell.journal.line.state", { state: l.state_label || text });
+  if (l.kind === "type") return t("shell.journal.line.type", { text });
   if (l.kind === "watch") return l.text;   // the core's own line (« signalée à task-x-1, essai 2/2 »), as the CLI says it
-  if (l.kind === "closing") return `a clos la carte : ${l.text}`;
-  if (l.kind === "demand") return `a demandé : ${l.text}`;
-  if (l.kind === "comment") return `a commenté : ${l.text}`;
-  return `${l.label || l.kind} : ${l.text}`;   // a kind its card type declares, as it names it
+  if (l.kind === "closing") return t("shell.journal.line.closing", { text });
+  if (l.kind === "demand") return t("shell.journal.line.demand", { text });
+  if (l.kind === "comment") return t("shell.journal.line.comment", { text });
+  return t("shell.journal.line.other", { kind: l.label || l.kind, text });   // a kind its card type declares, as it names it
 }
 
 const ROLE_ICONS: Record<JournalLine["role"], string> = {
@@ -163,11 +167,10 @@ export type JournalFile = { name: string; label: string; image: boolean; version
 export type JournalFold = { items: JournalItem[]; files: JournalFile[]; progress: JournalLine[]; others: JournalLine[]; summary: string; parts: string[]; thin: boolean };
 
 const REPLIES_SHOWN = 3;
-const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 
 /** An episode's lines split: the facts as they come (its replies grouped), and the traces (deposits put together by file name with their
  *  versions, progress notes, the others) in a fold the summary names. */
-export function journalFold(e: JournalEpisode): JournalFold {
+export function journalFold(e: JournalEpisode, { t }: Tongue): JournalFold {
   const items: JournalItem[] = [];
   let replies: Extract<JournalItem, { type: "replies" }> | undefined;
   const files = new Map<string, JournalFile>();
@@ -190,9 +193,9 @@ export function journalFold(e: JournalEpisode): JournalFold {
     } else items.push({ type: "line", line: l });
   }
   const parts = [
-    deposits && plural(deposits, "dépôt", "dépôts"),
-    progress.length && `${progress.length} « où en est la carte »`,
-    others.length && `${others.length} ${others.length > 1 ? "autres traces" : "autre trace"}`,
+    deposits && t("shell.journal.fold.deposits", { n: deposits }),
+    progress.length && t("shell.journal.fold.progress", { n: progress.length }),
+    others.length && t("shell.journal.fold.others", { n: others.length }),
   ].filter((p): p is string => !!p);
   const summary = parts.join(" · ");
   return { items, files: [...files.values()], progress, others, summary, parts, thin: !items.length && !!summary };
@@ -209,12 +212,12 @@ export function journalStateStep(l: Pick<JournalLine, "state_rank" | "state_rank
 }
 
 /** A journal's lines (given oldest first) as they are read: by day in the reader's zone, the newest day first, each day its episodes, the newest first. */
-export function journalDays(lines: readonly JournalLine[], now: number, zone: string): { day: string; label: string; episodes: JournalEpisode[] }[] {
+export function journalDays(lines: readonly JournalLine[], now: number, zone: string, tongue: Tongue): { day: string; label: string; episodes: JournalEpisode[] }[] {
   const days: { day: string; label: string; episodes: JournalEpisode[] }[] = [];
   for (const e of journalEpisodes(lines, zone)) {
     const last = days[days.length - 1];
     if (last && last.day === e.day) last.episodes.push(e);
-    else days.push({ day: e.day, label: dayLabel(e.day, now, zone), episodes: [e] });
+    else days.push({ day: e.day, label: dayLabel(e.day, now, zone, tongue), episodes: [e] });
   }
   return days;
 }
@@ -249,13 +252,13 @@ export function journalToday(digest: JournalDigest, day: string) {
 }
 
 /** A duration in seconds, in words, the two largest units at most: « 40 min », « 2 h 10 », « 1 j 2 h ». */
-export function journalDuration(seconds: number): string {
+export function journalDuration(seconds: number, { t }: Tongue): string {
   const m = Math.floor(seconds / 60);
-  if (m < 1) return "moins d'une minute";
+  if (m < 1) return t("shell.journal.duration.under");
   const [j, h, mn] = [Math.floor(m / 1440), Math.floor((m % 1440) / 60), m % 60];
-  if (j) return h ? `${j} j ${h} h` : `${j} j`;
-  if (h) return mn ? `${h} h ${String(mn).padStart(2, "0")}` : `${h} h`;
-  return `${mn} min`;
+  if (j) return h ? t("shell.journal.duration.daysHours", { d: j, h }) : t("shell.journal.duration.days", { d: j });
+  if (h) return mn ? t("shell.journal.duration.hoursMinutes", { h, m: String(mn).padStart(2, "0") }) : t("shell.journal.duration.hours", { h });
+  return t("shell.journal.duration.minutes", { m: mn });
 }
 
 /** How dark an hour's cell is: 0 for no line, else 1 to 4 against the busiest hour (the root keeps small hours visible). */

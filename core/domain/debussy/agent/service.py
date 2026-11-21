@@ -51,19 +51,22 @@ run (ADR 0042, D5)."""
 
 from __future__ import annotations
 
+import builtins
 import json
+import threading
 import tomllib
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, replace
 from pathlib import Path
 from typing import cast
 
-from debussy.agent import identity, learning
+from debussy.agent import identity, learning, rewording
 from debussy.agent import model as d
 from debussy.agent import skills as words
 from debussy.agent.conversation import free, live
 from debussy.agent.conversation import pick as chosen
 from debussy.agent.documents import Documents
+from debussy.agent.folder import Folder
 from debussy.agent.identity import AGENTS, FORMER, Agent
 from debussy.agent.library import Library
 from debussy.agent.model import AssignmentEntry, Listed, ProposalEntry
@@ -98,13 +101,15 @@ from debussy.agent.views import (
     PostBox,
     PostComparison,
     PostWork,
+    Reworded,
+    Rewording,
     RunsToSolve,
     SessionCosts,
     SkillUsage,
     Unfilled,
 )
 from debussy.ids import Ids, is_issued
-from debussy.kernel.caller import DIRECTOR, Caller, key
+from debussy.kernel.caller import DIRECTOR, Caller, engine, key
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import Relief
@@ -137,6 +142,7 @@ class Assignments:
         reads: Sequence[str] = (),
         places: Callable[[Sequence[str]], Mapping[str, str]] = lambda owners: {},
         team: Callable[[str], Sequence[str] | None] = lambda owner: None,
+        threads: Mapping[str, str] | None = None,
         skills: Library | None = None,
         runtime: Path | None = None,
         repo: Callable[[], Path | None] = lambda: None,
@@ -155,6 +161,9 @@ class Assignments:
         self._works, self._labels, self._denied = works, dict(labels or {}), tuple(denied)
         self._reads = tuple(reads)  # what Bash reads as in a read-only launch, given by the bricks above
         self._places = places
+        self._busy = threading.local()  # whether this thread is working out labels (`labels`)
+        self._threads = {**(threads or {}), **d.OWN_THREADS}  # what each kind of thread says: the owners' and Agent's own
+        self._worked: tuple[_Stamp, dict[str, str]] = ((), {})  # the names worked out, and the stamp of the files they come from
         self._team = team  # the team a root owner bounds a delegation's birth to (None: not bounded), given by the bricks above
         self._isolated = (
             skills is not None
@@ -168,7 +177,10 @@ class Assignments:
         self._ids = ids or Ids(ledger)
         if agents is not None and agents.is_dir():
             self._ids.seed([f.stem for f in agents.glob("*.toml") if is_issued(f.stem)], "agent")
-        self.templates = Templates(agents, self._ids)  # the templates the package carries: list, pull, diff, cited (ADR 0032, D6 bis)
+        self._folder = Folder(agents)  # the instance's files, read again only when they change
+        self.templates = Templates(
+            agents, self._ids, folder=self._folder
+        )  # the templates the package carries: list, pull, diff, cited (ADR 0032, D6 bis)
         self._lock = ledger.lock
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -267,6 +279,7 @@ class Assignments:
         telling: a pass that dies in between loses a word rather than says it twice. While Debussy is paused it reads nothing (a tell
         would be refused): what ended waits for its resumption. A run whose delegation is not at rest is skipped, its cursor moved all
         the same (see `_at_rest`): the delegation's end is told when its last word comes (ADR 0028, D2, amended 2026-11-21). How many were told."""
+        self._archive_rewordings()
         if self._sessions.capacity().paused:
             return 0
         with self._lock, self._store.transaction():
@@ -370,6 +383,53 @@ class Assignments:
             brief=brief,
         )
         return self.tell(AssignmentTell(birth=birth), caller)
+
+    def reword(self, req: Rewording, caller: Caller = DIRECTOR) -> Told:
+        """A draft the Director asks an agent to reword (ADR 0081): an assignment of the agent the word `reword` names (its file, else the
+        generic agent served under it), owned by `reword:<surface>`, one session each, told the draft, the surface and what it points at.
+        It proposes and sends nothing; `reworded` reads the proposal. The Director's act alone, refused while Debussy is paused; the
+        ceilings of the runs hold it like any run (outcome `held`). INVALID for a blank draft."""
+        if caller.kind != "director":
+            raise refused("DIRECTOR", "seul le Directeur fait reformuler un brouillon (ADR 0081)")
+        checked_text(req.draft)
+        if self._sessions.capacity().paused:
+            raise refused("PAUSED", "Debussy est en pause : la reformulation attend sa reprise")
+        birth = Birth(
+            role=self.resolve(rewording.REWORD),
+            owner=rewording.owner(req.surface),
+            title=clipped_title(f"Reformuler : {req.surface}"),
+            cwd=str(self._agents.parent) if self._agents is not None else "",
+            brief=rewording.brief(req.draft, req.surface, req.about),
+            thread=rewording.THREAD,
+        )
+        return self.tell(AssignmentTell(birth=birth), caller)
+
+    def reworded(self, session: str) -> Reworded:
+        """The proposal of a rewording's session: its state, the text its last run gave and why it failed or waits. The ledger alone, cheap
+        to read in a loop; an archived session still answers. NOT_FOUND `REWORD` for a session that is no rewording's."""
+        detail = self._sessions.get(session)
+        kind, _, ref = detail.session.owner.partition(":")
+        with self._lock:
+            found = self._store.listed(id=int(ref)) if kind == "assignment" and ref.isdigit() else []
+        if not found or found[0].entry.thread != rewording.THREAD:
+            raise not_found("REWORD", f"la session {session!r} ne reformule aucun brouillon")
+        last = detail.runs[-1] if detail.runs else None
+        state, text, why = rewording.settle(
+            detail.session.status, last.result if last else "", detail.session.failure, last is not None and last.status == "stopped"
+        )
+        if state == "held":
+            cap = self._sessions.capacity()
+            why = rewording.held_why(cap.budget_held, cap.running, cap.cap)
+        return Reworded(state=state, text=text, why=why)
+
+    def _archive_rewordings(self) -> None:
+        """A rewording's session leaves the living ones once its run ended, done, failed or stopped: it stays read in Observabilité with its cost."""
+        with self._lock:
+            held = self._store.listed(thread=rewording.THREAD, archived=False)
+            sessions = self._sessions.find(owners=[_own(a) for a in held], archived=False) if held else []
+        for s in sessions:
+            if not s.live and s.status != "held":
+                self._sessions.archive(s.id, engine("agent"), "reformulation finie")
 
     def converse(
         self,
@@ -529,16 +589,16 @@ class Assignments:
         """Every post the bricks above give, each held by the agent its reference names (ADR 0076, D10: a post may name it by the word
         of the template it comes from): what an agent's page, its kind and the posts no file fills are read on."""
         posts = list(self._posts())
-        named = self._named(posts)
+        named = self._referents(posts)
         return [p.model_copy(update={"agent": named[p.agent]}) for p in posts]
 
-    def _named(self, posts: Sequence[AgentPost]) -> dict[str, str]:
+    def _referents(self, posts: Sequence[AgentPost]) -> dict[str, str]:
         """The agent each reference of `posts` names, each read once (the files are read): an ambiguous one is left as written."""
         return {ref: self._seen(ref) for ref in dict.fromkeys(p.agent for p in posts)}
 
     def _files(self) -> list[str]:
         """The agents the instance declares, a file each in its `agents/`."""
-        return sorted(p.stem for p in self._agents.glob("*.toml")) if self._agents is not None else []
+        return self._folder.stems()
 
     def create(self, req: NewAgent, caller: Caller = DIRECTOR) -> AgentCreated:
         """An agent born by its name (ADR 0076): its id is emitted now and its file, `agents/<id>.toml`, written with its persona's name
@@ -560,7 +620,7 @@ class Assignments:
         with self._lock:
             held = self._store.listed(archived=None)
         posts = list(self._posts())
-        named = self._named(posts)
+        named = self._referents(posts)
         known = self._organisation({*(x.entry.role for x in held), *named.values()})
         return AgentListing(
             agents=[known.view(id, [x for x in held if x.entry.role == id]) for id in known.declared],
@@ -601,14 +661,17 @@ class Assignments:
         shown = {a.entry.id: self._shown(a, names, d.held(of.get(_own(a), []), id)) for a in (*mine_, *elsewhere)}
         talks = [shown[a.entry.id] for a in mine_]  # « Converser » is the ADR 0050's: the Director's, at the instance
         every = [shown[a.entry.id] for a in held if a.entry.id in shown]  # the page lists them all, newest first, each at its owner
-        places = dict(self._places([k for k in {c.owner for c in every} if k != "director"])) if elsewhere else {}
+        owners = self._owner_names({key(a.entry.owner) for a in held})  # one ask of the port for the page, the lock released
+        every = self._named(every, owners)
+        places = {k: owners[k] for k in {c.owner for c in every} if k in owners} if elsewhere else {}
         about = self._discussions(id, names)
         return AgentDetail(
             agent=known.view(id, held),
             posts=posts,
-            assignments=[
-                AgentAssignment(**dict(self._shown(a, names, d.held(of.get(_own(a), []), id))), version=number[a.entry.id]) for a in held
-            ],
+            assignments=self._named(
+                [AgentAssignment(**dict(self._shown(a, names, d.held(of.get(_own(a), []), id))), version=number[a.entry.id]) for a in held],
+                owners,
+            ),
             versions=[AgentVersion.of(v, now) for v in versions],
             given=[self._shown(a, names, d.held(of.get(_own(a), []), a.entry.role)) for a in given],
             received=[self._shown(a, names, d.held(of.get(_own(a), []), id)) for a in held if a.entry.owner.kind == "assignment"],
@@ -771,16 +834,21 @@ class Assignments:
         with self._lock:
             role = self._need(owner).entry.role
         mine, _ = self._declarations(role)
-        return AgentPersona.of(role, mine)
+        return AgentPersona.of(role, mine, self._persona_name(role))
 
-    def get(self, key: str) -> AssignmentDetail:
+    def get(self, key: str, *, named: bool = True) -> AssignmentDetail:
+        """One assignment and its sessions. `named`: its owner is shown by the name the brick above gives it (one ask of the port); a brick
+        above that reads its own assignments, often with its lock held, passes False and reads the key."""
         with self._lock:
             a = self._need(key)
-            return AssignmentDetail(assignment=self._view(a), sessions=self._sessions.find(owner=_own(a), archived=None))
+            view, sessions = self._view(a), self._sessions.find(owner=_own(a), archived=None)
+        return AssignmentDetail(assignment=self._named([view])[0] if named else view, sessions=sessions)
 
-    def list(self, *, owner: str = "", role: str = "", archived: bool | None = False, limit: int = 0, offset: int = 0) -> AssignmentListing:
+    def list(
+        self, *, owner: str = "", role: str = "", archived: bool | None = False, limit: int = 0, offset: int = 0, named: bool = True
+    ) -> AssignmentListing:
         """The assignments, newest first, narrowed by what is given (`archived`: by default the assignments not archived, True the archived ones,
-        None all). A page: `limit` assignments (0: all) after `offset` skipped; `total` says how many match, whatever the page."""
+        None all; `named`: see `get`). A page: `limit` assignments (0: all) after `offset` skipped; `total` says how many match, whatever the page."""
         if limit < 0 or offset < 0:
             raise invalid("PAGE", f"page invalide : limit et offset comptent des assignments, pas {limit}, {offset}")
         o = self._owner(owner) if owner else None
@@ -788,12 +856,59 @@ class Assignments:
         with self._lock:
             found = self._store.listed(owner=o, role=role, archived=archived, limit=limit, offset=offset)
             total = self._store.counted(owner=o, role=role, archived=archived)
-            return AssignmentListing(assignments=[self._view(a) for a in found], total=total)
+            sessions = self._sessions.find(owners=[_own(a) for a in found], archived=None) if found else []
+            asked = [a.entry.requester.ref for a in found if a.entry.requester.kind == "session"]
+            names = self._sessions.names(asked) if asked else {}
+        of: dict[str, list[SessionView]] = {}
+        for s in sessions:
+            of.setdefault(s.owner, []).append(s)
+        views = [self._shown(a, names, d.held(of.get(_own(a), []), a.entry.role)) for a in found]
+        return AssignmentListing(assignments=self._named(views) if named else views, total=total)
 
     def names(self, ids: Iterable[str]) -> dict[str, str]:
         """The name of each of these session ids (`Sessions.names`), for a brick above that names no Session and shows a party signed
         by a session (`kernel.caller.shown`)."""
         return self._sessions.names(ids)
+
+    def labels(self, owners: Sequence[str]) -> dict[str, str]:
+        """What a person reads of the sessions each of these owners holds, `<agent> · <what it holds> · <where>` (`model.label`): the agent
+        by its name, its thread by the words of its owners (`threads`), where by what `places` names (a delegation: « pour <agent> »).
+        Worked out from what the assignment kept, never from a name; an owner that is not an assignment is left out. A read of the ledger
+        and of the agents' files; it asks no verb that shows a party except through `places`, whose own reads may reach Session again: a
+        read of labels that this very thread is making answers none (`_busy`), so the calculation never turns in a circle. The lock is not
+        held while `places` is asked."""
+        if getattr(self._busy, "on", False):
+            return {}
+        self._busy.on = True
+        try:
+            return self._labelled(owners)
+        finally:
+            self._busy.on = False
+
+    def _labelled(self, owners: Sequence[str]) -> dict[str, str]:
+        with self._lock:
+            kept = {o: self._store.assignment(o) for o in dict.fromkeys(owners) if o.startswith("assignment:")}
+            above = {
+                a.entry.owner.ref: self._store.assignment(f"assignment:{a.entry.owner.ref}")
+                for a in kept.values()
+                if a is not None and a.entry.owner.kind == "assignment"
+            }
+        found = {o: a for o, a in kept.items() if a is not None}
+        placed = [a.entry.owner for a in found.values() if a.entry.owner.kind not in ("director", "assignment")]
+        named = self._places([f"{p.kind}:{p.ref}" for p in placed]) if placed else {}
+        agents = {a.entry.role for a in [*found.values(), *(x for x in above.values() if x)]}
+        agents |= {a.entry.thread.partition(":")[2] for a in found.values() if a.entry.thread.startswith("about:")}
+        who = self.agent_names(agents)
+        said: dict[str, str] = {}
+        for o, a in found.items():
+            e = a.entry
+            if e.owner.kind == "assignment":
+                up = above.get(e.owner.ref)
+                where = f"pour {who[up.entry.role]}" if up is not None else ""
+            else:
+                where = named.get(f"{e.owner.kind}:{e.owner.ref}", "")
+            said[o] = d.label(who[e.role], d.said(e.thread, self._threads, who), where)
+        return said
 
     def last_said(self, key: str) -> str:
         """What the current session of the assignment `key` said at the end of its last run ("" before one, or with no current session):
@@ -812,7 +927,7 @@ class Assignments:
     def owned_by(self, owners: Sequence[str]) -> dict[str, Owned]:
         """`owned` for each of `owners`, in two reads of the ledger whatever their number: what a page that polls many owners at once
         reads. Each agent's current session is the pick `Sessions.held` makes, applied to the sessions read."""
-        parsed = {o: self._owner(o) for o in dict.fromkeys(owners)}
+        parsed = self._owners(dict.fromkeys(owners))
         with self._lock:
             found = self._store.listed(owners=list(parsed.values())) if parsed else []
             sessions = self._sessions.find(owners=[_own(a) for a in found], archived=None) if found else []
@@ -821,9 +936,12 @@ class Assignments:
         of: dict[str, list[SessionView]] = {}
         for s in sessions:
             of.setdefault(s.owner, []).append(s)
+        by: dict[d.Owner, list[Listed]] = {}
+        for a in found:
+            by.setdefault(a.entry.owner, []).append(a)
         result = {}
         for text, o in parsed.items():
-            mine = [a for a in found if a.entry.owner == o]
+            mine = by.get(o, [])
             assignments = [self._shown(a, names, d.held(of.get(_own(a), []), a.entry.role)) for a in mine]
             theirs = [s for a in mine for s in of.get(_own(a), [])]
             result[text] = Owned(assignments=assignments, sessions=sorted(theirs, key=lambda s: s.started_at, reverse=True))
@@ -889,7 +1007,7 @@ class Assignments:
                 AgentProposal(
                     id=p.id,
                     assignment=f"assignment:{p.assignment}",
-                    assignment_name=a.name if a else f"assignment:{p.assignment}",
+                    assignment_name=a.label if a else f"assignment:{p.assignment}",
                     session=a.current if a else None,
                     proposed_at=p.proposed_at,
                     why=p.why,
@@ -944,11 +1062,16 @@ class Assignments:
             )
         return PostComparison(scope=work.scope, scope_name=work.scope_name, post=work.post, function=work.function, agents=agents)
 
-    def _declarations(self, id: str) -> tuple[Agent | None, str]:
-        """The agent `id` as the instance declares it (None: not there), and why the instance's file does not read."""
+    def _declarations(self, id: str, keepers: Mapping[str, Agent] | None = None) -> tuple[Agent | None, str]:
+        """The agent `id` as the instance declares it (None: not there), and why the instance's file does not read. `keepers`: the
+        instance's, read once by a caller that asks it of every agent (else read now, when the agent keeps documents)."""
         try:
             mine = self._read(id)
-            if mine is not None and mine.owns and (clash := identity.conflict({**self._keepers(), id: mine}, of=id)):
+            if (
+                mine is not None
+                and mine.owns
+                and (clash := identity.conflict({**(self._keepers() if keepers is None else keepers), id: mine}, of=id))
+            ):
                 return None, f"owns : {clash}"
             return mine, ""
         except DomainError as e:
@@ -956,17 +1079,47 @@ class Assignments:
 
     def _organisation(self, played: set[str]) -> _Organisation:
         """Every agent the instance declares, or an assignment plays (`played`), as declared (a read of every file)."""
-        ids = sorted({*self._files(), *played})
-        return _Organisation({id: self._declarations(id) for id in ids})
+        ids, keepers = sorted({*self._files(), *played}), self._keepers()
+        return _Organisation({id: self._declarations(id, keepers) for id in ids}, self.agent_names(ids))
 
     def agent_names(self, ids: Iterable[str]) -> dict[str, str]:
-        """The name of each of these agents, by id: its persona's in its file today, else its id. Files are read, once each; the lock is not held."""
-        return {id: self._persona_name(id) for id in set(ids)}
+        """The name of each of these agents, by id, as a person reads it (`identity.shown_names`): worked out once for the instance, from
+        its files, and again only when `agents/` or one of its files changed (a `stat`, nothing opened); the lock is not held."""
+        shown = self._shown_names()
+        return {id: shown[id] if id in shown else self._unfiled(id) for id in set(ids)}
 
     def _persona_name(self, id: str) -> str:
-        """What a person reads of the agent `id`: its persona's name in its file today, else its id (a file that does not read: its id)."""
-        mine, _ = self._declarations(id)
-        return (mine.persona.name if mine else None) or id
+        """What a person reads of the agent `id` (`agent_names`)."""
+        return self.agent_names([id])[id]
+
+    def _unfiled(self, id: str) -> str:
+        """The name of an agent with no file: its id when that is a word (vocabulary), never an id the registry emitted (a word, even one at the form of an id, is vocabulary)."""
+        return identity.UNNAMED if is_issued(id) and self.templates.adopted(id) else id
+
+    def _shown_names(self) -> dict[str, str]:
+        if self._agents is None:
+            return {}
+        stamp, shown = self._worked
+        if stamp and self._stamp([n for n, _ in stamp[1:]]) == stamp:
+            return shown
+        files = self._files()
+        stamp = self._stamp(files)  # taken before the files are read: a change during the read is seen at the next call
+        agents: dict[str, Agent] = {}
+        words: dict[str, str | None] = {}
+        for id in files:
+            try:
+                agents[id] = self._read(id) or Agent(id)
+                words[id] = identity.template_of(tomllib.loads((self._agents / f"{id}.toml").read_text()), id)
+            except DomainError, tomllib.TOMLDecodeError:
+                agents[id] = Agent(id)
+        shown = {id: self._unfiled(id) if n == identity.UNNAMED else n for id, n in identity.shown_names(agents, words).items()}
+        self._worked = (stamp, shown)
+        return shown
+
+    def _stamp(self, files: Sequence[str]) -> _Stamp:
+        """When `agents/` and each of these files last changed: a `stat` each, nothing opened."""
+        assert self._agents is not None
+        return ((".", _stat(self._agents)), *((n, _stat(self._agents / f"{n}.toml")) for n in files))
 
     def _declared(self, birth: Birth | None) -> Agent | None:
         """The agent a birth gives, read before the lock (a file): the instance's declaration, and nothing completes it. An agent
@@ -991,7 +1144,10 @@ class Assignments:
             if (self._agents / f"{id}.toml").is_file():
                 raise invalid("NOT_EMITTED", why)
             return None
-        return _declared_by(self._agents, id)
+        d.checked_role(id)
+        if (self._agents.parent / FORMER / f"{id}.toml").is_file():
+            raise invalid("BAD_AGENT", f"{FORMER}/{id}.toml ne se lit plus : l'agent s'écrit {AGENTS}/{id}.toml")
+        return self._folder.read(id, _declared_by)
 
     def _keepers(self) -> dict[str, Agent]:
         """The agents of the instance that keep documents (`owns`), each as its file declares it; a file that does not read keeps none
@@ -1126,6 +1282,21 @@ class Assignments:
             raise not_found("OWNER", f"pas d'agent {o.ref!r} pour owner")
         return d.Owner("assignment", str(found.entry.id))
 
+    def _owners(self, texts: Iterable[str]) -> dict[str, d.Owner]:
+        """`_owner` of each of `texts`, an agent owner by its id checked in one read for them all; one by its name, or that names no
+        agent, read as `_owner` reads it."""
+        parsed = {t: d.parse_owner(t) for t in texts}
+        refs = [o.ref for o in parsed.values() if o.kind == "assignment"]
+        with self._lock:
+            names, ids = self._store.bearing(refs) if refs else (set(), set())
+        found = {}
+        for t, o in parsed.items():
+            if o.kind == "assignment" and o.ref not in names and o.ref.isdigit() and int(o.ref) in ids:
+                found[t] = d.Owner("assignment", str(int(o.ref)))
+            else:
+                found[t] = self._owner(t)
+        return found
+
     def _need(self, key: str) -> Listed:
         a = self._store.assignment(key.strip())
         if a is None:
@@ -1137,6 +1308,17 @@ class Assignments:
         names = self._sessions.names([r.ref]) if r.kind == "session" else {}
         return self._shown(a, names, self._sessions.held(_own(a), a.entry.role))
 
+    def _owner_names(self, owners: Iterable[str]) -> dict[str, str]:
+        """What the brick above says of these owners (its port, asked once for all of them, never under the lock): those the Director, an
+        agent or a session owns need no ask, and an owner the port does not know is left out, so it keeps its key."""
+        asked = sorted({o for o in owners if o != "director" and not o.startswith("assignment:")})
+        return {k: v for k, v in self._places(asked).items() if v} if asked else {}
+
+    def _named[V: AssignmentView](self, views: Sequence[V], names: Mapping[str, str] | None = None) -> builtins.list[V]:
+        """These views, each owner shown by the name the brick above gives it (`names`, or one ask of the port for them all)."""
+        names = self._owner_names(v.owner for v in views) if names is None else names
+        return [v.model_copy(update={"owner_name": names[v.owner]}) if v.owner in names else v for v in views]
+
     def _shown(self, a: Listed, names: Mapping[str, str], current: SessionView | None) -> AssignmentView:
         return AssignmentView.of(a, names, current, self._due(a, current), self._persona_name(a.entry.role))
 
@@ -1144,16 +1326,16 @@ class Assignments:
 class _Organisation:
     """The agents known, each as the instance declares it,"""
 
-    def __init__(self, declared: dict[str, tuple[Agent | None, str]]):
+    def __init__(self, declared: dict[str, tuple[Agent | None, str]], names: Mapping[str, str]):
         self.declared = declared
         agents = {id: mine or Agent(id) for id, (mine, _) in declared.items()}
         self.department = {id: a.department or "" for id, a in agents.items()}
-        self.names = {id: a.persona.name or id for id, a in agents.items()}
+        self.names = dict(names)  # what a person reads of each, `Assignments.agent_names`
 
     def view(self, id: str, held: Sequence[Listed]) -> AgentView:
         """The agent `id` as declared, with the assignments that play it (`held`) and what they cost."""
         mine, error = self.declared[id]
-        return AgentView.of(id, mine, error, len(held), sum(x.cost_usd for x in held))
+        return AgentView.of(id, mine, error, len(held), sum(x.cost_usd for x in held), self.names[id])
 
 
 _GOING = ("starting", "running")
@@ -1164,17 +1346,21 @@ def _own(a: Listed) -> str:
     return f"assignment:{a.entry.id}"
 
 
-def _declared_by(folder: Path, id: str) -> Agent | None:
-    """The agent `<folder>/<id>.toml` declares (the instance's `agents/`), None when there is no such file; INVALID when it does not
-    read, or when the former `roles/<id>.toml` is still there (ADR 0042)."""
-    d.checked_role(id)
-    if (folder.parent / FORMER / f"{id}.toml").is_file():
-        raise invalid("BAD_AGENT", f"{FORMER}/{id}.toml ne se lit plus : l'agent s'écrit {AGENTS}/{id}.toml")
-    path = folder / f"{id}.toml"
-    if not path.is_file():
-        return None
+_Stamp = tuple[tuple[str, tuple[int, int] | None], ...]  # `agents/` then each file: its modification time and size, None if absent
+
+
+def _stat(path: Path) -> tuple[int, int] | None:
     try:
-        data = tomllib.loads(path.read_text())
+        st = path.stat()
+    except OSError:
+        return None
+    return st.st_mtime_ns, st.st_size
+
+
+def _declared_by(path: Path, text: str) -> Agent:
+    """The agent the file `path` declares (`agents/<id>.toml`) in its `text`; INVALID when it does not read."""
+    try:
+        data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as e:
         raise invalid("BAD_AGENT", f"{path} : {e}") from None
-    return identity.parse(id, data, str(path))
+    return identity.parse(path.stem, data, str(path))

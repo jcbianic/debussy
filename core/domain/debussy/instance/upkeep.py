@@ -31,7 +31,7 @@ Three acts, one read:
                                 (`Boards.sync`, which the engine's pass does every few seconds), the agents' files read again (each
                                 one's state against what Debussy has: valid, invalid with why, new, changed), the boards whose file or
                                 active definition does not read (reported, nothing broken: an invalid definition never replaces the
-                                active one), the `[instance]` fields that apply at once (`HOT`: name, version, icon) applied, and what still needs a
+                                active one), the `[instance]` fields that apply at once (`HOT`: name, version, icon, language) applied, and what still needs a
                                 restart (`debussy.toml`: `changes`)
 
 How the cycle goes, and the files it is made of, is the runtime's.
@@ -166,7 +166,7 @@ def brief(i: Instance, runtime: Path) -> str:
     to touch, how to restart."""
     product = i.product or "(aucun : à demander au Directeur)"
     return f"""L'instance « {i.name} », c'est son dépôt, le dossier où tu travailles ({i.folder}) :
-- `{FILE}`, sa définition, table `[instance]` (et, facultatives, ses tables `[shortcuts]` : les raccourcis clavier de la console qu'elle choisit, appliqués sans redémarrage) : `id` (« {i.id} », stable : il nomme le dossier de son état, ne le change pas), `name` (ce que montre la console), `version` (X.Y.Z, la version de l'instance elle-même), `icon` (facultatif : le chemin relatif d'un fichier du dépôt), `product` (le Product, le dépôt `owner/name` que l'instance fait avancer ; aujourd'hui : {product}), `steward` (facultatif : les agents de son poste d'Instance Steward, le poste `instance-steward` : un agent, une liste, ou des poids `{{ ravel = 2, satie = 1 }}` ; sans : l'agent `instance-steward`, générique tant que l'instance n'a pas tiré son template). Qu'elle tourne en instance de dev (Debussy tiré d'un checkout, mis à jour par ses commits) ou en production n'y est pas : c'est le choix de chaque machine, gardé dans son registre (`debussy instance show` le dit) et que seul le Directeur change.
+- `{FILE}`, sa définition, table `[instance]` (et, facultatives, ses tables `[shortcuts]` : les raccourcis clavier de la console qu'elle choisit, appliqués sans redémarrage) : `id` (« {i.id} », stable : il nomme le dossier de son état, ne le change pas), `name` (ce que montre la console), `version` (X.Y.Z, la version de l'instance elle-même), `icon` (facultatif : le chemin relatif d'un fichier du dépôt), `language` (facultatif : `fr`, par défaut, ou `en` : la langue de la console pour un navigateur qui n'a rien choisi), `product` (le Product, le dépôt `owner/name` que l'instance fait avancer ; aujourd'hui : {product}), `steward` (facultatif : les agents de son poste d'Instance Steward, le poste `instance-steward` : un agent, une liste, ou des poids `{{ ravel = 2, satie = 1 }}` ; sans : l'agent `instance-steward`, générique tant que l'instance n'a pas tiré son template). Qu'elle tourne en instance de dev (Debussy tiré d'un checkout, mis à jour par ses commits) ou en production n'y est pas : c'est le choix de chaque machine, gardé dans son registre (`debussy instance show` le dit) et que seul le Directeur change.
 - `pyproject.toml` : la version de Debussy qu'elle fait tourner, épinglée par un tag (une instance de dev : le checkout de Debussy). N'y touche pas : mettre Debussy à jour est un acte du Directeur.
 - `README.md` (ce qu'est l'instance, pour un humain) et `CLAUDE.md` (pour les sessions qui y travailleront) : à écrire s'ils manquent.
 Son état (le registre, les journaux des sessions) vit hors du dépôt, dans {runtime} : n'y touche jamais, il ne change que par la commande `debussy`.
@@ -239,7 +239,7 @@ class Upkeep:
             if (said := rekey.translated(text, boards, files)) != text:
                 path.write_text(said, encoding="utf-8")
                 restart = True
-        held = [a.key for a in self._agents.list(archived=False).assignments if a.thread]
+        held = [a.key for a in self._agents.list(archived=False, named=False).assignments if a.thread]
         archived = self._agents.retire(held, reason="ids émis (ADR 0076) : cette session garde un ancien id en mémoire") if held else 0
         moves = rekey.moved(self._folder, files)
         listed = rekey.mentions(self._instance.folder, boards, agents) if self._instance is not None else []
@@ -262,9 +262,9 @@ class Upkeep:
         restart = [c for c in state.changes if c.field not in HOT]
         return done.model_copy(update={"agents": self._reread(), "problem": state.problem, "applied": applied, "restart": restart})
 
-    def start(self, text: str, caller: Caller = DIRECTOR, *, subject: str = "", topic: str = "") -> Told:
+    def start(self, text: str, caller: Caller = DIRECTOR, *, subject: str = "", topic: str = "", files: Sequence[Attachment] = ()) -> Told:
         """A new subject of the instance; `subject`: what it is about, told after the brief and before the text (the shortcuts'), and
-        `topic`, its title when the text says none."""
+        `topic`, its title when the text says none; `files`: attached to the first message (ADR 0043)."""
         i, text = self._need(), text.strip()
         owner = self._steward(i, caller)
         told = "\n\n---\n\n".join(part for part in (brief(i, self._folder), subject) if part)
@@ -275,7 +275,7 @@ class Upkeep:
             cwd=str(i.folder),
             brief=told,
         )
-        return self._agents.tell(AssignmentTell(text=text, birth=born), caller)
+        return self._agents.tell(AssignmentTell(text=text, birth=born, files=list(files)), caller)
 
     def discuss(
         self,
@@ -300,7 +300,9 @@ class Upkeep:
         if self._paused():
             raise refused("PAUSED", "Debussy est en pause : la discussion reprendra avec lui")
         steward = self._steward(i, caller)
-        threads = [a for a in self._agents.list(owner=steward, role=ROLE, archived=None).assignments if a.thread == f"about:{agent}"]
+        threads = [
+            a for a in self._agents.list(owner=steward, role=ROLE, archived=None, named=False).assignments if a.thread == f"about:{agent}"
+        ]
         if (held := pick_conversation(threads, conversation, new, f"le steward à propos de l'agent {agent!r}")) is not None:
             return self._agents.tell(AssignmentTell(name=held.key, text=text, files=list(files)), caller)
         told = "\n\n---\n\n".join((brief(i, self._folder), DISCUSSION.format(id=agent), agent_fiche(detail)))

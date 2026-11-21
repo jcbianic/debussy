@@ -145,8 +145,10 @@ def _parsed(text: str) -> definition.Definition:
 
 def _checked(text: str, agents: Collection[str]) -> definition.Definition:
     """A definition checked whole, the agents its posts take declared by the instance or the core (`agents`, their ids): before it is
-    adopted."""
-    return grammar.parse(text, agents)
+    adopted. The text is read once (`_parsed`), its agents checked each time: the instance's may have changed."""
+    x = _parsed(text)
+    grammar.held(x, agents)
+    return x
 
 
 def _problem(text: str) -> str:
@@ -219,7 +221,7 @@ class Boards:
         id = self._ids.emit("board", avoid=set(files.ids()))  # the id is the registry's, never the caller's
         brief = prompts.founding(id, name, req.brief, self._instance, "" if repository == self._product else repository)
         birth = self._steward_birth(id, None, brief, opening_title(req.brief) or clipped_title(f"Steward du board {name}"))
-        told = self._agents.tell(AssignmentTell(name=f"{d.STEWARD_TALK}-{id}", birth=birth), caller)
+        told = self._agents.tell(AssignmentTell(name=f"{d.STEWARD_TALK}-{id}", birth=birth, files=req.files), caller)
         with self._lock, self._store.transaction():
             self._store.designate(id, clone)  # kept by its id: the board exists once the pass registers its file
         return BoardCreated(**told.model_dump(), board=id)
@@ -542,7 +544,7 @@ class Boards:
             b = self._need(key)
         if not _problem(b.definition) and _parsed(b.definition).cards.type(type) is not None:
             raise refused("EXISTS", f"le board {b.id} a déjà un type de carte {type}")
-        told = self._tell(b.id, prompts.type_prompt(b.id, type, req.label.strip() or type, req.brief), caller)
+        told = self._tell(b.id, prompts.type_prompt(b.id, type, req.label.strip() or type, req.brief), caller, files=req.files or None)
         with self._lock, self._store.transaction():
             self._write(b.id, caller, "told", f"un type de carte « {type} » à écrire dans le board")  # not the whole prompt it was told
         return told
@@ -1014,10 +1016,10 @@ class Boards:
                 Pending(
                     id=board,
                     session=a.current.id if a.current else "",
-                    session_name=a.current.name if a.current else a.name,
+                    session_name=a.current.label if a.current else a.label,
                     status=a.current.status if a.current else "held",
                 )
-                for a in self._agents.list(role=d.STEWARD_ROLE).assignments
+                for a in self._agents.list(role=d.STEWARD_ROLE, named=False).assignments
                 if a.owner.startswith("board:") and (board := a.owner.removeprefix("board:")) not in known
             ]
             groups = {b.id: self._store.groups(b.id) for b in found}
@@ -1039,6 +1041,13 @@ class Boards:
             unloaded=self._unloaded(known),
             pending=pending,
         )
+
+    def named(self, owners: Iterable[str]) -> dict[str, str]:
+        """The name of each board among these owners (`board:<id>`), read from the ledger alone; any other owner, or a board there is
+        none of, is left out. What Agent shows of the owner of an assignment (card 89): the console polls it, so no file is read."""
+        asked = set(owners)
+        with self._lock:
+            return {k: b.name for b in self._store.listed() if (k := f"board:{b.id}") in asked}
 
     def rules(self, board: str) -> Rules:
         """The board's rules, its active definition read once from the ledger alone (no file, nothing started): `cards` judges a card
@@ -1255,7 +1264,7 @@ class Boards:
 
     def _founding(self, id: str) -> builtins.list[AssignmentView]:
         """The conversations of the Board Steward of `id`, not archived: of a board not registered, those writing its file."""
-        return _conversations(self._agents.list(owner=f"board:{id}").assignments, id)
+        return _conversations(self._agents.list(owner=f"board:{id}", named=False).assignments, id)
 
     def _requests_of(self, board: str) -> str:
         """The id of the board of post that holds the requests of `board`'s Board Steward, by its `for`; empty when there is none yet."""

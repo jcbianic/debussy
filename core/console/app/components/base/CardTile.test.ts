@@ -4,6 +4,8 @@ import { mount } from "../../../test/mount.ts";
 import type { PlacedActivity, PlacedCard } from "../../utils/tile.ts";
 import { tileMiss } from "../../utils/tile.ts";
 import CardTile from "./CardTile.vue";
+import { tongueOf } from "../../../test/i18n.ts";
+const FR_TONGUE = tongueOf("fr");
 
 const NOW = Date.parse("2026-11-09T12:00:00Z");
 const quiet: PlacedActivity = {
@@ -13,7 +15,7 @@ const quiet: PlacedActivity = {
 const FRAMING = { id: "framing", label: "Verdict de cadrage", on: ["framing"], by: "director", options: [{ id: "go", label: "Go", green: true, note: false }] };
 /** A card on the board `self`, created at 09:00, doing what `activity` says (the rest as a quiet card's). */
 const placed = (activity: Partial<PlacedActivity> = {}, more: Partial<PlacedCard> = {}): PlacedCard => ({
-  card: { id: 12, title: "Le tableau des sessions", state: "framing", state_at: "2026-11-09T11:48:00Z", board: "self", board_name: "Soi", brief: "", requester: "director",
+  card: { id: 12, title: "Le tableau des sessions", brief_files: [], state: "framing", state_at: "2026-11-09T11:48:00Z", board: "self", board_name: "Soi", brief: "", requester: "director",
     requester_name: "director", created_at: "2026-11-09T09:00:00Z", updated_at: "", archived_at: null, type: "idea", issue: "", issue_url: "", routine: "", parent: 0 },
   activity: { ...quiet, ...activity },
   moves: [{ state: "build", label: "Construction", refused: "il faut une décision verte" }, { state: "closed", label: "Fermée", refused: "" }],
@@ -334,7 +336,7 @@ test("folded, the over-target cost carries the mark, and a lead over its target 
   const signals = find("[data-test=board-card-signals]")!;
   assert.equal(signals.querySelector(".num[data-miss]")!.textContent, "$3.20");
   const icon = findAll("[data-test=board-card-signals] [data-icon=i-lucide-target]");
-  assert.deepEqual(icon.map((i) => i.getAttribute("aria-label")), [tileMiss({ missed: ["lead"] }).lead]);
+  assert.deepEqual(icon.map((i) => i.getAttribute("aria-label")), [tileMiss({ missed: ["lead"] }, FR_TONGUE).lead]);
   const calm = await mount(CardTile, props(placed({ word: "running", handler: "id-12", handler_name: "card-12", cost_usd: 3.2, active: 1, missed: ["cost"] }), { folded: true }));
   assert.equal(calm.find("[data-test=board-card-signals] [data-icon=i-lucide-target]"), null);
 });

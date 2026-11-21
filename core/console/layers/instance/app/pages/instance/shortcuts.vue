@@ -5,8 +5,10 @@
 // is written. It alone reads and acts; the components present.
 import { SHORTCUTS_COMMANDS } from "../../utils/instance";
 
-definePageMeta({ crumbs: [{ label: "Instance", to: "/instance" }, { label: "Raccourcis" }], commands: SHORTCUTS_COMMANDS });
-useHead({ title: "Raccourcis" });
+definePageMeta({ crumbs: [{ label: tk("shell.crumbs.instance"), to: "/instance" }, { label: tk("instance.shortcuts") }], commands: SHORTCUTS_COMMANDS });
+const { t } = useI18n();
+const tongue = useTongue();
+useHead({ title: () => t("instance.shortcuts") });
 const { catalogue } = useKeyboard();
 const s = useInstanceShortcuts();
 const { shortcuts, saving, saveFailure, draft: ask, asking, askFailure } = s;
@@ -17,26 +19,26 @@ const chosen = computed(() => shortcuts.value?.chosen ?? {});
 const draft = ref(instanceShortcutDraft(chosen.value));
 watch(chosen, (c) => { draft.value = instanceShortcutDraft(c); });
 const changed = computed(() => instanceShortcutsChanged(draft.value, chosen.value));
-const sections = computed(() => catalogueSections(catalogue.value));
+const sections = computed(() => catalogueSections(catalogue.value, tongue.value));
 const save = () => s.save(instanceShortcutChoice(draft.value));
 const reset = () => { draft.value = instanceShortcutDraft(chosen.value); };
 useCommands(() => ({ "shortcuts.save": changed.value ? save : undefined }));
 </script>
 
 <template>
-  <AppPage rail-label="Raccourcis">
-    <template #title>Raccourcis clavier</template>
+  <AppPage :rail-label="t('instance.shortcuts')">
+    <template #title>{{ t("instance.shortcutsTitle") }}</template>
     <template #meta>
-      <BaseMeta data-test="shortcuts-meta"><span>{{ instanceShortcutsSaid(shortcuts) }}</span><span class="mono">debussy.toml · [shortcuts]</span></BaseMeta>
+      <BaseMeta data-test="shortcuts-meta"><span>{{ instanceShortcutsSaid(shortcuts, tongue) }}</span><span class="mono">{{ SHORTCUTS_TABLE }}</span></BaseMeta>
     </template>
     <template #actions>
-      <UButton label="Annuler" color="neutral" variant="outline" :disabled="!changed || saving" @click="reset" />
-      <UButton icon="i-lucide-save" label="Enregistrer" :disabled="!changed" :loading="saving" data-test="shortcuts-save" @click="save" />
+      <UButton :label="t('instance.cancel')" color="neutral" variant="outline" :disabled="!changed || saving" @click="reset" />
+      <UButton icon="i-lucide-save" :label="t('instance.shortcut.save')" :disabled="!changed" :loading="saving" data-test="shortcuts-save" @click="save" />
     </template>
     <BaseNotice v-if="saveFailure" tone="bad" icon="i-lucide-circle-alert" data-test="shortcuts-error">{{ saveFailure }}</BaseNotice>
     <InstanceShortcutTable v-model:draft="draft" :sections="sections" :busy="saving" />
     <template #rail>
-      <InstanceShortcutsRail v-model="ask" :busy="asking" :failure="askFailure" @ask="s.ask(instanceShortcutCommands(catalogue))" />
+      <InstanceShortcutsRail v-model="ask" v-model:files="s.files.value" :busy="asking" :failure="askFailure" @ask="s.ask(instanceShortcutCommands(catalogue))" />
     </template>
   </AppPage>
 </template>

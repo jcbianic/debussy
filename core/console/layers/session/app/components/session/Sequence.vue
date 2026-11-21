@@ -3,13 +3,14 @@
 // chooses its pair and its message; the other pairs' arrows fade.
 import type { Layout } from "../../utils/sessionTree";
 
+const { t } = useI18n();
 defineProps<{ layout: Layout; pair: number | null; item: string | null }>();
 const emit = defineEmits<{ select: [pair: number, item: string]; enter: [session: string] }>();
 </script>
 
 <template>
   <div class="seq" data-test="sequence">
-    <svg class="seq__svg" :width="layout.width" :height="layout.height" :viewBox="`0 0 ${layout.width} ${layout.height}`" role="img" aria-label="Diagramme de séquence des messages">
+    <svg class="seq__svg" :width="layout.width" :height="layout.height" :viewBox="`0 0 ${layout.width} ${layout.height}`" role="img" :aria-label="t('session.sequence.label')">
       <defs>
         <marker id="seq-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="seq__head" d="M0 0L8 4L0 8z" /></marker>
         <marker id="seq-result" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="seq__head" d="M0 4L4 0L8 4L4 8z" /></marker>
@@ -18,8 +19,8 @@ const emit = defineEmits<{ select: [pair: number, item: string]; enter: [session
          :data-session="c.id" @click="c.hue !== 'director' && emit('enter', c.id)">
         <line class="seq__life" :x1="c.x" :x2="c.x" y1="70" :y2="layout.height" />
         <rect class="seq__head-box" :x="c.x - layout.colWidth / 2 + 8" y="6" :width="layout.colWidth - 16" height="64" rx="3" />
-        <text class="seq__name" :x="c.x" y="24" text-anchor="middle">{{ c.name }}</text>
-        <text class="seq__role" :x="c.x" y="37" text-anchor="middle">{{ c.hue === "director" ? "humain" : c.role }}</text>
+        <text class="seq__name" :x="c.x" y="24" text-anchor="middle">{{ c.name }}<title>{{ c.full }}</title></text>
+        <text class="seq__role" :x="c.x" y="37" text-anchor="middle">{{ c.hue === "director" ? t('session.sequence.human') : c.role }}</text>
         <text class="seq__sub" :x="c.x" y="49" text-anchor="middle">{{ c.head }}<title>{{ c.title }}</title></text>
         <text v-if="c.cost" class="seq__cost" :x="c.x" y="61" text-anchor="middle">{{ c.cost }}</text>
       </g>

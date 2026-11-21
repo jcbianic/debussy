@@ -75,6 +75,36 @@ test("`when` decides on each tick, from the data as it stands", async () => {
   await unmount();
 });
 
+test("`during` holds the timer only while it is true, and reads once again when it becomes true", async () => {
+  gateway.on("GET /api/a", { n: 1 });
+  const shown = ref(false);
+  const { unmount } = await mountComposable(() => usePolledRead("a", () => $fetch("/api/a"), { ms: 1000, during: () => shown.value }));
+  assert.equal(gateway.to("GET /api/a").length, 1, "read once, as any read");
+  await tick(3000);
+  assert.equal(gateway.to("GET /api/a").length, 1, "not polled while it is false");
+  shown.value = true;
+  await tick(0);
+  assert.equal(gateway.to("GET /api/a").length, 2, "read at once when it becomes true");
+  await tick(1000);
+  assert.equal(gateway.to("GET /api/a").length, 3, "then polled");
+  shown.value = false;
+  await tick(0);
+  await tick(3000);
+  assert.equal(gateway.to("GET /api/a").length, 3, "and no longer once it is false again");
+  await unmount();
+});
+
+test("a reader held back by `during` does not hold back another reader of the same key", async () => {
+  gateway.on("GET /api/a", { n: 1 });
+  const page = await mountComposable(() => usePolledRead("a", () => $fetch("/api/a"), { ms: 1000 }));
+  const shell = await mountComposable(() => usePolledRead("a", () => $fetch("/api/a"), { ms: 1000, during: () => false }));   // mounted last, as the layout after its page
+  const before = gateway.to("GET /api/a").length;
+  await tick(2000);
+  assert.equal(gateway.to("GET /api/a").length - before, 2, "the page's reader keeps the key polled");
+  await shell.unmount();
+  await page.unmount();
+});
+
 /** The page goes to the background (`true`) or comes back, as the browser tells it. */
 function hide(hidden: boolean) {
   Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });

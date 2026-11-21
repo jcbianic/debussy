@@ -12,7 +12,7 @@ from debussy.board import grammar
 from debussy.instance.scaffold import entries, in_checkout, init
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
-from debussy.kernel.instance import FILE, debussy_version, find, read, tagged
+from debussy.kernel.instance import FILE, debussy_version, find, read
 from debussy.kernel.settings import Settings
 from debussy.kernel.views import Former
 
@@ -39,6 +39,14 @@ def test_read_gives_the_definition(tmp_path):
 def test_whether_it_is_a_dev_instance_is_not_its_definition_s_to_say(tmp_path):
     # the definition is the repository's, the same for everyone who runs it; the mode is each machine's (`Keeper.set_dev`)
     assert "dev" not in read(define(tmp_path, TOML + "dev = true\n")).model_dump()
+
+
+def test_the_language_is_french_unless_the_definition_says_english_and_nothing_else_reads(tmp_path):
+    assert read(define(tmp_path)).language == "fr"  # a definition without the field
+    assert read(define(tmp_path, TOML.replace('version = "0.1.0"', 'version = "0.1.0"\nlanguage = "en"'))).language == "en"
+    with pytest.raises(DomainError) as e:
+        read(define(tmp_path, TOML.replace('version = "0.1.0"', 'version = "0.1.0"\nlanguage = "de"')))
+    assert e.value.code == "BAD_INSTANCE" and "language : fr ou en est attendu" in str(e.value)
 
 
 def test_the_icon_is_optional(tmp_path):
@@ -77,13 +85,17 @@ def test_find_climbs_to_the_first_folder_with_a_definition(tmp_path):
     assert find(tmp_path) is None
 
 
-def test_the_four_packages_carry_one_version_the_one_that_runs():
+def test_the_four_packages_take_their_version_from_the_tag_alone():
     core = Path(__file__).resolve().parents[2]
-    files = [core / "pyproject.toml", *(core / p / "pyproject.toml" for p in ("domain", "cli", "gateway"))]
-    versions = {tomllib.loads(f.read_text())["project"]["version"] for f in files}
-    assert {tagged(v) for v in versions} == {debussy_version()} and re.fullmatch(
-        r"\d+\.\d+\.\d+(-nightly\.\d+)?", debussy_version()
-    )  # D4, C2
+    files = {
+        core / "pyproject.toml": "tools/version.py",
+        **{core / p / "pyproject.toml": "../tools/version.py" for p in ("domain", "cli", "gateway")},
+    }
+    for file, source in files.items():
+        toml = tomllib.loads(file.read_text())
+        assert "version" not in toml["project"] and toml["project"]["dynamic"] == ["version"], file  # no file says a version (C3)
+        assert toml["tool"]["hatch"]["version"] == {"source": "code", "path": source}, file
+    assert re.fullmatch(r"\d+\.\d+\.\d+(-nightly\.\d+)?(\+(\d+\.g[0-9a-f]+|untagged))?", debussy_version())  # D4, C2
 
 
 def test_about_says_which_debussy_runs_and_for_which_instance(world, tmp_path):
@@ -147,6 +159,17 @@ def test_init_writes_the_definition_and_a_pyproject_pinning_the_running_debussy(
     src = pin["tool"]["uv"]["sources"]["debussy-cli"]
     assert src == {"git": "https://example.org/debussy.git", "tag": "v0.3.0", "subdirectory": "core/cli"}
     assert pin["tool"]["uv"]["package"] is False
+
+
+def test_init_writes_the_language_french_unless_asked_otherwise(tmp_path):
+    up = "https://example.org/debussy.git"
+    fr = init(tmp_path / "a", "Acme", "acme/shop", debussy="0.3.0", upstream=up)
+    en = init(tmp_path / "b", "Acme", "acme/shop", debussy="0.3.0", upstream=up, language="en")
+    assert tomllib.loads((tmp_path / "a" / FILE).read_text())["instance"]["language"] == "fr" and fr.instance.language == "fr"
+    assert tomllib.loads((tmp_path / "b" / FILE).read_text())["instance"]["language"] == "en" and en.instance.language == "en"
+    with pytest.raises(DomainError) as e:
+        init(tmp_path / "c", "Acme", "acme/shop", debussy="0.3.0", upstream=up, language="de")
+    assert e.value.code == "BAD_INSTANCE" and not (tmp_path / "c" / FILE).exists()
 
 
 def test_a_new_definition_shows_the_ports_commented_so_the_key_is_found_and_the_defaults_hold(tmp_path):

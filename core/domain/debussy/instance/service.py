@@ -182,8 +182,8 @@ class Keeper:
         (folder / FILE).write_text(rename.with_name((folder / FILE).read_text(), name))
         return read(folder)
 
-    def start(self, text: str = "", caller: Caller = DIRECTOR) -> Told:
-        return self._upkeep.start(text, caller)
+    def start(self, text: str = "", caller: Caller = DIRECTOR, files: Sequence[Attachment] = ()) -> Told:
+        return self._upkeep.start(text, caller, files=files)
 
     def discuss(
         self,
@@ -209,11 +209,15 @@ class Keeper:
     def set_shortcuts(self, chosen: dict[str, list[str]]) -> Shortcuts:
         return keys.write(self._need().folder, chosen)
 
-    def start_shortcuts(self, text: str, commands: list[ConsoleCommand], caller: Caller = DIRECTOR) -> Told:
+    def start_shortcuts(
+        self, text: str, commands: list[ConsoleCommand], caller: Caller = DIRECTOR, files: Sequence[Attachment] = ()
+    ) -> Told:
         subject = keys.brief(commands, keys.read(self._need().folder))
-        return self._upkeep.start(text, caller, subject=subject, topic="Les raccourcis clavier")
+        return self._upkeep.start(text, caller, subject=subject, topic="Les raccourcis clavier", files=files)
 
-    def start_extensions(self, text: str, extension: str | None = None, caller: Caller = DIRECTOR) -> Told:
+    def start_extensions(
+        self, text: str, extension: str | None = None, caller: Caller = DIRECTOR, files: Sequence[Attachment] = ()
+    ) -> Told:
         self._need()
         every = self._extensions()
         focus = None
@@ -221,7 +225,7 @@ class Keeper:
             focus = next((e for e in every if e.name == extension), None)
             if focus is None:
                 raise not_found("NO_EXTENSION", f"l'instance ne déclare pas d'extension {extension!r}")
-        return self._upkeep.start(text, caller, subject=talk.brief(every, focus), topic=talk.title(focus))
+        return self._upkeep.start(text, caller, subject=talk.brief(every, focus), topic=talk.title(focus), files=files)
 
     def reload(self) -> Reloaded:
         return self._upkeep.reload()

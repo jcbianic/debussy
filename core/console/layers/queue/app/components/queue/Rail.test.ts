@@ -6,7 +6,7 @@ import type { QueueCeilings } from "../../utils/queue.ts";
 import Rail from "./Rail.vue";
 
 const ceilings = (over: Partial<QueueCeilings> = {}): QueueCeilings => ({
-  cap: 2, cap_source: "default", cap_min: 1, cap_max: 8, timeout_s: 1800, timeout_source: "default", timeout_min: 60, timeout_max: 86400, hold_at: "bad", hold_at_source: "default", mem_mib: 4096, mem_source: "default", mem_min_mib: 64, mem_max_mib: 1048576, ...over,
+  cap: 2, cap_source: "default", cap_min: 1, cap_max: 8, timeout_s: 1800, timeout_source: "default", timeout_min: 60, timeout_max: 86400, hold_at: "bad", hold_at_source: "default", mem_mib: 4096, mem_source: "default", mem_min_mib: 64, mem_max_mib: 1048576, paused_at: null, ...over,
 });
 const base = { ceilings: ceilings(), busy: false, failure: "" };
 const click = (n: Element | null) => (n as HTMLElement).click();

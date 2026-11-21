@@ -187,7 +187,7 @@ One execution of a session, which handles a batch of messages; the runs of a ses
 _Avoid_: Job, task, turn (a turn is one exchange inside a run)
 
 **Message**:
-Something told to a session, kept until a run reads it, with the files attached to it, if any (ADR 0043): a run reads them at their path.
+Something told to a session, kept until a run reads it, with the files attached to it, if any (ADR 0043): a run reads them at their path. A text the Director writes keeps its **attachments** where the text is kept (ADR 0080): with the message for a session, with the card for its brief, a decision's note, a reply or a comment. An attachment is no artifact: it carries no type.
 _Avoid_: Prompt, mail
 
 **Owner**:
@@ -274,8 +274,9 @@ The hard gate the Director sets on a host to refuse every new run. A **board** c
 line and opens no routine, the cards at work finish, and its capacity stays as it was. A board's **state** has its own pause
 (ADR 0037): it places no card that was not there. A **card** can be put aside by the Director alone (ADR 0059, *paused*): Card starts
 and tells nothing for it, what is told to its handler meanwhile is kept and told once, in one message, when it resumes; a run
-under way finishes, and Session, which knows no card, holds nothing back (the pause is soft). The four are independent and hold
-together; each is lifted on its own.
+under way finishes, and Session, which knows no card, holds nothing back (the pause is soft). The **queue** can be paused too (ADR 0052, amended): the Director holds the line, what is asked is accepted and waits with its
+reason, what runs goes on, and the pause is kept in the ledger, so it outlives a restart; it is not Debussy's pause, which refuses.
+The five are independent and hold together; each is lifted on its own.
 _Avoid_: Freeze, maintenance mode
 
 **Stalled**:
@@ -450,8 +451,8 @@ assignment's. It works for one owner, given at its birth, and carries nothing fr
 and of card 15 may be the same agent, never the same memory. One of its sessions is its **current session** (the newest not archived),
 the one that hears what is said to it; when that session's context reaches the **threshold**, a handler's assignment starts a new
 session, a steward's is relieved. What it cost is what its sessions cost; it is archived when all its sessions are, and a message wakes
-it. It keeps no journal of its own (ADR 0028, 0042). French: *affectation*.
-_Avoid_: Agent (the identity it plays), session (one of its sessions), job, mission
+it. It keeps no journal of its own (ADR 0028, 0042). French: *affectation*, *mission* in the console (card 89).
+_Avoid_: Agent (the identity it plays), session (one of its sessions), job
 
 **Thread** (of an assignment) (*fil*):
 What its owner gave an assignment to hold, written when it is born (`assignments.thread`): `steward`, `stage:<state>`, `task:<n>`, `talk`
@@ -666,7 +667,7 @@ replaces nothing: several files of a type are several deposits, and the last one
 a decision closes it, and the card shows the last one (ADR 0025; a line from before, with no deposit token, joins the open version). A type the board
 declares is shown on every card, even with nothing deposited, unless it is **optional**. French: *artefact*, *dépôt* (said of an
 artifact; a board's *dépôt* is a Repository).
-_Avoid_: Attachment, deliverable, proof
+_Avoid_: Attachment (a file the Director sends with a text, ADR 0080: it accompanies his words, has no type and is no deposit), deliverable, proof
 
 **Optional artifact**:
 An artifact type its board declares with `optional = true`: a card may never carry it (screenshots, for a change with no screen). Its
@@ -706,9 +707,8 @@ and the Director sends several at once, all or none, told in one message. It mov
 _Avoid_: Screenshot set, proof, evidence
 
 **Review comment**:
-A comment on one line of the diff of a card's branch (ADR 0053): a line of the journal of the core's kind `comment`, with the file
-(`path`), the line's number on a `side` (`new`: added or kept; `old`: removed), and an **anchor** (the line's text and the branch's last
-commit) that keeps it readable when the diff moves. A **review** is a batch of them (`Cards.review`): all written or none, told to the
+A comment on a line, or a range of consecutive lines of one side, of the diff of a card's branch (ADR 0053): a line of the journal of the core's kind `comment`, with the file
+(`path`), the line's number on a `side` (`new`: added or kept; `old`: removed), and an **anchor** (the text of its lines and the branch's last commit) that keeps it readable when the diff moves. A **review** is a batch of them (`Cards.review`): all written or none, told to the
 handler in one message grouped by file, and checked against the diff as read now. It is no verdict: no gate, no change of state or
 activity. French: *commentaire de revue*, *revue*, *ancre*, *côté*.
 _Avoid_: Annotation, inline comment, code review (a verdict)

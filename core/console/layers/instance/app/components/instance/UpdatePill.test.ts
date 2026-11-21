@@ -7,15 +7,12 @@ import UpdatePill from "./UpdatePill.vue";
 const NOW = Date.parse("2026-11-09T12:00:00Z");
 const dev: About = {
   debussy: "0.1.0", checkout: "/src/debussy", commit: "4853a38", runtime: "/s", dev: "/src/debussy", updatable: true, extensions: [], claude_dir: null, pinned: null,
-  instance: { folder: "/dev", id: "dev", name: "Dev", version: "0.1.0", icon: null, product: null, ports: { gateway: 3151, console: 3150 }, former: [] },
+  instance: { folder: "/dev", id: "dev", name: "Dev", version: "0.1.0", icon: null, language: "fr", product: null, ports: { gateway: 3151, console: 3150 }, former: [] },
 };
 const behind: UpdateCheck = {
   by: "commit", channel: "stable", running: "4853a38", latest: "b2", behind: ["a1", "b2"], up_to_date: false, source: "origin/v5", checked_at: "2026-11-09T11:57:00Z",
 };
-const alert: Attention = {
-  kind: "ledger_mismatch", tone: "bad", text: "Le ledger est en v75, ce Debussy lit jusqu'à v74 : un Debussy plus récent l'a migré",
-  detail: "redémarrer sur ce Debussy-là avant de laisser travailler l'instance", act: "", session: "", session_name: "",
-};
+const alert: Attention = { kind: "ledger_mismatch", tone: "bad", act: "", session: "", session_name: "", session_title: "", status: "", why: "", cycle: "", count: 0, by: "", latest: "", running: "", source: "", updatable: false, changes: [], unfilled: [], ledger: 75, reads: 74 };
 const props = (o: Record<string, unknown> = {}) => ({
   about: dev, update: behind, upkeep: { ledger: 74, reads: 74, attention: [] }, now: NOW, checking: false, checkError: "", applying: false, applyError: "", ...o,
 });
@@ -92,8 +89,8 @@ test("a ledger ahead of the code turns the pill bad over the verdict, keeps the 
   assert.equal(text(find("[data-test=update-lag]")), "2");
   assert.equal(pill.getAttribute("aria-label"), "Debussy 0.1.0+4853a38 : 2 commits à tirer · ledger en avance sur le code");
   assert.equal(text(find("[data-test=update-ledger]")), "Ledger v75 · le code lit jusqu'à v74");
-  assert.equal(text(find("[data-test=update-ledger-alert]")), `${alert.text} ${alert.detail}`);
-  await set({ upkeep: { ledger: 73, reads: 74, attention: [{ ...alert, detail: "" }] } });
+  assert.equal(text(find("[data-test=update-ledger-alert]")), "Le ledger est en v75, ce Debussy lit jusqu'à v74 : un Debussy plus récent l'a migré redémarrer sur ce Debussy-là avant de laisser travailler l'instance");
+  await set({ upkeep: { ledger: 73, reads: 74, attention: [alert] } });
   assert.match(pill.getAttribute("aria-label")!, /· ledger en retard sur le code$/);
 });
 

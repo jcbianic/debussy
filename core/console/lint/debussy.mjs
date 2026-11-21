@@ -8,7 +8,10 @@
 //   - a brick's page draws itself in <AppPage> (header, content, rail as slots): the shell holds its width, its header, its rail;
 //   - the look lives in app/assets/css/: neither <style> nor utility class in a .vue;
 //   - a session's page is built in one place, `sessionPath(session)`: its link follows its id, never its name, which archiving frees;
+//   - no text written in a template: it is a message of the catalogues (ADR 0082), everywhere;
+//   - a layer's messages are its own: a key of another layer's is refused as its composable is (layer-calls);
 //   - only utils/format.ts reads a time zone (`debussy/time-zone`): the rest formats through `useFormat()`;
+//   - text is written in one field, `<BaseComposer>` (`debussy/one-composer`): no `<textarea>` nor `<UTextarea>` elsewhere, but a file edited as such, marked `data-editor`;
 //   - the keyboard is one keymap, bound by the layout (ADR 0031): a brick declares its commands (its page's meta and useCommands, NavItem.keys), it binds none.
 // The bricks are read from layers/: a new layer is covered without touching this file.
 import { readdirSync } from "node:fs";
@@ -17,6 +20,11 @@ import { fileURLToPath } from "node:url";
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
+/** What a template says that is text: its content, and the attributes that carry some. Punctuation, figures and symbols alone are not text. */
+export const RAW_TEXT = {
+  attributes: { "/.+/": ["title", "aria-label", "aria-placeholder", "aria-roledescription", "aria-valuetext", "label", "placeholder", "description", "alt"] },
+  ignorePattern: "^[\\s\\d\\p{P}\\p{S}]*$",
+};
 /** The bricks: a folder per layer in layers/. */
 export const BRICKS = readdirSync(resolve(ROOT, "layers"), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
 const Cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -105,10 +113,14 @@ const SHARED_COMPONENTS = ["session"];
 // What this rule holds is what D11 words: the auto-imports, `use<Other>(…)` and `<Other…>` (a layer's own name, up to a plural, and its
 // lazy twin). It does not see an explicit `import`, from a path (`layer-boundary`) or from `#components` / `#imports`, nor
 // `resolveComponent("…")`, nor a function kept in a variable: they are not auto-imports.
+/** The calls that take a message key: `t`, `$t` (a template's), and the marker `tk`. */
+const MESSAGE_CALLS = ["t", "$t", "tk"];
+
 const layerCalls = {
   meta: { type: "problem", docs: { description: "a layer calls neither the composable nor the component of another layer" }, schema: [],
     messages: { composable: "a layer calls no composable of another layer: « {{name}} » is the layer « {{to}} »'s, which Nuxt auto-imports without an `import`; share it as a base/ composable, or go through the gateway",
-                component: "a layer draws no component of another layer: « <{{name}}> » is the layer « {{to}} »'s, which Nuxt auto-imports without an `import`; share it as a base/ component (props in, events out)" } },
+                component: "a layer draws no component of another layer: « <{{name}}> » is the layer « {{to}} »'s, which Nuxt auto-imports without an `import`; share it as a base/ component (props in, events out)",
+                key: "a layer uses no message of another layer: « {{name}} » is the layer « {{to}} »'s; a layer's messages are its own (under its prefix), or the shell's (`shell.`)" } },
   create(context) {
     const others = BRICKS.filter((b) => b !== owner(context.filename));   // the config scopes this rule to layers/
     const named = (name, before, after) => others.find((b) => new RegExp(`^${before}${Cap(b)}${after}`).test(name));
@@ -117,9 +129,17 @@ const layerCalls = {
         const name = node.callee.type === "Identifier" ? node.callee.name : "";
         const to = named(name, "use", "s?(?=[A-Z]|$)");
         if (to) context.report({ node, messageId: "composable", data: { name, to } });
+        const key = MESSAGE_CALLS.includes(name) && node.arguments[0]?.type === "Literal" ? node.arguments[0].value : null;
+        if (typeof key === "string") foreign(node, key);
       },
     };
+    const foreign = (node, key) => {   // a message key is `<layer>.…`: only the layer's own, or the shell's
+      const to = others.find((b) => key.startsWith(`${b}.`));
+      if (to) context.report({ node, messageId: "key", data: { name: key, to } });
+    };
     const element = (node) => {
+      const keypath = node.startTag.attributes.find((a) => !a.directive && a.key.name === "keypath");
+      if (keypath?.value) foreign(keypath, keypath.value.value);
       const name = pascal(node.rawName);
       const to = named(eager(name), "", "(?=[A-Z])");
       if (to && !SHARED_COMPONENTS.includes(to)) context.report({ node, messageId: "component", data: { name, to } });
@@ -180,4 +200,24 @@ const timeZone = {
   },
 };
 
-export const plugin = { meta: { name: "debussy" }, rules: { "layer-boundary": layerBoundary, "layer-calls": layerCalls, "session-link": sessionLink, "time-zone": timeZone } };
+/** The one file that draws a text area: the common field. */
+export const COMPOSER_HOME = "app/components/base/Composer.vue";
+
+// A text the Director writes goes through `<BaseComposer>` (mentions, keys, files, one look). An element marked `data-editor` is the exception:
+// a file edited as such (a TOML definition, a SKILL.md, an agent's document, a description). The mark is the declaration; the review weighs it.
+const oneComposer = {
+  meta: { type: "problem", docs: { description: "a text is written in <BaseComposer>, not in a bare text area" }, schema: [],
+    messages: { bare: "write text in `<BaseComposer>` (mode=\"form\" in a form), not in a bare `<{{name}}>`; a file edited as such is marked `data-editor`" } },
+  create(context) {
+    const services = context.sourceCode.parserServices;
+    if (!services?.defineTemplateBodyVisitor) return {};
+    const marked = (node) => node.startTag.attributes.some((a) => !a.directive && a.key.name === "data-editor");
+    return services.defineTemplateBodyVisitor({
+      VElement(node) {
+        if (/^(u-?)?textarea$/i.test(node.rawName) && !marked(node)) context.report({ node, messageId: "bare", data: { name: node.rawName } });
+      },
+    });
+  },
+};
+
+export const plugin = { meta: { name: "debussy" }, rules: { "layer-boundary": layerBoundary, "layer-calls": layerCalls, "one-composer": oneComposer, "session-link": sessionLink, "time-zone": timeZone } };

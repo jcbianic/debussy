@@ -1,6 +1,6 @@
 """The Card brick over HTTP: each route calls `Cards` as the Director and serves its view; refusals become 404, 422, 409."""
 
-from conftest import card_branch
+from conftest import card_branch, git
 from debussy.agent import AssignmentTell, Birth
 from debussy.card import NewCard, Split, SubCard, Write
 from debussy.git import Issue, IssueProject, Pull
@@ -95,7 +95,7 @@ def test_the_detail_shows_a_card_and_its_sessions_and_the_board_its_cards(client
 
 def test_what_waits_on_a_board_is_listed_with_its_reason(client, world):
     world.define("auto", AUTO)
-    assert client.get("/cards/board/auto/waiting").json() == {"board": "auto", "cards": []}
+    assert client.get("/cards/board/auto/waiting").json() == {"board": "auto", "cards": [], "paused": False}
     world.paused = True  # the pass is held: the card's handler is not started
     client.post("/cards", json={"title": "T", "board": "auto"})
     waits = client.get("/cards/board/auto/waiting").json()["cards"]
@@ -240,6 +240,23 @@ def test_answers_come_in_a_batch_or_free_all_or_none(client, world, tmp_path):
     assert closed.status_code == 200 and closed.json()["count"] == 1
     assert [e["text"] for e in client.get("/cards/1").json()["journal"] if e["kind"] == "closing"] == ["Voilà."]
     assert client.post("/cards/1/answers", json={"answers": []}).status_code == 422
+
+
+def test_a_send_carries_its_files_in_base64_and_the_journal_serves_them(client, world, tmp_path):
+    world.define("auto", AUTO + '[[types.artifacts]]\nid = "questions"\nform = "questionnaire"\n')
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    q = tmp_path / "q.toml"
+    q.write_text(QUESTIONS)
+    asked = world.cards.deposit("1", "questions", q)
+    mine = {"artifact": asked.id, "question": "tri", "option": "c"}
+    sent = client.post("/cards/1/answers", json={"answers": [mine], "files": [{"name": "photo.png", "data": "iVBORw0K"}]})
+    assert sent.status_code == 200
+    [closing] = [e for e in client.get("/journal", params={"scope": "card:1"}).json()["lines"] if e["kind"] == "closing"]
+    [f] = closing["files"]
+    served = client.get(f"/cards/1/files/{f['name']}")
+    assert served.status_code == 200 and served.content == b"\x89PNG\r\n"  # the bytes it was sent
+    bad = client.post("/cards/1/answers", json={"answers": [mine], "files": [{"name": "x", "data": ""}]})
+    assert bad.status_code == 422 and bad.json()["code"] == "FILES"
 
 
 def test_an_artifact_is_served_inline_with_its_type_and_a_missing_one_is_404(client, world, tmp_path):
@@ -554,6 +571,21 @@ def test_a_review_is_one_route_for_one_comment_or_a_list_and_the_diff_shows_them
     assert len([e for e in client.get("/cards/1").json()["journal"] if e["kind"] == "comment"]) == 3
 
 
+def test_a_review_range_is_posted_with_end_line_and_the_diff_carries_it(client, world):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    repo = card_branch(world, "1")
+    (repo / "a.py").write_text("one\ndeux\ntrois\nquatre\n")
+    git(repo, "commit", "-qam", "more")
+    r = client.post("/cards/1/review", json={"path": "a.py", "line": 2, "end_line": 4, "text": "Ces trois"})
+    assert r.status_code == 200 and r.json()["count"] == 1
+    client.post("/cards/1/review", json={"path": "a.py", "line": 1, "text": "Une"})
+    [a, _] = client.get("/cards/1/diff").json()["files"]
+    assert [(c["line"], c["end_line"], c["anchor"]) for c in a["comments"]] == [(2, 4, "deux\ntrois\nquatre"), (1, 1, "one")]
+    assert client.post("/cards/1/review", json={"path": "a.py", "line": 2, "end_line": 9, "text": "x"}).status_code == 422
+    assert client.post("/cards/1/review", json={"path": "a.py", "line": 2, "end_line": 0, "text": "x"}).status_code == 422
+
+
 def test_a_finished_card_s_recap_is_served_apart_from_the_card_null_when_it_has_none(client, world):
     world.define(
         "recaps", '[board]\nname = "R"\n[[states]]\nid = "build"\n[[states]]\nid = "done"\nend = "success"\n[[types]]\nid = "work"\n'
@@ -620,6 +652,11 @@ def test_the_director_talks_to_an_agent_with_the_card_in_its_context(client, wor
     [talk] = world.assignments.agent("reviewer").conversations
     assert "debussy card show --id 1" in world.sessions.get(talk.current.id).messages[0].body
     assert client.post("/cards/9/agents/reviewer/conversations", json={"text": "x"}).status_code == 404
+    files = {"files": [{"name": "n.txt", "data": "bm90ZXM="}]}  # base64, files alone make a message
+    assert client.post("/cards/1/agents/reviewer/conversations", json=files).status_code == 201
+    assert (
+        world.sessions.attachment(talk.current.id, world.sessions.get(talk.current.id).messages[-1].files[0].name).read_bytes() == b"notes"
+    )
 
 
 def test_the_cards_of_an_agent_are_read_by_both_routes_and_a_list_without_a_board_refuses(client, world):

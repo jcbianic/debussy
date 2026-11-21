@@ -48,6 +48,20 @@ def test_a_cap_set_applies_to_the_next_decision_without_a_restart(world):
     assert small.sessions.get("b").session.status == "starting"  # the pass delivered it: the gate read the ledger's cap
 
 
+def test_the_pass_reads_an_owner_s_word_only_for_the_sessions_the_cap_lets_through(world):
+    small = type(world)(cap=1)
+    tell(small, "a")
+    tell(small, "b")
+    tell(small, "c")
+    asked: list[str] = []
+    small.terms_of = lambda owner, role: asked.append(owner)  # what an owner says may read its files: none read for nothing
+    small.sessions.sweep()
+    assert asked == []  # the cap is reached: no word is read for the two that wait
+    small.agent.finish(small.agent.launches[0][0].run)
+    small.sessions.sweep()
+    assert len(asked) == 1 and small.sessions.get("b").session.status == "starting" and small.sessions.get("c").session.status == "held"
+
+
 def test_lowering_the_cap_stops_nobody_but_holds_the_next(world):
     tell(world, "a")
     tell(world, "b")

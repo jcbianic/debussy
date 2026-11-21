@@ -5,8 +5,9 @@
 // `top` is above the fields.
 import type { BoardCardType, BoardState, NewBoardCard } from "../../utils/boards";
 
-const props = withDefaults(defineProps<{ busy: boolean; error: string; types?: BoardCardType[]; states?: BoardState[]; born?: string; trigger?: string; title?: string }>(), { types: () => [], states: () => [], born: "", trigger: "Nouvelle carte", title: "Nouvelle carte" });
+const props = withDefaults(defineProps<{ busy: boolean; error: string; types?: BoardCardType[]; states?: BoardState[]; born?: string; trigger?: string; title?: string }>(), { types: () => [], states: () => [], born: "", trigger: undefined, title: undefined });
 const open = defineModel<boolean>("open", { required: true });
+const { t } = useI18n();
 const form = defineModel<NewBoardCard>("form", { required: true });
 function set(field: "title" | "brief" | "type", v: string | number) {
   form.value = { ...form.value, [field]: String(v), ...(field === "type" ? { ask: emptyAsk() } : {}) };   // another type may not declare what was asked
@@ -18,18 +19,19 @@ const steps = computed(() => {   // the steps ahead of its birth on its type's p
   const ahead = path.slice(path.indexOf(chosen.value?.birth || props.states.find((s) => s.start)?.id || "") + 1);
   return props.states.filter((s) => ahead.includes(s.id) && s.demandable.length).map((s) => ({ state: s.id, label: s.label, demandable: s.demandable }));
 });
-const where = computed(() => (props.born ? `dans l'état « ${props.born} »` : "dans l'état de naissance du board"));
+const where = computed(() => (props.born ? t("board.newCard.bornIn", { state: props.born }) : t("board.newCard.bornInDefault")));
+const named = computed(() => ({ trigger: props.trigger ?? t("board.card.new"), title: props.title ?? t("board.card.new") }));   // the defaults say the words of the reader's language
 defineEmits<{ submit: [] }>();
 </script>
 
 <template>
-  <BaseFormDialog v-model:open="open" :title="title" :trigger="trigger" submit="Poser" :busy="busy" :error="error" :ready="canCreateBoardCard(form)" data-test="board-new-card" @submit="$emit('submit')">
+  <BaseFormDialog v-model:open="open" :title="named.title" :trigger="named.trigger" :submit="t('board.newCard.submit')" :busy="busy" :error="error" :ready="canCreateBoardCard(form)" data-test="board-new-card" @submit="$emit('submit')">
     <slot name="top" />
-    <UFormField label="Ce qui est demandé"><UTextarea :model-value="form.brief" class="field-wide" :rows="6" autofocus data-test="board-new-card-brief" @update:model-value="(v) => set('brief', v)" /></UFormField>
-    <UFormField label="Titre" :help="`laisser vide : le handler le posera ; elle naît ${where}`"><UInput :model-value="form.title" class="field-wide" data-test="board-new-card-title" @update:model-value="(v) => set('title', v)" /></UFormField>
-    <UFormField v-if="types.length > 1" label="Type">
+    <UFormField :label="t('board.newCard.brief')"><BaseComposer surface="card-brief" mode="form" :model-value="form.brief" :files="form.files" autofocus data-test="board-new-card-brief" @update:model-value="(v) => set('brief', v)" @update:files="(files) => (form = { ...form, files: files ?? [] })" @submit="canCreateBoardCard(form) && $emit('submit')" /></UFormField>
+    <UFormField :label="t('board.newCard.title')" :help="t('board.newCard.titleHelp', { where })"><UInput :model-value="form.title" class="field-wide" data-test="board-new-card-title" @update:model-value="(v) => set('title', v)" /></UFormField>
+    <UFormField v-if="types.length > 1" :label="t('board.newCard.type')">
       <select :value="form.type" class="board-move" data-test="board-new-card-type" @change="(e) => set('type', (e.target as HTMLSelectElement).value)">
-        <option v-for="(t, i) in types" :key="t.id" :value="i === 0 ? '' : t.id">{{ t.label }}</option>
+        <option v-for="(ty, i) in types" :key="ty.id" :value="i === 0 ? '' : ty.id">{{ ty.label }}</option>
       </select>
     </UFormField>
     <BaseAsk :types="asked" :steps="steps" :form="form.ask" @update:form="(ask) => (form = { ...form, ask })" />

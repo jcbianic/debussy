@@ -200,6 +200,12 @@ SCHEMA_V20 = """
 """
 
 
+# The files a card is created with (ADR 0080): the names its media keeps them under, one per line, as `messages.files` does.
+SCHEMA_V21 = """
+    ALTER TABLE cards ADD COLUMN brief_files TEXT NOT NULL DEFAULT '';
+"""
+
+
 # What a search looks into: the title and the brief.
 _SEARCHED = ("title", "brief")
 
@@ -248,8 +254,8 @@ class CardStore:
 
     def add_card(self, c: CardEntry) -> CardEntry:
         cur = self._db.execute(
-            "INSERT INTO cards (title, brief, board, state, state_at, created_at, updated_at, requester_kind, requester_ref, type, issue, routine, parent)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO cards (title, brief, board, state, state_at, created_at, updated_at, requester_kind, requester_ref, type, issue, routine, parent, brief_files)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 c.title,
                 c.brief,
@@ -264,13 +270,20 @@ class CardStore:
                 c.issue,
                 c.routine,
                 c.parent,
+                c.brief_files,
             ),
         )
         return replace(c, id=int(cur.lastrowid or 0))
 
+    def keep_files(self, id: int, names: Sequence[str]) -> None:
+        """The names the media keeps the files of a card's brief under, written once, as the card is born (ADR 0080)."""
+        self._db.execute("UPDATE cards SET brief_files=? WHERE id=?", ("\n".join(names), id))
+
+    # `parent != 0` and `issue != ''` in the reads below are the WHERE of the partial indexes `cards_parent` and `cards_issue`, word for word:
+    # without them SQLite cannot know that a bound value is not the one the index leaves out, and scans every card.
     def sub_states(self, parents: Iterable[int]) -> dict[int, list[tuple[int, str]]]:
         """Of each of `parents`, its sub-cards not archived, in order, each with its state (a parent with none is left out)."""
-        sql = "SELECT parent, id, state FROM cards WHERE archived_at IS NULL AND parent IN (SELECT value FROM json_each(?)) ORDER BY id"
+        sql = "SELECT parent, id, state FROM cards WHERE archived_at IS NULL AND parent != 0 AND parent IN (SELECT value FROM json_each(?)) ORDER BY id"
         found: dict[int, list[tuple[int, str]]] = {}
         for r in self._db.execute(sql, (json.dumps(list(parents)),)):
             found.setdefault(int(r[0]), []).append((int(r[1]), str(r[2])))
@@ -278,11 +291,11 @@ class CardStore:
 
     def sub_cards(self, parent: int) -> list[int]:
         """The numbers of the cards born of `parent`'s split, archived ones too, in order."""
-        return [int(r[0]) for r in self._db.execute("SELECT id FROM cards WHERE parent=? ORDER BY id", (parent,))]
+        return [int(r[0]) for r in self._db.execute("SELECT id FROM cards WHERE parent != 0 AND parent=? ORDER BY id", (parent,))]
 
     def children(self, parents: Iterable[int]) -> dict[int, list[int]]:
         """Of each of `parents`, the numbers of the cards born of its split, archived ones too, in order (a card with none is left out)."""
-        sql = "SELECT parent, id FROM cards WHERE parent IN (SELECT value FROM json_each(?)) ORDER BY id"
+        sql = "SELECT parent, id FROM cards WHERE parent != 0 AND parent IN (SELECT value FROM json_each(?)) ORDER BY id"
         found: dict[int, list[int]] = {}
         for r in self._db.execute(sql, (json.dumps(list(parents)),)):
             found.setdefault(int(r[0]), []).append(int(r[1]))
@@ -353,7 +366,7 @@ class CardStore:
         found: dict[str, int] = {}
         if refs:
             marks = ",".join("?" * len(refs))
-            sql = f"SELECT issue, id FROM cards WHERE archived_at IS NULL AND issue IN ({marks}) ORDER BY id"
+            sql = f"SELECT issue, id FROM cards WHERE archived_at IS NULL AND issue != '' AND issue IN ({marks}) ORDER BY id"
             for r in self._db.execute(sql, refs):
                 found.setdefault(r["issue"], r["id"])
         return found
@@ -473,4 +486,5 @@ def _card(r: sqlite3.Row) -> CardEntry:
         issue=r["issue"],
         routine=r["routine"],
         parent=r["parent"],
+        brief_files=r["brief_files"],
     )

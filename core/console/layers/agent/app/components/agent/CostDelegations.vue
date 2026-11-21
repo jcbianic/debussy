@@ -5,17 +5,18 @@
 import type { AgentCosts } from "../../utils/assignments";
 
 const props = defineProps<{ costs: AgentCosts }>();
-const COLUMNS: TableColumn[] = [
-  { id: "agent", label: "Agent délégué" }, { id: "count", label: "Délégations", class: "num" }, { id: "cost", label: "Coût", class: "num" },
-  { id: "mean", label: "Coût moyen", class: "num" }, { id: "share", label: "Part du coût", class: "num" },
-];
-const tiles = computed(() => [{ label: "Propre", value: usd(props.costs.own_usd) }, { label: "Délégué", value: usd(props.costs.delegated_usd) }]);
+const { t } = useI18n();
+const COLUMNS = computed<TableColumn[]>(() => [
+  { id: "agent", label: t("agent.col.delegated") }, { id: "count", label: t("agent.col.delegations"), class: "num" }, { id: "cost", label: t("agent.col.cost"), class: "num" },
+  { id: "mean", label: t("agent.col.meanCost"), class: "num" }, { id: "share", label: t("agent.col.share2"), class: "num" },
+]);
+const tiles = computed(() => [{ label: t("agent.costs.own"), value: usd(props.costs.own_usd) }, { label: t("agent.costs.delegated"), value: usd(props.costs.delegated_usd) }]);
 </script>
 
 <template>
   <div class="agent-costs__delegations" data-test="agent-delegations">
     <BaseTiles :tiles="tiles" class="agent-costs__delegations-tiles" />
-    <BaseEmpty v-if="!costs.delegations.length">Aucune délégation n'a été donnée dans cette fenêtre.</BaseEmpty>
+    <BaseEmpty v-if="!costs.delegations.length">{{ $t('agent.costs.noDelegation') }}</BaseEmpty>
     <BaseTable v-else :rows="costs.delegations" :columns="COLUMNS" :row-key="(r) => r.agent" :row-attrs="() => ({ 'data-test': 'agent-delegated' })">
       <template #cell-agent="{ row }"><NuxtLink :to="agentPath(row.agent)" class="agent-link agent-name">{{ row.agent_name }}</NuxtLink></template>
       <template #cell-count="{ row }">{{ row.count }}</template>

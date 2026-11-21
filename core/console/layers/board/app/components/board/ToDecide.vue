@@ -6,7 +6,8 @@ import type { BoardAwaitingTally } from "../../utils/boards";
 
 const props = defineProps<{ tally: BoardAwaitingTally | null; first?: { id: number; board: string; title: string } }>();
 const emit = defineEmits<{ open: [card: number] }>();
-const text = computed(() => boardAwaitingText(props.tally));
+const tongue = useTongue();
+const text = computed(() => boardAwaitingText(props.tally, tongue.value));
 </script>
 
 <template>

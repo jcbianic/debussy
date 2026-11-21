@@ -2,7 +2,7 @@
 // how a skill's state, its agents, its use and a library are said.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { Tone } from "~/utils/tone";
-import { dayOf } from "../../../../app/utils/format.ts";
+import { dayOf, type Tongue } from "../../../../app/utils/format.ts";
 
 export type SkillUsage = Schemas["SkillUsage"];
 export type LibrarySkill = Schemas["LibrarySkill"];
@@ -11,12 +11,12 @@ export type SkillSource = Schemas["SkillSource"];
 export type Installed = Schemas["Installed"];
 
 /** How much an agent used a skill: « jamais utilisé », or its calls and when the last one was. */
-export const skillUse = (u: Pick<SkillUsage, "calls" | "never_used" | "last_used">, zone: string): string =>
-  u.never_used ? "jamais utilisé" : `${u.calls} appel${u.calls > 1 ? "s" : ""} · dernier ${u.last_used ? dayOf(u.last_used, zone) : "—"}`;
+export const skillUse = (u: Pick<SkillUsage, "calls" | "never_used" | "last_used">, zone: string, { t }: Tongue): string =>
+  u.never_used ? t("agent.skill.never") : t("agent.skill.used", { n: u.calls, last: u.last_used ? dayOf(u.last_used, zone) : "—" });
 
 /** What is wrong with an installed skill, if anything: it is neither pulled nor the instance's, so a session of the agent lacks it. */
-export const skillProblem = (u: Pick<SkillUsage, "installed" | "in_catalogue">): string =>
-  u.installed && !u.in_catalogue ? "ni tiré, ni un skill de l'instance : une session n'en dispose pas (tirez-le)" : "";
+export const skillProblem = (u: Pick<SkillUsage, "installed" | "in_catalogue">, { t }: Tongue): string =>
+  u.installed && !u.in_catalogue ? t("agent.skill.gone") : "";
 
 /** The skills of the catalogue not installed yet on the agent: what the Director may install (one a library offers is pulled first). */
 export const installable = (catalogue: readonly LibrarySkill[]): LibrarySkill[] => catalogue.filter((s) => !s.installed);
@@ -25,22 +25,22 @@ export const installable = (catalogue: readonly LibrarySkill[]): LibrarySkill[] 
 export const toSourceRequest = (text: string): string => text.trim();
 
 /** A library in a line: its source, the version its copy is at, how many skills it offers; or what is wrong with it. */
-export const sourceLine = (s: Pick<SkillSource, "source" | "commit" | "skills" | "problem">): string =>
-  s.problem ? `${s.source} · ${s.problem}` : `${s.source} · @${s.commit} · ${s.skills} skill${s.skills > 1 ? "s" : ""}`;
+export const sourceLine = (s: Pick<SkillSource, "source" | "commit" | "skills" | "problem">, { t }: Tongue): string =>
+  s.problem ? `${s.source} · ${s.problem}` : t("agent.skill.library", { source: s.source, commit: s.commit, n: s.skills });
 
 /** A skill's state as a pill: the instance's own (made its own from a library, or written), pulled at its version, or to pull. */
-export function skillState(s: Pick<LibrarySkill, "state" | "version" | "origin">): { label: string; tone: Tone } {
-  if (s.state === "own") return { label: s.origin ? `fait sien · depuis ${s.origin}` : "de l'instance", tone: "active" };
-  if (s.state === "pulled") return { label: `tiré · ${s.version}`, tone: "ok" };
-  return { label: "à tirer", tone: "neutral" };
+export function skillState(s: Pick<LibrarySkill, "state" | "version" | "origin">, { t }: Tongue): { label: string; tone: Tone } {
+  if (s.state === "own") return { label: s.origin ? t("agent.skill.ownFrom", { origin: s.origin }) : t("agent.skill.ownInstance"), tone: "active" };
+  if (s.state === "pulled") return { label: t("agent.skill.pulled", { version: s.version }), tone: "ok" };
+  return { label: t("agent.skill.toPull"), tone: "neutral" };
 }
 
 /** What a skill's update is: a newer version to apply to one pulled, what its library did since for one made the instance's own. */
-export const skillUpdate = (s: Pick<LibrarySkill, "state" | "version" | "update">): string =>
-  !s.update ? "" : s.state === "pulled" ? `${s.version} → ${s.update}` : `sa bibliothèque a bougé : ${s.update}`;
+export const skillUpdate = (s: Pick<LibrarySkill, "state" | "version" | "update">, { t }: Tongue): string =>
+  !s.update ? "" : s.state === "pulled" ? `${s.version} → ${s.update}` : t("agent.skill.libraryMoved", { update: s.update });
 
 /** The agents a skill is installed on, in a few words. */
-export const skillAgents = (s: Pick<LibrarySkill, "agents">): string => (s.agents.length ? `sur ${s.agents.join(", ")}` : "sur aucun agent");
+export const skillAgents = (s: Pick<LibrarySkill, "agents">, { t }: Tongue): string => (s.agents.length ? t("agent.skill.onAgents", { agents: s.agents.join(", ") }) : t("agent.skill.onNone"));
 
 /** The skills pulled with an update to apply: the tab Mises à jour. */
 export const skillUpdates = (catalogue: readonly LibrarySkill[]): LibrarySkill[] => catalogue.filter((s) => s.state === "pulled" && !!s.update);
@@ -66,11 +66,11 @@ export const skillPath = (name: string) => `/skills/${encodeURIComponent(name)}`
 /** A SKILL.md without its head (its name and description, which the page says apart): what is read as Markdown. */
 export const skillBody = (text: string): string => text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "");
 
-/** An agent a skill may be installed on: its id, and its name as a person reads it (its id when it has none). */
+/** An agent a skill may be installed on: its id, and its name as a person reads it (`shown`, never its id). */
 export interface SkillCandidate { id: string; name: string }
 /** The agents a skill may be installed on: those the instance's files declare (installing writes the file). */
-export const skillCandidates = (listing: { agents: readonly { id: string; name: string; declared_by: readonly string[] }[] } | null | undefined): SkillCandidate[] =>
-  (listing?.agents ?? []).filter((a) => a.declared_by.includes("instance")).map((a) => ({ id: a.id, name: a.name || a.id }));
+export const skillCandidates = (listing: { agents: readonly { id: string; shown: string; declared_by: readonly string[] }[] } | null | undefined): SkillCandidate[] =>
+  (listing?.agents ?? []).filter((a) => a.declared_by.includes("instance")).map((a) => ({ id: a.id, name: a.shown }));
 
 /** A skill to write, as the Director typed it. */
 export const toNewSkill = (name: string, description: string) => ({ name: name.trim(), description: description.trim() });
@@ -81,8 +81,8 @@ const TABS: readonly SkillsTab[] = ["catalogue", "libraries", "updates"];
 export const skillsTab = (query: Record<string, unknown>): SkillsTab => TABS.find((t) => t === query.tab) ?? "catalogue";
 export const skillsTabQuery = (tab: SkillsTab): Record<string, string> => (tab === "catalogue" ? {} : { tab });
 /** The tabs with their counts. */
-export const skillsTabs = (catalogue: readonly LibrarySkill[], sources: readonly SkillSource[]) => [
-  { id: "catalogue" as const, label: `Catalogue (${catalogue.length})` },
-  { id: "libraries" as const, label: `Bibliothèques (${sources.length})` },
-  { id: "updates" as const, label: `Mises à jour (${skillUpdates(catalogue).length})` },
+export const skillsTabs = (catalogue: readonly LibrarySkill[], sources: readonly SkillSource[], { t }: Tongue) => [
+  { id: "catalogue" as const, label: t("agent.skillsPage.tabCatalogue", { n: catalogue.length }) },
+  { id: "libraries" as const, label: t("agent.skillsPage.tabLibraries", { n: sources.length }) },
+  { id: "updates" as const, label: t("agent.skillsPage.tabUpdates", { n: skillUpdates(catalogue).length }) },
 ];

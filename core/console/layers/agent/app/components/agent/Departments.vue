@@ -12,11 +12,11 @@ const byId = computed(() => new Map(props.agents.map((a) => [a.id, a])));
 <template>
   <div class="org-columns" data-test="org-departments">
     <section v-for="d in departments" :key="d.department" class="org-column" data-test="org-department">
-      <header class="org-column-head"><b>{{ d.department || "Sans département" }}</b><span>{{ d.agents.length }}</span></header>
+      <header class="org-column-head"><b>{{ d.department || $t('agent.departments.none') }}</b><span>{{ d.agents.length }}</span></header>
       <template v-for="id in d.agents" :key="id">
         <div v-if="byId.get(id)" class="org-agent" data-test="org-agent">
           <AgentBadge :agent="byId.get(id)!" @talk="$emit('talk', $event)" />
-          <span class="num" data-test="org-agent-assignments">{{ byId.get(id)!.assignments }} aff.</span>
+          <span class="num" data-test="org-agent-assignments">{{ $t('agent.departments.assignments', { n: byId.get(id)!.assignments }) }}</span>
           <span class="num" data-test="org-agent-cost">{{ usd(byId.get(id)!.cost_usd) }}</span>
         </div>
       </template>

@@ -4,7 +4,8 @@
 import type { CardDetail } from "../../utils/cards";
 
 const props = defineProps<{ targets: CardDetail["targets"] }>();
-const rows = computed(() => cardRailTargets(props.targets).rows);
+const tongue = useTongue();
+const rows = computed(() => cardRailTargets(props.targets, tongue.value).rows);
 </script>
 
 <template>

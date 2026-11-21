@@ -86,11 +86,13 @@ def wire(
     return Keeper(settings.instance, runtime, upkeep, folder=settings.runtime, claude_dir=settings.claude_dir, extensions=extensions)
 
 
-def create(folder: Path, name: str, product: str, settings: Settings, *, dev: bool = False) -> Created:
+def create(folder: Path, name: str, product: str, settings: Settings, *, dev: bool = False, language: str = "fr") -> Created:
     """A new instance in `folder`, pinned to the Debussy that runs: its published version, or with `dev` its checkout. Refused in
     Debussy's checkout (INVALID `IN_CHECKOUT`); a dev instance needs one (NOT_FOUND `NO_CHECKOUT`). It writes files only: that it runs
     here as a dev instance is said to the runtime (`Runtime.set_dev`), on the ledger `debussy.schema` opens."""
-    return _init(folder, name, product, debussy=debussy_version(), upstream=upstream(settings), home=settings.home, dev=dev)
+    return _init(
+        folder, name, product, debussy=debussy_version(), upstream=upstream(settings), home=settings.home, dev=dev, language=language
+    )
 
 
 def inside_checkout(folder: Path, settings: Settings) -> bool:

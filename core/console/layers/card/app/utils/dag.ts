@@ -3,7 +3,8 @@
 // kept by box. Tested by `pnpm test`. The domain says each box's state and level (`NodeView`); nothing here decides one.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { CardAnswerDraft, CardBoxDraft, CardBoxDrafts } from "./cards";
-import { hour } from "../../../../app/utils/format.ts";
+import { hour, type Tongue } from "../../../../app/utils/format.ts";
+import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 
 export type CardDagNode = Schemas["NodeView"];
 /** What the drawing needs of a box to place it. */
@@ -12,13 +13,14 @@ type Shape = Pick<CardDagNode, "id" | "needs" | "level" | "state">;
 export type CardDagBoxView = Shape & { label: string; unblocks: readonly string[]; sub: string; bar: boolean[]; live: boolean; comments?: number; fresh?: CardDagFreshness };
 /** What a box has that the Director has not seen: it was not in the version seen (`new`), or it was dashed and now has its questions (`refined`). */
 export type CardDagFreshness = "new" | "refined";
-export const CARD_DAG_FRESH: Readonly<Record<CardDagFreshness, string>> = { new: "Nouvelle", refined: "Précisée" };
+export const CARD_DAG_FRESH: Readonly<Record<CardDagFreshness, MessageKey>> = { new: tk("card.dag.fresh.new"), refined: tk("card.dag.fresh.refined") };
 /** « 1 commentaire », « 2 commentaires ». */
-export const cardDagComments = (n: number) => `${n} commentaire${n > 1 ? "s" : ""}`;
+export const cardDagComments = (n: number, { t }: Tongue) => t("card.dag.comments", { n });
 /** What a box adds to its spoken name before the line under it: what is new about it, how many comments it has (with the stop and the space after). */
-export const cardDagAria = (b: Pick<CardDagBoxView, "comments" | "fresh">) => [b.fresh && CARD_DAG_FRESH[b.fresh], b.comments && cardDagComments(b.comments)].filter(Boolean).map((x) => `${x}. `).join("");
-/** A state in the word the Director reads on a box. */
-export const CARD_DAG_STATES: Readonly<Record<string, string>> = { done: "Traitée", ready: "Prête", blocked: "Bloquée", dashed: "À préciser", reopened: "Rouverte" };
+export const cardDagAria = (b: Pick<CardDagBoxView, "comments" | "fresh">, tongue: Tongue) =>
+  [b.fresh && tongue.label(CARD_DAG_FRESH[b.fresh]), b.comments && cardDagComments(b.comments, tongue)].filter(Boolean).map((x) => `${x}. `).join("");
+/** A state, as the key of the word the Director reads on a box (said by `label`). */
+export const CARD_DAG_STATES: Readonly<Record<string, MessageKey>> = { done: tk("card.dag.state.done"), ready: tk("card.dag.state.ready"), blocked: tk("card.dag.state.blocked"), dashed: tk("card.dag.state.dashed"), reopened: tk("card.dag.state.reopened") };
 export type CardDagOrient = "h" | "v";
 type Pos = { x: number; y: number };
 export type CardDagLayout = { pos: Record<string, Pos>; w: number; h: number; W: number; Ht: number };
@@ -85,50 +87,55 @@ export function cardDagReady(nodes: readonly CardDagNode[], from: string, dir: 1
   return seq.find((n) => n.id !== from && cardDagAsks(n))?.id;
 }
 
-const STATE_WORDS: [string, string, string][] = [["done", "traitée", "traitées"], ["ready", "prête", "prêtes"], ["reopened", "rouverte", "rouvertes"], ["blocked", "bloquée", "bloquées"], ["dashed", "à préciser", "à préciser"]];
+const STATE_WORDS: [string, MessageKey][] = [["done", tk("card.dag.count.done")], ["ready", tk("card.dag.count.ready")], ["reopened", tk("card.dag.count.reopened")], ["blocked", tk("card.dag.count.blocked")], ["dashed", tk("card.dag.count.dashed")]];
 /** The boxes by state, each in words (« 2 traitées »), in a fixed order; a state with none is left out. */
-export const cardDagCounts = (tally: Readonly<Record<string, number>>): { state: string; n: number; text: string }[] =>
-  STATE_WORDS.filter(([s]) => tally[s]).map(([s, one, many]) => ({ state: s, n: tally[s]!, text: `${tally[s]} ${tally[s]! > 1 ? many : one}` }));
+export const cardDagCounts = (tally: Readonly<Record<string, number>>, { label }: Tongue): { state: string; n: number; text: string }[] =>
+  STATE_WORDS.filter(([s]) => tally[s]).map(([s, key]) => ({ state: s, n: tally[s]!, text: label(key, { n: tally[s] }) }));
 /** The same as one line: « 2 traitées · 1 prête · 3 à préciser ». */
-export const cardDagCount = (tally: Readonly<Record<string, number>>): string => cardDagCounts(tally).map((c) => c.text).join(" · ");
+export const cardDagCount = (tally: Readonly<Record<string, number>>, tongue: Tongue): string => cardDagCounts(tally, tongue).map((c) => c.text).join(" · ");
 
 /** The hour a box was sent at: that of its last answer. */
 export const cardDagSentAt = (n: Pick<CardDagNode, "questions">, zone: string) => hour(n.questions.flatMap((q) => (q.answer ? [q.answer.at] : [])).sort().at(-1) ?? "", zone);
-const sentWord = (n: CardDagNode, zone: string) => { const at = cardDagSentAt(n, zone); return at === "—" ? "Envoyée" : `Envoyée ${at}`; };
-const joinFr = (a: readonly string[]) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} et ${a.at(-1)}`);
+const sentWord = (n: CardDagNode, zone: string, { t }: Tongue) => { const at = cardDagSentAt(n, zone); return at === "—" ? t("card.dag.sent") : t("card.dag.sentAt", { at }); };
+/** « A », « A et B », « A, B et C » (« and » in English). */
+const joined = (a: readonly string[], { t }: Tongue) => (a.length < 2 ? a.join("") : t("card.dag.and", { head: a.slice(0, -1).join(", "), last: a.at(-1) }));
+const quoted = (label: string, { t }: Tongue) => t("card.dag.quoted", { label });
 
 /** The labels of the boxes a box needs that are not treated yet. */
 export const cardDagMissing = (n: Pick<CardDagNode, "needs">, nodes: readonly CardDagNode[]): string[] =>
   n.needs.map((id) => nodes.find((x) => x.id === id)).filter((x): x is CardDagNode => !!x && x.state !== "done").map((x) => x.label);
 
 /** What a box that cannot be answered yet says, in the box: what to send first (blocked), or when the agent will fill it (dashed). Empty for the others. */
-export function cardDagWaits(n: Pick<CardDagNode, "state" | "needs">, nodes: readonly CardDagNode[]): string {
-  const missing = cardDagMissing(n, nodes).map((l) => `« ${l} »`);
-  if (n.state === "blocked") return `Bloquée. Envoyez d'abord ${joinFr(missing)}. Vous pouvez déjà lire les questions et commenter.`;
-  if (n.state === "dashed") return missing.length ? `À préciser. L'agent y mettra ses questions quand ${joinFr(missing)} ${missing.length > 1 ? "seront envoyées" : "sera envoyée"}.` : "À préciser. L'agent va y mettre ses questions.";
+export function cardDagWaits(n: Pick<CardDagNode, "state" | "needs">, nodes: readonly CardDagNode[], tongue: Tongue): string {
+  const { t } = tongue;
+  const missing = cardDagMissing(n, nodes).map((l) => quoted(l, tongue));
+  if (n.state === "blocked") return t("card.dag.waits.blocked", { boxes: joined(missing, tongue) });
+  if (n.state === "dashed") return missing.length ? t("card.dag.waits.dashedAfter", { n: missing.length, boxes: joined(missing, tongue) }) : t("card.dag.waits.dashed");
   return "";
 }
 
 /** The line under a box's title: how far the follow-up of its send went, else what it waits for (`drafted`: the answers begun in it). */
-export function cardDagSub(n: CardDagNode, nodes: readonly CardDagNode[], drafted: number, zone: string): string {
-  if (n.progress === "taken") return `Prise en compte (v${n.taken})`;
-  if (n.progress === "working") return "L'agent y travaille";
-  if (n.progress === "sent" || n.state === "done") return sentWord(n, zone);
-  const N = n.questions.length, asked = `${N} question${N > 1 ? "s" : ""}`;
-  const missing = cardDagMissing(n, nodes);
-  if (n.state === "dashed") return missing.length ? `après : ${missing.join(", ")}` : "L'agent va la préciser";
-  if (n.state === "blocked") return `${asked}${missing.length ? ` · après : ${missing.join(", ")}` : ""}`;
-  return drafted ? `${drafted}/${N} répondues · pas encore envoyée` : asked;
+export function cardDagSub(n: CardDagNode, nodes: readonly CardDagNode[], drafted: number, zone: string, tongue: Tongue): string {
+  const { t } = tongue;
+  if (n.progress === "taken") return t("card.dag.takenIn", { n: n.taken });
+  if (n.progress === "working") return t("card.dag.working");
+  if (n.progress === "sent" || n.state === "done") return sentWord(n, zone, tongue);
+  const N = n.questions.length, asked = t("card.dag.questions", { n: N });
+  const missing = cardDagMissing(n, nodes).join(", ");
+  if (n.state === "dashed") return missing ? t("card.dag.afterBoxes", { boxes: missing }) : t("card.dag.willSpecify");
+  if (n.state === "blocked") return missing ? t("card.dag.askedAfter", { asked, boxes: missing }) : asked;
+  return drafted ? t("card.dag.drafted", { drafted, n: N }) : asked;
 }
 
 /** The follow-up of a box's send, three steps (sent, the agent working on it, taken into account), each done, current or still to come; none for a box never sent. */
-export function cardDagTrack(n: CardDagNode, zone: string): { text: string; on: "done" | "cur" | "todo" }[] {
+export function cardDagTrack(n: CardDagNode, zone: string, tongue: Tongue): { text: string; on: "done" | "cur" | "todo" }[] {
   if (!n.progress) return [];
+  const { t } = tongue;
   const level = ["sent", "working", "taken"].indexOf(n.progress);
   return [
-    { text: sentWord(n, zone), on: "done" },
-    { text: "L'agent y travaille", on: level > 1 ? "done" : level === 1 ? "cur" : "todo" },
-    { text: n.progress === "taken" ? `Prise en compte (v${n.taken})` : "Prise en compte", on: level > 1 ? "done" : "todo" },
+    { text: sentWord(n, zone, tongue), on: "done" },
+    { text: t("card.dag.working"), on: level > 1 ? "done" : level === 1 ? "cur" : "todo" },
+    { text: n.progress === "taken" ? t("card.dag.takenIn", { n: n.taken }) : t("card.dag.taken"), on: level > 1 ? "done" : "todo" },
   ];
 }
 
@@ -137,9 +144,10 @@ export const cardDagBecameReady = (before: readonly CardDagNode[] | undefined, a
   before ? after.filter((n) => cardDagAsks(n) && !before.some((b) => b.id === n.id && cardDagAsks(b))) : [];
 
 /** The status line (`aria-live`): the last event, a send just made or the version just read, then what became ready. */
-export function cardDagStatus(e: { sent?: { label: string; at: string }; version?: { n: number; at: string }; ready: readonly string[] }, zone: string): string {
-  const ready = e.ready.length ? `${joinFr(e.ready.map((l) => `« ${l} »`))} ${e.ready.length > 1 ? "deviennent prêtes" : "devient prête"}.` : "";
-  if (e.sent) return [`« ${e.sent.label} » envoyée à ${e.sent.at}.`, ready].filter(Boolean).join(" ");
+export function cardDagStatus(e: { sent?: { label: string; at: string }; version?: { n: number; at: string }; ready: readonly string[] }, zone: string, tongue: Tongue): string {
+  const { t } = tongue;
+  const ready = e.ready.length ? t("card.dag.becameReady", { n: e.ready.length, boxes: joined(e.ready.map((l) => quoted(l, tongue)), tongue) }) : "";
+  if (e.sent) return [t("card.dag.sentTold", { label: e.sent.label, at: e.sent.at }), ready].filter(Boolean).join(" ");
   if (e.version) return [`v${e.version.n} · ${hour(e.version.at, zone)}`, ready].filter(Boolean).join(" · ");
   return "";
 }
@@ -175,9 +183,9 @@ export const cardDagBar = (n: Pick<CardDagNode, "questions">, drafts: Readonly<R
 export const cardDagDrafted = (drafts: Readonly<Record<string, CardAnswerDraft>>): number => Object.values(drafts).filter(drafted).length;
 
 /** What a box's thread says, in time order: its send (the answers of the box, at the hour of the last), and the Director's comments on it. */
-export function cardDagThread(n: CardDagNode, zone: string): { kind: "send" | "comment"; text: string; at: string; hour: string }[] {
+export function cardDagThread(n: CardDagNode, zone: string, { t }: Tongue): { kind: "send" | "comment"; text: string; at: string; hour: string }[] {
   const answered = n.questions.flatMap((q) => (q.answer ? [q.answer.at] : []));
-  const sent = n.progress || n.state === "done" ? [{ kind: "send" as const, text: `Boîte envoyée : ${answered.length} réponse${answered.length > 1 ? "s" : ""}`, at: [...answered].sort().at(-1) ?? "" }] : [];
+  const sent = n.progress || n.state === "done" ? [{ kind: "send" as const, text: t("card.dag.threadSent", { n: answered.length }), at: [...answered].sort().at(-1) ?? "" }] : [];
   const said = n.comments.map((c) => ({ kind: "comment" as const, text: c.text, at: c.at }));
   return [...sent, ...said].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)).map((m) => ({ ...m, hour: hour(m.at, zone) }));
 }
@@ -202,8 +210,8 @@ export function cardDagFresh(before: Readonly<Record<string, boolean>> | undefin
 }
 
 /** « Niveau 2 sur 3 · après A · débloque C, D »: where a box stands, for the narrow screen. */
-export function cardDagLevelLine(box: Pick<CardDagBoxView, "level" | "needs" | "unblocks">, boxes: readonly Pick<CardDagBoxView, "id" | "label" | "level">[]): string {
+export function cardDagLevelLine(box: Pick<CardDagBoxView, "level" | "needs" | "unblocks">, boxes: readonly Pick<CardDagBoxView, "id" | "label" | "level">[], { t }: Tongue): string {
   const names = (ids: readonly string[]) => ids.map((id) => boxes.find((b) => b.id === id)?.label ?? id).join(", ");
   const L = Math.max(0, ...boxes.map((b) => b.level)) + 1;
-  return [`Niveau ${box.level + 1} sur ${L}`, box.needs.length ? `après ${names(box.needs)}` : "première boîte", box.unblocks.length ? `débloque ${names(box.unblocks)}` : "dernière boîte"].join(" · ");
+  return [t("card.dag.level", { n: box.level + 1, total: L }), box.needs.length ? t("card.dag.afterNames", { names: names(box.needs) }) : t("card.dag.firstBox"), box.unblocks.length ? t("card.dag.unblocksNames", { names: names(box.unblocks) }) : t("card.dag.lastBox")].join(" · ");
 }

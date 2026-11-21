@@ -4,12 +4,15 @@
 // to uninstall. Presenter: the page acts (useSkill).
 import type { SkillCandidate, SkillDetail } from "../../utils/agentSkills";
 
+const { t } = useI18n();
 const props = defineProps<{ detail: SkillDetail; agents: SkillCandidate[]; busy?: boolean; error?: string }>();
 const emit = defineEmits<{ install: [agent: string]; uninstall: [agent: string]; save: [text: string] }>();
+const skillFile = "SKILL.md";
 const editing = ref(false);
 const draft = ref("");
 const edit = () => { draft.value = props.detail.text; editing.value = true; };
 const save = () => { emit("save", draft.value); editing.value = false; };
+const nameOf = (id: string) => props.agents.find((a) => a.id === id)?.name ?? id;
 const tick = (agent: string, on: boolean) => (on ? emit("install", agent) : emit("uninstall", agent));
 </script>
 
@@ -19,38 +22,38 @@ const tick = (agent: string, on: boolean) => (on ? emit("install", agent) : emit
     <div class="skill-page">
     <div class="skill-page__main">
       <section v-if="detail.diff.length" class="skills-section" data-test="skill-update">
-        <h3 class="agent-costs__head">{{ detail.skill.state === "pulled" ? `Mise à jour : ${detail.skill.version} → ${detail.skill.update}` : `Ce que ${detail.skill.origin.split("@")[0]} a changé depuis` }}</h3>
+        <h3 class="agent-costs__head">{{ detail.skill.state === "pulled" ? t("agent.skillPage.updateTitle", { from: detail.skill.version, to: detail.skill.update }) : t("agent.skillPage.changedSince", { library: detail.skill.origin.split("@")[0] }) }}</h3>
         <BaseNotice v-if="detail.skill.state === 'pulled'" :tone="detail.skill.agents.length ? 'warn' : 'info'" icon="i-lucide-arrow-up-circle">
-          {{ detail.skill.agents.length ? `Installé sur ${detail.skill.agents.join(", ")} : la nouvelle version vaut pour leurs affectations nées après ; celles en cours gardent ${detail.skill.version}.` : "Installé sur aucun agent : la mise à jour ne change aucune session." }}
+          {{ detail.skill.agents.length ? t("agent.skillPage.installedOn", { agents: detail.skill.agents.map(nameOf).join(", "), version: detail.skill.version }) : t("agent.skillPage.installedNowhere") }}
         </BaseNotice>
-        <BaseNotice v-else tone="info" icon="i-lucide-info">Rien n'est appliqué : ce skill est celui de l'instance, reprenez à la main ce qui vous sert.</BaseNotice>
+        <BaseNotice v-else tone="info" icon="i-lucide-info">{{ t("agent.skillPage.nothingApplied") }}</BaseNotice>
         <BaseDiff :lines="detail.diff" />
       </section>
       <section class="skills-section" data-test="skill-text">
         <div class="skills-toolbar">
-          <h3 class="agent-costs__head">SKILL.md</h3>
+          <h3 class="agent-costs__head">{{ skillFile }}</h3>
           <template v-if="detail.skill.state === 'own'">
-            <UButton v-if="!editing" size="xs" color="neutral" variant="outline" icon="i-lucide-pencil" label="Modifier" data-test="skill-edit" @click="edit" />
+            <UButton v-if="!editing" size="xs" color="neutral" variant="outline" icon="i-lucide-pencil" :label="t('agent.skillPage.edit')" data-test="skill-edit" @click="edit" />
             <template v-else>
-              <UButton size="xs" icon="i-lucide-save" label="Enregistrer" :disabled="busy" data-test="skill-save" @click="save" />
-              <UButton size="xs" color="neutral" variant="ghost" label="Annuler" @click="editing = false" />
+              <UButton size="xs" icon="i-lucide-save" :label="t('agent.skillPage.save')" :disabled="busy" data-test="skill-save" @click="save" />
+              <UButton size="xs" color="neutral" variant="ghost" :label="t('agent.skillPage.cancel')" @click="editing = false" />
             </template>
           </template>
         </div>
-        <UTextarea v-if="editing" v-model="draft" :rows="20" class="agent-documents__editor" aria-label="Le SKILL.md" data-test="skill-draft" />
+        <UTextarea v-if="editing" v-model="draft" data-editor :rows="20" class="agent-documents__editor" :aria-label="t('agent.skillPage.draft')" data-test="skill-draft" />
         <BaseMarkdown v-else :text="skillBody(detail.text)" class="agent-instructions" />
-        <p v-if="detail.files.length" class="agent-title" data-test="skill-files">Fichiers : {{ detail.files.join(", ") }}</p>
+        <p v-if="detail.files.length" class="agent-title" data-test="skill-files">{{ t("agent.skills.files", { files: detail.files.join(", ") }) }}</p>
       </section>
     </div>
     <section class="skills-section skill-page__agents" data-test="skill-agents">
-      <h3 class="agent-costs__head">Agents</h3>
+      <h3 class="agent-costs__head">{{ t("agent.skillPage.agents") }}</h3>
       <ul v-if="agents.length" class="skills-list" role="list">
         <li v-for="a in agents" :key="a.id" data-test="skill-agent">
-          <BaseCheck :model-value="detail.skill.agents.includes(a.id)" :disabled="busy" @update:model-value="tick(a.id, $event)">{{ a.name }}<span v-if="a.name !== a.id" class="agent-title">{{ a.id }}</span></BaseCheck>
+          <BaseCheck :model-value="detail.skill.agents.includes(a.id)" :disabled="busy" @update:model-value="tick(a.id, $event)">{{ a.name }}</BaseCheck>
         </li>
       </ul>
-      <BaseEmpty v-else>Aucun agent n'a de fichier dans l'instance.</BaseEmpty>
-      <p class="agent-title">Cocher écrit skills = […] dans le fichier de l'agent (à committer){{ detail.skill.state === "library" ? ", le skill tiré d'abord" : "" }} ; ses affectations en cours gardent leurs skills.</p>
+      <BaseEmpty v-else>{{ t("agent.skillPage.noAgent") }}</BaseEmpty>
+      <p class="agent-title">{{ t("agent.skillPage.tickNote", { first: detail.skill.state === "library" ? t("agent.skillPage.pulledFirst") : "" }) }}</p>
     </section>
     </div>
   </div>

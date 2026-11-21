@@ -14,11 +14,13 @@
 // which wait for it to be repaired, and its steward to help. Its configuration is a page of the instance. It alone reads and acts; the
 // components present.
 import { BOARD_COMMANDS, type BoardTab } from "../../utils/boards";
-import type { JournalLine } from "~/utils/journal";
+import type { JournalAttachment, JournalLine } from "~/utils/journal";
 
 definePageMeta({ crumbs: [{ param: "id" }], commands: BOARD_COMMANDS });
 const route = useRoute();
 const router = useRouter();
+const tongue = useTongue();
+const tabs = computed(() => boardTabs(tongue.value));
 const id = computed(() => String(route.params.id));
 const copy = useCopyId();
 const tab = computed(() => boardTab(route.query));
@@ -36,6 +38,7 @@ const veille = useBoardStewards(id, () => !!data.value?.board.problem);
 const switchOne = (key: string, on: boolean) => (routine.value ? switchRoutine(key, on) : veille.switchSteward(key, on));   // a routine's switch or a post's, whichever the panel shows
 const routine = computed(() => routines.value.find((r) => r.routine.id === veille.routine.value));
 const stateLabel = computed(() => data.value?.board.states.find((s) => s.id === veille.current.value?.state)?.label ?? "");
+useCrumbName(id, () => data.value?.board.name);   // the crumb says the board's name, never its id
 const removal = useBoardRemoval(id);   // « Supprimer »: a confirmation that asks for the board's name
 const { ready: limitsReady, limits } = useLimits();
 await limitsReady;
@@ -52,6 +55,7 @@ const lineTo = (l: JournalLine) => (journalOwner(l).kind === "card" ? cardPath({
 /** Where a number of the glance leads: a card to its page on this board; a board, the page itself. */
 const ownerTo = (owner: string) => (owner.startsWith("card:") ? cardPath({ id: Number(owner.slice(5)) }) : "");
 const fileTo = (l: JournalLine) => cardArtifactUrl(Number(journalOwner(l).ref), l.id);
+const attachmentTo = (l: JournalLine, f: JournalAttachment) => cardFileUrl(Number(journalOwner(l).ref), f.name);
 // The columns draw the cards; the routes are named here: a card's page on its board, a session's by its id.
 const cardTo = (card: { board: string; id: number }) => cardPath(card);
 const sessionTo = (key: string) => sessionPath({ id: key });
@@ -75,7 +79,7 @@ const working = computed(() => (atWork.value ? recruited.recruits.value.filter((
 // The agent that plays each card's handler, as the tiles draw it: its face and name from the recruits, its state from who is at work.
 const handlers = computed(() => Object.fromEntries(recruited.recruits.value.map((r) => {
   const presence = boardPresence(atWork.value, r.agent);
-  return [r.agent, { id: r.agent, name: r.agent_name, has_face: r.has_face, state: boardPresenceText(presence), presence }];
+  return [r.agent, { id: r.agent, name: r.agent_name, has_face: r.has_face, state: boardPresenceText(presence, tongue.value), presence }];
 })));
 const stewardPresence = computed(() => (head.value ? boardPresence(atWork.value, head.value) : undefined));
 // The number of a recruit filters the cards to its own (a second click, the chip's cross or another number take it off or replace it); from the journal it goes to the cards.
@@ -83,7 +87,8 @@ const filterTo = (who: string) => { teamOpen.value = false; agent.value = boardA
 const filtered = computed(() => recruited.recruits.value.find((r) => r.agent === agent.value) ?? (agent.value ? { agent: agent.value, agent_name: agent.value, has_face: false, missions: count.value } : undefined));
 const noFilter = () => { agent.value = ""; };
 // From the Veille: the steward's panel, or the steward asked for a guard (the message written for it), or a change to a brief.
-const askGuard = () => { message.value = "Ajoute une garde [watch] à ce board."; talk.open.value = true; };
+const { t } = useI18n();
+const askGuard = () => { message.value = t("board.page.askGuard"); talk.open.value = true; };
 const askChange = () => { veille.open.value = false; talk.open.value = true; };
 // The two acts every click on an agent or a post goes through (the panels they open are today's; one panel will replace them): an agent's conversation (the steward's
 // own panel for the head), and a post's panel (on the keeper named, if any).
@@ -106,10 +111,10 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
 </script>
 
 <template>
-  <AppPage v-if="data" rail-label="Board" :needs="columnsNeed(columns.length)">
-    <template #title><BaseMark :icon="boardIcon(data.board)" :tint="data.board.color" size="l" data-test="board-mark" />{{ data.board.name }}<BasePill v-if="openCards" class="board-open num" data-test="board-open-count" :title="`${openCards} carte(s) ouverte(s)`">{{ openCards }}</BasePill></template>
+  <AppPage v-if="data" :rail-label="$t('board.one')" :needs="columnsNeed(columns.length)">
+    <template #title><BaseMark :icon="boardIcon(data.board)" :tint="data.board.color" size="l" data-test="board-mark" />{{ data.board.name }}<BasePill v-if="openCards" class="board-open num" data-test="board-open-count" :title="$t('board.page.openCards', { n: openCards })">{{ openCards }}</BasePill></template>
     <template #meta>
-      <BaseMeta data-test="board-meta"><BaseCopyId :id="data.board.id" @copy="copy" /><span v-if="data.board.problem">définition illisible</span></BaseMeta>
+      <BaseMeta data-test="board-meta"><BaseCopyId :id="data.board.id" @copy="copy" /><span v-if="data.board.problem">{{ $t('board.unreadableShort') }}</span></BaseMeta>
     </template>
     <template #description><BoardDescription :text="data.board.description" line /></template>
     <template #actions>
@@ -122,8 +127,8 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
                      @open="openAgent" @filter="filterTo" @toggle="recruited.toggle" @recruit="recruited.recruit" @dismiss="recruited.dismiss" @copy="copy" />
         </template>
       </BoardRecruitPills>
-      <UButton v-if="!data.board.problem && tab === 'cards'" class="page-head__compact" icon="i-lucide-search" color="neutral" variant="outline" aria-label="Chercher une carte du board" title="Chercher une carte" data-test="board-search-jump" @click="focusSearch" />
-      <BaseSegmented class="page-head__compact" :model-value="tab" :options="BOARD_TABS" label="Vue du board" data-test="board-tab-compact" @update:model-value="showTab" />
+      <UButton v-if="!data.board.problem && tab === 'cards'" class="page-head__compact" icon="i-lucide-search" color="neutral" variant="outline" :aria-label="$t('board.tools.search')" :title="$t('board.page.searchTitle')" data-test="board-search-jump" @click="focusSearch" />
+      <BaseSegmented class="page-head__compact" :model-value="tab" :options="tabs" :label="$t('board.tools.tab')" data-test="board-tab-compact" @update:model-value="showTab" />
       <BoardMore :configurable="!boardIsPost(data.board)" :removable="!boardIsPost(data.board)" :to="boardConfigPath(data.board.id)" @edit="editLook" @remove="removal.open.value = true" />
     </template>
     <template #tools>
@@ -135,19 +140,19 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
     <template v-if="tab === 'journal'">
       <BaseJournalToday v-if="digest" :digest="digest" :day="journalUtcDay(now)" :now="now" :owner-to="ownerTo" />
       <BaseJournalRhythm v-if="digest" v-model:open="rhythmOpen" :digest="digest" :now="now" @day="goTo" />
-      <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" :scope="`board:${id}`" :digest="digest" :line-to="lineTo" :file-to="fileTo"
-                   empty="Rien n'est encore arrivé au board." @older="older">
+      <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" :scope="`board:${id}`" :digest="digest" :line-to="lineTo" :file-to="fileTo" :attachment-to="attachmentTo"
+                   :empty="$t('board.page.journalEmpty')" @older="older">
         <template #filters><BoardJournalState v-model="at" :states="data.board.states" /></template>
       </BaseJournal>
     </template>
-    <BaseNotice v-else-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board) }}</BaseNotice>
+    <BaseNotice v-else-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board, tongue) }}</BaseNotice>
     <template v-else>
       <BaseNotice v-if="filtered && !count" tone="info" icon="i-lucide-users" data-test="board-no-agent-card">
-        {{ search.trim() ? `Aucune carte de ${filtered.agent_name} ne correspond à « ${search.trim()} ».` : `${filtered.agent_name} n'a aucune carte en cours sur ce board.` }}
-        <button type="button" class="board-recruits__link" data-test="board-no-agent-all" @click="noFilter">Voir toutes les cartes</button>
+        {{ search.trim() ? $t('board.page.noAgentMatch', { name: filtered.agent_name, search: search.trim() }) : $t('board.page.noAgentCard', { name: filtered.agent_name }) }}
+        <button type="button" class="board-recruits__link" data-test="board-no-agent-all" @click="noFilter">{{ $t('board.page.seeAll') }}</button>
       </BaseNotice>
-      <BaseNotice v-else-if="search.trim() && !count" tone="info" icon="i-lucide-search-x" data-test="board-no-match">Aucune carte ne correspond à « {{ search.trim() }} ».</BaseNotice>
-      <BaseNotice v-if="!data.board.types.length" tone="info" icon="i-lucide-shapes" data-test="board-no-type">Ce board n'a pas encore de type de carte : aucune carte ne s'y pose avant. Demandez-en un à son Steward.</BaseNotice>
+      <BaseNotice v-else-if="search.trim() && !count" tone="info" icon="i-lucide-search-x" data-test="board-no-match">{{ $t('board.page.noMatch', { search: search.trim() }) }}</BaseNotice>
+      <BaseNotice v-if="!data.board.types.length" tone="info" icon="i-lucide-shapes" data-test="board-no-type">{{ $t('board.page.noType') }}</BaseNotice>
       <BaseNotice v-if="capacitating.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-capacity-error">{{ capacitating.failure.value }}</BaseNotice>
       <BaseNotice v-if="relaunching.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-relaunch-error">{{ relaunching.failure.value }}</BaseNotice>
       <BaseColumns :columns="columns" :agents="handlers" :strays="strays" :splits="splits" :watched="b.watchedByCard.value" :board="id" :busy="relaunching.busy.value" :now="now" :dense="dense" :folded="folded"
@@ -158,7 +163,7 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
         </template>
         <template #start>
           <BoardNewType v-if="!data.board.types.length" v-model:open="typing" v-model:form="newType" :busy="asking.busy.value" :error="asking.failure.value" @submit="b.askType" />
-          <BoardNewCard v-else v-model:open="open" v-model:form="newCard" :types="data.board.types" :states="data.board.states" :born="data.board.states.find((s) => s.start)?.label" :trigger="boardCardWord(data.board).new" :title="boardCardWord(data.board).new" :busy="adding.busy.value" :error="adding.failure.value" @submit="b.addCard" />
+          <BoardNewCard v-else v-model:open="open" v-model:form="newCard" :types="data.board.types" :states="data.board.states" :born="data.board.states.find((s) => s.start)?.label" :trigger="boardCardWord(data.board, tongue).new" :title="boardCardWord(data.board, tongue).new" :busy="adding.busy.value" :error="adding.failure.value" @submit="b.addCard" />
           <BoardArm
             v-if="boardArmOffered(data.board)" v-model:open="armOpen" v-model:form="arming" :board="data.board.id" :groups="data.board.issues"
             :armable="armable" :reading="reading.busy.value" :read-failure="reading.failure.value" :busy="armed.busy.value" :error="armed.failure.value" @read="b.readIssues" @submit="b.arm"
@@ -167,21 +172,21 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
       </BaseColumns>
     </template>
     <template #rail>
-      <BaseFold v-if="!data.board.problem" title="En file" icon="i-lucide-clock" :count="waiting.length">
-        <BoardLine :board="data.board.id" :cards="waiting" />
+      <BaseFold v-if="!data.board.problem" :title="$t('board.page.waiting')" icon="i-lucide-clock" :count="waiting.count || undefined" tone="warn" :count-label="boardAwaitingLabel(waiting.count, tongue)">
+        <BoardLine :board="data.board.id" :fold="waiting" :now="now" />
       </BaseFold>
-      <BaseFold v-if="!data.board.problem" title="Stats" icon="i-lucide-chart-column">
+      <BaseFold v-if="!data.board.problem" :title="$t('board.page.stats')" icon="i-lucide-chart-column">
         <BoardStatsFacts :stats="stats" />
       </BaseFold>
-      <BaseFold v-if="!data.board.problem" v-model:open="qualityOpen" title="Qualité" icon="i-lucide-trending-up">
+      <BaseFold v-if="!data.board.problem" v-model:open="qualityOpen" :title="$t('board.page.quality')" icon="i-lucide-trending-up">
         <BoardQuality :trend="quality.trend.value" />
       </BaseFold>
       <BoardStewards :board="data.board" :stewards="veille.stewards.value" :states="data.board.states" :routines="routines" :now="now" :watch="b.watching.value" :recruits="recruited.recruits.value" :at-work="atWork"
                      :busy="routining.busy.value" :failure="routining.failure.value" @open="openPost" @ghost="askGuard" @run="runRoutine" @switch="switchRoutine" />
       <BoardRail :detail="data" />
-      <BaseFold v-if="tab !== 'journal'" title="Journal" icon="i-lucide-scroll-text">
-        <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" :scope="`board:${id}`" :digest="digest" :line-to="lineTo" :file-to="fileTo"
-                     empty="Rien n'est écrit ici." @older="older">
+      <BaseFold v-if="tab !== 'journal'" :title="$t('board.page.journal')" icon="i-lucide-scroll-text">
+        <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" :scope="`board:${id}`" :digest="digest" :line-to="lineTo" :file-to="fileTo" :attachment-to="attachmentTo"
+                     :empty="$t('board.page.railEmpty')" @older="older">
           <template #filters><BoardJournalState v-model="at" :states="data.board.states" /></template>
         </BaseJournal>
       </BaseFold>
@@ -189,16 +194,16 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
     <BoardSteward v-if="data.board.steward" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :steward="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
                  :fresh="talk.fresh.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.archiving.busy.value || talk.retitling.busy.value" :failure="telling.failure.value || talk.archiving.failure.value || talk.retitling.failure.value"
                  @tell="tell" @pick="talk.pick" @begin="talk.begin" @archive="talk.archive" @retitle="talk.retitle" />
-    <BoardStewardsPanel v-model:open="veille.open.value" v-model:view="veille.view.value" v-model:message="veille.message.value" v-model:reason="veille.reason.value" v-model:relieved-keeper="veille.relieveName.value" :board="data.board" :entry="veille.current.value" :routine="routine" :state-label="stateLabel" :states="data.board.states"
+    <BoardStewardsPanel v-model:open="veille.open.value" v-model:view="veille.view.value" v-model:message="veille.message.value" v-model:files="veille.files.value" v-model:reason="veille.reason.value" v-model:relieved-keeper="veille.relieveName.value" :board="data.board" :entry="veille.current.value" :routine="routine" :state-label="stateLabel" :states="data.board.states"
                        :keeper="veille.keeperName.value" :target="veille.target.value" :session="veille.session.value" :run="veille.run.value" :chat="veille.chat.value" :draft="!!veille.message.value.trim()" :now="now"
                        :busy="routining.busy.value || veille.switching.busy.value || veille.relieving.busy.value" :failure="routining.failure.value || veille.switching.failure.value || veille.relieving.failure.value" :asking="veille.asking.value" :relief="veille.relieved.value" :saying="veille.saying.busy.value" :say-failure="veille.saying.failure.value"
                        @choose="veille.choose" @tell="veille.say" @ask="askChange" @run="runRoutine" @switch="switchOne" @confirming="veille.ask" @dismiss="veille.asking.value = ''" @relieve="veille.relieve" />
     <SessionTalk v-model:open="recruited.open.value" v-model:message="recruited.message.value" :title="recruited.title.value" :context="recruited.context.value" :conversations="recruited.conversations.value" :session="recruited.session.value"
                  :selected="recruited.selected.value" :fresh="recruited.fresh.value" :chat="recruited.chat.value" :now="now" :busy="recruited.telling.busy.value" :failure="recruited.telling.failure.value"
-                 speech="Dire à l'agent, à propos du board" start="Pas encore de conversation sur ce board : le premier message la fait naître. L'agent lit le board et son dépôt ; on lui demande de n'y rien écrire."
+                 :speech="$t('board.page.talkSpeech')" :start="$t('board.page.talkStart')"
                  @tell="recruited.tell" @pick="recruited.pick" @begin="recruited.begin" />
   </AppPage>
   <AppPage v-else>
-    <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">Board introuvable : {{ id }}</BaseNotice>
+    <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">{{ $t('board.page.notFound', { id }) }}</BaseNotice>
   </AppPage>
 </template>

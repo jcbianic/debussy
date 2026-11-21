@@ -9,7 +9,7 @@ startEach(import.meta.url);
 
 const board = (id: string) => ({ id, name: id.toUpperCase(), color: "violet", icon: "rocket" });
 const wait = (id: number, b: string, since: string) => ({ card: { id, board: b, title: `Carte ${id}` }, word: "awaits", since, late: false }) as never;
-const attention = (kind: string) => ({ kind, tone: "warn", text: "à voir", detail: "", act: "", session: "", session_name: "" });
+const attention = (kind: string) => ({ kind, tone: "warn", act: "", session: "", session_name: "", session_title: "", status: "", why: "", cycle: "", count: 0, by: "", latest: "", running: "", source: "", updatable: false, changes: [], unfilled: [], ledger: 0, reads: 0 });
 /** What the layout hands over when everything was read and fine; `o` overrides a read. */
 const reads = (o: Record<string, unknown> = {}) => ({
   cards: ref([]), cardsError: ref(undefined), boards: ref([board("debussy"), board("site")]), upkeep: ref({ attention: [] }),
@@ -74,7 +74,10 @@ test("a failed read of the instance's attention is not « nothing waits » eithe
 });
 
 test("the light is the worst of capacity, machine, quota and the line: a line held is a warning, a machine saturated is bad", async () => {
-  assert.equal((await openLevel(reads({ upkeep: ref({ attention: [attention("queue_held")] }) }))), "warn");
+  assert.equal((await openLevel(reads({ upkeep: ref({ attention: [{ ...attention("queue_held"), why: "machine saturée" }] }) }))), "warn");
+  const { result, unmount } = await open(reads({ upkeep: ref({ attention: [{ ...attention("queue_held"), why: "file en pause" }] }) }));
+  assert.equal(result.health.value.parts.find((p) => p.id === "queue")?.said, "file en pause");   // the attention's why: the pause, or the machine's reason
+  await unmount();
   assert.equal((await openLevel(reads({ host: ref({ level: "bad" }) }))), "bad");
 });
 

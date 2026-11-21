@@ -12,35 +12,40 @@
         budget          warn   the sessions' budget is reached: nothing starts  —
         budget_recomputed warn the budget counts costs recomputed without the     —
                                sessions' cumulative, for one period
-        queue_held      warn   the machine holds the line of long commands      —
+        queue_held      warn   the line of long commands is held: the Director's   —
+                               pause or the machine
         no_product      warn   the instance has no Product                     start
         behind          warn   a newer Debussy is there to take                update (from a checkout, or pinned on a tag)
         changed         info   the file says something else than what runs     restart
         no_session      info   the instance has no session yet                 start
         unfilled        info   agents hold posts with no file: a template to pull —
 
-An empty list: nothing waits. The texts are for a person; `kind` is what a test or an edge matches."""
+An empty list: nothing waits. An attention carries facts, not sentences: the console words it in the reader's language from the `kind`
+and the facts (`why` is the one text, written by another module, shown as it comes: a reading error, the cycle's `why`, the reason
+the line is held). `kind` is what a test or an edge matches."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Literal
 
-from debussy.kernel.instance import FILE, Instance, Ports
+from pydantic import Field
+
+from debussy.agent import Unfilled
+from debussy.kernel.instance import Instance, Ports
 from debussy.kernel.views import View
 
 if TYPE_CHECKING:
-    from debussy.agent import Unfilled
     from debussy.runtime import Phase, UpdateCheck
     from debussy.session import SessionView
 
 # the fields of the definition a restart applies: `[instance]`'s, `ports`, which `[ports]` writes, and `extensions` (ADR 0057: loaded at start);
 # `folder` is where it was found
-FIELDS = ("id", "name", "version", "icon", "product", "ports", "steward", "extensions")
+FIELDS = ("id", "name", "version", "icon", "language", "product", "ports", "steward", "extensions")
 
 # those a reload applies at once: the code reads them from the one `Instance` the bricks hold, at each ask. The others are captured when
 # a brick is wired (`product`, `channel`, `ports`, the Instance Steward's post) or name the instance's state (`id`): a restart applies them
-HOT = ("name", "version", "icon")
+HOT = ("name", "version", "icon", "language")
 
 Act = Literal["", "restart", "update", "start", "open"]
 
@@ -49,6 +54,9 @@ class Change(View):
     field: str
     running: str | None  # the value Debussy runs with; None: not set
     defined: str | None  # the value the file says now
+    running_off: list[str] = Field(default_factory=list)  # `extensions`: those the running definition turns off, among its names
+    defined_off: list[str] = Field(default_factory=list)  # `extensions`: those the file turns off, among its names
+    reconfigured: bool = False  # `extensions`: the same names, but a configuration moved (never shown: it may hold a secret)
 
 
 class Attention(View):
@@ -68,11 +76,23 @@ class Attention(View):
         "unfilled",
     ]
     tone: Literal["bad", "warn", "info"]
-    text: str
-    detail: str = ""
     act: Act = ""
     session: str = ""  # the session an act `open` opens: its id, and its name for a person (a party, as every view shows one)
     session_name: str = ""
+    session_title: str = ""  # session_failed: what the session was about
+    status: Literal["", "failed", "lost"] = ""  # session_failed: how it ended
+    why: str = ""  # a text another module wrote, shown as it comes: unreadable (the reading error), not_restarted (the cycle's), queue_held
+    cycle: Literal["", "update", "restart"] = ""  # not_restarted: which cycle failed
+    count: int = 0  # behind: how many commits or versions; unfilled: how many agents
+    by: Literal["", "commit", "tag"] = ""  # behind: counted in commits (a dev instance) or in tags
+    latest: str = ""  # behind: the newest
+    running: str = ""  # behind: the version that runs
+    source: str = ""  # behind: where a dev instance's commits come from
+    updatable: bool = False  # behind: the console may update it
+    changes: list[Change] = Field(default_factory=list)  # changed: the fields that differ
+    unfilled: list[Unfilled] = Field(default_factory=list)  # unfilled: the agents, with their posts
+    ledger: int = 0  # ledger_mismatch: the ledger's version, and the version this code reads
+    reads: int = 0
 
 
 def _value(v: object) -> str | None:
@@ -83,12 +103,12 @@ def _value(v: object) -> str | None:
     return str(v).lower() if isinstance(v, bool) else str(v)
 
 
-def _declared(table: object) -> str | None:
-    """The extensions a definition declares, by name (an extension's configuration may hold a secret: it is never shown)."""
+def _declared(table: object) -> tuple[str | None, list[str]]:
+    """The extensions a definition declares, by name, and those it turns off (an extension's configuration may hold a secret: it is never shown)."""
     if not isinstance(table, dict):
-        return _value(table) if table else None
-    names = [f"{n} (éteinte)" if isinstance(t, dict) and t.get("enabled") is False else str(n) for n, t in table.items()]
-    return ", ".join(names) or None
+        return (_value(table) if table else None), []
+    off = [str(n) for n, t in table.items() if isinstance(t, dict) and t.get("enabled") is False]
+    return (", ".join(str(n) for n in table) or None), off
 
 
 def changes(running: Instance, defined: Instance) -> list[Change]:
@@ -98,26 +118,34 @@ def changes(running: Instance, defined: Instance) -> list[Change]:
         if a == b:
             continue
         if f == "extensions":
-            was, now = _declared(a), _declared(b)
-            found.append(Change(field=f, running=was, defined=f"{now} (configuration modifiée)" if was == now and now else now))
+            (was, was_off), (now, now_off) = _declared(a), _declared(b)
+            found.append(
+                Change(
+                    field=f,
+                    running=was,
+                    defined=now,
+                    running_off=was_off,
+                    defined_off=now_off,
+                    reconfigured=bool(was == now and now and was_off == now_off),
+                )
+            )
         else:
             found.append(Change(field=f, running=_value(a), defined=_value(b)))
     return found
 
 
-def _shown(cs: list[Change]) -> str:
-    return " · ".join(f"{c.field} : {c.running or '—'} → {c.defined or '—'}" for c in cs)
-
-
 def _behind(u: UpdateCheck, updatable: bool) -> Attention:
-    n = len(u.behind)
-    if u.by == "commit":
-        text, detail = f"{n} commit{'s' if n > 1 else ''} de Debussy à tirer sur {u.source}", f"dernier : {u.latest}"
-    else:
-        text, detail = f"Debussy {u.latest} est publié", f"{n} version{'s' if n > 1 else ''} au-dessus de {u.running}"
-    if not updatable:
-        detail += " ; un Debussy installé sans épingle de tag (pyproject.toml de l'instance) ne se met pas à jour d'ici"
-    return Attention(kind="behind", tone="warn", text=text, detail=detail, act="update" if updatable else "")
+    return Attention(
+        kind="behind",
+        tone="warn",
+        act="update" if updatable else "",
+        by=u.by,
+        count=len(u.behind),
+        latest=u.latest or "",
+        running=u.running,
+        source=u.source,
+        updatable=updatable,
+    )
 
 
 def attention(
@@ -141,98 +169,39 @@ def attention(
         return []
     out: list[Attention] = []
     if ledger != reads:  # first: a ledger this code reads wrongly skews everything else; no act, a restart may not mend it
-        why = "un Debussy plus récent l'a migré" if ledger > reads else "il a été remplacé par une copie plus ancienne"
-        out.append(
-            Attention(
-                kind="ledger_mismatch",
-                tone="bad",
-                text=f"Le ledger est en v{ledger}, ce Debussy lit jusqu'à v{reads} : {why}",
-                detail="redémarrer sur ce Debussy-là avant de laisser travailler l'instance" if ledger > reads else "",
-            )
-        )
+        out.append(Attention(kind="ledger_mismatch", tone="bad", ledger=ledger, reads=reads))
     if problem:
-        out.append(Attention(kind="unreadable", tone="bad", text=f"{FILE} ne se lit pas", detail=problem, act="start"))
+        out.append(Attention(kind="unreadable", tone="bad", why=problem, act="start"))
     if cycle.state == "failed":
-        what, kept = (
-            ("mise à jour", "Debussy tourne toujours sur l'ancien code")
-            if cycle.kind == "update"
-            else ("redémarrage", "Debussy est reparti sur l'ancienne définition")
-        )
-        detail = f"{cycle.why} ; {kept}" if cycle.why else kept
-        out.append(
-            Attention(
-                kind="not_restarted",
-                tone="bad",
-                text=f"La dernière {what} a échoué" if cycle.kind == "update" else f"Le dernier {what} a échoué",
-                detail=detail,
-            )
-        )
+        out.append(Attention(kind="not_restarted", tone="bad", cycle="update" if cycle.kind == "update" else "restart", why=cycle.why))
     if broken := next((s for s in sessions if s.status in ("failed", "lost")), None):
-        how = "s'est arrêtée en erreur" if broken.status == "failed" else "a été perdue (son processus a disparu)"
-        text = f"La session de l'instance {broken.name} {how}"
         out.append(
             Attention(
-                kind="session_failed", tone="bad", text=text, detail=broken.title, act="open", session=broken.id, session_name=broken.name
+                kind="session_failed",
+                tone="bad",
+                act="open",
+                session=broken.id,
+                session_name=broken.label,
+                session_title=broken.title,
+                status="failed" if broken.status == "failed" else "lost",
             )
         )
     if paused:
-        out.append(
-            Attention(
-                kind="paused",
-                tone="warn",
-                text="Debussy est en pause",
-                detail="rien de nouveau ne démarre tant que le fichier PAUSE est dans son état",
-            )
-        )
+        out.append(Attention(kind="paused", tone="warn"))
     if budget_held:
-        out.append(
-            Attention(
-                kind="budget",
-                tone="warn",
-                text="Budget atteint : rien de nouveau ne démarre",
-                detail="dépensé = runs terminés ; relevez ou levez le budget dans le rail des Sessions",
-            )
-        )
+        out.append(Attention(kind="budget", tone="warn"))
     if budget_recomputed:
-        out.append(
-            Attention(
-                kind="budget_recomputed",
-                tone="warn",
-                text="Dépense recalculée : les coûts des runs sont désormais comptés sans le cumul de la session",
-                detail="la dépense du budget a baissé d'un coup, son montant n'a pas bougé ; à revoir dans le rail des Sessions",
-            )
-        )
+        out.append(Attention(kind="budget_recomputed", tone="warn"))
     if queue_held:
-        out.append(
-            Attention(
-                kind="queue_held",
-                tone="warn",
-                text="La file des commandes longues est retenue par la machine",
-                detail=queue_held,
-            )
-        )
+        out.append(Attention(kind="queue_held", tone="warn", why=queue_held))
     if instance.product is None:
-        detail = f'le dépôt qu\'elle fait avancer : product = "owner/name" dans {FILE}'
-        out.append(Attention(kind="no_product", tone="warn", text="L'instance n'a pas de Product", detail=detail, act="start"))
+        out.append(Attention(kind="no_product", tone="warn", act="start"))
     if update is not None and update.behind:
         out.append(_behind(update, updatable))
     if changed:
-        out.append(
-            Attention(kind="changed", tone="info", text="La définition a changé depuis le démarrage", detail=_shown(changed), act="restart")
-        )
+        out.append(Attention(kind="changed", tone="info", act="restart", changes=changed))
     if not sessions:
-        detail = (
-            "une session dans son dossier, qui la met en place avec vous : sa définition, son README, son CLAUDE.md, l'accès au Product"
-        )
-        out.append(Attention(kind="no_session", tone="info", text="L'instance n'a pas encore de session", detail=detail, act="start"))
+        out.append(Attention(kind="no_session", tone="info", act="start"))
     if unfilled:
-        who = " · ".join(f"{u.agent} ({', '.join(u.posts)}) : debussy instance agents pull --template {u.agent}" for u in unfilled)
-        out.append(
-            Attention(
-                kind="unfilled",
-                tone="info",
-                text=f"{len(unfilled)} agent{'s' if len(unfilled) > 1 else ''} sans fichier tenant un poste : générique{'s' if len(unfilled) > 1 else ''}",
-                detail=who,
-            )
-        )
+        out.append(Attention(kind="unfilled", tone="info", count=len(unfilled), unfilled=list(unfilled)))
     return out

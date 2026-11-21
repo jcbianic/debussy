@@ -9,7 +9,9 @@ import type { Persona } from "~/utils/persona";
 
 const props = defineProps<{ board: BoardView; steward: BoardSteward | null; persona?: Persona | null; waiting: number; presence?: BoardPresence }>();
 defineEmits<{ open: [] }>();
-const text = computed(() => boardStewardText(props.board, props.steward, props.presence));
+const { t } = useI18n();
+const tongue = useTongue();
+const text = computed(() => boardStewardText(props.board, props.steward, props.presence, tongue.value));
 </script>
 
 <template>
@@ -18,10 +20,10 @@ const text = computed(() => boardStewardText(props.board, props.steward, props.p
     <UIcon v-else name="i-lucide-crown" class="icon-s steward-pill__crown" />
     <span class="steward-pill__text">
       <span v-if="persona" class="steward-pill__label steward-pill__name" data-test="board-steward-name">{{ persona.name }}</span>
-      <span v-else class="steward-pill__label">Steward</span>
-      <small v-if="!steward" class="steward-pill__none">à démarrer</small>
-      <small v-else-if="presence" class="steward-pill__state" data-test="board-steward-presence">{{ boardPresenceText(presence) }}</small>
+      <span v-else class="steward-pill__label">{{ t('board.stewards.steward') }}</span>
+      <small v-if="!steward" class="steward-pill__none">{{ t('board.stewards.toStart') }}</small>
+      <small v-else-if="presence" class="steward-pill__state" data-test="board-steward-presence">{{ boardPresenceText(presence, tongue) }}</small>
     </span>
-    <small v-if="waiting > 0" class="steward-pill__waiting num" data-test="board-steward-waiting">{{ waiting }} {{ waiting > 1 ? "attendent" : "attend" }}</small>
+    <small v-if="waiting > 0" class="steward-pill__waiting num" data-test="board-steward-waiting">{{ t('board.stewards.waiting', waiting) }}</small>
   </button>
 </template>

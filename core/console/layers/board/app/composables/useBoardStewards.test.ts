@@ -253,3 +253,20 @@ test("switching a post closes its confirmation when it goes through and keeps it
   assert.equal(result.asking.value, "");
   await unmount();
 });
+
+test("the files go with the message, by keeper, in base64, and are forgotten once said; files alone are a message", async () => {
+  gateway.on("GET /api/boards/flux/stewards", stewards);
+  gateway.on("GET /api/sessions/s1", session("s1"));
+  gateway.on("POST /api/sessions/s1/messages", {});
+  const { result, unmount } = await mountComposable(() => useBoardStewards("flux", () => false));
+  await tick(0);
+  result.show("watch");
+  result.talk();
+  await tick(0);
+  result.files.value = [new File(["bonjour"], "n.txt")];
+  assert.equal(await result.say(), true);   // no text: the file is the message
+  assert.deepEqual(gateway.to("POST /api/sessions/s1/messages").at(-1)!.body, { text: "", files: [{ name: "n.txt", data: "Ym9uam91cg==" }] });
+  assert.deepEqual(result.files.value, []);
+  result.open.value = false;
+  await unmount();
+});

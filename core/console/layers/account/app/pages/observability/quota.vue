@@ -4,8 +4,9 @@
 // changes, and every 5 min). It alone speaks to the account's composables; the account/ components show.
 import type { AccountQuotaPeriod } from "../../utils/account";
 
-definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "Quota" }], observability: { label: "Quota", order: 20 } });
-useHead({ title: "Quota · Observabilité" });
+definePageMeta({ crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("account.quota") }], observability: { label: tk("account.quota"), order: 20 } });
+const { t } = useI18n();
+useHead({ title: () => t("shell.titleIn", { page: t("account.quota"), section: t("shell.observability.label") }) });
 const tabs = useObservabilityTabs();
 const counts = useObservabilityCounts();
 
@@ -18,9 +19,9 @@ const { history } = past;
 
 <template>
   <AppPage>
-    <template #title>Observabilité</template>
-    <template #meta><BaseMeta class="meta--fixed"><span>Le quota du compte Claude Code : sa part restante et sa consommation.</span></BaseMeta></template>
-    <BaseTabs :tabs="tabs" label="Observabilité" :counts="counts" />
+    <template #title>{{ t("shell.observability.label") }}</template>
+    <template #meta><BaseMeta class="meta--fixed"><span>{{ t("account.meta") }}</span></BaseMeta></template>
+    <BaseTabs :tabs="tabs" :label="t('shell.observability.label')" :counts="counts" />
     <AccountQuota :quota="quota" :busy="measuring" :failure="measureFailure" @measure="measure" />
     <AccountQuotaChart v-if="history" v-model="period" :history="history" />
   </AppPage>

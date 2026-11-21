@@ -7,7 +7,7 @@ import Roster from "./Roster.vue";
 const role = (o: Partial<AgentView>): AgentView =>
   ({
     id: "lead", declared_by: ["core"], name: "", face: "", personality: "", instructions: "", model: "", effort: "", skills: [],
-    allowed_tools: [], disallowed_tools: [], error: "", assignments: 0, cost_usd: 0, ...o,
+    allowed_tools: [], disallowed_tools: [], error: "", assignments: 0, cost_usd: 0, ...o, shown: o.shown || o.name || o.id || "lead",
   }) as AgentView;
 
 test("each role shows what it is, who declares it, its model and effort, its persona, its assignments and what they cost", async () => {
@@ -17,7 +17,7 @@ test("each role shows what it is, who declares it, its model and effort, its per
   ];
   const { findAll } = await mount(Roster, { agents });
   const [lead, scribe] = findAll("[data-test=agent-row]");
-  assert.match(lead!.textContent!, /lead[\s\S]*Tu mènes le ticket\.[\s\S]*le core \+ l'instance[\s\S]*opus[\s\S]*effort high[\s\S]*Ravel[\s\S]*3[\s\S]*\$1\.50/);
+  assert.match(lead!.textContent!, /Ravel[\s\S]*Tu mènes le ticket\.[\s\S]*le core \+ l'instance[\s\S]*opus[\s\S]*effort high[\s\S]*Ravel[\s\S]*3[\s\S]*\$1\.50/);
   assert.doesNotMatch(lead!.textContent!, /La suite/);   // the first line only
   assert.equal(lead!.querySelector("a")!.getAttribute("href"), "/organisation/lead");   // its id leads to its page
   assert.match(scribe!.textContent!, /scribe[\s\S]*l'instance[\s\S]*—[\s\S]*—[\s\S]*0[\s\S]*\$0\.00/);

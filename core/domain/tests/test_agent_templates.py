@@ -27,7 +27,7 @@ def agents_of(world):
 
 def test_the_package_carries_a_template_for_each_role_the_core_declares_and_each_reads_as_an_agent(world):
     listed = world.assignments.templates.list()
-    assert len(listed) == 8 and {"hr", "instance", "instance-steward"} <= {t.id for t in listed}
+    assert len(listed) == 9 and {"hr", "instance", "instance-steward"} <= {t.id for t in listed}
     assert {t.state for t in listed} == {"to_pull"}
     for t in listed:
         id = world.assignments.templates.pull(t.id, DIRECTOR).agent
@@ -209,5 +209,5 @@ def test_an_agent_from_a_template_holds_the_posts_that_name_its_word_on_its_page
     listing = a.agents()
     assert [x.id for x in listing.agents] == [id]  # one agent, none other under the word
     [h] = listing.posts[0].agents
-    assert (h.id, h.name, h.template) == (id, id, "archivist")  # its id, as everywhere, and the word the post names it by
+    assert (h.id, h.name, h.template) == (id, "archivist", "")  # named by its template's word, which it is not told twice
     assert a.kinds() == {id: "keeper"}

@@ -26,6 +26,20 @@ test("a tab with no count (undefined) has no badge, as one that is not in the co
   assert.equal(find("[data-test=tab-count-Cartes]")!.textContent, "3");
 });
 
+test("a mark alone is the pause icon, named for screen readers, with no number", async () => {
+  const { find } = await mount(Tabs, { tabs: [{ to: "/a", label: "File" }], label: "Observabilité", counts: { File: { mark: "file en pause" } } });
+  const badge = find("[data-test=tab-count-File]")!;
+  assert.equal(badge.textContent, "");
+  assert.equal(find("[data-test=tab-mark-File]")!.getAttribute("aria-label"), "file en pause");
+  assert.equal(find("[data-test=tab-mark-File]")!.getAttribute("title"), "file en pause");
+});
+
+test("a count with a mark says the number and shows the icon", async () => {
+  const { find } = await mount(Tabs, { tabs: [{ to: "/a", label: "File" }], label: "Observabilité", counts: { File: { count: 2, mark: "file en pause" } } });
+  assert.equal(find("[data-test=tab-count-File]")!.textContent, "2");
+  assert.equal(find("[data-test=tab-mark-File]")!.getAttribute("aria-label"), "file en pause");
+});
+
 // The test DOM has no layout: how wide the row is, how wide its tabs, and how far it is scrolled, is what a test says.
 function layout(scrollWidth: number, clientWidth: number, scrollLeft = { value: 0 }) {
   const proto = HTMLElement.prototype;

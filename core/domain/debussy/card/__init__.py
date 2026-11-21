@@ -17,7 +17,7 @@ another brick, an extension):
     cards.relations("12")                          # who worked on it, with whom, and what they said: parties, runs, states, exchanges word for word (the registry alone)
     cards.instruments("12", party="archi-12")      # the tools (Bash by command), skills and connectors one party used on it, over its sessions: read from their traces, on demand, never polled
     cards.works("satie")                           # the work of each handler post it holds: each card of the type, its outcome, the Director's interventions
-    cards.waiting("self")                         # what waits on a board, by reason (capacity, start, state, paused, gate), whatever its search
+    cards.waiting("self")                         # what waits on a board: the Director's first (asks, awaits), then by reason (capacity, start, state, paused, gate), whatever its search
     cards.stats("self")                           # what a board has cost and delivered: cost by window, the mean per card, the median delivery, the failure rate
     cards.awaiting(board="")                       # the cards that await the Director, every board or one, the longest wait first, and each board's tally
     cards.counts()                                 # every board's cards not archived, by state (the sidebar's bars)
@@ -53,7 +53,7 @@ another brick, an extension):
     wire(ledger, settings, sessions, assignments, boards)    the brick on the ledger, above the Agent brick (a card's handler is an
                                         agent it owns, born with it) and the Board brick (a card's board says which state it may enter,
                                         which artifacts and decisions it takes); its artifacts in `<runtime>/media/cards`
-    SCHEMA_V1…SCHEMA_V20               its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V21               its tables, entries of the one ledger's migrations (`debussy.schema`)
     DENIED                              the tools no agent has, its verbs that are the Director's alone (`debussy card decide`,
                                         ADR 0065, D6): handed to Agent by `build.py`, added to each assignment's at its birth
 
@@ -94,6 +94,7 @@ from debussy.card.store import (
     SCHEMA_V18,
     SCHEMA_V19,
     SCHEMA_V20,
+    SCHEMA_V21,
 )
 from debussy.card.views import (
     Answer,
@@ -212,6 +213,7 @@ __all__ = [
     "SCHEMA_V18",
     "SCHEMA_V19",
     "SCHEMA_V20",
+    "SCHEMA_V21",
     "Answer",
     "Answered",
     "Answers",

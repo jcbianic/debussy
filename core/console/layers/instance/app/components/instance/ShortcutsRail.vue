@@ -3,32 +3,27 @@
 // its keys, then what the Director writes; its page opens), and how a shortcut is written, to write one by hand.
 defineProps<{ busy: boolean; failure: string }>();
 const draft = defineModel<string>({ required: true });
+const files = defineModel<File[]>("files", { required: true });
 defineEmits<{ ask: [] }>();
+const { t } = useI18n();
 </script>
 
 <template>
-  <BaseFold title="Demander à l'instance" icon="i-lucide-bot">
-    <p class="instance-panel__text">
-      Une session de l'instance édite <code>debussy.toml</code> pour vous : elle reçoit la grammaire, toutes les commandes de la console et
-      leurs touches, puis ce que vous écrivez ici. Vous la suivez sur sa page.
-    </p>
-    <BaseComposer v-model="draft" :busy="busy" :failure="failure" icon="i-lucide-message-square-plus" label="Ouvrir la session"
-                  placeholder="Par exemple : g p pour le board produit, aucun raccourci pour le compte…"
-                  aria-label="Ce que la session de l'instance doit changer aux raccourcis" optional data-test="shortcuts-ask" @submit="$emit('ask')" />
+  <BaseFold :title="t('instance.shortcut.askTitle')" icon="i-lucide-bot">
+    <i18n-t keypath="instance.shortcut.askText" tag="p" class="instance-panel__text"><template #file><code>{{ INSTANCE_FILE }}</code></template></i18n-t>
+    <BaseComposer v-model="draft" v-model:files="files" surface="instance-steward" :busy="busy" :failure="failure" icon="i-lucide-message-square-plus" :label="t('instance.shortcut.open')"
+                  :placeholder="t('instance.shortcut.placeholder')"
+                  :aria-label="t('instance.shortcut.askAria')" optional data-test="shortcuts-ask" @submit="$emit('ask')" />
   </BaseFold>
-  <BaseFold title="Écrire un raccourci" icon="i-lucide-keyboard">
+  <BaseFold :title="t('instance.shortcut.writeTitle')" icon="i-lucide-keyboard">
     <dl class="facts" data-test="shortcuts-grammar">
-      <dt>Une touche</dt><dd class="mono">? · / · u · escape · f5</dd>
-      <dt>Un accord</dt><dd class="mono">meta+k · ctrl+alt+b · shift+a</dd>
-      <dt>Deux touches</dt><dd class="mono">g s</dd>
-      <dt>Plusieurs</dt><dd class="mono">meta+k, ?</dd>
-      <dt>Aucun</dt><dd class="mono">aucun</dd>
-      <dt>Par défaut</dt><dd>le champ vide</dd>
+      <dt>{{ t("instance.shortcut.one") }}</dt><dd class="mono">{{ SHORTCUT_EXAMPLES.one }}</dd>
+      <dt>{{ t("instance.shortcut.chord") }}</dt><dd class="mono">{{ SHORTCUT_EXAMPLES.chord }}</dd>
+      <dt>{{ t("instance.shortcut.two") }}</dt><dd class="mono">{{ SHORTCUT_EXAMPLES.two }}</dd>
+      <dt>{{ t("instance.shortcut.several") }}</dt><dd class="mono">{{ SHORTCUT_EXAMPLES.several }}</dd>
+      <dt>{{ t("instance.shortcut.noneKey") }}</dt><dd class="mono">{{ SHORTCUT_NONE }}</dd>
+      <dt>{{ t("instance.shortcut.byDefault") }}</dt><dd>{{ t("instance.shortcut.emptyField") }}</dd>
     </dl>
-    <p class="instance-panel__text">
-      <code>meta</code> est ⌘ sur macOS, Ctrl ailleurs. Avec <code>alt</code> : une lettre, un chiffre, une touche F ou une flèche. Une touche
-      ne va qu'à une commande : celle que l'instance donne est retirée aux autres. Évitez les chiffres et les crochets seuls, qui demandent Maj
-      ou AltGr sur un clavier AZERTY.
-    </p>
+    <i18n-t keypath="instance.shortcut.grammar" tag="p" class="instance-panel__text"><template #meta><code>{{ SHORTCUT_EXAMPLES.meta }}</code></template><template #alt><code>{{ SHORTCUT_EXAMPLES.alt }}</code></template></i18n-t>
   </BaseFold>
 </template>

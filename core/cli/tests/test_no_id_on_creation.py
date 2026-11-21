@@ -5,7 +5,6 @@ import typer
 import typer.main
 
 from debussy_cli import app as debussy
-from debussy_gateway.app import create_app
 
 CREATING = ("create", "pull")
 
@@ -46,8 +45,8 @@ def test_the_guard_fails_when_a_creating_verb_takes_an_id():
     assert creators_with_an_id(typer.main.get_command(root)) == (["board create"], ["board create"])
 
 
-def test_no_body_of_a_creation_the_gateway_takes_has_an_id():
-    doc = create_app(sweep_every=0).openapi()  # the contract: every route, nothing opened
+def test_no_body_of_a_creation_the_gateway_takes_has_an_id(contract):
+    doc = contract  # every route, nothing opened
     made = {
         path: op
         for path, ops in doc["paths"].items()

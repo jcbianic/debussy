@@ -36,7 +36,7 @@
 .instance-panel__hint[data-tone="ok"] { color: var(--sk-ok); }
 .instance-panel__acts, .instance-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .instance-panel .facts dd[data-changed] { color: var(--sk-accent); font-weight: 600; }
-.instance-panel .facts dd[data-changed]::after { content: " · modifié"; color: var(--sk-ink3); font: 400 11px var(--sk-font-ui); }
+.instance-panel .facts dd[data-changed]::after { content: " · " attr(data-mark); color: var(--sk-ink3); font: 400 11px var(--sk-font-ui); }
 
 /* The track of versions (InstanceDebussyPanel): the running one, filled; those above, ringed; a line between them. */
 .instance-track { display: flex; align-items: flex-start; margin: 4px 0 0; padding: 0; list-style: none; font: 12px/1.2 var(--sk-font-mono); }
@@ -65,7 +65,7 @@
 .instance-transition[data-tone="warn"] { border-color: var(--sk-warn); }
 .instance-transition[data-tone="bad"] { border-color: var(--sk-bad); }
 .instance-transition__head { display: flex; align-items: center; gap: 8px; }
-/* stylelint-disable-next-line declaration-property-value-disallowed-list -- the one loop: a restart's wait, which ends with it */
+/* stylelint-disable-next-line declaration-property-value-disallowed-list -- a loop: a restart's wait, which ends with it */
 .instance-transition__head [data-spin] { animation: instance-spin 1.2s linear infinite; }
 .instance-transition__close { margin-left: auto; padding: 2px; border: 0; background: none; color: var(--sk-ink2); cursor: pointer; }
 .instance-transition__outcome { margin: 0; font-size: 13.5px; }
@@ -77,8 +77,6 @@
 .instance-steps li[data-state="done"] { border-color: var(--sk-ok); color: var(--sk-ok); }
 .instance-steps li[data-state="bad"] { border-color: var(--sk-bad); color: var(--sk-bad); }
 .instance-steps li[data-state="now"] { border-color: var(--sk-accent); background: var(--sk-accent-fill); color: var(--sk-on-accent); }
-@keyframes instance-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .instance-transition__head [data-spin] { animation: none; } }
 
 /* InstancePath: a short path, and its button to copy it. */
 .instance-path { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }

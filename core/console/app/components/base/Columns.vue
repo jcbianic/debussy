@@ -16,6 +16,7 @@ const props = withDefaults(defineProps<{
   columns: CardColumn[]; strays: PlacedCard[]; busy: boolean; cardTo: (card: { board: string; id: number }) => string; sessionTo: (id: string) => string;
   now?: number; dense?: boolean; folded?: Record<number, boolean>; splits?: CardSplit[]; board?: string; watched?: Record<number, TileWatch>; agents?: Record<string, TileAgent>;
 }>(), { now: 0, dense: false, folded: () => ({}), splits: () => [], board: "", watched: () => ({}), agents: () => ({}) });
+const { t } = useI18n();
 const bands = computed(() => splitRows(props.splits, props.columns.map((c) => c.id)));
 const splitOf = (parent: number) => props.splits.find((x) => x.parent === parent);
 /** A column's groups in the order of the bands' rows (a group with no band last, by parent), so the top halo answers the top band. */
@@ -54,22 +55,22 @@ const cardHandlerTo = (p: PlacedCard) => (p.activity.handler ? props.sessionTo(p
       </BaseSplitGroup>
       <div v-for="s in col.states" :key="s.state" class="columns__state" :data-test="`board-state-${s.state}`">
         <div v-if="col.states.length > 1 || s.label !== col.label" class="columns__state-head">
-          <span>{{ s.label }}</span><small v-if="s.start">naissance</small>
+          <span>{{ s.label }}</span><small v-if="s.start">{{ $t('shell.columns.birth') }}</small>
           <slot v-if="col.states.length > 1" name="limit" :state="s.state" />
         </div>
         <slot v-if="s.start" name="start" />
         <BaseCardTile v-for="p in s.cards" :key="p.card.id" :placed="p" :state="s.label" :now="now" :busy="busy" :folded="isFolded(p, s.fold)"
                       :to="cardTo(p.card)" :card-handler-to="cardHandlerTo(p)" :watch="watched[p.card.id]" :agent="agentOf(p)"
                       @relaunch="(card) => emit('relaunch', card)" @decide="(card) => emit('decide', card)" @keeper="(card, by) => emit('keeper', card, by)" @agent="(id) => emit('agent', id)" @fold="(card) => emit('fold', card, !isFolded(p, s.fold))" />
-        <p v-if="col.states.length > 1 && s.grouped > 0" class="columns__state-empty" data-kind="above" data-test="split-above">{{ s.grouped }} plus haut, avec {{ s.grouped > 1 ? "leur mère" : "sa mère" }}</p>
+        <p v-if="col.states.length > 1 && s.grouped > 0" class="columns__state-empty" data-kind="above" data-test="split-above">{{ t('shell.split.above', { n: s.grouped }) }}</p>
         <p v-else-if="!s.cards.length && !s.grouped" class="columns__state-empty">—</p>
       </div>
     </section>
   </div>
   <section v-if="strays.length" class="columns__strays" data-test="board-strays">
-    <h2>Hors de leur chemin</h2>
-    <p>Ces cartes sont à un état que leur type ne traverse pas (ou que le board ne déclare plus), ou leur type n'est plus déclaré : le Steward du board les replace, ou changez leur type depuis leur page.</p>
-    <BaseCardTile v-for="p in strays" :key="p.card.id" :placed="p" :state="p.card.state || 'sans état'" stray :now="now" :busy="busy" :folded="isFolded(p)"
+    <h2>{{ $t('shell.columns.strays') }}</h2>
+    <p>{{ $t('shell.columns.straysText') }}</p>
+    <BaseCardTile v-for="p in strays" :key="p.card.id" :placed="p" :state="p.card.state || $t('shell.columns.noState')" stray :now="now" :busy="busy" :folded="isFolded(p)"
                   :to="cardTo(p.card)" :card-handler-to="cardHandlerTo(p)" :watch="watched[p.card.id]" :agent="agentOf(p)"
                   @relaunch="(card) => emit('relaunch', card)" @decide="(card) => emit('decide', card)" @keeper="(card, by) => emit('keeper', card, by)" @agent="(id) => emit('agent', id)" @fold="(card) => emit('fold', card, !isFolded(p))" />
   </section>

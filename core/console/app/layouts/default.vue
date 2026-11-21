@@ -6,30 +6,41 @@
 // (ADR 0031): every place to go (the sidebar's entries, the tabs of Observabilité, the pages apart), the console's gestures and the page's own
 // commands, with the shortcuts the instance chooses (`[shortcuts]` of its debussy.toml, read again on each navigation: they apply without
 // a restart), bound here once for the whole console; the palette (⌘K, ?, the header's button) lists them, the Raccourcis page edits them.
+const { t } = useI18n();
 const boardsNav = useBoardNav();   // a board defined, an entry each
 const operationNav = [useAgentNav(), useSkillsNav(), useObservabilityNav()];   // an entry each
-const sections = computed<NavSection[]>(() => [   // the sidebar's groups: the home alone, with no header, then, each under one, the boards and what the instance runs on (the Steward closes it)
-  { id: "home", items: [HOME_NAV] },
-  { id: "boards", label: "Boards", items: [...boardsNav.value, BOARDS_NAV] },
-  { id: "operation", label: "Opération", items: [...operationNav.map((b) => b.value), INSTANCE_STEWARD_NAV] },
+const sections = computed<NavSection[]>(() => [   // the sidebar's groups, each under a header: the boards, then what the instance runs on (the Steward closes it)
+  { id: "home", items: [{ ...HOME_NAV, label: t("shell.home.title") }] },
+  { id: "boards", label: t("shell.sidebar.boards"), items: [...boardsNav.value, { ...BOARDS_NAV, label: t("board.nav.manage") }] },
+  { id: "operation", label: t("shell.sidebar.operation"), items: [...operationNav.map((b) => b.value), { ...INSTANCE_STEWARD_NAV, label: t("instance.steward") }] },
 ]);
 
 provide(MENTIONS, useMentions());   // what every composer suggests after `@` (agents) and `#` (cards)
+provide(REWORD, useReword());   // what every composer asks to have a draft reworded (ADR 0081)
 const resumeBoard = useBoardResume();   // a paused board offers to resume from the sidebar
 const instanceLink = useInstanceNav();   // the instance's link, at the very bottom of the sidebar
+const extensionsNav = computed(() => ({ ...EXTENSIONS_NAV, label: t("instance.extensions") }));   // the pages apart say their name in the reader's language
+const shortcutsPage = computed(() => ({ ...SHORTCUTS_PAGE, label: t("instance.shortcutsTitle") }));
+const accountPage = computed(() => ({ ...ACCOUNT_PAGE, label: t("account.title") }));
 const route = useRoute();
 const crumbNames = useCrumbNames();   // what a page calls a value of its route (useCrumbName)
 const trail = useCrumbTrail();   // the trail a page draws itself (useCrumbs), for its own path only
 const homeCrumbs = useSessionHomeCrumbs(() => (route.name === "observability-sessions-key" ? String(route.params.key) : ""));   // a session of a card: Board › Carte › Session
+const tongue = useTongue();
 const here = computed(() => navPath(route.path, trail.value));   // where the sidebar reads the page: a card is in its board
-const crumbs = computed(() => shapeCrumbs(trail.value?.path === route.path ? trail.value.crumbs : homeCrumbs.value ?? resolveCrumbs(route.meta.crumbs, route.params, crumbNames.value)));
+const crumbs = computed(() => shapeCrumbs(trail.value?.path === route.path ? trail.value.crumbs : homeCrumbs.value ?? resolveCrumbs(route.meta.crumbs, route.params, crumbNames.value, tongue.value), tongue.value));
 
 const { palette: colours, palettes, style, styles } = useAppearance();   // not `palette`: that is the commands' (⌘K)
 const { mode, modes } = useMode();
+const { language, languages } = useLanguage();
 const { collapsed, toggle } = useSidebar();
 const drawer = useNavDrawer();
 const aside = useAsideDrawer();
-provideObservabilityCounts({ Sessions: useSessionRunning(), Cartes: useCardCount(), Affectations: useAssignmentCount() });   // the badges of the Observabilité tabs, whichever tab is shown
+// What the shell reads for one page alone is polled while that page is shown (read once, then again when it comes back): the Home's, the Observabilité tabs' badges.
+const onHome = () => route.path === "/";
+const onObservability = () => route.path.startsWith("/observability");
+provideObservabilityCounts({ [tk("session.title")]: useSessionRunning(), [tk("card.title")]: useCardCount(onObservability), [tk("agent.assignments")]: useAssignmentCount(onObservability), [tk("queue.title")]: useQueueRunning(onObservability) });   // the badges of the Observabilité tabs, whichever tab is shown
+provideOwners({ card: cardOwner, board: boardOwner });   // how a mission shows whom it works for: the agent layer names no brick, the layout gives it theirs
 const { host, error: hostError } = useHost();   // the header's card: the machine at a glance, its measures in a popover
 const { capacity, error: capacityError } = useSessionCapacity();   // the header's card: the runs going over the cap, and its setting in a popover
 const ceilings = useSessionCeilings();
@@ -41,7 +52,7 @@ const leave = () => logout().then(() => reloadQuota());   // the header's card: 
 const { about, update, check, checking, failure, apply, applying, applyFailure } = useInstance();
 const now = useNow();
 const steward = useInstanceSteward();   // the header's steward pill: the subjects (the page Instance's read, shared) and the persona on duty
-const awaiting = useCardsAwaiting();   // the Home's, with the readings above and the upkeep's attention: the shell names no brick, so the layout hands them over
+const awaiting = useCardsAwaiting(onHome);   // the Home's, with the readings above and the upkeep's attention: the shell names no brick, so the layout hands them over
 const { boards } = useBoardList();
 provideHome({ cards: computed(() => awaiting.data.value?.cards), cardsError: awaiting.error, boards, upkeep: computed(() => steward.upkeep.value ?? null), capacity, capacityError, host, hostError, quota });   // `steward.ready` is awaited below: no upkeep after it is a read that failed
 const tag = computed(() => instanceTag(about.value));   // a dev instance: on the brand, and before the tab's title
@@ -55,10 +66,11 @@ const overlays = useOverlays();   // what the extensions' layers draw over the p
 const decide = useCardDecidePanel();   // the verdict of a card, in a panel any page opens with `?decide=N` (the board's tiles do)
 const fab = useBoardFab();   // the floating button that puts a card on any board (the command `newCard` opens it)
 const { shortcuts } = useInstanceShortcuts({ follow: true });
-const observability = useObservabilityTabs().map((t) => ({ ...t, label: `Observabilité · ${t.label}`, icon: OBSERVABILITY_NAV.icon }));
+const observabilityTabs = useObservabilityTabs();
+const observability = computed(() => observabilityTabs.value.map((tab) => ({ ...tab, label: t("shell.observabilityTab", { tab: tab.label }), icon: OBSERVABILITY_NAV.icon })));
 const parent = computed(() => parentPath(crumbs.value));
 const bound = useKeymap({
-  destinations: () => [...navItems(sections.value), ...observability, instanceLink.value, EXTENSIONS_NAV, SHORTCUTS_PAGE, ACCOUNT_PAGE],
+  destinations: () => [...navItems(sections.value), ...observability.value, instanceLink.value, extensionsNav.value, shortcutsPage.value, accountPage.value],
   acts: () => ({
     palette: () => (palette.value = !palette.value),   // ⌘K closes it too (in its field, ? is a letter)
     newCard: fab.targets.value.length ? () => (fab.open.value = true) : undefined,
@@ -69,6 +81,7 @@ const bound = useKeymap({
   }),
   chosen: () => shortcuts.value?.chosen,
 });
+const reach = useReachable();   // the curtain: the server out of reach (a restart, an update), until it answers
 const run = (id: string) => bound.value.find((c) => c.id === id)?.run();
 await steward.ready;
 await settledReads();   // what the header and the sidebar draw is read before the server draws it, so that the browser hydrates onto the same text
@@ -76,14 +89,14 @@ await settledReads();   // what the header and the sidebar draw is read before t
 
 <template>
   <div class="shell" :data-collapsed="collapsed || undefined">
-    <a href="#main" class="shell__skip">Aller au contenu</a>
+    <a href="#main" class="shell__skip">{{ t('shell.skip') }}</a>
     <AppSidebar :sections="sections.map((s) => ({ ...s, items: navWithKeys(s.items, bound) }))" :brand="brand" :path="here" :collapsed="collapsed" :narrow="drawer.narrow.value" :open="drawer.open.value" :tag="tag"
                 :fold-keys="commandKbds(bound, 'sidebar')" @toggle="toggle" @close="drawer.open.value = false" @resume="resumeBoard">
       <template #foot>
         <AppRailLink :item="navWithKeys([instanceLink], bound)[0]!" :path="here" :collapsed="collapsed && !drawer.narrow.value" />
-        <AppRailLink :item="navWithKeys([EXTENSIONS_NAV], bound)[0]!" :path="here" :collapsed="collapsed && !drawer.narrow.value" />
+        <AppRailLink :item="navWithKeys([extensionsNav], bound)[0]!" :path="here" :collapsed="collapsed && !drawer.narrow.value" />
         <AccountLink :current="route.path.startsWith('/account')" :collapsed="collapsed && !drawer.narrow.value" />
-        <AppAppearance v-model:palette="colours" v-model:style="style" v-model:mode="mode" :palettes="palettes" :styles="styles" :modes="modes" :collapsed="collapsed && !drawer.narrow.value" />
+        <AppAppearance v-model:palette="colours" v-model:style="style" v-model:mode="mode" v-model:language="language" :palettes="palettes" :styles="styles" :modes="modes" :languages="languages" :collapsed="collapsed && !drawer.narrow.value" />
       </template>
     </AppSidebar>
     <div v-if="drawer.open.value" class="shell__scrim" aria-hidden="true" @click="drawer.open.value = false" />
@@ -94,7 +107,7 @@ await settledReads();   // what the header and the sidebar draw is read before t
           <SessionCapacityPill :capacity="capacity ?? null" :ceilings="ceilings.ceilings.value ?? null" :busy="ceilings.busy.value" :error="ceilings.failure.value" @set="ceilings.set" @reset="ceilings.reset" />
           <HostCard :host="host ?? null" />
           <AccountQuotaCard :quota="quota" :account="account ?? null" :leaving="leaving" :failure="logoutFailure" @open="readAccount()" @logout="leave" />
-          <InstanceStewardPill v-model="steward.draft.value" :sessions="steward.sessions.value" :persona="steward.persona.value" :busy="steward.starting.value"
+          <InstanceStewardPill v-model="steward.draft.value" v-model:files="steward.files.value" :sessions="steward.sessions.value" :persona="steward.persona.value" :busy="steward.starting.value"
                               :failure="steward.startFailure.value" :now="now" @start="steward.start" />
           <InstanceUpdatePill :about="about ?? null" :update="update" :upkeep="steward.upkeep.value ?? null" :now="now" :checking="checking" :check-error="failure" :applying="applying"
                               :apply-error="applyFailure" @check="check" @apply="apply" />
@@ -109,6 +122,7 @@ await settledReads();   // what the header and the sidebar draw is read before t
                        :busy="decide.deciding.busy.value" :failure="decide.deciding.failure.value" @decide="decide.decide" @skip="decide.skip" />
     </ClientOnly>
     <AppPalette v-model:open="palette" :commands="bound" @run="run" />
+    <Transition name="curtain"><AppCurtain v-if="reach.state.value !== 'up'" :state="reach.state.value" @retry="reach.retry" /></Transition>
     <ClientOnly><component :is="overlay" v-for="(overlay, i) in overlays" :key="i" /></ClientOnly>
   </div>
 </template>

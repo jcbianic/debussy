@@ -6,9 +6,12 @@
 // present.
 import { SESSION_COMMANDS, type SessionTab } from "../../../utils/sessions";
 
-definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "Sessions", to: "/observability/sessions" }, { param: "key" }], commands: SESSION_COMMANDS });
+definePageMeta({ crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("session.title"), to: "/observability/sessions" }, { param: "key" }], commands: SESSION_COMMANDS });
+const { t } = useI18n();
+const tongue = useTongue();
 const route = useRoute();
 const router = useRouter();
+const copy = useCopyId();
 const key = computed(() => String(route.params.key));   // its id (what a link follows), or any key the brick answers to: a name, a prefix
 const tab = computed(() => sessionTab(route.query));
 const showTab = (t: SessionTab) => router.replace({ query: sessionTabQuery(t) });
@@ -26,24 +29,24 @@ const { ready: treeReady, tree, refresh: refreshTree } = useSessionTree(key);
 const { ready: limitsReady, limits } = useLimits();
 await Promise.all([ready, treeReady, limitsReady]);
 const retitle = async (title: string) => { if (await annotate(title)) await refreshTree(); };
-const tabs = computed(() => sessionTabs(tree.value?.sessions.length ?? 1));
+const tabs = computed(() => sessionTabs(tree.value?.sessions.length ?? 1, tongue.value));
 
 // Its commands' acts (ADR 0031; its meta declares them): a tab each, and in the tree the next and the previous link.
 useCommands(() => sessionActs(showTab, tab.value === "tree" && (treeView.value?.pairs.length ?? 0) > 1 ? (by: number) => treeView.value?.step(by) : undefined));
-const name = computed(() => data.value?.session.name ?? key.value);
-useCrumbName(key, () => data.value?.session.name);   // reached by its id, it is shown by its name
+const name = computed(() => data.value?.session.label || data.value?.session.name || key.value);
+useCrumbName(key, () => data.value?.session.label || data.value?.session.name);   // reached by its id, it is shown by its name
 useHead({ title: computed(() => name.value) });
 </script>
 
 <template>
-  <AppPage v-if="data && chat" rail-label="Session">
-    <template #title>{{ data.session.name }}</template>
+  <AppPage v-if="data && chat" :rail-label="t('session.page.rail')">
+    <template #title>{{ data.session.label || data.session.name }}</template>
     <template #meta>
       <SessionTitle :title="data.session.title" :busy="annotating.busy.value" :failure="annotating.failure.value" :max="limits?.session.title" @save="retitle" />
-      <SessionMeta :session="data.session" :persona="persona" />
+      <SessionMeta :session="data.session" :persona="persona" @copy="copy" />
     </template>
     <template #actions>
-      <BaseSegmented :model-value="tab" :options="tabs" label="Vue de la session" data-test="session-tab" @update:model-value="showTab" />
+      <BaseSegmented :model-value="tab" :options="tabs" :label="t('session.page.view')" data-test="session-tab" @update:model-value="showTab" />
       <SessionStatus :status="data.session.status" />
     </template>
     <SessionChat v-if="tab === 'chat'" :chat="chat" :session="data.session.id" :now="now">
@@ -53,7 +56,7 @@ useHead({ title: computed(() => name.value) });
     </SessionChat>
     <SessionTreeView v-else-if="tree" ref="treeView" :tree="tree" :now="now" :inspected="inspected" @enter="inspected = $event" @leave="inspected = null">
       <template #inspector>
-        <SessionInspect v-if="inspecting.chat.value && inspecting.data.value?.session.id === inspected" :id="inspected!" :name="inspecting.data.value.session.name" :chat="inspecting.chat.value" :now="now" @close="inspected = null" />
+        <SessionInspect v-if="inspecting.chat.value && inspecting.data.value?.session.id === inspected" :id="inspected!" :name="inspecting.data.value.session.label || inspecting.data.value.session.name" :chat="inspecting.chat.value" :now="now" @close="inspected = null" />
       </template>
     </SessionTreeView>
     <template #rail>
@@ -61,6 +64,6 @@ useHead({ title: computed(() => name.value) });
     </template>
   </AppPage>
   <AppPage v-else>
-    <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">Session introuvable : {{ key }}</BaseNotice>
+    <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">{{ t('session.page.missing', { key }) }}</BaseNotice>
   </AppPage>
 </template>

@@ -3,6 +3,7 @@
 // queued on it. The open one is lit; a click chooses another (`select`, with the file's key).
 import type { CardChange } from "../../utils/cards";
 
+const { t } = useI18n();
 defineProps<{ files: readonly CardChange[]; selected: CardChange | null; pending?: Readonly<Record<string, number>> }>();
 const emit = defineEmits<{ select: [key: string] }>();
 </script>
@@ -13,7 +14,7 @@ const emit = defineEmits<{ select: [key: string] }>();
       <button type="button" class="card-changed" :aria-current="c === selected || undefined" data-test="card-change" @click="emit('select', cardChangeKey(c))">
         <span class="card-changed__name"><b>{{ cardFileName(c.path).name }}</b><small class="mono">{{ cardFileName(c.path).dir }}</small></span>
         <span class="card-changed__n num"><i class="card-add">+{{ c.added }}</i> <i class="card-del">−{{ c.removed }}</i></span>
-        <span v-if="pending?.[c.path]" class="card-changed__badge" :title="`${pending[c.path]} commentaire(s) en file`" data-test="card-change-pending">{{ pending[c.path] }}</span>
+        <span v-if="pending?.[c.path]" class="card-changed__badge" :title="t('card.files.pending', { n: pending[c.path] })" data-test="card-change-pending">{{ pending[c.path] }}</span>
       </button>
     </li>
   </ul>

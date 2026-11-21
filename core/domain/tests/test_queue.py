@@ -8,7 +8,7 @@ import pytest
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.queue import FakeExecutor, JobView, Queue
-from debussy.queue.model import STATES
+from debussy.queue.model import STATES, Pressure
 from debussy.schema import open_ledger
 
 
@@ -447,3 +447,48 @@ def test_a_job_from_before_the_peak_has_none(world):
     )
     old = world.queue.list()[0]
     assert (old.mem_limit_mib, old.peak_mib, old.stopped_by) == (0, None, "")
+
+
+def test_reading_the_end_of_an_output_says_where_it_starts_and_how_big_the_file_is(world):
+    world.executor.stay = True
+    job = world.queue.submit(["x"], "/w", DIRECTOR)
+    world.executor.say(job.id, "0123456789")
+    end = world.queue.output(job.id, None, 4)
+    assert (end.text, end.start, end.offset, end.size) == ("6789", 6, 10, 10)
+    whole = world.queue.output(job.id)
+    assert (whole.text, whole.start, whole.offset, whole.size) == ("0123456789", 0, 10, 10)  # no limit: all of it, as before
+    assert world.queue.output(job.id, None).text == "0123456789"
+
+
+def test_the_end_of_an_accented_output_is_cut_on_a_character_and_the_next_read_goes_on_from_there(world):
+    world.executor.stay = True
+    job = world.queue.submit(["x"], "/w", DIRECTOR)
+    world.executor.say(job.id, "été à Paris €")  # 'é' and '€' are several bytes
+    text = world.executor.output(job.id, 0, None)[0].decode()
+    for limit in range(1, 17):
+        end = world.queue.output(job.id, None, limit)
+        assert "\ufffd" not in end.text
+        assert text.endswith(end.text) and end.offset == end.start + len(end.text.encode())
+    first = world.queue.output(job.id, 0, 1)  # the window ends inside the 2 bytes of 'é': nothing broken, the offset on its start
+    assert (first.text, first.offset) == ("", 0)
+    first = world.queue.output(job.id, 0, 4)  # 'é' (2 bytes), 't', then the first byte of the next 'é'
+    assert (first.text, first.offset) == ("ét", 3)
+    assert world.queue.output(job.id, first.offset).text == text[2:]
+
+
+def test_the_output_of_a_job_is_read_without_reading_the_machine(world):
+    watching: list[bool] = []
+
+    def pressure():
+        if watching:
+            raise AssertionError("the machine was read to read a file")
+        return Pressure()
+
+    world.executor.stay = True
+    queue = Queue(world.ledger, world.executor, clock=world.clock, pressure=pressure)
+    job = queue.submit(["x"], "/w", DIRECTOR)
+    watching.append(True)
+    assert queue.output(job.id, None, 10).text == ""
+    with pytest.raises(DomainError) as e:
+        queue.output(99, None, 10)
+    assert e.value.kind == Kind.NOT_FOUND

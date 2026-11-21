@@ -11,9 +11,10 @@ import json
 import re
 import unicodedata
 from pathlib import Path
+from typing import get_args
 
 from debussy.kernel.errors import invalid, not_found, refused
-from debussy.kernel.instance import CLAUDE_FOLDER, FILE, LOCAL, PRODUCT, Instance, read, tagged
+from debussy.kernel.instance import CLAUDE_FOLDER, FILE, LOCAL, PRODUCT, Instance, Language, read, released, tagged
 from debussy.kernel.views import View
 
 FIRST_VERSION = "0.1.0"
@@ -53,6 +54,7 @@ def init(
     upstream: str,
     home: Path | None = None,
     dev: bool = False,
+    language: str = "fr",
 ) -> Created:
     """The instance's files in `folder`; `home`: Debussy's checkout (None when installed)."""
     if in_checkout(folder, home):
@@ -66,13 +68,15 @@ def init(
         raise refused("EXISTS", f"{folder / FILE} : une instance y est déjà définie")
     if not (id_ := slug(name)):
         raise invalid("BAD_INSTANCE", f"nom invalide {name!r} : il faut au moins une lettre ou un chiffre")
+    if language not in get_args(Language):
+        raise invalid("BAD_INSTANCE", f"langue invalide {language!r} : fr ou en")
     if not PRODUCT.fullmatch(product):
         raise invalid("BAD_INSTANCE", f"Product invalide {product!r} : un dépôt, owner/name")
     q = json.dumps  # a TOML basic string
     folder.mkdir(parents=True, exist_ok=True)
     (folder / FILE).write_text(
         f"# What Debussy runs for (ADR 0015). Debussy itself is pinned in pyproject.toml.\n[instance]\nid = {q(id_)}\nname = {q(name)}\n"
-        f"version = {q(FIRST_VERSION)}\nproduct = {q(product)}\n"
+        f"version = {q(FIRST_VERSION)}\nlanguage = {q(language)}\nproduct = {q(product)}\n"
         "\n# Where `debussy start` listens: uncomment to give this instance ports of its own (two instances on one machine).\n"
         "# [ports]\n# gateway = 3151\n# console = 3150\n"
     )
@@ -83,7 +87,7 @@ def init(
         files.append("boards/meta.toml")
     if not (folder / "pyproject.toml").exists():
         if checkout is None:
-            source = f'{{ git = {q(upstream)}, tag = {q("v" + tagged(debussy))}, subdirectory = "core/cli" }}'
+            source = f'{{ git = {q(upstream)}, tag = {q("v" + released(tagged(debussy)))}, subdirectory = "core/cli" }}'
             how = f"The instance runs Debussy {debussy}: `uv sync`, then `uv run debussy start`. Updating Debussy moves the tag below."
         else:
             source = f"{{ path = {q(str(checkout / 'core' / 'cli'))}, editable = true }}"

@@ -6,6 +6,8 @@ import {
   comparedOutcomes, comparedRows, emptyLearning, toCostsQuery, toLearningRequest,
 } from "./assignments.ts";
 import type { ComparedAgent, PostComparison } from "./assignments.ts";
+import { tongueOf } from "../../../../test/i18n.ts";
+const FR_TONGUE = tongueOf("fr");
 
 test("an agent's page is at its id, escaped", () => {
   assert.equal(agentPath("lead"), "/organisation/lead");
@@ -22,13 +24,13 @@ test("its view is in the URL: its assignments by default, its instructions or it
   assert.equal(agentTab({ view: "autre" }), "assignments");
   assert.deepEqual(agentTabQuery("assignments"), {});
   assert.deepEqual(agentTabQuery("versions"), { view: "versions" });
-  assert.deepEqual(agentTabs(3, 2, 1, 4, 5, 6, 7).map((t) => [t.id, t.label]), [
-    ["assignments", "Affectations · 3"], ["delegations", "Délégations · 5"], ["versions", "Versions · 2"], ["skills", "Skills · 6"], ["documents", "Documents · 7"], ["costs", "Coûts"], ["comparison", "Comparaison · 1"], ["instructions", "Instructions"],
+  assert.deepEqual(agentTabs(3, 2, 1, 4, 5, 6, 7, FR_TONGUE).map((t) => [t.id, t.label]), [
+    ["assignments", "Missions · 3"], ["delegations", "Délégations · 5"], ["versions", "Versions · 2"], ["skills", "Skills · 6"], ["documents", "Documents · 7"], ["costs", "Coûts"], ["comparison", "Comparaison · 1"], ["instructions", "Instructions"],
     ["learning", "Apprentissage · 4"],
   ]);
 });
 
-test("a command per view, each showing it, and one that opens « Apprendre de ses affectations »", () => {
+test("a command per view, each showing it, and one that opens « Apprendre de ses missions »", () => {
   assert.deepEqual(AGENT_COMMANDS.list.map((c) => [c.id, c.keys]), [
     ["agent.assignments", ["a"]], ["agent.delegations", ["d"]], ["agent.versions", ["v"]], ["agent.skills", ["k"]], ["agent.documents", ["m"]], ["agent.costs", ["c"]], ["agent.window.7", ["w 7"]], ["agent.window.30", ["w 3"]],
     ["agent.window.90", ["w 9"]], ["agent.window.all", ["w a"]], ["agent.comparison", ["o"]], ["agent.instructions", ["i"]],
@@ -59,11 +61,11 @@ test("a learning reads the assignments of its version now by default, and is sen
 });
 
 test("a proposal says whether it makes a new version and what it changes, and the Director's decision", () => {
-  assert.equal(agentProposalMakes({ version: true, changes: ["instructions", "disallowed_tools"] }), "Nouvelle version : instructions, outils interdits");
-  assert.match(agentProposalMakes({ version: false, changes: [] }), /^Même version/);
-  assert.deepEqual(agentProposalDecision(""), { label: "en attente du Directeur", tone: "warn" });
-  assert.deepEqual(agentProposalDecision("accepted"), { label: "acceptée", tone: "ok" });
-  assert.deepEqual(agentProposalDecision("refused"), { label: "refusée", tone: "neutral" });
+  assert.equal(agentProposalMakes({ version: true, changes: ["instructions", "disallowed_tools"] }, FR_TONGUE), "Nouvelle version : instructions, outils interdits");
+  assert.match(agentProposalMakes({ version: false, changes: [] }, FR_TONGUE), /^Même version/);
+  assert.deepEqual(agentProposalDecision("", FR_TONGUE), { label: "en attente du Directeur", tone: "warn" });
+  assert.deepEqual(agentProposalDecision("accepted", FR_TONGUE), { label: "acceptée", tone: "ok" });
+  assert.deepEqual(agentProposalDecision("refused", FR_TONGUE), { label: "refusée", tone: "neutral" });
 });
 
 const tally = { assignments: 2, finished: 1, outcomes: { success: 1 }, cost_usd: 1.5, work_s: 600, interventions: 1 };
@@ -80,9 +82,9 @@ test("a post's comparison is a row per agent, by its name, then one per version 
 });
 
 test("the outcomes are said in words, an unknown one as it is", () => {
-  assert.equal(comparedOutcomes({ success: 2, failure: 1 }), "2 réussies · 1 échouée");
-  assert.equal(comparedOutcomes({ abandon: 1 }), "1 abandon");
-  assert.equal(comparedOutcomes({}), "—");
+  assert.equal(comparedOutcomes({ success: 2, failure: 1 }, FR_TONGUE), "2 réussies · 1 échouée");
+  assert.equal(comparedOutcomes({ abandon: 1 }, FR_TONGUE), "1 abandon");
+  assert.equal(comparedOutcomes({}, FR_TONGUE), "—");
 });
 
 test("the window of the costs is in the URL, 30 days when none; the gateway is asked the first day, or none, or all", () => {
@@ -104,12 +106,12 @@ test("the bars of the costs: a range each, with its sessions, and a day each, wi
     sessions: { count: 2, mean_usd: 1, median_usd: 1, p90_usd: 1, histogram: [{ low: 1, high: 2, count: 2 }] },
     series: [{ day: "2026-11-09", sessions: 2, cost_usd: 2 }],
   } as unknown as Parameters<typeof costBars>[0];
-  assert.deepEqual(costBars(c), [{ key: 0, label: "$1.00 à $2.00", value: 2, text: "2" }]);
-  assert.deepEqual(costDays(c), [{ key: "2026-11-09", label: "2026-11-09", value: 2, text: "$2.00 · 2 session(s)" }]);
+  assert.deepEqual(costBars(c, FR_TONGUE), [{ key: 0, label: "$1.00 à $2.00", value: 2, text: "2" }]);
+  assert.deepEqual(costDays(c, FR_TONGUE), [{ key: "2026-11-09", label: "2026-11-09", value: 2, text: "$2.00 · 2 session(s)" }]);
 });
 
 test("a conversation's place is « instance » for the Director's own, the name the brick gives its owner for another, the owner's key when none", () => {
-  assert.equal(agentPlace("director", {}), "instance");
-  assert.equal(agentPlace("site:b", { "site:b": "Deux" }), "Deux");
-  assert.equal(agentPlace("site:c", { "site:b": "Deux" }), "site:c");
+  assert.equal(agentPlace("director", {}, FR_TONGUE), "instance");
+  assert.equal(agentPlace("site:b", { "site:b": "Deux" }, FR_TONGUE), "Deux");
+  assert.equal(agentPlace("site:c", { "site:b": "Deux" }, FR_TONGUE), "site:c");
 });

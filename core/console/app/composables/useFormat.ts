@@ -1,4 +1,4 @@
-// The reader's time zone, and the formatters bound to it. It has no effect (it reads a state and a cookie, and acts on nothing), so a
+// The reader's time zone and language, and the formatters bound to them. It has no effect (it reads a state and a cookie, and acts on nothing), so a
 // presenter may call it. The server renders with the zone its request's cookie `debussy-zone` names (the machine's own without one) and
 // the payload hands that same value to the browser, so both draw alike; only once hydrated does `plugins/zone.client.ts` give the state
 // the browser's zone. The functions are utils/format.ts's, the only file that reads a zone.
@@ -14,10 +14,14 @@ export function useZone() {
 
 export function useFormat() {
   const zone = useZone();
+  const tongue = useTongue();
   return {
     zone,
     hour: (iso: string | null | undefined) => hour(iso, zone.value),
     shortTime: (iso: string | null | undefined) => shortTime(iso, zone.value),
-    dayTime: (at: string | number) => dayTime(at, zone.value),
+    dayTime: (at: string | number) => dayTime(at, zone.value, tongue.value),
+    duration: (start: string, end: string | null, now: number = Date.now()) => duration(start, end, now, tongue.value),
+    lasting: (seconds: number) => lasting(seconds, tongue.value),
+    ago: (iso: string | null | undefined, now: number = Date.now()) => ago(iso, now, tongue.value),
   };
 }

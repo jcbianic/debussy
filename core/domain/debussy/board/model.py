@@ -115,6 +115,11 @@ def post_of(thread: str) -> str | None:
     return "watch" if thread.startswith("task:") else thread if thread.startswith("stage:") else None
 
 
+THREADS = {"steward": "steward", "stage": "steward d'étape {}", "task": "steward de tâche {}"}
+"""What a person reads of a thread a board gives its agents (ADR 0076, H6): by the word before the colon of `steward`, `stage:<state>`,
+`task:<n>`, `{}` standing for what follows it. Agent turns them into a session's label (87b); a thread not here says nothing."""
+
+
 def handed_over(result: str) -> str:
     """The handover a relief that leaves writes in its owner's journal (ADR 0042, D5): the end of its last run, its last words."""
     said = result.strip()

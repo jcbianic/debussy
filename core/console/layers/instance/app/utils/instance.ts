@@ -4,6 +4,9 @@
 import type { Schemas } from "~/utils/gateway.gen";
 import type { CatalogueEntry, Destination, PageCommands } from "~/utils/keys";
 import type { Brand, NavItem } from "~/utils/nav";
+import { changeSaid } from "../../../../app/utils/attention.ts";
+import type { Tongue } from "../../../../app/utils/format.ts";
+import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import type { Tone } from "~/utils/tone";
 
 /** An instance's definition (its `debussy.toml`), the same for everyone who runs it. */
@@ -47,21 +50,21 @@ export type DirectorPersona = Schemas["Persona"];
 export interface Fact { label: string; value: string; mono?: boolean; changed?: boolean }
 
 /** How many versions (or commits, for a dev instance) Debussy is behind, in words. */
-export function updateLag(c: UpdateCheck): string {
-  const n = c.behind.length;
-  return `${n} ${c.by === "commit" ? "commit" : "version"}${n > 1 ? "s" : ""}`;
+export function updateLag(c: UpdateCheck, { t }: Tongue): string {
+  return c.by === "commit" ? t("instance.update.lagCommit", { n: c.behind.length }) : t("instance.update.lagVersion", { n: c.behind.length });
 }
 
 /** What a check says: up to date, N versions (or commits) behind, or nothing published yet; on the nightly channel, it says so. */
-export function updateVerdict(c: UpdateCheck): { tone: Tone; text: string } {
-  if (c.latest === null) return { tone: "neutral", text: "Aucune version de Debussy n'est encore publiée." };
+export function updateVerdict(c: UpdateCheck, tongue: Tongue): { tone: Tone; text: string } {
+  const { t } = tongue;
+  if (c.latest === null) return { tone: "neutral", text: t("instance.update.nothing") };
   if (c.by === "commit") {
-    if (c.up_to_date) return { tone: "ok", text: `À jour avec ${c.source} (${c.latest}).` };
-    return { tone: "warn", text: `${updateLag(c)} en retard sur ${c.source} (dernier : ${c.latest}).` };
+    if (c.up_to_date) return { tone: "ok", text: t("instance.update.commitCurrent", { source: c.source, latest: c.latest }) };
+    return { tone: "warn", text: t("instance.update.commitBehind", { lag: updateLag(c, tongue), source: c.source, latest: c.latest }) };
   }
-  const on = c.channel === "nightly" ? ", nightlies comprises" : "";
-  if (c.up_to_date) return { tone: "ok", text: `À jour (dernière version${on} : ${c.latest}).` };
-  return { tone: "warn", text: `${updateLag(c)} en retard${on} : ${c.behind.join(", ")}.` };
+  const on = c.channel === "nightly" ? t("instance.update.nightlies") : "";
+  if (c.up_to_date) return { tone: "ok", text: t("instance.update.current", { on, latest: c.latest }) };
+  return { tone: "warn", text: t("instance.update.behind", { lag: updateLag(c, tongue), on, list: c.behind.join(", ") }) };
 }
 
 /** The version of Debussy that runs: its package's, and from a checkout the commit (`0.1.0+4853a38`), which a dev instance moves by.
@@ -80,9 +83,10 @@ export const ledgerMismatch = (u: Pick<Upkeep, "attention"> | null | undefined):
 export const instancePillTone = (verdict: Tone | null | undefined, mismatch: Attention | null): Tone => (mismatch ? "bad" : (verdict ?? "neutral"));
 
 /** What Debussy's lag is, said in the header's pill; null: nothing to say (up to date, nothing published, not checked yet). */
-export function updatePill(c: UpdateCheck | null | undefined): string | null {
+export function updatePill(c: UpdateCheck | null | undefined, tongue: Tongue): string | null {
+  const { t } = tongue;
   if (!c?.behind.length) return null;
-  return c.by === "commit" ? `${updateLag(c)} à tirer` : `Debussy ${c.latest} disponible`;
+  return c.by === "commit" ? t("instance.update.pillCommit", { lag: updateLag(c, tongue) }) : t("instance.update.pillTag", { latest: c.latest });
 }
 
 /** A stop on the track of versions: the running one, those above, or how many are skipped. */
@@ -102,10 +106,11 @@ export const instanceTag = (a: About | null | undefined): string | undefined => 
 
 /** What the instance's link says under its name: Debussy's lag when behind; else, for a dev instance, the commit its checkout runs
  * (`About.commit`; nothing when git does not answer: never a made-up number), otherwise Debussy's version. */
-export function instanceHint(a: About | null | undefined, u: UpdateCheck | null | undefined): string {
-  if (u?.behind.length) return `${updateLag(u)} de Debussy en retard`;
+export function instanceHint(a: About | null | undefined, u: UpdateCheck | null | undefined, tongue: Tongue): string {
+  const { t } = tongue;
+  if (u?.behind.length) return t("instance.update.hintLag", { lag: updateLag(u, tongue) });
   if (a?.dev) return a.commit ?? "";
-  return a ? `Debussy ${debussyVersion(a, u)}` : "Debussy";
+  return a ? t("instance.update.hintVersion", { version: debussyVersion(a, u) }) : ENGINE_NAME;
 }
 
 /** The name the console shows: the instance's, or « Debussy » when it runs bare. */
@@ -145,41 +150,46 @@ export function instanceTitle(page: string | null | undefined, a: About | null |
 export const instanceProductUrl = (product: string): string => `https://github.com/${product}`;
 
 /** Where Debussy runs from, in a word: a dev instance's checkout, a checkout, or installed (and the version its instance pins). */
-export function instanceEngine(a: About): string {
-  if (a.dev) return "instance de dev";
-  if (a.checkout) return "checkout";
-  return a.pinned ? `installé, épinglé sur v${a.pinned}` : "installé";
+export function instanceEngine(a: About, { t }: Tongue): string {
+  if (a.dev) return t("instance.update.engineDev");
+  if (a.checkout) return t("instance.update.engineCheckout");
+  return a.pinned ? t("instance.update.enginePinned", { pinned: a.pinned }) : t("instance.update.engineInstalled");
 }
 
 /** The definition's facts (the file as it is now, else what runs), the changed fields marked. */
-export function instanceDefinitionFacts(i: Instance, changes: readonly Change[] = []): Fact[] {
+export function instanceDefinitionFacts(i: Instance, changes: readonly Change[] = [], { t }: Tongue): Fact[] {
   const changed = new Set(changes.map((c) => c.field));
   return [
-    { label: "Nom", value: i.name, changed: changed.has("name") },
-    { label: "Id", value: i.id, mono: true, changed: changed.has("id") },
-    { label: "Version", value: i.version, mono: true, changed: changed.has("version") },
-    { label: "Product", value: i.product ?? "", mono: true, changed: changed.has("product") },
-    { label: "Icône", value: i.icon ?? "", mono: true, changed: changed.has("icon") },
-    { label: "Ports (debussy.toml)", value: `gateway ${i.ports.gateway} · console ${i.ports.console}`, mono: true, changed: changed.has("ports") },
+    { label: t("instance.definition.name"), value: i.name, changed: changed.has("name") },
+    { label: t("instance.definition.id"), value: i.id, mono: true, changed: changed.has("id") },
+    { label: t("instance.definition.version"), value: i.version, mono: true, changed: changed.has("version") },
+    { label: t("instance.definition.product"), value: i.product ?? "", mono: true, changed: changed.has("product") },
+    { label: t("instance.definition.iconFact"), value: i.icon ?? "", mono: true, changed: changed.has("icon") },
+    { label: t("instance.definition.portsFact"), value: t("instance.definition.ports", { gateway: i.ports.gateway, console: i.ports.console }), mono: true, changed: changed.has("ports") },
   ];
 }
 
 /** How an update is at, in a word, by the stage its cycle says. */
-const STAGE_WORDS: Record<string, string> = { preparing: "préparation", ready: "prête", switching: "bascule", pinning: "épingle" };
+const STAGE_WORDS: Record<string, MessageKey> = {
+  preparing: tk("instance.last.stage.preparing"), ready: tk("instance.last.stage.ready"), switching: tk("instance.last.stage.switching"), pinning: tk("instance.last.stage.pinning"),
+};
 
 /** How the cycle goes, in a line; null: nothing yet. `ago` says since when (utils/format.ts, at the page's time). */
-export function instanceLastRestart(p: Phase | null | undefined, ago: (iso: string) => string): { tone: Tone; text: string } | null {
+export function instanceLastRestart(p: Phase | null | undefined, ago: (iso: string) => string, { t, label }: Tongue): { tone: Tone; text: string } | null {
   if (!p || p.state === "nothing" || !p.kind) return null;
-  const [what, e] = p.kind === "update" ? ["Mise à jour", "e"] : ["Redémarrage", ""];
+  const update = p.kind === "update";
   if (p.state === "asked" || p.state === "going" || !p.done_at) {
-    const to = p.kind === "update" && p.target ? ` vers ${p.target}` : "";
-    const at = p.stage ? ` (${STAGE_WORDS[p.stage]})` : "";
-    return { tone: "active", text: `${what}${to} en cours${at}, demandé${e} ${ago(p.asked_at)}` };
+    const to = update && p.target ? ` ${t("instance.last.to", { target: p.target })}` : "";
+    const stage = p.stage ? ` (${label(STAGE_WORDS[p.stage]!)})` : "";
+    return { tone: "active", text: update ? t("instance.last.goingUpdate", { to, stage, ago: ago(p.asked_at) }) : t("instance.last.goingRestart", { stage, ago: ago(p.asked_at) }) };
   }
-  if (p.state === "failed") return { tone: "bad", text: `${what} échoué${e} ${ago(p.done_at)}${p.why ? ` : ${p.why}` : ""}` };
-  if (p.kind !== "update") return { tone: "ok", text: `Redémarré ${ago(p.done_at)}` };
-  const done = `Mis à jour ${ago(p.done_at)}, Debussy ${p.debussy}`;
-  return p.pin ? { tone: "warn", text: `${done} ; l'épingle n'est pas poussée : ${p.pin}` } : { tone: "ok", text: done };
+  if (p.state === "failed") {
+    const text = update ? t("instance.last.failedUpdate", { ago: ago(p.done_at) }) : t("instance.last.failedRestart", { ago: ago(p.done_at) });
+    return { tone: "bad", text: p.why ? t("instance.last.why", { text, why: p.why }) : text };
+  }
+  if (!update) return { tone: "ok", text: t("instance.last.restarted", { ago: ago(p.done_at) }) };
+  const done = t("instance.last.updated", { ago: ago(p.done_at), version: p.debussy });
+  return p.pin ? { tone: "warn", text: t("instance.last.pinNotPushed", { done, pin: p.pin }) } : { tone: "ok", text: done };
 }
 
 /** The versions an installed Debussy may be updated to, the last the default: those its channel offers above the running one. A checkout
@@ -192,12 +202,12 @@ export const instanceBusy = (u: Upkeep | null | undefined, kind: Transition["kin
   !!u && (u.phase.state === "asked" || u.phase.state === "going") && u.phase.kind === kind;
 
 /** The label and icon of an act's button; `confirm`: the confirmation's label when the act wants one (it restarts everything). */
-export function instanceActButton(act: AttentionAct): { label: string; icon: string; confirm?: string } | null {
+export function instanceActButton(act: AttentionAct, { t }: Tongue): { label: string; icon: string; confirm?: string } | null {
   switch (act) {
-    case "restart": return { label: "Redémarrer pour l'appliquer", icon: "i-lucide-rotate-cw", confirm: "Confirmer le redémarrage" };
-    case "update": return { label: "Mettre à jour Debussy", icon: "i-lucide-download", confirm: "Confirmer la mise à jour et le redémarrage" };
-    case "start": return { label: "Nouvelle session", icon: "i-lucide-message-square-plus" };
-    case "open": return { label: "Voir la session", icon: "i-lucide-arrow-right" };
+    case "restart": return { label: t("instance.acts.restart"), icon: "i-lucide-rotate-cw", confirm: t("instance.acts.restartConfirm") };
+    case "update": return { label: t("instance.acts.update"), icon: "i-lucide-download", confirm: t("instance.acts.updateConfirm") };
+    case "start": return { label: t("instance.acts.start"), icon: "i-lucide-message-square-plus" };
+    case "open": return { label: t("instance.acts.open"), icon: "i-lucide-arrow-right" };
     default: return null;
   }
 }
@@ -212,27 +222,27 @@ const STAGE_AT: Record<string, number> = { preparing: 0, ready: 1, switching: 2,
 /** A transition's steps, each done, going on, to come or (an update that failed, in its preparation) failed. An update's steps are those of
  * its cycle: preparation, ready, switch, and for an installed Debussy (it has a `target`) the pin pushed once up; `phase` says which one it is
  * at. Down (the gateway no longer answers) is at the switch at least, whatever the last stage read. */
-export function instanceTransitionSteps(t: Transition, phase?: Phase | null): { label: string; state: "done" | "now" | "todo" | "bad" }[] {
-  if (t.kind === "restart") {
-    const at = { asked: 0, going: 1, down: 1, back: 3 }[t.phase];
-    return ["Demandé", "Arrêt et relance de la passerelle et de la console", "Revenu"].map((label, i) => ({ label, state: i < at ? "done" : i === at ? "now" : "todo" }));
+export function instanceTransitionSteps(tr: Transition, phase: Phase | null | undefined, { t }: Tongue): { label: string; state: "done" | "now" | "todo" | "bad" }[] {
+  if (tr.kind === "restart") {
+    const at = { asked: 0, going: 1, down: 1, back: 3 }[tr.phase];
+    return [t("instance.transition.asked"), t("instance.transition.going"), t("instance.transition.back")].map((label, i) => ({ label, state: i < at ? "done" : i === at ? "now" : "todo" }));
   }
   const installed = !!phase?.target;
   const labels = [
-    installed ? "Préparation : épingle, paquets, console à côté" : "Préparation : git pull, uv sync, console à côté",
-    "Prête", "Bascule sur le nouveau code", ...(installed ? ["Épingle poussée"] : []), "Réussie",
+    installed ? t("instance.transition.prepInstalled") : t("instance.transition.prepCheckout"),
+    t("instance.transition.ready"), t("instance.transition.switch"), ...(installed ? [t("instance.transition.pin")] : []), t("instance.transition.done"),
   ];
-  if (t.phase === "back" && phase?.state === "failed") return labels.map((label, i) => ({ label, state: i === 0 ? "bad" : "todo" }));
+  if (tr.phase === "back" && phase?.state === "failed") return labels.map((label, i) => ({ label, state: i === 0 ? "bad" : "todo" }));
   const stage = phase?.kind === "update" ? (STAGE_AT[phase.stage] ?? 0) : 0;
-  const at = t.phase === "back" ? labels.length : t.phase === "down" ? Math.max(stage, 2) : stage;
+  const at = tr.phase === "back" ? labels.length : tr.phase === "down" ? Math.max(stage, 2) : stage;
   return labels.map((label, i) => ({ label, state: i < at ? "done" : i === at ? "now" : "todo" }));
 }
 
 /** A transition's title. */
-export function instanceTransitionTitle(t: Transition, phase?: Phase | null): string {
-  if (t.kind === "restart") return t.phase === "back" ? "Debussy est revenu" : "Redémarrage de Debussy";
-  if (t.phase === "back") return phase?.state === "failed" ? "La mise à jour a échoué : Debussy tourne comme avant" : "Debussy est revenu après sa mise à jour";
-  return phase?.kind === "update" && phase.target ? `Mise à jour de Debussy vers ${phase.target}` : "Mise à jour de Debussy";
+export function instanceTransitionTitle(tr: Transition, phase: Phase | null | undefined, { t }: Tongue): string {
+  if (tr.kind === "restart") return tr.phase === "back" ? t("instance.transition.restartBack") : t("instance.transition.restarting");
+  if (tr.phase === "back") return phase?.state === "failed" ? t("instance.transition.updateFailed") : t("instance.transition.updateBack");
+  return phase?.kind === "update" && phase.target ? t("instance.transition.updatingTo", { target: phase.target }) : t("instance.transition.updating");
 }
 
 /** The transition followed after a read of the upkeep: `prev` the former one, `u` what the gateway says (null: it does not answer).
@@ -247,15 +257,22 @@ export function nextInstanceTransition(prev: Transition | null, u: Upkeep | null
 
 /** The Instance Steward's entry, the last of the Opération section: the instance's sessions, where one talks to it. It is never the current page: `match` carries
  * a fragment, which no path has, so that the Instance at the sidebar's foot stays the one that is. Its command is named, the address being no id (`go.instance.steward`). */
-export const INSTANCE_STEWARD_NAV: NavItem = { id: "instance-steward", to: "/instance#instance-sessions", match: "/instance#instance-sessions", label: "Instance Steward", icon: "i-lucide-bot-message-square", command: "go.instance.steward", keys: ["g m"] };
+export const INSTANCE_STEWARD_NAV: NavItem = { id: "instance-steward", to: "/instance#instance-sessions", match: "/instance#instance-sessions", label: tk("instance.steward"), icon: "i-lucide-bot-message-square", command: "go.instance.steward", keys: ["g m"] };
 
 /** The Raccourcis page: the console's commands, their keys, and the instance's choice, edited (ADR 0031). */
-export const SHORTCUTS_PAGE = { to: "/instance/shortcuts", label: "Raccourcis clavier", icon: "i-lucide-keyboard" } as const satisfies Destination;
+export const SHORTCUTS_PAGE = { to: "/instance/shortcuts", label: tk("instance.shortcutsTitle"), icon: "i-lucide-keyboard" } as const satisfies Destination;
 
 /** The Raccourcis page's own command: save what its fields say (⌘S, even in a field). */
-export const SHORTCUTS_COMMANDS: PageCommands = { page: "Raccourcis", list: [
-  { id: "shortcuts.save", label: "Enregistrer les raccourcis", icon: "i-lucide-save", keys: ["meta+s"] },
+export const SHORTCUTS_COMMANDS: PageCommands = { page: tk("instance.shortcuts"), list: [
+  { id: "shortcuts.save", label: tk("instance.commands.save"), icon: "i-lucide-save", keys: ["meta+s"] },
 ] };
+
+/** Names and literals that are no words, shown as they are in every language (the file, the engine, the grammar's examples). */
+export const INSTANCE_FILE = "debussy.toml";
+export const ENGINE_NAME = "Debussy";
+export const BOARD_FILE = "boards/<id>.toml";
+export const SHORTCUTS_TABLE = "debussy.toml · [shortcuts]";
+export const SHORTCUT_EXAMPLES = { one: "? · / · u · escape · f5", chord: "meta+k · ctrl+alt+b · shift+a", two: "g s", several: "meta+k, ?", meta: "meta", alt: "alt" } as const;
 
 /** What a field of the Raccourcis page says for « no shortcut at all »; an empty field, the command's own keys. */
 export const SHORTCUT_NONE = "aucun";
@@ -283,11 +300,11 @@ export const instanceShortcutCommands = (catalogue: readonly CatalogueEntry[]): 
   catalogue.map((e) => ({ id: e.id, label: e.label, page: e.page, keys: [...e.own] }));
 
 /** What the instance chooses, in a line: how many commands, or none (the console's own keys), or why its tables do not read. */
-export function instanceShortcutsSaid(s: InstanceShortcuts | null | undefined): string {
+export function instanceShortcutsSaid(s: InstanceShortcuts | null | undefined, { t }: Tongue): string {
   if (!s) return "";
-  if (s.problem) return `Les tables [shortcuts] ne se lisent pas : la console garde ses touches. ${s.problem}`;
+  if (s.problem) return t("instance.shortcut.problem", { problem: s.problem });
   const n = Object.keys(s.chosen).length;
-  return n ? `${n} commande${n > 1 ? "s" : ""} aux touches choisies par l'instance` : "Les touches de la console : l'instance n'en choisit aucune";
+  return n ? t("instance.shortcut.chosen", { n }) : t("instance.shortcut.chosenNone");
 }
 
 /** What the steward's pill says of the instance's subjects: the sessions at work, and the messages waiting for them. */
@@ -299,49 +316,53 @@ export function stewardWork(sessions: readonly InstanceSession[]): { running: nu
 }
 
 /** The pill's words: « à démarrer » until a subject has made the steward born, then what is at work, or that it rests. */
-export function stewardText(sessions: readonly InstanceSession[]): string {
-  if (!sessions.length) return "à démarrer";
+export function stewardText(sessions: readonly InstanceSession[], { t }: Tongue): string {
+  if (!sessions.length) return t("instance.stewardPill.toStart");
   const { running, pending } = stewardWork(sessions);
-  const parts = [running ? `${running} en cours` : "", pending ? `${pending} en attente` : ""].filter(Boolean);
-  return parts.length ? parts.join(" · ") : "au repos";
+  const parts = [running ? t("instance.stewardPill.running", { n: running }) : "", pending ? t("instance.stewardPill.pending", { n: pending }) : ""].filter(Boolean);
+  return parts.length ? parts.join(" · ") : t("instance.stewardPill.rest");
 }
 
 /** The Extensions page, at the sidebar's foot beside the Instance: the extensions the instance declares, and the conversation with its agent. */
-export const EXTENSIONS_NAV: NavItem = { id: "extensions", to: "/extensions", match: "/extensions", label: "Extensions", icon: "i-lucide-puzzle", keys: ["g x"] };
+export const EXTENSIONS_NAV: NavItem = { id: "extensions", to: "/extensions", match: "/extensions", label: tk("instance.extensions"), icon: "i-lucide-puzzle", keys: ["g x"] };
 
-const EXTENSION_STATES: Record<InstanceExtension["state"], { label: string; tone: Tone }> = {
-  loaded: { label: "chargée", tone: "ok" },
-  off: { label: "éteinte", tone: "neutral" },
-  absent: { label: "absente", tone: "warn" },
-  failed: { label: "en faute", tone: "bad" },
+const EXTENSION_STATES: Record<InstanceExtension["state"], { label: MessageKey; tone: Tone }> = {
+  loaded: { label: tk("instance.extension.loaded"), tone: "ok" },
+  off: { label: tk("instance.extension.off"), tone: "neutral" },
+  absent: { label: tk("instance.extension.absent"), tone: "warn" },
+  failed: { label: tk("instance.extension.failed"), tone: "bad" },
 };
 
 /** How an extension's state is said, and its tone. */
-export const extensionState = (e: Pick<InstanceExtension, "state">) => EXTENSION_STATES[e.state];
+export const extensionState = (e: Pick<InstanceExtension, "state">, { label }: Tongue): { label: string; tone: Tone } => {
+  const s = EXTENSION_STATES[e.state];
+  return { label: label(s.label), tone: s.tone };
+};
 
 /** What an extension's card says it is: where it stands, and, when it is not loaded as declared, why. */
-export function extensionWhy(e: InstanceExtension): string {
+export function extensionWhy(e: InstanceExtension, { t }: Tongue): string {
   if (e.why) return e.why;
-  return e.state === "off" ? "Éteinte dans debussy.toml (enabled = false)." : "";
+  return e.state === "off" ? t("instance.extension.offWhy") : "";
 }
 
 /** The suggestions of a conversation, by the state of the extension it is about (a question the Director may put as it is). */
-export function extensionSuggestions(e: InstanceExtension | null): string[] {
-  if (!e) return ["Quelles extensions existent ?", "Installer une extension"];
-  if (e.state === "loaded") return ["Éteins-la", "Que fait-elle ?"];
-  if (e.state === "off") return ["Active-la", "Que fait-elle ?"];
-  return ["Pourquoi est-elle dans cet état ?", "Répare-la"];
+export function extensionSuggestions(e: InstanceExtension | null, { t }: Tongue): string[] {
+  if (!e) return [t("instance.extension.suggestGeneral1"), t("instance.extension.suggestGeneral2")];
+  if (e.state === "loaded") return [t("instance.extension.suggestLoaded1"), t("instance.extension.suggestLoaded2")];
+  if (e.state === "off") return [t("instance.extension.suggestOff1"), t("instance.extension.suggestOff2")];
+  return [t("instance.extension.suggestOther1"), t("instance.extension.suggestOther2")];
 }
 
 /** What the extensions are, in a line: how many, and how many are loaded. */
-export function instanceExtensionsSaid(es: readonly InstanceExtension[]): string {
-  if (!es.length) return "aucune déclarée";
+export function instanceExtensionsSaid(es: readonly InstanceExtension[], { t }: Tongue): string {
+  if (!es.length) return t("instance.extension.none_said");
   const loaded = es.filter((e) => e.state === "loaded").length;
-  return `${es.length} déclarée${es.length > 1 ? "s" : ""} · ${loaded} chargée${loaded > 1 ? "s" : ""}`;
+  return `${t("instance.extension.declared", { n: es.length })} · ${t("instance.extension.loadedCount", { n: loaded })}`;
 }
 
 /** What a restart would apply, said for the Extensions page's banner (what the domain counts as changed since the start); "" when nothing waits for it. */
-export function instanceExtensionsRestart(u: Pick<Upkeep, "changed" | "changes"> | null | undefined): string {
+export function instanceExtensionsRestart(u: Pick<Upkeep, "changed" | "changes"> | null | undefined, tongue: Tongue): string {
+  const { t } = tongue;
   if (!u?.changed) return "";
-  return u.changes.map((c) => `${c.field} : ${c.running ?? "—"} → ${c.defined ?? "—"}`).join(" · ") || "les changements de debussy.toml";
+  return u.changes.map((c) => changeSaid(c, tongue)).join(" · ") || t("instance.extension.restartChanges");
 }

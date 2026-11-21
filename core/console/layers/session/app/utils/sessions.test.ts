@@ -4,6 +4,8 @@ import {
   DEFAULT_SIZE, emptyNewSession, flatRows, isFiltered, isOngoing, isRunning, isTree, nextSort, ownerSession, parseTableState, sessionPath, sessionTab, sessionTabQuery,
   SESSION_COMMANDS, SESSIONS_COMMANDS, sessionActs, sessionFileUrl, sessionPageActs, sessionTabs, statusTone, subSessionsQuery, toListQuery, toRouteQuery, treeRows, type SessionStatus, type SessionView, type TableState,
 } from "./sessions.ts";
+import { tongueOf } from "../../../../test/i18n.ts";
+const FR_TONGUE = tongueOf("fr");
 
 test("statusTone groups the statuses by what they mean", () => {
   assert.equal(statusTone("running"), "active");
@@ -22,7 +24,7 @@ test("a session's page follows its id, never its name, which archiving frees", (
 
 test("a new-session form starts empty, and each call gives a fresh one", () => {
   const a = emptyNewSession();
-  assert.deepEqual(a, { name: "", text: "", cwd: "", model: "", effort: "", role: "", thread: "" });
+  assert.deepEqual(a, { name: "", text: "", cwd: "", model: "", effort: "", role: "", thread: "", files: [] });
   a.name = "x";
   assert.equal(emptyNewSession().name, "");
 });
@@ -88,7 +90,7 @@ test("the list is « filtered » only when a search, a status or the archived re
 });
 
 const v = (name: string, o: Partial<SessionView> = {}): SessionView => ({
-  id: `id-${name}`, name, status: "done", started_at: "2026-11-08T15:00:04Z", ended_at: null, owner: "director", owner_name: "director", requester: "director", requester_name: "director", role: "", thread: "",
+  id: `id-${name}`, name, label: name, status: "done", started_at: "2026-11-08T15:00:04Z", ended_at: null, owner: "director", owner_name: "director", requester: "director", requester_name: "director", role: "", thread: "",
   cwd: "", model: "", effort: "", cost_usd: 0, runs: 1, pending: 0, awaits: false, pending_since: "", sub_sessions: 0, tree_active: 0, tree_pending: 0, tree_cost_usd: 0, archived: false, title: "", archived_reason: "", context: null, failure: "", ...o,
 });
 
@@ -120,8 +122,8 @@ test("a session's page opens on its conversation; `?view=tree` opens it on its t
 });
 
 test("the tree's tab is always offered, and counts the sessions once there are sub-sessions", () => {
-  assert.deepEqual(sessionTabs(1).map((t) => [t.id, t.label]), [["chat", "Conversation"], ["tree", "Arbre"]]);
-  assert.deepEqual(sessionTabs(3).map((t) => t.label), ["Conversation", "Arbre · 3"]);
+  assert.deepEqual(sessionTabs(1, FR_TONGUE).map((t) => [t.id, t.label]), [["chat", "Conversation"], ["tree", "Arbre"]]);
+  assert.deepEqual(sessionTabs(3, FR_TONGUE).map((t) => t.label), ["Conversation", "Arbre · 3"]);
 });
 
 test("a session's page declares a command per tab (c, a) and the links' steps (j, k); the steps act in the tree alone", () => {

@@ -131,7 +131,7 @@ def test_the_state_says_when_the_file_differs_from_the_running_definition_or_doe
     (tmp_path / "demo" / FILE).write_text(TOML.replace("Démo", "Démo II"))
     st = kept.state()
     assert st.changed and st.defined is not None and st.defined.name == "Démo II" and not st.problem
-    assert [c.model_dump() for c in st.changes] == [{"field": "name", "running": "Démo", "defined": "Démo II"}]
+    assert [(c.field, c.running, c.defined, c.reconfigured) for c in st.changes] == [("name", "Démo", "Démo II", False)]
     (tmp_path / "demo" / FILE).write_text(TOML.replace('product = "acme/app"', 'icon = "logo.svg"\ndev = true'))
     assert [(c.field, c.running, c.defined) for c in kept.state().changes] == [
         ("icon", None, "logo.svg"),
@@ -140,6 +140,13 @@ def test_the_state_says_when_the_file_differs_from_the_running_definition_or_doe
     (tmp_path / "demo" / FILE).write_text(TOML.replace('"0.1.0"', '"un"'))
     st = kept.state()
     assert st.defined is None and "BAD_INSTANCE" in st.problem and not st.changed
+
+
+def test_the_language_applies_at_once_on_a_reload_without_a_restart(kept, tmp_path):
+    (tmp_path / "demo" / FILE).write_text(TOML.replace('product = "acme/app"', 'product = "acme/app"\nlanguage = "en"'))
+    r = kept.reload()
+    assert [(c.field, c.running, c.defined) for c in r.applied] == [("language", "fr", "en")] and not r.restart
+    assert not kept.state().changed  # the held instance now says it, as the file does
 
 
 def test_a_restart_stays_asked_until_debussy_start_takes_it(kept, tmp_path):

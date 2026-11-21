@@ -28,12 +28,14 @@ refused:
     agent.kept()               the agent whole, as an assignment keeps the one it was born of
     conflict(agents, of=)      the first two agents that keep the same path or nested ones, in words naming both; None when none does
     owning(id, agents)         what the first message of an agent's session tells of the documents kept (its own, the others')
-    cited(text)                the `debussy …` commands a file's text cites: the words of each, then its options"""
+    cited(text)                the `debussy …` commands a file's text cites: the words of each, then its options
+    shown_names(agents, templates)  what a person reads of each agent, by id: never its id, two of a name told apart"""
 
 from __future__ import annotations
 
 import json
 import re
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, fields
 from typing import Any
@@ -217,6 +219,20 @@ def cited(text: str) -> list[tuple[list[str], list[str]]]:
         if words:
             found.append((words, [t.split("=")[0] for t in tokens if re.fullmatch(r"--[a-z][a-z-]*(=.*)?", t)]))
     return found
+
+
+UNNAMED = "agent sans nom"  # what is read of an agent with neither a persona nor a template
+
+
+def shown_names(agents: Mapping[str, Agent], templates: Mapping[str, str | None] = {}) -> dict[str, str]:
+    """What a person reads of each agent, by id its persona's name, else the word of its template (`templates`: the word each
+    file says it was copied from), else `UNNAMED`; never its id. Agents of the same name are told apart by `name (department)`, else
+    `name (template)`; one that has neither keeps the bare name."""
+    names = {id: a.persona.name or templates.get(id) or UNNAMED for id, a in agents.items()}
+    count = Counter(names.values())
+    return {
+        id: f"{n} ({extra})" if count[n] > 1 and (extra := agents[id].department or templates.get(id)) else n for id, n in names.items()
+    }
 
 
 def an_image(face: str) -> bool:

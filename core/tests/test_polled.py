@@ -10,6 +10,7 @@ import re
 from pathlib import Path
 
 from conftest import touching
+from debussy.agent import AssignmentTell, Birth
 from debussy.card import NewCard
 from debussy.kernel.caller import DIRECTOR
 from debussy.session import Start, Tell
@@ -22,7 +23,7 @@ TOUCHING = {
     "/boards": "the files of the folder that are no board yet (`unloaded`): to become a read of its own, done when its page shows",
     "/sessions/{}/trace": "what its runs did, read from their streams: the console reads it only while a run goes",
     "/host": "the machine read now (ADR 0019): /proc, every 10 s",
-    "/queue/jobs/{}/output": "what a job wrote, read from its file: the console reads it when the job is chosen, when its state changes and while it runs",
+    "/queue/jobs/{}/output": "what a job wrote, read from its file by its end, bounded to 1 MiB: every 2 s while the pane is open on a running job, else when the job is chosen or its state changes",
     "/instance/upkeep": "debussy.toml against the definition Debussy runs with, and the restart's record: two small files",
 }
 
@@ -90,7 +91,12 @@ def test_what_the_console_polls_touches_nothing_outside_the_ledger(world, demo):
         "b",
         '[board]\nname = "b"\n[[states]]\nid = "todo"\n[[states]]\nid = "doing"\n[[types]]\nid = "card"\nhandler = "card-handler"\n',
     )
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    (world.folder.parent / "agents" / "card-handler.toml").write_text(
+        '[persona]\nname = "Mozart"\n'
+    )  # a persona to read: the label of its sessions
     card = world.cards.create(NewCard(title="Un tableau", board="b"))
+    world.assignments.tell(AssignmentTell(name="talk-1", text="salut", birth=Birth(role="card-handler", owner="director", thread="talk")))
     session = world.sessions.tell(Tell(name="s", text="salut", start=Start(cwd="/w"))).session
     job = world.queue.submit(["make"], "/w", DIRECTOR)
     ids = {"boards": "b", "board": "b", "cards": str(card.id), "sessions": session, "jobs": str(job.id)}

@@ -17,9 +17,10 @@ another brick, an extension):
     inside_a_job(env)       whether a process runs under a job: what it asks to run goes in line
     duration(text)          a duration in seconds, from `90`, `90s`, `5m`, `2h`
     Pressure                how loaded the machine is (a level, what is loaded): the composition root reads it for the queue
+    Named                   who an owner is (its name, the places to show): the composition root reads them at the deposit
     Terms                   what an owner's group asks (a group, its share): the composition root reads them for the queue
-    wire(ledger, settings, pressure=, terms_for=)   the brick on the ledger, its jobs run on this machine, their files in `<runtime>/jobs`
-    SCHEMA_V1…V8            its tables (jobs, and the group's terms on them; the ceilings; a job's memory limit, peak and cause; the memory ceiling; the detached mark on a job; its label), entries of the one ledger's migrations (`debussy.schema`)
+    wire(ledger, settings, pressure=, terms_for=, named_for=)   the brick on the ledger, its jobs run on this machine, their files in `<runtime>/jobs`
+    SCHEMA_V1…V11            its tables (jobs, and the group's terms on them; the ceilings; a job's memory limit, peak and cause; the memory ceiling; the detached mark on a job; its label; the jobs by state; the pause of the line; who a job is for), entries of the one ledger's migrations (`debussy.schema`)
 
 DEBUSSY_QUEUE_CAP       the most jobs running at once (default: 1, from 1 to 8)
 DEBUSSY_QUEUE_TIMEOUT   the timeout of a job that asks for none, in seconds or `45m` (default: 30 minutes, 1 minute to 24 hours)
@@ -39,10 +40,22 @@ from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.work import Work
 from debussy.queue.fake import FakeExecutor
-from debussy.queue.model import Pressure, Terms, duration, inside_a_job, size
+from debussy.queue.model import Named, Pressure, Terms, duration, inside_a_job, size
 from debussy.queue.runner import Local
 from debussy.queue.service import Queue
-from debussy.queue.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8
+from debussy.queue.store import (
+    SCHEMA_V1,
+    SCHEMA_V2,
+    SCHEMA_V3,
+    SCHEMA_V4,
+    SCHEMA_V5,
+    SCHEMA_V6,
+    SCHEMA_V7,
+    SCHEMA_V8,
+    SCHEMA_V9,
+    SCHEMA_V10,
+    SCHEMA_V11,
+)
 from debussy.queue.views import JobView, OutputView, QueueCeilings, SetQueueCeilings, Swept
 
 
@@ -52,10 +65,11 @@ def wire(
     *,
     pressure: Callable[[], Pressure] = Pressure,
     terms_for: Callable[[str], Terms] = lambda owner: Terms(),
+    named_for: Callable[[str], Named] = lambda owner: Named(owner),
 ) -> Queue:
     """The brick on the ledger and on this machine; its variables are read from `settings.env` (refused outside their bounds). `pressure`: how
-    loaded the machine is and `terms_for` what an owner's group asks, which the composition root reads for it (the queue names no brick):
-    unloaded and no group when none is given."""
+    loaded the machine is, `terms_for` what an owner's group asks and `named_for` who it is (a name, its agent, card and board), which the
+    composition root reads for it (the queue names no brick): unloaded, no group and the owner's key when none is given."""
     return Queue(
         ledger,
         Local(settings.runtime / "jobs", work=Work.of(settings)),
@@ -63,6 +77,7 @@ def wire(
         paused=settings.paused,
         pressure=pressure,
         terms_for=terms_for,
+        named_for=named_for,
     )
 
 
@@ -75,8 +90,12 @@ __all__ = [
     "SCHEMA_V6",
     "SCHEMA_V7",
     "SCHEMA_V8",
+    "SCHEMA_V9",
+    "SCHEMA_V10",
+    "SCHEMA_V11",
     "FakeExecutor",
     "JobView",
+    "Named",
     "OutputView",
     "Pressure",
     "Queue",

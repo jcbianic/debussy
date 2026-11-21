@@ -3,9 +3,11 @@ import assert from "node:assert/strict";
 import { mount } from "../../../test/mount.ts";
 import { homeHealth } from "../../utils/home.ts";
 import Health from "./Health.vue";
+import { tongueOf } from "../../../test/i18n.ts";
+const FR_TONGUE = tongueOf("fr");
 
 const capacity = { running: 1, cap: 3, waiting: 0, paused: false, budget_held: false };
-const health = (o: Record<string, unknown> = {}) => homeHealth({ capacity, host: { level: "ok" }, quota: { level: "ok" }, held: false, ...o } as never);
+const health = (o: Record<string, unknown> = {}) => homeHealth({ capacity, host: { level: "ok" }, quota: { level: "ok" }, held: false, ...o } as never, FR_TONGUE);
 
 test("the light says its level and its reason, and each part leads to its tab", async () => {
   const { find, findAll } = await mount(Health, { health: health({ host: { level: "warn" } }) });

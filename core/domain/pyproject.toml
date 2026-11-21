@@ -1,6 +1,6 @@
 [project]
 name = "debussy"
-version = "0.2.0.dev7"
+dynamic = ["version"]
 description = "Debussy's bricks: the rules, the ledgers and the modules callers talk to. No CLI, no HTTP."
 requires-python = ">=3.14"
 dependencies = ["pydantic>=2.9"]
@@ -8,6 +8,15 @@ dependencies = ["pydantic>=2.9"]
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+# The version is the tag's, read at build time (ADR 0015, C2, C3): no file says it, so no tag can say another.
+[tool.hatch.version]
+source = "code"
+path = "../tools/version.py"
+
+[tool.uv]
+# A new tag or commit changes the version (tools/version.py): uv reads the metadata again then, not only when this file changes.
+cache-keys = [{ file = "pyproject.toml" }, { file = "../tools/version.py" }, { git = { commit = true, tags = true } }]
 
 [tool.hatch.build.targets.wheel]
 packages = ["debussy"]

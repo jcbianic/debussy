@@ -93,8 +93,7 @@ from debussy.board import (
 from debussy.build import Debussy
 from debussy.card import CardView, Routines, RoutineState, Stewards
 from debussy.kernel.caller import DIRECTOR
-from debussy.session import Told
-from debussy_gateway.session import Upload
+from debussy.session import Attachment, Told
 
 
 class Text(BaseModel):
@@ -105,7 +104,7 @@ class Say(Text):
     text: str = ""  # may be empty when files go with it
     conversation: str = ""
     new: bool = False
-    files: list[Upload] = []
+    files: list[Attachment] = []
 
 
 class Named(BaseModel):
@@ -166,9 +165,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("/{id}/recruits/{agent}/conversations", response_model=Told, status_code=201)
     def talk_to_recruit(id: str, agent: str, body: Say) -> Told:
-        return bricks().boards.talk(
-            id, agent, body.text, DIRECTOR, conversation=body.conversation, new=body.new, files=[f.attachment() for f in body.files]
-        )
+        return bricks().boards.talk(id, agent, body.text, DIRECTOR, conversation=body.conversation, new=body.new, files=body.files)
 
     @r.get("/{id}/recruits/{agent}/conversations", response_model=Talks)
     def recruit_conversations(id: str, agent: str) -> Talks:
@@ -196,9 +193,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("/{id}/steward", response_model=Told)
     def tell_steward(id: str, body: Say) -> Told:
-        return bricks().boards.tell(
-            id, body.text, DIRECTOR, conversation=body.conversation, new=body.new, files=[f.attachment() for f in body.files]
-        )
+        return bricks().boards.tell(id, body.text, DIRECTOR, conversation=body.conversation, new=body.new, files=body.files)
 
     @r.get("/{id}/stewards", response_model=Stewards)
     def board_stewards(id: str) -> Stewards:

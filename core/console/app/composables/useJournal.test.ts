@@ -9,7 +9,7 @@ startEach(import.meta.url);
 
 const line = (id: number, more: Partial<JournalLine> = {}): JournalLine => ({
   id, at: "2026-11-09T10:00:00Z", actor: "director", actor_name: "director", owner: "card:1", owner_name: "T", parent: "board:b", kind: "state", text: "x",
-  note: "", to: 0, label: "", weight: "fact", role: "moves", tone: "", state: "", state_label: "", state_rank: -1, state_ranks: 0, state_end: "", file: null, ...more,
+  note: "", to: 0, label: "", weight: "fact", role: "moves", tone: "", state: "", state_label: "", state_rank: -1, state_ranks: 0, state_end: "", file: null, files: [], ...more,
 });
 const page = (ids: number[], more = false) => ({ lines: ids.map((id) => line(id)), more, day: "" });
 const ids = (r: { lines: { value: JournalLine[] } }) => r.lines.value.map((l) => l.id);

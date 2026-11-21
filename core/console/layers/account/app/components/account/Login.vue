@@ -4,6 +4,7 @@
 // alone ends it. Presenter: the page starts the login and hands the code over.
 import type { AccountLogin } from "../../utils/account";
 
+const { t } = useI18n();
 defineProps<{ login: AccountLogin | null; starting: boolean; sending: boolean; failure: string }>();
 const emit = defineEmits<{ start: []; send: [code: string] }>();
 const code = ref("");
@@ -12,26 +13,26 @@ function send() { emit("send", code.value.trim()); code.value = ""; }
 
 <template>
   <section class="account-login" data-test="account-login">
-    <h2>Connecter Claude Code</h2>
+    <h2>{{ t("account.connect") }}</h2>
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
     <template v-if="!login">
-      <p class="account-hint">Les sessions tournent sous le compte de Claude Code sur cette machine : Debussy demande à Claude Code de s'y connecter, et ne garde rien.</p>
+      <p class="account-hint">{{ t("account.connectHint") }}</p>
       <div>
-        <UButton icon="i-lucide-log-in" label="Se connecter" :loading="starting" data-test="account-login-start" @click="emit('start')" />
+        <UButton icon="i-lucide-log-in" :label="t('account.logIn')" :loading="starting" data-test="account-login-start" @click="emit('start')" />
       </div>
     </template>
     <template v-else>
       <ol class="account-steps">
         <li>
-          Ouvrez la page de connexion et connectez-vous :
-          <a :href="login.url" target="_blank" rel="noopener" class="account-link" data-test="account-login-url">ouvrir la page de connexion</a>
+          {{ t("account.openPage") }}
+          <a :href="login.url" target="_blank" rel="noopener" class="account-link" data-test="account-login-url">{{ t("account.openPageLink") }}</a>
         </li>
-        <li>Collez ici le code qu'elle affiche (si le navigateur de cette machine a fini la connexion de lui-même, validez sans code).</li>
+        <li>{{ t("account.pasteCode") }}</li>
       </ol>
       <form class="account-code" @submit.prevent="send">
-        <UInput v-model="code" placeholder="Code de connexion" aria-label="Code de connexion" autocomplete="off" data-test="account-login-code" />
-        <UButton type="submit" icon="i-lucide-check" label="Valider" :loading="sending" data-test="account-login-send" />
-        <UButton color="neutral" variant="ghost" label="Recommencer" :disabled="sending" data-test="account-login-again" @click="emit('start')" />
+        <UInput v-model="code" :placeholder="t('account.code')" :aria-label="t('account.code')" autocomplete="off" data-test="account-login-code" />
+        <UButton type="submit" icon="i-lucide-check" :label="t('account.validate')" :loading="sending" data-test="account-login-send" />
+        <UButton color="neutral" variant="ghost" :label="t('account.again')" :disabled="sending" data-test="account-login-again" @click="emit('start')" />
       </form>
     </template>
   </section>

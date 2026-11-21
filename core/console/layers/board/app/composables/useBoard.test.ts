@@ -7,13 +7,13 @@ import { useBoard } from "./useBoard.ts";
 startEach(import.meta.url);
 
 const cards = (capacity: number, paused = false) => ({ board: "b1", columns: [], strays: [], splits: [{ parent: 7, title: "Mère", cards: [], done: 0, total: 2, waiting: 0, columns: [] }], total: 0, open: 0, turns: { capacity, active: [1], queue: [2], paused } });
-const wait = (card: number) => ({ card, title: "T", reason: "start", rank: 0, since: "" });
+const wait = (card: number, reason = "start") => ({ card, title: "T", reason, rank: 0, since: "", late: false });
 const owes = (id: number, word: string) => ({ card: { id, board: "b1", title: `Carte ${id}` }, word, since: "2026-11-19T10:00:00Z", late: false, why: "" });
 const open = async (capacity = 1) => {
   gateway.on("GET /api/boards/b1", { board: { id: "b1" }, definition: "" });
   gateway.on("GET /api/boards", { boards: [], total: 0, unloaded: [], pending: [] });
   gateway.on("GET /api/cards/board/b1", cards(capacity));
-  gateway.on("GET /api/cards/board/b1/waiting", { board: "b1", cards: [] as ReturnType<typeof wait>[] });
+  gateway.on("GET /api/cards/board/b1/waiting", { board: "b1", cards: [] as ReturnType<typeof wait>[], paused: false });
   gateway.on("GET /api/cards/awaiting", { cards: [] as ReturnType<typeof owes>[], boards: {} });
   gateway.on("GET /api/cards/board/b1/stats", { board: "b1", running: 0 });
   return mountComposable(() => useBoard(ref("b1")));
@@ -167,13 +167,38 @@ test("a text searched reads the board's cards again with it, and an empty one as
   await unmount();
 });
 
-test("what waits is read apart from the cards: the search narrows the cards, never the line, and a refresh reads it again", async () => {
+test("what waits is read apart from the cards: the search narrows the cards, never what waits for the Director, and a refresh reads it again", async () => {
   const { result, unmount } = await open();
-  assert.equal(result.waiting.value.length, 0);
-  gateway.on("GET /api/cards/board/b1/waiting", { board: "b1", cards: [wait(3), wait(4)] });
+  assert.deepEqual([result.waiting.value.read, result.waiting.value.count], ["ok", 0]);
+  gateway.on("GET /api/cards/board/b1/waiting", { board: "b1", cards: [wait(1, "asks"), wait(2, "awaits"), wait(3), wait(4)], paused: false });
   await result.refresh();
-  assert.deepEqual(result.waiting.value.map((w) => w.card), [3, 4]);
-  assert.equal(gateway.to("GET /api/cards/board/b1/waiting").at(-1)?.query, undefined);   // no search text goes with it
+  assert.deepEqual(result.waiting.value.yours.flatMap((g) => g.cards.map((c) => c.card)), [1, 2]);
+  assert.deepEqual(result.waiting.value.held.flatMap((g) => g.cards.map((c) => c.card)), [3, 4]);
+  assert.equal(gateway.to("GET /api/cards/board/b1/waiting").at(-1)?.query, undefined);
+  gateway.on("GET /api/cards/board/b1", cards(1));
+  await result.refresh();
+  assert.equal(result.waiting.value.count, 2);   // no search text goes with it, and none narrows it
+  await unmount();
+});
+
+test("a card the brick no longer lists leaves the fold at the next read", async () => {
+  gateway.on("GET /api/cards/board/b1/waiting", { board: "b1", cards: [wait(1, "asks")], paused: false });
+  const { result, unmount } = await open();
+  gateway.on("GET /api/cards/board/b1/waiting", { board: "b1", cards: [wait(1, "asks")], paused: false });
+  await result.refresh();
+  assert.equal(result.waiting.value.count, 1);
+  gateway.on("GET /api/cards/board/b1/waiting", { board: "b1", cards: [], paused: false });   // it was answered
+  await result.refresh();
+  assert.deepEqual([result.waiting.value.count, result.waiting.value.read], [0, "ok"]);
+  await unmount();
+});
+
+test("a read of what waits that fails says so: it is never what nothing waits", async () => {
+  const { result, unmount } = await open();
+  gateway.on("GET /api/cards/board/b1/waiting", () => { throw gateway.failure(500, "boom"); });
+  await result.refresh().catch(() => undefined);
+  await settle();
+  assert.equal(result.waiting.value.read, "failed");
   await unmount();
 });
 

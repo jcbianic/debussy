@@ -6,6 +6,7 @@
 // on that line, the end of the document by the window. Without an observer (a test's DOM) nothing is marked.
 import type { MdOutlineEntry } from "../../../../../app/utils/markdown";
 
+const { t } = useI18n();
 const props = defineProps<{ entries: MdOutlineEntry[] }>();
 const route = useRoute();
 const ids = computed(() => props.entries.flatMap((e) => [e.id, ...e.under.map((u) => u.id)]));
@@ -41,7 +42,7 @@ onBeforeUnmount(stop);
 </script>
 
 <template>
-  <nav class="card-outline" aria-label="Sommaire" data-test="outline">
+  <nav class="card-outline" :aria-label="t('card.outline.label')" data-test="outline">
     <ul>
       <li v-for="e in entries" :key="e.id">
         <NuxtLink :to="{ query: route.query, hash: '#' + e.id }" replace :title="e.text" :aria-current="current === e.id ? 'location' : undefined">{{ e.text }}</NuxtLink>

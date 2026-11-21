@@ -4,10 +4,12 @@ import { mount } from "../../../../../test/mount.ts";
 import type { Attention as Item } from "../../utils/instance.ts";
 import Attention from "./Attention.vue";
 
-const behind: Item = { kind: "behind", tone: "warn", text: "Debussy 0.2.0 est publié", detail: "1 version au-dessus de 0.1.0", act: "update", session: "", session_name: "" };
-const changed: Item = { kind: "changed", tone: "info", text: "La définition a changé", detail: "name : A → B", act: "restart", session: "", session_name: "" };
-const paused: Item = { kind: "paused", tone: "warn", text: "Debussy est en pause", detail: "", act: "", session: "", session_name: "" };
-const none: Item = { kind: "no_session", tone: "info", text: "L'instance n'a pas encore de session", detail: "", act: "start", session: "", session_name: "" };
+const facts = { act: "", session: "", session_name: "", session_title: "", status: "", why: "", cycle: "", count: 0, by: "", latest: "", running: "", source: "", updatable: false, changes: [], unfilled: [], ledger: 0, reads: 0 };
+const item = (over: object): Item => ({ ...facts, ...over }) as unknown as Item;
+const behind = item({ kind: "behind", tone: "warn", by: "tag", count: 1, latest: "0.2.0", running: "0.1.0", updatable: true, act: "update" });
+const changed = item({ kind: "changed", tone: "info", act: "restart", changes: [{ field: "name", running: "A", defined: "B", running_off: [], defined_off: [], reconfigured: false }] });
+const paused = item({ kind: "paused", tone: "warn" });
+const none = item({ kind: "no_session", tone: "info", act: "start" });
 const button = (find: (s: string) => Element | null, act: string) => find(`[data-test=attention-act-${act}]`) as HTMLButtonElement;
 
 test("each thing that waits is a tinted line, in the order given, with its act when it has one", async () => {
@@ -49,7 +51,7 @@ test("nothing waits: it says so", async () => {
 });
 
 test("a line held by the machine is a warning line, with the reason the queue gave and nothing to press", async () => {
-  const held: Item = { kind: "queue_held", tone: "warn", text: "La file des commandes longues est retenue par la machine", detail: "machine saturée : cpu 91 % : en attente", act: "", session: "", session_name: "" };
+  const held = item({ kind: "queue_held", tone: "warn", why: "machine saturée : cpu 91 % : en attente" });
   const { find } = await mount(Attention, { items: [held], busy: "" });
   assert.equal(find("[data-test=attention-queue_held]")!.getAttribute("data-tone"), "warn");
   assert.match(find("[data-test=attention-queue_held]")!.textContent ?? "", /retenue par la machine.*cpu 91 %/);
@@ -57,7 +59,7 @@ test("a line held by the machine is a warning line, with the reason the queue ga
 });
 
 test("a reached budget is a warning line with nothing to press: the Director lifts it in the Sessions' rail", async () => {
-  const budget: Item = { kind: "budget", tone: "warn", text: "Budget atteint : rien de nouveau ne démarre", detail: "dépensé = runs terminés", act: "", session: "", session_name: "" };
+  const budget = item({ kind: "budget", tone: "warn" });
   const { find } = await mount(Attention, { items: [budget], busy: "" });
   assert.equal(find("[data-test=attention-budget]")!.getAttribute("data-tone"), "warn");
   assert.match(find("[data-test=attention-budget]")!.textContent ?? "", /Budget atteint/);

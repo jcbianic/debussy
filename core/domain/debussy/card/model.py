@@ -20,6 +20,7 @@ id are the Board brick's words, a title's is the kernel's (`kernel.text`): the s
 
 from __future__ import annotations
 
+import mimetypes
 from collections import Counter
 from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -28,11 +29,12 @@ from typing import Literal, Protocol, get_args
 from debussy.board import Posting, steward_name
 from debussy.cycle import Gap, PostView
 from debussy.git import Issue
-from debussy.journal import Entry
+from debussy.journal import Entry, FileRef
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import seconds, shifted
 from debussy.kernel.errors import invalid, not_found, refused
 from debussy.kernel.text import TITLE_MAX
+from debussy.session import with_files
 
 PROVISIONAL_MAX = 60  # a title derived from the brief is cut here, not at `TITLE_MAX`
 
@@ -96,6 +98,7 @@ class CardEntry:
     issue: str = ""  # the issue it was armed from, `owner/name#12`, fixed at creation; empty: none
     routine: str = ""  # the routine of its board it was opened by (ADR 0041), fixed at creation; empty: none
     parent: int = 0  # the card whose split it was born of (ADR 0069), fixed at birth; 0: none
+    brief_files: str = ""  # the names its media keeps the files of its brief under, one per line (ADR 0080), fixed at birth
 
 
 @dataclass(frozen=True)
@@ -122,6 +125,7 @@ class Choice:
 # ---------------------------------------------------------------------------------------------------------------- the rules
 
 TEXT_MAX = 300  # a comment's text
+ANCHOR_MAX = 2000  # the text of the line a comment is made on, kept to find it again
 DENIED = ("Bash(debussy card decide *)",)  # what no agent ever runs (ADR 0065, D6): a decision is the Director's, an agent asks for it.
 # A permission handed to Claude Code at an assignment's birth, never a word to the agent: the whole verb, its options in any order.
 REVIEW_MAX = 100  # comments of one review
@@ -434,11 +438,28 @@ def workplaces_brief(c: CardEntry, places: Sequence[tuple[Cloned, str]]) -> str:
     return "\n".join(lines)
 
 
-def briefed(c: CardEntry, board: str, repositories: str = "", mother: CardEntry | None = None, provisional: bool = False) -> str:
+def file_refs(names: str) -> list[FileRef]:
+    """The files named in `names`, one per line, as the media keeps them (a card's brief, a line's `attached`): each with whether it is an image."""
+    return [FileRef(name=n, image=(mimetypes.guess_type(n)[0] or "").startswith("image/")) for n in names.splitlines()]
+
+
+def brief_files(c: CardEntry) -> list[FileRef]:
+    """The files a card was created with, each a name its media keeps it under, and whether it is an image."""
+    return file_refs(c.brief_files)
+
+
+def briefed(
+    c: CardEntry,
+    board: str,
+    repositories: str = "",
+    mother: CardEntry | None = None,
+    provisional: bool = False,
+    files: Sequence[str] = (),
+) -> str:
     """What a card's handler is told first, its opening message (ADR 0032, D7 bis): what its board says (its rules' `handler`),
     the repositories it works in when it has several (`repositories_brief`), then the data of its card and where to read it again, and
     when the card is a sub-card its parent card (`mother`): her number, title and brief, and where to read her (ADR 0069). What to do
-    with it is its agent's instructions, never here (ADR 0017, A12)."""
+    with it is its agent's instructions, never here (ADR 0017, A12). `files`: where the files of its brief are, said under it (ADR 0080)."""
     n = c.id
     return "\n".join(
         [
@@ -447,7 +468,7 @@ def briefed(c: CardEntry, board: str, repositories: str = "", mother: CardEntry 
             "",
             f"## Ta carte : {n} « {c.title} »",
             *(["Son titre est provisoire : la première ligne de la demande."] if provisional else []),
-            c.brief or "(pas de brief : le titre dit ce qui est demandé)",
+            with_files(c.brief or "(pas de brief : le titre dit ce qui est demandé)", files),
             *_armed(c),
             *_mothered(mother),
             "",
@@ -658,10 +679,11 @@ def staged(
     now: str,
     outcome: Callable[[str], str],
     entered: Callable[[int], Sequence[str]],
+    named: str = "",
 ) -> list[Summons]:
     """What each card that entered a state naming a stage steward is told, in the order they entered, once per entry: to the steward
     (when its state says `steward_after`, once the card has stayed that long); a final state that names the archivist tells it the
-    card's data. `entered`: the states a card went through, the last one this."""
+    card's data. `entered`: the states a card went through, the last one this. `named`: the board's name, what its title says (its id when empty)."""
     out: list[Summons] = []
     for c in sorted(live, key=lambda c: (c.state_at, c.id)):
         o = stage(c.state)
@@ -678,7 +700,7 @@ def staged(
                 f"Les cartes déjà là : {', '.join(map(str, there))}." if there else "Aucune autre carte n'y est."
             )
             text += f"\nRelis-la : `debussy card show --id {c.id}`."
-        title = f"{'Archiviste' if o.archiving else 'Stage Steward'} de l'état {c.state} du board {board}"
+        title = f"{'Archiviste' if o.archiving else 'Stage Steward'} de l'état {c.state} du board {named or board}"
         steward = Steward(board, steward_name(board, c.state), title, o, f"stage:{c.state}")
         out.append(Summons(c, text, Proof("stage", (c.state, c.state_at)), steward, o.archiving))
     return out
@@ -705,18 +727,18 @@ def woken(
     return out
 
 
-def relief_text(board: str, name: str, kept: Sequence[tuple[int, str, str, str, int, int]]) -> str:
+def relief_text(board: str, name: str, kept: Sequence[tuple[int, str, str, str, int, int]], named: str = "") -> str:
     """What the relief of the steward `name` is told of what its former one kept: for each card (`kept`: its number, title, state, since
     when it stands still or entered its state, the try it is at and the tries, 0 for none), the data and where to read it, no order.
-    Empty when it keeps none."""
+    Empty when it keeps none. `named`: the board's name, what the text says (its id when empty)."""
     if not kept:
-        return f"{name} ne garde aucune carte du board {board}."
+        return f"{name} ne garde aucune carte du board {named or board}."
     lines = []
     for id, title, state, since, n, tries in kept:
         at = f"depuis {since}" if since else "à ce jour"
         try_ = f", essai {n}/{tries}" if n and tries else ""
         lines.append(f"- La carte {id} « {title} » est dans l'état `{state}` {at}{try_}. Relis-la : `debussy card show --id {id}`.")
-    return f"{name} gardait ces cartes du board {board} :\n" + "\n".join(lines)
+    return f"{name} gardait ces cartes du board {named or board} :\n" + "\n".join(lines)
 
 
 def reunited(
@@ -761,6 +783,7 @@ def watched(
     o: Posting,
     now: str,
     questions: Mapping[int, str] = {},
+    named: str = "",
 ) -> list[Summons]:
     """What each card stalled or silent (`stalled`: each with the stamp it is keyed by, since it stands still or since its journal's last
     line, and whether it is silent, ADR 0046 D2 bis, then whom it waits for and what) is told to a task steward of the board, once per stop or silence: the agent that
@@ -801,7 +824,7 @@ def watched(
         text += "" if silent else f" Elle attend : {waits}."  # a silent card works: it waits for nothing
         last = " Dernier essai : " + ("le Directeur est interrogé." if ask else "aucune question ne lui est posée.") if n == o.tries else ""
         text = f"{text} Essai {n}/{o.tries}.{last}"
-        steward = Steward(board, name, f"Task Steward {number or name} du board {board}", o, f"task:{number}" if number else "")
+        steward = Steward(board, name, f"Task Steward {number or name} du board {named or board}", o, f"task:{number}" if number else "")
         out.append(
             Summons(
                 c,

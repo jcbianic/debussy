@@ -1,4 +1,13 @@
-// Formatting shared by every brick, without Vue or Nuxt. Tested by `pnpm test`.
+// Formatting shared by every brick, without Vue or Nuxt. Tested by `pnpm test`. A function that writes text takes the reader's `Tongue`
+// (their language and the `t` of vue-i18n; `useFormat()` binds it for the components) and stays pure. Dates go through `Intl` and the
+// durations and relative times through messages (`shell.time.*`): `Intl.RelativeTimeFormat`'s CLDR tables may differ between Node and the
+// browser, and would break the hydration.
+import type { MessageKey } from "./i18n";
+import type { Language } from "./locale";
+
+/** What a function that writes text needs of the reader: their language, and how to turn a message key into its text: `t` for a literal
+ * key, `label` for a key a table carries (`tk`), the one dynamic call (composables/useLabel.ts builds both). */
+export interface Tongue { language: Language; t: (key: MessageKey, params?: Record<string, unknown>) => string; label: (key: MessageKey, params?: Record<string, unknown>) => string }
 
 /** The first 8 characters of an identifier: enough to recognise it, and to address it (4 are enough for the CLI). */
 export const shortId = (id: string) => id.slice(0, 8);
@@ -41,14 +50,26 @@ export function shortTime(iso: string | null | undefined, zone: string): string 
   return p ? `${p.day}/${p.month} ${p.hour}:${p.minute}` : "—";
 }
 
-const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
-const MONTHS_SHORT = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
-const WEEKDAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+/** The names of the calendar, by language: written here, never asked of `Intl`, whose tables may differ between Node and a browser. */
+const NAMES: Record<Language, { months: string[]; short: string[]; weekdays: string[] }> = {
+  fr: {
+    months: ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"],
+    short: ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."],
+    weekdays: ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"],
+  },
+  en: {
+    months: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+    short: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+    weekdays: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+  },
+};
 
-/** An instant as a person reads it, in French, to the minute: « 9 nov., 14:05 »; « — » when unreadable. */
-export function dayTime(at: string | number, zone: string): string {
+/** An instant as a person reads it, in their language, to the minute: « 9 nov., 14:05 », « Nov 9, 14:05 »; « — » when unreadable. */
+export function dayTime(at: string | number, zone: string, { language }: Tongue): string {
   const p = parts(at, zone);
-  return p ? `${Number(p.day)} ${MONTHS_SHORT[Number(p.month) - 1]}, ${p.hour}:${p.minute}` : "—";
+  if (!p) return "—";
+  const month = NAMES[language].short[Number(p.month) - 1];
+  return language === "en" ? `${month} ${Number(p.day)}, ${p.hour}:${p.minute}` : `${Number(p.day)} ${month}, ${p.hour}:${p.minute}`;
 }
 
 /** The civil day of an instant in a zone, as a key: `2026-11-08`; empty when unreadable. */
@@ -57,16 +78,17 @@ export function dayOf(at: string | number | null | undefined, zone: string): str
   return p ? `${p.year}-${p.month}-${p.day}` : "";
 }
 
-/** A day's key in words, from `now` (ms): « Aujourd'hui », « Hier », « samedi 7 novembre ». Yesterday is the eve of today's key on the
+/** A day's key in words, from `now` (ms): « Aujourd'hui », « Hier », « samedi 7 novembre »; « Today », « Yesterday », « Saturday, November 7 ». Yesterday is the eve of today's key on the
  *  calendar, never `now` minus 24 h, which is wrong around a change of hour. An unreadable key is given back as it is. */
-export function dayLabel(day: string, now: number, zone: string): string {
+export function dayLabel(day: string, now: number, zone: string, { language, t }: Tongue): string {
   const today = dayOf(now, zone);
   const noon = Date.parse(`${day}T12:00:00Z`);
-  if (day === today) return "Aujourd'hui";
-  if (today && new Date(Date.parse(`${today}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10) === day) return "Hier";
+  if (day === today) return t("shell.time.today");
+  if (today && new Date(Date.parse(`${today}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10) === day) return t("shell.time.yesterday");
   if (Number.isNaN(noon)) return day;
   const d = new Date(noon);
-  return `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+  const names = NAMES[language];
+  return language === "en" ? `${names.weekdays[d.getUTCDay()]}, ${names.months[d.getUTCMonth()]} ${d.getUTCDate()}` : `${names.weekdays[d.getUTCDay()]} ${d.getUTCDate()} ${names.months[d.getUTCMonth()]}`;
 }
 
 /** Whole minutes from a stamp to another stamp, or to a time in ms. */
@@ -76,38 +98,38 @@ export const minutes = (a: string, b: string | number) => Math.round(((typeof b 
 export const usd = (n: number) => `$${n.toFixed(2)}`;
 
 /** The time between two stamps of the ledger: « 45 s », « 3 min 36 s », « 2 h 54 »; with no end, until `now`. */
-export function duration(start: string, end: string | null, now: number = Date.now()): string {
+export function duration(start: string, end: string | null, now: number = Date.now(), { t }: Tongue): string {
   const from = Date.parse(start);
   const to = end === null ? now : Date.parse(end);
   if (Number.isNaN(from) || Number.isNaN(to)) return "—";
   const s = Math.max(0, Math.round((to - from) / 1000));
-  if (s < 60) return `${s} s`;
-  if (s < 3600) return `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")} s`;
-  return `${Math.floor(s / 3600)} h ${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}`;
+  if (s < 60) return t("shell.time.seconds", { n: s });
+  if (s < 3600) return t("shell.time.minutesSeconds", { m: Math.floor(s / 60), s: String(s % 60).padStart(2, "0") });
+  return t("shell.time.hoursMinutes", { h: Math.floor(s / 3600), m: String(Math.floor((s % 3600) / 60)).padStart(2, "0") });
 }
 
 /** A time spent, in seconds, short: « 51 min », « 4 h 09 », « 1 j 14 h »; « — » for none. */
-export function lasting(seconds: number): string {
+export function lasting(seconds: number, { t }: Tongue): string {
   if (!(seconds > 0)) return "—";
   const m = Math.max(1, Math.round(seconds / 60));
-  if (m < 60) return `${m} min`;
+  if (m < 60) return t("shell.time.minutes", { n: m });
   const h = Math.floor(m / 60);
-  if (h < 24) return `${h} h ${String(m % 60).padStart(2, "0")}`;
-  return `${Math.floor(h / 24)} j${h % 24 ? ` ${h % 24} h` : ""}`;
+  if (h < 24) return t("shell.time.hoursMinutes", { h, m: String(m % 60).padStart(2, "0") });
+  return h % 24 ? t("shell.time.daysHours", { d: Math.floor(h / 24), h: h % 24 }) : t("shell.time.days", { n: Math.floor(h / 24) });
 }
 
 /** A number of tokens, short: « 950 », « 118.4k », « 1.0M ». */
 export const tokens = (n: number) => (n < 1000 ? String(n) : n < 1_000_000 ? `${(n / 1000).toFixed(1)}k` : `${(n / 1_000_000).toFixed(1)}M`);
 
 /** Since when, in words: « à l'instant », « il y a 5 min », « il y a 2 h », « il y a 3 j »; « — » without a readable date. */
-export function ago(iso: string | null | undefined, now: number = Date.now()): string {
-  const t = Date.parse(iso ?? "");
-  if (Number.isNaN(t)) return "—";
-  const s = Math.max(0, Math.round((now - t) / 1000));
-  if (s < 60) return "à l'instant";
-  if (s < 3600) return `il y a ${Math.floor(s / 60)} min`;
-  if (s < 86_400) return `il y a ${Math.floor(s / 3600)} h`;
-  return `il y a ${Math.floor(s / 86_400)} j`;
+export function ago(iso: string | null | undefined, now: number = Date.now(), { t }: Tongue): string {
+  const at = Date.parse(iso ?? "");
+  if (Number.isNaN(at)) return "—";
+  const s = Math.max(0, Math.round((now - at) / 1000));
+  if (s < 60) return t("shell.time.now");
+  if (s < 3600) return t("shell.time.agoMinutes", { n: Math.floor(s / 60) });
+  if (s < 86_400) return t("shell.time.agoHours", { n: Math.floor(s / 3600) });
+  return t("shell.time.agoDays", { n: Math.floor(s / 86_400) });
 }
 
 /** A long path, short: its last two segments behind « … » (the whole path is read on hover, and copied). */

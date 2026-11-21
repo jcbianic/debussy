@@ -276,7 +276,7 @@ HISTORY = {
     "boards": "name definition requester_ref",
     "cards": "title brief requester_ref issue",
     "events": "actor_ref session_id run_id detail",
-    "jobs": "owner command cwd env",
+    "jobs": "owner command cwd env owner_name owner_where",  # owner_where: keys and names copied at the deposit, a column born after the rekey (see the test)
     "journal": "actor_ref text data",
     "messages": "session_id body run_id sender_ref files",
     "run_models": "run_id",
@@ -301,7 +301,7 @@ WITHOUT_ID = {
     "card_off": "what since",
     "card_told": "kind key",
     "card_watch": "watcher",  # emptied: the task stewards are born again at the next stop
-    "cards": "state created_at updated_at requester_kind archived_at type state_at routine",
+    "cards": "state created_at updated_at requester_kind archived_at type state_at routine brief_files",
     "debussy_engine": "root version commit_id at",  # the Debussy that serves the ledger: a path, a version, a commit (card 77)
     "events": "at actor_kind verb outcome",
     "host_samples": "at",
@@ -311,7 +311,7 @@ WITHOUT_ID = {
     "journal": "owner_kind at actor_kind kind state",
     "journal_purged": "owner_kind owner_ref",  # empty outside a purge
     "messages": "at state delivered_at sender_kind",
-    "queue_ceilings": "hold_at",
+    "queue_ceilings": "hold_at paused_at",
     "quota_probe": "reading probed_at problem",
     "quota_samples": "at kind resets_at",
     "run_models": "model",
@@ -346,3 +346,9 @@ def test_no_translated_column_cites_an_old_id_after_the_rekey(tmp_path):
             kinds = {"owner_ref": "owner_kind IN ('board', 'agent')"}.get(col)
             for (value,) in led.db.execute(f"SELECT {col} FROM {table}" + (f" WHERE {kinds}" if kinds else "")):
                 assert value not in olds, (table, col, value)
+
+
+def test_a_job_s_owner_where_is_born_after_the_rekey_so_the_rekey_has_nothing_to_rewrite_in_it(tmp_path):
+    assert MIGRATIONS.index(REKEYED) < min(i for i, m in enumerate(MIGRATIONS) if "owner_where" in m)
+    led = open_ledger(old_ledger(tmp_path / "l.sqlite"), migrate=True)
+    assert [r[0] for r in led.db.execute("SELECT owner_where FROM jobs")] == ["[]", "[]"]

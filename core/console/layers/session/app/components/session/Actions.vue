@@ -8,9 +8,9 @@ defineEmits<{ stop: []; archive: [] }>();
 
 <template>
   <div class="sess-actions">
-    <UButton v-if="isRunning(session.status)" color="error" variant="outline" size="sm" label="Arrêter" icon="i-lucide-square" :loading="busy" @click="$emit('stop')" />
-    <UButton v-if="!session.archived" color="neutral" variant="outline" size="sm" label="Archiver" icon="i-lucide-archive" :loading="busy" @click="$emit('archive')" />
-    <BasePill v-else>archivée</BasePill>
+    <UButton v-if="isRunning(session.status)" color="error" variant="outline" size="sm" :label="$t('session.actions.stop')" icon="i-lucide-square" :loading="busy" @click="$emit('stop')" />
+    <UButton v-if="!session.archived" color="neutral" variant="outline" size="sm" :label="$t('session.actions.archive')" icon="i-lucide-archive" :loading="busy" @click="$emit('archive')" />
+    <BasePill v-else>{{ $t('session.archived') }}</BasePill>
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="session-act-failure">{{ failure }}</BaseNotice>
   </div>
 </template>

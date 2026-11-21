@@ -7,6 +7,8 @@
 // that one is the server's, and the browser's own navigation (the return of the Director's login, `?then=/sessions/x`) would not read
 // it; and a name, not a function, which Nuxt cannot write into its generated router.
 export default defineNuxtConfig({
+  // Its messages: i18n/locales/{fr,en}.json, every key under `session.` (ADR 0082). The shell's module merges them with the others'.
+  i18n: { locales: [{ code: "fr", language: "fr", name: "Français", file: "fr.json" }, { code: "en", language: "en", name: "English", file: "en.json" }] },
   hooks: {
     "pages:extend"(pages) {
       pages.push({ name: "sessions-legacy", path: "/sessions", redirect: { name: "observability-sessions" } });

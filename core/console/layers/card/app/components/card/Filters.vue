@@ -4,9 +4,10 @@
 import type { CardsShown } from "../../utils/cards";
 
 const shown = defineModel<CardsShown>("shown", { required: true });
-const OPTIONS: { id: CardsShown; label: string }[] = [{ id: "current", label: "Actives" }, { id: "mine", label: "À vous" }, { id: "archived", label: "Archivées" }];
+const { t } = useI18n();
+const OPTIONS = computed<{ id: CardsShown; label: string }[]>(() => [{ id: "current", label: t("card.filters.current") }, { id: "mine", label: t("card.filters.mine") }, { id: "archived", label: t("card.filters.archived") }]);
 </script>
 
 <template>
-  <BaseToolbar data-test="card-filters"><BaseSegmented v-model="shown" :options="OPTIONS" label="Cartes montrées" /></BaseToolbar>
+  <BaseToolbar data-test="card-filters"><BaseSegmented v-model="shown" :options="OPTIONS" :label="t('card.filters.label')" /></BaseToolbar>
 </template>

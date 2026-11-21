@@ -22,6 +22,7 @@ from debussy.cycle import Cycles, Facts, Gap
 from debussy.journal import Journal
 from debussy.kernel.caller import Caller, engine
 from debussy.kernel.errors import DomainError
+from debussy.kernel.media import Media
 from debussy.kernel.text import clipped_title
 from debussy.session import SessionView
 
@@ -47,6 +48,7 @@ class Pass:
         clock: Callable[[], str],
         paused: Callable[[], bool],
         quota: Callable[[str], bool],
+        media: Path,
         folders: Path | None = None,
     ):
         """`open`: the card a routine opens, born as any card of its board (`Cards`', the verb that writes it); `wake`: whom a card
@@ -56,6 +58,7 @@ class Pass:
         self._store, self._lock, self._agents, self._boards = store, lock, agents, boards
         self._journals, self._cycle_for, self._wake, self._stalled, self._gaps = journals, cycle_for, wake, stalled, gaps
         self._open, self._clock, self._paused, self._quota = open, clock, paused, quota
+        self._media = Media(media)  # where the files of a card's brief are (ADR 0080)
         self._folders = folders  # where each card has its folder (`<runtime>/cards/<n>`, ADR 0075); None: its handler works in the clone
 
     def open_due(self, board: str, rules: Rules, cycles: Cycles) -> builtins.list[int]:
@@ -225,8 +228,8 @@ class Pass:
         with self._lock:
             return self._store.card(c.parent)
 
-    @staticmethod
     def address(
+        self,
         c: CardEntry,
         o: Posting,
         cwd: str,
@@ -242,10 +245,14 @@ class Pass:
             owner=f"card:{c.id}",
             title=f"Handler de la carte {c.id}",
             cwd=cwd,
-            brief=d.briefed(c, o.brief, repositories, mother, provisional),
+            brief=d.briefed(c, o.brief, repositories, mother, provisional, self._files(c)),
             threshold=o.threshold,
         )
         return AssignmentTell(name=d.handler(c.id), text=text, birth=birth)
+
+    def _files(self, c: CardEntry) -> builtins.list[str]:
+        """Where the files of the card's brief are, for its handler to read at their paths (ADR 0080)."""
+        return [str(self._media.path(c.id, n)) for n in c.brief_files.splitlines()]
 
     def handler(self, card: int) -> AssignmentView | None:
         """The card's handler: the agent it owns, whatever its role, the one not archived first (ADR 0032, D3)."""
@@ -308,7 +315,7 @@ class Pass:
             with self._lock:
                 return [e.text for e in self._journals.of(d.owner(card)) if e.kind == "state"]
 
-        summons = staged(board, live, told, rules.cards.stage, self._clock(), cycles.cards.outcome, entered)
+        summons = staged(board, live, told, rules.cards.stage, self._clock(), cycles.cards.outcome, entered, rules.name)
         # a post switched off is told nothing: what is due stays due (its proof is written at the telling) and is told once it is back on
         return self.deliver([s for s in summons if f"stage:{s.card.state}" not in off], caller, archivable)
 
@@ -347,6 +354,13 @@ class Pass:
         if proof.keeper:
             self._store.set_watch(card, proof.keeper)
         self._store.set_told(card, proof.kind, proof.key)
+
+    def _board_name(self, board: str) -> str:
+        """The board's name, what the titles and the messages told to its agents say; its id when it does not read."""
+        try:
+            return self._boards.rules(board).name
+        except DomainError:
+            return board
 
     def wakes(self, board: str, caller: Caller) -> None:
         """Each card that entered a state that wakes someone is told to them once per entry, in the order they entered. A message,
@@ -393,7 +407,7 @@ class Pass:
             told = self._store.told("watch", (c.id for c, *_ in stalled))
         kept = {id: w for id, w in kept.items() if id not in ending}
         kinds = {c.id: q for c, *_ in stalled if (q := cycles.cards.question(Facts(type=c.type)))}
-        self.deliver(watched(board, stalled, told, kept, o, now, kinds), caller)
+        self.deliver(watched(board, stalled, told, kept, o, now, kinds, self._board_name(board)), caller)
 
     def targets(self, board: str, caller: Caller) -> None:
         """Each live card over a target of its board (ADR 0078) is told to the Board Steward once per figure and entry: the data and where

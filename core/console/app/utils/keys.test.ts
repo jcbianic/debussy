@@ -1,8 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { tongueOf } from "../../test/i18n.ts";
+import { tk } from "./i18n.ts";
 import { CONSOLE_COMMANDS, catalogueSections, commandKbds, consoleCommands, consoleSpecs, extensionCommands, extensionSpecs, keyCatalogue, pageCommands, goCommand, goId, kbds, keymap, paletteGroups, shortcutKey, shortcuts, whileTyping, navWithKeys, type Command } from "./keys.ts";
+const FR_TONGUE = tongueOf("fr");
 
 const ran: string[] = [];
+const french = tongueOf("fr");
 const command = (id: string, keys?: string[], group: Command["group"] = "console"): Command => ({ id, label: id, group, keys, run: () => ran.push(id) });
 
 test("the command that goes to a page is named by its address, dotted, and goes there", () => {
@@ -79,7 +83,7 @@ test("a shortcut is drawn key by key, and a tooltip shows a command's first", ()
 
 test("the console's commands are those it has an act for now; up is a way to go, the others its gestures", () => {
   const act = () => undefined;
-  const cs = consoleCommands({ palette: act, up: act, sidebar: act });
+  const cs = consoleCommands({ palette: act, up: act, sidebar: act }, FR_TONGUE);
   assert.deepEqual(cs.map((c) => [c.id, c.group]), [["palette", "console"], ["up", "go"], ["sidebar", "console"]]);
   assert.deepEqual(cs[0]!.keys, ["meta+k", "?"]);
 });
@@ -93,11 +97,11 @@ test("the console's own keys never collide, and the shortcut that opens the pale
 
 test("the palette groups the commands, this page's first, then where to go and the console's, without an empty group", () => {
   const bound = keymap([command("palette", ["meta+k"]), command("go.sessions", ["g s"], "go"), command("go.account", undefined, "go")]);
-  assert.deepEqual(paletteGroups(bound), [
+  assert.deepEqual(paletteGroups(bound, FR_TONGUE), [
     { id: "go", label: "Aller à", items: [{ id: "go.sessions", label: "go.sessions", icon: undefined, kbds: ["G", "S"] }, { id: "go.account", label: "go.account", icon: undefined, kbds: [] }] },
     { id: "console", label: "Console", items: [{ id: "palette", label: "palette", icon: undefined, kbds: ["meta", "K"] }] },
   ]);
-  assert.equal(paletteGroups(keymap([command("session.tree", ["a"], "page"), command("up")]))[0]!.label, "Cette page");
+  assert.equal(paletteGroups(keymap([command("session.tree", ["a"], "page"), command("up")]), FR_TONGUE)[0]!.label, "Cette page");
 });
 
 test("the sidebar's entries carry the keys that go to them now, none when the instance took them", () => {
@@ -107,40 +111,50 @@ test("the sidebar's entries carry the keys that go to them now, none when the in
 });
 
 test("a page's commands act while it gives them an act: those without one are neither bound nor listed", () => {
-  const declared = { page: "Session", list: [{ id: "session.chat", label: "Conversation", keys: ["c"] }, { id: "session.link.next", label: "Lien suivant", keys: ["j"] }] };
-  const cs = pageCommands(declared, { "session.chat": () => ran.push("chat"), "session.link.next": undefined });
+  const declared = { page: tk("session.one"), list: [{ id: "session.chat", label: tk("session.commands.chat"), keys: ["c"] }, { id: "session.link.next", label: tk("session.commands.linkNext"), keys: ["j"] }] };
+  const cs = pageCommands(declared, { "session.chat": () => ran.push("chat"), "session.link.next": undefined }, french);
   assert.deepEqual(cs.map((c) => [c.id, c.group]), [["session.chat", "page"]]);
-  assert.deepEqual(pageCommands(undefined, {}), []);
+  assert.deepEqual(pageCommands(declared, { "session.link.next": () => 0 }, french).map((c) => c.label), ["Lien suivant, dans l'arbre"]);
+  assert.deepEqual(pageCommands(declared, { "session.link.next": () => 0 }, tongueOf("en")).map((c) => c.label), ["Next link, in the tree"]);
+  assert.deepEqual(pageCommands(undefined, {}, french), []);
 });
 
 test("the catalogue has every command, the console's gestures whether they act here or not, each page's with the keys that act there", () => {
-  assert.deepEqual(consoleSpecs().map((c) => [c.id, c.group]), [["palette", "console"], ["search", "console"], ["newCard", "console"], ["up", "go"], ["sidebar", "console"], ["rail", "console"]]);
+  assert.deepEqual(consoleSpecs(FR_TONGUE).map((c) => [c.id, c.group]), [["palette", "console"], ["search", "console"], ["newCard", "console"], ["up", "go"], ["sidebar", "console"], ["rail", "console"]]);
   const global = [{ id: "go.sessions", label: "Sessions", group: "go" as const, keys: ["g s"] }, { id: "up", label: "Remonter", group: "go" as const, keys: ["u"] }];
   const pages = [
-    { page: "Session", list: [{ id: "session.chat", label: "Conversation", keys: ["c", "u"] }] },
-    { page: "Sessions", list: [{ id: "sessions.page.next", label: "Page suivante", keys: ["n"] }] },
+    { page: tk("session.one"), list: [{ id: "session.chat", label: tk("session.commands.chat"), keys: ["c", "u"] }] },
+    { page: tk("session.title"), list: [{ id: "sessions.page.next", label: tk("session.commands.pageNext"), keys: ["n"] }] },
   ];
-  const entries = keyCatalogue(global, pages, { "go.sessions": ["g x"] });
+  const entries = keyCatalogue(global, pages, { "go.sessions": ["g x"] }, french);
   assert.deepEqual(entries.map((e) => [e.id, e.page, e.own, e.keys, e.chosen]), [
     ["go.sessions", "", ["g s"], ["g x"], true],
     ["up", "", ["u"], ["u"], false],   // everywhere « u » goes up…
     ["session.chat", "Session", ["c", "u"], ["c", "u"], false],   // …but on a session's page, the page's command takes it first
     ["sessions.page.next", "Sessions", ["n"], ["n"], false],
   ]);
-  assert.deepEqual(catalogueSections(entries).map((s) => [s.title, s.entries.map((e) => e.id)]), [
+  assert.deepEqual(entries.map((e) => e.label), ["Sessions", "Remonter", "Conversation", "Page suivante"]);
+  assert.deepEqual(keyCatalogue(global, pages, {}, tongueOf("en")).slice(2).map((e) => [e.page, e.label]), [["Session", "Conversation"], ["Sessions", "Next page"]]);
+  assert.deepEqual(catalogueSections(entries, FR_TONGUE).map((s) => [s.title, s.entries.map((e) => e.id)]), [
     ["Aller à", ["go.sessions", "up"]], ["Page Session", ["session.chat"]], ["Page Sessions", ["sessions.page.next"]],
   ]);
 });
 
+test("the console's own gestures are said in the reader's language, from their keys", () => {
+  assert.equal(consoleSpecs(FR_TONGUE).find((c) => c.id === "palette")!.label, "Palette des commandes et des raccourcis");
+  assert.equal(consoleSpecs(tongueOf("en")).find((c) => c.id === "palette")!.label, "Command and shortcut palette");
+  assert.equal(consoleCommands({ up: () => 0 }, tongueOf("en"))[0]!.label, "Go up one level");
+});
+
 test("an extension's commands are the console's gestures: listed whatever they do now, bound once the extension gives them an act", () => {
-  const declared = [{ id: "ext.act", label: "Agir", keys: ["meta+shift+e"] }, { id: "ext.later", label: "Plus tard" }];
-  assert.deepEqual(extensionSpecs(declared).map((c) => [c.id, c.group]), [["ext.act", "console"], ["ext.later", "console"]]);
-  assert.deepEqual(extensionCommands(declared, {}), []);  // no act: not bound, not in the palette
-  const bound = keymap(extensionCommands(declared, { "ext.act": () => ran.push("ext.act") }));
+  const declared = [{ id: "ext.act", label: tk("shell.palette.groups.go"), keys: ["meta+shift+e"] }, { id: "ext.later", label: tk("shell.palette.groups.console") }];
+  assert.deepEqual(extensionSpecs(declared, FR_TONGUE).map((c) => [c.id, c.group]), [["ext.act", "console"], ["ext.later", "console"]]);
+  assert.deepEqual(extensionCommands(declared, {}, FR_TONGUE), []);  // no act: not bound, not in the palette
+  const bound = keymap(extensionCommands(declared, { "ext.act": () => ran.push("ext.act") }, FR_TONGUE));
   assert.deepEqual(bound.map((c) => [c.id, c.keys]), [["ext.act", ["meta+shift+e"]]]);
-  assert.deepEqual(paletteGroups(bound).map((g) => [g.id, g.items.map((i) => i.id)]), [["console", ["ext.act"]]]);
-  assert.equal(keymap(extensionCommands(declared, { "ext.act": () => 0 }), { "ext.act": ["meta+j"] })[0]!.keys[0], "meta+j");  // the instance's choice, by id
-  const entries = keyCatalogue([...extensionSpecs(declared)], [], { "ext.later": ["g x"] });
+  assert.deepEqual(paletteGroups(bound, FR_TONGUE).map((g) => [g.id, g.items.map((i) => i.id)]), [["console", ["ext.act"]]]);
+  assert.equal(keymap(extensionCommands(declared, { "ext.act": () => 0 }, FR_TONGUE), { "ext.act": ["meta+j"] })[0]!.keys[0], "meta+j");  // the instance's choice, by id
+  const entries = keyCatalogue([...extensionSpecs(declared, FR_TONGUE)], [], { "ext.later": ["g x"] }, french);
   assert.deepEqual(entries.map((e) => [e.id, e.keys, e.chosen]), [["ext.act", ["meta+shift+e"], false], ["ext.later", ["g x"], true]]);
   assert.equal(whileTyping("meta+shift+e"), true);  // a chord with a modifier acts while a field is typed in: the extension acts on that field
 });
@@ -154,4 +168,10 @@ test("the Instance Steward's destination names its command, and its keys collide
   assert.deepEqual(went, ["/instance#instance-sessions"]);
   const others = ["g i", "g o", "g a", "g b", "g c", "g s"];
   assert.ok(!others.includes(steward.keys[0]!));
+});
+
+test("in English, the palette's groups and the catalogue's sections are named in English", () => {
+  const en = tongueOf("en");
+  assert.equal(paletteGroups(keymap([command("session.tree", ["a"], "page")]), en)[0]!.label, "This page");
+  assert.deepEqual(catalogueSections([{ id: "a", label: "A", group: "go", page: "", own: [], keys: [], chosen: false }, { id: "b", label: "B", group: "page", page: "Card", own: [], keys: [], chosen: false }], en).map((s) => s.title), ["Go to", "Card page"]);
 });

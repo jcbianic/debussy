@@ -10,11 +10,13 @@
 // kept, the look is the CSS's): a sentinel above it, watched by an observer, so that nothing listens to the scroll. Compact makes the
 // header, so the document, shorter: where the scroll the page has left, less the header's height, would bring the sentinel back into view,
 // the browser would clamp the scroll, the header flip again and so for ever; such a page stays as it is.
-const props = withDefaults(defineProps<{ railLabel?: string; needs?: number }>(), { railLabel: "Détails", needs: 0 });
+const props = withDefaults(defineProps<{ railLabel?: string; needs?: number }>(), { railLabel: undefined, needs: 0 });
+const { t } = useI18n();
+const railName = computed(() => props.railLabel ?? t("shell.rail.details"));
 const slots = useSlots();
 const aside = slots.rail ? useAsideClaim() : null;
 const root = ref<HTMLElement>();
-let sizer: ResizeObserver | undefined;
+let fitter: ResizeObserver | undefined;
 let tight = false;   // the last fit: the fold for room follows a change of room, not every resize
 // `needs`: the width the page's content needs (a board's columns): when the rail's column would leave it less, the rail folds into its gutter
 // for this page (`squeezed`), never remembered; the Director's unfold wins until the room changes.
@@ -30,8 +32,22 @@ const sentinel = ref<HTMLElement>();
 const head = ref<{ $el: HTMLElement }>();
 const compact = ref(false);
 let watcher: IntersectionObserver | undefined;
+// Where the header's foot is while it sticks (its docking height, then its own, which changes when it turns compact or its content wraps): what a panel
+// that sticks beside the content docks under, `--sk-head-bottom`, whatever state the header is in.
+const headBottom = ref(0);
+let sizer: ResizeObserver | undefined;
+const measure = () => {
+  const el = head.value?.$el;
+  if (el) headBottom.value = Math.ceil((parseFloat(getComputedStyle(el).top) || 0) + el.offsetHeight);
+};
+watch(compact, () => nextTick(measure));
 onMounted(() => {
-  if (aside && props.needs && typeof ResizeObserver !== "undefined" && root.value) { sizer = new ResizeObserver(fit); sizer.observe(root.value); }
+  if (aside && props.needs && typeof ResizeObserver !== "undefined" && root.value) { fitter = new ResizeObserver(fit); fitter.observe(root.value); }
+  if (head.value?.$el && typeof ResizeObserver !== "undefined") {
+    sizer = new ResizeObserver(measure);
+    sizer.observe(head.value.$el);
+  }
+  measure();
   if (!sentinel.value || typeof IntersectionObserver === "undefined") return;
   // The sentinel stays out of view if the scroll the document keeps once shorter (the header's whole height off, at most) is past where it leaves.
   const room = () => document.documentElement.scrollHeight - (head.value?.$el.offsetHeight ?? 0) - window.innerHeight > sentinel.value!.getBoundingClientRect().bottom + window.scrollY - BAR;
@@ -41,11 +57,11 @@ onMounted(() => {
   }, { rootMargin: `-${BAR}px 0px 0px 0px` });
   watcher.observe(sentinel.value);
 });
-onBeforeUnmount(() => { watcher?.disconnect(); sizer?.disconnect(); });
+onBeforeUnmount(() => { watcher?.disconnect(); sizer?.disconnect(); fitter?.disconnect(); });
 </script>
 
 <template>
-  <div ref="root" class="page" :data-rail="aside ? '' : undefined" :data-folded="(aside && asideFolded(aside)) || undefined" :data-compact="compact || undefined">
+  <div ref="root" class="page" :data-rail="aside ? '' : undefined" :data-folded="(aside && asideFolded(aside)) || undefined" :data-compact="compact || undefined" :style="headBottom ? { '--sk-head-bottom': `${headBottom}px` } : undefined">
     <div class="page__main" :inert="aside?.open.value || undefined">
       <template v-if="$slots.title">
         <div ref="sentinel" class="page__sentinel" aria-hidden="true" />
@@ -61,7 +77,7 @@ onBeforeUnmount(() => { watcher?.disconnect(); sizer?.disconnect(); });
     </div>
     <template v-if="aside">
       <div v-if="aside.open.value" class="page__scrim" aria-hidden="true" @click="aside.open.value = false" />
-      <AppPageRail :label="railLabel"><slot name="rail" /></AppPageRail>
+      <AppPageRail :label="railName"><slot name="rail" /></AppPageRail>
     </template>
   </div>
 </template>

@@ -7,7 +7,6 @@ from debussy.kernel.instance import read as read_instance
 from debussy.kernel.settings import Settings
 from debussy.schema import MIGRATIONS
 from debussy.session import SessionLimits, Tell
-from debussy_gateway import openapi
 
 
 def test_a_session_is_created_told_stopped_and_archived_as_the_director(client, world):
@@ -24,11 +23,11 @@ def test_a_session_is_created_told_stopped_and_archived_as_the_director(client, 
     assert client.post("/sessions/alpha/archive").status_code == 200
 
 
-def test_a_run_is_served_with_the_debussy_that_launched_it(client):
+def test_a_run_is_served_with_the_debussy_that_launched_it(client, contract):
     client.post("/sessions", json={"name": "alpha", "text": "salut", "start": {"cwd": "/w"}})
     run = client.get("/sessions/alpha").json()["runs"][-1]
     assert run["debussy"].startswith(debussy_version())
-    assert "debussy" in openapi.document()["components"]["schemas"]["RunView"]["required"]
+    assert "debussy" in contract["components"]["schemas"]["RunView"]["required"]
 
 
 def test_a_session_is_created_without_a_start_a_name_or_an_effort_and_is_told_by_name_or_id(client):
@@ -36,6 +35,9 @@ def test_a_session_is_created_without_a_start_a_name_or_an_effort_and_is_told_by
     assert r.status_code == 201 and r.json()["name"].startswith("session-")
     assert client.post("/sessions", json={"text": "x", "start": {"effort": "high"}}).status_code == 201
     assert client.get(f"/sessions/{r.json()['session']}").json()["session"]["name"] == r.json()["name"]
+    filed = client.post("/sessions", json={"files": [{"name": "n.txt", "data": "bm90ZXM="}]})  # base64, and files alone are a first message
+    assert filed.status_code == 201
+    assert client.get(f"/sessions/{filed.json()['session']}").json()["messages"][-1]["files"][0]["name"].endswith("n.txt")
 
 
 def test_a_refusal_of_a_brick_is_404_422_or_409_with_its_code_and_reason(client, world):
@@ -208,7 +210,13 @@ def test_the_console_starts_sessions_of_the_instance_and_reads_what_its_upkeep_s
     first = demo.post("/instance/sessions", json={})
     assert first.status_code == 200 and first.json()["outcome"] == "started"
     second = demo.post("/instance/sessions", json={"text": "Et le README ?"}).json()
-    assert [s["id"] for s in demo.get("/instance/upkeep").json()["sessions"]] == [second["session"], first.json()["session"]]
+    sent = demo.post("/instance/sessions", json={"files": [{"name": "n.txt", "data": "bm90ZXM="}]}).json()  # base64
+    assert demo.get(f"/sessions/{sent['session']}").json()["messages"][-1]["files"][0]["name"].endswith("n.txt")
+    assert [s["id"] for s in demo.get("/instance/upkeep").json()["sessions"]] == [
+        sent["session"],
+        second["session"],
+        first.json()["session"],
+    ]
 
 
 def test_the_instance_steward_is_read_at_its_assignment_and_the_former_name_no_longer_answers(demo):
@@ -306,10 +314,10 @@ def answered(doc):
     return seen
 
 
-def test_every_view_the_gateway_answers_with_says_every_field_is_there():
+def test_every_view_the_gateway_answers_with_says_every_field_is_there(contract):
     # A view derives from `kernel.views.View`: its OpenAPI schema requires every field, so the console's generated types never make
     # optional a field that is always there (ADR 0016). Every model a route answers with, at any depth, not a sample of them.
-    doc = openapi.document()
+    doc = contract
     schemas = doc["components"]["schemas"]
     partial = sorted(n for n in answered(doc) if set(schemas[n].get("required", [])) != set(schemas[n].get("properties", {})))
     assert not partial, f"answered with a model that is no View (some fields optional in the console's types): {partial}"
@@ -386,3 +394,25 @@ def test_a_message_carries_files_and_each_is_served_by_its_name(client, world):
     assert served.status_code == 200 and served.content == b"\x89PNG\r\n" and served.headers["content-type"] == "image/png"
     assert client.get("/sessions/alpha/files/nothing.png").status_code == 404
     assert client.post("/sessions/alpha/messages", json={"files": [{"name": "x", "data": ""}]}).status_code == 422
+
+
+def test_a_session_started_with_a_file_keeps_its_original_bytes(client):
+    body = {"name": "alpha", "files": [{"name": "photo.png", "data": "iVBORw0K"}], "start": {"cwd": "/w"}}
+    assert client.post("/sessions", json=body).status_code in (200, 201)
+    [f] = client.get("/sessions/alpha").json()["messages"][-1]["files"]
+    assert client.get(f"/sessions/alpha/files/{f['name']}").content == b"\x89PNG\r\n"
+
+
+def test_a_card_created_with_a_file_serves_it_by_its_name_and_no_other(client, world):
+    world.add_board("b", "todo")
+    made = client.post("/cards", json={"title": "Une carte", "board": "b", "files": [{"name": "photo.png", "data": "iVBORw0K"}]})
+    assert made.status_code == 201
+    [f] = made.json()["brief_files"]
+    assert f["image"] is True
+    served = client.get(f"/cards/{made.json()['id']}/files/{f['name']}")
+    assert served.status_code == 200 and served.content == b"\x89PNG\r\n" and "sandbox" in served.headers["content-security-policy"]
+    other = client.post("/cards", json={"title": "Autre", "board": "b"}).json()["id"]
+    assert client.get(f"/cards/{other}/files/{f['name']}").status_code == 404
+    assert client.get(f"/cards/{made.json()['id']}/files/inconnu.png").status_code == 404
+    refused = client.post("/cards", json={"title": "Vide", "board": "b", "files": [{"name": "x", "data": ""}]})
+    assert refused.status_code == 422 and refused.json()["code"] == "FILES"

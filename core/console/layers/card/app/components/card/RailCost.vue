@@ -3,9 +3,11 @@
 // in a line; the detail is the timeline's tab. Presenter: the cost is read by the page.
 import type { CardCost } from "../../utils/cards";
 
+const { t } = useI18n();
+const tongue = useTongue();
 const props = defineProps<{ cost: CardCost | null }>();
 const emit = defineEmits<{ open: [] }>();
-const split = computed(() => (props.cost ? cardRailCost(props.cost) : null));
+const split = computed(() => (props.cost ? cardRailCost(props.cost, tongue.value) : null));
 </script>
 
 <template>
@@ -17,7 +19,7 @@ const split = computed(() => (props.cost ? cardRailCost(props.cost) : null));
     <ul class="rail-legend">
       <li v-for="p in split.parts" :key="p.part"><i :data-part="p.part" />{{ p.label }} <b class="num">{{ usd(p.cost_usd) }}</b></li>
     </ul>
-    <button type="button" class="rail-list__open" data-test="rail-cost-open" @click="emit('open')">Détail dans l'onglet Chronologie →</button>
+    <button type="button" class="rail-list__open" data-test="rail-cost-open" @click="emit('open')">{{ t("card.cost.detail") }}</button>
   </div>
-  <p v-else class="rail-note" data-test="rail-no-cost">Aucun run n'a encore coûté.</p>
+  <p v-else class="rail-note" data-test="rail-no-cost">{{ t("card.cost.none") }}</p>
 </template>

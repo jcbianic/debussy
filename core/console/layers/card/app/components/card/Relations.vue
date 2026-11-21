@@ -14,6 +14,8 @@
 import type { CardInstrumentsRead, CardRelationsRead, CardRingOpen, CardInstrumentKind } from "../../utils/cardRelations";
 
 const props = withDefaults(defineProps<{ relations: CardRelationsRead; centre: string; selected: string | null; instruments?: Readonly<Record<string, CardInstrumentsRead>>; open?: CardRingOpen | null; pill?: string | null; at?: number | null; reduced?: boolean }>(), { reduced: undefined, at: null, instruments: undefined, open: null, pill: null });
+const { t } = useI18n();
+const tongue = useTongue();
 const { zone } = useFormat();
 const emit = defineEmits<{ select: [key: string | null]; recentre: [key: string]; up: []; unfold: [ring: CardRingOpen | null]; pill: [id: string | null] }>();
 
@@ -78,7 +80,8 @@ watch(() => props.at, (now, before) => {
 });
 onBeforeUnmount(() => { if (frame) cancelAnimationFrame(frame); });
 const nameOf = (key: string) => props.relations.parties.find((p) => p.key === key)?.name ?? "";
-const WORD: Record<CardInstrumentKind, string> = { tools: "Outils", skills: "Skills" };
+const word = (kind: CardInstrumentKind) => (kind === "tools" ? t("card.relations.toolsWord") : t("card.relations.skillsWord"));
+const instrumentsOf = (kind: CardInstrumentKind, name: string) => (kind === "tools" ? t("card.relations.toolsOf", { name }) : t("card.relations.skillsOf", { name }));
 const ICON: Record<string, string> = {
   tools: "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z",
   skills: "M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z",
@@ -86,16 +89,16 @@ const ICON: Record<string, string> = {
 };
 const total = (r: CardInstrumentsRead | undefined, k: CardInstrumentKind) => (r ? (k === "tools" ? r.tools : r.skills).reduce((n, x) => n + x.uses, 0) : 0);
 const rings = computed(() => layout.value.rings.map((g) => {
-  const read = props.instruments?.[g.who], summary = cardInstrumentsSummary(read, g.kind), isOpen = props.open?.who === g.who && props.open.kind === g.kind;
-  const count = !total(read, g.kind) ? (read ? "aucun" : "…") : String(total(read, g.kind));   // what a small ring says; not `mini`, which is the ring's own flag
-  const title = `${WORD[g.kind]} de ${nameOf(g.who)}`;
-  return { ...g, read, summary, isOpen, count, title, aria: `${title} : ${summary}. Entrée : ${isOpen ? "replier" : "déplier"}`, empty: !!read && !total(read, g.kind) };
+  const read = props.instruments?.[g.who], summary = cardInstrumentsSummary(read, g.kind, tongue.value), isOpen = props.open?.who === g.who && props.open.kind === g.kind;
+  const count = !total(read, g.kind) ? (read ? t("card.relations.none") : "…") : String(total(read, g.kind));   // what a small ring says; not `mini`, which is the ring's own flag
+  const title = instrumentsOf(g.kind, nameOf(g.who));
+  return { ...g, read, summary, isOpen, count, title, aria: t("card.relations.ringAria", { title, summary, action: isOpen ? t("card.relations.fold") : t("card.relations.unfold") }), empty: !!read && !total(read, g.kind) };
 }));
 const openRead = computed(() => (props.open ? props.instruments?.[props.open.who] : undefined));
 const tray = computed(() => {
-  const o = props.open ?? null, gap = o ? cardInstrumentsEmpty(openRead.value, o.kind, nameOf(o.who)) : "";
-  const rows = gap ? [{ id: "empty", label: gap, n: 0, frac: 0, sub: false, empty: true }] : o ? cardInstrumentRows(openRead.value, o.kind) : [];
-  return cardRelationsTray(layout.value, o, rows, o ? `${WORD[o.kind]} de ${nameOf(o.who)}`.toUpperCase() : "");
+  const o = props.open ?? null, gap = o ? cardInstrumentsEmpty(openRead.value, o.kind, nameOf(o.who), tongue.value) : "";
+  const rows = gap ? [{ id: "empty", label: gap, n: 0, frac: 0, sub: false, empty: true }] : o ? cardInstrumentRows(openRead.value, o.kind, tongue.value) : [];
+  return cardRelationsTray(layout.value, o, rows, o ? instrumentsOf(o.kind, nameOf(o.who)).toUpperCase() : "");
 });
 const viewBox = computed(() => {
   const [x, y, w, h] = layout.value.viewBox;
@@ -111,12 +114,12 @@ const bubbles = computed(() => layout.value.nodes.flatMap((target, i) => {
   const p = parties.value.get(target.key);
   if (!p) return [];
   const n = { ...target, ...pose.value[`n:${target.key}`] };
-  const full = cardRelationsLabel(props.relations, props.centre, n.key, zone.value);
-  const state = cardPartyState(p), mark = cardPartyMark(p), d = n.r * 0.74;
+  const full = cardRelationsLabel(props.relations, props.centre, n.key, zone.value, tongue.value);
+  const state = cardPartyState(p), mark = cardPartyMark(p, tongue.value), d = n.r * 0.74;
   return [{
     ...n, i, p, hue: cardPartyHue(p, hues.value), state, mark, d, face: p.has_face && p.agent ? agentFaceUrl(p.agent) : "",
-    lines: full.slice(0, n.label.lines), aria: cardRelationsAria(props.relations, props.centre, n.key),
-    tip: [...full, [CARD_STATE_WORD[state]].filter(Boolean)].flat().join("\n"),
+    lines: full.slice(0, n.label.lines), aria: cardRelationsAria(props.relations, props.centre, n.key, tongue.value),
+    tip: [...full, [CARD_STATE_WORD[state] ? tongue.value.label(CARD_STATE_WORD[state]!) : ""].filter(Boolean)].flat().join("\n"),
     dim: props.selected !== null && props.selected !== props.centre && n.key !== props.centre && n.key !== props.selected,
   }];
 }));
@@ -139,8 +142,8 @@ const marks = computed(() => {
   return out;
 });
 const trail = computed(() => cardRelationsTrail(props.relations, props.centre));
-const note = computed(() => cardRelationsNote(props.relations, props.centre));
-const legend = computed(() => cardRelationsLegend(props.relations, props.centre));
+const note = computed(() => cardRelationsNote(props.relations, props.centre, tongue.value));
+const legend = computed(() => cardRelationsLegend(props.relations, props.centre, tongue.value));
 
 const ask = (key: string | null) => emit("select", key);
 /** The Director and the centre itself are not taken to the centre. */
@@ -166,18 +169,21 @@ const y = (side: string, n: number, i: number, running: boolean) =>
 <template>
   <div class="card-rel__stage" data-test="relations" :data-compact="layout.compact || undefined">
     <div class="card-rel__bar">
-      <nav aria-label="Fil d'Ariane">
+      <nav :aria-label="t('card.relations.crumbs')">
         <ol class="card-rel__crumbs" data-test="relations-crumbs">
           <li v-for="(p, i) in trail" :key="p.key">
-            <span v-if="i === trail.length - 1" aria-current="location">{{ p.name }}<small v-if="p.persona"> {{ p.persona }}</small></span>
+            <span v-if="i === trail.length - 1" aria-current="location">{{ p.name }}<small v-if="cardPartyPersona(p)"> {{ cardPartyPersona(p) }}</small></span>
             <button v-else type="button" data-test="relations-crumb" :data-key="p.key" @click="recentre(p.key)">{{ p.name }}</button>
           </li>
         </ol>
       </nav>
-      <span class="card-rel__keys"><kbd>clic</kbd> l'échange · <kbd>double-clic</kbd> / <kbd>Entrée</kbd> centrer · <kbd>⌫</kbd> <kbd>Échap</kbd> remonter</span>
+      <i18n-t keypath="card.relations.keys" tag="span" class="card-rel__keys">
+        <template #click><kbd>{{ t("card.relations.keyClick") }}</kbd></template><template #double><kbd>{{ t("card.relations.keyDouble") }}</kbd></template>
+        <template #enter><kbd>{{ t("card.relations.keyEnter") }}</kbd></template><template #back><kbd>⌫</kbd></template><template #escape><kbd>{{ t("card.relations.keyEscape") }}</kbd></template>
+      </i18n-t>
     </div>
     <div ref="stage" class="card-rel__sizer">
-      <svg class="card-rel__svg" :viewBox="viewBox" role="group" aria-label="Relations de l'agent au centre" @keydown="onGraphKey">
+      <svg class="card-rel__svg" :viewBox="viewBox" role="group" :aria-label="t('card.relations.graph')" @keydown="onGraphKey">
         <g
           v-for="e in edges" :key="`e-${e.key}`" class="card-rel__edge" :data-key="e.key" :data-hue="e.hue" :data-live="e.live || undefined"
           :data-selected="e.key === selected || undefined" :data-dim="e.dim || undefined" data-test="relations-edge" @click="ask(e.key)"
@@ -194,9 +200,9 @@ const y = (side: string, n: number, i: number, running: boolean) =>
           <g class="card-rel__pop">
             <circle :r="g.r" />
             <path :d="ICON[g.kind]" :transform="`translate(${-g.r * 0.4} ${-g.r * 0.4}) scale(${(g.r * 0.8) / 24})`" />
-            <text v-if="g.mini" class="card-rel__mlbl" text-anchor="end" :x="-g.r - 5" y="4">{{ WORD[g.kind] }}<tspan class="card-rel__l3" dx="4">{{ g.count }}</tspan> {{ g.isOpen ? "▾" : "▸" }}</text>
+            <text v-if="g.mini" class="card-rel__mlbl" text-anchor="end" :x="-g.r - 5" y="4">{{ word(g.kind) }}<tspan class="card-rel__l3" dx="4">{{ g.count }}</tspan> {{ g.isOpen ? "▾" : "▸" }}</text>
             <template v-else>
-              <text class="card-rel__l1" text-anchor="end" :x="-g.r - 8" y="-3">{{ WORD[g.kind] }} {{ g.isOpen ? "▾" : "▸" }}</text>
+              <text class="card-rel__l1" text-anchor="end" :x="-g.r - 8" y="-3">{{ word(g.kind) }} {{ g.isOpen ? "▾" : "▸" }}</text>
               <text v-if="!layout.compact" class="card-rel__l3" text-anchor="end" :x="-g.r - 8" y="12">{{ g.summary }}</text>
             </template>
           </g>
@@ -238,15 +244,15 @@ const y = (side: string, n: number, i: number, running: boolean) =>
           <circle class="card-rel__rim" :r="b.r" />
           <g v-if="b.state === 'done'" class="card-rel__check" :transform="`translate(${b.d.toFixed(1)} ${b.d.toFixed(1)})`" data-test="relations-done"><circle r="8" /><path d="M-3.5 0l2.4 2.4 4.6-4.8" /></g>
           <g v-if="b.p.entered" class="card-rel__num" :transform="`translate(${b.d.toFixed(1)} ${(-b.d).toFixed(1)})`"><circle r="9" /><text data-test="relations-entered">{{ b.p.entered }}</text></g>
-          <g v-if="b.slot === 'top' && b.key !== DIRECTOR" class="card-rel__up" :transform="`translate(${b.r + 44} 0)`" data-test="relations-up" @click.stop="emit('up')" @dblclick.stop><rect x="-38" y="-9" width="76" height="18" rx="9" /><text>↖ remonter</text></g>
-          <g v-if="b.p.sessions > 1" class="card-rel__badge" :transform="`translate(${(-b.r * 0.5).toFixed(1)} ${(-b.r - 8).toFixed(1)})`"><rect x="-30" y="-9" width="60" height="18" rx="9" /><text data-test="relations-sessions">{{ b.p.sessions }} sessions</text></g>
+          <g v-if="b.slot === 'top' && b.key !== DIRECTOR" class="card-rel__up" :transform="`translate(${b.r + 44} 0)`" data-test="relations-up" @click.stop="emit('up')" @dblclick.stop><rect x="-38" y="-9" width="76" height="18" rx="9" /><text>{{ t("card.relations.up") }}</text></g>
+          <g v-if="b.p.sessions > 1" class="card-rel__badge" :transform="`translate(${(-b.r * 0.5).toFixed(1)} ${(-b.r - 8).toFixed(1)})`"><rect x="-30" y="-9" width="60" height="18" rx="9" /><text data-test="relations-sessions">{{ t("card.relations.sessionsCount", { n: b.p.sessions }) }}</text></g>
           <template v-if="b.lines.length">
             <template v-if="b.label.side === 'right'">
-              <text v-for="(t, k) in b.lines" :key="k" :class="`card-rel__l${k + 1}`" :x="b.r + 10" :y="((k - (b.lines.length - 1) / 2) * 14 + 4).toFixed(1)">{{ t }}<tspan v-if="!k && b.mark" dx="6" :class="b.state === 'running' ? 'card-rel__live' : 'card-rel__l3'">{{ b.mark }}</tspan></text>
+              <text v-for="(line, k) in b.lines" :key="k" :class="`card-rel__l${k + 1}`" :x="b.r + 10" :y="((k - (b.lines.length - 1) / 2) * 14 + 4).toFixed(1)">{{ line }}<tspan v-if="!k && b.mark" dx="6" :class="b.state === 'running' ? 'card-rel__live' : 'card-rel__l3'">{{ b.mark }}</tspan></text>
             </template>
             <template v-else>
               <rect v-if="b.slot === 'centre'" class="card-rel__lblbg" x="-125" :y="b.r + 6" width="250" :height="b.lines.length * 15 + 6" rx="4" />
-              <text v-for="(t, k) in b.lines" :key="k" :class="`card-rel__l${k + 1}`" text-anchor="middle" :y="y(b.label.side, b.r, k, b.state === 'running').toFixed(1)">{{ t }}<tspan v-if="!k && b.mark" dx="6" :class="b.state === 'running' ? 'card-rel__live' : 'card-rel__l3'">{{ b.mark }}</tspan></text>
+              <text v-for="(line, k) in b.lines" :key="k" :class="`card-rel__l${k + 1}`" text-anchor="middle" :y="y(b.label.side, b.r, k, b.state === 'running').toFixed(1)">{{ line }}<tspan v-if="!k && b.mark" dx="6" :class="b.state === 'running' ? 'card-rel__live' : 'card-rel__l3'">{{ b.mark }}</tspan></text>
             </template>
           </template>
         </g>
@@ -259,7 +265,7 @@ const y = (side: string, n: number, i: number, running: boolean) =>
     <slot name="frieze" />
     <div class="card-rel__legend" data-test="relations-legend">
       <span v-for="l in legend" :key="l.label" :data-hue="l.hue" data-test="relations-legend-role"><i />{{ l.label }}</span>
-      <span>① ordre d'entrée</span><span>aire = coût</span><span>trait = volume d'échange</span><span>anneau fixe : actif</span><span>estompé + ✓ : fait</span>
+      <span>{{ t("card.relations.legendOrder") }}</span><span>{{ t("card.relations.legendArea") }}</span><span>{{ t("card.relations.legendLine") }}</span><span>{{ t("card.relations.legendRing") }}</span><span>{{ t("card.relations.legendDone") }}</span>
     </div>
   </div>
 </template>

@@ -3,21 +3,23 @@
 // the one awaited, or a pull request waits to be opened), where it is on its course, and what it cost. The brick computed all of it.
 import type { CardDetail, CardLinkState } from "../../utils/cards";
 
+const { t } = useI18n();
+const tongue = useTongue();
 const props = defineProps<{ detail: CardDetail; links: Readonly<Record<number, CardLinkState>>; now: number }>();
 const emit = defineEmits<{ open: [tab: string] }>();
-const activity = computed(() => tileActivity(props.detail.activity.word));
+const activity = computed(() => tileActivity(props.detail.activity.word, tongue.value));
 const title = computed(() => activity.value.label || props.detail.card.state);
-const sub = computed(() => tileAwaitedText(props.detail) || props.detail.activity.failure || tileWait(props.detail.activity) || props.detail.activity.progress);
-const action = computed(() => cardRailAction(props.detail, props.links));
+const sub = computed(() => tileAwaitedText(props.detail, tongue.value) || props.detail.activity.failure || tileWait(props.detail.activity, tongue.value) || props.detail.activity.progress);
+const action = computed(() => cardRailAction(props.detail, props.links, tongue.value));
 const course = computed(() => cardRailCourse(props.detail.course));
 const steps = computed(() => props.detail.course.flatMap((g) => g.steps));
 </script>
 
 <template>
-  <section class="rail-summary" :data-word="detail.activity.word" aria-label="Où en est la carte" data-test="rail-summary">
+  <section class="rail-summary" :data-word="detail.activity.word" :aria-label="t('card.rail.where')" data-test="rail-summary">
     <p class="rail-summary__title" data-test="rail-activity">
       <UIcon :name="activity.icon" class="icon-s" /><b>{{ title }}</b>
-      <small v-if="detail.activity.since">{{ tileSince(detail.activity, now) }}</small>
+      <small v-if="detail.activity.since">{{ tileSince(detail.activity, now, tongue) }}</small>
     </p>
     <p v-if="sub" class="rail-summary__sub" data-test="rail-sub">{{ sub }}</p>
     <template v-if="action">
@@ -26,8 +28,8 @@ const steps = computed(() => props.detail.course.flatMap((g) => g.steps));
     </template>
     <div v-if="course" class="rail-summary__course" data-test="rail-course">
       <span class="rail-steps" aria-hidden="true"><i v-for="s in steps" :key="s.state" :data-status="s.status" /></span>
-      <span><b>{{ course.label }}</b> <small class="num">étape {{ course.at }}/{{ course.of }}</small></span>
+      <span><b>{{ course.label }}</b> <small class="num">{{ t("card.rail.step", { at: course.at, of: course.of }) }}</small></span>
     </div>
-    <p class="rail-summary__cost"><small>Coût</small><b class="num" data-test="rail-total">{{ usd(detail.activity.cost_usd) }}</b></p>
+    <p class="rail-summary__cost"><small>{{ t("card.rail.cost") }}</small><b class="num" data-test="rail-total">{{ usd(detail.activity.cost_usd) }}</b></p>
   </section>
 </template>

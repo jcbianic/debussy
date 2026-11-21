@@ -5,6 +5,8 @@
 // with no listener. The small one (`mini`): the same boxes as plain marks, to sit in a trail. The state is a style by `data-state`, in one table (card-dag.css).
 import type { CardDagBoxView } from "../../utils/dag";
 
+const { t } = useI18n();
+const tongue = useTongue();
 const props = defineProps<{ boxes: readonly CardDagBoxView[]; mini?: boolean; current?: string; last?: string }>();
 const emit = defineEmits<{ open: [id: string]; focus: [id: string] }>();
 const ORIENTS = ["h", "v"] as const;
@@ -41,9 +43,9 @@ const icon = (state: string) => (state === "done" ? "i-lucide-check" : state ===
       </svg>
       <button
         v-for="b in boxes" :key="b.id" type="button" class="card-dag__box" :style="{ ...at(b, 'h'), ...at(b, 'v') }" :data-state="b.state" :data-last="b.id === last || undefined" :data-live="b.live || undefined"
-        :aria-label="`${b.label}. ${CARD_DAG_STATES[b.state]}. ${cardDagAria(b)}${b.sub}. Entrer dans la boîte`" :data-test="`card-dag-box-${b.id}`" @click="emit('open', b.id)" @focus="emit('focus', b.id)"
+        :aria-label="t('card.dag.boxAria', { label: b.label, state: tongue.label(CARD_DAG_STATES[b.state]!), flags: cardDagAria(b, tongue), sub: b.sub })" :data-test="`card-dag-box-${b.id}`" @click="emit('open', b.id)" @focus="emit('focus', b.id)"
       >
-        <span class="card-dag__top"><UIcon v-if="icon(b.state)" :name="icon(b.state)" class="icon-s" />{{ CARD_DAG_STATES[b.state] }}<CardDagFlags :box="b" /></span>
+        <span class="card-dag__top"><UIcon v-if="icon(b.state)" :name="icon(b.state)" class="icon-s" />{{ tongue.label(CARD_DAG_STATES[b.state]!) }}<CardDagFlags :box="b" /></span>
         <span class="card-dag__label">{{ b.label }}</span>
         <span v-if="b.bar.length" class="card-dag__bar" aria-hidden="true"><i v-for="(on, i) in b.bar" :key="i" :data-on="on || undefined" /></span>
         <span class="card-dag__sub" :data-live="b.live || undefined">{{ b.sub }}</span>
