@@ -96,7 +96,7 @@ from pathlib import Path
 from debussy import git
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, OwnerWork, PostHolder, PostWork
 from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, applicable, versions
-from debussy.board import Boards, IssueGroupView, IssueSource, RoutineView, Rules, checked_id, checked_state, post_of
+from debussy.board import Boards, IssueGroupView, IssueSource, RoutineView, Rules, checked_id, checked_state, post_of, steward_name
 from debussy.card import boxes, prune, recap
 from debussy.card import journal as j
 from debussy.card import measure as ms
@@ -2060,7 +2060,7 @@ class Cards:
         with self._lock:
             c = self._need(key)
         about = f"À propos de la carte {c.id} « {c.title} » : debussy card show --id {c.id}"
-        return self._agents.converse(agent, f"{about}\n\n{text}", caller, conversation=conversation, new=new)
+        return self._agents.converse(agent, text, caller, conversation=conversation, new=new, preface=about)
 
     def timeline(self, key: str) -> Timeline:
         """The card's journal told as time: its lines; the runs of the sessions it owns (its assignments' and those given it by hand),
@@ -2406,7 +2406,7 @@ class Cards:
     def _handed(c: CardEntry, key: Sequence[str] | None, off: Mapping[str, str]) -> str:
         """The stage steward that has the card in hand, or empty: the entry it is in was told to the steward of its state, and that
         post is not switched off."""
-        return d.steward_name(c.board, c.state) if c.state and d.stage_told(key, c) and f"stage:{c.state}" not in off else ""
+        return steward_name(c.board, c.state) if c.state and d.stage_told(key, c) and f"stage:{c.state}" not in off else ""
 
     @staticmethod
     def _activity(

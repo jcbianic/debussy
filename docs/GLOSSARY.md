@@ -205,7 +205,8 @@ owner.
 _Avoid_: Owner, author
 
 **Title**:
-What a session is for, in a few words, for a human to recognise it; it can change, unlike the role.
+What a session is for, in a few words, for a human to recognise it; it can change, unlike the role. A conversation the Director opens is
+born with the first non-empty line of their message as its opening title (the fallback, composed, only when they said no words).
 _Avoid_: Label, description, name (the name is the handle callers use)
 
 **Sub-session**:
