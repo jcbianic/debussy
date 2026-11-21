@@ -283,6 +283,7 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 
 /* CardWaiting: the lines of its journal that wait for an answer, dashed tickets held at the foot of the page with the decisions. */
 .card-foot { position: sticky; bottom: 12px; z-index: 12; display: flex; flex-direction: column; gap: 10px; margin-top: auto; max-height: 60vh; overflow-y: auto; }
+@media (max-width: 1100px) { .card-foot { padding-right: var(--sk-fab-clear); } }   /* across the screen, its buttons would sit under the new-card button */
 .card-tickets { display: flex; flex-direction: column; gap: 10px; }
 .card-ticket { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1.5px dashed color-mix(in oklab, var(--sk-human) 60%, transparent); border-radius: var(--sk-radius); background-color: var(--sk-docked); background-image: linear-gradient(var(--sk-human-bg), var(--sk-human-bg)); box-shadow: 0 10px 30px -14px var(--sk-shadow); }
 .card-ticket:not([data-answerable]) { border-color: var(--sk-line2); background: var(--sk-docked); box-shadow: none; }
