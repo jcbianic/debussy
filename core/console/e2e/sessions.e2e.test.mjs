@@ -2194,6 +2194,9 @@ test("on a desktop board, « Trancher » opens a panel: Go chains to the next ca
   await page.click("[data-test=card-decide-widen]");   // « Agrandir »: the panel is the whole window (the real slideover honours onEscapeKeyDown, which the stub cannot prove)
   await page.waitForFunction(() => document.querySelector(".card-decide")?.getBoundingClientRect().width === window.innerWidth);
   assert.equal(await width(), 1400);
+  const at = await page.locator("[data-test=card-decide-widen]").boundingBox();   // the pointer rests on the button: its tooltip is a layer above the panel and would take the Escape
+  await page.mouse.move(at.x + 3, at.y + 3); await page.mouse.move(at.x + 8, at.y + 8);
+  await page.locator("[role=tooltip]").first().waitFor();
   await page.keyboard.press("Escape");   // a first Escape narrows it, the panel stays (and the series with it)
   await page.waitForFunction(() => (document.querySelector(".card-decide")?.getBoundingClientRect().width ?? 0) < window.innerWidth);
   assert.ok(await width() < 1400);

@@ -24,6 +24,9 @@ const emit = defineEmits<{ decide: [choice: CardChoice]; skip: [] }>();
 const wide = ref(false);
 watch(open, (o) => { if (!o) wide.value = false; });
 const narrowFirst = (e: Event) => { if (wide.value) { e.preventDefault(); wide.value = false; } };   // Escape: narrow it, and keep it open
+// The tooltip of « Agrandir » is a layer above the panel while the pointer rests on the button: it takes the Escape (and closes), the panel's handler never hears it. So it
+// answers for the panel: narrow it if it is wide, else close it.
+const escapeFromTip = () => { if (wide.value) wide.value = false; else open.value = false; };
 
 const tabs = computed(() => cardDecideTabs(props.pieces, props.answers, tongue.value));
 const picked = ref("");
@@ -74,7 +77,7 @@ const shown = computed(() => props.pieces.filter((p) => `piece:${p.deposit.id}` 
       </span>
     </template>
     <template #actions>
-      <UTooltip :text="wide ? t('card.decide.narrow') : t('card.decide.widen')">
+      <UTooltip :text="wide ? t('card.decide.narrow') : t('card.decide.widen')" :content="{ onEscapeKeyDown: escapeFromTip }">
         <UButton size="sm" color="neutral" variant="ghost" class="card-decide__widen" :icon="wide ? 'i-lucide-minimize' : 'i-lucide-maximize'" :aria-label="wide ? t('card.decide.narrow') : t('card.decide.widen')"
                  :aria-pressed="wide" data-test="card-decide-widen" @click="wide = !wide" />
       </UTooltip>
