@@ -23,7 +23,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from debussy import account, agent, board, card, host, ids, instance, queue, runtime, session
+from debussy import account, agent, board, card, git, host, ids, instance, queue, runtime, session
 from debussy.account import QuotaSampled
 from debussy.host import Host, Sampled  # by name: on `Debussy`, `host` is the field
 from debussy.journal import Journal
@@ -148,6 +148,23 @@ def queue_terms(cards: card.Cards, boards: board.Boards) -> Callable[[str], Term
     return terms
 
 
+def delegation_team(cards: card.Cards, boards: board.Boards) -> Callable[[str], list[str] | None]:
+    """The team a delegation's birth is bounded to (ADR 0079), for Agent (which names no board): the root owner of its chain says the board,
+    a card (`card:<n>`) through the board it is on, a board (`board:<id>`) itself, and that board's team is Board's. The Director, the
+    instance, `hr`, a conversation of the ADR 0050 and a card that does not exist: no bound."""
+
+    def team(owner: str) -> list[str] | None:
+        kind, _, ref = owner.partition(":")
+        if kind == "board":
+            return boards.team(ref)
+        if kind == "card" and ref.isdigit():
+            found = cards.list(ids=[int(ref)], archived=None).cards
+            return boards.team(found[0].board) if found else None
+        return None
+
+    return team
+
+
 def product_clone(boards: board.Boards, s: Settings) -> Path | None:
     """Where the Product's clone is on this machine: the first board whose default repository is the instance's `product` and whose
     clone is there (None when the instance names no Product or none is cloned). Read on demand, never polled."""
@@ -201,10 +218,13 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         posts=lambda: [*keeper.posts(), *boards.posts()],
         works=lambda id: cards.works(id),
         denied=card.DENIED,
+        reads=git.READS,
+        places=lambda owners: {k: b.name for b in boards.list().boards if (k := f"board:{b.id}") in owners},
+        team=lambda owner: delegation_team(cards, boards)(owner),
         repo=lambda: product_clone(boards, s),
     )  # the agents the bricks above declare, the posts they give and who holds them (the instance's first), their work, what none runs
     boards = board.wire(
-        ledger, s, assignments, held=lambda id: cards.held(id), purge=lambda id: cards.purge(id)
+        ledger, s, assignments, held=lambda id: cards.held(id), purge=lambda id: cards.purge(id), missions=lambda id: cards.served(id)
     )  # a board deleted loses its cards, which are wired below
     accounts = account.wire(ledger, s, sessions)
     extensions = Extensions()  # filled once the bricks are there, for an extension is handed them

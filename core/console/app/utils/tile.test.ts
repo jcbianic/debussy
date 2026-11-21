@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { PlacedActivity, PlacedCard } from "./tile.ts";
-import { tileActivity, tileAwaitedText, tileBand, tileCost, tileMessage, tileSince, tileSpan, tileTime, tileWait } from "./tile.ts";
+import { tileActivity, tileAwaitedText, tileBand, tileCost, tileMessage, tileMiss, tileSince, tileSpan, tileTime, tileWait } from "./tile.ts";
 
-const QUIET: PlacedActivity = { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "" };
+const QUIET: PlacedActivity = { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "", missed: [] };
 const NOW = Date.parse("2026-11-09T12:00:00Z");
 const on = (activity: Partial<PlacedActivity>, awaited: PlacedCard["awaited"] = [], waiting: PlacedCard["waiting"] = []): PlacedCard => ({
   card: { id: 1, title: "T", brief: "", board: "flux", board_name: "Flux", state: "todo", state_at: "", created_at: "2026-11-09T09:00:00Z", updated_at: "", requester: "director", requester_name: "director", archived_at: null, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
@@ -116,4 +116,15 @@ test("a tile says what its card waits for besides the Director, by who the brick
 
 test("a handed card says its stage steward has it, before what it waits for", () => {
   assert.deepEqual(tileMessage(on({ word: "handed", waits_for: "stage", waits_on: "landing", kept_by: "stage-x" }), NOW), { kind: "kept", text: "Son stage steward l'a en charge :", when: "" });
+});
+
+test("a tile marks the figures the brick judged over their target, each with its words, and marks none when none was", () => {
+  const miss = (missed: PlacedActivity["missed"]) => tileMiss({ ...QUIET, missed });
+  assert.deepEqual(miss([]), { cost: "", lead: "", stay: "" });
+  assert.match(miss(["cost"]).cost, /^Hors cible : le coût de la carte dépasse la cible/);
+  assert.deepEqual([miss(["cost"]).lead, miss(["cost"]).stay], ["", ""]);
+  assert.match(miss(["lead"]).lead, /^Hors cible : le délai/);
+  assert.match(miss(["stay"]).stay, /^Hors cible : le séjour/);
+  const all = miss(["cost", "lead", "stay"]);
+  assert.deepEqual([!!all.cost, !!all.lead, !!all.stay], [true, true, true]);
 });
