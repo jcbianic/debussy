@@ -242,14 +242,14 @@ test("a cookie written while the browser still waits for its catalogue does not 
 // The console in English, page by page, as a reader whose browser says « en »: each page names what it shows in English (`says`) and carries no
 // word of French from its list (`never`, sentinels of what the page said in French before). Small groups, no board: the pages of a bare instance.
 const ENGLISH_PAGES = [
-  { group: "home, the palette", path: "/", says: /To deal with|Nothing to deal with/, never: /À traiter|Rien à traiter|Bonjour|Aujourd'hui/ },
+  { group: "home, the palette", path: "/", says: /Home/, never: /Accueil|À traiter|Rien à traiter|Aujourd'hui/ },
   { group: "the instance", path: "/instance", says: /Definition|Director/, never: /Définition|Directeur de|Redémarrer|Mettre à jour/ },
   { group: "the instance", path: "/instance/shortcuts", says: /Shortcuts|Go to/, never: /Raccourcis|Aller à/ },
   { group: "the instance", path: "/extensions", says: /Extensions/, never: /Aucune extension|Activer/ },
   { group: "the account", path: "/account", says: /Account|Claude Code/, never: /Compte|Connexion|déconnecter/ },
   { group: "the machine and the queue", path: "/observability/host", says: /Machine|Load|Processor/i, never: /Charge de|Processeur|Mémoire vive|Aucun/ },
   { group: "the machine and the queue", path: "/observability/queue", says: /Queue|Jobs/i, never: /File d'attente|Travaux en|Aucun travail/ },
-  { group: "the agents", path: "/organisation", says: /Organisation|Agents/, never: /Aucun agent|Affectations|Départements/ },
+  { group: "the agents", path: "/organisation", says: /Organization/, never: /Organisation|Aucun agent|Affectations|Départements/ },
   { group: "the sessions", path: "/observability/sessions", says: /Sessions/, never: /Aucune session|Archivées|Statut/ },
 ];
 
