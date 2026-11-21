@@ -3388,7 +3388,13 @@ async function measuredCard(issue, title) {
   for (let i = 0; i < 100 && (await gateway(`/boards/mesure`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const set = await gateway("/boards/mesure/groups", { method: "PUT", headers: json, body: JSON.stringify({ id: "back", assignee: "" }) });
   assert.equal(set.status, 200);
-  const armed = await gateway("/cards/arm", { method: "POST", headers: json, body: JSON.stringify({ board: "mesure", group: "back", issue, type: "idee" }) });
+  const arm = () => gateway("/cards/arm", { method: "POST", headers: json, body: JSON.stringify({ board: "mesure", group: "back", issue, type: "idee" }) });
+  let armed = await arm();
+  const held = armed.status === 409 ? (await armed.clone().text()).match(/déjà sa carte : (\d+)/)?.[1] : undefined;   // an earlier test's card holds the issue: it is archived, the issue is free
+  if (held) {
+    assert.equal((await gateway(`/cards/${held}/archive`, { method: "POST", headers: json, body: "{}" })).status, 200);
+    armed = await arm();
+  }
   assert.equal(armed.status, 201, await armed.clone().text());
   const { id } = await armed.json();
   for (let v = 1; v <= 3; v++) {
@@ -3400,7 +3406,7 @@ async function measuredCard(issue, title) {
 }
 
 test("measure: at 1440×900 the document of a file tab begins at 260 px at most, and that of the page of the artifact at 180 px, with no scroll", EACH, async () => {
-  const id = await measuredCard(12, "Une carte à mesurer");
+  const id = await measuredCard(7, "Une carte à mesurer");
   const before = errors.length;
   await page.setViewportSize({ width: 1440, height: 900 });
   try {
@@ -3454,6 +3460,7 @@ test("measure: the header is a line of 56 px at the bar on every tab, at rest an
     assert.doesNotMatch(above, /Version 3\b/);
     assert.equal(await page.locator("[data-test=card-meta]", { hasText: /board/ }).count(), 0);
     // the description opens in one click, the totals and the creator are in the rail
+    if ((await head.locator("[data-test=card-brief-toggle]").getAttribute("aria-expanded")) === "true") await head.locator("[data-test=card-brief-toggle]").click();   // the page remembers it open: another card left it so
     assert.equal(await page.locator("[data-test=card-brief]").count(), 0);
     await head.locator("[data-test=card-brief-toggle]").click();
     assert.match(await page.locator("[data-test=card-brief]").innerText(), /Une page qui liste les issues\./);
