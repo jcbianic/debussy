@@ -104,7 +104,7 @@ test("in English, the band, the message and the time say it in English", () => {
   const en = tongueOf("en");
   assert.equal(tileActivity("asks", en).label, "Answer expected");
   assert.equal(tileBand(on({ word: "queued", turn: 2 }).activity, "", en), "Queued · no. 2");
-  assert.equal(tileMessage(on({ word: "failed" }), NOW, en)?.text, "Its orchestrator failed:");
+  assert.equal(tileMessage(on({ word: "failed" }), NOW, en)?.text, "Its handler failed:");
   assert.equal(tileSince(on({ word: "running", since: "2026-11-09T11:48:00Z" }).activity, NOW, en), "for 12 min");
   assert.equal(tileSince(on({ word: "done", since: "2026-11-06T12:00:00Z" }).activity, NOW, en), "3 d ago");
 });
@@ -129,7 +129,7 @@ test("in English, what a card waits for besides the Director is said in English"
   const wait = (word: PlacedActivity["word"], waits_for: string, waits_on: string) => on({ word, waits_for, waits_on });
   assert.equal(tileMessage(wait("queued", "job", "415 « x », en file n° 2"), NOW, en)?.text, "Job 415 « x », en file n° 2");
   assert.equal(tileMessage(wait("running", "delegation", "reviewer's report"), NOW, en)?.text, "Waiting for the reviewer's report");
-  assert.equal(tileMessage(wait("idle", "orchestrator", "redeposit « X »"), NOW, en)?.text, "Its orchestrator must redeposit « X »");
+  assert.equal(tileMessage(wait("idle", "handler", "redeposit « X »"), NOW, en)?.text, "Its handler must redeposit « X »");
 });
 
 test("a handed card says its stage steward has it, before what it waits for", () => {
