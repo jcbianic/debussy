@@ -122,6 +122,29 @@ def test_init_ledger_creates_then_finds_it_up_to_date_and_keeps_its_sessions(tmp
     assert [x.name for x in build.build(s).sessions.list().sessions] == ["alpha"]
 
 
+def test_a_ledger_init_ledger_creates_adopts_the_boards_and_agents_the_instance_carries(tmp_path):
+    folder = tmp_path / "acme"
+    for kind in ("boards", "agents"):
+        (folder / kind).mkdir(parents=True)
+    (folder / "debussy.toml").write_text('[instance]\nid = "acme"\nname = "Acme"\nversion = "0.1.0"\n')
+    (folder / "boards" / "k7m2qx.toml").write_text(
+        '[board]\nname = "Deux"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["todo"]\n'
+    )
+    (folder / "agents" / "m2k7qx.toml").write_text('name = "Ravel"\n')
+    s = Settings.from_env(
+        {
+            "DEBUSSY_HOME": str(tmp_path),
+            "DEBUSSY_INSTANCE": str(folder),
+            "DEBUSSY_RUNTIME": str(tmp_path / "rt"),
+            "DEBUSSY_CLAUDE": "/nonexistent/claude",
+        }
+    )
+    assert build.init_ledger(s).what == "created"  # `debussy start` on a new machine: the services open the ledger after it
+    debussy = build.build(s)
+    assert "k7m2qx" in debussy.boards.sync().registered
+    assert debussy.assignments.templates.refusal("m2k7qx") == ""
+
+
 def test_a_ledger_behind_the_code_is_migrated_by_init_ledger_alone(tmp_path):
     s = Settings.from_env({"DEBUSSY_HOME": str(tmp_path), "DEBUSSY_CLAUDE": "/nonexistent/claude"})
     s.ledger.parent.mkdir(parents=True)

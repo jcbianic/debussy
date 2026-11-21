@@ -44,6 +44,12 @@ by = "director"
 QUESTIONS = "[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\ncontext = 'Ce qui est demandé, et ce qui change selon l option.'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n"
 
 
+def test_a_card_is_created_from_a_brief_alone_and_refused_with_neither_title_nor_brief(client):
+    r = client.post("/cards", json={"brief": "Une page qui liste\nles sessions."})
+    assert r.status_code == 201 and r.json()["title"] == "Une page qui liste"
+    assert client.post("/cards", json={}).status_code == 422
+
+
 def test_a_card_is_created_archived_and_unarchived_as_the_director(client, world):
     world.add_board("self", "todo", "draft")
     r = client.post("/cards", json={"title": "Le tableau", "brief": "Une page.", "board": "self"})

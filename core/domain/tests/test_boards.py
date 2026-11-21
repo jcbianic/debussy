@@ -71,7 +71,7 @@ def test_a_board_initiated_makes_its_board_steward_born_an_agent_of_the_board_wo
     s = world.sessions.get(f"steward-{id}").session
     steward = world.assignments.get(s.owner).assignment
     assert (steward.name, steward.owner, steward.role) == (f"steward-{id}", f"board:{id}", STEWARD_ROLE)
-    assert (s.role, s.cwd, s.title) == (STEWARD_ROLE, str(world.folder.parent), "Steward du board Livraison")
+    assert (s.role, s.cwd, s.title) == (STEWARD_ROLE, str(world.folder.parent), "Trois états, la revue exige un diff.")
     prompt = world.sessions.get(f"steward-{id}").messages[0].body
     assert prompt.startswith(f"Le board `{id}` (« Livraison ») de l'instance Test est à écrire : son fichier `boards/{id}.toml`")
     assert "Trois états, la revue exige un diff." in prompt and "[[states]]" in prompt
@@ -407,7 +407,7 @@ def test_the_first_message_to_the_steward_makes_it_born_an_agent_of_the_board_it
     s = world.sessions.get("steward-b")
     steward = world.assignments.get(s.session.owner).assignment
     assert (steward.name, steward.owner, steward.role, steward.current.id) == ("steward-b", "board:b", STEWARD_ROLE, s.session.id)
-    assert (s.session.role, s.session.model, s.session.title) == (STEWARD_ROLE, "opus", "Steward du board Deux")
+    assert (s.session.role, s.session.model, s.session.title) == (STEWARD_ROLE, "opus", "Où en est-on ?")
     prompt = s.messages[0].body
     assert prompt.startswith("## Le board « Deux » (`b`)") and prompt.endswith("---\n\nOù en est-on ?")
     args = world.agent.launches[-1][0].args
@@ -501,8 +501,10 @@ def test_a_board_naming_an_agent_declared_nowhere_does_not_check_until_the_insta
 
 
 def test_the_steward_s_title_fits_the_title_s_limit_with_the_longest_board_name(world):
+    from debussy.session import Attachment
+
     world.define("b", TWO.replace('"Deux"', '"' + "n" * 120 + '"'))
-    world.boards.tell("b", "Où en est-on ?")
+    world.boards.tell("b", "", files=[Attachment(name="n.txt", data=b"notes")])
     title = world.sessions.get("steward-b").session.title
     assert title.startswith("Steward du board nnn") and len(title) == TITLE_MAX
 
@@ -628,7 +630,7 @@ def test_the_steward_of_a_board_that_no_longer_reads_is_started_to_repair_it_and
     assert (world.assignments.get(s.session.owner).assignment.owner, s.session.role, s.session.title) == (
         "board:b",
         STEWARD_ROLE,
-        "Steward du board Deux",
+        "Aide-moi à le réparer.",
     )
     assert s.session.model == "sonnet"  # Debussy's default: its file's model no longer reads either
     first = s.messages[0].body
@@ -1827,12 +1829,12 @@ def test_a_relief_keeps_the_title_the_steward_gave_its_conversation(world):
     assert world.boards.get("b").conversations[0].current.title == "Les cartes bloquées"
 
 
-def test_a_relief_of_an_untitled_conversation_keeps_the_default_title(world):
+def test_a_relief_of_an_untitled_conversation_keeps_the_birth_title(world):
     world.define("b", TWO)
     first = world.boards.tell("b", "Bonjour.")
     _full(world, first.session, "Fait.")
     second = world.boards.tell("b", "Et ensuite ?")
-    assert world.sessions.get(second.session).session.title == "Steward du board Deux"
+    assert world.sessions.get(second.session).session.title == "Bonjour."
 
 
 def test_a_steward_titles_its_own_conversation_and_not_another(world):
@@ -2008,3 +2010,29 @@ def test_an_unknown_board_has_no_journal_and_its_definition_is_not_read_to_find_
     world.define("b", TWO)
     world.outdate("b", "[board\n")
     assert [x.kind for x in world.journal.page("board:b").lines] == ["created"]
+
+
+def test_a_new_conversation_is_titled_by_the_first_non_empty_line_the_director_says(world):
+    world.define("b", TWO)
+    told = world.boards.tell("b", "\n\nLes cartes bloquées\nEt le détail.")
+    assert world.sessions.get(told.session).session.title == "Les cartes bloquées"
+
+
+def test_the_unreadable_file_s_preface_never_enters_the_birth_title(world):
+    world.define("b", TWO)
+    world.outdate("b", OLD + "")
+    told = world.boards.tell("b", "Aide-moi à le réparer.")
+    assert world.sessions.get(told.session).session.title == "Aide-moi à le réparer."
+
+
+def test_files_without_text_keep_the_composed_title(world):
+    from debussy.session import Attachment
+
+    world.define("b", TWO)
+    told = world.boards.tell("b", "", files=[Attachment(name="n.txt", data=b"notes")])
+    assert world.sessions.get(told.session).session.title == "Steward du board Deux"
+
+
+def test_the_founding_conversation_is_titled_by_the_brief(world):
+    id = world.boards.create(NewBoard(name="Flux", brief="\nUn board de flux\nTrois états.")).board
+    assert world.sessions.get(f"steward-{id}").session.title == "Un board de flux"
