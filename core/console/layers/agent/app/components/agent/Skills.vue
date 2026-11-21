@@ -15,7 +15,7 @@ const { zone } = useFormat();
   <div class="agent-skills" data-test="agent-skills">
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-circle-alert" data-test="agent-skills-error">{{ error }}</BaseNotice>
     <BaseNotice tone="info" icon="i-lucide-info">
-      Une session de l'agent n'a que ces skills, jamais ceux du dépôt où elle travaille. Un changement vaut pour les affectations nées après ; le fichier de l'agent est écrit, à committer.
+      Une session de l'agent n'a que ces skills, jamais ceux du dépôt où elle travaille. Un changement vaut pour les missions nées après ; le fichier de l'agent est écrit, à committer.
       Les bibliothèques et les mises à jour se gèrent sur la page <NuxtLink to="/skills" class="agent-skill-name" data-test="agent-skills-page">Skills</NuxtLink>.
     </BaseNotice>
     <section>

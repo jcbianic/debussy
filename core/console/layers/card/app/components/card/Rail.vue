@@ -68,7 +68,7 @@ function submitType() { if (retype.value) { emit("type", retype.value); retype.v
         <BasePill>{{ s.status }}</BasePill>
       </li>
     </ul>
-    <p v-else class="rail-note">Aucune session : ses affectations n'en ont pas encore (owner <code>card:{{ card.id }}</code>).</p>
+    <p v-else class="rail-note">Aucune session : ses missions n'en ont pas encore (owner <code>card:{{ card.id }}</code>).</p>
   </BaseFold>
   <BaseFold :open="false" title="Réglages" icon="i-lucide-settings-2">
     <div class="rail-settings">

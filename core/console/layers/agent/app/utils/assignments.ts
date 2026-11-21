@@ -40,13 +40,13 @@ export const agentTabQuery = (tab: AgentTab): Record<string, string> => (tab ===
 export const agentTabs = (
   assignments: number, versions: number, posts: number, proposals = 0, delegations = 0, skills = 0, documents = 0,
 ): { id: AgentTab; label: string; hint: string }[] => [
-  { id: "assignments", label: `Affectations · ${assignments}`, hint: "chacune avec la version de l'agent dont elle est née" },
-  { id: "delegations", label: `Délégations · ${delegations}`, hint: "celles que ses affectations ont données, celles qu'il a reçues" },
-  { id: "versions", label: `Versions · ${versions}`, hint: "ce que l'agent était à la naissance de ses affectations" },
+  { id: "assignments", label: `Missions · ${assignments}`, hint: "chacune avec la version de l'agent dont elle est née" },
+  { id: "delegations", label: `Délégations · ${delegations}`, hint: "celles que ses missions ont données, celles qu'il a reçues" },
+  { id: "versions", label: `Versions · ${versions}`, hint: "ce que l'agent était à la naissance de ses missions" },
   { id: "skills", label: `Skills · ${skills}`, hint: "ceux installés sur l'agent, leur usage, et le catalogue des bibliothèques de l'instance" },
   { id: "documents", label: `Documents · ${documents}`, hint: "les documents que l'agent garde : les consulter, les éditer, l'interroger" },
   { id: "costs", label: "Coûts", hint: "ce que coûte une de ses sessions : moyenne, médiane, histogramme, évolution" },
-  { id: "comparison", label: `Comparaison · ${posts}`, hint: "les agents de chacun de ses postes, comparés sur les affectations du poste" },
+  { id: "comparison", label: `Comparaison · ${posts}`, hint: "les agents de chacun de ses postes, comparés sur les missions du poste" },
   { id: "instructions", label: "Instructions", hint: "ce qu'est l'agent, ajouté au prompt système de Claude Code" },
   { id: "learning", label: `Apprentissage · ${proposals}`, hint: "ce que ses relectures ont proposé, contre son fichier d'aujourd'hui" },
 ];

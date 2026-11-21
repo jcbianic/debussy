@@ -20,6 +20,6 @@ test("the delegations given say to which agent each went, the received ones for 
   const { find } = await mount(Delegations, { given: [delegation({})], received: [] });
   const given = find("[data-test=delegations-given]")!;
   assert.match(given.textContent!, /Données · 1[\s\S]*relecture[\s\S]*satie[\s\S]*ravel-7/);
-  assert.equal(given.querySelector("a")!.getAttribute("href"), "/observability/sessions/id-0002");
+  assert.equal(given.querySelector("a[href^='/observability/']")!.getAttribute("href"), "/observability/sessions/id-0002");
   assert.match(find("[data-test=delegations-received]")!.textContent!, /Reçues · 0[\s\S]*Aucun agent ne lui a délégué/);
 });

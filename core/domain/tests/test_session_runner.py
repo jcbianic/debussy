@@ -104,11 +104,11 @@ def _stub(tmp_path, body):
 
 
 def _wait(runner, ref):
-    for _ in range(100):
+    for _ in range(1000):  # a stub ends in some 30 ms: read again every 10, for 10 s at most
         ev = runner.observe(ref)
         if ev.exit_code is not None:
             return ev
-        time.sleep(0.1)
+        time.sleep(0.01)
     raise AssertionError("the run did not end")
 
 
