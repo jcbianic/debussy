@@ -41,3 +41,10 @@ test("a paused card says « En pause », its reason on hover, and offers to resu
   await set({ failure: "carte 1 archivée" });
   assert.match(find("[data-test=card-pause-failure]")!.textContent!, /archivée/);
 });
+
+test("the pause button says « Pause » in a word the header can drop when it is narrow, and its name stays", async () => {
+  const { find } = await mount(Pause, props);
+  const pause = button(find, "card-pause")!;
+  assert.equal(pause.getAttribute("aria-label"), "Mettre en pause");
+  assert.equal(pause.querySelector(".card-head__label")!.textContent, "Pause");
+});

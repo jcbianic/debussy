@@ -144,6 +144,7 @@
       "paused": "En pause",
       "resume": "Reprendre",
       "put": "Mettre en pause",
+      "short": "Pause",
       "why": "Pourquoi ? (facultatif)",
       "reason": "Raison de la pause",
       "confirm": "Confirmer la pause"

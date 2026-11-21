@@ -144,6 +144,7 @@
       "paused": "Paused",
       "resume": "Resume",
       "put": "Pause",
+      "short": "Pause",
       "why": "Why? (optional)",
       "reason": "Reason for the pause",
       "confirm": "Confirm the pause"
