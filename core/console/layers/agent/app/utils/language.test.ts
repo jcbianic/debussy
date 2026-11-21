@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { tongueOf } from "../../../../test/i18n.ts";
 import { COST_WINDOWS, agentProposalDecision, agentProposalMakes, agentTabs, comparedOutcomes, costBars, costDays, costWindows, learningAmong, runBars } from "./assignments.ts";
 import { askLabel, documentSize, lastEdit, modeHint, modeLabel } from "./agentDocuments.ts";
-import { skillProblem, skillUse, sourceLine } from "./agentSkills.ts";
+import { skillAgents, skillProblem, skillState, skillsTabs, skillUpdate, skillUse, sourceLine } from "./agentSkills.ts";
 import { ORGANISATION_VIEWS, organisationViews } from "./organisation.ts";
 
 const fr = tongueOf("fr");
@@ -16,14 +16,27 @@ test("a skill's use counts its calls, each word agreeing with its number, at 0, 
   assert.deepEqual([0, 1, 2].map((n) => use(fr, n)), ["0 appel · dernier 2026-11-16", "1 appel · dernier 2026-11-16", "2 appels · dernier 2026-11-16"]);
   assert.deepEqual([0, 1, 2].map((n) => use(en, n)), ["0 calls · last 2026-11-16", "1 call · last 2026-11-16", "2 calls · last 2026-11-16"]);
   assert.equal(skillUse({ calls: 0, never_used: true, last_used: "" }, "UTC", en), "never used");
-  assert.match(skillProblem({ installed: true, in_catalogue: false }, en), /^in no library any more/);
+  assert.match(skillProblem({ installed: true, in_catalogue: false }, en), /^neither pulled nor one of the instance's skills/);
 });
 
-test("a library says its kind and how many skills it holds, at 0, 1 and 2", () => {
-  const line = (tongue: typeof fr, skills: number, kind: "remote" | "path" = "remote") => sourceLine({ source: "acme/s", kind, skills }, tongue);
-  assert.deepEqual([0, 1, 2].map((n) => line(fr, n)), ["acme/s · dépôt Git · 0 skill", "acme/s · dépôt Git · 1 skill", "acme/s · dépôt Git · 2 skills"]);
-  assert.deepEqual([0, 1, 2].map((n) => line(en, n)), ["acme/s · Git repository · 0 skills", "acme/s · Git repository · 1 skill", "acme/s · Git repository · 2 skills"]);
-  assert.equal(line(en, 1, "path"), "acme/s · folder · 1 skill");
+test("a library says its version and how many skills it offers, at 0, 1 and 2", () => {
+  const line = (tongue: typeof fr, skills: number, problem = "") => sourceLine({ source: "acme/s", commit: "a1b2c3d", skills, problem }, tongue);
+  assert.deepEqual([0, 1, 2].map((n) => line(fr, n)), ["acme/s · @a1b2c3d · 0 skill", "acme/s · @a1b2c3d · 1 skill", "acme/s · @a1b2c3d · 2 skills"]);
+  assert.deepEqual([0, 1, 2].map((n) => line(en, n)), ["acme/s · @a1b2c3d · 0 skills", "acme/s · @a1b2c3d · 1 skill", "acme/s · @a1b2c3d · 2 skills"]);
+  assert.equal(line(en, 1, "unreachable"), "acme/s · unreachable");
+});
+
+test("a skill's state, its update, its agents and the tabs of the page Skills are said in English, and in French", () => {
+  assert.equal(skillState({ state: "own", version: "", origin: "acme/s@1" }, en).label, "made its own · from acme/s@1");
+  assert.equal(skillState({ state: "own", version: "", origin: "" }, fr).label, "de l'instance");
+  assert.equal(skillState({ state: "pulled", version: "v2", origin: "" }, en).label, "pulled · v2");
+  assert.equal(skillState({ state: "library", version: "", origin: "" }, en).label, "to pull");
+  assert.equal(skillUpdate({ state: "pulled", version: "v1", update: "v2" }, en), "v1 → v2");
+  assert.equal(skillUpdate({ state: "own", version: "", update: "v2" }, en), "its library has moved: v2");
+  assert.equal(skillAgents({ agents: ["a", "b"] }, en), "on a, b");
+  assert.equal(skillAgents({ agents: [] }, fr), "sur aucun agent");
+  assert.deepEqual(skillsTabs([], [], en).map((t) => t.label), ["Catalogue (0)", "Libraries (0)", "Updates (0)"]);
+  assert.deepEqual(skillsTabs([], [], fr).map((t) => t.label), ["Catalogue (0)", "Bibliothèques (0)", "Mises à jour (0)"]);
 });
 
 test("how the assignments ended agrees with each number, at 0, 1 and 2; an outcome the console does not know is said as it comes", () => {
