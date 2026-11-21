@@ -649,6 +649,9 @@ class CardDetail(View):
     decisions: list[DecisionTaken] = []
     moves: list[MoveView] = []
     awaited: list[AwaitedView] = []
+    ahead: list[
+        AwaitedView
+    ] = []  # the decisions the Director may take before he is asked (a questionnaire still waits, or its pieces predate the answers)
     waiting: list[WaitingLine] = []
     course: list[CourseStage] = []
     since: str = ""

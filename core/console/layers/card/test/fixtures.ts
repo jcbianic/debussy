@@ -75,7 +75,7 @@ export const detail = (more: Partial<CardDetail> = {}): CardDetail => ({
   board_name: "Self",
   board_icon: "rocket",
   activity: { word: "awaits", since: "2026-11-09T09:05:00Z", late: false, stalled: false, handler: "id-1", handler_name: "card-42", handler_agent: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "", missed: [] },
-  title_provisional: false, journal: [], sessions: [], moves: [], handler: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [AWAITED], waiting: [],
+  title_provisional: false, journal: [], sessions: [], moves: [], handler: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [AWAITED], ahead: [], waiting: [],
   course: [
     { stage: "frame", label: "Cadrage", status: "visited", seconds: 60, steps: [{ state: "framing", label: "Cadrage", status: "visited", visits: [{ entered: "a", left: "b" }], seconds: 60 }] },
     { stage: "ship", label: "Atterrissage", status: "current", seconds: 60, steps: [{ state: "validation", label: "À valider", status: "current", visits: [{ entered: "b", left: null }], seconds: 60 }] },

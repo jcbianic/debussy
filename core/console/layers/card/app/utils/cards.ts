@@ -782,3 +782,7 @@ export function cardDecideNothing(card: Pick<Schemas["CardDetail"], "activity" |
 
 /** The button that leaves a card for the next, with how many other verdicts wait on its board (the answers are given on a card's page). */
 export const cardDecideNextText = (left: number) => `Carte suivante (${left} autre${left > 1 ? "s" : ""} à trancher)`;
+
+/** The button that offers a card's verdicts before the Director is asked (the brick's `ahead`): to let the card go or drop it without
+ * waiting for the answers he still owes, or for the pieces its handler must deposit again after them. */
+export const cardAheadText = (answering: boolean) => (answering ? "Trancher sans attendre les réponses" : "Trancher sans attendre le nouveau dépôt");

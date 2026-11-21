@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { nextTick, ref } from "vue";
 import { mount } from "../../../../../test/mount.ts";
-import { ADVICE, CAPTURES, CHANGES, DAG, DEMO, GROUPS, WAITING, detail, PR } from "../../../test/fixtures.ts";
+import { ADVICE, AWAITED, CAPTURES, CHANGES, DAG, DEMO, GROUPS, WAITING, detail, PR } from "../../../test/fixtures.ts";
 import type { CardDetail } from "../../utils/cards.ts";
 import { relationsFixture } from "../../../../../test/relations.ts";
 import Dashboard from "./Dashboard.vue";
@@ -20,6 +20,18 @@ test("a card's page draws what is asked, its course, its totals, its tabs, the o
   assert.match(find("[data-test=card-panel]")!.textContent!, /La démo\s*1 version · 2 fichiers/);
   assert.ok(find("[data-test=card-versions]"));
   assert.ok(find("[data-test=card-decisions] [data-decision=validation]"));
+});
+
+test("while an answer is awaited, a verdict the brick says may be taken ahead is offered behind a button, then drawn and sent", async () => {
+  const { find, emitted } = await mount(Dashboard, props({ detail: detail({ awaited: [], ahead: [AWAITED] }) }));
+  assert.ok(find("[data-test=card-expected]"));   // the answer stays the first gesture
+  assert.equal(find("[data-test=card-decisions]"), null);
+  const open = find("[data-test=card-ahead-open]") as HTMLButtonElement;
+  assert.equal(open.textContent?.trim(), "Trancher sans attendre les réponses");
+  open.click();
+  await new Promise((r) => setTimeout(r));
+  (find("[data-test=card-decisions] [data-test=card-option-validation-ok]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.decide?.at(-1), [{ decision: "validation", option: "ok", note: "" }]);
 });
 
 test("while an answer is awaited, the foot says so in one line and draws no decision; once given, the decision is back", async () => {

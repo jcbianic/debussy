@@ -1150,6 +1150,7 @@ class Cards:
         words, now = self._words([c], {c.board: cycles} if cycles else {}), self._clock()
         w = words.get((c.board, c.type), Words())
         awaited = cycle_rules.awaited(facts) if cycle_rules else []
+        ahead = cycle_rules.ahead(facts) if cycle_rules else []
         asked = cycle_rules.waiting(facts) if cycle_rules else []
         said = [e for e in journal if e.kind == "progress"]
         kinds = ("progress", *(cycles.cards.kinds(facts) if cycles else ()))
@@ -1215,6 +1216,7 @@ class Cards:
             demands=cycle_rules.demands(facts) if cycle_rules else [],
             moves=cycle_rules.moves(facts) if cycle_rules else [],
             awaited=j.awaiting(awaited, journal, held, w, names, now),
+            ahead=j.awaiting(ahead, journal, held, w, names, now),
             waiting=j.waiting(asked, journal, names),
             course=j.course(journal, w, c.state, now),
             since=j.since(journal),
