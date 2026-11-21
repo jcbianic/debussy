@@ -1,6 +1,7 @@
 # ADR 0028 — L'agent : un rôle tenu pour un owner, joué par des sessions ; une brique au-dessus de Session
 
-**Statut** : accepté (2026-11-09, le Directeur : « squash merge »). Vient de sa question : « conceptualiser la
+**Statut** : accepté (2026-11-09, le Directeur : « squash merge »). *Amendé le 2026-11-21 (carte 93)* : D2, la passe `report` ne rapporte
+la fin d'un run à son owner qu'au repos. Vient de sa question : « conceptualiser la
 notion d'agent, et comment elle pourrait s'insérer dans les briques existantes ». Ses mots : « une session est forcément celle d'un
 agent. Carte => Orchestrateur, Board => Board Master. Instance => Instance Master » ; « [l'orchestrateur d'un board peut avoir une
 identité, Ravel, voire une personnalité, mais] aucun intérêt qu'il garde une mémoire entre la carte 12 et 15 » ; « le journal pour un
@@ -37,6 +38,13 @@ Board, son ADR). Un agent n'a pas de journal à lui.
 comme celui d'une session, une référence opaque `<genre>:<ref>` qu'elle garde, montre et filtre sans la lire (ADR 0016) : `card:12`,
 `board:dev`, `instance:<id>`. Elle ne connaît en propre que `director` et `agent:<id>` : un **sous-agent** est un agent dont l'owner
 est un agent. Account et Host ne la connaissent pas. `test_architecture.py` vérifie qu'Agent ne nomme ni carte ni board, comme Session.
+
+*Amendé le 2026-11-21 (carte 93)* : la passe `report` ne rapporte la fin d'un run à son owner (« Ce qui suit », 2) que lorsque la
+délégation est **au repos** : (a) sa session courante n'a aucun message en attente, (b) elle n'est ni `starting` ni `running`, (c) aucune
+des délégations qu'elle possède n'a de session `starting` ou `running`. Une session `held` par une porte n'est pas un run en cours : une
+consultation bloquée par une porte rapporte quand même. Un run qui n'est pas au repos est sauté, son curseur avancé ; la fin de la
+délégation est dite quand vient son dernier mot. La règle ne lit que Session (statut, messages en attente, sessions d'un owner) : Agent
+ne nomme toujours ni carte ni board.
 
 **D3. Les sessions d'un agent sont à lui.** Leur owner est `agent:<id>`, un genre opaque pour Session, qui ne change pas d'une ligne.
 Sa **session courante** est celle qu'il tient dans son rôle, comme Session la choisit (`Sessions.held` : la plus récente non

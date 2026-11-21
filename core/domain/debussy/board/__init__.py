@@ -191,7 +191,6 @@ def wire(
         held=held,
         purge=purge,
         missions=missions,
-        adopt=ledger.migrated_from == 0,  # a ledger new on this machine: the boards its repository carries are adopted (ADR 0076, D7)
     )
 
 
