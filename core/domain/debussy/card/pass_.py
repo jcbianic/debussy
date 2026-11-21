@@ -315,7 +315,9 @@ class Pass:
                     kind, text = s.ask
                     self._journals.write(j.written(s.card.id, self._clock(), caller, kind, text, 0, s.card.state))
                 if s.line:  # the round made visible (ADR 0046, D6): a line of the core's, which says nothing of why the card stopped
-                    self._journals.write(j.written(s.card.id, self._clock(), caller, "watch", s.line, 0, s.card.state))
+                    k = s.proof.key or ()
+                    data = {"keeper": s.proof.keeper, "try": k[1], "since": k[2]} if len(k) == 3 else {}
+                    self._journals.write(j.written(s.card.id, self._clock(), caller, "watch", s.line, 0, s.card.state, data))
                 self._proved(s.card.id, s.proof)
             spent += s.archiving
         return spent

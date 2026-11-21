@@ -907,6 +907,34 @@ class Routines(View):
     routines: list[RoutineState] = []
 
 
+class WatchedCard(View):
+    """A card a task steward keeps (ADR 0046, D6): where it stands (`state`), the stop it was last told of (`since`), when (`told_at`), the
+    try it is at (`n` of `tries`: 0 and `told_at` empty for a card kept before the round was written), and whether the Director is
+    asked (`asks`: a question of his is open on it)."""
+
+    id: int
+    title: str
+    state: str
+    since: str = ""
+    told_at: str = ""
+    n: int = 0
+    tries: int
+    asks: bool = False
+
+
+class Keeper(View):
+    """A task steward of a board, with the cards it keeps: its name, its current session (`session`, its id; empty while it has none)
+    and that session's `status`."""
+
+    name: str
+    session: str = ""
+    status: str = ""
+    cost_usd: float = 0.0  # what the assignments of this name cost, its reliefs' included
+    last_said: str = ""  # the end of its current session's last run ("" before one)
+    last_card: int = 0  # the card it was told of last (0: none it keeps now)
+    cards: list[WatchedCard] = []
+
+
 class StewardCard(View):
     """A card told, or to tell, to a steward (`StewardState.cards`)."""
 
@@ -916,6 +944,20 @@ class StewardCard(View):
     at: str  # the instant the pass tells it (or told it): `since` + `stalled`, or `state_at` + `after`
     told: bool  # told for this stop, or this entry
     kept_by: str = ""  # the watch's: the task steward that keeps it (`card_watch`); empty: none
+
+
+class Handled(View):
+    """A card a steward handled (`StewardState.handled`): `at` the notice, and how it stands. A task steward's: its keeper, the try `n` and
+    the stop it said (`since`), `lifted`, `raised` or `ongoing`; a stage steward's: `left` (to `to`) or `still` there."""
+
+    card: int
+    title: str
+    at: str
+    outcome: Literal["lifted", "raised", "ongoing", "left", "still"]
+    keeper: str = ""
+    n: int = 0
+    since: str = ""
+    to: str = ""
 
 
 class StewardState(View):
@@ -935,9 +977,13 @@ class StewardState(View):
     status: Literal["unborn", "idle", "running", "failed", "off"]  # `off`, switched off on this machine, comes first
     off_since: str = ""
     in_charge: int = 0  # the cards told to it
+    cost_usd: float = 0.0  # what all its assignments cost, its reliefs' included
+    held: int = 0  # the notices a suspended post holds back: the cards due, told when it is on again (0 when it is on)
+    keepers: list[Keeper] = []  # a line per steward of the post (an assignment's name: its reliefs share it), by name
     cards: list[StewardCard] = []  # those told first (by `since`), then those to tell (by `at`)
     next_card: int = 0  # the first card to tell; 0: none known (a stage steward's: at the next entry)
     next_at: str = ""
+    handled: list[Handled] = []  # the cards it handled, the latest first, bounded
 
 
 class Stewards(View):
@@ -1296,37 +1342,3 @@ class CardInstruments(View):
     tools: list[CardTool] = []
     skills: list[CardSkill] = []
     connectors: list[CardConnector] = []
-
-
-class WatchedCard(View):
-    """A card a task steward keeps (ADR 0046, D6): where it stands (`state`), the stop it was last told of (`since`), when (`told_at`), the
-    try it is at (`n` of `tries`: 0 and `told_at` empty for a card kept before the round was written), and whether the Director is
-    asked (`asks`: a question of his is open on it)."""
-
-    id: int
-    title: str
-    state: str
-    since: str = ""
-    told_at: str = ""
-    n: int = 0
-    tries: int
-    asks: bool = False
-
-
-class Keeper(View):
-    """A task steward of a board, with the cards it keeps: its name, its current session (`session`, its id; empty while it has none)
-    and that session's `status`."""
-
-    name: str
-    session: str = ""
-    status: str = ""
-    cards: list[WatchedCard] = []
-
-
-class BoardWatch(View):
-    """A board's watch (ADR 0046, D6): its task stewards and the cards each keeps, and `unsaid`, the cards stalled and not yet told (the
-    pause holds them back, or the next pass is due). Empty when the board declares no `[watch]`."""
-
-    board: str
-    keepers: list[Keeper] = []
-    unsaid: list[int] = []
