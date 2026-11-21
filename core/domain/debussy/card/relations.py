@@ -1,0 +1,412 @@
+"""relations: who worked on a card, with whom, and what they said, read in one place. It touches no file, no process, no ledger: it is
+handed what the registry holds of the card's assignments (`Member`: their sessions, runs and the messages their sessions received) and
+the lines of its journal, and returns the brick's view (`CardRelations`).
+
+    parties      the Director; the card's assignments, each with its depth (its handler at 0, a delegation at 1, 2…), one party
+                 whatever its number of sessions; and any other sender (the engine, a session of no card), by its key and its name
+    messages     what each session of each assignment received, put on the parties of its sender and its receiver; a line of the
+                 journal signed by a session of a party goes from that party to the Director. A message between two sessions of one
+                 assignment (a relief at the context threshold) says nothing between parties and is left out; so are those of the
+                 sub-sessions of a session and of the sessions given to the card by hand (`ignored`: they belong to no party)
+    exchanges    one per pair of parties that spoke; `a` is the Director if it is one, else the owner of the other, else the `other`
+                 party, else the one that entered first; ranged by first message
+    entered      the delegations, numbered by the order of their first exchange
+    by           what set a run off: the sender of the first message it read, not the last one received before it
+    states       a step function: `running` during a run; `idle` between two runs or while a delegation of its own runs; then, after
+                 its last run, `done`, `failed` (that run failed or was lost) or `archived` (all its sessions are)"""
+
+from __future__ import annotations
+
+import re
+from collections import Counter
+from collections.abc import Collection, Iterable, Mapping, Sequence
+from dataclasses import dataclass
+
+from debussy.card.views import (
+    CardConnector,
+    CardInstruments,
+    CardRelations,
+    CardSkill,
+    CardTool,
+    CardToolCall,
+    CardToolCount,
+    RelationExchange,
+    RelationMessage,
+    RelationParty,
+    RelationRun,
+    RelationState,
+)
+
+DIRECTOR = "director"
+DIRECTOR_NAME = "Directeur"
+FAILED = ("failed", "lost")
+
+
+@dataclass(frozen=True)
+class Run:
+    """A run of a session: its id (what a message names as the one that read it), its number in the session, its status, its times."""
+
+    id: str
+    session: str
+    n: int
+    status: str
+    started_at: str
+    ended_at: str | None = None
+
+
+@dataclass(frozen=True)
+class Said:
+    """A message a session received: its place (`id`), when, who sent it (a session's id, `director`, `engine:sweep`) and its name, what
+    it says (`preamble` apart from `text`), and the run of the receiving session that read it (`run`: empty while it waits)."""
+
+    id: int
+    at: str
+    sender: str
+    sender_name: str
+    to: str
+    text: str
+    preamble: str = ""
+    run: str = ""
+
+
+@dataclass(frozen=True)
+class Member:
+    """An assignment of the card: its key and name, who owns it (`owner`, `owner_name`), its depth, who it is (`agent`, `persona`), its
+    sessions (ids), what they cost together, their runs and the messages they received."""
+
+    key: str
+    name: str
+    owner: str
+    owner_name: str
+    depth: int
+    agent: str = ""
+    persona: str = ""
+    has_face: bool = False
+    archived: bool = False
+    sessions: Sequence[str] = ()
+    cost_usd: float = 0.0
+    runs: Sequence[Run] = ()
+    received: Sequence[Said] = ()
+
+
+@dataclass(frozen=True)
+class Line:
+    """A line of the card's journal written by a session: its place, when, the session that signed it, its kind (`label`: the board's
+    word for it) and its text."""
+
+    id: int
+    at: str
+    session: str
+    kind: str
+    text: str
+    label: str = ""
+
+
+@dataclass(frozen=True)
+class _Said:
+    id: str
+    at: str
+    kind: str
+    sender: str
+    to: str
+    preamble: str
+    text: str
+    label: str
+    run: str  # the run of `to` that read it, as `Run.id`
+    order: tuple[int, int]
+
+
+def relations(
+    card: int,
+    start: str,
+    end: str,
+    live: bool,
+    members: Sequence[Member],
+    lines: Iterable[Line] = (),
+    ignored: Collection[str] = (),
+) -> CardRelations:
+    """The card's relations. `members`: its assignments, the card's own first (the oldest is its handler), then the delegations;
+    `lines`: its journal, those written by a session; `ignored`: the sessions that are no party's (sub-sessions, given by hand)."""
+    of = {s: m for m in members for s in m.sessions}
+    names = {DIRECTOR: DIRECTOR_NAME, **{m.key: m.name for m in members}}
+    other: dict[str, tuple[str, str]] = {}  # the parties that are none of the above, by key: their name
+
+    def party(sender: str, name: str) -> str | None:
+        """The key of the party that sent a message, none when it belongs to no party."""
+        if sender == DIRECTOR:
+            return DIRECTOR
+        if sender in of:
+            return of[sender].key
+        if sender in ignored:
+            return None
+        other.setdefault(sender, (sender, name))
+        return sender
+
+    said: list[_Said] = []
+    for m in members:
+        for x in m.received:
+            if (a := party(x.sender, x.sender_name)) is not None and a != m.key:
+                said.append(_Said(f"m{x.id}", x.at, "message", a, m.key, x.preamble, x.text, "", x.run, (0, x.id)))
+    for ln in lines:
+        if ln.session in of:
+            said.append(
+                _Said(f"j{ln.id}", ln.at, "journal", of[ln.session].key, DIRECTOR, "", ln.text, ln.label or ln.kind, "", (1, ln.id))
+            )
+    said.sort(key=lambda s: (s.at, s.order))
+    names |= {k: v[1] for k, v in other.items()}
+
+    first: dict[str, str] = {}
+    for s in said:
+        first.setdefault(s.sender, s.at)
+        first.setdefault(s.to, s.at)
+
+    runs = {r.id: (m, r) for m in members for r in m.runs}
+    by = {}  # a run's trigger: the first message it read
+    for s in said:
+        if s.run and s.run not in by:
+            by[s.run] = s.sender
+    for m in members:
+        for x in m.received:  # a message between two sessions of one assignment sets a run off too, in its own name
+            if x.run and x.run not in by and (a := party(x.sender, x.sender_name)) is not None:
+                by[x.run] = a
+    messages = [
+        RelationMessage(
+            id=s.id,
+            at=s.at,
+            kind="message" if s.kind == "message" else "journal",
+            sender=s.sender,
+            sender_name=names[s.sender],
+            to=s.to,
+            to_name=names[s.to],
+            preamble=s.preamble,
+            text=s.text,
+            label=s.label,
+            delivered_at=runs[s.run][1].started_at if s.run in runs else None,
+            run=runs[s.run][1].n if s.run in runs else None,
+        )
+        for s in said
+    ]
+
+    delegations = sorted((m for m in members if m.depth > 0), key=lambda m: (m.key not in first, first.get(m.key, ""), m.key))
+    entry = {m.key: i for i, m in enumerate((m for m in delegations if m.key in first), 1)}
+    cards = [m for m in members if m.depth == 0]
+    members_in_order = [*cards, *delegations]
+    kind: dict[str, str] = {DIRECTOR: "director", **{m.key: "assignment" for m in members}, **dict.fromkeys(other, "other")}
+    owner = {m.key: m.owner for m in members}
+
+    parties = [
+        RelationParty(key=DIRECTOR, name=DIRECTOR_NAME, kind="director", first_at=first.get(DIRECTOR, "")),
+        *(
+            _party(
+                m,
+                entry.get(m.key, 0),
+                first.get(m.key, ""),
+                by,
+                names,
+                _states(m, [c for c in members if c.owner == m.key]),
+            )
+            for m in members_in_order
+        ),
+        *(
+            RelationParty(key=k, name=n, kind="other", first_at=first.get(k, ""))
+            for k, n in sorted(other.values(), key=lambda v: (first.get(v[0], ""), v[0]))
+        ),
+    ]
+    position = {p.key: i for i, p in enumerate(parties)}
+
+    def above(x: str, y: str) -> tuple[str, str]:
+        """The pair `x`, `y` as an exchange puts it: the one above first."""
+        if DIRECTOR in (x, y):
+            return (DIRECTOR, y if x == DIRECTOR else x)
+        if owner.get(y) == x:
+            return (x, y)
+        if owner.get(x) == y:
+            return (y, x)
+        if (kind[x] == "other") != (kind[y] == "other"):
+            return (x, y) if kind[x] == "other" else (y, x)
+        return (x, y) if (first.get(x, ""), position[x]) <= (first.get(y, ""), position[y]) else (y, x)
+
+    found: dict[tuple[str, str], list[_Said]] = {}
+    for s in said:
+        found.setdefault(above(s.sender, s.to), []).append(s)
+    exchanges = [
+        RelationExchange(
+            a=a,
+            a_name=names[a],
+            b=b,
+            b_name=names[b],
+            messages=[s.id for s in talk],
+            down=sum(1 for s in talk if s.sender == a),
+            up=sum(1 for s in talk if s.sender == b),
+            first_at=talk[0].at,
+            last_at=talk[-1].at,
+        )
+        for (a, b), talk in found.items()
+    ]
+    root = cards[0] if cards else None
+    return CardRelations(
+        card=card,
+        start=start,
+        end=end,
+        live=live,
+        root=root.key if root else "",
+        root_name=root.name if root else "",
+        parties=parties,
+        messages=messages,
+        exchanges=exchanges,
+    )
+
+
+def _party(
+    m: Member, entered: int, first_at: str, by: Mapping[str, str], names: Mapping[str, str], states: list[RelationState]
+) -> RelationParty:
+    runs = sorted((r for r in m.runs), key=lambda r: (r.started_at, r.session, r.n))
+    return RelationParty(
+        key=m.key,
+        name=m.name,
+        kind="assignment",
+        agent=m.agent,
+        role=m.agent,
+        persona=m.persona,
+        has_face=m.has_face,
+        owner=m.owner,
+        owner_name=m.owner_name,
+        depth=m.depth,
+        entered=entered,
+        first_at=first_at,
+        sessions=len(m.sessions),
+        cost_usd=m.cost_usd,
+        runs=[
+            RelationRun(
+                session=r.session,
+                n=r.n,
+                status=r.status,
+                started_at=r.started_at,
+                ended_at=r.ended_at,
+                by=by.get(r.id, ""),
+                by_name=names.get(by.get(r.id, ""), ""),
+            )
+            for r in runs
+        ],
+        states=states,
+    )
+
+
+def _going(runs: Iterable[Run], at: str) -> bool:
+    return any(r.started_at <= at and (r.ended_at is None or at < r.ended_at) for r in runs)
+
+
+def _states(m: Member, below: Sequence[Member]) -> list[RelationState]:
+    """A party's states, a step function from its first run: `running` while one of its runs goes, `idle` between two runs or while a
+    delegation it owns runs, and after its last run, how it ended."""
+    if not m.runs:
+        return []
+    last = max(m.runs, key=lambda r: (r.started_at, r.session, r.n))
+    ended = "archived" if m.archived else "failed" if last.status in FAILED else "done"
+    theirs = [r for c in below for r in c.runs]
+    began = min(r.started_at for r in m.runs)
+    points = sorted({t for r in (*m.runs, *theirs) for t in (r.started_at, r.ended_at) if t and t >= began})
+    out: list[RelationState] = []
+    for at in points:
+        if _going(m.runs, at):
+            state = "running"
+        elif _going(theirs, at) or any(r.started_at > at for r in m.runs):
+            state = "idle"
+        else:
+            state = ended
+        if not out or out[-1].state != state:
+            out.append(RelationState(at=at, state=state))  # type: ignore[arg-type]
+    return out
+
+
+# ---- instruments: what a party used, added up over its sessions
+
+_CD = re.compile(r"""cd\s+(?:"[^"]*"|'[^']*'|[^\s;&|]+)\s*(?:&&|;)""")
+_ASSIGN = re.compile(r"""[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|[^\s;&|]*)""")
+_WORD = re.compile(r"[^\s;&|()]+")
+
+
+def command(line: str) -> str:
+    """The program a `Bash` line runs: its first simple command only, past the `cd <dir>` that lead it (followed by `&&` or `;`), the
+    `NAME=value` assignments, and any `(` or `{`; the program's name, not its path. `debussy` keeps its verb (`debussy run`)."""
+    rest = line.strip()
+    while True:
+        rest = rest.lstrip("({;& \t\n")
+        found = _CD.match(rest) or _ASSIGN.match(rest)
+        if not found:
+            break
+        rest = rest[found.end() :]
+    word = _WORD.match(rest)
+    if not word:
+        return ""
+    name = word.group().rsplit("/", 1)[-1] if not word.group().endswith("/") else ""
+    if name == "debussy":
+        verb = _WORD.match(rest[word.end() :].lstrip())
+        if verb and verb.group().isalpha():
+            return f"debussy {verb.group()}"
+    return name
+
+
+@dataclass(frozen=True)
+class Call:
+    """A tool call of a session: dated by the start of its run (`at`), its run's number, the line it shows, and whether it went well."""
+
+    at: str
+    session: str
+    run: int
+    name: str
+    arg: str = ""
+    ok: bool = True
+
+
+@dataclass(frozen=True)
+class Used:
+    """What one session of the party did, read from its trace: its calls in order, its skills (name, uses, the start of each run that
+    activated it) and its connectors (name, status, calls). `readable` is false when its trace did not read: the rest is empty."""
+
+    session: str
+    readable: bool = True
+    calls: Sequence[Call] = ()
+    skills: Sequence[tuple[str, int, Sequence[str]]] = ()
+    connectors: Sequence[tuple[str, str, int]] = ()
+
+
+def instruments(card: int, party: str, party_name: str, used: Iterable[Used]) -> CardInstruments:
+    """What a party used on the card, its sessions added up: tools by name (`Bash` also by command), skills and connectors, most used
+    first (ties by name)."""
+    used = list(used)
+    calls: dict[str, list[CardToolCall]] = {}
+    for c in sorted((c for u in used for c in u.calls), key=lambda c: c.at):  # in time, a run's calls keeping their order
+        made = CardToolCall(at=c.at, session=c.session, run=c.run, arg=c.arg, ok=c.ok, command=command(c.arg) if c.name == "Bash" else "")
+        calls.setdefault(c.name, []).append(made)
+    tools = [
+        CardTool(
+            name=name,
+            uses=len(made),
+            commands=[CardToolCount(name=n, uses=k) for n, k in _most(Counter(c.command for c in made if c.command))],
+            calls=made,
+        )
+        for name, made in sorted(calls.items(), key=lambda kv: (-len(kv[1]), kv[0]))
+    ]
+    skills: dict[str, tuple[int, list[str]]] = {}
+    for u in used:
+        for name, uses, at in u.skills:
+            n, starts = skills.get(name, (0, []))
+            skills[name] = (n + uses, [*starts, *at])
+    served: dict[str, tuple[str, int]] = {}
+    for u in used:
+        for name, status, n in u.connectors:
+            served[name] = (status, served.get(name, ("", 0))[1] + n)
+    return CardInstruments(
+        card=card,
+        party=party,
+        party_name=party_name,
+        readable=all(u.readable for u in used),
+        tools=tools,
+        skills=[CardSkill(name=n, uses=k, at=at) for n, (k, at) in sorted(skills.items(), key=lambda kv: (-kv[1][0], kv[0]))],
+        connectors=[CardConnector(name=n, status=st, calls=k) for n, (st, k) in sorted(served.items(), key=lambda kv: (-kv[1][1], kv[0]))],
+    )
+
+
+def _most(counts: Counter[str]) -> list[tuple[str, int]]:
+    return sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))

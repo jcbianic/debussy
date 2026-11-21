@@ -12,11 +12,13 @@ Its interface is this package, and nothing else may be imported from outside the
 another brick, an extension):
 
     from debussy.board import Boards, NewBoard
-    boards.create(NewBoard(id="livraison", name="Livraison", brief="…"), caller)   # its Board Steward, an agent, writes boards/livraison.toml
+    made = boards.create(NewBoard(name="Livraison", brief="…"), caller)   # the system emits its id (`made.board`, `k7m2qx`: ADR 0076); its Board Steward, an agent, writes boards/k7m2qx.toml
     boards.check(text)                           # a definition read as a board, with its workflow (states placed, edges), or its first mistake
     boards.get("livraison"); boards.list(query="livr")    # what the ledger keeps: cheap, the console polls them
-    boards.recruitable("livraison")              # (`Recruitable`) the agents of the instance that hold no post of it and have one of their function; boards.recruit("livraison", NewRecruit(agent="ravel", post=""))
-    boards.recruits("livraison")                 # (`Recruit`) the agents that hold its posts, each once, its steward's holder first: a read of the agents' files, of its own
+    boards.recruitable("livraison")              # (`Recruitable`) the agents of the instance that are not of its team; boards.recruit("livraison", NewRecruit(agent="ravel"))  # into the team (`post` to hold a post)
+    boards.dismiss("livraison", "ravel")         # out of its `recruits`; refused for a holder
+    boards.recruits("livraison")                 # (`Recruit`) its team (ADR 0079): the agents that hold its posts, each once, its steward's holder first, then those its `recruits` lists: a read of the agents' files, of its own
+    boards.talk("livraison", "ravel", "Où en est-on ?", DIRECTOR)   # the Director's conversation with a recruit, held at the board and read-only (card 42); boards.talks("livraison", "ravel") says them, and how it is held to read
     boards.file("livraison")                     # its file beside its active definition: a read of the folder, of its own
     boards.edit("livraison", text, caller)       # the whole definition, checked; a mistake is refused, the file left as it was
     boards.tell("livraison", "Où en est-on ?", caller)    # its steward, started on the first message; the journal keeps it
@@ -44,13 +46,13 @@ another brick, an extension):
     boards.workdir("livraison")                  # where its cards' handlers work: its clone once there, else the instance's
     boards.group("livraison", GroupIssues(id="backlog", assignee="@me", milestone="v5")); boards.ungroup("livraison", "backlog")
     boards.issue_group("livraison", "backlog")  # (`IssueSource`) one of its issue groups and the repository it reads: what Card reads GitHub by
-    checked_id("livraison"); checked_state("doing")    # a board's id, a state: their form, the words a card speaks too
+    checked_id("k7m2qx"); checked_state("doing")    # the form of a board's id as a card names it, a state: the words a card speaks too
     cycles.cards.demand(facts, "", ["shots"], ["proto"])    # a demand for the next step (or `to` one ahead): artifacts required or optional, or refused
     cycles.cards.ask_steps(facts)                 # (`StepView`) the steps a demand may aim at: ahead on the path, applying demands
     cycles.cards.demands(facts)                   # (`DemandedView`) the artifacts demanded for the card: required, deposited, missing, asked anyway
     ICONS; COLORS                                # the icons and the colours a board may take for its look
     boards.sync()                                # the engine's pass over the boards' folder
-    BoardLimits()                                # the most a caller may type where the console asks it: an id's length
+    BoardLimits()                                # the most a caller may type where the console asks it: an id's length (a card's board)
 
     read_post(value, at, function, agents)   a post declared outside a board's file (the instance's), in the grammar of a board's
     FUNCTIONS                           the posts a board gives (board-steward, stage-steward, task-steward, handler), the words of
@@ -67,7 +69,7 @@ Refusals are `kernel.errors.DomainError`s."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 from debussy.agent import Assignments
@@ -82,9 +84,10 @@ from debussy.board.model import (
     STEWARD_ROLE,
     checked_id,
     checked_state,
+    post_of,
+    steward_name,
 )
 from debussy.board.poste import ENTRY as REQUEST_ENTRY
-from debussy.board.poste import INSTANCE as POSTE_INSTANCE
 from debussy.board.rules import Rules
 from debussy.board.service import Boards
 from debussy.board.store import (
@@ -107,6 +110,7 @@ from debussy.board.store import (
 from debussy.board.views import (
     CAPACITY_MAX,
     ApplyPreset,
+    BoardCreated,
     BoardDetail,
     BoardLimits,
     BoardLineView,
@@ -138,6 +142,7 @@ from debussy.board.views import (
     SetPause,
     SetQueueShare,
     Synced,
+    Talks,
     TestStepView,
     WorkflowText,
 )
@@ -163,14 +168,16 @@ def wire(
     *,
     held: Callable[[str], int] = lambda id: 0,
     purge: Callable[[str], int] = lambda id: 0,
+    missions: Callable[[str], Mapping[str, tuple[Sequence[int], bool]]] = lambda id: {},
 ) -> Boards:
     """The brick on the ledger and on the instance's folder of boards (`boards/` in its repository), where its assignments work too.
     Without an instance, there is no folder: boards are read from the ledger, none is created or
-    edited. `held` and `purge`: what goes with a board that is deleted, its cards, which Board does not name: how many
-    there are, and how they go (the composition root's)."""
+    edited. On a ledger created now, the boards already in the folder, at the form of an emitted id, are adopted. `held` and `purge`: what goes with a board that is deleted, its cards, which Board does not name: how many
+    there are, and how they go (the composition root's); `missions`: what each agent serves on a board, the cards it serves and whether it is at
+    work, also Card's."""
     inst = settings.instance
     if inst is None:
-        return Boards(ledger, assignments, None, held=held, purge=purge)
+        return Boards(ledger, assignments, None, held=held, purge=purge, missions=missions)
     return Boards(
         ledger,
         assignments,
@@ -183,6 +190,8 @@ def wire(
         archive=lambda: inst.archive,
         held=held,
         purge=purge,
+        missions=missions,
+        adopt=ledger.migrated_from == 0,  # a ledger new on this machine: the boards its repository carries are adopted (ADR 0076, D7)
     )
 
 
@@ -193,7 +202,6 @@ __all__ = [
     "FUNCTIONS",
     "HANDLER_ROLE",
     "ICONS",
-    "POSTE_INSTANCE",
     "REQUEST_ENTRY",
     "SCHEMA_V1",
     "SCHEMA_V2",
@@ -212,6 +220,7 @@ __all__ = [
     "SCHEMA_V15",
     "STEWARD_ROLE",
     "ApplyPreset",
+    "BoardCreated",
     "BoardDetail",
     "BoardFiles",
     "BoardLimits",
@@ -246,10 +255,13 @@ __all__ = [
     "SetPause",
     "SetQueueShare",
     "Synced",
+    "Talks",
     "TestStepView",
     "WorkflowText",
     "checked_id",
     "checked_state",
+    "post_of",
     "read_post",
+    "steward_name",
     "wire",
 ]

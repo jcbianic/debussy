@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  agentPlace,
   AGENT_COMMANDS, LEARNING_AMONG, agentActs, agentPath, agentProposalDecision, agentProposalMakes, agentTab, agentTabQuery, agentTabs, costBars, costDays, costWindow, costWindowQuery,
   comparedOutcomes, comparedRows, emptyLearning, toCostsQuery, toLearningRequest,
 } from "./assignments.ts";
@@ -105,4 +106,10 @@ test("the bars of the costs: a range each, with its sessions, and a day each, wi
   } as unknown as Parameters<typeof costBars>[0];
   assert.deepEqual(costBars(c), [{ key: 0, label: "$1.00 à $2.00", value: 2, text: "2" }]);
   assert.deepEqual(costDays(c), [{ key: "2026-11-09", label: "2026-11-09", value: 2, text: "$2.00 · 2 session(s)" }]);
+});
+
+test("a conversation's place is « instance » for the Director's own, the name the brick gives its owner for another, the owner's key when none", () => {
+  assert.equal(agentPlace("director", {}), "instance");
+  assert.equal(agentPlace("site:b", { "site:b": "Deux" }), "Deux");
+  assert.equal(agentPlace("site:c", { "site:b": "Deux" }), "site:c");
 });
