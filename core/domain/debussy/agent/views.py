@@ -192,16 +192,15 @@ class AgentLink(View):
 
 
 class AgentPersona(AgentLink):
-    """An agent as a conversation shows it, read from the file of today: who speaks (`name`, else its id), whether it has a face to
+    """An agent as a conversation shows it, read from the file of today: who speaks (`name`, as `identity.shown_names` says it), whether it has a face to
     fetch (`has_face`: the image itself is served by `Assignments.face`)."""
 
     has_face: bool
 
     @classmethod
-    def of(cls, id: str, instance: Agent | None) -> AgentPersona:
-        """The agent `id` as the instance declares it (None: not there)."""
-        r = instance or Agent(id)
-        return cls(id=id, name=r.persona.name or id, has_face=bool(r.persona.face))
+    def of(cls, id: str, instance: Agent | None, name: str) -> AgentPersona:
+        """The agent `id` as the instance declares it (None: not there), shown by `name` (`Assignments.agent_names`)."""
+        return cls(id=id, name=name, has_face=bool((instance or Agent(id)).persona.face))
 
 
 class AgentOwn(View):

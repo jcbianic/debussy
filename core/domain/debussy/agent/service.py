@@ -156,6 +156,7 @@ class Assignments:
         self._works, self._labels, self._denied = works, dict(labels or {}), tuple(denied)
         self._reads = tuple(reads)  # what Bash reads as in a read-only launch, given by the bricks above
         self._places = places
+        self._worked: tuple[_Stamp, dict[str, str]] = ((), {})  # the names worked out, and the stamp of the files they come from
         self._team = team  # the team a root owner bounds a delegation's birth to (None: not bounded), given by the bricks above
         self._isolated = (
             skills is not None
@@ -763,7 +764,7 @@ class Assignments:
         with self._lock:
             role = self._need(owner).entry.role
         mine, _ = self._declarations(role)
-        return AgentPersona.of(role, mine)
+        return AgentPersona.of(role, mine, self._persona_name(role))
 
     def get(self, key: str, *, named: bool = True) -> AssignmentDetail:
         """One assignment and its sessions. `named`: its owner is shown by the name the brick above gives it (one ask of the port); a brick
@@ -958,13 +959,43 @@ class Assignments:
         return _Organisation({id: self._declarations(id) for id in ids})
 
     def agent_names(self, ids: Iterable[str]) -> dict[str, str]:
-        """The name of each of these agents, by id: its persona's in its file today, else its id. Files are read, once each; the lock is not held."""
-        return {id: self._persona_name(id) for id in set(ids)}
+        """The name of each of these agents, by id, as a person reads it (`identity.shown_names`): worked out once for the instance, from
+        its files, and again only when `agents/` or one of its files changed (a `stat`, nothing opened); the lock is not held."""
+        shown = self._shown_names()
+        return {id: shown[id] if id in shown else self._unfiled(id) for id in set(ids)}
 
     def _persona_name(self, id: str) -> str:
-        """What a person reads of the agent `id`: its persona's name in its file today, else its id (a file that does not read: its id)."""
-        mine, _ = self._declarations(id)
-        return (mine.persona.name if mine else None) or id
+        """What a person reads of the agent `id` (`agent_names`)."""
+        return self.agent_names([id])[id]
+
+    def _unfiled(self, id: str) -> str:
+        """The name of an agent with no file: its id when that is a word (vocabulary), never an id the registry emitted (a word, even one at the form of an id, is vocabulary)."""
+        return identity.UNNAMED if is_issued(id) and self.templates.adopted(id) else id
+
+    def _shown_names(self) -> dict[str, str]:
+        if self._agents is None:
+            return {}
+        stamp, shown = self._worked
+        if stamp and self._stamp([n for n, _ in stamp[1:]]) == stamp:
+            return shown
+        files = self._files()
+        stamp = self._stamp(files)  # taken before the files are read: a change during the read is seen at the next call
+        agents: dict[str, Agent] = {}
+        words: dict[str, str | None] = {}
+        for id in files:
+            try:
+                agents[id] = self._read(id) or Agent(id)
+                words[id] = identity.template_of(tomllib.loads((self._agents / f"{id}.toml").read_text()), id)
+            except DomainError, tomllib.TOMLDecodeError:
+                agents[id] = Agent(id)
+        shown = {id: self._unfiled(id) if n == identity.UNNAMED else n for id, n in identity.shown_names(agents, words).items()}
+        self._worked = (stamp, shown)
+        return shown
+
+    def _stamp(self, files: Sequence[str]) -> _Stamp:
+        """When `agents/` and each of these files last changed: a `stat` each, nothing opened."""
+        assert self._agents is not None
+        return ((".", _stat(self._agents)), *((n, _stat(self._agents / f"{n}.toml")) for n in files))
 
     def _declared(self, birth: Birth | None) -> Agent | None:
         """The agent a birth gives, read before the lock (a file): the instance's declaration, and nothing completes it. An agent
@@ -1171,6 +1202,17 @@ _GOING = ("starting", "running")
 def _own(a: Listed) -> str:
     """The owner its sessions are given: the agent itself."""
     return f"assignment:{a.entry.id}"
+
+
+_Stamp = tuple[tuple[str, tuple[int, int] | None], ...]  # `agents/` then each file: its modification time and size, None if absent
+
+
+def _stat(path: Path) -> tuple[int, int] | None:
+    try:
+        st = path.stat()
+    except OSError:
+        return None
+    return st.st_mtime_ns, st.st_size
 
 
 def _declared_by(folder: Path, id: str) -> Agent | None:
