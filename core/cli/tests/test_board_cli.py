@@ -77,6 +77,35 @@ def test_show_says_the_recruits_of_a_board_and_the_posts_each_holds(world, cli):
     assert "recruits:" not in cli("board", "show", "--id", "livraison", "--definition").output
 
 
+def test_show_lists_the_whole_team_with_the_posts_of_the_holders_and_the_department_of_the_others_and_check_names_the_unknown(
+    world, tmp_path, cli
+):
+    agents = world.folder.parent / "agents"
+    agents.mkdir()
+    for id, name, department in [("ravel", "Ravel", ""), ("farrenc", "Farrenc", "Tech"), ("chopin", "Chopin", "")]:
+        (agents / f"{id}.toml").write_text((f'department = "{department}"\n' if department else "") + f'[persona]\nname = "{name}"\n')
+    world.define("livraison", LIVRAISON.replace('icon = "kanban"', 'icon = "kanban"\nmaster = "ravel"\nrecruits = ["farrenc", "chopin"]'))
+    shown = cli("board", "show", "--id", "livraison").output
+    assert "recruits:\n  Ravel (ravel): Board Steward\n  Farrenc (farrenc): Tech\n  Chopin (chopin)\n" in shown
+    f = tmp_path / "b.toml"
+    f.write_text(LIVRAISON.replace('icon = "kanban"', 'icon = "kanban"\nrecruits = ["ghost"]'))
+    r = cli("board", "check", "--file", str(f))
+    assert r.exit_code == 2 and "ghost" in r.output and "board.recruits" in r.output
+
+
+def test_show_says_the_cards_in_progress_of_a_recruit_and_when_it_is_at_work(world, cli):
+    agents = world.folder.parent / "agents"
+    agents.mkdir()
+    for id, name in [("ravel", "Ravel"), ("farrenc", "Farrenc"), ("chopin", "Chopin")]:
+        (agents / f"{id}.toml").write_text(f'[persona]\nname = "{name}"\n')
+    world.define("livraison", LIVRAISON.replace('icon = "kanban"', 'icon = "kanban"\nmaster = "ravel"\nrecruits = ["farrenc", "chopin"]'))
+    world.missions = lambda id: {"farrenc": ([3, 7], True), "chopin": ([4], False)}
+    shown = cli("board", "show", "--id", "livraison").output
+    assert "  Ravel (ravel): Board Steward\n" in shown  # no card, at rest: nothing said
+    assert "  Farrenc (farrenc), at work, 2 cards in progress\n" in shown
+    assert "  Chopin (chopin), 1 card in progress\n" in shown
+
+
 def test_show_list_edit(world, tmp_path, cli, verb):
     world.define("livraison", LIVRAISON)
     shown = cli("board", "show", "--id", "livraison").output
@@ -643,24 +672,51 @@ def test_list_and_show_say_the_group_and_the_self_board_in_the_instances_order(w
     assert "the instance's own board (self)" in shown and "group" not in shown
 
 
-def test_recruit_lists_what_a_board_could_recruit_then_adds_one_to_its_file(world, cli):
+def test_recruit_lists_what_a_board_could_recruit_then_adds_one_to_its_team_or_to_a_post(world, cli):
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     for id in ("debussy", "chopin", "satie"):
         (world.folder.parent / "agents" / f"{id}.toml").write_text("")
     world.define("livraison", LIVRAISON + '[[types]]\nid = "carte"\n')
-    assert cli("board", "recruit", "--id", "livraison").output.splitlines() == [
-        "chopin  Board Steward",
-        "debussy  Board Steward",
-        "satie  Board Steward",
-    ]
+    assert cli("board", "recruit", "--id", "livraison").output.splitlines() == ["chopin", "debussy", "satie"]
     r = cli("board", "recruit", "--id", "livraison", "--agent", "debussy")
     assert r.exit_code == 0 and r.output.strip() == "recruited debussy into livraison"
-    assert 'steward = ["board-steward", "debussy"]' in (world.folder / "livraison.toml").read_text()
-    assert cli("board", "recruit", "--id", "livraison").output.splitlines() == ["chopin  Board Steward", "satie  Board Steward"]
-    assert cli("board", "recruit", "--id", "livraison", "--agent", "debussy").exit_code == 3  # already holds a post
-    assert cli("board", "recruit", "--id", "livraison", "--agent", "satie", "--post", "nope").exit_code == 2  # not a post of the board
+    assert 'recruits = ["debussy"]' in (world.folder / "livraison.toml").read_text()
+    assert cli("board", "recruit", "--id", "livraison").output.splitlines() == ["chopin", "satie"]
+    assert cli("board", "recruit", "--id", "livraison", "--agent", "debussy").exit_code == 3  # of the team already
+    r = cli("board", "recruit", "--id", "livraison", "--agent", "satie", "--post", "Board Steward")
+    assert r.exit_code == 0 and 'steward = ["board-steward", "satie"]' in (world.folder / "livraison.toml").read_text()
+    assert cli("board", "recruit", "--id", "livraison", "--agent", "chopin", "--post", "nope").exit_code == 2  # not a post of the board
     assert cli("board", "recruit", "--id", "livraison", "--agent", "ghost").exit_code == 1
-    assert [r["agent"] for r in json.loads(cli("board", "recruit", "--id", "livraison", "--json").output)] == ["chopin", "satie"]
+    assert [r["agent"] for r in json.loads(cli("board", "recruit", "--id", "livraison", "--json").output)] == ["chopin"]
+
+
+def test_dismiss_removes_a_recruit_from_the_team_and_refuses_a_holder(world, cli):
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    for id in ("debussy", "chopin"):
+        (world.folder.parent / "agents" / f"{id}.toml").write_text("")
+    world.define("livraison", LIVRAISON.replace('icon = "kanban"', 'icon = "kanban"\nmaster = "debussy"\nrecruits = ["chopin"]'))
+    r = cli("board", "dismiss", "--id", "livraison", "--agent", "chopin")
+    assert r.exit_code == 0 and r.output.strip() == "dismissed chopin from livraison"
+    assert "recruits = []" in (world.folder / "livraison.toml").read_text()
+    assert cli("board", "dismiss", "--id", "livraison", "--agent", "chopin").exit_code == 1  # no longer of the team
+    r = cli("board", "dismiss", "--id", "livraison", "--agent", "debussy")
+    assert r.exit_code == 3 and "Board Steward" in r.output and "Configurer" in r.output  # a holder
+
+
+def test_talk_says_something_to_a_recruit_in_a_conversation_of_the_board_and_refuses_one_that_is_none(world, cli):
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    for id in ("debussy", "chopin"):
+        (world.folder.parent / "agents" / f"{id}.toml").write_text("")
+    world.define("livraison", LIVRAISON.replace('icon = "kanban"', 'icon = "kanban"\nrecruits = ["chopin"]'))
+    r = cli("board", "talk", "--id", "livraison", "--agent", "chopin", "Où", "en", "est-on", "?")
+    assert r.exit_code == 0 and r.output.startswith("started talk-livraison-chopin")
+    assert cli("board", "talk", "--id", "livraison", "--agent", "chopin", "--new", "Autre").output.startswith(
+        "started talk-livraison-chopin.2"
+    )
+    assert cli("board", "talk", "--id", "livraison", "--agent", "chopin", "--conversation", "talk-livraison-chopin.9", "x").exit_code == 1
+    assert cli("board", "talk", "--id", "livraison", "--agent", "debussy", "x").exit_code == 3  # NOT_RECRUIT
+    assert cli("board", "talk", "--id", "livraison", "x").exit_code == 2  # no agent
+    assert cli("agent", "talk", "--id", "debussy", "x").exit_code == 0  # its own page still talks to it
 
 
 def test_the_help_of_the_instance_steward_says_steward_never_master(cli):

@@ -63,29 +63,16 @@ export type BoardConversation = Schemas["AssignmentView"];
 export const boardRecentConversations = (conversations: readonly BoardConversation[], room = 3): BoardConversation[] =>
   conversations.filter((c) => !c.archived).slice(0, room);
 
-/** The agents that hold a post of the board (its steward, its watch, its types' handlers, its states' stewards), once each, with the
- * functions they hold, in the order the board names them. */
-export function boardAgents(board: BoardView): { agent: string; functions: string[] }[] {
-  const posts = [board.steward, board.watch?.steward, ...board.types.map((t) => t.handler), ...board.states.map((s) => s.steward)];
-  const held = new Map<string, string[]>();
-  for (const post of posts) {
-    for (const { agent } of post?.agents ?? []) {
-      const functions = held.get(agent) ?? [];
-      if (!functions.includes(post!.function)) functions.push(post!.function);
-      held.set(agent, functions);
-    }
-  }
-  return [...held].map(([agent, functions]) => ({ agent, functions }));
-}
-/** An agent that holds a post of the board (`GET /boards/{id}/recruits`, card 55): its posts, whether a relief of it lives, whether its file
- * lets the Director converse with it. The Board Steward's holder is the first, the head. */
+/** An agent of the board's team (`GET /boards/{id}/recruits`, card 55, ADR 0079): the posts it holds, or its department when it holds none,
+ * whether it is at work and how many cards it serves. The Board Steward's holder is the first, the head;
+ * the brick's order is the console's, never sorted. */
 export type BoardRecruit = Schemas["Recruit"];
 
-/** An agent the board could recruit (`GET /boards/{id}/recruitable`, card 3): none of its posts held, `posts` those of its function. */
+/** An agent the board could recruit (`GET /boards/{id}/recruitable`, card 3): none of its posts held, `posts` those it could enter. */
 export type BoardRecruitable = Schemas["Recruitable"];
 
 /** A recruit read as an agent (`GET /agents/{id}`): its conversations, and the one a message reaches by default. */
-export type BoardRecruitAgent = Schemas["AgentDetail"];
+export type BoardTalks = Schemas["Talks"];
 /** Who a message to a recruit is for (POST /agents/{id}/conversations): a conversation by its name, or a new one; none: the default. */
 export interface BoardRecruitTalk { conversation?: string; new?: boolean }
 
@@ -100,11 +87,42 @@ export function boardRecruitPills(recruits: readonly BoardRecruit[], head: strin
   return { shown: others.slice(0, fit), more: others.slice(fit) };
 }
 
+/** What a recruit's line says under its name: the posts it holds, or its department when it holds none (empty when it says neither). */
+export const boardRecruitSub = (r: Pick<BoardRecruit, "posts" | "department">): string => r.posts.join(", ") || r.department || "";
+
+/** Where a recruit's own page is (the Agent layer's, reached by its address: a layer calls no other's utils). */
+export const boardRecruitPage = (agent: string): string => `/organisation/${encodeURIComponent(agent)}`;
+
+/** Why a recruit cannot be sent away, or "" when it can: a holder is freed from the Configurer page, never from the team's list. */
+export const boardRecruitKept = (r: Pick<BoardRecruit, "agent_name" | "posts">): string =>
+  r.posts.length ? `${r.agent_name} tient le poste ${r.posts[0]} : il se libère depuis la page Configurer.` : "";
+
 /** Who the board's steward is: the first holder of its post (the head of its recruits), none for a board without one. */
 export const boardHeadOf = (board: BoardView): string | undefined => board.steward?.agents[0]?.agent;
 
-/** What a recruit's button says: where it leads. */
-export const boardRecruitText = (r: Pick<BoardRecruit, "agent_name">): string => `Voir ${r.agent_name} : sa page`;
+/** What a recruit's line says to a screen reader: its name, « au travail » when a session of its missions or reliefs runs here, « vous attend » when a
+ *  conversation of the board has its last word (the brick's `awaits`: a mark of its own, not the dot at work), and its cards in progress. */
+export const boardRecruitState = (r: Pick<BoardRecruit, "agent_name" | "working" | "awaits" | "missions">): string =>
+  [r.agent_name, r.working ? "au travail" : "", r.awaits ? "vous attend" : "", r.missions ? `${r.missions} carte${r.missions > 1 ? "s" : ""} en cours` : ""].filter(Boolean).join(", ");
+
+/** What the button of the number says to a screen reader: what it shows, the cards in progress of that agent. */
+export const boardRecruitFilterText = (r: Pick<BoardRecruit, "agent_name" | "missions">): string =>
+  `Voir ${r.missions > 1 ? `les ${r.missions} cartes` : "la carte"} en cours de ${r.agent_name}`;
+
+/** The tip of the number on a recruit's line: its cards in progress, then the reliefs it holds, which the number does not count. */
+export const boardRecruitTip = (r: Pick<BoardRecruit, "missions" | "reliefs">): string =>
+  [`${r.missions} carte${r.missions > 1 ? "s" : ""} en cours`, r.reliefs ? `${r.reliefs} relève${r.reliefs > 1 ? "s" : ""}` : ""].filter(Boolean).join(", ");
+
+/** What a face says: where it leads; « vous attend » when its agent has the last word of a conversation of the board. */
+export const boardRecruitText = (r: Pick<BoardRecruit, "agent_name" | "awaits">): string => `Voir ${r.agent_name} : sa page${r.awaits ? " : vous attend" : ""}`;
+
+/** The panel of a recruit's conversation: who, and where. */
+export const boardTalkTitle = (agent: string, board: string): string => `${agent} · ${board}`;
+
+/** What the panel says of the rights of the recruit it talks to. The word is the brick's (`Talks.read_only`: `declared` or `real`): the
+ *  console only phrases it. */
+export const boardTalkContext = (readOnly: BoardTalks["read_only"]): string =>
+  `Voit les cartes et l'équipe du board · lecture seule${readOnly === "declared" ? " déclarée" : ""}`;
 
 /** Who a message to the steward is for (POST /boards/{id}/steward): a conversation by its name, or a new one; none: the gateway's default. */
 export interface BoardTalk { conversation?: string; new?: boolean }
@@ -470,6 +488,18 @@ export function boardSearch(query: RouteQuery): string {
 
 /** What goes into the URL for a search: nothing when it is empty. */
 export const boardSearchQuery = (text: string): Record<string, string> => (text.trim() ? { q: text } : {});
+
+/** The agent whose cards are shown, as the URL asks for it (`?agent=`); none when it is absent. */
+export function boardAgent(query: RouteQuery): string {
+  const v = Array.isArray(query.agent) ? query.agent[0] : query.agent;
+  return v ?? "";
+}
+
+/** What goes into the URL for that agent: nothing when there is none. */
+export const boardAgentQuery = (agent: string): Record<string, string> => (agent ? { agent } : {});
+
+/** The filter after a click on an agent's number: that agent's, or none when it already was (a second click), or the other's, which replaces it. */
+export const boardAgentFilter = (current: string, clicked: string): string => (current === clicked ? "" : clicked);
 
 /** What a click on the steward's pill does, in words, for its tooltip. */
 export const boardStewardText = (b: Pick<BoardView, "name">, steward: Pick<Schemas["SessionView"], "name"> | null): string =>

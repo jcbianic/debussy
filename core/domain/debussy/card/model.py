@@ -143,6 +143,14 @@ def own_card(home: int, card: int) -> None:
         )
 
 
+def is_board_talk(name: str, owner: str) -> bool:
+    """Whether an assignment named `name`, owned by `owner`, is a conversation of the Director with a recruit of a board
+    (`talk-<board>-<agent>`, owned by `board:<board>`): read-only, it writes on no card (ADR 0079, D7). The steward's relief, owned by the
+    same board, is named otherwise and keeps its rights."""
+    kind, _, ref = owner.partition(":")
+    return kind == "board" and bool(ref) and name.startswith(f"talk-{ref}-")
+
+
 def issue_ref(repository: str, number: int) -> str:
     """An issue's reference, what a card armed from it keeps: `owner/name#12`."""
     return f"{repository}#{number}"
@@ -523,6 +531,18 @@ def workers(served: Iterable[Served]) -> list[Worker]:
     for s in sorted(served, key=lambda s: (s.started_at, s.session)):
         by.setdefault(s.agent, []).append(s)
     return [Worker(agent, mine[-1].session, mine[-1].status, len(mine)) for agent, mine in by.items()]
+
+
+def served(links: Iterable[tuple[int, str, bool]]) -> dict[str, tuple[list[int], bool]]:
+    """What each agent serves, from the links `(card, agent, working)` of live cards: its cards, each once and in order, and whether any
+    of its links works (a session of it runs). An agent that serves nothing is not there."""
+    cards: dict[str, set[int]] = {}
+    at_work: set[str] = set()
+    for card, agent, working in links:
+        cards.setdefault(agent, set()).add(card)
+        if working:
+            at_work.add(agent)
+    return {agent: (sorted(found), agent in at_work) for agent, found in cards.items()}
 
 
 @dataclass(frozen=True)
