@@ -59,6 +59,7 @@ répond NOT_FOUND, parce que ce board n'existe plus.
 **D7. Une machine neuve adopte ce que son dépôt contient.** Une instance initialisée sur une autre machine part d'un registre vide, alors
 que le moteur n'adopte que les ids émis. Sur un registre neuf, Board et Agent adoptent donc, au câblage, les fichiers au format émis déjà
 présents dans `boards/` et `agents/`. Sur un registre existant, le même fichier est refusé.
+*Amendement (carte 86) : « registre neuf » se lit dans le registre, non dans l'ouverture du ledger : `Ids.seed(ids, kind)` adopte seulement tant que le registre n'a aucun id de ce genre (test et inscription en une transaction) ; si tous les boards ont été supprimés, un fichier au format d'id écrit à la main serait donc adopté au câblage suivant.*
 
 **D8. Une affectation enregistre son fil (H6).** Le **fil** dit ce que son owner lui a donné à tenir : `steward`, `stage:<état>`, `task:<n>`,
 `talk` ou `about:<agent>`. Il est enregistré à la naissance (`assignments.thread`) et opaque pour Agent, sauf pour ses propres mots (`talk`,
