@@ -1,19 +1,18 @@
 <script setup lang="ts">
 // The list's rail when a session is chosen: its preview. Its name and its status, who owns it and who asked for it, what describes it,
 // what it cost; its sub-sessions (listed when its row is unfolded, otherwise a button that unfolds it); a way to open it. The cross
-// goes back to the state of the sessions.
+// goes back to the state of the sessions. Its id is copied (`copy`), never read.
 import type { SessionView } from "../../utils/sessions";
 const { shortTime } = useFormat();
 
 const props = defineProps<{ session: SessionView; subSessions?: SessionView[]; now: number }>();
-const emit = defineEmits<{ close: []; select: [id: string]; toggle: [id: string] }>();
+const emit = defineEmits<{ close: []; select: [id: string]; toggle: [id: string]; copy: [id: string] }>();
 const facts = computed(() => {
   const s = props.session;
   return [
     { label: "Titre", value: s.title },
     { label: "Owner", value: s.owner_name },
     { label: "Demandée par", value: s.requester_name },
-    { label: "ID", value: s.id, mono: true },
     { label: "Modèle", value: modelLabel(s) },
     { label: "Dossier", value: s.cwd, mono: true },
     { label: "Rôle", value: s.role },
@@ -33,7 +32,7 @@ const facts = computed(() => {
   </div>
   <div class="sess-peek" data-test="peek">
     <h2 class="sess-peek__name">{{ session.name }}</h2>
-    <p class="sess-peek__status"><SessionStatus :status="session.status" :pending="session.pending" /><small v-if="session.archived" class="sess-tag">archivée</small></p>
+    <p class="sess-peek__status"><SessionStatus :status="session.status" :pending="session.pending" /><small v-if="session.archived" class="sess-tag">archivée</small><BaseCopyId :id="session.id" @copy="(id) => emit('copy', id)" /></p>
     <BaseFacts :facts="facts" />
   </div>
   <BaseFold v-if="session.sub_sessions" title="Sous-sessions" icon="i-lucide-git-fork" :count="session.sub_sessions">

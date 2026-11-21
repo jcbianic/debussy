@@ -252,7 +252,7 @@ export const boardNavItems = (boards: readonly BoardView[], counts: Readonly<Boa
     const waiting = counts && !b.problem && !b.paused ? (counts.awaiting[b.id] ?? 0) : 0;   // the brick leaves a paused board out: so does the console, until it is read again
     const total = by ? Object.values(by).reduce((sum, k) => sum + k, 0) : 0;
     const paused = b.paused && !b.problem;   // folded to one line: « en pause », no pipeline
-    const hint = b.problem ? "définition illisible" : paused ? "" : by ? `${total} carte(s)` : `board ${b.id}`;
+    const hint = b.problem ? "définition illisible" : paused ? "" : by ? `${total} carte(s)` : "";
     const opens = n === 0 ? b.group !== "" : b.group_rank !== own[n - 1]!.group_rank;   // a group begins here (the brick says which: `group_rank`)
     return { id: `board-${b.id}`, to: boardPath(b.id), match: boardPath(b.id), label: b.name, icon: boardIcon(b), ...(b.color && { tint: b.color }), hint,
       ...(opens && b.group && { heading: b.group }), ...(opens && !b.group && n > 0 && { divider: true }), ...(b.is_self && { tag: boardSelfTag }),

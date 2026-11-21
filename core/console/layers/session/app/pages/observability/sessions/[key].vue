@@ -9,6 +9,7 @@ import { SESSION_COMMANDS, type SessionTab } from "../../../utils/sessions";
 definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "Sessions", to: "/observability/sessions" }, { param: "key" }], commands: SESSION_COMMANDS });
 const route = useRoute();
 const router = useRouter();
+const copy = useCopyId();
 const key = computed(() => String(route.params.key));   // its id (what a link follows), or any key the brick answers to: a name, a prefix
 const tab = computed(() => sessionTab(route.query));
 const showTab = (t: SessionTab) => router.replace({ query: sessionTabQuery(t) });
@@ -40,7 +41,7 @@ useHead({ title: computed(() => name.value) });
     <template #title>{{ data.session.name }}</template>
     <template #meta>
       <SessionTitle :title="data.session.title" :busy="annotating.busy.value" :failure="annotating.failure.value" :max="limits?.session.title" @save="retitle" />
-      <SessionMeta :session="data.session" :persona="persona" />
+      <SessionMeta :session="data.session" :persona="persona" @copy="copy" />
     </template>
     <template #actions>
       <BaseSegmented :model-value="tab" :options="tabs" label="Vue de la session" data-test="session-tab" @update:model-value="showTab" />

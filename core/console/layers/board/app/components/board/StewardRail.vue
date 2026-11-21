@@ -22,7 +22,7 @@ const recent = computed(() => boardRecentConversations(props.detail.conversation
       <SessionLink :session="detail.steward" />
       <BasePill>{{ detail.steward.status }}</BasePill>
     </p>
-    <p v-else class="board-none">Pas encore de Steward : le premier message le fait naître, une mission du board (owner <code>board:{{ detail.board.id }}</code>).</p>
+    <p v-else class="board-none">Pas encore de Steward : le premier message le fait naître, une mission du board.</p>
     <ul v-if="recent.length" class="board-conversations" data-test="board-conversations">
       <li v-for="c in recent" :key="c.name">
         <button type="button" class="board-conversation" data-test="board-conversation" @click="$emit('pick', c.name)">

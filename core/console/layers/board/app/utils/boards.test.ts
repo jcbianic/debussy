@@ -53,7 +53,7 @@ test("a file read again replaces a draft left as it was read, and keeps a draft 
 test("a board has its page and its configuration, each board defined its entry in the sidebar, and its cards are seen in it", () => {
   assert.equal(boardPath("a b"), "/boards/a%20b");
   assert.equal(boardConfigPath("a b"), "/instance/boards/a%20b");
-  assert.deepEqual(boardNavItems([BOARD]), [{ id: "board-flux", to: "/boards/flux", match: "/boards/flux", label: "Flux", icon: "i-lucide-kanban", hint: "board flux", keys: ["g b"] }]);
+  assert.deepEqual(boardNavItems([BOARD]), [{ id: "board-flux", to: "/boards/flux", match: "/boards/flux", label: "Flux", icon: "i-lucide-kanban", hint: "", keys: ["g b"] }]);
   assert.deepEqual(boardNavItems([BOARD, { ...BOARD, id: "ops" }]).map((i) => i.keys), [["g b"], undefined]);   // the first board only
   assert.deepEqual(boardNavItems([]), []);
   const paused = boardNavItems([{ ...BOARD, paused: true }], { boards: { flux: { todo: 2 } }, awaiting: { flux: 1 } })[0]!;   // folded to a line: no hint, no pipeline
