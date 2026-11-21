@@ -81,6 +81,66 @@ def test_an_agent_already_in_the_chain_is_refused_showing_the_chain_itself_inclu
     assert line.assignments.delegate(Delegation(to="faure", text="x"), poulenc).outcome == "started"  # a chain of four, no loop
 
 
+def test_a_birth_outside_the_team_of_the_root_owner_is_refused_naming_the_agents_allowed_and_no_command(line):
+    line.team = lambda owner: ["ravel", "satie", "poulenc"] if owner == "ticket:7" else None
+    ravel = playing(line, "ravel")
+    kind, code, why = kind_of(lambda: line.assignments.delegate(Delegation(to="faure", text="x"), ravel))
+    assert (kind, code) == (Kind.REFUSED, "OUT_OF_TEAM")
+    assert (
+        "faure" in why and "ticket:7" in why and "satie, poulenc" in why and "Directeur" in why
+    )  # the allowed ones: the team less the chain
+    assert "debussy" not in why and "--kind" not in why  # no command: the instance's template carries it
+    assert line.assignments.list(owner=line.assignments.get("ravel-7").assignment.key).total == 0
+    assert line.assignments.delegate(Delegation(to="satie", text="x"), ravel).outcome == "started"
+
+
+def test_a_delegation_already_born_goes_on_when_its_agent_leaves_the_team_but_an_archived_name_is_a_new_birth_bounded_again(line):
+    ravel = playing(line, "ravel")
+    first = line.assignments.delegate(Delegation(to="faure", name="relecture", text="Relis."), ravel)
+    line.team = lambda owner: ["ravel", "satie"]  # faure was sent away
+    again = line.assignments.delegate(Delegation(to="faure", name="relecture", text="Et la suite ?"), ravel)
+    assert again.session == first.session
+    line.sessions.archive(first.session)
+    kind, code, _ = kind_of(lambda: line.assignments.delegate(Delegation(to="faure", name="relecture", text="x"), ravel))
+    assert (kind, code) == (Kind.REFUSED, "OUT_OF_TEAM")
+
+
+def test_no_team_is_no_bound_and_an_empty_team_bounds_to_the_holders(line):
+    ravel = playing(line, "ravel")
+    line.team = lambda owner: None
+    assert line.assignments.delegate(Delegation(to="satie", name="a", text="x"), ravel).outcome == "started"
+    line.team = lambda owner: []
+    assert kind_of(lambda: line.assignments.delegate(Delegation(to="faure", name="b", text="x"), ravel))[:2] == (
+        Kind.REFUSED,
+        "OUT_OF_TEAM",
+    )
+
+
+def test_the_root_owner_is_what_the_port_is_asked_and_one_the_port_does_not_bound_is_free(line):
+    asked: list[str] = []
+    line.team = lambda owner: asked.append(owner)  # a port that bounds nothing, whoever the root is
+    ravel = playing(line, "ravel", owner="director")
+    assert line.assignments.delegate(Delegation(to="satie", name="a", text="x"), ravel).outcome == "started"
+    deep = Caller("session", line.assignments.get("a").assignment.current.id)
+    line.assignments.delegate(Delegation(to="poulenc", name="b", text="x"), deep)
+    assert asked == ["director", "director"]  # the root, not the assignment of the chain
+
+
+def test_an_agent_of_the_team_already_in_the_chain_is_refused_in_chain_before_the_team(line):
+    line.team = lambda owner: ["ravel", "satie"]
+    kind, code, _ = kind_of(lambda: line.assignments.delegate(Delegation(to="ravel", text="x"), playing(line, "ravel")))
+    assert (kind, code) == (Kind.REFUSED, "IN_CHAIN")
+
+
+def test_recruiting_then_delegating_needs_no_restart(line):
+    team = ["ravel"]
+    line.team = lambda owner: team
+    ravel = playing(line, "ravel")
+    assert kind_of(lambda: line.assignments.delegate(Delegation(to="satie", text="x"), ravel))[:2] == (Kind.REFUSED, "OUT_OF_TEAM")
+    team.append("satie")
+    assert line.assignments.delegate(Delegation(to="satie", text="x"), ravel).outcome == "started"
+
+
 def test_only_the_session_of_an_assignment_delegates(line):
     assert kind_of(lambda: line.assignments.delegate(Delegation(to="satie", text="x"), DIRECTOR))[:2] == (Kind.REFUSED, "NOT_A_SESSION")
     alone = line.sessions.tell(Tell(name="seule", text="x", start=Start()))

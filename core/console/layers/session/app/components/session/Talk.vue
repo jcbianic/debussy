@@ -4,12 +4,13 @@
 // first message makes it born, in the instance's repository), and its session page one click away. It names no brick: who speaks is its
 // `title`, the conversations and the session are read as names and ids. Presenter: the page reads the conversation.
 // Its words are the conversation with an agent's by default; a panel that speaks to someone else says so (`speech`, `placeholder`,
-// `start`, `fresh`, `bar`: the discussion about an agent, with the instance's steward).
+// `start`, `fresh`, `bar`: the discussion about an agent, with the instance's steward); it may say a line of context (`context`: the rights of
+// the one spoken to), above the conversations.
 const props = withDefaults(defineProps<{
   title: string; conversations: { name: string; archived: boolean }[]; session: { id: string; name: string } | null; selected: string; fresh: boolean;
   chat: Chat | null; now: number; busy: boolean; failure: string;
-  speech?: string; placeholder?: string; start?: string; freshLabel?: string; bar?: string;
-}>(), { speech: undefined, placeholder: undefined, start: undefined, freshLabel: undefined, bar: undefined });
+  context?: string; speech?: string; placeholder?: string; start?: string; freshLabel?: string; bar?: string;
+}>(), { context: "", speech: undefined, placeholder: undefined, start: undefined, freshLabel: undefined, bar: undefined });
 const { t } = useI18n();   // what a page does not say, the panel says in the reader's language
 const speechText = computed(() => props.speech ?? t("session.talk.speech"));
 const placeholderText = computed(() => props.placeholder ?? t("session.talk.placeholder"));
@@ -34,6 +35,7 @@ const choose = (name: string) => (name ? emit("pick", name) : emit("begin"));
       <UButton v-if="session" :to="sessionPath(session)" size="sm" color="neutral" variant="ghost" icon="i-lucide-arrow-up-right" :label="t('session.talk.page')" data-test="talk-page" />
     </template>
     <template #body>
+      <p v-if="context" class="talk__context" data-test="talk-context">{{ context }}</p>
       <div v-if="conversations.length" class="talk__bar" data-test="talks">
         <BaseSegmented :model-value="fresh ? '' : selected" :options="options" :label="barText" data-test="talk-pick" @update:model-value="choose" />
       </div>

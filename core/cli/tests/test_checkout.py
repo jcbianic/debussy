@@ -1,10 +1,12 @@
 """`debussy test` through typer: the steps of the caller's board (`[[test]]`, ADR 0052), else Debussy's own, run in the repository's tree; a
-light step where `debussy test` runs, a heavy one as a job of the queue (a fake executor here), the first failure stopping the rest."""
+light step where `debussy test` runs, a heavy one as a job of the queue (a fake executor here), the first failure stopping the rest. Run from a checkout, it runs Debussy's own steps on a runtime of its own (card 72)."""
 
 import os
 import subprocess
+import tempfile
 
 import pytest
+from typer.testing import CliRunner
 
 from debussy.card import NewCard
 from debussy.journal import Journal
@@ -64,9 +66,13 @@ def repo(tmp_path, monkeypatch):
 @pytest.fixture
 def terminal(world, repo, monkeypatch, tmp_path):
     """The stack where light steps run, recording them, and settings with no checkout: `debussy test` runs in `repo`, whatever Debussy is."""
+    from debussy.kernel import settings as kernel_settings
     from debussy.kernel.settings import Settings
 
     fake = Terminal()
+    monkeypatch.setattr(
+        kernel_settings, "checkout", lambda start=None: None
+    )  # installed: run from a checkout, `debussy test` isolates itself
     monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"DEBUSSY_RUNTIME": str(tmp_path / "runtime")}))
     monkeypatch.setattr(wiring, "stack", lambda s: fake)
     monkeypatch.setattr(stack, "running", lambda s: None)
@@ -259,6 +265,84 @@ def test_an_installed_debussy_with_no_repository_has_nothing_to_test(world, cli,
     monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"DEBUSSY_RUNTIME": str(tmp_path / "state")}))
     monkeypatch.chdir(tmp_path)  # not a repository
     assert cli("test").exit_code == 1 and terminal.ran == []
+
+
+@pytest.fixture
+def from_a_checkout(world, repo, terminal, monkeypatch, tmp_path):
+    """Debussy run from a checkout (`repo`) over an instance's ledger one migration behind this code, with one light and one heavy step
+    of its own: what the isolated run opens is real (a temporary runtime, its own ledger), the light step is played, the heavy one is `true`.
+    Gives `invoke(*args, env=)`, the instance's ledger file and the temporary runtimes made (`cli` would hand the world's bricks over)."""
+    from debussy.build import build
+    from debussy.kernel import settings as kernel_settings
+    from debussy.kernel.settings import Settings
+    from debussy.kernel.sqlite import Ledger
+    from debussy.schema import MIGRATIONS
+    from debussy_cli import app as debussy
+
+    runtime = tmp_path / "instance-runtime"
+    runtime.mkdir()
+    Ledger(runtime / "debussy.sqlite", MIGRATIONS[:-1], migrate=True).db.close()
+    monkeypatch.setattr(kernel_settings, "checkout", lambda start=None: repo)
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"DEBUSSY_RUNTIME": str(runtime)}))
+    monkeypatch.setattr(wiring, "debussy", lambda s=None: build(s or wiring.settings()))
+    monkeypatch.setattr(wiring, "interactive", lambda: False)
+    monkeypatch.delenv("DEBUSSY_SESSION_ID", raising=False)
+    monkeypatch.delenv("DEBUSSY_JOB_ID", raising=False)
+    made = []
+    real = tempfile.mkdtemp
+
+    def mkdtemp(*a, **k):
+        made.append(real(*a, **k))
+        return made[-1]
+
+    monkeypatch.setattr(tempfile, "mkdtemp", mkdtemp)
+    steps = [
+        checkout.Step("lint", ("uv", "run", "ruff", "check"), repo),
+        checkout.Step("pytest", ("true",), repo, heavy=True),
+    ]
+    monkeypatch.setattr(checkout, "default_steps", lambda root, fast=False: steps)
+    (repo / "core" / "cli" / "debussy_cli").mkdir(parents=True)
+
+    def invoke(*args, env=None):
+        for k, v in (env or {}).items():
+            monkeypatch.setenv(k, v)
+        return CliRunner().invoke(debussy.app, list(args))
+
+    return invoke, runtime / "debussy.sqlite", made
+
+
+def _jobs_and_version(ledger_file):
+    import sqlite3
+
+    db = sqlite3.connect(ledger_file)
+    try:
+        return db.execute("SELECT COUNT(*) FROM jobs").fetchone()[0], db.execute("PRAGMA user_version").fetchone()[0]
+    finally:
+        db.close()
+
+
+def test_from_a_checkout_the_suite_runs_on_a_runtime_of_its_own_and_the_instance_s_ledger_keeps_its_version(from_a_checkout, terminal):
+    cli, ledger_file, made = from_a_checkout
+    before = _jobs_and_version(ledger_file)
+    r = cli("test")
+    assert r.exit_code == 0, r.output
+    assert [n for n, *_ in terminal.ran] == ["lint"] and "all 2 steps passed" in r.output
+    assert _jobs_and_version(ledger_file) == before and before[0] == 0  # no job written in the instance's ledger, its version unchanged
+    assert len(made) == 1 and made[0] != str(ledger_file.parent) and not os.path.exists(made[0])  # a runtime of its own, removed
+
+
+def test_from_a_checkout_nothing_is_measured_and_it_says_so(from_a_checkout):
+    cli, _, _ = from_a_checkout
+    r = cli("test", env={"DEBUSSY_SESSION_ID": "unknown"})
+    assert r.exit_code == 0, r.output
+    assert "nothing is measured" in r.output and "measured card" not in r.output and "was not measured" not in r.output
+
+
+def test_from_a_checkout_the_suite_does_not_detach(from_a_checkout, terminal):
+    cli, ledger_file, made = from_a_checkout
+    r = cli("test", "--detach")
+    assert r.exit_code == 2 and "--detach" in r.output and terminal.ran == [] and made == []
+    assert _jobs_and_version(ledger_file)[0] == 0
 
 
 def test_the_help_of_test_says_what_it_runs_and_how_to_follow_a_long_suite(world, cli):
