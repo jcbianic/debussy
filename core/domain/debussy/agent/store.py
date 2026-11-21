@@ -233,6 +233,14 @@ class AssignmentStore:
             found.sort(key=lambda x: x.archived)  # stable: the newest first among the not archived, then among the archived
         return found[0] if found else None
 
+    def bearing(self, refs: Sequence[str]) -> tuple[set[str], set[int]]:
+        """Of `refs`, those an assignment bears as its name, and the ids of the assignments the others are (one short read each)."""
+        given = json.dumps(list(refs))
+        names = {r[0] for r in self._db.execute("SELECT name FROM assignments WHERE name IN (SELECT value FROM json_each(?))", (given,))}
+        numbers = json.dumps([int(r) for r in refs if r.isdigit()])
+        ids = {r[0] for r in self._db.execute("SELECT id FROM assignments WHERE id IN (SELECT value FROM json_each(?))", (numbers,))}
+        return names, ids
+
     def listed(
         self,
         *,

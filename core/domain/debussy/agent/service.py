@@ -789,7 +789,13 @@ class Assignments:
         with self._lock:
             found = self._store.listed(owner=o, role=role, archived=archived, limit=limit, offset=offset)
             total = self._store.counted(owner=o, role=role, archived=archived)
-            views = [self._view(a) for a in found]
+            sessions = self._sessions.find(owners=[_own(a) for a in found], archived=None) if found else []
+            asked = [a.entry.requester.ref for a in found if a.entry.requester.kind == "session"]
+            names = self._sessions.names(asked) if asked else {}
+        of: dict[str, list[SessionView]] = {}
+        for s in sessions:
+            of.setdefault(s.owner, []).append(s)
+        views = [self._shown(a, names, d.held(of.get(_own(a), []), a.entry.role)) for a in found]
         return AssignmentListing(assignments=self._named(views) if named else views, total=total)
 
     def names(self, ids: Iterable[str]) -> dict[str, str]:
@@ -814,7 +820,7 @@ class Assignments:
     def owned_by(self, owners: Sequence[str]) -> dict[str, Owned]:
         """`owned` for each of `owners`, in two reads of the ledger whatever their number: what a page that polls many owners at once
         reads. Each agent's current session is the pick `Sessions.held` makes, applied to the sessions read."""
-        parsed = {o: self._owner(o) for o in dict.fromkeys(owners)}
+        parsed = self._owners(dict.fromkeys(owners))
         with self._lock:
             found = self._store.listed(owners=list(parsed.values())) if parsed else []
             sessions = self._sessions.find(owners=[_own(a) for a in found], archived=None) if found else []
@@ -823,9 +829,12 @@ class Assignments:
         of: dict[str, list[SessionView]] = {}
         for s in sessions:
             of.setdefault(s.owner, []).append(s)
+        by: dict[d.Owner, list[Listed]] = {}
+        for a in found:
+            by.setdefault(a.entry.owner, []).append(a)
         result = {}
         for text, o in parsed.items():
-            mine = [a for a in found if a.entry.owner == o]
+            mine = by.get(o, [])
             assignments = [self._shown(a, names, d.held(of.get(_own(a), []), a.entry.role)) for a in mine]
             theirs = [s for a in mine for s in of.get(_own(a), [])]
             result[text] = Owned(assignments=assignments, sessions=sorted(theirs, key=lambda s: s.started_at, reverse=True))
@@ -1136,6 +1145,21 @@ class Assignments:
         if found is None:
             raise not_found("OWNER", f"pas d'agent {o.ref!r} pour owner")
         return d.Owner("assignment", str(found.entry.id))
+
+    def _owners(self, texts: Iterable[str]) -> dict[str, d.Owner]:
+        """`_owner` of each of `texts`, an agent owner by its id checked in one read for them all; one by its name, or that names no
+        agent, read as `_owner` reads it."""
+        parsed = {t: d.parse_owner(t) for t in texts}
+        refs = [o.ref for o in parsed.values() if o.kind == "assignment"]
+        with self._lock:
+            names, ids = self._store.bearing(refs) if refs else (set(), set())
+        found = {}
+        for t, o in parsed.items():
+            if o.kind == "assignment" and o.ref not in names and o.ref.isdigit() and int(o.ref) in ids:
+                found[t] = d.Owner("assignment", str(int(o.ref)))
+            else:
+                found[t] = self._owner(t)
+        return found
 
     def _need(self, key: str) -> Listed:
         a = self._store.assignment(key.strip())
