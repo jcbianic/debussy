@@ -158,11 +158,15 @@ export function cardRelationsLayout(r: CardRelationsRead, centre: string, width:
   const rings: CardRelationsRing[] = KINDS.map(([kind, a]) => ({ who: centre, kind, ...on(a), r: compact ? 28 : 30, mini: false }));
   const chosen = nodes.find((n) => n.slot !== "centre" && n.key === selected && n.key !== DIRECTOR);
   if (chosen) for (const [kind, a] of [["tools", -150], ["skills", -120], ["mcp", 150]] as [CardInstrumentKind, number][]) rings.push({ who: chosen.key, kind, x: chosen.x + (chosen.r + 24) * Math.cos(rad(a)), y: chosen.y + (chosen.r + 24) * Math.sin(rad(a)), r: 16, mini: true });
-  // Artefacts at 1 o'clock of every mission's bubble; the centre's, whose 1 o'clock is the delegates' arc, at 7:30 on a wider orbit, under the circle's MCP and clear of its label.
+  // Artefacts right under the MCP ring of every mission: the centre's on the circle, one ring below MCP (9 o'clock); a delegate's straight under where its MCP is (8 o'clock).
   for (const n of nodes) {
     if (party(r, n.key)?.kind !== "assignment") continue;
-    const centre = n.slot === "centre", d = centre ? (compact ? 152 : 176) : n.r + 24, a = rad(centre ? 135 : -60);
-    rings.push({ who: n.key, kind: "artifacts", x: n.x + d * Math.cos(a), y: n.y + d * Math.sin(a), r: n.slot === "centre" ? (compact ? 28 : 30) : 16, mini: n.slot !== "centre" });
+    const centre = n.slot === "centre", ring = centre ? (compact ? 28 : 30) : 16;
+    const under = centre ? { x: on(-180).x, y: on(-180).y + 2 * ring + 12 } : { x: n.x + (n.r + 24) * Math.cos(rad(150)), y: n.y + (n.r + 24) * Math.sin(rad(150)) + 2 * ring + 4 };
+    // Straight under, or the nearest place beside that is clear of every bubble (a crowded arc leaves little room).
+    const free = (x: number) => nodes.every((o) => Math.hypot(x - o.x, under.y - o.y) > ring + o.r + 2);
+    const at = { x: [0, 8, -8, 16, -16, 24, -24].map((d) => under.x + d).find(free) ?? under.x, y: under.y };
+    rings.push({ who: n.key, kind: "artifacts", ...at, r: ring, mini: !centre });
   }
   const [x0, top0, x1, bottom0] = compact ? [-295, -290, 395, 300] : [-515, -340, 590, 345];
   let y0 = top0, y1 = bottom0;

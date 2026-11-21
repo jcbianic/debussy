@@ -8,7 +8,7 @@
 // The centre has three rings on the circle, MCP (9 o'clock), Tools (10) and Skills (11); a delegate that is chosen has small ones at its own (MCP at 8). A click
 // unfolds one (`unfold`, one at a time), its pills come in a column on the left (`pill` asks for one); Escape goes by notches: the pill, the ring, the
 // chosen agent, then up. What the rings hold (`instruments`, by party) is read by the page, after the agents are drawn.
-// Artefacts, at 1 o'clock of every mission's bubble (a ring that is no instrument: it reads the relations): each deposit sends a dot from the bubble to its
+// Artefacts, right under the MCP ring of every mission (a ring that is no instrument: it reads the relations): each deposit sends a dot from the bubble to its
 // ring, then the number goes up; a click on its pills asks for the type's tab (`artifact`).
 // The replay: given the card as it stood at `at` (ms), the bubbles slide to their place when the arc closes and a newcomer grows from nothing;
 // each run begun between two times sends a spark from who set it off and a wave from its bubble. All of that is brief and stops by itself:
