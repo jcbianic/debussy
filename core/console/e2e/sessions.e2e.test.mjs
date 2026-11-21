@@ -1075,6 +1075,7 @@ test("the keyboard goes everywhere: g and a letter, u a level up, / to the searc
   // « u » goes a level up the crumbs: from a board's configuration to the instance's boards
   await page.goto(`${BASE}/instance/boards/${SELF}`);
   await page.locator("nav[aria-label=\"Fil d'Ariane\"] a", { hasText: "Boards" }).waitFor({ state: "attached" });   // squeezed by a long name, it is there
+  await hydrated();   // the keymap answers once the page is hydrated: a key pressed on the server's drawing is lost
   await keys("u");
   await page.waitForURL(/\/instance\/boards$/);
 });
