@@ -18,7 +18,7 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{ relaunch: [card: number]; fold: [card: number]; decide: [card: number]; keeper: [card: number, by: string]; agent: [id: string] }>();
 const card = computed(() => props.placed.card);
 const a = computed(() => props.placed.activity);
-const look = computed(() => tileActivity(a.value.word));
+const look = computed(() => tileActivity(a.value.word, props.placed.outcome));
 const label = computed(() => tileBand(a.value, props.state));
 const message = computed(() => tileMessage(props.placed, props.now));
 const stalledTip = computed(() => tileStalledTip(props.watch));

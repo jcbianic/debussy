@@ -44,7 +44,9 @@ const ACTIVITIES: Record<PlacedActivityWord, { label: string; icon: string; act:
   idle: { label: "À l'arrêt", icon: "i-lucide-pause", act: "relaunch" },
   manual: { label: "À la main", icon: "i-lucide-user", act: "open" },
 };
-export const tileActivity = (word: PlacedActivityWord) => ACTIVITIES[word];
+/** A card that is done and failed (its board's end state says "failure") is crossed, not checked: an abandoned card is no delivery. */
+export const tileActivity = (word: PlacedActivityWord, outcome = "") =>
+  word === "done" && outcome === "failure" ? { ...ACTIVITIES.done, icon: "i-lucide-circle-x" } : ACTIVITIES[word];
 
 /** The band's words: the activity's, and for a card in its board's line its place in it (« En file · n° 2 »). */
 export const tileBand = (a: PlacedActivity, fallback = ""): string => `${ACTIVITIES[a.word].label || fallback}${a.turn ? ` · n° ${a.turn}` : ""}`;

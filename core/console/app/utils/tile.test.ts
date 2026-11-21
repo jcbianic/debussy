@@ -46,6 +46,8 @@ test("each activity has its band's words and the one gesture the tile offers", (
   assert.deepEqual(tileActivity("handed"), { label: "En charge", icon: "i-lucide-flag", act: "open" });   // the column pill's word and flag
   assert.notEqual(tileActivity("asks").icon, tileActivity("awaits").icon);
   assert.equal(tileActivity("done").label, "");   // a card that is done shows its state's label
+  assert.equal(tileActivity("done", "success").icon, "i-lucide-circle-check");
+  assert.equal(tileActivity("done", "failure").icon, "i-lucide-circle-x");   // abandoned: crossed, not checked like a delivery
   assert.deepEqual(tileActivity("paused"), { label: "En pause", icon: "i-lucide-circle-pause", act: "open" });
 });
 
