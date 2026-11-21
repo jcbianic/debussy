@@ -36,7 +36,7 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   // Its watch (who keeps which stalled card, at which try): a read of its own, on a slow tick, and only when the board declares one.
   const watched = usePolledRead(
     () => `board-watch-${id.value}`,
-    async () => { await detail.ready; return detail.data.value?.board.watch ? api.watch(id.value) : null; },
+    async () => { await detail.ready; return detail.data.value?.board.watch ? boardWatchOf(await api.stewards(id.value)) : null; },
     { watch: [id], ms: 15_000, when: () => !!detail.data.value?.board.watch },
   );
   const watching = computed<BoardWatch | null>(() => watched.data.value ?? null);

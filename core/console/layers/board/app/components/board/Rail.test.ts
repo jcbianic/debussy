@@ -69,11 +69,11 @@ test("on the board's page the agents are its recruits, not a fold of the rail", 
 const watching = (): BoardWatch => ({
   board: "flux", unsaid: [9],
   keepers: [
-    { name: "task-flux-1", session: "id-1", status: "running", cards: [
+    { name: "task-flux-1", session: "id-1", status: "running", cost_usd: 0.4, last_said: "", last_card: 7, cards: [
       { id: 4, title: "Le tableau", state: "build", since: "2026-11-19T14:30:00Z", told_at: "2026-11-19T14:52:00Z", n: 1, tries: 2, asks: false },
       { id: 7, title: "La grille", state: "framing", since: "2026-11-19T13:00:00Z", told_at: "2026-11-19T14:10:00Z", n: 2, tries: 2, asks: true },
     ] },
-    { name: "task-flux-2", session: "", status: "", cards: [] },
+    { name: "task-flux-2", session: "", status: "", cost_usd: 0, last_said: "", last_card: 0, cards: [] },
   ],
 });
 

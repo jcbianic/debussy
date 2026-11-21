@@ -46,8 +46,15 @@ export function boardStateChip(l: BoardStateLine | undefined): string {
 /** A board's steward: its current session (`BoardDetail.steward`; none until a first message makes it born). */
 export type BoardSteward = Schemas["SessionView"];
 
-/** A board's watch (`GET /boards/{id}/watch`, ADR 0046): its task stewards, the cards each keeps (try n of N, since when), the cards stalled not told yet. */
-export type BoardWatch = Schemas["BoardWatch"];
+/** A board's watch (ADR 0046), read from its stewards (`GET /boards/{id}/stewards`, the post `watch`): its task stewards, the cards each keeps
+ * (try n of N, since when), the cards stalled not told yet. */
+export type BoardWatch = { board: string; keepers: Schemas["Keeper"][]; unsaid: number[] };
+
+/** The watch of a board's stewards: its task stewards and the cards stalled not told yet; null when the board has no `[watch]`. */
+export function boardWatchOf(stewards: { board: string; stewards: readonly Schemas["StewardState"][] } | null | undefined): BoardWatch | null {
+  const watch = stewards?.stewards.find((m) => m.id === "watch");
+  return stewards && watch ? { board: stewards.board, keepers: watch.keepers, unsaid: watch.cards.filter((c) => !c.told).map((c) => c.card) } : null;
+}
 
 /** The watch's cards by number, each with its keeper and its round: what a card's tile needs for its badge. */
 export function boardWatchByCard(watch: BoardWatch | null | undefined): Record<number, TileWatch> {

@@ -3698,7 +3698,7 @@ test("a card whose handler rested without a word is stalled after the board's th
   assert.equal(await tile.getAttribute("data-stalled"), null);   // not yet: a minute must pass
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "watch-1-idle.png") });   // for a demo, not a check
   // the Veille (card 56): the band reads its task steward, « Atterrissage » carries its stage steward's pill (not yet born), « En cours » says
-  // « sans veille » and is no button; the panel, open on Cartes, sees the card arrive, then be told
+  // « sans veille » and is no button; the panel, read top to bottom, sees the card arrive in its queue, then be told
   const band = page.locator("[data-test=board-stewards]");
   await band.locator("[data-test=board-stewards-task]", { hasText: "Task Steward" }).waitFor();
   assert.match(await band.locator("[data-test=board-stewards-states]").innerText(), /1 état veillé sur 2/);
@@ -3714,8 +3714,8 @@ test("a card whose handler rested without a word is stalled after the board's th
   assert.equal(await page.locator("[role=dialog]").count(), 0);   // nothing opens: nobody is told of what enters « En cours »
   await band.locator("[data-test=board-stewards-task]").click();
   const veille = page.locator("[role=dialog]");
-  await veille.getByRole("button", { name: /^Cartes/ }).click();
-  await veille.locator("[data-test=stewards-due]", { hasText: "Une carte qui se tait" }).waitFor({ timeout: 20_000 });   // a candidate, not yet told
+  const upcoming = veille.locator("[data-test=steward-upcoming] li", { hasText: "Une carte qui se tait" });
+  await upcoming.waitFor({ timeout: 20_000 });   // a candidate in « À venir », not yet told
   await page.waitForFunction(() => document.querySelector("[data-test=board-card]")?.hasAttribute("data-stalled"), null, { timeout: 120_000 });
   assert.match(await tile.locator("[data-test=board-card-band]").innerText(), /sans un mot/i);
   assert.match(debussy("card", "show", "--id", String(id)).stdout, /stalled/);
@@ -3727,15 +3727,17 @@ test("a card whose handler rested without a word is stalled after the board's th
     if (!told) await new Promise((r) => setTimeout(r, 200));
   }
   assert.equal(told?.name, "task-veille-1");
-  await veille.locator("[data-test=stewards-told]", { hasText: "Une carte qui se tait" }).waitFor({ timeout: 20_000 });   // told, the panel still open
+  await upcoming.waitFor({ state: "detached", timeout: 20_000 });   // told, the panel still open: it left « À venir » and its keeper keeps it
+  await veille.locator("[data-test=steward-keeper-task-veille-1]", { hasText: "1 carte" }).waitFor({ timeout: 20_000 });
   await page.keyboard.press("Escape");
   await veille.waitFor({ state: "detached" });
-  // the tile says who keeps it once told (kept_by), and leads to the task steward's panel, on Cartes, the card lit
+  // the tile says who keeps it once told (kept_by), and leads to the task steward's panel with that keeper chosen and its queue filtered
   const keeper = tile.locator("[data-test=board-card-keeper]");
   await keeper.waitFor({ timeout: 20_000 });
   assert.match(await keeper.innerText(), /gardée par task-veille-1/i);   // the band sets its text in capitals: innerText reads what is drawn
   await keeper.click();
-  await veille.locator("[data-lit]", { hasText: "Une carte qui se tait" }).waitFor();
+  await veille.locator("[data-test=steward-keeper-task-veille-1][aria-pressed=true]").waitFor();
+  assert.match(await veille.locator("[data-test=steward-filter]").innerText(), /task-veille-1/);
   await page.keyboard.press("Escape");
   await veille.waitFor({ state: "detached" });
   const said = JSON.parse(debussy("session", "show", "--name", "task-veille-1", "--json").stdout);
@@ -3750,17 +3752,23 @@ test("a card whose handler rested without a word is stalled after the board's th
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "watch-4-lifted.png") });
 });
 
-test("the task steward's post is suspended from its panel, struck on the band with its banner, and resumed by the CLI on the next poll", async () => {
+test("the task steward's post is suspended from the menu ⋯ of its panel, after a confirmation, struck on the band with its status, and resumed by the CLI on the next poll", async () => {
   await page.goto(`${BASE}/boards/veille`);
   const chip = page.locator("[data-test=board-stewards] [data-test=board-stewards-task]");
   await chip.click();
   const veille = page.locator("[role=dialog]");
-  await veille.locator("[data-test=board-stewards-switch]", { hasText: "Suspendre" }).click();
+  await veille.locator("[data-test=steward-menu]").click();
+  await page.locator("[data-test=steward-menu-suspend]").click();
+  assert.equal(await chip.getAttribute("data-status") === "off", false);   // nothing yet: the confirmation comes first
+  await page.locator("[data-test=steward-confirm]").waitFor();
+  await page.locator("[data-test=steward-confirm-ok]").click();
   await chip.and(page.locator("[data-status=off]")).waitFor();
-  assert.match(await veille.locator("[data-test=board-stewards-off]").innerText(), /Suspendu sur cette machine depuis \d\d:\d\d/);
+  await veille.locator("[data-test=stewards-status][data-status=off]").waitFor();
+  assert.match(await veille.locator("[data-test=steward-since]").innerText(), /depuis \d\d:\d\d · sur cette machine/);
   assert.equal(debussy("board", "steward", "on", "--id", "veille", "--post", "watch").status, 0);   // the next poll sees it back
   await chip.and(page.locator(":not([data-status=off])")).waitFor({ timeout: 20_000 });
-  await veille.locator("[data-test=board-stewards-switch]", { hasText: "Suspendre" }).waitFor();
+  await veille.locator("[data-test=steward-menu]").click();
+  await page.locator("[data-test=steward-menu-suspend]").waitFor();   // back on: the menu offers to suspend again
 });
 
 test("a handler refused a delegation outside its board's team asks the Director on its card instead of looping or going around", async () => {
