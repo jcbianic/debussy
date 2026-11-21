@@ -23,7 +23,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from debussy import account, agent, board, card, host, ids, instance, queue, runtime, session
+from debussy import account, agent, board, card, git, host, ids, instance, queue, runtime, session
 from debussy.account import QuotaSampled
 from debussy.host import Host, Sampled  # by name: on `Debussy`, `host` is the field
 from debussy.journal import Journal
@@ -33,6 +33,7 @@ from debussy.kernel.errors import DomainError, refused
 from debussy.kernel.extension import Extensions
 from debussy.kernel.instance import Priority
 from debussy.kernel.settings import Settings
+from debussy.kernel.sqlite import Ledger
 from debussy.queue import JobView, Pressure, Queue, Swept, Terms  # by name: on `Debussy`, `queue` is the field
 from debussy.schema import open_ledger
 from debussy.session import Tell
@@ -147,6 +148,23 @@ def queue_terms(cards: card.Cards, boards: board.Boards) -> Callable[[str], Term
     return terms
 
 
+def delegation_team(cards: card.Cards, boards: board.Boards) -> Callable[[str], list[str] | None]:
+    """The team a delegation's birth is bounded to (ADR 0079), for Agent (which names no board): the root owner of its chain says the board,
+    a card (`card:<n>`) through the board it is on, a board (`board:<id>`) itself, and that board's team is Board's. The Director, the
+    instance, `hr`, a conversation of the ADR 0050 and a card that does not exist: no bound."""
+
+    def team(owner: str) -> list[str] | None:
+        kind, _, ref = owner.partition(":")
+        if kind == "board":
+            return boards.team(ref)
+        if kind == "card" and ref.isdigit():
+            found = cards.list(ids=[int(ref)], archived=None).cards
+            return boards.team(found[0].board) if found else None
+        return None
+
+    return team
+
+
 def product_clone(boards: board.Boards, s: Settings) -> Path | None:
     """Where the Product's clone is on this machine: the first board whose default repository is the instance's `product` and whose
     clone is there (None when the instance names no Product or none is cloned). Read on demand, never polled."""
@@ -181,7 +199,14 @@ def card_jobs(line: queue.Queue) -> Callable[[], list[card.Job]]:
 
 def build(settings: Settings | None = None) -> Debussy:
     s = settings or Settings.from_env()
-    ledger = open_ledger(s.ledger)
+    debussy = _wired(s, open_ledger(s.ledger))
+    debussy.extensions.load(s.instance, debussy)  # a declared extension absent or at fault is reported, never fatal
+    return debussy
+
+
+def _wired(s: Settings, ledger: Ledger) -> Debussy:
+    """Every brick wired on `ledger`, the extensions not loaded yet. On a ledger new on this machine, the bricks adopt what the instance's
+    repository carries as they wire (ADR 0076, D7): whoever creates the ledger wires them, `init_ledger` too."""
     sessions = session.wire(
         ledger, s, terms=lambda owner, role: assignments.terms(owner, role)
     )  # an assignment says at each launch of its sessions when they give way and the tools they must have
@@ -193,10 +218,13 @@ def build(settings: Settings | None = None) -> Debussy:
         posts=lambda: [*keeper.posts(), *boards.posts()],
         works=lambda id: cards.works(id),
         denied=card.DENIED,
+        reads=git.READS,
+        places=lambda owners: {k: b.name for b in boards.list().boards if (k := f"board:{b.id}") in owners},
+        team=lambda owner: delegation_team(cards, boards)(owner),
         repo=lambda: product_clone(boards, s),
     )  # the agents the bricks above declare, the posts they give and who holds them (the instance's first), their work, what none runs
     boards = board.wire(
-        ledger, s, assignments, held=lambda id: cards.held(id), purge=lambda id: cards.purge(id)
+        ledger, s, assignments, held=lambda id: cards.held(id), purge=lambda id: cards.purge(id), missions=lambda id: cards.served(id)
     )  # a board deleted loses its cards, which are wired below
     accounts = account.wire(ledger, s, sessions)
     extensions = Extensions()  # filled once the bricks are there, for an extension is handed them
@@ -227,7 +255,7 @@ def build(settings: Settings | None = None) -> Debussy:
     line = queue.wire(
         ledger, s, pressure=queue_pressure(machine), terms_for=queue_terms(cards, boards)
     )  # the root reads the machine and the boards for it
-    debussy = Debussy(
+    return Debussy(
         sessions=sessions,
         assignments=assignments,
         boards=boards,
@@ -241,8 +269,6 @@ def build(settings: Settings | None = None) -> Debussy:
         settings=s,
         extensions=extensions,
     )
-    extensions.load(s.instance, debussy)  # a declared extension absent or at fault is reported, never fatal
-    return debussy
 
 
 def waking(boards: board.Boards, start: Callable[[str, Caller], object], id: str, state: str) -> Callable[[str, Caller], bool] | None:
@@ -292,6 +318,8 @@ def init_ledger(settings: Settings | None = None) -> LedgerState:
             raise
         its_own_debussy(s, Path(__file__))
         ledger = open_ledger(s.ledger, migrate=True)
+    if ledger.migrated_from == 0:
+        _wired(s, ledger)  # a ledger new on this machine: its boards and agents adopted now; the services will find it made, and adopt none
     runtime.wire(ledger, s).serve()  # this Debussy is the ledger's engine from now on: what a session's CLI is compared to
     with ledger.lock:
         waiting = bool(ledger.db.execute("SELECT EXISTS (SELECT 1 FROM id_rekey)").fetchone()[0])

@@ -132,7 +132,7 @@ _Avoid_: Snapshot, dev version, release candidate
 The repository an instance moves forward (`owner/name`, `product` in its `debussy.toml`): what its sessions work on and deliver to.
 One per instance. It is not the instance's own repository, which holds its definition and configuration. Debussy does not check
 that it answers: an agent that clones it finds out (ADR 0063).
-_Avoid_: Target, project, codebase
+_Avoid_: Target (a board's figure), project, codebase
 
 **Git**:
 The module of the core that holds what Debussy still asks of git and GitHub itself, and nothing else of the core runs `git` or `gh`
@@ -163,8 +163,8 @@ is lost, Debussy starts again with a gap in its memory.
 _Avoid_: State (one snapshot of Data), runtime
 
 **Instance context**:
-What tells a command which instance it acts for and where that instance is: its folder, its Data, the checkout Debussy runs from if
-any, and this machine's settings for it. The Director's commands and Debussy's own carry it; the work Debussy launches for an agent (a
+What tells a command which instance it acts for and where that instance is: its folder, its Data, the checkout or virtualenv Debussy
+runs from if any, and this machine's settings for it. The Director's commands and Debussy's own carry it; the work Debussy launches for an agent (a
 session, a job, a test step) never does, and reaches the instance through its **launcher** (ADR 0075). French: *contexte de l'instance*.
 _Avoid_: Environment (all of a process's variables), configuration
 
@@ -205,7 +205,8 @@ owner.
 _Avoid_: Owner, author
 
 **Title**:
-What a session is for, in a few words, for a human to recognise it; it can change, unlike the role.
+What a session is for, in a few words, for a human to recognise it; it can change, unlike the role. A conversation the Director opens is
+born with the first non-empty line of their message as its opening title (the fallback, composed, only when they said no words).
 _Avoid_: Label, description, name (the name is the handle callers use)
 
 **Sub-session**:
@@ -337,7 +338,7 @@ it offers. The instance **pulls** the skills it wants: a skill pulled is a line 
 there and its version, downloaded into the runtime; an **update** is a newer version of that folder, which the Director reads and applies.
 A skill **of the instance** lives in its `skills/` folder (committed): written there, or **made its own** from a pulled one, which then
 follows its library no more. The catalogue is the skills pulled and those of the instance. An agent has no access to the skills of the
-repository it works in: it has those **installed** on it (`skills` in its file), taken from the catalogue (ADR 0066, ADR 0077). French:
+repository it works in: it has those **installed** on it (`skills` in its file), taken from the catalogue (ADR 0066, ADR 0078). French:
 *bibliothèque de skills*; *tirer*, *mise à jour*, *faire sien*.
 
 **Agent template**:
@@ -426,14 +427,22 @@ agent among them at weighted random; it takes any agent the instance declares. T
 its Board Steward's, the Board Stewards under the Instance Steward's (ADR 0042, 0074). French: *poste*.
 _Avoid_: Role, seat, slot, position
 
+**Recruit**:
+An agent of a board's team (ADR 0079): a **holder** of one of its posts, or an agent its file lists in `[board] recruits`, which holds none and
+says its department instead. The board's file declares it, the instance's agents' files say who it is. Recruiting writes the list, it fills no post;
+a post is filled from the board's configuration. Its **head** is the holder of the Board Steward's post, the first recruit. A recruit gives no right: the post does. French: *recrue*, *tête*.
+_Avoid_: Assigned, member
+
+**Holder**:
+A recruit that holds a post of its board. French: *titulaire*.
+
+**Team**:
+The recruits of a board, the Board Steward's holder first, then the other holders in the file's order, then the others in the order of `recruits`. It is
+unbounded (`None`) when the file has no `recruits` key, the holders alone when the list is empty. French: *équipe*.
+
 **Brief** (a post's):
 The work to do at a post, in the board's words: the text of the post's long form (`handler = { agents = "…", brief = "…" }`). It enters play only at an **assignment**, told first to the agent the post draws, after the agent's own `brief` and before the data of the birth; the agent never knows it. For a task a delegation gives, the brief is the text of the delegation; for a card, the card. One mechanism: the brief always comes from the owner (ADR 0067). French: *brief du poste*.
 _Avoid_: Complement (the former `[agents.<id>]` of a board), guide, instructions (the agent's)
-
-**Recruit**:
-An agent that holds a post of a board (its Board Steward, a Stage Steward, a Handler, its Task Steward), once, with
-every post it holds there. Its **head** is the holder of the Board Steward's post, the first recruit. A recruit gives no right: the post does. French: *recruté*, *tête*.
-_Avoid_: Assigned, member
 
 **Assignment**:
 An agent given to an owner, played by sessions: a card's handler, a **relief** of a steward, a delegation. Every session is an
@@ -489,11 +498,15 @@ _Avoid_: Coverage report, JUnit file (those are what the script reads, not what 
 
 **Baseline**:
 What a card's deltas are read against: the last measurement of the last card of the same board that ended in success, the measured card left out; none, and the delta is absent. Computed when the line is written and kept in it: a delta reads "against `next` as it was when measured" (ADR 0072). French: *référence*.
-_Avoid_: Target, threshold, benchmark
+_Avoid_: Target (a board's figure, not what a delta is read against), threshold, benchmark
 
 **Hotspot**:
 A file heavy and often changed: its weight is the number of cards that touched it × its lines in the measured tree, over the last 50 cards of the board that ended in success; the first 5 and their share of the total are kept (ADR 0072). It says where the cost of change gathers, not that the file is wrong. French: *point chaud*.
 _Avoid_: Smell, god file, debt
+
+**Target**:
+A figure a board's file sets, in `[targets]`, for what its cards should do: a cost and a delivery lead by card type, a stay by state. Indicative: nothing is refused, held back or moved for it; a card beyond one is told once to the board's steward, and the console shows the distance. The **gap** is a figure read against its target: over it, or not, and by how much (ADR 0078). It is the Director's figure; the steward may propose another, never set it. French: *cible*; the gap, *écart*.
+_Avoid_: Objective, SLA, KPI, budget (the budget is Session's ceiling on spending)
 
 **Trend**:
 The repository's figures read week after week on the final measurements of the board's cards that ended in success, in the order they ended, at no extra run: a card's last `debussy test` runs on its pull request merged with `next`, so its final measurement is `next` after the merge (ADR 0072). Observed, not enforced, for 4 weeks after it is shown. French: *tendance*.
@@ -548,7 +561,7 @@ _Avoid_: Gauge (what draws it), health
 ### Cards
 
 **Card**:
-A piece of work that will be delivered, as the core holds it: what is asked (a title, which the Director or its handler may change, and a brief), the **board** it sits on and its
+A piece of work that will be delivered, as the core holds it: what is asked (a title and a brief, one of the two at least; a card made of a brief alone is titled with its first line, cut to 60 characters, and its title is **provisional** until its handler gives it one; a title the Director gave is only theirs to change), the **board** it sits on and its
 **type** on that board (the board fixed when it is created, the type changed by framing), its **state**, its **journal**, its typed artifacts (appended, never rewritten), at most one **parent card** (fixed at its birth, one level: see *Split*), its **origin**, if any (fixed): a link it shows and the core never reads, which the agents know what to do with (the issue it was armed from), and the assignments whose owner it is, its handler (nothing about them is stored on the card). The core keeps its shape and refuses
 what is malformed; what the card means is the board's, declared by the instance. A card touches the repositories of its board where its branch
 `card-<n>` exists (in the clone of each, ADR 0056): the core links it to none, its handler makes its branches and its diff reads them all. A card is addressed by its number (`card:12`).
@@ -960,7 +973,7 @@ _Avoid_: Request (a message, a `Tell`), requirement, order
 **Move**:
 A card's change of state, made by its handler. Its board never refuses it: it admits it, or the card is **stray**. French:
 *déplacement*.
-_Avoid_: Target, transition
+_Avoid_: Target state (a Target is a board's figure), transition
 
 **End state**:
 A state its board marks as the end of a card's work, and how it ends: a success or a failure (its **outcome**). A card there is done,

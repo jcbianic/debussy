@@ -236,14 +236,15 @@ def test_a_draw_that_meets_an_existing_id_fails_the_migration(tmp_path):
 def test_a_failing_rekey_leaves_the_file_at_its_version_and_replays(tmp_path):
     path = tmp_path / "l.sqlite"
     old_ledger(path)
+    rekey = MIGRATIONS.index(REKEYED)  # the rekey is not the last migration: those a later card adds come after it
     with pytest.raises(sqlite3.OperationalError):
-        Ledger(path, (*MIGRATIONS[:-1], "UPDATE nowhere SET x = 1;"), migrate=True)
+        Ledger(path, (*MIGRATIONS[:rekey], "UPDATE nowhere SET x = 1;", *MIGRATIONS[rekey + 1 :]), migrate=True)
     db = sqlite3.connect(path)
-    assert db.execute("PRAGMA user_version").fetchone()[0] == len(MIGRATIONS) - 1
+    assert db.execute("PRAGMA user_version").fetchone()[0] == rekey
     assert db.execute("SELECT count(*) FROM id_rekey").fetchone()[0] == 6
     db.close()
     led = open_ledger(path, migrate=True)
-    assert led.version == len(MIGRATIONS) and MIGRATIONS[-1] == REKEYED
+    assert led.version == len(MIGRATIONS) and MIGRATIONS[rekey] == REKEYED
 
 
 # What each TEXT column of the migrated schema is to the rekey: translated, history (a fact of the past, kept word for word) or
@@ -306,7 +307,7 @@ WITHOUT_ID = {
     "host_samples": "at",
     "ids": "id kind at",
     "instance_mode": "checkout",
-    "jobs": "state requested_at started_at ended_at stopped_by told_at",  # stopped_by: "" or "memory"
+    "jobs": "state requested_at started_at ended_at stopped_by told_at label",  # stopped_by: "" or "memory"; label: a few words that say what the job is for (#844)
     "journal": "owner_kind at actor_kind kind state",
     "journal_purged": "owner_kind owner_ref",  # empty outside a purge
     "messages": "at state delivered_at sender_kind",

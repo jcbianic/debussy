@@ -67,7 +67,7 @@ from debussy.instance.attention import HOT, Attention, Change, changes
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import FILE, Instance, read
-from debussy.kernel.text import checked_text, clipped_title
+from debussy.kernel.text import checked_text, clipped_title, opening_title
 from debussy.kernel.views import View
 from debussy.runtime import Phase, Restart, Runtime
 from debussy.session import Sessions, SessionView, Told
@@ -140,8 +140,7 @@ class Reloaded(View):
 
 def title(i: Instance, text: str, topic: str = "") -> str:
     """The new session's title: the first line of what the Director says, cut to fit, else its subject's, else the instance's name."""
-    line = text.splitlines()[0].strip() if text else ""
-    return clipped_title(line or topic or f"L'instance {i.name}")
+    return opening_title(text) or clipped_title(topic or f"L'instance {i.name}")
 
 
 STAGE_STEWARD = "stage-steward"  # the post the archivist holds at the final states

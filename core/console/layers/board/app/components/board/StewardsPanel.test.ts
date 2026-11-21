@@ -7,128 +7,152 @@ import StewardsPanel from "./StewardsPanel.vue";
 
 const NOW = Date.parse("2026-11-19T10:00:00Z");
 const holder = (agent: string, share = 100) => ({ agent, agent_name: agent, weight: 1, share });
-const seat = (name: string, status = "idle") => ({ id: 1, name, owner: "x", current: { id: `id-${name}`, name, status, archived: false, pending: 0 } }) as unknown as BoardStewardState["agents"][number];
+const keeper = (name: string, status: string, more = {}) => ({ name, session: `id-${name}`, status, cost_usd: 1.5, last_said: `Mot de ${name}`, last_card: 0, cards: [], ...more });
+const seat = (name: string, status = "idle", more = {}) => ({ id: 1, name, owner: "x", sessions: 2, current: { id: `id-${name}`, name, status, archived: false, pending: 0, started_at: "2026-11-19T09:36:00Z", ended_at: null }, ...more });
 const card = (n: number, told: boolean, more = {}) => ({ card: n, title: `Carte ${n}`, since: "2026-11-19T09:36:00Z", at: "2026-11-19T09:51:00Z", told, kept_by: "", ...more });
 const task = (more: Partial<BoardStewardState> = {}) => ({
   id: "watch", kind: "task", state: "", post: { function: "board-steward", agents: [holder("board-steward")] }, brief: "Tu es le task steward.", after: 0, archiving: false, stalled: 15, pool: 5,
-  agents: [seat("task-flux-1", "running")], status: "running", in_charge: 1, cards: [card(53, true, { kept_by: "task-flux-1" }), card(57, false), card(55, false)], next_card: 57, next_at: "2026-11-19T10:04:00Z", ...more,
+  agents: [seat("task-flux-1", "running"), seat("task-flux-2")], keepers: [keeper("task-flux-1", "running", { last_card: 57 }), keeper("task-flux-2", "idle")], status: "running", in_charge: 1, cost_usd: 4.2, held: 0, off_since: "",
+  cards: [card(57, true), card(61, false)], next_card: 61, next_at: "2026-11-19T10:04:00Z", handled: [{ card: 52, title: "Pagination", at: "2026-11-19T09:05:00Z", outcome: "lifted", keeper: "task-flux-2", n: 1, since: "", to: "" }], ...more,
 }) as unknown as BoardStewardState;
-const stage = (more: Partial<BoardStewardState> = {}) => task({ id: "stage:landing", kind: "stage", state: "landing", stalled: 0, pool: 0, post: { function: "lander", agents: [holder("lander")] }, agents: [], status: "unborn", in_charge: 0, cards: [], next_card: 0, next_at: "", ...more });
+const stage = (more: Partial<BoardStewardState> = {}) => task({ id: "stage:landing", kind: "stage", state: "landing", stalled: 0, pool: 0, post: { function: "lander", agents: [holder("lander")] }, agents: [], keepers: [], status: "unborn", in_charge: 0, cost_usd: 0, cards: [], next_card: 0, next_at: "", handled: [], ...more });
 const routine = () => ({ routine: { id: "hygiene", label: "Hygiène d'architecture", every: 360, title: "T", type: "", brief: "Relis l'architecture.", quota: "", places: 0 }, on: true, card: 51, last_at: "2026-11-19T04:12:00Z", next_at: "2026-11-19T10:12:00Z", held: "waiting", why: "" }) as unknown as BoardRoutine;
-const base = { open: true, board: { id: "flux", name: "Flux" }, entry: task(), routine: undefined, stateLabel: "", tab: "overview", highlight: 0, now: NOW, busy: false, failure: "" };
-const flat = (el: Element): string => { const out: string[] = []; const walk = (n: Node) => { if (n.nodeType === 3) out.push(n.textContent!.trim()); else n.childNodes.forEach(walk); }; walk(el); return out.filter(Boolean).join(" "); };
-const text = (find: (s: string) => Element | null, s: string) => flat(find(s)!);
+const base = {
+  open: true, view: "activity", message: "", board: { id: "flux", name: "Flux" }, entry: task(), routine: undefined, stateLabel: "", states: [{ id: "staging", label: "Staging" }], keeper: "",
+  target: task().keepers[0], session: { id: "id-task-flux-1", name: "task-flux-1" }, run: null, chat: null, draft: false, now: NOW, busy: false, failure: "", saying: false, sayFailure: "", asking: "", relief: null, reason: "", relievedKeeper: "",
+};
+const text = (el: Element | null): string => { const out: string[] = []; const walk = (n: Node) => { if (n.nodeType === 3) out.push(n.textContent!.trim()); else n.childNodes.forEach(walk); }; walk(el!); return out.filter(Boolean).join(" ").replace(/ ([,.])/g, "$1"); };
 
-test("a task steward's panel gives its context and title, its status, what it does, its holders", async () => {
+test("a task steward's panel gives its context and title, who it is, its status and since when, its cost", async () => {
   const { find } = await mount(StewardsPanel, base);
   assert.equal(find("[data-slideover]")!.getAttribute("data-slideover"), "Task Steward");
   assert.equal(find("[data-description]")!.textContent, "Board Flux · gardien de cartes");
+  assert.equal(text(find("[data-test=steward-who]")), "2 gardiens · board-steward");
+  assert.ok(find(".steward-who__id [data-test=steward-who]"), "the name sits in the identity column the stylesheet lays out");
+  assert.ok(find(".steward-who__cost [data-test=steward-cost]"), "the cost sits in its own column, whose line wraps");
   assert.equal(find("[data-test=stewards-status]")!.getAttribute("data-status"), "running");
-  assert.match(text(find, "[data-test=stewards-does]"), /^Prévenu de chaque carte arrêtée sans un mot depuis plus de 15 min/);
-  assert.match(text(find, "[data-test=stewards-holders]"), /board-steward 100 %/);
+  assert.equal(text(find("[data-test=steward-since]")), "1 au travail · 1 au repos");
+  assert.equal(text(find("[data-test=steward-cost]")), "$4.20");
 });
 
-test("a stage steward's panel names its state and its context, and says what it does at its entry or after its delay", async () => {
-  const { find, set } = await mount(StewardsPanel, { ...base, entry: stage(), stateLabel: "Atterrissage" });
+test("a stage steward's panel names its state, its agent and its keeper; the archivist says what it is", async () => {
+  const entry = stage({ status: "idle", agents: [seat("stage-flux-landing")] as never, keepers: [keeper("stage-flux-landing", "idle")] as never });
+  const { find, set } = await mount(StewardsPanel, { ...base, entry, stateLabel: "Atterrissage", target: entry.keepers[0], session: null });
   assert.equal(find("[data-slideover]")!.getAttribute("data-slideover"), "Stage Steward · Atterrissage");
   assert.equal(find("[data-description]")!.textContent, "État « Atterrissage » · maître d'étape");
-  assert.match(text(find, "[data-test=stewards-does]"), /^Prévenu de chaque carte qui entre en Atterrissage, à son entrée/);
-  await set({ entry: stage({ after: 240 }) });
-  assert.match(text(find, "[data-test=stewards-does]"), /une fois qu'elle y est restée 4 h/);
-  await set({ entry: stage({ archiving: true }) });
-  assert.match(text(find, "[data-test=stewards-does]"), /^Archiviste/);
+  assert.equal(text(find("[data-test=steward-who]")), "lander");
+  assert.match(text(find("[data-test=steward-since]")), /^depuis /);
+  await set({ entry: { ...entry, archiving: true } });
   assert.equal(find("[data-slideover]")!.getAttribute("data-slideover"), "Archiviste · Atterrissage");
 });
 
-test("a steward at work leads to its live session; one not yet born says its first card will make it born", async () => {
-  const { find, set } = await mount(StewardsPanel, base);
-  assert.equal(find("[data-test=stewards-banner]")!.getAttribute("data-kind"), "running");
-  assert.equal(find("[data-test=stewards-banner] a")!.getAttribute("href"), "/observability/sessions/id-task-flux-1");
-  await set({ entry: stage() });
-  assert.equal(find("[data-test=stewards-banner]")!.getAttribute("data-kind"), "unborn");
-  assert.match(text(find, "[data-test=stewards-banner]"), /la première carte qui lui sera dite le fera naître/);
-  await set({ entry: task({ status: "idle", agents: [seat("task-flux-1")] }) });
-  assert.equal(find("[data-test=stewards-banner]"), null);
+test("the panel is read from top to bottom with no tab: Maintenant, the keepers, the queue, the rule", async () => {
+  const { find, findAll } = await mount(StewardsPanel, base);
+  assert.deepEqual(findAll(".steward-label").map(text).filter((t) => ["Maintenant · task-flux-1", "Gardiens", "Sa file", "Sa règle"].includes(t)), ["Maintenant · task-flux-1", "Gardiens", "Sa file", "Sa règle"]);
+  assert.equal(find("[data-test=stewards-tabs]"), null);
+  assert.equal(find("[data-test=steward-now]")!.getAttribute("data-status"), "running");
+  assert.equal(findAll("[data-test=steward-keepers] li").length, 2);
+  assert.equal(findAll("[data-test=steward-upcoming] li").length, 1);
+  assert.equal(find("[data-test=steward-rule]")!.hasAttribute("open"), false);
 });
 
-test("the tabs are the overview, the cards, the sessions and the brief, and a click on one asks for it", async () => {
-  const { find, findAll, emitted } = await mount(StewardsPanel, base);
-  assert.deepEqual(findAll("[data-test=stewards-tabs] button").map((b) => flat(b)), ["Aperçu", "Cartes 3", "Sessions 1", "Brief"]);
-  assert.equal(find("[data-test=stewards-tabs] [aria-pressed=true]")!.textContent, "Aperçu");
-  (findAll("[data-test=stewards-tabs] button")[1] as HTMLElement).click();
-  assert.deepEqual(emitted.tab, [["cards"]]);
-});
-
-test("the overview gives the trigger, the threshold and the pool, the status, the next card and the cards in charge", async () => {
+test("the card at work is the keeper shown's, its title read from what the steward knows", async () => {
   const { find } = await mount(StewardsPanel, base);
-  const t = text(find, "[data-test=stewards-overview]");
-  assert.match(t, /Déclencheur Une carte arrêtée/);
-  assert.match(t, /Seuil · pool 15 min · 5 cartes/);
-  assert.match(t, /Statut en cours/);
-  assert.match(t, /Prochaine échéance n° 57 dans 4 min/);
-  assert.match(t, /En charge 1/);
+  assert.match(text(find("[data-test=steward-now-card]")), /n° 57 Carte 57/);
 });
 
-test("a stage steward's overview says its state and, with no known next card, « à la prochaine entrée »", async () => {
-  const { find } = await mount(StewardsPanel, { ...base, entry: stage(), stateLabel: "Atterrissage" });
-  const t = text(find, "[data-test=stewards-overview]");
-  assert.match(t, /Déclencheur Entrée dans l'état/);
-  assert.match(t, /État Atterrissage/);
-  assert.match(t, /Prochaine échéance à la prochaine entrée/);
+test("the keepers of a stage steward are not listed, and a task steward with none says nothing of them", async () => {
+  const entry = stage({ status: "idle", keepers: [keeper("stage-1", "idle")] as never });
+  const { find, set } = await mount(StewardsPanel, { ...base, entry, target: entry.keepers[0] });
+  assert.equal(find("[data-test=steward-keepers]"), null);
+  await set({ entry: task({ keepers: [], status: "unborn" }), target: undefined, session: null });
+  assert.equal(find("[data-test=steward-keepers]"), null);
 });
 
-test("the cards are two groups, told and to tell, in the order received, the next one marked, each card leading to its page", async () => {
-  const { find, findAll } = await mount(StewardsPanel, { ...base, tab: "cards" });
-  const told = findAll("[data-test=stewards-told] li").map((li) => flat(li));
-  const due = findAll("[data-test=stewards-due] li").map((li) => flat(li));
-  assert.equal(told.length, 1);
-  assert.match(told[0]!, /n° 53 Carte 53 arrêtée depuis 24 min · gardée par task-flux-1 dite/);
-  assert.equal(due.length, 2);
-  assert.match(due[0]!, /n° 57/);
-  assert.match(due[1]!, /n° 55/);
-  assert.match(due[0]!, /pas encore dite/);
-  assert.equal(findAll("[data-test=stewards-told] li, [data-test=stewards-due] li").filter((li) => li.getAttribute("data-next")).length, 1);
-  assert.equal(find("[data-test=stewards-due] li[data-next]")!.textContent!.includes("n° 57"), true);
-  assert.equal(find("[data-test=stewards-told] a")!.getAttribute("href"), "/cards/53");
+test("choosing a keeper, or letting the filter go, is asked; the queue shows only the chosen keeper's", async () => {
+  const { find, findAll, emitted, set } = await mount(StewardsPanel, base);
+  (find("[data-test=steward-keeper-task-flux-2]") as HTMLElement).click();
+  assert.deepEqual(emitted.choose, [["task-flux-2"]]);
+  await set({ keeper: "task-flux-2", target: task().keepers[1], session: { id: "id-task-flux-2", name: "task-flux-2" } });
+  assert.deepEqual(findAll("[data-test=steward-handled] li").map((li) => text(li).slice(0, 12)), ["n° 52 Pagina"]);
+  assert.equal(findAll("[data-test=steward-upcoming] a").length, 0);
+  (find("[data-test=steward-unfilter]") as HTMLElement).click();
+  assert.deepEqual(emitted.choose![1], ["task-flux-2"]);   // the page's toggle lets it go
 });
 
-test("a stage steward's cards say « dans l'état depuis », and the card to light is marked", async () => {
-  const { find } = await mount(StewardsPanel, { ...base, entry: stage({ cards: [card(48, true)], in_charge: 1 }), stateLabel: "Atterrissage", tab: "cards", highlight: 48 });
-  assert.match(text(find, "[data-test=stewards-told]"), /dans l'état depuis/);
-  assert.equal(find("[data-test=stewards-told] li")!.getAttribute("data-lit"), "true");
+test("a state left is named by its label in the queue of a stage steward", async () => {
+  const entry = stage({ status: "idle", keepers: [keeper("stage-1", "idle")] as never, handled: [{ card: 52, title: "Pagination", at: "2026-11-19T09:05:00Z", outcome: "left", keeper: "", n: 0, since: "", to: "staging" }] as never });
+  const { find } = await mount(StewardsPanel, { ...base, entry, target: entry.keepers[0] });
+  assert.match(text(find("[data-test=steward-handled]")), /a quitté → Staging/);
 });
 
-test("the sessions are a line per assignment: its name, its current session by its id, its status", async () => {
-  const { find, findAll } = await mount(StewardsPanel, { ...base, entry: task({ agents: [seat("task-flux-2"), seat("task-flux-1", "running")] }), tab: "sessions" });
-  const rows = findAll("[data-test=stewards-sessions] li");
-  assert.equal(rows.length, 2);
-  assert.equal(rows[0]!.querySelector("a")!.getAttribute("href"), "/observability/sessions/id-task-flux-2");
-  assert.equal(rows[1]!.querySelector("a")!.getAttribute("href"), "/observability/sessions/id-task-flux-1");
-  assert.match(rows[1]!.textContent!, /running/);
-  assert.ok(find("[data-test=stewards-sessions]"));
+test("the switch turns the panel into the conversation, and back; the rule and the queue give way to the chat", async () => {
+  const { find, findAll, emitted, set } = await mount(StewardsPanel, base);
+  assert.deepEqual(findAll("[data-test=steward-view] button").map(text), ["Activité", "Conversation"]);
+  assert.equal(find("[data-test=steward-view] [aria-pressed=true]")!.textContent, "Activité");
+  (findAll("[data-test=steward-view] button")[1] as HTMLElement).click();
+  assert.deepEqual(emitted["update:view"], [["talk"]]);
+  await set({ view: "talk" });
+  assert.ok(find("[data-test=steward-talk]"));
+  assert.equal(find("[data-test=steward-line]"), null);
+  assert.equal(find("[data-test=board-stewards-switch]"), null);
+  assert.equal(find("[data-slideover]")!.getAttribute("data-slideover"), "Task Steward");   // the same panel: nothing opens over it
 });
 
-test("the brief is the post's, and a change is asked of the steward", async () => {
-  const { find, emitted } = await mount(StewardsPanel, { ...base, tab: "brief" });
-  assert.equal(text(find, "[data-test=stewards-brief]"), "Tu es le task steward.");
+test("the message being typed is said on the switch, whichever view is shown, and Conversation is out of reach with nobody to talk to", async () => {
+  const { findAll, set } = await mount(StewardsPanel, { ...base, draft: true });
+  assert.match(text(findAll("[data-test=steward-view] button")[1]!), /message en cours/);
+  await set({ view: "talk" });
+  assert.equal(text(findAll("[data-test=steward-view] button")[1]!), "Conversation");
+  await set({ view: "activity", entry: stage(), target: undefined, session: null, draft: false });
+  assert.equal((findAll("[data-test=steward-view] button")[1] as HTMLButtonElement).disabled, true);
+});
+
+test("the conversation says the message to the page, which tells it", async () => {
+  const { find, emitted } = await mount(StewardsPanel, { ...base, view: "talk", message: "Où en es-tu ?" });
+  const area = find("[data-test=steward-talk-composer]") as HTMLTextAreaElement;
+  assert.equal(area.value, "Où en es-tu ?");
+  area.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true }));
+  assert.equal(emitted.tell?.length, 1);
+});
+
+test("a change of rule is asked of the Board Steward", async () => {
+  const { find, emitted } = await mount(StewardsPanel, base);
   (find("[data-test=stewards-ask]") as HTMLElement).click();
   assert.equal(emitted.ask!.length, 1);
 });
 
-test("Converser is offered on the session of the first holder, and asks to talk; it is absent while the steward is not born", async () => {
+test("Converser is offered at the foot on the keeper shown, and switches to the conversation; it is absent while the steward is not born", async () => {
   const { find, set, emitted } = await mount(StewardsPanel, base);
   (find("[data-test=talk-button]") as HTMLElement).click();
-  assert.equal(emitted.talk!.length, 1);
-  await set({ entry: stage() });
+  assert.deepEqual(emitted["update:view"], [["talk"]]);
+  await set({ entry: stage(), target: undefined, session: null });
   assert.equal(find("[data-test=talk-button]"), null);
+});
+
+test("the menu ⋯ is in the header: it relieves, suspends and asks for a rule, the panel emitting what the page confirms", async () => {
+  const { find, emitted } = await mount(StewardsPanel, { ...base, target: task().keepers[1] });
+  assert.ok(find("[data-slideover] [data-test=steward-menu-items]"));
+  (find("[data-test=steward-menu-relieve]") as HTMLElement).click();
+  (find("[data-test=steward-menu-suspend]") as HTMLElement).click();
+  (find("[data-test=steward-menu-ask]") as HTMLElement).click();
+  assert.deepEqual(emitted.confirming, [["relieve"], ["suspend"]]);
+  assert.equal(emitted.ask!.length, 1);
+});
+
+test("the menu refuses the relief of a keeper at work with its words, and nothing is asked", async () => {
+  const { find, emitted } = await mount(StewardsPanel, base);   // the target is task-flux-1, at work
+  assert.match(text(find("[data-test=steward-menu-refusal]")), /^Refusé pendant qu'il travaille/);
+  (find("[data-test=steward-menu-relieve]") as HTMLElement).click();
+  assert.equal(emitted.confirming, undefined);
 });
 
 test("a routine opens the same panel with no tab: its presenter with its actions, then the brief of its card", async () => {
   const { find, findAll, emitted } = await mount(StewardsPanel, { ...base, entry: undefined, routine: routine() });
   assert.equal(find("[data-slideover]")!.getAttribute("data-slideover"), "Hygiène d'architecture");
-  assert.equal(find("[data-test=stewards-tabs]"), null);
+  assert.equal(find("[data-test=steward-view]"), null);
   assert.ok(find("[data-test=board-routine-hygiene]"));
-  assert.equal(text(find, "[data-test=stewards-brief]"), "Relis l'architecture.");
+  assert.equal(text(find("[data-test=stewards-brief]")), "Relis l'architecture.");
   (find("[data-test=board-routine-run]") as HTMLElement).click();
   (find("[data-test=board-routine-switch]") as HTMLElement).click();
   assert.deepEqual(emitted.run, [["hygiene"]]);
@@ -136,29 +160,52 @@ test("a routine opens the same panel with no tab: its presenter with its actions
   assert.equal(findAll("[data-test=talk-button]").length, 0);
 });
 
-test("the foot offers to suspend a post, with a note, and asks for it without a confirmation", async () => {
+test("the foot keeps no switch: suspending is in the menu, confirmed", async () => {
   const { find, emitted } = await mount(StewardsPanel, base);
-  const button = find("[data-test=board-stewards-switch]") as HTMLButtonElement;
-  assert.equal(flat(button), "Suspendre");
-  assert.match(flat(find("[data-test=board-stewards-switch-note]")!), /Suspendre vaut pour tout le poste \(tous ses task stewards\), sur cette machine ; le fichier du board ne change pas\./);
-  assert.equal(find("[data-test=board-stewards-off]"), null);
-  button.click();
-  assert.deepEqual(emitted.switch, [["watch", false]]);
-});
-
-test("a post switched off says so in a banner (both effects), and its button resumes it", async () => {
-  const { find, emitted } = await mount(StewardsPanel, { ...base, entry: task({ status: "off", off_since: "2026-11-19T09:05:00Z" } as Partial<BoardStewardState>) });
-  assert.match(text(find, "[data-test=board-stewards-off]"), /^Suspendu sur cette machine depuis 09:05 : rien ne lui est dit\. Une session déjà au travail continue\. À la reprise, tout ce qui est dû part d'un coup, et de nouveaux task stewards peuvent naître, un par tranche de 5 cartes\.$/);
-  assert.equal(find("[data-test=stewards-status]")!.getAttribute("data-status"), "off");
-  const button = find("[data-test=board-stewards-switch]") as HTMLButtonElement;
-  assert.equal(flat(button), "Reprendre");
-  button.click();
-  assert.deepEqual(emitted.switch, [["watch", true]]);
-});
-
-test("a stage steward's banner has no word of new task stewards; a routine has no such button", async () => {
-  const { find, set } = await mount(StewardsPanel, { ...base, entry: stage({ status: "off", off_since: "2026-11-19T09:05:00Z" } as Partial<BoardStewardState>), stateLabel: "Atterrissage" });
-  assert.doesNotMatch(text(find, "[data-test=board-stewards-off]"), /task stewards/);
-  await set({ entry: undefined, routine: routine() });
   assert.equal(find("[data-test=board-stewards-switch]"), null);
+  assert.equal(find("[data-test=steward-confirm]"), null);
+  (find("[data-test=steward-menu-suspend]") as HTMLElement).click();
+  assert.deepEqual(emitted.confirming, [["suspend"]]);
+});
+
+test("a confirmation open asks nothing until it is confirmed: suspending then emits the switch of the post, resuming its contrary", async () => {
+  const { find, set, emitted } = await mount(StewardsPanel, { ...base, asking: "suspend" });
+  assert.match(text(find("[data-test=steward-confirm-says]")), /rien ne lui est dit/i);
+  find("[data-test=steward-confirm]")!.dispatchEvent(new Event("submit"));
+  assert.deepEqual(emitted.switch, [["watch", false]]);
+  await set({ entry: task({ status: "off", off_since: "2026-11-19T09:05:00Z", held: 2 } as Partial<BoardStewardState>), asking: "resume" });
+  find("[data-test=steward-confirm]")!.dispatchEvent(new Event("submit"));
+  assert.deepEqual(emitted.switch, [["watch", false], ["watch", true]]);
+});
+
+test("a relief confirmed emits the relief, and the reason is what the page holds", async () => {
+  const { find, emitted } = await mount(StewardsPanel, { ...base, asking: "relieve", reason: "tourne en rond" });
+  find("[data-test=steward-confirm]")!.dispatchEvent(new Event("submit"));
+  assert.equal(emitted.relieve!.length, 1);
+  (find("[data-test=steward-confirm-cancel]") as HTMLElement).click();
+  assert.equal(emitted.dismiss!.length, 1);
+});
+
+test("a post switched off says so in « Maintenant » with the notices it holds, and the menu and « Maintenant » offer to resume it", async () => {
+  const entry = task({ status: "off", off_since: "2026-11-19T09:05:00Z", held: 2 } as Partial<BoardStewardState>);
+  const { find, emitted } = await mount(StewardsPanel, { ...base, entry });
+  assert.equal(find("[data-test=stewards-status]")!.getAttribute("data-status"), "off");
+  assert.equal(text(find("[data-test=steward-since]")), "depuis 09:05 · sur cette machine");
+  assert.match(text(find("[data-test=steward-now-held]")), /2 avis retenus/);
+  assert.match(text(find("[data-test=steward-upcoming]")), /retenu/);
+  assert.match(text(find("[data-test=steward-menu-resume]")), /Reprendre… 2 avis retenus partiront d'un coup/);
+  (find("[data-test=steward-now-resume]") as HTMLElement).click();
+  (find("[data-test=steward-menu-resume]") as HTMLElement).click();
+  assert.deepEqual(emitted.confirming, [["resume"], ["resume"]]);
+});
+
+test("a failure of the switch is shown at the foot", async () => {
+  const { find } = await mount(StewardsPanel, { ...base, failure: "Refusé." });
+  assert.equal(text(find("[role=alert]")), "Refusé.");
+});
+
+test("a post is named by its agent's name, never by its raw id", async () => {
+  const entry = task({ post: { function: "board-steward", agents: [{ agent: "nch03g", agent_name: "Watcher", weight: 1, share: 100 }] } as never });
+  const { find } = await mount(StewardsPanel, { ...base, entry });
+  assert.equal(text(find("[data-test=steward-who]")), "2 gardiens · Watcher");
 });

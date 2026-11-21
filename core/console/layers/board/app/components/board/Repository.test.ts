@@ -9,7 +9,7 @@ const board = (repositories: BoardView["repositories"], migration = ""): BoardVi
   id: "b", name: "B", description: "", routines: [], presets: [], preset: "", modified: false, watch: null, created_at: "", updated_at: "", requester: "director", requester_name: "director", start: "todo",
   states: [{ id: "todo", label: "todo", start: true, sources: null, when: "", end: "", fold: false, steward: null, demandable: [] }], columns: [], types: [], issues: [],
   steward: { function: "board-steward", agents: [{ agent: "board-steward", agent_name: "board-steward", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 },
-  repositories, migration, former: [], problem: "", icon: "kanban", color: "", is_self: false, group: "", group_rank: 0, capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "", post: false,
+  repositories, migration, former: [], problem: "", bounded: false, file: "", icon: "kanban", color: "", is_self: false, group: "", group_rank: 0, capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "", post: false,
 });
 const repo = (id: string, repository: string, isDefault = false, role = "", product = false) => ({ id, repository, role, default: isDefault, product });
 const clone = (path: string, present = false, designated = false, repository = "product"): BoardClone => ({ path, present, designated, repository });

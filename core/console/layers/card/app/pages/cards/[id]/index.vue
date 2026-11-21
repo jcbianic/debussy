@@ -17,7 +17,7 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
 
 <template>
   <AppPage v-if="data" rail-label="Carte">
-    <template #title><UIcon v-if="data.board_icon" :name="cardBoardIcon(data.board_icon)" class="page-head__lead" /><CardTitle :title="data.card.title" :editable="!data.card.archived_at" :busy="renaming.busy.value" :failure="renaming.failure.value" @rename="rename" /></template>
+    <template #title><UIcon v-if="data.board_icon" :name="cardBoardIcon(data.board_icon)" class="page-head__lead" /><CardTitle :title="data.card.title" :provisional="data.title_provisional" :editable="!data.card.archived_at" :busy="renaming.busy.value" :failure="renaming.failure.value" @rename="rename" /></template>
     <template #meta>
       <BaseMeta class="num" data-test="card-meta">
         <span>n° {{ data.card.id }}</span>

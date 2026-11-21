@@ -170,6 +170,8 @@ MIGRATIONS: tuple[str, ...] = (
     ids.SCHEMA_V1,  # 80. ids: the ids the system emitted, each with its kind (ADR 0076, D5)
     ids.SCHEMA_V2,  # 81. id_rekey: an emitted id drawn for each board and agent the ledger cites, but those already emitted (ADR 0076, H8)
     REKEYED,  # 82. the ledger rewritten under them: owners and keys, the journal in place, its content never (ADR 0076, H7; ADR 0062 amended)
+    agent.SCHEMA_V10,  # 83. assignments.read_only: an assignment born read-only stays so at every launch (ADR 0079)
+    queue.SCHEMA_V8,  # 84. jobs.label: a few words that say what a job is for, null for the jobs born before
 )
 
 

@@ -84,7 +84,7 @@ from debussy.git import FilePatch, locate
 from debussy.journal import End, Entry, FileRef, Role, Tone, Weight
 from debussy.journal import Line as Read  # by name: `Line` is the Cycle's
 from debussy.kernel import clock
-from debussy.kernel.caller import Caller, key, shown
+from debussy.kernel.caller import DIRECTOR, Caller, key, shown
 
 OFF_BOARD = (
     "off-board",
@@ -115,6 +115,25 @@ ROLES: Mapping[str, Role] = {  # what each of the core's kinds of line does, whi
     "comment": "says",
 }
 TRACES = ("artifact", "progress")  # the kinds of line that are traces: a deposit, a word on where the card is
+
+
+TITLED: tuple[EntryKind, ...] = ("created", "renamed")  # the lines that give a card its title: the last one is the title's
+
+
+def titled(lines: Iterable[Entry]) -> Entry | None:
+    """The line that gave the card its title now: the last of its `created` and `renamed` lines."""
+    return next((e for e in reversed(list(lines)) if e.kind in TITLED), None)
+
+
+def provisional(line: Entry | None) -> bool:
+    """Whether the title was derived from the brief and nobody gave it since: a `created` line whose data says `provisional`."""
+    return line is not None and line.kind == "created" and bool(line.data.get("provisional"))
+
+
+def directors_title(line: Entry | None) -> bool:
+    """Whether the title is one the Director gave (at its creation, with the pencil, or with `annotate`): the line is the Director's
+    and is not provisional. Only the Director changes it."""
+    return line is not None and line.actor == DIRECTOR and not provisional(line)
 
 
 @dataclass(frozen=True)
@@ -170,9 +189,17 @@ def closing(card: int, at: str, actor: Caller, text: str, state: str) -> Entry:
     return Entry(owner(card), at, actor, "closing", text, state=state)
 
 
-def written(card: int, at: str, actor: Caller, kind: str, text: str, to: int, state: str) -> Entry:
-    """The line of a kind its card's type declares: `text`; `to`, the place of the line it answers (0: none)."""
-    return Entry(owner(card), at, actor, kind, text, data={"to": str(to)} if to else {}, state=state)
+def written(card: int, at: str, actor: Caller, kind: str, text: str, to: int, state: str, data: Mapping[str, str] = {}) -> Entry:
+    """The line of a kind its card's type declares: `text`; `to`, the place of the line it answers (0: none); `data`, what the core
+    adds to a line of its own (a `watch` line's keeper, try and stop)."""
+    return Entry(owner(card), at, actor, kind, text, data={**({"to": str(to)} if to else {}), **data}, state=state)
+
+
+def signalled(e: Entry) -> tuple[str, int, str]:
+    """What a `watch` line says of its notice: the task steward told, the try, the stop it said (`since`); empty, 0, empty for a line
+    written before it carried them."""
+    x = e.data
+    return x.get("keeper", ""), int(x.get("try") or 0), x.get("since", "")
 
 
 def chosen(e: Entry) -> Choice:
