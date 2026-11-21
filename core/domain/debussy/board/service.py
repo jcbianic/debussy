@@ -134,7 +134,7 @@ from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import Archive, Group
 from debussy.kernel.sqlite import Ledger
-from debussy.kernel.text import checked_text, clipped_title
+from debussy.kernel.text import checked_text, clipped_title, opening_title
 
 
 @lru_cache(maxsize=64)
@@ -219,7 +219,7 @@ class Boards:
         repository, clone = d.checked_repository(req.repository), _checked_path(req.clone)
         id = self._ids.emit("board", avoid=set(files.ids()))  # the id is the registry's, never the caller's
         brief = prompts.founding(id, name, req.brief, self._instance, "" if repository == self._product else repository)
-        birth = self._steward_birth(id, None, brief, clipped_title(f"Steward du board {name}"))
+        birth = self._steward_birth(id, None, brief, opening_title(req.brief) or clipped_title(f"Steward du board {name}"))
         told = self._agents.tell(AssignmentTell(name=f"{d.STEWARD_TALK}-{id}", birth=birth), caller)
         with self._lock, self._store.transaction():
             self._store.designate(id, clone)  # kept by its id: the board exists once the pass registers its file
@@ -379,7 +379,7 @@ class Boards:
                 AssignmentTell(name=held.key, text=why + text, files=files or []), caller
             )  # its role, whatever the board names now
         born = free_conversation(d.STEWARD_TALK, b.id, talks)
-        birth = self._steward_birth(b.id, x, brief, clipped_title(f"Steward du board {name}"))
+        birth = self._steward_birth(b.id, x, brief, opening_title(text) or clipped_title(f"Steward du board {name}"))
         return self._agents.tell(AssignmentTell(name=born, text=why + text, birth=birth, files=files or []), caller)
 
     def talk(
