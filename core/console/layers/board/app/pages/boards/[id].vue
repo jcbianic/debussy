@@ -64,6 +64,7 @@ const tell = async () => { if (await b.tell(talk.target.value)) await talk.told(
 // file lets the Director converse with it opens the same panel, SessionTalk, the agent's page draws too. The steward's own panel is above.
 const recruited = useBoardRecruits(id, () => data.value?.board.updated_at ?? "");
 const head = computed(() => (data.value ? boardHeadOf(data.value.board) : undefined));
+const stewardFace = computed(() => (head.value ? boardFaceOf(recruited.recruits.value, head.value) : undefined));   // the same persona as the team's popover
 const pills = computed(() => boardRecruitPills(recruited.recruits.value, head.value));
 const teamOpen = ref(false);   // the team behind « +N », which `e` also opens
 const atWork = veille.atWork;   // who has a session at work (none while the board is unreadable: no state is said)
@@ -99,7 +100,7 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
     <template #description><BoardDescription :text="data.board.description" line /></template>
     <template #actions>
       <BoardToDecide v-if="!data.board.problem" :verdicts="toDecide.verdicts" :answers="toDecide.answers" :first="longest" @open="decide" />
-      <BoardStewardPill v-if="data.board.steward" :board="data.board" :steward="data.steward ?? null" :persona="talk.stewardPersona.value" :waiting="talk.waiting.value" :presence="stewardPresence" @open="openAgent(head ?? '')" />
+      <BoardStewardPill v-if="data.board.steward" :board="data.board" :steward="data.steward ?? null" :persona="stewardFace ?? talk.stewardPersona.value" :waiting="talk.waiting.value" :presence="stewardPresence" @open="openAgent(head ?? '')" />
       <BoardRecruitPills v-model:open="teamOpen" :shown="pills.shown" :more="pills.more.length" :all="recruited.recruits.value.length" :at-work="atWork" @open="openAgent">
         <template #team>
           <BoardTeam :recruits="recruited.recruits.value" :head="head" :at-work="atWork" :adding="recruited.adding.value" :options="recruited.options.value" :step="recruited.step.value" :added="recruited.added.value"
