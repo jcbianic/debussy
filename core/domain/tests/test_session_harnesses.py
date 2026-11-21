@@ -1,4 +1,4 @@
-"""`Harnesses` is an `AgentRunner` that gives each run to the adapter of its session's harness (ADR 0083, D2): launch and send by the
+"""`Harnesses` is an `AgentRunner` that gives each run to the adapter of its session's harness (ADR 0085, D2): launch and send by the
 launch's harness, observe and kill by the ref's."""
 
 import pytest

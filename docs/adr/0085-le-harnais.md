@@ -1,4 +1,4 @@
-# ADR 0083 — Le harnais : les sessions de Debussy tournent sur plus d'un CLI d'agent
+# ADR 0085 — Le harnais : les sessions de Debussy tournent sur plus d'un CLI d'agent
 
 **Statut** : accepté (2026-11-21), cadrage de la carte 101 validé par le Directeur. **Remplace** l'ADR 0009 D24 (« Couple to Claude
 Code; no harness-adapter layer »). **Amende** l'ADR 0013 D10 (un adaptateur d'`AgentRunner` par harnais), l'ADR 0066 (l'isolation des

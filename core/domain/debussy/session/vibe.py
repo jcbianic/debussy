@@ -1,4 +1,4 @@
-"""vibe: Mistral Vibe as a harness, the adapter of `AgentRunner` for `vibe -p` (ADR 0083, D2).
+"""vibe: Mistral Vibe as a harness, the adapter of `AgentRunner` for `vibe -p` (ADR 0085, D2).
 
 `vibe -p --prompt-file <run>.prompt --output streaming --output-dir <run>.out`, started detached by the small supervisor (`_supervise.py`).
 
@@ -49,7 +49,7 @@ KEY = "MISTRAL_API_KEY"
 INSTRUCTIONS_MAX = 65_536  # what a Vibe profile's `instructions` may hold
 NO_SKILL = "debussy:none"  # a skill name no skill has: `enabled_skills` with an empty list enables all of them
 SKIPPED = {"node_modules"}  # and every hidden folder
-# Claude Code's tools in Vibe's names (ADR 0083, D4); a tool with no twin is left out (never given, and never denied).
+# Claude Code's tools in Vibe's names (ADR 0085, D4); a tool with no twin is left out (never given, and never denied).
 TOOLS = {
     "Bash": "bash",
     "Read": "read_file",

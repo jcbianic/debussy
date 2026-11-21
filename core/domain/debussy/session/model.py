@@ -237,7 +237,7 @@ def rate_limits_json(windows: Sequence[RateWindow]) -> str:
     return json.dumps([w.__dict__ for w in windows], separators=(",", ":")) if windows else ""
 
 
-HARNESSES = ("claude", "vibe")  # the CLIs of agent a session may run on (ADR 0083, D1): Claude Code, Mistral Vibe
+HARNESSES = ("claude", "vibe")  # the CLIs of agent a session may run on (ADR 0085, D1): Claude Code, Mistral Vibe
 
 
 def checked_harness(harness: str) -> str:
@@ -249,7 +249,7 @@ def checked_harness(harness: str) -> str:
 
 def resumes(harness: str, native: str, has_runs: bool) -> bool:
     """Whether a run is a resume: the session has run before and its harness can find it again. A harness that gives its own id (Vibe)
-    resumes by it, so a session that never learned it opens a new session of the harness (ADR 0083, D6)."""
+    resumes by it, so a session that never learned it opens a new session of the harness (ADR 0085, D6)."""
     return has_runs and (harness == "claude" or bool(native))
 
 
@@ -278,7 +278,7 @@ class SessionEntry:
         ""  # of before the kit: its runs' launch arguments as its starter gave them, a JSON list ("" for none): read, no longer written
     )
     kit: str = ""  # what it is given to run on (`Kit`), as JSON ("" for none): given to each run, translated by the harness's adapter
-    harness: str = "claude"  # the CLI of agent it runs on, fixed at its birth (`HARNESSES`, ADR 0083, D5)
+    harness: str = "claude"  # the CLI of agent it runs on, fixed at its birth (`HARNESSES`, ADR 0085, D5)
     native: str = ""  # the id its harness gave it, when the harness does not let it choose (Vibe): what a resume goes by (D6)
     context_used: int = 0  # how full its context was at the end of its last run that said so (`filled`), kept for a cheap read
     context_window: int = 0

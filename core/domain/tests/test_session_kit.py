@@ -1,4 +1,4 @@
-"""A session is given a kit to run on (ADR 0083, D3): the one its starter gave, kept with it and handed to every run of it, the owner's own
+"""A session is given a kit to run on (ADR 0085, D3): the one its starter gave, kept with it and handed to every run of it, the owner's own
 word of it (`LaunchTerms.kit`) first when it says one; a session that takes over another's keeps it. Through `Sessions`, on a FakeAgent."""
 
 from debussy.kernel.caller import DIRECTOR

@@ -15,7 +15,7 @@ DEBUSSY_CLAUDE_DIR  Claude Code's folder for this instance (`Settings.claude_dir
                   probe as CLAUDE_CONFIG_DIR: its login and its transcripts, one account per instance (ADR 0020). Default: `.claude-instance/`
                   at the instance's root (git-ignored); a relative one is read from there; bare, `<runtime>/.claude-instance`. Never `~/.claude`
 DEBUSSY_VIBE_DIR  Mistral Vibe's folder for this instance (`Settings.vibe_dir`), handed to its Vibe sessions as VIBE_HOME: its key (`.env`) and its
-                  session logs (ADR 0083). Default: `.vibe-instance/` at the instance's root (git-ignored); bare, `<runtime>/.vibe-instance`. Never `~/.vibe`
+                  session logs (ADR 0085). Default: `.vibe-instance/` at the instance's root (git-ignored); bare, `<runtime>/.vibe-instance`. Never `~/.vibe`
 DEBUSSY_VIBE      the Vibe executable (default: `vibe` on the PATH)
 <runtime>/PAUSE   while this file exists, nothing new starts (a hard gate)
 <runtime>/director.key, director.login   the Director's credentials, which the gateway asks of whoever reaches it (`director`,

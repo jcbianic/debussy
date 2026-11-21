@@ -115,7 +115,7 @@ variante « managed shell » ; le profil de connexion n'est pas confirmé.
 | `model` | `--model <alias>` (nouvelle session seulement) | mesuré (refusé à la reprise) |
 | `effort` | `--thinking <niveau>` (nouvelle session seulement) | mesuré (refusé à la reprise) |
 | plafonds | `--max-turns`, `--max-tokens`, `--max-price`, `--time-limit` | mesuré dans l'aide |
-| hooks de l'instance | hors périmètre (ADR 0083) | n/a |
+| hooks de l'instance | hors périmètre (ADR 0085) | n/a |
 
 ## Tableau du compte
 
@@ -128,7 +128,7 @@ variante « managed shell » ; le profil de connexion n'est pas confirmé.
 
 ## Compléments du ticket 3 (lu dans le code, toujours sans clé)
 
-Écrits en construisant `VibeLocal` (carte 101, T3) ; rien de mesuré en marche. Les décisions qui en découlent sont dans l'ADR 0083.
+Écrits en construisant `VibeLocal` (carte 101, T3) ; rien de mesuré en marche. Les décisions qui en découlent sont dans l'ADR 0085.
 
 - **Séparation agent et approbation.** Dans 3.1.4, `--agent <NAME>` choisit un profil et `--auto-approve` / `--approval-policy` l'approbation
   (`vibe/core/agents/models.py` : un profil ne règle pas ce qui s'exécute sans demander). Un profil ne garde que `active_model`, `models`,

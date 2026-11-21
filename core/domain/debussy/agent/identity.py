@@ -47,7 +47,7 @@ from debussy.session import Kit
 AGENTS = "agents"  # the instance's folder of agents, in its repository: one file each, `<id>.toml`
 FORMER = "roles"  # where an agent was declared before ADR 0042: refused, saying where to write
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
-HARNESSES = ("claude", "vibe")  # the harnesses Session knows (ADR 0083, D1); it refuses any other at a start
+HARNESSES = ("claude", "vibe")  # the harnesses Session knows (ADR 0085, D1); it refuses any other at a start
 LISTS = ("skills", "allowed_tools", "disallowed_tools")
 LINE = ("department",)  # where an agent sits in the organisation
 FORMER_KEYS = {  # what a file of an earlier version wrote: refused, saying what replaced it (ADR 0067)
@@ -105,7 +105,7 @@ class Agent:
     disallowed_tools: tuple[str, ...] | None = None
     model: str | None = None
     effort: str | None = None
-    harness: str | None = None  # the CLI of agent its sessions run on (`HARNESSES`); None: Claude Code (ADR 0083, D5). Makes no version
+    harness: str | None = None  # the CLI of agent its sessions run on (`HARNESSES`); None: Claude Code (ADR 0085, D5). Makes no version
     department: str | None = None
     owns: tuple[Kept, ...] | None = None  # the documents it keeps, alone to write them (ADR 0068)
     brief: str | None = None  # what its session is told first, before the data of its birth
@@ -155,7 +155,7 @@ class Agent:
         return tuple(t for t in dict.fromkeys(_tool(n) for n in named) if t not in banned and t not in UNLISTED)
 
     def kit(self, denied: Sequence[str] = (), reads: Sequence[str] | None = None) -> Kit:
-        """The agent as a session is given it (ADR 0083): its instructions, the tools it has, those it never has, its skills, its model
+        """The agent as a session is given it (ADR 0085): its instructions, the tools it has, those it never has, its skills, its model
         and effort, in the words of no harness. `denied`: the tools every agent of the instance never has, which the bricks above give (a
         permission, no instruction), added to those it never has; not the agent's, they make no version of it. Whether it is isolated, the
         folders of its skills and the file of its context are the service's to add: they are files.
