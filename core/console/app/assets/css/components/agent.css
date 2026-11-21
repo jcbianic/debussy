@@ -39,8 +39,9 @@
 .org-post-head { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
 .org-post-head span { color: var(--sk-ink3); }
 .org-post-agents { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
-.org-post-agents li { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
-.org-post-template { color: var(--sk-ink3); font-size: 11px; }
+.org-post-agents li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 2px 8px; font-size: 13px; }
+.org-post-agents li .num { white-space: nowrap; }
+.org-post-template { order: 1; flex-basis: 100%; padding-left: 36px; color: var(--sk-ink3); font-size: 11px; }   /* on its own line under the agent, past its face: the name keeps the room */
 .org-post-duty { margin-left: auto; padding: 1px 6px; border-radius: var(--sk-radius); background: var(--sk-sunk); color: var(--sk-ok); font-size: 11px; }
 
 /* AgentComparison: a post, its name then where; an agent's versions under it, lighter; the number a mean is taken on, beside it. */
