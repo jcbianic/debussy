@@ -27,16 +27,22 @@
                      `--fast` runs the fast track, Debussy's own under a minute: pytest without its slow tests (`-m 'not slow'`) nor its
                      coverage floor, no console types, no end-to-end run, no report, and nothing measured; a board's own steps have no fast
                      track, `--fast` runs them all and says so.
+                     Run from a checkout of Debussy (not by an installed one), it runs Debussy's own steps, never a board's, on a runtime of its
+                     own (a temporary one, `instance=None`, removed at the end): the instance's ledger is neither opened nor migrated and no
+                     job is written in it. Nothing is measured, said on stderr, and `--detach` is refused (INVALID, exit 2): the instance's
+                     `debussy test --detach` detaches and measures (ADR 0075).
 
 `apply` prints what it runs as it runs, `test` too; a failure exits 1. `update_steps`, `steps_for` and `default_steps` are pure: they say what runs."""
 
 from __future__ import annotations
 
 import os
+import shutil
 import sys
+import tempfile
 import time
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Annotated
 
@@ -44,6 +50,8 @@ import typer
 
 from debussy import git
 from debussy.board import TestStepView
+from debussy.kernel import settings as kernel_settings
+from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.clock import seconds
 from debussy.kernel.errors import DomainError, invalid
 from debussy.kernel.work import Work
@@ -230,9 +238,26 @@ def run_tests(
     here, a heavy one goes through the queue; the first failure stops the rest (exit 1). `--list` says what would run. `--fast`, Debussy's
     fast track: the checks under a minute, the full suite left for later; it measures nothing. For a long suite (a tool call has a time
     limit) `--detach`, then `debussy run wait --id N`. Any other heavy command: `debussy run -- <command>`."""
-    s = Site.of(wiring.settings())
-    d = wiring.debussy()
-    who = caller_of(d)
+    if kernel_settings.checkout() is None:
+        _suite(wiring.settings(), board, list_steps, fast, detach, timeout, isolated=False)
+        return
+    if detach:
+        raise invalid(
+            "CHECKOUT",
+            "depuis un checkout, `debussy test` ne détache rien : c'est le `debussy test --detach` de l'instance qui détache et mesure",
+        )
+    runtime = tempfile.mkdtemp("debussy-test-")  # a runtime of its own: the instance's ledger is never opened (ADR 0075)
+    try:
+        _suite(replace(wiring.settings(), runtime=Path(runtime), instance=None), "", list_steps, fast, False, timeout, isolated=True)
+    finally:
+        shutil.rmtree(runtime, ignore_errors=True)
+
+
+def _suite(settings, board: str, list_steps: bool, fast: bool, detach: bool, timeout: int | None, *, isolated: bool) -> None:  # type: ignore[no-untyped-def]
+    """`run_tests` on `settings`. Isolated (run from a checkout), the steps are Debussy's own, the caller the Director, nothing measured."""
+    s = Site.of(settings)
+    d = wiring.debussy(settings if isolated else None)
+    who = DIRECTOR if isolated else caller_of(d)
     if not board and who.kind == "session":
         board = _board_of(d, who.ref)
     root = repository(s)
@@ -287,6 +312,11 @@ def run_tests(
         elif x.report and x.report.is_file():
             report = x.report.read_text(errors="replace")
     typer.echo(f"all {len(steps)} steps passed")
+    if isolated:
+        typer.echo(
+            "TEST: run from a checkout, on a runtime of its own: nothing is measured, `debussy test` of the instance measures", err=True
+        )
+        return
     if fast:
         typer.echo("TEST: the fast track measures nothing: the full suite (`debussy test`) does", err=True)
         return

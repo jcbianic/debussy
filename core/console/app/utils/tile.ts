@@ -18,6 +18,10 @@ export type PlacedMove = Schemas["MoveView"];
 export type PlacedActivity = Schemas["CardActivity"];
 export type PlacedActivityWord = PlacedActivity["word"];
 
+/** The agent that plays a card's handler, as the page draws it (its recruits' face and name, who is at work): what the tile shows of it
+ * and says of its state (`presence`: none while the board cannot say). A click opens it, the page's act. */
+export interface TileAgent { id: string; name: string; has_face: boolean; state: string; presence?: "working" | "quiet" }
+
 /** What a card on the board awaits, in words (empty: nothing): the decisions its board names, then the lines that wait for the
  * Director's answer (their kinds' labels), as the brick computed them. */
 export const tileAwaitedText = (p: Pick<PlacedCard, "awaited" | "waiting">, { t }: Tongue = FRENCH): string => {
@@ -73,11 +77,19 @@ export const tileTime = (p: PlacedCard, now: number, tongue: Tongue = FRENCH) =>
 /** What its sessions cost; « — » when it owns none (never « $0.00 » in place of nothing). */
 export const tileCost = (a: PlacedActivity) => (a.handler || a.cost_usd ? usd(a.cost_usd) : "—");
 
+/** The words of a figure over its board's target (ADR 0078): the brick judged it (`missed`: `cost`, `lead`, `stay`), the tile only says it, in the
+ * figure's `title` and `aria-label`; empty: not over. The tile carries no value nor target, so the words name none. */
+export const tileMiss = (a: Pick<PlacedActivity, "missed">, { t }: Tongue = FRENCH): Record<"cost" | "lead" | "stay", string> => ({
+  cost: a.missed.includes("cost") ? t("shell.tile.miss.cost") : "",
+  lead: a.missed.includes("lead") ? t("shell.tile.miss.lead") : "",
+  stay: a.missed.includes("stay") ? t("shell.tile.miss.stay") : "",
+});
+
 /** What a card waits for that is not the Director, as a sentence (empty: nothing, or the Director): the brick says who (`waits_for`)
  * and what (`waits_on`); the tile only adds the prefix of who. */
 export function tileWait(a: PlacedActivity, { t }: Tongue = FRENCH): string {
   const on = a.waits_on;
-  if (a.waits_for === "stage") return "Son stage steward l'a en charge";   // not `waits_on`: it is the state's id
+  if (a.waits_for === "stage") return t("shell.tile.wait.stage");   // not `waits_on`: it is the state's id
   if (!on) return "";
   if (a.waits_for === "handler") return t("shell.tile.wait.handler", { on });
   if (a.waits_for === "job") return t("shell.tile.wait.job", { on });
