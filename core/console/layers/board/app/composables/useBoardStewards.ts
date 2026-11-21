@@ -13,6 +13,8 @@ export function useBoardStewards(board: MaybeRefOrGetter<string>, problem: () =>
   const api = useBoardsApi();
   const read = usePolledRead<BoardStewards | null>(() => `board-stewards-${toValue(board)}`, () => (problem() ? Promise.resolve(null) : api.stewards(toValue(board))), { watch: [() => problem()] });
   const stewards = computed<BoardStewardState[]>(() => read.data.value?.stewards ?? []);
+  /** The agents with a session at work for the board (`Stewards.at_work`); null while the board is not read, which says nothing of anyone. */
+  const atWork = computed<string[] | null>(() => read.data.value?.at_work ?? null);
 
   // A post switched off or on: the answer is what watches the board now, and takes the place of what was read.
   const switching = useAct();
@@ -87,5 +89,5 @@ export function useBoardStewards(board: MaybeRefOrGetter<string>, problem: () =>
     await conversation.refresh();
     return true;
   };
-  return { stewards, switching, switchSteward, relieving, asking, reason, relieveName, relieved, ask, relieve, ready: read.ready, shown, view, keeperName, open, current, routine, show, keeper, choose, target, session, run, message, saying, talk, chat, say };
+  return { stewards, atWork, switching, switchSteward, relieving, asking, reason, relieveName, relieved, ask, relieve, ready: read.ready, shown, view, keeperName, open, current, routine, show, keeper, choose, target, session, run, message, saying, talk, chat, say };
 }

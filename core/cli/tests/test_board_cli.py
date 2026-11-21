@@ -751,7 +751,11 @@ def test_a_boards_stewards_are_said(world, cli):
     ]
     data = json.loads(cli("board", "stewards", "--id", "b", "--json").output)
     assert [m["id"] for m in data["stewards"]] == ["watch", "stage:landing"]
+    assert data["at_work"] == []
     assert cli("board", "stewards", "--id", "plain").output.strip() == "plain: no steward (no [watch], no stage steward)"
+    assert cli("card", "create", "--title", "T", "--board", "b").exit_code == 0  # its handler is at work
+    assert cli("board", "stewards", "--id", "b").output.splitlines()[-1] == "at work: card-handler"
+    assert json.loads(cli("board", "stewards", "--id", "b", "--json").output)["at_work"] == ["card-handler"]
     assert cli("board", "stewards", "--id", "zz").exit_code == 1
     assert cli("board", "stewards").exit_code == 2
 

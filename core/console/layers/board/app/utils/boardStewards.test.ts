@@ -147,3 +147,9 @@ test("what a relief is told, the cards the keeper keeps, and what a suspension h
   assert.deepEqual(boardHeldCards(m).map((c) => c.card), [61, 63]);
   assert.deepEqual(boardDueSoon(m, NOW).map((c) => c.card), [61]);
 });
+
+test("a steward's agent is the first holder of its post, else the post's function", async () => {
+  const { boardStewardAgent } = await import("./boardStewards.ts");
+  assert.equal(boardStewardAgent({ post: { function: "f", agents: [{ agent: "lander", weight: 1, share: 100 }] } } as never), "lander");
+  assert.equal(boardStewardAgent({ post: { function: "lander", agents: [] } } as never), "lander");
+});

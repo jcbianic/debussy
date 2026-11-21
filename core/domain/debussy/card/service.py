@@ -1182,6 +1182,7 @@ class Cards:
             stage,
             cost,
             missed,
+            _agent_of(owned.assignment()),
         )
         return CardDetail(
             card=self._card(c, names),
@@ -1614,6 +1615,7 @@ class Cards:
                     self._handed(c, staged.get(c.id), off),
                     costs[c.id],
                     missed.get(c.id, ()),
+                    _agent_of(assignments[f"card:{c.id}"].assignment()),
                 ),
                 moves=cycles.cards.moves(facts[c.id]),
                 awaited=awaited[c.id],
@@ -1703,10 +1705,14 @@ class Cards:
         board = checked_id(board)
         rules, cycles = self._boards.rules(board), self._cycle_for(board)
         declared = rules.cards.stewards()
+        with self._lock:
+            live = self._store.listed(board=board)
+        owned = self._agents.owned_by([f"board:{board}", *(f"card:{c.id}" for c in live)])  # the steward's and the handlers': one read
+        working = d.at_work([a for o in owned.values() for a in o.assignments])
         if not declared:
-            return Stewards(board=board)
+            return Stewards(board=board, at_work=working)
         theirs: dict[str, builtins.list[AssignmentView]] = {}
-        for a in self._agents.owned(f"board:{board}").assignments:  # the newest first
+        for a in owned[f"board:{board}"].assignments:  # the newest first
             if (post := post_of(a.thread)) is not None:
                 theirs.setdefault(post, []).append(a)
         guarded = cycles.cards.watched
@@ -1715,7 +1721,6 @@ class Cards:
         tries = next((m.tries for m in declared if not m.state), 0)
         asking = {c.id for c in unfinished if activities[c.id].word == "asks"}
         with self._lock:
-            live = self._store.listed(board=board)
             kept = self._store.watched(board) if guarded else {}
             watch_told = self._store.told("watch", {c.id for c in unfinished} | {c.id for c, *_ in candidates})
             stage_keys = self._store.told("stage", (c.id for c in live))
@@ -1807,7 +1812,7 @@ class Cards:
                     handled=handled[:HANDLED],
                 )
             )
-        return Stewards(board=board, stewards=out)
+        return Stewards(board=board, stewards=out, at_work=working)
 
     def _keepers(self, agents: Sequence[AssignmentView], cards: Mapping[str, builtins.list[WatchedCard]]) -> builtins.list[Keeper]:
         """A line per steward of a post: the assignments sharing a name (a relief keeps its name), by name, each with its current session,
@@ -2428,6 +2433,7 @@ class Cards:
         stage: str = "",
         cost: float = 0.0,
         missed: Sequence[str] = (),
+        agent: str = "",
     ) -> CardActivity:
         """What the card is doing now (ADR 0023): what is its own (its type's handler, its assignments' sessions and their trees, its
         journal's stamps, its progress) given to its board's cycles, which weigh it (`cycles.cards.doing`: its end states, what it awaits
@@ -2496,6 +2502,7 @@ class Cards:
             waits_on=doing.waits_on,
             handler=handler.id if handler is not None else "",
             handler_name=handler.name if handler is not None else "",
+            handler_agent=agent if handler is not None else "",
             active=active,
             cost_usd=round(cost, 6),
             deposited=[DepositCount(id=a.id, label=a.label, count=counts[a.id]) for a in (type.artifacts if type else [])],
@@ -2632,6 +2639,11 @@ def _clipped(command: str) -> str:
 def _last_recap(journal: Sequence[Entry]) -> Entry | None:
     """The last line of a journal that keeps a recap: a line `recap` with its file (one without is no recap)."""
     return next((e for e in reversed(journal) if e.kind == "recap" and e.data.get("file")), None)
+
+
+def _agent_of(a: AssignmentView | None) -> str:
+    """The agent that plays the card's handler: the role of its assignment, when that has a current session (empty: none)."""
+    return a.role if a is not None and a.current is not None else ""
 
 
 def _text(file: Path) -> str:

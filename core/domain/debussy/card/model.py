@@ -318,7 +318,10 @@ class Played(Protocol):
 
 
 class Seat(Protocol):
-    """An assignment of a steward (`Assignments.owned`), as `steward_status` reads it."""
+    """An assignment of a steward (`Assignments.owned`), as `steward_status` and `at_work` read it."""
+
+    @property
+    def role(self) -> str: ...
 
     @property
     def current(self) -> Played | None: ...
@@ -341,6 +344,16 @@ def stop_told(key: tuple[str, ...] | None, since: str) -> bool:
     """Whether the stop that began at `since` was told to a task steward: the key of what the card was last told (`card_told`, `watch`)
     ends with this stop's stamp (a try's key is its state, its count, then the stamp)."""
     return key is not None and key[-1:] == (since,)
+
+
+def _working(a: Seat) -> bool:
+    """Whether an assignment is at work: its current session is held, starting or running, or has a tree at work."""
+    return bool(a.current and (a.current.status in ("held", "starting", "running") or a.current.tree_active))
+
+
+def at_work(seats: Sequence[Seat]) -> list[str]:
+    """The agents (by id, once each, in the order of `seats`) with an assignment at work, by the rule `steward_status` calls `running`."""
+    return list(dict.fromkeys(a.role for a in seats if _working(a)))
 
 
 HANDLED = 20  # how many cards a steward's list of those it handled keeps
@@ -367,7 +380,7 @@ def steward_status(agents: Sequence[Seat]) -> Literal["unborn", "idle", "running
     or running, or has a tree at work; else `failed` when the newest one's session failed or was lost; else `idle`."""
     if not agents:
         return "unborn"
-    if any(a.current and (a.current.status in ("held", "starting", "running") or a.current.tree_active) for a in agents):
+    if any(_working(a) for a in agents):
         return "running"
     last = agents[0].current
     return "failed" if last and last.status in ("failed", "lost") else "idle"

@@ -680,7 +680,8 @@ def stewards_text(x: Stewards) -> str:
             out.append(f"  card {c.card} « {c.title} » {when}, {'told' if c.told else 'not told'}{kept}")
         if m.next_card:
             out.append(f"  next: card {m.next_card} at {m.next_at}")
-    return "\n".join(out or [f"{x.board}: no steward (no [watch], no stage steward)"])
+    out = out or [f"{x.board}: no steward (no [watch], no stage steward)"]
+    return "\n".join([*out, *([f"at work: {', '.join(x.at_work)}"] if x.at_work else [])])
 
 
 def routine_text(x: RoutineState) -> str:

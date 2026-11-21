@@ -26,6 +26,18 @@ test("the stewards are read from the board's own route, and not at all while its
   await unmount();
 });
 
+test("who is at work comes from the board's own read, and is none while the board is not read", async () => {
+  gateway.on("GET /api/boards/flux/stewards", { ...stewards, at_work: ["ravel", "bizet"] });
+  const problem = ref(true);
+  const { result, unmount } = await mountComposable(() => useBoardStewards("flux", () => problem.value));
+  await tick(0);
+  assert.equal(result.atWork.value, null);   // unreadable: the board cannot say
+  problem.value = false;
+  await tick(2000);
+  assert.deepEqual(result.atWork.value, ["ravel", "bizet"]);
+  await unmount();
+});
+
 test("showing an entry opens the panel on its activity; closing it forgets the view and the keeper chosen", async () => {
   gateway.on("GET /api/boards/flux/stewards", two);
   const { result, unmount } = await mountComposable(() => useBoardStewards("flux", () => false));
@@ -155,14 +167,14 @@ test("a keeper at rest has no run to read", async () => {
 });
 
 test("opening on the keeper of a card handed to its stage steward shows that steward's panel, not the task steward's", async () => {
-  const landing = entry("stage:landing", { state: "landing", agents: [{ id: 2, name: "stage-flux-landing", current: { id: "s3", name: "stage-flux-landing", status: "running" } }] });
+  const landing = entry("stage:landing", { state: "landing", agents: [{ id: 2, name: "stage-flux-landing", current: { id: "s3", name: "stage-flux-landing", status: "running" } }], keepers: [keeper("s3", "running", { name: "stage-flux-landing" })] });
   gateway.on("GET /api/boards/flux/stewards", { ...stewards, stewards: [stewards.stewards[0], landing] });
   const { result, unmount } = await mountComposable(() => useBoardStewards("flux", () => false));
   await tick(2000);
   result.keeper(58, "stage-flux-landing");
   assert.equal(result.current.value?.id, "stage:landing");
-  assert.equal(result.tab.value, "cards");
-  assert.equal(result.highlight.value, 58);
+  assert.equal(result.view.value, "activity");
+  assert.equal(result.keeperName.value, "stage-flux-landing");
   assert.equal(result.session.value?.id, "s3");
   await unmount();
 });

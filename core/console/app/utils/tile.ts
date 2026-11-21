@@ -17,6 +17,10 @@ export type PlacedMove = Schemas["MoveView"];
 export type PlacedActivity = Schemas["CardActivity"];
 export type PlacedActivityWord = PlacedActivity["word"];
 
+/** The agent that plays a card's handler, as the page draws it (its recruits' face and name, who is at work): what the tile shows of it
+ * and says of its state (`presence`: none while the board cannot say). A click opens it, the page's act. */
+export interface TileAgent { id: string; name: string; has_face: boolean; state: string; presence?: "working" | "quiet" }
+
 /** What a card on the board awaits, in words (empty: nothing): the decisions its board names, then the lines that wait for the
  * Director's answer (their kinds' labels), as the brick computed them. */
 export const tileAwaitedText = (p: Pick<PlacedCard, "awaited" | "waiting">): string => {
