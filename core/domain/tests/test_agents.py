@@ -385,6 +385,23 @@ def test_more_owners_than_a_query_may_chain_are_read_at_once(world):
     assert [s.name for s in owned["ticket:8"].sessions] == ["lead-8"] and owned["ticket:9"].assignments == []
 
 
+def test_owners_read_at_once_are_named_by_their_key_or_their_name_and_an_unknown_one_is_not_found(world):
+    declare(world, "lead", '[persona]\nname = "Ravel"\n')
+    for n in range(3):
+        tell(world, f"lead-{n}", "x", Birth(role="lead", owner=f"ticket:{n}"))
+    tell(world, "scout-0", "y", Birth(role="scout", owner="assignment:lead-0"))
+    owned = world.assignments.owned_by([f"ticket:{n}" for n in range(3)])
+    listed = world.assignments.list(role="lead", named=False).assignments
+    assert [a.name for n in range(3) for a in owned[f"ticket:{n}"].assignments] == ["lead-0", "lead-1", "lead-2"]
+    assert [(a.name, a.role_name, a.current.name if a.current else "") for a in listed] == [
+        (f"lead-{n}", "Ravel", f"lead-{n}") for n in (2, 1, 0)
+    ]
+    lead = owned["ticket:0"].assignments[0]
+    by_key, by_name = world.assignments.owned_by([lead.key, "assignment:lead-0"]).values()
+    assert [a.name for a in by_key.assignments] == [a.name for a in by_name.assignments] == ["scout-0"]
+    assert kind_of(lambda: world.assignments.owned_by(["assignment:99"])) == (Kind.NOT_FOUND, "OWNER")
+
+
 def test_the_list_is_narrowed_and_paged(world):
     for n in range(3):
         tell(world, f"lead-{n}", "x", Birth(role="lead", owner=f"ticket:{n}"))
