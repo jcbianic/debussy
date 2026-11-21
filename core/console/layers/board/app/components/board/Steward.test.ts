@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { nextTick, ref } from "vue";
 import { mount } from "../../../../../test/mount.ts";
 import type { BoardConversation, BoardSteward, BoardView } from "../../utils/boards.ts";
 import Steward from "./Steward.vue";
@@ -69,4 +70,23 @@ test("the panel is about 80 rem in two columns on a wide screen, the whole windo
   assert.equal(Math.min(width, 699), 699);          // under 700 px: all of it
   assert.match(css, /\.board-talk__layout \{[^}]*grid-template-columns: var\(--sk-talk-list\) minmax\(0, 1fr\)/);
   assert.match(css, /@media \(max-width: 1100px\) \{\s*\.board-talk__layout \{ grid-template-columns: minmax\(0, 1fr\)/);   // folded above the chat
+});
+
+test("a conversation shown has a pencil at the head of its chat that asks to retitle it; a new one has none", async () => {
+  // The Session layer's own scroll helper, which the conversation draws with: stood in for here (its own tests are the Session layer's).
+  (globalThis as Record<string, unknown>).useStickyScroll = () => ({ atBottom: ref(true), measure() {}, toBottom() {}, follow() {}, leave() {} });
+  const chat = { runs: [], queue: [] } as never;
+  const shown = await mount(Steward, { ...base, steward: { ...steward, title: "Les cartes bloquées" }, chat, selected: "steward-flux" });
+  assert.equal(shown.find("[data-test=title-text]")!.textContent, "Les cartes bloquées");
+  (shown.find("[data-test=title-edit]") as HTMLElement).click();
+  await nextTick();
+  const input = shown.find("[data-test=title-input]") as HTMLInputElement;
+  input.value = "Mon titre";
+  input.dispatchEvent(new Event("input"));
+  shown.find(".sess-title__form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  assert.deepEqual(shown.emitted.retitle, [["Mon titre"]]);
+  const begun = await mount(Steward, { ...base, steward: null, fresh: true });
+  assert.equal(begun.find("[data-test=title]"), null);
+  const unread = await mount(Steward, { ...base, steward });
+  assert.equal(unread.find("[data-test=title]"), null);   // the conversation is not read yet: nothing to retitle
 });
