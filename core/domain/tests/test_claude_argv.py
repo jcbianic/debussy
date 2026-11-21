@@ -1,0 +1,267 @@
+"""The command line `claude` is given, pinned (card 101, T2: a characterization, committed before the Kit moves Claude Code's words
+out of the Agent brick and into its adapter).
+
+What is measured is what the process receives: an agent's file goes through `Assignments` and `Sessions` into the real `ClaudeLocal`, which
+starts a stand-in `claude` that writes its own argv down. The matrix: no agent; tools allowed; tools denied whole and by pattern; read-only;
+skills isolated and not; the instance's hooks present and absent; the repository's `CLAUDE.md`; persona and instructions; model and effort;
+a launch and a send. Nothing here names a seam inside the bricks: only their interfaces and the argv, so the refactor changes none of it."""
+
+import json
+import re
+import stat
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+from debussy.agent import Assignments, AssignmentTell, Birth, Library
+from debussy.kernel.caller import DIRECTOR
+from debussy.kernel.settings import Settings
+from debussy.kernel.work import Work
+from debussy.session import Sessions, Start, Tell
+from debussy.session.runner import ClaudeLocal
+
+DENIED = ("Bash(debussy ticket close *)", "WebFetch")  # what the instance's bricks above deny every agent
+READS = ("Bash(read *)",)  # what Bash reads as in a read-only launch
+BASE = ["-p", "--output-format", "stream-json", "--verbose"]
+HOOKS = {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "/abs/guard.sh"}]}]}
+
+
+class Wired:
+    """The bricks on a real `ClaudeLocal` whose `claude` is a stand-in that records its argv, one line per run."""
+
+    def __init__(self, world, tmp_path: Path, skills: bool = False, hooks: bool = False):
+        self.tmp = tmp_path
+        self.world = world
+        stub = tmp_path / "bin" / "claude"
+        stub.parent.mkdir()
+        self.argv = stub.parent / "argv.jsonl"
+        stub.write_text(
+            f"#!{sys.executable}\nimport json, sys\n"
+            f"open({str(self.argv)!r}, 'a').write(json.dumps(sys.argv[1:]) + '\\n')\n"
+            "print(json.dumps({'type': 'result', 'result': 'ok', 'num_turns': 1, 'total_cost_usd': 0.0}))\n"
+        )
+        stub.chmod(stub.stat().st_mode | stat.S_IEXEC)
+        claude_dir = tmp_path / "claude-dir"
+        claude_dir.mkdir()
+        if hooks:
+            (claude_dir / "settings.json").write_text(json.dumps({"hooks": HOOKS, "model": "opus"}))
+        self.logs = tmp_path / "logs"
+        runner = ClaudeLocal(
+            self.logs, work=Work.of(Settings(home=None, runtime=tmp_path / "data")), claude=str(stub), claude_dir=claude_dir
+        )
+        agents = world.folder.parent / "agents"
+        agents.mkdir(exist_ok=True)
+        self.library = Library(agents, tmp_path / "rt", claude=claude_dir) if skills else None
+        ids = iter(f"sid-{n:04d}" for n in range(1, 99))
+        self.sessions = Sessions(
+            world.ledger,
+            runner,
+            media=tmp_path / "media",
+            terms=lambda owner, role: self.assignments.terms(owner, role),
+            new_id=lambda: next(ids),
+        )
+        self.assignments = Assignments(
+            world.ledger, self.sessions, agents=agents, ids=world.registry, denied=DENIED, reads=READS, skills=self.library
+        )
+
+    def agent(self, text: str, id: str = "lead") -> None:
+        (self.world.folder.parent / "agents" / f"{id}.toml").write_text(text)
+
+    def settle(self, runs: int) -> None:
+        """Wait until `runs` runs wrote their argv and their exit code, then let the pass settle them."""
+        for _ in range(200):
+            if len(self.seen()) >= runs and len(list(self.logs.glob("*.rc"))) >= runs:
+                break
+            time.sleep(0.05)
+        self.sessions.sweep()
+
+    def seen(self) -> list[list[str]]:
+        return [json.loads(x) for x in self.argv.read_text().splitlines()] if self.argv.is_file() else []
+
+    def born(self, **birth) -> list[str]:
+        """The argv of the first run of an agent born with `birth` (its role is `lead`)."""
+        self.assignments.tell(AssignmentTell(name="lead-1", text="go", birth=Birth(role="lead", owner="ticket:1", **birth)), DIRECTOR)
+        self.settle(1)
+        return self.normal(self.seen()[-1])
+
+    def normal(self, argv: list[str]) -> list[str]:
+        """The argv without what is this test's own: its temporary folder, and the hash that names a plugin or a context file."""
+        return [re.sub(r"[0-9a-f]{16}", "<hash>", a.replace(str(self.tmp), "<tmp>")) for a in argv]
+
+
+@pytest.fixture
+def wired(world, tmp_path):
+    return Wired(world, tmp_path)
+
+
+def flags(argv: list[str], name: str) -> str:
+    return argv[argv.index(name) + 1]
+
+
+def agents_of(argv: list[str]) -> dict:
+    return json.loads(flags(argv, "--agents"))
+
+
+# ---- no agent
+
+
+def test_a_session_with_no_agent_is_given_the_bare_command(wired):
+    wired.sessions.tell(Tell(name="solo", text="hi", start=Start(cwd=str(wired.tmp))), DIRECTOR)
+    wired.settle(1)
+    assert wired.normal(wired.seen()[0]) == [
+        *BASE,
+        "--model",
+        "sonnet",
+        "--permission-mode",
+        "bypassPermissions",
+        "--session-id",
+        "sid-0001",
+    ]
+
+
+# ---- what an agent's file says
+
+
+def test_an_agent_that_names_no_restriction_is_given_nothing_but_its_instructions(wired):
+    wired.agent('instructions = "Tu mènes."\n')
+    argv = wired.born()
+    assert argv[4:8] == ["--model", "sonnet", "--permission-mode", "bypassPermissions"]
+    assert argv[8:-2] == [
+        "--disallowedTools=Bash(debussy ticket close *)",
+        "--agents",
+        json.dumps({"lead": {"description": "L'agent lead de Debussy", "prompt": "", "disallowedTools": ["WebFetch"]}}, ensure_ascii=False),
+        "--agent",
+        "lead",
+        "--append-system-prompt",
+        "Tu mènes.",
+    ]
+    assert argv[-2:] == ["--session-id", "sid-0001"]
+
+
+def test_the_tools_an_agent_allows_are_its_definition_s_tools(wired):
+    wired.agent('allowed_tools = ["Read", "Bash(debussy *)", "Grep"]\n')
+    argv = wired.born()
+    assert agents_of(argv)["lead"]["tools"] == ["Read", "Bash(debussy *)", "Grep"]
+    assert "--append-system-prompt" not in argv
+
+
+def test_tools_denied_whole_stay_in_the_definition_and_those_denied_by_pattern_go_to_their_own_option(wired):
+    wired.agent('disallowed_tools = ["Edit", "Bash(rm *)"]\n')
+    argv = wired.born()
+    assert [a for a in argv if a.startswith("--disallowedTools=")] == [
+        "--disallowedTools=Bash(rm *)",
+        "--disallowedTools=Bash(debussy ticket close *)",
+    ]
+    assert agents_of(argv)["lead"]["disallowedTools"] == ["Edit", "WebFetch"]
+
+
+def test_a_read_only_birth_loses_the_tools_that_write_and_reads_bash_as_the_patterns(wired):
+    wired.agent('allowed_tools = ["Read", "Write", "Bash", "Agent"]\n')
+    argv = wired.born(read_only=True)
+    assert [a for a in argv if a.startswith("--disallowedTools=")] == ["--disallowedTools=Bash(debussy ticket close *)"]
+    defined = agents_of(argv)["lead"]
+    assert defined["tools"] == ["Read", "Bash(read *)"]
+    assert defined["disallowedTools"] == ["WebFetch", "Write", "Edit", "NotebookEdit", "Agent"]
+
+
+def test_an_agent_declares_its_model_and_effort_and_they_are_in_its_definition_and_in_the_command(wired):
+    wired.agent('model = "opus"\neffort = "high"\n')
+    argv = wired.born()
+    assert flags(argv, "--model") == "opus" and flags(argv, "--effort") == "high"
+    defined = agents_of(argv)["lead"]
+    assert (defined["model"], defined["effort"]) == ("opus", "high")
+
+
+def test_the_persona_and_the_instructions_are_appended_to_the_system_prompt(wired):
+    wired.agent('instructions = "Tu mènes."\n[persona]\nname = "Ravel"\npersonality = "Précis, bref."\n')
+    argv = wired.born()
+    assert flags(argv, "--append-system-prompt") == "Tu t'appelles Ravel.\nPrécis, bref.\n\nTu mènes."
+    assert agents_of(argv)["lead"]["prompt"] == ""  # a definition's prompt would replace Claude Code's whole system prompt
+
+
+def test_the_skills_of_an_agent_are_its_definition_s_when_the_instance_has_no_library(wired):
+    wired.agent('skills = ["tdd", "review"]\n')
+    argv = wired.born()
+    assert agents_of(argv)["lead"]["skills"] == ["tdd", "review"]
+    assert "--setting-sources" not in argv and "--plugin-dir" not in argv
+
+
+# ---- an isolated session (ADR 0066): its own skills, the repository's settings out, its CLAUDE.md given back
+
+
+def isolated(world, tmp_path, hooks=False, context=False) -> Wired:
+    wired = Wired(world, tmp_path, skills=True, hooks=hooks)
+    wired.library.write("review", "Ours", DIRECTOR)
+    work = tmp_path / "work"
+    (work / ".claude" / "skills" / "mine").mkdir(parents=True)
+    (work / ".claude" / "skills" / "mine" / "SKILL.md").write_text("---\nname: mine\n---\nthe repository's own")
+    if context:
+        (work / "CLAUDE.md").write_text("@AGENTS.md\n")
+        (work / "AGENTS.md").write_text("Rule: tests first.\n")
+    wired.agent('skills = ["review", "gone"]\ninstructions = "Tu mènes."\n')
+    return wired
+
+
+def born_in_work(wired: Wired) -> list[str]:
+    return wired.born(cwd=str(wired.tmp / "work"))
+
+
+def test_an_isolated_session_is_given_no_setting_source_and_a_plugin_of_the_skills_installed(world, tmp_path):
+    wired = isolated(world, tmp_path)
+    argv = born_in_work(wired)
+    assert argv[8:] == [
+        "--disallowedTools=Bash(debussy ticket close *)",
+        "--agents",
+        json.dumps({"lead": {"description": "L'agent lead de Debussy", "prompt": "", "disallowedTools": ["WebFetch"]}}, ensure_ascii=False),
+        "--agent",
+        "lead",
+        "--append-system-prompt",
+        "Tu mènes.",
+        "--setting-sources",
+        "",
+        "--plugin-dir",
+        "<tmp>/rt/skills/plugins/<hash>",
+        "--session-id",
+        "sid-0001",
+    ]
+    plugin = Path(
+        flags(argv, "--plugin-dir")
+        .replace("<tmp>", str(tmp_path))
+        .replace("<hash>", Path(wired.library._plugins).iterdir().__next__().name)
+    )
+    assert [p.name for p in (plugin / "skills").iterdir()] == ["review"]  # the repository's skill is not there, nor the one gone
+
+
+def test_the_instance_s_hooks_are_given_as_settings_and_nothing_else_of_its_file(world, tmp_path):
+    argv = born_in_work(isolated(world, tmp_path, hooks=True))
+    assert json.loads(flags(argv, "--settings")) == {"hooks": HOOKS}
+    assert argv.index("--setting-sources") < argv.index("--settings") < argv.index("--plugin-dir")
+
+
+def test_without_hooks_in_the_instance_there_is_no_settings_option(world, tmp_path):
+    argv = born_in_work(isolated(world, tmp_path))
+    assert "--settings" not in argv and flags(argv, "--setting-sources") == ""
+
+
+def test_the_repository_s_claude_md_is_given_back_as_a_file_of_the_system_prompt(world, tmp_path):
+    wired = isolated(world, tmp_path, context=True)
+    argv = born_in_work(wired)
+    assert argv.index("--plugin-dir") < argv.index("--append-system-prompt-file") < argv.index("--session-id")
+    assert flags(argv, "--append-system-prompt-file") == "<tmp>/rt/skills/context/<hash>.md"
+    file = next((tmp_path / "rt" / "skills" / "context").glob("*.md"))
+    assert "Rule: tests first." in file.read_text()
+
+
+# ---- a launch and a send
+
+
+def test_the_first_run_launches_a_session_and_the_next_resumes_it_with_the_same_words(wired):
+    wired.agent('instructions = "Tu mènes."\nmodel = "opus"\nallowed_tools = ["Read"]\n')
+    first = wired.born()
+    wired.assignments.tell(AssignmentTell(name="lead-1", text="encore", birth=Birth(role="lead", owner="ticket:1")), DIRECTOR)
+    wired.settle(2)
+    second = wired.normal(wired.seen()[1])
+    assert first[-2:] == ["--session-id", "sid-0001"] and second[-2:] == ["--resume", "sid-0001"]
+    assert first[:-2] == second[:-2]
