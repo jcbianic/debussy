@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The posts (ADR 0042, D10, « Postes »): a box per post, where it is and its function, its agents' faces each with its weight and its
-// share of the post's assignments, and who is on duty there (a relief of it not archived, ADR 0042 D5), in the order the bricks above
-// give them.
+// share of the post's assignments, who is on duty there (a relief of it not archived, ADR 0042 D5) and, beside an agent the post names by
+// its template's word, that word (ADR 0076, D10), in the order the bricks above give them.
 import type { AgentView } from "../../utils/assignments";
 import type { AgentPostBox } from "../../utils/organisation";
 
@@ -20,6 +20,7 @@ const byId = computed(() => new Map(props.agents.map((a) => [a.id, a])));
         <li v-for="h in p.agents" :key="h.id" data-test="org-post-agent">
           <AgentBadge v-if="byId.get(h.id)" :agent="byId.get(h.id)!" @talk="$emit('talk', $event)" />
           <NuxtLink v-else :to="agentPath(h.id)" class="agent-link">{{ h.name }}</NuxtLink>
+          <span v-if="h.template" class="org-post-template" title="Le poste le nomme par le mot de son template" data-test="org-post-template">{{ h.template }}</span>
           <span v-if="h.on_duty" class="org-post-duty" data-test="org-post-duty">de garde</span>
           <span class="num">poids {{ h.weight }} · {{ h.share }} %</span>
         </li>

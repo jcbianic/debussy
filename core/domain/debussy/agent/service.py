@@ -509,7 +509,7 @@ class Assignments:
     def unfilled(self) -> list[Unfilled]:
         """The agents that hold posts and have no file in the instance, each with the template to pull (a read of files and of the bricks
         above's posts: the instance's upkeep, never a page that polls)."""
-        return self.templates.unfilled(list(self._posts()))
+        return self.templates.unfilled(self._held())
 
     def declared(self) -> list[str]:
         """The agents a post may name: those the instance declares, a file each (one that nothing emitted is none: ADR 0076), and those
@@ -521,9 +521,20 @@ class Assignments:
         """The kind of post each agent holds, by id, the first the bricks above give it: what the instance's `[priority]` orders sessions
         by. An agent holding no post has none."""
         found: dict[str, str] = {}
-        for p in self._posts():
+        for p in self._held():
             found.setdefault(p.agent, p.function)
         return found
+
+    def _held(self) -> list[AgentPost]:
+        """Every post the bricks above give, each held by the agent its reference names (ADR 0076, D10: a post may name it by the word
+        of the template it comes from): what an agent's page, its kind and the posts no file fills are read on."""
+        posts = list(self._posts())
+        named = self._named(posts)
+        return [p.model_copy(update={"agent": named[p.agent]}) for p in posts]
+
+    def _named(self, posts: Sequence[AgentPost]) -> dict[str, str]:
+        """The agent each reference of `posts` names, each read once (the files are read): an ambiguous one is left as written."""
+        return {ref: self._seen(ref) for ref in dict.fromkeys(p.agent for p in posts)}
 
     def _files(self) -> list[str]:
         """The agents the instance declares, a file each in its `agents/`."""
@@ -549,11 +560,12 @@ class Assignments:
         with self._lock:
             held = self._store.listed(archived=None)
         posts = list(self._posts())
-        known = self._organisation({*(x.entry.role for x in held), *(p.agent for p in posts)})
+        named = self._named(posts)
+        known = self._organisation({*(x.entry.role for x in held), *named.values()})
         return AgentListing(
             agents=[known.view(id, [x for x in held if x.entry.role == id]) for id in known.declared],
             departments=[DepartmentView(department=name, agents=ids) for name, ids in d.departments(known.department, known.names)],
-            posts=PostBox.boxes(posts, known.names, self._labels),
+            posts=PostBox.boxes(posts, named, known.names, self._labels),
         )
 
     def agent(self, id: str) -> AgentDetail:
@@ -573,7 +585,7 @@ class Assignments:
             played = set(self._store.roles())
         known = self._organisation({*played, id})
         mine, error = known.declared[id]
-        posts = [p for p in self._posts() if p.agent == id]
+        posts = [p for p in self._held() if p.agent == id]
         self._known(id, known, held, posts)
         of: dict[str, list[SessionView]] = {}
         for s in (*sessions, *theirs):
@@ -640,7 +652,7 @@ class Assignments:
             held = self._store.listed(role=id, archived=None)
             played = set(self._store.roles())
         known = self._organisation({*played, id})
-        self._known(id, known, held, [p for p in self._posts() if p.agent == id])
+        self._known(id, known, held, [p for p in self._held() if p.agent == id])
         if version is not None:
             number = {a.entry.id: v.number for v in d.versions(held) for a in v.assignments}
             held = [a for a in held if number[a.entry.id] == version]
