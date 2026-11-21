@@ -131,7 +131,7 @@ const CARD_HANDLER = { id: "s1", name: "card-42", status: "idle" } as unknown as
 
 test("the talk tab draws the handler's conversation, its page and what to tell it; a message goes up", async () => {
   const { find, emitted } = await mount(Dashboard, props({ tab: "echange", detail: detail({ handler: CARD_HANDLER }), chat: { runs: [], queue: [] }, message: "Où en es-tu ?" }));
-  assert.match(find("[data-test=card-panel]")!.textContent!, /Échange/);
+  assert.ok(find("[data-test=card-talk-view]"));   // the switch names the panel now: the « Échange » title left the DOM
   assert.ok(find("[data-test=thread]"));
   assert.equal(find("[data-test=card-talk-page]")!.getAttribute("href"), "/observability/sessions/s1");   // by its id, never its name
   find("[data-test=card-tell]")!.closest("form")!.dispatchEvent(new Event("submit", { cancelable: true }));

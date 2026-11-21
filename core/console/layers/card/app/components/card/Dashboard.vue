@@ -156,8 +156,6 @@ const inBox = computed(() => !!dag.value && !!box.value);
         </template>
         <template v-else-if="tab === CARD_TALK_TAB">
           <header class="card-panel__head">
-            <h2>{{ t("card.tabs.talk") }}</h2>
-            <small>{{ t("card.talk.title") }}</small>
             <BaseSegmented v-if="detail.handler" v-model="talkView" :options="TALK_VIEWS" :label="t('card.talk.view')" data-test="card-talk-view" />
             <UButton v-if="detail.handler" :to="sessionPath(detail.handler)" size="xs" color="neutral" variant="ghost" icon="i-lucide-arrow-up-right" :label="t('card.talk.page')" data-test="card-talk-page" />
           </header>

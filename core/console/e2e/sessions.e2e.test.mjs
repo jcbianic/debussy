@@ -3788,6 +3788,46 @@ test("on a card's Échange tab the page does not scroll: the thread alone does, 
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
+test("on a card's Échange the run bar joins the Conversation/Arbre bar: one bar above the thread, the run selector at its right, still jumping from run to run", EACH, async () => {
+  writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
+  for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const made = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une seule barre", board: "livraison" }) });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${BASE}/boards/livraison/cards/${(await made.json()).id}`);
+  await hydrated();
+  await page.click("[data-test=card-tab-talk]");
+  const tell = page.locator("[data-test=card-tell]");
+  await tell.waitFor();
+  for (let i = 1; i <= 2; i++) {   // three runs: the first, and one for each message told
+    await page.locator("[data-test=runnav] .runnav__now b", { hasText: `run ${i}` }).waitFor();
+    await tell.fill(`Un message, le ${i}.`);
+    await tell.press("Enter");
+    await page.locator("[data-test=runnav] .runnav__now b", { hasText: `run ${i + 1}` }).waitFor();
+  }
+  for (const [width, height] of [[1440, 900], [1280, 800]]) {
+    await page.setViewportSize({ width, height });
+    const m = await page.evaluate(() => {
+      const box = (q) => document.querySelector(q).getBoundingClientRect();
+      const view = box("[data-test=card-talk-view]"), nav = box("[data-test=runnav]"), chat = box("[data-test=chat]");
+      const between = [...document.querySelectorAll("[data-test=card-panel] *")].filter((e) => {
+        const b = e.getBoundingClientRect();
+        return b.height > 0 && b.top >= Math.min(view.bottom, nav.bottom) - 1 && b.bottom <= chat.top + 1 && !e.closest("[data-test=card-talk-view], [data-test=runnav], .card-panel__head") && !e.contains(document.querySelector("[data-test=chat]")) && !e.closest("[data-test=chat]");
+      }).map((e) => e.className || e.tagName);
+      return { view: view.top + view.height / 2, nav: nav.top + nav.height / 2, navLeft: nav.left, viewRight: view.right, navBottom: nav.bottom, viewBottom: view.bottom, chatTop: chat.top, between };
+    });
+    assert.ok(Math.abs(m.view - m.nav) <= 1, `${width}×${height}: the switch and the run bar share a line (${m.view} vs ${m.nav})`);
+    assert.ok(m.navLeft >= m.viewRight, `${width}×${height}: the run bar is at the right of the switch`);
+    assert.ok(m.chatTop - Math.max(m.navBottom, m.viewBottom) <= 24, `${width}×${height}: something sits between the bar and the thread (${m.chatTop - Math.max(m.navBottom, m.viewBottom)} px)`);
+    assert.deepEqual(m.between, [], `${width}×${height}: nothing between the bar and the thread`);
+  }
+  await page.locator("[data-test=runnav] .runnav__now").click();   // the selector still jumps from one run to another
+  await page.locator("[data-test=runnav] [role=option]").last().click();
+  await page.waitForFunction(() => document.querySelector("[data-test=runnav] .runnav__now b")?.textContent === "run 1");
+  await page.getByRole("button", { name: /Arbre/ }).click();   // the tree has no run: the switch stays alone
+  await page.locator("[data-test=runnav]").waitFor({ state: "detached" });
+  await page.setViewportSize({ width: 1200, height: 800 });
+});
+
 test("a link in the meta of a compact header is seen when Tab reaches it: the clip lifts while it holds the focus", EACH, async () => {
   await page.setViewportSize({ width: 1200, height: 800 });
   await page.goto(`${BASE}/instance`);
