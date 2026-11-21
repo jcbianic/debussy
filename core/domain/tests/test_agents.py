@@ -8,6 +8,7 @@ import json
 import pytest
 from pydantic import ValidationError
 
+from conftest import touching
 from debussy import agent as agent_brick
 from debussy import ids
 from debussy.agent import Assignments, AssignmentTell, Birth
@@ -720,6 +721,15 @@ def test_the_persona_of_an_assignment_is_its_agents_name_and_face_read_from_its_
     declare(world, "lead", '[persona]\nname = "Satie"\n')  # the file of today: no migration, the reading changes
     p = world.assignments.persona(a.key)
     assert (p.name, p.has_face) == ("Satie", False)
+
+
+def test_a_persona_read_again_opens_nothing_even_just_after_its_file_was_written(world):
+    declare(world, "lead", '[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n')  # written now: a file the folder would read again
+    a = played(world)
+    world.assignments.persona(a.key)
+    with touching() as touched:
+        p = world.assignments.persona(a.key)
+    assert (p.name, p.has_face, touched) == ("Ravel", True, [])
 
 
 def test_an_agent_without_a_persona_is_shown_by_its_id_with_no_face(world):
