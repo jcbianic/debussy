@@ -6,6 +6,8 @@
 // what was written. Not a questionnaire's questions (CardQuestionnaire): those are settled by a reply of the core's, an avis.
 import type { CardReply, CardWaitingLine } from "../../utils/cards";
 
+const { t } = useI18n();
+const { lasting } = useFormat();
 defineProps<{ lines: readonly CardWaitingLine[]; now: number; busy: boolean; failure: string }>();
 const emit = defineEmits<{ reply: [reply: CardReply] }>();
 const texts = ref<Record<number, string>>({});
@@ -13,24 +15,24 @@ const written = (place: number) => (texts.value[place] ?? "").trim();
 </script>
 
 <template>
-  <section class="card-tickets" aria-label="Ce qui attend une réponse" data-test="card-waiting">
+  <section class="card-tickets" :aria-label="t('card.waiting.label')" data-test="card-waiting">
     <article v-for="w in lines" :key="w.id" class="card-ticket" :data-answerable="w.answerable.length > 0 || undefined" :data-test="`card-ticket-${w.id}`">
       <p class="card-ticket__title">
         <UIcon name="i-lucide-message-circle-question" />
         <b>{{ w.label }}</b>
-        <small class="num">· {{ w.actor_name }}, depuis {{ lasting(cardAge(w.at, now)) }}</small>
+        <small class="num">· {{ t("card.waiting.since", { who: w.actor_name, time: lasting(cardAge(w.at, now)) }) }}</small>
       </p>
       <BaseMarkdown :text="w.text" class="card-ticket__text" />
       <div v-if="w.answerable.length" class="card-decision__act">
-        <UTextarea v-model="texts[w.id]" class="field-wide" :rows="2" placeholder="Ta réponse" :data-test="`card-reply-${w.id}`" />
+        <UTextarea v-model="texts[w.id]" class="field-wide" :rows="2" :placeholder="t('card.waiting.reply')" :data-test="`card-reply-${w.id}`" />
         <div class="card-options">
           <UButton
-            v-for="k in w.answerable" :key="k.id" size="sm" color="primary" :label="w.answerable.length > 1 ? k.label : 'Répondre'" :loading="busy"
+            v-for="k in w.answerable" :key="k.id" size="sm" color="primary" :label="w.answerable.length > 1 ? k.label : t('card.waiting.answer')" :loading="busy"
             :disabled="!written(w.id)" :data-test="`card-reply-${w.id}-${k.id}`" @click="emit('reply', { kind: k.id, to: w.id, text: written(w.id) })"
           />
         </div>
       </div>
-      <p v-else class="card-ticket__other" data-test="card-ticket-other">Une session répond ; le Directeur n'a rien à écrire.</p>
+      <p v-else class="card-ticket__other" data-test="card-ticket-other">{{ t("card.waiting.other") }}</p>
     </article>
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
   </section>

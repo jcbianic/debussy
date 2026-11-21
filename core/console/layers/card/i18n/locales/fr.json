@@ -108,7 +108,12 @@
     },
     "cost": {
       "detail": "Détail dans l'onglet Chronologie →",
-      "none": "Aucun run n'a encore coûté."
+      "none": "Aucun run n'a encore coûté.",
+      "byWho": "Par intervenant",
+      "byModel": "Par modèle",
+      "byPhase": "Par phase",
+      "beforeFirst": "Avant le premier état",
+      "title": "Où est passé l'argent"
     },
     "metrics": {
       "reading": "Lecture de la chronologie…",
@@ -169,6 +174,135 @@
       "archived": "archivée",
       "since": "depuis {time}",
       "notFound": "Carte introuvable : {id}"
+    },
+    "step": {
+      "visits": "{n} passage | {n} passages"
+    },
+    "timeline": {
+      "title": "Où est passé le temps",
+      "frictions": "Frictions",
+      "phases": "États traversés · largeur = durée",
+      "by": "par {name}",
+      "lines": "{n} ligne | {n} lignes",
+      "work": "Travail",
+      "workHint": "un run de ses sessions tourne",
+      "wait": "Attente du Directeur",
+      "waitPartHint": "une décision qu'il prend seul est attendue",
+      "system": "Système",
+      "systemHint": "rien ne tourne, personne n'est attendu",
+      "delivered": "Livrée en ",
+      "closed": "Fermée après ",
+      "going": "En cours depuis ",
+      "archived": "Archivée après ",
+      "awaitsYou": " Elle t'attend depuis ",
+      "it": " Elle a ",
+      "waitedYou": "attendu ta réponse ",
+      "worked": "travaillé ",
+      "waitedSystem": "attendu le système ",
+      "and": " et ",
+      "waitHint": "{n} attente, la plus longue {longest} | {n} attentes, la plus longue {longest}",
+      "friction": {
+        "failed": "{n} run en échec | {n} runs en échec",
+        "longWait": "Attente du Directeur > 20 min | {n} attentes du Directeur > 20 min",
+        "notGreen": "{n} décision pas verte | {n} décisions pas vertes"
+      },
+      "beforeFirst": "Avant son premier état",
+      "nowWord": "maintenant",
+      "runRow": "{session} · run {run} {status}",
+      "waitRow": "Attente du Directeur : {text}",
+      "waitOpen": " (en cours)",
+      "run": {
+        "starting": "qui démarre",
+        "running": "en cours",
+        "done": "terminé",
+        "failed": "en échec",
+        "stopped": "arrêté",
+        "lost": "perdu"
+      }
+    },
+    "quality": {
+      "lines": "Lignes",
+      "concentration": "Concentration",
+      "hotspots": "Points chauds",
+      "coverage": "Couverture",
+      "tests": "Tests",
+      "complexity": "Complexité",
+      "debts": "Dettes",
+      "grown": "grossit au-dessus du p95",
+      "reported": {
+        "total": "globale",
+        "lines": "lignes",
+        "branches": "branches",
+        "patchCovered": "lignes du patch couvertes",
+        "patchTotal": "lignes du patch",
+        "lists": "listes",
+        "escapes": "échappatoires",
+        "slow": "de plus d'1 s"
+      },
+      "hot": {
+        "touched": "points chauds touchés",
+        "top5Share": "part des 5 premiers"
+      },
+      "duration": "durée {of}",
+      "total": "totale",
+      "absent": "absente",
+      "ofCard": "{metric} · carte",
+      "ofRepository": "{metric} · dépôt"
+    },
+    "waiting": {
+      "label": "Ce qui attend une réponse",
+      "since": "{who}, depuis {time}",
+      "reply": "Ta réponse",
+      "answer": "Répondre",
+      "other": "Une session répond ; le Directeur n'a rien à écrire."
+    },
+    "course": {
+      "current": "en cours",
+      "visited": "passée",
+      "never": "jamais atteinte",
+      "label": "Parcours de la carte",
+      "step": "{label} : {status}"
+    },
+    "decisions": {
+      "label": "Ce qu'elle attend",
+      "on": "sur",
+      "onThese": "sur {names}",
+      "since": "attendue depuis {time}",
+      "note": "Une note, pour le handler"
+    },
+    "changes": {
+      "reading": "Lecture du diff…",
+      "unread": "Le diff n'est pas lu.",
+      "noBranch": "Pas de branche : rien à relire.",
+      "none": "Aucun fichier modifié sur la branche."
+    },
+    "diff": {
+      "commentLine": "Commenter la ligne {line}",
+      "comment": "Commenter cette ligne",
+      "sent": "Envoyé · {who} · {at}",
+      "queued": "En file, pas encore envoyé",
+      "yourComment": "Votre commentaire sur {path}:{line}",
+      "placeholder": "Commentaire sur cette ligne…",
+      "enqueue": "Mettre en file",
+      "hint": "Ctrl+Entrée met en file ; rien n'est envoyé.",
+      "old": "Envoyé sur une ancienne version · ligne {line} : {anchor}",
+      "lost": "En file · ligne {line}, absente du diff lu",
+      "cut": "Diff tronqué : seules les premières lignes sont montrées."
+    },
+    "queue": {
+      "label": "Commentaires en attente",
+      "title": "En attente ({n})",
+      "none": "Aucun commentaire en file. Rien n'est envoyé tant que vous ne cliquez pas sur « Envoyer le lot ».",
+      "edit": "Modifier le commentaire",
+      "save": "Enregistrer",
+      "modify": "Modifier",
+      "discardLabel": "Retirer ce commentaire",
+      "discard": "Retirer",
+      "sending": "Envoi…",
+      "send": "Envoyer le lot"
+    },
+    "files": {
+      "pending": "{n} commentaire(s) en file"
     }
   }
 }

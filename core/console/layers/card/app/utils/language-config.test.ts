@@ -3,11 +3,58 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../../../test/i18n.ts";
-import type { CardDemand, CardTimelineView } from "./cards.ts";
-import { cardCrumbs, cardDemandMark, cardDemandText, cardLinkState, cardOutcomeText, cardRailAction, cardRailMetrics, cardTabLabel } from "./cards.ts";
+import type { CardDemand, CardPhase, CardRow, CardTimelineView } from "./cards.ts";
+import { cardCrumbs, cardDemandMark, cardDemandText, cardFrictionChips, cardLinkState, cardOutcomeText, cardPhaseLabel, cardPhaseWindow, cardQualityRows, cardRailAction, cardRailMetrics, cardRowText, cardStepText, cardTabLabel, cardTimelineSummary, cardWaitHint } from "./cards.ts";
 
 const fr = tongueOf("fr");
 const en = tongueOf("en");
+
+const row = (o: Partial<CardRow>): CardRow => ({
+  at: "2026-11-09T10:00:00Z", kind: "note", text: "", label: "", actor: "", actor_name: "", session: "", session_name: "", run: 0, status: "", seconds: 0,
+  cost_usd: null, open: false, friction: false, ...o,
+});
+const phase = (o: Partial<CardPhase>): CardPhase => ({
+  state: "build", label: "Build", start: "2026-11-09T10:00:00Z", end: "2026-11-09T10:41:00Z", open: false, by: "director", by_name: "director",
+  total_s: 2460, split: { work_s: 600, wait_s: 1800, system_s: 60 }, cost_usd: 1.2, rows: [], ...o,
+});
+const timeline = (o: Partial<CardTimelineView>): CardTimelineView => ({
+  card: 1, start: "", end: "", live: true, runs: 3, sessions: 2, interventions: 4, total_s: 3600, split: { work_s: 1500, wait_s: 1800, system_s: 300 }, cost_usd: 1.7, waiting_s: 0,
+  friction: [], phases: [], ...o,
+});
+const said = (parts: { text: string; bold?: boolean }[]) => parts.map((p) => (p.bold ? `*${p.text}*` : p.text)).join("");
+
+test("the visits to a step, the friction chips and the waits agree at 0, 1 and 2, in French and in English", () => {
+  const visits = (n: number, tongue = en) => cardStepText({ visits: Array.from({ length: n }, () => ({ entered: "a", left: "b" })), seconds: 60 }, tongue);
+  assert.deepEqual([1, 2].map((n) => visits(n)), ["1 visit · 1 min", "2 visits · 1 min"]);
+  assert.deepEqual([1, 2].map((n) => visits(n, fr)), ["1 passage · 1 min", "2 passages · 1 min"]);
+  assert.equal(visits(0), "—");
+  const failed = (n: number, tongue = en) => cardFrictionChips(timeline({ friction: [{ kind: "failed", count: n }] }), tongue)[0]!.text;
+  assert.deepEqual([0, 1, 2].map((n) => failed(n)), ["0 failed runs", "1 failed run", "2 failed runs"]);
+  assert.deepEqual([0, 1, 2].map((n) => failed(n, fr)), ["0 run en échec", "1 run en échec", "2 runs en échec"]);
+  const green = (n: number, tongue = en) => cardFrictionChips(timeline({ friction: [{ kind: "not_green", count: n }] }), tongue)[0]!.text;
+  assert.deepEqual([0, 1, 2].map((n) => green(n)), ["0 decisions not green", "1 decision not green", "2 decisions not green"]);
+  assert.deepEqual([0, 1, 2].map((n) => green(n, fr)), ["0 décision pas verte", "1 décision pas verte", "2 décisions pas vertes"]);
+  const long = (n: number, tongue = en) => cardFrictionChips(timeline({ friction: [{ kind: "long_wait", count: n }] }), tongue)[0]!.text;
+  assert.deepEqual([1, 2].map((n) => long(n)), ["Director's wait > 20 min", "2 Director's waits > 20 min"]);
+  assert.deepEqual([1, 2].map((n) => long(n, fr)), ["Attente du Directeur > 20 min", "2 attentes du Directeur > 20 min"]);
+  const waits = (n: number, tongue = en) => cardWaitHint(timeline({ phases: [phase({ rows: Array.from({ length: n }, () => row({ kind: "wait", seconds: 1800 })) })] }), tongue);
+  assert.deepEqual([0, 1, 2].map((n) => waits(n)), ["", "1 wait, the longest 30 min", "2 waits, the longest 30 min"]);
+  assert.deepEqual([0, 1, 2].map((n) => waits(n, fr)), ["", "1 attente, la plus longue 30 min", "2 attentes, la plus longue 30 min"]);
+});
+
+test("the timeline's sentence, its phases and its rows are said in English", () => {
+  assert.equal(said(cardTimelineSummary(timeline({}), "", en)), "In progress for *1 h 00*, *$1.70*.");
+  assert.equal(said(cardTimelineSummary(timeline({ waiting_s: 720, cost_usd: 0 }), "", en)), "In progress for *1 h 00*. It has been waiting for you for *12 min*.");
+  assert.equal(said(cardTimelineSummary(timeline({}), "success", en)), "Delivered in *1 h 00*, *$1.70*. It waited for your answer for *30 min* (50 %), worked for *25 min* (42 %) and waited for the system for *5 min* (8 %).");
+  assert.equal(said(cardTimelineSummary(timeline({ live: false, split: { work_s: 0, wait_s: 0, system_s: 0 } }), "", en)), "Archived after *1 h 00*, *$1.70*.");
+  assert.equal(cardPhaseLabel(phase({ state: "", label: "" }), en), "Before its first state");
+  assert.equal(cardPhaseWindow(phase({ open: true }), "UTC", en), "09/11 10:00 → now");
+  assert.equal(cardRowText(row({ kind: "run", session_name: "card-1", run: 2, status: "failed" }), en), "card-1 · run 2 failed");
+  assert.equal(cardRowText(row({ kind: "wait", text: "Verdict", open: true }), en), "Director's wait: Verdict (ongoing)");
+  assert.equal(cardRowText(row({ kind: "run", session_name: "card-1", run: 2, status: "odd" }), en), "card-1 · run 2 odd", "a status the console does not know is shown as it is");
+  assert.deepEqual(cardRailMetrics(timeline({}), en).map((m) => m.label), ["Work time", "Director's wait", "Runs", "Sessions", "Director's interventions"]);
+  assert.equal(cardRailMetrics(timeline({}), fr)[0]!.label, "Temps de travail");
+});
 
 test("a demand, an outcome, a pull request's state, a tab and a trail are said in English", () => {
   const demand = { type: "spec", type_label: "Spec", required: true, deposited: false, missing: true, state_label: "Framing", always: true } as CardDemand;
@@ -21,14 +68,26 @@ test("a demand, an outcome, a pull request's state, a tab and a trail are said i
   assert.equal(cardCrumbs({ id: 1, title: "T", board: "self" }, "Self", "timeline", [], en)[2]!.label, "Timeline");
 });
 
-test("the rail's first gesture is said in English", () => {
+test("the rail's first gesture and the quality rows are said in English, and an absent reading says so", () => {
   const detail = { card: { archived_at: null }, activity: { word: "awaits" }, awaited: [{ deposits: [{ id: 1, type: "demo" }] }], groups: [{ label: "", types: [{ type: "demo", form: "file", count: 1, versions: [{ n: 1, decision: null, deposits: [{ id: 1, type: "demo" }] }] }] }] } as unknown as Parameters<typeof cardRailAction>[0];
   assert.equal(cardRailAction(detail, {}, en)?.label, "Decide");
   assert.equal(cardRailAction(detail, {}, fr)?.label, "Décider");
-});
-
-test("the rail's figures are said in English", () => {
-  const timeline = { runs: 3, sessions: 2, interventions: 4, split: { work_s: 1500, wait_s: 1800, system_s: 300 } } as CardTimelineView;
-  assert.deepEqual(cardRailMetrics(timeline, en).map((m) => m.label), ["Work time", "Director's wait", "Runs", "Sessions", "Director's interventions"]);
-  assert.equal(cardRailMetrics(timeline, fr)[0]!.label, "Temps de travail");
+  const rows = cardQualityRows([
+    { metric: "coverage", card: [{ name: "total_delta", value: 0.2 }], repo: [{ name: "total", value: 98.4 }, { name: "patch_covered", value: 12 }], files: [] },
+    { metric: "hotspots", card: [{ name: "touched", value: 2 }], repo: [{ name: "top5_share", value: 0.93 }], files: ["a.py"] },
+    { metric: "tests", card: [{ name: "time.total_delta", value: 20 }], repo: [{ name: "slow", value: 3 }], files: [] },
+    { metric: "complexity", card: null, repo: [{ name: "python", value: 22 }], files: [] },
+    { metric: "lines", card: [{ name: "source_grown", value: 4 }, { name: "test_p95", value: 9 }], repo: null, files: [] },
+  ] as unknown as Parameters<typeof cardQualityRows>[0], en);
+  assert.deepEqual(rows.map((r) => r.label), ["Coverage", "Hotspots", "Tests", "Complexity", "Lines"]);
+  assert.equal(rows[0]!.card, "Δ overall +0,2 pt");
+  assert.equal(rows[0]!.repo, "overall 98,4 % · patch lines covered 12");
+  assert.equal(rows[1]!.card, "hotspots touched 2 (a.py)");
+  assert.equal(rows[1]!.repo, "share of the top 5 93 %");
+  assert.equal(rows[2]!.card, "Δ total duration +20 s");
+  assert.equal(rows[2]!.repo, "over 1 s 3");
+  assert.equal(rows[3]!.card, "absent");
+  assert.equal(rows[3]!.repo, "Python 22");
+  assert.equal(rows[4]!.card, "source grows above the p95 4 · test p95 9");
+  assert.equal(cardQualityRows([{ metric: "lines", card: null, repo: null, files: [] }] as unknown as Parameters<typeof cardQualityRows>[0], fr)[0]!.card, "absente");
 });

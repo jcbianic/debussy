@@ -108,7 +108,12 @@
     },
     "cost": {
       "detail": "Detail in the Timeline tab →",
-      "none": "No run has cost anything yet."
+      "none": "No run has cost anything yet.",
+      "byWho": "By who worked",
+      "byModel": "By model",
+      "byPhase": "By phase",
+      "beforeFirst": "Before the first state",
+      "title": "Where the money went"
     },
     "metrics": {
       "reading": "Reading the timeline…",
@@ -169,6 +174,135 @@
       "archived": "archived",
       "since": "for {time}",
       "notFound": "Card not found: {id}"
+    },
+    "step": {
+      "visits": "{n} visit | {n} visits"
+    },
+    "timeline": {
+      "title": "Where the time went",
+      "frictions": "Frictions",
+      "phases": "States gone through · width = duration",
+      "by": "by {name}",
+      "lines": "{n} line | {n} lines",
+      "work": "Work",
+      "workHint": "a run of its sessions is going",
+      "wait": "Director's wait",
+      "waitPartHint": "a decision only he takes is awaited",
+      "system": "System",
+      "systemHint": "nothing runs, nobody is awaited",
+      "delivered": "Delivered in ",
+      "closed": "Closed after ",
+      "going": "In progress for ",
+      "archived": "Archived after ",
+      "awaitsYou": " It has been waiting for you for ",
+      "it": " It ",
+      "waitedYou": "waited for your answer for ",
+      "worked": "worked for ",
+      "waitedSystem": "waited for the system for ",
+      "and": " and ",
+      "waitHint": "{n} wait, the longest {longest} | {n} waits, the longest {longest}",
+      "friction": {
+        "failed": "{n} failed run | {n} failed runs",
+        "longWait": "Director's wait > 20 min | {n} Director's waits > 20 min",
+        "notGreen": "{n} decision not green | {n} decisions not green"
+      },
+      "beforeFirst": "Before its first state",
+      "nowWord": "now",
+      "runRow": "{session} · run {run} {status}",
+      "waitRow": "Director's wait: {text}",
+      "waitOpen": " (ongoing)",
+      "run": {
+        "starting": "starting",
+        "running": "running",
+        "done": "done",
+        "failed": "failed",
+        "stopped": "stopped",
+        "lost": "lost"
+      }
+    },
+    "quality": {
+      "lines": "Lines",
+      "concentration": "Concentration",
+      "hotspots": "Hotspots",
+      "coverage": "Coverage",
+      "tests": "Tests",
+      "complexity": "Complexity",
+      "debts": "Debts",
+      "grown": "grows above the p95",
+      "reported": {
+        "total": "overall",
+        "lines": "lines",
+        "branches": "branches",
+        "patchCovered": "patch lines covered",
+        "patchTotal": "patch lines",
+        "lists": "lists",
+        "escapes": "escapes",
+        "slow": "over 1 s"
+      },
+      "hot": {
+        "touched": "hotspots touched",
+        "top5Share": "share of the top 5"
+      },
+      "duration": "{of} duration",
+      "total": "total",
+      "absent": "absent",
+      "ofCard": "{metric} · card",
+      "ofRepository": "{metric} · repository"
+    },
+    "waiting": {
+      "label": "What waits for an answer",
+      "since": "{who}, for {time}",
+      "reply": "Your answer",
+      "answer": "Answer",
+      "other": "A session answers; the Director has nothing to write."
+    },
+    "course": {
+      "current": "in progress",
+      "visited": "gone through",
+      "never": "never reached",
+      "label": "The card's course",
+      "step": "{label}: {status}"
+    },
+    "decisions": {
+      "label": "What it awaits",
+      "on": "on",
+      "onThese": "on {names}",
+      "since": "awaited for {time}",
+      "note": "A note, for the handler"
+    },
+    "changes": {
+      "reading": "Reading the diff…",
+      "unread": "The diff is not read.",
+      "noBranch": "No branch: nothing to review.",
+      "none": "No file changed on the branch."
+    },
+    "diff": {
+      "commentLine": "Comment on line {line}",
+      "comment": "Comment on this line",
+      "sent": "Sent · {who} · {at}",
+      "queued": "Queued, not sent yet",
+      "yourComment": "Your comment on {path}:{line}",
+      "placeholder": "Comment on this line…",
+      "enqueue": "Queue it",
+      "hint": "Ctrl+Enter queues it; nothing is sent.",
+      "old": "Sent on an older version · line {line}: {anchor}",
+      "lost": "Queued · line {line}, absent from the diff read",
+      "cut": "Diff truncated: only the first lines are shown."
+    },
+    "queue": {
+      "label": "Pending comments",
+      "title": "Pending ({n})",
+      "none": "No comment queued. Nothing is sent until you click “Send the batch”.",
+      "edit": "Edit the comment",
+      "save": "Save",
+      "modify": "Edit",
+      "discardLabel": "Remove this comment",
+      "discard": "Remove",
+      "sending": "Sending…",
+      "send": "Send the batch"
+    },
+    "files": {
+      "pending": "{n} comment queued | {n} comments queued"
     }
   }
 }

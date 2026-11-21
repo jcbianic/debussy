@@ -125,13 +125,14 @@ export const CARD_TIMELINE_TAB = "timeline";
 export const cardAge = (iso: string, now: number) => Math.max(0, (now - Date.parse(iso)) / 1000) || 0;
 
 /** A step of the course, under its label: « 2 passages · 1 j 14 h »; « — » when the card never went. */
-export function cardStepText(s: Pick<CardStep, "visits" | "seconds">): string {
+export function cardStepText(s: Pick<CardStep, "visits" | "seconds">, tongue: Tongue = FRENCH): string {
+  const { t } = tongue;
   if (!s.visits.length) return "—";
-  return `${s.visits.length} passage${s.visits.length > 1 ? "s" : ""} · ${lasting(s.seconds)}`;
+  return `${t("card.step.visits", { n: s.visits.length })} · ${lasting(s.seconds, tongue)}`;
 }
 
 /** A stage of the course, under its label: the time spent in its states; « — » when the card never went. */
-export const cardStageText = (g: Pick<CardStage, "status" | "seconds">): string => (g.status === "never" ? "—" : lasting(g.seconds));
+export const cardStageText = (g: Pick<CardStage, "status" | "seconds">, tongue: Tongue = FRENCH): string => (g.status === "never" ? "—" : lasting(g.seconds, tongue));
 
 /** The types of artifact that wait for an answer: a questionnaire whose current version has open questions. The detail says no more
  *  (a prototype's free note is a line of the journal, tied to no version), so a prototype awaits nothing here. */
@@ -472,9 +473,9 @@ export type CardSplit = Schemas["TimeSplit"];
 
 /** The three parts of a time, in the order they are drawn. */
 export const CARD_PARTS = [
-  { key: "work_s", label: "Travail", hint: "un run de ses sessions tourne" },
-  { key: "wait_s", label: "Attente du Directeur", hint: "une décision qu'il prend seul est attendue" },
-  { key: "system_s", label: "Système", hint: "rien ne tourne, personne n'est attendu" },
+  { key: "work_s", label: tk("card.timeline.work"), hint: tk("card.timeline.workHint") },
+  { key: "wait_s", label: tk("card.timeline.wait"), hint: tk("card.timeline.waitPartHint") },
+  { key: "system_s", label: tk("card.timeline.system"), hint: tk("card.timeline.systemHint") },
 ] as const;
 export type CardPart = (typeof CARD_PARTS)[number]["key"];
 
@@ -498,47 +499,48 @@ export type CardSaid = { text: string; bold?: boolean }[];
 
 /** The timeline's first sentence: how long the card has gone on (or went, and how it ended: `outcome`), what it cost, how long the Director has been
  * awaited, and, once it is over, how its time was shared (the parts at zero are left out). */
-export function cardTimelineSummary(t: CardTimelineView, outcome = ""): CardSaid {
-  const head = outcome === "success" ? "Livrée en " : outcome === "failure" ? "Fermée après " : t.live ? "En cours depuis " : "Archivée après ";
-  const out: CardSaid = [{ text: head }, { text: lasting(t.total_s), bold: true }];
-  if (t.cost_usd > 0) out.push({ text: ", " }, { text: usd(t.cost_usd), bold: true });
+export function cardTimelineSummary(tl: CardTimelineView, outcome = "", tongue: Tongue = FRENCH): CardSaid {
+  const { t } = tongue;
+  const head = outcome === "success" ? t("card.timeline.delivered") : outcome === "failure" ? t("card.timeline.closed") : tl.live ? t("card.timeline.going") : t("card.timeline.archived");
+  const out: CardSaid = [{ text: head }, { text: lasting(tl.total_s, tongue), bold: true }];
+  if (tl.cost_usd > 0) out.push({ text: ", " }, { text: usd(tl.cost_usd), bold: true });
   out.push({ text: "." });
-  if (t.waiting_s > 0) out.push({ text: " Elle t'attend depuis " }, { text: lasting(t.waiting_s), bold: true }, { text: "." });
-  if (!outcome && t.live) return out;
-  const pct = cardSplitPct(t.split);
-  const bits = ([["attendu ta réponse ", "wait_s"], ["travaillé ", "work_s"], ["attendu le système ", "system_s"]] as const).filter(([, k]) => t.split[k] > 0);
+  if (tl.waiting_s > 0) out.push({ text: t("card.timeline.awaitsYou") }, { text: lasting(tl.waiting_s, tongue), bold: true }, { text: "." });
+  if (!outcome && tl.live) return out;
+  const pct = cardSplitPct(tl.split);
+  const bits = ([[t("card.timeline.waitedYou"), "wait_s"], [t("card.timeline.worked"), "work_s"], [t("card.timeline.waitedSystem"), "system_s"]] as const).filter(([, k]) => tl.split[k] > 0);
   if (!bits.length) return out;
-  out.push({ text: " Elle a " });
-  bits.forEach(([text, k], i) => out.push({ text: i === 0 ? text : i === bits.length - 1 ? ` et ${text}` : `, ${text}` }, { text: lasting(t.split[k]), bold: true }, { text: ` (${pct[k]} %)` }));
+  out.push({ text: t("card.timeline.it") });
+  bits.forEach(([text, k], i) => out.push({ text: i === 0 ? text : i === bits.length - 1 ? `${t("card.timeline.and")}${text}` : `, ${text}` }, { text: lasting(tl.split[k], tongue), bold: true }, { text: ` (${pct[k]} %)` }));
   out.push({ text: "." });
   return out;
 }
 
 /** What the Director's wait weighed, from the waits of the timeline's rows: how many, the longest; none when he was never awaited. */
-export function cardWaitHint(t: CardTimelineView): string {
-  const waits = t.phases.flatMap((p) => p.rows).filter((r) => r.kind === "wait");
+export function cardWaitHint(tl: CardTimelineView, tongue: Tongue = FRENCH): string {
+  const { t } = tongue;
+  const waits = tl.phases.flatMap((p) => p.rows).filter((r) => r.kind === "wait");
   if (!waits.length) return "";
-  return `${plural(waits.length, "attente", "attentes")}, la plus longue ${lasting(Math.max(...waits.map((r) => r.seconds)))}`;
+  return t("card.timeline.waitHint", { n: waits.length, longest: lasting(Math.max(...waits.map((r) => r.seconds)), tongue) });
 }
 
 /** A kind of friction, as a chip: its words, its tone, its icon. */
 export type CardFrictionChip = { kind: string; text: string; tone: "bad" | "warn"; icon: string };
-const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
-const FRICTION: Record<string, Omit<CardFrictionChip, "kind" | "text"> & { text: (n: number) => string }> = {
-  failed: { tone: "bad", icon: "i-lucide-circle-x", text: (n) => plural(n, "run en échec", "runs en échec") },
-  long_wait: { tone: "warn", icon: "i-lucide-clock", text: (n) => (n > 1 ? `${n} attentes du Directeur > 20 min` : "Attente du Directeur > 20 min") },
-  not_green: { tone: "warn", icon: "i-lucide-undo-2", text: (n) => plural(n, "décision pas verte", "décisions pas vertes") },
+const FRICTION: Record<string, Omit<CardFrictionChip, "kind" | "text"> & { text: MessageKey }> = {
+  failed: { tone: "bad", icon: "i-lucide-circle-x", text: tk("card.timeline.friction.failed") },
+  long_wait: { tone: "warn", icon: "i-lucide-clock", text: tk("card.timeline.friction.longWait") },
+  not_green: { tone: "warn", icon: "i-lucide-undo-2", text: tk("card.timeline.friction.notGreen") },
 };
-export const cardFrictionChips = (t: CardTimelineView): CardFrictionChip[] =>
-  t.friction.map((f) => ({ kind: f.kind, tone: FRICTION[f.kind]!.tone, icon: FRICTION[f.kind]!.icon, text: FRICTION[f.kind]!.text(f.count) }));
+export const cardFrictionChips = (t: CardTimelineView, { label }: Tongue = FRENCH): CardFrictionChip[] =>
+  t.friction.map((f) => ({ kind: f.kind, tone: FRICTION[f.kind]!.tone, icon: FRICTION[f.kind]!.icon, text: label(FRICTION[f.kind]!.text, { n: f.count }) }));
 
 /** A phase's name: its state's label on its board (before any state, « Avant son premier état »). */
-export const cardPhaseLabel = (p: CardPhase): string => (p.state ? p.label : "Avant son premier état");
+export const cardPhaseLabel = (p: CardPhase, { t }: Tongue = FRENCH): string => (p.state ? p.label : t("card.timeline.beforeFirst"));
 
 /** When a phase began and ended, to the minute (« maintenant » while the card is in it; its end's hour alone, the same day). */
-export function cardPhaseWindow(p: CardPhase, zone: string): string {
+export function cardPhaseWindow(p: CardPhase, zone: string, { t }: Tongue = FRENCH): string {
   const start = shortTime(p.start, zone);
-  if (p.open) return `${start} → maintenant`;
+  if (p.open) return `${start} → ${t("card.timeline.nowWord")}`;
   return `${start} → ${dayOf(p.end, zone) === dayOf(p.start, zone) ? hour(p.end, zone) : shortTime(p.end, zone)}`;
 }
 
@@ -546,12 +548,13 @@ export function cardPhaseWindow(p: CardPhase, zone: string): string {
 export const cardPhaseUnfolded = (p: CardPhase, last: boolean): boolean => last || p.rows.some((r) => r.friction);
 
 /** A row of a phase in words: a line of the journal as the journal says it, a run of a session, a Director's wait. */
-export function cardRowText(r: CardRow): string {
-  if (r.kind === "run") return `${r.session_name} · run ${r.run} ${CARD_RUN[r.status] ?? r.status}`;
-  if (r.kind === "wait") return `Attente du Directeur : ${r.text}${r.open ? " (en cours)" : ""}`;
-  return `${r.actor_name} ${journalLineText(r)}`;
+export function cardRowText(r: CardRow, tongue: Tongue = FRENCH): string {
+  const { t, label } = tongue;
+  if (r.kind === "run") return t("card.timeline.runRow", { session: r.session_name, run: r.run, status: CARD_RUN[r.status] ? label(CARD_RUN[r.status]!) : r.status });
+  if (r.kind === "wait") return `${t("card.timeline.waitRow", { text: r.text })}${r.open ? t("card.timeline.waitOpen") : ""}`;
+  return `${r.actor_name} ${journalLineText(r, tongue)}`;
 }
-const CARD_RUN: Record<string, string> = { starting: "qui démarre", running: "en cours", done: "terminé", failed: "en échec", stopped: "arrêté", lost: "perdu" };
+const CARD_RUN: Record<string, MessageKey> = { starting: tk("card.timeline.run.starting"), running: tk("card.timeline.run.running"), done: tk("card.timeline.run.done"), failed: tk("card.timeline.run.failed"), stopped: tk("card.timeline.run.stopped"), lost: tk("card.timeline.run.lost") };
 
 /** A row's icon: the journal's for a line, a terminal for a run (a cross when it failed), an hourglass for a wait. */
 export function cardRowIcon(r: CardRow): string {
@@ -662,19 +665,18 @@ export function cardRailCost(c: CardCost): { parts: { part: "handler" | "delegat
 
 export type CardMeasureRow = Schemas["MeasureRow"];
 
-const QUALITY_LABELS = { lines: "Lignes", concentration: "Concentration", hotspots: "Points chauds", coverage: "Couverture", tests: "Tests", complexity: "Complexité", debts: "Dettes" } as const;
-const QUALITY_FIGURES: Record<string, string> = { source: "source", test: "test", ratio: "ratio" };
-const QUALITY_SPREAD: Record<string, string> = { p95: "p95", top5: "top 5 %", grown: "grossit au-dessus du p95" };
+const QUALITY_LABELS = { lines: tk("card.quality.lines"), concentration: tk("card.quality.concentration"), hotspots: tk("card.quality.hotspots"), coverage: tk("card.quality.coverage"), tests: tk("card.quality.tests"), complexity: tk("card.quality.complexity"), debts: tk("card.quality.debts") } as const;
 
 // The words of the repository's report (ADR 0070), by metric: a figure is named in its metric, so « lines » of the coverage is not the lines'.
-const QUALITY_REPORTED: Record<string, Record<string, string>> = {
-  coverage: { total: "globale", lines: "lignes", branches: "branches", patch_covered: "lignes du patch couvertes", patch_total: "lignes du patch" },
-  complexity: { python: "Python", console: "console" },
-  debts: { lists: "listes", escapes: "échappatoires" },
-  tests: { pytest: "pytest", console: "console", e2e: "e2e", slow: "de plus d'1 s" },
+const QUALITY_REPORTED: Record<string, Record<string, MessageKey>> = {
+  coverage: { total: tk("card.quality.reported.total"), lines: tk("card.quality.reported.lines"), branches: tk("card.quality.reported.branches"), patch_covered: tk("card.quality.reported.patchCovered"), patch_total: tk("card.quality.reported.patchTotal") },
+  debts: { lists: tk("card.quality.reported.lists"), escapes: tk("card.quality.reported.escapes") },
+  tests: { slow: tk("card.quality.reported.slow") },
 };
+// A name that is no French word (a tool, a unit: « pytest », « Python », « p95 ») is not in the catalogue: it is the same in every language.
+const QUALITY_TOOLS: Record<string, Record<string, string>> = { complexity: { python: "Python", console: "console" }, tests: { pytest: "pytest", console: "console", e2e: "e2e" } };
 const QUALITY_PERCENT = new Set(["total", "lines", "branches"]);
-const QUALITY_HOT: Record<string, string> = { touched: "points chauds touchés", top5_share: "part des 5 premiers" };
+const QUALITY_HOT: Record<string, MessageKey> = { touched: tk("card.quality.hot.touched"), top5_share: tk("card.quality.hot.top5Share") };
 
 /** A number with its sign, comma for decimals: `+2`, `−1`, `+0,2`; a zero has none. */
 function signed(v: number): string {
@@ -682,29 +684,33 @@ function signed(v: number): string {
 }
 
 /** A measure's named number in words: `source +120`, `test −0`, `source 49010`, `ratio 1,15`; an unknown name is shown as it is. */
-function cardQualityFigure(f: Schemas["MeasureFigure"], metric = ""): string {
+function cardQualityFigure(f: Schemas["MeasureFigure"], metric = "", { t, label }: Tongue = FRENCH): string {
+  const reported = (name: string) => (QUALITY_REPORTED[metric]?.[name] ? label(QUALITY_REPORTED[metric]![name]!) : QUALITY_TOOLS[metric]?.[name]);
+  const spread = (change: string) => (change === "grown" ? t("card.quality.grown") : change === "p95" ? "p95" : change === "top5" ? "top 5 %" : undefined);
+  const duration = (name: string) => t("card.quality.duration", { of: name === "time.total" ? t("card.quality.total") : name.slice(5) });
   if (f.name.endsWith("_delta")) {  // the card against the reference, frozen when it was measured
     const name = f.name.slice(0, -6);
-    const word = name.startsWith("time.") ? `durée ${name === "time.total" ? "totale" : name.slice(5)}` : (QUALITY_REPORTED[metric]?.[name] ?? name);
+    const word = name.startsWith("time.") ? duration(name) : (reported(name) ?? name);
     return `Δ ${word} ${signed(f.value)}${name.startsWith("time.") ? " s" : metric === "coverage" ? " pt" : ""}`;
   }
-  if (metric === "hotspots" && QUALITY_HOT[f.name]) return `${QUALITY_HOT[f.name]} ${f.name === "top5_share" ? `${Math.round(f.value * 100)} %` : f.value}`;
-  if (f.name.startsWith("time.")) return `durée ${f.name === "time.total" ? "totale" : f.name.slice(5)} ${String(f.value).replace(".", ",")} s`;
-  const word = QUALITY_REPORTED[metric]?.[f.name];
+  if (metric === "hotspots" && QUALITY_HOT[f.name]) return `${label(QUALITY_HOT[f.name]!)} ${f.name === "top5_share" ? `${Math.round(f.value * 100)} %` : f.value}`;
+  if (f.name.startsWith("time.")) return `${duration(f.name)} ${String(f.value).replace(".", ",")} s`;
+  const word = reported(f.name);
   if (word) return `${word} ${String(f.value).replace(".", ",")}${metric === "coverage" && QUALITY_PERCENT.has(f.name) ? " %" : ""}`;
   const [kind, change] = f.name.split("_");
-  const spread = QUALITY_SPREAD[change ?? ""];
-  if (spread) return `${QUALITY_FIGURES[kind!] ?? kind} ${spread} ${change === "top5" ? `${Math.round(f.value * 100)} %` : f.value}`;
-  if (change === "added" || change === "removed") return `${QUALITY_FIGURES[kind!] ?? kind} ${change === "added" ? "+" : "−"}${f.value}`;
-  return `${QUALITY_FIGURES[f.name] ?? f.name} ${String(f.value).replace(".", ",")}`;
+  const spreadWord = spread(change ?? "");
+  if (spreadWord) return `${kind} ${spreadWord} ${change === "top5" ? `${Math.round(f.value * 100)} %` : f.value}`;
+  if (change === "added" || change === "removed") return `${kind} ${change === "added" ? "+" : "−"}${f.value}`;
+  return `${f.name} ${String(f.value).replace(".", ",")}`;
 }
 
 /** The seven metrics of a card's measure, each with the card's reading (its delta) and the repository's, in words: a reading the
  * measure does not give is « absente », never 0. */
-export function cardQualityRows(rows: readonly CardMeasureRow[]): { metric: string; label: string; card: string; repo: string }[] {
+export function cardQualityRows(rows: readonly CardMeasureRow[], tongue: Tongue = FRENCH): { metric: string; label: string; card: string; repo: string }[] {
+  const { t } = tongue;
   const reading = (metric: string, figures: CardMeasureRow["card"], files: readonly string[] = []) =>
-    figures ? figures.map((f) => cardQualityFigure(f, metric)).join(" · ") + (files.length ? ` (${files.join(", ")})` : "") : "absente";
-  return rows.map((r) => ({ metric: r.metric, label: QUALITY_LABELS[r.metric], card: reading(r.metric, r.card, r.files), repo: reading(r.metric, r.repo) }));
+    figures ? figures.map((f) => cardQualityFigure(f, metric, tongue)).join(" · ") + (files.length ? ` (${files.join(", ")})` : "") : t("card.quality.absent");
+  return rows.map((r) => ({ metric: r.metric, label: tongue.label(QUALITY_LABELS[r.metric]), card: reading(r.metric, r.card, r.files), repo: reading(r.metric, r.repo) }));
 }
 
 /** The card's figures that its timeline gives: its work, the Director's wait, its runs, its sessions and his interventions. */

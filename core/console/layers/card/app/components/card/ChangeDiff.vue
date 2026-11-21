@@ -5,6 +5,7 @@
 // The sent comments whose line is no longer in the diff (`outdated`), and the queued ones with no row, close the file.
 import type { CardChange, CardReviewComment } from "../../utils/cards";
 const { shortTime } = useFormat();
+const { t } = useI18n();
 
 const props = defineProps<{ file: CardChange; queued?: readonly CardReviewComment[] }>();
 const emit = defineEmits<{ comment: [c: CardReviewComment] }>();
@@ -40,28 +41,28 @@ watch(() => props.file.path, () => { open.value = null; draft.value = ""; });
       <template v-for="(x, i) in rows" :key="i">
         <div :data-kind="x.r.kind" :data-open="open === x.key && x.spot ? '' : undefined" data-test="card-row">
           <span class="diff__gut">
-            <button v-if="x.spot" type="button" class="card-diff__add" :aria-label="`Commenter la ligne ${x.spot.line}`" title="Commenter cette ligne" data-test="card-comment-add" @click="ask(x.key)">+</button>
+            <button v-if="x.spot" type="button" class="card-diff__add" :aria-label="t('card.diff.commentLine', { line: x.spot.line })" :title="t('card.diff.comment')" data-test="card-comment-add" @click="ask(x.key)">+</button>
           </span>
           <i class="diff__n" data-side="old">{{ x.r.old ?? "" }}</i><i class="diff__n" data-side="new">{{ x.r.new ?? "" }}</i><code>{{ x.r.text || " " }}</code>
         </div>
         <div v-if="x.sent.length || x.queued.length || (x.spot && open === x.key)" class="card-notes" data-test="card-notes">
-          <p v-for="(c, j) in x.sent" :key="`s${j}`" class="card-note" data-test="card-note-sent"><small>Envoyé · {{ c.actor_name }} · {{ shortTime(c.at) }}</small>{{ c.text }}</p>
-          <p v-for="(c, j) in x.queued" :key="`q${j}`" class="card-note" data-queued data-test="card-note-queued"><small>En file, pas encore envoyé</small>{{ c.text }}</p>
+          <p v-for="(c, j) in x.sent" :key="`s${j}`" class="card-note" data-test="card-note-sent"><small>{{ t("card.diff.sent", { who: c.actor_name, at: shortTime(c.at) }) }}</small>{{ c.text }}</p>
+          <p v-for="(c, j) in x.queued" :key="`q${j}`" class="card-note" data-queued data-test="card-note-queued"><small>{{ t("card.diff.queued") }}</small>{{ c.text }}</p>
           <form v-if="x.spot && open === x.key" class="card-composer" data-test="card-composer" @submit.prevent="add(x.spot)">
-            <textarea v-model="draft" class="card-composer__text" :aria-label="`Votre commentaire sur ${file.path}:${x.spot.line}`" placeholder="Commentaire sur cette ligne…" autofocus @keydown.ctrl.enter.prevent="add(x.spot)" @keydown.meta.enter.prevent="add(x.spot)" @keydown.esc="ask(x.key)" />
+            <textarea v-model="draft" class="card-composer__text" :aria-label="t('card.diff.yourComment', { path: file.path, line: x.spot.line })" :placeholder="t('card.diff.placeholder')" autofocus @keydown.ctrl.enter.prevent="add(x.spot)" @keydown.meta.enter.prevent="add(x.spot)" @keydown.esc="ask(x.key)" />
             <div class="card-composer__row">
-              <button type="submit" class="card-composer__go" :disabled="!draft.trim()" data-test="card-comment-queue">Mettre en file</button>
-              <button type="button" @click="ask(x.key)">Annuler</button>
-              <small>Ctrl+Entrée met en file ; rien n'est envoyé.</small>
+              <button type="submit" class="card-composer__go" :disabled="!draft.trim()" data-test="card-comment-queue">{{ t("card.diff.enqueue") }}</button>
+              <button type="button" @click="ask(x.key)">{{ t("card.cancel") }}</button>
+              <small>{{ t("card.diff.hint") }}</small>
             </div>
           </form>
         </div>
       </template>
       <div v-if="old.length || lost.length" class="card-notes" data-test="card-notes-old">
-        <p v-for="(c, j) in old" :key="`o${j}`" class="card-note" data-test="card-note-old"><small>Envoyé sur une ancienne version · ligne {{ c.line }} : {{ c.anchor }}</small>{{ c.text }}</p>
-        <p v-for="(c, j) in lost" :key="`l${j}`" class="card-note" data-queued data-test="card-note-lost"><small>En file · ligne {{ c.line }}, absente du diff lu</small>{{ c.text }}</p>
+        <p v-for="(c, j) in old" :key="`o${j}`" class="card-note" data-test="card-note-old"><small>{{ t("card.diff.old", { line: c.line, anchor: c.anchor }) }}</small>{{ c.text }}</p>
+        <p v-for="(c, j) in lost" :key="`l${j}`" class="card-note" data-queued data-test="card-note-lost"><small>{{ t("card.diff.lost", { line: c.line }) }}</small>{{ c.text }}</p>
       </div>
     </div>
-    <p v-if="file.truncated" class="card-diff__cut" data-test="card-diff-cut">Diff tronqué : seules les premières lignes sont montrées.</p>
+    <p v-if="file.truncated" class="card-diff__cut" data-test="card-diff-cut">{{ t("card.diff.cut") }}</p>
   </section>
 </template>
