@@ -499,6 +499,19 @@ test("a page opened while a run is live hydrates without error and shows the run
   await page.locator(".bubble__typing").waitFor();
   await page.waitForTimeout(1500);
   assert.deepEqual(errors.slice(before), []);
+  // The dots are the one loop, and only they move: the bubble's glass is off (a blur redone each frame), and what loops is three animations of opacity and transform.
+  assert.equal(await page.locator(".bubble:has(> .bubble__typing)").evaluate((el) => getComputedStyle(el).backdropFilter), "none");
+  const loops = () => page.evaluate(() => document.getAnimations()
+    .filter((a) => a.effect.getComputedTiming().iterations === Infinity)
+    .map((a) => ({ on: a.effect.target.matches(".bubble__typing i"), props: [...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k)))].filter((k) => !["offset", "easing", "composite", "computedOffset"].includes(k)).sort() })));
+  const looping = await loops();
+  assert.equal(looping.length, 3);
+  assert.ok(looping.every((a) => a.on));
+  assert.ok(looping.every((a) => a.props.join() === "opacity,transform"));
+  await page.emulateMedia({ reducedMotion: "reduce" });   // still dots, no motion
+  assert.equal(await page.locator(".bubble__typing i").count(), 3);
+  assert.deepEqual(await loops(), []);
+  await page.emulateMedia({ reducedMotion: null });
   // The run going is a badge on the tab Sessions, on any tab of Observabilité (the layout gives the count), and it goes when the run ends.
   await page.goto(`${BASE}/observability/host`);
   assert.equal(await page.locator("[data-test=tab-count-Sessions]").innerText(), "1");
@@ -506,6 +519,7 @@ test("a page opened while a run is live hydrates without error and shows the run
   await page.goto(`${BASE}/observability/sessions/demo`);
   await said("Réponse à : un run un peu long [lent]").waitFor({ timeout: 20000 });
   await page.locator(".bubble__typing").waitFor({ state: "hidden" });
+  assert.deepEqual(await loops(), []);   // the answer is in: nothing loops any more
 });
 
 test("stopping interrupts the run and keeps the session; archiving takes it off the index", async () => {
