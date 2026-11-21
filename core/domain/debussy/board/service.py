@@ -1042,6 +1042,13 @@ class Boards:
             pending=pending,
         )
 
+    def named(self, owners: Iterable[str]) -> dict[str, str]:
+        """The name of each board among these owners (`board:<id>`), read from the ledger alone; any other owner, or a board there is
+        none of, is left out. What Agent shows of the owner of an assignment (card 89): the console polls it, so no file is read."""
+        asked = set(owners)
+        with self._lock:
+            return {k: b.name for b in self._store.listed() if (k := f"board:{b.id}") in asked}
+
     def rules(self, board: str) -> Rules:
         """The board's rules, its active definition read once from the ledger alone (no file, nothing started): `cards` judges a card
         on its facts. A board whose file its Board Steward still writes is not there yet, and says so; refused when its definition

@@ -111,6 +111,14 @@ def test_two_boards_asked_for_by_the_same_name_are_two_boards_with_two_ids(world
     assert {b.name for b in world.boards.list().boards if not b.model} == {"Essai"}
 
 
+def test_the_boards_among_owners_are_named_from_the_ledger_and_any_other_owner_is_left_out(world):
+    world.define("b", TWO)
+    asked = ["board:b", "board:nope", "ticket:7", "director"]
+    assert world.boards.named(asked) == {"board:b": "Deux"}
+    (world.folder / "b.toml").unlink()  # the ledger alone: no file read
+    assert world.boards.named(asked) == {"board:b": "Deux"} and world.boards.named([]) == {}
+
+
 def test_a_board_is_asked_for_by_a_name_and_no_id_is_taken(world):
     assert kind_of(lambda: world.boards.create(NewBoard(name="  "))) == (Kind.INVALID, "NAME")
     with pytest.raises(ValidationError):
