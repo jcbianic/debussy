@@ -36,7 +36,7 @@
 .instance-panel__hint[data-tone="ok"] { color: var(--sk-ok); }
 .instance-panel__acts, .instance-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .instance-panel .facts dd[data-changed] { color: var(--sk-accent); font-weight: 600; }
-.instance-panel .facts dd[data-changed]::after { content: " · modifié"; color: var(--sk-ink3); font: 400 11px var(--sk-font-ui); }
+.instance-panel .facts dd[data-changed]::after { content: " · " attr(data-mark); color: var(--sk-ink3); font: 400 11px var(--sk-font-ui); }
 
 /* The track of versions (InstanceDebussyPanel): the running one, filled; those above, ringed; a line between them. */
 .instance-track { display: flex; align-items: flex-start; margin: 4px 0 0; padding: 0; list-style: none; font: 12px/1.2 var(--sk-font-mono); }

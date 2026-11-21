@@ -58,7 +58,8 @@
       "version": "Version",
       "product": "Product",
       "iconFact": "Icon",
-      "portsFact": "Ports (debussy.toml)"
+      "portsFact": "Ports (debussy.toml)",
+      "marked": "changed"
     },
     "director": {
       "title": "Director",

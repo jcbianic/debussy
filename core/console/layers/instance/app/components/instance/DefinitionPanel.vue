@@ -27,7 +27,7 @@ const state = computed(() =>
     <dl class="facts">
       <template v-for="f in facts" :key="f.label">
         <dt>{{ f.label }}</dt>
-        <dd :class="{ mono: f.mono }" :data-changed="f.changed || undefined">{{ f.value === "" ? "—" : f.value }}</dd>
+        <dd :class="{ mono: f.mono }" :data-changed="f.changed || undefined" :data-mark="f.changed ? t('instance.definition.marked') : undefined">{{ f.value === "" ? "—" : f.value }}</dd>
       </template>
     </dl>
     <p class="instance-panel__hint">

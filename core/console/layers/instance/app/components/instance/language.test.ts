@@ -40,6 +40,8 @@ test("the definition, the Director and the restart say their words in English", 
     assert.equal(text(d.find("[data-test=definition-state]")), "applied");
     assert.match(text(d.find(".facts")), /^NameDemoIddemoVersion0\.3\.0Productacme\/demoIcon—Ports \(debussy\.toml\)gateway 3151 · console 3150/);
     assert.equal(text(d.find("[data-test=instance-icon-change]")), "Change the icon");
+    const moved = await mount(DefinitionPanel, { running: instance, defined: { ...instance, version: "0.4.0" }, changes: [{ field: "version", running: "0.3.0", defined: "0.4.0" }], problem: "", busy: false, restarting: false, sending: false });
+    assert.equal(moved.find("dd[data-changed]")!.getAttribute("data-mark"), "changed");
     assert.equal(text(d.find("[data-test=instance-restart]")), "Restart");
     const bad = await mount(DefinitionPanel, { running: instance, defined: null, changes: [], problem: "x", busy: false, restarting: false, sending: false });
     assert.equal(text(bad.find("[data-test=definition-state]")), "unreadable");
