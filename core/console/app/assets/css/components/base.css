@@ -120,9 +120,11 @@
 .bubble__typing { display: inline-flex; gap: 4px; }
 /* Only the dots move, on opacity and transform, and the bubble loses its glass: a blur behind a moving thing is redone each frame. */
 .bubble:has(> .bubble__typing) { backdrop-filter: none; }
-.bubble__typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--sk-ink3); opacity: .35; }
-/* stylelint-disable-next-line declaration-property-value-disallowed-list -- a loop: an agent at work, which ends with its answer */
-.bubble__typing i { animation: bubble-wave 1.2s ease-in-out infinite backwards; }
+.bubble__typing i {
+  width: 7px; height: 7px; border-radius: 50%; background: var(--sk-ink3); opacity: .35;
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- a loop: an agent at work, which ends with its answer */
+  animation: bubble-wave 1.2s ease-in-out infinite backwards;
+}
 .bubble__typing i:nth-child(2) { opacity: .65; animation-delay: .15s; }
 .bubble__typing i:nth-child(3) { opacity: 1; animation-delay: .3s; }
 @keyframes bubble-wave { 0%, 60%, 100% { opacity: .35; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
