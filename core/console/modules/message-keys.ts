@@ -1,4 +1,4 @@
-// Writes the type of the message keys at `nuxt prepare` (ADR 0073): the keys of the French catalogue of every layer in use, as a global
+// Writes the type of the message keys at `nuxt prepare` (ADR 0080): the keys of the French catalogue of every layer in use, as a global
 // `DebussyMessageKey` that the shell's `MessageKey` (app/utils/i18n.ts) reads. The shell does not import the catalogues of the bricks
 // (layer-calls, ADR 0057) and needs no running Nuxt: one `nuxt prepare` is enough for `pnpm typecheck` to know a brick's keys.
 import { existsSync, readFileSync } from "node:fs";

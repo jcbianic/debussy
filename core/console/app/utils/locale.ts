@@ -7,7 +7,7 @@ export const DEFAULT_LANGUAGE: Language = "fr";
 const known = (language: unknown): language is Language => LANGUAGES.includes(language as Language);
 
 /** The cookie that keeps a reader's language, named after the instance as the door's is after its key: a browser does not tell two
- * instances on one machine apart (ADR 0073). */
+ * instances on one machine apart (ADR 0080). */
 export const languageCookie = (instance: string): string => `debussy-lang-${instance}`;
 
 /** The reader's language: their cookie's, else the instance's (`[instance] language`), else French. A word that is no language counts
