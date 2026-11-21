@@ -1204,7 +1204,9 @@ test("a board's row opens its configuration; its entry in the sidebar opens its 
   assert.ok(tile[1] > 0);   // its icon drawn
   await page.locator("[data-test=board-columns]").waitFor();
   await page.locator("[data-test=page-rail] [data-test=board-definition-link]").waitFor();   // where its definition is, beside its cards
-  await page.locator("[data-test=page-rail] [data-test=board-conversation-new]").waitFor();   // its steward leads the rail, spoken to in its panel
+  await page.locator(".page-head [data-test=board-steward-pill]").waitFor();   // its steward leads the header, spoken to in its panel
+  assert.equal(await page.locator("[data-test=page-rail] [data-test=board-conversation-new]").count(), 0);   // the rail holds neither its steward nor its recruits any more
+  assert.equal(await page.locator("[data-test=page-rail] [data-test=board-recruits]").count(), 0);
   assert.equal(await page.locator("[data-test=page-rail] [data-test=board-tell]").count(), 0);   // the composer is in the panel alone
   await page.click("[data-test=board-more]");   // the rare actions are in the « ⋯ » menu
   await page.click("[data-test=board-configure]");
@@ -1407,12 +1409,15 @@ test("the board's steward, born with the board, is told in its panel opened from
   await said("Où en est le flux ?").first().waitFor();
 });
 
-test("a board's steward has its pill in the Veille band of its page, not in a header: its panel shows the talk and tells it", async () => {
+test("a board's steward has its crowned pill first in the header of its page, which stays at the top: its panel shows the talk and tells it, and `s` opens it", async () => {
   await page.goto(`${BASE}/boards/${fluxId}`);
-  const pill = page.locator("[data-test=board-stewards] [data-test=board-steward-pill]");
-  await pill.locator("[data-test=status]").waitFor();   // its steward, started from the rail of its configuration above
+  const pill = page.locator(".page-head [data-test=board-steward-pill]");
+  await pill.locator("[data-test=board-steward-presence]").waitFor();   // its steward, started from the rail of its configuration above
+  assert.match(await pill.locator("[data-test=board-steward-presence]").innerText(), /^(au travail|silencieux)$/);   // two words, always the same
+  assert.match(await pill.getAttribute("title"), /Board Steward/);   // its post's name is in the tooltip
   assert.equal(await page.locator("header.topbar [data-test=board-steward-pill]").count(), 0);   // the app's header carries none
-  assert.equal(await page.locator(".page-head [data-test=board-steward-pill]").count(), 0);   // nor the page's: the band has it
+  assert.equal(await page.locator("[data-test=board-stewards] [data-test=board-steward-pill]").count(), 0);   // nor the Veille band
+  assert.equal(await page.locator(".page-head").evaluate((el) => getComputedStyle(el).position), "sticky");   // it stays visible while the columns scroll
   await pill.click();
   const panel = page.locator("[role=dialog]");
   await panel.locator("[data-test=chat]").getByText("Où en est le flux ?").first().waitFor();   // what was said, in the panel
@@ -1422,10 +1427,15 @@ test("a board's steward has its pill in the Veille band of its page, not in a he
   await panel.locator("[data-test=board-steward-page]").waitFor();
   await page.keyboard.press("Escape");
   await panel.waitFor({ state: "detached" });
-  await page.goto(`${BASE}/instance/boards/${fluxId}`);   // its configuration has the pill too
-  await page.locator("[data-test=board-steward-pill] [data-test=status]").waitFor();
+  await page.locator("h1.page-title").click();   // the focus out of any field
+  await page.keyboard.press("s");   // the command `board.steward`
+  await panel.locator("[data-test=board-talk]").waitFor();
+  await page.keyboard.press("Escape");
+  await panel.waitFor({ state: "detached" });
+  await page.goto(`${BASE}/instance/boards/${fluxId}`);   // its configuration has the pill too, with no state to say
+  await page.locator("[data-test=board-steward-pill]").waitFor();
   await page.goto(`${BASE}/boards/self`);   // another board's: its first message not yet told
-  await page.locator("[data-test=board-steward-pill]", { hasText: "à démarrer" }).waitFor();
+  await page.locator(".page-head [data-test=board-steward-pill]", { hasText: "à démarrer" }).waitFor();
 });
 
 test("a board's steward has several conversations: a new one is begun, each is read apart, one is archived and found again", async () => {
@@ -2356,6 +2366,8 @@ test("the Raccourcis page lists every command with its keys, writes the instance
   assert.match(await row("session.tree").innerText(), /Arbre\s*session\.tree\s*A/);   // a page's command, though not on its page
   assert.equal(await field("go.sessions").getAttribute("placeholder"), "g s");   // empty: its own keys
   assert.equal(await field("go.home").getAttribute("placeholder"), "g h");   // the Accueil's, which can be changed like the others
+  assert.match(await row("board.steward").innerText(), /Parler au Steward du board\s*board\.steward\s*S/);   // the board's page's commands, though not on its page
+  assert.match(await row("board.team").innerText(), /Équipe du board\s*board\.team\s*E/);
   // « g m » for the account, saved with ⌘S from the field: written in debussy.toml, and it acts at once, without a restart
   await field("go.account").fill("g m");
   await keys(`${metaKey()}+s`);
@@ -3862,43 +3874,47 @@ test("« Converser » on an agent's badge of the Organisation page opens its con
   await page.keyboard.press("Escape");
 });
 
-test("a board lists its recruits: the steward and two pills in its header, +N for the others, all in the rail; a recruit is conversed with from its pill", async () => {
-  // the agents that hold its posts: each face leads to its page, « Converser » beside it opens its panel (ADR 0050)
+test("a board's team is in its header: the steward's pill, three faces with their state, +N for the others, all in the team behind it; a face converses with its agent", async () => {
+  // the agents that hold its posts: a click on a face opens the conversation with it (ADR 0050), its page is one click away in the team
   mkdirSync(join(instance, "agents"), { recursive: true });
   const agent = (name) => `[persona]\nname = "${name}"\n`;
   writeFileSync(join(instance, "agents", "ravel.toml"), agent("RAVEL"));
   writeFileSync(join(instance, "agents", "satie.toml"), agent("SATIE"));
-  for (const id of ["lucie", "faure"]) writeFileSync(join(instance, "agents", `${id}.toml`), "");
+  for (const id of ["lucie", "faure", "bizet"]) writeFileSync(join(instance, "agents", `${id}.toml`), "");
   writeFileSync(join(instance, "boards", "equipe.toml"), [
     '[board]\nname = "Équipe"\nsteward = "ravel"',
-    '[[states]]\nid = "todo"\nsteward = "satie"\n[[states]]\nid = "done"\nfrom = ["todo"]',
+    '[[states]]\nid = "todo"\nsteward = "satie"\n[[states]]\nid = "done"\nfrom = ["todo"]\nsteward = "bizet"',
     '[[types]]\nid = "carte"\nhandler = "lucie"',
     '[watch]\nsteward = "faure"\nstalled = "30m"',
   ].join("\n") + "\n");
   for (let i = 0; i < 100 && (await gateway("/boards/equipe")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file: a page that finds no board is not read again
   await page.goto(`${BASE}/boards/equipe`);
   await hydrated();
-  const pills = page.locator("[data-test=board-recruit-pills]");
+  const pills = page.locator(".page-head [data-test=board-recruit-pills]");
   await pills.waitFor();
-  // four recruits: the steward's pill (the first), then the faces of two others, then « +1 »
-  assert.deepEqual(await pills.locator("> [data-test=board-recruit-item] > [data-test=board-recruit-pill]").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label"))), ["Voir SATIE : sa page", "Voir lucie : sa page"]);   // each face leads to its page, « Converser » beside it opens the panel
-  assert.equal((await pills.locator("[data-test=board-recruit-more]").innerText()).trim(), "+1");
-  assert.equal(await page.locator("[data-test=board-recruit]").count(), 4);   // the rail has them all
-  await page.locator("[data-test=board-recruit-page][aria-label='Voir lucie : sa page']").waitFor();   // lucie's face leads to her page, as every face does
-  if (process.env.E2E_SHOTS) await page.locator("[data-test=board-recruit-pills]").screenshot({ path: join(process.env.E2E_SHOTS, "card-23-board-entete-pile.png") });   // for a demo, not a check
-  const satie = pills.locator("[data-test=board-recruit-item]").filter({ has: page.locator("[aria-label='Voir SATIE : sa page']") });
-  await satie.hover();   // its action shows on hover and focus
-  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-23-board-entete.png"), clip: { x: 330, y: 60, width: 520, height: 150 } });   // for a demo, not a check
-  if (process.env.E2E_SHOTS) {
-    await pills.locator("[data-test=board-recruit-more]").click();
-    await page.locator("[data-test=board-recruit-more-list]").waitFor();
-    await page.waitForTimeout(500);   // the popover has finished opening
-    await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-23-board-plus-n.png"), clip: { x: 330, y: 60, width: 520, height: 260 } });
-    await page.keyboard.press("Escape");
-    await page.locator("[data-test=board-steward-pill]").screenshot({ path: join(process.env.E2E_SHOTS, "card-23-board-steward-pill.png") });
-    await page.locator("[data-test=board-recruits]").screenshot({ path: join(process.env.E2E_SHOTS, "card-23-board-rail-recrues.png") });
-  }
-  await satie.locator("[data-test=talk-button]").click();
+  // five recruits: the steward's pill (first), then three faces, then « +1 »
+  const faces = pills.locator("> [data-test=board-recruit-pill]");
+  await faces.first().waitFor();
+  const labels = await faces.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+  assert.equal(labels.length, 3);
+  assert.match(labels[0], /^Parler à SATIE \((au travail|silencieux)\)$/);   // a face says whom it talks to and its state, in two words
+  assert.equal(await page.locator(".page-head [data-test=board-steward-pill]").count(), 1);
+  assert.equal((await pills.locator("[data-test=board-recruit-more] .recruit-more__rest").innerText()).trim(), "+1");
+  assert.equal(await page.locator("[data-test=talk-button]").count(), 0);   // no separate « Converser » beside a face
+  assert.equal(await page.locator("[data-test=page-rail] [data-test=board-recruit]").count(), 0);   // the rail lists none: the team is behind « +N »
+  // « +N » opens the whole team, the steward first and crowned, each with its page
+  await pills.locator("[data-test=board-recruit-more]").click();
+  const team = page.locator("[data-test=board-team]");
+  await team.waitFor();
+  assert.equal(await team.locator("[data-test=board-recruit]").count(), 5);
+  assert.match(await team.locator("[data-test=board-recruit]").first().innerText(), /RAVEL/);
+  assert.equal(await team.locator("[data-test=board-recruit]").first().locator("[data-head]").count(), 1);
+  await team.locator("[data-test=board-recruit-page][aria-label='Voir lucie : sa page']").waitFor();   // lucie's page, as every line has
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-85-equipe.png"), clip: { x: 330, y: 40, width: 700, height: 420 } });   // for a demo, not a check
+  await page.keyboard.press("Escape");
+  await team.waitFor({ state: "detached" });
+  // a face opens the conversation with its agent
+  await faces.first().click();
   const panel = page.locator("[role=dialog]");
   await panel.locator("[data-test=talk-start]").waitFor();
   await panel.locator("[data-test=talk]").fill("Où en sont tes états ?");
@@ -3907,13 +3923,16 @@ test("a board lists its recruits: the steward and two pills in its header, +N fo
   await panel.locator("[data-test=chat]").getByText("Réponse à : Où en sont tes états ?").first().waitFor({ timeout: 20000 });   // its answer, which stays
   await page.keyboard.press("Escape");
   await panel.waitFor({ state: "detached" });
-  // the head, from the rail, opens the steward's own panel
-  await page.locator("[data-test=board-recruit]", { hasText: "RAVEL" }).locator("[data-test=talk-button]").click();
+  // `e` opens the team, and its head opens the steward's own panel
+  await page.locator("h1.page-title").click();
+  await page.keyboard.press("e");
+  await team.waitFor();
+  await team.locator("[data-test=board-recruit]", { hasText: "RAVEL" }).locator("[data-test=board-recruit-talk]").click();
   await page.locator("[role=dialog] [data-test=board-talk-start], [role=dialog] [data-test=board-talk]").first().waitFor();
   await page.keyboard.press("Escape");
 });
 
-test("the + of a board's recruits lists the agents it could recruit; one that fits two posts is asked which, then enters the file and the rail", async () => {
+test("the Recruter of a board's team lists the agents it could recruit; one that fits two posts is asked which, then enters the file and the team", async () => {
   mkdirSync(join(instance, "agents"), { recursive: true });
   for (const [id, name] of [["dukas", "DUKAS"], ["vivaldi", "VIVALDI"]]) {
     writeFileSync(join(instance, "agents", `${id}.toml`), `[persona]\nname = "${name}"\n`);
@@ -3923,6 +3942,8 @@ test("the + of a board's recruits lists the agents it could recruit; one that fi
   for (let n = 0; n < 60 && (await page.request.get(`${BASE}/api/boards/renfort`)).status() !== 200; n++) await page.waitForTimeout(500);   // the pass registers the file
   await page.goto(`${BASE}/boards/renfort`);
   await hydrated();
+  assert.equal(await page.locator("[data-test=board-steward-pill]").count(), 0);   // a board of posts has no steward's pill
+  await page.locator("[data-test=board-recruit-more]").click();   // its team: one agent, so « +N » has nothing to count
   const rows = page.locator("[data-test=board-recruit]");
   await rows.first().waitFor();
   const before = await rows.count();
@@ -4125,7 +4146,7 @@ test("on a 560 px window the send button of the session page and of the board st
   await failing(message, "Page");
   // The board's steward, in its panel.
   await page.goto(`${BASE}/boards/${fluxId}`);
-  await page.locator("[data-test=board-steward-pill] [data-test=status]").waitFor();
+  await page.locator("[data-test=board-steward-pill] [data-test=board-steward-presence]").waitFor();
   await page.locator("[data-test=board-steward-pill]").click();
   const panel = page.locator("[role=dialog]");
   const talk = panel.locator("[data-test=board-talk]");
