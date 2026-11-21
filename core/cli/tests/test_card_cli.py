@@ -654,6 +654,17 @@ def test_cost_tells_what_a_card_cost_by_who_worked_by_model_and_by_phase(world, 
     assert cli("card", "cost", "--id", "9").exit_code == 1
 
 
+def test_the_head_of_show_is_the_total_of_cost(world, cli):
+    world.add_board("self", "draft", "on-hold")
+    cli("card", "create", "--title", "Le tableau", "--board", "self")
+    world.sessions.tell(Tell(name="aide", text="Lis.", start=Start(owner="card:1")))
+    world.agent.finish(world.sessions.get("aide").runs[0].id, cost=0.25)
+    world.sessions.sweep()
+    shown = cli("card", "show", "--id", "1").output
+    assert "0.25 $" in next(x for x in shown.splitlines() if x.startswith("activity"))
+    assert cli("card", "cost", "--id", "1").output.splitlines()[0] == "card 1  $0.25"
+
+
 def test_a_duration_reads_in_seconds_minutes_hours_or_days_and_a_wait_says_whether_it_is_open():
     assert [duration(s) for s in (45, 720, 3900, 183600)] == ["45s", "12m", "1h05", "2d03h"]
     wait = TimelineRow(at="2026-11-09T10:00:00Z", kind="wait", text="Validation", seconds=1500, open=True, friction=True)

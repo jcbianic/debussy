@@ -1131,6 +1131,7 @@ class Cards:
             paused = bool(turn) and line.paused
         working = handler is not None and handler.status in ("starting", "running")  # a box sent is being taken in
         shown = sorted([*sessions, *below], key=lambda s: s.started_at, reverse=True)  # `doing` takes `sessions` alone: `below` counts once
+        cost = self._costs([c], {c.id: self._own_cost(sessions, below)})[c.id]
         doing = self._activity(
             c,
             journal,
@@ -1153,6 +1154,7 @@ class Cards:
             told,
             jobs,
             stage,
+            cost,
         )
         return CardDetail(
             card=self._card(c, names),
@@ -1485,6 +1487,7 @@ class Cards:
         }
         at_work = {s.id: int(o.removeprefix("card:")) for o in owners for s in [*owned[o], *delegated[o]]}
         jobs = self._jobs(at_work)  # the queue, read with the lock released
+        costs = self._costs(found, {c.id: self._own_cost(owned[d.owner(c.id)], delegated[d.owner(c.id)]) for c in found})
         turns = self._pass.turns(capacity, halted, cycles, found, assignments, aside, delegated)
         lines = self._pass.lines(self._boards.state_capacity(board), self._boards.state_pause(board), found)
         facts = {c.id: self._facts(c, weighed[f"card:{c.id}"], held[f"card:{c.id}"], kids.get(c.id, ()), cycles) for c in found}
@@ -1521,6 +1524,7 @@ class Cards:
                     told.get(c.id),
                     jobs.get(c.id, ()),
                     self._handed(c, staged.get(c.id), off),
+                    costs[c.id],
                 ),
                 moves=cycles.cards.moves(facts[c.id]),
                 awaited=awaited[c.id],
@@ -1787,19 +1791,25 @@ class Cards:
             owners = [f"card:{c.id}" for c in found]
             direct = self._sessions.find(owners=owners, archived=None) if owners else []
         assignments = self._agents.owned_by(owners)
-        seen: builtins.list[st.Seen] = []
+        delegated = self._pass.delegations(assignments)
+        kept: builtins.list[tuple[CardEntry, str]] = []
         runs: builtins.list[tuple[str, float]] = []
+        own: dict[int, float] = {}
         for c in found:
             o = f"card:{c.id}"
             mine: dict[tuple[str, int], tuple[str, float]] = {}
-            for s in [*(s for s in direct if s.owner == o), *assignments[o].sessions]:
+            below = [s for _, _, sessions in delegated[o] for s in sessions]
+            for s in [*(s for s in direct if s.owner == o), *assignments[o].sessions, *below]:
                 for x in self._sessions.tree(s.id).sessions:
                     mine.update({(x.id, r.n): (r.started_at, r.cost_usd or 0.0) for r in x.runs})
             outcome = cycles.cards.outcome(c.state)
             if c.archived_at and not outcome:
                 continue  # put aside before its end: neither delivered nor failed, nor under way
-            runs.extend(mine.values())
-            seen.append(st.Seen(outcome, c.created_at, c.state_at, round(sum(cost for _, cost in mine.values()), 6)))
+            runs.extend(mine.values())  # each run once: a parent card's cost below adds its sub-cards' to its own, never to these
+            own[c.id] = sum(cost for _, cost in mine.values())
+            kept.append((c, outcome))
+        costs = self._costs([c for c, _ in kept], own)
+        seen = [st.Seen(outcome, c.created_at, c.state_at, costs[c.id]) for c, outcome in kept]
         return BoardStats.of(board, st.tally(seen, runs, self._clock()))
 
     def waiting(self, board: str) -> WaitingCards:
@@ -1879,12 +1889,15 @@ class Cards:
         """What the card cost and how it splits (`CardCost`): by who worked (its handler, the delegations below it one line per
         agent delegated to, the sessions given it by hand; the stewards of its board and states are not imputed to it), by model (what a
         run says each model served, else the model asked for, estimated; and by family), and by phase of its timeline (read there, not
-        computed again). Each adds up to the total. From the ledger alone: no file, no process."""
+        computed again). A parent card has a part more, its sub-cards. Parts, models and families add up to the total; the phases are its
+        own work, its sub-cards' not among them. From the ledger alone: no file, no process."""
         with self._lock:
             c = self._need(key)
+            kids = self._store.sub_cards(c.id)
         reach = self._reach(c.id)
-        parts = d.interveners(reach.spends)
-        by = self._sessions.by_model(reach.owners)
+        below = [self._reach(k) for k in kids]  # a parent card costs its sub-cards' work too, one level (ADR 0069)
+        parts = d.interveners(reach.spends, [sum(s.cost for s in r.spends) for r in below])
+        by = self._sessions.by_model([*reach.owners, *(o for r in below for o in r.owners)])
         return CardCost(
             card=c.id,
             total_usd=round(sum(p.cost for p in parts), 6),
@@ -2016,6 +2029,32 @@ class Cards:
         return found
 
     # --------------------------------------------------------------------------------------------------------------- internals
+
+    @staticmethod
+    def _own_cost(sessions: Sequence[SessionView], below: Sequence[SessionView]) -> float:
+        """What a card's own work cost: the trees of the sessions it holds (given by hand, its assignments') and of the delegations
+        below them, which are in no session's tree."""
+        return sum(s.tree_cost_usd for s in [*sessions, *below])
+
+    def _costs(self, cards: Sequence[CardEntry], known: Mapping[int, float] | None = None) -> dict[int, float]:
+        """What each card costs, the one figure of its activity, its stats and its cost: its own work (`_own_cost`) and, for a parent
+        card, its sub-cards' own work (one level, ADR 0069), archived ones too. `known`: the own costs a caller already read; the
+        others are read here. Never the board's total, which is the sum of the runs, each once."""
+        with self._lock:
+            kids = self._store.children(c.id for c in cards)
+        have = dict(known or {})
+        need = sorted({i for i in [*(c.id for c in cards), *(k for ks in kids.values() for k in ks)] if i not in have})
+        if need:
+            owners = [d.owner(i) for i in need]
+            with self._lock:
+                direct = self._sessions.find(owners=owners, archived=None)
+            assigned = self._agents.owned_by(owners)
+            delegated = self._pass.delegations(assigned)
+            for i, o in zip(need, owners, strict=True):
+                have[i] = self._own_cost(
+                    [*(s for s in direct if s.owner == o), *assigned[o].sessions], [s for _, _, mine in delegated[o] for s in mine]
+                )
+        return {c.id: round(have[c.id] + sum(have[k] for k in kids.get(c.id, ())), 6) for c in cards}
 
     def _reach(self, card: int) -> _Reach:
         """Everything that works for a card, from the ledger alone: the sessions given to it by hand, its assignments (depth 0) and the
@@ -2202,13 +2241,14 @@ class Cards:
         told: tuple[str, ...] | None = None,
         jobs: Sequence[Job] = (),
         stage: str = "",
+        cost: float = 0.0,
     ) -> CardActivity:
         """What the card is doing now (ADR 0023): what is its own (its type's handler, its assignments' sessions and their trees, its
         journal's stamps, its progress) given to its board's cycles, which weigh it (`cycles.cards.doing`: its end states, what it awaits
         from the Director, how the board weighs its cards' activity). `journal` holds at least its deposits, its decisions and the
         lines that wait, `held` what its deposits hold; `facts` are read from them. `spoke`: when it last said where it is, or wrote a line of a kind its type declares
         (ADR 0046). `pause`: since when and why the Director put it aside (ADR 0059), if he did. `cycles`: its board's (None: on no board). `jobs`: its live jobs in the queue, each a wait (running, or in line). `below`: the sessions of the delegations under its assignments, owned by
-        assignments and in no session's tree: they count as work, not in its cost (the handler's share). `kept`, `told`: the task
+        assignments and in no session's tree: they count as work. `cost`: what the card costs, its one figure (`_costs`). `kept`, `told`: the task
         steward `card_watch` keeps it with, and the key of what it was last told for the watch (`stop_told`): `kept_by` says who keeps the
         stop under way, once told. `stage`: the stage steward that has it in hand (`_handed`), empty when none does."""
         at_work = [*owned, *below]
@@ -2270,7 +2310,7 @@ class Cards:
             handler=handler.id if handler is not None else "",
             handler_name=handler.name if handler is not None else "",
             active=active,
-            cost_usd=round(sum(s.tree_cost_usd for s in owned), 6),
+            cost_usd=round(cost, 6),
             deposited=[DepositCount(id=a.id, label=a.label, count=counts[a.id]) for a in (type.artifacts if type else [])],
             progress=said.text if said is not None else "",
             progress_at=said.at if said is not None else "",
