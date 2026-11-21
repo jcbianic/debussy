@@ -188,11 +188,18 @@ def test_the_party_guard_bites():
 # polls is cheap"), a cost a brick above pays for nothing, on every poll of its own page.
 
 
+@functools.cache
+def walked(source: str) -> tuple[ast.AST, ...]:
+    """Every node of a Python `source`, its module first: parsed and walked once for a worker, since the guards read every file of
+    production, each by its own rule."""
+    return tuple(ast.walk(ast.parse(source)))
+
+
 def pages_read(source: str) -> list[int]:
     """The lines of `source` that call `list` on the Session brick (`self._sessions.list(…)`, `sessions.list(…)`)."""
     return [
         n.lineno
-        for n in ast.walk(ast.parse(source))
+        for n in walked(source)
         if isinstance(n, ast.Call)
         and isinstance(n.func, ast.Attribute)
         and n.func.attr == "list"
@@ -358,7 +365,7 @@ def exported(module: str) -> list[str]:
 def imports_and_reads(source: str) -> tuple[list[ast.ImportFrom], list[tuple[str, str]]]:
     """What `source` imports from a module, and the names it reads on something (`account.wire`: `("account", "wire")`), walked once:
     every module's guard reads every file of production."""
-    nodes = list(ast.walk(ast.parse(source)))
+    nodes = walked(source)
     reads = [(ast.unparse(n.value), n.attr) for n in nodes if isinstance(n, ast.Attribute)]
     return [n for n in nodes if isinstance(n, ast.ImportFrom)], reads
 
@@ -566,7 +573,7 @@ def test_sources() -> dict[str, str]:
 @functools.cache
 def imports_of(source: str) -> tuple[ast.Import | ast.ImportFrom, ...]:
     """The imports of `source`, parsed once for every module the guard asks about."""
-    return tuple(n for n in ast.walk(ast.parse(source)) if isinstance(n, ast.Import | ast.ImportFrom))
+    return tuple(n for n in walked(source) if isinstance(n, ast.Import | ast.ImportFrom))
 
 
 def reached(module: str, source: str, files: set[str]) -> set[str]:
@@ -855,7 +862,7 @@ def _is_a_name(node: ast.AST) -> bool:
 def names_read_in(source: str) -> list[int]:
     """The lines of a Python `source` that split or prefix-test a `.name`, or compare one with an f-string."""
     found = []
-    for n in ast.walk(ast.parse(source)):
+    for n in walked(source):
         if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in NAME_SPLITTERS and _is_a_name(n.func.value):
             found.append(n.lineno)
         elif isinstance(n, ast.Compare):
@@ -935,15 +942,14 @@ def runs_git(sources: dict[str, str], pattern: re.Pattern[str] = GIT) -> list[st
 
 def git_told_in(source: str) -> set[str]:
     """The git and gh commands the strings of a Python `source` name, but its docstrings (a refusal's words included: they are read)."""
-    tree = ast.parse(source)
     docs = {
         id(n.body[0].value)
-        for n in ast.walk(tree)
+        for n in walked(source)
         if isinstance(n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and n.body and isinstance(n.body[0], ast.Expr)
     }
     return {
         m.group(0)
-        for n in ast.walk(tree)
+        for n in walked(source)
         if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs
         for m in GIT_TOLD.finditer(n.value)
     }
@@ -1175,7 +1181,7 @@ EDGE = "gateway"  # the module of an extension that may speak HTTP: `debussy_<na
 def imported_by(source: str) -> set[str]:
     """The modules `source` imports, whole dotted names."""
     found: set[str] = set()
-    for node in ast.walk(ast.parse(source)):
+    for node in walked(source):
         if isinstance(node, ast.Import):
             found |= {a.name for a in node.names}
         elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
@@ -1243,7 +1249,7 @@ def agents_declared_in(source: str) -> list[int]:
     """The lines of `source` that call `Agent(...)` with anything but its id."""
     return [
         n.lineno
-        for n in ast.walk(ast.parse(source))
+        for n in walked(source)
         if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "Agent" and (n.keywords or len(n.args) > 1)
     ]
 
@@ -1312,10 +1318,10 @@ STILL_SAID = {
 
 def commands_told_in(source: str) -> set[str]:
     """The `debussy <noun> <verb>` the strings of `source` name, but its docstrings and what its refusals say."""
-    tree = ast.parse(source)
+    tree, *_ = nodes = walked(source)
     docs = {
         id(n.body[0].value)
-        for n in ast.walk(tree)
+        for n in nodes
         if isinstance(n, (ast.Module, ast.FunctionDef, ast.ClassDef)) and n.body and isinstance(n.body[0], ast.Expr)
     }
     found: set[str] = set()

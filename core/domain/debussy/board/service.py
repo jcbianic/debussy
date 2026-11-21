@@ -145,8 +145,10 @@ def _parsed(text: str) -> definition.Definition:
 
 def _checked(text: str, agents: Collection[str]) -> definition.Definition:
     """A definition checked whole, the agents its posts take declared by the instance or the core (`agents`, their ids): before it is
-    adopted."""
-    return grammar.parse(text, agents)
+    adopted. The text is read once (`_parsed`), its agents checked each time: the instance's may have changed."""
+    x = _parsed(text)
+    grammar.held(x, agents)
+    return x
 
 
 def _problem(text: str) -> str:
