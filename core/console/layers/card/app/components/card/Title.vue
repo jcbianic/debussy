@@ -62,7 +62,7 @@ watch(() => props.editable, (now) => { if (!now) editing.value = false; });
       <span v-if="failure && refused" class="card-title__why" role="alert">{{ failure }}</span>
     </span>
     <template v-else>
-      <span data-test="card-title">{{ title }}</span>
+      <span class="card-title__text" :title="title" data-test="card-title">{{ title }}</span>
       <button v-if="editable" ref="pencil" type="button" class="card-title__edit" :aria-label="t('card.rename.rename')" data-test="card-title-edit" @click="open">
         <UIcon name="i-lucide-pencil" aria-hidden="true" />
       </button>

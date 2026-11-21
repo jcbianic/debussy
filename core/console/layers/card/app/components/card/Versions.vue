@@ -11,6 +11,13 @@ const emit = defineEmits<{ frame: [el: HTMLIFrameElement, mounted: boolean]; sho
 const current = computed(() => cardVersionShown(props.shown, props.shelf.versions));
 const latest = computed(() => props.shelf.versions.at(-1)?.n ?? 0);
 const version = computed(() => props.shelf.versions.find((v) => v.n === current.value));
+// Formaté / Source: one choice for the version, for all its markdown; another version starts on Formaté.
+const VIEWS = computed(() => [{ id: "formatted", label: t("card.artifactPage.formatted") }, { id: "source", label: t("card.artifactPage.source") }]);
+const source = ref(false);
+watch(current, () => { source.value = false; });
+const markdown = computed(() => !!version.value?.deposits.some((d) => !d.pruned && cardArtifactIsText(d) && cardArtifactIsMarkdown(d)));
+const page = computed(() => cardArtifactHasPage(props.shelf) && !!version.value?.deposits.some((d) => !d.pruned));
+const state = computed(() => (version.value ? cardVersionState(props.shelf, version.value) : undefined));
 </script>
 
 <template>
@@ -31,12 +38,24 @@ const version = computed(() => props.shelf.versions.find((v) => v.n === current.
       </details>
     </template>
     <template v-else-if="version">
-      <CardVersionRow :shelf="shelf" :shown="current" :fresh="fresh" @show="(n) => emit('show', n)" />
-      <BaseNotice v-if="current !== latest" tone="warn" data-test="card-version-old">
-        {{ t("card.versions.old") }}
-        <button type="button" class="card-version-old__latest" data-test="card-version-latest" @click="emit('show', latest)">{{ t("card.versions.latest") }}</button>
-      </BaseNotice>
-      <CardVersionStage :key="current" :shelf="shelf" :version="version" :card="card" :board="board" :texts="texts" @frame="(el, mounted) => emit('frame', el, mounted)" />
+      <CardVersionRow :shelf="shelf" :shown="current" :fresh="fresh" @show="(n) => emit('show', n)">
+        <template #aside>
+          <div class="card-version-meta" data-test="card-version-meta">
+            <span v-if="current !== latest" class="card-version-old" data-test="card-version-old">
+              {{ t("card.versions.olderShort") }} · <button type="button" class="card-version-old__latest" data-test="card-version-latest" @click="emit('show', latest)">{{ t("card.versions.latest") }}</button>
+            </span>
+            <span class="card-version-meta__by">{{ t("card.versions.by", { who: version.deposits[0]?.actor_name }) }}</span>
+            <BasePill v-if="version.decision" :tone="version.decision.green ? 'ok' : 'bad'" outline>{{ version.decision.text }}</BasePill>
+            <BasePill v-else-if="state === 'awaited'" tone="warn" outline>{{ t("card.versions.awaited") }}</BasePill>
+            <BaseSegmented v-if="markdown" :model-value="source ? 'source' : 'formatted'" :options="VIEWS" :label="t('card.versions.view')" @update:model-value="source = $event === 'source'" />
+            <UButton
+              v-if="page" :to="cardArtifactPath({ id: card }, shelf.type, version.n)" size="xs" color="neutral" variant="outline" icon="i-lucide-maximize" :aria-label="t('card.versions.open')" :title="t('card.versions.open')"
+              :data-test="`card-version-open-${version.n}`"
+            ><span class="card-version-meta__label">{{ t("card.versions.open") }}</span></UButton>
+          </div>
+        </template>
+      </CardVersionRow>
+      <CardVersionStage :key="current" :shelf="shelf" :version="version" :card="card" :board="board" :texts="texts" :source="source" @frame="(el, mounted) => emit('frame', el, mounted)" />
     </template>
   </div>
 </template>

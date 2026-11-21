@@ -335,8 +335,8 @@
       "pull": "Tirer {n} skill | Tirer {n} skills",
       "close": "Fermer sans rien tirer",
       "pullFrom": "Tirer de {source}",
-      "help": "Un dépôt Git : « owner/repo » ou son adresse. Chaque SKILL.md qu'il contient est un skill qu'il propose ; rien n'est donné à un agent à cette étape.",
-      "placeholder": "owner/repo, ou https://…",
+      "help": "Un dépôt Git : « owner/repo » ou son adresse ; ou l'un de ses dossiers : « owner/repo/dossier », ou son adresse GitHub (…/tree/main/dossier). Chaque SKILL.md qu'il contient est un skill qu'il propose ; rien n'est donné à un agent à cette étape.",
+      "placeholder": "owner/repo, owner/repo/dossier, ou https://…",
       "library": "La bibliothèque",
       "pulledHelp": "Tirer un skill l'inscrit à sa version dans skills.toml ; vous pourrez en tirer d'autres plus tard.",
       "nothing": "Elle ne propose rien que l'instance n'ait déjà."

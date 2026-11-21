@@ -144,6 +144,7 @@
       "paused": "En pause",
       "resume": "Reprendre",
       "put": "Mettre en pause",
+      "short": "Pause",
       "why": "Pourquoi ? (facultatif)",
       "reason": "Raison de la pause",
       "confirm": "Confirmer la pause"
@@ -184,10 +185,7 @@
     },
     "page": {
       "number": "n° {id}",
-      "board": "board {board}",
-      "noBoard": "sans board",
       "issue": "issue {issue}",
-      "createdBy": "créée par {who}",
       "archived": "archivée",
       "since": "depuis {time}",
       "notFound": "Carte introuvable : {id}"
@@ -338,7 +336,6 @@
     },
     "talk": {
       "reading": "La conversation se lit…",
-      "title": "La conversation avec le handler de la carte.",
       "view": "Vue de l'échange",
       "chat": "Conversation",
       "tree": "Arbre",
@@ -363,7 +360,6 @@
       "version": "version {n}",
       "missing": "Cette version n'existe pas.",
       "noLink": "Un lien n'a pas de page : il s'ouvre depuis l'onglet de la carte.",
-      "older": "Une ancienne version : une plus récente a été déposée depuis.",
       "files": "Fichiers de la version",
       "pruned": "{name} · fichier retiré par l'élagage",
       "reload": "Le prototype se recharge à chaque retour sur cette page : ce qu'il montrait est perdu, une proposition en attente est gardée.",
@@ -437,8 +433,10 @@
       "version": "Version {n}",
       "links": "{n} lien | {n} liens",
       "awaited": "décision attendue",
-      "old": "Ancienne version : une plus récente a été déposée",
       "latest": "Voir la dernière",
+      "olderShort": "ancienne",
+      "by": "par {who}",
+      "view": "Affichage des fichiers",
       "row": "Versions",
       "newer": "Versions plus récentes",
       "older": "Versions plus anciennes",
@@ -487,10 +485,6 @@
     },
     "dash": {
       "description": "Description",
-      "time": "Temps",
-      "directorWait": "Attente du Directeur",
-      "ongoing": " + {time} en cours",
-      "sessions": "Sessions",
       "versions": "{n} version | {n} versions",
       "refresh": "Actualiser"
     },

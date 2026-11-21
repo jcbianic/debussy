@@ -21,6 +21,7 @@ id are the Board brick's words, a title's is the kernel's (`kernel.text`): the s
 from __future__ import annotations
 
 import mimetypes
+import unicodedata
 from collections import Counter
 from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -129,6 +130,12 @@ ANCHOR_MAX = 2000  # the text of the line a comment is made on, kept to find it 
 DENIED = ("Bash(debussy card decide *)",)  # what no agent ever runs (ADR 0065, D6): a decision is the Director's, an agent asks for it.
 # A permission handed to Claude Code at an assignment's birth, never a word to the agent: the whole verb, its options in any order.
 REVIEW_MAX = 100  # comments of one review
+
+
+def fold(text: str) -> str:
+    """A text as a search reads it: accents removed, case ignored (`Évolution` is `evolution`, `ß` is `ss`)."""
+    decomposed = unicodedata.normalize("NFKD", text)
+    return "".join(c for c in decomposed if not unicodedata.combining(c)).casefold()
 
 
 def key(text: str) -> int:

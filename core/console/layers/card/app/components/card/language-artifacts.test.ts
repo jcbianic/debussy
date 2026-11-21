@@ -45,8 +45,8 @@ test("the versions of a type are said in English: the chips, the older version's
     assert.equal(text(row.find, ".card-version-chip__new"), "new");
     assert.equal(text((await mount(VersionRow, { shelf: FRAMING, shown: 2 })).find, ".card-version-chip__latest"), "latest");
     const old = await mount(Versions, { shelf: FRAMING, card: 1, texts: {}, shown: 1 });
-    assert.equal(text(old.find, "[data-test=card-version-old]"), "Older version: a newer one has been deposited See the latest");
-    assert.match(text(old.find, "[data-test=card-version-meta]"), /^Version 1/);
+    assert.equal(text(old.find, "[data-test=card-version-old]"), "older · See the latest");
+    assert.match(text(old.find, "[data-test=card-version-meta]"), /^older · See the latestby card-1.*FormattedSourceOpen full page$/);
     assert.equal(old.find("[data-test=card-version-open-1]")!.textContent!.trim(), "Open full page");
     assert.equal(text((await mount(Versions, { shelf: { ...DEMO, versions: [], count: 0 }, card: 1, texts: {} })).find, "[data-test=card-versions]"), "Nothing is deposited yet.");
     assert.match(text((await mount(Versions, { shelf: PR, card: 1, texts: {} })).find, "[data-test=card-version-1] summary"), /Version 12 links/);
@@ -57,7 +57,7 @@ test("a version's page, its questionnaire's answers and its steps are said in En
   await inLanguage("en", async () => {
     const page = (more = {}) => mount(ArtifactPage, { shelf: FRAMING, version: FRAMING.versions[0], latest: false, deposit: FRAMING.versions[0]!.deposits[0], card: 1, texts: {}, ...more });
     assert.equal(text((await page({ version: undefined })).find, "[data-test=artifact-missing]"), "This version does not exist.");
-    assert.equal(text((await page()).find, "[data-test=artifact-older]"), "An older version: a newer one has been deposited since.");
+    assert.equal(text((await page()).find, "[data-test=artifact-older]"), "older · See the latest");
     assert.equal(text((await page({ shelf: PR })).find, "[data-test=artifact-nolink]"), "A link has no page: it opens from the card's tab.");
     assert.deepEqual((await page()).findAll(".segmented button").map((b) => b.textContent!.trim()), ["Formatted", "Source"]);
     const done = QUESTIONS_DONE.versions[0]!.deposits[0]!.questions;

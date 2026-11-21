@@ -191,3 +191,12 @@ test("a provisional title is marked for the style to dim it, once given it is no
   assert.equal(m.find(".card-title")!.hasAttribute("data-provisional"), false);
   m.unmount();
 });
+
+test("the title is one block that gives way alone, with its whole text in `title`; the pencil is outside it, so an ellipsis never cuts it", async () => {
+  const long = "Un titre de carte si long qu'il ne tient pas sur une ligne d'en-tête, et qu'on lit en entier à l'infobulle";
+  const m = await mount(Title, { ...base, title: long });
+  const text = m.find("[data-test=card-title]")!;
+  assert.equal(text.getAttribute("title"), long);
+  assert.ok(!text.contains(pencil(m)), "the pencil sits in the truncated block");
+  assert.equal(pencil(m)!.parentElement, text.parentElement);
+});

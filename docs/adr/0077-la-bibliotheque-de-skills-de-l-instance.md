@@ -52,6 +52,14 @@ skill, et se débranche.
 *Mises à jour*. Un skill a sa page : son `SKILL.md`, ses fichiers, les agents qui l'ont (cocher installe), sa version et sa mise à jour,
 « Faire sien », et l'édition du `SKILL.md` d'un skill de l'instance. L'onglet Skills d'un agent garde ce qu'il a installé et son usage.
 
+**D6 (amendé le 2026-11-21). Une bibliothèque peut se limiter à un dossier de son dépôt.** Un dépôt range souvent ses skills par
+catégorie (`skills/engineering`, `skills/writing`) ; le Directeur n'en veut qu'une. Il écrit `owner/repo/<dossier>`, ou colle l'adresse
+GitHub du dossier (`https://github.com/owner/repo/tree/<branche>/<dossier>`), que Debussy écrit sous la forme courte dans `skills.toml`.
+Seuls les `SKILL.md` sous ce dossier sont au catalogue ; le `path` d'un skill tiré reste celui du dépôt. Une copie suit la branche par
+défaut du dépôt et elle seule : une adresse qui en nomme une autre est refusée (BRANCH), comme un dossier que le dépôt ne tient pas
+(NO_SUCH_FOLDER). Un dossier et son dépôt entier sont deux bibliothèques, une copie chacune. Une autre branche, et un dossier d'un dépôt
+qui n'est pas sur GitHub, attendront leur besoin.
+
 ## Ce que ça change
 
 - Les verbes de la bibliothèque (`Assignments.skills`) : `pull`, `upgrade` (appliquer une mise à jour), `own` (faire sien), `write`

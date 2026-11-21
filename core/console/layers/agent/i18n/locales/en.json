@@ -335,8 +335,8 @@
       "pull": "Pull {n} skill | Pull {n} skills",
       "close": "Close without pulling anything",
       "pullFrom": "Pull from {source}",
-      "help": "A Git repository: “owner/repo” or its address. Each SKILL.md it holds is a skill it offers; nothing is given to an agent at this step.",
-      "placeholder": "owner/repo, or https://…",
+      "help": "A Git repository: “owner/repo” or its address; or one of its folders: “owner/repo/folder”, or its GitHub address (…/tree/main/folder). Each SKILL.md it holds is a skill it offers; nothing is given to an agent at this step.",
+      "placeholder": "owner/repo, owner/repo/folder, or https://…",
       "library": "The library",
       "pulledHelp": "Pulling a skill pins it to its version in skills.toml; you can pull others later.",
       "nothing": "It offers nothing the instance does not already have."

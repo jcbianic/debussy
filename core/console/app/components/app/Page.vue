@@ -10,7 +10,11 @@
 // kept, the look is the CSS's): a sentinel above it, watched by an observer, so that nothing listens to the scroll. Compact makes the
 // header, so the document, shorter: where the scroll the page has left, less the header's height, would bring the sentinel back into view,
 // the browser would clamp the scroll, the header flip again and so for ever; such a page stays as it is.
-const props = withDefaults(defineProps<{ railLabel?: string; needs?: number }>(), { railLabel: undefined, needs: 0 });
+// `head="line"`: a page whose header is a line from its first render and stays so (the card's): `data-compact` from the mount, so every compact
+// rule and `.page-dock` apply as they are, no sentinel and no observer; `data-head="line"` carries the differences alone (page.css): its meta in
+// view beside the title, its actions never scrolled aside (the page degrades them itself, by a container query on the header), the header
+// against the bar with no margin above it.
+const props = defineProps<{ railLabel?: string; head?: "line"; needs?: number }>();
 const { t } = useI18n();
 const railName = computed(() => props.railLabel ?? t("shell.rail.details"));
 const slots = useSlots();
@@ -29,28 +33,29 @@ const fit = () => {
 watch(() => props.needs, () => { tight = false; fit(); });
 const BAR = 52;  // the shell's bar (`--sk-bar-h`, topbar.css)
 const sentinel = ref<HTMLElement>();
-const head = ref<{ $el: HTMLElement }>();
-const compact = ref(false);
+const header = ref<{ $el: HTMLElement }>();
+const line = props.head === "line";
+const compact = ref(line);
 let watcher: IntersectionObserver | undefined;
 // Where the header's foot is while it sticks (its docking height, then its own, which changes when it turns compact or its content wraps): what a panel
 // that sticks beside the content docks under, `--sk-head-bottom`, whatever state the header is in.
 const headBottom = ref(0);
 let sizer: ResizeObserver | undefined;
 const measure = () => {
-  const el = head.value?.$el;
+  const el = header.value?.$el;
   if (el) headBottom.value = Math.ceil((parseFloat(getComputedStyle(el).top) || 0) + el.offsetHeight);
 };
 watch(compact, () => nextTick(measure));
 onMounted(() => {
   if (aside && props.needs && typeof ResizeObserver !== "undefined" && root.value) { fitter = new ResizeObserver(fit); fitter.observe(root.value); }
-  if (head.value?.$el && typeof ResizeObserver !== "undefined") {
+  if (header.value?.$el && typeof ResizeObserver !== "undefined") {
     sizer = new ResizeObserver(measure);
-    sizer.observe(head.value.$el);
+    sizer.observe(header.value.$el);
   }
   measure();
-  if (!sentinel.value || typeof IntersectionObserver === "undefined") return;
+  if (line || !sentinel.value || typeof IntersectionObserver === "undefined") return;
   // The sentinel stays out of view if the scroll the document keeps once shorter (the header's whole height off, at most) is past where it leaves.
-  const room = () => document.documentElement.scrollHeight - (head.value?.$el.offsetHeight ?? 0) - window.innerHeight > sentinel.value!.getBoundingClientRect().bottom + window.scrollY - BAR;
+  const room = () => document.documentElement.scrollHeight - (header.value?.$el.offsetHeight ?? 0) - window.innerHeight > sentinel.value!.getBoundingClientRect().bottom + window.scrollY - BAR;
   watcher = new IntersectionObserver(([e]) => {
     const past = !!e && !e.isIntersecting && e.boundingClientRect.bottom < BAR;
     compact.value = past && (compact.value || room());
@@ -61,11 +66,11 @@ onBeforeUnmount(() => { watcher?.disconnect(); sizer?.disconnect(); fitter?.disc
 </script>
 
 <template>
-  <div ref="root" class="page" :data-rail="aside ? '' : undefined" :data-folded="(aside && asideFolded(aside)) || undefined" :data-compact="compact || undefined" :style="headBottom ? { '--sk-head-bottom': `${headBottom}px` } : undefined">
+  <div ref="root" class="page" :data-rail="aside ? '' : undefined" :data-folded="(aside && asideFolded(aside)) || undefined" :data-compact="compact || undefined" :data-head="head" :style="headBottom ? { '--sk-head-bottom': `${headBottom}px` } : undefined">
     <div class="page__main" :inert="aside?.open.value || undefined">
       <template v-if="$slots.title">
-        <div ref="sentinel" class="page__sentinel" aria-hidden="true" />
-        <BasePageHeader ref="head">
+        <div v-if="!line" ref="sentinel" class="page__sentinel" aria-hidden="true" />
+        <BasePageHeader ref="header">
           <template #title><slot name="title" /></template>
           <template #meta><slot name="meta" /></template>
           <template #description><slot name="description" /></template>

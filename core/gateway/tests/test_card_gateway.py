@@ -76,6 +76,21 @@ def test_the_listing_passes_its_filters_and_the_archive_flags_to_the_brick(clien
     assert client.get("/cards", params={"limit": 201}).status_code == 422  # a page is never the whole ledger
 
 
+def test_the_search_is_served_before_the_card_route_and_bounds_its_limit(client, world):
+    world.add_board("self", "todo")
+    client.post("/cards", json={"title": "Évolution du plan", "board": "self"})
+    client.post("/cards", json={"title": "Autre", "board": "self"})
+    found = client.get("/cards/search", params={"q": "#1"})  # `#` encoded by the client: not read as a fragment
+    assert found.status_code == 200
+    card = found.json()["cards"][0]
+    assert card["id"] == 1 and card["board_name"] == "self" and card["archived"] is False and "brief" not in card
+    assert [c["id"] for c in client.get("/cards/search", params={"q": "evolution"}).json()["cards"]] == [1]
+    assert client.get("/cards/search").status_code == 200  # no text: the latest cards, never `/{id}` told "search"
+    assert client.get("/cards/search", params={"limit": 1}).json()["cards"][0]["id"] == 2
+    assert client.get("/cards/search", params={"limit": 0}).status_code == 422
+    assert client.get("/cards/search", params={"limit": 51}).status_code == 422
+
+
 def test_the_listing_carries_what_each_card_is_doing(client, world):
     world.add_board("self", "todo")
     client.post("/cards", json={"title": "Un", "board": "self"})

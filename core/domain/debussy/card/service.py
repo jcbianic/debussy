@@ -147,6 +147,8 @@ from debussy.card.views import (
     DepositCount,
     Deposited,
     DepositedFile,
+    FoundCard,
+    FoundCards,
     GapView,
     Handled,
     IssueView,
@@ -1512,6 +1514,31 @@ class Cards:
         if activity:
             shown.activity = self._activities(found)
         return shown
+
+    def search(self, text: str, limit: int = 8) -> FoundCards:
+        """The cards that match `text` (a number, `99` or `#99`, words of the title or the brief; case and accents ignored), every
+        board, the archived ones last, `limit` of them (1 to 50; the best first: `CardStore.search`). No text: the latest cards not
+        archived. The ledger alone, one query: no activity, no count, no journal."""
+        if not 1 <= limit <= 50:
+            raise invalid("PAGE", f"une recherche rend de 1 à 50 cartes, pas {limit}")
+        with self._lock:
+            found = self._store.search(text, limit)
+            boards = self._board_names(c.board for c in found)
+            words = self._words(found)
+        return FoundCards(
+            cards=[
+                FoundCard(
+                    id=c.id,
+                    title=c.title,
+                    board=c.board,
+                    board_name=boards.get(c.board) or c.board,
+                    state=c.state,
+                    state_label=words.get((c.board, c.type), Words()).states.get(c.state, c.state),
+                    archived=c.archived_at is not None,
+                )
+                for c in found
+            ]
+        )
 
     def _activities(self, found: Sequence[CardEntry]) -> dict[int, CardActivity]:
         """What each of `found` is doing, by number: the board's reading of its cards, one per board."""

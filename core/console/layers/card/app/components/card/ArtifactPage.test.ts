@@ -20,8 +20,31 @@ test("draws the text of a version: a markdown formatted unless its source is ask
 
 test("an older version says so, with the decision that closed it", async () => {
   const { find } = await mount(ArtifactPage, of(FRAMING, 1, { texts: { 3: "- un" } }));
-  assert.match(find("[data-test=artifact-older]")!.textContent!, /ancienne version/);
+  assert.match(find("[data-test=artifact-older]")!.textContent!, /ancienne · Voir la dernière/);
   assert.match(find("[data-test=artifact-decision]")!.textContent!, /Verdict de cadrage : Réviser/);
+});
+
+test("one line of tools carries the files, the « ancienne » notice, the decision and Formaté / Source; the note is folded to a line", async () => {
+  // Several files, a markdown, an older version, a decision with its note: all of it in the one row.
+  const two = { ...FRAMING.versions[0]!, deposits: [FRAMING.versions[0]!.deposits[0]!, { ...FRAMING.versions[0]!.deposits[0]!, id: 7, name: "annexe.md" }] };
+  const shelf = { ...FRAMING, versions: [two, FRAMING.versions[1]!] };
+  const { find, findAll, emitted } = await mount(ArtifactPage, of(shelf, 1, { texts: { 3: "- un" } }));
+  const row = find("[data-test=artifact-tools]")!;
+  assert.ok(row !== null && findAll("[data-test=artifact-tools]").length === 1, "one row of tools");
+  for (const sel of ["[data-test=artifact-files]", "[data-test=artifact-older]", "[data-test=artifact-decision]", ".segmented"]) assert.ok(row.querySelector(sel), `${sel} is in the row`);
+  assert.ok(find("[data-test=artifact-older]")!.querySelector("[data-test=artifact-latest]"), "the notice offers the latest");
+  (find("[data-test=artifact-latest]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.latest, [[]]);
+  assert.ok(find("blockquote")!.closest(".clamp"), "the note is in a BaseClamp");
+  assert.ok(!row.contains(find("blockquote")), "the note is under the row");
+});
+
+test("a version of one file has no file selector, and the row is left out when it has nothing to hold", async () => {
+  const one = await mount(ArtifactPage, of(FRAMING, 2, { texts: { 5: "# v2" } }));
+  assert.ok(one.find("[data-test=artifact-files]") === null);
+  assert.ok(one.find("[data-test=artifact-tools] .segmented") !== null);
+  const image = await mount(ArtifactPage, of({ ...DEMO, versions: [{ ...DEMO.versions[0]!, deposits: [DEMO.versions[0]!.deposits[0]!] }] }, 1));
+  assert.ok(image.find("[data-test=artifact-tools]") === null);
 });
 
 test("a link has no page, and a version that does not exist says so", async () => {

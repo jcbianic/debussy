@@ -1107,10 +1107,10 @@ test("a card is created in its board and seen there: what is asked, its state as
   await page.locator("[data-test=board-state-draft] [data-test=board-card] a", { hasText: "Le tableau des cartes" }).click();
   await page.waitForURL("**/cards/1");
   await page.locator("[data-test=card-meta]", { hasText: "n° 1" }).waitFor();
-  const toggle = page.locator("[data-test=card-brief-toggle]");   // folded to a line by default, kept for the viewer
+  const toggle = page.locator(".page-head [data-test=card-brief-toggle]");   // the header's button: no line of its own, the description is one click away
   assert.equal(await toggle.getAttribute("aria-expanded"), "false");
   assert.equal(await page.locator("[data-test=card-brief]").count(), 0);
-  assert.match(await toggle.innerText(), /Description\s+Une page qui liste les cartes\./);
+  assert.equal(await page.locator("[data-test=card-brief-toggle]").count(), 1);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-brief-1-folded.png") });   // for a demo, not a check
   await toggle.click();
   const brief = page.locator("[data-test=card-brief]");
@@ -1121,7 +1121,9 @@ test("a card is created in its board and seen there: what is asked, its state as
   await toggle.click();
   assert.equal(await page.locator("[data-test=card-brief]").count(), 0);
   assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "draft");   // born in its board's first state
-  assert.match(await page.locator("[data-test=card-meta]").innerText(), /n° 1\s+board Auto-amélioration\s+Carte\s+créée par director/);
+  const meta = await page.locator(".page-head [data-test=card-meta]").innerText();   // the number and the type: the board is the icon and the trail's, the creator the rail's
+  assert.match(meta, /^n° 1\s+Carte$/);
+  assert.doesNotMatch(meta, /board|créée par/);
   assert.equal(await page.locator("[data-test=journal] li").count(), 2);
   await crumbs().locator("[aria-current=page]", { hasText: "Journal" }).waitFor();   // Board › Carte › the tab open
   assert.match(await crumbs().innerText(), /Auto-amélioration\s+Le tableau des cartes\s+Journal/);
@@ -1302,7 +1304,8 @@ test("a card with no board is seen among the cards, and archived leads back to t
   assert.equal(r.status, 201);
   const { id } = await r.json();
   await page.goto(`${BASE}/cards/${id}`);
-  await page.locator("[data-test=card-meta]", { hasText: "sans board" }).waitFor();
+  await page.locator("[data-test=card-meta]", { hasText: `n° ${id}` }).waitFor();
+  assert.doesNotMatch(await page.locator("[data-test=card-meta]").innerText(), /board/);   // no « sans board »: no icon and the trail's « Cartes » say it
   assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "sans état");
   await openFold("Réglages");
   await page.click("[data-test=archive]");
@@ -1972,7 +1975,7 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   await page.waitForFunction(() => /bg-primary/.test(document.querySelector("[data-test=card-option-validation-fix]")?.className ?? ""));   // a note: « Corriger » takes over
   if (process.env.E2E_SHOTS) { await page.mouse.move(0, 0); await page.waitForTimeout(500); await page.locator("[data-test=card-decisions]").screenshot({ path: join(process.env.E2E_SHOTS, "decision-2-note.png") }); }   // for a demo, not a check
   await page.click("[data-test=card-option-validation-fix]");
-  await page.locator("[data-test=card-version-1] [data-test=card-version-meta]", { hasText: "Validation : Corriger" }).waitFor();   // it closed the version
+  await page.locator("[data-test=card-version-meta]", { hasText: "Validation : Corriger" }).waitFor();   // it closed the version
   await page.click("[data-test=card-tab-journal]");
   await page.locator("[data-test=journal] li", { hasText: "a décidé : Validation : Corriger" }).waitFor();
   assert.equal(await page.locator("[data-test=card-decisions]").count(), 0);   // the handler's turn now
@@ -2162,7 +2165,7 @@ test("the header leads to the next card that awaits the Director, and so does a 
   await page.locator("[data-test=card-awaiting]", { hasText: "À vous : 1" }).waitFor();   // it alone waits: counted, leading nowhere
   assert.equal(await page.locator("[data-test=card-awaiting]").getAttribute("href"), null);
   await page.click("[data-test=card-option-validation-ok]");   // nothing waits: the card stays
-  await page.locator("[data-test=journal], [data-test=card-version-1] [data-test=card-version-meta]", { hasText: /Validation : Validé/ }).first().waitFor();
+  await page.locator("[data-test=journal], [data-test=card-version-meta]", { hasText: /Validation : Validé/ }).first().waitFor();
   assert.ok(page.url().endsWith(`/cards/${first}`));
   assert.deepEqual(awaiting(), []);
 });
@@ -2205,7 +2208,7 @@ test("on a desktop board, « Trancher » opens a panel: Go, then « Carte suivan
   await page.click("[data-test=card-decide-next]");
   await page.waitForURL(`**/boards/livraison?decide=${second}`);
   await page.click("[data-test=card-option-validation-ok]");   // the last one: nothing is left
-  await page.getByText("Plus rien à trancher sur ce board.").waitFor();   // said in a toast
+  await page.locator("[data-slot=title]", { hasText: "Plus rien à trancher sur ce board." }).waitFor();   // said in a toast (its title: the live region repeats the text, and the page holds both for a moment)
   await panel.waitFor({ state: "detached" });
   assert.deepEqual(awaiting().filter((a) => a.word === "awaits"), []);
   await page.setViewportSize({ width: 1200, height: 800 });
@@ -3071,7 +3074,8 @@ test("the floating button puts a card on a board from a page that is none, and s
   if (process.env.E2E_SHOTS) { await page.waitForTimeout(600); await page.screenshot({ path: join(process.env.E2E_SHOTS, "fab-2-toast.png") }); }
   await page.getByText("Voir", { exact: true }).click();
   await page.waitForURL(/\/cards\/\d+$/);
-  await page.locator("[data-test=card-meta]", { hasText: "board Auto-amélioration" }).waitFor();
+  await page.locator("[data-test=card-meta]", { hasText: /^n° \d+/ }).waitFor();
+  await crumbs().getByText("Auto-amélioration").waitFor();   // its board is read in the trail, no more in the meta
   await page.keyboard.press("c");   // the command opens the form from the keyboard
   await page.locator("[data-test=board-new-card-title]").waitFor();
   await page.keyboard.press("Escape");
@@ -3340,6 +3344,173 @@ test("a type with two versions shows one at a time: a chip chooses it, the addre
   assert.equal(errors.length, before, errors.slice(before).join("\n"));
 });
 
+test("the page of an artifact is one line of header (the meta, the title kept for the page's name) and one line of tools, and the document begins under them", EACH, async () => {
+  const id = await prototypeCard("Une note en deux versions, en pleine page");
+  for (const [i, text] of ["Premier jet.", "Second jet."].entries()) {
+    const note = join(tmp, `ligne-${i}.md`);
+    writeFileSync(note, `# Note\n\n${text}`);
+    assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "notes", "--file", note).status, 0);
+  }
+  const before = errors.length;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  try {
+    await page.goto(`${BASE}/boards/proto/cards/${id}/artifacts/notes/1`);   // the older one
+    await page.locator("[data-test=artifact-page] .md", { hasText: "Premier jet." }).waitFor();
+    const head = await page.locator(".page-head").boundingBox();
+    assert.deepEqual([head.y, head.height], [52, 56], "the header is the compact line, against the bar");
+    const meta = page.locator(".page-head [data-test=artifact-meta]");
+    assert.ok((await meta.innerText()).trim().length > 0, "the meta (who, when) is in view");
+    assert.ok((await meta.boundingBox()).height < 56, "the meta is on the line");
+    const title = page.locator("h1.page-title");
+    assert.match(await title.textContent(), /version 1/);   // the page's name stays
+    assert.ok((await title.boundingBox()).width <= 1, "and is out of sight");
+    assert.equal(await page.locator("[data-test=artifact-tools]").count(), 1);
+    assert.equal(await page.locator("[data-test=artifact-older]").count(), 1);
+    const doc = await page.locator("[data-test=artifact-page] .md").boundingBox();
+    assert.ok(doc.y <= 180, `the document begins ${doc.y}px from the top`);
+    await page.click("[data-test=artifact-latest]");
+    await page.waitForURL(`**/cards/${id}/artifacts/notes/2`);
+    await page.locator("[data-test=artifact-page] .md", { hasText: "Second jet." }).waitFor();
+    assert.equal(await page.locator("[data-test=artifact-older]").count(), 0);
+  } finally {
+    await page.setViewportSize({ width: 1200, height: 800 });
+  }
+  assert.equal(errors.length, before, errors.slice(before).join("\n"));
+});
+
+// ---- the top of a card's screen, measured (card 96): where the document begins, and what the header still says
+
+// What the same test read on the base the card left, ef7963548 (`next` before card 96, run in a throwaway worktree), on a 1440×900 window, the
+// page not scrolled: the first file of the shown version on the tab, the document on the page of the artifact. The goal: at most 260 px and
+// 180 px, and 200 px less on the tab.
+const BEFORE = { tab: 431.75, page: 210.59375 };   // ef7963548
+const AFTER_TAB = 260, AFTER_PAGE = 180, AT_LEAST_LESS = 200;
+
+/** A card of the board « mesure » (a file type, `notes`), armed from the issue `issue` of the fake gh, with three Markdown versions and no verdict awaited. */
+async function measuredCard(issue, title) {
+  writeFileSync(join(instance, "boards", "mesure.toml"),
+    '[board]\nname = "Mesure"\n[[states]]\nid = "review"\nlabel = "En revue"\n[[states]]\nid = "delivered"\nlabel = "Livrée"\nwhen = { decision = "validation" }\n'
+    + '[[types]]\nid = "autre"\nlabel = "Autre"\nhandler = "card-handler"\n[[types.artifacts]]\nid = "pieces"\nlabel = "Pièces"\n'   // the first type, the one a card has by default: a verdict awaits on it
+    + '[[types.decisions]]\nid = "validation"\nlabel = "Validation"\non = ["pieces"]\noptions = [{ id = "ok", label = "Validé", green = true }]\n'
+    + '[[types]]\nid = "idee"\nlabel = "Idée"\n[[types.artifacts]]\nid = "notes"\nlabel = "Les notes"\n');
+  for (let i = 0; i < 100 && (await gateway(`/boards/mesure`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const set = await gateway("/boards/mesure/groups", { method: "PUT", headers: json, body: JSON.stringify({ id: "back", assignee: "" }) });
+  assert.equal(set.status, 200);
+  const arm = () => gateway("/cards/arm", { method: "POST", headers: json, body: JSON.stringify({ board: "mesure", group: "back", issue, type: "idee" }) });
+  let armed = await arm();
+  const held = armed.status === 409 ? (await armed.clone().text()).match(/déjà sa carte : (\d+)/)?.[1] : undefined;   // an earlier test's card holds the issue: it is archived, the issue is free
+  if (held) {
+    assert.equal((await gateway(`/cards/${held}/archive`, { method: "POST", headers: json, body: "{}" })).status, 200);
+    armed = await arm();
+  }
+  assert.equal(armed.status, 201, await armed.clone().text());
+  const { id } = await armed.json();
+  for (let v = 1; v <= 3; v++) {
+    const note = join(tmp, `mesure-${id}-${v}.md`);
+    writeFileSync(note, `# ${title}\n\nVersion ${v} de la note.\n\n${"Un paragraphe de la note. ".repeat(20)}`);
+    assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "notes", "--file", note).status, 0);
+  }
+  return id;
+}
+
+test("measure: at 1440×900 the document of a file tab begins at 260 px at most, and that of the page of the artifact at 180 px, with no scroll", EACH, async () => {
+  const id = await measuredCard(7, "Une carte à mesurer");
+  const before = errors.length;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  try {
+    await page.goto(`${BASE}/boards/mesure/cards/${id}?vue=notes`);
+    await page.locator("[data-test=card-version-3] .card-file").waitFor();
+    await page.evaluate(() => scrollTo(0, 0));
+    const tab = (await page.locator("[data-test=card-version-3] .card-file").first().boundingBox()).y;
+    await page.goto(`${BASE}/boards/mesure/cards/${id}/artifacts/notes/3`);
+    await page.locator("[data-test=artifact-page] .md").waitFor();
+    await page.evaluate(() => scrollTo(0, 0));
+    const full = (await page.locator("[data-test=artifact-page] .md").boundingBox()).y;
+    if (process.env.E2E_MEASURE) console.log(`MEASURE ${JSON.stringify({ tab, page: full })}`);
+    assert.ok(tab <= AFTER_TAB, `the document of the tab begins ${tab}px from the top, not ${AFTER_TAB} at most`);
+    assert.ok(BEFORE.tab - tab >= AT_LEAST_LESS, `the tab gained ${BEFORE.tab - tab}px on ${BEFORE.tab}, not ${AT_LEAST_LESS} at least`);
+    assert.ok(full <= AFTER_PAGE, `the document of the page begins ${full}px from the top, not ${AFTER_PAGE} at most`);
+  } finally {
+    await gateway(`/cards/${id}/archive`, { method: "POST", headers: json, body: "{}" });   // the issue is free again for the next card armed from it
+    await page.setViewportSize({ width: 1200, height: 800 });
+  }
+  assert.equal(errors.length, before, errors.slice(before).join("\n"));
+});
+
+test("measure: the header is a line of 56 px at the bar on every tab, at rest and scrolled, and nothing it said is lost, nor said twice", EACH, async () => {
+  const id = await measuredCard(12, "Une carte au complet");
+  const other = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une autre à décider", board: "mesure" }) });
+  const piece = join(tmp, "mesure-piece.md");
+  writeFileSync(piece, "# Une pièce\n");
+  assert.equal(debussy("card", "artifact", "--id", String((await other.json()).id), "--type", "pieces", "--file", piece).status, 0);   // it awaits the Director: « À vous » on the others of its board
+  for (let i = 0; i < 50 && !JSON.parse(debussy("card", "awaiting", "--json").stdout).cards.length; i++) await new Promise((r) => setTimeout(r, 200));   // the engine's pass sees the verdict awaited
+  const before = errors.length;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  try {
+    await page.goto(`${BASE}/boards/mesure/cards/${id}?vue=notes`);
+    await page.locator("[data-test=card-version-3] .card-file").waitFor();
+    // what the header says
+    const head = page.locator(".page-head");
+    const meta = await head.locator("[data-test=card-meta]").innerText();
+    assert.match(meta, new RegExp(`n° ${id}`));
+    assert.match(meta, /Idée/);
+    assert.doesNotMatch(meta, /board|créée par/i);
+    assert.equal(await head.locator("[data-test=card-issue]").getAttribute("href"), "https://github.com/acme/demo/issues/12");
+    await head.locator("[data-test=card-awaiting]").waitFor();   // read once the page has asked who else awaits
+    for (const q of ["card-state", "card-pause", "card-awaiting", "card-brief-toggle"]) assert.ok(await head.locator(`[data-test=${q}]`).isVisible(), `${q} is not in the header`);
+    // nothing twice above the document: no board, no h2 of the type, the version once, on its chip
+    assert.equal(await page.locator("h2", { hasText: "Les notes" }).count(), 0);
+    const above = await page.evaluate(() => {
+      const panel = document.querySelector("[data-test=card-panel]"), file = panel.querySelector(".card-file");
+      return panel.innerText.replace(file.innerText, "");
+    });
+    assert.equal((above.match(/\bv3\b/g) ?? []).length, 1, `v3 is said ${(above.match(/\bv3\b/g) ?? []).length} times: ${above}`);
+    assert.doesNotMatch(above, /Version 3\b/);
+    assert.equal(await page.locator("[data-test=card-meta]", { hasText: /board/ }).count(), 0);
+    // the description opens in one click, the totals and the creator are in the rail
+    if ((await head.locator("[data-test=card-brief-toggle]").getAttribute("aria-expanded")) === "true") await head.locator("[data-test=card-brief-toggle]").click();   // the page remembers it open: another card left it so
+    assert.equal(await page.locator("[data-test=card-brief]").count(), 0);
+    await head.locator("[data-test=card-brief-toggle]").click();
+    assert.match(await page.locator("[data-test=card-brief]").innerText(), /Une page qui liste les issues\./);
+    await head.locator("[data-test=card-brief-toggle]").click();
+    await openFold("Réglages");
+    assert.match(await page.locator("[data-test=card-facts]").innerText(), /Créée par/);
+    await openFold("Métriques");
+    const metrics = await page.locator("[data-test=rail-metrics]").innerText();
+    for (const label of ["Temps de travail", "Attente du Directeur", "Sessions"]) assert.ok(metrics.includes(label), `${label} is not in the metrics`);
+    assert.equal(await page.locator("[data-test=card-totals]").count(), 0);
+    // the header, on every tab, at rest and scrolled
+    for (const tab of ["talk", "notes", "diff", "journal", "timeline"]) {
+      await page.click(`[data-test=card-tab-${tab}]`);
+      await page.locator("[data-test=card-panel]").waitFor();
+      for (const scroll of [0, 400]) {
+        await page.evaluate((y) => scrollTo(0, y), scroll);
+        const at = await page.evaluate(() => { const r = document.querySelector(".page-head").getBoundingClientRect(); return [r.top, r.height]; });
+        assert.deepEqual(at, [52, 56], `${tab}, scrolled ${scroll}: the header is at ${at[0]}, ${at[1]} px tall`);
+      }
+    }
+    // Échange: the course touches the header, nothing between the header and the talk but one bar
+    await page.click("[data-test=card-tab-talk]");
+    await page.locator(".card-split[data-talk]").waitFor();
+    await page.evaluate(() => scrollTo(0, 0));
+    const at = await page.evaluate(() => {
+      const box = (q) => document.querySelector(q)?.getBoundingClientRect();
+      return { headBottom: box(".page-head").bottom, courseTop: box(".card-course").top, metaBottom: box("[data-test=card-meta]").bottom };
+    });
+    assert.equal(at.courseTop, at.headBottom, "the course does not touch the header");
+    assert.ok(at.metaBottom <= at.headBottom, "the meta is in the header, not under the title");
+    for (const q of ["card-brief", "card-totals"]) assert.equal(await page.locator(`[data-test=${q}]`).count(), 0, `${q} is on the talk`);
+    assert.equal(await page.locator(".card-panel__head :is(h2, small):visible").count(), 0, "the panel names itself over the talk: its bar is the one");
+    // an archived card says so in its header
+    assert.equal((await gateway(`/cards/${id}/archive`, { method: "POST", headers: json, body: "{}" })).status, 200);
+    await page.goto(`${BASE}/cards/${id}?vue=notes`);
+    assert.ok(await page.locator(".page-head [data-test=card-archived]").isVisible());
+  } finally {
+    await page.setViewportSize({ width: 1200, height: 800 });
+  }
+  assert.equal(errors.length, before, errors.slice(before).join("\n"));
+});
+
 test("the page of a Markdown artifact has a Sommaire: an address with a section opens on it once the text is there, a click in the Sommaire leads to another, and Back leaves the page", EACH, async () => {
   const id = await prototypeCard("Un cadrage à parcourir");
   const filler = (n) => Array.from({ length: 40 }, (_, i) => `Paragraphe ${n}-${i} de remplissage pour que la page défile.`).join("\n\n");
@@ -3591,12 +3762,13 @@ test("the Director asks for artifacts step by step, and the board keeps the card
   await shot("5-opened");
 });
 
-test("a card's header turns compact once its page is scrolled, and does not flip for ever on a page that overflows the window by 30 px", EACH, async () => {
+// (A page that keeps the scroll-driven header: a board's. A card's header is a line from its first render, `head="line"`: it never flips.)
+test("a board's header turns compact once its page is scrolled, and does not flip for ever on a page that overflows the window by less than its header is tall", EACH, async () => {
   writeFileSync(join(instance, "boards", "demandes.toml"), DEMANDES);
   for (let i = 0; i < 100 && (await gateway(`/boards/demandes`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
-  const made = await gateway(`/cards`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Un titre qui défile", board: "demandes" }) });
-  await page.goto(`${BASE}/boards/demandes/cards/${(await made.json()).id}`);
+  await page.goto(`${BASE}/boards/demandes`);
   await page.locator(".page-head").waitFor();
+  const tall = await page.evaluate(() => document.querySelector(".page-head").offsetHeight);   // the expanded header's height: the guard's thresholds are its own
   // The card's page is shorter than the window, and the document never is: a wedge makes the content the taller, whatever the window,
   // and a window is then cut that the page overflows by `by` px.
   await page.evaluate(() => { const wedge = document.createElement("div"); wedge.style.height = "2000px"; document.querySelector(".page__main").append(wedge); });
@@ -3618,19 +3790,19 @@ test("a card's header turns compact once its page is scrolled, and does not flip
     setTimeout(() => { watch.disconnect(); done({ n, compact: document.querySelector(".page").hasAttribute("data-compact"), top: document.querySelector(".page-head").getBoundingClientRect().top, head: document.querySelector(".page-head").offsetHeight }); }, 1500);
   }));
   // 30 px over: shorter than the header, which then stays as it is: the page does not flip.
-  await overflowing(30);
+  await overflowing(Math.round(tall / 4));
   await atTop();
   const near = await flips();
-  assert.ok(near.n <= 1, `the header flipped ${near.n} times on a page 30 px too tall`);
-  assert.equal(near.compact, false, "a page 30 px too tall stays as it is: a shorter header would bring its sentinel back into view");
-  // Just past the room the guard asks for (the header is ~111 px tall, a panel, and the sentinel leaves at a scroll of ~20): it turns compact, once.
-  await overflowing(150);
+  assert.ok(near.n <= 1, `the header flipped ${near.n} times on a page a quarter of its header too tall`);
+  assert.equal(near.compact, false, "a page a quarter of its header too tall stays as it is: a shorter header would bring its sentinel back into view");
+  // Just past the room the guard asks for (a header is 40 px past, and the sentinel leaves at a scroll of ~20): it turns compact, once.
+  await overflowing(tall + 40);
   await atTop();
   const edge = await flips();
-  assert.equal(edge.n, 1, `the header flipped ${edge.n} times on a page 150 px too tall`);
+  assert.equal(edge.n, 1, `the header flipped ${edge.n} times on a page 40 px past its header`);
   assert.ok(edge.compact);
   // Well over the header's height: it turns compact, under the bar, and stays so.
-  await overflowing(400);
+  await overflowing(tall + 290);
   await atTop();
   const far = await flips();
   assert.equal(far.n, 1);
@@ -3654,29 +3826,31 @@ test("a card's header turns compact once its page is scrolled, and does not flip
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
-test("on a card's page the course and the tabs stay under its compact header, in that order, from the first tab to the last", EACH, async () => {
+test("on a card's page, from the first render and with no scroll, the header is a line of 56 px at the bar and the course is glued under it and the tabs below, on a file tab and on Échange", EACH, async () => {
   writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
   for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const made = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Des barres qui restent", board: "livraison" }) });
   await page.goto(`${BASE}/boards/livraison/cards/${(await made.json()).id}`);
   await page.locator(".page-head").waitFor();
-  await page.click("[data-test=card-tab-demo]");
-  await page.locator("[data-test=card-panel]").waitFor();
-  // A wedge after the panel's content makes the page tall, whatever the window (a rule, not a node: a render of the panel would drop a node).
-  await page.addStyleTag({ content: ".card-panel::after { content: ''; display: block; height: 2000px; }" });
-  for (const [width, height] of [[1280, 800], [800, 800]]) {   // the tabs in a column, then in a row
-    await page.setViewportSize({ width, height });
-    // Scrolled again until compact: the route change of a tab may bring the page back to its top once more.
-    await page.waitForFunction(() => { scrollTo(0, document.documentElement.scrollHeight); return document.querySelector(".page").hasAttribute("data-compact"); });
-    const at = await page.evaluate(() => {
-      const top = (q) => document.querySelector(q).getBoundingClientRect().top;
-      return { head: top(".page-head"), course: top(".card-course"), courseH: document.querySelector(".card-course").offsetHeight, tabs: top(".card-tabs") };
-    });
-    assert.equal(at.head, 52, `${width}: the header is not docked to the bar`);
-    assert.equal(at.course, 52 + 56, `${width}: the course is at ${at.course}, not under the compact header`);
-    assert.equal(at.courseH, 40, `${width}: the course is ${at.courseH} px tall`);
-    assert.equal(at.tabs, 52 + 56 + 40, `${width}: the tabs are at ${at.tabs}, not under the course`);
-    if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, `card-${width}.png`) });   // for a demo, not a check
+  for (const tab of ["demo", "talk"]) {
+    await page.click(`[data-test=card-tab-${tab}]`);
+    await page.locator("[data-test=card-panel]").waitFor();
+    for (const [width, height] of [[1280, 800], [800, 800]]) {   // the tabs in a column, then in a row
+      await page.setViewportSize({ width, height });
+      await page.evaluate(() => scrollTo(0, 0));
+      const at = await page.evaluate(() => {
+        const top = (q) => document.querySelector(q).getBoundingClientRect().top;
+        return { scroll: scrollY, compact: document.querySelector(".page").hasAttribute("data-compact"), head: top(".page-head"), headH: document.querySelector(".page-head").offsetHeight, course: top(".card-course"), courseH: document.querySelector(".card-course").offsetHeight, tabs: top(".card-tabs") };
+      });
+      const where = `${tab} at ${width}`;
+      assert.ok(at.compact, `${where}: the header is not a line`);
+      assert.equal(at.head, 52, `${where}: the header is not at the bar`);
+      assert.equal(at.headH, 56, `${where}: the header is ${at.headH} px tall`);
+      assert.equal(at.course, 52 + 56, `${where}: the course is at ${at.course}, not under the header`);
+      assert.equal(at.courseH, 40, `${where}: the course is ${at.courseH} px tall`);
+      assert.ok(at.tabs >= 52 + 56 + 40, `${where}: the tabs are at ${at.tabs}, over the course`);   // not glued at rest: they stick to it once the page scrolls
+      if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, `card-${tab}-${width}.png`) });   // for a demo, not a check
+    }
   }
   await page.setViewportSize({ width: 1200, height: 800 });
 });
@@ -3786,6 +3960,46 @@ test("on a card's Échange tab the page does not scroll: the thread alone does, 
     await view.getByRole("button", { name: "Conversation" }).click();
     await page.locator("[data-test=thread]").waitFor();
   }
+  await page.setViewportSize({ width: 1200, height: 800 });
+});
+
+test("on a card's Échange the run bar joins the Conversation/Arbre bar: one bar above the thread, the run selector at its right, still jumping from run to run", EACH, async () => {
+  writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
+  for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const made = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une seule barre", board: "livraison" }) });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${BASE}/boards/livraison/cards/${(await made.json()).id}`);
+  await hydrated();
+  await page.click("[data-test=card-tab-talk]");
+  const tell = page.locator("[data-test=card-tell]");
+  await tell.waitFor();
+  for (let i = 1; i <= 2; i++) {   // three runs: the first, and one for each message told
+    await page.locator("[data-test=runnav] .runnav__now b", { hasText: `run ${i}` }).waitFor();
+    await tell.fill(`Un message, le ${i}.`);
+    await tell.press("Enter");
+    await page.locator("[data-test=runnav] .runnav__now b", { hasText: `run ${i + 1}` }).waitFor();
+  }
+  for (const [width, height] of [[1440, 900], [1280, 800]]) {
+    await page.setViewportSize({ width, height });
+    const m = await page.evaluate(() => {
+      const box = (q) => document.querySelector(q).getBoundingClientRect();
+      const view = box("[data-test=card-talk-view]"), nav = box("[data-test=runnav]"), chat = box("[data-test=chat]");
+      const between = [...document.querySelectorAll("[data-test=card-panel] *")].filter((e) => {
+        const b = e.getBoundingClientRect();
+        return b.height > 0 && b.top >= Math.min(view.bottom, nav.bottom) - 1 && b.bottom <= chat.top + 1 && !e.closest("[data-test=card-talk-view], [data-test=runnav], .card-panel__head") && !e.contains(document.querySelector("[data-test=chat]")) && !e.closest("[data-test=chat]");
+      }).map((e) => e.className || e.tagName);
+      return { view: view.top + view.height / 2, nav: nav.top + nav.height / 2, navLeft: nav.left, viewRight: view.right, navBottom: nav.bottom, viewBottom: view.bottom, chatTop: chat.top, between };
+    });
+    assert.ok(Math.abs(m.view - m.nav) <= 1, `${width}×${height}: the switch and the run bar share a line (${m.view} vs ${m.nav})`);
+    assert.ok(m.navLeft >= m.viewRight, `${width}×${height}: the run bar is at the right of the switch`);
+    assert.ok(m.chatTop - Math.max(m.navBottom, m.viewBottom) <= 24, `${width}×${height}: something sits between the bar and the thread (${m.chatTop - Math.max(m.navBottom, m.viewBottom)} px)`);
+    assert.deepEqual(m.between, [], `${width}×${height}: nothing between the bar and the thread`);
+  }
+  await page.locator("[data-test=runnav] .runnav__now").click();   // the selector still jumps from one run to another
+  await page.locator("[data-test=runnav] [role=option]").last().click();
+  await page.waitForFunction(() => document.querySelector("[data-test=runnav] .runnav__now b")?.textContent === "run 1");
+  await page.getByRole("button", { name: /Arbre/ }).click();   // the tree has no run: the switch stays alone
+  await page.locator("[data-test=runnav]").waitFor({ state: "detached" });
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 

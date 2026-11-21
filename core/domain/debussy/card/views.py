@@ -741,6 +741,22 @@ class CardListing(View):
     activity: dict[int, CardActivity] = {}  # what each card of the page is doing, when asked for (`Cards.list(activity=True)`)
 
 
+class FoundCard(View):
+    """A card found by `Cards.search`: what a line of a result shows, without its brief."""
+
+    id: int
+    title: str
+    board: str = ""
+    board_name: str = ""  # its board's name (its id when the board does not read; empty on no board)
+    state: str = ""
+    state_label: str = ""  # its state as its board words it (the id when the board does not declare it)
+    archived: bool = False
+
+
+class FoundCards(View):
+    cards: list[FoundCard]  # best first: the exact number, the cards not archived, the title that starts with the text…
+
+
 class PlacedCard(View):
     """A card on its board, each other state of the board with why the board refuses it now (empty: the card may enter it), the
     decisions it awaits, the lines of its journal that wait for an answer the Director may write (`waiting`: those, and no other, that
