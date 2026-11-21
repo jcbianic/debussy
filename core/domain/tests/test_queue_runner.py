@@ -133,7 +133,11 @@ def survivors(pids):
 
 def stopped(tmp_path, how, script=TREE, names=("parent", "child", "grandchild"), settle=0.5):
     """Cancel (or let expire) a job running `script`; the ended job, and the pids of `names` still alive. `settle`: seconds for the supervisor to have read the tree."""
-    q = Queue(open_ledger(":memory:"), Local(tmp_path / "jobs", work=Work.of(Settings(home=None, runtime=tmp_path)), grace=0.5, every=0.1))
+    q = Queue(
+        open_ledger(":memory:"),
+        Local(tmp_path / "jobs", work=Work.of(Settings(home=None, runtime=tmp_path)), grace=0.5, every=0.1),
+        poll=0.05,
+    )
     job = q.submit([sys.executable, "-c", script], str(tmp_path), DIRECTOR, timeout_s=3 if how == "expire" else None)
     pids = pids_said(q, job, *names)
     try:
@@ -214,6 +218,7 @@ def guarded(tmp_path, mem="64"):
         open_ledger(":memory:"),
         Local(tmp_path / "jobs", work=Work.of(Settings(home=None, runtime=tmp_path)), grace=0.5, every=0.1),
         env={"DEBUSSY_QUEUE_MEM": mem},
+        poll=0.05,  # `wait` reads again every twentieth of a second, not every half
     )
 
 
