@@ -131,7 +131,7 @@ def test_a_line_the_director_may_answer_makes_the_card_await_him_until_it_is_ans
         "Une page ou deux ?",
         q.at,
         "id-0001",
-        "card-handler · carte 1 · Un tableau",  # a session is read by the label its owner gives, its name staying its address
+        "card-handler · Un tableau",  # a session is read by the label its owner gives, its name staying its address
     )
     assert (line.by, [(k.id, k.label, k.by, k.answers) for k in line.answerable]) == (
         "director",

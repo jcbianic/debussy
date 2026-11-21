@@ -304,7 +304,7 @@ def test_a_decision_closes_a_version_and_the_next_deposit_opens_the_next(auto, t
         (2, ["cadrage.md", "annexe.md"], None),
     ]
     assert framing.versions[0].decision.note == "Garde le tri actuel." and framing.awaited  # its decision is awaited again
-    assert framing.versions[1].deposits[0].actor_name == "card-handler · carte 1 · Le tri"  # a session by its label
+    assert framing.versions[1].deposits[0].actor_name == "card-handler · Le tri"  # a session by its label
 
 
 def test_each_deposit_is_a_version_with_or_without_a_decision_between_and_its_files_stay_together(auto, tmp_path):

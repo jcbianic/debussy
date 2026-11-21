@@ -56,12 +56,12 @@ def test_the_director_the_handler_and_the_delegations_are_parties_with_their_dep
     got = world.cards.relations(str(card))
     assert [(p.name, p.kind, p.depth) for p in got.parties] == [
         ("Directeur", "director", 0),
-        (f"card-handler · carte {card} · Une carte", "assignment", 0),
+        ("card-handler · Une carte", "assignment", 0),
         ("architect · pour card-handler", "assignment", 1),
         ("developer · pour card-handler", "assignment", 1),
         ("architect · pour architect", "assignment", 2),
     ]
-    assert got.card == card and got.root == got.parties[1].key and got.root_name == f"card-handler · carte {card} · Une carte"
+    assert got.card == card and got.root == got.parties[1].key and got.root_name == "card-handler · Une carte"
     assert got.parties[2].owner == got.root and got.parties[4].owner == below
     assert first.session in [r.session for r in got.parties[2].runs]
 
@@ -83,14 +83,14 @@ def test_the_delegations_enter_in_the_order_of_their_first_exchange_and_the_othe
     got = world.cards.relations(str(card))
     assert [(p.name, p.entered, p.first_at) for p in got.parties] == [
         ("Directeur", 0, "2026-11-08T10:00:00Z"),  # it told the card's handler what the card is
-        (f"card-handler · carte {card} · Une carte", 0, "2026-11-08T10:00:00Z"),
+        ("card-handler · Une carte", 0, "2026-11-08T10:00:00Z"),
         ("developer · pour card-handler", 1, "2026-11-08T10:01:00Z"),
         ("architect · pour card-handler", 2, "2026-11-08T10:02:00Z"),
     ]
     assert [(e.a_name, e.b_name) for e in got.exchanges] == [
-        ("Directeur", f"card-handler · carte {card} · Une carte"),
-        (f"card-handler · carte {card} · Une carte", "developer · pour card-handler"),
-        (f"card-handler · carte {card} · Une carte", "architect · pour card-handler"),
+        ("Directeur", "card-handler · Une carte"),
+        ("card-handler · Une carte", "developer · pour card-handler"),
+        ("card-handler · Une carte", "architect · pour card-handler"),
     ]
 
 
@@ -103,20 +103,20 @@ def test_what_is_told_goes_down_with_its_brief_apart_and_the_report_comes_back_u
     [_, down, up] = got.messages  # the first is the Director's, at the card's birth
     assert (down.kind, down.sender_name, down.to_name, down.preamble, down.text) == (
         "message",
-        f"card-handler · carte {card} · Une carte",
+        "card-handler · Une carte",
         "architect · pour card-handler",
         "Tu es l'architecte.",
         "Conçois-le.",
     )
     assert (up.sender_name, up.to_name, up.preamble, up.text) == (
         "architect · pour card-handler",
-        f"card-handler · carte {card} · Une carte",
+        "card-handler · Une carte",
         "",
         "Voici le plan.",
     )
     [_, exchange] = got.exchanges
     assert (exchange.a_name, exchange.b_name, exchange.down, exchange.up) == (
-        f"card-handler · carte {card} · Une carte",
+        "card-handler · Une carte",
         "architect · pour card-handler",
         1,
         1,
@@ -135,18 +135,18 @@ def test_the_director_is_above_and_a_line_of_the_journal_the_handler_signed_goes
     assert (asked.kind, asked.sender, asked.to_name, asked.text) == (
         "message",
         "director",
-        f"card-handler · carte {card} · Une carte",
+        "card-handler · Une carte",
         "Où en es-tu ?",
     )
     assert (wrote.kind, wrote.sender_name, wrote.to, wrote.text) == (
         "journal",
-        f"card-handler · carte {card} · Une carte",
+        "card-handler · Une carte",
         "director",
         "Plan validé",
     )
     assert wrote.id.startswith("j") and wrote.label and asked.id.startswith("m")
     [exchange] = got.exchanges
-    assert (exchange.a, exchange.b_name, exchange.down, exchange.up) == ("director", f"card-handler · carte {card} · Une carte", 2, 1)
+    assert (exchange.a, exchange.b_name, exchange.down, exchange.up) == ("director", "card-handler · Une carte", 2, 1)
 
 
 def test_a_line_the_director_or_the_engine_wrote_is_no_message(world, card):
@@ -161,7 +161,7 @@ def test_a_message_of_the_engine_makes_a_party_of_another_kind_after_the_others(
     got = world.cards.relations(str(card))
     assert [(p.key, p.name, p.kind, p.entered) for p in got.parties][-1] == ("engine:sweep", "engine:sweep", "other", 0)
     [e] = [x for x in got.exchanges if x.b_name == "engine:sweep" or x.a_name == "engine:sweep"]
-    assert (e.a_name, e.b_name) == ("engine:sweep", f"card-handler · carte {card} · Une carte")  # the `other` party is the one above
+    assert (e.a_name, e.b_name) == ("engine:sweep", "card-handler · Une carte")  # the `other` party is the one above
 
 
 def test_two_sessions_of_one_assignment_are_one_party_with_their_cost_together_and_a_relief_is_no_exchange(world, card):
@@ -179,7 +179,7 @@ def test_two_sessions_of_one_assignment_are_one_party_with_their_cost_together_a
     [archi] = [p for p in got.parties if p.name == "architect · pour card-handler"]
     assert (archi.sessions, archi.cost_usd) == (2, 2.0)
     assert [(e.a_name, e.b_name, e.down, e.up) for e in got.exchanges][1:] == [
-        (f"card-handler · carte {card} · Une carte", "architect · pour card-handler", 1, 0)
+        ("card-handler · Une carte", "architect · pour card-handler", 1, 0)
     ]
     assert [m.text for m in got.messages if m.to_name == "architect · pour card-handler"] == [
         "Fais-le."
@@ -199,10 +199,10 @@ def test_what_sets_a_run_off_is_the_sender_of_the_first_message_it_read(world, c
     got = world.cards.relations(str(card))
     [archi] = [p for p in got.parties if p.name == "architect · pour card-handler"]
     assert [(r.n, r.by_name) for r in archi.runs] == [
-        (1, f"card-handler · carte {card} · Une carte"),
-        (2, f"card-handler · carte {card} · Une carte"),
+        (1, "card-handler · Une carte"),
+        (2, "card-handler · Une carte"),
     ]
-    [root] = [p for p in got.parties if p.name == f"card-handler · carte {card} · Une carte"]
+    [root] = [p for p in got.parties if p.name == "card-handler · Une carte"]
     assert root.runs[0].by == "" or root.runs[0].by in {p.key for p in got.parties}
     assert [m.run for m in got.messages if m.to_name == "architect · pour card-handler"] == [1, 2]
     assert got.messages[0].delivered_at is not None
@@ -219,11 +219,11 @@ def test_a_card_nobody_was_asked_has_the_director_and_the_handler_alone(world, c
     got = world.cards.relations(str(card))
     assert [(p.kind, p.name) for p in got.parties] == [
         ("director", "Directeur"),
-        ("assignment", f"card-handler · carte {card} · Une carte"),
+        ("assignment", "card-handler · Une carte"),
     ]
     assert (
         [(e.a, e.down, e.up) for e in got.exchanges] == [("director", 1, 0)]
-        and got.root_name == f"card-handler · carte {card} · Une carte"
+        and got.root_name == "card-handler · Une carte"
         and got.live is True
     )
 
@@ -258,7 +258,7 @@ def test_an_handler_is_idle_while_a_delegation_works_even_when_its_own_session_i
     end(world, world.sessions.get(f"card-{card}").runs[0].id, "10:02:00")
     end(world, told.run, "10:05:00")
     got = world.cards.relations(str(card))
-    assert states(got, f"card-handler · carte {card} · Une carte") == [("10:00:00", "running"), ("10:02:00", "idle"), ("10:05:00", "done")]
+    assert states(got, "card-handler · Une carte") == [("10:00:00", "running"), ("10:02:00", "idle"), ("10:05:00", "done")]
     assert states(got, "architect · pour card-handler") == [("10:01:00", "running"), ("10:05:00", "done")]
     assert states(got, "Directeur") == []
 

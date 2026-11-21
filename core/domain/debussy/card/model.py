@@ -691,7 +691,6 @@ def woken(
     live: Sequence[CardEntry],
     told: Mapping[int, tuple[str, ...]],
     wake: Callable[[str], Wake | None],
-    named: str = "",
 ) -> list[Summons]:
     """What each card that entered a state that wakes someone (`wake`: a post, for the request that enters its board's `cadrage`) is
     told to them once per entry, in the order they entered, with how to read it."""
@@ -703,7 +702,7 @@ def woken(
         if c.state not in tellers:
             tellers[c.state] = wake(c.state)
         if (tell := tellers[c.state]) is not None:
-            text = f"La requête {c.id} « {c.title} » t'attend sur le board {named or board}. Relis-la : `debussy card show --id {c.id}`."
+            text = f"La requête {c.id} « {c.title} » t'attend sur le board {board}. Relis-la : `debussy card show --id {c.id}`."
             out.append(Summons(c, text, Proof("wake", (c.state, c.state_at)), wake=tell))
     return out
 

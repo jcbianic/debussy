@@ -71,8 +71,6 @@ def test_what_a_steward_reads_of_its_board_is_the_name_never_the_id():
     )
     assert stage.steward is not None and stage.steward.title == "Stage Steward de l'état staging du board Debussy"
     assert stage.steward.board == "ebkzx9"  # the address stays the id
-    (wake,) = d.woken("ebkzx9", [a], {}, lambda state: lambda text, caller: True, "Debussy")
-    assert "sur le board Debussy" in wake.text and "ebkzx9" not in wake.text
     o = Posting(role="watcher", brief="", pool=2)
     (task,) = d.watched("ebkzx9", [(a, "2026-11-10T09:01:00Z", False, "", "")], {}, {}, o, "2026-11-10T10:00:00Z", {}, "Debussy")
     assert task.steward is not None and task.steward.title == "Task Steward 1 du board Debussy"

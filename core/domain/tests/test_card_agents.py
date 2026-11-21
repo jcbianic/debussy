@@ -124,5 +124,5 @@ def test_the_owner_of_an_assignment_is_read_by_its_name_in_the_list_and_in_the_d
     play(world, "air", "board:ag", "on-board")
     play(world, "air", "card:999", "on-nothing")  # an owner that no longer reads is shown by its key
     listed = {a.name: a.owner_name for a in world.assignments.list(role="air").assignments}
-    assert listed == {"on-card": f"carte {card} · Un rail", "on-board": "Agents", "on-nothing": "card:999"}
-    assert world.assignments.get("on-card").assignment.owner_name == f"carte {card} · Un rail"
+    assert listed == {"on-card": "Un rail", "on-board": "Agents", "on-nothing": "card:999"}
+    assert world.assignments.get("on-card").assignment.owner_name == "Un rail"

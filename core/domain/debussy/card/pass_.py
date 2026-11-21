@@ -361,7 +361,7 @@ class Pass:
         with self._lock:
             live = self._store.listed(board=board)
             told = self._store.told("wake", (c.id for c in live))
-        self.deliver(woken(board, live, told, lambda state: self._wake(board, state), self._board_name(board)), caller)
+        self.deliver(woken(board, live, told, lambda state: self._wake(board, state)), caller)
 
     def reunions(self, board: str, caller: Caller) -> None:
         """Each parent card alive whose sub-cards have all ended is told to its handler once (ADR 0069, D7): the data and where to
