@@ -83,6 +83,14 @@ before(async () => {
   procs.push(spawn("uv", ["run", "debussy", "start", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
   await until(`http://127.0.0.1:${GATEWAY}/health`, "the gateway");
   await until(BASE, "the console");
+  // The boards and agents the tests write by hand at a word (`boards/livraison.toml`), read from this file, inscribed in the registry once as a
+  // fixture would (ADR 0076): a file at an id nothing emitted is left aside. The two the instance starts with are adopted by the new ledger;
+  // `boardNamed` and `agentNamed` ask the system for an id.
+  const source = readFileSync(fileURLToPath(import.meta.url), "utf8");
+  const written = (kind) => [...new Set([...source.matchAll(new RegExp(`"${kind}", "([a-z0-9-]+)\\.toml"`, "g"))].map((m) => m[1]))].join(",");
+  const adopted = spawnSync("uv", ["run", "python", "-c", "import sys; from debussy.ids import Ids; from debussy.kernel.settings import Settings; from debussy.schema import open_ledger; "
+    + "ids = Ids(open_ledger(Settings.from_env().ledger)); [ids.adopt([x for x in a.split(',') if x], k) for a, k in zip(sys.argv[1:], ('board', 'agent'))]", written("boards"), written("agents")], { cwd: core, env, encoding: "utf8" });
+  assert.equal(adopted.status, 0, adopted.stderr);
   key = readFileSync(join(tmp, "runtime", "director.key"), "utf8").trim();   // made by `debussy start`, before the gateway
   const given = await fetch(`http://127.0.0.1:${GATEWAY}/director`, { method: "POST", headers: json, body: JSON.stringify({ name: "jc", password: "un mot de passe" }) });
   cookie = given.headers.getSetCookie()[0].split(";")[0];
@@ -930,7 +938,7 @@ test("the keyboard goes everywhere: g and a letter, u a level up, / to the searc
   await page.waitForSelector(".shell:not([data-collapsed])");
   // « u » goes a level up the crumbs: from a board's configuration to the instance's boards
   await page.goto(`${BASE}/instance/boards/${SELF}`);
-  await page.locator("nav[aria-label=\"Fil d'Ariane\"] a", { hasText: "Boards" }).waitFor();
+  await page.locator("nav[aria-label=\"Fil d'Ariane\"] a", { hasText: "Boards" }).waitFor({ state: "attached" });   // squeezed by a long name, it is there
   await keys("u");
   await page.waitForURL(/\/instance\/boards$/);
 });
@@ -1278,11 +1286,11 @@ test("once its file is written, the pass registers the board: its sidebar entry,
     + '[[types]]\nid = "carte"\nlabel = "Carte"\n');
   await page.locator("[data-test=board-row]", { hasText: "flux" }).waitFor();
   assert.equal(await page.locator("[data-test=board-pending]").count(), 0);
-  await page.locator("[data-test=board-row] a", { hasText: "flux" }).click();
+  await page.locator("[data-test=board-row] a", { hasText: fluxId }).click();   // its link says its id
   await page.waitForURL(`**/instance/boards/${fluxId}`);
   await page.locator("[data-test=board-editor]").waitFor();
-  await crumbs().locator("[aria-current=page]", { hasText: new RegExp(`flux|${fluxId}`) }).waitFor();
-  assert.match(await crumbs().innerText(), /Instance\s+Boards\s+Flux/);
+  await crumbs().locator("[aria-current=page]", { hasText: "Le flux" }).waitFor();   // reached by its id, its crumb says its name
+  assert.match(await crumbs().innerText(), /Instance\s+Boards\s+Le flux/);
   await page.locator("[data-test=page-rail] [data-test=board-conversation-new]").waitFor();   // its steward leads the rail
   await page.locator(`[data-test=nav-board-${fluxId}]`, { hasText: "Le flux" }).click();
   await page.waitForURL(new RegExp(`/boards/${fluxId}$`));
@@ -1479,7 +1487,7 @@ const showTab = (name) => page.locator("[data-test=board-tab], [data-test=board-
 test("a board's journal, a view of its page, is the frieze of what happened to it and to its cards, and the Director writes nothing in it himself", async () => {
   await page.goto(`${BASE}/boards/${fluxId}`);
   await showTab("Journal");
-  await page.waitForURL(/\/boards\/${fluxId}\\?view=journal$/);
+  await page.waitForURL(new RegExp(`/boards/${fluxId}\\?view=journal$`));
   const journal = page.locator("[data-test=journal]");
   await journal.locator("[data-test=journal-episode]").first().waitFor();
   assert.equal(await page.locator("[data-test=journal]").count(), 1);   // the tab holds it; the rail's fold is for the cards' view
@@ -1490,7 +1498,7 @@ test("a board's journal, a view of its page, is the frieze of what happened to i
   assert.ok(await boardLine.first().locator("xpath=ancestor::article//time").count() > 0);
   const cardLine = journal.locator("[data-test=journal-owner]", { hasText: "Une carte du flux" }).first();
   await cardLine.waitFor();
-  assert.match(await cardLine.getAttribute("href"), new RegExp(`/boards/${fluxId}/cards/\\d+$`));
+  assert.match(await cardLine.getAttribute("href"), /^\/cards\/\d+$/);
   // the Director's lines only; then all again
   await journal.getByRole("button", { name: "Le Directeur" }).click();
   await journal.locator("li", { hasText: "a dit au Steward : Où en est le flux ?" }).first().waitFor();
@@ -2081,7 +2089,7 @@ test("the header leads to the next card that awaits the Director, and so does a 
   const link = page.locator("[data-test=card-awaiting]");
   await link.waitFor();   // the other one waits: the header counts it and leads to it
   assert.match(await link.innerText(), /À vous : 1/);
-  assert.equal(await link.getAttribute("href"), `/boards/livraison/cards/${first}`);
+  assert.equal(await link.getAttribute("href"), `/cards/${first}`);   // a card's one address
   await page.click("[data-test=card-option-validation-ok]");   // decided: led to the one that waited longest
   await page.waitForURL(`**/cards/${first}`);
   await page.locator("[data-test=card-option-validation-ok]").waitFor();
@@ -4461,7 +4469,7 @@ test("a split is read on its board: its band above the columns, a halo with « k
     assert.ok(x.x + x.width <= edge.x + edge.width - 10, `the fold button stays inside the column: ${x.x + x.width} > ${edge.x + edge.width}`);
   }
   await shot("decoupe-1-bureau");
-  assert.match(await halo("build").locator("[data-test=split-ghost]").getAttribute("href"), /^\/boards\/decoupe\/cards\/\d+$/);   // linked to her page
+  assert.match(await halo("build").locator("[data-test=split-ghost]").getAttribute("href"), /^\/cards\/\d+$/);   // linked to her page
   move(render, "done");   // a sub-card that ended is a card like any other, with no halo
   await page.reload();
   await halo("build").waitFor();
