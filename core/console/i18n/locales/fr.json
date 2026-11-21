@@ -441,6 +441,15 @@
     "talk": {
       "with": "Converser avec {name}",
       "label": "Converser"
+    },
+    "curtain": {
+      "failed": "Debussy ne répond pas.",
+      "retry": "Réessayer",
+      "restarting": "Debussy redémarre…",
+      "slow": "C'est plus long que d'habitude…"
+    },
+    "owner": {
+      "director": "Directeur"
     }
   }
 }

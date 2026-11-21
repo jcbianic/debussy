@@ -1,10 +1,10 @@
 {
   "agent": {
     "organisation": "Organization",
-    "assignments": "Assignments",
+    "assignments": "Missions",
     "one": "Agent",
     "commands": {
-      "assignments": "Assignments",
+      "assignments": "Missions",
       "delegations": "Delegations",
       "versions": "Versions",
       "skills": "Skills",
@@ -17,13 +17,13 @@
       "comparison": "Comparison",
       "instructions": "Instructions",
       "learning": "Learning",
-      "learn": "Learn from its assignments",
+      "learn": "Learn from its missions",
       "posts": "Posts",
       "departments": "Departments",
       "list": "List"
     },
     "tab": {
-      "assignments": "Assignments · {n}",
+      "assignments": "Missions · {n}",
       "delegations": "Delegations · {n}",
       "versions": "Versions · {n}",
       "skills": "Skills · {n}",
@@ -35,12 +35,12 @@
     },
     "tabHint": {
       "assignments": "each with the version of the agent it was born of",
-      "delegations": "those its assignments gave, those it received",
-      "versions": "what the agent was when its assignments were born",
+      "delegations": "those its missions gave, those it received",
+      "versions": "what the agent was when its missions were born",
       "skills": "those installed on the agent, their use, and the catalogue of the instance's libraries",
       "documents": "the documents the agent keeps: read them, edit them, ask it about them",
       "costs": "what one of its sessions costs: mean, median, histogram, evolution",
-      "comparison": "the agents of each of its posts, compared on the post's assignments",
+      "comparison": "the agents of each of its posts, compared on the post's missions",
       "instructions": "what the agent is, added to Claude Code's system prompt",
       "learning": "what its reviews proposed, against its file today"
     },
@@ -48,7 +48,7 @@
       "posts": "Posts",
       "departments": "Departments",
       "list": "List",
-      "postsHint": "each post and its agents, with their share of its assignments",
+      "postsHint": "each post and its agents, with their share of its missions",
       "departmentsHint": "the agents by department, with their figures",
       "listHint": "the agents by id, what declares them and what they cost"
     },
@@ -76,7 +76,7 @@
       "refused": "refused",
       "waiting": "waiting for the Director",
       "title": "Proposal {id}",
-      "written": "Its file is written in the instance's repository: commit it. Its next assignments are born of it.",
+      "written": "Its file is written in the instance's repository: commit it. Its next missions are born of it.",
       "accept": "Accept",
       "refuse": "Refuse"
     },
@@ -117,7 +117,7 @@
     "col": {
       "agent": "Agent",
       "share": "Share",
-      "assignments": "Assignments",
+      "assignments": "Missions",
       "outcome": "Outcome",
       "meanCost": "Mean cost",
       "meanDuration": "Mean duration",
@@ -129,15 +129,15 @@
       "declared": "Declared by",
       "model": "Model",
       "persona": "Persona",
-      "name": "Assignment",
+      "name": "Mission",
       "version": "Version",
-      "role": "Role",
       "owner": "For",
-      "session": "Current session",
       "skill": "Skill",
       "usage": "Usage",
       "number": "Version",
-      "since": "Since"
+      "since": "Since",
+      "sessionShort": "Session",
+      "sessionHint": "A mission works in a Claude Code session. When the session's context reaches its threshold, the mission goes on in a new session and the earlier ones are archived. The link opens the current session."
     },
     "comparison": {
       "thisAgent": "this agent",
@@ -168,13 +168,13 @@
       "median": "Median",
       "unresolved": "Unresolved",
       "underWay": "Under way",
-      "empty": "No assignment is resolved in this window.",
-      "histogram": "Distribution of the runs per resolved assignment"
+      "empty": "No mission is resolved in this window.",
+      "histogram": "Distribution of the runs per resolved mission"
     },
     "delegations": {
       "given": "Given · {n}",
       "received": "Received · {n}",
-      "noneGiven": "Its assignments delegated nothing.",
+      "noneGiven": "Its missions delegated nothing.",
       "noneReceived": "No agent delegated work to it."
     },
     "departments": {
@@ -203,11 +203,11 @@
       "noConversation": "This agent's file does not write {line}: it cannot be asked a question from here."
     },
     "learn": {
-      "title": "Learn from its assignments",
+      "title": "Learn from its missions",
       "trigger": "Learn",
       "submit": "Launch",
-      "help": "The HR agent reads the chosen assignments again and proposes a new version of its file. Nothing changes without you: the proposal waits for your decision.",
-      "among": "The assignments to read again",
+      "help": "The HR agent reads the chosen missions again and proposes a new version of its file. Nothing changes without you: the proposal waits for your decision.",
+      "among": "The missions to read again",
       "howMany": "How many",
       "howManyHelp": "the most recent, from 1 to 100",
       "reviews": "Reviews"
@@ -243,7 +243,8 @@
       "renewed": "session {n}",
       "renewedTitle": "changed session {n} times, at its threshold: the earlier ones are archived",
       "none": "none yet",
-      "declared": "declared"
+      "declared": "declared",
+      "due": "new session at the next turn"
     },
     "page": {
       "organisationMeta": "The agents the core and the instance declare, their posts and their departments.",
@@ -251,18 +252,18 @@
       "gateway": "The gateway does not answer.",
       "noAgent": "No agent declared.",
       "assignmentsMeta": "The agents given to an owner, played by sessions.",
-      "noAssignment": "No assignment.",
+      "noAssignment": "No mission.",
       "agentRail": "Agent",
       "agentViewLabel": "The agent's view",
-      "affectationsMeta": "{n} assignment(s) · {cost}",
+      "affectationsMeta": "{n} mission(s) · {cost}",
       "talkTitle": "Talk to the agent itself: it acts in the repository, with its tools",
       "discuss": "Discuss",
       "discussTitle": "Talk to the instance's steward, about this agent: it edits nothing, a change decided becomes a request followed apart",
-      "undeclared": "Neither the core nor the instance declares this agent: its file was deleted, or it is declared elsewhere. Its assignments remain.",
-      "noAssignmentYet": "No assignment has played it yet.",
-      "noVersion": "No version yet: a version is born with an assignment.",
+      "undeclared": "Neither the core nor the instance declares this agent: its file was deleted, or it is declared elsewhere. Its missions remain.",
+      "noAssignmentYet": "No mission has played it yet.",
+      "noVersion": "No version yet: a version is born with an mission.",
       "noComparison": "Nothing to compare: it holds no handler post.",
-      "noProposal": "No proposal: « Learn » has the HR agent read its assignments again, and it proposes one.",
+      "noProposal": "No proposal: « Learn » has the HR agent read its missions again, and it proposes one.",
       "noInstructions": "No instruction: Claude Code as it is.",
       "conversation": "Conversation · {name}",
       "discussion": "Discussion about · {name}",
@@ -295,7 +296,7 @@
       "noMatch": "No skill matches.",
       "noSkill": "No skill: plug in a library, or write one.",
       "librariesNote": "Plugging in a library gives agents nothing: the skills wanted are pulled from it, pinned to their version in skills.toml (to commit), then installed on an agent. “Check” reads the libraries again and tells their updates.",
-      "updatesNote": "Nothing applies by itself: an assignment under way keeps its version, the next ones get the new one.",
+      "updatesNote": "Nothing applies by itself: an mission under way keeps its version, the next ones get the new one.",
       "upgradeAll": "Update all ({n})",
       "seeChange": "See the change",
       "upToDate": "Everything is up to date. “Check” reads the libraries again."
@@ -316,7 +317,7 @@
       "dropNote": "{what} Refused while an agent has it installed.",
       "updateTitle": "Update: {from} → {to}",
       "changedSince": "What {library} has changed since",
-      "installedOn": "Installed on {agents}: the new version applies to their assignments born after; those under way keep {version}.",
+      "installedOn": "Installed on {agents}: the new version applies to their missions born after; those under way keep {version}.",
       "installedNowhere": "Installed on no agent: the update changes no session.",
       "nothingApplied": "Nothing is applied: this skill is the instance's own, take over by hand what is useful to you.",
       "edit": "Edit",
@@ -325,7 +326,7 @@
       "draft": "The SKILL.md",
       "agents": "Agents",
       "noAgent": "No agent has a file in the instance.",
-      "tickNote": "Ticking writes skills = […] in the agent's file (to commit){first}; its assignments under way keep their skills.",
+      "tickNote": "Ticking writes skills = […] in the agent's file (to commit){first}; its missions under way keep their skills.",
       "pulledFirst": ", the skill pulled first"
     },
     "skillPlug": {
@@ -358,7 +359,7 @@
       "awaits": "waits for you"
     },
     "skills": {
-      "info": "A session of the agent has only these skills, never those of the repository it works in. A change holds for the assignments born after it; the agent's file is written, to be committed.",
+      "info": "A session of the agent has only these skills, never those of the repository it works in. A change holds for the missions born after it; the agent's file is written, to be committed.",
       "installed": "Installed",
       "calledNotInstalled": "called without being installed",
       "uninstall": "Uninstall",
