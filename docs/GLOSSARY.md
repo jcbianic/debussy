@@ -108,7 +108,7 @@ _Avoid_: Installation, deployment, engine (an actor)
 The version of Debussy an instance runs: the tag of `debussy-cli` in the instance's `pyproject.toml`, which `uv sync` reads. A runtime's
 update moves it, then commits and pushes it in the instance's repository, so that every host that runs the instance follows (ADR 0064
 D4). That commit is Debussy's own, never an agent's; a push the remote refuses is a failure that is said, and nothing is merged.
-French: *épingle*.
+French: *épingle*. Reserved to Debussy's own version: what the library pulls has a `version`, never a pin (ADR 0083).
 _Avoid_: Lock, version file
 
 **Stage** (of an update):
@@ -333,14 +333,28 @@ one to another, and learns only when the Director asks it to read its assignment
 French: *agent*.
 _Avoid_: Role (the former word, ADR 0067), persona (ADR 0032's two halves of it), identity, worker, bot, subagent (Claude Code's)
 
-**Skill library**:
-A source of skills the instance plugs in: a Git repository (`owner/repo`), or one folder of it (`owner/repo/<folder>`, on its default
-branch), written in `skills.toml`; every `SKILL.md` it holds is a skill it offers. The instance **pulls** the skills it wants: a skill pulled is a line of `skills.toml` (committed), with its library, its folder
-there and its version, downloaded into the runtime; an **update** is a newer version of that folder, which the Director reads and applies.
+**Library** (the instance's):
+Everything the instance owes to the outside, written in `library.toml` (committed; `skills.toml` is read one more version, then migrated).
+It is made of **sources** and of **pulled lines**. A **source** is a Git repository (`owner/repo`), or one folder of it
+(`owner/repo/<folder>`, on its default branch), that the instance plugs in: it offers, it gives nothing. A **pulled line** is one thing
+taken from a source at a commit, a `[[skill]]`, an `[[avatar]]` or an `[[agent]]`, with its source, its path there and its `version`; the
+file is downloaded into the runtime, or, for an avatar or an agent, written in the instance. **Upstream** is the mechanism that keeps the
+copies of the sources, the lines and their versions. An **update** is a newer version of what a line pulled, which the Director reads and
+applies; a pulled line outlives its source, and the file of the instance stays the reference (ADR 0077, ADR 0083).
 A skill **of the instance** lives in its `skills/` folder (committed): written there, or **made its own** from a pulled one, which then
-follows its library no more. The catalogue is the skills pulled and those of the instance. An agent has no access to the skills of the
+follows its source no more. The catalogue is the skills pulled and those of the instance. An agent has no access to the skills of the
 repository it works in: it has those **installed** on it (`skills` in its file), taken from the catalogue (ADR 0066, ADR 0078). French:
-*bibliothèque de skills*; *tirer*, *mise à jour*, *faire sien*.
+*bibliothèque (de l'instance)*, *source*, *amont*, *ligne tirée*; *tirer*, *mise à jour*, *faire sien*.
+_Avoid_: Pin (for a pulled line: its `version` is the commit it was pulled at, and Pin is Debussy's), lockfile as a name for the concept, registry
+
+**Avatar**:
+An image the instance keeps as `avatars/<word>.<ext>`: one file, no metadata, no folder around it, which an agent's `persona.face` cites
+as it is. A raster image only (an `.svg` from outside is refused: it can carry script), 2 MiB at most. A source offers it at the same path;
+pulling it writes the file and an `[[avatar]]` line. Never overwritten (`EXISTS`). When the source moves, the Director sees both images
+side by side in the instance's attention and **replaces** (writes the new image, moves the line's version) or **keeps** (leaves the file,
+moves the version, so the signal ends): keeping is not ignoring a version, it records the last upstream version he saw (ADR 0083).
+French: *avatar*.
+_Avoid_: Picture, portrait, face (the agent's `persona.face` is the key that cites it), skin (the console's, not an avatar)
 
 **Agent template**:
 A model: an agent's file, complete (instructions, tools, **brief**), that the Debussy package carries and the instance **pulls**. Its id is the
