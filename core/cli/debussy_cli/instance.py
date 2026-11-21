@@ -75,6 +75,7 @@ def show(as_json: Json = False) -> None:
     lines += [f"extension {e.name} {e.state}" + (f" ({e.why})" if e.why else "") for e in a.extensions]
     lines.append(f"state {s.runtime}")
     lines.append(f"claude {a.claude_dir or '-'}")
+    lines.append(f"vibe {a.vibe_dir or '-'}")
     output(a, as_json, lambda _: "\n".join(lines))
 
 

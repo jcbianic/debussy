@@ -47,6 +47,8 @@ owns it, and its definition is a versioned file of its repository, not a table o
     DEBUSSY_CLAUDE_DIR=.claude-b  # where Claude Code keeps this instance's login and transcripts (default: `.claude-instance/` at the
                                 # instance's root, git-ignored, made when needed; relative: from the instance's root); it holds nothing
                                 # of the user's own `~/.claude`, no CLAUDE.md, command or skill
+    DEBUSSY_VIBE_DIR=.vibe-b    # the same for Mistral Vibe (its `VIBE_HOME`; default: `.vibe-instance/`); never `~/.vibe`
+    DEBUSSY_VIBE=/opt/bin/vibe  # the Vibe executable (default: `vibe` on the PATH)
 
     find(Path.cwd())     the first folder from there up that holds a `debussy.toml`, or None
     read(folder)         its `Instance`; a bad file is INVALID, a folder without one NOT_FOUND
@@ -189,10 +191,11 @@ class Instance(View):
 
 
 LOCAL = ".env.local"  # the instance's settings for this machine, never versioned
-LOCAL_KEYS = ("DEBUSSY_GATEWAY_PORT", "DEBUSSY_CONSOLE_PORT", "DEBUSSY_CLAUDE_DIR")
+LOCAL_KEYS = ("DEBUSSY_GATEWAY_PORT", "DEBUSSY_CONSOLE_PORT", "DEBUSSY_CLAUDE_DIR", "DEBUSSY_VIBE_DIR", "DEBUSSY_VIBE")
 CLAUDE_FOLDER = (
     ".claude-instance"  # Claude Code's folder of the instance, by default: its login and its transcripts, at its root, never versioned
 )
+VIBE_FOLDER = ".vibe-instance"  # Mistral Vibe's folder of the instance, by default (its `VIBE_HOME`): its key and its session logs, never versioned
 
 
 def read_local(folder: Path) -> dict[str, str]:

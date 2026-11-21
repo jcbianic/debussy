@@ -456,3 +456,25 @@ def test_a_delegation_is_bounded_by_the_team_of_the_board_its_root_owner_leads_t
     assert team(f"card:{on_a}") == ["board-steward", "cage"] == team("board:a")  # the card's board, or the board itself
     assert team(f"card:{on_b}") is None and team("board:b") is None  # a board with no `recruits` key: not bounded
     assert team("director") is None and team("hr") is None and team("card:999") is None and team("agent:x") is None
+
+
+def test_without_env_local_the_instance_has_its_own_hidden_vibe_folder(tmp_path):
+    folder = _acme(tmp_path)
+    s = Settings.from_env({"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(tmp_path / "r")})
+    assert s.vibe_dir == folder / ".vibe-instance"
+    assert Settings.from_env({"DEBUSSY_HOME": "/h", "HOME": "/u"}, cwd=tmp_path).vibe_dir == Path("/h/runtime/.vibe-instance")  # never ~/.vibe
+
+
+def test_env_local_places_the_vibe_folder_and_names_its_executable(tmp_path):
+    folder = _acme(tmp_path, "DEBUSSY_VIBE_DIR=.v\nDEBUSSY_VIBE=/opt/vibe\n")
+    s = Settings.from_env({"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(tmp_path / "r")})
+    assert s.vibe_dir == folder / ".v" and s.env["DEBUSSY_VIBE"] == "/opt/vibe"
+    far = Settings.from_env({"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(tmp_path / "r"), "DEBUSSY_VIBE_DIR": "/elsewhere"})
+    assert far.vibe_dir == Path("/elsewhere")
+
+
+def test_the_instance_says_which_vibe_folder_it_runs_under(tmp_path):
+    folder = _acme(tmp_path)
+    s = Settings.from_env({"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(tmp_path / "r"), "DEBUSSY_CLAUDE": "/nonexistent/claude"})
+    build.init_ledger(s)
+    assert build.build(s).instance.about().vibe_dir == folder / ".vibe-instance"
