@@ -28,7 +28,7 @@ const miss = computed(() => tileMiss(a.value, tongue.value));
 </script>
 
 <template>
-  <article v-if="meta" class="cardtile" data-activity="meta" data-meta data-test="board-card">
+  <article v-if="meta" class="cardtile" data-activity="meta" :data-provisional="placed.title_provisional || undefined" data-meta data-test="board-card">
     <div class="cardtile__band" data-test="board-card-band">
       <UIcon name="i-lucide-git-fork" class="icon-s" />
       <b>{{ t('shell.split.motherLabel') }}</b>
@@ -40,7 +40,7 @@ const miss = computed(() => tileMiss(a.value, tongue.value));
       <span v-if="meta.waiting > 0" class="cardtile__meta-waiting" data-test="split-waiting">{{ t('shell.split.waiting', { n: meta.waiting }) }}</span>
     </p>
   </article>
-  <article v-else class="cardtile" :data-activity="a.word" :data-late="a.late || undefined" :data-stalled="a.stalled || undefined" :data-folded="folded || undefined" data-test="board-card">
+  <article v-else class="cardtile" :data-activity="a.word" :data-provisional="placed.title_provisional || undefined" :data-late="a.late || undefined" :data-stalled="a.stalled || undefined" :data-folded="folded || undefined" data-test="board-card">
     <div v-if="folded" class="cardtile__row">
       <NuxtLink :to="to" class="cardtile__title" :title="card.title">{{ card.title }}</NuxtLink>
       <span class="cardtile__signals" data-test="board-card-signals">
