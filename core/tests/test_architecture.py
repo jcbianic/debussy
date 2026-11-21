@@ -438,9 +438,9 @@ def test_the_interface_guard_bites():
 # when the interface shrinks; raise it only in a commit that says why the interface must grow, which the review weighs.
 INTERFACE = {
     "session": (
-        41,
+        42,
         22,
-    ),  # + SCHEMA_V14: runs.debussy, the Debussy that launched a run (card 77); + SCHEMA_V13: runs.expects and runs.missing, so a run fails for a tool its owner expected and Card says why (card 41)
+    ),  # + SCHEMA_V15: the indexes of the live runs, a period's spend and a session's messages, which scanned tables that only grow; + SCHEMA_V14: runs.debussy, the Debussy that launched a run (card 77); + SCHEMA_V13: runs.expects and runs.missing, so a run fails for a tool its owner expected and Card says why (card 41)
     # + names, last_said, SessionView, Told, Attachment: what Board reads of Session, through Agent (ADR 0065, D5);
     # + Library, SkillUsage, skill_usage, SkillSource, LibrarySkill, SkillDetail, Installed: the libraries of skills an agent installs from,
     # their catalogue, and what it did with them, which the gateway answers (ADR 0066); + retire: the same down the line of an owner's
@@ -470,9 +470,9 @@ INTERFACE = {
     ),  # - BoardWatch, watch: absorbed by stewards, which carries each steward and its keepers (card 80, T2); + served: what each agent serves on a board, which build.py hands to Board (card 42); + instruments, CardInstruments: the tools, skills and connectors a party used, read from its sessions' traces, so a read of its own beside `relations`, which the console polls and which reads none (card 53); + relations, CardRelations: who worked on a card and what they said, one read of the registry for the console's new view and the Tree (card 53); + SCHEMA_V20: the migration that gives the card's role `card-orchestrator` its new word, `card-handler` (ADR 0073); + BoardWatch, watch: a board's task masters and the cards each keeps, the try n of N and since when (card 46, T4a; decision Q1: « visualiser les watchers et leurs rondes »); + Job: a live job of the queue, handed by build.py, attached by Card to its card (card 50); + Deposited, deposited: what a card's deposit holds, read back as it was deposited (card 55); + relieve: the Director's one lever to have a card at work adopt a new version of its orchestrator's agent (card 41, Q1 and Q3); + SCHEMA_V18, SCHEMA_V19, switch_master: a master's post switched off on this machine, in the table card_off that took card_routine_off's place (card 56); - JournalPage, journal for reader: the module Journal reads its lines at any scope (ADR 0070); + Masters, masters: the board's masters, read in one view (card 56); + SCHEMA_V15, SCHEMA_V16: the table card_told and the drop of the three it replaces, which a migration has to export (card 4, tranches 3 and 4); + DENIED: the verb no agent runs, a decision being the Director's; + held, purge: a board deleted (card 15); + SCHEMA_V17, Split, SubCard, split: the card cut into 2 to 5 sub-cards, `parent` fixed at birth (card 37, ADR 0069); + CardSplit: the split read from the parent card or from a sub-card (`CardDetail.split`), which `card show` prints; its sub-card view stays inside it; + measure: the card's tree measured, a line `measured` of its journal that a session writes for its own card alone (card 69, ADR 0070); + trend, QualityTrend: the repository's figures over a board's cards, read from the ledger alone (card 69, ADR 0070); + tree: the card's tree, its delegations' sessions grafted under their owner's current session (card 75)
     "host": (8, 3),
     "queue": (
-        21,
+        22,
         11,
-    ),  # + SCHEMA_V5 : la limite, le pic et la cause d'un job (carte 54) ; + size : `run ceilings --mem 8G` ; + SCHEMA_V6 : le plafond mémoire au grand livre (carte 54) ; + SCHEMA_V7, report: the end of a detached job is told to its owner, once (card 46, T1); + SCHEMA_V8: jobs.label, a nullable column (card 2)
+    ),  # + SCHEMA_V5 : la limite, le pic et la cause d'un job (carte 54) ; + size : `run ceilings --mem 8G` ; + SCHEMA_V6 : le plafond mémoire au grand livre (carte 54) ; + SCHEMA_V7, report: the end of a detached job is told to its owner, once (card 46, T1); + SCHEMA_V8: jobs.label, a nullable column (card 2); + SCHEMA_V9: the jobs by state, so that the line is read without every job that ever ran
     "account": (12, 10),
     "instance": (
         13,
