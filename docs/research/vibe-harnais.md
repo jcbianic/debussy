@@ -126,6 +126,26 @@ variante « managed shell » ; le profil de connexion n'est pas confirmé.
 | `logout` | retrait de la ligne du `.env` | rien |
 | `probe` | `vibe -p <mot> --max-turns 1 --max-tokens <bas> --enabled-tools none --output json --output-dir <tmp>` dans un dossier vide, `VIBE_HOME=<vibe_dir>` | clé refusée : exit 1, `outcome: config_error`, `error.code: invalid_api_key` (mesuré) ; clé bonne : non mesuré : pas de clé |
 
+## Compléments du ticket 3 (lu dans le code, toujours sans clé)
+
+Écrits en construisant `VibeLocal` (carte 101, T3) ; rien de mesuré en marche. Les décisions qui en découlent sont dans l'ADR 0083.
+
+- **Séparation agent et approbation.** Dans 3.1.4, `--agent <NAME>` choisit un profil et `--auto-approve` / `--approval-policy` l'approbation
+  (`vibe/core/agents/models.py` : un profil ne règle pas ce qui s'exécute sans demander). Un profil ne garde que `active_model`, `models`,
+  `providers`, `enabled_tools`, `disabled_tools`, `enabled_skills`, `disabled_skills`, `skill_paths`, `system_prompt_*`, `tools` ; une
+  clé inconnue est refusée au lancement (`strict_config`) : le profil écrit par `VibeLocal` n'a que `display_name`, `description`, `instructions`,
+  `enabled_skills`, `skill_paths`.
+- **`tools.<outil>` d'un profil** : seuls `default_timeout`, `max_timeout_seconds` et `permission` ∈ {`ask`, `never`} sont gardés. Le
+  `denylist` du `bash` (`core/tools/builtins/bash.py`) existe dans la config globale, **pas** dans un profil : un refus par motif n'est pas tenable
+  par agent (Q10, tableau Kit → Vibe : « non tenu », confirmé).
+- **`enabled_skills`** (`core/skills/manager.py`, `_apply_filters`) : liste non vide = seuls ces noms (globs et `re:`) ; **liste vide = aucun filtre**.
+  `skill_paths` ajoute des dossiers à chercher, un skill par sous-dossier. `AGENTS_HOME` (`~/.agents`) se calcule à l'import depuis `Path.home()`.
+- **Le flux `--output streaming`** a la forme des entrées publiques de l'app-server (`vibe/app_server/models.py`) : `message`, `reasoning`,
+  `effect` (un appel d'outil : `detail.toolName`, `detail.kind`, `detail.input`, `state.status`, `state.outputText`, `toolCallId`), `notice`.
+  Seul le premier événement (un `message` utilisateur) a été vu en marche. Les noms d'outils natifs lus dans les modèles d'effets : `bash`,
+  `read_file`, `write_file`, `edit`, `grep`, `web_search`, `web_fetch`, `skill`, `todo`, `task`. Les fixtures de
+  `tests/fixtures/vibe/derive-du-code/` en sont tirées à la main.
+
 ## À refaire avec une clé
 
 Q2 (priorité, trousseau), Q3, Q5 (bonne clé, modèle le plus petit), Q6, Q7 (valeurs), Q8 (coût), Q9, Q10 (`allowlist`/`denylist`), Q11

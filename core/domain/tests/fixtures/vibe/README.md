@@ -9,3 +9,6 @@ Présentes (mesurées sans appel au modèle) :
 
 Absentes : non mesuré : pas de clé. Run neuf, reprise, SIGTERM, outils (bash, écriture, remplacement,
 lecture, skill), sonde avec une bonne clé.
+
+Les cas d'un run réussi (neuf, reprise, SIGTERM, outils, sonde) existent désormais sous `derive-du-code/`, **fabriqués d'après le code, non
+observés** : à remplacer par des enregistrements dès qu'une clé existe.

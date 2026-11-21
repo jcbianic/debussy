@@ -114,6 +114,39 @@ résultat, tokens, fin) et les fixtures d'un run neuf, d'une reprise, d'un run a
 réussi (`cost_usd`, `steps`, `outcome`) et le coût d'une reprise ; le SIGTERM (issue `terminated`, export écrit, reprise) ; le remplissage
 du contexte ; `command -v debussy` dans le `bash` de Vibe (ADR 0075). Le ticket 3 ne se clôt pas sur ces points sans une clé.
 
+**Amendé par le ticket 3 (`VibeLocal`)** : toujours pas de clé, donc rien de plus *mesuré* ; ce qui suit est *lu dans le code* de
+mistral-vibe 3.1.4 et tenu par l'adaptateur, ou déclaré **non tenu**. Les fixtures de flux (`tests/fixtures/vibe/derive-du-code/`) sont
+fabriquées d'après ce code, non observées, et le lecteur `session/vibe_stream.py` est écrit sur elles : à confirmer avec une clé.
+
+- **Isolation des skills : tenue par le filtre, non par un `HOME` propre.** `~/.agents/skills` est lu quel que soit `VIBE_HOME`
+  (`Path.home() / ".agents"`). Un `HOME` propre à l'instance l'écarterait, mais prendrait avec lui l'identité git et la connexion `gh` des
+  agents, que Claude garde : refusé. Le profil de l'agent donne `enabled_skills` (les noms que le Kit lui accorde) et, isolé, `skill_paths` (une
+  copie de ses skills installés, rangée par son contenu dans `<vibe_dir>/skill-sets/`), et un agent isolé n'a pas `--trust`, si bien que
+  `.vibe/skills`, `.agents/skills`, les hooks, les serveurs MCP et le `config.toml` du dépôt ne sont pas lus. **Limites** : une liste
+  `enabled_skills` vide active *tous* les skills (`core/skills/manager.py`) : un agent sans skill reçoit un nom qu'aucun skill n'a
+  (`debussy:none`) ; et un skill de `~/.agents/skills` qui porte le même nom qu'un skill accordé passerait. Non observé : « tenu, non prouvé ».
+- **Refus par motif : non tenu** (confirmé par le code). Un profil d'agent ne garde de `tools.<outil>` que les délais et une `permission`
+  qui durcit (`ask`, `never`) : pas de `denylist`/`allowlist` de `bash`. `Bash(rm *)` n'a donc aucun équivalent, et couper `bash` refuserait plus
+  que demandé : le motif est **ignoré** par `VibeLocal` (déclaré, non prouvé, comme la lecture seule de l'ADR 0079). Les refus entiers
+  (`WebFetch`) tiennent par `--disabled-tools`.
+- **`CLAUDE.md` : non lu par Vibe.** Tenu pour un agent isolé : le fichier de contexte que la brique Agent écrit est versé dans les
+  `instructions` du profil (limite de Vibe : 65 536 caractères ; au-delà le lancement échoue, rien n'est coupé en silence). **Non tenu**
+  pour un agent qui n'est pas isolé : le `CLAUDE.md` du dépôt n'atteint pas Vibe (son `AGENTS.md` si le dossier est de confiance, `--trust`).
+- **`.claude/skills` n'est pas lu** : les skills d'un agent non isolé qui n'existent que là ne sont pas chez Vibe (non tenu).
+- **Le modèle** : `--model` ne reçoit que le modèle que l'agent déclare (un alias de Vibe) ; le modèle par défaut de l'instance est celui de
+  Claude et n'est jamais donné à Vibe. Une session de Vibe démarrée sans modèle affiche ce défaut : son nom ne dit pas ce qui a servi.
+- **L'approbation** : `--auto-approve`, l'équivalent de `bypassPermissions` pour des sessions autonomes.
+- **La clé** : un lancement exige `MISTRAL_API_KEY` dans `<vibe_dir>/.env` (sans elle, Vibe lirait le trousseau macOS, où une clé du
+  développeur pourrait être) ; la `MISTRAL_API_KEY` du shell et toute variable `VIBE_*` sont retirées de l'environnement du run, puis `VIBE_HOME` est
+  celui de l'instance. Qui gagne entre le shell et `.env` n'a plus à être mesuré : le shell est retiré.
+- **L'arrêt** : le SIGTERM va au groupe, superviseur compris, comme pour Claude : pas de code de sortie écrit, le ledger dit `stopped` ; l'export
+  `terminated` de Vibe est lu s'il a eu le temps de l'écrire. Non observé.
+- **Rien n'est jugé de ce que Vibe ne dit pas** (D7) : ni outils à l'init (donc les `expects` du propriétaire ne se vérifient pas sur une
+  session Vibe), ni remplissage du contexte (donc pas de relève par le seuil), ni coût par modèle (le coût du run est estimé au modèle demandé).
+- **Le journal** : le transcript d'un run est le dossier de la session dans `<vibe_dir>/logs/session/unified/<id natif>`.
+- **Preuve de bout en bout : non faite, pas de clé.** Aucun agent `harness = "vibe"` n'a répondu : l'id de session et le coût ne sont pas
+  consignés. Un faux `vibe` rejoue les fixtures dérivées et fait tourner `VibeLocal` et le superviseur (lancement, observation, arrêt, reprise).
+
 ## Hors périmètre
 
 La traduction des hooks et des serveurs MCP d'un harnais à l'autre ; les sous-agents natifs (la délégation reste `debussy session
