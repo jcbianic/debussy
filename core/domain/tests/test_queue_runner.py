@@ -325,7 +325,9 @@ def test_a_job_and_its_children_run_ten_steps_nicer_than_who_queued_it(tmp_path)
     ended = q.wait(q.submit(command(tmp_path, "nicer", NICE_BODY), str(tmp_path), DIRECTOR).id, timeout=30)
     words = q.output(ended.id).text.split()
     ours = os.nice(0)
-    want = min(ours + 10, 19)  # `os.nice` stops at 19 on macOS too, which a runner already niced (under `debussy run`) reaches
+    want = min(
+        ours + 10, 19
+    )  # the kernel caps a nice at 19 (macOS too: measured), which a caller already niced under `debussy test` reaches
     assert (ended.returncode, int(words[words.index("job") + 1]), int(words[words.index("child") + 1])) == (0, want, want)
 
 

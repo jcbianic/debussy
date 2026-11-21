@@ -1,0 +1,159 @@
+"""A steward relieved by the Director (card 80, T4): its post passes the hand to a new one, told the data of what it keeps (the cards,
+their state, since when, the try) and where to read them, never what to do; refused when it is at work, when its post is switched off,
+and to anyone but the Director. Through the interface, on an in-memory ledger."""
+
+import pytest
+
+from conftest import World
+from debussy.card import NewCard
+from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.errors import DomainError, Kind
+
+BOARD = """
+[board]
+name = "Veille"
+
+[[types]]
+id = "idea"
+handler = "card-handler"
+
+[watch]
+steward = "gardien"
+stalled = "1m"
+pool = 5
+tries = 3
+
+[[states]]
+id = "build"
+
+[[states]]
+id = "landing"
+steward = "lander"
+
+[[states]]
+id = "done"
+end = "success"
+"""
+
+
+@pytest.fixture
+def world(tmp_path):
+    w = World(cap=40, folder=tmp_path / "boards")
+    w.define("veille", BOARD)
+    return w
+
+
+def stall(w):
+    """A new card whose handler rests, a minute ago: stalled."""
+    c = str(w.cards.create(NewCard(title="Une carte", board="veille")).id)
+    w.agent.finish(w.sessions.get(w.cards.get(c).handler.name).runs[-1].id)
+    w.sessions.sweep()
+    for _ in range(60):
+        w.clock()
+    return c
+
+
+def rest(w, name):
+    """The run of the steward `name` ends: it is at rest."""
+    a = w.assignments.get(name).assignment
+    w.agent.finish(w.sessions.get(a.current.id).runs[-1].id)
+    w.sessions.sweep()
+
+
+def kept(w):
+    """The task steward at rest with a card stalled."""
+    c = stall(w)
+    w.cards.sweep()
+    rest(w, "task-veille-1")
+    return c
+
+
+def named(w, name):
+    return [a for a in w.assignments.list(owner="board:veille", archived=None).assignments if a.name == name]
+
+
+def refused_with(fn):
+    with pytest.raises(DomainError) as e:
+        fn()
+    return e.value.kind, e.value.code
+
+
+def test_the_director_relieves_a_task_steward_and_its_relief_is_told_the_data_of_what_it_keeps(world):
+    c = kept(world)
+    world.cards.relieve_steward("veille", "watch", "elle tourne en rond", "", DIRECTOR)
+    both = named(world, "task-veille-1")
+    assert [a.archived for a in both] == [False, True]
+    prompt = world.agent.launches[-1][0].prompt
+    assert f"La carte {c} « Une carte »" in prompt and "essai 1/3" in prompt and f"debussy card show --id {c}" in prompt
+    assert "elle tourne en rond" not in prompt  # the reason is the Director's, for the journal
+
+
+def test_a_relief_says_when_the_card_stands_still_and_in_which_state(world):
+    c = kept(world)
+    since = world.cards.get(c).activity.since
+    world.cards.relieve_steward("veille", "watch", "x", "", DIRECTOR)
+    prompt = world.agent.launches[-1][0].prompt
+    assert since in prompt and "`build`" in prompt
+
+
+def test_the_relief_writes_the_handover_and_the_reason_in_the_boards_journal(world):
+    kept(world)
+    world.cards.relieve_steward("veille", "watch", "elle tourne en rond", "", DIRECTOR)
+    assert [x.kind for x in world.boards.get("veille").journal if x.kind == "handover"] == ["handover"]
+
+
+def test_a_stage_steward_is_relieved_by_its_post(world):
+    c = str(world.cards.create(NewCard(title="Une", board="veille")).id)
+    world.cards.set_state(c, "landing")
+    world.cards.sweep()
+    rest(world, "stage-veille-landing")
+    world.cards.relieve_steward("veille", "stage:landing", "x", "", DIRECTOR)
+    assert [a.archived for a in named(world, "stage-veille-landing")] == [False, True]
+    assert f"La carte {c} « Une »" in world.agent.launches[-1][0].prompt
+
+
+def test_the_name_picks_the_task_steward_among_several(world):
+    kept(world)
+    world.cards.relieve_steward("veille", "watch", "x", "task-veille-1", DIRECTOR)
+    assert len(named(world, "task-veille-1")) == 2
+    assert refused_with(lambda: world.cards.relieve_steward("veille", "watch", "x", "task-veille-9", DIRECTOR)) == (
+        Kind.NOT_FOUND,
+        "STEWARD",
+    )
+
+
+def test_a_steward_at_work_is_not_relieved_and_nothing_is_born(world):
+    stall(world)
+    world.cards.sweep()  # the steward's run is under way
+    assert refused_with(lambda: world.cards.relieve_steward("veille", "watch", "x", "", DIRECTOR)) == (Kind.REFUSED, "WORKING")
+    assert len(named(world, "task-veille-1")) == 1
+
+
+def test_the_boards_relieve_is_refused_while_the_steward_works(world):
+    stall(world)
+    world.cards.sweep()
+    assert refused_with(lambda: world.boards.relieve("veille", "task-veille-1", "x", "", DIRECTOR)) == (Kind.REFUSED, "WORKING")
+
+
+def test_a_steward_switched_off_is_not_relieved(world):
+    kept(world)
+    world.cards.switch_steward("veille", "watch", False)
+    assert refused_with(lambda: world.cards.relieve_steward("veille", "watch", "x", "", DIRECTOR)) == (Kind.REFUSED, "OFF")
+
+
+def test_the_reason_is_required_and_bounded(world):
+    kept(world)
+    assert refused_with(lambda: world.cards.relieve_steward("veille", "watch", "  ", "", DIRECTOR)) == (Kind.INVALID, "WHY")
+    assert refused_with(lambda: world.cards.relieve_steward("veille", "watch", "x" * 100_000, "", DIRECTOR)) == (Kind.INVALID, "TEXT")
+
+
+def test_only_the_director_relieves_a_steward(world):
+    kept(world)
+    with pytest.raises(DomainError) as e:
+        world.cards.relieve_steward("veille", "watch", "x", "", Caller("session", "id-0001"))
+    assert e.value.kind == Kind.REFUSED
+
+
+def test_a_steward_not_born_or_a_post_unknown_is_not_found(world):
+    assert refused_with(lambda: world.cards.relieve_steward("veille", "watch", "x", "", DIRECTOR)) == (Kind.NOT_FOUND, "STEWARD")
+    assert refused_with(lambda: world.cards.relieve_steward("veille", "stage:nowhere", "x", "", DIRECTOR)) == (Kind.NOT_FOUND, "STEWARD")
