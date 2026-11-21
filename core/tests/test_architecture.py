@@ -9,6 +9,7 @@ from __future__ import annotations
 import ast
 import functools
 import importlib
+import os
 import re
 import tomllib
 import typing
@@ -1458,18 +1459,20 @@ def the_master_word_in(path: str, text: str) -> list[str]:
     ]
 
 
-def files_that_say_handler() -> list[Path]:
-    kept = [
-        p
-        for top in (CORE, ROOT / "docs", ROOT / "instance")
-        for p in top.rglob("*")
-        if p.is_file() and p.suffix in SAID_SUFFIXES and not SKIPPED_DIRS & set(p.parts) and not p.name.endswith(".gen.ts")
-    ]
-    return [
+@functools.cache
+def files_that_say_handler() -> tuple[Path, ...]:
+    """The files the words of the core are read in, found once for a worker: the folders of SKIPPED_DIRS are not walked (the
+    console's `node_modules` alone holds some 45 000 entries)."""
+    kept = []
+    for top in (CORE, ROOT / "docs", ROOT / "instance"):
+        for folder, dirs, names in os.walk(top):
+            dirs[:] = [d for d in dirs if d not in SKIPPED_DIRS]
+            kept += [p for n in names if (p := Path(folder, n)).suffix in SAID_SUFFIXES and not n.endswith(".gen.ts") and p.is_file()]
+    return tuple(
         p
         for p in kept
         if p.is_relative_to(CORE) or p.is_relative_to(ROOT / "docs") or (p.name == "README.md" and p.parent.parent.name == "instance")
-    ]
+    )
 
 
 def test_the_core_says_handler():
