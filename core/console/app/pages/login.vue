@@ -5,9 +5,11 @@
 import type { Schemas } from "~/utils/gateway.gen";
 
 definePageMeta({ layout: false });
-useHead({ title: "Connexion · Debussy" });
+const { t } = useI18n();
+useHead({ title: () => t("shell.door.tab") });
 useAppearance();   // the palette and the style remembered, as the shell would set them
 const route = useRoute();
+const tongue = useTongue();
 const gateway = useGateway();
 const { data: door } = await useAsyncData("director", () => gateway<Schemas["Director"]>("/api/director"));
 const asks = computed(() => door.value?.asks ?? "key");
@@ -21,7 +23,7 @@ async function give(opening: Schemas["Opening"]) {
     await gateway("/api/director", { method: "POST", body: opening });
     await navigateTo(directorReturn(route.query.then), { replace: true });   // the link, its key with it, leaves the history
   } catch (e) {
-    failure.value = errorText(e);
+    failure.value = errorText(e, tongue.value);
   } finally {
     sending.value = false;
   }

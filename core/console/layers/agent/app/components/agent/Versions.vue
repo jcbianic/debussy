@@ -5,10 +5,11 @@
 import type { AgentVersion } from "../../utils/assignments";
 
 defineProps<{ versions: AgentVersion[] }>();
-const COLUMNS: TableColumn[] = [
-  { id: "number", label: "Version" }, { id: "since", label: "Depuis" }, { id: "assignments", label: "Missions", class: "num" },
-  { id: "cost", label: "Coût", class: "num" },
-];
+const { t } = useI18n();
+const COLUMNS = computed<TableColumn[]>(() => [
+  { id: "number", label: t("agent.col.number") }, { id: "since", label: t("agent.col.since") }, { id: "assignments", label: t("agent.col.assignments"), class: "num" },
+  { id: "cost", label: t("agent.col.cost"), class: "num" },
+]);
 const rowAttrs = () => ({ "data-test": "agent-version" });
 const { shortTime } = useFormat();
 </script>
@@ -16,8 +17,8 @@ const { shortTime } = useFormat();
 <template>
   <BaseTable :rows="versions" :columns="COLUMNS" :row-key="(v) => v.number" :row-attrs="rowAttrs" data-test="agent-versions">
     <template #cell-number="{ row }">
-      <span class="agent-name">v{{ row.number }}</span>
-      <BasePill v-if="row.declared" tone="active">déclarée</BasePill>
+      <span class="agent-name">{{ `v${row.number}` }}</span>
+      <BasePill v-if="row.declared" tone="active">{{ $t('agent.table.declared') }}</BasePill>
       <span class="agent-title mono">{{ row.fingerprint }}</span>
     </template>
     <template #cell-since="{ row }">{{ shortTime(row.since) }}</template>

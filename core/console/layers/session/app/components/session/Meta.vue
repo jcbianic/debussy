@@ -11,9 +11,9 @@ defineEmits<{ copy: [id: string] }>();
 <template>
   <BaseMeta class="num" data-test="meta">
     <BaseCopyId :id="session.id" @copy="(id) => $emit('copy', id)" />
-    <span>owner {{ session.owner_name }}</span>
-    <span v-if="session.requester !== session.owner">demandée par {{ session.requester_name }}</span>
+    <span>{{ $t('session.meta.owner', { name: session.owner_name }) }}</span>
+    <span v-if="session.requester !== session.owner">{{ $t('session.meta.requester', { name: session.requester_name }) }}</span>
     <span v-if="persona">{{ persona.name }}</span>
-        <span>fil {{ session.thread || "—" }}</span>
+    <span>{{ $t('session.meta.thread', { thread: session.thread || "—" }) }}</span>
   </BaseMeta>
 </template>

@@ -6,6 +6,7 @@ shrinks."""
 
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 
@@ -92,9 +93,11 @@ def test_what_the_console_polls_touches_nothing_outside_the_ledger(world, demo):
         '[board]\nname = "b"\n[[states]]\nid = "todo"\n[[states]]\nid = "doing"\n[[types]]\nid = "card"\nhandler = "card-handler"\n',
     )
     (world.folder.parent / "agents").mkdir(exist_ok=True)
-    (world.folder.parent / "agents" / "card-handler.toml").write_text(
-        '[persona]\nname = "Mozart"\n'
-    )  # a persona to read: the label of its sessions
+    agent = world.folder.parent / "agents" / "card-handler.toml"
+    agent.write_text('[persona]\nname = "Mozart"\n')  # a persona to read: the label of its sessions
+    old = agent.stat().st_mtime - 60  # settled: a file changed a moment ago is read again, by design (agent/folder.py)
+    os.utime(agent, (old, old))
+    os.utime(agent.parent, (old, old))
     card = world.cards.create(NewCard(title="Un tableau", board="b"))
     world.assignments.tell(AssignmentTell(name="talk-1", text="salut", birth=Birth(role="card-handler", owner="director", thread="talk")))
     session = world.sessions.tell(Tell(name="s", text="salut", start=Start(cwd="/w"))).session

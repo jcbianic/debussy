@@ -8,6 +8,7 @@ import stylelint from "stylelint";
 import { ROOT } from "./debussy.mjs";
 
 const eslint = new ESLint({ cwd: ROOT });
+const EXTENSIONS = resolve(ROOT, "../../extensions");
 
 /** The rules that complain about `code` placed at `path`. */
 async function eslintRules(path, code) {
@@ -29,7 +30,7 @@ test("a .vue file with a <style> block is refused", async () => {
 test("a Tailwind utility class in a template is refused, the project's own classes are not", async () => {
   assert.ok((await eslintRules("app/components/base/Bad.vue", vue("", '<p class="flex gap-2">x</p>'))).includes("vue/no-restricted-class"));
   assert.ok((await eslintRules("app/components/base/Bad.vue", vue("", '<p class="md:hidden">x</p>'))).includes("vue/no-restricted-class"));
-  assert.deepEqual(await eslintRules("app/components/base/Good.vue", vue("", '<p class="page-head__main table num sr-only icon-s field-wide">x</p>')), []);
+  assert.deepEqual(await eslintRules("app/components/base/Good.vue", vue("", '<p class="page-head__main table num sr-only icon-s field-wide">{{ n }}</p>')), []);
 });
 
 test("a component that fetches, navigates or calls a brick's composable is refused: the page orchestrates", async () => {
@@ -49,7 +50,7 @@ test("a brick's page draws itself in <AppPage>, never in its own frame", async (
     assert.ok((await eslintRules("layers/session/app/pages/observability/sessions/bad.vue", vue("", template))).includes("vue/no-restricted-syntax"), template);
   }
   assert.ok((await eslintRules("layers/session/app/pages/observability/sessions/bad.vue", vue("", '<AppPage v-if="a"><p>x</p></AppPage>\n  <div v-else />'))).includes("vue/no-restricted-syntax"));
-  assert.deepEqual(await eslintRules("layers/session/app/pages/observability/sessions/good.vue", vue("", '<AppPage v-if="a" rail-label="X"><template #title>x</template><p>y</p><template #rail><p>z</p></template></AppPage>\n  <AppPage v-else />')), []);
+  assert.deepEqual(await eslintRules("layers/session/app/pages/observability/sessions/good.vue", vue("", '<AppPage v-if="a" rail-label="X"><template #title>{{ a }}</template><p>{{ a }}</p><template #rail><p>{{ a }}</p></template></AppPage>\n  <AppPage v-else />')), []);
 });
 
 test("a brick binds no key of its own: it declares its commands, the layout binds the one keymap", async () => {
@@ -58,7 +59,7 @@ test("a brick binds no key of its own: it declares its commands, the layout bind
     assert.ok((await eslintRules(path, vue(binds))).includes("no-restricted-syntax"), path);
   }
   assert.ok((await eslintRules("layers/session/app/composables/useBad.ts", `export const useBad = () => ${binds}\n`)).includes("no-restricted-syntax"));
-  assert.deepEqual(await eslintRules("layers/session/app/pages/observability/sessions/good.vue", vue("useCommands(() => []);", "<AppPage><p>x</p></AppPage>")), []);
+  assert.deepEqual(await eslintRules("layers/session/app/pages/observability/sessions/good.vue", vue("useCommands(() => []);", "<AppPage><p>{{ a }}</p></AppPage>")), []);
 });
 
 test("the shell names no brick, except the layout", async () => {
@@ -119,10 +120,10 @@ test("a session's page is built by sessionPath alone: a link by its name, in a t
     }
     assert.ok((await eslintRules("layers/instance/app/utils/bad.ts", `export const p = (n: string) => \`${prefix}\${n}\`;\n`)).includes("debussy/session-link"), prefix);
   }
-  assert.deepEqual(await eslintRules("layers/card/app/components/card/Good.vue", vue("defineProps<{ s: { id: string } }>();", '<NuxtLink :to="sessionPath(s)">x</NuxtLink>')), []);
+  assert.deepEqual(await eslintRules("layers/card/app/components/card/Good.vue", vue("defineProps<{ s: { id: string } }>();", '<NuxtLink :to="sessionPath(s)">{{ s.id }}</NuxtLink>')), []);
   assert.deepEqual(await eslintRules("layers/session/app/utils/sessions.ts", "export const sessionPath = (s: { id: string }) => `/observability/sessions/${encodeURIComponent(s.id)}`;\n"), []);
   assert.deepEqual(await eslintRules("layers/session/nuxt.config.ts", "export default { to: '/sessions/:rest(.*)*', from: '/observability/sessions/' };\n"), []);   // where the old address is redirected
-  assert.deepEqual(await eslintRules("layers/card/app/components/card/Good.vue", vue("", '<NuxtLink to="/observability/sessions">Sessions</NuxtLink>')), []);   // the tab, not a session's page
+  assert.deepEqual(await eslintRules("layers/card/app/components/card/Good.vue", vue("", '<NuxtLink to="/observability/sessions">{{ name }}</NuxtLink>')), []);   // the tab, not a session's page
 });
 
 test("a layer calls neither the composable nor the component of another layer, which Nuxt's auto-imports let through without an import", async () => {
@@ -145,7 +146,7 @@ test("a layer calls neither the composable nor the component of another layer, w
 });
 
 test("a layer's own composables and components, the shell's and the base's, are not another layer's", async () => {
-  assert.deepEqual(await eslintRules("layers/board/app/pages/boards/good.vue", vue("const b = useBoard(ref('x'));\nconst folds = useBoardFolds();", "<AppPage><p>{{ b }}{{ folds }}</p><BoardRail /><BaseColumns /><BaseFold title='x' /><UButton /><NuxtLink to='/' /></AppPage>")), []);
+  assert.deepEqual(await eslintRules("layers/board/app/pages/boards/good.vue", vue("const b = useBoard(ref('x'));\nconst folds = useBoardFolds();", "<AppPage><p>{{ b }}{{ folds }}</p><BoardRail /><BaseColumns /><BaseFold :title='folds' /><UButton /><NuxtLink to='/' /></AppPage>")), []);
   assert.deepEqual(await eslintRules("layers/card/app/composables/useGood.ts", "export const useGood = () => useCardsApi();\n"), []);   // « Cards… » is the card layer's own
   assert.deepEqual(await eslintRules("layers/board/app/pages/boards/good.vue", vue("const n = useCardinality();\nconst h = useHostname();", "<AppPage><p>{{ n }}{{ h }}</p><LazyBoardRail /></AppPage>")), []);   // only a name that is a layer's, up to a plural, is its
   assert.deepEqual(await eslintRules("app/layouts/default.vue", vue("const bricks = [useBoardNav(), useAgentNav()];", "<div><AccountLink /><p>{{ bricks }}</p><slot /></div>")), []);   // the rule is for layers/: the layout, the shell's composition root, composes the bricks
@@ -189,6 +190,65 @@ test("a .vue file of an extension's console layer is held to the console's look:
   const path = "e2e/probe/debussy_probe/console/app/components/Bad.vue";
   assert.ok((await eslintRules(path, vue("", "<p>x</p>", "<style>p { color: red; }</style>\n"))).includes("vue/no-restricted-block"));
   assert.ok((await eslintRules(path, vue("", '<p class="flex gap-2">x</p>'))).includes("vue/no-restricted-class"));
+});
+
+/** The reports of ESLint on `code` at `path`: the rule and its message. */
+async function reports(path, code) {
+  const [r] = await eslint.lintText(code, { filePath: resolve(ROOT, path) });
+  return r.messages.map((m) => ({ rule: m.ruleId, text: m.message }));
+}
+const RAW = "@intlify/vue-i18n/no-raw-text";
+
+test("a text written in a template is refused, whatever the folder", async () => {
+  const bad = await reports("app/components/fresh/Bad.vue", vue("", "<p>Bonjour</p>"));
+  assert.deepEqual(bad.map((r) => r.rule), [RAW]);
+  assert.match(bad[0].text, /raw text/i);   // « raw text (Bonjour) is used »
+  for (const template of ['<UButton label="Valider" />', '<input aria-label="Nom">', '<img alt="Logo">', '<UInput placeholder="Chercher" />', '<p title="Aide">{{ n }}</p>'])
+    assert.ok((await eslintRules("app/components/fresh/Bad.vue", vue("", template))).includes(RAW), template);
+  for (const path of ["layers/board/app/components/board/Definition.vue", "app/pages/observability/Bad.vue"])
+    assert.ok((await eslintRules(path, vue("", "<p>Bonjour</p>"))).includes(RAW), path);
+});
+
+test("the shell's folders are migrated: a text written in a template of app/components or the layout is refused", async () => {
+  for (const path of ["app/components/app/Bad.vue", "app/components/base/Bad.vue", "app/components/home/Bad.vue", "app/layouts/Bad.vue"])
+    assert.ok((await eslintRules(path, vue("", "<p>Bonjour</p>"))).includes(RAW), path);
+});
+
+test("a template of a migrated folder says its text through the catalogue; a symbol or a figure alone is not text", async () => {
+  assert.deepEqual(await eslintRules("app/components/fresh/Good.vue", vue("const { t } = useI18n();", '<p :title="t(\'shell.ask.optional\', 1)">{{ $t("shell.ask.required", 2) }} · → 3 (…)</p><img alt="">')), []);   // alt="": a decorative image has no text
+});
+
+test("a text written in a template of an extension's console layer is refused, in the probe's and in an installed extension's", async () => {
+  const installed = new ESLint({ cwd: EXTENSIONS, overrideConfigFile: resolve(ROOT, "eslint.extensions.config.mjs") });   // the layers outside this folder have their own, with the i18n rules alone
+  const rules = async (path, code) => (await installed.lintText(code, { filePath: resolve(EXTENSIONS, path) })).flatMap((r) => r.messages.map((m) => m.ruleId ?? m.message));
+  assert.ok((await eslintRules("e2e/probe/debussy_probe/console/app/components/Bad.vue", vue("", "<p>Bonjour</p>"))).includes(RAW));
+  assert.deepEqual(await rules("some/debussy_some/console/app/components/Bad.vue", vue("", "<p>Bonjour</p>")), [RAW]);
+  assert.deepEqual(await rules("some/debussy_some/console/app/components/Good.vue", vue("const { t } = useI18n();", "<p>{{ t('some.hello') }}</p>")), []);
+  assert.deepEqual(await rules("some/debussy_some/console/app/components/Dynamic.vue", vue("const { t } = useI18n(); const k = 'a';", "<p>{{ t(k) }}</p>")), ["@intlify/vue-i18n/no-dynamic-keys"]);
+});
+
+test("an unescaped @ in a catalogue is refused, an escaped one passes", async () => {
+  const bad = await reports("i18n/locales/fr.json", '{ "shell": { "mention": "Écrire @agent" } }\n');
+  assert.ok(bad.length > 0 && bad.every((r) => r.rule === "@intlify/vue-i18n/valid-message-syntax"), JSON.stringify(bad));   // « Invalid linked format »: @ opens a link
+  assert.deepEqual(await reports("i18n/locales/fr.json", `{ "shell": { "mention": "Écrire {'@'}agent" } }\n`), []);
+});
+
+test("a key that is not a literal is refused, except in useLabel, where a key carried by data is translated", async () => {
+  const dynamic = "const { t } = useI18n();\nconst name = 'x';\nconst text = t(name);\ndefineExpose({ text });";
+  const bad = (await reports("app/components/fresh/Bad.vue", vue(dynamic, "<p>{{ text }}</p>"))).filter((r) => r.rule?.startsWith("@intlify"));
+  assert.deepEqual(bad.map((r) => r.rule), ["@intlify/vue-i18n/no-dynamic-keys"]);
+  assert.match(bad[0].text, /dynamic/i);
+  assert.ok((await eslintRules("app/composables/useOther.ts", dynamic)).includes("@intlify/vue-i18n/no-dynamic-keys"));
+  assert.deepEqual(await eslintRules("app/composables/useLabel.ts", `export const useLabel = () => {\n  const { t } = useI18n();\n  return (key: string) => t(key);\n};\n`), []);
+});
+
+test("a layer uses no message of another layer: its own, or the shell's", async () => {
+  const foreign = ["const { t } = useI18n();\nconst a = t('session.title');", "const b = tk('session.title');"];
+  for (const script of foreign) assert.ok((await eslintRules("layers/agent/app/components/agent/Bad.vue", vue(script))).includes("debussy/layer-calls"), script);
+  assert.ok((await eslintRules("layers/agent/app/components/agent/Bad.vue", vue("", '<p>{{ $t("session.title") }}</p>'))).includes("debussy/layer-calls"));
+  assert.ok((await eslintRules("layers/agent/app/components/agent/Bad.vue", vue("", '<i18n-t keypath="session.title" />'))).includes("debussy/layer-calls"));
+  const own = await reports("layers/agent/app/components/agent/Good.vue", vue("const { t } = useI18n();\nconst a = t('agent.title');\nconst b = t('shell.ask.optional', 1);"));
+  assert.ok(!own.some((r) => r.rule === "debussy/layer-calls"));
 });
 
 test("a text is written in <BaseComposer>: a bare <textarea> or <UTextarea> is refused, the common field and a marked editor are not", async () => {

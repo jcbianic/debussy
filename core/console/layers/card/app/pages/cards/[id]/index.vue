@@ -1,10 +1,12 @@
 <script setup lang="ts">
-// Handler: a card, at its one address `/cards/<n>` (its board, when it has one, is shown in its header and its trail). Under its
-// header, its dashboard: what is asked, its course on its board's states, its tabs by category (its types of artifact, then its
+// Handler: a card, at its one address `/cards/<n>` (its board, when it has one, is shown by the icon of its header and by its trail). Its header is
+// a line (`head="line"`): the title and its meta, then the description's button, what awaits the Director, its state and Pause. Under it, its dashboard: what is asked, its course on its board's states, its tabs by category (its types of artifact, then its
 // journal), what it awaits at its foot (decisions, lines that wait for an answer); in the rail, what it is doing and what it cost, its agents (a
 // click talks to one about the card), what it holds, its figures, and its settings. It
 // alone reads and acts (useCardPage); the components present.
-definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "Cartes", to: "/observability/cards" }, { param: "id" }], commands: CARD_COMMANDS });
+definePageMeta({ crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("card.title"), to: "/observability/cards" }, { param: "id" }], commands: CARD_COMMANDS });
+const { t } = useI18n();
+const { lasting } = useFormat();
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const page = useCardPage(id);
@@ -16,26 +18,25 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
 </script>
 
 <template>
-  <AppPage v-if="data" rail-label="Carte">
+  <AppPage v-if="data" head="line" :rail-label="t('card.railLabel')">
     <template #title><UIcon v-if="data.board_icon" :name="cardBoardIcon(data.board_icon)" class="page-head__lead" /><CardTitle :title="data.card.title" :provisional="data.title_provisional" :editable="!data.card.archived_at" :busy="renaming.busy.value" :failure="renaming.failure.value" @rename="rename" /></template>
     <template #meta>
       <BaseMeta class="num" data-test="card-meta">
-        <span>n° {{ data.card.id }}</span>
-        <span>{{ data.card.board ? `board ${data.board_name}` : "sans board" }}</span>
-        <span v-if="data.type" data-test="card-type">{{ data.type.label }}</span>
-        <a v-if="data.card.issue" :href="data.card.issue_url" target="_blank" rel="noopener" data-test="card-issue">issue {{ data.card.issue }}</a>
-        <span>créée par {{ data.card.requester_name }}</span>
-        <span v-if="data.card.archived_at" data-test="card-archived">archivée</span>
+        <span>{{ t("card.page.number", { id: data.card.id }) }}</span>
+        <span v-if="data.type" class="card-head__type" data-test="card-type">{{ data.type.label }}</span>
+        <a v-if="data.card.issue" :href="data.card.issue_url" target="_blank" rel="noopener" data-test="card-issue">{{ t("card.page.issue", { issue: data.card.issue }) }}</a>
+        <span v-if="data.card.archived_at" data-test="card-archived">{{ t("card.page.archived") }}</span>
       </BaseMeta>
     </template>
     <template #actions>
+      <CardBriefToggle v-if="data.card.brief || data.card.brief_files.length" v-model:open="briefOpen" />
       <CardAwaiting :others="others" />
-      <CardState :state="data.card.state" />
+      <CardState :state="data.card.state" :since="data.since ? lasting(cardAge(data.since, now)) : undefined" />
+      <BasePill v-if="data.since" outline class="card-head__since" data-test="card-since">{{ t("card.page.since", { time: lasting(cardAge(data.since, now)) }) }}</BasePill>
       <CardPause
         v-if="!data.card.archived_at" :paused="!!data.activity.paused_since" :reason="data.activity.paused_reason" :busy="pausing.busy.value" :failure="pausing.failure.value"
         @pause="pausing.pause" @resume="pausing.resume"
       />
-      <BasePill v-if="data.since" outline data-test="card-since">depuis {{ lasting(cardAge(data.since, now)) }}</BasePill>
     </template>
     <CardDashboard
       v-model:brief-open="briefOpen" v-model:lecture="lecture" v-model:centre="centre" v-model:pair="pair" v-model:who="who" v-model:message="message" v-model:files="files" v-model:answer-drafts="answerDrafts" v-model:capture-drafts="captureDrafts" v-model:contexts="contexts" v-model:box="box" v-model:dag-last="dagLast" v-model:box-drafts="boxDrafts" :dag-fresh="dagFresh" :detail="data" :timeline="timeline" :cost="cost" :recap="recap" :tab="tab" :focus="focus" :now="now" :texts="texts" :shown="shown" :fresh="fresh" :lines="lines" :more="more"
@@ -54,6 +55,6 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
     </template>
   </AppPage>
   <AppPage v-else>
-    <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">Carte introuvable : {{ id }}</BaseNotice>
+    <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">{{ t("card.page.notFound", { id }) }}</BaseNotice>
   </AppPage>
 </template>

@@ -11,7 +11,7 @@ const exchange = (a: string, b: string, messages: string[], down = messages.leng
 const message = (id: string, sender: string, to: string, o: object = {}) => ({ id, at: T(1), kind: "message", sender, sender_name: called(sender), to, to_name: called(to), preamble: "", text: id, label: "", delivered_at: T(1), run: 1, lateral: false, ...o });
 
 /** A deposit of `sender` (a party key), as a message of kind `deposit` to the Director; `version` is the one the tab shows. */
-const deposit = (id: string, sender: string, type: string, version: number, min: number) => message(id, sender, "director", { kind: "deposit", artifact: type, version, label: type[0]!.toUpperCase() + type.slice(1), at: T(min), run: null, delivered_at: null });
+const deposit = (id: string, sender: string, type: string, version: number, min: number) => (message(id, sender, "director", { kind: "deposit", artifact: type, version, label: type[0]!.toUpperCase() + type.slice(1), at: T(min), run: null, delivered_at: null })) as never;
 /** What a party deposited of one type, as the brick groups it: the label, the version of the last deposit and the ids. */
 const artifact = (type: string, version: number, deposits: string[]) => ({ type, label: type[0]!.toUpperCase() + type.slice(1), version, deposits });
 

@@ -8,15 +8,15 @@ defineProps<{ split: CardSplit; to: string; tone: "family" | "family-2" }>();
 </script>
 
 <template>
-  <section class="splitband" :data-tone="tone" :aria-label="`Carte mère ${split.parent}`" data-test="split-band">
+  <section class="splitband" :data-tone="tone" :aria-label="$t('shell.split.mother', { parent: split.parent })" data-test="split-band">
     <div class="splitband__lead">
-      <span class="splitband__tag" data-test="split-tag">Carte mère {{ split.parent }}</span>
+      <span class="splitband__tag" data-test="split-tag">{{ $t('shell.split.mother', { parent: split.parent }) }}</span>
       <NuxtLink :to="to" class="splitband__title" :title="split.title" data-test="split-title">{{ split.title }}</NuxtLink>
       <span class="splitband__progress">
         <BaseSplitBar :cards="split.cards" />
-        <span class="num" data-test="split-count">{{ split.done }} {{ split.done > 1 ? "terminées" : "terminée" }} sur {{ split.total }}</span>
+        <span class="num" data-test="split-count">{{ $t('shell.split.progress', { n: split.done, total: split.total }) }}</span>
       </span>
-      <span v-if="split.waiting > 0" class="splitband__pill" data-test="split-waiting">{{ split.waiting }} {{ split.waiting > 1 ? "vous attendent" : "vous attend" }}</span>
+      <span v-if="split.waiting > 0" class="splitband__pill" data-test="split-waiting">{{ $t('shell.split.waiting', { n: split.waiting }) }}</span>
     </div>
   </section>
 </template>

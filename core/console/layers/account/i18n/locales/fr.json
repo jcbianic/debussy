@@ -1,0 +1,99 @@
+{
+  "account": {
+    "title": "Compte",
+    "quota": "Quota",
+    "page": "Compte Claude Code",
+    "verdict": {
+      "out": "Non connecté",
+      "differs": "Connecté : {email}, attendu : {expected}",
+      "in": "Connecté : {email}",
+      "connected": "Connecté"
+    },
+    "expectedSaid": "Claude Code est connecté à {seen}, mais cette instance attend {email} : les sessions consomment le quota de {seen}.",
+    "fact": {
+      "email": "Email",
+      "organization": "Organisation",
+      "plan": "Offre",
+      "provider": "Fournisseur",
+      "method": "Méthode",
+      "expires": "Expire"
+    },
+    "windowShort": {
+      "five_hour": "5 h",
+      "seven_day": "7 j",
+      "seven_day_opus": "7 j Opus",
+      "seven_day_sonnet": "7 j Sonnet"
+    },
+    "window": {
+      "five_hour": "5 heures",
+      "seven_day": "7 jours",
+      "seven_day_opus": "7 jours, Opus",
+      "seven_day_sonnet": "7 jours, Sonnet"
+    },
+    "pace": {
+      "on": "dans la cible (cible {target} %)",
+      "above": "au-dessus de la cible (cible {target} %)",
+      "below": "en dessous de la cible (cible {target} %)"
+    },
+    "seen": {
+      "never": "jamais lu : aucune session n'a tourné, et la sonde n'a rien dit",
+      "bySession": "par la session {name}",
+      "byProbe": "par la sonde",
+      "stale": " (périmé)",
+      "read": "lu {ago} {by}{stale}"
+    },
+    "resets": {
+      "done": "est reparti",
+      "on": "repart le {when}",
+      "inMin": "repart dans {n} min",
+      "inHour": "repart dans {n} h"
+    },
+    "period": {
+      "day": "24 h",
+      "week": "7 j",
+      "month": "30 j"
+    },
+    "noHistory": "Pas encore de relevé : chaque session qui tourne lit le quota, et la sonde quand on le regarde.",
+    "everyMin": "toutes les {n} min",
+    "everyHour": "toutes les heures",
+    "historyStatus": "Au plus un point {step}, depuis le {since}.",
+    "instance": "Compte de l'instance",
+    "reconnect": "Reconnectez Claude Code à {email} (se déconnecter, puis se connecter), ou attendez ce compte-ci.",
+    "expectEmail": "Attendre {email}",
+    "expectsThis": "Cette instance attend ce compte : Debussy vous avertit si Claude Code se connecte à un autre.",
+    "expectNone": "Ne plus attendre de compte",
+    "expectsNothing": "Cette instance n'attend aucun compte : rien ne vous avertit si Claude Code se connecte à un autre.",
+    "expectThis": "Attendre ce compte pour cette instance",
+    "connect": "Connecter Claude Code",
+    "connectHint": "Les sessions tournent sous le compte de Claude Code sur cette machine : Debussy demande à Claude Code de s'y connecter, et ne garde rien.",
+    "logIn": "Se connecter",
+    "openPage": "Ouvrez la page de connexion et connectez-vous :",
+    "openPageLink": "ouvrir la page de connexion",
+    "pasteCode": "Collez ici le code qu'elle affiche (si le navigateur de cette machine a fini la connexion de lui-même, validez sans code).",
+    "code": "Code de connexion",
+    "validate": "Valider",
+    "again": "Recommencer",
+    "logOut": "Se déconnecter",
+    "logOutConfirm": "Confirmer la déconnexion",
+    "cancel": "Annuler",
+    "quotaUnread": "Le quota ne se lit pas : la passerelle ne répond pas.",
+    "probeFailed": "La sonde a échoué : {problem}",
+    "measure": "Mesurer maintenant",
+    "measureHint": "Un tout petit appel de Claude Code (haiku) : il dépense un peu du quota",
+    "quotaOf": "Quota du compte : {seen}",
+    "otherAccount": "autre compte",
+    "noAccount": "Aucun compte",
+    "accountUnread": "Compte non lu",
+    "loggedOut": "déconnecté",
+    "seeUsage": "Voir la consommation",
+    "seeAccount": "Voir le compte",
+    "usage": "Consommation",
+    "usagePeriod": "Période de la consommation",
+    "unit": "de 0 à 100 % utilisé",
+    "chartLabel": "Consommation du quota : la part utilisée de chaque fenêtre, en pourcentage",
+    "retry": "Réessayer",
+    "notConnected": "Claude Code n'est pas connecté : aucune session ne peut tourner.{expects}",
+    "expectsEmail": " Cette instance attend {email}.",
+    "meta": "Le quota du compte Claude Code : sa part restante et sa consommation."
+  }
+}

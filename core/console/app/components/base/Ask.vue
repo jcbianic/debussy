@@ -10,6 +10,7 @@ import type { AskForm, AskHow } from "../../utils/ask";
 type Step = { state: string; label: string; demandable: readonly string[] };
 const props = defineProps<{ types: readonly { id: string; label: string }[]; steps: readonly Step[]; title?: string }>();
 const form = defineModel<AskForm>("form", { required: true });
+const { t } = useI18n();
 const open = ref(false);
 const step = computed(() => props.steps.find((s) => s.state === form.value.to) ?? props.steps[0]);
 const offered = computed(() => props.types.filter((t) => step.value?.demandable.includes(t.id)));
@@ -22,8 +23,8 @@ watch([step, form], () => {   // the form follows its step: aimed at one of them
 const how = (type: string): AskHow => form.value.picks[type] ?? "";
 const summary = computed(() => {
   const n = (h: AskHow) => Object.values(form.value.picks).filter((x) => x === h).length;
-  const parts = [n("optional") ? `${n("optional")} facultatif${n("optional") > 1 ? "s" : ""}` : "", n("required") ? `${n("required")} obligatoire${n("required") > 1 ? "s" : ""}` : ""];
-  return parts.filter(Boolean).join(", ") || "rien";
+  const parts = [n("optional") ? t("shell.ask.optional", { n: n("optional") }, n("optional")) : "", n("required") ? t("shell.ask.required", { n: n("required") }, n("required")) : ""];
+  return parts.filter(Boolean).join(", ") || t("shell.ask.nothing");
 });
 function pick(type: string, to: AskHow) { form.value = { ...form.value, picks: { ...form.value.picks, [type]: to } }; }
 function aim(e: Event) { form.value = { ...form.value, to: (e.target as HTMLSelectElement).value }; }
@@ -33,20 +34,20 @@ function aim(e: Event) { form.value = { ...form.value, to: (e.target as HTMLSele
   <section v-if="offered.length" class="ask" data-test="ask">
     <button type="button" class="ask__head" :aria-expanded="open" data-test="ask-toggle" @click="open = !open">
       <UIcon :name="open ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" />
-      <span class="ask__title">{{ title ?? "Pour une étape à venir" }}</span>
+      <span class="ask__title">{{ title ?? t('shell.ask.title') }}</span>
       <small class="ask__summary" data-test="ask-summary">{{ summary }}</small>
     </button>
     <div v-if="open" class="ask__body">
-      <label class="ask__step">Étape visée
+      <label class="ask__step">{{ t('shell.ask.step') }}
         <select :value="step?.state" class="select" data-test="ask-step" @change="aim">
           <option v-for="s in steps" :key="s.state" :value="s.state">{{ s.label }}</option>
         </select>
       </label>
       <div class="ask__chips">
-        <div v-for="t in offered" :key="t.id" class="ask__chip" :data-how="how(t.id)" role="group" :aria-label="t.label" :data-test="`ask-${t.id}`">
-          <button type="button" class="ask__pick" :aria-pressed="how(t.id) !== ''" :title="how(t.id) ? 'Retirer' : 'Demander, facultatif'" @click="pick(t.id, how(t.id) ? '' : 'optional')">{{ t.label }}</button>
-          <button type="button" class="ask__lock" :aria-pressed="how(t.id) === 'required'" :aria-label="`${t.label} : obligatoire`" :title="how(t.id) === 'required' ? 'Obligatoire' : 'Rendre obligatoire'" @click="pick(t.id, how(t.id) === 'required' ? 'optional' : 'required')">
-            <UIcon :name="how(t.id) === 'required' ? 'i-lucide-lock' : 'i-lucide-lock-open'" />
+        <div v-for="kind in offered" :key="kind.id" class="ask__chip" :data-how="how(kind.id)" role="group" :aria-label="kind.label" :data-test="`ask-${kind.id}`">
+          <button type="button" class="ask__pick" :aria-pressed="how(kind.id) !== ''" :title="how(kind.id) ? t('shell.ask.remove') : t('shell.ask.askOptional')" @click="pick(kind.id, how(kind.id) ? '' : 'optional')">{{ kind.label }}</button>
+          <button type="button" class="ask__lock" :aria-pressed="how(kind.id) === 'required'" :aria-label="t('shell.ask.requiredFor', { kind: kind.label })" :title="how(kind.id) === 'required' ? t('shell.ask.requiredTitle') : t('shell.ask.makeRequired')" @click="pick(kind.id, how(kind.id) === 'required' ? 'optional' : 'required')">
+            <UIcon :name="how(kind.id) === 'required' ? 'i-lucide-lock' : 'i-lucide-lock-open'" />
           </button>
         </div>
       </div>

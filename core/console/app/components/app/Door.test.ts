@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { nextTick } from "vue";
+import { inLanguage } from "../../../test/i18n.ts";
 import { mount } from "../../../test/mount.ts";
 import Door from "./Door.vue";
 
@@ -36,4 +37,13 @@ test("once a login is set, it asks the name and the password, the password as ty
 test("a refused opening is said", async () => {
   const { find } = await mount(Door, { asks: "login", sending: false, failure: "WRONG_LOGIN: identifiant ou mot de passe incorrect" });
   assert.match(find("[role=alert]")!.textContent!, /WRONG_LOGIN/);
+});
+
+test("in English, the door speaks English, its commands untouched", async () => {
+  await inLanguage("en", async () => {
+    const { find } = await mount(Door, { asks: "key", sending: false, failure: "" });
+    assert.equal(find("[data-test=director-key-input]")!.getAttribute("placeholder"), "Director's key");
+    assert.match(find(".door__hint")!.textContent!, /^The console opens only to the Director, who presents their key for a day: the link that debussy start prints/);
+    assert.equal(find(".door__hint code")!.textContent, "debussy start");
+  });
 });

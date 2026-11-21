@@ -8,6 +8,6 @@ defineProps<{ session: SessionView }>();
 <template>
   <span>
     <NuxtLink :to="sessionPath(session)" class="sess-link" :title="session.label || session.name">{{ session.label || session.name }}</NuxtLink>
-    <small v-if="session.archived" class="sess-tag">archivée</small>
+    <small v-if="session.archived" class="sess-tag">{{ $t('session.archived') }}</small>
   </span>
 </template>

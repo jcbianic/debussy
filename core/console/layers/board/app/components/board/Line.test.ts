@@ -3,10 +3,12 @@ import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import { boardWaitingFold } from "../../utils/boards.ts";
 import Line from "./Line.vue";
+import { tongueOf } from "../../../../../test/i18n.ts";
+const FR_TONGUE = tongueOf("fr");
 
 const NOW = Date.parse("2026-11-10T12:05:00Z");
 const wait = (card: number, title: string, reason: string, rank = 0, late = false) => ({ card, title, reason, rank, since: "2026-11-10T09:00:00Z", late });
-const fold = (cards: ReturnType<typeof wait>[], o: { paused?: boolean; failed?: boolean } = {}) => boardWaitingFold({ board: "flux", cards, paused: !!o.paused } as never, !!o.failed);
+const fold = (cards: ReturnType<typeof wait>[], o: { paused?: boolean; failed?: boolean } = {}) => boardWaitingFold({ board: "flux", cards, paused: !!o.paused } as never, !!o.failed, FR_TONGUE);
 const props = (f: ReturnType<typeof fold>) => ({ board: "flux", fold: f, now: NOW });
 
 test("what waits for the Director comes first, under its verbs, then a rule and what the machine holds", async () => {
@@ -77,7 +79,7 @@ test("a read that failed says so, never that nothing waits, and keeps the last l
 });
 
 test("while it is read, it says so and nothing else", async () => {
-  const { find } = await mount(Line, props(boardWaitingFold(null, false)));
+  const { find } = await mount(Line, props(boardWaitingFold(null, false, FR_TONGUE)));
   assert.ok(find("[data-test=board-awaiting-loading]"));
   assert.equal(find("[data-test=board-awaiting-none]"), null);
 });

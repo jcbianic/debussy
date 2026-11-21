@@ -7,6 +7,8 @@
 import type { BoardStewardState } from "../../utils/boardStewards";
 import type { BoardRecruit, BoardRoutine, BoardView, BoardWatch } from "../../utils/boards";
 
+const { t } = useI18n();
+const tongue = useTongue();
 const { shortTime } = useFormat();
 const props = defineProps<{
   board: BoardView; stewards: BoardStewardState[]; states: { id: string; label: string }[]; routines: BoardRoutine[]; now: number;
@@ -25,52 +27,52 @@ const stopped = computed(() => (props.watch?.keepers ?? []).reduce((n, k) => n +
 </script>
 
 <template>
-  <BaseFold v-if="!board.problem" title="Veille" icon="i-lucide-eye" :count="stopped" count-title="Nombre de cartes arrêtées" aria-label="Veille du board" data-test="board-stewards">
+  <BaseFold v-if="!board.problem" :title="t('board.stewards.label')" icon="i-lucide-eye" :count="stopped" :count-title="t('board.stewards.stoppedCount')" :aria-label="t('board.stewards.band')" data-test="board-stewards">
     <section class="veille__part" data-test="board-veille-guard">
-      <button v-if="task" type="button" class="veille__row" :data-status="task.status" :title="`Task Steward : ${BOARD_STEWARD_STATUS[task.status]}`" aria-haspopup="dialog" data-test="board-stewards-task" @click="$emit('open', task.id)">
+      <button v-if="task" type="button" class="veille__row" :data-status="task.status" :title="t('board.stewards.taskTitle', { status: boardStewardStatus(task.status, tongue) })" aria-haspopup="dialog" data-test="board-stewards-task" @click="$emit('open', task.id)">
         <UIcon name="i-lucide-shield" class="icon-s" />
-        <span class="veille__text"><b>Task Steward</b><small>{{ task.in_charge }} {{ task.in_charge > 1 ? "cartes" : "carte" }} en charge · seuil {{ boardMinutesText(task.stalled) }}<template v-if="task.status === 'off'"> · {{ boardOffText(task) }}</template></small></span>
-        <span class="steward-dot" :data-status="task.status" role="img" :aria-label="BOARD_STEWARD_STATUS[task.status]" />
+        <span class="veille__text"><b>{{ t('board.stewards.task') }}</b><small>{{ t('board.stewards.inCharge', { n: task.in_charge, threshold: boardMinutesText(task.stalled, tongue) }) }}<template v-if="task.status === 'off'"> · {{ boardOffText(task, tongue) }}</template></small></span>
+        <span class="steward-dot" :data-status="task.status" role="img" :aria-label="boardStewardStatus(task.status, tongue)" />
       </button>
       <button v-else-if="board.steward && !board.watch" type="button" class="veille__row" data-ghost="true" data-test="board-stewards-ghost" @click="$emit('ghost')">
         <UIcon name="i-lucide-shield" class="icon-s" />
-        <span class="veille__text"><b>Pas de task steward</b><small>Demander une garde au steward</small></span>
+        <span class="veille__text"><b>{{ t('board.stewards.noTask') }}</b><small>{{ t('board.stewards.askGuard') }}</small></span>
         <UIcon name="i-lucide-plus" class="icon-s" />
       </button>
       <div v-if="watch" data-test="board-watch">
         <section v-for="k in watch.keepers" :key="k.name" class="board-watch__keeper" data-test="board-watch-keeper">
           <b>{{ k.name }}</b>
-          <small v-if="!k.cards.length">ne garde aucune carte</small>
+          <small v-if="!k.cards.length">{{ t('board.veille.keepsNone') }}</small>
           <ul v-else class="board-watch__cards">
             <li v-for="c in k.cards" :key="c.id" data-test="board-watch-card">
               <NuxtLink :to="cardPath({ id: c.id })" class="board-link">{{ c.title }}</NuxtLink>
-              <small>{{ c.state }} · arrêtée depuis {{ shortTime(c.since) }}</small>
-              <small>{{ c.told_at ? `essai ${c.n}/${c.tries}, signalée ${shortTime(c.told_at)}` : "pas encore signalée" }}<template v-if="c.asks"> · le Directeur est interrogé</template></small>
+              <small>{{ t('board.veille.stalledSince', { state: c.state, since: shortTime(c.since) }) }}</small>
+              <small>{{ c.told_at ? t('board.veille.tried', { n: c.n, tries: c.tries, at: shortTime(c.told_at) }) : t('board.veille.notTold') }}<template v-if="c.asks"> · {{ t('board.veille.asks') }}</template></small>
             </li>
           </ul>
         </section>
-        <p v-if="watch.unsaid.length" class="board-watch__unsaid" data-test="board-watch-unsaid">{{ watch.unsaid.length }} carte{{ watch.unsaid.length > 1 ? "s" : "" }} arrêtée{{ watch.unsaid.length > 1 ? "s" : "" }}, pas encore signalée{{ watch.unsaid.length > 1 ? "s" : "" }}</p>
+        <p v-if="watch.unsaid.length" class="board-watch__unsaid" data-test="board-watch-unsaid">{{ t('board.veille.unsaid', watch.unsaid.length) }}</p>
       </div>
     </section>
     <section class="veille__part" data-test="board-veille-states">
-      <p class="veille__title">États veillés</p>
+      <p class="veille__title">{{ t('board.veille.states') }}</p>
       <ul v-if="watched.length" class="veille__states">
         <li v-for="w in watched" :key="w.state.id">
-          <button type="button" class="veille__row" :data-status="w.steward.status" :data-archiving="w.steward.archiving || undefined" :title="`Ouvrir le panneau de ${w.face?.name ?? w.agent}`" aria-haspopup="dialog" :data-test="`board-veille-state-${w.state.id}`" @click="$emit('open', w.steward.id)">
+          <button type="button" class="veille__row" :data-status="w.steward.status" :data-archiving="w.steward.archiving || undefined" :title="t('board.veille.openPanel', { name: w.face?.name ?? w.agent })" aria-haspopup="dialog" :data-test="`board-veille-state-${w.state.id}`" @click="$emit('open', w.steward.id)">
             <BasePersonaFace v-if="w.face" :persona="w.face" small />
             <UIcon v-else name="i-lucide-flag" class="icon-s" />
             <span class="veille__text">
               <b>{{ w.state.label }}</b>
-              <small>{{ w.face?.name ?? w.agent }}<template v-if="w.presence"> · {{ boardPresenceText(w.presence) }}</template> · {{ w.steward.in_charge }} en charge</small>
+              <small>{{ w.face?.name ?? w.agent }}<template v-if="w.presence"> · {{ boardPresenceText(w.presence, tongue) }}</template> · {{ t('board.stage.inCharge', { n: w.steward.in_charge }) }}</small>
             </span>
-            <span class="steward-dot" :data-status="w.steward.status" role="img" :aria-label="BOARD_STEWARD_STATUS[w.steward.status]" />
+            <span class="steward-dot" :data-status="w.steward.status" role="img" :aria-label="boardStewardStatus(w.steward.status, tongue)" />
           </button>
         </li>
       </ul>
-      <p v-else class="board-none" data-test="board-veille-none">Aucun état veillé sur {{ states.length }}.</p>
+      <p v-else class="board-none" data-test="board-veille-none">{{ t('board.veille.none', { total: states.length }) }}</p>
     </section>
     <section v-if="routines.length" class="veille__part" data-test="board-veille-routines">
-      <p class="veille__title">Routines</p>
+      <p class="veille__title">{{ t('board.veille.routines') }}</p>
       <BoardRoutines :board="board.id" :routines="routines" :now="now" :busy="busy" :failure="failure" @run="(r) => $emit('run', r)" @switch="(r, on) => $emit('switch', r, on)" />
     </section>
   </BaseFold>

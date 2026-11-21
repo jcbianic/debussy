@@ -7,7 +7,8 @@ import art from "../../assets/brand/clair-de-lune.100.txt?raw";
 
 defineProps<{ state: "down" | "failed" }>();
 defineEmits<{ retry: [] }>();
-const html = curtainHtml(curtainArt(art));
+const { t } = useI18n();
+const html = computed(() => curtainHtml(curtainArt(art), { status: t('shell.curtain.restarting'), slow: t('shell.curtain.slow') }));
 </script>
 
 <template>
@@ -15,8 +16,8 @@ const html = curtainHtml(curtainArt(art));
     <!-- eslint-disable-next-line vue/no-v-html -- our own drawing, escaped by curtainHtml -->
     <div class="curtain-host__drawing" v-html="html" />
     <div v-if="state === 'failed'" class="curtain-failed" data-test="curtain-failed">
-      <p role="alert">Debussy ne répond pas.</p>
-      <UButton icon="i-lucide-rotate-cw" label="Réessayer" data-test="curtain-retry" @click="$emit('retry')" />
+      <p role="alert">{{ t('shell.curtain.failed') }}</p>
+      <UButton icon="i-lucide-rotate-cw" :label="t('shell.curtain.retry')" data-test="curtain-retry" @click="$emit('retry')" />
     </div>
   </div>
 </template>

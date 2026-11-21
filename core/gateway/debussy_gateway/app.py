@@ -117,7 +117,7 @@ def create_app(
     def health() -> dict[str, bool]:
         return {"ok": True}
 
-    app.include_router(director.router(credentials))
+    app.include_router(director.router(credentials, lambda: bricks().instance.definition))
     for router in ROUTERS:
         app.include_router(router(bricks))
     app.include_router(limits.router(bricks, edges))

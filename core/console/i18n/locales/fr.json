@@ -1,0 +1,528 @@
+{
+  "shell": {
+    "ask": {
+      "optional": "{n} facultatif | {n} facultatifs",
+      "required": "{n} obligatoire | {n} obligatoires",
+      "title": "Pour une étape à venir",
+      "nothing": "rien",
+      "step": "Étape visée",
+      "remove": "Retirer",
+      "askOptional": "Demander, facultatif",
+      "makeRequired": "Rendre obligatoire",
+      "requiredFor": "{kind} : obligatoire",
+      "requiredTitle": "Obligatoire"
+    },
+    "time": {
+      "today": "Aujourd'hui",
+      "yesterday": "Hier",
+      "now": "à l'instant",
+      "agoMinutes": "il y a {n} min",
+      "agoHours": "il y a {n} h",
+      "agoDays": "il y a {n} j",
+      "seconds": "{n} s",
+      "minutes": "{n} min",
+      "minutesSeconds": "{m} min {s} s",
+      "hoursMinutes": "{h} h {m}",
+      "days": "{n} j",
+      "daysHours": "{d} j {h} h",
+      "hours": "{n} h"
+    },
+    "appearance": {
+      "title": "Apparence",
+      "palette": "Palette",
+      "style": "Style",
+      "mode": "Mode",
+      "language": "Langue",
+      "languages": {
+        "fr": "Français",
+        "en": "English"
+      },
+      "palettes": {
+        "strip": {
+          "hint": "vert-de-gris sobre, vif la nuit"
+        },
+        "partition": {
+          "hint": "violet doux sur gris bleuté"
+        },
+        "orbite": {
+          "hint": "cyan, violet et rose sur nuit profonde"
+        },
+        "estampe": {
+          "hint": "papier crème, encre bleue, rose fluo"
+        },
+        "contraste": {
+          "hint": "noir, blanc et jaune, contraste fort (AAA)"
+        },
+        "clavier": {
+          "hint": "couleurs franches : crème, anthracite, une touche orange"
+        }
+      },
+      "styles": {
+        "strip": {
+          "hint": "bandes de progression, dense"
+        },
+        "partition": {
+          "hint": "éditorial, calme"
+        },
+        "orbite": {
+          "hint": "futuriste : verre, lueurs, grille"
+        },
+        "estampe": {
+          "hint": "affiche sérigraphiée : angles droits, grain, ombre décalée"
+        },
+        "contraste": {
+          "hint": "néo-brutaliste : traits épais, ombre dure, pois"
+        },
+        "clavier": {
+          "hint": "des touches pour boutons, des sous-verres épais pour cartes"
+        }
+      },
+      "modes": {
+        "system": {
+          "label": "Auto",
+          "hint": "celui du système"
+        },
+        "light": {
+          "label": "Clair"
+        },
+        "dark": {
+          "label": "Sombre"
+        }
+      }
+    },
+    "door": {
+      "title": "Debussy",
+      "hintKey": "La console ne s'ouvre qu'au Directeur, qui présente sa clé pour une journée : le lien que {start} affiche la donne, ou collez-la ici. Un identifiant et un mot de passe la remplacent : {password}",
+      "hintLogin": "La console ne s'ouvre qu'au Directeur, pour une journée.",
+      "name": "Identifiant",
+      "password": "Mot de passe",
+      "key": "Clé du Directeur",
+      "open": "Ouvrir la console",
+      "tab": "Connexion · Debussy"
+    },
+    "header": {
+      "openNavigation": "Ouvrir la navigation",
+      "breadcrumbs": "Fil d'Ariane",
+      "commands": "Commandes et raccourcis clavier",
+      "openPanel": "Ouvrir le panneau"
+    },
+    "rail": {
+      "details": "Détails",
+      "closePanel": "Fermer le panneau",
+      "foldPanel": "Replier le panneau",
+      "unfoldPanel": "Déplier le panneau",
+      "sections": "Sections : {label}"
+    },
+    "palette": {
+      "title": "Commandes",
+      "description": "Aller à une page, agir sur celle-ci, ouvrir une carte, et les raccourcis de chaque commande.",
+      "placeholder": "Aller à, faire…",
+      "empty": "Aucune commande de ce nom.",
+      "emptyCards": "Aucune commande ni carte de ce nom.",
+      "archived": "archivée",
+      "groups": {
+        "page": "Cette page",
+        "go": "Aller à",
+        "console": "Console",
+        "cards": "Cartes"
+      }
+    },
+    "sidebar": {
+      "navigation": "Navigation",
+      "closeNavigation": "Fermer la navigation",
+      "fold": "Replier la barre",
+      "unfold": "Déplier la barre",
+      "home": "{name}, accueil",
+      "boards": "Boards",
+      "operation": "Opération"
+    },
+    "link": {
+      "paused": "{label} (en pause)",
+      "resume": "Reprendre {label}",
+      "pipeline": "Cartes par état : {states}",
+      "state": "{label} {n}",
+      "stateTitle": "{label} : {n}"
+    },
+    "skip": "Aller au contenu",
+    "observabilityTab": "Observabilité · {tab}",
+    "observability": {
+      "title": "Observabilité",
+      "empty": "Rien à observer pour l'instant.",
+      "label": "Observabilité"
+    },
+    "pager": {
+      "navigation": "Pagination",
+      "range": "{from}–{to} sur {total}",
+      "previous": "Page précédente",
+      "next": "Page suivante",
+      "page": "Page {n}",
+      "size": "Par page"
+    },
+    "archive": {
+      "archive": "Archiver",
+      "reason": "Raison de l'archivage",
+      "confirm": "Confirmer l'archivage",
+      "cancel": "Annuler"
+    },
+    "bubble": {
+      "copy": "Copier le message",
+      "copied": "Copié",
+      "working": "En cours"
+    },
+    "clamp": {
+      "less": "Réduire",
+      "more": "Tout afficher"
+    },
+    "columns": {
+      "birth": "naissance",
+      "strays": "Hors de leur chemin",
+      "straysText": "Ces cartes sont à un état que leur type ne traverse pas (ou que le board ne déclare plus), ou leur type n'est plus déclaré : le Steward du board les replace, ou changez leur type depuis leur page.",
+      "noState": "sans état"
+    },
+    "composer": {
+      "send": "Envoyer",
+      "attach": "Joindre un fichier",
+      "hint": "Entrée envoie · Maj+Entrée : nouvelle ligne",
+      "remove": "Retirer {name}",
+      "formHint": "⌘/Ctrl+Entrée valide · Entrée : nouvelle ligne",
+      "proposal": "Proposition de reformulation",
+      "accept": "Accepter",
+      "reject": "Rejeter",
+      "cancel": "Annuler",
+      "reword": "Reformuler"
+    },
+    "moves": {
+      "label": "Nouvel état",
+      "placeholder": "déplacer vers…",
+      "submit": "Changer"
+    },
+    "viewer": {
+      "previous": "Image précédente",
+      "next": "Image suivante",
+      "zoom": "Zoom",
+      "zoomOut": "Dézoomer",
+      "zoomReset": "Zoom à 100 %",
+      "zoomIn": "Zoomer"
+    },
+    "tile": {
+      "stalledTitle": "Son handler s'est arrêté sans un mot depuis plus longtemps que la garde du board ne l'admet.",
+      "stalledTold": "Signalée à {keeper} à {hour}, essai {n}/{tries}",
+      "stalledNotYet": "Pas encore signalée",
+      "stalled": "sans un mot",
+      "late": "en retard",
+      "see": "voir {name}",
+      "number": "n° {n}",
+      "timeTitle": "Temps de la carte",
+      "costTitle": "Coût de ses sessions, sous-sessions comprises",
+      "sessionsTitle": "Ses sessions au travail",
+      "unfold": "Déplier la carte {id}",
+      "fold": "Replier la carte {id}",
+      "start": "Démarrer",
+      "relaunch": "Relancer",
+      "open": "Ouvrir",
+      "answer": "Répondre",
+      "decide": "Trancher",
+      "band": "{label} · n° {turn}",
+      "since": "depuis {span}",
+      "progress": "avancement · {ago}",
+      "awaited": "attend : {labels}",
+      "awaitedQuestionnaire": "attend : les réponses à un questionnaire",
+      "activities": {
+        "paused": "En pause",
+        "asks": "Réponse attendue",
+        "awaits": "Verdict attendu",
+        "failed": "En échec",
+        "running": "En cours",
+        "queued": "En file",
+        "unstarted": "Sans handler",
+        "idle": "À l'arrêt",
+        "manual": "À la main",
+        "handed": "En charge"
+      },
+      "say": {
+        "pausedWhy": "Mise de côté : {why}",
+        "paused": "Mise de côté par le Directeur : rien ne démarre pour elle.",
+        "failed": "Son handler a échoué :",
+        "queuedPaused": "Son état est en pause : elle attend, en file, la reprise (n° {turn}).",
+        "queuedFull": "Son état est plein : elle attend, en file, que la carte qui l'occupe en sorte (n° {turn}).",
+        "queuedBoard": "Le board est plein : son handler part dès qu'une place se libère (n° {turn}).",
+        "unstarted": "Son type lui donne un handler ; il n'a pas démarré.",
+        "handed": "Son stage steward l'a en charge :"
+      },
+      "wait": {
+        "handler": "Son handler doit {on}",
+        "job": "Job {on}",
+        "delegation": "Attend le {on}",
+        "stage": "Son stage steward l'a en charge"
+      },
+      "keeperTitle": "Arrêtée, dite à {by} : ouvrir son panneau.",
+      "keptBy": "gardée par {by}",
+      "handedTitle": "Ouvrir le panneau de son stage steward.",
+      "handedOpen": "ouvrir sa veille",
+      "handedLabel": "Ouvrir la veille de la carte {id}",
+      "miss": {
+        "cost": "Hors cible : le coût de la carte dépasse la cible de son board",
+        "lead": "Hors cible : le délai de la carte dépasse la cible de son board",
+        "stay": "Hors cible : le séjour de la carte dans cet état dépasse la cible de son board"
+      },
+      "agentTalk": "Parler à {name}",
+      "agentTalkState": "Parler à {name} ({state})"
+    },
+    "home": {
+      "title": "Accueil",
+      "total": "{n} à traiter",
+      "awaiting": "À traiter",
+      "cardsFailed": "Les cartes qui attendent n'ont pas pu être lues : ce qui est listé ici peut être périmé, et l'absence d'une carte ne dit rien.",
+      "attentionFailed": "Ce qui attend l'instance n'a pas pu être lu : l'absence d'une ligne ne dit rien.",
+      "loading": "Lecture en cours…",
+      "late": "{n} en retard",
+      "since": "#{id} · depuis {span}",
+      "instance": "Instance",
+      "seeSession": "Voir la session",
+      "seeInstance": "Voir sur la page Instance",
+      "answer": "Répondre",
+      "decide": "Trancher",
+      "calm": "Rien à traiter",
+      "calmSaid": "Rien n'attend votre décision.",
+      "resume": "Reprendre le board {name}",
+      "noBoard": "Aucun board : en définir un sur la page Instance",
+      "health": "Ça tourne ?",
+      "look": "Voir pourquoi",
+      "healthOk": "Ça tourne.",
+      "healthUnknown": "État inconnu : {part}, {said}.",
+      "healthBad": "Ça coince : {part}, {said}.",
+      "healthWarn": "À surveiller : {part}, {said}.",
+      "parts": {
+        "capacity": "Sessions",
+        "host": "Machine",
+        "quota": "Quota",
+        "queue": "File"
+      },
+      "unreadable": "lecture impossible",
+      "running": "{running}/{cap} en cours",
+      "waiting": "{count}, {n} en attente",
+      "budget": "budget atteint : {count}",
+      "pausedCount": "en pause : {count}",
+      "hostOk": "machine au calme",
+      "hostWarn": "machine à surveiller",
+      "hostBad": "machine saturée",
+      "quotaNone": "pas encore mesuré",
+      "quotaOk": "quota tenu",
+      "quotaWarn": "quota à surveiller",
+      "quotaBad": "quota atteint",
+      "queueFree": "file libre"
+    },
+    "keys": {
+      "page": "Page {page}"
+    },
+    "errors": {
+      "invalid": "requête invalide",
+      "generic": "erreur"
+    },
+    "commands": {
+      "palette": "Palette des commandes et des raccourcis",
+      "search": "Chercher dans la page",
+      "newCard": "Nouvelle carte, sur n'importe quel board",
+      "up": "Remonter d'un niveau",
+      "sidebar": "Barre latérale : replier, déplier",
+      "rail": "Panneau de la page : replier, déplier"
+    },
+    "titleIn": "{page} · {section}",
+    "crumbs": {
+      "instance": "Instance"
+    },
+    "journal": {
+      "today": "Aujourd'hui",
+      "line": {
+        "boardCreated": "a enregistré le board « {text} »",
+        "boardDefined": "a adopté une définition : états {text}",
+        "boardDefinedBare": "a adopté une définition, sans changer ses états",
+        "boardTold": "a dit au steward : {text}",
+        "boardHandover": "a passé la main à sa relève : {text}",
+        "boardNoted": "a noté : {text}",
+        "created": "a créé la carte « {text} »",
+        "renamed": "a renommé la carte : « {text} »",
+        "split": "a découpé la carte en sous-cartes : {text}",
+        "archived": "a archivé la carte : {text}",
+        "archivedBare": "a archivé la carte",
+        "unarchived": "a désarchivé la carte : {text}",
+        "unarchivedBare": "a désarchivé la carte",
+        "paused": "a mis la carte en pause : {text}",
+        "pausedBare": "a mis la carte en pause",
+        "resumed": "a repris la carte",
+        "relieved": "a relevé le handler : {text}",
+        "recap": "a écrit le récap : {text}",
+        "pruned": "a élagué les anciennes versions : {text}",
+        "measured": "a mesuré l'arbre : {text}",
+        "artifact": "a déposé « {text} »",
+        "decision": "a décidé : {text}",
+        "reply": "a répondu : {text}",
+        "progress": "a dit où en est la carte : {text}",
+        "state": "a passé la carte à {state}",
+        "type": "a changé le type de la carte : {text}",
+        "closing": "a clos la carte : {text}",
+        "demand": "a demandé : {text}",
+        "comment": "a commenté : {text}",
+        "other": "{kind} : {text}"
+      },
+      "duration": {
+        "under": "moins d'une minute",
+        "daysHours": "{d} j {h} h",
+        "days": "{d} j",
+        "hoursMinutes": "{h} h {m}",
+        "hours": "{h} h",
+        "minutes": "{m} min"
+      },
+      "fold": {
+        "deposits": "{n} dépôt | {n} dépôts",
+        "progress": "{n} « où en est la carte »",
+        "others": "{n} autre trace | {n} autres traces"
+      },
+      "who": {
+        "all": "Tout",
+        "director": "Le Directeur",
+        "label": "Lignes montrées"
+      },
+      "foldAll": "Tout replier",
+      "unfoldAll": "Tout déplier",
+      "emptyDirector": "Le Directeur n'a rien écrit ici.",
+      "empty": "Rien n'est écrit.",
+      "cardOwner": "n° {ref} · {name}",
+      "cardRef": "n° {id}",
+      "since": "dès {hour}",
+      "rest": "et {n} autre | et {n} autres",
+      "waitOpen": "vous attend depuis",
+      "waitPast": "vous a attendu",
+      "versions": "{n} versions",
+      "older": "Lignes plus anciennes",
+      "deposited": "a déposé",
+      "green": "verte",
+      "sentBack": "renvoyée au handler",
+      "facts": {
+        "movedTitle": "Cartes qui ont changé d'état",
+        "moved": "{n} ont bougé",
+        "greenTitle": "Verdicts verts",
+        "sentBackTitle": "Cartes renvoyées",
+        "endedTitle": "Livrées et fermées",
+        "closed": ", {n} fermée | , {n} fermées",
+        "longest": "La plus longue : {duration}",
+        "waits": "{n} attente, max {duration} | {n} attentes, max {duration}"
+      },
+      "delivered": "{n} livrée | {n} livrées",
+      "closed": "{n} fermée | {n} fermées",
+      "rhythm": {
+        "title": "Le rythme",
+        "legend": "Par jour. Chaque case est une heure, plus foncée avec plus de lignes.",
+        "go": "Aller à ce jour",
+        "none": "Aucune ligne ce jour"
+      },
+      "glance": {
+        "lines": "{n} ligne | {n} lignes",
+        "traces": "{n} dépôt ou point d'avancement | {n} dépôts et points d'avancement",
+        "summary": "{lines}, dont {traces}",
+        "moved": "a changé d'état | ont changé d'état",
+        "verdict": "verdict | verdicts",
+        "green": "{n} vert | {n} verts",
+        "sentBack": "{n} renvoyé | {n} renvoyés",
+        "verdicts": "{verdicts} · {green} · {sent}",
+        "ended": "{delivered} · {closed}",
+        "waiting": "vous attend maintenant | vous attendent maintenant",
+        "nobody": "personne ne vous attend",
+        "waitsToday": "· aujourd'hui, {n} attente, la plus longue {duration} | · aujourd'hui, {n} attentes, la plus longue {duration}",
+        "sinceWhen": "depuis {duration}"
+      }
+    },
+    "split": {
+      "mother": "Carte mère {parent}",
+      "motherLabel": "Carte mère",
+      "motherNo": "Carte mère n° {parent}",
+      "number": "n° {n}",
+      "progress": "{n} terminée sur {total} | {n} terminées sur {total}",
+      "waiting": "{n} vous attend | {n} vous attendent",
+      "ended": "{n} terminée | {n} terminées",
+      "ghost": "{who} : {title}, {count}",
+      "groupAria": "Carte mère {parent} : {here} sur {total} dans cette colonne",
+      "here": "{here} sur {total} ici",
+      "subTitle": "n° {id} · {title}",
+      "above": "{n} plus haut, avec sa mère | {n} plus haut, avec leur mère"
+    },
+    "talk": {
+      "with": "Converser avec {name}",
+      "label": "Converser"
+    },
+    "attention": {
+      "change": "{field} : {running} → {defined}",
+      "off": "éteinte",
+      "reconfigured": "configuration modifiée",
+      "ledger_mismatch": {
+        "newer": "Le ledger est en v{ledger}, ce Debussy lit jusqu'à v{reads} : un Debussy plus récent l'a migré",
+        "older": "Le ledger est en v{ledger}, ce Debussy lit jusqu'à v{reads} : il a été remplacé par une copie plus ancienne",
+        "detail": "redémarrer sur ce Debussy-là avant de laisser travailler l'instance"
+      },
+      "unreadable": {
+        "title": "{file} ne se lit pas"
+      },
+      "not_restarted": {
+        "update": "La dernière mise à jour a échoué",
+        "restart": "Le dernier redémarrage a échoué",
+        "keptUpdate": "Debussy tourne toujours sur l'ancien code",
+        "keptRestart": "Debussy est reparti sur l'ancienne définition",
+        "withWhy": "{why} ; {kept}"
+      },
+      "session_failed": {
+        "failed": "La session de l'instance {name} s'est arrêtée en erreur",
+        "lost": "La session de l'instance {name} a été perdue (son processus a disparu)"
+      },
+      "paused": {
+        "title": "Debussy est en pause",
+        "detail": "rien de nouveau ne démarre tant que le fichier PAUSE est dans son état"
+      },
+      "budget": {
+        "title": "Budget atteint : rien de nouveau ne démarre",
+        "detail": "dépensé = runs terminés ; relevez ou levez le budget dans le rail des Sessions"
+      },
+      "budget_recomputed": {
+        "title": "Dépense recalculée : les coûts des runs sont désormais comptés sans le cumul de la session",
+        "detail": "la dépense du budget a baissé d'un coup, son montant n'a pas bougé ; à revoir dans le rail des Sessions"
+      },
+      "queue_held": {
+        "title": "La file des commandes longues est retenue par la machine"
+      },
+      "no_product": {
+        "title": "L'instance n'a pas de Product",
+        "detail": "le dépôt qu'elle fait avancer : product = \"owner/name\" dans {file}"
+      },
+      "behind": {
+        "commit": "{n} commit de Debussy à tirer sur {source} | {n} commits de Debussy à tirer sur {source}",
+        "commitDetail": "dernier : {latest}",
+        "tag": "Debussy {latest} est publié",
+        "tagDetail": "{n} version au-dessus de {running} | {n} versions au-dessus de {running}",
+        "notUpdatable": "{detail} ; un Debussy installé sans épingle de tag (pyproject.toml de l'instance) ne se met pas à jour d'ici"
+      },
+      "changed": {
+        "title": "La définition a changé depuis le démarrage"
+      },
+      "no_session": {
+        "title": "L'instance n'a pas encore de session",
+        "detail": "une session dans son dossier, qui la met en place avec vous : sa définition, son README, son CLAUDE.md, l'accès au Product"
+      },
+      "unfilled": {
+        "title": "{n} agent sans fichier tenant un poste : générique | {n} agents sans fichier tenant un poste : génériques",
+        "one": "{agent} ({posts}) : debussy instance agents pull --template {agent}"
+      }
+    },
+    "curtain": {
+      "failed": "Debussy ne répond pas.",
+      "retry": "Réessayer",
+      "restarting": "Debussy redémarre…",
+      "slow": "C'est plus long que d'habitude…"
+    },
+    "owner": {
+      "director": "Directeur"
+    },
+    "copyId": {
+      "title": "Copier l'identifiant {id}",
+      "label": "Copier l'identifiant"
+    }
+  }
+}

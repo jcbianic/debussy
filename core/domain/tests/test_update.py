@@ -253,6 +253,6 @@ def test_a_dev_instance_is_checked_by_its_commits_any_other_by_the_tags_as_its_m
     assert (c.by, c.running, c.latest, c.behind, c.source) == ("commit", "h0", "b2", ["a1", "b2"], "origin/v5")
     assert ("fetch", "--quiet") in asked
     [behind] = [a for a in k.state().attention if a.kind == "behind"]
-    assert behind.text == "2 commits de Debussy à tirer sur origin/v5"
+    assert (behind.by, behind.count, behind.source) == ("commit", 2, "origin/v5")
     r.set_dev(False)
     assert r.updates() is first  # back in production: its last check of the tags is still known

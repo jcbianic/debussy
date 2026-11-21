@@ -41,6 +41,14 @@ def test_whether_it_is_a_dev_instance_is_not_its_definition_s_to_say(tmp_path):
     assert "dev" not in read(define(tmp_path, TOML + "dev = true\n")).model_dump()
 
 
+def test_the_language_is_french_unless_the_definition_says_english_and_nothing_else_reads(tmp_path):
+    assert read(define(tmp_path)).language == "fr"  # a definition without the field
+    assert read(define(tmp_path, TOML.replace('version = "0.1.0"', 'version = "0.1.0"\nlanguage = "en"'))).language == "en"
+    with pytest.raises(DomainError) as e:
+        read(define(tmp_path, TOML.replace('version = "0.1.0"', 'version = "0.1.0"\nlanguage = "de"')))
+    assert e.value.code == "BAD_INSTANCE" and "language : fr ou en est attendu" in str(e.value)
+
+
 def test_the_icon_is_optional(tmp_path):
     assert read(define(tmp_path, TOML.replace('icon = "imagery/logo.svg"', ""))).icon is None
 
@@ -151,6 +159,17 @@ def test_init_writes_the_definition_and_a_pyproject_pinning_the_running_debussy(
     src = pin["tool"]["uv"]["sources"]["debussy-cli"]
     assert src == {"git": "https://example.org/debussy.git", "tag": "v0.3.0", "subdirectory": "core/cli"}
     assert pin["tool"]["uv"]["package"] is False
+
+
+def test_init_writes_the_language_french_unless_asked_otherwise(tmp_path):
+    up = "https://example.org/debussy.git"
+    fr = init(tmp_path / "a", "Acme", "acme/shop", debussy="0.3.0", upstream=up)
+    en = init(tmp_path / "b", "Acme", "acme/shop", debussy="0.3.0", upstream=up, language="en")
+    assert tomllib.loads((tmp_path / "a" / FILE).read_text())["instance"]["language"] == "fr" and fr.instance.language == "fr"
+    assert tomllib.loads((tmp_path / "b" / FILE).read_text())["instance"]["language"] == "en" and en.instance.language == "en"
+    with pytest.raises(DomainError) as e:
+        init(tmp_path / "c", "Acme", "acme/shop", debussy="0.3.0", upstream=up, language="de")
+    assert e.value.code == "BAD_INSTANCE" and not (tmp_path / "c" / FILE).exists()
 
 
 def test_a_new_definition_shows_the_ports_commented_so_the_key_is_found_and_the_defaults_hold(tmp_path):

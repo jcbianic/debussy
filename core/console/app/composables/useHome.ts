@@ -15,6 +15,7 @@ export function provideHome(reads: HomeReads): void {
 
 export function useHome(reads: HomeReads | undefined = inject(HOME)) {
   if (!reads) throw new Error("useHome: the layout provides nothing (provideHome)");
+  const tongue = useTongue();
   const last = usePref<string>("last-board", "");   // the last board the Director opened (the route middleware remembers it)
   const cards = computed<HomeRead>(() => (reads.cardsError.value ? "failed" : reads.cards.value ? "ok" : "loading"));
   const attention = computed<HomeRead>(() => (reads.upkeep.value ? "ok" : reads.upkeep.value === null ? "failed" : "loading"));
@@ -25,14 +26,14 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
   const health = computed(() => homeHealth({
     capacity: reads.capacityError.value ? null : reads.capacity.value, host: reads.hostError.value ? null : reads.host.value, quota: reads.quota.value,
     held: reads.upkeep.value ? heldWhy(items.value.find((a) => a.kind === "queue_held")) : null,
-  }));
+  }, tongue.value));
   /** The board to go back to when nothing waits: the last one opened, else the first the list gives; none when there is no board. */
   const resume = computed(() => reads.boards.value.find((b) => b.id === last.value) ?? reads.boards.value[0] ?? null);
   return { cards, attention, items, groups, total, calm, health, resume };
 }
 
-/** Why the line is held, as the attention says it (its `detail`, else its text); « » when it is not held. */
-const heldWhy = (a: { detail?: string; text: string } | undefined): string => (a ? a.detail || a.text : "");
+/** Why the line is held, as the attention says it (its `why`); « » when it is not held. */
+const heldWhy = (a: { why?: string } | undefined): string => a?.why ?? "";
 
 /** The board a path opens, kept as the last one visited (the Home's « reprendre »): called by the route middleware. */
 export function rememberBoard(path: string): void {

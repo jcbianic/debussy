@@ -2,6 +2,8 @@
 // runs said and did, read again while a run goes) to the runs the conversation shows. A run carries what was asked of it (the messages
 // it read), its steps (what it said on the way and the tools it called, in order) and its answer; the messages not read yet wait apart.
 // Tested by `pnpm test`.
+import type { Tongue } from "../../../../app/utils/format.ts";
+import { tk } from "../../../../app/utils/i18n.ts";
 import { agentVoice, directorVoice, ENGINE_VOICE, type DirectorSpeaker, type Persona, type Voice } from "../../../../app/utils/persona.ts";
 import { isRunning, statusTone, type Detail, type MessageView, type RunStatus, type RunView, type ToolView, type Trace, type TraceStep } from "./sessions.ts";
 
@@ -34,13 +36,15 @@ export function senderSpeaker(m: Pick<MessageView, "sender" | "sender_name">, wh
 /** « github · create_pull_request »: a tool's name as a person reads it, a connector's tool under its connector. */
 export const toolName = (name: string) => (/^mcp__[^_]/.test(name) ? name.slice(5).split("__").join(" · ") : name);
 
-const counted = (n: number, word: string) => (n ? `${n} ${word}${n > 1 ? "s" : ""}` : "");
+/** The counts of a run's steps, each a message with a plural: said by `label()`. */
+const COUNTED = { notes: tk("session.work.notes"), tools: tk("session.work.tools"), failures: tk("session.work.failures") } as const;
 
 /** What a run did on the way: counted (« 2 remarques · 7 outils · 1 échec »), its tools summed up, the last thing it said. */
-export function runWork(steps: readonly TraceStep[]): { count: string; tools: string; latest: string } {
+export function runWork(steps: readonly TraceStep[], { label }: Tongue): { count: string; tools: string; latest: string } {
+  const counted = (n: number, key: keyof typeof COUNTED) => (n ? label(COUNTED[key], { n }) : "");
   const tools = steps.flatMap((s) => (s.tool ? [s.tool] : []));
   const says = steps.flatMap((s) => (s.tool ? [] : [s.say]));
-  const count = [counted(says.length, "remarque"), counted(tools.length, "outil"), counted(tools.filter((t) => !t.ok).length, "échec")];
+  const count = [counted(says.length, "notes"), counted(tools.length, "tools"), counted(tools.filter((x) => !x.ok).length, "failures")];
   return { count: count.filter(Boolean).join(" · "), tools: toolSummary(tools.map((t) => ({ ...t, name: toolName(t.name) }))), latest: says[says.length - 1] ?? "" };
 }
 
@@ -52,18 +56,18 @@ export function toolSummary(tools: readonly ToolView[]): string {
 }
 
 /** What a run returned: its result, or, if it was stopped without a result, the stop and its reason. */
-function outcome(r: RunView): string {
+function outcome(r: RunView, { t }: Tongue): string {
   if (r.result || r.status !== "stopped") return r.result;
-  return r.stop_reason ? `arrêté : ${r.stop_reason}` : "arrêté";
+  return r.stop_reason ? t("session.outcome.stoppedFor", { reason: r.stop_reason }) : t("session.outcome.stopped");
 }
 
 /** The conversation: a run per run of the ledger (the messages it read, its steps taken from the trace when it is there, its answer;
  * failed or lost, it failed), the queue apart; `persona`: the agent that speaks in it, none when no agent owns the session; `who`: the senders. */
-export function buildChat(d: Detail, trace: Trace | null = null, persona: Persona | null = null, who?: Who): Chat {
+export function buildChat(d: Detail, trace: Trace | null = null, persona: Persona | null = null, who: Who | undefined, tongue: Tongue): Chat {
   const traced = new Map((trace?.runs ?? []).map((r) => [r.id, r]));
   const runs = d.runs.map((r): ChatRun => ({
     n: r.n, id: r.id, status: r.status, live: isRunning(r.status), failed: statusTone(r.status) === "bad", start: r.started_at, end: r.ended_at,
-    cost: r.cost_usd, models: r.models, debussy: r.debussy, turns: r.turns, asked: d.messages.filter((m) => m.run === r.id), steps: traced.get(r.id)?.steps ?? [], result: outcome(r),
+    cost: r.cost_usd, models: r.models, debussy: r.debussy, turns: r.turns, asked: d.messages.filter((m) => m.run === r.id), steps: traced.get(r.id)?.steps ?? [], result: outcome(r, tongue),
   }));
   const queue = d.messages.filter((m) => m.state === "pending");
   return { runs, queue, last: runs[runs.length - 1] ?? null, persona, who, waiting: queue.length > 0 && !runs.some((r) => r.live) };

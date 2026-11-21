@@ -22,7 +22,7 @@ onMounted(() => {
   <div class="clamp" :data-open="open || undefined" :data-cut="(cut && !open) || undefined">
     <div ref="box" class="clamp__box"><div ref="inner"><slot /></div></div>
     <button v-if="cut" type="button" class="clamp__toggle" :aria-expanded="open" data-test="clamp-toggle" @click="open = !open">
-      <UIcon :name="open ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" class="icon-s" />{{ open ? "Réduire" : "Tout afficher" }}
+      <UIcon :name="open ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" class="icon-s" />{{ open ? $t('shell.clamp.less') : $t('shell.clamp.more') }}
     </button>
   </div>
 </template>

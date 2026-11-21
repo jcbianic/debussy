@@ -5,23 +5,24 @@
 // A post is filled from this page, never from the team's list. Its steward is the rail's head (StewardRail). Presenter.
 import type { BoardDetail, BoardRecruit } from "../../utils/boards";
 const { shortTime } = useFormat();
+const { t } = useI18n();
 
 const props = defineProps<{ detail: BoardDetail; here?: boolean; recruits?: BoardRecruit[] }>();
 const board = computed(() => props.detail.board);
 const facts = computed(() => [
-  { label: "Définition", value: shortTime(board.value.updated_at) },
-  ...(board.value.activity.late ? [{ label: "Retard", value: `après ${board.value.activity.late} min d'attente du Directeur` }] : []),
+  { label: t("board.rail.definition"), value: shortTime(board.value.updated_at) },
+  ...(board.value.activity.late ? [{ label: t("board.rail.late"), value: t("board.rail.lateText", { n: board.value.activity.late }) }] : []),
 ]);
 const holders = computed(() => (props.recruits ?? []).filter((r) => r.posts.length));
 const agentsOpen = ref(false);
 </script>
 
 <template>
-  <BaseFold title="Définition" icon="i-lucide-kanban">
-    <p v-if="!here" class="board-none"><NuxtLink :to="boardConfigPath(board.id)" class="board-link" data-test="board-definition-link">Voir la définition</NuxtLink></p>
+  <BaseFold :title="t('board.rail.definition')" icon="i-lucide-kanban">
+    <p v-if="!here" class="board-none"><NuxtLink :to="boardConfigPath(board.id)" class="board-link" data-test="board-definition-link">{{ t('board.rail.see') }}</NuxtLink></p>
     <BaseFacts :facts="facts" data-test="board-facts" />
   </BaseFold>
-  <BaseFold v-if="here && holders.length" v-model:open="agentsOpen" title="Postes" icon="i-lucide-briefcase" :count="holders.length">
+  <BaseFold v-if="here && holders.length" v-model:open="agentsOpen" :title="t('board.rail.posts')" icon="i-lucide-briefcase" :count="holders.length">
     <ul class="board-agents" data-test="board-agents">
       <li v-for="r in holders" :key="r.agent">
         <NuxtLink :to="agentPath(r.agent)" class="board-link">{{ r.agent_name }}</NuxtLink>

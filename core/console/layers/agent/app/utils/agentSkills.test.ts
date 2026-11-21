@@ -4,41 +4,43 @@ import {
   installable, skillAgents, skillBody, skillCandidates, skillPath, skillProblem, skillState, skillUpdate, skillUpdates, skillUse, skillsFiltered,
   skillsHeld, skillsOffered, skillsTab, skillsTabQuery, skillsTabs, sourceLine, toNewSkill, toSourceRequest, type LibrarySkill, type SkillSource,
 } from "./agentSkills.ts";
+import { tongueOf } from "../../../../test/i18n.ts";
+const FR_TONGUE = tongueOf("fr");
 
 const skill = (name: string, state: LibrarySkill["state"], more: Partial<LibrarySkill> = {}) =>
   ({ name, description: `${name} skill`, source: "acme/s", path: name, state, version: "", update: "", origin: "", agents: [], installed: false, ...more }) as LibrarySkill;
 
 test("a skill's use says never used, or its calls and the day of the last one", () => {
-  assert.equal(skillUse({ calls: 0, never_used: true, last_used: "" }, "UTC"), "jamais utilisé");
-  assert.equal(skillUse({ calls: 1, never_used: false, last_used: "2026-11-16T21:00:00Z" }, "UTC"), "1 appel · dernier 2026-11-16");
-  assert.equal(skillUse({ calls: 1, never_used: false, last_used: "2026-11-16T23:30:00Z" }, "Europe/Paris"), "1 appel · dernier 2026-11-17");
-  assert.equal(skillUse({ calls: 3, never_used: false, last_used: "" }, "UTC"), "3 appels · dernier —");
+  assert.equal(skillUse({ calls: 0, never_used: true, last_used: "" }, "UTC", FR_TONGUE), "jamais utilisé");
+  assert.equal(skillUse({ calls: 1, never_used: false, last_used: "2026-11-16T21:00:00Z" }, "UTC", FR_TONGUE), "1 appel · dernier 2026-11-16");
+  assert.equal(skillUse({ calls: 1, never_used: false, last_used: "2026-11-16T23:30:00Z" }, "Europe/Paris", FR_TONGUE), "1 appel · dernier 2026-11-17");
+  assert.equal(skillUse({ calls: 3, never_used: false, last_used: "" }, "UTC", FR_TONGUE), "3 appels · dernier —");
 });
 
 test("an installed skill neither pulled nor the instance's is a problem; the others are not", () => {
-  assert.match(skillProblem({ installed: true, in_catalogue: false }), /ni tiré/);
-  assert.equal(skillProblem({ installed: true, in_catalogue: true }), "");
-  assert.equal(skillProblem({ installed: false, in_catalogue: false }), "");   // called without being installed: nothing to fix
+  assert.match(skillProblem({ installed: true, in_catalogue: false }, FR_TONGUE), /ni tiré/);
+  assert.equal(skillProblem({ installed: true, in_catalogue: true }, FR_TONGUE), "");
+  assert.equal(skillProblem({ installed: false, in_catalogue: false }, FR_TONGUE), "");   // called without being installed: nothing to fix
 });
 
 test("only the skills not installed yet may be installed, and a source is trimmed and said in a line, or its problem", () => {
   assert.deepEqual(installable([skill("a", "pulled", { installed: true }), skill("b", "library")]).map((s) => s.name), ["b"]);
   assert.equal(toSourceRequest("  acme/skills \n"), "acme/skills");
-  assert.equal(sourceLine({ source: "acme/skills", commit: "abc1234", skills: 2, problem: "" }), "acme/skills · @abc1234 · 2 skills");
-  assert.equal(sourceLine({ source: "acme/one", commit: "abc1234", skills: 1, problem: "" }), "acme/one · @abc1234 · 1 skill");
-  assert.equal(sourceLine({ source: "/lib", commit: "", skills: 0, problem: "un dossier" }), "/lib · un dossier");
+  assert.equal(sourceLine({ source: "acme/skills", commit: "abc1234", skills: 2, problem: "" }, FR_TONGUE), "acme/skills · @abc1234 · 2 skills");
+  assert.equal(sourceLine({ source: "acme/one", commit: "abc1234", skills: 1, problem: "" }, FR_TONGUE), "acme/one · @abc1234 · 1 skill");
+  assert.equal(sourceLine({ source: "/lib", commit: "", skills: 0, problem: "un dossier" }, FR_TONGUE), "/lib · un dossier");
 });
 
 test("a skill's state, its update and its agents are said", () => {
-  assert.deepEqual(skillState(skill("a", "own")), { label: "de l'instance", tone: "active" });
-  assert.deepEqual(skillState(skill("a", "own", { origin: "acme/s@abc1234" })), { label: "fait sien · depuis acme/s@abc1234", tone: "active" });
-  assert.deepEqual(skillState(skill("a", "pulled", { version: "abc1234" })), { label: "tiré · abc1234", tone: "ok" });
-  assert.deepEqual(skillState(skill("a", "library")), { label: "à tirer", tone: "neutral" });
-  assert.equal(skillUpdate(skill("a", "pulled", { version: "abc1234", update: "def5678" })), "abc1234 → def5678");
-  assert.equal(skillUpdate(skill("a", "own", { update: "def5678" })), "sa bibliothèque a bougé : def5678");
-  assert.equal(skillUpdate(skill("a", "pulled")), "");
-  assert.equal(skillAgents(skill("a", "pulled", { agents: ["lead", "dev"] })), "sur lead, dev");
-  assert.equal(skillAgents(skill("a", "pulled")), "sur aucun agent");
+  assert.deepEqual(skillState(skill("a", "own"), FR_TONGUE), { label: "de l'instance", tone: "active" });
+  assert.deepEqual(skillState(skill("a", "own", { origin: "acme/s@abc1234" }), FR_TONGUE), { label: "fait sien · depuis acme/s@abc1234", tone: "active" });
+  assert.deepEqual(skillState(skill("a", "pulled", { version: "abc1234" }), FR_TONGUE), { label: "tiré · abc1234", tone: "ok" });
+  assert.deepEqual(skillState(skill("a", "library"), FR_TONGUE), { label: "à tirer", tone: "neutral" });
+  assert.equal(skillUpdate(skill("a", "pulled", { version: "abc1234", update: "def5678" }), FR_TONGUE), "abc1234 → def5678");
+  assert.equal(skillUpdate(skill("a", "own", { update: "def5678" }), FR_TONGUE), "sa bibliothèque a bougé : def5678");
+  assert.equal(skillUpdate(skill("a", "pulled"), FR_TONGUE), "");
+  assert.equal(skillAgents(skill("a", "pulled", { agents: ["lead", "dev"] }), FR_TONGUE), "sur lead, dev");
+  assert.equal(skillAgents(skill("a", "pulled"), FR_TONGUE), "sur aucun agent");
 });
 
 test("the catalogue is narrowed by a word and by what the instance has; its updates and what a library offers are picked", () => {
@@ -60,7 +62,7 @@ test("the page's tabs are read from the URL, written into it, and counted", () =
   assert.equal(skillsTab({ tab: "odd" }), "catalogue");
   assert.deepEqual(skillsTabQuery("catalogue"), {});
   assert.deepEqual(skillsTabQuery("libraries"), { tab: "libraries" });
-  const tabs = skillsTabs([skill("a", "pulled", { update: "x" }), skill("b", "library")], [{ source: "acme/s" } as SkillSource]);
+  const tabs = skillsTabs([skill("a", "pulled", { update: "x" }), skill("b", "library")], [{ source: "acme/s" } as SkillSource], FR_TONGUE);
   assert.deepEqual(tabs.map((t) => t.label), ["Catalogue (2)", "Bibliothèques (1)", "Mises à jour (1)"]);
 });
 

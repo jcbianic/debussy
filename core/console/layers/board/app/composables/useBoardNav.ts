@@ -5,6 +5,7 @@
 export function useBoardNav(): ComputedRef<NavItem[]> {
   const { boards } = useBoardList();
   const api = useBoardsApi();
+  const tongue = useTongue();
   const { data: counts } = usePolledRead("boards-counts", () => api.counts().catch(() => null), { default: () => null });
-  return computed(() => boardNavItems(boards.value, counts.value));
+  return computed(() => boardNavItems(boards.value, counts.value, tongue.value));
 }

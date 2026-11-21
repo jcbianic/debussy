@@ -28,3 +28,46 @@ test("choosing a command closes the palette and emits it; its close button close
   (find("[data-close]") as HTMLElement).click();
   assert.deepEqual(emitted["update:open"], [[false], [false]]);
 });
+
+const FOUND = [
+  { id: 99, title: "La palette cherche", board: "self", board_name: "Self", state: "draft", state_label: "Brouillon", archived: false },
+  { id: 12, title: "Vieille carte", board: "old", board_name: "Ancien", state: "done", state_label: "Fini", archived: true },
+];
+
+test("with no card, it lists what it always listed, with no « Cartes » group", async () => {
+  const { findAll } = await mount(Palette, { commands: COMMANDS, cards: [], open: true });
+  assert.deepEqual(findAll("[data-group]").map((g) => g.getAttribute("data-group")), ["Cette page", "Aller à", "Console"]);
+});
+
+test("the cards found come as a last group, under the commands, whose shortcuts stay; the cards are not filtered again by the palette", async () => {
+  const { findAll, find } = await mount(Palette, { commands: COMMANDS, cards: FOUND, open: true });
+  assert.deepEqual(findAll("[data-group]").map((g) => g.getAttribute("data-group")), ["Cette page", "Aller à", "Console", "Cartes"]);
+  assert.equal(find("[data-item='go.sessions']")!.getAttribute("data-kbds"), "G S");
+  assert.ok(find("[data-group='Cartes']")!.hasAttribute("data-ignore-filter"));
+  // a card whose title does not hold what was typed stays listed
+  assert.deepEqual(findAll("[data-group='Cartes'] [data-item]").map((i) => [i.getAttribute("data-prefix"), i.textContent, i.getAttribute("data-suffix")]),
+    [["#99", "La palette cherche", "Self · Brouillon"], ["#12", "Vieille carte", "Ancien · Fini · archivée"]]);
+});
+
+test("choosing a card emits `open` with its number and closes the palette", async () => {
+  const { find, emitted } = await mount(Palette, { commands: COMMANDS, cards: FOUND, open: true });
+  (find("[data-item='card:99']") as HTMLElement).click();
+  assert.deepEqual(emitted.open, [[99]]);
+  assert.deepEqual(emitted["update:open"], [[false]]);
+  assert.equal(emitted.run, undefined);
+});
+
+test("what is typed goes up as `search-term`", async () => {
+  const { find, emitted } = await mount(Palette, { commands: COMMANDS, open: true, searchTerm: "" });
+  const input = find("[data-search]") as HTMLInputElement;
+  input.value = "99";
+  input.dispatchEvent(new Event("input"));
+  assert.deepEqual(emitted["update:searchTerm"], [["99"]]);
+});
+
+test("nothing found: the empty message names the commands alone, then the cards too once a search has answered", async () => {
+  const { find, set } = await mount(Palette, { commands: [], cards: [], answered: false, open: true });
+  assert.equal(find("[data-empty]")!.textContent, "Aucune commande de ce nom.");
+  await set({ answered: true });
+  assert.equal(find("[data-empty]")!.textContent, "Aucune commande ni carte de ce nom.");
+});

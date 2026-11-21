@@ -4,6 +4,7 @@
 // its tab reads: it asks for the card's sessions' runs, so it is read when that tab opens, again when a line is written or a
 // session's run starts or ends, and every 10 s while the card goes on; and the conversation with its handler, read while its tab is open, and its relations, read while the Relations view or the Tree is the one shown (the Tree is drawn from them). Both card pages orchestrate through here; the dashboard draws.
 export function useCardPage(id: Ref<string>) {
+  const tongue = useTongue();
   const route = useRoute();
   const card = useCard(id);
   const { data } = card;
@@ -118,7 +119,7 @@ export function useCardPage(id: Ref<string>) {
   };
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([card.ready, journal.ready, timed.ready]).then(() => undefined);
-  useCrumbs(() => (data.value?.card.board ? cardCrumbs(data.value.card, data.value.board_name, tab.value, data.value.groups) : undefined));
+  useCrumbs(() => (data.value?.card.board ? cardCrumbs(data.value.card, data.value.board_name, tab.value, data.value.groups, tongue.value) : undefined));
   /** A box sent, the Director is back at the DAG; a refusal leaves the box open, its why in `answering.failure`, its draft whole. */
   const answer: typeof card.answer = async (a) => {
     const done = await card.answer(a);

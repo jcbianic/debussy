@@ -3,10 +3,11 @@
 // tooltip (an id is what a command takes: ADR 0076, the CLI resolves no name). Presenter: the page copies it (`useCopyId`: the clipboard is an effect).
 defineProps<{ id: string }>();
 defineEmits<{ copy: [id: string] }>();
+const { t } = useI18n();
 </script>
 
 <template>
-  <button type="button" class="copy-id" :title="`Copier l'identifiant ${id}`" aria-label="Copier l'identifiant" data-test="copy-id" @click.stop="$emit('copy', id)">
+  <button type="button" class="copy-id" :title="t('shell.copyId.title', { id })" :aria-label="t('shell.copyId.label')" data-test="copy-id" @click.stop="$emit('copy', id)">
     <UIcon name="i-lucide-copy" class="icon-s" />
   </button>
 </template>

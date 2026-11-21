@@ -3,19 +3,21 @@
 // decision taken, or awaited) and « nouvelle » on a version that arrived while reading, else « dernière » on the newest. The one shown is the one selected; a click, or the arrows in the row,
 // choose another (→ the older neighbour, ← the newer, Home the newest, End the oldest: no wrap, the focus follows). It knows nothing of the address: it says which version is asked for.
 // With many versions the row scrolls sideways (never wraps), keeps the shown chip in view, and shows a chevron on each side where chips are left to see: it scrolls
-// by one width and changes nothing else. The vertical wheel is not taken: it scrolls the page.
+// by one width and changes nothing else. The vertical wheel is not taken: it scrolls the page. What is said of the version shown (the `aside` slot: who, the decision, a way to its page...) sits to the right of the strip, held to its width, out of what scrolls.
 import type { CardShelf } from "../../utils/cards";
 import type { ScrollEdges } from "~/utils/scroll";
 
+const { t } = useI18n();
+const label = useLabel();
 const { shortTime } = useFormat();
 const props = defineProps<{ shelf: CardShelf; shown: number; fresh?: readonly number[] }>();
 const emit = defineEmits<{ show: [n: number] }>();
 
-const STATES = { ok: "validée", bad: "refusée", awaited: "décision attendue" } as const;
+const STATES = { ok: tk("card.versions.ok"), bad: tk("card.versions.bad"), awaited: tk("card.versions.awaited") } as const;
 const chips = computed(() => [...props.shelf.versions].reverse().map((v) => {
   const state = cardVersionState(props.shelf, v);
   const time = shortTime(v.deposits[0]?.at);
-  return { n: v.n, time, state, fresh: !!props.fresh?.includes(v.n), label: `Version ${v.n}, ${time}${state ? `, ${STATES[state]}` : ""}` };
+  return { n: v.n, time, state, fresh: !!props.fresh?.includes(v.n), label: state ? t("card.versions.chipState", { n: v.n, time, state: label(STATES[state]) }) : t("card.versions.chip", { n: v.n, time }) };
 }));
 const root = ref<HTMLElement | null>(null);
 const edges = ref<ScrollEdges>();
@@ -49,26 +51,29 @@ function onKey(e: KeyboardEvent, i: number) {
 </script>
 
 <template>
+  <div class="card-version-line">
   <div class="card-version-bar">
     <button
-      v-if="edges === 'start' || edges === 'both'" type="button" class="card-version-bar__more" data-side="newer" aria-label="Versions plus récentes"
+      v-if="edges === 'start' || edges === 'both'" type="button" class="card-version-bar__more" data-side="newer" :aria-label="t('card.versions.newer')"
       data-test="card-version-newer" @click="page(-1)"
     ><UIcon name="i-lucide-chevron-left" /></button>
-    <div ref="root" class="card-version-row" role="tablist" aria-label="Versions" data-test="card-version-row" @scroll.passive="measure">
+    <div ref="root" class="card-version-row" role="tablist" :aria-label="t('card.versions.row')" data-test="card-version-row" @scroll.passive="measure">
       <button
         v-for="(c, i) in chips" :key="c.n" type="button" role="tab" class="card-version-chip" :aria-selected="c.n === shown" :tabindex="c.n === shown ? 0 : -1"
         :aria-label="c.label" :data-test="`card-version-tab-${c.n}`" @click="emit('show', c.n)" @keydown="onKey($event, i)"
       >
         <span v-if="c.state" class="card-version-chip__dot" :data-state="c.state" />
-        <b>v{{ c.n }}</b>
+        <b>{{ `v${c.n}` }}</b>
         <span class="card-version-chip__time">{{ c.time }}</span>
-        <span v-if="c.fresh" class="card-version-chip__new">nouvelle</span>
-        <span v-else-if="i === 0" class="card-version-chip__latest">dernière</span>
+        <span v-if="c.fresh" class="card-version-chip__new">{{ t("card.versions.new") }}</span>
+        <span v-else-if="i === 0" class="card-version-chip__latest">{{ t("card.versions.last") }}</span>
       </button>
     </div>
     <button
-      v-if="edges === 'end' || edges === 'both'" type="button" class="card-version-bar__more" data-side="older" aria-label="Versions plus anciennes"
+      v-if="edges === 'end' || edges === 'both'" type="button" class="card-version-bar__more" data-side="older" :aria-label="t('card.versions.older')"
       data-test="card-version-older" @click="page(1)"
     ><UIcon name="i-lucide-chevron-right" /></button>
+  </div>
+  <div v-if="$slots.aside" class="card-version-aside"><slot name="aside" /></div>
   </div>
 </template>

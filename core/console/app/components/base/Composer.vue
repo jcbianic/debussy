@@ -15,9 +15,12 @@
 // nothing is sent meanwhile; the files do not move. A failure says why and leaves the draft as it was.
 defineOptions({ inheritAttrs: false });
 const props = withDefaults(defineProps<{ placeholder?: string; busy?: boolean; failure?: string; label?: string; icon?: string; optional?: boolean; mode?: "conversation" | "form"; surface: ComposerSurface; about?: string }>(),
-  { placeholder: "", busy: false, failure: "", label: "Envoyer", icon: "i-lucide-send", optional: false, mode: "conversation", about: "" });
+  { placeholder: "", busy: false, failure: "", label: undefined, icon: "i-lucide-send", optional: false, mode: "conversation", about: "" });
 const inForm = computed(() => props.mode === "form");
 const text = defineModel<string>({ required: true });
+const { t } = useI18n();
+const tongue = useTongue();
+const sendLabel = computed(() => props.label ?? t("shell.composer.send"));
 const files = defineModel<File[] | undefined>("files", { default: undefined });
 const emit = defineEmits<{ submit: [] }>();
 const picker = ref<HTMLInputElement | null>(null);
@@ -42,7 +45,7 @@ const reformulate = async () => {
   if (!reword) return;
   drop(); refused.value = ""; waiting.value = true;
   try { rewording.value = await reword.ask({ draft: text.value, surface: props.surface, about: props.about }); }
-  catch (e) { refused.value = errorText(e); }
+  catch (e) { refused.value = errorText(e, tongue.value); }
   finally { waiting.value = false; }
 };
 const cancel = async () => { const s = rewording.value; rewording.value = ""; if (reword && s) await reword.cancel(s).catch(() => {}); };
@@ -107,22 +110,22 @@ const onKeydown = (e: KeyboardEvent) => {
       <div v-if="files?.length" class="composer__files">
         <BasePill v-for="(f, i) in files" :key="i" outline data-test="chip">
           {{ f.name }}
-          <UButton size="xs" color="neutral" variant="link" icon="i-lucide-x" :aria-label="`Retirer ${f.name}`" data-test="chip-remove" @click="files = files.filter((_, j) => j !== i)" />
+          <UButton size="xs" color="neutral" variant="link" icon="i-lucide-x" :aria-label="t('shell.composer.remove', { name: f.name })" data-test="chip-remove" @click="files = files.filter((_, j) => j !== i)" />
         </BasePill>
       </div>
       <div class="composer__row">
         <template v-if="files">
-          <UButton class="composer__icon" color="neutral" variant="ghost" icon="i-lucide-paperclip" aria-label="Joindre un fichier" title="Joindre un fichier" data-test="attach" @click="picker?.click()" />
+          <UButton class="composer__icon" color="neutral" variant="ghost" icon="i-lucide-paperclip" :aria-label="t('shell.composer.attach')" :title="t('shell.composer.attach')" data-test="attach" @click="picker?.click()" />
           <input ref="picker" type="file" multiple hidden data-test="picker" @change="onPick">
         </template>
         <UTextarea v-model="text" class="composer__area" variant="none" autoresize :maxrows="5" :rows="1" :placeholder="placeholder" :readonly="locked" :aria-describedby="fine ? hint : undefined" :aria-keyshortcuts="fine && !inForm ? 'Enter Control+Enter Meta+Enter' : 'Control+Enter Meta+Enter'" v-bind="$attrs" @keydown="onKeydown" @input="look" @click="look" @blur="close" />
-        <UButton v-if="!inForm" class="composer__icon composer__send" type="submit" :icon="icon" :aria-label="label" :title="label" :loading="busy" :disabled="!canSend || locked" />
+        <UButton v-if="!inForm" class="composer__icon composer__send" type="submit" :icon="icon" :aria-label="sendLabel" :title="sendLabel" :loading="busy" :disabled="!canSend || locked" />
       </div>
-      <div v-if="proposal && proposing" class="composer__proposal" role="region" aria-label="Proposition de reformulation" data-test="reword-proposal">
+      <div v-if="proposal && proposing" class="composer__proposal" role="region" :aria-label="t('shell.composer.proposal')" data-test="reword-proposal">
         <p class="composer__proposed">{{ proposal.text }}</p>
         <div class="composer__verdict">
-          <UButton size="xs" icon="i-lucide-check" data-test="reword-accept" @click="accept">Accepter</UButton>
-          <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-x" data-test="reword-reject" @click="drop">Rejeter</UButton>
+          <UButton size="xs" icon="i-lucide-check" data-test="reword-accept" @click="accept">{{ t('shell.composer.accept') }}</UButton>
+          <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-x" data-test="reword-reject" @click="drop">{{ t('shell.composer.reject') }}</UButton>
         </div>
       </div>
       <ul v-if="items.length" class="composer__mentions" role="listbox" data-test="mentions">
@@ -130,9 +133,9 @@ const onKeydown = (e: KeyboardEvent) => {
       </ul>
     </div>
     <div v-if="fine || reword" class="composer__foot">
-      <small v-if="fine" :id="hint" class="composer__hint" data-test="composer-hint">{{ inForm ? "⌘/Ctrl+Entrée valide · Entrée : nouvelle ligne" : "Entrée envoie · Maj+Entrée : nouvelle ligne" }}</small>
-      <UButton v-if="reword && going" size="xs" color="neutral" variant="ghost" icon="i-lucide-square" data-test="reword-cancel" @click="cancel">Annuler</UButton>
-      <UButton v-else-if="reword && !locked" class="composer__reword" size="xs" color="neutral" variant="ghost" icon="i-lucide-wand-sparkles" :disabled="!text.trim()" data-test="reword" @click="reformulate">Reformuler</UButton>
+      <small v-if="fine" :id="hint" class="composer__hint" data-test="composer-hint">{{ inForm ? t('shell.composer.formHint') : t('shell.composer.hint') }}</small>
+      <UButton v-if="reword && going" size="xs" color="neutral" variant="ghost" icon="i-lucide-square" data-test="reword-cancel" @click="cancel">{{ t('shell.composer.cancel') }}</UButton>
+      <UButton v-else-if="reword && !locked" class="composer__reword" size="xs" color="neutral" variant="ghost" icon="i-lucide-wand-sparkles" :disabled="!text.trim()" data-test="reword" @click="reformulate">{{ t('shell.composer.reword') }}</UButton>
     </div>
   </component>
 </template>

@@ -4,24 +4,25 @@
 import type { AgentCosts } from "../../utils/assignments";
 
 const props = defineProps<{ costs: AgentCosts }>();
+const { t } = useI18n();
 const tiles = computed(() => {
   const s = props.costs.sessions;
   return [
-    { label: "Sessions", value: s.count }, { label: "Coût moyen", value: usd(s.mean_usd) },
-    { label: "Médiane", value: usd(s.median_usd) }, { label: "p90", value: usd(s.p90_usd) },
+    { label: t("agent.costs.sessions"), value: s.count }, { label: t("agent.costs.mean"), value: usd(s.mean_usd) },
+    { label: t("agent.costs.median"), value: usd(s.median_usd) }, { label: t("agent.costs.p90"), value: usd(s.p90_usd) },
   ];
 });
 </script>
 
 <template>
   <div class="agent-costs" data-test="agent-costs">
-    <BaseEmpty v-if="!costs.sessions.count">Aucune session n'a commencé dans cette fenêtre.</BaseEmpty>
+    <BaseEmpty v-if="!costs.sessions.count">{{ $t('agent.costs.empty') }}</BaseEmpty>
     <template v-else>
       <BaseTiles :tiles="tiles" class="agent-costs__tiles" />
-      <section><h3 class="agent-costs__head">Répartition</h3><AgentCostHistogram :costs="costs" /></section>
-      <section><h3 class="agent-costs__head">Évolution</h3><AgentCostSeries :costs="costs" /></section>
-      <section><h3 class="agent-costs__head">Délégations</h3><AgentCostDelegations :costs="costs" /></section>
-      <section><h3 class="agent-costs__head">Runs pour résoudre une tâche</h3><AgentRunsToSolve :costs="costs" /></section>
+      <section><h3 class="agent-costs__head">{{ $t('agent.costs.distribution') }}</h3><AgentCostHistogram :costs="costs" /></section>
+      <section><h3 class="agent-costs__head">{{ $t('agent.costs.evolution') }}</h3><AgentCostSeries :costs="costs" /></section>
+      <section><h3 class="agent-costs__head">{{ $t('agent.costs.delegations') }}</h3><AgentCostDelegations :costs="costs" /></section>
+      <section><h3 class="agent-costs__head">{{ $t('agent.costs.runsToSolve') }}</h3><AgentRunsToSolve :costs="costs" /></section>
     </template>
   </div>
 </template>

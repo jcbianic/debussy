@@ -13,10 +13,10 @@ function submit() { if (next.value) { emit("move", next.value); next.value = "";
 
 <template>
   <form class="inline-form" @submit.prevent="submit">
-    <select v-model="next" class="select" aria-label="Nouvel état" v-bind="$attrs">
-      <option value="">déplacer vers…</option>
+    <select v-model="next" class="select" :aria-label="$t('shell.moves.label')" v-bind="$attrs">
+      <option value="">{{ $t('shell.moves.placeholder') }}</option>
       <option v-for="m in moves" :key="m.state" :value="m.state" :disabled="!!m.refused">{{ moveText(m) }}</option>
     </select>
-    <UButton type="submit" size="sm" color="neutral" variant="outline" label="Changer" :loading="busy" :disabled="!next" data-test="moves-submit" />
+    <UButton type="submit" size="sm" color="neutral" variant="outline" :label="$t('shell.moves.submit')" :loading="busy" :disabled="!next" data-test="moves-submit" />
   </form>
 </template>

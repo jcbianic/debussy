@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import type { AssignmentView } from "../../utils/assignments.ts";
 import type { Schemas } from "~/utils/gateway.gen";
+import { inLanguage } from "../../../../../test/i18n.ts";
 import Conversations from "./Conversations.vue";
 
 const session = (o: Partial<Schemas["SessionView"]>) =>
@@ -25,4 +26,14 @@ test("each conversation of the agent says where it is held: the name its owner h
   assert.equal(rows[0]!.querySelector("a")!.getAttribute("href"), "/observability/sessions/id-0002");
   assert.ok(rows[0]!.querySelector("[data-test=conversation-awaits]"));   // it waits for the Director
   assert.equal(rows[2]!.querySelector("[data-test=conversation-awaits]"), null);
+});
+
+test("in English, the table of conversations and its place are said in English", async () => {
+  await inLanguage("en", async () => {
+    const { find, findAll } = await mount(Conversations, { conversations: [talk({ current: session({ awaits: true }) }), talk({ id: 4, key: "assignment:4", current: null, archived: true })], places: {} });
+    assert.equal(find("[data-test=conversation-place]")!.textContent, "instance");
+    assert.equal(find("[data-test=conversation-awaits]")!.textContent, "waits for you");
+    assert.match(findAll("[data-test=conversation-row]")[1]!.textContent!, /archived.*none yet/);
+    assert.match(find("[data-test=conversations]")!.textContent!, /Current session/);
+  });
 });

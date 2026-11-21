@@ -3,6 +3,8 @@
 // only groups, orders groups and takes the worst of the levels already judged. A read that failed is « unknown », never « ok ».
 import type { Ref } from "vue";
 import type { Schemas } from "./gateway.gen";
+import type { Tongue } from "./format.ts";
+import { tk, type MessageKey } from "./i18n.ts";
 
 type Awaiting = Schemas["AwaitingCard"];
 type Capacity = Schemas["Capacity"];
@@ -45,51 +47,55 @@ export function homeGroups(cards: readonly Awaiting[], boards: readonly HomeBoar
 }
 
 /** What the Director does on a card that awaits: answer when it asks, rule when it awaits a verdict, look when its handler was stopped for a missing tool. */
-export const homeGesture = (a: Pick<Awaiting, "word">): string => (a.word === "asks" ? "Répondre" : a.word === "failed" ? "Voir pourquoi" : "Trancher");
+export const homeGesture = (a: Pick<Awaiting, "word">, { t }: Tongue): string => (a.word === "asks" ? t("shell.home.answer") : a.word === "failed" ? t("shell.home.look") : t("shell.home.decide"));
 
 export type HomeLevel = "ok" | "warn" | "bad" | "unknown";
 export interface HomePart { id: "capacity" | "host" | "quota" | "queue"; label: string; level: HomeLevel | "none"; said: string; to: string }
 export interface HomeHealth { level: HomeLevel; headline: string; parts: HomePart[] }
 
 const RANK: Record<HomeLevel, number> = { ok: 0, unknown: 1, warn: 2, bad: 3 };
-const HOST_WORDS: Record<Host["level"], string> = { ok: "machine au calme", warn: "machine à surveiller", bad: "machine saturée" };
+const HOST_WORDS: Record<Host["level"], MessageKey> = { ok: tk("shell.home.hostOk"), warn: tk("shell.home.hostWarn"), bad: tk("shell.home.hostBad") };
+const QUOTA_WORDS = { ok: tk("shell.home.quotaOk"), warn: tk("shell.home.quotaWarn"), bad: tk("shell.home.quotaBad") } as const;
 
-function capacityPart(c: Capacity | null | undefined): HomePart {
-  const base = { id: "capacity", label: "Sessions", to: "/observability/sessions" } as const;
-  if (!c) return { ...base, level: "unknown", said: "lecture impossible" };
-  const count = `${c.running}/${c.cap} en cours${c.waiting > 0 ? `, ${c.waiting} en attente` : ""}`;
-  if (c.budget_held) return { ...base, level: "bad", said: `budget atteint : ${count}` };
-  if (c.paused) return { ...base, level: "warn", said: `en pause : ${count}` };
+function capacityPart(c: Capacity | null | undefined, { t }: Tongue): HomePart {
+  const base = { id: "capacity", label: t("shell.home.parts.capacity"), to: "/observability/sessions" } as const;
+  if (!c) return { ...base, level: "unknown", said: t("shell.home.unreadable") };
+  const running = t("shell.home.running", { running: c.running, cap: c.cap });
+  const count = c.waiting > 0 ? t("shell.home.waiting", { count: running, n: c.waiting }) : running;
+  if (c.budget_held) return { ...base, level: "bad", said: t("shell.home.budget", { count }) };
+  if (c.paused) return { ...base, level: "warn", said: t("shell.home.pausedCount", { count }) };
   return { ...base, level: c.running >= c.cap || c.waiting > 0 ? "warn" : "ok", said: count };
 }
 
-function hostPart(h: Host | null | undefined): HomePart {
-  const base = { id: "host", label: "Machine", to: "/observability/host" } as const;
-  return h ? { ...base, level: h.level, said: HOST_WORDS[h.level] } : { ...base, level: "unknown", said: "lecture impossible" };
+function hostPart(h: Host | null | undefined, { t, label }: Tongue): HomePart {
+  const base = { id: "host", label: t("shell.home.parts.host"), to: "/observability/host" } as const;
+  return h ? { ...base, level: h.level, said: label(HOST_WORDS[h.level]) } : { ...base, level: "unknown", said: t("shell.home.unreadable") };
 }
 
 /** `quota` null: the read failed; a level `neutral`: nothing measured yet, which is not a failure and judges nothing. */
-function quotaPart(q: Quota | null | undefined): HomePart {
-  const base = { id: "quota", label: "Quota", to: "/observability/quota" } as const;
-  if (!q) return { ...base, level: "unknown", said: "lecture impossible" };
-  if (q.level === "neutral") return { ...base, level: "none", said: "pas encore mesuré" };
-  return { ...base, level: q.level, said: { ok: "quota tenu", warn: "quota à surveiller", bad: "quota atteint" }[q.level] };
+function quotaPart(q: Quota | null | undefined, { t, label }: Tongue): HomePart {
+  const base = { id: "quota", label: t("shell.home.parts.quota"), to: "/observability/quota" } as const;
+  if (!q) return { ...base, level: "unknown", said: t("shell.home.unreadable") };
+  if (q.level === "neutral") return { ...base, level: "none", said: t("shell.home.quotaNone") };
+  return { ...base, level: q.level, said: label(QUOTA_WORDS[q.level]) };
 }
 
-/** `held`: why the line of long commands is held, the Director's pause or the machine (the `detail` of the instance's attention; « » when it is not); null: that read failed. */
-function queuePart(held: string | null): HomePart {
-  const base = { id: "queue", label: "File", to: "/observability/queue" } as const;
-  if (held === null) return { ...base, level: "unknown", said: "lecture impossible" };
-  return held ? { ...base, level: "warn", said: held } : { ...base, level: "ok", said: "file libre" };
+/** `held`: why the line of long commands is held, the Director's pause or the machine (the `why` of the instance's attention; « » when it is not); null: that read failed. */
+function queuePart(held: string | null, { t }: Tongue): HomePart {
+  const base = { id: "queue", label: t("shell.home.parts.queue"), to: "/observability/queue" } as const;
+  if (held === null) return { ...base, level: "unknown", said: t("shell.home.unreadable") };
+  return held ? { ...base, level: "warn", said: held } : { ...base, level: "ok", said: t("shell.home.queueFree") };
 }
 
 /** The one level and its reason: the worst of the parts that judged (bad, warn, unknown, then ok); ok only when every part read and said ok. */
-export function homeHealth(i: { capacity: Capacity | null | undefined; host: Host | null | undefined; quota: Quota | null | undefined; held: string | null }): HomeHealth {
-  const parts = [capacityPart(i.capacity), hostPart(i.host), quotaPart(i.quota), queuePart(i.held)];
+export function homeHealth(i: { capacity: Capacity | null | undefined; host: Host | null | undefined; quota: Quota | null | undefined; held: string | null }, tongue: Tongue): HomeHealth {
+  const { t } = tongue;
+  const parts = [capacityPart(i.capacity, tongue), hostPart(i.host, tongue), quotaPart(i.quota, tongue), queuePart(i.held, tongue)];
   const judged = parts.filter((p): p is HomePart & { level: HomeLevel } => p.level !== "none");
   const worst = judged.reduce((w, p) => (RANK[p.level] > RANK[w.level] ? p : w), judged[0]!);
   const level = worst.level;
-  const headline = level === "ok" ? "Ça tourne." : level === "unknown" ? `État inconnu : ${worst.label.toLowerCase()}, ${worst.said}.` : `${level === "bad" ? "Ça coince" : "À surveiller"} : ${worst.label.toLowerCase()}, ${worst.said}.`;
+  const why = { part: worst.label.toLowerCase(), said: worst.said };
+  const headline = level === "ok" ? t("shell.home.healthOk") : level === "unknown" ? t("shell.home.healthUnknown", why) : level === "bad" ? t("shell.home.healthBad", why) : t("shell.home.healthWarn", why);
   return { level, headline, parts };
 }
 

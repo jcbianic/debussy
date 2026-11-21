@@ -5,6 +5,7 @@
 // its routines (read apart, run now, switched off or on). The board's cards page speaks to the gateway only through here; its configuration, through useBoardConfig; the steward's
 // conversation, through useBoardSteward. Its own words (name, description, icon, colour) are changed from a dialog it holds the form of.
 export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: Ref<string> = ref("")) {
+  const tongue = useTongue();
   const api = useBoardsApi();
   const boards = useBoardList();   // the sidebar reads the same list: a pause shows there at once
   const detail = usePolledRead(() => `board-${id.value}`, () => api.detail(id.value), { watch: [id] });
@@ -53,7 +54,7 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   const awaiting = computed(() => boardAwaiting(cards.data.value));
   const toDecide = computed(() => boardToDecide(cards.data.value));
   const longest = computed(() => boardLongestAwaiting(cards.data.value));
-  const waiting = computed(() => boardWaitingFold(waited.data.value, !!waited.error.value));
+  const waiting = computed(() => boardWaitingFold(waited.data.value, !!waited.error.value, tongue.value));
   const capacitating = useAct();
   /** The board's capacity set to `value` (0: no limit), a card more or less: the cards read again; a refusal is in `capacitating.failure`. */
   const setCapacity = (value: number) => capacitating.run(async () => { await api.capacity(id.value, value); await refresh(); });

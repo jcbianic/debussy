@@ -5,6 +5,7 @@
 import { afterEach, beforeEach, mock } from "node:test";
 import { fileURLToPath } from "node:url";
 import { createApp, defineComponent, nextTick, shallowRef, type App } from "vue";
+import { assertNoMissingKey, forgetMissingKeys, i18n } from "./i18n.ts";
 import { gateway, nuxt, reset } from "./nuxt.ts";
 
 export { gateway, nuxt, shallowRef };   // shallowRef: for a layer outside the console, which cannot import vue itself
@@ -49,8 +50,11 @@ export async function mountComposable<T>(use: () => T) {
   const el = document.createElement("div");
   document.body.append(el);
   const app = createApp(defineComponent({ setup() { result = use(); return () => null; } }));
+  forgetMissingKeys();
+  app.use(i18n);
   app.mount(el);
   mounted.add(app);
   await settle();
+  assertNoMissingKey();
   return { result, unmount: async () => { mounted.delete(app); app.unmount(); el.remove(); await settle(); } };
 }

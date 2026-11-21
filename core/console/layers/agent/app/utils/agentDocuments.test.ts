@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { askLabel, documentGroups, documentRelative, documentSize, lastEdit, modeHint, modeLabel } from "./agentDocuments.ts";
+import { tongueOf } from "../../../../test/i18n.ts";
+const FR_TONGUE = tongueOf("fr");
 
 const owns = [
   { path: "repo:docs/architecture", mode: "shared", present: true, where: "" },
@@ -22,13 +24,13 @@ test("a document is named from the folder it is under, or whole when the kept pa
 });
 
 test("a mode, a size and the last edit are said in words", () => {
-  assert.deepEqual([modeLabel("shared"), modeLabel("strict")], ["partagé", "strict"]);
-  assert.match(modeHint("strict"), /ne le lisent pas/);
-  assert.match(modeHint("shared"), /le lisent, sans l'écrire/);
-  assert.deepEqual([documentSize(300), documentSize(2048), documentSize(1024)], ["300 o", "2 Ko", "1 Ko"]);
-  assert.equal(lastEdit([], "UTC"), "");
-  assert.equal(lastEdit([{ at: "2026-11-18T09:30:00Z" }], "UTC"), "modifié par le Directeur le 2026-11-18 à 09:30");
-  assert.equal(lastEdit([{ at: "2026-11-07T23:30:00Z" }], "Europe/Paris"), "modifié par le Directeur le 2026-11-08 à 00:30");
-  assert.equal(askLabel(null), "Poser une question à l'agent");
-  assert.equal(askLabel({ name: "overview.md" }), "Poser une question sur overview.md");
+  assert.deepEqual([modeLabel("shared", FR_TONGUE), modeLabel("strict", FR_TONGUE)], ["partagé", "strict"]);
+  assert.match(modeHint("strict", FR_TONGUE), /ne le lisent pas/);
+  assert.match(modeHint("shared", FR_TONGUE), /le lisent, sans l'écrire/);
+  assert.deepEqual([documentSize(300, FR_TONGUE), documentSize(2048, FR_TONGUE), documentSize(1024, FR_TONGUE)], ["300 o", "2 Ko", "1 Ko"]);
+  assert.equal(lastEdit([], "UTC", FR_TONGUE), "");
+  assert.equal(lastEdit([{ at: "2026-11-18T09:30:00Z" }], "UTC", FR_TONGUE), "modifié par le Directeur le 2026-11-18 à 09:30");
+  assert.equal(lastEdit([{ at: "2026-11-07T23:30:00Z" }], "Europe/Paris", FR_TONGUE), "modifié par le Directeur le 2026-11-08 à 00:30");
+  assert.equal(askLabel(null, FR_TONGUE), "Poser une question à l'agent");
+  assert.equal(askLabel({ name: "overview.md" }, FR_TONGUE), "Poser une question sur overview.md");
 });

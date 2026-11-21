@@ -4,7 +4,8 @@
 import type { Schemas } from "~/utils/gateway.gen";
 import type { PageCommands } from "~/utils/keys";
 import type { Tone } from "~/utils/tone";
-import { duration, hour, lasting } from "../../../../app/utils/format.ts";
+import { duration, hour, lasting, type Tongue } from "../../../../app/utils/format.ts";
+import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 
 /** A job: who asked for a command, when it was asked, started and ended, how it ended, its place in line and why it waits. */
 export type QueueJob = Schemas["JobView"];
@@ -16,16 +17,16 @@ export type SetQueueCeilings = Schemas["SetQueueCeilings"];
 /** What a job wrote from a byte on, and where to read from next. */
 export type QueueOutput = Schemas["OutputView"];
 
-const STATE_WORDS: Record<QueueState, string> = {
-  queued: "en attente",
-  running: "en cours",
-  done: "terminé",
-  cancelled: "annulé",
-  expired: "délai dépassé",
+const STATE_WORDS: Record<QueueState, MessageKey> = {
+  queued: tk("queue.state.queued"),
+  running: tk("queue.state.running"),
+  done: tk("queue.state.done"),
+  cancelled: tk("queue.state.cancelled"),
+  expired: tk("queue.state.expired"),
 };
 
 /** What a person reads for a job's state. */
-export const queueStateWords = (state: QueueState): string => STATE_WORDS[state];
+export const queueStateWords = (state: QueueState, { label }: Tongue): string => label(STATE_WORDS[state]);
 
 /** The jobs that run now. */
 export const queueWorking = (jobs: readonly QueueJob[]): QueueJob[] => jobs.filter((j) => j.state === "running");
@@ -37,36 +38,39 @@ export const queueRecent = (jobs: readonly QueueJob[]): QueueJob[] => jobs.filte
 export const queueBusy = (jobs: readonly QueueJob[]): boolean => jobs.some((j) => j.state === "queued" || j.state === "running");
 
 /** How long a job waited: from its request to its start, else to its end (a job cancelled in line), else until `now`: « 3 min 00 s ». */
-export const queueWaited = (j: QueueJob, now: number): string => duration(j.requested_at, j.started_at ?? j.ended_at, now);
+export const queueWaited = (j: QueueJob, now: number, tongue: Tongue): string => duration(j.requested_at, j.started_at ?? j.ended_at, now, tongue);
 
 /** How long a job ran: from its start to its end, or until `now`; nothing for a job that never started. */
-export const queueRan = (j: QueueJob, now: number): string => (j.started_at ? duration(j.started_at, j.ended_at, now) : "");
+export const queueRan = (j: QueueJob, now: number, tongue: Tongue): string => (j.started_at ? duration(j.started_at, j.ended_at, now, tongue) : "");
 
 /** The time a running job has left before its timeout, or that it is past it; nothing for a job that does not run. */
-export function queueRemaining(j: QueueJob, now: number): string {
+export function queueRemaining(j: QueueJob, now: number, tongue: Tongue): string {
+  const { t } = tongue;
   if (j.state !== "running" || !j.started_at) return "";
   const left = j.timeout_s - (now - Date.parse(j.started_at)) / 1000;
-  return left > 0 ? `reste ${lasting(left)}` : "délai dépassé";
+  return left > 0 ? t("queue.left", { time: lasting(left, tongue) }) : t("queue.state.expired");
 }
 
 /** A size in MiB in Gio, as the rail and the history say it: « 12 Gio », « 12,3 Gio », « 0,5 Gio ». */
-export function queueGio(mib: number): string {
+export function queueGio(mib: number, { t, language }: Tongue): string {
   const gio = mib / 1024;
-  return `${Number.isInteger(gio) ? gio : gio.toFixed(1).replace(".", ",")} Gio`;
+  return t("queue.size", { n: Number.isInteger(gio) ? gio : language === "fr" ? gio.toFixed(1).replace(".", ",") : gio.toFixed(1) });
 }
 
 /** The most a job's tree weighed (in Mio under a tenth of a Gio, so a small job is not « 0,0 Gio »), or a dash for a job that was never measured (too short, or from before the measure). */
-export function queuePeak(j: QueueJob): string {
+export function queuePeak(j: QueueJob, tongue: Tongue): string {
+  const { t } = tongue;
   if (j.peak_mib === null) return "—";
-  return j.peak_mib > 0 && j.peak_mib < 102.4 ? `${Math.round(j.peak_mib)} Mio` : queueGio(j.peak_mib);
+  return j.peak_mib > 0 && j.peak_mib < 102.4 ? t("queue.sizeMio", { n: Math.round(j.peak_mib) }) : queueGio(j.peak_mib, tongue);
 }
 
 /** How a job ended, in words. */
-export function queueEnded(j: QueueJob): string {
-  if (j.stopped_by === "memory") return `tué par la file : mémoire ${j.peak_mib === null ? "" : `${queueGio(j.peak_mib)} `}au-delà de ${queueGio(j.mem_limit_mib)}`;
-  if (j.lost) return "perdu : son processus a disparu";
-  if (j.state === "done") return j.returncode === 0 ? "terminé, code 0" : `échoué, code ${j.returncode}`;
-  return j.state === "expired" ? "délai dépassé, arrêté" : "annulé";
+export function queueEnded(j: QueueJob, tongue: Tongue): string {
+  const { t } = tongue;
+  if (j.stopped_by === "memory") return j.peak_mib === null ? t("queue.ended.memory", { limit: queueGio(j.mem_limit_mib, tongue) }) : t("queue.ended.memoryPeak", { peak: queueGio(j.peak_mib, tongue), limit: queueGio(j.mem_limit_mib, tongue) });
+  if (j.lost) return t("queue.ended.lost");
+  if (j.state === "done") return j.returncode === 0 ? t("queue.ended.done") : t("queue.ended.failed", { code: j.returncode });
+  return j.state === "expired" ? t("queue.ended.expired") : t("queue.ended.cancelled");
 }
 
 /** The tone a job wears: running is active, waiting neutral, a success ok, a failure, a lost one or one the queue killed for its memory bad, past its timeout warn. */
@@ -78,22 +82,22 @@ export function queueTone(j: QueueJob): Tone {
   return j.returncode === 0 ? "ok" : "bad";
 }
 
-const SOURCE_WORDS = { ledger: "réglé ici", env: "valeur de l'environnement", default: "valeur par défaut" } as const;
+const SOURCE_WORDS = { ledger: tk("queue.source.ledger"), env: tk("queue.source.env"), default: tk("queue.source.default") } as const;
 /** Where a ceiling comes from, in words. */
-export const queueSourceWords = (source: QueueCeilings["cap_source"]): string => SOURCE_WORDS[source];
+export const queueSourceWords = (source: QueueCeilings["cap_source"], { label }: Tongue): string => label(SOURCE_WORDS[source]);
 
 /** A timeout of the ceilings in minutes, as the rail's field says it (the gateway keeps seconds). */
 export const queueMinutes = (seconds: number): number => Math.round(seconds / 60);
 
 /** The switch's label: pausing the line, or starting it again once the Director's pause is set (`paused_at`). */
-export const queuePauseLabel = (pausedAt: string | null): string => (pausedAt ? "Relancer la file" : "Mettre la file en pause");
+export const queuePauseLabel = (pausedAt: string | null, { t }: Tongue): string => (pausedAt ? t("queue.pausing.resume") : t("queue.pausing.pause"));
 
 /** The notice of a paused line, the time in the reader's `zone`; nothing when the line runs. */
-export const queuePausedSince = (pausedAt: string | null, zone: string): string => (pausedAt ? `File en pause depuis ${hour(pausedAt, zone)} : aucun job ne démarre` : "");
+export const queuePausedSince = (pausedAt: string | null, zone: string, { t }: Tongue): string => (pausedAt ? t("queue.pausing.since", { time: hour(pausedAt, zone) }) : "");
 
 /** The page's commands (ADR 0031): pausing the line, or starting it again, as the card's pause (shift+p) does for a card. */
-export const QUEUE_COMMANDS: PageCommands = { page: "File", list: [
-  { id: "queue.pause", label: "Mettre la file en pause, ou la relancer", icon: "i-lucide-circle-pause", keys: ["shift+p"] },
+export const QUEUE_COMMANDS: PageCommands = { page: tk("queue.title"), list: [
+  { id: "queue.pause", label: tk("queue.pausing.command"), icon: "i-lucide-circle-pause", keys: ["shift+p"] },
 ] };
 
 const PLACE_PAGES: Record<string, string> = { agent: "/organisation", card: "/cards", board: "/boards" };

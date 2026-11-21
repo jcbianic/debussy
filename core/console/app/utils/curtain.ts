@@ -56,9 +56,9 @@ function moonStart(art: Art) {
   return rows > top ? (START_SHOWN * height) / (rows - top) : 0;
 }
 
-/** The whole curtain: the scene (hidden from assistive technology), the word, the status (what is going on: a restart by default, a cold
- *  start says « Debussy démarre… ») and the slow line. */
-export function curtainHtml(art: Art, status = "Debussy redémarre…"): string {
+/** The whole curtain: the scene (hidden from assistive technology), the word, the status (what is going on: a restart, a cold start) and the
+ *  slow line, both in the reader's words (`words`). */
+export function curtainHtml(art: Art, words: { status: string; slow: string }): string {
   const sky = art.get("stars")?.length ?? 0, lake = art.get("horizon")?.length ?? 0;
   const cols = Math.max(0, ...[...art.values()].flat().map((r) => r.length));
   const p0 = moonStart(art);
@@ -80,8 +80,8 @@ export function curtainHtml(art: Art, status = "Debussy redémarre…"): string 
     "</div>",
     "</div>",
     '<p class="curtain__word">debussy</p>',
-    `<p class="curtain__status" role="status">${escape(status)}</p>`,
-    "<p class=\"curtain__slow\">C'est plus long que d'habitude…</p>",
+    `<p class="curtain__status" role="status">${escape(words.status)}</p>`,
+    `<p class="curtain__slow">${escape(words.slow)}</p>`,
     "</div>",
   ].join("");
 }

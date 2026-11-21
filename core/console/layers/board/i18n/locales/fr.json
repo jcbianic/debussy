@@ -1,0 +1,722 @@
+{
+  "board": {
+    "one": "Board",
+    "configTitle": "{name} · configuration",
+    "commands": {
+      "steward": "Parler au Steward du board",
+      "team": "Équipe du board",
+      "talkPrevious": "Conversation précédente avec le Steward",
+      "talkNext": "Conversation suivante avec le Steward",
+      "delete": "Supprimer le board"
+    },
+    "percent": "{n} %",
+    "unreadableShort": "définition illisible",
+    "unreadable": "Sa définition ne se lit plus ({problem}). Ses cartes attendent qu'elle soit réparée : corrigez son fichier, ou demandez à son Steward (panneau Board) de vous y aider.",
+    "card": {
+      "new": "Nouvelle carte",
+      "newRequest": "Nouvelle requête"
+    },
+    "recruit": {
+      "kept": "{name} tient le poste {post} : il se libère depuis la page Configurer.",
+      "awaits": "vous attend",
+      "awaitsSuffix": " : vous attend",
+      "missions": "{n} carte en cours | {n} cartes en cours",
+      "reliefs": "{n} relève | {n} relèves",
+      "filter": "Voir la carte en cours de {name} | Voir les {n} cartes en cours de {name}",
+      "talk": "Parler à {name}",
+      "talkPresence": "Parler à {name} ({presence})"
+    },
+    "capacity": {
+      "less": "Une carte de moins (0 : aucune limite)",
+      "group": "Capacité du board",
+      "slots": "Places du board",
+      "slot": "Carte {id}",
+      "free": "Place libre",
+      "more": "Une carte de plus",
+      "resume": "Reprendre le board",
+      "pause": "Mettre le board en pause",
+      "limited": "{active} / {capacity} actives",
+      "none": "Capacité : aucune",
+      "noneActive": "Capacité : aucune · {active} actives",
+      "queued": "{n} en file",
+      "paused": "En pause"
+    },
+    "limit": {
+      "settings": "Réglages de {state} : {line}",
+      "line": "{state} : {line}",
+      "perTime": "Cartes à la fois",
+      "less": "Une place de moins (0 : aucune limite)",
+      "more": "Une place de plus",
+      "resume": "Reprendre la colonne",
+      "pause": "Mettre la colonne en pause",
+      "hint": "La pause ne place aucune carte nouvelle ; celles qui y sont gardent leur place.",
+      "noLimit": "aucune limite",
+      "places": "{placed} / {capacity} places",
+      "paused": "en pause",
+      "queued": "{n} en file"
+    },
+    "description": {
+      "less": "Voir moins",
+      "more": "Voir plus"
+    },
+    "journalState": {
+      "label": "État du journal",
+      "all": "Tout le board"
+    },
+    "line": {
+      "rank": "n° {rank}",
+      "reasons": {
+        "capacity": "Board plein",
+        "start": "Démarrage à venir",
+        "state": "État plein",
+        "paused": "En pause",
+        "gate": "Retenue par une gate"
+      }
+    },
+    "more": {
+      "label": "Plus d'actions du board",
+      "title": "Plus d'actions",
+      "menu": "Actions du board",
+      "edit": "Modifier",
+      "configure": "Configurer",
+      "remove": "Supprimer"
+    },
+    "newCard": {
+      "submit": "Poser",
+      "title": "Titre",
+      "titleHelp": "laisser vide : le handler le posera ; elle naît {where}",
+      "bornIn": "dans l'état « {state} »",
+      "bornInDefault": "dans l'état de naissance du board",
+      "type": "Type",
+      "brief": "Ce qui est demandé"
+    },
+    "fab": {
+      "new": "Nouvelle carte",
+      "board": "Board de la carte",
+      "added": "Carte n° {id} posée sur {name}",
+      "see": "Voir"
+    },
+    "presets": {
+      "label": "Presets d'allure",
+      "modified": "modifié"
+    },
+    "quality": {
+      "none": "Qualité pas encore lue.",
+      "empty": "Aucune carte mesurée pour l'instant.",
+      "gap": "Écart de {from} à {to}",
+      "hot": "Points chauds",
+      "hotShare": "Part du poids de tous les fichiers de la fenêtre",
+      "hotWeight": "cartes × lignes",
+      "median": "debussy test (médiane 7 j)",
+      "card": "carte {n}",
+      "points": "{n} pt",
+      "series": {
+        "linesSource": "Lignes de source",
+        "linesTest": "Lignes de test",
+        "coverage": "Couverture",
+        "complexityPython": "Complexité Python (au-delà de 10)",
+        "complexityConsole": "Complexité console (au-delà de 10)",
+        "debtsLists": "Dettes : entrées de liste",
+        "debtsEscapes": "Dettes : échappatoires",
+        "concentration": "Source : part du top 5 % des fichiers"
+      }
+    },
+    "rail": {
+      "definition": "Définition",
+      "see": "Voir la définition",
+      "late": "Retard",
+      "lateText": "après {n} min d'attente du Directeur",
+      "posts": "Postes"
+    },
+    "recruitPills": {
+      "all": "{n} agent | {n} agents",
+      "working": "{n} agent au travail sur {all} | {n} agents au travail sur {all}",
+      "rest": "{n} autre agent | {n} autres agents",
+      "openRest": "{rest} : l'équipe entière",
+      "openAll": "L'équipe entière"
+    },
+    "remove": {
+      "title": "Supprimer le board",
+      "cards": "aucune carte | {n} carte | {n} cartes",
+      "says": "Supprimer {name} emporte {cards}, avec journaux, dépôts et fichiers, puis le fichier du board et les requêtes de son Board Steward. Ses sessions sont archivées. Cela ne se défait pas.",
+      "theirCards": "ses cartes",
+      "label": "Tapez le nom du board pour confirmer : {name}",
+      "confirm": "Supprimer pour de bon"
+    },
+    "every": {
+      "days": "{n} j",
+      "hours": "{n} h",
+      "minutes": "{n} min"
+    },
+    "until": {
+      "pass": "à la prochaine passe",
+      "lessThanAMinute": "dans moins d'une minute",
+      "minutes": "dans {n} min",
+      "hours": "dans {h} h {m}"
+    },
+    "routines": {
+      "held": {
+        "off": "Coupée",
+        "paused": "En pause",
+        "running": "Carte en cours",
+        "waiting": "En attente",
+        "quota": "Retenue par le quota",
+        "places": "Retenue : pas de place"
+      },
+      "every": "toutes les {every}",
+      "asks": "Demande : {asks}",
+      "next": "prochaine {until}",
+      "ready": "prête : s'ouvre à la prochaine passe",
+      "asksQuota": "quota « {quota} » au pire",
+      "asksPlaces": "{n} place libre | {n} places libres",
+      "last": "Dernière carte : {card} · {ago}",
+      "never": "Aucune carte ouverte pour l'instant.",
+      "run": "Lancer maintenant",
+      "switchOff": "Couper",
+      "switchOn": "Réactiver"
+    },
+    "stats": {
+      "none": "Chiffres pas encore lus.",
+      "cost24h": "Coût 24 h",
+      "cost7d": "Coût 7 j",
+      "costTotal": "Coût total",
+      "perCard": "Par carte terminée",
+      "median": "Livraison médiane (30 j)",
+      "failureRate": "Taux d'échec (30 j)",
+      "delivered": "Réussies",
+      "failed": "Échouées",
+      "running": "En cours",
+      "typeCost": "Coût",
+      "typeLead": "Délai",
+      "noTarget": "sans cible"
+    },
+    "table": {
+      "board": "Board",
+      "states": "États",
+      "definition": "Définition",
+      "actions": "Actions",
+      "remove": "Supprimer le board {name}"
+    },
+    "tools": {
+      "label": "Outils du board",
+      "state": "État du board",
+      "view": "Outils de la vue",
+      "search": "Chercher une carte du board",
+      "placeholder": "Titre, brief, numéro…",
+      "unfold": "Déplier les cartes",
+      "fold": "Replier les cartes",
+      "tab": "Vue du board",
+      "agentCards": "Cartes de {name}",
+      "clearAgent": "Retirer le filtre : cartes de {name}",
+      "clear": "Retirer le filtre"
+    },
+    "tabs": {
+      "cards": "Cartes",
+      "cardsHint": "ses cartes, dans ses colonnes",
+      "journal": "Journal",
+      "journalHint": "ce qui est arrivé au board et à ses cartes"
+    },
+    "toDecide": {
+      "verdicts": "{n} à trancher",
+      "answers": "{n} réponse | {n} réponses"
+    },
+    "page": {
+      "openCards": "{n} carte(s) ouverte(s)",
+      "searchTitle": "Chercher une carte",
+      "waiting": "En attente",
+      "stats": "Stats",
+      "quality": "Qualité",
+      "journal": "Journal",
+      "journalEmpty": "Rien n'est encore arrivé au board.",
+      "railEmpty": "Rien n'est écrit ici.",
+      "noMatch": "Aucune carte ne correspond à « {search} ».",
+      "noType": "Ce board n'a pas encore de type de carte : aucune carte ne s'y pose avant. Demandez-en un à son Steward.",
+      "notFound": "Board introuvable : {id}",
+      "seeAll": "Voir toutes les cartes",
+      "noAgentMatch": "Aucune carte de {name} ne correspond à « {search} ».",
+      "noAgentCard": "{name} n'a aucune carte en cours sur ce board.",
+      "talkSpeech": "Dire à l'agent, à propos du board",
+      "talkStart": "Pas encore de conversation sur ce board : le premier message la fait naître. L'agent lit le board et son dépôt ; on lui demande de n'y rien écrire.",
+      "askGuard": "Ajoute une garde [watch] à ce board."
+    },
+    "minutes": {
+      "minutes": "{n} min",
+      "hours": "{n} h",
+      "hoursMinutes": "{h} h {m}"
+    },
+    "talk": {
+      "context": "Voit les cartes et l'équipe du board · lecture seule",
+      "contextDeclared": "Voit les cartes et l'équipe du board · lecture seule déclarée"
+    },
+    "stewards": {
+      "doesTask": "Prévenu de chaque carte arrêtée sans un mot depuis plus de {stalled} ; il demande à son handler de dire pourquoi. {n} carte au plus par agent. | Prévenu de chaque carte arrêtée sans un mot depuis plus de {stalled} ; il demande à son handler de dire pourquoi. {n} cartes au plus par agent.",
+      "doesArchive": "Archiviste : prévenu de chaque carte qui atteint l'état de fin {state}{when} ; il écrit ce qu'elle garde d'elle-même.",
+      "doesStage": "Prévenu de chaque carte qui entre en {state}{when}, une fois par entrée.",
+      "afterStay": ", une fois qu'elle y est restée {after}",
+      "atEntry": ", à son entrée",
+      "nextEntry": "à la prochaine entrée",
+      "nextDue": "n° {card} · due",
+      "nextAt": "n° {card} {until}",
+      "status": {
+        "running": "en cours",
+        "idle": "au repos",
+        "unborn": "pas encore né",
+        "failed": "en échec",
+        "off": "suspendu"
+      },
+      "offText": "suspendu depuis {at}",
+      "band": "Veille du board",
+      "label": "Veille",
+      "taskTitle": "Task Steward : {status}",
+      "task": "Task Steward",
+      "inCharge": "{n} carte en charge · seuil {threshold} | {n} cartes en charge · seuil {threshold}",
+      "noTask": "Pas de task steward",
+      "askGuard": "Demander une garde au steward",
+      "steward": "Steward",
+      "toStart": "à démarrer",
+      "waiting": "{n} attend | {n} attendent",
+      "stoppedCount": "Nombre de cartes arrêtées",
+      "spentNone": "rien dépensé",
+      "sessions": "{n} session, relèves comprises | {n} sessions, relèves comprises",
+      "offHere": "depuis {at} · sur cette machine",
+      "bornAtFirst": "naîtra au premier avis",
+      "count": {
+        "working": "{n} au travail",
+        "failed": "{n} en échec",
+        "idle": "{n} au repos"
+      },
+      "since": "depuis {span}",
+      "cardNo": "n° {n}",
+      "issue": {
+        "lifted": "levé",
+        "raised": "remonté au Directeur",
+        "ongoing": "pas encore levé",
+        "left": "a quitté → {state}",
+        "still": "encore là"
+      },
+      "queue": {
+        "runFailed": "run en échec",
+        "held": "due, retenue par la suspension",
+        "stalledFor": "arrêtée depuis {span}",
+        "inStateFor": "dans l'état depuis {span}",
+        "holding": "retenu",
+        "toldAt": "dite à {at}"
+      },
+      "refusal": {
+        "off": "Refusé : le poste est suspendu. Reprenez-le d'abord.",
+        "unborn": "Personne à relever : il n'est pas encore né.",
+        "workingSince": "Refusé pendant qu'il travaille (run en cours depuis {span}). Réessayez à son repos.",
+        "working": "Refusé pendant qu'il travaille. Réessayez à son repos."
+      }
+    },
+    "stage": {
+      "offArchivist": "Archiviste de l'état « {state} » ({who}) : {off}. Ouvrir son panneau.",
+      "offStage": "Stage Steward de l'état « {state} » ({who}) : {off}. Ouvrir son panneau.",
+      "archivist": "Archiviste de l'état « {state} » ({who}) : prévenu de chaque carte qui y arrive. Ouvrir son panneau.",
+      "stage": "Stage Steward de l'état « {state} » ({who}) : prévenu de chaque carte qui y entre{stays}. Ouvrir son panneau.",
+      "stays": " et qui y reste {after}",
+      "archiving": "archiviste",
+      "after": "après {after}",
+      "inCharge": "{n} en charge"
+    },
+    "steward": {
+      "title": "Steward · {name}",
+      "notStarted": "pas encore démarré",
+      "page": "Sa page",
+      "say": "Dire au Steward",
+      "repair": "Aide-moi à réparer sa définition.",
+      "where": "Où en est le board ?",
+      "reading": "La conversation se lit…",
+      "freshStart": "Nouvelle conversation : le premier message la fait naître, avec les instructions du board.",
+      "noSteward": "Pas encore de Steward : le premier message le fait naître, une mission du board, avec les instructions du board.",
+      "railNone": "Pas encore de Steward : le premier message le fait naître, une mission du board.",
+      "new": "Nouvelle conversation"
+    },
+    "talks": {
+      "label": "Conversations avec le Steward",
+      "new": "Nouvelle conversation",
+      "archived": "Archivées",
+      "fullTitle": "Son contexte a atteint le seuil : elle est relevée à sa prochaine exécution",
+      "full": "pleine",
+      "archivedTag": "archivée",
+      "archive": "Archiver {name}"
+    },
+    "panel": {
+      "routine": "Board {board} · routine, une cadence du board",
+      "taskContext": "Board {board} · gardien de cartes",
+      "stageContext": "État « {state} » · maître d'étape",
+      "archivistTitle": "Archiviste · {state}",
+      "stageTitle": "Stage Steward · {state}",
+      "trigger": "Déclencheur",
+      "triggerTask": "Une carte arrêtée",
+      "threshold": "Seuil · pool",
+      "thresholdValue": "{stalled} · {n} carte | {stalled} · {n} cartes",
+      "triggerAfter": "Après {after} dans l'état",
+      "triggerEntry": "Entrée dans l'état",
+      "state": "État",
+      "next": "Prochaine échéance",
+      "routineBrief": "Brief de sa carte",
+      "keepers": "{n} gardien · {agents} | {n} gardiens · {agents}",
+      "noKeeper": "Aucun gardien",
+      "noKeeperYet": "aucun gardien encore",
+      "toBeBorn": "à naître",
+      "costTitle": "Coût cumulé du poste, relèves comprises",
+      "viewLabel": "Vue du panneau",
+      "now": "Maintenant",
+      "keepersLabel": "Gardiens",
+      "keepersHint": "un clic filtre la file et choisit à qui parler",
+      "activity": "Activité",
+      "talkDraft": "Conversation · message en cours",
+      "talk": "Conversation",
+      "nobody": "Personne à qui parler : il n'est pas encore né"
+    },
+    "new": {
+      "title": "Nouveau board",
+      "submit": "Demander",
+      "name": "Nom",
+      "nameHelp": "ce que la console montre ; son id est émis par Debussy, deux boards peuvent porter le même nom",
+      "brief": "Ce qu'il doit faire",
+      "briefHelp": "ses états, ce qu'il faut pour entrer dans chacun… ; son Steward naît et écrit son fichier dans le dépôt de l'instance",
+      "more": "Dépôt et clone",
+      "repository": "Dépôt",
+      "repositoryHelp": "owner/name : le dépôt que ses cartes font avancer",
+      "repositoryPlaceholder": "le Product de l'instance",
+      "clone": "Clone",
+      "cloneHelp": "un chemin absolu de cette machine, où son dépôt est cloné",
+      "clonePlaceholder": "celui de Debussy, dans le runtime de l'instance"
+    },
+    "editLook": {
+      "title": "Modifier le board",
+      "submit": "Enregistrer",
+      "name": "Nom",
+      "description": "Description",
+      "descriptionHelp": "ce à quoi sert le board ; elle se replie sur deux lignes dans son en-tête",
+      "icon": "Icône",
+      "color": "Couleur",
+      "none": "aucune"
+    },
+    "newType": {
+      "title": "Nouveau type de carte",
+      "trigger": "Créer un type de carte",
+      "submit": "Demander au Steward",
+      "id": "Id",
+      "idHelp": "un mot : minuscules, chiffres, _ -",
+      "label": "Libellé",
+      "brief": "Ce qu'il est",
+      "briefHelp": "son chemin parmi les états du board, quand le choisir ; le Steward du board l'écrit dans son fichier"
+    },
+    "repository": {
+      "title": "Dépôt",
+      "cloneOf": "Clone {repository}",
+      "clone": "Clone",
+      "migration": "Son fichier dit encore {key} dans {table} : à migrer. Écrivez à la place :",
+      "designate": "Désigner un chemin",
+      "designateHelp": "absolu ; vide : dans le runtime de l'instance",
+      "pathPlaceholder": "/chemin/du/clone",
+      "designateButton": "Désigner"
+    },
+    "repositoryFacts": {
+      "label": "Dépôt",
+      "labelOf": "Dépôt {id}",
+      "none": "aucun : ni son fichier ni l'instance n'en nomme",
+      "product": " (le Product de l'instance)",
+      "default": " (par défaut)"
+    },
+    "clonePath": {
+      "nowhere": "nulle part : désignez un chemin",
+      "designated": "chemin désigné",
+      "runtime": "dans le runtime de l'instance",
+      "made": "cloné",
+      "notMade": "pas encore cloné",
+      "state": "{where} — {made}"
+    },
+    "groups": {
+      "title": "Groupes d'issues",
+      "hintSeveral": "Les issues du dépôt choisi pour chaque groupe d'où le board arme ses cartes · réglés sur cette machine, pas dans le fichier.",
+      "hintOne": "Les issues de {repository} d'où le board arme ses cartes · réglés sur cette machine, pas dans le fichier.",
+      "col": {
+        "group": "Groupe",
+        "repository": "Dépôt",
+        "state": "Statuts",
+        "assignee": "Assigné",
+        "milestone": "Milestone",
+        "status": "Statut du projet"
+      },
+      "anyone": "n'importe qui",
+      "any": "n'importe lequel",
+      "edit": "Modifier",
+      "remove": "Retirer",
+      "none": "Aucun groupe : le board n'arme pas encore de carte depuis une issue.",
+      "newGroup": "Nouveau groupe",
+      "groupLabel": "Libellé du groupe",
+      "idPlaceholder": "id (un mot)",
+      "groupId": "Id du groupe",
+      "repositoryLabel": "Dépôt",
+      "statesLabel": "Statuts",
+      "assigneeLabel": "Assigné",
+      "milestoneLabel": "Milestone",
+      "statusPlaceholder": "statut : Todo, In progress…",
+      "statusLabel": "Statut sur le projet",
+      "set": "Poser"
+    },
+    "issue": {
+      "states": {
+        "open": "ouvertes",
+        "closed": "fermées",
+        "all": "ouvertes ou fermées"
+      },
+      "closed": "fermée",
+      "milestone": "milestone {name}"
+    },
+    "arm": {
+      "title": "Armer une carte depuis une issue",
+      "trigger": "Armer depuis une issue",
+      "groupLabel": "Groupe d'issues",
+      "reread": "Relire",
+      "searchLabel": "Chercher une issue",
+      "searchPlaceholder": "Chercher (numéro, titre, texte, étiquette)",
+      "statusLabel": "Statut sur le projet",
+      "allStatuses": "Tous les statuts",
+      "reading": "Lecture des issues sur GitHub…",
+      "none": "Aucune issue ne répond à ces filtres.",
+      "noMatch": "Aucune issue ne répond à cette recherche.",
+      "noMatchStatus": "Aucune issue ne répond à cette recherche avec le statut « {status} ».",
+      "card": "carte {id}",
+      "noFacts": "ni étiquette, ni assigné, ni milestone",
+      "statusIs": "Statut : {status}",
+      "noText": "(pas de texte : le titre dit ce qui est demandé)",
+      "seeOnGithub": "voir sur GitHub",
+      "submit": "Armer #{n}",
+      "hint": "Choisissez une issue : elle deviendra une carte du board, une à la fois."
+    },
+    "flow": {
+      "problem": "Le brouillon ne se lit pas, le dessin est celui d'avant : {problem}",
+      "typeLabel": "Chemin d'un type de carte",
+      "all": "Tout le board",
+      "none": "Rien à dessiner : le brouillon ne se lit pas encore.",
+      "label": "Le workflow du board",
+      "unfold": "Déplier {name}",
+      "fold": "Replier {name}",
+      "steps": "{n} étape | {n} étapes",
+      "link": "{source} vers {target}",
+      "anywhere": " · de partout"
+    },
+    "flowFacts": {
+      "none": "Cliquez un état ou un lien du dessin pour lire ce qu'il exige.",
+      "reveal": "Le montrer dans le texte",
+      "born": "Une carte y naît.",
+      "endSuccess": "Une carte y a fini, réussie.",
+      "endFailure": "Une carte y a fini, échouée.",
+      "anywhere": "On y vient de partout.",
+      "from": "On y vient de : {from}.",
+      "noState": "aucun état",
+      "needs": "Il faut {needs}.",
+      "and": " et ",
+      "nothing": "Rien n'est exigé pour y entrer.",
+      "types": "Types de carte qui y passent : {types}.",
+      "back": "Un retour en arrière.",
+      "edgeTypes": "Types de carte qui la prennent : {types}.",
+      "edgeNoType": "Aucun type ne la prend.",
+      "enter": "Pour entrer en {state} : {needs}."
+    },
+    "sources": {
+      "any": "depuis tout état",
+      "none": "depuis aucun état",
+      "from": "depuis {states}"
+    },
+    "file": {
+      "same": "à jour : la définition active est celle du fichier",
+      "sameProblem": "la définition active, qui ne se lit plus : à réparer",
+      "changed": "modifié à la main : la prochaine passe du moteur l'adopte",
+      "invalid": "invalide : le board reste sur sa dernière définition valide",
+      "missing": "absent : le board garde sa dernière définition"
+    },
+    "nav": {
+      "manage": "Gérer les boards",
+      "cards": "{n} carte(s)",
+      "awaiting": "{n} carte vous attend | {n} cartes vous attendent"
+    },
+    "list": {
+      "title": "Boards",
+      "count": "{n} board(s)",
+      "gateway": "La passerelle ne répond pas.",
+      "searchLabel": "Chercher un board",
+      "searchPlaceholder": "id ou nom",
+      "noMatch": "Aucun board ne correspond.",
+      "none": "Aucun board.",
+      "posts": "Boards de poste",
+      "postsHint": "Ceux du modèle de Debussy, un par poste : leur définition n'est pas à modifier. On les ouvre depuis leur poste, dans l'Organisation.",
+      "creating": "En création",
+      "creatingLine": "Board sans nom encore{id} — son Steward {steward} écrit son fichier ({status})",
+      "unloaded": "Fichiers qui ne sont pas des boards",
+      "unloadedLine": "{path} — {problem}"
+    },
+    "team": {
+      "label": "Équipe du board",
+      "recruit": "Recruter un agent",
+      "recruitShort": "Recruter",
+      "available": "Agents disponibles",
+      "none": "Aucun agent à recruter.",
+      "bound": "L'équipe borne désormais les délégations.",
+      "empty": "Aucune recrue",
+      "seePage": "Voir {name} : sa page",
+      "page": "Sa page",
+      "actions": "Actions de {name}",
+      "confirmDismiss": "Confirmer le renvoi",
+      "dismiss": "Renvoyer du board",
+      "written": "Écrit dans {file}, pas encore commité."
+    },
+    "presence": {
+      "working": "au travail",
+      "quiet": "silencieux"
+    },
+    "stewardPill": {
+      "talk": "Parler au Board Steward du board {board} ({name})",
+      "start": "Démarrer le Board Steward du board {board}"
+    },
+    "veille": {
+      "keepsNone": "ne garde aucune carte",
+      "stalledSince": "{state} · arrêtée depuis {since}",
+      "tried": "essai {n}/{tries}, signalée {at}",
+      "notTold": "pas encore signalée",
+      "asks": "le Directeur est interrogé",
+      "unsaid": "{n} carte arrêtée, pas encore signalée | {n} cartes arrêtées, pas encore signalées",
+      "states": "États veillés",
+      "openPanel": "Ouvrir le panneau de {name}",
+      "none": "Aucun état veillé sur {total}.",
+      "routines": "Routines"
+    },
+    "now": {
+      "offSince": "Suspendu depuis {at}, sur cette machine",
+      "held": "Rien ne lui est dit. {count} ; {leave} d'un coup à la reprise.",
+      "heldCount": "{n} avis retenu | {n} avis retenus",
+      "heldLeave": "il partira | ils partiront",
+      "unborn": "Pas encore né",
+      "bornWhen": "Il naîtra quand une première carte lui sera dite",
+      "bornFirst": ": {card}, {until}.",
+      "bornNext": ", à la prochaine entrée.",
+      "nobody": "Il n'y a encore personne à qui parler ni rien à relever.",
+      "lastTold": "Dernière carte dite, à {at}",
+      "run": "run {duration}",
+      "lastStep": "Dernière étape de la trace de son run",
+      "failed": "Son run s'est arrêté en erreur",
+      "failedAt": "Son run de {at} s'est arrêté en erreur",
+      "cardWaits": "La carte qu'il traitait, {card}, attend.",
+      "rest": "Au repos",
+      "restSince": "Au repos depuis {at}",
+      "lastSaid": "Son dernier message",
+      "saidNone": "Rien dit encore depuis sa relève.",
+      "relievedAt": "Relevé à {at}.",
+      "newSession": "Session neuve",
+      "bornOfRelief": ", née de votre relève",
+      "previous": "la précédente, {name}, est archivée",
+      "reason": "Motif dit à la relève : « {reason} ».",
+      "session": "Session :"
+    },
+    "menu": {
+      "more": "Plus d'actions",
+      "actions": "Actions du steward",
+      "relieve": "Relever…",
+      "relieveWho": "Relever{who}…",
+      "relieveHint": "Une session neuve du même agent ; un motif est demandé.",
+      "resume": "Reprendre…",
+      "resumeHint": "{n} avis retenu partira d'un coup | {n} avis retenus partiront d'un coup",
+      "suspend": "Suspendre…",
+      "suspendHint": "Rien ne lui est dit ; les avis sont retenus.",
+      "ask": "Demander un changement de règle",
+      "askHint": "au Board Steward, qui écrit le fichier du board"
+    },
+    "confirm": {
+      "relieveTitle": "Relever {who} ?",
+      "suspendTask": "Suspendre le task steward ?",
+      "suspendStage": "Suspendre le stage steward de {state} ?",
+      "resumeTitle": "Reprendre la veille ?",
+      "newSession": "Une session neuve du même agent prend le poste",
+      "archived": "{name} est archivée",
+      "receives": "Elle reçoit, en données, les cartes qu'il garde : {kept}.",
+      "keepsNone": "Il ne garde aucune carte.",
+      "unchanged": "Le fichier du board et les cartes ne changent pas.",
+      "who": "Le gardien à relever",
+      "reason": "Motif (obligatoire, dit à la relève)",
+      "reasonExample": "Ex. : son contexte est plein, il tourne en rond sur la n° 57.",
+      "suspendSays": "Tant qu'il est suspendu, rien ne lui est dit. Les avis qui arrivent sont {held}",
+      "held": "retenus",
+      "due": "{n} est dû dans l'heure | {n} sont dus dans l'heure",
+      "leaveAtOnce": "ils partiront d'un coup à la reprise.",
+      "working": "Une session déjà au travail continue : rien n'est arrêté.",
+      "wholePost": "Vaut pour tout le poste : son gardien. | Vaut pour tout le poste : ses {n} gardiens.",
+      "machineOnly": "Sur cette machine seulement ; le fichier du board ne change pas.",
+      "resumeSays": "{n} avis retenu part maintenant, d'un coup | {n} avis retenus partent maintenant, d'un coup",
+      "born": "De nouveaux task stewards peuvent naître, un par tranche de {n} carte. | De nouveaux task stewards peuvent naître, un par tranche de {n} cartes.",
+      "cancel": "Annuler",
+      "relieve": "Relever",
+      "suspend": "Suspendre",
+      "resume": "Reprendre"
+    },
+    "queue": {
+      "title": "Sa file",
+      "showAll": "Tout montrer",
+      "current": "En cours",
+      "currentNone": "Rien en cours.",
+      "currentNoneKeeper": "Rien en cours pour ce gardien.",
+      "upcoming": "À venir",
+      "upcomingHeld": "À venir · retenues",
+      "upcomingNone": "Rien à venir connu : la prochaine entrée.",
+      "upcomingNoneKeeper": "Les cartes à dire n'ont pas encore de gardien.",
+      "handled": "Traitées",
+      "handledNone": "Aucune carte traitée encore."
+    },
+    "keepers": {
+      "off": "suspendu avec le poste",
+      "handling": "traite {card}",
+      "working": "au travail",
+      "failed": "en échec",
+      "rest": "au repos",
+      "restSaid": "au repos · « {said} »",
+      "cards": "{n} carte | {n} cartes",
+      "talkingTo": "C'est à lui que vous parlez"
+    },
+    "rule": {
+      "title": "Sa règle",
+      "askNote": "Le fichier du board est écrit par son Board Steward. {ask}",
+      "ask": "Lui demander un changement"
+    },
+    "talkWith": {
+      "with": "Avec",
+      "say": "Dire au steward",
+      "write": "Écrire au steward…",
+      "reading": "La conversation se lit…",
+      "nobody": "Personne à qui parler : il n'est pas encore né."
+    },
+    "definition": {
+      "grammar": "[board]                       name (requis), description\n                              icon = \"…\", color = \"…\"   (son allure, parmi celles que Debussy connaît)\n                              self = true   (le board de l'instance, celui qui porte son dépôt ; un seul au plus)\n                              steward = \"…\"   (le poste de Board Steward ; sans : board-steward, celui du core ; false : aucun ; l'ancienne clé master se lit encore une version)\n                              recruits = [\"…\"]   (les agents de l'équipe qui ne tiennent aucun poste ; les titulaires en font partie sans y être listés)\n                              model = \"poste\"   (prend le modèle du core ; le fichier ne dit alors que name, description, icon, color)\n[[repositories]]              id (un mot), repository = \"owner/name\", role, default = true   (un seul par défaut ; sans : le Product)\n[[states]]                    id (un mot), label, start = true, from = [\"…\"]   (sans from : de partout)\n                              when = {'{'} artifact = \"…\" {'}'} ou {'{'} decision = \"…\" {'}'}   (une liste : toutes)\n                              end = \"success\" ou \"failure\"   (un état de fin : une carte y a fini, et comment)\n                              fold = true   (ses cartes s'affichent repliées sur une ligne par défaut)\n                              sort = {'{'} by = \"entered\" {'}'} ou {'{'} activity = [\"asks\", \"awaits\", \"running\", \"idle\"] {'}'}   (l'ordre de ses cartes ; sans : la plus haute d'abord)\n                              demandable = [\"…\"]   (les types d'artefact que le Directeur peut demander pour y entrer)\n                              sort = {'{'} activity = [\"asks\", …], by = \"newest\" ou \"entered\" {'}'}   (l'ordre de ses cartes sur la page du board : les mots d'activité qui passent d'abord, puis le tri dans un groupe)\n                              steward = \"…\"   (le poste de Stage Steward, prévenu de chaque carte qui y entre ; l'ancienne clé master se lit encore une version)\n                              steward_after = \"7d\"   (avec steward : prévenu seulement après ce séjour, 1m à 7d)\n[[columns]]                   id, label, states = [\"…\"]   (sans : une colonne par état)\n[[types]]                     id, label, states = [\"…\"]   (les types de carte et leur chemin ; sans type : aucune carte)\n                              from = {'{'} état = [\"…\"] {'}'}   (remplace celui du board, pour ses cartes)\n                              handler = \"…\"        (le poste de Handler de ses cartes ; l'ancienne clé orchestrator se lit encore une version ; sa forme longue : {'{'} agents = \"…\", brief = \"…\", threshold = 60 {'}'} : le brief est le travail à faire à ce poste)\n[[types.artifacts]]           id, label, group, form = \"questionnaire\"   (les types d'artefact de ses cartes, rangés par catégorie)\n                              description = \"…\"   (ce qu'il doit contenir, 600 caractères au plus)\n                              interactive = \"optional\"   (never, optional ou always : son dépôt suspend le verdict jusqu'à la réponse)\n                              skill = \"demo\"   (la recette : le skill de l'agent qui sait produire et déposer cet artefact)\n                              axes = {'{'} device = [\"…\"] {'}'}, default = {'{'} device = \"…\" {'}'}   (avec form = \"captures\" : les axes d'une capture, et la config de référence)\n                              optional = true   (facultatif : la carte ne le montre qu'après son premier dépôt ; rien ne peut l'exiger)\n[[types.decisions]]           id, label, on = [\"…\"], by = \"director\", options = [{'{'} id, label, green, note {'}'}]\n[[types.journal]]             id, label, by = \"director\" ou \"session\", answers = \"…\"   (le genre auquel il répond : une ligne de celui-ci attend sa réponse)\n[activity]                    first = \"awaits\" ou \"failed\", late = 60   (qui passe d'abord ; l'attente du Directeur en retard, en minutes)\n[watch]                       steward = \"…\", stalled = \"30m\" (1m à 7d), silent = \"45m\" (facultatif), pool = 5 (1 à 20)   (les task stewards : prévenus d'une carte dont le handler\n                              s'est arrêté sans un mot, depuis plus de stalled, ou qui travaille sans écrire au journal depuis plus de silent ; chacun garde pool cartes au plus ; steward : le poste de Task Steward)\n[targets]                     cost = {'{'} m = 8 {'}'}, lead = {'{'} m = \"2d\" {'}'}, stay = {'{'} landing = \"15m\" {'}'}   (des cibles indicatives, rien n'est refusé : le coût en dollars et le délai de livraison\n                              (1m à 90d) par type de carte, le séjour dans un état (1m à 7d, jamais un état de fin) par état ; la carte qui les dépasse est signalée au steward du board)\n[[routines]]                  id, label, every = \"30m\" (1m à 7d), type, title, brief   (une carte que le board ouvre de lui-même, à intervalle régulier)\n[routines.when]               quota = \"ok\" ou \"warn\" (le quota au pire), places = 1   (conditions, toutes requises ; sans : toujours)\n[[presets]]                   id, label, capacity   (un réglage nommé du rythme du board, appliqué d'un coup)\n[presets.states]              build = 1, …   (la capacité d'un état ; 0 la lève ; les autres états restent comme ils sont)\n[presets.paused]              states = [\"…\"]   (les états en pause ; les autres reprennent)\n[[test]]                      id, run, cwd, heavy = true   (les étapes de `debussy test`, dans l'ordre ; run sans shell ; heavy : par la file)\n\nUn poste prend un agent (\"ravel\"), une liste ([\"ravel\", \"satie\"] : à parts égales) ou des poids ({'{'} ravel = 2, satie = 1 {'}'}),\nchaque affectation qu'il donne tire son agent au hasard, selon les poids.\nUne condition ne concerne que les cartes dont le type déclare ce qu'elle lit. Une carte ne\npasse que par le chemin de son type ; hors de son chemin, elle peut aller n'importe où sur lui.",
+      "label": "Définition du board (TOML)",
+      "save": "Enregistrer",
+      "reset": "Revenir au fichier",
+      "grammarTitle": "La grammaire d'un board"
+    },
+    "config": {
+      "postModel": "Ce board est celui d'un poste : sa définition (états, type de requête) est celle du modèle de Debussy, la même pour tous les postes. Seuls son nom, sa description, son icône et sa couleur sont à l'instance.",
+      "states": "{n} état | {n} états",
+      "file": "fichier {status}",
+      "fileInvalid": "invalide",
+      "fileChanged": "modifié",
+      "fileMissing": "absent",
+      "reread": "Relire le fichier",
+      "cards": "Ses cartes",
+      "workflow": "Workflow"
+    },
+    "awaiting": {
+      "label": "{n} carte vous attend | {n} cartes vous attendent",
+      "since": "depuis {span}",
+      "late": "en retard",
+      "loading": "Lecture en cours…",
+      "failed": "Ce qui attend sur ce board n'a pas pu être lu : l'absence d'une carte ne dit rien.",
+      "paused": "Board en pause : ce qui vous attend n'y est pas compté.",
+      "none": "Rien ne vous attend.",
+      "held": "Retenues par la machine · {n}",
+      "asks": "Répondre",
+      "awaits": "Trancher"
+    }
+  }
+}

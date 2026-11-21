@@ -4,6 +4,7 @@
 // conversation is read on the agent's page. It draws and asks; the page acts.
 import type { CardAgent } from "../../utils/cards";
 
+const { t } = useI18n();
 const props = defineProps<{ agents: readonly CardAgent[]; busy: boolean; failure: string; told: string; card?: number }>();
 const emit = defineEmits<{ talk: [say: { agent: string; text: string; files?: File[] }] }>();
 const SHOWN = 3;   // sessions shown before the older ones fold
@@ -27,28 +28,28 @@ watch(() => props.busy, (now, was) => { if (was && !now && !props.failure) text.
 <template>
   <div v-if="agents.length" class="rail-agents" data-test="rail-agents">
     <div v-for="a in agents" :key="a.id" class="rail-agent-row">
-      <button type="button" class="rail-agent" :aria-pressed="chosen === a.id" :title="`Parler à ${a.name} de cette carte`" :data-test="`rail-agent-${a.id}`" @click="pick(a.id)">
+      <button type="button" class="rail-agent" :aria-pressed="chosen === a.id" :title="t('card.agents.talkTo', { name: a.name })" :data-test="`rail-agent-${a.id}`" @click="pick(a.id)">
         <BasePersonaFace :persona="persona(a)" />
         <b>{{ a.name }}</b>
-        <small>{{ a.interventions }} {{ a.interventions > 1 ? "interventions" : "intervention" }}</small>
+        <small>{{ t("card.agents.interventions", { n: a.interventions }) }}</small>
         <BasePill>{{ a.status }}</BasePill>
       </button>
-      <button type="button" class="rail-agent-toggle" :aria-expanded="unfolded.has(a.id)" :aria-label="`Sessions de ${a.name}`" :data-test="`sessions-toggle-${a.id}`" @click="unfold(a.id)">{{ unfolded.has(a.id) ? "▾" : "▸" }} {{ a.sessions.length }}</button>
+      <button type="button" class="rail-agent-toggle" :aria-expanded="unfolded.has(a.id)" :aria-label="t('card.rail.sessionsOf', { name: a.name })" :data-test="`sessions-toggle-${a.id}`" @click="unfold(a.id)">{{ unfolded.has(a.id) ? "▾" : "▸" }} {{ a.sessions.length }}</button>
       <BaseTalkButton :name="a.name" @talk="talk(a.id)" />
       <ul v-if="unfolded.has(a.id)" class="rail-agent-sessions" :data-test="`sessions-of-${a.id}`">
         <li v-for="s in listed(a)" :key="s.id"><SessionLink :session="s" /><BasePill>{{ s.status }}</BasePill></li>
         <li v-if="a.sessions.length > SHOWN">
-          <button type="button" class="rail-agent-toggle" :data-test="`sessions-older-${a.id}`" @click="older(a.id)">{{ everything.has(a.id) ? "replier" : `+ ${a.sessions.length - SHOWN} plus anciennes` }}</button>
+          <button type="button" class="rail-agent-toggle" :data-test="`sessions-older-${a.id}`" @click="older(a.id)">{{ everything.has(a.id) ? t("card.rail.fold") : t("card.rail.olderSessions", { n: a.sessions.length - SHOWN }) }}</button>
         </li>
       </ul>
     </div>
   </div>
-  <p v-else class="rail-note" data-test="rail-no-agent">Aucun agent n'est encore intervenu sur cette carte.</p>
+  <p v-else class="rail-note" data-test="rail-no-agent">{{ t("card.agents.none") }}</p>
   <div v-if="agent" class="rail-talk" data-test="rail-talk">
-    <p class="rail-note">Conversation avec <b>{{ agent.name }}</b>, la carte en contexte : son adresse lui est donnée, il la lit.</p>
-    <BaseComposer v-model="text" v-model:files="files" surface="card-agent" :about="card ? `card:${card}` : ''" label="Démarrer" :busy="busy" :placeholder="`Parler à ${agent.name} de cette carte…`" :aria-label="`Message à ${agent.name}`" data-test="rail-talk-text" @submit="send" />
+    <i18n-t keypath="card.agents.conversation" tag="p" class="rail-note"><template #name><b>{{ agent.name }}</b></template></i18n-t>
+    <BaseComposer v-model="text" v-model:files="files" surface="card-agent" :about="card ? `card:${card}` : ''" :label="t('card.agents.start')" :busy="busy" :placeholder="t('card.agents.placeholder', { name: agent.name })" :aria-label="t('card.agents.message', { name: agent.name })" data-test="rail-talk-text" @submit="send" />
     <div v-if="told === agent.id" class="rail-talk__foot">
-      <NuxtLink :to="agentPath(agent.id)" data-test="rail-talk-open">Ouvrir la conversation →</NuxtLink>
+      <NuxtLink :to="agentPath(agent.id)" data-test="rail-talk-open">{{ t("card.agents.open") }}</NuxtLink>
     </div>
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="rail-talk-failure">{{ failure }}</BaseNotice>
   </div>

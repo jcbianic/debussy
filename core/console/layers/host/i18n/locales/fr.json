@@ -1,0 +1,45 @@
+{
+  "host": {
+    "title": "Machine",
+    "period": {
+      "day": "24 h",
+      "week": "7 j",
+      "month": "30 j"
+    },
+    "measure": {
+      "cpu": "CPU",
+      "mem": "Mémoire",
+      "swap": "Swap",
+      "disk": "Disque"
+    },
+    "short": {
+      "cpu": "CPU",
+      "mem": "RAM",
+      "swap": "Swap",
+      "disk": "Disque"
+    },
+    "level": {
+      "ok": "machine au calme",
+      "warn": "machine à surveiller",
+      "bad": "machine saturée"
+    },
+    "size": "{n} Gio",
+    "load": "charge {load} / {n} cœur | charge {load} / {n} cœurs",
+    "wait": "attente {wait} %",
+    "free": "{size} libres",
+    "noHistory": "Pas encore de relevé : la passe en prend un toutes les 5 minutes tant que Debussy tourne.",
+    "everyMin": "toutes les {n} min",
+    "everyHour": "toutes les heures",
+    "historyStatus": "Un point {step}, depuis le {since}.",
+    "cardLabel": "Machine : {level}",
+    "readAt": "relevé à {time}",
+    "readOn": "relevé le {when}",
+    "seeHistory": "Voir l'historique",
+    "history": "Historique",
+    "historyPeriod": "Période de l'historique",
+    "unit": "de 0 à 100 % utilisé",
+    "chartLabel": "Historique de la machine : CPU, mémoire, swap et disque, en pourcentage utilisé",
+    "meta": "La machine qui fait tourner Debussy, ses mesures et leur historique.",
+    "gatewayDown": "La passerelle ne répond pas."
+  }
+}

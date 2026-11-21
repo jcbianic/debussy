@@ -6,14 +6,16 @@
 import type { BoardWaiting, BoardWaitingFold } from "../../utils/boards";
 
 const props = defineProps<{ board: string; fold: BoardWaitingFold; now: number }>();
-const label = (w: BoardWaiting) => [w.title, `#${w.card}`, boardWaitSince(w.since, props.now), w.late ? "en retard" : ""].filter(Boolean).join(", ");
+const { t } = useI18n();
+const tongue = useTongue();
+const label = (w: BoardWaiting) => [w.title, `#${w.card}`, boardWaitSince(w.since, props.now, tongue.value), w.late ? t("board.awaiting.late") : ""].filter(Boolean).join(", ");
 </script>
 
 <template>
-  <p v-if="fold.read === 'loading'" class="board-none" data-test="board-awaiting-loading">Lecture en cours…</p>
+  <p v-if="fold.read === 'loading'" class="board-none" data-test="board-awaiting-loading">{{ t('board.awaiting.loading') }}</p>
   <template v-else>
-    <BaseNotice v-if="fold.read === 'failed'" tone="bad" data-test="board-awaiting-failed">Ce qui attend sur ce board n'a pas pu être lu : l'absence d'une carte ne dit rien.</BaseNotice>
-    <p v-if="fold.paused" class="board-none" data-test="board-awaiting-paused">Board en pause : ce qui vous attend n'y est pas compté.</p>
+    <BaseNotice v-if="fold.read === 'failed'" tone="bad" data-test="board-awaiting-failed">{{ t('board.awaiting.failed') }}</BaseNotice>
+    <p v-if="fold.paused" class="board-none" data-test="board-awaiting-paused">{{ t('board.awaiting.paused') }}</p>
     <div v-else-if="fold.yours.length" class="board-awaiting" data-test="board-awaiting">
       <section v-for="g in fold.yours" :key="g.reason" class="board-awaiting__group" :data-test="`board-awaiting-${g.reason}`">
         <h4 class="board-awaiting__title"><UIcon v-if="g.icon" :name="g.icon" class="icon-s" aria-hidden="true" />{{ g.label }} <span class="num">{{ g.cards.length }}</span></h4>
@@ -21,22 +23,22 @@ const label = (w: BoardWaiting) => [w.title, `#${w.card}`, boardWaitSince(w.sinc
           <li v-for="w in g.cards" :key="w.card">
             <NuxtLink :to="cardPath({ id: w.card })" class="board-awaiting__row" :aria-label="label(w)" :data-late="w.late || undefined" :data-test="`board-awaiting-card-${w.card}`">
               <b>{{ w.title }}</b>
-              <span class="board-awaiting__since"><span class="num">#{{ w.card }} · {{ boardWaitSince(w.since, now) }}</span><BasePill v-if="w.late" tone="bad" outline>en retard</BasePill></span>
+              <span class="board-awaiting__since"><span class="num">#{{ w.card }} · {{ boardWaitSince(w.since, now, tongue) }}</span><BasePill v-if="w.late" tone="bad" outline>{{ t('board.awaiting.late') }}</BasePill></span>
             </NuxtLink>
           </li>
         </ul>
       </section>
     </div>
-    <p v-else-if="fold.read === 'ok'" class="board-none board-awaiting__none" data-test="board-awaiting-none"><UIcon name="i-lucide-circle-check" class="icon-s" aria-hidden="true" /> Rien ne vous attend.</p>
+    <p v-else-if="fold.read === 'ok'" class="board-none board-awaiting__none" data-test="board-awaiting-none"><UIcon name="i-lucide-circle-check" class="icon-s" aria-hidden="true" /> {{ t('board.awaiting.none') }}</p>
     <div v-if="fold.held.length" class="board-line" data-test="board-line">
-      <h3 class="board-line__heading">Retenues par la machine · {{ fold.heldCount }}</h3>
+      <h3 class="board-line__heading">{{ t('board.awaiting.held', { n: fold.heldCount }) }}</h3>
       <section v-for="g in fold.held" :key="g.reason" class="board-line__group" :data-reason="g.reason">
         <h4 class="board-line__title">{{ g.label }}</h4>
         <ul class="board-line__cards">
           <li v-for="w in g.cards" :key="w.card">
-            <span v-if="w.rank" class="num">n° {{ w.rank }}</span>
+            <span v-if="w.rank" class="num">{{ t('board.line.rank', { rank: w.rank }) }}</span>
             <NuxtLink :to="cardPath({ id: w.card })" class="board-link">{{ w.title }}</NuxtLink>
-            <small v-if="w.since">{{ boardWaitSince(w.since, now) }}</small>
+            <small v-if="w.since">{{ boardWaitSince(w.since, now, tongue) }}</small>
           </li>
         </ul>
       </section>

@@ -11,23 +11,24 @@ function picked() {
   if (image) emit("send", image);
   if (picker.value) picker.value.value = "";   // the same image may be picked again
 }
+const { t } = useI18n();
 const src = computed(() => (props.persona.has_avatar ? `/api/director/avatar?v=${props.stamp}` : null));
 </script>
 
 <template>
   <section class="instance-panel" data-test="director-avatar">
-    <header class="instance-panel__head"><h2>Directeur</h2></header>
+    <header class="instance-panel__head"><h2>{{ t("instance.director.title") }}</h2></header>
     <div class="instance-acts">
       <InstanceLogo :src="src" :initial="persona.name.slice(0, 1).toUpperCase()" />
       <span data-test="director-name">{{ persona.name }}</span>
     </div>
-    <p class="instance-panel__hint">Son image est montrée dans les conversations (PNG, JPEG ou WebP, 512 Ko au plus).</p>
+    <p class="instance-panel__hint">{{ t("instance.director.hint") }}</p>
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
     <div class="instance-panel__acts">
       <input ref="picker" type="file" accept="image/png,image/jpeg,image/webp" hidden data-test="director-avatar-file" @change="picked">
-      <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-image-up" label="Changer l'image" :loading="sending"
+      <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-image-up" :label="t('instance.director.change')" :loading="sending"
                data-test="director-avatar-change" @click="picker?.click()" />
-      <UButton v-if="persona.has_avatar" size="sm" color="neutral" variant="ghost" icon="i-lucide-trash-2" label="Retirer l'image" :loading="removing"
+      <UButton v-if="persona.has_avatar" size="sm" color="neutral" variant="ghost" icon="i-lucide-trash-2" :label="t('instance.director.remove')" :loading="removing"
                data-test="director-avatar-remove" @click="emit('remove')" />
     </div>
   </section>

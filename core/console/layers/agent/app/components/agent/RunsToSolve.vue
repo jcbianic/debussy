@@ -5,18 +5,20 @@ import type { AgentCosts } from "../../utils/assignments";
 
 const props = defineProps<{ costs: AgentCosts }>();
 const runs = computed(() => props.costs.runs);
+const { t } = useI18n();
+const tongue = useTongue();
 const tiles = computed(() => [
-  { label: "Résolues", value: runs.value.resolved }, { label: "Runs en moyenne", value: runs.value.mean },
-  { label: "Médiane", value: runs.value.median }, { label: "Non résolues", value: runs.value.unresolved },
-  { label: "En cours", value: runs.value.under_way },
+  { label: t("agent.runs.resolved"), value: runs.value.resolved }, { label: t("agent.runs.mean"), value: runs.value.mean },
+  { label: t("agent.runs.median"), value: runs.value.median }, { label: t("agent.runs.unresolved"), value: runs.value.unresolved },
+  { label: t("agent.runs.underWay"), value: runs.value.under_way },
 ]);
-const bars = computed(() => runBars(props.costs));
+const bars = computed(() => runBars(props.costs, tongue.value));
 </script>
 
 <template>
   <div class="agent-costs__runs" data-test="agent-runs">
     <BaseTiles :tiles="tiles" class="agent-costs__runs-tiles" />
-    <BaseEmpty v-if="!runs.resolved">Aucune mission n'est résolue dans cette fenêtre.</BaseEmpty>
-    <BaseBars v-else :bars="bars" :from="`${runs.histogram[0]?.runs} run(s)`" :to="`${runs.histogram.at(-1)?.runs} run(s)`" label="Répartition des runs par mission résolue" values data-test="agent-runs-histogram" />
+    <BaseEmpty v-if="!runs.resolved">{{ $t('agent.runs.empty') }}</BaseEmpty>
+    <BaseBars v-else :bars="bars" :from="$t('agent.cost.runs', { n: runs.histogram[0]?.runs })" :to="$t('agent.cost.runs', { n: runs.histogram.at(-1)?.runs })" :label="$t('agent.runs.histogram')" values data-test="agent-runs-histogram" />
   </div>
 </template>

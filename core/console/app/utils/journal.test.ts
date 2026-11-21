@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { journalDuration, journalEpisodeWaits, journalIntensity, journalToday, journalUtcDay, journalWaits, journalDays, journalEpisodes, journalEpisodeIcon, journalEpisodeStep, journalEpisodeTone, journalFold, journalLineIcon, journalLineText, journalMerge, journalOwner, journalQuery, journalStateStep } from "./journal.ts";
 import type { JournalDigest, JournalLine } from "./journal.ts";
+import { tongueOf } from "../../test/i18n.ts";
+const FR_TONGUE = tongueOf("fr");
 
 const line = (id: number, at: string, more: Partial<JournalLine> = {}): JournalLine => ({
   id, at, actor: "director", actor_name: "director", owner: "card:1", owner_name: "T", parent: "board:b", kind: "state", text: "x", note: "", to: 0,
@@ -9,7 +11,7 @@ const line = (id: number, at: string, more: Partial<JournalLine> = {}): JournalL
 });
 
 test("a card's line says what happened to the card", () => {
-  const says = (kind: string, text: string, more: Partial<JournalLine> = {}) => journalLineText({ owner: "card:1", kind, text, ...more });
+  const says = (kind: string, text: string, more: Partial<JournalLine> = {}) => journalLineText({ owner: "card:1", kind, text, ...more }, FR_TONGUE);
   assert.equal(says("created", "Le tableau"), "a créé la carte « Le tableau »");
   assert.equal(says("state", "on-hold"), "a passé la carte à on-hold");
   assert.equal(says("state", "build", { state_label: "Construction" }), "a passé la carte à Construction");
@@ -37,15 +39,15 @@ test("a card's line says what happened to the card", () => {
 });
 
 test("a kind a card type declares gives its label, then its text", () => {
-  assert.equal(journalLineText({ owner: "card:1", kind: "question", text: "Une page ?", label: "Question au Directeur" }), "Question au Directeur : Une page ?");
-  assert.equal(journalLineText({ owner: "card:1", kind: "watch", text: "signalée à task-x-1, essai 2/2 (arrêtée depuis 14:30)" }), "signalée à task-x-1, essai 2/2 (arrêtée depuis 14:30)");   // the core's own line: no « a … »
+  assert.equal(journalLineText({ owner: "card:1", kind: "question", text: "Une page ?", label: "Question au Directeur" }, FR_TONGUE), "Question au Directeur : Une page ?");
+  assert.equal(journalLineText({ owner: "card:1", kind: "watch", text: "signalée à task-x-1, essai 2/2 (arrêtée depuis 14:30)" }, FR_TONGUE), "signalée à task-x-1, essai 2/2 (arrêtée depuis 14:30)");   // the core's own line: no « a … »
   assert.equal(journalLineIcon({ kind: "watch" }), "i-lucide-bell-ring");
-  assert.equal(journalLineText({ owner: "card:1", kind: "phase", text: "On code." }), "phase : On code.");
-  assert.equal(journalLineText({ kind: "phase", text: "On code." }), "phase : On code.");   // no owner given (a timeline row): a card's
+  assert.equal(journalLineText({ owner: "card:1", kind: "phase", text: "On code." }, FR_TONGUE), "phase : On code.");
+  assert.equal(journalLineText({ kind: "phase", text: "On code." }, FR_TONGUE), "phase : On code.");   // no owner given (a timeline row): a card's
 });
 
 test("a board's line says what happened to the board, an empty definition included", () => {
-  const says = (kind: string, text: string) => journalLineText({ owner: "board:flux", kind, text });
+  const says = (kind: string, text: string) => journalLineText({ owner: "board:flux", kind, text }, FR_TONGUE);
   assert.equal(says("created", "Flux"), "a enregistré le board « Flux »");
   assert.equal(says("defined", "+review -qa"), "a adopté une définition : états +review -qa");
   assert.equal(says("defined", ""), "a adopté une définition, sans changer ses états");
@@ -73,16 +75,16 @@ test("a line's owner is read from its place: its kind and its reference", () => 
 
 test("a journal is read by day, the newest day first, each day made of episodes, the newest first", () => {
   const now = Date.parse("2026-11-09T10:17:00Z");
-  const days = journalDays([line(1, "2026-11-07T14:02:00Z"), line(2, "2026-11-08T10:40:00Z"), line(3, "2026-11-09T09:05:00Z"), line(4, "2026-11-09T09:06:00Z")], now, "UTC");
+  const days = journalDays([line(1, "2026-11-07T14:02:00Z"), line(2, "2026-11-08T10:40:00Z"), line(3, "2026-11-09T09:05:00Z"), line(4, "2026-11-09T09:06:00Z")], now, "UTC", FR_TONGUE);
   assert.deepEqual(days.map((d) => [d.label, d.episodes.map((e) => e.lines.map((l) => l.id))]), [["Aujourd'hui", [[3, 4]]], ["Hier", [[2]]], ["samedi 7 novembre", [[1]]]]);
-  assert.deepEqual(journalDays([], now, "UTC"), []);
+  assert.deepEqual(journalDays([], now, "UTC", FR_TONGUE), []);
 });
 
 test("a journal is cut at the reader's midnights: a line of 23:30Z falls on the next day in Paris", () => {
   const now = Date.parse("2026-11-08T09:00:00Z");
   const lines = [line(1, "2026-11-07T14:02:00Z"), line(2, "2026-11-07T23:30:00Z")];
-  assert.deepEqual(journalDays(lines, now, "Europe/Paris").map((d) => [d.day, d.label, d.episodes.length]), [["2026-11-08", "Aujourd'hui", 1], ["2026-11-07", "Hier", 1]]);
-  assert.deepEqual(journalDays(lines, now, "UTC").map((d) => [d.day, d.label, d.episodes.length]), [["2026-11-07", "Hier", 2]]);
+  assert.deepEqual(journalDays(lines, now, "Europe/Paris", FR_TONGUE).map((d) => [d.day, d.label, d.episodes.length]), [["2026-11-08", "Aujourd'hui", 1], ["2026-11-07", "Hier", 1]]);
+  assert.deepEqual(journalDays(lines, now, "UTC", FR_TONGUE).map((d) => [d.day, d.label, d.episodes.length]), [["2026-11-07", "Hier", 2]]);
 });
 
 const ids = (episodes: { lines: JournalLine[] }[]) => episodes.map((e) => e.lines.map((l) => l.id));
@@ -113,7 +115,7 @@ const progress = (id: number) => trace(id, { kind: "progress", role: "reports", 
 const episode = (lines: JournalLine[]) => journalEpisodes(lines, "UTC")[0]!;
 
 test("a fold says its traces: the deposits and the « où en est la carte », the files put together by name with their versions", () => {
-  const fold = journalFold(episode([deposit(1, "a.png", true), deposit(2, "b.md"), deposit(3, "a.png", true), progress(4), line(5, "2026-11-09T10:05:00Z", { kind: "decision", role: "judges" })]));
+  const fold = journalFold(episode([deposit(1, "a.png", true), deposit(2, "b.md"), deposit(3, "a.png", true), progress(4), line(5, "2026-11-09T10:05:00Z", { kind: "decision", role: "judges" })]), FR_TONGUE);
   assert.equal(fold.summary, "3 dépôts · 1 « où en est la carte »");
   assert.deepEqual(fold.parts, ["3 dépôts", "1 « où en est la carte »"]);   // what a narrow line may break between, never inside
   assert.deepEqual(fold.files.map((f) => [f.name, f.image, f.versions.map((l) => l.id)]), [["a.png", true, [1, 3]], ["b.md", false, [2]]]);
@@ -121,25 +123,25 @@ test("a fold says its traces: the deposits and the « où en est la carte », th
   assert.deepEqual(fold.progress.map((l) => l.id), [4]);
   assert.deepEqual(fold.items.map((i) => (i.type === "line" ? i.line.id : "replies")), [5]);   // the facts stay out of the fold
   assert.equal(fold.thin, false);
-  assert.equal(journalFold(episode([deposit(1, "a.png")])).summary, "1 dépôt");
-  assert.equal(journalFold(episode([progress(1), progress(2)])).summary, "2 « où en est la carte »");
-  assert.equal(journalFold(episode([trace(1, { kind: "recap", role: "keeps" })])).summary, "1 autre trace");
+  assert.equal(journalFold(episode([deposit(1, "a.png")]), FR_TONGUE).summary, "1 dépôt");
+  assert.equal(journalFold(episode([progress(1), progress(2)]), FR_TONGUE).summary, "2 « où en est la carte »");
+  assert.equal(journalFold(episode([trace(1, { kind: "recap", role: "keeps" })]), FR_TONGUE).summary, "1 autre trace");
 });
 
 test("an episode that holds only traces is a thin line; one with a fact is not", () => {
-  assert.equal(journalFold(episode([deposit(1, "a.png"), progress(2)])).thin, true);
-  assert.equal(journalFold(episode([deposit(1, "a.png"), line(2, "2026-11-09T10:02:00Z")])).thin, false);
-  assert.equal(journalFold(episode([line(1, "2026-11-09T10:01:00Z")])).summary, "");
+  assert.equal(journalFold(episode([deposit(1, "a.png"), progress(2)]), FR_TONGUE).thin, true);
+  assert.equal(journalFold(episode([deposit(1, "a.png"), line(2, "2026-11-09T10:02:00Z")]), FR_TONGUE).thin, false);
+  assert.equal(journalFold(episode([line(1, "2026-11-09T10:01:00Z")]), FR_TONGUE).summary, "");
 });
 
 test("the replies of an episode are grouped: the first three, then « et N autres »", () => {
   const reply = (id: number) => line(id, `2026-11-09T10:0${id}:00Z`, { kind: "reply", role: "answers", text: `r${id}` });
-  const fold = journalFold(episode([line(1, "2026-11-09T10:01:00Z", { kind: "question", role: "asks" }), reply(2), reply(3), reply(4), reply(5), reply(6)]));
+  const fold = journalFold(episode([line(1, "2026-11-09T10:01:00Z", { kind: "question", role: "asks" }), reply(2), reply(3), reply(4), reply(5), reply(6)]), FR_TONGUE);
   assert.equal(fold.items.length, 2);
   const group = fold.items[1]!;
   assert.equal(group.type, "replies");
   if (group.type === "replies") { assert.deepEqual(group.shown.map((l) => l.id), [2, 3, 4]); assert.equal(group.rest, 2); assert.deepEqual(group.more.map((l) => l.id), [5, 6]); }   // the others, for a click
-  const few = journalFold(episode([reply(1), reply(2)])).items[0]!;
+  const few = journalFold(episode([reply(1), reply(2)]), FR_TONGUE).items[0]!;
   assert.ok(few.type === "replies" && few.rest === 0 && few.shown.length === 2 && few.more.length === 0);
 });
 
@@ -236,12 +238,12 @@ test("a day the digest does not hold is an empty glance, and the waits open now 
 });
 
 test("a duration is said in days, hours and minutes, the two largest at most", () => {
-  assert.equal(journalDuration(20), "moins d'une minute");
-  assert.equal(journalDuration(40 * 60), "40 min");
-  assert.equal(journalDuration(2 * 3600 + 10 * 60), "2 h 10");
-  assert.equal(journalDuration(3 * 3600), "3 h");
-  assert.equal(journalDuration(26 * 3600), "1 j 2 h");
-  assert.equal(journalDuration(2 * 86_400), "2 j");
+  assert.equal(journalDuration(20, FR_TONGUE), "moins d'une minute");
+  assert.equal(journalDuration(40 * 60, FR_TONGUE), "40 min");
+  assert.equal(journalDuration(2 * 3600 + 10 * 60, FR_TONGUE), "2 h 10");
+  assert.equal(journalDuration(3 * 3600, FR_TONGUE), "3 h");
+  assert.equal(journalDuration(26 * 3600, FR_TONGUE), "1 j 2 h");
+  assert.equal(journalDuration(2 * 86_400, FR_TONGUE), "2 j");
 });
 
 test("an hour's intensity is 0 for none, then 1 to 4 against the busiest hour", () => {

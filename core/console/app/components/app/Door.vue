@@ -5,6 +5,7 @@ import type { Schemas } from "~/utils/gateway.gen";
 
 const props = defineProps<{ asks: Schemas["Director"]["asks"]; sending: boolean; failure: string }>();
 const emit = defineEmits<{ give: [opening: Schemas["Opening"]] }>();
+const START = "debussy start", PASSWORD = "debussy director password --name …";   // commands: not text to translate
 const key = ref("");
 const name = ref("");
 const password = ref("");
@@ -17,19 +18,19 @@ function give() {
 <template>
   <main class="door" data-test="director-door">
     <form class="door__form" @submit.prevent="give">
-      <h1 class="door__title">Debussy</h1>
-      <p v-if="asks === 'login'" class="door__hint">La console ne s'ouvre qu'au Directeur, pour une journée.</p>
-      <p v-else class="door__hint">
-        La console ne s'ouvre qu'au Directeur, qui présente sa clé pour une journée : le lien que <code>debussy start</code> affiche la
-        donne, ou collez-la ici. Un identifiant et un mot de passe la remplacent : <code>debussy director password --name …</code>
-      </p>
+      <h1 class="door__title">{{ $t('shell.door.title') }}</h1>
+      <p v-if="asks === 'login'" class="door__hint">{{ $t('shell.door.hintLogin') }}</p>
+      <i18n-t v-else keypath="shell.door.hintKey" tag="p" class="door__hint">
+        <template #start><code>{{ START }}</code></template>
+        <template #password><code>{{ PASSWORD }}</code></template>
+      </i18n-t>
       <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
       <template v-if="asks === 'login'">
-        <UInput v-model="name" data-no-extension placeholder="Identifiant" aria-label="Identifiant" autocomplete="username" data-test="director-name" />
-        <UInput v-model="password" type="password" placeholder="Mot de passe" aria-label="Mot de passe" autocomplete="current-password" data-test="director-password" />
+        <UInput v-model="name" data-no-extension :placeholder="$t('shell.door.name')" :aria-label="$t('shell.door.name')" autocomplete="username" data-test="director-name" />
+        <UInput v-model="password" type="password" :placeholder="$t('shell.door.password')" :aria-label="$t('shell.door.password')" autocomplete="current-password" data-test="director-password" />
       </template>
-      <UInput v-else v-model="key" type="password" placeholder="Clé du Directeur" aria-label="Clé du Directeur" autocomplete="off" data-test="director-key-input" />
-      <UButton type="submit" icon="i-lucide-key-round" label="Ouvrir la console" :loading="sending" :disabled="!ready" data-test="director-give" />
+      <UInput v-else v-model="key" type="password" :placeholder="$t('shell.door.key')" :aria-label="$t('shell.door.key')" autocomplete="off" data-test="director-key-input" />
+      <UButton type="submit" icon="i-lucide-key-round" :label="$t('shell.door.open')" :loading="sending" :disabled="!ready" data-test="director-give" />
     </form>
   </main>
 </template>

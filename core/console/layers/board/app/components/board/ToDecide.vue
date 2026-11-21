@@ -3,9 +3,10 @@
 // are), and opens the verdict panel on the card that has waited longest (the one that awaits a verdict since the longest) when there is one.
 const props = defineProps<{ verdicts: number; answers: number; first?: { id: number; board: string; title: string } }>();
 const emit = defineEmits<{ open: [card: number] }>();
+const { t } = useI18n();
 const text = computed(() => [
-  props.verdicts ? `${props.verdicts} à trancher` : "",
-  props.answers ? `${props.answers} réponse${props.answers > 1 ? "s" : ""}` : "",
+  props.verdicts ? t("board.toDecide.verdicts", { n: props.verdicts }) : "",
+  props.answers ? t("board.toDecide.answers", { n: props.answers }) : "",
 ].filter(Boolean).join(" · "));
 </script>
 

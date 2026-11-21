@@ -9,6 +9,8 @@ import { QUEUE_MARKS, queueMatches, type QueueJob } from "../../utils/queue.ts";
 
 const props = defineProps<{ job: QueueJob; text: string; failed: boolean; truncated: boolean; now: number }>();
 const emit = defineEmits<{ close: []; copy: [text: string] }>();
+const { t } = useI18n();
+const tongue = useTongue();
 
 const running = computed(() => props.job.state === "running");
 const following = ref(running.value);
@@ -24,7 +26,7 @@ const current = ref(0);
 const found = computed(() => queueMatches(props.text, query.value));
 const parts = computed(() => { let n = 0; return found.value.segments.map((p) => ({ ...p, n: p.match ? n++ : -1 })); });
 const marked = computed(() => Math.min(found.value.count, QUEUE_MARKS));
-const matches = computed(() => (found.value.count === 1 ? "1 occurrence" : `${found.value.count} occurrences`));
+const matches = computed(() => t("queue.result.matches", found.value.count));
 watch(query, (q) => { current.value = 0; if (q) following.value = false; });
 watch(() => props.job.id, () => { query.value = ""; });
 const reveal = () => output.value?.querySelectorAll("mark")[current.value]?.scrollIntoView?.({ block: "center" });
@@ -37,31 +39,31 @@ const scrolled = () => {
 </script>
 
 <template>
-  <aside class="queue-result" data-test="queue-result" aria-label="Le job choisi">
+  <aside class="queue-result" data-test="queue-result" :aria-label="t('queue.result.chosen')">
     <header class="queue-result__head">
-      <h2>Job {{ job.id }} <BasePill :tone="queueTone(job)" data-test="queue-ended">{{ queueEnded(job) }}</BasePill></h2>
-      <button class="queue-result__close" type="button" aria-label="Fermer" data-test="queue-result-close" @click="emit('close')">×</button>
+      <h2>{{ t("queue.result.job", { id: job.id }) }} <BasePill :tone="queueTone(job)" data-test="queue-ended">{{ queueEnded(job, tongue) }}</BasePill></h2>
+      <button class="queue-result__close" type="button" :aria-label="t('queue.result.close')" data-test="queue-result-close" @click="emit('close')">×</button>
     </header>
     <dl class="facts" data-test="queue-result-facts">
-      <dt>Commande</dt><dd><code class="queue-command">{{ job.command }}</code></dd>
-      <dt>Répertoire</dt><dd class="mono">{{ job.cwd }}</dd>
-      <dt>Pour</dt><dd><QueueWho :job="job" /></dd>
-      <dt>Pic</dt><dd class="num">{{ queuePeak(job) }}</dd>
-      <dt>Attente</dt><dd class="num" data-test="queue-waited">{{ queueWaited(job, now) }}</dd>
-      <dt>Exécution</dt><dd class="num" data-test="queue-ran">{{ queueRan(job, now) }}</dd>
-      <template v-if="running"><dt>Délai</dt><dd class="num" data-test="queue-left">{{ queueRemaining(job, now) }}</dd></template>
+      <dt>{{ t("queue.col.command") }}</dt><dd><code class="queue-command">{{ job.command }}</code></dd>
+      <dt>{{ t("queue.result.cwd") }}</dt><dd class="mono">{{ job.cwd }}</dd>
+      <dt>{{ t("queue.col.owner") }}</dt><dd><QueueWho :job="job" /></dd>
+      <dt>{{ t("queue.col.peak") }}</dt><dd class="num">{{ queuePeak(job, tongue) }}</dd>
+      <dt>{{ t("queue.col.waited") }}</dt><dd class="num" data-test="queue-waited">{{ queueWaited(job, now, tongue) }}</dd>
+      <dt>{{ t("queue.col.ran") }}</dt><dd class="num" data-test="queue-ran">{{ queueRan(job, now, tongue) }}</dd>
+      <template v-if="running"><dt>{{ t("queue.col.left") }}</dt><dd class="num" data-test="queue-left">{{ queueRemaining(job, now, tongue) }}</dd></template>
     </dl>
     <div class="queue-result__bar">
-      <h3>Sortie</h3>
-      <BaseSearch v-model="query" label="Chercher dans la sortie" placeholder="Chercher dans la sortie" data-test="queue-search" @keydown.enter.prevent="step($event.shiftKey ? -1 : 1)" />
+      <h3>{{ t("queue.output") }}</h3>
+      <BaseSearch v-model="query" :label="t('queue.result.search')" :placeholder="t('queue.result.search')" data-test="queue-search" @keydown.enter.prevent="step($event.shiftKey ? -1 : 1)" />
       <span v-if="query" class="queue-result__matches" data-test="queue-matches" aria-live="polite">{{ matches }}</span>
-      <BaseCheck v-if="running" v-model="following" data-test="queue-follow">Suivre la fin</BaseCheck>
-      <button type="button" class="queue-result__copy" data-test="queue-copy" :disabled="!text" @click="emit('copy', text)">{{ truncated ? "Copier (fin seulement)" : "Copier" }}</button>
-      <a :href="queueRawUrl(job.id)" target="_blank" rel="noopener" data-test="queue-raw">Fichier brut</a>
+      <BaseCheck v-if="running" v-model="following" data-test="queue-follow">{{ t("queue.result.follow") }}</BaseCheck>
+      <button type="button" class="queue-result__copy" data-test="queue-copy" :disabled="!text" @click="emit('copy', text)">{{ truncated ? t("queue.result.copyEnd") : t("queue.result.copy") }}</button>
+      <a :href="queueRawUrl(job.id)" target="_blank" rel="noopener" data-test="queue-raw">{{ t("queue.result.raw") }}</a>
     </div>
-    <BaseNotice v-if="truncated" tone="warn" icon="i-lucide-scissors" data-test="queue-output-cut">Début tronqué : seule la fin de la sortie est montrée. Le fichier brut la donne en entier.</BaseNotice>
-    <BaseNotice v-if="failed" tone="warn" icon="i-lucide-file-x" data-test="queue-output-failed">La sortie de ce job ne se lit pas (son fichier n'est plus là ?).</BaseNotice>
-    <BaseEmpty v-else-if="!text" data-test="queue-output-empty">{{ job.state === "queued" ? "Il n'a pas commencé." : "Rien d'écrit pour l'instant." }}</BaseEmpty>
+    <BaseNotice v-if="truncated" tone="warn" icon="i-lucide-scissors" data-test="queue-output-cut">{{ t("queue.result.cut") }}</BaseNotice>
+    <BaseNotice v-if="failed" tone="warn" icon="i-lucide-file-x" data-test="queue-output-failed">{{ t("queue.outputFailed") }}</BaseNotice>
+    <BaseEmpty v-else-if="!text" data-test="queue-output-empty">{{ job.state === "queued" ? t("queue.notStarted") : t("queue.nothingWritten") }}</BaseEmpty>
     <pre v-else ref="output" class="queue-output" tabindex="0" data-test="queue-output-text" @scroll.passive="scrolled"><template v-for="(part, i) in parts" :key="i"><mark v-if="part.match" :data-current="part.n === current ? '' : undefined">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template></pre>
   </aside>
 </template>

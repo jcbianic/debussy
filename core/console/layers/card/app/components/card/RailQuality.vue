@@ -3,8 +3,10 @@
 // the measure does not give is « absente », never 0. Presenter: the measure comes with the card.
 import type { CardMeasureRow } from "../../utils/cards";
 
+const { t } = useI18n();
+const tongue = useTongue();
 const props = defineProps<{ rows: readonly CardMeasureRow[] }>();
-const facts = computed(() => cardQualityRows(props.rows).flatMap((r) => [{ label: `${r.label} · carte`, value: r.card }, { label: `${r.label} · dépôt`, value: r.repo }]));
+const facts = computed(() => cardQualityRows(props.rows, tongue.value).flatMap((r) => [{ label: t("card.quality.ofCard", { metric: r.label }), value: r.card }, { label: t("card.quality.ofRepository", { metric: r.label }), value: r.repo }]));
 </script>
 
 <template>

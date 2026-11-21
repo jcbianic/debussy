@@ -1,4 +1,4 @@
 // The command the layer gives the keyboard: its id is the extension's own, chosen by the instance in `[shortcuts]` like any other.
 export default defineAppConfig({
-  extensionCommands: [{ id: "probe.fill", label: "Écrire dans le champ actif (sonde)", icon: "i-lucide-pen-line", keys: ["meta+shift+u"] }],
+  extensionCommands: [{ id: "probe.fill", label: tk("probe.fill"), icon: "i-lucide-pen-line", keys: ["meta+shift+u"] }],
 });

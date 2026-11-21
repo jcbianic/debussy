@@ -7,6 +7,7 @@
 // the deposit already has. The wider contexts unfolded are the page's too (`v-model:contexts`, keys of deposit and question: nothing is kept
 // past the visit); only the questions of the current deposit name the key that unfolds them all.
 import type { CardAnswerDraft as Draft, CardAnswerDrafts, CardAnswers, CardShelf } from "../../utils/cards";
+const { t } = useI18n();
 const { shortTime } = useFormat();
 
 const props = defineProps<{ shelf: CardShelf; busy: boolean; failure: string }>();
@@ -38,11 +39,11 @@ function send(answers: { question: string; option: string; note: string }[], clo
 
 <template>
   <div class="card-questionnaire" data-test="card-questionnaire">
-    <BaseEmpty v-if="!current">Aucune question n'est posée.</BaseEmpty>
+    <BaseEmpty v-if="!current">{{ t("card.questionnaire.none") }}</BaseEmpty>
     <section v-else class="card-questions">
       <p class="card-questions__head">{{ current.name }} · {{ shortTime(current.at) }} · {{ current.actor_name }}</p>
       <CardQuestionSteps
-        :key="current.id" :questions="current.questions" :deposit="current" shortcut :busy="busy" send-label="Envoyer les réponses" done-label="Questionnaire terminé"
+        :key="current.id" :questions="current.questions" :deposit="current" shortcut :busy="busy" :send-label="t('card.questionnaire.send')" :done-label="t('card.questionnaire.done')"
         :drafts="drafts()" :contexts="contexts" @update:drafts="keep" @update:contexts="(c) => (contexts = c)" @send="send"
       />
     </section>

@@ -16,3 +16,11 @@ test("a card with no state yet says so, outlined", async () => {
   assert.equal(pill.textContent, "sans état");
   assert.equal(pill.getAttribute("data-outline"), "true");
 });
+
+test("given how long it has been so, the pill carries that apart from its text, for the header to draw in it when it is narrow: its text stays the state's word", async () => {
+  const { find } = await mount(State, { state: "on-hold", since: "3 j" });
+  const pill = find("[data-test=card-state]")!;
+  assert.equal(pill.getAttribute("data-since"), "3 j");
+  assert.equal(pill.textContent, "on-hold");
+  assert.equal((await mount(State, { state: "on-hold" })).find("[data-test=card-state]")!.getAttribute("data-since"), null);
+});

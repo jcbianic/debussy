@@ -9,8 +9,9 @@ const wait = (id: number, board: string, since: string, o: { word?: string; late
   ({ card: { id, board, title: `Carte ${id}` }, word: o.word ?? "awaits", since, late: o.late ?? false }) as never;
 const boards = [{ id: "debussy", name: "Debussy", color: "violet", icon: "rocket" }, { id: "site", name: "Site", color: "blue", icon: "globe" }];
 const groups = homeGroups([wait(1, "site", "2026-11-17T10:00:00Z", { word: "asks" }), wait(2, "debussy", "2026-11-16T12:00:00Z", { late: true }), wait(3, "debussy", "2026-11-17T09:00:00Z")], boards);
-const behind = { kind: "behind", tone: "warn", text: "Debussy 0.2.0 est publié", detail: "1 version au-dessus", act: "update", session: "", session_name: "" };
-const open = { kind: "session_failed", tone: "bad", text: "Une session a échoué", detail: "", act: "open", session: "0b6a", session_name: "demo" };
+const facts = { act: "", session: "", session_name: "", session_title: "", status: "", why: "", cycle: "", count: 0, by: "", latest: "", running: "", source: "", updatable: false, changes: [], unfilled: [], ledger: 0, reads: 0 };
+const behind = { ...facts, kind: "behind", tone: "warn", by: "tag", count: 1, latest: "0.2.0", running: "0.1.0", updatable: true, act: "update" };
+const open = { ...facts, kind: "session_failed", tone: "bad", status: "failed", act: "open", session: "0b6a", session_name: "demo" };
 const props = (o: Record<string, unknown> = {}) => ({ groups, items: [], cards: "ok", attention: "ok", now: NOW, ...o });
 
 test("the cards are a group per board, headed by its name and how many wait, the oldest group first", async () => {

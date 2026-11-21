@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardStats, BoardWaiting, BoardConversation, BoardCards, BoardRoutine, BoardState, BoardView, BoardWatch } from "./boards.ts";
-import { boardConversationTitle, boardWatchByCard, boardRecentConversations, boardRecruitPills, boardHeadOf, boardRecruitText, boardTalkContext, boardTalkTitle, boardAgent, boardAgentQuery, boardAgentFilter, boardRecruitSub, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardToDecide, boardLongestAwaiting, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardWaitingFold, boardAwaitingLabel, boardWaitSince, boardStewardText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryFacts, boardConfigPath, boardNavItems, boardSelfTag, boardPath, boardPipeline, emptyNewBoardCard, canCreateBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, canRemoveBoard, boardRemovalText, BOARD_LIST_PATH, boardArmOffered, BOARD_POST_MODEL_TEXT, BOARDS_NAV, BOARD_TABS, boardTargetRows, boardWatchOf, boardPresence, boardFaceOf, BOARD_PRESENCE, boardPresenceText } from "./boards.ts";
+import { boardTabs, boardConversationTitle, boardWatchByCard, boardRecentConversations, boardRecruitPills, boardHeadOf, boardRecruitText, boardTalkContext, boardTalkTitle, boardAgent, boardAgentQuery, boardAgentFilter, boardRecruitSub, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardToDecide, boardLongestAwaiting, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardWaitingFold, boardAwaitingLabel, boardWaitSince, boardStewardText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryFacts, boardConfigPath, boardNavItems, boardSelfTag, boardPath, boardPipeline, emptyNewBoardCard, canCreateBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, canRemoveBoard, boardRemovalText, BOARD_LIST_PATH, boardArmOffered, BOARD_POST_MODEL_TEXT, BOARDS_NAV, boardTargetRows, boardWatchOf, boardPresence, boardFaceOf, BOARD_PRESENCE, boardPresenceText } from "./boards.ts";
+import { tongueOf } from "../../../../test/i18n.ts";
+const FR_TONGUE = tongueOf("fr");
 
 const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "", end: "", fold: false, steward: null, demandable: [] });
 const BOARD: BoardView = {
@@ -25,18 +27,18 @@ test("the request is the form, trimmed", () => {
 });
 
 test("whence a state is entered, and the file beside the definition, in words", () => {
-  assert.equal(boardSources(state("a")), "depuis tout état");
-  assert.equal(boardSources(state("a", ["b", "c"])), "depuis b, c");
-  assert.equal(boardSources(state("a", [])), "depuis aucun état");
-  for (const status of ["same", "changed", "invalid", "missing"] as const) assert.ok(boardFileText({ path: "", status, problem: "", text: "" }).length > 10);
-  assert.match(boardFileText({ path: "", status: "same", problem: "decisions : …", text: "" }), /ne se lit plus/);   // the active definition no longer reads
+  assert.equal(boardSources(state("a"), FR_TONGUE), "depuis tout état");
+  assert.equal(boardSources(state("a", ["b", "c"]), FR_TONGUE), "depuis b, c");
+  assert.equal(boardSources(state("a", []), FR_TONGUE), "depuis aucun état");
+  for (const status of ["same", "changed", "invalid", "missing"] as const) assert.ok(boardFileText({ path: "", status, problem: "", text: "" }, FR_TONGUE).length > 10);
+  assert.match(boardFileText({ path: "", status: "same", problem: "decisions : …", text: "" }, FR_TONGUE), /ne se lit plus/);   // the active definition no longer reads
 });
 
 test("a board whose definition no longer reads says why and what to do, and its entry in the sidebar says so", () => {
-  assert.equal(boardUnreadableText(BOARD), "");
-  assert.match(boardUnreadableText(UNREADABLE), /^Sa définition ne se lit plus \(decisions : se déclare dans un type de carte\)\. Ses cartes attendent .* Steward/);
-  assert.equal(boardNavItems([UNREADABLE])[0]!.hint, "définition illisible");
-  assert.equal(boardNavItems([UNREADABLE])[0]!.to, "/boards/flux");   // it still opens
+  assert.equal(boardUnreadableText(BOARD, FR_TONGUE), "");
+  assert.match(boardUnreadableText(UNREADABLE, FR_TONGUE), /^Sa définition ne se lit plus \(decisions : se déclare dans un type de carte\)\. Ses cartes attendent .* Steward/);
+  assert.equal(boardNavItems([UNREADABLE], undefined, FR_TONGUE)[0]!.hint, "définition illisible");
+  assert.equal(boardNavItems([UNREADABLE], undefined, FR_TONGUE)[0]!.to, "/boards/flux");   // it still opens
 });
 
 test("the draft is the file's text, or the active definition when there is no file", () => {
@@ -53,44 +55,44 @@ test("a file read again replaces a draft left as it was read, and keeps a draft 
 test("a board has its page and its configuration, each board defined its entry in the sidebar, and its cards are seen in it", () => {
   assert.equal(boardPath("a b"), "/boards/a%20b");
   assert.equal(boardConfigPath("a b"), "/instance/boards/a%20b");
-  assert.deepEqual(boardNavItems([BOARD]), [{ id: "board-flux", to: "/boards/flux", match: "/boards/flux", label: "Flux", icon: "i-lucide-kanban", hint: "", keys: ["g b"] }]);
-  assert.deepEqual(boardNavItems([BOARD, { ...BOARD, id: "ops" }]).map((i) => i.keys), [["g b"], undefined]);   // the first board only
-  assert.deepEqual(boardNavItems([]), []);
-  const paused = boardNavItems([{ ...BOARD, paused: true }], { boards: { flux: { todo: 2 } }, awaiting: { flux: 1 } })[0]!;   // folded to a line: no hint, no pipeline
+  assert.deepEqual(boardNavItems([BOARD], undefined, FR_TONGUE), [{ id: "board-flux", to: "/boards/flux", match: "/boards/flux", label: "Flux", icon: "i-lucide-kanban", hint: "", keys: ["g b"] }]);
+  assert.deepEqual(boardNavItems([BOARD, { ...BOARD, id: "ops" }], undefined, FR_TONGUE).map((i) => i.keys), [["g b"], undefined]);   // the first board only
+  assert.deepEqual(boardNavItems([], undefined, FR_TONGUE), []);
+  const paused = boardNavItems([{ ...BOARD, paused: true }], { boards: { flux: { todo: 2 } }, awaiting: { flux: 1 } }, FR_TONGUE)[0]!;   // folded to a line: no hint, no pipeline
   assert.deepEqual([paused.paused, paused.hint, paused.pipeline], [true, "", undefined]);
-  assert.equal(boardNavItems([{ ...UNREADABLE, paused: true }])[0]!.paused, undefined);   // an unreadable one says that first
+  assert.equal(boardNavItems([{ ...UNREADABLE, paused: true }], undefined, FR_TONGUE)[0]!.paused, undefined);   // an unreadable one says that first
   assert.deepEqual(emptyNewBoardCard(), { title: "", brief: "", type: "", files: [], ask: { to: "", picks: {} } });
 });
 
 test("a board whose cards await the Director wears their number as a warning badge, and none when there is none to wait or to say", () => {
   const counts = (awaiting: Record<string, number>) => ({ boards: { flux: { todo: 3 } }, awaiting });
-  const [one] = boardNavItems([BOARD], counts({ flux: 1 }));
+  const [one] = boardNavItems([BOARD], counts({ flux: 1 }), FR_TONGUE);
   assert.deepEqual([one!.badge, one!.badgeLabel, one!.badgeTone], [1, "1 carte vous attend", "warn"]);
-  assert.equal(boardNavItems([BOARD], counts({ flux: 2 }))[0]!.badgeLabel, "2 cartes vous attendent");
-  assert.equal(boardNavItems([BOARD], counts({}))[0]!.badge, undefined);   // none waits: no badge at 0
-  assert.equal(boardNavItems([BOARD], counts({ flux: 0 }))[0]!.badge, undefined);
-  assert.equal(boardNavItems([BOARD], null)[0]!.badge, undefined);   // not read yet
-  assert.equal(boardNavItems([UNREADABLE], counts({ flux: 2 }))[0]!.badge, undefined);   // a board that does not read
-  assert.equal(boardNavItems([{ ...BOARD, paused: true }], counts({ flux: 2 }))[0]!.badge, undefined);   // a paused board, dimmed on one line
+  assert.equal(boardNavItems([BOARD], counts({ flux: 2 }), FR_TONGUE)[0]!.badgeLabel, "2 cartes vous attendent");
+  assert.equal(boardNavItems([BOARD], counts({}), FR_TONGUE)[0]!.badge, undefined);   // none waits: no badge at 0
+  assert.equal(boardNavItems([BOARD], counts({ flux: 0 }), FR_TONGUE)[0]!.badge, undefined);
+  assert.equal(boardNavItems([BOARD], null, FR_TONGUE)[0]!.badge, undefined);   // not read yet
+  assert.equal(boardNavItems([UNREADABLE], counts({ flux: 2 }), FR_TONGUE)[0]!.badge, undefined);   // a board that does not read
+  assert.equal(boardNavItems([{ ...BOARD, paused: true }], counts({ flux: 2 }), FR_TONGUE)[0]!.badge, undefined);   // a paused board, dimmed on one line
 });
 
 test("a board's repositories, in words: one as the repository, several each with its id and its role", () => {
   const app = { id: "app", repository: "acme/app", role: "l'app mobile", default: true, product: false };
   const api = { id: "api", repository: "acme/api", role: "", default: false, product: false };
-  assert.deepEqual(boardRepositoryFacts({ ...BOARD, repositories: [app] }), [{ label: "Dépôt", value: "acme/app — l'app mobile", mono: true }]);
-  assert.deepEqual(boardRepositoryFacts({ ...BOARD, repositories: [app, api] }), [
+  assert.deepEqual(boardRepositoryFacts({ ...BOARD, repositories: [app] }, FR_TONGUE), [{ label: "Dépôt", value: "acme/app — l'app mobile", mono: true }]);
+  assert.deepEqual(boardRepositoryFacts({ ...BOARD, repositories: [app, api] }, FR_TONGUE), [
     { label: "Dépôt app", value: "acme/app (par défaut) — l'app mobile", mono: true },
     { label: "Dépôt api", value: "acme/api", mono: true },
   ]);
   const product = { id: "product", repository: "acme/p", role: "", default: true, product: true };
-  assert.deepEqual(boardRepositoryFacts({ ...BOARD, repositories: [product] }), [{ label: "Dépôt", value: "acme/p (le Product de l'instance)", mono: true }]);
-  assert.match(boardRepositoryFacts({ ...BOARD, repositories: [] })[0]!.value as string, /^aucun/);
+  assert.deepEqual(boardRepositoryFacts({ ...BOARD, repositories: [product] }, FR_TONGUE), [{ label: "Dépôt", value: "acme/p (le Product de l'instance)", mono: true }]);
+  assert.match(boardRepositoryFacts({ ...BOARD, repositories: [] }, FR_TONGUE)[0]!.value as string, /^aucun/);
 });
 
 test("a board's clone, in words", () => {
-  assert.equal(boardCloneText({ path: "/srv/b", designated: true, present: false, repository: "" }), "chemin désigné — pas encore cloné");
-  assert.equal(boardCloneText({ path: "/r/clones/b", designated: false, present: true, repository: "" }), "dans le runtime de l'instance — cloné");
-  assert.equal(boardCloneText({ path: "", designated: false, present: false, repository: "" }), "nulle part : désignez un chemin");
+  assert.equal(boardCloneText({ path: "/srv/b", designated: true, present: false, repository: "" }, FR_TONGUE), "chemin désigné — pas encore cloné");
+  assert.equal(boardCloneText({ path: "/r/clones/b", designated: false, present: true, repository: "" }, FR_TONGUE), "dans le runtime de l'instance — cloné");
+  assert.equal(boardCloneText({ path: "", designated: false, present: false, repository: "" }, FR_TONGUE), "nulle part : désignez un chemin");
 });
 
 const COUNTED = { todo: 2, doing: 0 };
@@ -102,28 +104,28 @@ test("a board's cards are spread by state in its columns' order, empty states in
 });
 
 test("a board whose cards are counted shows how many and how they are spread; the others keep a plain entry", () => {
-  const [flux] = boardNavItems([BOARD], { boards: { flux: { todo: 2, doing: 1, gone: 1 } }, awaiting: {} });   // a card at a state no column shows counts in the total
+  const [flux] = boardNavItems([BOARD], { boards: { flux: { todo: 2, doing: 1, gone: 1 } }, awaiting: {} }, FR_TONGUE);   // a card at a state no column shows counts in the total
   assert.equal(flux!.hint, "4 carte(s)");
   assert.deepEqual(flux!.pipeline!.map((s) => s.n), [2, 1]);
-  const [empty] = boardNavItems([BOARD], { boards: {}, awaiting: {} });   // counted, no card yet
+  const [empty] = boardNavItems([BOARD], { boards: {}, awaiting: {} }, FR_TONGUE);   // counted, no card yet
   assert.equal(empty!.hint, "0 carte(s)");
   assert.deepEqual(empty!.pipeline!.map((s) => s.n), [0, 0]);
-  assert.equal(boardNavItems([BOARD])[0]!.pipeline, undefined);   // not counted (yet, or the read failed)
-  assert.equal(boardNavItems([UNREADABLE], { boards: { flux: { todo: 1 } }, awaiting: { flux: 2 } })[0]!.hint, "définition illisible");
-  assert.equal(boardNavItems([UNREADABLE], { boards: { flux: { todo: 1 } }, awaiting: { flux: 2 } })[0]!.pipeline, undefined);
+  assert.equal(boardNavItems([BOARD], undefined, FR_TONGUE)[0]!.pipeline, undefined);   // not counted (yet, or the read failed)
+  assert.equal(boardNavItems([UNREADABLE], { boards: { flux: { todo: 1 } }, awaiting: { flux: 2 } }, FR_TONGUE)[0]!.hint, "définition illisible");
+  assert.equal(boardNavItems([UNREADABLE], { boards: { flux: { todo: 1 } }, awaiting: { flux: 2 } }, FR_TONGUE)[0]!.pipeline, undefined);
 });
 
 test("a board's look is its icon, Lucide's, on a tile of its colour in its entry when it has one", () => {
   assert.equal(boardIcon({ icon: "rocket" }), "i-lucide-rocket");
-  const [tinted] = boardNavItems([{ ...BOARD, icon: "rocket", color: "teal" }]);
+  const [tinted] = boardNavItems([{ ...BOARD, icon: "rocket", color: "teal" }], undefined, FR_TONGUE);
   assert.deepEqual([tinted!.icon, tinted!.tint], ["i-lucide-rocket", "teal"]);
-  assert.equal(boardNavItems([BOARD])[0]!.tint, undefined);   // no colour: the icon alone
+  assert.equal(boardNavItems([BOARD], undefined, FR_TONGUE)[0]!.tint, undefined);   // no colour: the icon alone
 });
 
 test("an issue says, besides its title, whether it is closed, its labels, whom it is assigned to and its milestone", () => {
   const issue = { ref: "a/b#1", number: 1, title: "t", url: "", body: "", state: "open", assignees: [] as string[], milestone: "", labels: [] as string[], updated_at: "", projects: [] };
-  assert.equal(boardIssueFacts(issue), "");
-  assert.equal(boardIssueFacts({ ...issue, state: "closed", labels: ["ui", "bug"], assignees: ["octocat", "jc"], milestone: "v5" }), "fermée · ui, bug · @octocat @jc · milestone v5");
+  assert.equal(boardIssueFacts(issue, FR_TONGUE), "");
+  assert.equal(boardIssueFacts({ ...issue, state: "closed", labels: ["ui", "bug"], assignees: ["octocat", "jc"], milestone: "v5" }, FR_TONGUE), "fermée · ui, bug · @octocat @jc · milestone v5");
 });
 
 test("the arming form names its group, the board's first by default, its issue chosen among those read, and is sent with its board", () => {
@@ -149,7 +151,7 @@ test("an issue group's form starts on open issues assigned to @me, is filled fro
   const g = { id: "bugs", label: "Bugs", state: "all", assignee: "", milestone: "v5", status: "Todo", criteria: "ouvertes ou fermées · milestone « v5 »", repository: "app", connected: false };
   assert.deepEqual(boardGroupForm(g), { id: "bugs", label: "Bugs", state: "all", assignee: "", milestone: "v5", status: "Todo", repository: "" });
   assert.equal(boardGroupForm({ ...g, repository: "api", connected: true }).repository, "api");
-  assert.deepEqual(["open", "closed", "all", "odd"].map(boardIssueStateText), ["ouvertes", "fermées", "ouvertes ou fermées", "odd"]);
+  assert.deepEqual(["open", "closed", "all", "odd"].map((s) => boardIssueStateText(s, FR_TONGUE)), ["ouvertes", "fermées", "ouvertes ou fermées", "odd"]);
 });
 
 test("a type asked of the board needs an id and is sent trimmed", () => {
@@ -159,15 +161,15 @@ test("a type asked of the board needs an id and is sent trimmed", () => {
 
 const TURNS = { capacity: 3, active: [1, 2], queue: [4, 5], paused: false };
 test("a capacity is said as the places taken over the places it has and what waits; without a limit, only who works", () => {
-  assert.equal(boardCapacityText(TURNS), "2 / 3 actives · 2 en file");
-  assert.equal(boardCapacityText({ capacity: 3, active: [1], queue: [], paused: false }), "1 / 3 actives");
-  assert.equal(boardCapacityText({ capacity: 0, active: [], queue: [], paused: false }), "Capacité : aucune");
-  assert.equal(boardCapacityText({ capacity: 0, active: [1, 2], queue: [], paused: false }), "Capacité : aucune · 2 actives");
+  assert.equal(boardCapacityText(TURNS, FR_TONGUE), "2 / 3 actives · 2 en file");
+  assert.equal(boardCapacityText({ capacity: 3, active: [1], queue: [], paused: false }, FR_TONGUE), "1 / 3 actives");
+  assert.equal(boardCapacityText({ capacity: 0, active: [], queue: [], paused: false }, FR_TONGUE), "Capacité : aucune");
+  assert.equal(boardCapacityText({ capacity: 0, active: [1, 2], queue: [], paused: false }, FR_TONGUE), "Capacité : aucune · 2 actives");
 });
 
 test("a paused board says so before its capacity, which stays readable", () => {
-  assert.equal(boardCapacityText({ ...TURNS, paused: true }), "En pause · 2 / 3 actives · 2 en file");
-  assert.equal(boardCapacityText({ capacity: 0, active: [], queue: [4], paused: true }), "En pause · Capacité : aucune");
+  assert.equal(boardCapacityText({ ...TURNS, paused: true }, FR_TONGUE), "En pause · 2 / 3 actives · 2 en file");
+  assert.equal(boardCapacityText({ capacity: 0, active: [], queue: [4], paused: true }, FR_TONGUE), "En pause · Capacité : aucune");
 });
 
 test("the cards that await the Director are read from the board's cards", () => {
@@ -191,14 +193,14 @@ test("the board's cards to decide are the verdicts awaited and the answers asked
   assert.equal(boardLongestAwaiting(null), undefined);
   // The sidebar's badge is the brick's count of the same cards: asks and awaits together, so the header's two numbers add up to it.
   const { verdicts, answers } = boardToDecide(cards);
-  assert.equal(boardNavItems([BOARD], { boards: { flux: { todo: 6 } }, awaiting: { flux: 4 } })[0]!.badge, verdicts + answers);   // the brick's count: every card that asks or awaits, a stray too
+  assert.equal(boardNavItems([BOARD], { boards: { flux: { todo: 6 } }, awaiting: { flux: 4 } }, FR_TONGUE)[0]!.badge, verdicts + answers);   // the brick's count: every card that asks or awaits, a stray too
 });
 
 const wc = (card: number, reason: string, since = "") => ({ card, title: `Carte ${card}`, reason, rank: 0, since, late: false }) as BoardWaiting;
 const read = (cards: BoardWaiting[], paused = false) => ({ board: "flux", cards, paused });
 
 test("what waits is folded in the order the Director reads it: what waits for him first, then what the machine holds, the brick's order kept in each; a group with none is left out", () => {
-  const fold = boardWaitingFold(read([wc(9, "awaits"), wc(8, "asks"), wc(7, "asks"), wc(1, "gate"), wc(2, "capacity"), wc(3, "start"), wc(4, "capacity"), wc(5, "paused")]), false);
+  const fold = boardWaitingFold(read([wc(9, "awaits"), wc(8, "asks"), wc(7, "asks"), wc(1, "gate"), wc(2, "capacity"), wc(3, "start"), wc(4, "capacity"), wc(5, "paused")]), false, FR_TONGUE);
   assert.deepEqual(fold.yours.map((g) => [g.reason, g.label, g.cards.map((c) => c.card)]), [["asks", "Répondre", [8, 7]], ["awaits", "Trancher", [9]]]);
   assert.deepEqual(fold.held.map((g) => [g.reason, g.label, g.cards.map((c) => c.card)]), [
     ["capacity", "Board plein", [2, 4]],
@@ -208,30 +210,30 @@ test("what waits is folded in the order the Director reads it: what waits for hi
   ]);
   assert.deepEqual(fold.yours.map((g) => g.icon), ["i-lucide-message-circle-reply", "i-lucide-gavel"]);
   assert.deepEqual([fold.read, fold.paused, fold.count, fold.heldCount], ["ok", false, 3, 5]);   // the count is what waits for him, never what the machine holds
-  assert.deepEqual(boardWaitingFold(read([]), false).yours, []);
-  assert.deepEqual(boardWaitingFold(read([wc(1, "gate")]), false).yours, []);
+  assert.deepEqual(boardWaitingFold(read([]), false, FR_TONGUE).yours, []);
+  assert.deepEqual(boardWaitingFold(read([wc(1, "gate")]), false, FR_TONGUE).yours, []);
 });
 
 test("a fold says whether it is still read, failed to be, or read, and whether the board is paused (the brick says it)", () => {
   const empty = { yours: [], held: [], count: 0, heldCount: 0, paused: false };
-  assert.deepEqual(boardWaitingFold(null, false), { read: "loading", ...empty });
-  assert.deepEqual(boardWaitingFold(undefined, true), { read: "failed", ...empty });
-  const stale = boardWaitingFold(read([wc(3, "asks")]), true);   // a read that failed after one succeeded keeps the last list, and never says nothing waits
+  assert.deepEqual(boardWaitingFold(null, false, FR_TONGUE), { read: "loading", ...empty });
+  assert.deepEqual(boardWaitingFold(undefined, true, FR_TONGUE), { read: "failed", ...empty });
+  const stale = boardWaitingFold(read([wc(3, "asks")]), true, FR_TONGUE);   // a read that failed after one succeeded keeps the last list, and never says nothing waits
   assert.deepEqual([stale.read, stale.count], ["failed", 1]);
-  assert.equal(boardWaitingFold(read([wc(1, "capacity")], true), false).paused, true);
+  assert.equal(boardWaitingFold(read([wc(1, "capacity")], true), false, FR_TONGUE).paused, true);
 });
 
 test("what waits for the Director is counted in the words of the sidebar's badge, and the badge uses the same", () => {
-  assert.equal(boardAwaitingLabel(1), "1 carte vous attend");
-  assert.equal(boardAwaitingLabel(3), "3 cartes vous attendent");
-  assert.equal(boardNavItems([BOARD], { boards: { flux: { todo: 3 } }, awaiting: { flux: 3 } })[0]!.badgeLabel, boardAwaitingLabel(3));
+  assert.equal(boardAwaitingLabel(1, FR_TONGUE), "1 carte vous attend");
+  assert.equal(boardAwaitingLabel(3, FR_TONGUE), "3 cartes vous attendent");
+  assert.equal(boardNavItems([BOARD], { boards: { flux: { todo: 3 } }, awaiting: { flux: 3 } }, FR_TONGUE)[0]!.badgeLabel, boardAwaitingLabel(3, FR_TONGUE));
 });
 
 test("since when a card waits is a duration, as the Accueil says it", () => {
   const at = Date.parse("2026-11-10T12:05:00Z");
-  assert.equal(boardWaitSince("2026-11-10T09:00:00Z", at), "depuis 3 h 05");
-  assert.equal(boardWaitSince("2026-11-10T12:00:00Z", at), "depuis 5 min");
-  assert.equal(boardWaitSince("", at), "");
+  assert.equal(boardWaitSince("2026-11-10T09:00:00Z", at, FR_TONGUE), "depuis 3 h 05");
+  assert.equal(boardWaitSince("2026-11-10T12:00:00Z", at, FR_TONGUE), "depuis 5 min");
+  assert.equal(boardWaitSince("", at, FR_TONGUE), "");
 });
 
 test("a board's page shows its cards unless the URL asks for its journal, which alone goes into the URL", () => {
@@ -244,23 +246,23 @@ test("a board's page shows its cards unless the URL asks for its journal, which 
 });
 
 test("the journal tab says what it holds: what happened to the board and to its cards", () => {
-  assert.equal(BOARD_TABS.find((t) => t.id === "journal")!.hint, "ce qui est arrivé au board et à ses cartes");
+  assert.equal(boardTabs(FR_TONGUE).find((t) => t.id === "journal")!.hint, "ce qui est arrivé au board et à ses cartes");
 });
 
 test("a steward's pill says in its tooltip what a click does", () => {
-  assert.equal(boardStewardText({ name: "Flux" }, { label: "Ravel · steward · Flux" }), "Parler au Board Steward du board Flux (Ravel · steward · Flux)");
-  assert.equal(boardStewardText({ name: "Flux" }, { label: "Ravel · steward · Flux" }, "working"), "Parler au Board Steward du board Flux (Ravel · steward · Flux) · au travail");
-  assert.equal(boardStewardText({ name: "Flux" }, null), "Démarrer le Board Steward du board Flux");
+  assert.equal(boardStewardText({ name: "Flux" }, { label: "Ravel · steward · Flux" }, undefined, FR_TONGUE), "Parler au Board Steward du board Flux (Ravel · steward · Flux)");
+  assert.equal(boardStewardText({ name: "Flux" }, { label: "Ravel · steward · Flux" }, "working", FR_TONGUE), "Parler au Board Steward du board Flux (Ravel · steward · Flux) · au travail");
+  assert.equal(boardStewardText({ name: "Flux" }, null, undefined, FR_TONGUE), "Démarrer le Board Steward du board Flux");
 });
 
 
 test("a state's limit is said as the places taken over the places it has, its pause and what is in line; none says it has no limit", () => {
-  assert.equal(boardStateLineText({ capacity: 2, placed: [1, 2], queue: [3], paused: false }), "2 / 2 places · 1 en file");
-  assert.equal(boardStateLineText({ capacity: 2, placed: [1], queue: [], paused: false }), "1 / 2 places");
-  assert.equal(boardStateLineText({ capacity: 0, placed: [], queue: [], paused: false }), "aucune limite");
-  assert.equal(boardStateLineText({ capacity: 0, placed: [1], queue: [4, 5], paused: true }), "aucune limite · en pause · 2 en file");
-  assert.equal(boardStateLineText({ capacity: 1, placed: [1], queue: [], paused: true }), "1 / 1 places · en pause");
-  assert.equal(boardStateLineText(undefined), "aucune limite");
+  assert.equal(boardStateLineText({ capacity: 2, placed: [1, 2], queue: [3], paused: false }, FR_TONGUE), "2 / 2 places · 1 en file");
+  assert.equal(boardStateLineText({ capacity: 2, placed: [1], queue: [], paused: false }, FR_TONGUE), "1 / 2 places");
+  assert.equal(boardStateLineText({ capacity: 0, placed: [], queue: [], paused: false }, FR_TONGUE), "aucune limite");
+  assert.equal(boardStateLineText({ capacity: 0, placed: [1], queue: [4, 5], paused: true }, FR_TONGUE), "aucune limite · en pause · 2 en file");
+  assert.equal(boardStateLineText({ capacity: 1, placed: [1], queue: [], paused: true }, FR_TONGUE), "1 / 1 places · en pause");
+  assert.equal(boardStateLineText(undefined, FR_TONGUE), "aucune limite");
 });
 
 test("a state's chip is the cards placed over its places and what is in line, short; none has no figure", () => {
@@ -286,11 +288,11 @@ const routine = (more: Partial<BoardRoutine> = {}, declared: Partial<BoardRoutin
 const AT = Date.parse("2026-11-10T10:00:00Z");
 
 test("an interval is said in the largest unit that divides it", () => {
-  assert.deepEqual([1, 30, 60, 120, 90, 1440, 10080].map(boardEveryText), ["1 min", "30 min", "1 h", "2 h", "90 min", "1 j", "7 j"]);
+  assert.deepEqual([1, 30, 60, 120, 90, 1440, 10080].map((m) => boardEveryText(m, FR_TONGUE)), ["1 min", "30 min", "1 h", "2 h", "90 min", "1 j", "7 j"]);
 });
 
 test("the time until an instant is said to the minute, and an instant gone is the next pass", () => {
-  const until = (s: string) => boardUntilText(s, AT);
+  const until = (s: string) => boardUntilText(s, AT, FR_TONGUE);
   assert.equal(until("2026-11-10T10:12:00Z"), "dans 12 min");
   assert.equal(until("2026-11-10T10:00:20Z"), "dans moins d'une minute");
   assert.equal(until("2026-11-10T12:05:00Z"), "dans 2 h 05");
@@ -299,15 +301,15 @@ test("the time until an instant is said to the minute, and an instant gone is th
 });
 
 test("a routine says when its next card is due, or what holds it back, in the brick's words", () => {
-  assert.equal(boardRoutineNext(routine({ held: "waiting", next_at: "2026-11-10T10:12:00Z" }), AT), "prochaine dans 12 min");
-  assert.equal(boardRoutineNext(routine({ held: "quota", why: "le quota dépasse « ok »" }), AT), "le quota dépasse « ok »");
-  assert.equal(boardRoutineNext(routine(), AT), "prête : s'ouvre à la prochaine passe");
+  assert.equal(boardRoutineNext(routine({ held: "waiting", next_at: "2026-11-10T10:12:00Z" }), AT, FR_TONGUE), "prochaine dans 12 min");
+  assert.equal(boardRoutineNext(routine({ held: "quota", why: "le quota dépasse « ok »" }), AT, FR_TONGUE), "le quota dépasse « ok »");
+  assert.equal(boardRoutineNext(routine(), AT, FR_TONGUE), "prête : s'ouvre à la prochaine passe");
 });
 
 test("what a routine asks is read from its declaration, empty when it asks nothing", () => {
-  assert.equal(boardRoutineAsks(routine().routine), "");
-  assert.equal(boardRoutineAsks(routine({}, { quota: "ok", places: 1 }).routine), "quota « ok » au pire · 1 place libre");
-  assert.equal(boardRoutineAsks(routine({}, { places: 2 }).routine), "2 places libres");
+  assert.equal(boardRoutineAsks(routine().routine, FR_TONGUE), "");
+  assert.equal(boardRoutineAsks(routine({}, { quota: "ok", places: 1 }).routine, FR_TONGUE), "quota « ok » au pire · 1 place libre");
+  assert.equal(boardRoutineAsks(routine({}, { places: 2 }).routine, FR_TONGUE), "2 places libres");
 });
 
 test("the search among a board's cards is read from the URL and written there only when it says something", () => {
@@ -355,7 +357,7 @@ test("a column's limit is drawn for a state the board knows and works at, never 
 
 test("the sidebar groups the boards: a heading for a named group, a divider between unnamed ones, a tag on the self board", () => {
   const at = (id: string, group: string, group_rank: number, is_self = false): BoardView => ({ ...BOARD, id, name: id, group, group_rank, is_self });
-  const items = boardNavItems([at("a", "Inklyne", 0), at("b", "Inklyne", 0), at("c", "", 1), at("d", "", 2, true), at("e", "Autre", 3)]);
+  const items = boardNavItems([at("a", "Inklyne", 0), at("b", "Inklyne", 0), at("c", "", 1), at("d", "", 2, true), at("e", "Autre", 3)], undefined, FR_TONGUE);
   assert.deepEqual(items.map((i) => [i.id, i.heading, i.divider, i.tag]), [
     ["board-a", "Inklyne", undefined, undefined],   // the first group opens with its heading
     ["board-b", undefined, undefined, undefined],   // the same group: nothing between
@@ -363,7 +365,7 @@ test("the sidebar groups the boards: a heading for a named group, a divider betw
     ["board-d", undefined, true, "self"],           // another unnamed group, kept apart from its neighbour: a divider; the self board's tag
     ["board-e", "Autre", undefined, undefined],     // a heading is separation enough
   ]);
-  assert.deepEqual(boardNavItems([at("a", "", 0), at("b", "", 0)]).map((i) => [i.heading, i.divider]), [[undefined, undefined], [undefined, undefined]]);   // no groups: as before
+  assert.deepEqual(boardNavItems([at("a", "", 0), at("b", "", 0)], undefined, FR_TONGUE).map((i) => [i.heading, i.divider]), [[undefined, undefined], [undefined, undefined]]);   // no groups: as before
   assert.equal(boardSelfTag, "self");
 });
 
@@ -378,13 +380,13 @@ test("the rail lists a board's three most recent conversations that are not arch
 test("a post's board is the core's model: the sidebar and the instance's own boards leave it out, and its cards are requests", () => {
   const post: BoardView = { ...BOARD, id: "poste-master-flux", name: "Requêtes du Board Steward de Flux", model: "poste", post: true, steward: null };
   assert.deepEqual([boardIsPost(BOARD), boardIsPost(post)], [false, true]);
-  assert.deepEqual(boardNavItems([post, BOARD]).map((i) => i.id), ["board-flux"]);   // not in the sidebar
-  assert.deepEqual(boardNavItems([post, BOARD]).map((i) => i.keys), [["g b"]]);   // the shortcut stays on the first board listed
+  assert.deepEqual(boardNavItems([post, BOARD], undefined, FR_TONGUE).map((i) => i.id), ["board-flux"]);   // not in the sidebar
+  assert.deepEqual(boardNavItems([post, BOARD], undefined, FR_TONGUE).map((i) => i.keys), [["g b"]]);   // the shortcut stays on the first board listed
   assert.deepEqual(boardsOwn([post, BOARD]), [BOARD]);
   assert.deepEqual(boardsOfPosts([post, BOARD]), [post]);
-  assert.equal(boardCardWord(post).new, "Nouvelle requête");
-  assert.equal(boardCardWord(BOARD).new, "Nouvelle carte");
-  assert.match(BOARD_POST_MODEL_TEXT, /modèle de Debussy/);
+  assert.equal(boardCardWord(post, FR_TONGUE).new, "Nouvelle requête");
+  assert.equal(boardCardWord(BOARD, FR_TONGUE).new, "Nouvelle carte");
+  assert.equal(BOARD_POST_MODEL_TEXT, "board.config.postModel");
 });
 
 test("the board's page declares s for its steward, e for its team and [ ] for the steward's conversations; acts come only when there is something to open", () => {
@@ -412,7 +414,7 @@ test("a board's look form starts from its words, needs a name, and is sent trimm
 
 test("a post's board between two groups does not break them: the groups are read among the boards the sidebar shows", () => {
   const at = (id: string, group: string, group_rank: number, post = false): BoardView => ({ ...BOARD, id, name: id, group, group_rank, post });
-  const items = boardNavItems([at("a", "G", 0), at("poste-x", "", 1, true), at("b", "G", 0)]);
+  const items = boardNavItems([at("a", "G", 0), at("poste-x", "", 1, true), at("b", "G", 0)], undefined, FR_TONGUE);
   assert.deepEqual(items.map((i) => [i.id, i.heading, i.divider]), [["board-a", "G", undefined], ["board-b", undefined, undefined]]);
 });
 
@@ -426,7 +428,7 @@ test("a card is armed from an issue only on a board that has issue groups and a 
 
 test("« Gérer les boards » closes the boards' section: the page of the boards, current under it, with no key of its own; an instance with no board has it alone", () => {
   assert.deepEqual([BOARDS_NAV.to, BOARDS_NAV.match, BOARDS_NAV.label, BOARDS_NAV.keys], ["/instance/boards", "/instance/boards", "Gérer les boards", undefined]);
-  assert.deepEqual([...boardNavItems([]), BOARDS_NAV].map((i) => i.label), ["Gérer les boards"]);
+  assert.deepEqual([...boardNavItems([], undefined, FR_TONGUE), BOARDS_NAV].map((i) => i.label), ["Gérer les boards"]);
 });
 
 const recruit = (agent: string) => ({ agent, agent_name: agent.toUpperCase(), posts: ["P"], department: "", working: false, awaits: false, has_face: false, missions: 0, reliefs: 0 });
@@ -449,18 +451,18 @@ test("an agent is at work when the board says so, quiet otherwise, and says noth
   assert.equal(boardPresence(["ravel"], "ravel"), "working");
   assert.equal(boardPresence(["ravel"], "satie"), "quiet");
   assert.equal(boardPresence(null, "ravel"), undefined);
-  assert.deepEqual(BOARD_PRESENCE, { working: "au travail", quiet: "silencieux" });
-  assert.equal(boardPresenceText("working"), "au travail");
-  assert.equal(boardPresenceText(undefined), "");
+  assert.deepEqual(BOARD_PRESENCE, { working: "board.presence.working", quiet: "board.presence.quiet" });
+  assert.equal(boardPresenceText("working", FR_TONGUE), "au travail");
+  assert.equal(boardPresenceText(undefined, FR_TONGUE), "");
 });
 
 test("the head of a board is the first holder of its steward's post, none without one; a recruit's face says whom a click talks to", () => {
   const held = (...agents: string[]) => ({ function: "board-steward", agents: agents.map((agent) => ({ agent, agent_name: agent, weight: 1, share: 100 })) });
   assert.equal(boardHeadOf({ ...BOARD, steward: held("ravel", "satie") }), "ravel");
   assert.equal(boardHeadOf({ ...BOARD, steward: undefined } as never), undefined);
-  assert.equal(boardRecruitText(recruit("ravel")), "Parler à RAVEL");
-  assert.equal(boardRecruitText(recruit("ravel"), "quiet"), "Parler à RAVEL (silencieux)");
-  assert.equal(boardRecruitText({ ...recruit("ravel"), awaits: true }, "working"), "Parler à RAVEL (au travail) : vous attend");   // a conversation waits for the Director
+  assert.equal(boardRecruitText(recruit("ravel"), undefined, FR_TONGUE), "Parler à RAVEL");
+  assert.equal(boardRecruitText(recruit("ravel"), "quiet", FR_TONGUE), "Parler à RAVEL (silencieux)");
+  assert.equal(boardRecruitText({ ...recruit("ravel"), awaits: true }, "working", FR_TONGUE), "Parler à RAVEL (au travail) : vous attend");   // a conversation waits for the Director
 });
 
 test("a recruit's subtitle is its posts, or its department when it holds none, or nothing; the brick's order is kept", () => {
@@ -479,16 +481,16 @@ test("a board is deleted only once its name is typed exactly", () => {
 });
 
 test("what a deletion takes is said in words, in the plural when there are several", () => {
-  assert.equal(boardRemovalText({ cards: 3 }), "3 cartes");
-  assert.equal(boardRemovalText({ cards: 1 }), "1 carte");
-  assert.equal(boardRemovalText({ cards: 0 }), "aucune carte");
+  assert.equal(boardRemovalText({ cards: 3 }, FR_TONGUE), "3 cartes");
+  assert.equal(boardRemovalText({ cards: 1 }, FR_TONGUE), "1 carte");
+  assert.equal(boardRemovalText({ cards: 0 }, FR_TONGUE), "aucune carte");
   assert.equal(BOARD_LIST_PATH, "/instance/boards");
 });
 
 test("a recruit's panel says who and where, and the rights in the brick's word", () => {
   assert.equal(boardTalkTitle("Farrenc", "debussy"), "Farrenc · debussy");
-  assert.equal(boardTalkContext("declared"), "Voit les cartes et l'équipe du board · lecture seule déclarée");
-  assert.equal(boardTalkContext("real"), "Voit les cartes et l'équipe du board · lecture seule");
+  assert.equal(boardTalkContext("declared", FR_TONGUE), "Voit les cartes et l'équipe du board · lecture seule déclarée");
+  assert.equal(boardTalkContext("real", FR_TONGUE), "Voit les cartes et l'équipe du board · lecture seule");
 });
 
 test("the watch's cards are found by number, each with its keeper and its round", () => {
@@ -519,8 +521,8 @@ test("the watch is read from the stewards: the post `watch`, its keepers and the
 
 test("a board's types with a target are worded one row each: the median beside its target, over it marked", () => {
   const type = (t: Partial<BoardStats["by_type"][number]>): BoardStats["by_type"][number] => ({ type: "m", label: "Moyenne", cards: 3, cost_median_usd: 1.8, cost_target_usd: 2, lead_median_s: 7200, lead_target_s: 3600, ...t });
-  assert.deepEqual(boardTargetRows([]), []);
-  const rows = boardTargetRows([type({}), type({ type: "s", label: "Petite", cost_median_usd: 2.5, lead_median_s: null }), type({ type: "l", label: "Grande", cost_target_usd: null, lead_target_s: null, cards: 0, cost_median_usd: null, lead_median_s: null })]);
+  assert.deepEqual(boardTargetRows([], FR_TONGUE), []);
+  const rows = boardTargetRows([type({}), type({ type: "s", label: "Petite", cost_median_usd: 2.5, lead_median_s: null }), type({ type: "l", label: "Grande", cost_target_usd: null, lead_target_s: null, cards: 0, cost_median_usd: null, lead_median_s: null })], FR_TONGUE);
   assert.deepEqual(rows.map((r) => [r.label, r.cost.text, r.cost.miss, r.lead.text, r.lead.miss]), [
     ["Moyenne", "$1.80 / $2.00", false, "2 h 00 / 1 h 00", true],
     ["Petite", "$2.50 / $2.00", true, "—", false],
@@ -529,7 +531,7 @@ test("a board's types with a target are worded one row each: the median beside i
 });
 
 test("a type with no target for a measure shows its median alone, its target « — » titled « sans cible »", () => {
-  const [row] = boardTargetRows([{ type: "m", label: "Moyenne", cards: 2, cost_median_usd: 1.8, cost_target_usd: null, lead_median_s: 600, lead_target_s: 900 }]);
+  const [row] = boardTargetRows([{ type: "m", label: "Moyenne", cards: 2, cost_median_usd: 1.8, cost_target_usd: null, lead_median_s: 600, lead_target_s: 900 }], FR_TONGUE);
   assert.deepEqual([row!.cost.text, row!.cost.title, row!.cost.miss], ["$1.80 / —", "sans cible", false]);
   assert.deepEqual([row!.lead.text, row!.lead.title], ["10 min / 15 min", ""]);
 });

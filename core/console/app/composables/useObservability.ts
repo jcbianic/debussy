@@ -2,10 +2,13 @@
 // entry in the sidebar.
 import { OBSERVABILITY_NAV, observabilityTabs } from "~/utils/observability";
 
-export function useObservabilityTabs(): ReturnType<typeof observabilityTabs> {
-  return observabilityTabs(useRouter().getRoutes());
+export function useObservabilityTabs(): ComputedRef<ReturnType<typeof observabilityTabs>> {
+  const routes = useRouter().getRoutes();
+  const tongue = useTongue();
+  return computed(() => observabilityTabs(routes, tongue.value));   // follows the reader's language
 }
 
 export function useObservabilityNav(): ComputedRef<NavItem> {
-  return computed(() => OBSERVABILITY_NAV);
+  const { t } = useI18n();
+  return computed(() => ({ ...OBSERVABILITY_NAV, label: t("shell.observability.label") }));
 }

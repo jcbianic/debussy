@@ -7,10 +7,12 @@ import type { CardInstrumentKind, CardInstrumentsRead } from "../../utils/cardRe
 const props = defineProps<{ name: string; kind: CardInstrumentKind; read?: CardInstrumentsRead; command: string | null; tool: string | null; replay?: boolean }>();
 const emit = defineEmits<{ command: [name: string | null] }>();
 
+const { t } = useI18n();
+const tongue = useTongue();
 const { hour } = useFormat();
-const title = computed(() => `${{ tools: "Outils", skills: "Skills", mcp: "MCP" }[props.kind]} de ${props.name}`);
-const gap = computed(() => cardInstrumentsEmpty(props.read, props.kind, props.name));
-const summary = computed(() => cardInstrumentsSummary(props.read, props.kind, props.replay));
+const title = computed(() => (props.kind === "tools" ? t("card.relations.toolsOf", { name: props.name }) : props.kind === "skills" ? t("card.relations.skillsOf", { name: props.name }) : t("card.relations.mcpOf", { name: props.name })));
+const gap = computed(() => cardInstrumentsEmpty(props.read, props.kind, props.name, tongue.value));
+const summary = computed(() => cardInstrumentsSummary(props.read, props.kind, tongue.value, props.replay));
 const tools = computed(() => (props.read?.tools ?? []).map((t) => ({
   ...t,
   // Open: the one chosen on the graph (a command is Bash's), else all of them when there are few.
@@ -18,7 +20,7 @@ const tools = computed(() => (props.read?.tools ?? []).map((t) => ({
   shown: t.name === "Bash" && props.command ? t.calls.filter((c) => c.command === props.command) : t.calls,
 })));
 // MCP: the servers, each with its tools and their calls; a server never called is grey, a failing one bad.
-const servers = computed(() => (props.read?.connectors ?? []).map((c) => ({ ...c, tone: c.failing ? "bad" : c.calls ? undefined : "unused", word: c.failing ? "en échec" : c.calls ? "" : "non utilisé", calls_: c.tools.flatMap((t) => t.calls.map((k) => ({ ...k, tool: t.name }))) })));
+const servers = computed(() => (props.read?.connectors ?? []).map((c) => ({ ...c, tone: c.failing ? "bad" : c.calls ? undefined : "unused", word: c.failing ? t("card.relations.failingOne") : c.calls ? "" : t("card.relations.unused"), calls_: c.tools.flatMap((x) => x.calls.map((k) => ({ ...k, tool: x.name }))) })));
 const toggle = (name: string) => emit("command", props.command === name ? null : name);
 </script>
 
@@ -26,31 +28,31 @@ const toggle = (name: string) => emit("command", props.command === name ? null :
   <aside class="card-rel__used" data-test="relations-instruments" :aria-label="title">
     <header class="card-rel__sumhead">
       <b data-test="instruments-head">{{ title }}</b>
-      <span>{{ summary }}<template v-if="command"> · filtre : {{ command }}</template></span>
+      <span>{{ summary }}<template v-if="command"> · {{ t("card.relations.filter", { command }) }}</template></span>
     </header>
     <p v-if="gap" class="card-rel__none" data-test="instruments-empty">{{ gap }}</p>
     <ul v-else-if="kind === 'mcp'" class="card-rel__tools">
       <li v-for="s in servers" :key="s.name">
         <details open data-test="instruments-server" :data-server="s.name" :data-tone="s.tone">
-          <summary><b>{{ s.name }}<template v-if="s.word"> · {{ s.word }}</template></b><span>{{ s.calls }} appel{{ s.calls > 1 ? "s" : "" }}</span></summary>
-          <div v-if="s.tools.length" class="card-rel__cmds" role="group" aria-label="Outils du serveur">
-            <span v-for="t in s.tools" :key="t.name" data-test="instruments-mcp-tool" :data-tool="t.name">{{ t.name }} ×{{ t.uses }}</span>
+          <summary><b>{{ s.name }}<template v-if="s.word"> · {{ s.word }}</template></b><span>{{ tongue.label("card.relations.calls", { n: s.calls }) }}</span></summary>
+          <div v-if="s.tools.length" class="card-rel__cmds" role="group" :aria-label="t('card.relations.serverTools')">
+            <span v-for="x in s.tools" :key="x.name" data-test="instruments-mcp-tool" :data-tool="x.name">{{ x.name }} ×{{ x.uses }}</span>
           </div>
           <ol class="card-rel__calls">
-            <li v-for="(c, i) in s.calls_" :key="i" :data-failed="!c.ok || undefined" data-test="instruments-call"><span>run {{ c.run }}</span><code>{{ c.tool }} {{ c.arg }}</code></li>
+            <li v-for="(c, i) in s.calls_" :key="i" :data-failed="!c.ok || undefined" data-test="instruments-call"><span>{{ t("card.relations.run", { n: c.run }) }}</span><code>{{ c.tool }} {{ c.arg }}</code></li>
           </ol>
         </details>
       </li>
     </ul>
     <ul v-else-if="kind === 'tools'" class="card-rel__tools">
-      <li v-for="t in tools" :key="t.name">
-        <details :open="t.open" data-test="instruments-tool" :data-tool="t.name">
-          <summary><b>{{ t.name }}</b><span>{{ t.uses }} appel{{ t.uses > 1 ? "s" : "" }}</span></summary>
-          <div v-if="t.commands?.length" class="card-rel__cmds" role="group" aria-label="Bash par commande">
-            <button v-for="c in t.commands" :key="c.name" type="button" :aria-pressed="command === c.name" data-test="instruments-command" :data-command="c.name" @click="toggle(c.name)">{{ c.name }} ×{{ c.uses }}</button>
+      <li v-for="entry in tools" :key="entry.name">
+        <details :open="entry.open" data-test="instruments-tool" :data-tool="entry.name">
+          <summary><b>{{ entry.name }}</b><span>{{ tongue.label("card.relations.calls", { n: entry.uses }) }}</span></summary>
+          <div v-if="entry.commands?.length" class="card-rel__cmds" role="group" :aria-label="t('card.relations.bashByCommand')">
+            <button v-for="c in entry.commands" :key="c.name" type="button" :aria-pressed="command === c.name" data-test="instruments-command" :data-command="c.name" @click="toggle(c.name)">{{ c.name }} ×{{ c.uses }}</button>
           </div>
           <ol class="card-rel__calls">
-            <li v-for="(c, i) in t.shown" :key="i" :data-failed="!c.ok || undefined" data-test="instruments-call"><span>run {{ c.run }}</span><code>{{ c.arg || "—" }}</code></li>
+            <li v-for="(c, i) in entry.shown" :key="i" :data-failed="!c.ok || undefined" data-test="instruments-call"><span>{{ t("card.relations.run", { n: c.run }) }}</span><code>{{ c.arg || "—" }}</code></li>
           </ol>
         </details>
       </li>
@@ -58,8 +60,8 @@ const toggle = (name: string) => emit("command", props.command === name ? null :
     <ul v-else class="card-rel__tools">
       <li v-for="s in read?.skills" :key="s.name">
         <details open data-test="instruments-skill">
-          <summary><b>{{ s.name }}</b><span>{{ s.uses }} activation{{ s.uses > 1 ? "s" : "" }}</span></summary>
-          <p class="card-rel__none">à {{ s.at.map((t) => hour(t)).join(", ") }}</p>
+          <summary><b>{{ s.name }}</b><span>{{ tongue.label("card.relations.activations", { n: s.uses }) }}</span></summary>
+          <p class="card-rel__none">{{ t("card.relations.at", { times: s.at.map((x) => hour(x)).join(", ") }) }}</p>
         </details>
       </li>
     </ul>

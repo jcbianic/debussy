@@ -36,10 +36,12 @@ export const UModal = defineComponent({
 });
 /** A command palette: a list per group (its label), a button per item (its label, its keys) that chooses it, and its close button. */
 export const UCommandPalette = defineComponent({
-  name: "UCommandPalette", props: ["groups", "placeholder", "close"], emits: ["update:modelValue", "update:open"],
-  setup: (p, { emit }) => () => h("div", { "data-palette": "" }, [
-    ...(p.groups ?? []).map((g) => h("section", { "data-group": g.label }, g.items.map((i) =>
-      h("button", { type: "button", "data-item": i.id, "data-icon": i.icon, "data-kbds": i.kbds.join(" "), onClick: () => emit("update:modelValue", i) }, i.label)))),
+  name: "UCommandPalette", props: ["groups", "placeholder", "close", "searchTerm"], emits: ["update:modelValue", "update:open", "update:searchTerm"],
+  setup: (p, { emit, slots }) => () => h("div", { "data-palette": "" }, [
+    h("input", { "data-search": "", value: p.searchTerm, onInput: (e) => emit("update:searchTerm", e.target.value) }),
+    ...(p.groups ?? []).map((g) => h("section", { "data-group": g.label, "data-ignore-filter": g.ignoreFilter ? "" : undefined }, g.items.map((i) =>
+      h("button", { type: "button", "data-item": i.id, "data-icon": i.icon, "data-kbds": i.kbds.join(" "), "data-prefix": i.prefix, "data-suffix": i.suffix, onClick: () => emit("update:modelValue", i) }, i.label)))),
+    p.groups?.length ? null : h("p", { "data-empty": "" }, slots.empty?.()),
     h("button", { type: "button", "data-close": "", onClick: () => emit("update:open", false) }),
   ]),
 });

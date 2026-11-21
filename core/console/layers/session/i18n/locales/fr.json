@@ -1,0 +1,300 @@
+{
+  "session": {
+    "title": "Sessions",
+    "one": "Session",
+    "commands": {
+      "chat": "Conversation",
+      "tree": "Arbre",
+      "linkNext": "Lien suivant, dans l'arbre",
+      "linkPrevious": "Lien précédent, dans l'arbre",
+      "pageNext": "Page suivante",
+      "pagePrevious": "Page précédente",
+      "ceilings": "Plafonds de sessions"
+    },
+    "archived": "archivée",
+    "close": "Fermer",
+    "live": "en cours",
+    "failed": "échec",
+    "run": "run {n}",
+    "runLabel": "Run {n}",
+    "actions": {
+      "stop": "Arrêter",
+      "archive": "Archiver"
+    },
+    "status": {
+      "running": "running",
+      "starting": "starting",
+      "held": "held",
+      "failed": "failed",
+      "lost": "lost",
+      "stopped": "stopped",
+      "done": "done",
+      "pending": "{n} message(s) en attente"
+    },
+    "capacity": {
+      "running": "{running}/{cap} en cours",
+      "waiting": "{n} message(s) en attente | {n} message(s) en attente",
+      "paused": "PAUSE",
+      "budget": "budget {spent} / {budget} ({period})",
+      "budgetNote": "dépensé = runs terminés",
+      "budgetHeld": "BUDGET ATTEINT"
+    },
+    "capacityPill": {
+      "title": "{running} session(s) en cours sur {cap} à la fois, {waiting} en attente",
+      "heading": "Capacité de l'instance",
+      "said": "{running} en cours sur {cap} à la fois",
+      "saidWaiting": " · {n} en attente",
+      "budgetHeld": "Le budget retient les sessions qui démarreraient.",
+      "paused": "L'instance est en pause.",
+      "link": "Voir les sessions"
+    },
+    "source": {
+      "ledger": "réglé ici",
+      "env": "valeur de l'environnement",
+      "default": "valeur par défaut"
+    },
+    "ceilings": {
+      "less": "Une session de moins à la fois",
+      "more": "Une session de plus à la fois",
+      "perTime": "sessions à la fois · {source}",
+      "reset": "Remettre la valeur de l'environnement",
+      "budget": "Budget",
+      "period": "Période du budget",
+      "set": "Fixer",
+      "noBudget": "Sans budget"
+    },
+    "period": {
+      "day": "24 h",
+      "week": "7 j",
+      "month": "30 j"
+    },
+    "chat": {
+      "empty": "Rien n'a encore été dit.",
+      "recent": "Plus récent"
+    },
+    "composer": {
+      "live": "Le message sera lu par le prochain run…",
+      "idle": "Écrire à la session…"
+    },
+    "connectors": {
+      "calls": "{n} appel | {n} appels",
+      "unused": "non utilisé"
+    },
+    "context": {
+      "left": "Reste"
+    },
+    "filters": {
+      "all": "Toutes",
+      "ongoing": "En cours",
+      "ended": "Terminées",
+      "search": "Chercher une session",
+      "placeholder": "Nom, ID, owner, rôle, fil, dossier…",
+      "status": "Statut",
+      "archived": "Archivées"
+    },
+    "inspect": {
+      "label": "La sous-session inspectée",
+      "open": "Ouvrir la page"
+    },
+    "linkPanel": {
+      "label": "Le lien choisi",
+      "previous": "Lien précédent",
+      "next": "Lien suivant"
+    },
+    "meta": {
+      "owner": "owner {name}",
+      "requester": "demandée par {name}",
+      "thread": "fil {thread}"
+    },
+    "new": {
+      "title": "Nouvelle session",
+      "start": "Démarrer",
+      "text": "Premier message",
+      "model": "Modèle",
+      "effort": "Effort",
+      "effortHelp": "le temps de réflexion que Claude s'accorde",
+      "more": "Plus d'options",
+      "name": "Nom",
+      "nameHelp": "facultatif : généré s'il est vide. minuscules, chiffres, . _ -",
+      "namePlaceholder": "généré",
+      "cwd": "Dossier de travail",
+      "cwdPlaceholder": "/chemin/du/projet",
+      "role": "Rôle",
+      "roleHelp": "facultatif : ce que la session fait",
+      "rolePlaceholder": "aucun",
+      "thread": "Fil",
+      "threadHelp": "la ligne de travail à laquelle la session appartient",
+      "threadPlaceholder": "facultatif"
+    },
+    "model": {
+      "default": "Défaut",
+      "fable": "Fable",
+      "opus": "Opus",
+      "sonnet": "Sonnet",
+      "haiku": "Haiku",
+      "fableHint": "le plus capable",
+      "opusHint": "raisonnement long",
+      "sonnetHint": "le bon équilibre",
+      "haikuHint": "rapide et économe"
+    },
+    "effort": {
+      "default": "Défaut",
+      "low": "Bas",
+      "medium": "Moyen",
+      "high": "Haut",
+      "xhigh": "Très haut",
+      "max": "Max"
+    },
+    "fact": {
+      "title": "Titre",
+      "owner": "Owner",
+      "requester": "Demandée par",
+      "model": "Modèle",
+      "cwd": "Dossier",
+      "role": "Rôle",
+      "thread": "Fil",
+      "runs": "Runs",
+      "started": "Démarrée",
+      "duration": "Durée",
+      "cost": "Coût",
+      "turns": "Tours",
+      "waiting": "En attente"
+    },
+    "peek": {
+      "label": "Aperçu",
+      "close": "Revenir à l'état des sessions",
+      "subSessions": "Sous-sessions",
+      "show": "Les afficher dans la table",
+      "open": "Ouvrir"
+    },
+    "queue": {
+      "label": "En attente",
+      "next": "prochain run",
+      "waiting": "{n} message en attente | {n} messages en attente",
+      "unread": "pas encore lu, le prochain run le lira"
+    },
+    "rail": {
+      "environment": "Environnement",
+      "context": "Contexte",
+      "metrics": "Métriques",
+      "permissions": "Permissions",
+      "skills": "Skills",
+      "result": "Résultat",
+      "changes": "Modifications",
+      "connectors": "Connecteurs",
+      "foldAll": "Tout replier",
+      "unfoldAll": "Tout déplier"
+    },
+    "runs": {
+      "turns": "{n} tour | {n} tours",
+      "modelAsked": "modèle demandé : le run n'a pas dit lequel l'a servi",
+      "debussyTitle": "le Debussy qui a lancé ce run",
+      "debussyUnknown": "inconnu",
+      "preamble": "Instructions système · {n} lignes",
+      "read": "lu par ce run"
+    },
+    "runNav": {
+      "previous": "Run précédent",
+      "next": "Run suivant",
+      "ticks": "Frise des runs",
+      "all": "Tous les runs",
+      "tick": "run {n} · {duration} · {price}"
+    },
+    "sequence": {
+      "label": "Diagramme de séquence des messages",
+      "human": "humain"
+    },
+    "skills": {
+      "line": "×{n} · run {runs}"
+    },
+    "state": {
+      "title": "État des sessions",
+      "none": "Rien à compter pour l'instant.",
+      "capacity": "Capacité",
+      "cost": "Coût des runs",
+      "day": "24 h",
+      "week": "7 jours"
+    },
+    "table": {
+      "status": "Statut",
+      "name": "Nom",
+      "thread": "Fil",
+      "cwd": "Dossier · modèle",
+      "cost": "Coût",
+      "started": "Démarrée",
+      "fold": "Replier",
+      "unfold": "Déplier",
+      "subs": "{n} sous-session(s)",
+      "subOf": "sous-session de {name}"
+    },
+    "talk": {
+      "speech": "Dire à l'agent",
+      "placeholder": "Que faut-il faire ?",
+      "fresh": "+ Nouvelle conversation",
+      "bar": "Conversations avec l'agent",
+      "start": "Pas encore de conversation : le premier message la fait naître. L'agent agit dans le dépôt de l'instance, avec ses outils.",
+      "notStarted": "pas encore commencée",
+      "page": "Sa page",
+      "reading": "La conversation se lit…",
+      "archived": "{name} (archivée)"
+    },
+    "retitle": {
+      "placeholder": "Ce à quoi sert la session",
+      "label": "Titre",
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "empty": "sans titre",
+      "edit": "Modifier"
+    },
+    "tree": {
+      "empty": "Cette session n'a lancé aucune sous-session : l'arbre s'étoffera dès qu'elle en lancera une.",
+      "subTree": "{cost} · sous-arbre {tree}",
+      "director": "Directeur",
+      "console": "console",
+      "outside": "hors de l'arbre",
+      "results": "{n} résultat | {n} résultats",
+      "waiting": "en attente",
+      "waitingFor": "en attente · {n} min",
+      "waitingSince": "en attente depuis {n} min",
+      "read": "lu{by}",
+      "readLate": "lu {at}{by} (+{n} min)",
+      "readBy": " par r{n}",
+      "readAt": "lu à {at} · attendu {n} min",
+      "link": "lien propriétaire → sous-session",
+      "linkTitled": "lien propriétaire → sous-session · « {title} »",
+      "directorSaid": "messages du Directeur",
+      "side": "échange hors lien",
+      "resultOf": "résultat de {name} · run {n}",
+      "resultLine": "résultat r{n} : {text}"
+    },
+    "work": {
+      "live": "Travaille…",
+      "done": "Travail",
+      "notes": "{n} remarque | {n} remarques",
+      "tools": "{n} outil | {n} outils",
+      "failures": "{n} échec | {n} échecs"
+    },
+    "page": {
+      "rail": "Session",
+      "view": "Vue de la session",
+      "missing": "Session introuvable : {key}",
+      "previewRail": "Aperçu de la session",
+      "stateRail": "État des sessions",
+      "gateway": "La passerelle ne répond pas.",
+      "noMatch": "Aucune session ne correspond.",
+      "none": "Aucune session.",
+      "ceilings": "Plafonds"
+    },
+    "tabs": {
+      "chat": "Conversation",
+      "chatHint": "ce que la session a dit et fait, run par run",
+      "tree": "Arbre",
+      "treeCount": "Arbre · {n}",
+      "treeHint": "la session, ses sous-sessions et ce qu'elles se sont dit"
+    },
+    "outcome": {
+      "stopped": "arrêté",
+      "stoppedFor": "arrêté : {reason}"
+    }
+  }
+}

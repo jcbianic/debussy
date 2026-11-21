@@ -8,13 +8,15 @@ import type { AgentAssignment, AssignmentView } from "../../utils/assignments";
 import type { Owners } from "../../../../../app/utils/owner";
 
 const props = defineProps<{ assignments: (AssignmentView & Partial<Pick<AgentAssignment, "version">>)[]; version?: boolean; owners?: Owners }>();
-const SESSION_HINT = "Une mission travaille dans une session Claude Code. Quand le contexte de la session atteint son seuil, la mission continue dans une session neuve et les précédentes sont archivées. Le lien ouvre la session en cours.";
+const { t } = useI18n();
+const { ago } = useFormat();
+const tongue = useTongue();
 const columns = computed<TableColumn[]>(() => [
-  { id: "name", label: "Mission" }, props.version ? { id: "version", label: "Version" } : { id: "role", label: "Agent" },
-  { id: "owner", label: "Pour" }, { id: "session", label: "Session", hint: SESSION_HINT }, { id: "cost", label: "Coût", class: "num" },
+  { id: "name", label: t("agent.col.name") }, props.version ? { id: "version", label: t("agent.col.version") } : { id: "role", label: t("agent.col.agent") },
+  { id: "owner", label: t("agent.col.owner") }, { id: "session", label: t("agent.col.sessionShort"), hint: t("agent.col.sessionHint") }, { id: "cost", label: t("agent.col.cost"), class: "num" },
 ]);
 const rowAttrs = () => ({ "data-test": "assignment-row" });
-const forWhom = (a: AssignmentView) => ownerShown(props.owners ?? {}, a.owner, a.owner_name);
+const forWhom = (a: AssignmentView) => ownerShown(props.owners ?? {}, a.owner, a.owner_name, tongue.value);
 </script>
 
 <template>
@@ -22,13 +24,13 @@ const forWhom = (a: AssignmentView) => ownerShown(props.owners ?? {}, a.owner, a
     <template #cell-name="{ row }">
       <span class="agent-what" data-test="assignment-what" :title="row.title || row.label || row.name">{{ row.title || row.label || row.name }}</span>
       <span class="agent-title" data-test="assignment-detail">
-        <span class="agent-mono">{{ row.label || row.name }}</span> · {{ ago(row.born_at) }}<template v-if="row.archived"> · archivée</template>
+        <span class="agent-mono">{{ row.label || row.name }}</span> · {{ ago(row.born_at) }}<template v-if="row.archived"> · {{ t('agent.table.archived') }}</template>
       </span>
     </template>
     <template #cell-role="{ row }">
       <NuxtLink :to="agentPath(row.role)" class="agent-link" data-test="assignment-agent">{{ row.role_name || row.role }}</NuxtLink>
     </template>
-    <template #cell-version="{ row }">v{{ row.version }}</template>
+    <template #cell-version="{ row }">{{ `v${row.version}` }}</template>
     <template #cell-owner="{ row }">
       <span class="agent-owner" data-test="assignment-owner">
         <UIcon :name="forWhom(row).icon" class="icon-s" />
@@ -42,11 +44,11 @@ const forWhom = (a: AssignmentView) => ownerShown(props.owners ?? {}, a.owner, a
         <SessionStatus :status="row.current.status" />
         <span
           v-if="row.sessions > 1" class="agent-title" data-test="assignment-renewed"
-          :title="`a changé de session ${row.sessions - 1} fois, à son seuil : les précédentes sont archivées`"
-        >{{ row.sessions }}ᵉ session</span>
+          :title="t('agent.table.renewedTitle', { n: row.sessions - 1 })"
+        >{{ t('agent.table.renewed', { n: row.sessions }) }}</span>
       </span>
-      <span v-else class="agent-none">aucune encore</span>
-      <span v-if="row.due" class="agent-title" data-test="assignment-due">nouvelle session au prochain tour</span>
+      <span v-else class="agent-none">{{ t('agent.table.none') }}</span>
+      <span v-if="row.due" class="agent-title" data-test="assignment-due">{{ t('agent.table.due') }}</span>
     </template>
     <template #cell-cost="{ row }">{{ usd(row.cost_usd) }}</template>
   </BaseTable>

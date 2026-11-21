@@ -1,5 +1,7 @@
 // The shell's navigation, without Vue or Nuxt: the entry a brick gives the sidebar, and the crumbs a page declares
 // (`definePageMeta({ crumbs })`, resolved by the layout). Tested by `pnpm test`.
+import type { Tongue } from "./format.ts";
+import type { MessageKey } from "./i18n.ts";
 
 /** A brick's entry in the sidebar. `match`: the start of the paths where it is the current page; `image`: an image in place of the
  * icon (the instance's icon), the icon coming back when it does not load; `tint`: a colour of the palette, the icon drawn on a
@@ -26,30 +28,31 @@ export interface PipelineSegment { id: string; label: string; n: number; progres
 /** The console's brand, at the top of the sidebar: whom it runs for, its logo (null: Debussy's), and the word under the name. */
 export interface Brand { name: string; logo: string | null; by: string }
 
-/** A crumb declared by a page: a fixed label, or the value of a route parameter (or the name the page gives that value: a session's
+/** A crumb declared by a page: a fixed label (a message key, `tk("…")`: said in the reader's language), or the value of a route parameter (or the name the page gives that value: a session's
  * page is reached by its id, its crumb says its name); its link may name a parameter in brackets (`/boards/[board]`), replaced by its
  * value. */
-export type CrumbSpec = { label: string; to?: string } | { param: string; to?: string };
+export type CrumbSpec = { label: MessageKey; to?: string } | { param: string; to?: string };
 /** A crumb as shown. */
 export interface Crumb { label: string; to?: string; home?: true }
 
 type Params = Record<string, string | string[] | undefined>;
 
 /** A page's crumbs, the route's parameters replaced by their value, or by the name the page gave that value (`names`). */
-export function resolveCrumbs(specs: readonly CrumbSpec[] | undefined, params: Params, names: Readonly<Record<string, string>> = {}): Crumb[] {
+export function resolveCrumbs(specs: readonly CrumbSpec[] | undefined, params: Params, names: Readonly<Record<string, string>>, { label: say }: Tongue): Crumb[] {
   const value = (name: string) => [params[name] ?? ""].flat().join("/");
   return (specs ?? []).map((s) => {
-    const label = "label" in s ? s.label : (names[value(s.param)] ?? value(s.param));
+    const label = "label" in s ? say(s.label) : (names[value(s.param)] ?? value(s.param));
     return s.to ? { label, to: s.to.replace(/\[(\w+)\]/g, (_, name: string) => encodeURIComponent(value(name))) } : { label };
   });
 }
 
 /** The trail as the header shows it: each step starts with a capital (a board's id, `debussy`, reads `Debussy`; the rest of the word is left as it is),
  * and every page but the home itself starts from the home (`home`: drawn as an icon, its label said to screen readers). */
-export function shapeCrumbs(crumbs: readonly Crumb[]): Crumb[] {
+export function shapeCrumbs(crumbs: readonly Crumb[], { t }: Tongue): Crumb[] {
+  const home = t("shell.home.title");
   const cap = (c: Crumb): Crumb => ({ ...c, label: c.label.charAt(0).toLocaleUpperCase() + c.label.slice(1) });
-  if (!crumbs.length || (crumbs.length === 1 && !crumbs[0]!.to && crumbs[0]!.label === "Accueil")) return crumbs.map(cap);
-  return [{ label: "Accueil", to: "/", home: true }, ...crumbs.map(cap)];
+  if (!crumbs.length || (crumbs.length === 1 && !crumbs[0]!.to && crumbs[0]!.label === home)) return crumbs.map(cap);
+  return [{ label: home, to: "/", home: true }, ...crumbs.map(cap)];
 }
 
 /** The entry is the current page on its path and below it (at a segment's boundary), not on a mere prefix. The root is the exception,

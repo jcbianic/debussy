@@ -5,12 +5,13 @@
 // shows it, at its default conversation.
 export function useAgentTalkPanel() {
   const api = useAssignmentsApi();
+  const { t } = useI18n();
   const agent = ref("");   // the agent whose panel it is; "": none yet
   const { data, refresh } = useAsyncData(() => `agent-talk-panel-${agent.value}`, () => (agent.value ? api.agent(agent.value) : Promise.resolve(null)), { watch: [agent] });
   // The detail of the agent chosen only: while another is read, the previous one is not shown as its.
   const detail = computed(() => (data.value && data.value.agent.id === agent.value ? data.value : null));
   const talk = useAgentConversation(detail, refresh);
-  const title = computed(() => `Conversation · ${detail.value?.agent.name || agent.value}`);
+  const title = computed(() => t("agent.page.conversation", { name: detail.value?.agent.name || agent.value }));
   /** Open the panel on an agent, at its default conversation. */
   const show = (id: string) => {
     talk.pick("");
