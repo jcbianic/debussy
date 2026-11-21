@@ -35,9 +35,35 @@ class StrainView(View):
         return cls(level=m.level if m is not None else "ok", said=d.said(m))
 
 
+class TemperatureView(View):
+    """One sensor: its kind of component, its label, its degrees and its level against `model.THERMAL`."""
+
+    kind: d.SensorKind
+    label: str
+    celsius: float
+    level: d.Level
+
+
+class ThermalView(View):
+    """The temperatures that could be read (`model.thermal`), worst first, and the worst's level. Never a share: degrees stay degrees."""
+
+    level: d.Level
+    temperatures: list[TemperatureView]
+
+    @classmethod
+    def of(cls, t: d.Thermal) -> ThermalView:
+        return cls(
+            level=t.level,
+            temperatures=[
+                TemperatureView(kind=x.sensor.kind, label=x.sensor.label, celsius=x.sensor.celsius, level=x.level) for x in t.temperatures
+            ],
+        )
+
+
 class HostView(View):
     """The machine now: what it says (`model.Reading`, each number None when it could not be read), its measures, its level (the
-    worst measure's) and its strain (the worst of the CPU and the memory)."""
+    worst of its measures' and its temperatures') and its strain (the worst of the CPU and the memory only: a temperature never
+    makes the queue wait). `thermal` is None when no temperature could be read."""
 
     at: str
     cores: int
@@ -53,17 +79,20 @@ class HostView(View):
     measures: list[MeasureView]
     level: d.Level
     strain: StrainView
+    thermal: ThermalView | None
 
     @classmethod
     def of(cls, r: d.Reading) -> HostView:
         ms = d.measures(r)
+        th = d.thermal(r.sensors)
         return cls.model_validate(
             {
-                **r.__dict__,
+                **{k: v for k, v in r.__dict__.items() if k != "sensors"},
                 "mem_used": r.mem_used,
                 "measures": [MeasureView.of(m) for m in ms],
-                "level": d.worst(ms),
+                "level": max(d.worst(ms), th.level if th else "ok", key=d.LEVELS.index),
                 "strain": StrainView.of(ms),
+                "thermal": ThermalView.of(th) if th else None,
             }
         )
 

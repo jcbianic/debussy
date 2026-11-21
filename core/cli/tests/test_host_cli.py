@@ -2,7 +2,7 @@
 
 import json
 
-from debussy.host import Reading
+from debussy.host import Reading, Sensor
 
 GIB = 2**30
 
@@ -42,3 +42,17 @@ def test_history_prints_a_line_per_point_and_refuses_an_unknown_period(world, cl
     assert json.loads(cli("host", "history", "--json").output)["step"] == 300
     bad = cli("host", "history", "--period", "1y")
     assert bad.exit_code == 2 and "PERIOD" in bad.output
+
+
+def test_show_adds_a_line_a_component_in_degrees_and_json_carries_the_thermal(world, cli):
+    world.machine = Reading(at="", cores=4, load=1.0, sensors=(Sensor("cpu", "Tdie", 52.0), Sensor("nvme", "Composite", 41.9)))
+    lines = cli("host", "show").output.splitlines()
+    assert lines[1:] == [
+        "CPU      25.0 %  ok    load 1.00 / 4 cores",
+        "52.0 °C  ok  cpu Tdie",
+        "41.9 °C  ok  nvme Composite",
+    ]
+    thermal = json.loads(cli("host", "show", "--json").output)["thermal"]
+    assert thermal["level"] == "ok" and thermal["temperatures"][0]["celsius"] == 52.0
+    world.machine = Reading(at="", cores=4, load=1.0)
+    assert json.loads(cli("host", "show", "--json").output)["thermal"] is None

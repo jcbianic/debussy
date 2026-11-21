@@ -1,10 +1,11 @@
 """probe: the machine read now, without a dependency: the load and the cores from the kernel (`os`), the disk of the instance's state
 (`shutil`), the memory and the swap from /proc on Linux and from `sysctl` and `vm_stat` on macOS (no /proc there), and on Linux the
-CPU pressure. A number that cannot be read is left None, never an error: on macOS, or in a container without /proc/pressure, the
+CPU pressure, and the temperatures from hwmon (`coretemp`, `k10temp`, `nvme`; `thermal_zone` for a CPU none of them gave). On Linux no
+command is run. A number that cannot be read is left None, never an error: on macOS, or in a container without /proc/pressure, the
 reading simply holds less.
 
-    read(disk, at)    a `Reading` at `at`, its disk the one that holds the folder `disk`; `proc` another root and `run` another way to
-                      run a command, for the tests
+    read(disk, at)    a `Reading` at `at`, its disk the one that holds the folder `disk`; `proc` and `sys` other roots and `run`
+                      another way to run a command, for the tests
     command(argv)     what a command printed, nothing when it failed or could not run"""
 
 from __future__ import annotations
@@ -16,9 +17,11 @@ import subprocess
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from debussy.host.model import Reading
+from debussy.host.model import Reading, Sensor, SensorKind
 
 PROC = Path("/proc")
+SYS = Path("/sys")
+HOT = 150.0  # °C: a sensor at or above it, or at or below 0, is not read right
 TIMEOUT = 2  # seconds a command of the probe may take
 MIB = 2**20
 
@@ -34,7 +37,7 @@ def command(argv: Sequence[str]) -> str:
     return r.stdout if r.returncode == 0 else ""
 
 
-def read(disk: Path, at: str, *, proc: Path = PROC, run: Run = command) -> Reading:
+def read(disk: Path, at: str, *, proc: Path = PROC, sys: Path = SYS, run: Run = command) -> Reading:
     meminfo = _text(proc / "meminfo")
     mem_total, mem_available, swap_total, swap_used = _meminfo(meminfo) if meminfo else _macos_memory(run)
     used, free = _disk(disk)
@@ -49,7 +52,43 @@ def read(disk: Path, at: str, *, proc: Path = PROC, run: Run = command) -> Readi
         swap_used=swap_used,
         disk_used=used,
         disk_free=free,
+        sensors=_sensors(sys),
     )
+
+
+def _celsius(path: Path) -> float | None:
+    """A sysfs temperature file (millidegrees) in °C to the tenth; None when unreadable, or absurd (0 or less, 150 or more)."""
+    try:
+        c = int(_text(path).strip()) / 1000
+    except ValueError:
+        return None
+    return round(c, 1) if 0 < c < HOT else None
+
+
+def _sensors(sys: Path) -> tuple[Sensor, ...]:
+    """The temperatures hwmon gives: a k10temp's Tdie (else its Tctl), a coretemp's packages, an nvme's composite; a thermal zone for
+    the CPU when none of those was read."""
+    out: list[Sensor] = []
+    for chip in sorted((sys / "class" / "hwmon").glob("hwmon*")):
+        inputs = {(n := p.stem.removesuffix("_input")): _text(chip / f"{n}_label").strip() for p in sorted(chip.glob("temp*_input"))}
+        picked: list[tuple[SensorKind, str, str]]
+        match _text(chip / "name").strip():
+            case "k10temp":
+                picked = [("cpu", n, label) for want in ("Tdie", "Tctl") for n, label in inputs.items() if label == want][:1]
+            case "coretemp":
+                picked = [("cpu", n, label) for n, label in inputs.items() if label.startswith("Package id")]
+            case "nvme":
+                picked = [("nvme", n, label) for n, label in inputs.items() if label == "Composite"]
+            case _:
+                picked = []
+        for kind, n, label in picked:
+            if (c := _celsius(chip / f"{n}_input")) is not None:
+                out.append(Sensor(kind, label, c))
+    if not any(x.kind == "cpu" for x in out):
+        for zone in sorted((sys / "class" / "thermal").glob("thermal_zone*")):
+            if (c := _celsius(zone / "temp")) is not None:
+                out.append(Sensor("cpu", _text(zone / "type").strip() or zone.name, c))
+    return tuple(out)
 
 
 def _text(path: Path) -> str:

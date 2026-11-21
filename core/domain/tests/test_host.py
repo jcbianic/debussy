@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from debussy.host import Host, HostView, Reading, wire
+from debussy.host import Host, HostView, Reading, Sensor, wire
 from debussy.host.probe import command, read
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.settings import Settings
@@ -313,3 +313,92 @@ def test_two_passes_in_the_same_slot_record_it_once():
     host._probe = racing
     assert host.sample().at == ""
     assert len(host.history("24h").points) == 1
+
+
+# ------------------------------------------------------------------------------------------------------------------ the temperature
+
+
+def hwmon(sys: Path, chip: str, temps: dict[int, tuple[str | None, str]]) -> None:
+    """Add to the made-up /sys a hwmon chip `chip`, its inputs `temps` ({n: (label, raw)}, raw in millidegrees)."""
+    root = sys / "class" / "hwmon"
+    d = root / f"hwmon{len(list(root.glob('hwmon*'))) if root.exists() else 0}"
+    d.mkdir(parents=True)
+    (d / "name").write_text(chip + "\n")
+    for n, (label, raw) in temps.items():
+        (d / f"temp{n}_input").write_text(raw + "\n")
+        if label is not None:
+            (d / f"temp{n}_label").write_text(label + "\n")
+
+
+def sensors(tmp_path: Path, sys: str = "sys") -> tuple[Sensor, ...]:
+    return read(tmp_path, at(0), proc=tmp_path / "no-proc", run=lambda argv: "", sys=tmp_path / sys).sensors
+
+
+def test_on_a_k10temp_only_tdie_is_kept_and_without_it_tctl(tmp_path):
+    hwmon(tmp_path / "sys", "k10temp", {1: ("Tctl", "62000"), 2: ("Tdie", "52000")})
+    assert sensors(tmp_path) == (Sensor("cpu", "Tdie", 52.0),)
+    hwmon(tmp_path / "sys2", "k10temp", {1: ("Tctl", "62500")})
+    assert sensors(tmp_path, "sys2") == (Sensor("cpu", "Tctl", 62.5),)
+
+
+def test_the_probe_reads_the_packages_of_a_coretemp_and_the_composite_of_an_nvme(tmp_path):
+    sys = tmp_path / "sys"
+    hwmon(sys, "coretemp", {1: ("Package id 0", "48000"), 2: ("Core 0", "45000")})
+    hwmon(sys, "nvme", {1: ("Composite", "41850"), 2: ("Sensor 1", "39000")})
+    hwmon(sys, "amdgpu", {1: ("edge", "50000")})
+    assert sensors(tmp_path) == (Sensor("cpu", "Package id 0", 48.0), Sensor("nvme", "Composite", 41.9))
+
+
+def test_a_temperature_that_cannot_be_read_or_is_absurd_is_no_sensor_never_a_zero(tmp_path):
+    hwmon(tmp_path / "sys", "k10temp", {1: ("Tdie", "garbage"), 2: ("Tctl", "0")})
+    hwmon(tmp_path / "sys", "nvme", {1: ("Composite", "150000")})
+    hwmon(tmp_path / "sys", "coretemp", {1: ("Package id 0", "-5000")})
+    assert sensors(tmp_path) == ()
+    assert judged(Reading(at="", cores=4, load=1.0)).thermal is None
+
+
+def test_a_thermal_zone_stands_in_when_no_cpu_sensor_is_found(tmp_path):
+    z = tmp_path / "sys" / "class" / "thermal" / "thermal_zone0"
+    z.mkdir(parents=True)
+    (z / "type").write_text("x86_pkg_temp\n")
+    (z / "temp").write_text("55000\n")
+    assert sensors(tmp_path) == (Sensor("cpu", "x86_pkg_temp", 55.0),)
+    hwmon(tmp_path / "sys", "k10temp", {1: ("Tdie", "40000")})
+    assert sensors(tmp_path) == (Sensor("cpu", "Tdie", 40.0),)  # a hwmon CPU sensor first
+
+
+def test_reading_the_sensors_on_linux_runs_no_command(tmp_path):
+    hwmon(tmp_path / "sys", "k10temp", {1: ("Tdie", "52000")})
+
+    def no_command(argv):
+        raise AssertionError(f"ran {argv}")
+
+    r = read(tmp_path, at(0), proc=proc(tmp_path / "proc"), run=no_command, sys=tmp_path / "sys")
+    assert r.sensors == (Sensor("cpu", "Tdie", 52.0),)
+
+
+def test_the_temperatures_are_judged_and_ranked_from_the_worst():
+    hot = (Sensor("nvme", "Composite", 72.0), Sensor("cpu", "Tdie", 52.0), Sensor("cpu", "Tctl", 90.0))
+    t = judged(Reading(at="", cores=4, load=1.0, sensors=hot)).thermal
+    assert t is not None
+    assert [(x.kind, x.label, x.celsius, x.level) for x in t.temperatures] == [
+        ("cpu", "Tctl", 90.0, "warn"),
+        ("nvme", "Composite", 72.0, "warn"),
+        ("cpu", "Tdie", 52.0, "ok"),
+    ]
+    assert t.level == "warn"
+    nvme = judged(Reading(at="", cores=4, sensors=(Sensor("nvme", "Composite", 120.0),))).thermal
+    assert nvme is not None and nvme.level == "warn"  # no bad limit for an nvme until recalibrated
+
+
+def test_a_thermal_in_bad_makes_the_host_bad_and_leaves_the_strain_ok():
+    v = judged(Reading(at="", cores=4, load=0.4, sensors=(Sensor("cpu", "Tdie", 96.0),)))
+    assert (v.level, v.strain.level) == ("bad", "ok")
+    assert [m.level for m in v.measures] == ["ok"]
+    assert judged(Reading(at="", cores=4, load=0.4, sensors=(Sensor("cpu", "Tdie", 50.0),))).level == "ok"
+
+
+def test_the_pass_records_a_reading_that_carries_sensors_without_a_migration():
+    host, _ = host_on(Clock(), replace(MACHINE, sensors=(Sensor("cpu", "Tdie", 52.0),)))
+    assert host.sample().at == at(0)
+    assert host.history("24h").points[0].cpu == 25.0

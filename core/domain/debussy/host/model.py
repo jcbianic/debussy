@@ -1,12 +1,13 @@
 """model: the Host brick's rules, pure. A **reading** is what the machine says at one instant; a **measure** is one of its four
 vital signs as a share used (0 to 100, higher is worse) judged against its limits (`LIMITS`), ok, warn or bad; the host's level is
-its worst measure's. Its **strain** is the worst of its CPU and its memory: what a process that waits relieves (the swap and the disk
+its worst measure's, or its temperatures' when those are worse. Its **strain** is the worst of its CPU and its memory: what a process that waits relieves (the swap and the disk
 are its room, which waiting frees not). Its **history** is its samples, gathered in buckets whose width the period sets, each bucket the mean of its
 samples, a bucket after a silence marked as such: a missing sample is a hole, never a zero.
 
     measures(reading)                         the four measures that could be read, each with its level
     worst(measures)                           the host's level
     strain(measures)                          its strain's measure, the worst of the CPU and the memory, or None
+    thermal(sensors)                          the temperatures that could be read, each with its level, worst first, or None
     history(readings, period, now)            the points of a period: (24h, 7d, 30d), a bucket each STEP, 30 min, 1 h"""
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from debussy.kernel.errors import invalid
 
 type MeasureKey = Literal["cpu", "mem", "swap", "disk"]
 type Level = Literal["ok", "warn", "bad"]
+type SensorKind = Literal["cpu", "nvme"]
 type Period = Literal["24h", "7d", "30d"]
 
 LEVELS: tuple[Level, ...] = ("ok", "warn", "bad")
@@ -37,7 +39,18 @@ LIMITS: dict[MeasureKey, tuple[float, float | None]] = {
     "swap": (80, None),
     "disk": (90, 95),  # the disk of the instance's state, as `df` counts it: of what a user may fill
 }
+# (warn, bad), in °C, by kind of sensor. Inherited, not calibrated; an NVMe cannot be bad until it is.
+THERMAL: dict[SensorKind, tuple[float, float | None]] = {"cpu": (85, 95), "nvme": (70, None)}
 STRAIN: dict[MeasureKey, str] = {"cpu": "cpu", "mem": "mémoire"}  # the measures of the machine's strain, as a person reads them
+
+
+@dataclass(frozen=True)
+class Sensor:
+    """One temperature the machine gave: of a `kind` of component, its `label`, in °C (always readable: an unreadable one is no sensor)."""
+
+    kind: SensorKind
+    label: str
+    celsius: float
 
 
 @dataclass(frozen=True)
@@ -54,6 +67,7 @@ class Reading:
     swap_used: int | None = None
     disk_used: int | None = None
     disk_free: int | None = None  # what a user may still write
+    sensors: tuple[Sensor, ...] = ()  # the temperatures that could be read (Linux)
 
     @property
     def mem_used(self) -> int | None:
@@ -66,6 +80,20 @@ class Measure:
     key: MeasureKey
     pct: float
     level: Level
+
+
+@dataclass(frozen=True)
+class Temperature:
+    sensor: Sensor
+    level: Level
+
+
+@dataclass(frozen=True)
+class Thermal:
+    """The temperatures that could be read, worst first (by level, then degrees), and the worst's level."""
+
+    level: Level
+    temperatures: tuple[Temperature, ...]
 
 
 def level(key: MeasureKey, pct: float) -> Level:
@@ -90,6 +118,19 @@ def shares(r: Reading) -> dict[MeasureKey, float]:
 
 def measures(r: Reading) -> list[Measure]:
     return [Measure(k, pct, level(k, pct)) for k, pct in shares(r).items()]
+
+
+def thermal(sensors: Iterable[Sensor]) -> Thermal | None:
+    """The sensors judged against `THERMAL` and ranked from the worst; None when there is none."""
+    ts = sorted(
+        (Temperature(x, _temperature_level(x)) for x in sensors), key=lambda t: (LEVELS.index(t.level), t.sensor.celsius), reverse=True
+    )
+    return Thermal(ts[0].level, tuple(ts)) if ts else None
+
+
+def _temperature_level(x: Sensor) -> Level:
+    warn, bad = THERMAL[x.kind]
+    return "bad" if bad is not None and x.celsius >= bad else "warn" if x.celsius >= warn else "ok"
 
 
 def worst(ms: Iterable[Measure]) -> Level:

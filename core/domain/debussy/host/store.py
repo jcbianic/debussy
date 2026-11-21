@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import sqlite3
 from contextlib import AbstractContextManager
-from dataclasses import fields
 
 from debussy.host.model import Reading
 from debussy.kernel.sqlite import Ledger
@@ -22,7 +21,10 @@ SCHEMA_V1 = """
       swap_total INTEGER, swap_used INTEGER, disk_used INTEGER, disk_free INTEGER);
 """
 
-_COLUMNS = tuple(f.name for f in fields(Reading))
+# The columns of V1, listed: the readings' sensors are not written until the history keeps temperatures.
+_COLUMNS = (
+    "at", "cores", "load", "cpu_wait", "mem_total", "mem_available", "swap_total", "swap_used", "disk_used", "disk_free",
+)  # fmt: skip
 
 
 class HostStore:

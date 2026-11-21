@@ -559,6 +559,12 @@ One of the host's four vital signs (CPU, memory, swap, disk) as a share used, hi
 limits. The host's level is its worst measure's.
 _Avoid_: Gauge (what draws it), health
 
+**Thermal**:
+The host's temperatures, a family apart from its measures: **sensors** (a CPU's, an NVMe's) in degrees, never a share, each judged ok,
+warn or bad against its own limits, worst first. On macOS, only the system's thermal pressure. It counts in the host's level but
+not in its strain, so a hot machine holds no job in the queue. Its limits are inherited, to recalibrate.
+_Avoid_: Temperature measure, heat
+
 ### Cards
 
 **Card**:

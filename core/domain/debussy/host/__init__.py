@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from functools import partial
 
-from debussy.host.model import PERIODS, Reading
+from debussy.host.model import PERIODS, Reading, Sensor
 from debussy.host.probe import read
 from debussy.host.service import Host
 from debussy.host.store import SCHEMA_V1
@@ -43,5 +43,6 @@ __all__ = [
     "HostView",
     "Reading",
     "Sampled",
+    "Sensor",
     "wire",
 ]

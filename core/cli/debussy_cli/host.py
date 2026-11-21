@@ -1,6 +1,7 @@
 """host: the Host brick in the CLI, `debussy host`. Each verb calls `Host` and prints its view.
 
-debussy host show [--json]                          the machine now: each measure, its share used, its level; the host's level
+debussy host show [--json]                          the machine now: each measure, its share used, its level; a line a temperature
+                                                    (`52.0 °C  ok  cpu Tdie`, degrees, never a %); the host's level
 debussy host history [--period 24h|7d|30d] [--json] its samples over the period, a line per point (`…` after a silence)"""
 
 from __future__ import annotations
@@ -43,6 +44,8 @@ def detail(v: HostView, key: str) -> str:
 def host_text(v: HostView) -> str:
     lines = [f"machine {v.level}  ({v.at})"]
     lines += [f"{LABELS[m.key]:<7} {_n(m.pct):>5} %  {m.level:<4}  {detail(v, m.key)}".rstrip() for m in v.measures]
+    if v.thermal:
+        lines += [f"{_n(t.celsius)} °C  {t.level}  {t.kind} {t.label}" for t in v.thermal.temperatures]
     return "\n".join(lines)
 
 
