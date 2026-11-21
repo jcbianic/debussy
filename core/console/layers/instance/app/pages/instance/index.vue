@@ -23,6 +23,7 @@ await Promise.all([ready, upkept.ready, journal.ready, keys.ready, avatar.ready]
 const now = useNow();
 const stamp = useInstanceIconStamp();
 const { t } = useI18n();
+const tongue = useTongue();
 useHead({ title: () => t("shell.crumbs.instance") });
 
 const busyAct = computed<AttentionAct | "">(() =>
@@ -38,26 +39,26 @@ async function act(a: AttentionAct) {
 </script>
 
 <template>
-  <AppPage rail-label="Instance">
+  <AppPage :rail-label="t('shell.crumbs.instance')">
     <template #title>
       <span class="instance-title"><InstanceLogo :src="instanceIconUrl(about?.instance, stamp)" :initial="instanceInitial(about)" />{{ displayName(about) }}</span>
     </template>
     <template v-if="about" #meta>
       <BaseMeta data-test="identity">
-        <span v-if="about.instance">instance <span class="mono">{{ about.instance.version }}</span></span>
+        <i18n-t v-if="about.instance" keypath="instance.identity" tag="span"><template #version><span class="mono">{{ about.instance.version }}</span></template></i18n-t>
         <a v-if="about.instance?.product" :href="instanceProductUrl(about.instance.product)" target="_blank" rel="noopener" class="instance-link mono" data-test="product">
           {{ about.instance.product }} <UIcon name="i-lucide-external-link" class="icon-s" />
         </a>
-        <span>Debussy <span class="mono">{{ debussyVersion(about, update) }}</span> · {{ instanceEngine(about) }}</span>
-        <BasePill v-if="about.dev" tone="active" data-test="dev">instance de dev</BasePill>
+        <i18n-t keypath="instance.runs" tag="span"><template #version><span class="mono">{{ debussyVersion(about, update) }}</span></template><template #engine>{{ instanceEngine(about, tongue) }}</template></i18n-t>
+        <BasePill v-if="about.dev" tone="active" data-test="dev">{{ t("instance.update.engineDev") }}</BasePill>
       </BaseMeta>
     </template>
 
-    <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">La passerelle ne répond pas.</BaseNotice>
+    <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">{{ t("instance.gateway") }}</BaseNotice>
     <template v-else-if="about">
       <div class="instance-page">
         <InstanceTransition v-if="transition" :transition="transition" :phase="upkeep?.phase ?? null" :now="now" @dismiss="upkept.dismiss" />
-        <BaseNotice v-if="!about.instance" icon="i-lucide-info">Aucune instance : Debussy tourne nu (pas de <code>debussy.toml</code>).</BaseNotice>
+        <BaseNotice v-if="!about.instance" icon="i-lucide-info"><i18n-t keypath="instance.bare" tag="span"><template #file><code>{{ INSTANCE_FILE }}</code></template></i18n-t></BaseNotice>
         <template v-else>
           <BaseNotice v-for="f in [restartFailure, iconFailure].filter(Boolean)" :key="f" tone="bad" icon="i-lucide-circle-alert">{{ f }}</BaseNotice>
           <InstanceAttention :items="upkeep?.attention ?? []" :busy="busyAct" @act="act" />
@@ -77,11 +78,11 @@ async function act(a: AttentionAct) {
           <InstanceBoards v-if="about.instance" />
           <InstanceShortcutsPanel v-if="about.instance" :shortcuts="keys.shortcuts.value ?? null" />
           <section class="instance-panel instance-panel--wide" data-test="instance-journal">
-            <header class="instance-panel__head"><h2>Journal</h2></header>
+            <header class="instance-panel__head"><h2>{{ t("instance.journal") }}</h2></header>
             <BaseJournalToday v-if="digest" :digest="digest" :day="journalUtcDay(now)" :now="now" :owner-to="ownerTo" />
             <BaseJournalRhythm v-if="digest" v-model:open="rhythmOpen" :digest="digest" :now="now" @day="goTo" />
             <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" :scope="'*'" :digest="digest" :line-to="journalLink" :file-to="(l) => cardArtifactUrl(Number(journalOwner(l).ref), l.id)"
-                         empty="Rien n'est encore écrit." @older="older" />
+                         :empty="t('instance.empty')" @older="older" />
           </section>
         </div>
       </div>

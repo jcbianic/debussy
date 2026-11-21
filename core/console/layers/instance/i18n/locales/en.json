@@ -2,8 +2,155 @@
   "instance": {
     "extensions": "Extensions",
     "shortcuts": "Shortcuts",
+    "shortcutsTitle": "Keyboard shortcuts",
+    "steward": "Instance Steward",
     "commands": {
       "save": "Save the shortcuts"
+    },
+    "close": "Close",
+    "cancel": "Cancel",
+    "versions": "Versions",
+    "copy": "Copy {path}",
+    "journal": "Journal",
+    "gateway": "The gateway is not answering.",
+    "empty": "Nothing has been written yet.",
+    "bare": "No instance: Debussy runs bare (no {file}).",
+    "identity": "instance {version}",
+    "runs": "Debussy {version} · {engine}",
+    "attention": {
+      "title": "Needs your attention",
+      "none": "Nothing is waiting for you."
+    },
+    "acts": {
+      "restart": "Restart to apply it",
+      "restartConfirm": "Confirm the restart",
+      "update": "Update Debussy",
+      "updateConfirm": "Confirm the update and the restart",
+      "start": "New session",
+      "open": "See the session"
+    },
+    "boards": {
+      "title": "Boards",
+      "text": "What gives the cards' states their meaning, one file per board in the instance's repository ({file}). Each board defined has its entry in the sidebar.",
+      "link": "The instance's boards"
+    },
+    "debussy": {
+      "late": "behind",
+      "current": "up to date",
+      "checked": "Checked {ago} (what it follows: in the rail)"
+    },
+    "definition": {
+      "title": "Definition",
+      "unreadable": "unreadable",
+      "changed": "changed",
+      "applied": "applied",
+      "hintProblem": "The file cannot be read: what runs is shown.",
+      "hintChanges": "The file as it is now: a restart applies what is marked.",
+      "hintSame": "{file}, as Debussy runs it.",
+      "icon": "Change the icon",
+      "ports": "gateway {gateway} · console {console}",
+      "name": "Name",
+      "id": "Id",
+      "version": "Version",
+      "product": "Product",
+      "iconFact": "Icon",
+      "portsFact": "Ports (debussy.toml)"
+    },
+    "director": {
+      "title": "Director",
+      "hint": "Their image is shown in the conversations (PNG, JPEG or WebP, 512 KB at most).",
+      "change": "Change the image",
+      "remove": "Remove the image"
+    },
+    "extension": {
+      "loaded": "loaded",
+      "off": "off",
+      "absent": "absent",
+      "failed": "failed",
+      "offWhy": "Off in debussy.toml (enabled = false).",
+      "suggestGeneral1": "Which extensions exist?",
+      "suggestGeneral2": "Install an extension",
+      "suggestLoaded1": "Turn it off",
+      "suggestLoaded2": "What does it do?",
+      "suggestOff1": "Turn it on",
+      "suggestOff2": "What does it do?",
+      "suggestOther1": "Why is it in this state?",
+      "suggestOther2": "Repair it",
+      "none_said": "none declared",
+      "declared": "{n} declared | {n} declared",
+      "loadedCount": "{n} loaded | {n} loaded",
+      "restartChanges": "the changes of debussy.toml"
+    },
+    "restart": {
+      "button": "Restart"
+    },
+    "stewardPill": {
+      "toStart": "to start",
+      "running": "{n} running",
+      "pending": "{n} waiting",
+      "rest": "at rest"
+    },
+    "shortcut": {
+      "problem": "The [shortcuts] tables cannot be read: the console keeps its keys. {problem}",
+      "chosenNone": "The console's keys: the instance chooses none",
+      "chosen": "{n} command with keys chosen by the instance | {n} commands with keys chosen by the instance"
+    },
+    "transition": {
+      "asked": "Asked",
+      "going": "Stopping and restarting the gateway and the console",
+      "back": "Back",
+      "prepInstalled": "Preparation: pin, packages, console alongside",
+      "prepCheckout": "Preparation: git pull, uv sync, console alongside",
+      "ready": "Ready",
+      "switch": "Switching to the new code",
+      "pin": "Pin pushed",
+      "done": "Done",
+      "restartBack": "Debussy is back",
+      "restarting": "Restarting Debussy",
+      "updateFailed": "The update failed: Debussy runs as before",
+      "updateBack": "Debussy is back after its update",
+      "updatingTo": "Updating Debussy to {target}",
+      "updating": "Updating Debussy",
+      "down": "The gateway and the console do not answer meanwhile; the page comes back by itself. The sessions that run go on."
+    },
+    "last": {
+      "to": "to {target}",
+      "why": "{text}: {why}",
+      "goingRestart": "Restart under way{stage}, asked {ago}",
+      "goingUpdate": "Update{to} under way{stage}, asked {ago}",
+      "failedRestart": "Restart failed {ago}",
+      "failedUpdate": "Update failed {ago}",
+      "restarted": "Restarted {ago}",
+      "updated": "Updated {ago}, Debussy {version}",
+      "pinNotPushed": "{done}; the pin was not pushed: {pin}",
+      "stage": {
+        "preparing": "preparing",
+        "ready": "ready",
+        "switching": "switching",
+        "pinning": "pinning"
+      }
+    },
+    "update": {
+      "lagVersion": "{n} version | {n} versions",
+      "lagCommit": "{n} commit | {n} commits",
+      "nothing": "No version of Debussy is published yet.",
+      "commitCurrent": "Up to date with {source} ({latest}).",
+      "commitBehind": "{lag} behind {source} (latest: {latest}).",
+      "nightlies": ", nightlies included",
+      "current": "Up to date (latest version{on}: {latest}).",
+      "behind": "{lag} behind{on}: {list}.",
+      "pillCommit": "{lag} to pull",
+      "pillTag": "Debussy {latest} available",
+      "hintLag": "{lag} of Debussy behind",
+      "hintVersion": "Debussy {version}",
+      "engineDev": "dev instance",
+      "engineCheckout": "checkout",
+      "enginePinned": "installed, pinned to v{pinned}",
+      "engineInstalled": "installed",
+      "check": "Check now",
+      "apply": "Update",
+      "confirmTo": "Confirm: go to {target} and restart",
+      "confirmPull": "Confirm: pull the repository and restart"
     }
   }
 }

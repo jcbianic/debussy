@@ -6,16 +6,19 @@ import type { Phase, Transition } from "../../utils/instance";
 
 const props = defineProps<{ transition: Transition; phase: Phase | null; now: number }>();
 defineEmits<{ dismiss: [] }>();
-const outcome = computed(() => (props.transition.phase === "back" ? instanceLastRestart(props.phase, (iso) => ago(iso, props.now)) : null));
-const steps = computed(() => instanceTransitionSteps(props.transition, props.phase));
+const { t } = useI18n();
+const tongue = useTongue();
+const { ago } = useFormat();
+const outcome = computed(() => (props.transition.phase === "back" ? instanceLastRestart(props.phase, (iso) => ago(iso, props.now), tongue.value) : null));
+const steps = computed(() => instanceTransitionSteps(props.transition, props.phase, tongue.value));
 </script>
 
 <template>
   <section class="instance-transition" :data-phase="transition.phase" :data-tone="outcome?.tone" data-test="transition" aria-live="polite">
     <header class="instance-transition__head">
       <UIcon :name="transition.phase !== 'back' ? 'i-lucide-loader' : phase?.state === 'failed' ? 'i-lucide-circle-alert' : 'i-lucide-circle-check'" class="icon-m" :data-spin="transition.phase !== 'back' || undefined" />
-      <b>{{ instanceTransitionTitle(transition, phase) }}</b>
-      <button v-if="transition.phase === 'back'" type="button" class="instance-transition__close" aria-label="Fermer" data-test="transition-close" @click="$emit('dismiss')">
+      <b>{{ instanceTransitionTitle(transition, phase, tongue) }}</b>
+      <button v-if="transition.phase === 'back'" type="button" class="instance-transition__close" :aria-label="t('instance.close')" data-test="transition-close" @click="$emit('dismiss')">
         <UIcon name="i-lucide-x" class="icon-s" />
       </button>
     </header>
@@ -25,6 +28,6 @@ const steps = computed(() => instanceTransitionSteps(props.transition, props.pha
       </li>
     </ol>
     <p v-if="outcome" class="instance-transition__outcome" :data-tone="outcome.tone" data-test="transition-outcome">{{ outcome.text }}</p>
-    <p v-else-if="transition.phase === 'down'" class="instance-panel__hint">La passerelle et la console ne répondent pas pendant ce temps ; la page revient d'elle-même. Les sessions qui tournent continuent.</p>
+    <p v-else-if="transition.phase === 'down'" class="instance-panel__hint">{{ t("instance.transition.down") }}</p>
   </section>
 </template>

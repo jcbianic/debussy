@@ -2,8 +2,155 @@
   "instance": {
     "extensions": "Extensions",
     "shortcuts": "Raccourcis",
+    "shortcutsTitle": "Raccourcis clavier",
+    "steward": "Instance Steward",
     "commands": {
       "save": "Enregistrer les raccourcis"
+    },
+    "close": "Fermer",
+    "cancel": "Annuler",
+    "versions": "Versions",
+    "copy": "Copier {path}",
+    "journal": "Journal",
+    "gateway": "La passerelle ne répond pas.",
+    "empty": "Rien n'est encore écrit.",
+    "bare": "Aucune instance : Debussy tourne nu (pas de {file}).",
+    "identity": "instance {version}",
+    "runs": "Debussy {version} · {engine}",
+    "attention": {
+      "title": "À votre attention",
+      "none": "Rien ne vous attend."
+    },
+    "acts": {
+      "restart": "Redémarrer pour l'appliquer",
+      "restartConfirm": "Confirmer le redémarrage",
+      "update": "Mettre à jour Debussy",
+      "updateConfirm": "Confirmer la mise à jour et le redémarrage",
+      "start": "Nouvelle session",
+      "open": "Voir la session"
+    },
+    "boards": {
+      "title": "Boards",
+      "text": "Ce qui donne leur sens aux états des cartes, un fichier par board dans le dépôt de l'instance ({file}). Chaque board défini a son entrée dans la barre latérale.",
+      "link": "Les boards de l'instance"
+    },
+    "debussy": {
+      "late": "en retard",
+      "current": "à jour",
+      "checked": "Vérifié {ago} (ce qu'il suit : dans le rail)"
+    },
+    "definition": {
+      "title": "Définition",
+      "unreadable": "illisible",
+      "changed": "modifiée",
+      "applied": "appliquée",
+      "hintProblem": "Le fichier ne se lit pas : ce qui tourne est montré.",
+      "hintChanges": "Le fichier, tel qu'il est maintenant : un redémarrage applique ce qui est marqué.",
+      "hintSame": "{file}, tel que Debussy le fait tourner.",
+      "icon": "Changer l'icône",
+      "ports": "gateway {gateway} · console {console}",
+      "name": "Nom",
+      "id": "Id",
+      "version": "Version",
+      "product": "Product",
+      "iconFact": "Icône",
+      "portsFact": "Ports (debussy.toml)"
+    },
+    "director": {
+      "title": "Directeur",
+      "hint": "Son image est montrée dans les conversations (PNG, JPEG ou WebP, 512 Ko au plus).",
+      "change": "Changer l'image",
+      "remove": "Retirer l'image"
+    },
+    "extension": {
+      "loaded": "chargée",
+      "off": "éteinte",
+      "absent": "absente",
+      "failed": "en faute",
+      "offWhy": "Éteinte dans debussy.toml (enabled = false).",
+      "suggestGeneral1": "Quelles extensions existent ?",
+      "suggestGeneral2": "Installer une extension",
+      "suggestLoaded1": "Éteins-la",
+      "suggestLoaded2": "Que fait-elle ?",
+      "suggestOff1": "Active-la",
+      "suggestOff2": "Que fait-elle ?",
+      "suggestOther1": "Pourquoi est-elle dans cet état ?",
+      "suggestOther2": "Répare-la",
+      "none_said": "aucune déclarée",
+      "declared": "{n} déclarée | {n} déclarées",
+      "loadedCount": "{n} chargée | {n} chargées",
+      "restartChanges": "les changements de debussy.toml"
+    },
+    "restart": {
+      "button": "Redémarrer"
+    },
+    "stewardPill": {
+      "toStart": "à démarrer",
+      "running": "{n} en cours",
+      "pending": "{n} en attente",
+      "rest": "au repos"
+    },
+    "shortcut": {
+      "problem": "Les tables [shortcuts] ne se lisent pas : la console garde ses touches. {problem}",
+      "chosenNone": "Les touches de la console : l'instance n'en choisit aucune",
+      "chosen": "{n} commande aux touches choisies par l'instance | {n} commandes aux touches choisies par l'instance"
+    },
+    "transition": {
+      "asked": "Demandé",
+      "going": "Arrêt et relance de la passerelle et de la console",
+      "back": "Revenu",
+      "prepInstalled": "Préparation : épingle, paquets, console à côté",
+      "prepCheckout": "Préparation : git pull, uv sync, console à côté",
+      "ready": "Prête",
+      "switch": "Bascule sur le nouveau code",
+      "pin": "Épingle poussée",
+      "done": "Réussie",
+      "restartBack": "Debussy est revenu",
+      "restarting": "Redémarrage de Debussy",
+      "updateFailed": "La mise à jour a échoué : Debussy tourne comme avant",
+      "updateBack": "Debussy est revenu après sa mise à jour",
+      "updatingTo": "Mise à jour de Debussy vers {target}",
+      "updating": "Mise à jour de Debussy",
+      "down": "La passerelle et la console ne répondent pas pendant ce temps ; la page revient d'elle-même. Les sessions qui tournent continuent."
+    },
+    "last": {
+      "to": "vers {target}",
+      "why": "{text} : {why}",
+      "goingRestart": "Redémarrage en cours{stage}, demandé {ago}",
+      "goingUpdate": "Mise à jour{to} en cours{stage}, demandée {ago}",
+      "failedRestart": "Redémarrage échoué {ago}",
+      "failedUpdate": "Mise à jour échouée {ago}",
+      "restarted": "Redémarré {ago}",
+      "updated": "Mis à jour {ago}, Debussy {version}",
+      "pinNotPushed": "{done} ; l'épingle n'est pas poussée : {pin}",
+      "stage": {
+        "preparing": "préparation",
+        "ready": "prête",
+        "switching": "bascule",
+        "pinning": "épingle"
+      }
+    },
+    "update": {
+      "lagVersion": "{n} version | {n} versions",
+      "lagCommit": "{n} commit | {n} commits",
+      "nothing": "Aucune version de Debussy n'est encore publiée.",
+      "commitCurrent": "À jour avec {source} ({latest}).",
+      "commitBehind": "{lag} en retard sur {source} (dernier : {latest}).",
+      "nightlies": ", nightlies comprises",
+      "current": "À jour (dernière version{on} : {latest}).",
+      "behind": "{lag} en retard{on} : {list}.",
+      "pillCommit": "{lag} à tirer",
+      "pillTag": "Debussy {latest} disponible",
+      "hintLag": "{lag} de Debussy en retard",
+      "hintVersion": "Debussy {version}",
+      "engineDev": "instance de dev",
+      "engineCheckout": "checkout",
+      "enginePinned": "installé, épinglé sur v{pinned}",
+      "engineInstalled": "installé",
+      "check": "Vérifier maintenant",
+      "apply": "Mettre à jour",
+      "confirmTo": "Confirmer : passer à {target} et redémarrer",
+      "confirmPull": "Confirmer : tirer le dépôt et redémarrer"
     }
   }
 }

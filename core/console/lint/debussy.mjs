@@ -27,7 +27,18 @@ export const I18N_PENDING = [
   "layers/board/app/components/board/Definition.vue",
   "layers/board/app/components/board/Recruits.vue",
   "layers/board/app/pages/instance/boards/[id].vue",
-  "layers/instance",
+  "layers/instance/app/components/instance/AgentPill.vue",
+  "layers/instance/app/components/instance/Extensions.vue",
+  "layers/instance/app/components/instance/Rail.vue",
+  "layers/instance/app/components/instance/Sessions.vue",
+  "layers/instance/app/components/instance/ShortcutTable.vue",
+  "layers/instance/app/components/instance/ShortcutsPanel.vue",
+  "layers/instance/app/components/instance/ShortcutsRail.vue",
+  "layers/instance/app/components/instance/StewardPanel.vue",
+  "layers/instance/app/components/instance/StewardPill.vue",
+  "layers/instance/app/components/instance/UpdatePill.vue",
+  "layers/instance/app/pages/extensions.vue",
+  "layers/instance/app/pages/instance/shortcuts.vue",
 ];
 
 /** The bricks: a folder per layer in layers/. */
