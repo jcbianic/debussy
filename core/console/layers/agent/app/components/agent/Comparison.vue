@@ -7,7 +7,7 @@ import type { ComparedRow, PostComparison } from "../../utils/assignments";
 
 defineProps<{ comparisons: PostComparison[]; agent: string }>();
 const COLUMNS: TableColumn[] = [
-  { id: "label", label: "Agent" }, { id: "share", label: "Part", class: "num" }, { id: "assignments", label: "Affectations", class: "num" },
+  { id: "label", label: "Agent" }, { id: "share", label: "Part", class: "num" }, { id: "assignments", label: "Missions", class: "num" },
   { id: "outcomes", label: "Issue" }, { id: "cost", label: "Coût moyen", class: "num" }, { id: "work", label: "Durée moyenne", class: "num" },
   { id: "interventions", label: "Interventions du Directeur", class: "num" },
 ];
