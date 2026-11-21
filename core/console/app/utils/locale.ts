@@ -1,4 +1,4 @@
-// The languages of the console and their plural rules (ADR 0073). Pure: the module's config (i18n/i18n.config.ts) and the test harness
+// The languages of the console and their plural rules (ADR 0080). Pure: the module's config (i18n/i18n.config.ts) and the test harness
 // (test/i18n.ts) both read it, so a test counts as the console does.
 export const LANGUAGES = ["fr", "en"] as const;
 export type Language = (typeof LANGUAGES)[number];
@@ -7,7 +7,7 @@ export const DEFAULT_LANGUAGE: Language = "fr";
 const known = (language: unknown): language is Language => LANGUAGES.includes(language as Language);
 
 /** The cookie that keeps a reader's language, named after the instance as the door's is after its key: a browser does not tell two
- * instances on one machine apart (ADR 0073). */
+ * instances on one machine apart (ADR 0080). */
 export const languageCookie = (instance: string): string => `debussy-lang-${instance}`;
 
 /** The reader's language: their cookie's, else the instance's (`[instance] language`), else French. A word that is no language counts

@@ -77,6 +77,25 @@ fusionné, le cycle reste réussi et porte `pin`, la raison, que la console mont
 cohérente (l'API de sauvegarde de SQLite sur la connexion ouverte), reprise à chaque mise à jour depuis cette version. Rien ne la
 restaure encore, ni ne purge les anciennes.
 
+## Amendement du 2026-11-21 — seul le Debussy de l'instance migre son ledger (carte 72)
+
+**D9. Le ledger d'une instance n'est migré que par le Debussy que cette instance épingle, au démarrage ou à la mise à jour.** Une
+branche qui ajoute une migration, lancée sur le ledger d'une instance (#610), le migrait sous le Debussy qui tourne, et l'instance
+n'a plus démarré. Trois refus, chacun posé après un cas réel, tiennent le plancher :
+
+- `LEDGER_BEHIND` (#753) : toute ouverture du ledger qui n'est pas `build.init_ledger` refuse un ledger en retard sur son code, sans le
+  toucher ; seuls `debussy start` et `debussy update` migrent. Le message dit la sortie : un ledger à soi
+  (`DEBUSSY_RUNTIME=$(mktemp -d)`).
+- `LEDGER_NOT_ITS_DEBUSSY` (#762) : une instance qui installe son Debussy (un `.venv` dans son dossier) refuse qu'un autre code, un
+  checkout, migre ou démarre sur son ledger.
+- `NOT_ITS_DEBUSSY` (#804, carte 77) : une session dont le CLI n'est pas sous la racine du moteur que le ledger nomme est refusée dès
+  qu'une commande tourne ici ; jamais pour le Directeur.
+
+Les trois sont des refus (exit 3). La preuve de bout en bout est celle de la CLI : `debussy card list`, sur un ledger à une migration
+de retard, sort en 3 avec `LEDGER_BEHIND` et la sortie de secours, et le ledger reste à la même version
+(`core/cli/tests/test_ledger_floor_cli.py`). Le travail d'une carte sur Debussy ne rencontre plus ces refus : son environnement ne porte
+plus le contexte de l'instance (ADR 0075), et `debussy test` tourne sur un runtime à lui.
+
 ## Ce que le runtime demande à Git
 
 Les verbes d'une intention, jamais une commande composée par l'appelant : les tags que publie le dépôt de Debussy ; sur le dépôt de

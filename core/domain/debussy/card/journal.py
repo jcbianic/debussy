@@ -170,9 +170,17 @@ def closing(card: int, at: str, actor: Caller, text: str, state: str) -> Entry:
     return Entry(owner(card), at, actor, "closing", text, state=state)
 
 
-def written(card: int, at: str, actor: Caller, kind: str, text: str, to: int, state: str) -> Entry:
-    """The line of a kind its card's type declares: `text`; `to`, the place of the line it answers (0: none)."""
-    return Entry(owner(card), at, actor, kind, text, data={"to": str(to)} if to else {}, state=state)
+def written(card: int, at: str, actor: Caller, kind: str, text: str, to: int, state: str, data: Mapping[str, str] = {}) -> Entry:
+    """The line of a kind its card's type declares: `text`; `to`, the place of the line it answers (0: none); `data`, what the core
+    adds to a line of its own (a `watch` line's keeper, try and stop)."""
+    return Entry(owner(card), at, actor, kind, text, data={**({"to": str(to)} if to else {}), **data}, state=state)
+
+
+def signalled(e: Entry) -> tuple[str, int, str]:
+    """What a `watch` line says of its notice: the task steward told, the try, the stop it said (`since`); empty, 0, empty for a line
+    written before it carried them."""
+    x = e.data
+    return x.get("keeper", ""), int(x.get("try") or 0), x.get("since", "")
 
 
 def chosen(e: Entry) -> Choice:

@@ -146,6 +146,7 @@ BRIEF_BEFORE_ADR_0056 = (
     "## Le board « Auto » (`auto`)\n\nÀ lire pour t'orienter :\n"
     "- `debussy board show --id auto --workflow` : les états du board, d'où l'on entre dans chacun, ce qu'il faut pour y entrer, ses types de carte ;\n"
     "- `debussy board show --id auto --card-type work` : le type de ta carte (`work`), ce qu'elle porte et ce que prend son journal.\n\n"
+    "L'équipe du board : `board-steward`, `card-handler`.\n\n"
     "## Ta carte : 1 « Un tableau »\nUne page.\n\n"
     "Relis-la, avec ses artefacts, ses décisions, où elle peut aller et ce qu'elle attend : `debussy card show --id 1`."
 )
@@ -204,6 +205,14 @@ def test_a_generic_agent_with_no_instruction_and_no_brief_is_born_on_a_card_and_
         "## Ta carte : 1 « Un tableau »" in first.body and "`debussy card show --id 1`" in first.body
     )  # never blank: the data and the pointer
     assert not world.agent.launches[0][0].args  # nothing of its own to be told: no system prompt
+
+
+def test_the_handler_is_born_knowing_the_boards_team_its_holders_then_its_recruits(world):
+    world.define("dev", AUTO.replace('name = "Auto"\n', 'name = "Auto"\nrecruits = ["satie", "card-handler"]\n'))
+    [first] = world.sessions.get(world.cards.get(new(world, board="dev")).handler.name).messages
+    assert "L'équipe du board : `board-steward`, `card-handler`, `satie`." in first.body
+    assert first.body.index("L'équipe du board") < first.body.index("## Ta carte")  # data of the board, before the card
+    assert "card recruit" not in first.body and "board recruit" not in first.body  # no command to recruit: data only
 
 
 def test_a_card_is_given_its_boards_handler_an_agent_it_owns_born_with_it(auto):

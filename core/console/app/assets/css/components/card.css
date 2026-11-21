@@ -323,6 +323,14 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .rail-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
 .rail-list li { display: flex; align-items: center; gap: 8px; }
 .rail-list li small { margin-left: auto; color: var(--sk-ink2); }
+/* The card's targets (ADR 0078): a block per measure on two lines, its label and its gap, then its value / target, to fit the rail at 320 px with nothing cut. A figure over its target: bold,
+   `--sk-warn`, the target icon in the markup; indicative, never `--sk-bad`, no animation. */
+.rail-targets { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.rail-targets li { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.rail-targets__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.rail-targets__gap { display: inline-flex; align-items: center; gap: 4px; text-align: right; }
+.rail-targets__figures { color: var(--sk-ink2); font-size: 12px; overflow-wrap: anywhere; }
+.rail-targets [data-miss], .rail-targets li[data-miss] .rail-targets__gap { color: var(--sk-warn); font-weight: 700; }
 .rail-list__open { padding: 0; border: 0; background: none; color: var(--sk-accent); font: inherit; text-align: left; cursor: pointer; }
 .rail-list__open:hover { text-decoration: underline; text-underline-offset: 3px; }
 .rail-cost__total { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 8px; font-size: 16px; }
@@ -331,6 +339,7 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .rail-bar i { flex-basis: 0; }
 .rail-bar i[data-part="handler"], .rail-legend i[data-part="handler"] { background: var(--sk-accent); }
 .rail-bar i[data-part="delegation"], .rail-legend i[data-part="delegation"] { background: var(--sk-info); }
+.rail-bar i[data-part="sub-cards"], .rail-legend i[data-part="sub-cards"] { background: var(--sk-human); }
 .rail-legend { display: flex; flex-direction: column; gap: 3px; margin: 0 0 8px; padding: 0; list-style: none; font-size: 12.5px; color: var(--sk-ink2); }
 .rail-legend li { display: flex; align-items: center; gap: 6px; }
 .rail-legend i { flex: none; width: 8px; height: 8px; }
