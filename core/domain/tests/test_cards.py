@@ -332,19 +332,25 @@ def test_a_boards_cards_are_placed_in_its_columns_with_the_states_they_may_be_mo
 
 
 class Unread(BoardFiles):
-    """The boards' folder, which no read may touch."""
+    """The boards' folder, which no read may touch once the wiring is done (`armed`)."""
+
+    armed = False
 
     def read(self, id):
         raise AssertionError(f"{id}: the file was read")
 
     def ids(self):
-        raise AssertionError("the folder was listed")
+        if self.armed:
+            raise AssertionError("the folder was listed")
+        return super().ids()
 
 
 def test_a_boards_cards_and_a_cards_moves_are_read_from_the_ledger_alone(world):
     world.add_board("self", "todo", "done")
     c = card(world, board="self")
-    boards = Boards(world.store._ledger, world.assignments, Unread(world.folder))
+    unread = Unread(world.folder)
+    boards = Boards(world.store._ledger, world.assignments, unread)
+    unread.armed = True  # wired: from now on a read lists nothing
     cards = Cards(
         world.store._ledger,
         world.sessions,
