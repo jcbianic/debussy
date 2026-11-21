@@ -111,3 +111,10 @@
 .skill-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); gap: 20px; align-items: start; }
 .skill-page__main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 @media (width <= 900px) { .skill-page { grid-template-columns: minmax(0, 1fr); } }
+
+.agent-evolve { display: flex; flex-direction: column; width: min(290px, calc(100vw - 24px)); padding: 6px; }
+.agent-evolve__item { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--sk-ink); font-size: 13px; text-align: left; cursor: pointer; }
+.agent-evolve__item:hover { background: var(--sk-sunk); }
+.agent-evolve__item > span { display: flex; flex-direction: column; line-height: 1.3; }
+.agent-evolve__item b { font-weight: 500; }
+.agent-evolve__item small { color: var(--sk-ink3); font-size: 11.5px; }

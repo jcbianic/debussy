@@ -3897,6 +3897,32 @@ test("the Director converses with an agent from its page: a message and its answ
   await page.keyboard.press("Escape");
 });
 
+test("an agent's page names whom each action talks to: « Converser » and « Faire évoluer ▾ », their helps shown, their panels titled by the interlocutor", EACH, async () => {
+  await page.goto(`${BASE}/organisation/air`);
+  await hydrated();
+  const actions = page.locator(".page-head");
+  await actions.locator("[data-test=talk-open]").waitFor();
+  await actions.locator("[data-test=agent-evolve]").waitFor();
+  assert.equal(await actions.getByText("Discuter").count(), 0);
+  const panel = page.locator("[role=dialog][data-side=right]");   // the side panel: the menu's own content is a dialog too
+  await page.locator("[data-test=agent-evolve]").click();
+  const items = page.locator("[data-test=agent-evolve-items]");
+  await items.getByText("Rien n'est modifié ; une décision devient une demande suivie à part.").waitFor();
+  await items.getByText("L'agent RH relit ses missions et propose un changement.").waitFor();
+  await items.getByRole("menuitem", { name: /En discuter avec le steward/ }).click();
+  await panel.getByText("Avec le steward · à propos de AIR").waitFor();
+  await page.keyboard.press("Escape");
+  await panel.waitFor({ state: "detached" });
+  await page.locator("[data-test=talk-open]").click();
+  await panel.getByText("Conversation avec AIR").waitFor();
+  await page.keyboard.press("Escape");
+  await panel.waitFor({ state: "detached" });
+  await page.locator("[data-test=agent-evolve]").click();
+  await page.locator("[data-test=agent-evolve-items]").getByRole("menuitem", { name: /Apprendre de ses missions/ }).click();
+  await page.locator("[data-test=agent-learn-among]").waitFor();
+  await page.keyboard.press("Escape");
+});
+
 test("« Converser » on an agent's badge of the Organisation page opens its conversation in a panel on the spot: a first message and its answer; every agent has it", EACH, async () => {
   // air.toml was written by the test above; instance-steward's file says nothing about conversing: it does all the same
   await page.goto(`${BASE}/organisation?view=departments`);
@@ -3918,7 +3944,7 @@ test("« Converser » on an agent's badge of the Organisation page opens its con
   await row("air").locator("[data-test=talk-button]").click();
   const panel = page.locator("[role=dialog]");
   await panel.locator("[data-test=talk]").first().waitFor();
-  await panel.getByText("Conversation · AIR").waitFor();   // its title, once the agent is read
+  await panel.getByText("Conversation avec AIR").waitFor();   // its title, once the agent is read
   assert.match(page.url(), /\/organisation\?view=departments/);   // on the spot: no navigation
   await panel.locator("[data-test=talk]").fill("Bonjour depuis l'arbre");
   await panel.getByRole("button", { name: "Dire à l'agent" }).click();
