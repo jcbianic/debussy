@@ -679,10 +679,11 @@ def staged(
     now: str,
     outcome: Callable[[str], str],
     entered: Callable[[int], Sequence[str]],
+    named: str = "",
 ) -> list[Summons]:
     """What each card that entered a state naming a stage steward is told, in the order they entered, once per entry: to the steward
     (when its state says `steward_after`, once the card has stayed that long); a final state that names the archivist tells it the
-    card's data. `entered`: the states a card went through, the last one this."""
+    card's data. `entered`: the states a card went through, the last one this. `named`: the board's name, what its title says (its id when empty)."""
     out: list[Summons] = []
     for c in sorted(live, key=lambda c: (c.state_at, c.id)):
         o = stage(c.state)
@@ -699,7 +700,7 @@ def staged(
                 f"Les cartes déjà là : {', '.join(map(str, there))}." if there else "Aucune autre carte n'y est."
             )
             text += f"\nRelis-la : `debussy card show --id {c.id}`."
-        title = f"{'Archiviste' if o.archiving else 'Stage Steward'} de l'état {c.state} du board {board}"
+        title = f"{'Archiviste' if o.archiving else 'Stage Steward'} de l'état {c.state} du board {named or board}"
         steward = Steward(board, steward_name(board, c.state), title, o, f"stage:{c.state}")
         out.append(Summons(c, text, Proof("stage", (c.state, c.state_at)), steward, o.archiving))
     return out
@@ -726,18 +727,18 @@ def woken(
     return out
 
 
-def relief_text(board: str, name: str, kept: Sequence[tuple[int, str, str, str, int, int]]) -> str:
+def relief_text(board: str, name: str, kept: Sequence[tuple[int, str, str, str, int, int]], named: str = "") -> str:
     """What the relief of the steward `name` is told of what its former one kept: for each card (`kept`: its number, title, state, since
     when it stands still or entered its state, the try it is at and the tries, 0 for none), the data and where to read it, no order.
-    Empty when it keeps none."""
+    Empty when it keeps none. `named`: the board's name, what the text says (its id when empty)."""
     if not kept:
-        return f"{name} ne garde aucune carte du board {board}."
+        return f"{name} ne garde aucune carte du board {named or board}."
     lines = []
     for id, title, state, since, n, tries in kept:
         at = f"depuis {since}" if since else "à ce jour"
         try_ = f", essai {n}/{tries}" if n and tries else ""
         lines.append(f"- La carte {id} « {title} » est dans l'état `{state}` {at}{try_}. Relis-la : `debussy card show --id {id}`.")
-    return f"{name} gardait ces cartes du board {board} :\n" + "\n".join(lines)
+    return f"{name} gardait ces cartes du board {named or board} :\n" + "\n".join(lines)
 
 
 def reunited(
@@ -782,6 +783,7 @@ def watched(
     o: Posting,
     now: str,
     questions: Mapping[int, str] = {},
+    named: str = "",
 ) -> list[Summons]:
     """What each card stalled or silent (`stalled`: each with the stamp it is keyed by, since it stands still or since its journal's last
     line, and whether it is silent, ADR 0046 D2 bis, then whom it waits for and what) is told to a task steward of the board, once per stop or silence: the agent that
@@ -822,7 +824,7 @@ def watched(
         text += "" if silent else f" Elle attend : {waits}."  # a silent card works: it waits for nothing
         last = " Dernier essai : " + ("le Directeur est interrogé." if ask else "aucune question ne lui est posée.") if n == o.tries else ""
         text = f"{text} Essai {n}/{o.tries}.{last}"
-        steward = Steward(board, name, f"Task Steward {number or name} du board {board}", o, f"task:{number}" if number else "")
+        steward = Steward(board, name, f"Task Steward {number or name} du board {named or board}", o, f"task:{number}" if number else "")
         out.append(
             Summons(
                 c,

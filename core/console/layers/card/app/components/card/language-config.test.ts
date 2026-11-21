@@ -21,8 +21,8 @@ test("the agents of the rail count their interventions in English, at 1 and at 2
   const agent = (n: number) => ({ id: "id-1", name: "card-42", status: "done", interventions: n, has_face: false });
   const props = { busy: false, failure: "", told: "" };
   await inLanguage("en", async () => {
-    assert.match(text((await mount(RailAgents, { ...props, agents: [agent(1)] })).find, "[data-test=rail-agents]"), /id-1 · 1 intervention/);
-    assert.match(text((await mount(RailAgents, { ...props, agents: [agent(2)] })).find, "[data-test=rail-agents]"), /id-1 · 2 interventions/);
+    assert.match(text((await mount(RailAgents, { ...props, agents: [agent(1)] })).find, "[data-test=rail-agents]"), /card-42[\s\S]*1 intervention(?!s)/);
+    assert.match(text((await mount(RailAgents, { ...props, agents: [agent(2)] })).find, "[data-test=rail-agents]"), /card-42[\s\S]*2 interventions/);
     assert.equal(text((await mount(RailAgents, { ...props, agents: [] })).find, "[data-test=rail-no-agent]"), "No agent has intervened on this card yet.");
   });
 });

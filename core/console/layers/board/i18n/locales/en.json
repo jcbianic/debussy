@@ -192,7 +192,6 @@
     },
     "table": {
       "board": "Board",
-      "name": "Name",
       "states": "States",
       "definition": "Definition",
       "actions": "Actions",
@@ -330,7 +329,7 @@
       "reading": "Reading the conversation…",
       "freshStart": "New conversation: the first message gives birth to it, with the board's instructions.",
       "noSteward": "No Steward yet: the first message gives birth to it, an mission of the board, with the board's instructions.",
-      "railNone": "No Steward yet: the first message gives birth to it, an mission of the board (owner {owner}).",
+      "railNone": "No Steward yet: the first message gives birth to it, a mission of the board.",
       "new": "New conversation"
     },
     "talks": {
@@ -534,7 +533,6 @@
     },
     "nav": {
       "manage": "Manage boards",
-      "hint": "board {id}",
       "cards": "{n} card | {n} cards",
       "awaiting": "{n} card awaits you | {n} cards await you"
     },
@@ -549,7 +547,7 @@
       "posts": "Post boards",
       "postsHint": "The ones of Debussy's model, one per post: their definition is not to be edited. They are opened from their post, in the Organization.",
       "creating": "Being created",
-      "creatingLine": "{id} — its Steward {steward} is writing its file ({status})",
+      "creatingLine": "Board with no name yet{id} — its Steward {steward} is writing its file ({status})",
       "unloaded": "Files that are not boards",
       "unloadedLine": "{path} — {problem}"
     },

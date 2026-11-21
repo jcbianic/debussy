@@ -80,6 +80,7 @@ def assemble(
         TreeNode(
             id=s.id,
             name=s.name,
+            label=names.get(s.id, s.name),
             title=s.title,
             role=s.role,
             status=s.status,

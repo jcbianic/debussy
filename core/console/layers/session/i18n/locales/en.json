@@ -104,7 +104,6 @@
     "meta": {
       "owner": "owner {name}",
       "requester": "requested by {name}",
-      "role": "role {role}",
       "thread": "thread {thread}"
     },
     "new": {
@@ -150,7 +149,6 @@
       "title": "Title",
       "owner": "Owner",
       "requester": "Requested by",
-      "id": "ID",
       "model": "Model",
       "cwd": "Folder",
       "role": "Role",

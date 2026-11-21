@@ -120,6 +120,7 @@ class AssignmentView(View):
     id: int
     key: str  # `assignment:<id>`: what a link follows and an owner names
     name: str
+    label: str = ""  # what a person reads of it, its owner `assignment:<id>`'s label (its sessions'), else its name
     role: str  # the agent it plays, by its id
     role_name: str = ""  # that agent's name, what a person reads (its persona's, else its id)
     owner: str
@@ -157,6 +158,7 @@ class AssignmentView(View):
             id=a.id,
             key=f"assignment:{a.id}",
             name=a.name,
+            label=current.label if current is not None and current.label else a.name,
             role=a.role,
             role_name=role_name or a.role,
             owner=key(a.owner),
@@ -213,16 +215,15 @@ class AgentLink(View):
 
 
 class AgentPersona(AgentLink):
-    """An agent as a conversation shows it, read from the file of today: who speaks (`name`, else its id), whether it has a face to
+    """An agent as a conversation shows it, read from the file of today: who speaks (`name`, as `identity.shown_names` says it), whether it has a face to
     fetch (`has_face`: the image itself is served by `Assignments.face`)."""
 
     has_face: bool
 
     @classmethod
-    def of(cls, id: str, instance: Agent | None) -> AgentPersona:
-        """The agent `id` as the instance declares it (None: not there)."""
-        r = instance or Agent(id)
-        return cls(id=id, name=r.persona.name or id, has_face=bool(r.persona.face))
+    def of(cls, id: str, instance: Agent | None, name: str) -> AgentPersona:
+        """The agent `id` as the instance declares it (None: not there), shown by `name` (`Assignments.agent_names`)."""
+        return cls(id=id, name=name, has_face=bool((instance or Agent(id)).persona.face))
 
 
 class AgentOwn(View):
@@ -239,6 +240,7 @@ class AgentView(View):
     id: str
     declared_by: list[str]  # `instance` when its file declares it, none otherwise
     name: str = ""  # its persona's
+    shown: str = ""  # what a person reads of it: its name, else its template's word, never its id (`Assignments.agent_names`)
     face: str = ""  # a relative path in the instance's repository: the image the gateway serves (`Assignments.face`)
     personality: str = ""
     instructions: str = ""
@@ -262,6 +264,7 @@ class AgentView(View):
         error: str,
         assignments: int,
         cost_usd: float,
+        shown: str = "",
     ) -> AgentView:
         """The role `id` as the instance declares it (None: not declared there)."""
         r = instance or Agent(id)
@@ -269,6 +272,7 @@ class AgentView(View):
             id=id,
             declared_by=["instance"] if instance is not None else [],
             name=r.persona.name or "",
+            shown=shown,
             face=r.persona.face or "",
             personality=r.persona.personality or "",
             instructions=(r.instructions or "").strip(),

@@ -28,7 +28,7 @@ test("the centre's summary, the panel of tools and the replay frieze say their w
     const summary = await mount(RelationsSummary, { relations: card(2), centre: "assignment:1" });
     assert.equal(text(summary.find, "[data-test=summary-state]"), "done");
     assert.equal(text(summary.find, "[data-test=summary-runs]"), "2 runs · 11:00–…");
-    assert.match(text(summary.find, "[data-test=relations-summary]"), /at the centre · .*State.*Runs.*Cost.*Sessions.*Its exchanges, in order \(/);
+    assert.match(text(summary.find, "[data-test=relations-summary]"), /at the centre.*State.*Runs.*Cost.*Sessions.*Its exchanges, in order \(/);
     assert.equal(text(summary.find, "[data-test=relations-hint]"), "A click on a bubble or a line opens the exchange, word for word.");
     const tools = await mount(RelationsInstruments, { name: "card-42", kind: "tools", read: instruments(), command: "sed", tool: null });
     assert.equal(text(tools.find, "[data-test=instruments-head]"), "card-42's tools");

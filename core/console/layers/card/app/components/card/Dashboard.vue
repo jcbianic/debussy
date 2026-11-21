@@ -179,7 +179,8 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
           <template v-if="talkView === 'relations'">
             <BaseEmpty v-if="!detail.handler" data-test="relations-none">{{ t("card.talk.noHandlerRelations") }}</BaseEmpty>
             <BaseEmpty v-else-if="!relations" data-test="relations-loading">{{ t("card.talk.readingRelations") }}</BaseEmpty>
-            <div v-else class="card-rel" :data-open="picked !== null || unfolded !== null || undefined" data-test="relations-view">
+            <div v-else class="card-rel-host">
+              <div class="card-rel" :data-open="picked !== null || unfolded !== null || undefined" data-test="relations-view">
               <p v-if="readingNote" class="card-rel__lecture" data-test="relations-lecture">{{ readingNote }}</p>
               <CardRelations
                 :relations="relationsAtTime!" :centre="centre" :selected="picked" :instruments="seen" :open="unfolded" :pill="pill" :at="at"
@@ -202,6 +203,7 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
                 </template>
               </SessionLinkPanel>
               <CardRelationsSummary v-else :relations="relationsAtTime!" :centre="centre" @select="(k) => (picked = k)" />
+            </div>
             </div>
           </template>
           <template v-else-if="talkView === 'tree' && detail.handler">

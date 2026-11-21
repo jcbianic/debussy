@@ -70,7 +70,7 @@ test("a skill's page, its body without its head, the agents it may go on and a n
   assert.equal(skillPath("a b"), "/skills/a%20b");
   assert.equal(skillBody("---\nname: a\ndescription: x\n---\n# A\n\nBody"), "# A\n\nBody");
   assert.equal(skillBody("# no head"), "# no head");
-  const listing = { agents: [{ id: "k7m2qx", name: "Ravel", declared_by: ["instance"] }, { id: "lead", name: "", declared_by: ["instance"] }, { id: "played", name: "", declared_by: [] }] };
+  const listing = { agents: [{ id: "k7m2qx", shown: "Ravel", declared_by: ["instance"] }, { id: "lead", shown: "lead", declared_by: ["instance"] }, { id: "played", shown: "played", declared_by: [] }] };
   assert.deepEqual(skillCandidates(listing), [{ id: "k7m2qx", name: "Ravel" }, { id: "lead", name: "lead" }]);
   assert.deepEqual(skillCandidates(null), []);
   assert.deepEqual(toNewSkill("  review ", " Check a diff "), { name: "review", description: "Check a diff" });

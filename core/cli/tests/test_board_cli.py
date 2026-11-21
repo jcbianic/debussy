@@ -206,7 +206,7 @@ def test_note_writes_the_journal_and_show_prints_it_each_line_on_one_line(world,
     assert (
         r.exit_code == 0
         and r.output.startswith("noted ")
-        and r.output.rstrip().endswith("steward-b            note     deux cartes attendent")
+        and r.output.rstrip().endswith("board-steward · steward · Flux note     deux cartes attendent")
     )
     p = tmp_path / "note.md"
     p.write_text("sur\ndeux lignes\n")
@@ -216,11 +216,11 @@ def test_note_writes_the_journal_and_show_prints_it_each_line_on_one_line(world,
     assert [line.split()[1:] for line in journal] == [
         ["engine:sweep", "created", "Flux"],
         ["director", "told", "où", "en", "est-on", "?"],
-        ["steward-b", "note", "deux", "cartes", "attendent"],
-        ["steward-b", "note", "sur", "deux", "lignes"],
+        ["board-steward", "·", "steward", "·", "Flux", "note", "deux", "cartes", "attendent"],
+        ["board-steward", "·", "steward", "·", "Flux", "note", "sur", "deux", "lignes"],
     ]
     noted = json.loads(cli("board", "note", "--id", "b", "vu", "--json", env=steward).output)
-    assert (noted["kind"], noted["actor_name"], noted["text"]) == ("note", "steward-b", "vu")
+    assert (noted["kind"], noted["actor_name"], noted["text"]) == ("note", "board-steward · steward · Flux", "vu")
     assert cli("board", "note", "--id", "b", env=steward).exit_code == 2  # nothing to note
     assert cli("board", "note", "--id", "z", "x", env=steward).exit_code == 1
     assert cli("board", "note", "--id", "b", "vu").exit_code == 3  # the Director's lines are his acts' (ADR 0065)

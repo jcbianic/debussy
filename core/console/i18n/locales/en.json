@@ -517,6 +517,10 @@
     },
     "owner": {
       "director": "Director"
+    },
+    "copyId": {
+      "title": "Copy the id {id}",
+      "label": "Copy the id"
     }
   }
 }

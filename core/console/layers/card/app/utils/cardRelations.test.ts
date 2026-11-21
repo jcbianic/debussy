@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { relationsFixture } from "../../../../test/relations.ts";
 import { roleHue } from "../../../../app/utils/role.ts";
-import { cardInstrumentRows, cardInstrumentsEmpty, cardInstrumentsSummary, cardRelationsTray, cardExchangeView, cardLecture, cardPartyMark, cardPartyState, cardRelationsAround, cardRelationsCentre, cardRelationsLabel, cardRelationsLayout, cardRelationsLegend, cardRelationsNote, cardRelationsStep, cardRelationsTrail, cardRelationsUp, cardActivations, cardExchangeCounts, cardFrieze, cardGlideStep, cardInstrumentsAt, cardRelationsAt, cardHues, cardPairKey, cardPickedOf } from "./cardRelations.ts";
+import { cardInstrumentRows, cardInstrumentsEmpty, cardInstrumentsSummary, cardRelationsTray, cardExchangeView, cardLecture, cardPartyMark, cardPartyPersona, cardPartyState, cardRelationsAround, cardRelationsCentre, cardRelationsLabel, cardRelationsLayout, cardRelationsLegend, cardRelationsNote, cardRelationsStep, cardRelationsTrail, cardRelationsUp, cardActivations, cardExchangeCounts, cardFrieze, cardGlideStep, cardInstrumentsAt, cardRelationsAt, cardHues, cardPairKey, cardPickedOf } from "./cardRelations.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -86,6 +86,15 @@ test("a label tells the name, the role and persona, then the span of its runs, i
   Object.assign(d, { persona: "Farrenc", runs: [{ session: "s", n: 1, status: "done", started_at: T(3), ended_at: T(9) }] });
   assert.deepEqual(cardRelationsLabel(r, "assignment:1", d.key, "UTC", FR_TONGUE), ["d1", "Farrenc", "10:03–10:09 · ↓1 ↑0 · $1.00"]);
   assert.deepEqual([{ state: "running" }, { state: "idle" }, { state: "done" }].map((s) => cardPartyMark({ ...d, states: [s] } as never, FR_TONGUE)), ["● actif", "en pause", ""]);
+});
+
+test("a label that already begins with its agent does not say the persona again", () => {
+  const r = card(1);
+  const d = r.parties[2]!;
+  Object.assign(d, { name: "Farrenc · carte 1 · Titre", persona: "Farrenc" });
+  assert.equal(cardPartyPersona(d), "");
+  assert.deepEqual(cardRelationsLabel(r, d.key, d.key, "UTC", FR_TONGUE).slice(0, 1), ["Farrenc · carte 1 · Titre"]);
+  assert.equal(cardPartyPersona({ ...d, name: "d1" }), "Farrenc", "a name that does not say it keeps the persona beside it");
 });
 
 test("the exchange of the centre with a delegation, word for word: ↓ the order, ↑ the report, the brief apart", () => {

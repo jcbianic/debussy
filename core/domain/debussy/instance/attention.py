@@ -180,7 +180,7 @@ def attention(
                 tone="bad",
                 act="open",
                 session=broken.id,
-                session_name=broken.name,
+                session_name=broken.label,
                 session_title=broken.title,
                 status="failed" if broken.status == "failed" else "lost",
             )

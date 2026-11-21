@@ -192,7 +192,6 @@
     },
     "table": {
       "board": "Board",
-      "name": "Nom",
       "states": "États",
       "definition": "Définition",
       "actions": "Actions",
@@ -330,7 +329,7 @@
       "reading": "La conversation se lit…",
       "freshStart": "Nouvelle conversation : le premier message la fait naître, avec les instructions du board.",
       "noSteward": "Pas encore de Steward : le premier message le fait naître, une mission du board, avec les instructions du board.",
-      "railNone": "Pas encore de Steward : le premier message le fait naître, une mission du board (owner {owner}).",
+      "railNone": "Pas encore de Steward : le premier message le fait naître, une mission du board.",
       "new": "Nouvelle conversation"
     },
     "talks": {
@@ -534,7 +533,6 @@
     },
     "nav": {
       "manage": "Gérer les boards",
-      "hint": "board {id}",
       "cards": "{n} carte(s)",
       "awaiting": "{n} carte vous attend | {n} cartes vous attendent"
     },
@@ -549,7 +547,7 @@
       "posts": "Boards de poste",
       "postsHint": "Ceux du modèle de Debussy, un par poste : leur définition n'est pas à modifier. On les ouvre depuis leur poste, dans l'Organisation.",
       "creating": "En création",
-      "creatingLine": "{id} — son Steward {steward} écrit son fichier ({status})",
+      "creatingLine": "Board sans nom encore{id} — son Steward {steward} écrit son fichier ({status})",
       "unloaded": "Fichiers qui ne sont pas des boards",
       "unloadedLine": "{path} — {problem}"
     },

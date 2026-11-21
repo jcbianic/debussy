@@ -155,3 +155,11 @@ test("a steward's agent is the first holder of its post, else the post's functio
   assert.equal(boardStewardAgent({ post: { function: "f", agents: [{ agent: "lander", weight: 1, share: 100 }] } } as never), "lander");
   assert.equal(boardStewardAgent({ post: { function: "lander", agents: [] } } as never), "lander");
 });
+
+test("a steward's agent is read by its name, its id kept for the matching", async () => {
+  const { boardStewardAgent, boardStewardAgentName } = await import("./boardStewards.ts");
+  const m = { post: { function: "f", agents: [{ agent: "k7m2qx", agent_name: "Verdi", weight: 1, share: 100 }] } } as never;
+  assert.equal(boardStewardAgent(m), "k7m2qx");
+  assert.equal(boardStewardAgentName(m), "Verdi");
+  assert.equal(boardStewardAgentName({ post: { function: "lander", agents: [] } } as never), "lander");
+});

@@ -21,7 +21,7 @@ const facts = computed(() => {
     <div class="steward-rule__in">
       <div class="steward-facts"><div v-for="f in facts" :key="f.label"><span class="steward-label">{{ f.label }}</span><b>{{ f.value }}</b></div></div>
       <ul class="stewards-panel__holders" data-test="stewards-holders">
-        <li v-for="h in entry.post.agents" :key="h.agent"><b>{{ h.agent }}</b><small class="num">{{ h.share }} %</small></li>
+        <li v-for="h in entry.post.agents" :key="h.agent"><b>{{ h.agent_name }}</b><small class="num">{{ h.share }} %</small></li>
       </ul>
       <pre class="stewards-panel__pre" data-test="stewards-brief">{{ entry.brief }}</pre>
       <i18n-t keypath="board.rule.askNote" tag="p" class="steward-rule__ask"><template #ask><button type="button" class="board-link" data-test="stewards-ask" @click="$emit('ask')">{{ t('board.rule.ask') }}</button></template></i18n-t>

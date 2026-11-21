@@ -66,11 +66,11 @@ export const skillPath = (name: string) => `/skills/${encodeURIComponent(name)}`
 /** A SKILL.md without its head (its name and description, which the page says apart): what is read as Markdown. */
 export const skillBody = (text: string): string => text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "");
 
-/** An agent a skill may be installed on: its id, and its name as a person reads it (its id when it has none). */
+/** An agent a skill may be installed on: its id, and its name as a person reads it (`shown`, never its id). */
 export interface SkillCandidate { id: string; name: string }
 /** The agents a skill may be installed on: those the instance's files declare (installing writes the file). */
-export const skillCandidates = (listing: { agents: readonly { id: string; name: string; declared_by: readonly string[] }[] } | null | undefined): SkillCandidate[] =>
-  (listing?.agents ?? []).filter((a) => a.declared_by.includes("instance")).map((a) => ({ id: a.id, name: a.name || a.id }));
+export const skillCandidates = (listing: { agents: readonly { id: string; shown: string; declared_by: readonly string[] }[] } | null | undefined): SkillCandidate[] =>
+  (listing?.agents ?? []).filter((a) => a.declared_by.includes("instance")).map((a) => ({ id: a.id, name: a.shown }));
 
 /** A skill to write, as the Director typed it. */
 export const toNewSkill = (name: string, description: string) => ({ name: name.trim(), description: description.trim() });

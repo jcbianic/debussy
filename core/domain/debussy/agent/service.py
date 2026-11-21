@@ -53,6 +53,7 @@ from __future__ import annotations
 
 import builtins
 import json
+import threading
 import tomllib
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, replace
@@ -141,6 +142,7 @@ class Assignments:
         reads: Sequence[str] = (),
         places: Callable[[Sequence[str]], Mapping[str, str]] = lambda owners: {},
         team: Callable[[str], Sequence[str] | None] = lambda owner: None,
+        threads: Mapping[str, str] | None = None,
         skills: Library | None = None,
         runtime: Path | None = None,
         repo: Callable[[], Path | None] = lambda: None,
@@ -159,6 +161,9 @@ class Assignments:
         self._works, self._labels, self._denied = works, dict(labels or {}), tuple(denied)
         self._reads = tuple(reads)  # what Bash reads as in a read-only launch, given by the bricks above
         self._places = places
+        self._busy = threading.local()  # whether this thread is working out labels (`labels`)
+        self._threads = {**(threads or {}), **d.OWN_THREADS}  # what each kind of thread says: the owners' and Agent's own
+        self._worked: tuple[_Stamp, dict[str, str]] = ((), {})  # the names worked out, and the stamp of the files they come from
         self._team = team  # the team a root owner bounds a delegation's birth to (None: not bounded), given by the bricks above
         self._isolated = (
             skills is not None
@@ -817,7 +822,7 @@ class Assignments:
         with self._lock:
             role = self._need(owner).entry.role
         mine, _ = self._declarations(role)
-        return AgentPersona.of(role, mine)
+        return AgentPersona.of(role, mine, self._persona_name(role))
 
     def get(self, key: str, *, named: bool = True) -> AssignmentDetail:
         """One assignment and its sessions. `named`: its owner is shown by the name the brick above gives it (one ask of the port); a brick
@@ -852,6 +857,46 @@ class Assignments:
         """The name of each of these session ids (`Sessions.names`), for a brick above that names no Session and shows a party signed
         by a session (`kernel.caller.shown`)."""
         return self._sessions.names(ids)
+
+    def labels(self, owners: Sequence[str]) -> dict[str, str]:
+        """What a person reads of the sessions each of these owners holds, `<agent> · <what it holds> · <where>` (`model.label`): the agent
+        by its name, its thread by the words of its owners (`threads`), where by what `places` names (a delegation: « pour <agent> »).
+        Worked out from what the assignment kept, never from a name; an owner that is not an assignment is left out. A read of the ledger
+        and of the agents' files; it asks no verb that shows a party except through `places`, whose own reads may reach Session again: a
+        read of labels that this very thread is making answers none (`_busy`), so the calculation never turns in a circle. The lock is not
+        held while `places` is asked."""
+        if getattr(self._busy, "on", False):
+            return {}
+        self._busy.on = True
+        try:
+            return self._labelled(owners)
+        finally:
+            self._busy.on = False
+
+    def _labelled(self, owners: Sequence[str]) -> dict[str, str]:
+        with self._lock:
+            kept = {o: self._store.assignment(o) for o in dict.fromkeys(owners) if o.startswith("assignment:")}
+            above = {
+                a.entry.owner.ref: self._store.assignment(f"assignment:{a.entry.owner.ref}")
+                for a in kept.values()
+                if a is not None and a.entry.owner.kind == "assignment"
+            }
+        found = {o: a for o, a in kept.items() if a is not None}
+        placed = [a.entry.owner for a in found.values() if a.entry.owner.kind not in ("director", "assignment")]
+        named = self._places([f"{p.kind}:{p.ref}" for p in placed]) if placed else {}
+        agents = {a.entry.role for a in [*found.values(), *(x for x in above.values() if x)]}
+        agents |= {a.entry.thread.partition(":")[2] for a in found.values() if a.entry.thread.startswith("about:")}
+        who = self.agent_names(agents)
+        said: dict[str, str] = {}
+        for o, a in found.items():
+            e = a.entry
+            if e.owner.kind == "assignment":
+                up = above.get(e.owner.ref)
+                where = f"pour {who[up.entry.role]}" if up is not None else ""
+            else:
+                where = named.get(f"{e.owner.kind}:{e.owner.ref}", "")
+            said[o] = d.label(who[e.role], d.said(e.thread, self._threads, who), where)
+        return said
 
     def last_said(self, key: str) -> str:
         """What the current session of the assignment `key` said at the end of its last run ("" before one, or with no current session):
@@ -950,7 +995,7 @@ class Assignments:
                 AgentProposal(
                     id=p.id,
                     assignment=f"assignment:{p.assignment}",
-                    assignment_name=a.name if a else f"assignment:{p.assignment}",
+                    assignment_name=a.label if a else f"assignment:{p.assignment}",
                     session=a.current if a else None,
                     proposed_at=p.proposed_at,
                     why=p.why,
@@ -1023,17 +1068,46 @@ class Assignments:
     def _organisation(self, played: set[str]) -> _Organisation:
         """Every agent the instance declares, or an assignment plays (`played`), as declared (a read of every file)."""
         ids, keepers = sorted({*self._files(), *played}), self._keepers()
-        return _Organisation({id: self._declarations(id, keepers) for id in ids})
+        return _Organisation({id: self._declarations(id, keepers) for id in ids}, self.agent_names(ids))
 
     def agent_names(self, ids: Iterable[str]) -> dict[str, str]:
-        """The name of each of these agents, by id: its persona's in its file today, else its id. Files are read, once each; the lock is not held."""
-        keepers = self._keepers()
-        return {id: self._persona_name(id, keepers) for id in set(ids)}
+        """The name of each of these agents, by id, as a person reads it (`identity.shown_names`): worked out once for the instance, from
+        its files, and again only when `agents/` or one of its files changed (a `stat`, nothing opened); the lock is not held."""
+        shown = self._shown_names()
+        return {id: shown[id] if id in shown else self._unfiled(id) for id in set(ids)}
 
-    def _persona_name(self, id: str, keepers: Mapping[str, Agent] | None = None) -> str:
-        """What a person reads of the agent `id`: its persona's name in its file today, else its id (a file that does not read: its id)."""
-        mine, _ = self._declarations(id, keepers)
-        return (mine.persona.name if mine else None) or id
+    def _persona_name(self, id: str) -> str:
+        """What a person reads of the agent `id` (`agent_names`)."""
+        return self.agent_names([id])[id]
+
+    def _unfiled(self, id: str) -> str:
+        """The name of an agent with no file: its id when that is a word (vocabulary), never an id the registry emitted (a word, even one at the form of an id, is vocabulary)."""
+        return identity.UNNAMED if is_issued(id) and self.templates.adopted(id) else id
+
+    def _shown_names(self) -> dict[str, str]:
+        if self._agents is None:
+            return {}
+        stamp, shown = self._worked
+        if stamp and self._stamp([n for n, _ in stamp[1:]]) == stamp:
+            return shown
+        files = self._files()
+        stamp = self._stamp(files)  # taken before the files are read: a change during the read is seen at the next call
+        agents: dict[str, Agent] = {}
+        words: dict[str, str | None] = {}
+        for id in files:
+            try:
+                agents[id] = self._read(id) or Agent(id)
+                words[id] = identity.template_of(tomllib.loads((self._agents / f"{id}.toml").read_text()), id)
+            except DomainError, tomllib.TOMLDecodeError:
+                agents[id] = Agent(id)
+        shown = {id: self._unfiled(id) if n == identity.UNNAMED else n for id, n in identity.shown_names(agents, words).items()}
+        self._worked = (stamp, shown)
+        return shown
+
+    def _stamp(self, files: Sequence[str]) -> _Stamp:
+        """When `agents/` and each of these files last changed: a `stat` each, nothing opened."""
+        assert self._agents is not None
+        return ((".", _stat(self._agents)), *((n, _stat(self._agents / f"{n}.toml")) for n in files))
 
     def _declared(self, birth: Birth | None) -> Agent | None:
         """The agent a birth gives, read before the lock (a file): the instance's declaration, and nothing completes it. An agent
@@ -1240,16 +1314,16 @@ class Assignments:
 class _Organisation:
     """The agents known, each as the instance declares it,"""
 
-    def __init__(self, declared: dict[str, tuple[Agent | None, str]]):
+    def __init__(self, declared: dict[str, tuple[Agent | None, str]], names: Mapping[str, str]):
         self.declared = declared
         agents = {id: mine or Agent(id) for id, (mine, _) in declared.items()}
         self.department = {id: a.department or "" for id, a in agents.items()}
-        self.names = {id: a.persona.name or id for id, a in agents.items()}
+        self.names = dict(names)  # what a person reads of each, `Assignments.agent_names`
 
     def view(self, id: str, held: Sequence[Listed]) -> AgentView:
         """The agent `id` as declared, with the assignments that play it (`held`) and what they cost."""
         mine, error = self.declared[id]
-        return AgentView.of(id, mine, error, len(held), sum(x.cost_usd for x in held))
+        return AgentView.of(id, mine, error, len(held), sum(x.cost_usd for x in held), self.names[id])
 
 
 _GOING = ("starting", "running")
@@ -1258,6 +1332,17 @@ _GOING = ("starting", "running")
 def _own(a: Listed) -> str:
     """The owner its sessions are given: the agent itself."""
     return f"assignment:{a.entry.id}"
+
+
+_Stamp = tuple[tuple[str, tuple[int, int] | None], ...]  # `agents/` then each file: its modification time and size, None if absent
+
+
+def _stat(path: Path) -> tuple[int, int] | None:
+    try:
+        st = path.stat()
+    except OSError:
+        return None
+    return st.st_mtime_ns, st.st_size
 
 
 def _declared_by(path: Path, text: str) -> Agent:

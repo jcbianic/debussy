@@ -36,7 +36,7 @@ def test_the_end_of_a_run_of_a_delegation_is_told_to_its_owners_current_session_
     assert line.assignments.report() == 1
     s = line.sessions.get(ravel.session)
     last = s.messages[-1]
-    assert (last.sender, last.sender_name) == (told.session, "relecture")
+    assert (last.sender, last.sender_name) == (told.session, "satie · pour ravel")
     assert "La délégation relecture (satie) a fini son run 1 : done." in last.body and "Tout est bon." in last.body
     assert s.runs[-1].n == 2  # woken to go on
     assert line.assignments.report() == 0  # told once
@@ -141,4 +141,4 @@ def test_a_delegation_held_by_a_gate_still_has_the_end_of_its_run_told(line):
     assert line.sessions.get(held.session).session.status == "held"
     assert line.assignments.report() == 1  # a delegation held by a gate works on nothing: satie's end is told to ravel
     last = line.sessions.get(ravel.session).messages[-1]  # ravel's wake is held by the same full machine: the word waits there
-    assert (last.sender, last.sender_name) == (satie.session, "relecture") and "a fini son run 1" in last.body
+    assert (last.sender, last.sender_name) == (satie.session, "satie · pour ravel") and "a fini son run 1" in last.body

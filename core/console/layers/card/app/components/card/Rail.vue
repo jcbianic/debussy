@@ -71,7 +71,7 @@ function submitType() { if (retype.value) { emit("type", retype.value); retype.v
         <BasePill>{{ s.status }}</BasePill>
       </li>
     </ul>
-    <i18n-t v-else keypath="card.rail.noSession" tag="p" class="rail-note"><template #owner><code>{{ `card:${card.id}` }}</code></template></i18n-t>
+    <p v-else class="rail-note">{{ t("card.rail.noSession") }}</p>
   </BaseFold>
   <BaseFold :open="false" :title="t('card.rail.settings')" icon="i-lucide-settings-2">
     <div class="rail-settings">

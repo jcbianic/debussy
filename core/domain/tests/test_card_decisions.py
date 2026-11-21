@@ -410,7 +410,7 @@ def test_a_decision_is_refused_to_a_session_even_its_own_cards_handler(auto, tmp
     auto.cards.set_state(c, "review", HANDLER)
     assert kind_of(lambda: decide(auto, c, "validation", "ok", caller=HANDLER)) == (Kind.REFUSED, "DIRECTOR_ONLY")
     d = auto.cards.get(c)  # a party is keyed by its id and read by its name, in every view of the card
-    assert {(x.actor, x.actor_name) for x in d.artifacts} == {("id-0001", "card-1")}
+    assert {(x.actor, x.actor_name) for x in d.artifacts} == {("id-0001", "card-handler · Un tableau")}
     assert {(x.actor, x.actor_name) for x in d.decisions} == {("director", "director")}
 
 

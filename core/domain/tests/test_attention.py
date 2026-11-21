@@ -225,7 +225,7 @@ def test_a_failed_or_lost_session_of_the_instance_waits(world, demo, tmp_path):
     world.sessions.sweep()
     [a] = k.state().attention
     assert (a.kind, a.act, a.status, a.session_title) == ("session_failed", "open", "failed", "L'instance Démo")
-    assert (a.session, a.session_name) == (told.session, told.name)
+    assert (a.session, a.session_name) == (told.session, "instance · pour instance-steward")
     again = world.sessions.tell(Tell(name=told.session, text="encore"))
     world.agent.vanish(again.run)
     world.sessions.sweep()

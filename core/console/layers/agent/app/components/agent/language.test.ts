@@ -12,7 +12,7 @@ import SkillsLibraries from "./SkillsLibraries.vue";
 import SkillsUpdates from "./SkillsUpdates.vue";
 import Posts from "./Posts.vue";
 
-const agent = { id: "lead", declared_by: ["core", "instance"], name: "Ravel", face: "", personality: "Précis, sobre.", instructions: "", model: "opus", effort: "high", skills: ["tdd"], allowed_tools: [], disallowed_tools: [], error: "", assignments: 2, cost_usd: 0.5, department: "" } as unknown as AgentView;
+const agent = { id: "lead", declared_by: ["core", "instance"], name: "Ravel", shown: "Ravel", face: "", personality: "Précis, sobre.", instructions: "", model: "opus", effort: "high", skills: ["tdd"], allowed_tools: [], disallowed_tools: [], error: "", assignments: 2, cost_usd: 0.5, department: "" } as unknown as AgentView;
 const post = { agent: "lead", on_duty: false, scope: "ticket:7", scope_name: "Le ticket 7", post: "Chef du ticket", function: "handler", weight: 3, share: 75, requests: "" } as unknown as AgentPost;
 
 test("an agent's rail speaks English, and keeps what the instance wrote: its personality, its posts' names", async () => {

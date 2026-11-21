@@ -315,7 +315,7 @@ class Pass:
             with self._lock:
                 return [e.text for e in self._journals.of(d.owner(card)) if e.kind == "state"]
 
-        summons = staged(board, live, told, rules.cards.stage, self._clock(), cycles.cards.outcome, entered)
+        summons = staged(board, live, told, rules.cards.stage, self._clock(), cycles.cards.outcome, entered, rules.name)
         # a post switched off is told nothing: what is due stays due (its proof is written at the telling) and is told once it is back on
         return self.deliver([s for s in summons if f"stage:{s.card.state}" not in off], caller, archivable)
 
@@ -354,6 +354,13 @@ class Pass:
         if proof.keeper:
             self._store.set_watch(card, proof.keeper)
         self._store.set_told(card, proof.kind, proof.key)
+
+    def _board_name(self, board: str) -> str:
+        """The board's name, what the titles and the messages told to its agents say; its id when it does not read."""
+        try:
+            return self._boards.rules(board).name
+        except DomainError:
+            return board
 
     def wakes(self, board: str, caller: Caller) -> None:
         """Each card that entered a state that wakes someone is told to them once per entry, in the order they entered. A message,
@@ -400,7 +407,7 @@ class Pass:
             told = self._store.told("watch", (c.id for c, *_ in stalled))
         kept = {id: w for id, w in kept.items() if id not in ending}
         kinds = {c.id: q for c, *_ in stalled if (q := cycles.cards.question(Facts(type=c.type)))}
-        self.deliver(watched(board, stalled, told, kept, o, now, kinds), caller)
+        self.deliver(watched(board, stalled, told, kept, o, now, kinds, self._board_name(board)), caller)
 
     def targets(self, board: str, caller: Caller) -> None:
         """Each live card over a target of its board (ADR 0078) is told to the Board Steward once per figure and entry: the data and where

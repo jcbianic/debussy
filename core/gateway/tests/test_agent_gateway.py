@@ -83,7 +83,7 @@ def test_the_director_launches_a_learning_and_its_proposal_is_shown_on_the_agent
     d = client.get("/agents/lead").json()
     assert [x["owner"] for x in d["learnings"]] == ["agent:lead"]
     [p] = d["proposals"]
-    assert (p["assignment_name"], p["changes"], p["version"], p["decision"]) == ("hr-1", ["instructions"], True, "")
+    assert (p["assignment_name"], p["changes"], p["version"], p["decision"]) == ("hr", ["instructions"], True, "")
     assert '+instructions = "Tu testes."' in p["diff"] and p["session"]["name"] == "hr-1"
     assert client.post("/agents/lead/learn", json={"among": "version", "last": 0}).status_code == 422
     assert client.post("/agents/ghost/learn", json={}).status_code == 404

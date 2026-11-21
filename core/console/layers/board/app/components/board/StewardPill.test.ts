@@ -5,7 +5,7 @@ import type { BoardSteward, BoardView } from "../../utils/boards.ts";
 import StewardPill from "./StewardPill.vue";
 
 const board = { id: "flux", name: "Le flux" } as BoardView;
-const steward = { id: "s1", name: "steward-flux", status: "running", pending: 2 } as BoardSteward;
+const steward = { id: "s1", name: "steward-flux", label: "Ravel · steward · Le flux", status: "running", pending: 2 } as BoardSteward;
 const ravel = { id: "lead", name: "Ravel", has_face: true, function: "handler" };
 
 test("with no persona the pill is a crown and the word « Steward »; a click asks to open the conversation", async () => {
@@ -13,7 +13,7 @@ test("with no persona the pill is a crown and the word « Steward »; a click as
   const pill = find("[data-test=board-steward-pill]") as HTMLButtonElement;
   assert.equal(pill.querySelector(".steward-pill__label")!.textContent, "Steward");
   assert.equal(pill.querySelector("[data-icon=i-lucide-crown]") !== null, true);
-  assert.equal(pill.getAttribute("aria-label"), "Parler au Board Steward du board Le flux (steward-flux)");
+  assert.equal(pill.getAttribute("aria-label"), "Parler au Board Steward du board Le flux (Ravel · steward · Le flux)");
   assert.equal(pill.getAttribute("aria-keyshortcuts"), "s");
   pill.click();
   assert.deepEqual(emitted.open, [[]]);

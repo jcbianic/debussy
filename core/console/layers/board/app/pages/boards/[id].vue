@@ -38,6 +38,7 @@ const veille = useBoardStewards(id, () => !!data.value?.board.problem);
 const switchOne = (key: string, on: boolean) => (routine.value ? switchRoutine(key, on) : veille.switchSteward(key, on));   // a routine's switch or a post's, whichever the panel shows
 const routine = computed(() => routines.value.find((r) => r.routine.id === veille.routine.value));
 const stateLabel = computed(() => data.value?.board.states.find((s) => s.id === veille.current.value?.state)?.label ?? "");
+useCrumbName(id, () => data.value?.board.name);   // the crumb says the board's name, never its id
 const removal = useBoardRemoval(id);   // « Supprimer »: a confirmation that asks for the board's name
 const { ready: limitsReady, limits } = useLimits();
 await limitsReady;

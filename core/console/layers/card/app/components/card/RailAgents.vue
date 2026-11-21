@@ -24,7 +24,7 @@ watch(() => props.busy, (now, was) => { if (was && !now && !props.failure) text.
       <button type="button" class="rail-agent" :aria-pressed="chosen === a.id" :title="t('card.agents.talkTo', { name: a.name })" :data-test="`rail-agent-${a.id}`" @click="pick(a.id)">
         <BasePersonaFace :persona="persona(a)" />
         <b>{{ a.name }}</b>
-        <small>{{ a.id }} · {{ t("card.agents.interventions", { n: a.interventions }) }}</small>
+        <small>{{ t("card.agents.interventions", { n: a.interventions }) }}</small>
         <BasePill>{{ a.status }}</BasePill>
       </button>
       <BaseTalkButton :name="a.name" @talk="talk(a.id)" />

@@ -22,9 +22,9 @@ const forWhom = (a: AssignmentView) => ownerShown(props.owners ?? {}, a.owner, a
 <template>
   <BaseTable :rows="assignments" :columns="columns" :row-key="(a) => a.id" :row-attrs="rowAttrs" data-test="assignments">
     <template #cell-name="{ row }">
-      <span class="agent-what" data-test="assignment-what" :title="row.title || row.name">{{ row.title || row.name }}</span>
+      <span class="agent-what" data-test="assignment-what" :title="row.title || row.label || row.name">{{ row.title || row.label || row.name }}</span>
       <span class="agent-title" data-test="assignment-detail">
-        <span class="agent-mono">{{ row.name }}</span> · {{ ago(row.born_at) }}<template v-if="row.archived"> · {{ t('agent.table.archived') }}</template>
+        <span class="agent-mono">{{ row.label || row.name }}</span> · {{ ago(row.born_at) }}<template v-if="row.archived"> · {{ t('agent.table.archived') }}</template>
       </span>
     </template>
     <template #cell-role="{ row }">

@@ -12,6 +12,7 @@ const editing = ref(false);
 const draft = ref("");
 const edit = () => { draft.value = props.detail.text; editing.value = true; };
 const save = () => { emit("save", draft.value); editing.value = false; };
+const nameOf = (id: string) => props.agents.find((a) => a.id === id)?.name ?? id;
 const tick = (agent: string, on: boolean) => (on ? emit("install", agent) : emit("uninstall", agent));
 </script>
 
@@ -23,7 +24,7 @@ const tick = (agent: string, on: boolean) => (on ? emit("install", agent) : emit
       <section v-if="detail.diff.length" class="skills-section" data-test="skill-update">
         <h3 class="agent-costs__head">{{ detail.skill.state === "pulled" ? t("agent.skillPage.updateTitle", { from: detail.skill.version, to: detail.skill.update }) : t("agent.skillPage.changedSince", { library: detail.skill.origin.split("@")[0] }) }}</h3>
         <BaseNotice v-if="detail.skill.state === 'pulled'" :tone="detail.skill.agents.length ? 'warn' : 'info'" icon="i-lucide-arrow-up-circle">
-          {{ detail.skill.agents.length ? t("agent.skillPage.installedOn", { agents: detail.skill.agents.join(", "), version: detail.skill.version }) : t("agent.skillPage.installedNowhere") }}
+          {{ detail.skill.agents.length ? t("agent.skillPage.installedOn", { agents: detail.skill.agents.map(nameOf).join(", "), version: detail.skill.version }) : t("agent.skillPage.installedNowhere") }}
         </BaseNotice>
         <BaseNotice v-else tone="info" icon="i-lucide-info">{{ t("agent.skillPage.nothingApplied") }}</BaseNotice>
         <BaseDiff :lines="detail.diff" />
@@ -48,7 +49,7 @@ const tick = (agent: string, on: boolean) => (on ? emit("install", agent) : emit
       <h3 class="agent-costs__head">{{ t("agent.skillPage.agents") }}</h3>
       <ul v-if="agents.length" class="skills-list" role="list">
         <li v-for="a in agents" :key="a.id" data-test="skill-agent">
-          <BaseCheck :model-value="detail.skill.agents.includes(a.id)" :disabled="busy" @update:model-value="tick(a.id, $event)">{{ a.name }}<span v-if="a.name !== a.id" class="agent-title">{{ a.id }}</span></BaseCheck>
+          <BaseCheck :model-value="detail.skill.agents.includes(a.id)" :disabled="busy" @update:model-value="tick(a.id, $event)">{{ a.name }}</BaseCheck>
         </li>
       </ul>
       <BaseEmpty v-else>{{ t("agent.skillPage.noAgent") }}</BaseEmpty>

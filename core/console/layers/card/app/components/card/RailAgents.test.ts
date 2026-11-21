@@ -15,8 +15,9 @@ test("each agent that intervened is a face with its name, its role and its inter
   assert.equal(findAll("[data-test^=rail-agent-]").length, 2);
   const first = find("[data-test=rail-agent-card-handler]")!;
   assert.match(first.textContent!, /Ravel/);
-  assert.match(first.textContent!, /card-handler · 2 interventions/);
-  assert.match(find("[data-test=rail-agent-steward]")!.textContent!, /steward · 1 intervention(?!s)/);
+  assert.match(first.textContent!, /2 interventions/);
+  assert.doesNotMatch(first.textContent!, /card-handler/);   // the id is not drawn
+  assert.match(find("[data-test=rail-agent-steward]")!.textContent!, /1 intervention(?!s)/);
   assert.equal(find("[data-test=rail-agent-steward] .pill")!.textContent, "done");
   assert.equal(find("[data-test=rail-talk]"), null);   // nobody chosen
 });

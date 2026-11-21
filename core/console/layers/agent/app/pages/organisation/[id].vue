@@ -29,6 +29,7 @@ const skills = useAgentSkills(id, computed(() => tab.value === "skills"), refres
 const documents = useAgentDocuments(id, computed(() => tab.value === "documents"));
 const ask = async (text: string, path: string, files: File[]) => { talk.message.value = text; talk.files.value = files; talk.open.value = true; await talk.tell(id.value, path); };
 const costs = useAgentCosts(id, period, computed(() => tab.value === "costs"));
+useCrumbName(id, () => data.value?.agent.name);   // the crumb says the agent's name, never its id
 const now = useNow();
 await ready;
 useCommands(() => agentActs(showTab, () => { learning.open.value = true; }, showWindow));
@@ -46,7 +47,7 @@ useCrumbName(id, () => data.value?.agent.name);   // reached by its emitted id, 
 <template>
   <AppPage v-if="data" :rail-label="$t('agent.page.agentRail')">
     <template #title>{{ data.agent.name || data.agent.id }}</template>
-    <template #meta><BaseMeta class="meta--fixed"><span>{{ data.agent.id }}</span><span>{{ $t('agent.page.affectationsMeta', { n: data.agent.assignments, cost: usd(data.agent.cost_usd) }) }}</span></BaseMeta></template>
+    <template #meta><BaseMeta class="meta--fixed"><BaseCopyId :id="data.agent.id" @copy="copy" /><span>{{ $t('agent.page.affectationsMeta', { n: data.agent.assignments, cost: usd(data.agent.cost_usd) }) }}</span></BaseMeta></template>
     <template #actions>
       <BaseSegmented :model-value="tab" :options="tabs" :label="$t('agent.page.agentViewLabel')" data-test="agent-tab" @update:model-value="showTab" />
       <BaseTalkButton :name="data.agent.name || data.agent.id" labelled data-test="talk-open" :title="$t('agent.page.talkTitle')" @talk="talk.open.value = true" />

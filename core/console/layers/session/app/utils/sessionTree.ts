@@ -24,7 +24,7 @@ export interface Party { id: string; name: string; role: string; title: string; 
 export function partiesOf(tree: Tree, tongue: Tongue): Map<string, Party> {
   const { t } = tongue;
   const out = new Map<string, Party>([[DIRECTOR, { id: DIRECTOR, name: t("session.tree.director"), role: "", title: t("session.tree.console"), inTree: false }]]);
-  for (const s of tree.sessions) out.set(s.id, { id: s.id, name: s.name, role: s.role, title: s.title, inTree: true, cost: nodeCost(s, tongue) });
+  for (const s of tree.sessions) out.set(s.id, { id: s.id, name: s.label || s.name, role: s.role, title: s.title, inTree: true, cost: nodeCost(s, tongue) });
   for (const m of tree.messages) if (!out.has(m.sender)) out.set(m.sender, { id: m.sender, name: m.sender_name, role: "", title: t("session.tree.outside"), inTree: false });
   return out;
 }
@@ -122,7 +122,7 @@ export function pairView(tree: Tree, pairs: Pair[], index: number, zone: string,
   const what = p.kind === "link" ? (child?.title ? t("session.tree.linkTitled", { title: child.title }) : t("session.tree.link")) : p.kind === "director" ? t("session.tree.directorSaid") : t("session.tree.side");
   const items = pairItems(tree, p).map((i): ItemView => {
     if (i.kind === "result") {
-      return { id: i.id, kind: "result", dir: "◇", time: hour(i.at, zone), route: t("session.tree.resultOf", { name: i.session.name, n: i.run.n }), wait: "", pending: false, hue: hues.get(i.session.role) ?? roleHue(i.session.role), body: i.run.result };
+      return { id: i.id, kind: "result", dir: "◇", time: hour(i.at, zone), route: t("session.tree.resultOf", { name: i.session.label || i.session.name, n: i.run.n }), wait: "", pending: false, hue: hues.get(i.session.role) ?? roleHue(i.session.role), body: i.run.result };
     }
     const m = i.message;
     const dir = p.kind === "link" ? (m.sender === p.a ? "↓" : "↑") : "→";
@@ -144,7 +144,7 @@ const PANEL = 380 + 16;   // the panel and the space between it and the diagram 
 /** The diagram's room in a tree of this width (0: unknown, before the first measure). */
 export const sequenceWidth = (treeWidth: number) => (treeWidth >= BESIDE_MIN ? treeWidth - PANEL : treeWidth);
 
-export interface Column { id: string; name: string; role: string; hue: string; title: string; head: string; cost: string; x: number }
+export interface Column { id: string; name: string; full: string; role: string; hue: string; title: string; head: string; cost: string; x: number }
 /** `labelX`: a run's label is on the left of its bar, since the arrows' labels start from its right. */
 export interface Bar { session: string; n: number; x: number; y1: number; y2: number; open: boolean; label: string; labelX: number }
 export interface Arrow {
@@ -187,7 +187,7 @@ export function sequence(tree: Tree, pairs: Pair[], zone: string, now: number | 
 
   const columns = ids.map((id): Column => {
     const p = who.get(id)!;
-    return { id, name: p.name, role: p.role, hue: partyHue(p, hues), title: p.title, head: truncate(p.title, Math.floor((colWidth - 24) / 6.4)), cost: p.cost ?? "", x: cx(id) };
+    return { id, name: truncate(p.name, Math.floor((colWidth - 24) / 7.2)), full: p.name, role: p.role, hue: partyHue(p, hues), title: p.title, head: truncate(p.title, Math.floor((colWidth - 24) / 6.4)), cost: p.cost ?? "", x: cx(id) };
   });
   const bars = tree.sessions.flatMap((s) =>
     s.runs.map((r): Bar => {

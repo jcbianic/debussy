@@ -24,8 +24,8 @@ const runs = computed(() => {
 <template>
   <aside v-if="me" class="card-rel__summary" data-test="relations-summary" :aria-label="t('card.relations.summary')">
     <header class="card-rel__sumhead" :data-hue="cardPartyHue(me, hues)">
-      <b>{{ me.name }}<template v-if="me.persona"> · {{ me.persona }}</template></b>
-      <span>{{ t("card.relations.atCentre") }} · {{ me.role }}</span>
+      <b>{{ me.name }}<template v-if="cardPartyPersona(me)"> · {{ cardPartyPersona(me) }}</template></b>
+      <span>{{ t("card.relations.atCentre") }}</span>
     </header>
     <dl class="card-rel__facts">
       <dt>{{ t("card.relations.factState") }}</dt><dd data-test="summary-state">{{ CARD_STATE_WORD[cardPartyState(me)] ? tongue.label(CARD_STATE_WORD[cardPartyState(me)]!) : "—" }}</dd>
@@ -38,7 +38,7 @@ const runs = computed(() => {
     <ul v-else class="card-rel__talks">
       <li v-for="talk in talks" :key="talk.key">
         <button type="button" :data-hue="talk.hue" data-test="summary-exchange" :data-key="talk.key" @click="emit('select', talk.key)">
-          <b><template v-if="talk.p.entered">{{ talk.p.entered }}. </template>{{ talk.p.name }}<small v-if="talk.p.persona"> · {{ talk.p.persona }}</small></b>
+          <b><template v-if="talk.p.entered">{{ talk.p.entered }}. </template>{{ talk.p.name }}<small v-if="cardPartyPersona(talk.p)"> · {{ cardPartyPersona(talk.p) }}</small></b>
           <span>{{ talk.live ? "● " : "" }}↓{{ talk.down }} ↑{{ talk.up }}</span>
         </button>
       </li>

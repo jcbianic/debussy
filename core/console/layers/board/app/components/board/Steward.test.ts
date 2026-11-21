@@ -7,7 +7,7 @@ import type { BoardConversation, BoardSteward, BoardView } from "../../utils/boa
 import Steward from "./Steward.vue";
 
 const board = { id: "flux", name: "Le flux", problem: "" } as BoardView;
-const steward = { id: "s1", name: "steward-flux", status: "done", pending: 0 } as BoardSteward;
+const steward = { id: "s1", name: "steward-flux", label: "Ravel · steward · Le flux", status: "done", pending: 0 } as BoardSteward;
 const talk = (name: string, archived = false) => ({ name, archived, title: "Steward du board Le flux", cost_usd: 0, due: false, current: null }) as unknown as BoardConversation;
 const base = { board, chat: null, now: 0, busy: false, failure: "", open: true, message: "", conversations: [] as BoardConversation[], selected: "", fresh: false, archived: false };
 
@@ -23,7 +23,7 @@ test("without a steward, the panel says the first message makes it born, and sen
 
 test("a steward leads to its session page by its id, while its conversation is read", async () => {
   const { find } = await mount(Steward, { ...base, steward });
-  assert.equal(find("[data-description]")!.textContent, "steward-flux");
+  assert.equal(find("[data-description]")!.textContent, "Ravel · steward · Le flux");
   assert.equal(find("[data-test=board-steward-page]")!.getAttribute("href"), "/observability/sessions/s1");
   assert.match(find("[data-test=board-talk-start]")!.textContent!, /La conversation se lit/);
 });

@@ -10,7 +10,9 @@ definePageMeta({ crumbs: [{ label: tk("shell.crumbs.instance"), to: "/instance" 
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const c = useBoardConfig(id);
+const copy = useCopyId();
 const now = useNow();
+useCrumbName(id, () => c.data.value?.board.name);   // the crumb says the board's name, never its id
 const { data, error, file, flow, flowProblem, selected, flowType, zonesFolded, cursor, draft, dirty, message, files, editing, telling, paths, cloning, grouping, groupForm } = c;
 // Its steward's conversation, read while the panel is open; what is told is read again once told.
 const talk = useBoardSteward(data, c.refresh);
@@ -35,7 +37,7 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
     <template #title><BaseMark :icon="boardIcon(data.board)" :tint="data.board.color" size="l" data-test="board-mark" />{{ data.board.name }}</template>
     <template #meta>
       <BaseMeta class="num" data-test="board-meta">
-        <span>{{ data.board.id }}</span>
+        <BaseCopyId :id="data.board.id" @copy="copy" />
         <span>{{ data.board.problem ? t('board.unreadableShort') : t('board.config.states', { n: data.board.states.length }, data.board.states.length) }}</span>
         <span v-if="file && file.status !== 'same'" data-test="board-file-status">{{ t('board.config.file', { status: file.status === 'invalid' ? t('board.config.fileInvalid') : file.status === 'changed' ? t('board.config.fileChanged') : t('board.config.fileMissing') }) }}</span>
       </BaseMeta>

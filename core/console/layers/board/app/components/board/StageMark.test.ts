@@ -5,7 +5,7 @@ import { boardStewardFor, type BoardStewardState } from "../../utils/boardStewar
 import StageMark from "./StageMark.vue";
 
 const stage = (more: Partial<BoardStewardState> = {}) => ({
-  id: "stage:landing", kind: "stage", state: "landing", post: { function: "lander", agents: [{ agent: "lander", weight: 1, share: 100 }] }, brief: "", after: 0, archiving: false,
+  id: "stage:landing", kind: "stage", state: "landing", post: { function: "lander", agents: [{ agent: "k7m2qx", agent_name: "lander", weight: 1, share: 100 }] }, brief: "", after: 0, archiving: false,
   stalled: 0, pool: 0, agents: [], status: "unborn", in_charge: 2, cards: [], next_card: 0, next_at: "", ...more,
 }) as unknown as BoardStewardState;
 const STATE = { id: "landing", label: "Atterrissage" };

@@ -41,12 +41,12 @@ const configure = (id: string) => navigateTo(boardConfigPath(id));
       <section v-if="ofPosts.length" class="board-unloaded" data-test="board-of-posts">
         <h2>{{ t('board.list.posts') }}</h2>
         <p class="board-none">{{ t('board.list.postsHint') }}</p>
-        <ul class="board-sessions"><li v-for="b in ofPosts" :key="b.id"><NuxtLink :to="boardPath(b.id)" class="board-link">{{ b.name }}</NuxtLink> <code>{{ b.id }}</code></li></ul>
+        <ul class="board-sessions"><li v-for="b in ofPosts" :key="b.id"><NuxtLink :to="boardPath(b.id)" class="board-link">{{ b.name }}</NuxtLink><BaseCopyId :id="b.id" @copy="copy" /></li></ul>
       </section>
       <section v-if="pending.length" class="board-unloaded" data-test="board-pending">
         <h2>{{ t('board.list.creating') }}</h2>
         <BaseNotice v-for="p in pending" :key="p.id" tone="info" icon="i-lucide-loader">
-          <i18n-t keypath="board.list.creatingLine"><template #id><code>{{ p.id }}</code></template><template #steward><NuxtLink :to="sessionPath({ id: p.session })" class="board-link">{{ p.session_name }}</NuxtLink></template><template #status>{{ p.status }}</template></i18n-t>
+          <i18n-t keypath="board.list.creatingLine"><template #id><BaseCopyId :id="p.id" @copy="copy" /></template><template #steward><NuxtLink :to="sessionPath({ id: p.session })" class="board-link">{{ p.session_name }}</NuxtLink></template><template #status>{{ p.status }}</template></i18n-t>
         </BaseNotice>
       </section>
       <section v-if="unloaded.length" class="board-unloaded" data-test="board-unloaded">

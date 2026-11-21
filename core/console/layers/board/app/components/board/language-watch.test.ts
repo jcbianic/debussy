@@ -12,7 +12,7 @@ import StewardPill from "./StewardPill.vue";
 import Talks from "./Talks.vue";
 
 const NOW = Date.parse("2026-11-19T10:00:00Z");
-const post = (agent: string) => ({ function: "f", agents: [{ agent, weight: 1, share: 100 }] });
+const post = (agent: string) => ({ function: "f", agents: [{ agent, agent_name: agent, weight: 1, share: 100 }] });
 const entry = (id: string, more: Partial<BoardStewardState> = {}) => ({
   id, kind: id === "watch" ? "task" : "stage", state: id === "watch" ? "" : id.slice(6), post: post("board-steward"), brief: "Tu es le task steward.", after: 0, archiving: false, stalled: 15, pool: 5,
   agents: [], keepers: [], handled: [], held: 0, cost_usd: 0, status: "idle", in_charge: 2, cards: [], next_card: 0, next_at: "", off_since: "2026-11-19T09:05:30Z", ...more,

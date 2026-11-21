@@ -121,7 +121,7 @@ test("a steward's next card, its status, its pause and its durations are said in
 });
 
 test("a click on the steward's pill says what it does, in both languages", () => {
-  assert.equal(boardStewardText({ name: "Flux" }, { name: "steward-flux" }, undefined, en), "Talk to the board's Board Steward, Flux (steward-flux)");
+  assert.equal(boardStewardText({ name: "Flux" }, { label: "steward-flux" }, undefined, en), "Talk to the board's Board Steward, Flux (steward-flux)");
   assert.equal(boardStewardText({ name: "Flux" }, null, undefined, en), "Start the board's Board Steward, Flux");
   assert.equal(boardStewardText({ name: "Flux" }, null, "working", fr), "Démarrer le Board Steward du board Flux · au travail");
 });

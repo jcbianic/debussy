@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The cards as a table: number, title (which leads to the card, in its board), state, what it is doing (`activity`, by card; none: a dash,
-// as for an archived card), board, creation.
+// as for an archived card), board (by its name), creation.
 import type { PlacedActivityWord } from "../../../../../app/utils/tile";
 import type { CardView } from "../../utils/cards";
 const { shortTime } = useFormat();
@@ -24,7 +24,7 @@ const rowAttrs = () => ({ "data-test": "card-row" });
       <span v-if="doing(row.id)" class="card-activity" :data-word="activity![row.id]!.word"><UIcon :name="doing(row.id)!.icon" />{{ doing(row.id)!.label || t("card.table.done") }}</span>
       <template v-else>—</template>
     </template>
-    <template #cell-board="{ row }">{{ row.board || "—" }}</template>
+    <template #cell-board="{ row }">{{ row.board_name || "—" }}</template>
     <template #cell-created="{ row }">{{ shortTime(row.created_at) }}</template>
   </BaseTable>
 </template>

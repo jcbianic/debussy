@@ -24,9 +24,9 @@ const held = computed(() => props.posts.map((p) => ({ label: p.post, value: t("a
 <template>
   <BaseFold :title="$t('agent.rail.persona')" icon="i-lucide-user-round">
     <div class="agent-persona" data-test="agent-persona">
-      <img v-if="face && !broken" class="agent-face" :src="face" :alt="$t('agent.rail.faceOf', { name: agent.name || agent.id })" data-test="agent-face" @error="broken = true">
+      <img v-if="face && !broken" class="agent-face" :src="face" :alt="$t('agent.rail.faceOf', { name: agent.shown })" data-test="agent-face" @error="broken = true">
       <template v-if="agent.name || agent.personality">
-        <b v-if="agent.name">{{ agent.name }}</b>
+        <b v-if="agent.name">{{ agent.shown }}</b>
         <p v-if="agent.personality">{{ agent.personality }}</p>
       </template>
       <BaseEmpty v-else>{{ $t('agent.rail.noPersona') }}</BaseEmpty>

@@ -83,9 +83,9 @@ export function cardRelationsNote(r: CardRelationsRead, centre: string, { t }: T
 }
 /** The legend of the colours: the roles present around the centre, once each (the Director's own). */
 export function cardRelationsLegend(r: CardRelationsRead, centre: string, { t }: Tongue): { label: string; hue: string }[] {
-  const { top, right } = cardRelationsAround(r, centre), seen = new Map<string, string>(), hues = cardHues(r);
-  for (const p of [party(r, centre), top, ...right]) if (p) seen.set(p.key === DIRECTOR ? t("card.relations.director") : p.role, cardPartyHue(p, hues));
-  return [...seen].map(([label, hue]) => ({ label, hue }));
+  const { top, right } = cardRelationsAround(r, centre), seen = new Map<string, { label: string; hue: string }>(), hues = cardHues(r);
+  for (const p of [party(r, centre), top, ...right]) if (p) seen.set(p.key === DIRECTOR ? t("card.relations.director") : p.role, { label: p.key === DIRECTOR ? t("card.relations.director") : cardPartyPersona(p) || p.role, hue: cardPartyHue(p, hues) });
+  return [...seen.values()];
 }
 
 // ---------------------------------------------------------------- the layout
@@ -157,18 +157,23 @@ export function cardRelationsLayout(r: CardRelationsRead, centre: string, width:
 
 // ---------------------------------------------------------------- what a bubble says
 
+/** The persona to say beside a party's name: none when the name (a label that already begins with its agent) says it. */
+export function cardPartyPersona(p: CardRelationParty): string {
+  return p.persona && !p.name.includes(p.persona) ? p.persona : "";
+}
+
 /** The lines of a bubble's label, from the most to the least important; the layout says how many fit (`label.lines`). */
 export function cardRelationsLabel(r: CardRelationsRead, centre: string, key: string, zone: string, { t }: Tongue): string[] {
   const p = party(r, key);
   if (!p) return [];
   const { down, up } = cardExchangeCounts(r, centre, key);
   const talk = `↓${down} ↑${up}`;
-  if (key === centre) return [`${p.name}${p.persona ? ` · ${p.persona}` : ""}`, `${p.role} · ${t("card.relations.runs", { n: p.runs.length })} · ${usd(p.cost_usd)}`];
+  if (key === centre) return [`${p.name}${cardPartyPersona(p) ? ` · ${cardPartyPersona(p)}` : ""}`, `${t("card.relations.runs", { n: p.runs.length })} · ${usd(p.cost_usd)}`];
   if (key === DIRECTOR) return [t("card.relations.director"), t("card.relations.createsCard", { time: hour(r.start, zone) }), talk];
-  if (key === cardRelationsAround(r, centre).top?.key) return [`${p.name} · ${p.persona || p.role}`, t("card.relations.startedIt", { time: hour(exchangeOf(r, centre, key)?.first_at ?? p.first_at, zone) }), talk];
+  if (key === cardRelationsAround(r, centre).top?.key) return [`${p.name} · ${cardPartyPersona(p) || p.role}`, t("card.relations.startedIt", { time: hour(exchangeOf(r, centre, key)?.first_at ?? p.first_at, zone) }), talk];
   const first = p.runs[0], last = p.runs.at(-1);
   const span = first ? `${hour(first.started_at, zone)}–${last?.ended_at ? hour(last.ended_at, zone) : ""}` : "";
-  return [p.name, p.persona || p.role, `${span} · ${talk} · ${usd(p.cost_usd)}`];
+  return [p.name, cardPartyPersona(p) || p.role, `${span} · ${talk} · ${usd(p.cost_usd)}`];
 }
 
 /** What a screen reader hears of a bubble, whole. */
@@ -177,7 +182,7 @@ export function cardRelationsAria(r: CardRelationsRead, centre: string, key: str
   if (!p) return "";
   const { down, up } = cardExchangeCounts(r, centre, key);
   const stateKey = CARD_STATE_WORD[cardPartyState(p)];
-  const bits = [p.name, key === centre ? t("card.relations.atCentre") : "", p.persona, p.role, p.entered ? t("card.relations.enteredN", { n: p.entered }) : "", stateKey ? label(stateKey) : "", key === centre ? "" : `↓${down} ↑${up}`];
+  const bits = [p.name, key === centre ? t("card.relations.atCentre") : "", cardPartyPersona(p), p.entered ? t("card.relations.enteredN", { n: p.entered }) : "", stateKey ? label(stateKey) : "", key === centre ? "" : `↓${down} ↑${up}`];
   return `${bits.filter(Boolean).join(", ")}. ${key === centre ? t("card.relations.spaceSummary") : t("card.relations.spaceExchange")}`;
 }
 
