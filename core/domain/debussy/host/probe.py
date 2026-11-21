@@ -1,6 +1,6 @@
 """probe: the machine read now, without a dependency: the load and the cores from the kernel (`os`), the disk of the instance's state
 (`shutil`), the memory and the swap from /proc on Linux and from `sysctl` and `vm_stat` on macOS (no /proc there), and on Linux the
-CPU pressure, and the temperatures from hwmon (`coretemp`, `k10temp`, `nvme`; `thermal_zone` for a CPU none of them gave). On Linux no
+CPU pressure, the temperatures from hwmon (`coretemp`, `k10temp`, `nvme`; `thermal_zone` for a CPU none of them gave), and on macOS the thermal pressure (`notifyutil`). On Linux no
 command is run. A number that cannot be read is left None, never an error: on macOS, or in a container without /proc/pressure, the
 reading simply holds less.
 
@@ -53,6 +53,7 @@ def read(disk: Path, at: str, *, proc: Path = PROC, sys: Path = SYS, run: Run = 
         disk_used=used,
         disk_free=free,
         sensors=_sensors(sys),
+        pressure=None if meminfo else _thermal_pressure(run),
     )
 
 
@@ -89,6 +90,12 @@ def _sensors(sys: Path) -> tuple[Sensor, ...]:
             if (c := _celsius(zone / "temp")) is not None:
                 out.append(Sensor("cpu", _text(zone / "type").strip() or zone.name, c))
     return tuple(out)
+
+
+def _thermal_pressure(run: Run) -> int | None:
+    """macOS: the thermal pressure level, 0 (nominal) to 4; None when unreadable or out of that range."""
+    said = re.search(r"thermalpressurelevel (\d+)\s*$", run(["notifyutil", "-g", "com.apple.system.thermalpressurelevel"]))
+    return int(said[1]) if said and int(said[1]) <= 4 else None
 
 
 def _text(path: Path) -> str:

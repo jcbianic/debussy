@@ -56,3 +56,11 @@ def test_show_adds_a_line_a_component_in_degrees_and_json_carries_the_thermal(wo
     assert thermal["level"] == "ok" and thermal["temperatures"][0]["celsius"] == 52.0
     world.machine = Reading(at="", cores=4, load=1.0)
     assert json.loads(cli("host", "show", "--json").output)["thermal"] is None
+
+
+def test_show_says_the_thermal_pressure_of_a_mac_in_a_line_and_json_carries_it(world, cli):
+    world.machine = Reading(at="", cores=4, load=1.0, pressure=0)
+    assert cli("host", "show").output.splitlines()[-1] == "thermal  pressure nominal (0)  ok"
+    world.machine = Reading(at="", cores=4, load=1.0, pressure=2)
+    assert cli("host", "show").output.splitlines()[-1] == "thermal  pressure heavy (2)  bad"
+    assert json.loads(cli("host", "show", "--json").output)["thermal"]["pressure"] == 2

@@ -402,3 +402,41 @@ def test_the_pass_records_a_reading_that_carries_sensors_without_a_migration():
     host, _ = host_on(Clock(), replace(MACHINE, sensors=(Sensor("cpu", "Tdie", 52.0),)))
     assert host.sample().at == at(0)
     assert host.history("24h").points[0].cpu == 25.0
+
+
+def notifyutil(said: str) -> Callable[[Sequence[str]], str]:
+    """A Mac's `notifyutil -g` for the thermal pressure, on top of `macos()`."""
+    ran = {"notifyutil -g com.apple.system.thermalpressurelevel": said}
+    return lambda argv: ran.get(" ".join(argv)) or macos()(argv)
+
+
+@pytest.mark.parametrize(
+    ("said", "pressure"),
+    [
+        ("com.apple.system.thermalpressurelevel 0\n", 0),
+        ("com.apple.system.thermalpressurelevel 3\n", 3),
+        ("com.apple.system.thermalpressurelevel 4\n", 4),
+        ("com.apple.system.thermalpressurelevel 5\n", None),
+        ("com.apple.system.thermalpressurelevel -1\n", None),
+        ("com.apple.system.thermalpressurelevel hot\n", None),
+        ("garbage", None),
+        ("", None),
+    ],
+)
+def test_without_proc_the_probe_reads_the_thermal_pressure_from_notifyutil_between_0_and_4(tmp_path, said, pressure):
+    assert read(tmp_path, at(0), proc=tmp_path / "no-proc", run=notifyutil(said)).pressure == pressure
+
+
+@pytest.mark.parametrize(("pressure", "level"), [(0, "ok"), (1, "warn"), (2, "bad"), (3, "bad"), (4, "bad")])
+def test_the_thermal_pressure_is_judged_0_ok_1_warn_2_and_more_bad_and_counts_in_the_level_not_in_the_strain(pressure, level):
+    v = judged(Reading(at="", cores=4, load=0.4, pressure=pressure))
+    assert v.thermal is not None and (v.thermal.level, v.thermal.pressure, v.thermal.temperatures) == (level, pressure, [])
+    assert (v.level, v.strain.level) == (level, "ok")
+
+
+def test_a_pressure_that_could_not_be_read_is_no_thermal():
+    assert judged(Reading(at="", cores=4, load=0.4, pressure=None)).thermal is None
+
+
+def test_linux_reads_no_pressure(tmp_path):
+    assert read(tmp_path, at(0), proc=proc(tmp_path / "proc"), run=lambda argv: "").pressure is None

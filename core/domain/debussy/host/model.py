@@ -7,7 +7,7 @@ samples, a bucket after a silence marked as such: a missing sample is a hole, ne
     measures(reading)                         the four measures that could be read, each with its level
     worst(measures)                           the host's level
     strain(measures)                          its strain's measure, the worst of the CPU and the memory, or None
-    thermal(sensors)                          the temperatures that could be read, each with its level, worst first, or None
+    thermal(sensors, pressure)                the temperatures that could be read, each with its level, worst first, and the pressure; or None
     history(readings, period, now)            the points of a period: (24h, 7d, 30d), a bucket each STEP, 30 min, 1 h"""
 
 from __future__ import annotations
@@ -41,6 +41,7 @@ LIMITS: dict[MeasureKey, tuple[float, float | None]] = {
 }
 # (warn, bad), in °C, by kind of sensor. Inherited, not calibrated; an NVMe cannot be bad until it is.
 THERMAL: dict[SensorKind, tuple[float, float | None]] = {"cpu": (85, 95), "nvme": (70, None)}
+PRESSURE = (1, 2)  # (warn, bad) of macOS's thermal pressure, 0 to 4
 STRAIN: dict[MeasureKey, str] = {"cpu": "cpu", "mem": "mémoire"}  # the measures of the machine's strain, as a person reads them
 
 
@@ -68,6 +69,7 @@ class Reading:
     disk_used: int | None = None
     disk_free: int | None = None  # what a user may still write
     sensors: tuple[Sensor, ...] = ()  # the temperatures that could be read (Linux)
+    pressure: int | None = None  # the thermal pressure, 0 (nominal) to 4 (macOS, which gives no degrees)
 
     @property
     def mem_used(self) -> int | None:
@@ -90,9 +92,10 @@ class Temperature:
 
 @dataclass(frozen=True)
 class Thermal:
-    """The temperatures that could be read, worst first (by level, then degrees), and the worst's level."""
+    """The temperatures that could be read, worst first (by level, then degrees), the thermal pressure (macOS), and the worst's level."""
 
     level: Level
+    pressure: int | None
     temperatures: tuple[Temperature, ...]
 
 
@@ -120,12 +123,18 @@ def measures(r: Reading) -> list[Measure]:
     return [Measure(k, pct, level(k, pct)) for k, pct in shares(r).items()]
 
 
-def thermal(sensors: Iterable[Sensor]) -> Thermal | None:
-    """The sensors judged against `THERMAL` and ranked from the worst; None when there is none."""
+def thermal(sensors: Iterable[Sensor], pressure: int | None = None) -> Thermal | None:
+    """The sensors judged against `THERMAL` and ranked from the worst, and the pressure against `PRESSURE`; None when there is neither."""
     ts = sorted(
         (Temperature(x, _temperature_level(x)) for x in sensors), key=lambda t: (LEVELS.index(t.level), t.sensor.celsius), reverse=True
     )
-    return Thermal(ts[0].level, tuple(ts)) if ts else None
+    levels = [t.level for t in ts] + ([_pressure_level(pressure)] if pressure is not None else [])
+    return Thermal(max(levels, key=LEVELS.index), pressure, tuple(ts)) if levels else None
+
+
+def _pressure_level(pressure: int) -> Level:
+    warn, bad = PRESSURE
+    return "bad" if pressure >= bad else "warn" if pressure >= warn else "ok"
 
 
 def _temperature_level(x: Sensor) -> Level:

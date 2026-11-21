@@ -48,12 +48,14 @@ class ThermalView(View):
     """The temperatures that could be read (`model.thermal`), worst first, and the worst's level. Never a share: degrees stay degrees."""
 
     level: d.Level
+    pressure: int | None
     temperatures: list[TemperatureView]
 
     @classmethod
     def of(cls, t: d.Thermal) -> ThermalView:
         return cls(
             level=t.level,
+            pressure=t.pressure,
             temperatures=[
                 TemperatureView(kind=x.sensor.kind, label=x.sensor.label, celsius=x.sensor.celsius, level=x.level) for x in t.temperatures
             ],
@@ -84,10 +86,10 @@ class HostView(View):
     @classmethod
     def of(cls, r: d.Reading) -> HostView:
         ms = d.measures(r)
-        th = d.thermal(r.sensors)
+        th = d.thermal(r.sensors, r.pressure)
         return cls.model_validate(
             {
-                **{k: v for k, v in r.__dict__.items() if k != "sensors"},
+                **{k: v for k, v in r.__dict__.items() if k not in ("sensors", "pressure")},
                 "mem_used": r.mem_used,
                 "measures": [MeasureView.of(m) for m in ms],
                 "level": max(d.worst(ms), th.level if th else "ok", key=d.LEVELS.index),
