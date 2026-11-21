@@ -22,6 +22,7 @@ test("its name, its posts and its state are said on hover and focus, in the two 
   const face = working.find("[data-test=board-recruit-pill]")!;
   assert.equal(face.getAttribute("data-presence"), "working");
   assert.equal(face.getAttribute("aria-label"), "Parler à Ravel (au travail)");
+  assert.equal(face.getAttribute("title"), "Parler à Ravel (au travail)");
   assert.equal(working.find("[data-test=board-recruit-tip]")!.textContent, "RavelBoard Steward, Reviewau travail");
   const quiet = await mount(RecruitPill, { recruit: recruit(), presence: "quiet" });
   assert.match(quiet.find("[data-test=board-recruit-tip]")!.textContent!, /silencieux$/);

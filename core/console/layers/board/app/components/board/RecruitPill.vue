@@ -11,7 +11,7 @@ const posts = computed(() => props.recruit.posts.join(", "));
 </script>
 
 <template>
-  <button type="button" class="recruit-avatar" :data-presence="presence" :data-duty="recruit.on_duty || undefined" :aria-label="label" data-test="board-recruit-pill" @click="$emit('open', recruit.agent)">
+  <button type="button" class="recruit-avatar" :title="label" :data-presence="presence" :data-duty="recruit.on_duty || undefined" :aria-label="label" data-test="board-recruit-pill" @click="$emit('open', recruit.agent)">
     <BasePersonaFace :persona="persona" />
     <span class="recruit-avatar__tip" aria-hidden="true" data-test="board-recruit-tip"><b>{{ recruit.agent_name }}</b><small>{{ posts }}</small><small v-if="presence" data-test="board-recruit-presence">{{ boardPresenceText(presence) }}</small></span>
   </button>
