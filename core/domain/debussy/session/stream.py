@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
-from debussy.kernel.clock import stamp
+from debussy.kernel.clock import instant, stamp
 from debussy.session.model import ModelUsage, RateWindow
 from debussy.session.trace import Call, Edit, Init, RunTrace, Usage
 
@@ -67,6 +67,7 @@ def parse_stream(lines: Sequence[str]) -> tuple[Summary, list[Step], RunTrace]:
             )
         elif kind == "assistant":
             message = ev.get("message") or {}
+            at = _at(ev.get("timestamp"))
             for block in message.get("content") or []:
                 if block.get("type") == "text" and block.get("text", "").strip():
                     text = block["text"].strip()
@@ -77,7 +78,7 @@ def parse_stream(lines: Sequence[str]) -> tuple[Summary, list[Step], RunTrace]:
                     name, given = str(block.get("name", "?")), block.get("input") or {}
                     steps.append(Step("tool", f"{name} {json.dumps(given, ensure_ascii=False)}"[:ARG_MAX]))
                     where[str(block.get("id", ""))] = len(calls)
-                    calls.append(Call(name, _arg(name, given), skill=str(given.get("skill", "")) if name == "Skill" else ""))
+                    calls.append(Call(name, _arg(name, given), skill=str(given.get("skill", "")) if name == "Skill" else "", at=at))
                     order.append("t")
                     edits += _edits(name, given)
             usage = message.get("usage") or {}
@@ -94,7 +95,7 @@ def parse_stream(lines: Sequence[str]) -> tuple[Summary, list[Step], RunTrace]:
                     and (i := where.get(str(block.get("tool_use_id", "")))) is not None
                 ):
                     c = calls[i]
-                    calls[i] = Call(c.name, c.arg, _text(block.get("content"))[:OUTPUT_MAX], not block.get("is_error"), c.skill)
+                    calls[i] = Call(c.name, c.arg, _text(block.get("content"))[:OUTPUT_MAX], not block.get("is_error"), c.skill, c.at)
         elif kind == "rate_limit_event":
             limits = rate_windows(ev.get("rate_limit_info")) or limits
         elif kind == "result":
@@ -129,6 +130,14 @@ def rate_windows(info: Any) -> tuple[RateWindow, ...]:
             at = stamp(resets) if isinstance(resets, int | float) else ""
             found.append(RateWindow(str(kind), float(w["utilization"]), at, str(w.get("status") or info.get("status") or "")))
     return tuple(sorted(found, key=lambda w: w.kind))
+
+
+def _at(raw: Any) -> str:
+    """An event's `timestamp` as the ledger stamps it; empty when it is missing or not a time."""
+    try:
+        return stamp(instant(raw)) if isinstance(raw, str) and raw else ""
+    except ValueError:
+        return ""
 
 
 def _arg(name: str, given: dict[str, Any]) -> str:

@@ -3,6 +3,7 @@ awaits that the Director alone takes, the sessions it owns and their trees; sinc
 journal; relaunching it. Through the interface, on an in-memory ledger shared with `Sessions` and `Boards`."""
 
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -1048,3 +1049,90 @@ def test_a_card_s_tree_draws_its_delegations_under_the_session_that_owns_them(ac
 def test_a_card_s_tree_without_a_handler_is_not_found(act):
     act.add_board("plain", "todo")
     assert kind_of(lambda: act.cards.tree(new(act, board="plain"))) == (Kind.NOT_FOUND, "NO_HANDLER")
+
+
+# ---- the agents at work (card 103)
+
+
+def delegate(w, c, name, role):
+    """The handler of card `c` delegates to `role`, in the session `name`; its id."""
+    key = w.assignments.owned(f"card:{c}").assignments[0].key
+    w.assignments.tell(AssignmentTell(name=name, text="x", birth=Birth(role=role, owner=key)))
+    return w.sessions.get(name).session.id
+
+
+def at_work(w, c):
+    """What the card says of its agents at work, on its page and on its board: the two readings, which must agree."""
+    page, board = w.cards.get(c).activity.at_work, placed(w, c).activity.at_work
+    assert page == board
+    return [(a.agent, a.session) for a in page]
+
+
+def test_a_card_says_the_agents_its_delegations_put_to_work_beside_its_handler_on_its_page_and_on_its_board(act):
+    c = new(act)
+    first, second = delegate(act, c, "relecture", "reviewer"), delegate(act, c, "essai", "tester")
+    assert at_work(act, c) == [("reviewer", first), ("tester", second)]  # in the order they came
+    names = act.assignments.agent_names({"reviewer", "tester"})
+    assert [a.agent_name for a in act.cards.get(c).activity.at_work] == [names["reviewer"], names["tester"]]
+    assert [a.agent_name for a in placed(act, c).activity.at_work] == [names["reviewer"], names["tester"]]
+
+
+def test_an_agent_leaves_the_agents_at_work_once_its_delegation_rests(act):
+    c = new(act)
+    delegate(act, c, "relecture", "reviewer")
+    second = delegate(act, c, "essai", "tester")
+    end_run(act, name="relecture")
+    assert at_work(act, c) == [("tester", second)]
+
+
+def test_the_handler_is_not_among_the_agents_at_work_even_when_its_agent_is_delegated_to(act):
+    c = new(act)
+    delegate(act, c, "doublon", "card-handler")
+    assert at_work(act, c) == []
+
+
+def test_an_agent_with_two_sessions_at_work_is_at_work_once_on_its_newest_session(act):
+    c = new(act)
+    delegate(act, c, "relecture", "reviewer")
+    newest = delegate(act, c, "relecture-bis", "reviewer")
+    assert at_work(act, c) == [("reviewer", newest)]
+
+
+def test_a_delegation_whose_sub_session_works_keeps_its_agent_at_work(act):
+    c = new(act)
+    mine = delegate(act, c, "relecture", "reviewer")
+    end_run(act, name="relecture")
+    act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:relecture", cwd="/w")), Caller("session", mine))
+    assert at_work(act, c) == [("reviewer", mine)]
+
+
+def test_a_session_given_to_the_card_by_hand_is_no_agent_at_work(act):
+    c = new(act)
+    act.sessions.tell(Tell(name="main", text="x", start=Start(owner=f"card:{c}", cwd="/w", role="writer")))
+    for a in (act.cards.get(c).activity, placed(act, c).activity):
+        assert a.active == 2  # the handler and the session given by hand
+        assert a.at_work == []  # the faces do not always follow `active`
+
+
+def test_the_board_reads_the_names_of_its_agents_at_work_once_whatever_its_cards(act, monkeypatch):
+    asked = []
+    read = act.assignments.agent_names
+
+    def spy(ids):
+        asked.append(sys._getframe(1).f_code.co_filename)  # who asks: Agent reads its own names for each assignment it shows
+        return read(ids)
+
+    monkeypatch.setattr(act.assignments, "agent_names", spy)
+
+    def reads():
+        asked.clear()
+        act.cards.on_board("act")
+        return sum(Path(f).parent.name == "card" for f in asked)  # the reads the Card brick makes
+
+    c = new(act)
+    delegate(act, c, "relecture", "reviewer")
+    assert reads() == 1
+    for n in ("deux", "trois"):
+        other = new(act, title=n)
+        delegate(act, other, f"relecture-{n}", "reviewer")
+    assert reads() == 1  # once for the page, not once a card

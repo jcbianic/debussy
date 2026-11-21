@@ -330,7 +330,7 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .rail-steps i[data-status="current"] { background: var(--sk-accent); }
 .rail-summary__cost { display: flex; justify-content: space-between; align-items: baseline; margin: 0; }
 .rail-agents { display: flex; flex-direction: column; gap: 2px; }
-.rail-agent-row { display: flex; align-items: center; gap: 2px; }
+.rail-agent-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }   /* wraps: the unfolded sessions take a line of their own under the agent */
 .rail-agent-row .rail-agent { flex: 1; min-width: 0; }
 .rail-agent { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "face name status" "face role status"; column-gap: 10px; align-items: center; padding: 6px 8px; border: 1px solid transparent; border-radius: var(--sk-radius); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .rail-agent:hover, .rail-agent[aria-pressed="true"] { border-color: var(--sk-line); background: var(--sk-sunk); }
@@ -614,6 +614,9 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .card-rel__hit { stroke: transparent; stroke-width: 16; }
 .card-rel__edge:hover .card-rel__line, .card-rel__edge[data-selected] .card-rel__line { opacity: 1; }
 .card-rel__edge[data-live] .card-rel__line { stroke-dasharray: 7 5; opacity: .9; }
+.card-rel__edge[data-lateral] .card-rel__line { stroke: var(--sk-warn); stroke-dasharray: 2 6; opacity: 1; }
+.card-rel__offhandler rect { fill: var(--sk-surface); stroke: var(--sk-warn); }
+.card-rel__offhandler text { fill: var(--sk-warn); font: 600 10px var(--sk-font-mono); text-anchor: middle; dominant-baseline: central; }
 .card-rel [data-dim] { opacity: .22; }
 .card-rel__node { cursor: pointer; outline: none; }
 .card-rel__disc { fill: color-mix(in oklab, var(--sk-role) 22%, var(--sk-surface)); }
@@ -667,6 +670,8 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .card-rel__talks { list-style: none; margin: 0; padding: 0 12px 10px; display: flex; flex-direction: column; gap: 4px; }
 .card-rel__talks button { width: 100%; display: flex; justify-content: space-between; gap: 8px; text-align: left; font-size: 12.5px; border: 0; border-left: 3px solid var(--sk-role); background: var(--sk-surface); padding: 5px 8px; color: var(--sk-ink); cursor: pointer; }
 .card-rel__talks b { font-weight: 500; }
+.card-rel__talks button[data-tone="warn"] { border-left-color: var(--sk-warn); }
+.card-rel__offs span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sk-ink2); }
 .card-rel__talks small { color: var(--sk-ink3); }
 .card-rel__talks span { color: var(--sk-ink2); font: 11.5px var(--sk-font-mono); white-space: nowrap; }
 .card-rel__stage[data-compact] :is(.card-rel__l1, .card-rel__l2, .card-rel__l3) { font-size: 17px; }
@@ -702,6 +707,14 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .card-rel__row { cursor: pointer; outline: none; }
 .card-rel__row text { fill: var(--sk-ink); font-size: 12.5px; font-weight: 550; dominant-baseline: central; pointer-events: none; }
 .card-rel__row[data-sub] text { fill: var(--sk-ink2); font: 11.5px var(--sk-font-mono); }
+.card-rel__ring[data-unread] circle { stroke-dasharray: 3 3; }
+.card-rel__ring .card-rel__l3[data-tone="bad"] { fill: var(--sk-bad); }
+.card-rel__row[data-tone="unused"] .card-rel__pill { fill: var(--sk-sunk); stroke: var(--sk-line); stroke-dasharray: 3 3; }
+.card-rel__row[data-tone="unused"] text { fill: var(--sk-ink3); font-weight: 400; }
+.card-rel__row[data-tone="bad"] .card-rel__pill { stroke: var(--sk-bad); }
+.card-rel__row[data-tone="bad"] text { fill: var(--sk-bad); }
+.card-rel__tools [data-tone="unused"] { opacity: .65; }
+.card-rel__tools [data-tone="bad"] > summary b { color: var(--sk-bad); }
 .card-rel__row[data-empty] { cursor: default; }
 .card-rel__row[data-empty] text { fill: var(--sk-ink3); font-weight: 400; }
 .card-rel__pill { fill: var(--sk-surface); stroke: var(--sk-line2); }
@@ -735,6 +748,7 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .card-rel__track { position: relative; height: 46px; margin: 0 8px; }
 .card-rel__rail { position: absolute; left: 0; right: 0; bottom: 12px; height: 2px; background: var(--sk-line2); }
 .card-rel__msg { position: absolute; bottom: 9px; width: 1px; height: 8px; background: var(--sk-ink3); opacity: .45; }
+.card-rel__msg[data-tone="warn"] { background: var(--sk-warn); opacity: 1; width: 2px; height: 12px; }
 .card-rel__tick { position: absolute; bottom: 16px; transform: translateX(-50%); width: 18px; height: 18px; border-radius: 50%; background: var(--sk-role); color: var(--sk-raised); font: 700 10px/18px var(--sk-font-mono); text-align: center; }
 .card-rel__tick[data-future] { background: none; color: var(--sk-ink3); border: 1px dashed var(--sk-ink3); line-height: 16px; }
 .card-rel__now { position: absolute; bottom: 4px; width: 2px; height: 20px; background: var(--sk-accent); transform: translateX(-1px); pointer-events: none; }
@@ -747,6 +761,11 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .card-rel__spark { fill: var(--sk-accent); }
 .card-rel__spark-trail { fill: var(--sk-accent); opacity: .25; }
 .card-rel__wave { fill: none; stroke: var(--sk-accent); stroke-width: 2.5; }
+.card-rel__dot { fill: var(--sk-role, var(--sk-accent)); }
+.card-rel__dot-trail { fill: var(--sk-role, var(--sk-accent)); opacity: .25; }
+.card-rel__dep { position: absolute; bottom: 12px; width: 8px; height: 8px; margin-left: -4px; background: var(--sk-role); border: 1.5px solid var(--sk-raised); border-radius: 1px; }
+.card-rel__track .card-rel__dep[data-future] { opacity: .35; }
+.card-rel__lg-sq { border-radius: 1px !important; width: 8px !important; height: 8px !important; }
 .card-rel__flash { fill: none; stroke: var(--sk-accent); stroke-width: 3; }
 .card-rel__lecture { grid-column: 1 / -1; margin: 0; padding: 6px 10px; border-left: 3px solid var(--sk-accent); background: var(--sk-surface); font-size: 12px; color: var(--sk-ink2); }
 @media (max-width: 640px) {
@@ -768,6 +787,18 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 @media (max-width: 768px) {
   .card-decide { width: 100vw; }
 }
+
+/* 97 : la bulle empilée (une ombre de disque par mission en plus, deux au plus), les missions d'un agent et leurs sessions en sous-lignes. */
+.card-rel__ghost { fill: color-mix(in oklab, var(--sk-role) 12%, var(--sk-surface)); stroke: var(--sk-role); stroke-width: 1.5; opacity: .6; }
+.card-rel__missions { list-style: none; margin: 0; padding: 0 12px 10px; display: flex; flex-direction: column; gap: 6px; }
+.card-rel__mission { border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); padding: 6px 8px; }
+.card-rel__mission > div { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; }
+.card-rel__mission > div span { font: 11.5px var(--sk-font-mono); color: var(--sk-ink3); white-space: nowrap; }
+.card-rel__mission > div span[data-live] { color: var(--sk-accent); font-weight: 700; }
+.card-rel__sessions { list-style: none; margin: 4px 0 0; padding: 0 0 0 12px; border-left: 1px solid var(--sk-line2); font: 11.5px/1.6 var(--sk-font-mono); color: var(--sk-ink2); }
+.rail-agent-sessions { flex: 1 1 100%; min-width: 0; list-style: none; margin: 2px 0 4px 34px; padding: 0 0 0 10px; border-left: 1px solid var(--sk-line2); font-size: 12.5px; display: flex; flex-direction: column; gap: 2px; }
+.rail-agent-sessions li { display: flex; align-items: center; gap: 6px; }
+.rail-agent-toggle { background: none; border: 0; padding: 0 4px; color: var(--sk-ink2); font-size: 12px; cursor: pointer; }
 
 /* A card's header is a line (AppPage `head="line"`, page.css): the title gives way alone (its text, never its pencil), its editor takes the whole left
    group and hides the meta while it is open; the right group never gives way, it degrades by the header's width, in this order: the description

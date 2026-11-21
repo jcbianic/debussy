@@ -434,7 +434,7 @@ test("a delegate that is chosen offers « Ce qu'a utilisé » at the head of its
   clicked(bubble(find, "assignment:2"));
   await nextTick();
   assert.match(find("[data-test=link-actions]")!.textContent!, /Ce qu'a utilisé d1/);
-  assert.deepEqual(findAll("[data-test=relations-used]").map((b) => b.textContent!.trim()), ["Outils · 2 outils · 7 appels", "Skills · aucun"]);
+  assert.deepEqual(findAll("[data-test=relations-used]").map((b) => b.textContent!.trim()), ["MCP · aucun MCP configuré", "Outils · 2 outils · 7 appels", "Skills · aucun"]);
   clicked(find("[data-test=relations-used][data-kind=skills]"));
   await nextTick();
   assert.equal(find("[data-test=instruments-head]")!.textContent, "Skills de d1");
@@ -553,4 +553,28 @@ test("the files a card was created with are under its description, each a link t
   assert.deepEqual(links.map((a) => a.textContent!.trim()), ["photo.png", "notes.txt"]);
   assert.equal(findAll("[data-test=card-brief-file] img").length, 1);   // the image only
   assert.ok(find("[data-test=card-brief]"));
+});
+
+// Artifacts: a pill of the ring opens the tab of its type, as the pill of the type in the rail does.
+test("a pill of the Artefacts ring opens the tab of its type; the ring opens no panel of instruments", async () => {
+  const r = relationsFixture.card(2);
+  r.messages.push(relationsFixture.deposit("j1", "assignment:1", "spec", 1, 3));
+  (r.parties[1] as unknown as { artifacts: unknown[] }).artifacts = [relationsFixture.artifact("spec", 1, ["j1"])];
+  const { find, findAll, emitted } = await mount(Dashboard, relating({ relations: r, instruments: used() }));
+  clicked(ringOf(find, "assignment:1", "artifacts"));
+  await nextTick();
+  assert.equal(find("[data-test=relations-instruments]"), null, "it is no instrument");
+  clicked(findAll("[data-test=relations-pill]")[0]!);
+  assert.deepEqual(emitted.tab, [["spec"]]);
+});
+
+test("a contact beyond the handler of a delegation under the centre, clicked in the summary, centres on who wrote it and opens its exchange", async () => {
+  const r = relationsFixture.card(2);
+  r.parties.push(relationsFixture.party("session:steward", { kind: "other", name: "steward-x", depth: 0, cost_usd: 0, states: [] }) as never);
+  r.messages.push(relationsFixture.message("m9", "assignment:2", "session:steward", { lateral: true, to_name: "steward-x" }) as never);
+  r.exchanges.push({ ...relationsFixture.exchange("session:steward", "assignment:2", ["m9"], 0, 1), a_name: "steward-x", lateral: 1 } as never);
+  const { find, emitted } = await mount(Dashboard, relating({ relations: r }));
+  clicked(find("[data-test=summary-offhandler]"));
+  await nextTick();
+  assert.deepEqual(emitted["update:centre"], [["d1"]]);
 });

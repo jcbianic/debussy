@@ -5,7 +5,7 @@
 // at work, a minus and a plus that set it; the cards that wait their turn in the rail), to move them, to relaunch one and to fold them
 // to a line; or its journal, the frieze of what happened to it and to its cards, in the whole width. In its header, which stays at the top, its team: its
 // Steward first (its crowned face, name and state, a post's board having none; `s`), then three faces with their state and « +N » that opens the whole team
-// (`e`), where an agent is recruited; every click on an agent goes through `openAgent`, every click on a post through `openPost`. In the head of each watched state of the columns its watch mark
+// (`e`), where an agent is recruited; every click on an agent (the faces of a tile too) goes through `openAgent`, every click on a post through `openPost`; a tile's pills lead where `cardTabPath` says. In the head of each watched state of the columns its watch mark
 // (its stage steward's face and state; a state with no stage steward shows none); a click on a steward, a mark, a row of the Veille or a stalled card's keeper opens its panel (BoardStewardsPanel), where one
 // converses with its session. What waits for a verdict is taken in a panel the layout holds (the Card layer's): a tile's « Trancher » and the header's pill put `?decide=N` in the address, and the page reads its cards again when it changes. In the rail, which folds to give its width back to the columns,
 // its Veille (the guard, the states watched, the routines it opens cards by: when, what holds them), where its
@@ -81,6 +81,7 @@ const handlers = computed(() => Object.fromEntries(recruited.recruits.value.map(
   const presence = boardPresence(atWork.value, r.agent);
   return [r.agent, { id: r.agent, name: r.agent_name, has_face: r.has_face, state: boardPresenceText(presence, tongue.value), presence }];
 })));
+const tilePresence = computed(() => ({ working: boardPresenceText("working", tongue.value), quiet: boardPresenceText("quiet", tongue.value) }));
 const stewardPresence = computed(() => (head.value ? boardPresence(atWork.value, head.value) : undefined));
 // The number of a recruit filters the cards to its own (a second click, the chip's cross or another number take it off or replace it); from the journal it goes to the cards.
 const filterTo = (who: string) => { teamOpen.value = false; agent.value = boardAgentFilter(agent.value, who); if (agent.value && tab.value !== "cards") showTab("cards"); };
@@ -155,7 +156,7 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
       <BaseNotice v-if="!data.board.types.length" tone="info" icon="i-lucide-shapes" data-test="board-no-type">{{ $t('board.page.noType') }}</BaseNotice>
       <BaseNotice v-if="capacitating.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-capacity-error">{{ capacitating.failure.value }}</BaseNotice>
       <BaseNotice v-if="relaunching.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-relaunch-error">{{ relaunching.failure.value }}</BaseNotice>
-      <BaseColumns :columns="columns" :agents="handlers" :strays="strays" :splits="splits" :watched="b.watchedByCard.value" :board="id" :busy="relaunching.busy.value" :now="now" :dense="dense" :folded="folded"
+      <BaseColumns :columns="columns" :agents="handlers" :presence="tilePresence" :deposit-to="cardTabPath" :strays="strays" :splits="splits" :watched="b.watchedByCard.value" :board="id" :busy="relaunching.busy.value" :now="now" :dense="dense" :folded="folded"
                    :card-to="cardTo" :session-to="sessionTo" @relaunch="b.relaunch" @decide="decide" @fold="fold" @keeper="veille.keeper" @agent="openAgent">
         <template #limit="{ state }">
           <BoardStageMark :state="{ id: state, label: data.board.states.find((s) => s.id === state)?.label ?? state }" :steward="boardStewardFor(veille.stewards.value, state)" :face="markFace(state)" :presence="markPresence(state)" @open="openPost" />

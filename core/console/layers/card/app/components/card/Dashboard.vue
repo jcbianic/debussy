@@ -21,6 +21,7 @@ const props = defineProps<{
   review?: readonly CardReviewComment[]; reviewing?: boolean; reviewFailure?: string;
 }>();
 // The description, opened from the header's button (the page remembers it for the viewer), is drawn under the header.
+const sessionNames = computed(() => Object.fromEntries(props.detail.agents.flatMap((a) => a.sessions.map((s) => [s.id, s.name]))));   // the sessions of the card, by id, to say them by name
 const briefOpen = defineModel<boolean>("briefOpen", { default: false });
 const who = defineModel<JournalWho>("who", { default: "all" });
 const message = defineModel<string>("message", { default: "" });
@@ -171,25 +172,25 @@ watch(() => props.detail.card.id, () => { early.value = false; });
               <p v-if="readingNote" class="card-rel__lecture" data-test="relations-lecture">{{ readingNote }}</p>
               <CardRelations
                 :relations="relationsAtTime!" :centre="centre" :selected="picked" :instruments="seen" :open="unfolded" :pill="pill" :at="at"
-                @select="(k) => (picked = k === centre ? null : k)" @recentre="recentre" @up="up" @unfold="unfold" @pill="(id) => (pill = id)"
+                @select="(k) => (picked = k === centre ? null : k)" @recentre="recentre" @up="up" @unfold="unfold" @pill="(id) => (pill = id)" @artifact="(type) => emit('tab', type)"
               >
                 <template #frieze><CardRelationsReplay v-model:at="at" :relations="relations" :end="end" /></template>
               </CardRelations>
-              <CardRelationsInstruments v-if="unfolded && asked" :name="asked.name" :kind="unfolded.kind" :read="asked.read" :command="command" :tool="tool" @command="(c) => (pill = c ? `cmd:${c}` : null)" />
+              <CardRelationsInstruments v-if="unfolded && unfolded.kind !== 'artifacts' && asked" :name="asked.name" :kind="unfolded.kind" :read="asked.read" :command="command" :tool="tool" :replay="at !== null" @command="(c) => (pill = c ? `cmd:${c}` : null)" />
               <SessionLinkPanel v-else-if="exchange" :view="exchange" :item="null" @step="stepExchange" @close="picked = null">
                 <template #actions>
                   <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-git-fork" :label="t('card.talk.inTree')" data-test="relations-in-tree" @click="talkView = 'tree'" />
                   <template v-if="delegate">
                     <b class="card-rel__usedtitle">{{ t("card.talk.used", { name: centreParty(delegate)?.name }) }}</b>
                     <UButton
-                      v-for="k in (['tools', 'skills'] as const)" :key="k" size="xs" color="neutral" variant="outline" :icon="k === 'tools' ? 'i-lucide-wrench' : 'i-lucide-zap'"
-                      :label="k === 'tools' ? t('card.talk.tools', { summary: cardInstrumentsSummary(seen?.[delegate], k, tongue) }) : t('card.talk.skills', { summary: cardInstrumentsSummary(seen?.[delegate], k, tongue) })" data-test="relations-used" :data-kind="k" @click="unfold({ who: delegate, kind: k })"
+                      v-for="k in (['mcp', 'tools', 'skills'] as const)" :key="k" size="xs" color="neutral" variant="outline" :icon="k === 'tools' ? 'i-lucide-wrench' : k === 'mcp' ? 'i-lucide-plug' : 'i-lucide-zap'"
+                      :label="k === 'tools' ? t('card.talk.tools', { summary: cardInstrumentsSummary(seen?.[delegate], k, tongue, at !== null) }) : k === 'mcp' ? t('card.talk.mcp', { summary: cardInstrumentsSummary(seen?.[delegate], k, tongue, at !== null) }) : t('card.talk.skills', { summary: cardInstrumentsSummary(seen?.[delegate], k, tongue, at !== null) })" data-test="relations-used" :data-kind="k" @click="unfold({ who: delegate, kind: k })"
                     />
                   </template>
                   <UButton v-if="canCentre" size="xs" color="neutral" variant="outline" icon="i-lucide-crosshair" :label="t('card.talk.centreOn', { name: centreParty(picked!)?.name })" data-test="relations-centre-on" @click="recentre(picked!)" />
                 </template>
               </SessionLinkPanel>
-              <CardRelationsSummary v-else :relations="relationsAtTime!" :centre="centre" @select="(k) => (picked = k)" />
+              <CardRelationsSummary v-else :relations="relationsAtTime!" :centre="centre" :names="sessionNames" @select="(k) => (picked = k)" @contact="(from, k) => { recentre(from); picked = k; }" />
             </div>
             </div>
           </template>

@@ -31,8 +31,8 @@
         first exchange, one line each: its rank, name, persona · agent, state now, runs, cost, what went down (↓) and came back (↑)
         between it and the party above it, and when they first spoke
     debussy card instruments --id N [--party NAME] [--json]
-        what a party used on the card, over its sessions: its tools most used first (Bash with its commands), its skills, its connectors;
-        the party is the name or key of an assignment of the card (default: its handler). Read from their traces: dearer than the others
+        what a party used on the card, over its sessions: its tools most used first (Bash with its commands), its skills, its connectors (MCP servers, each with its tools);
+        the party is the name or key of an assignment of the card, or of any mission of its party (default: its handler). Read from their traces: dearer than the others
     debussy card list [--board B [--agent A]] [--state S] [-q TEXT] [-a] [--limit N] [--offset N] [--json]
         the cards not archived, newest first (-a: the archived ones too; --agent: those A serves on the board, as its count in `board show`)
     debussy card state --id N --to S [--json]
@@ -459,6 +459,7 @@ def relations(id: Id = "", as_json: Json = False) -> None:
             down, up = (e.down, e.up) if e and e.b == p.key else (e.up, e.down) if e else (0, 0)
             who = " · ".join(x for x in (p.persona, p.agent) if x)
             state = p.states[-1].state if p.states else "-"
+            off = sum(1 for m in r.messages if m.lateral and m.sender == p.key)
             lines.append(
                 "  ".join(
                     x
@@ -466,10 +467,13 @@ def relations(id: Id = "", as_json: Json = False) -> None:
                         f"{p.entered or '·':>2}",
                         p.name,
                         who,
+                        f"{len(p.missions)} missions" if len(p.missions) > 1 else "",
                         state if p.kind == "assignment" else "",
                         f"{len(p.runs)} run(s)" if p.kind == "assignment" else "",
                         f"${p.cost_usd:.2f}" if p.kind == "assignment" else "",
+                        ", ".join(f"{a.label} v{a.version}" for a in p.artifacts),
                         f"↓{down} ↑{up}" if e else "",
+                        f"{off} off-handler" if off else "",
                         p.first_at[11:16] if p.first_at else "",
                     )
                     if x
@@ -480,7 +484,12 @@ def relations(id: Id = "", as_json: Json = False) -> None:
     output(wiring.debussy().cards.relations(_needed(id)), as_json, text)
 
 
-Party = Annotated[str, typer.Option("--party", help="An assignment of the card, by name or key (default: its handler).")]
+Party = Annotated[
+    str,
+    typer.Option(
+        "--party", help="An assignment of the card, by name or key; any mission of a party gives the party (default: its handler)."
+    ),
+]
 
 
 @app.command()
@@ -494,7 +503,9 @@ def instruments(id: Id = "", party: Party = "", as_json: Json = False) -> None:
             top = ", ".join(f"{c.name} {c.uses}" for c in t.commands[:4]) + ("…" if len(t.commands) > 4 else "")
             lines.append(f"{t.name} {t.uses}" + (f" : {top}" if top else ""))
         lines += [f"skill {s.name} {s.uses}" for s in i.skills] or ["no skill"]
-        lines += [f"connector {c.name} {c.status} {c.calls}" for c in i.connectors]
+        for c in i.connectors:
+            lines.append(f"connector {c.name} {c.status} {c.calls}")
+            lines += [f"  {t.name} {t.uses}" for t in c.tools]
         return "\n".join(lines)
 
     output(wiring.debussy().cards.instruments(_needed(id), party), as_json, text)

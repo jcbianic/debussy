@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The frieze under the star: the card from its creation to now, a trait per message, a numbered ring per entry (at the colour of its role,
+// The frieze under the star: the card from its creation to now, a trait per message, a small square per deposit, a numbered ring per entry (at the colour of its role,
 // stacked when they touch), a cursor the keyboard reaches, and ▶ Rejouer / ❚❚ Pause / ▶ Lire that runs the whole card in 22 s. It holds only
 // the time of the cursor in `at` (ms; null: the card as it is now) and says it with `update:at`: the page reads the card at that time. Its
 // clock is a frame loop kept here, in the drawing; it stops when the card is reached or the cursor is held.
@@ -48,7 +48,11 @@ onBeforeUnmount(stop);
     <button type="button" data-test="replay-play" @click="play">{{ playing ? t("card.relations.pause") : live ? t("card.relations.replay") : t("card.relations.play") }}</button>
     <div class="card-rel__track">
       <div class="card-rel__rail" />
-      <i v-for="(x, i) in frieze.marks" :key="i" class="card-rel__msg" :style="{ left: `${x.toFixed(2)}%` }" data-test="replay-msg" />
+      <i v-for="(x, i) in frieze.marks" :key="i" class="card-rel__msg" :data-tone="x.lateral ? 'warn' : undefined" :style="{ left: `${x.x.toFixed(2)}%` }" data-test="replay-msg" />
+      <i
+        v-for="(d, i) in frieze.deposits" :key="`d${i}`" class="card-rel__dep" :data-hue="d.hue" :data-future="d.at > time || undefined" :title="`${d.title} · ${cardClock(d.at, zone)}`"
+        :style="{ left: `${d.x.toFixed(2)}%` }" data-test="replay-deposit"
+      />
       <span
         v-for="tick in frieze.ticks" :key="tick.key" class="card-rel__tick" :data-hue="tick.hue" :data-future="tick.at > time || undefined" :title="`${tick.name} · ${cardClock(tick.at, zone)}`"
         :style="{ left: `calc(${tick.x.toFixed(2)}% + ${tick.row * 17}px)` }" data-test="replay-tick"

@@ -566,6 +566,38 @@ class Served:
     started_at: str
 
 
+class Lent(Protocol):
+    """A session of a card or of one of its delegations, as `agents_at_work` reads it."""
+
+    @property
+    def id(self) -> str: ...
+    @property
+    def owner(self) -> str: ...
+    @property
+    def role(self) -> str: ...
+    @property
+    def status(self) -> str: ...
+    @property
+    def started_at(self) -> str: ...
+    @property
+    def tree_active(self) -> int: ...
+
+
+def agents_at_work(sessions: Iterable[Lent], handler_agent: str) -> list[tuple[str, str]]:
+    """The agents at work on a card besides its handler, as `(agent, session)`: a session an assignment owns (not one given to the card
+    by hand) that starts or runs, or whose tree works, puts its role at work. Each agent once, on its newest session, the first to come
+    first (its first session at work, then its id)."""
+    first: dict[str, Lent] = {}
+    newest: dict[str, Lent] = {}
+    for s in sorted(sessions, key=lambda s: (s.started_at, s.id)):
+        if s.owner.partition(":")[0] != "assignment" or not (s.status in ("starting", "running") or s.tree_active > 0):
+            continue
+        if s.role and s.role != handler_agent:
+            first.setdefault(s.role, s)
+            newest[s.role] = s
+    return [(a, newest[a].id) for a in first]
+
+
 @dataclass(frozen=True)
 class Worker:
     """An agent that intervened on a card: its newest session there, that session's status, and how many sessions of it worked."""

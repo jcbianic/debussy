@@ -96,10 +96,11 @@ class FakeAgent:
             },
         )
 
-    def call(self, run: str, name: str, arg: str, *, output: str = "", ok: bool = True, skill: str = "") -> None:
-        """A tool call and its result. `arg` is given as the tool's `file_path`, which the parse shows as the call's line."""
+    def call(self, run: str, name: str, arg: str, *, output: str = "", ok: bool = True, skill: str = "", at: str = "") -> None:
+        """A tool call and its result. `arg` is given as the tool's `file_path`, which the parse shows as the call's line. `at`: the
+        `timestamp` of the event that carries the call (none: the stream gives none)."""
         given: dict[str, Any] = {**({"file_path": arg} if arg else {}), **({"skill": skill} if skill else {})}
-        self._tool(run, name, given, output, ok)
+        self._tool(run, name, given, output, ok, at)
 
     def edit(self, run: str, path: str, old: str, new: str) -> None:
         """An `Edit` call on `path`: a call and a step like any other, and the edit it made."""
@@ -162,9 +163,12 @@ class FakeAgent:
     def _write(self, run: str, event: dict[str, Any]) -> None:
         self._runs[run].stream.append(json.dumps(event))
 
-    def _tool(self, run: str, name: str, given: dict[str, Any], output: str, ok: bool) -> None:
+    def _tool(self, run: str, name: str, given: dict[str, Any], output: str, ok: bool, at: str = "") -> None:
         n = f"toolu_{len(self._runs[run].stream)}"
-        self._write(run, {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": n, "name": name, "input": given}]}})
+        stamped = {"timestamp": at} if at else {}
+        self._write(
+            run, {"type": "assistant", **stamped, "message": {"content": [{"type": "tool_use", "id": n, "name": name, "input": given}]}}
+        )
         block = {"type": "tool_result", "tool_use_id": n, "content": output, "is_error": not ok}
         self._write(run, {"type": "user", "message": {"content": [block]}})
 

@@ -30,9 +30,9 @@ CONTRACTS = tomllib.loads((CORE / "pyproject.toml").read_text())["tool"]["import
 
 
 # what every brick shares; modules, not bricks (the instance, ADR 0015; Artefact, ADR 0060; Journal, ADR 0062; Git, ADR 0063; the runtime,
-# ADR 0064; Cycle, ADR 0065; Ids, ADR 0076)
-NOT_BRICKS = {"kernel", "instance", "artifact", "journal", "git", "runtime", "cycle", "ids"}
-MODULES = ["instance", "artifact", "journal", "git", "runtime", "cycle", "ids"]
+# ADR 0064; Cycle, ADR 0065; Ids, ADR 0076; Chantier, ADR 0083)
+NOT_BRICKS = {"kernel", "instance", "artifact", "journal", "git", "runtime", "cycle", "ids", "worksite"}
+MODULES = ["instance", "artifact", "journal", "git", "runtime", "cycle", "ids", "worksite"]
 NOUNS = {"queue": "run"}  # a brick's CLI noun, when it is not the brick's name: `debussy run` is the Queue brick's (ADR 0052)
 
 
@@ -92,6 +92,7 @@ ADAPTERS = {
     "ids": {"service", "store"},
     "git": {"github", "branch", "repository", "pin", "tree", "_process"},
     "cycle": set(),  # pure, all of it
+    "worksite": {"service"},
 }
 PURITY = ("A brick's pure rules touch", "A brick's pure rules that read a brick below")
 
@@ -349,6 +350,7 @@ FOR_TESTS = {
 FOR_TESTS["artifact"] = set()
 FOR_TESTS["journal"] = set()
 FOR_TESTS["ids"] = set()
+FOR_TESTS["worksite"] = set()
 FOR_TESTS["cycle"] = {"Doing"}  # what a card is doing, which a test asserts against
 FOR_TESTS["git"] = {"IssueProject"}  # an issue's place on a project, which the World's GitHub plays
 VERBS_FOR_TESTS = {
@@ -439,9 +441,9 @@ def test_the_interface_guard_bites():
 # when the interface shrinks; raise it only in a commit that says why the interface must grow, which the review weighs.
 INTERFACE = {
     "session": (
-        44,
-        22,
-    ),  # + check_files, with_files: the bounds and the wording of attached files, which Card applies to the files of a card's brief (card 94, ADR 0080); + SCHEMA_V15: the indexes of the live runs, a period's spend and a session's messages, which scanned tables that only grow; + SCHEMA_V14: runs.debussy, the Debussy that launched a run (card 77); + SCHEMA_V13: runs.expects and runs.missing, so a run fails for a tool its owner expected and Card says why (card 41)
+        45,
+        23,
+    ),  # + SCHEMA_V16 and sent: the messages some sessions sent, each with the session it went to, which Card reads to show a card's contacts outside it (card 97); + check_files, with_files: the bounds and the wording of attached files, which Card applies to the files of a card's brief (card 94, ADR 0080); + SCHEMA_V15: the indexes of the live runs, a period's spend and a session's messages, which scanned tables that only grow; + SCHEMA_V14: runs.debussy, the Debussy that launched a run (card 77); + SCHEMA_V13: runs.expects and runs.missing, so a run fails for a tool its owner expected and Card says why (card 41)
     # + names, last_said, SessionView, Told, Attachment: what Board reads of Session, through Agent (ADR 0065, D5);
     # + Library, SkillUsage, skill_usage, SkillSource, LibrarySkill, SkillDetail, Installed: the libraries of skills an agent installs from,
     # their catalogue, and what it did with them, which the gateway answers (ADR 0066); + retire: the same down the line of an owner's
@@ -510,6 +512,7 @@ INTERFACE = {
     # ADR 0069: + ChildrenEnded, the condition `{ children = "ended" }` that Board's grammar reads and builds
     # card 84: + Sort, a state's sort, which Board's grammar reads and builds
     # card 49: + DIRECTOR_WORDS, one definition of what waits for the Director, used by Card
+    "worksite": (2, 5),  # Worksites, Changes: where a card works apart, its folders, its branch, its tree, its pull requests (ADR 0083)
 }
 
 
@@ -727,6 +730,24 @@ def test_the_journal_names_no_brick():
     }
     assert not named, "Journal names what is outside it (ADR 0062):\n" + "\n".join(named)
     assert OUTSIDE_THE_JOURNAL.search("une Carte") and OUTSIDE_THE_JOURNAL.search("an artifact") and OUTSIDE_THE_JOURNAL.search("decision")
+
+
+# Chantier is a module below Card (ADR 0083): it knows its owner as a key it is given and its repositories as ids and paths it is told,
+# and names no brick nor what a brick holds, in its code, its docstrings or its tests.
+OUTSIDE_THE_WORKSITE = re.compile(r"\b(cards?|cartes?|boards?|sessions?|agents?|artifacts?|handlers?)\b", re.IGNORECASE)
+
+
+def test_the_worksite_names_no_brick():
+    files = [p for p in (DOMAIN / "worksite").rglob("*.py") if "__pycache__" not in p.parts]
+    files.append(CORE / "domain" / "tests" / "test_worksite.py")
+    named = [
+        f"{p.relative_to(CORE)}:{n}: {m.group(0)}"
+        for p in files
+        for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
+        if (m := OUTSIDE_THE_WORKSITE.search(line))
+    ]
+    assert {p.name for p in files} >= {"__init__.py", "model.py", "service.py", "test_worksite.py"}
+    assert not named, "Chantier names what is outside it (ADR 0083):\n" + "\n".join(named)
 
 
 def test_the_guard_reads_every_file_of_both():

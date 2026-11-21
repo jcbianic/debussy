@@ -531,6 +531,18 @@ def test_a_cards_tree_is_its_handlers_family_with_its_delegations(client, world)
     assert client.get("/cards/2/tree").status_code == 404 and client.get("/cards/9/tree").status_code == 404
 
 
+def test_a_card_says_its_agents_at_work_on_its_page_and_on_its_board(client, world):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    key = world.assignments.owned("card:1").assignments[0].key
+    world.assignments.tell(AssignmentTell(name="relecture", text="Lis.", birth=Birth(role="reviewer", owner=key)))
+    mine = world.sessions.get("relecture").session.id
+    expected = [{"agent": "reviewer", "agent_name": "reviewer", "session": mine}]
+    assert client.get("/cards/1").json()["activity"]["at_work"] == expected
+    tiles = [p for col in client.get("/cards/board/auto").json()["columns"] for s in col["states"] for p in s["cards"]]
+    assert [p["activity"]["at_work"] for p in tiles if p["card"]["id"] == 1] == [expected]
+
+
 def test_a_demand_is_asked_as_the_director_at_creation_alone_or_with_a_decision(client, world, tmp_path):
     world.define("auto", AUTO)
     born = client.post("/cards", json={"title": "T", "board": "auto", "ask": {"required": ["demo"], "optional": ["pr"]}})
@@ -703,6 +715,18 @@ def test_a_partys_instruments_are_read_apart_and_an_unknown_card_or_party_is_not
     assert client.get("/cards/1/instruments").status_code == 404  # no handler on this board: no party to default to
     assert client.get("/cards/1/instruments", params={"party": "nobody"}).json()["code"] == "PARTY"
     assert client.get("/cards/9/instruments").status_code == 404
+
+
+def test_a_partys_instruments_accept_the_key_of_any_of_its_missions(client, world):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "Le tableau", "board": "auto"})
+    me = world.sessions.get("card-1").session.id
+    key = world.assignments.owned("card:1").assignments[0].key
+    for name in ("dev-1", "dev-2"):
+        world.assignments.tell(AssignmentTell(name=name, text="Fais-le.", birth=Birth(role="developer", owner=key)), Caller("session", me))
+    newer = world.assignments.get("dev-2").assignment.key
+    got = client.get("/cards/1/instruments", params={"party": newer}).json()
+    assert got["party_name"] == "dev-1"
 
 
 DAG = """

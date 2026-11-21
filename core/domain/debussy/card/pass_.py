@@ -25,6 +25,7 @@ from debussy.kernel.errors import DomainError
 from debussy.kernel.media import Media
 from debussy.kernel.text import clipped_title
 from debussy.session import SessionView
+from debussy.worksite import Worksites
 
 ARCHIVED_PER_PASS = 3  # the cards the archivist is told in one pass: the catch-up of the cards already finished is spread (ADR 0056)
 MAX_DELEGATION_DEPTH = 8  # how far below a card its assignments' delegations are followed
@@ -49,7 +50,7 @@ class Pass:
         paused: Callable[[], bool],
         quota: Callable[[str], bool],
         media: Path,
-        folders: Path | None = None,
+        worksite: Worksites,
     ):
         """`open`: the card a routine opens, born as any card of its board (`Cards`', the verb that writes it); `wake`: whom a card
         entering a state of a board is told to, if anyone (the composition root's); `stalled`: the cards of a board a task steward may be
@@ -59,7 +60,7 @@ class Pass:
         self._journals, self._cycle_for, self._wake, self._stalled, self._gaps = journals, cycle_for, wake, stalled, gaps
         self._open, self._clock, self._paused, self._quota = open, clock, paused, quota
         self._media = Media(media)  # where the files of a card's brief are (ADR 0080)
-        self._folders = folders  # where each card has its folder (`<runtime>/cards/<n>`, ADR 0075); None: its handler works in the clone
+        self._worksite = worksite  # where each card works, its folder and its work folders (ADR 0075, 0083)
 
     def open_due(self, board: str, rules: Rules, cycles: Cycles) -> builtins.list[int]:
         """The cards the routines of the board that are due open, one at a time, each judged on the board as the one before left it
@@ -201,20 +202,14 @@ class Pass:
 
     def workplace(self, c: CardEntry) -> tuple[str, str]:
         """Where the card's handler works and what it is told of its board's repositories, read with the lock released (ADR 0075, D3,
-        D4): its card's own folder, out of any repository, and beside it a work folder per repository, made here, empty, where its
-        delegations build; else (no folders, a board with no repository, a folder that cannot be made) the board's workdir, as before."""
+        D4): its worksite's folder, out of any repository, and in it a work folder per repository, where its delegations build; else (no
+        worksite, a board with no repository, a folder that cannot be made) the board's workdir, as before."""
         clones = self._boards.repositories(c.board) if c.board else []
         told = d.repositories_brief(c, clones)
-        if self._folders is None or not clones:
+        place = self._worksite.open(str(c.id), [r.id for r in clones])
+        if place is None:
             return self._boards.workdir(c.board), told
-        home = self._folders / str(c.id)
-        places = [(r, home / (r.id or "work")) for r in clones]
-        try:
-            for _, work in places:
-                work.mkdir(parents=True, exist_ok=True)
-        except OSError:
-            return self._boards.workdir(c.board), told
-        return str(home), "\n\n".join(x for x in (told, d.workplaces_brief(c, [(r, str(w)) for r, w in places])) if x)
+        return place.home, "\n\n".join(x for x in (told, d.workplaces_brief(c, list(zip(clones, place.works, strict=True)))) if x)
 
     def provisional(self, c: CardEntry) -> bool:
         """Whether the card's title is still the one derived from its brief, now: read when its handler starts, so a card the
