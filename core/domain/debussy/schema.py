@@ -172,6 +172,7 @@ MIGRATIONS: tuple[str, ...] = (
     REKEYED,  # 82. the ledger rewritten under them: owners and keys, the journal in place, its content never (ADR 0076, H7; ADR 0062 amended)
     agent.SCHEMA_V10,  # 83. assignments.read_only: an assignment born read-only stays so at every launch (ADR 0079)
     queue.SCHEMA_V8,  # 84. jobs.label: a few words that say what a job is for, null for the jobs born before
+    queue.SCHEMA_V9,  # 85. queue_ceilings.paused_at: since when the Director holds the line (ADR 0052, amended)
 )
 
 

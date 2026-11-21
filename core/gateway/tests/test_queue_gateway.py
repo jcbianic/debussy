@@ -130,3 +130,16 @@ def test_the_polled_list_is_bounded_to_the_last_ended_jobs(client, world):
     assert [j["id"] for j in client.get("/queue/jobs").json()] == [1, 2, 3]
     assert [j["id"] for j in client.get("/queue/jobs", params={"history": 1}).json()] == [3]
     assert client.get("/queue/jobs", params={"history": 501}).status_code == 422
+
+
+def test_the_line_is_paused_and_resumed_by_the_director(client, world):
+    assert client.get("/queue/ceilings").json()["paused_at"] is None
+    paused = client.post("/queue/pause")
+    assert paused.status_code == 200 and paused.json()["paused_at"] is not None
+    assert client.get("/queue/ceilings").json()["paused_at"] == paused.json()["paused_at"]
+    world.queue.submit(["a"], "/w", DIRECTOR)
+    job = client.get("/queue/jobs/1").json()
+    assert (job["state"], job["held_by"]) == ("queued", "file en pause")
+    resumed = client.post("/queue/resume")
+    assert resumed.status_code == 200 and resumed.json()["paused_at"] is None
+    assert client.get("/queue/jobs/1").json()["state"] == "running"

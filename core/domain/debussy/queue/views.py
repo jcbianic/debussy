@@ -73,6 +73,7 @@ class QueueCeilings(View):
     mem_source: d.Source
     mem_min_mib: int = d.MEM_MIN_MIB
     mem_max_mib: int = d.MEM_MAX_MIB
+    paused_at: str | None = None  # since when the Director holds the line (what is asked waits, what runs goes on); None: it runs
 
 
 class SetQueueCeilings(BaseModel):

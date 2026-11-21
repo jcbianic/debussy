@@ -95,3 +95,17 @@ def test_the_memory_ceiling_is_zero_or_from_64_mib_to_1_tib():
 
 def test_the_memory_default_is_a_quarter_of_the_ram_in_mebibytes():
     assert mem_default(16 * GIB) == 4096
+
+
+def test_the_queues_pause_holds_with_its_reason():
+    assert admit(Facts(queue_paused=True)) == Held("PAUSED", "file en pause")
+
+
+def test_the_global_pause_refuses_before_the_queues_pause_holds():
+    assert admit(Facts(paused=True, queue_paused=True)) == Refused("PAUSE", "Debussy est en pause (<runtime>/PAUSE)")
+
+
+def test_the_queues_pause_comes_before_the_capacity_the_group_and_the_machine():
+    bad = Pressure("bad", "cpu 99 %")
+    facts = Facts(queue_paused=True, running=5, cap=1, machine=bad, group="g", group_running=3, group_share=1)
+    assert admit(facts) == Held("PAUSED", "file en pause")

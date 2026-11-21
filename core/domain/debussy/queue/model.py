@@ -15,7 +15,8 @@ may start now (ADR 0052).
     baseline(env, ram)  the ceilings the code and the environment give (`DEBUSSY_QUEUE_CAP`, `_TIMEOUT`, `_HOLD_AT`, `_MEM`; `ram` in bytes gives the
                      memory default), the ledger's come over them
     START_GRACE      how long a claimed job may wait for its pid before it is lost, in seconds
-    admit(facts)     Go, Held (kept, the pass starts it when a place is free and the machine allows) or Refused (the pause)"""
+    admit(facts)     Go, Held (kept, the pass starts it when a place is free and the machine allows; the Director's pause of the line holds
+                     it too, `PAUSED`) or Refused (the pause of Debussy, `<runtime>/PAUSE`)"""
 
 from __future__ import annotations
 
@@ -173,6 +174,7 @@ class Facts:
     group: str = ""
     group_running: int = 0
     group_share: int = 0
+    queue_paused: bool = False  # the Director paused the line: what is asked waits (last, the calls are positional)
 
 
 @dataclass(frozen=True)
@@ -196,11 +198,13 @@ type Verdict = Go | Held | Refused
 
 
 def admit(f: Facts) -> Verdict:
-    """The first gate that objects wins: the pause refuses; a full queue holds; a group at its share holds (and only its own jobs: the
+    """The first gate that objects wins: the pause refuses; the Director's pause of the line holds; a full queue holds; a group at its share holds (and only its own jobs: the
     ones behind may pass); a machine as loaded as the line holds at holds; a machine at
     `warn` (the line holding at `bad`) lets one job start per pass, its reading being no fresher than the Host's last sample."""
     if f.paused:
         return Refused("PAUSE", "Debussy est en pause (<runtime>/PAUSE)")
+    if f.queue_paused:
+        return Held("PAUSED", "file en pause")
     if f.running >= f.cap:
         return Held("CAPACITY", f"{f.running} job{'s' if f.running > 1 else ''} en cours sur {f.cap} : en attente d'une place")
     if f.group and f.group_share and f.group_running >= f.group_share:

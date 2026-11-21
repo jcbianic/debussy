@@ -9,7 +9,10 @@ POST /queue/jobs/{id}/cancel              a waiting job never starts, a running 
 GET  /queue/ceilings                      the cap on the jobs running at once, the default timeout, the level that holds the line, each with
                                           where it comes from, and their bounds
 PUT  /queue/ceilings                      {cap?, timeout_s?, hold_at?, reset?}  set them or hand them back (the next pass reads them); 422 with
-                                          the mistake's code (CAP, TIMEOUT, HOLD_AT, CEILINGS), nothing changed"""
+                                          the mistake's code (CAP, TIMEOUT, HOLD_AT, CEILINGS), nothing changed
+POST /queue/pause                         the Director holds the line: what is asked waits with its reason, what runs goes on; idempotent;
+                                          the ceilings' view, `paused_at` set. Not `<runtime>/PAUSE`, which refuses
+POST /queue/resume                        the line runs again and the pass starts what waits; the ceilings' view, `paused_at` null"""
 
 from __future__ import annotations
 
@@ -48,5 +51,13 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.put("/ceilings", response_model=QueueCeilings)
     def set_queue_ceilings(body: SetQueueCeilings) -> QueueCeilings:
         return bricks().queue.set_ceilings(body, DIRECTOR)
+
+    @r.post("/pause", response_model=QueueCeilings)
+    def pause_queue() -> QueueCeilings:
+        return bricks().queue.pause(DIRECTOR)
+
+    @r.post("/resume", response_model=QueueCeilings)
+    def resume_queue() -> QueueCeilings:
+        return bricks().queue.resume(DIRECTOR)
 
     return r

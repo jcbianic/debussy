@@ -11,6 +11,8 @@
                                          another session is refused (NOT_YOURS), a guard against a mistake, never a boundary (ADR 0018)
   ceilings() / set_ceilings(req, caller) the cap, the default timeout and the holding level: the ledger's, else the environment's, else the
                                          code's; the Director sets them, anyone reads, the next decision reads them (ADR 0052)
+  pause(caller) / resume(caller)         the Director holds the line (what is asked is accepted and waits, `file en pause`; what runs goes on) or lets it run
+                                         again, and the pass starts what waits; idempotent, kept in the ledger, so it outlives a restart. Not `<runtime>/PAUSE`, which refuses
   held()                                 why the machine holds the line now (what the last pass saw), empty when it holds none or nothing waits
   report(tell)                           the engine's pass after `sweep`: each detached job that ended is handed once to `tell` (its owner's word); marked told only when it says yes
   sweep()                                the engine's pass: the jobs that ended, the lost ones, those past their timeout (stopped, `expired`),
@@ -203,6 +205,22 @@ class Queue:
                 self._store.set_ceiling(name, None)
             return self._ceilings()
 
+    def pause(self, caller: Caller = DIRECTOR) -> QueueCeilings:
+        """Hold the line, the Director's: nothing new starts, nothing running stops. Paused already, the first stamp stays."""
+        d.ceilings_director_only(caller)
+        with self._lock, self._store.transaction():
+            self._store.pause(self._clock())
+            return self._ceilings()
+
+    def resume(self, caller: Caller = DIRECTOR) -> QueueCeilings:
+        """Let the line run again, the Director's, and start at once what waits (the ledger released)."""
+        d.ceilings_director_only(caller)
+        with self._lock, self._store.transaction():
+            self._store.resume()
+            shown = self._ceilings()
+        self.sweep()
+        return shown
+
     def sweep(self) -> Swept:
         paused, machine = self._paused(), self._pressure()
         self._seen = machine
@@ -238,6 +256,10 @@ class Queue:
             mem_mib=row["mem_mib"] if row and row["mem_mib"] is not None else b.mem_mib,
         )
 
+    def _queue_paused(self) -> bool:
+        row = self._store.ceilings()
+        return row is not None and row["paused_at"] is not None
+
     def _ceilings(self) -> QueueCeilings:
         row, b = self._store.ceilings(), self._base
         said = {
@@ -251,6 +273,7 @@ class Queue:
                 "cap": now_.cap, "cap_source": source["cap"], "timeout_s": now_.timeout_s, "timeout_source": source["timeout"],
                 "hold_at": now_.hold_at, "hold_at_source": source["hold_at"],
                 "mem_mib": now_.mem_mib, "mem_source": source["mem"],
+                "paused_at": row["paused_at"] if row else None,
             }
         )  # fmt: skip
 
@@ -259,7 +282,7 @@ class Queue:
         rows = self._store.jobs()
         running = [r for r in rows if r["state"] == "running"]
         by_group = Counter(r["group_key"] for r in running if r["group_key"])
-        now_ = self._now()
+        now_, queue_paused = self._now(), self._queue_paused()
         waiting = [r["id"] for r in rows if r["state"] == "queued"]
 
         def why(r: sqlite3.Row) -> str:
@@ -273,6 +296,7 @@ class Queue:
                 r["group_key"],
                 by_group[r["group_key"]],
                 r["group_share"],
+                queue_paused,
             )
             verdict = d.admit(facts)
             return verdict.why if isinstance(verdict, d.Held) else "en attente de la passe du moteur"
@@ -336,7 +360,7 @@ class Queue:
         started = 0
         while True:
             with self._lock, self._store.transaction():
-                now_, running = self._now(), self._store.running()
+                now_, running, queue_paused = self._now(), self._store.running(), self._queue_paused()
                 by_group = Counter(r["group_key"] for r in running if r["group_key"])
                 chosen = None
                 for row in self._store.queued():  # in the order they were asked; one held by its group's share lets the ones behind pass
@@ -351,6 +375,7 @@ class Queue:
                             row["group_key"],
                             by_group[row["group_key"]],
                             row["group_share"],
+                            queue_paused,
                         )
                     )
                     if isinstance(verdict, d.Go):
