@@ -135,7 +135,10 @@ def test_a_delegation_held_by_a_gate_still_has_the_end_of_its_run_told(line):
     held = line.assignments.delegate(Delegation(to="faure", name="harmonie", text="Vérifie."), Caller("session", satie.session))
     assert line.sessions.get(held.session).session.status == "held"  # the capacity is full: faure waits for a place
     line.agent.finish(satie.run, result="Fini sans fauré.")
+    line.paused = True  # the sweep settles satie's run but starts nothing: faure is still held when the pass reads
     line.sessions.sweep()
+    line.paused = False
+    assert line.sessions.get(held.session).session.status == "held"
     assert line.assignments.report() == 1  # a delegation held by a gate works on nothing: satie's end is told to ravel
     last = line.sessions.get(ravel.session).messages[-1]  # ravel's wake is held by the same full machine: the word waits there
     assert (last.sender, last.sender_name) == (satie.session, "relecture") and "a fini son run 1" in last.body
