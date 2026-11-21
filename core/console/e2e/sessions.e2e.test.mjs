@@ -1892,6 +1892,7 @@ test("a question's wider context is folded, unfolds by a click or `c` on the car
   await page.goto(`${BASE}/boards/n-importe-quoi/cards/${id}/artifacts/questions/1`);   // the artifacts too
   await page.waitForURL(`**/cards/${id}/artifacts/questions/1`);
   await page.locator("[data-test=card-context-tri]").waitFor();
+  await hydrated();   // its keys are bound once hydrated
   await page.keyboard.press("c");
   await body.waitFor();
   assert.equal(await page.locator("[data-test=board-new-card-title]").count(), 0);
@@ -1900,6 +1901,7 @@ test("a question's wider context is folded, unfolds by a click or `c` on the car
   deposit(plain, "plain.toml", `[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\ncontext = 'Ce qui est demandé, et ce qui change selon l option.'\n${options}`);
   await page.goto(`${BASE}/boards/livraison/cards/${plain}?vue=questions`);
   await page.locator("[data-test=card-question-tri]").waitFor();
+  await hydrated();   // its keys are bound once hydrated
   await page.keyboard.press("c");
   await page.locator("[data-test=board-new-card-title]").waitFor();
   await page.keyboard.press("Escape");
@@ -2418,6 +2420,7 @@ test("the Organisation page, reached from the sidebar, draws the agents of the i
   await page.goto(`${BASE}/organisation?view=tree`);   // the former view leads to the departments (ADR 0071, D4): drawn, the address left as it is
   await page.locator("[data-test=org-department]").first().waitFor();
   assert.match(page.url(), /view=tree$/);
+  await hydrated();   // drawn by the server, the page binds its keys once hydrated
   await page.keyboard.press("l");   // a command per view, kept in the URL
   await page.waitForURL(/view=list/);
   await page.goto(`${BASE}/organisation`);   // and for the next visit
