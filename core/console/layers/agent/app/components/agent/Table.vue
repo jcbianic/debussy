@@ -15,22 +15,22 @@ const rowAttrs = () => ({ "data-test": "assignment-row" });
 <template>
   <BaseTable :rows="assignments" :columns="columns" :row-key="(a) => a.id" :row-attrs="rowAttrs" data-test="assignments">
     <template #cell-name="{ row }">
-      <span class="assignment-name">{{ row.name }}</span>
-      <span v-if="row.title" class="assignment-title">{{ row.title }}</span>
-      <span v-if="row.archived" class="assignment-title">archivée</span>
+      <span class="agent-name">{{ row.name }}</span>
+      <span v-if="row.title" class="agent-title">{{ row.title }}</span>
+      <span v-if="row.archived" class="agent-title">archivée</span>
     </template>
     <template #cell-version="{ row }">v{{ row.version }}</template>
     <template #cell-owner="{ row }">{{ row.owner_name }}</template>
     <template #cell-session="{ row }">
-      <span v-if="row.current" class="assignment-session">
+      <span v-if="row.current" class="agent-session">
         <SessionLink :session="row.current" />
         <SessionStatus :status="row.current.status" />
         <span
-          v-if="row.sessions > 1" class="assignment-title" data-test="assignment-renewed"
+          v-if="row.sessions > 1" class="agent-title" data-test="assignment-renewed"
           :title="`a changé de session ${row.sessions - 1} fois, à son seuil : les précédentes sont archivées`"
         >{{ row.sessions }}ᵉ session</span>
       </span>
-      <span v-else class="assignment-none">aucune encore</span>
+      <span v-else class="agent-none">aucune encore</span>
     </template>
     <template #cell-cost="{ row }">{{ usd(row.cost_usd) }}</template>
   </BaseTable>

@@ -12,17 +12,17 @@ const rowAttrs = () => ({ "data-test": "conversation-row" });
 <template>
   <BaseTable :rows="conversations" :columns="columns" :row-key="(a) => a.id" :row-attrs="rowAttrs" data-test="conversations">
     <template #cell-name="{ row }">
-      <span class="assignment-name">{{ row.title || row.name }}</span>
-      <span v-if="row.archived" class="assignment-title">archivée</span>
+      <span class="agent-name">{{ row.title || row.name }}</span>
+      <span v-if="row.archived" class="agent-title">archivée</span>
     </template>
     <template #cell-place="{ row }"><span data-test="conversation-place">{{ agentPlace(row.owner, places) }}</span></template>
     <template #cell-session="{ row }">
-      <span v-if="row.current" class="assignment-session">
+      <span v-if="row.current" class="agent-session">
         <SessionLink :session="row.current" />
         <SessionStatus :status="row.current.status" />
-        <span v-if="row.current.awaits" class="assignment-title" data-test="conversation-awaits">vous attend</span>
+        <span v-if="row.current.awaits" class="agent-title" data-test="conversation-awaits">vous attend</span>
       </span>
-      <span v-else class="assignment-none">aucune encore</span>
+      <span v-else class="agent-none">aucune encore</span>
     </template>
   </BaseTable>
 </template>
