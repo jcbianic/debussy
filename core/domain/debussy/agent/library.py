@@ -8,7 +8,8 @@ of them alone, assembled here, never the skills of the repository it works in.
     Library(agents, runtime, claude=)  over the instance's `agents/` folder (None: no instance), the runtime, where copies are kept,
                                     and the instance's Claude folder, whose settings give the hooks a session runs
     .sources()                      the libraries plugged in, each with its skills' number and the version its copy is at (`SkillSource`)
-    .add(ref, caller)               a library plugged in: the Director's; refused when it holds no skill, or is plugged already
+    .add(ref, caller)               a library plugged in, a whole repository or one of its folders: the Director's; refused when it
+                                    holds no skill, is plugged already, or names a folder off its default branch or not in it
     .remove(ref, caller)            a library unplugged, its pins with it; refused while an agent installs one of its skills pulled
     .update(ref, caller)            the copies of the libraries read again (one, or each when `ref` is empty): « Vérifier »
     .catalogue(id)                  every skill: the instance's, pulled, or offered by a library, with its state, version, update and
@@ -45,6 +46,7 @@ from debussy.agent.skills import (
     OWN,
     SKILL,
     Pin,
+    Source,
     checked_skill,
     front_matter,
     is_folder,
@@ -128,8 +130,10 @@ class Library:
         return [self._shown(r) for r in self._read()[0]]
 
     def add(self, ref: str, caller: Caller) -> SkillSource:
-        """The library `ref` plugged in (written in `skills.toml`). Refused to a session, without an instance and for a library plugged
-        already; INVALID for a folder (ADR 0077, D4) or a library with no skill; NOT_FOUND for a repository that does not answer."""
+        """The library `ref` plugged in (written in `skills.toml`), a whole repository or one of its folders. Refused to a session, without
+        an instance and for a library plugged already; INVALID for a folder of this machine (ADR 0077, D4), a branch other than the
+        repository's default (BRANCH: its copy follows that one alone), a folder the repository does not hold (NO_SUCH_FOLDER) or a
+        library with no skill; NOT_FOUND for a repository that does not answer."""
         self._director(caller)
         source = parse_source(ref)
         self._need_file()
@@ -139,9 +143,10 @@ class Library:
         here = self._copy(source.ref)
         shutil.rmtree(here, ignore_errors=True)
         self._fetch(source.where, here)
-        if not _scan(here):
+        problem = self._unfit(source, here)
+        if problem is not None:
             shutil.rmtree(here, ignore_errors=True)
-            raise invalid("EMPTY_SOURCE", f"{source.ref} ne contient aucun skill (aucun {SKILL}) : une bibliothèque vide est refusée")
+            raise problem
         self._write([*refs, source.ref], pins)
         return self._shown(source.ref)
 
@@ -425,7 +430,28 @@ class Library:
             return SkillSource(
                 source=ref, skills=0, commit="", path=str(here), problem="pas encore copiée sur cette machine : « Vérifier » la copie"
             )
-        return SkillSource(source=ref, skills=len(_scan(here)), commit=(git.revision(here) or "")[:SHORT], path=str(here))
+        root = here / parse_source(ref).folder
+        commit = (git.revision(here) or "")[:SHORT]
+        if not root.is_dir():
+            return SkillSource(
+                source=ref, skills=0, commit=commit, path=str(root), problem=f"{parse_source(ref).folder} n'est plus un dossier du dépôt"
+            )
+        return SkillSource(source=ref, skills=len(_scan(root)), commit=commit, path=str(root))
+
+    def _unfit(self, source: Source, here: Path) -> DomainError | None:
+        """Why the copy `here` just made of `source` is no library, None when it is one."""
+        if source.branch and git.revision(here, f"origin/{source.branch}") != git.revision(here):
+            return invalid(
+                "BRANCH",
+                f"{source.branch} n'est pas la branche par défaut de {source.where} : une bibliothèque suit celle-là seule ; "
+                f"écrivez {source.ref}",
+            )
+        root = here / source.folder
+        if not root.is_dir():
+            return invalid("NO_SUCH_FOLDER", f"{source.folder} n'est pas un dossier de {source.where}")
+        if not _scan(root):
+            return invalid("EMPTY_SOURCE", f"{source.ref} ne contient aucun skill (aucun {SKILL}) : une bibliothèque vide est refusée")
+        return None
 
     def _own_skills(self) -> dict[str, Path]:
         return _scan(self._own) if self._own is not None and self._own.is_dir() else {}
@@ -477,9 +503,9 @@ class Library:
             )
             found[pin.name] = _Found(view, shown, pin)
         for ref in refs:
-            if is_folder(ref) or not (copy := self._copy(ref)).is_dir():
+            if is_folder(ref) or not (root := (copy := self._copy(ref)) / parse_source(ref).folder).is_dir():
                 continue
-            for name, offered in _scan(copy).items():
+            for name, offered in _scan(root).items():
                 if name in found:
                     continue
                 rel = offered.relative_to(copy).as_posix()
