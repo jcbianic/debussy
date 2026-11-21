@@ -39,7 +39,7 @@ const TALK_VIEWS = computed(() => [
   { id: "relations" as const, label: t("card.talk.relations"), hint: t("card.talk.relationsHint") },
 ]);
 // The exchange chosen, `a|b`, is the page's to hold (`v-model:pair`): the star and the tree both show it, so it stays chosen from one to the other.
-const { lasting, zone } = useFormat();
+const { zone } = useFormat();
 const pair = defineModel<string | null>("pair", { default: null });
 // The centre of the star is asked by the page from the address (`?centre=`, an assignment's name; "" the handler, and so a name nobody bears).
 const centreName = defineModel<string>("centre", { default: "" });
