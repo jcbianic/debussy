@@ -275,9 +275,12 @@ export const canSetBoardLook = (f: BoardLook): boolean => f.name.trim().length >
 /** What is sent: the four words, trimmed; the brick judges the icon and the colour. */
 export const toBoardLookRequest = (f: BoardLook): Schemas["Describe"] => ({ name: f.name.trim(), description: f.description.trim(), icon: f.icon, color: f.color });
 
-/** The form of a card put on the board: a title (the only one required) and what is asked; it is born in the board's first state. */
+/** The form of a card put on the board: what is asked and a title, one of the two at least (without a title its handler gives it one); it is born in the board's first state. */
 export interface NewBoardCard { title: string; brief: string; type: string; ask: AskForm }
 export const emptyNewBoardCard = (): NewBoardCard => ({ title: "", brief: "", type: "", ask: emptyAsk() });
+
+/** A card may be put on a board with a title or with what is asked, not with neither. */
+export const canCreateBoardCard = (f: Pick<NewBoardCard, "title" | "brief">): boolean => f.title.trim().length > 0 || f.brief.trim().length > 0;
 
 /** What is sent to put a card on a board: its text trimmed, and the demand for its next step when something is asked. */
 export function toBoardCardRequest(board: string, card: NewBoardCard): Schemas["NewCard"] {

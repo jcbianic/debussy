@@ -27,14 +27,14 @@ def checked_text(text: str) -> str:
     return text
 
 
-def clipped_title(text: str) -> str:
-    """A title composed by Debussy (`Steward du board <name>`): its whitespace folded to one line, cut to `TITLE_MAX` with an ellipsis."""
+def clipped_title(text: str, at: int = TITLE_MAX) -> str:
+    """A title composed by Debussy (`Steward du board <name>`): its whitespace folded to one line, cut to `at` (`TITLE_MAX`) with an ellipsis."""
     text = " ".join(text.split())
-    return text if len(text) <= TITLE_MAX else text[: TITLE_MAX - 1] + "…"
+    return text if len(text) <= at else text[: at - 1] + "…"
 
 
-def opening_title(text: str) -> str:
-    """The title a conversation is born with: the first non-empty line of what the Director says, folded and cut like `clipped_title`;
-    empty for a blank text (the caller then composes its own)."""
+def opening_title(text: str, at: int = TITLE_MAX) -> str:
+    """The title a thing is born with: the first non-empty line of what the Director says, folded and cut like `clipped_title` (to `at`);
+    empty for a blank text (the caller then composes its own or refuses)."""
     line = next((x for x in text.splitlines() if x.strip()), "")
-    return clipped_title(line)
+    return clipped_title(line, at)
