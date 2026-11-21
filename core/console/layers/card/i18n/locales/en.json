@@ -587,6 +587,8 @@
     "decide": {
       "answers": "Answers",
       "aimed": "Subject of the verdict",
+      "widen": "Widen",
+      "narrow": "Narrow",
       "handlerOwes": "Nothing to decide: its handler must {what}",
       "taken": "Already decided: {verdict}, {time}",
       "none": "Nothing to decide on this card.",

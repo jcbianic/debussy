@@ -2189,7 +2189,16 @@ test("on a desktop board, « Trancher » opens a panel: Go chains to the next ca
   assert.ok(box && box.y >= 0 && box.y + box.height <= 900, "the decisions fit in the window");
   await page.waitForURL(`**/boards/livraison?decide=${first}`);
   await page.locator("[data-test=card-decide-next]", { hasText: "Carte suivante (1 restante)" }).waitFor();
-  await page.keyboard.press("Escape");   // Escape closes the panel
+  const sheet = page.locator(".card-decide");
+  const width = async () => (await sheet.boundingBox())?.width ?? 0;
+  await page.click("[data-test=card-decide-widen]");   // « Agrandir »: the panel is the whole window (the real slideover honours onEscapeKeyDown, which the stub cannot prove)
+  await page.waitForFunction(() => document.querySelector(".card-decide")?.getBoundingClientRect().width === window.innerWidth);
+  assert.equal(await width(), 1400);
+  await page.keyboard.press("Escape");   // a first Escape narrows it, the panel stays (and the series with it)
+  await page.waitForFunction(() => (document.querySelector(".card-decide")?.getBoundingClientRect().width ?? 0) < window.innerWidth);
+  assert.ok(await width() < 1400);
+  assert.ok(page.url().includes(`decide=${first}`));
+  await page.keyboard.press("Escape");   // a second one closes the panel
   await panel.waitFor({ state: "detached" });
   assert.ok(!page.url().includes("decide="));
   await page.locator("[data-test=board-to-decide]").click();   // the header's pill opens it on the card that has waited longest

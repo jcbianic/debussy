@@ -770,8 +770,12 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .card-decide-slide-enter-from { transform: translateX(24px); opacity: 0; }
 .card-decide-slide-leave-active { display: none; }
 @media (prefers-reduced-motion: reduce) { .card-decide__n[data-arrived] { color: var(--sk-accent); } }
+/* Wide: the whole window, at once (no width transition: the markdown would be laid out again at every frame); the reading and the foot keep a readable line, centred. */
+.card-decide--wide { width: 100vw; }
+.card-decide--wide .card-decide__layout, .card-decide--wide .card-decide__foot-in { width: min(75ch, 100%); margin-inline: auto; }
 @media (max-width: 768px) {
   .card-decide { width: 100vw; }
+  .card-decide__widen { display: none; }   /* already the whole screen */
 }
 
 /* A card's header is a line (AppPage `head="line"`, page.css): the title gives way alone (its text, never its pencil), its editor takes the whole left

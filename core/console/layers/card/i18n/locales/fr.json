@@ -587,6 +587,8 @@
     "decide": {
       "answers": "Réponses",
       "aimed": "Objet du verdict",
+      "widen": "Agrandir",
+      "narrow": "Réduire",
       "handlerOwes": "Rien à trancher : son handler doit {what}",
       "taken": "Déjà tranchée : {verdict}, {time}",
       "none": "Rien à trancher sur cette carte.",

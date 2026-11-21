@@ -186,3 +186,53 @@ test("a demo in captures is a link to its version on the card's page, and nothin
   assert.equal(find("[data-test=card-decide-piece] pre"), null);
   assert.equal(find("[data-test=card-decide-piece] .md"), null);
 });
+
+const widen = (find: (s: string) => Element | null) => find("[data-test=card-decide-widen]") as HTMLButtonElement;
+const escape = (find: (s: string) => Element | null) => find("[data-slideover]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+
+test("« Agrandir » widens the panel and says « Réduire »; a second click brings it back; it stands before « Sa page »", async () => {
+  const { find, findAll } = await mount(DecidePanel, base);
+  const content = () => find("[data-slideover]")!.getAttribute("data-ui-content");
+  assert.equal(content(), "card-decide");
+  assert.equal(widen(find).getAttribute("aria-pressed"), "false");
+  assert.equal(widen(find).getAttribute("aria-label"), "Agrandir");
+  assert.equal(widen(find).parentElement!.getAttribute("data-tip"), "Agrandir");
+  widen(find).click();
+  await later(2);
+  assert.equal(widen(find).getAttribute("aria-pressed"), "true");
+  assert.match(content()!, /card-decide--wide/);
+  assert.equal(widen(find).parentElement!.getAttribute("data-tip"), "Réduire");
+  widen(find).click();
+  await later(2);
+  assert.equal(widen(find).getAttribute("aria-pressed"), "false");
+  assert.equal(content(), "card-decide");
+  const order = findAll("[data-test=card-decide-widen], [data-test=card-decide-page]").map((e) => e.getAttribute("data-test"));
+  assert.deepEqual(order, ["card-decide-widen", "card-decide-page"]);
+});
+
+test("a wide panel stays wide on another card, and goes back to normal when it is closed and opened again", async () => {
+  const { find, set } = await mount(DecidePanel, { ...base, left: 1 });
+  widen(find).click();
+  await later(2);
+  await set({ detail: other(2) });
+  await later();
+  assert.match(find("[data-slideover]")!.getAttribute("data-ui-content")!, /card-decide--wide/);
+  assert.equal(find("[data-test=card-decide-foot] [data-test=card-decisions]") !== null, true);
+  assert.equal(find("[data-test=card-decide-foot] [data-test=card-decide-next]") !== null, true);
+  await set({ open: false });
+  await set({ open: true });
+  assert.equal(find("[data-slideover]")!.getAttribute("data-ui-content"), "card-decide");
+});
+
+test("wide, Escape narrows the panel and does not close it; narrow, Escape closes it", async () => {
+  const { find, emitted } = await mount(DecidePanel, base);
+  widen(find).click();
+  await later(2);
+  escape(find);
+  await later(2);
+  assert.equal(emitted["update:open"], undefined);
+  assert.equal(find("[data-slideover]")!.getAttribute("data-ui-content"), "card-decide");
+  escape(find);
+  await later(2);
+  assert.deepEqual(emitted["update:open"], [[false]]);
+});

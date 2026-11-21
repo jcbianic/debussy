@@ -7,6 +7,9 @@
 // card's title, description and body slide in from the right (only the entry moves, the exit is at once) while the foot stays inactive, so that
 // a second click cannot land on the card that is going; then the focus is on the title, a live region says « Carte #n : … » and the number is
 // marked a moment (coloured under reduced motion, which has no slide: the change is immediate). None of it on the first opening.
+// « Agrandir » (before « Sa page ») widens the panel to the whole window, the reading and the foot in a centred column of about 75 characters: the choice
+// lasts the whole series (the panel stays mounted from card to card) and goes when it closes; Escape narrows it first, then closes it (the panel's own
+// handler on its content, no listener on the document). Under 768 px the panel is already the whole screen: the CSS hides the button.
 // Presenter: the page reads and acts (useCardDecidePanel).
 import type { CardChoice, CardDecidePiece } from "../../utils/cards";
 
@@ -17,6 +20,10 @@ const { t } = useI18n();
 const tongue = useTongue();
 const open = defineModel<boolean>("open", { required: true });
 const emit = defineEmits<{ decide: [choice: CardChoice]; skip: [] }>();
+
+const wide = ref(false);
+watch(open, (o) => { if (!o) wide.value = false; });
+const narrowFirst = (e: Event) => { if (wide.value) { e.preventDefault(); wide.value = false; } };   // Escape: narrow it, and keep it open
 
 const tabs = computed(() => cardDecideTabs(props.pieces, props.answers, tongue.value));
 const picked = ref("");
@@ -53,7 +60,8 @@ const shown = computed(() => props.pieces.filter((p) => `piece:${p.deposit.id}` 
 
 <template>
   <USlideover v-model:open="open" :title="detail?.card.title ?? t('card.decide.reading')" :description="detail ? t('card.decide.about', { board: detail.board_name, n: detail.card.id }) : ''"
-              :ui="{ content: 'card-decide', body: 'card-decide__body', footer: 'card-decide__foot' }">
+              :content="{ onEscapeKeyDown: narrowFirst }"
+              :ui="{ content: wide ? 'card-decide card-decide--wide' : 'card-decide', body: 'card-decide__body', footer: 'card-decide__foot' }">
     <template #title>
       <span :key="detail?.card.id" ref="title" tabindex="-1" class="card-decide__title" data-test="card-decide-title">{{ detail?.card.title ?? t("card.decide.reading") }}</span>
     </template>
@@ -66,6 +74,10 @@ const shown = computed(() => props.pieces.filter((p) => `piece:${p.deposit.id}` 
       </span>
     </template>
     <template #actions>
+      <UTooltip :text="wide ? t('card.decide.narrow') : t('card.decide.widen')">
+        <UButton size="sm" color="neutral" variant="ghost" class="card-decide__widen" :icon="wide ? 'i-lucide-minimize' : 'i-lucide-maximize'" :aria-label="wide ? t('card.decide.narrow') : t('card.decide.widen')"
+                 :aria-pressed="wide" data-test="card-decide-widen" @click="wide = !wide" />
+      </UTooltip>
       <UButton v-if="detail" :to="cardPath(detail.card)" size="sm" color="neutral" variant="ghost" icon="i-lucide-arrow-up-right" :label="t('card.decide.page')" data-test="card-decide-page" />
     </template>
     <template #body>
