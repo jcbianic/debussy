@@ -50,7 +50,7 @@ const attentionGo = (a: Schemas["Attention"]) => (a.act === "open" ? t("shell.ho
       <ul class="home-list">
         <li v-for="a in items" :key="a.kind">
           <NuxtLink :to="attentionTo(a)" class="home-row" :data-tone="a.tone" :data-test="`home-attention-${a.kind}`">
-            <span class="home-row__text"><b>{{ a.text }}</b><span v-if="a.detail">{{ a.detail }}</span></span>
+            <span class="home-row__text"><b>{{ attentionWords(a, tongue).title }}</b><span v-if="attentionWords(a, tongue).detail">{{ attentionWords(a, tongue).detail }}</span></span>
             <span class="home-row__go">{{ attentionGo(a) }} <UIcon name="i-lucide-arrow-right" class="icon-s" /></span>
           </NuxtLink>
         </li>

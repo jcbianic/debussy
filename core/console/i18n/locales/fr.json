@@ -433,6 +433,67 @@
     "talk": {
       "with": "Converser avec {name}",
       "label": "Converser"
+    },
+    "attention": {
+      "change": "{field} : {running} → {defined}",
+      "off": "éteinte",
+      "reconfigured": "configuration modifiée",
+      "ledger_mismatch": {
+        "newer": "Le ledger est en v{ledger}, ce Debussy lit jusqu'à v{reads} : un Debussy plus récent l'a migré",
+        "older": "Le ledger est en v{ledger}, ce Debussy lit jusqu'à v{reads} : il a été remplacé par une copie plus ancienne",
+        "detail": "redémarrer sur ce Debussy-là avant de laisser travailler l'instance"
+      },
+      "unreadable": {
+        "title": "{file} ne se lit pas"
+      },
+      "not_restarted": {
+        "update": "La dernière mise à jour a échoué",
+        "restart": "Le dernier redémarrage a échoué",
+        "keptUpdate": "Debussy tourne toujours sur l'ancien code",
+        "keptRestart": "Debussy est reparti sur l'ancienne définition",
+        "withWhy": "{why} ; {kept}"
+      },
+      "session_failed": {
+        "failed": "La session de l'instance {name} s'est arrêtée en erreur",
+        "lost": "La session de l'instance {name} a été perdue (son processus a disparu)"
+      },
+      "paused": {
+        "title": "Debussy est en pause",
+        "detail": "rien de nouveau ne démarre tant que le fichier PAUSE est dans son état"
+      },
+      "budget": {
+        "title": "Budget atteint : rien de nouveau ne démarre",
+        "detail": "dépensé = runs terminés ; relevez ou levez le budget dans le rail des Sessions"
+      },
+      "budget_recomputed": {
+        "title": "Dépense recalculée : les coûts des runs sont désormais comptés sans le cumul de la session",
+        "detail": "la dépense du budget a baissé d'un coup, son montant n'a pas bougé ; à revoir dans le rail des Sessions"
+      },
+      "queue_held": {
+        "title": "La file des commandes longues est retenue par la machine"
+      },
+      "no_product": {
+        "title": "L'instance n'a pas de Product",
+        "detail": "le dépôt qu'elle fait avancer : product = \"owner/name\" dans {file}"
+      },
+      "behind": {
+        "commit": "{n} commit de Debussy à tirer sur {source} | {n} commits de Debussy à tirer sur {source}",
+        "commitDetail": "dernier : {latest}",
+        "tag": "Debussy {latest} est publié",
+        "tagDetail": "{n} version au-dessus de {running} | {n} versions au-dessus de {running}",
+        "notUpdatable": "{detail} ; un Debussy installé sans épingle de tag (pyproject.toml de l'instance) ne se met pas à jour d'ici"
+      },
+      "changed": {
+        "title": "La définition a changé depuis le démarrage"
+      },
+      "no_session": {
+        "title": "L'instance n'a pas encore de session",
+        "detail": "une session dans son dossier, qui la met en place avec vous : sa définition, son README, son CLAUDE.md, l'accès au Product"
+      },
+      "unfilled": {
+        "title": "{n} agent sans fichier tenant un poste : générique | {n} agents sans fichier tenant un poste : génériques",
+        "one": "{agent} ({posts}) : debussy instance agents pull --template {agent}"
+      }
     }
   }
 }

@@ -47,7 +47,7 @@ function apply(...version: [string?]) { open.value = false; emit("apply", ...ver
         <p class="instance-pop__text" data-test="update-verdict">{{ verdict?.text ?? t("instance.update.unchecked") }}</p>
         <p v-if="update" class="instance-pop__hint" :title="update.source">{{ t("instance.update.checked", { ago: ago(update.checked_at, now) }) }}</p>
         <p v-if="upkeep" class="instance-pop__hint" data-test="update-ledger">{{ t("instance.update.ledger", { ledger: upkeep.ledger, reads: upkeep.reads }) }}</p>
-        <BaseNotice v-if="mismatch" tone="bad" icon="i-lucide-database-zap" data-test="update-ledger-alert">{{ mismatch.text }} {{ mismatch.detail }}</BaseNotice>
+        <BaseNotice v-if="mismatch" tone="bad" icon="i-lucide-database-zap" data-test="update-ledger-alert">{{ attentionWords(mismatch, tongue).title }} {{ attentionWords(mismatch, tongue).detail }}</BaseNotice>
         <BaseNotice v-if="checkError" tone="bad" icon="i-lucide-unplug">{{ checkError }}</BaseNotice>
         <BaseNotice v-if="applyError" tone="bad" icon="i-lucide-circle-alert">{{ applyError }}</BaseNotice>
         <InstanceUpdateActs :checking="checking" :updatable="about.updatable" :applying="applying" :updating="false" :versions="versions" @check="$emit('check')" @apply="apply" />

@@ -433,6 +433,67 @@
     "talk": {
       "with": "Talk with {name}",
       "label": "Talk"
+    },
+    "attention": {
+      "change": "{field}: {running} → {defined}",
+      "off": "off",
+      "reconfigured": "configuration changed",
+      "ledger_mismatch": {
+        "newer": "The ledger is at v{ledger}, this Debussy reads up to v{reads}: a newer Debussy migrated it",
+        "older": "The ledger is at v{ledger}, this Debussy reads up to v{reads}: it was replaced by an older copy",
+        "detail": "restart on that Debussy before letting the instance work"
+      },
+      "unreadable": {
+        "title": "{file} cannot be read"
+      },
+      "not_restarted": {
+        "update": "The last update failed",
+        "restart": "The last restart failed",
+        "keptUpdate": "Debussy still runs on the old code",
+        "keptRestart": "Debussy came back on the old definition",
+        "withWhy": "{why}; {kept}"
+      },
+      "session_failed": {
+        "failed": "The instance's session {name} stopped on an error",
+        "lost": "The instance's session {name} was lost (its process is gone)"
+      },
+      "paused": {
+        "title": "Debussy is paused",
+        "detail": "nothing new starts as long as the PAUSE file is in place"
+      },
+      "budget": {
+        "title": "Budget reached: nothing new starts",
+        "detail": "spent = finished runs; raise or lift the budget in the Sessions rail"
+      },
+      "budget_recomputed": {
+        "title": "Spend recomputed: the runs' costs are now counted without the session's running total",
+        "detail": "the budget's spend dropped at once, its amount did not move; to review in the Sessions rail"
+      },
+      "queue_held": {
+        "title": "The line of long commands is held by the machine"
+      },
+      "no_product": {
+        "title": "The instance has no Product",
+        "detail": "the repository it moves forward: product = \"owner/name\" in {file}"
+      },
+      "behind": {
+        "commit": "{n} commit of Debussy to pull from {source} | {n} commits of Debussy to pull from {source}",
+        "commitDetail": "latest: {latest}",
+        "tag": "Debussy {latest} is published",
+        "tagDetail": "{n} version above {running} | {n} versions above {running}",
+        "notUpdatable": "{detail}; an installed Debussy with no tag pin (the instance's pyproject.toml) cannot be updated from here"
+      },
+      "changed": {
+        "title": "The definition has changed since the start"
+      },
+      "no_session": {
+        "title": "The instance has no session yet",
+        "detail": "a session in its folder, which sets it up with you: its definition, its README, its CLAUDE.md, the access to the Product"
+      },
+      "unfilled": {
+        "title": "{n} agent with no file holds a post: generic | {n} agents with no file hold a post: generic",
+        "one": "{agent} ({posts}): debussy instance agents pull --template {agent}"
+      }
     }
   }
 }

@@ -9,7 +9,7 @@ startEach(import.meta.url);
 
 const board = (id: string) => ({ id, name: id.toUpperCase(), color: "violet", icon: "rocket" });
 const wait = (id: number, b: string, since: string) => ({ card: { id, board: b, title: `Carte ${id}` }, word: "awaits", since, late: false }) as never;
-const attention = (kind: string) => ({ kind, tone: "warn", text: "à voir", detail: "", act: "", session: "", session_name: "" });
+const attention = (kind: string) => ({ kind, tone: "warn", act: "", session: "", session_name: "", session_title: "", status: "", why: "", cycle: "", count: 0, by: "", latest: "", running: "", source: "", updatable: false, changes: [], unfilled: [], ledger: 0, reads: 0 });
 /** What the layout hands over when everything was read and fine; `o` overrides a read. */
 const reads = (o: Record<string, unknown> = {}) => ({
   cards: ref([]), cardsError: ref(undefined), boards: ref([board("debussy"), board("site")]), upkeep: ref({ attention: [] }),

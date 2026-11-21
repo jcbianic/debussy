@@ -41,7 +41,7 @@ test("the sessions, the rail, the steward's panel and pill say their words in En
 
 test("the header's Debussy pill says its words in English", async () => {
   await inLanguage("en", async () => {
-    const pill = await mount(UpdatePill, { about, update, upkeep: { ledger: 3, reads: 2, attention: [{ kind: "ledger_mismatch", tone: "bad", text: "t", detail: "d", act: null }] }, now: NOW, checking: false, checkError: "", applying: false, applyError: "" });
+    const pill = await mount(UpdatePill, { about, update, upkeep: { ledger: 3, reads: 2, attention: [{ kind: "ledger_mismatch", tone: "bad", act: "", ledger: 3, reads: 2, changes: [], unfilled: [] }] }, now: NOW, checking: false, checkError: "", applying: false, applyError: "" });
     assert.equal(pill.find("[data-test=update-pill]")!.getAttribute("aria-label"), "Debussy 0.2.0: Debussy 0.2.2 available · ledger ahead of the code");
   });
 });

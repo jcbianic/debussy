@@ -4,6 +4,7 @@
 import type { Schemas } from "~/utils/gateway.gen";
 import type { CatalogueEntry, Destination, PageCommands } from "~/utils/keys";
 import type { Brand, NavItem } from "~/utils/nav";
+import { changeSaid } from "../../../../app/utils/attention.ts";
 import { FRENCH, type Tongue } from "../../../../app/utils/format.ts";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import type { Tone } from "~/utils/tone";
@@ -360,7 +361,8 @@ export function instanceExtensionsSaid(es: readonly InstanceExtension[], { t }: 
 }
 
 /** What a restart would apply, said for the Extensions page's banner (what the domain counts as changed since the start); "" when nothing waits for it. */
-export function instanceExtensionsRestart(u: Pick<Upkeep, "changed" | "changes"> | null | undefined, { t }: Tongue = FRENCH): string {
+export function instanceExtensionsRestart(u: Pick<Upkeep, "changed" | "changes"> | null | undefined, tongue: Tongue = FRENCH): string {
+  const { t } = tongue;
   if (!u?.changed) return "";
-  return u.changes.map((c) => `${c.field} : ${c.running ?? "—"} → ${c.defined ?? "—"}`).join(" · ") || t("instance.extension.restartChanges");
+  return u.changes.map((c) => changeSaid(c, tongue)).join(" · ") || t("instance.extension.restartChanges");
 }

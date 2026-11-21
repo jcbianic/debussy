@@ -1283,7 +1283,6 @@ IN_RUN = {
     "card/model.py": {"debussy card show"},
     "card/pass_.py": {"debussy card show"},  # the pointer tell_handler adds to what it tells, moved from service.py
     "card/service.py": {"debussy card show"},
-    "instance/attention.py": {"debussy instance agents"},  # what waits for the Director: the template to pull
     "session/model.py": {"debussy session show"},
 }
 # A permission is not a message: the verbs no agent runs, handed to Claude Code as tools its agent never has, and never told to it.

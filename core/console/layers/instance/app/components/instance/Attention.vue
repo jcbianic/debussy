@@ -1,7 +1,6 @@
 <script setup lang="ts">
 // What waits for the Director, the most pressing first (computed by the domain): a tinted line per thing, with its act. The acts that
-// restart everything (restart, update) are confirmed by a second click. Nothing to do: it says so. Their sentences are the domain's, until
-// the console words them from their kind (T14).
+// restart everything (restart, update) are confirmed by a second click. Nothing to do: it says so. Their sentences are the console's (utils/attention.ts), worded from the kind.
 import type { Attention, AttentionAct } from "../../utils/instance";
 
 defineProps<{ items: readonly Attention[]; busy: AttentionAct | "" }>();
@@ -26,7 +25,7 @@ function press(a: Attention) {
     <p v-if="!items.length" class="instance-attention__none" data-test="attention-none">{{ t("instance.attention.none") }}</p>
     <ul v-else>
       <li v-for="a in items" :key="a.kind" class="instance-attention__row" :data-tone="a.tone" :data-test="`attention-${a.kind}`">
-        <div class="instance-attention__text"><b>{{ a.text }}</b><span v-if="a.detail">{{ a.detail }}</span></div>
+        <div class="instance-attention__text"><b>{{ attentionWords(a, tongue).title }}</b><span v-if="attentionWords(a, tongue).detail">{{ attentionWords(a, tongue).detail }}</span></div>
         <div v-if="instanceActButton(a.act ?? '', tongue)" class="instance-attention__acts">
           <UButton size="sm" :color="a.act === 'update' ? 'primary' : 'neutral'" :variant="a.act === 'update' || confirming === a.kind ? 'solid' : 'outline'"
                    :icon="instanceActButton(a.act ?? '', tongue)!.icon" :loading="busy === a.act"

@@ -131,7 +131,7 @@ def test_the_state_says_when_the_file_differs_from_the_running_definition_or_doe
     (tmp_path / "demo" / FILE).write_text(TOML.replace("Démo", "Démo II"))
     st = kept.state()
     assert st.changed and st.defined is not None and st.defined.name == "Démo II" and not st.problem
-    assert [c.model_dump() for c in st.changes] == [{"field": "name", "running": "Démo", "defined": "Démo II"}]
+    assert [(c.field, c.running, c.defined, c.reconfigured) for c in st.changes] == [("name", "Démo", "Démo II", False)]
     (tmp_path / "demo" / FILE).write_text(TOML.replace('product = "acme/app"', 'icon = "logo.svg"\ndev = true'))
     assert [(c.field, c.running, c.defined) for c in kept.state().changes] == [
         ("icon", None, "logo.svg"),

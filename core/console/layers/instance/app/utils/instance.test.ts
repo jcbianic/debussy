@@ -5,7 +5,7 @@ import {
   instanceBusy, instanceHint, instanceLastRestart, instanceShortcutChoice, instanceShortcutCommands, instanceShortcutDraft, instanceShortcutsChanged, instanceShortcutsSaid, instanceTitle,
   EXTENSIONS_NAV, extensionState, extensionWhy, extensionSuggestions, instanceExtensionsSaid, instanceExtensionsRestart,
   INSTANCE_STEWARD_NAV, nextInstanceTransition, instanceProductUrl, instanceTransitionSteps, instanceTransitionTitle, instanceVersions, updateLag, updatePill, updateVerdict, instanceVersionTrack, ledgerMismatch, instancePillTone,
-  type About, type Instance, type Phase, type Transition, type UpdateCheck, type Upkeep,
+  type About, type Attention, type Instance, type Phase, type Transition, type UpdateCheck, type Upkeep,
 } from "./instance.ts";
 import { isCurrent } from "../../../../app/utils/nav.ts";
 
@@ -40,7 +40,7 @@ test("a dev instance is behind by the commits of its checkout's branch", () => {
 });
 
 test("a ledger the code does not read is the attention's own element, and it takes the pill's tone over the verdict", () => {
-  const alert = { kind: "ledger_mismatch", tone: "bad", text: "Le ledger est en v75", detail: "", act: "", session: "", session_name: "" } as const;
+  const alert: Attention = { kind: "ledger_mismatch", tone: "bad", act: "", session: "", session_name: "", session_title: "", status: "", why: "", cycle: "", count: 0, by: "", latest: "", running: "", source: "", updatable: false, changes: [], unfilled: [], ledger: 75, reads: 74 };
   assert.equal(ledgerMismatch({ ...upkeepAt("nothing"), attention: [alert] }), alert);
   assert.equal(ledgerMismatch(upkeepAt("nothing")), null);
   assert.equal(ledgerMismatch(null), null);
@@ -129,7 +129,7 @@ test("where Debussy runs from, in a word, and the Product's page", () => {
 });
 
 test("the definition's facts mark the fields a restart would change", () => {
-  const facts = instanceDefinitionFacts({ ...demo, name: "Démo II" }, [{ field: "name", running: "Démo", defined: "Démo II" }]);
+  const facts = instanceDefinitionFacts({ ...demo, name: "Démo II" }, [{ field: "name", running: "Démo", defined: "Démo II", running_off: [], defined_off: [], reconfigured: false }]);
   assert.deepEqual(facts.map((f) => f.label), ["Nom", "Id", "Version", "Product", "Icône", "Ports (debussy.toml)"]);   // the mode is this machine's, not the file's
   assert.deepEqual(facts.filter((f) => f.changed).map((f) => f.value), ["Démo II"]);
   assert.equal(facts[4]!.value, "");   // no icon: BaseFacts shows « — »
@@ -138,7 +138,7 @@ test("the definition's facts mark the fields a restart would change", () => {
 
 test("the ports are one fact, marked when the file moves one of them", () => {
   const moved = { ...demo, ports: { gateway: 3251, console: 3150 } };
-  const facts = instanceDefinitionFacts(moved, [{ field: "ports", running: "gateway 3151 · console 3150", defined: "gateway 3251 · console 3150" }]);
+  const facts = instanceDefinitionFacts(moved, [{ field: "ports", running: "gateway 3151 · console 3150", defined: "gateway 3251 · console 3150", running_off: [], defined_off: [], reconfigured: false }]);
   assert.deepEqual(facts.filter((f) => f.changed).map((f) => [f.label, f.value]), [["Ports (debussy.toml)", "gateway 3251 · console 3150"]]);
 });
 
@@ -324,7 +324,7 @@ test("the extensions are counted in a line, and a restart is announced only when
   assert.equal(instanceExtensionsSaid([{ name: "a", state: "loaded", why: "" }, { name: "b", state: "off", why: "" }]), "2 déclarées · 1 chargée");
   assert.equal(instanceExtensionsRestart(null), "");
   assert.equal(instanceExtensionsRestart({ changed: false, changes: [] }), "");
-  assert.equal(instanceExtensionsRestart({ changed: true, changes: [{ field: "extensions", running: "a", defined: "a (éteinte)" }] }), "extensions : a → a (éteinte)");
+  assert.equal(instanceExtensionsRestart({ changed: true, changes: [{ field: "extensions", running: "a", defined: "a", running_off: [], defined_off: ["a"], reconfigured: false }] }), "extensions : a → a (éteinte)");
   assert.equal(instanceExtensionsRestart({ changed: true, changes: [] }), "les changements de debussy.toml");
 });
 
