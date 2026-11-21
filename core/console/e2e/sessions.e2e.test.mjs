@@ -3727,6 +3727,8 @@ test("the File tab pauses the line: a job asked then waits with « file en pause
     await page.locator("[data-test=queue-pause]").click();   // no confirmation: the gesture is reversible
     await page.locator("[data-test=queue-paused]").waitFor();
     assert.match(await page.locator("[data-test=queue-pause]").innerText(), /Relancer la file/);
+    await page.locator("[data-test=tab-mark-File]").waitFor();   // the tab File wears the pause, with no job running
+    assert.equal(await page.locator("[data-test=tab-mark-File]").getAttribute("aria-label"), "file en pause");
     assert.equal(run("sleep", "120").status, 0);
     const waiting = page.locator("[data-test=queue-waiting] [data-test^=queue-job-]");
     await waiting.waitFor();
@@ -3737,6 +3739,9 @@ test("the File tab pauses the line: a job asked then waits with « file en pause
     await page.locator("[data-test=queue-pause]").click();   // « Relancer la file »
     await page.locator("[data-test=queue-working] [data-test^=queue-job-]").waitFor();
     assert.equal(await page.locator("[data-test=queue-paused]").count(), 0);
+    await page.locator("[data-test=tab-mark-File]").waitFor({ state: "detached" });
+    await page.goto(`${BASE}/observability/host`);   // from another tab, the badge counts the job that runs
+    assert.equal(await page.locator("[data-test=tab-count-File]").innerText(), "1");
   } finally {   // whatever the test left: the line runs again and the job is stopped
     await gateway("/queue/resume", { method: "POST", headers: json, body: "{}" }).catch(() => {});
     for (const j of await (await gateway("/queue/jobs")).json().catch(() => [])) {

@@ -29,7 +29,7 @@ const { mode, modes } = useMode();
 const { collapsed, toggle } = useSidebar();
 const drawer = useNavDrawer();
 const aside = useAsideDrawer();
-provideObservabilityCounts({ Sessions: useSessionRunning(), Cartes: useCardCount(), Affectations: useAssignmentCount() });   // the badges of the Observabilité tabs, whichever tab is shown
+provideObservabilityCounts({ Sessions: useSessionRunning(), Cartes: useCardCount(), Affectations: useAssignmentCount(), File: useQueueRunning() });   // the badges of the Observabilité tabs, whichever tab is shown
 const { host, error: hostError } = useHost();   // the header's card: the machine at a glance, its measures in a popover
 const { capacity, error: capacityError } = useSessionCapacity();   // the header's card: the runs going over the cap, and its setting in a popover
 const ceilings = useSessionCeilings();
