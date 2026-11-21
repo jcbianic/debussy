@@ -1,7 +1,7 @@
 """card: the noun of the Card brick. Each verb parses its options, calls `Cards`, prints the view.
 
-    debussy card create --title T [--brief B | --brief-file F] [--board B] [--state S] [--type T] [--ask TYPE[:optional] … [--for S]] [--json]
-        a new card: what is asked, the board it sits on (fixed), its first state (a word). Prints `created <id> « <title> »`. --ask:
+    debussy card create [--title T] [--brief B | --brief-file F] [--board B] [--state S] [--type T] [--ask TYPE[:optional] … [--for S]] [--json]
+        a new card, with a title or a brief: what is asked, the board it sits on (fixed), its first state (a word). Prints `created <id> « <title> »`. --ask:
         artifacts asked for its next step (or S, a step ahead), each required, or optional with `:optional` (see `card demand`)
     debussy card split --id N --title T [--title T …] [--brief B …] [--type T …] [--json]
         the card cut into 2 to 5 sub-cards, born together on its board (ADR 0069): the n-th --brief and --type go with the n-th --title
@@ -253,7 +253,9 @@ def activity_lines(a: CardActivity) -> list[str]:
 @app.command()
 @guarded
 def create(
-    title: Annotated[str, typer.Option(help="What is to be done, in a few words on one line.")] = "",
+    title: Annotated[
+        str, typer.Option(help="What is to be done, in a few words on one line (default: the first line of the brief, provisional).")
+    ] = "",
     brief: Annotated[str, typer.Option(help="What is asked, in free text.")] = "",
     brief_file: Annotated[Path | None, typer.Option("--brief-file", help="Read the brief from this file.")] = None,
     board: Annotated[str, typer.Option(help="The board it sits on, by name (fixed at creation).")] = "",

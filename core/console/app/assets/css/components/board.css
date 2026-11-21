@@ -336,14 +336,13 @@
 .steward-dot[data-status="failed"] { background: var(--sk-bad); }
 .steward-dot[data-status="off"] { background: var(--sk-warn); }
 
-/* BoardStageMark: the watch mark in the head of every state. Watched, a pill (a button) that never breaks and goes under the label when
-   the head lacks room; not watched, a passive mark: dashed, tertiary ink, nothing to click, no hover. Watched, it shows its agent's face (small) and state. */
+/* BoardStageMark: the watch mark in the head of a watched state (a state with no stage steward shows none). A pill (a button) that never breaks and goes under the label when
+   the head lacks room; it shows its agent's face (small) and state. */
 .stage-mark { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px 2px 6px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink); font: inherit; font-size: 11.5px; white-space: nowrap; cursor: pointer; }
 .stage-mark:hover, .stage-mark:focus-visible { border-color: var(--sk-accent); }
 .stage-mark .icon-s { color: var(--sk-accent); }
 .stage-mark small { color: var(--sk-ink2); font-size: inherit; }
 .stage-mark .persona__face--s { flex: none; width: 18px; height: 18px; font-size: 10px; }
-.stage-none { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border: 1px dashed var(--sk-line2); border-radius: var(--sk-round); color: var(--sk-ink3); font: 500 11px var(--sk-font-mono); white-space: nowrap; opacity: .8; cursor: default; user-select: none; }
 .columns__head, .columns__head-end, .columns__state-head { flex-wrap: wrap; row-gap: 4px; }
 .columns__head-end { justify-content: flex-end; max-width: 100%; }
 
