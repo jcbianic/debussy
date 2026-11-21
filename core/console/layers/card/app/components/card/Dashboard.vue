@@ -78,7 +78,7 @@ const seen = computed(() => {
   return Object.fromEntries(Object.entries(props.instruments).map(([k, v]) => [k, cardInstrumentsAt(v, when)]));
 });
 const readingNote = computed(() => (at.value === null ? "" : t("card.talk.readingAt", { time: cardClock(at.value, zone.value) })));
-const exchange = computed(() => (relationsAtTime.value && picked.value && picked.value !== centre.value ? cardExchangeView(relationsAtTime.value, centre.value, picked.value, zone.value, props.now) : null));
+const exchange = computed(() => (relationsAtTime.value && picked.value && picked.value !== centre.value ? cardExchangeView(relationsAtTime.value, centre.value, picked.value, zone.value, props.now, tongue.value) : null));
 const stepExchange = (by: number) => { if (relationsAtTime.value && picked.value) picked.value = cardRelationsStep(relationsAtTime.value, centre.value, picked.value, by) ?? picked.value; };
 // Moving the centre lets go of the choice; the handler is "" in the address.
 const recentre = (key: string) => {
@@ -190,7 +190,7 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
                     <b class="card-rel__usedtitle">{{ t("card.talk.used", { name: centreParty(delegate)?.name }) }}</b>
                     <UButton
                       v-for="k in (['tools', 'skills'] as const)" :key="k" size="xs" color="neutral" variant="outline" :icon="k === 'tools' ? 'i-lucide-wrench' : 'i-lucide-zap'"
-                      :label="k === 'tools' ? t('card.talk.tools', { summary: cardInstrumentsSummary(seen?.[delegate], k) }) : t('card.talk.skills', { summary: cardInstrumentsSummary(seen?.[delegate], k) })" data-test="relations-used" :data-kind="k" @click="unfold({ who: delegate, kind: k })"
+                      :label="k === 'tools' ? t('card.talk.tools', { summary: cardInstrumentsSummary(seen?.[delegate], k, tongue) }) : t('card.talk.skills', { summary: cardInstrumentsSummary(seen?.[delegate], k, tongue) })" data-test="relations-used" :data-kind="k" @click="unfold({ who: delegate, kind: k })"
                     />
                   </template>
                   <UButton v-if="canCentre" size="xs" color="neutral" variant="outline" icon="i-lucide-crosshair" :label="t('card.talk.centreOn', { name: centreParty(picked!)?.name })" data-test="relations-centre-on" @click="recentre(picked!)" />
