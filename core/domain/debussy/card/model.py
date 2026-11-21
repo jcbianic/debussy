@@ -884,6 +884,13 @@ def archiving(c: CardEntry, outcome: str, pruning: bool) -> str:
     return f"{head}{ask} Relis-la : `debussy card show --id {c.id}`."
 
 
+def waits_for_the_director(word: str, failure: str) -> bool:
+    """Whether a card waits for the Director, from its activity (ADR 0023): it `asks` an answer, `awaits` a verdict, or `failed` with a
+    `failure` (its handler's run was stopped for a tool it lacks; no other failure is his). The one rule of « what waits for you »: the
+    sidebar's badge, a board's header and a card's page all count by it."""
+    return word in ("asks", "awaits") or (word == "failed" and bool(failure))
+
+
 def split_counts(pieces: Iterable[tuple[str, str]]) -> tuple[int, int, int]:
     """What a split's bar says (ADR 0069), from its sub-cards not archived, each as (its outcome, its activity word): how many are done
     (at an end state, whatever its outcome: a closed card counts), how many in all, and how many wait for the Director (`asks` or

@@ -11,7 +11,8 @@ from pydantic import ValidationError
 from conftest import card_branch, touching
 from debussy.agent import AssignmentTell, Birth
 from debussy.board import SetPause
-from debussy.card import Decide, NewCard, ReviewComment
+from debussy.card import Decide, NewCard, ReviewComment, Split, SubCard
+from debussy.card.model import waits_for_the_director
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.session import LaunchTerms, SetCeilings, Start, Tell
@@ -757,6 +758,46 @@ def test_the_counts_and_the_list_of_cards_that_await_agree_on_every_board(act, t
     listed = act.cards.awaiting().cards
     for board in ("act", "act2"):
         assert counts.get(board, 0) == len([a for a in listed if a.card.board == board])
+
+
+def test_what_waits_for_the_director_is_an_answer_a_verdict_or_a_missing_tool_and_nothing_else():
+    assert waits_for_the_director("asks", "") and waits_for_the_director("awaits", "")
+    assert waits_for_the_director("failed", "outils manquants : Bash")
+    assert not waits_for_the_director("failed", "") and not waits_for_the_director("idle", "") and not waits_for_the_director("queued", "x")
+
+
+def test_one_board_s_cards_that_await_are_its_own_and_its_tally_is_what_the_sidebar_counts(act, tmp_path):
+    act.define("act2", ACT)
+    first, second, other = new(act), new(act), new(act, board="act2")
+    deposit(act, first, tmp_path)
+    tick(act, 1)
+    deposit(act, second, tmp_path)
+    deposit(act, other, tmp_path)
+    failed = without_bash(act)
+    one = act.cards.awaiting("act")
+    assert [a.card.id for a in one.cards] == [int(first), int(second), int(failed)]
+    assert list(one.boards) == ["act"]
+    t = one.boards["act"]
+    assert (t.board, t.total, t.asks, t.awaits, t.failed, t.verdict) == ("act", 3, 0, 2, 1, int(first))  # the longest verdict leads
+    every = act.cards.awaiting()
+    assert every.boards["act"] == t and every.boards["act2"].total == 1
+    assert act.cards.counts().awaiting == {"act": 3, "act2": 1}
+
+
+def test_a_board_asked_alone_that_is_paused_or_unknown_has_nothing_that_awaits(act, tmp_path):
+    deposit(act, new(act), tmp_path)
+    assert act.cards.awaiting("ailleurs").cards == [] and act.cards.awaiting("ailleurs").boards == {}
+    act.boards.set_pause("act", SetPause(paused=True))
+    assert act.cards.awaiting("act").cards == [] and act.cards.awaiting("act").boards == {}
+
+
+def test_a_sub_card_drawn_in_its_split_s_group_awaits_the_director_as_any_other(act, tmp_path):
+    mother = new(act)
+    act.cards.split(mother, Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu")]))
+    deposit(act, "2", tmp_path)
+    assert [p.card.id for col in act.cards.on_board("act").columns for s in col.states for p in s.cards] == []  # all in the group
+    assert [(a.card.id, a.word) for a in act.cards.awaiting().cards] == [(2, "awaits")]
+    assert act.cards.counts().awaiting == {"act": 1}
 
 
 # ---- the list says what each card of its page is doing, when asked

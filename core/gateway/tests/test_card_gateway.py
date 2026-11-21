@@ -146,7 +146,7 @@ def test_the_trend_of_a_board_is_served_from_the_ledger(client, world):
 def test_the_cards_awaiting_the_director_are_listed_across_boards(client, world, tmp_path):
     world.define("auto", AUTO.replace('on = ["demo"]\n', 'on = ["demo"]\nby = "director"\n'))
     client.post("/cards", json={"title": "T", "board": "auto"})
-    assert client.get("/cards/awaiting").json() == {"cards": []}
+    assert client.get("/cards/awaiting").json() == {"cards": [], "boards": {}}
     f = tmp_path / "demo.gif"
     f.write_bytes(b"GIF89a")
     world.cards.deposit("1", "demo", f)
@@ -154,6 +154,10 @@ def test_the_cards_awaiting_the_director_are_listed_across_boards(client, world,
     assert [(a["card"]["id"], a["card"]["board"], a["word"], a["late"]) for a in waits] == [(1, "auto", "awaits", False)] and waits[0][
         "since"
     ]
+    tally = {"board": "auto", "total": 1, "asks": 0, "awaits": 1, "failed": 0, "verdict": 1}
+    assert client.get("/cards/awaiting").json()["boards"] == {"auto": tally}
+    assert client.get("/cards/awaiting", params={"board": "auto"}).json()["boards"] == {"auto": tally}  # one board's, the same figure
+    assert client.get("/cards/awaiting", params={"board": "ailleurs"}).json() == {"cards": [], "boards": {}}
 
 
 def test_the_cards_of_every_board_are_counted_by_state(client, world):

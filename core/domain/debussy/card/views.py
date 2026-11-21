@@ -756,11 +756,26 @@ class AwaitingCard(View):
     why: str = ""
 
 
+class AwaitingBoard(View):
+    """What waits for the Director on one board, counted once by the brick: how many cards in all (`total`), of which `asks` (an answer),
+    `awaits` (a verdict) and `failed` (a missing tool), and the card that has awaited a verdict longest (`verdict`, 0: none), where the
+    board's header leads."""
+
+    board: str
+    total: int
+    asks: int = 0
+    awaits: int = 0
+    failed: int = 0
+    verdict: int = 0
+
+
 class AwaitingCards(View):
-    """The cards that wait for the Director on every board: those that ask an answer, then those that await a verdict, the longest
-    wait first in each, then those whose handler was stopped for a missing tool."""
+    """The cards that wait for the Director on every board (or on the one asked): those that ask an answer, then those that await a
+    verdict, the longest wait first in each, then those whose handler was stopped for a missing tool; and `boards`, each board that
+    has some with its tally (`AwaitingBoard`), by id: what the sidebar, a board's header and a card's page count, the same figure."""
 
     cards: list[AwaitingCard]
+    boards: dict[str, AwaitingBoard] = {}
 
 
 WaitReason = Literal["capacity", "start", "state", "paused", "gate"]
@@ -987,6 +1002,8 @@ class StewardState(View):
     held: int = 0  # the notices a suspended post holds back: the cards due, told when it is on again (0 when it is on)
     keepers: list[Keeper] = []  # a line per steward of the post (an assignment's name: its reliefs share it), by name
     cards: list[StewardCard] = []  # those told first (by `since`), then those to tell (by `at`)
+    unsaid: list[int] = []  # the watch's: the cards stopped whose stop is due (`at` passed) and not told yet, by number; a stage's: none
+    stopped: int = 0  # the watch's: the cards it has to do with, each once: those kept whose Director is not asked, and `unsaid`
     next_card: int = 0  # the first card to tell; 0: none known (a stage steward's: at the next entry)
     next_at: str = ""
     handled: list[Handled] = []  # the cards it handled, the latest first, bounded
