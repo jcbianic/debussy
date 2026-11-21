@@ -19,9 +19,9 @@ const { history } = past;
 
 <template>
   <AppPage>
-    <template #title>Observabilité</template>
-    <template #meta><BaseMeta class="meta--fixed"><span>Le quota du compte Claude Code : sa part restante et sa consommation.</span></BaseMeta></template>
-    <BaseTabs :tabs="tabs" label="Observabilité" :counts="counts" />
+    <template #title>{{ t("shell.observability.label") }}</template>
+    <template #meta><BaseMeta class="meta--fixed"><span>{{ t("account.meta") }}</span></BaseMeta></template>
+    <BaseTabs :tabs="tabs" :label="t('shell.observability.label')" :counts="counts" />
     <AccountQuota :quota="quota" :busy="measuring" :failure="measureFailure" @measure="measure" />
     <AccountQuotaChart v-if="history" v-model="period" :history="history" />
   </AppPage>

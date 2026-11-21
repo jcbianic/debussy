@@ -4,7 +4,8 @@
 import type { Schemas } from "~/utils/gateway.gen";
 import type { Destination } from "~/utils/keys";
 import type { Tone } from "~/utils/tone";
-import { ago, dayTime, shortTime } from "../../../../app/utils/format.ts";
+import { ago, dayTime, FRENCH, shortTime, type Tongue } from "../../../../app/utils/format.ts";
+import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 
 /** The Claude Code account the sessions run under; `login`: a login under way, waiting for its code. */
 export type Account = Schemas["Account"];
@@ -19,31 +20,31 @@ const PROVIDERS: Record<string, string> = { firstParty: "Anthropic", bedrock: "A
 export interface Fact { label: string; value: string; mono?: boolean }
 
 /** The account's page: its link at the foot of the sidebar, and a place to go (g c, « compte »). */
-export const ACCOUNT_PAGE = { to: "/account", label: "Compte", icon: "i-lucide-user-round", keys: ["g c"] } as const satisfies Destination;
+export const ACCOUNT_PAGE = { to: "/account", label: tk("account.title"), icon: "i-lucide-user-round", keys: ["g c"] } as const satisfies Destination;
 
 /** What the account says in one pill: logged in (as whom), or not, which stops the sessions; to another account than the one the
  * instance expects, a warning. */
-export function accountVerdict(a: Account): { tone: Tone; text: string } {
-  if (!a.logged_in) return { tone: "bad", text: "Non connecté" };
-  if (a.expected.differs) return { tone: "warn", text: `Connecté : ${a.email}, attendu : ${a.expected.email}` };
-  return { tone: "ok", text: a.email ? `Connecté : ${a.email}` : "Connecté" };
+export function accountVerdict(a: Account, { t }: Tongue = FRENCH): { tone: Tone; text: string } {
+  if (!a.logged_in) return { tone: "bad", text: t("account.verdict.out") };
+  if (a.expected.differs) return { tone: "warn", text: t("account.verdict.differs", { email: a.email, expected: a.expected.email }) };
+  return { tone: "ok", text: a.email ? t("account.verdict.in", { email: a.email }) : t("account.verdict.connected") };
 }
 
 /** The warning, in words, when Claude Code is logged in to another account than the one the instance expects; "" when it is not. */
-export function accountExpectedSaid(e: AccountExpected): string {
+export function accountExpectedSaid(e: AccountExpected, { t }: Tongue = FRENCH): string {
   if (!e.differs) return "";
-  return `Claude Code est connecté à ${e.seen}, mais cette instance attend ${e.email} : les sessions consomment le quota de ${e.seen}.`;
+  return t("account.expectedSaid", { seen: e.seen, email: e.email });
 }
 
 /** The facts of a logged-in account, in the order they are read; what Claude Code does not say is left out. */
-export function accountFacts(a: Account): Fact[] {
+export function accountFacts(a: Account, { t }: Tongue = FRENCH): Fact[] {
   const facts: Fact[] = [
-    { label: "Email", value: a.email },
-    { label: "Organisation", value: a.organization },
-    { label: "Offre", value: PLANS[a.plan] ?? a.plan },
-    { label: "Fournisseur", value: PROVIDERS[a.provider] ?? a.provider },
-    { label: "Méthode", value: a.method, mono: true },
-    { label: "Expire", value: a.expires_at, mono: true },
+    { label: t("account.fact.email"), value: a.email },
+    { label: t("account.fact.organization"), value: a.organization },
+    { label: t("account.fact.plan"), value: PLANS[a.plan] ?? a.plan },
+    { label: t("account.fact.provider"), value: PROVIDERS[a.provider] ?? a.provider },
+    { label: t("account.fact.method"), value: a.method, mono: true },
+    { label: t("account.fact.expires"), value: a.expires_at, mono: true },
   ];
   return facts.filter((f) => f.value !== "");
 }
@@ -52,69 +53,73 @@ export function accountFacts(a: Account): Fact[] {
 export type AccountQuota = Schemas["Quota"];
 export type AccountQuotaWindow = Schemas["QuotaWindow"];
 
-const WINDOW_SHORT: Record<string, string> = { five_hour: "5 h", seven_day: "7 j", seven_day_opus: "7 j Opus", seven_day_sonnet: "7 j Sonnet" };
-const WINDOW_LABELS: Record<string, string> = { five_hour: "5 heures", seven_day: "7 jours", seven_day_opus: "7 jours, Opus", seven_day_sonnet: "7 jours, Sonnet" };
+const WINDOW_SHORT: Record<string, MessageKey> = { five_hour: tk("account.windowShort.five_hour"), seven_day: tk("account.windowShort.seven_day"), seven_day_opus: tk("account.windowShort.seven_day_opus"), seven_day_sonnet: tk("account.windowShort.seven_day_sonnet") };
+const WINDOW_LABELS: Record<string, MessageKey> = { five_hour: tk("account.window.five_hour"), seven_day: tk("account.window.seven_day"), seven_day_opus: tk("account.window.seven_day_opus"), seven_day_sonnet: tk("account.window.seven_day_sonnet") };
+const windowWord = (table: Record<string, MessageKey>, kind: string, { label }: Tongue) => (table[kind] ? label(table[kind]!) : kind);
 
 /** A window in a few characters (the header), and in words (the page); an unknown kind as Claude Code names it. */
-export const quotaShort = (w: AccountQuotaWindow) => WINDOW_SHORT[w.kind] ?? w.kind;
-export const quotaLabel = (w: AccountQuotaWindow) => WINDOW_LABELS[w.kind] ?? w.kind;
+export const quotaShort = (w: AccountQuotaWindow, tongue: Tongue = FRENCH) => windowWord(WINDOW_SHORT, w.kind, tongue);
+export const quotaLabel = (w: AccountQuotaWindow, tongue: Tongue = FRENCH) => windowWord(WINDOW_LABELS, w.kind, tongue);
 
 /** The share used, « 77 % »; a window that started again since it was read is not known: « — ». */
 export const quotaPct = (w: AccountQuotaWindow) => (w.reset ? "—" : `${Math.round(w.used * 100)} %`);
 
 /** Where a window stands against its target, in words (the brick computes the target and the pace); "" when it has none. */
-export function quotaPace(w: AccountQuotaWindow): string {
+export function quotaPace(w: AccountQuotaWindow, { t }: Tongue = FRENCH): string {
   if (w.target == null || w.pace === "unknown") return "";
-  const against = `cible ${Math.round(w.target * 100)} %`;
-  return w.pace === "on" ? `dans la cible (${against})` : `${w.pace === "above" ? "au-dessus" : "en dessous"} de la cible (${against})`;
+  const target = Math.round(w.target * 100);
+  return w.pace === "on" ? t("account.pace.on", { target }) : w.pace === "above" ? t("account.pace.above", { target }) : t("account.pace.below", { target });
 }
 
 /** A level of the quota (a window's, or the quota's: the brick judges them) as a tone. */
 export const accountTone = (level: AccountQuota["level"]): Tone => level;
 
 /** Who read it and when, in words: « lu il y a 12 min par la session alpha », « … par la sonde »; and whether it is stale. */
-export function quotaSeen(q: AccountQuota, now: number = Date.now()): string {
+export function quotaSeen(q: AccountQuota, now: number = Date.now(), tongue: Tongue = FRENCH): string {
+  const { t } = tongue;
   const r = q.reading;
-  if (!r) return "jamais lu : aucune session n'a tourné, et la sonde n'a rien dit";
-  const by = r.source === "run" ? `par la session ${r.session_name}` : "par la sonde";
-  return `lu ${ago(r.seen_at, now)} ${by}${q.fresh ? "" : " (périmé)"}`;
+  if (!r) return t("account.seen.never");
+  const by = r.source === "run" ? t("account.seen.bySession", { name: r.session_name }) : t("account.seen.byProbe");
+  return t("account.seen.read", { ago: ago(r.seen_at, now, tongue), by, stale: q.fresh ? "" : t("account.seen.stale") });
 }
 
 /** When a window starts again, in words: « repart dans 4 h », « repart le 12/11 08:00 » past a day; « — » when not said. */
-export function quotaResets(w: AccountQuotaWindow, now: number, zone: string): string {
-  const t = Date.parse(w.resets_at);
-  if (Number.isNaN(t)) return "—";
-  if (t <= now) return "est reparti";
-  const h = (t - now) / 3_600_000;
-  return h < 24 ? `repart dans ${h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : `${Math.round(h)} h`}` : `repart le ${shortTime(w.resets_at, zone)}`;
+export function quotaResets(w: AccountQuotaWindow, now: number, zone: string, { t }: Tongue = FRENCH): string {
+  const at = Date.parse(w.resets_at);
+  if (Number.isNaN(at)) return "—";
+  if (at <= now) return t("account.resets.done");
+  const h = (at - now) / 3_600_000;
+  if (h >= 24) return t("account.resets.on", { when: shortTime(w.resets_at, zone) });
+  return h < 1 ? t("account.resets.inMin", { n: Math.max(1, Math.round(h * 60)) }) : t("account.resets.inHour", { n: Math.round(h) });
 }
 
 /** The quota over a period (GET /account/quota/history): a series per window, at most a point per `step` seconds. */
 export type AccountQuotaHistory = Schemas["QuotaHistory"];
 export type AccountQuotaPeriod = AccountQuotaHistory["period"];
 
-export const QUOTA_PERIODS: readonly { id: AccountQuotaPeriod; label: string }[] = [
-  { id: "24h", label: "24 h" },
-  { id: "7d", label: "7 j" },
-  { id: "30d", label: "30 j" },
+export const QUOTA_PERIODS: readonly { id: AccountQuotaPeriod; label: MessageKey }[] = [
+  { id: "24h", label: tk("account.period.day") },
+  { id: "7d", label: tk("account.period.week") },
+  { id: "30d", label: tk("account.period.month") },
 ];
 
 /** The history as the chart draws it: a series per window, in % used, in pieces as (t in ms, %): a piece stops where the window started
  * again, never drawn through it. */
-export function quotaSeries(h: AccountQuotaHistory): { key: string; label: string; pieces: { t: number; v: number }[][] }[] {
+export function quotaSeries(h: AccountQuotaHistory, tongue: Tongue = FRENCH): { key: string; label: string; pieces: { t: number; v: number }[][] }[] {
   return h.series.map((s) => {
     const pieces: { t: number; v: number }[][] = [];
     for (const p of s.points) {
       if (p.restarted || !pieces.length) pieces.push([]);
       pieces.at(-1)!.push({ t: Date.parse(p.at), v: Math.round(p.used * 1000) / 10 });
     }
-    return { key: s.kind, label: WINDOW_LABELS[s.kind] ?? s.kind, pieces };
+    return { key: s.kind, label: windowWord(WINDOW_LABELS, s.kind, tongue), pieces };
   });
 }
 
 /** What the history says of itself: its step, since when it holds readings, or that it holds none yet. */
-export function quotaHistoryStatus(h: AccountQuotaHistory, zone: string): string {
-  if (!h.series.length || !h.since) return "Pas encore de relevé : chaque session qui tourne lit le quota, et la sonde quand on le regarde.";
-  const step = h.step < 3600 ? `toutes les ${h.step / 60} min` : "toutes les heures";
-  return `Au plus un point ${step}, depuis le ${dayTime(h.since, zone)}.`;
+export function quotaHistoryStatus(h: AccountQuotaHistory, zone: string, tongue: Tongue = FRENCH): string {
+  const { t } = tongue;
+  if (!h.series.length || !h.since) return t("account.noHistory");
+  const step = h.step < 3600 ? t("account.everyMin", { n: h.step / 60 }) : t("account.everyHour");
+  return t("account.historyStatus", { step, since: dayTime(h.since, zone, tongue) });
 }

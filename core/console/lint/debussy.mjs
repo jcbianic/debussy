@@ -24,7 +24,6 @@ export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const I18N_PENDING = [
   "app/pages",
   "e2e/probe/debussy_probe/console",
-  "layers/account",
   "layers/board/app/components/board/Definition.vue",
   "layers/board/app/components/board/Recruits.vue",
   "layers/board/app/pages/instance/boards/[id].vue",
