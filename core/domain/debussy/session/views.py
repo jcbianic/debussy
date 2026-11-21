@@ -11,7 +11,7 @@ import json
 from collections.abc import Mapping
 from typing import Literal
 
-from pydantic import BaseModel, Field, StrictFloat, StrictInt, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt, field_validator
 
 from debussy.kernel.caller import key, shown
 from debussy.kernel.text import TITLE_MAX
@@ -42,7 +42,9 @@ class Start(BaseModel):
 
 
 class Attachment(BaseModel):
-    """A file told with a message: its name, where it came from, and its bytes."""
+    """A file told with a message: its name and its bytes, which a JSON body carries in base64 (the gateway's contract, ADR 0080)."""
+
+    model_config = ConfigDict(val_json_bytes="base64", ser_json_bytes="base64")
 
     name: str
     data: bytes

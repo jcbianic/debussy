@@ -2,7 +2,7 @@
 // the answers begun in the boxes of its dag.
 // They are kept in `sessionStorage` per card, as the diff's review queue is, so that the card's tab and an artifact's page, which both
 // draw them, read the same ones and going between the two loses nothing. A browser that keeps nothing: they live as long as the page.
-import { cardDraftsRead, cardDraftsStore, type CardAnswerDrafts, type CardBoxDrafts, type CardCaptureDrafts } from "../utils/cards";
+import { cardDraftsRead, cardKept, cardDraftsStore, type CardAnswerDrafts, type CardBoxDrafts, type CardCaptureDrafts } from "../utils/cards";
 
 export function useCardDrafts(card: () => string) {
   const answers = ref<CardAnswerDrafts>({});
@@ -18,7 +18,7 @@ export function useCardDrafts(card: () => string) {
   };
   const keep = () => {
     try {
-      if (Object.keys(answers.value).length || Object.keys(captures.value).length || Object.keys(boxes.value).length) globalThis.sessionStorage?.setItem(cardDraftsStore(card()), JSON.stringify({ answers: answers.value, captures: captures.value, boxes: boxes.value }));
+      if (Object.keys(answers.value).length || Object.keys(captures.value).length || Object.keys(boxes.value).length) globalThis.sessionStorage?.setItem(cardDraftsStore(card()), cardKept({ answers: answers.value, captures: captures.value, boxes: boxes.value }));
       else globalThis.sessionStorage?.removeItem(cardDraftsStore(card()));
     } catch { /* the drafts live as long as the page */ }
   };

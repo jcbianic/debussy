@@ -88,7 +88,8 @@ from __future__ import annotations
 
 import builtins
 from collections import Counter
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
@@ -201,7 +202,7 @@ from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
 from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, checked_title, clipped_title, opening_title
-from debussy.session import Attachment, Sessions, SessionView, Told, Tree
+from debussy.session import Attachment, Sessions, SessionView, Told, Tree, check_files, with_files
 
 TEXT_MAX = 4000  # a line written to a journal: a few paragraphs at most
 RECAP_MAX = 50_000  # a recap, a file: a few pages at most
@@ -293,6 +294,7 @@ class Cards:
             clock=clock,
             paused=paused,
             quota=quota,
+            media=media,
             folders=folders,
         )
 
@@ -307,12 +309,14 @@ class Cards:
         state = checked_state(req.state) if req.state.strip() else ""
         if req.type.strip() and not board:
             raise invalid("TYPE", "une carte sur aucun board n'a pas de type : c'est son board qui déclare ses types de carte")
+        check_files([len(f.data) for f in req.files])  # refused before anything is written
         return self._add(
             CardEntry(title, "", brief=req.brief.strip(), board=board, state=state, requester=caller),
             req.type,
             caller,
             req.ask,
             provisional=derived,
+            files=req.files,
         )
 
     def arm(self, req: Arm, caller: Caller = DIRECTOR) -> CardView:
@@ -753,15 +757,17 @@ class Cards:
             if r.box and (r.validated or r.line or not r.text.strip()):
                 raise invalid("COMMENT", "le commentaire d'une boîte est un texte : ni verdict, ni ligne")
         sources = {r.artifact: self._source(key, r.artifact) for r in batch if r.line}  # read with the lock released
-        with self._lock, self._store.transaction():
+        with self._lock, self._store.transaction(), self._keeping() as keep:
             c = self._live(key)
             said: list[str] = []
+            spoken: list[str] = []  # each of `said`, then where its files are
             entries = []
             held = self._held(c.id)
             boxed = 0
             for r in batch:
                 a = held.get(r.artifact)
                 text = r.text.strip()
+                names = keep(c.id, r.files)
                 if r.box:
                     node = next((n for n in a.deposit.nodes if n.id == r.box), None) if a else None
                     if node is None:
@@ -769,7 +775,8 @@ class Cards:
                     said.append(
                         f"Commentaire du Directeur sur la boîte `{node.id}` « {node.label} » de ta carte {c.id} « {c.title} » : {text}"
                     )
-                    entries.append(j.commented(c.id, self._clock(), caller, text, r.artifact, False, c.state, box=node.id))
+                    entries.append(j.commented(c.id, self._clock(), caller, text, r.artifact, False, c.state, box=node.id, files=names))
+                    spoken.append(self._with_paths(c, said[-1], names))
                     boxed += 1
                     continue
                 if r.line:
@@ -780,7 +787,8 @@ class Cards:
                         )
                     anchor = lines[r.line - 1][: d.TEXT_MAX]
                     said.append(j.line_said(a.name if a else "", r.line, anchor, text))
-                    entries.append(j.commented(c.id, self._clock(), caller, text, r.artifact, False, c.state, r.line, anchor))
+                    entries.append(j.commented(c.id, self._clock(), caller, text, r.artifact, False, c.state, r.line, anchor, files=names))
+                    spoken.append(self._with_paths(c, said[-1], names))
                     continue
                 x = a.deposit.shot if a else None
                 if a is None or x is None:
@@ -788,12 +796,13 @@ class Cards:
                 verdict = ", ".join(w for w in ("validée" if r.validated else "", f"« {text} »" if text else "") if w)
                 where = " · ".join(w for w in (x.key, x.config) if w)
                 said.append(f"{where} ({a.deposit.commit[:7] or 'sans commit'}) : {verdict}")
-                entries.append(j.commented(c.id, self._clock(), caller, text, r.artifact, r.validated, c.state))
+                entries.append(j.commented(c.id, self._clock(), caller, text, r.artifact, r.validated, c.state, files=names))
+                spoken.append(self._with_paths(c, said[-1], names))
             for e in entries:
                 self._journals.write(e)
-        body = f"Retour sur ta carte {c.id} « {c.title} » :\n" + "\n".join(f"- {t}" for t in said)
+        body = f"Retour sur ta carte {c.id} « {c.title} » :\n" + "\n".join(f"- {t}" for t in spoken)
         if boxed == len(said):  # boxes only: each line already says whose it is and where
-            body = "\n".join(said)
+            body = "\n".join(spoken)
         told, why = self._pass.tell_handler(c, body, caller)
         return Commented(text="\n".join(said), count=len(said), told=told, why=why)
 
@@ -843,13 +852,16 @@ class Cards:
             if (at := locate(files, x.path, x.side, x.line, end)) is None:
                 what = f"de ligne {x.line}" if end == x.line else f"les lignes {x.line} à {end}"
                 raise invalid("DIFF_LINE", f"commentaire {n} : {x.path} n'a pas {what} ({x.side}) dans le diff de la branche")
-            found.append((at, j.Spot(x.path, x.line, x.side, j.anchor(r.text for r in at[1]), commit, end), text))
-        with self._lock, self._store.transaction():
+            found.append((at, j.Spot(x.path, x.line, x.side, j.anchor(r.text for r in at[1]), commit, end), text, x.files))
+        spoken: list[tuple[tuple[int, int], j.Spot, str]] = []  # each comment with its files' paths, in the diff's order
+        with self._lock, self._store.transaction(), self._keeping() as keep:
             c = self._live(key)
-            for _, spot, text in found:
-                self._journals.write(j.diff_commented(c.id, self._clock(), caller, text, spot, c.state))
-        found.sort(key=lambda f: f[0])
-        message = j.review_message(c.id, c.title, branch, commit, [(spot, text) for _, spot, text in found])
+            for at, spot, text, sent in found:
+                names = keep(c.id, sent)
+                self._journals.write(j.diff_commented(c.id, self._clock(), caller, text, spot, c.state, names))
+                spoken.append((at[0], spot, self._with_paths(c, text, names)))
+        spoken.sort(key=lambda f: f[0])  # by place, the diff's order
+        message = j.review_message(c.id, c.title, branch, commit, [(spot, text) for _, spot, text in spoken])
         told, why = self._pass.tell_handler(c, message, caller)
         return Reviewed(count=len(found), told=told, why=why)
 
@@ -892,7 +904,7 @@ class Cards:
         self._own(key, caller)
         if caller.kind != "director":
             raise refused("DIRECTOR_ONLY", "une décision est prise par le Directeur seul : une session la demande")
-        with self._lock, self._store.transaction():
+        with self._lock, self._store.transaction(), self._keeping() as keep:
             c = self._live(key)
             if not c.board:
                 raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas de décision (son board les déclare)")
@@ -900,13 +912,14 @@ class Cards:
             ok = self._cycle_for(c.board).cards.allow(facts, req.decision, req.option, req.note)
             note = req.note.strip()
             choice = Choice(ok.decision, ok.option, note, ok.green)
-            e = self._journals.write(j.decision(c.id, self._clock(), caller, f"{ok.label} : {ok.option_label}", choice, c.state))
+            names = keep(c.id, req.files)
+            e = self._journals.write(j.decision(c.id, self._clock(), caller, f"{ok.label} : {ok.option_label}", choice, c.state, names))
             asked = self._ask(c, req.ask, caller) if req.ask is not None else None
         taken = j.taken(e, self._names([caller]))
         text = f"Décision sur ta carte {c.id} « {c.title} » : {taken.text}" + (" (verte)" if ok.green else "") + "."
         text += f"\nNote : {note}" if note else ""
         text += f"\nDemande du Directeur, {asked.text} : dépose-les avant d'entrer dans cette étape." if asked else ""
-        told, why = self._pass.tell_handler(c, text, caller)
+        told, why = self._pass.tell_handler(c, self._with_paths(c, text, names), caller)
         return Decided(taken=taken, told=told, why=why)
 
     def demand(self, key: str, req: Ask, caller: Caller = DIRECTOR) -> Written:
@@ -943,31 +956,35 @@ class Cards:
         text = req.text.strip()
         if not text or len(text) > TEXT_MAX:
             raise invalid("TEXT", f"une ligne de journal : un texte de 1 à {TEXT_MAX} caractères")
-        with self._lock, self._store.transaction():
+        with self._lock, self._store.transaction(), self._keeping() as keep:
             c = self._live(key)
             if not c.board:
                 raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, son journal ne prend que ce que le core écrit")
             cycles = self._cycle_for(c.board)
             before = self._facts(c, *self._journal(c.id))
             k = cycles.cards.allow_write(before, req.kind, caller.kind, req.to)
-            e = self._journals.write(j.written(c.id, self._clock(), caller, k.id, text, req.to, c.state))
+            names = keep(c.id, req.files)
+            e = self._journals.write(j.written(c.id, self._clock(), caller, k.id, text, req.to, c.state, files=names))
             after = self._after_answers(c) if self._facts(c, *self._journal(c.id)).interactive_at != before.interactive_at else ""
         to = f" (à la ligne {req.to})" if req.to else ""
         body = f"Au journal de ta carte {c.id} « {c.title} », {k.label}{to} :\n{text}" + (f"\n{after}" if after else "")
-        told, why = self._pass.tell_handler(c, body, caller)
+        told, why = self._pass.tell_handler(c, self._with_paths(c, body, names), caller)
         words = self._words([c], {c.board: cycles})
         return Written(entry=j.read([e], {c.id: c}, self._names([caller]), words)[0], told=told, why=why)
 
-    def answer(self, key: str, req: Answer | Sequence[Answer], caller: Caller = DIRECTOR, closing: str = "") -> Answered:
+    def answer(
+        self, key: str, req: Answer | Sequence[Answer], caller: Caller = DIRECTOR, closing: str = "", files: Sequence[Attachment] = ()
+    ) -> Answered:
         """Answers to questions of questionnaires deposited on the card (an option of each, a note, or both: a note alone is a free
         answer, valid for any question), written in the journal, a line each, all or none, then told to its handler in one
         message, unless it answered itself. A `closing` word (not blank) is written after them, a line of its own, and ends that message.
-        The last answer to a question counts; an answer moves nothing."""
+        `files`: one list for the whole send, kept by the card and carried by the closing line, which a send with files writes even with no
+        word, told with the message (ADR 0080). The last answer to a question counts; an answer moves nothing."""
         self._own(key, caller)
         batch = [req] if isinstance(req, Answer) else list(req)
         if not batch:
             raise invalid("ANSWER", "un envoi de réponses en porte au moins une")
-        with self._lock, self._store.transaction():
+        with self._lock, self._store.transaction(), self._keeping() as keep:
             c = self._live(key)
             said: list[tuple[str, str]] = []  # each answer's text, and its note when an option came with it
             entries = []
@@ -988,8 +1005,9 @@ class Cards:
                     j.answer(c.id, self._clock(), caller, text, Reply(a.artifact, a.question, a.option, a.note.strip()), c.state)
                 )
             word = closing.strip()
-            if word:
-                entries.append(j.closing(c.id, self._clock(), caller, word, c.state))
+            names = keep(c.id, files)
+            if word or names:
+                entries.append(j.closing(c.id, self._clock(), caller, word, c.state, names))
             for e in entries:
                 self._journals.write(e)
             due = self._after_answers(c)
@@ -1008,7 +1026,7 @@ class Cards:
             body += f"\n{due}"
         if word and not sent:
             body += f"\nMessage du Directeur : {word}"
-        told, why = self._pass.tell_handler(c, body, caller)
+        told, why = self._pass.tell_handler(c, self._with_paths(c, body, names), caller)
         return Answered(text="\n".join(texts), count=len(said), told=told, why=why)
 
     def _after_answers(self, c: CardEntry) -> str:
@@ -1047,6 +1065,45 @@ class Cards:
         if not label and not note:
             raise invalid("ANSWER", "une réponse choisit une option, écrit une note, ou les deux")
         return f"{q.text} : {label or note}", note if label else ""
+
+    def attachment(self, key: str, name: str) -> Path:
+        """Where a file the card carries is, for the gateway to serve (its brief's, or one of its journal's lines'); not found for any
+        other name, a path among them."""
+        with self._lock:
+            c = self._need(key)
+            carried = {
+                *c.brief_files.splitlines(),
+                *(n for e in self._journals.of(d.owner(c.id)) for n in e.data.get("attached", "").splitlines()),
+            }
+        if name not in carried:
+            raise not_found("FILE", f"la carte {c.id} ne porte pas de fichier {name!r}")
+        return self._media.path(c.id, name)
+
+    @contextmanager
+    def _keeping(self) -> Iterator[Callable[[int, Sequence[Attachment]], builtins.list[str]]]:
+        """The one seam through which a text the Director sends keeps its files (ADR 0080): inside the caller's transaction, `keep(card,
+        files)` applies Session's bounds (nothing is written when they refuse), writes the files in the card's media and gives their names;
+        whatever is raised afterwards, the files written are dropped, so a refused send leaves none in the card's folder."""
+        written: builtins.list[tuple[int, str]] = []
+
+        def keep(card: int, files: Sequence[Attachment]) -> builtins.list[str]:
+            check_files([len(f.data) for f in files])
+            names = []
+            for f in files:
+                names.append(self._media.write(card, f.name, f.data))
+                written.append((card, names[-1]))
+            return names
+
+        try:
+            yield keep
+        except BaseException:
+            for card, name in written:
+                self._media.drop(card, name)
+            raise
+
+    def _with_paths(self, c: CardEntry, text: str, names: Sequence[str]) -> str:
+        """`text` with where the files kept for it are (`with_files`), for the handler to read at their paths, held as written when the card is aside."""
+        return with_files(text, [str(self._media.path(c.id, n)) for n in names])
 
     def tell(self, key: str, text: str, caller: Caller = DIRECTOR, files: list[Attachment] | None = None) -> Told:
         """A message to the card's handler, an agent the card owns, woken even archived; when it has none, it is born, if its board
@@ -2110,14 +2167,24 @@ class Cards:
                 owner = self._sessions.get(owner).session.owner
         return owner, talk
 
-    def converse(self, key: str, agent: str, text: str, caller: Caller = DIRECTOR, *, conversation: str = "", new: bool = False) -> Told:
+    def converse(
+        self,
+        key: str,
+        agent: str,
+        text: str,
+        caller: Caller = DIRECTOR,
+        *,
+        conversation: str = "",
+        new: bool = False,
+        files: Sequence[Attachment] = (),
+    ) -> Told:
         """The Director's message to the agent `agent`, in one of their conversations (ADR 0050), the card in its context: the message
         opens with where the card is read (data and a pointer, no order: ADR 0017, A12). The Director's act alone (the agent's own refusal
         says so); NOT_FOUND when the card is none."""
         with self._lock:
             c = self._need(key)
         about = f"À propos de la carte {c.id} « {c.title} » : debussy card show --id {c.id}"
-        return self._agents.converse(agent, text, caller, conversation=conversation, new=new, preface=about)
+        return self._agents.converse(agent, text, caller, conversation=conversation, new=new, files=files, preface=about)
 
     def timeline(self, key: str) -> Timeline:
         """The card's journal told as time: its lines; the runs of the sessions it owns (its assignments' and those given it by hand),
@@ -2371,21 +2438,36 @@ class Cards:
         words = self._words([c], {c.board: cycles} if cycles else {}).get((c.board, c.type), Words())
         return Timeline.of(c.id, t, words.states, words.kinds, self._names(e.actor for e in journal))
 
-    def _add(self, c: CardEntry, type: str, caller: Caller, ask: Ask | None = None, provisional: bool = False) -> CardView:
+    def _add(
+        self,
+        c: CardEntry,
+        type: str,
+        caller: Caller,
+        ask: Ask | None = None,
+        provisional: bool = False,
+        files: Sequence[Attachment] = (),
+    ) -> CardView:
         """`c` written as a new card, in one transaction (`_born`); then its handler is started, if its type gives one."""
         with self._lock, self._store.transaction():
-            c, cycles = self._born(c, type, caller, ask, provisional=provisional)
+            c, cycles = self._born(c, type, caller, ask, provisional=provisional, files=files)
         if cycles is not None:
             self._hand(c, self._boards.rules(c.board), cycles, caller)
         return self._card(c, self._names([caller]))
 
     def _born(
-        self, c: CardEntry, type: str, caller: Caller, ask: Ask | None = None, text: str = "", provisional: bool = False
+        self,
+        c: CardEntry,
+        type: str,
+        caller: Caller,
+        ask: Ask | None = None,
+        text: str = "",
+        provisional: bool = False,
+        files: Sequence[Attachment] = (),
     ) -> tuple[CardEntry, Cycles | None]:
         """`c` written as a new card, inside the caller's transaction: on a board, of a type it declares (the one named, else its first),
         born at the state its type is born in (another is refused); armed from an issue, refused if that issue armed a card not archived.
         The journal says who created it (`text`, else its title or its routine) and its first state, then what is asked for its next
-        step (`ask`: refused, no card is born). `provisional`: its title is derived from its brief. Its board's cycles, for the handler the caller starts once the transaction is kept."""
+        step (`ask`: refused, no card is born). `provisional`: its title is derived from its brief. `files`: kept in its media, as Session keeps those of a message, and named on the card (ADR 0080). Its board's cycles, for the handler the caller starts once the transaction is kept."""
         cycles = None
         if c.issue and (other := self._store.armed([c.issue]).get(c.issue)):
             raise refused("ARMED", f"l'issue {c.issue} a déjà sa carte : {other}")
@@ -2397,6 +2479,10 @@ class Cards:
             c = replace(c, state=t.birth, type=t.id)
         at = self._clock()
         c = self._store.add_card(replace(c, created_at=at, updated_at=at, state_at=at if c.state else ""))
+        if files:
+            kept = [self._media.write(c.id, f.name, f.data) for f in files]
+            self._store.keep_files(c.id, kept)
+            c = replace(c, brief_files="\n".join(kept))
         said = text or (f"née de la routine {c.routine}" if c.routine else c.title)
         data = {"provisional": "true"} if provisional else {}  # its title was derived from its brief
         self._journals.write(Entry(d.owner(c.id), at, caller, "created", said, data=data))

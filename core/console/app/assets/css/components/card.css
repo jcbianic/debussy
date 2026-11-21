@@ -9,6 +9,9 @@
    and, held at its foot, the decisions it awaits. */
 .card-dash { display: flex; flex-direction: column; gap: 16px; }
 .card-brief__toggle { display: flex; align-items: center; gap: 6px; max-width: 72ch; width: 100%; padding: 4px 0; border: 0; background: none; color: var(--sk-ink2); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.card-brief__files { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; }
+.card-brief__files a { display: inline-flex; flex-direction: column; gap: 3px; max-width: 160px; }
+.card-brief__files img { width: 160px; max-width: 100%; height: 100px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); object-fit: cover; background: var(--sk-sunk); }
 .card-brief__toggle:hover { color: var(--sk-ink); }
 .card-brief__toggle b { color: var(--sk-ink); font-weight: 600; }
 .card-brief__line { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sk-ink3); }
@@ -496,7 +499,6 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-note[data-queued] { border-style: dashed; }
 .card-note small { display: block; color: var(--sk-ink3); }
 .card-composer { display: flex; flex-direction: column; gap: 6px; }
-.card-composer__text { width: 100%; min-height: 60px; padding: 6px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: inherit; resize: vertical; }
 .card-composer__row, .card-review-queue__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .card-composer__row small { color: var(--sk-ink3); }
 .card-composer__go:disabled { opacity: .5; cursor: default; }

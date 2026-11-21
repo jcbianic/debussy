@@ -18,6 +18,7 @@ const start = ref<Spot | null>(null);   // the last « + » pressed: where a shi
 const range = ref<Range | null>(null);   // the lines marked: the field is open under the last one, or the drag is on its way
 const dragging = ref(false);
 const draft = ref("");
+const attached = ref<File[]>([]);   // what goes with the comment being written
 let before: Range | null = null;   // what was marked when the drag began, put back if it ends on one line or is cancelled
 const spotOf = (r: { old: number | null; new: number | null }): Spot | null => cardRowSpot(r as never);
 const covers = (c: { line: number; end_line?: number | null; side: string }) => (s: Spot | null) => !!s && s.side === c.side && s.line >= c.line && s.line <= (c.end_line ?? c.line);
@@ -52,6 +53,7 @@ function ask(spot: Spot, e: MouseEvent) {
   start.value = spot;
   range.value = open ? null : single(spot);
   draft.value = "";
+  attached.value = [];
 }
 /** A press on a « + » (main button, no shift): a drag begins there. */
 function down(spot: Spot, e: PointerEvent) {
@@ -88,7 +90,7 @@ function add() {
   const text = draft.value.trim();
   const r = range.value;
   if (!text || !r) return;
-  emit("comment", { path: props.file.path, line: r.line, ...(r.end_line > r.line ? { end_line: r.end_line } : {}), side: r.side, text });
+  emit("comment", { path: props.file.path, line: r.line, ...(r.end_line > r.line ? { end_line: r.end_line } : {}), side: r.side, text, ...(attached.value.length ? { files: attached.value } : {}) });
   close();
 }
 watch(() => props.file.path, () => { close(); dragging.value = false; before = null; });
@@ -110,9 +112,9 @@ watch(() => props.file.path, () => { close(); dragging.value = false; before = n
         </div>
         <div v-if="x.sent.length || x.queued.length || (x.last && range && !dragging)" class="card-notes" data-test="card-notes">
           <p v-for="(c, j) in x.sent" :key="`s${j}`" class="card-note" data-test="card-note-sent"><small>Envoyé · {{ c.actor_name }} · {{ shortTime(c.at) }}<template v-if="many(c)"> · {{ lines(c) }}</template></small>{{ c.text }}</p>
-          <p v-for="(c, j) in x.queued" :key="`q${j}`" class="card-note" data-queued data-test="card-note-queued"><small>En file, pas encore envoyé<template v-if="many(c)"> · {{ lines(c) }}</template></small>{{ c.text }}</p>
+          <p v-for="(c, j) in x.queued" :key="`q${j}`" class="card-note" data-queued data-test="card-note-queued"><small>En file, pas encore envoyé<template v-if="many(c)"> · {{ lines(c) }}</template></small>{{ c.text }}<small v-if="c.files?.length" data-test="card-note-files"> · {{ c.files.map((f) => f.name).join(", ") }}</small></p>
           <form v-if="x.last && range && !dragging" class="card-composer" data-test="card-composer" @submit.prevent="add">
-            <textarea v-model="draft" class="card-composer__text" :aria-label="`Votre commentaire sur ${label}`" :placeholder="range.end_line > range.line ? 'Commentaire sur ces lignes…' : 'Commentaire sur cette ligne…'" autofocus @keydown.ctrl.enter.prevent="add" @keydown.meta.enter.prevent="add" @keydown.esc="close" />
+            <BaseComposer v-model="draft" v-model:files="attached" surface="review-line" mode="form" :aria-label="`Votre commentaire sur ${label}`" :placeholder="range.end_line > range.line ? 'Commentaire sur ces lignes…' : 'Commentaire sur cette ligne…'" autofocus @keydown.esc="close" @submit="add" />
             <div class="card-composer__row">
               <button type="submit" class="card-composer__go" :disabled="!draft.trim()" data-test="card-comment-queue">Mettre en file</button>
               <button type="button" @click="close">Annuler</button>

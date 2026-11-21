@@ -126,3 +126,12 @@ def test_the_owner_of_an_assignment_is_read_by_its_name_in_the_list_and_in_the_d
     listed = {a.name: a.owner_name for a in world.assignments.list(role="air").assignments}
     assert listed == {"on-card": "Un rail", "on-board": "Agents", "on-nothing": "card:999"}
     assert world.assignments.get("on-card").assignment.owner_name == "Un rail"
+
+
+def test_a_conversation_about_a_card_takes_files(card, world):
+    from debussy.session import Attachment
+
+    declare(world, "reviewer", 'instructions = "Tu relis."\n')
+    told = world.cards.converse(card, "reviewer", "", files=[Attachment(name="n.txt", data=b"notes")])
+    [view] = world.sessions.get(told.session).messages[-1].files
+    assert world.sessions.attachment(told.session, view.name).read_bytes() == b"notes"

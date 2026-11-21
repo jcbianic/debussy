@@ -9,9 +9,10 @@ import type { DocumentList, DocumentRead } from "../../utils/agentDocuments";
 const props = defineProps<{ list: DocumentList; doc: DocumentRead | null; editing: boolean; busy?: boolean; error?: string; canAsk: boolean }>();
 const draft = defineModel<string>("draft", { default: "" });
 const question = ref("");
-const emit = defineEmits<{ open: [path: string]; edit: [on: boolean]; save: []; ask: [text: string, path: string] }>();
+const files = ref<File[]>([]);
+const emit = defineEmits<{ open: [path: string]; edit: [on: boolean]; save: []; ask: [text: string, path: string, files: File[]] }>();
 const groups = computed(() => documentGroups(props.list));
-const ask = () => { if (question.value.trim()) { emit("ask", question.value.trim(), props.doc?.path ?? ""); question.value = ""; } };
+const ask = () => { if (question.value.trim() || files.value.length) { emit("ask", question.value.trim(), props.doc?.path ?? "", files.value); question.value = ""; files.value = []; } };
 const { zone } = useFormat();
 </script>
 
@@ -53,17 +54,16 @@ const { zone } = useFormat();
               </template>
             </span>
           </header>
-          <UTextarea v-if="editing" v-model="draft" :rows="18" class="agent-documents__editor" aria-label="Texte du document" data-test="agent-document-draft" />
+          <UTextarea v-if="editing" v-model="draft" data-editor :rows="18" class="agent-documents__editor" aria-label="Texte du document" data-test="agent-document-draft" />
           <BaseMarkdown v-else :text="doc.text" class="agent-instructions" data-test="agent-document-text" />
         </template>
         <BaseEmpty v-else data-test="agent-documents-pick">Choisissez un document pour le lire.</BaseEmpty>
       </section>
     </div>
-    <form v-if="canAsk" class="agent-documents__ask" data-test="agent-documents-ask" @submit.prevent="ask">
+    <div v-if="canAsk" class="agent-documents__ask" data-test="agent-documents-ask">
       <label class="agent-costs__head" for="agent-documents-question">{{ askLabel(doc) }}</label>
-      <UTextarea id="agent-documents-question" v-model="question" :rows="2" class="agent-documents__question" :placeholder="doc ? 'Sa réponse arrive dans la conversation avec l\'agent, qui a le document sous les yeux…' : 'Sa réponse arrive dans la conversation avec l\'agent…'" data-test="agent-documents-question" />
-      <UButton type="submit" icon="i-lucide-message-square" label="Demander" :disabled="busy || !question.trim()" data-test="agent-documents-send" />
-    </form>
+      <BaseComposer id="agent-documents-question" v-model="question" v-model:files="files" surface="agent-document" label="Demander" icon="i-lucide-message-square" :busy="busy" class="agent-documents__question" :placeholder="doc ? 'Sa réponse arrive dans la conversation avec l\'agent, qui a le document sous les yeux…' : 'Sa réponse arrive dans la conversation avec l\'agent…'" data-test="agent-documents-question" @submit="ask" />
+    </div>
     <BaseNotice v-else tone="info" icon="i-lucide-info">Le fichier de cet agent n'écrit pas <code>conversation = true</code> : on ne peut pas lui poser de question d'ici.</BaseNotice>
   </div>
 </template>

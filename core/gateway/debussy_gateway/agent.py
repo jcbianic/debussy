@@ -34,6 +34,10 @@ GET  /agents/{id}/documents/read?path=                      one document, its te
 PUT  /agents/{id}/documents                                 the Director edits a document: `{path, text}` written straight in its file, traced
 POST /agents/{id}/learn                                     the Director asks it to learn from the assignments the body chooses
                                                             (ADR 0042, D8): a learning born; 409 when there is nothing to read
+POST /agents/rewordings                                     the Director has a draft reworded by an agent (ADR 0081): an assignment owned by
+                                                            `reword:<surface>`, one session each; 409 paused, 422 a blank draft or a bad surface
+GET  /agents/rewordings/{session}                           its proposal (working, held, done, failed): the ledger alone, polled while it works;
+                                                            404 for a session that rewords nothing
 POST /agents/{id}/conversations                             the Director says something to the agent, in one of its conversations
                                                             (ADR 0050): the newest not archived, the one `conversation` names, or a
                                                             `new` one; its page lists them (`conversations`); 404 when unknown, 409 paused
@@ -66,20 +70,21 @@ from debussy.agent import (
     Installed,
     Learning,
     LibrarySkill,
+    Reworded,
+    Rewording,
     SkillDetail,
     SkillSource,
     SkillUsage,
 )
 from debussy.build import Debussy
 from debussy.kernel.caller import DIRECTOR
-from debussy.session import Told
+from debussy.session import Attachment, Told
 from debussy_gateway.instance import SHOWN
-from debussy_gateway.session import Upload
 
 
 class Talk(BaseModel):
     text: str = ""
-    files: list[Upload] = []
+    files: list[Attachment] = []
     conversation: str = ""
     new: bool = False
     document: str = ""  # a document the agent keeps, which the question is about (ADR 0068)
@@ -223,6 +228,14 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def learn(id: str, body: Learning) -> Told:
         return bricks().assignments.learn(id, body, DIRECTOR)
 
+    @r.post("/agents/rewordings", response_model=Told, status_code=201)
+    def reword(body: Rewording) -> Told:
+        return bricks().assignments.reword(body, DIRECTOR)
+
+    @r.get("/agents/rewordings/{session}", response_model=Reworded)
+    def reworded(session: str) -> Reworded:
+        return bricks().assignments.reworded(session)
+
     @r.post("/agents/{id}/conversations", response_model=Told, status_code=201)
     def converse(id: str, body: Talk) -> Told:
         return bricks().assignments.converse(
@@ -231,16 +244,14 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
             DIRECTOR,
             conversation=body.conversation,
             new=body.new,
-            files=[f.attachment() for f in body.files],
+            files=body.files,
             about=body.document,
         )
 
     @r.post("/agents/{id}/discuss", response_model=Told, status_code=201)
     def discuss(id: str, body: Talk) -> Told:
         """A message to the instance's steward ABOUT the agent (`conversations` speaks to the agent itself), in one of its threads."""
-        return bricks().instance.discuss(
-            id, body.text, DIRECTOR, conversation=body.conversation, new=body.new, files=[f.attachment() for f in body.files]
-        )
+        return bricks().instance.discuss(id, body.text, DIRECTOR, conversation=body.conversation, new=body.new, files=body.files)
 
     @r.post("/agents/{id}/proposals/{n}/accept", response_model=AgentProposal)
     def accept_proposal(id: str, n: int) -> AgentProposal:

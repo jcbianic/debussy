@@ -6,7 +6,7 @@ import StewardTalk from "./StewardTalk.vue";
 
 const keeper = (name: string) => ({ name, session: name, status: "idle", cost_usd: 0, last_said: "", last_card: 0, cards: [] });
 const entry = (kind: string, keepers = [keeper("task-1"), keeper("task-2")]) => ({ id: "watch", kind, keepers }) as unknown as BoardStewardState;
-const base = { entry: entry("task"), target: "task-1", session: { id: "s1", name: "task-1" }, chat: null, message: "", busy: false, failure: "", now: 0 };
+const base = { entry: entry("task"), target: "task-1", session: { id: "s1", name: "task-1" }, chat: null, message: "", files: [], busy: false, failure: "", now: 0 };
 const text = (el: Element | null): string => { const out: string[] = []; const walk = (n: Node) => { if (n.nodeType === 3) out.push(n.textContent!.trim()); else n.childNodes.forEach(walk); }; walk(el!); return out.filter(Boolean).join(" ").replace(/ ([,.])/g, "$1"); };
 
 test("a task steward with several keepers says who is talked to, and the choice of another is asked", async () => {
@@ -38,4 +38,14 @@ test("with nobody to talk to there is no composer", async () => {
   const { find } = await mount(StewardTalk, { ...base, session: null });
   assert.match(text(find("[data-test=steward-talk]")), /Personne à qui parler : il n'est pas encore né\./);
   assert.equal(find("[data-test=steward-talk-composer]"), null);
+});
+
+test("a file dropped on the composer is the page's, as a chip that can be taken off", async () => {
+  const photo = new File(["x"], "photo.png", { type: "image/png" });
+  const { find, emitted } = await mount(StewardTalk, base);
+  const e = new Event("drop", { bubbles: true, cancelable: true });
+  Object.defineProperty(e, "dataTransfer", { value: { files: [photo] } });
+  find("[data-test=composer]")!.dispatchEvent(e);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(emitted["update:files"]?.at(-1), [[photo]]);
 });

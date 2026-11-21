@@ -38,7 +38,7 @@ const restart = computed(() => instanceExtensionsRestart(upkeep.value));
         <span class="instance-extensions__need"><b>Redémarrage requis</b> pour appliquer : {{ restart }}.</span>
         <InstanceRestart :busy="restarting" :restarting="instanceBusy(upkeep, 'restart')" @restart="upkept.restart" />
       </div>
-      <InstanceExtensions v-model="e.draft.value" :extensions="e.extensions.value ?? []" :talking="e.talking.value" :busy="e.asking.value"
+      <InstanceExtensions v-model="e.draft.value" v-model:files="e.files.value" :extensions="e.extensions.value ?? []" :talking="e.talking.value" :busy="e.asking.value"
                           :failure="e.askFailure.value" @open="e.open" @close="e.close" @ask="e.ask" />
     </div>
   </AppPage>

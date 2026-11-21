@@ -33,11 +33,12 @@ export function useBoardStewards(board: MaybeRefOrGetter<string>, problem: () =>
   const view = ref<BoardStewardsView>("activity");
   const keeperName = ref("");   // the keeper chosen (its name); "": the one at work, else the one that failed, else the first
   const drafts = ref<Record<string, string>>({});   // the message being typed, by keeper
+  const attached = ref<Record<string, File[]>>({});   // the files that go with it, by keeper
   const current = computed(() => stewards.value.find((m) => m.id === shown.value));
   const routine = computed(() => (shown.value.startsWith(ROUTINE) ? shown.value.slice(ROUTINE.length) : ""));
   const open = computed({
     get: () => !!shown.value,
-    set: (v: boolean) => { if (!v) { shown.value = ""; keeperName.value = ""; view.value = "activity"; drafts.value = {}; asking.value = ""; reason.value = ""; relieved.value = null; } },
+    set: (v: boolean) => { if (!v) { shown.value = ""; keeperName.value = ""; view.value = "activity"; drafts.value = {}; attached.value = {}; asking.value = ""; reason.value = ""; relieved.value = null; } },
   });
   /** Open the panel on an entry, on its activity, with a keeper chosen if one is named. */
   const show = (key: string, by = "") => { shown.value = key; keeperName.value = by; view.value = "activity"; };
@@ -48,6 +49,7 @@ export function useBoardStewards(board: MaybeRefOrGetter<string>, problem: () =>
 
   const target = computed<BoardKeeper | undefined>(() => (current.value ? boardKeeperShown(current.value, keeperName.value) : undefined));
   const session = computed(() => (target.value?.session ? { id: target.value.session, name: target.value.name } : null));
+  const files = computed({ get: () => attached.value[target.value?.name ?? ""] ?? [], set: (v: File[]) => { attached.value = { ...attached.value, [target.value?.name ?? ""]: v }; } });
   const message = computed({ get: () => drafts.value[target.value?.name ?? ""] ?? "", set: (v: string) => { drafts.value = { ...drafts.value, [target.value?.name ?? ""]: v }; } });
 
   /** Open a confirmation of the menu; a relief starts with the keeper shown and no reason, and no confirmation keeps the failure of another. */
@@ -81,13 +83,13 @@ export function useBoardStewards(board: MaybeRefOrGetter<string>, problem: () =>
   const { read: conversation, chat } = useBoardSessionChat(computed(() => (view.value === "talk" ? session.value?.id ?? "" : "")), "board-stewards");
   /** Show the conversation, if there is someone to talk to. */
   const talk = () => { if (session.value) view.value = "talk"; };
-  /** Say the message to the session of the keeper; false when it has none (not born) or nothing is written. */
+  /** Say the message to the session of the keeper; false when it has none (not born) or nothing is written (files alone are a message). */
   const say = async (): Promise<boolean> => {
-    if (!session.value || !message.value.trim()) return false;
-    if (!(await saying.run(() => api.say(session.value!.id, message.value)))) return false;
-    message.value = "";
+    if (!session.value || (!message.value.trim() && !files.value.length)) return false;
+    if (!(await saying.run(async () => api.say(session.value!.id, message.value, await Promise.all(files.value.map(toUpload)))))) return false;
+    message.value = ""; files.value = [];
     await conversation.refresh();
     return true;
   };
-  return { stewards, atWork, switching, switchSteward, relieving, asking, reason, relieveName, relieved, ask, relieve, ready: read.ready, shown, view, keeperName, open, current, routine, show, keeper, choose, target, session, run, message, saying, talk, chat, say };
+  return { stewards, atWork, switching, switchSteward, relieving, asking, reason, relieveName, relieved, ask, relieve, ready: read.ready, shown, view, keeperName, open, current, routine, show, keeper, choose, target, session, run, message, files, saying, talk, chat, say };
 }

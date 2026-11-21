@@ -9,6 +9,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from debussy.agent import model as d
+from debussy.agent import rewording
 from debussy.agent.identity import Agent
 from debussy.agent.learning import Among
 from debussy.kernel.caller import key, shown
@@ -93,6 +94,26 @@ class Learning(BaseModel):
     last: int = Field(default=5, ge=1, le=100)  # how many, when it is the last ones
 
     model_config = ConfigDict(extra="forbid")
+
+
+class Rewording(BaseModel):
+    """A draft the Director asks an agent to reword (ADR 0081): its text, the word of the surface it is written on (`brief-form`) and what
+    that surface points at (`ticket:7`; empty: nothing), an opaque pointer."""
+
+    draft: str = Field(max_length=50_000)
+    surface: str = Field(pattern=f"^{rewording.SURFACE}$")
+    about: str = Field(default="", max_length=120, pattern=r"^\S*$")
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class Reworded(View):
+    """The proposal of a rewording's session: `working` while its run goes, `held` while a gate holds it (`why` says which), `done` with
+    the proposed `text`, `failed` with `why`."""
+
+    state: rewording.State
+    text: str = ""
+    why: str = ""
 
 
 class AssignmentView(View):

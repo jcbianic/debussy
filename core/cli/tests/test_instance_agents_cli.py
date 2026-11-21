@@ -20,7 +20,7 @@ def test_list_says_whether_the_instance_has_pulled_each_template(world, monkeypa
     r = agents(world, monkeypatch, "list")
     assert r.exit_code == 0
     assert r.output.splitlines()[0].split() == ["archivist", "to_pull"]
-    assert len(r.output.splitlines()) == 8
+    assert len(r.output.splitlines()) == 9
     assert agents(world, monkeypatch, "pull", "--template", "hr").exit_code == 0
     assert [x["state"] for x in json.loads(agents(world, monkeypatch, "list", "--json").output) if x["id"] == "hr"] == ["pulled"]
 

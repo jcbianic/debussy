@@ -25,7 +25,7 @@ const talk = useAgentConversation(data, refresh);
 const discuss = useAgentConversation(data, refresh, "steward");
 const skills = useAgentSkills(id, computed(() => tab.value === "skills"), refresh);
 const documents = useAgentDocuments(id, computed(() => tab.value === "documents"));
-const ask = async (text: string, path: string) => { talk.message.value = text; talk.open.value = true; await talk.tell(id.value, path); };
+const ask = async (text: string, path: string, files: File[]) => { talk.message.value = text; talk.files.value = files; talk.open.value = true; await talk.tell(id.value, path); };
 const costs = useAgentCosts(id, period, computed(() => tab.value === "costs"));
 useCrumbName(id, () => data.value?.agent.name);   // the crumb says the agent's name, never its id
 const now = useNow();

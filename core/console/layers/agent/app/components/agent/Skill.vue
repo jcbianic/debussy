@@ -38,7 +38,7 @@ const tick = (agent: string, on: boolean) => (on ? emit("install", agent) : emit
             </template>
           </template>
         </div>
-        <UTextarea v-if="editing" v-model="draft" :rows="20" class="agent-documents__editor" aria-label="Le SKILL.md" data-test="skill-draft" />
+        <UTextarea v-if="editing" v-model="draft" data-editor :rows="20" class="agent-documents__editor" aria-label="Le SKILL.md" data-test="skill-draft" />
         <BaseMarkdown v-else :text="skillBody(detail.text)" class="agent-instructions" />
         <p v-if="detail.files.length" class="agent-title" data-test="skill-files">Fichiers : {{ detail.files.join(", ") }}</p>
       </section>

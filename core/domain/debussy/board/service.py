@@ -221,7 +221,7 @@ class Boards:
         id = self._ids.emit("board", avoid=set(files.ids()))  # the id is the registry's, never the caller's
         brief = prompts.founding(id, name, req.brief, self._instance, "" if repository == self._product else repository)
         birth = self._steward_birth(id, None, brief, opening_title(req.brief) or clipped_title(f"Steward du board {name}"))
-        told = self._agents.tell(AssignmentTell(name=f"{d.STEWARD_TALK}-{id}", birth=birth), caller)
+        told = self._agents.tell(AssignmentTell(name=f"{d.STEWARD_TALK}-{id}", birth=birth, files=req.files), caller)
         with self._lock, self._store.transaction():
             self._store.designate(id, clone)  # kept by its id: the board exists once the pass registers its file
         return BoardCreated(**told.model_dump(), board=id)
@@ -544,7 +544,7 @@ class Boards:
             b = self._need(key)
         if not _problem(b.definition) and _parsed(b.definition).cards.type(type) is not None:
             raise refused("EXISTS", f"le board {b.id} a déjà un type de carte {type}")
-        told = self._tell(b.id, prompts.type_prompt(b.id, type, req.label.strip() or type, req.brief), caller)
+        told = self._tell(b.id, prompts.type_prompt(b.id, type, req.label.strip() or type, req.brief), caller, files=req.files or None)
         with self._lock, self._store.transaction():
             self._write(b.id, caller, "told", f"un type de carte « {type} » à écrire dans le board")  # not the whole prompt it was told
         return told

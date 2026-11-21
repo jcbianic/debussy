@@ -330,3 +330,15 @@ test("in full screen the keys still step, « n / N » follows, Validate queues, 
   assert.equal(find("[data-test=card-shots]")!.getAttribute("data-mode"), shown);
   assert.match(find("[data-test=card-feedback-count]")!.textContent!, /1 retour/);
 });
+
+test("a file dropped on a config's note goes with its comment in the batch", async () => {
+  const photo = new File(["x"], "photo.png", { type: "image/png" });
+  const { find, emitted } = await mount(Captures, props);
+  const e = new Event("drop", { bubbles: true, cancelable: true });
+  Object.defineProperty(e, "dataTransfer", { value: { files: [photo] } });
+  find("[data-test=card-note]")!.closest("[data-test=composer]")!.dispatchEvent(e);
+  await new Promise((r) => setTimeout(r, 0));
+  await type(find("[data-test=card-note]"), "Voir.");
+  click(sendButton(find));
+  assert.deepEqual(emitted.comment, [[[{ artifact: 22, text: "Voir.", validated: false, files: [photo] }]]]);
+});

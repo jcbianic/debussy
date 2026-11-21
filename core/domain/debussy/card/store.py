@@ -200,6 +200,12 @@ SCHEMA_V20 = """
 """
 
 
+# The files a card is created with (ADR 0080): the names its media keeps them under, one per line, as `messages.files` does.
+SCHEMA_V21 = """
+    ALTER TABLE cards ADD COLUMN brief_files TEXT NOT NULL DEFAULT '';
+"""
+
+
 # What a search looks into: the title and the brief.
 _SEARCHED = ("title", "brief")
 
@@ -248,8 +254,8 @@ class CardStore:
 
     def add_card(self, c: CardEntry) -> CardEntry:
         cur = self._db.execute(
-            "INSERT INTO cards (title, brief, board, state, state_at, created_at, updated_at, requester_kind, requester_ref, type, issue, routine, parent)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO cards (title, brief, board, state, state_at, created_at, updated_at, requester_kind, requester_ref, type, issue, routine, parent, brief_files)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 c.title,
                 c.brief,
@@ -264,9 +270,14 @@ class CardStore:
                 c.issue,
                 c.routine,
                 c.parent,
+                c.brief_files,
             ),
         )
         return replace(c, id=int(cur.lastrowid or 0))
+
+    def keep_files(self, id: int, names: Sequence[str]) -> None:
+        """The names the media keeps the files of a card's brief under, written once, as the card is born (ADR 0080)."""
+        self._db.execute("UPDATE cards SET brief_files=? WHERE id=?", ("\n".join(names), id))
 
     # `parent != 0` and `issue != ''` in the reads below are the WHERE of the partial indexes `cards_parent` and `cards_issue`, word for word:
     # without them SQLite cannot know that a bound value is not the one the index leaves out, and scans every card.
@@ -475,4 +486,5 @@ def _card(r: sqlite3.Row) -> CardEntry:
         issue=r["issue"],
         routine=r["routine"],
         parent=r["parent"],
+        brief_files=r["brief_files"],
     )

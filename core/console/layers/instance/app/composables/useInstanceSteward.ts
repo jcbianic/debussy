@@ -5,7 +5,7 @@
 // what it serialised as « no steward » is what the browser hydrates onto and never asks again; a persona read apart, on a key known only
 // then, would reach the browser before it hydrates and draw other text than the server's.
 export function useInstanceSteward() {
-  const { upkeep, ready: subjectsRead, draft, start, starting, startFailure } = useInstanceUpkeep();
+  const { upkeep, ready: subjectsRead, draft, files, start, starting, startFailure } = useInstanceUpkeep();
   const api = useInstanceApi();
   const sessions = computed(() => upkeep.value?.sessions ?? []);
   const born = computed(() => sessions.value.length > 0);
@@ -17,5 +17,5 @@ export function useInstanceSteward() {
   }, { watch: [speaker] });
   const ready = read.then(() => undefined);
   const persona = computed(() => read.data.value?.persona ?? null);
-  return { ready, upkeep, sessions, born, persona, draft, start, starting, startFailure };
+  return { ready, upkeep, sessions, born, persona, draft, files, start, starting, startFailure };
 }
