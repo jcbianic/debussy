@@ -99,6 +99,18 @@ test("without the full screen API the frame is full all the same, and Escape lea
   assert.equal(root.hasAttribute("data-full"), false);
 });
 
+test("full, the frame leaves on Escape wherever the focus went: it covers the window", async () => {
+  const { find, unmount } = await mount(Viewer);
+  const root = find("[data-test=viewer]") as HTMLElement;
+  click(find("[data-test=viewer-full]"));
+  await Promise.resolve();
+  assert.equal(root.hasAttribute("data-full"), true);
+  key(document.body, "Escape");   // the focus left the frame (a button redrawn, a click outside it)
+  await Promise.resolve();
+  assert.equal(root.hasAttribute("data-full"), false);
+  unmount();
+});
+
 test("a refused full screen is ignored; the arrows still step in full screen; the user's model drives it", async () => {
   const doc = document.documentElement as unknown as { requestFullscreen?: () => Promise<void> };
   doc.requestFullscreen = () => Promise.reject(new Error("refused"));

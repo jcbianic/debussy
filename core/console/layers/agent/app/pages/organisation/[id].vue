@@ -39,6 +39,7 @@ const tabs = computed(() =>
   ));
 const face = computed(() => (data.value?.agent.face ? agentFaceUrl(id.value) : null));
 useHead({ title: computed(() => data.value?.agent.name || id.value) });
+useCrumbName(id, () => data.value?.agent.name);   // reached by its emitted id, its crumb says its name
 </script>
 
 <template>

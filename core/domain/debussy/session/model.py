@@ -386,11 +386,23 @@ def target(name: str, found: SessionEntry | None, starting: bool) -> SessionEntr
     return None
 
 
-def may_annotate(entry: SessionEntry, caller: Caller) -> bool:
-    """Who may retitle a session: the Director, its owner (a session), the session itself; not another session, not the engine."""
+def directors_title(trail: Sequence[Event]) -> bool:
+    """Whether the title of a session is the Director's: the latest `annotate` line the ledger accepted (the trail is newest first) is
+    his. A refused line, and every other verb, says nothing of the title."""
+    latest = next((e for e in trail if e.verb == "annotate" and e.outcome == "ok"), None)
+    return latest is not None and latest.actor.kind == "director"
+
+
+def may_annotate(entry: SessionEntry, caller: Caller, directors: bool = False) -> bool:
+    """Who may retitle a session: the Director, always; its owner (a session) and the session itself, unless `directors` (the title is
+    the Director's, `directors_title`); not another session, not the engine."""
     if caller.kind == "director":
         return True
-    return caller.kind == "session" and (caller.ref == entry.id or (entry.owner.kind == "session" and entry.owner.ref == caller.ref))
+    return (
+        not directors
+        and caller.kind == "session"
+        and (caller.ref == entry.id or (entry.owner.kind == "session" and entry.owner.ref == caller.ref))
+    )
 
 
 def archive(entry: SessionEntry, at: str, reason: str = "") -> SessionEntry:
