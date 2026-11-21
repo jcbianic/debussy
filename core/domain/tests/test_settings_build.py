@@ -400,12 +400,13 @@ def test_the_end_of_a_detached_job_wakes_the_session_that_owns_it_once(tmp_path,
     monkeypatch.setattr(
         queue,
         "wire",
-        lambda ledger, s, *, pressure=None, terms_for=lambda owner: queue.Terms(): Queue(
+        lambda ledger, s, *, pressure=None, terms_for=lambda owner: queue.Terms(), named_for=lambda owner: queue.Named(owner): Queue(
             ledger,
             executor,
             env=s.env,
             paused=s.paused,
             terms_for=terms_for,  # the machine's load is not read: it would hold a job
+            named_for=named_for,
         ),
     )
     d = build.build(Settings.from_env({"DEBUSSY_HOME": str(tmp_path)}))

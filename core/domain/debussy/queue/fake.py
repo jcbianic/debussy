@@ -61,9 +61,10 @@ class FakeExecutor:
         found = self._jobs.get(job)
         return Ending(found.rc, found.peak_mib, found.stopped_by) if found else Ending(None, None, "")
 
-    def output(self, job: int, offset: int) -> tuple[str, int]:
+    def output(self, job: int, offset: int | None, limit: int | None) -> tuple[bytes, int, int]:
         text = self._jobs[job].text.encode() if job in self._jobs else b""
-        return text[offset:].decode(), max(offset, len(text))
+        start = max(0, len(text) - limit) if offset is None and limit is not None else offset or 0
+        return (text[start:] if limit is None else text[start : start + limit]), start, len(text)
 
     def finish(self, job: int, rc: int, text: str = "", *, peak_mib: int | None = None, stopped_by: str = "") -> None:
         """Play the end of a job: it wrote `text` and its return code `rc`, and, as its supervisor does, its peak and why it was stopped."""

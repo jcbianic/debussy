@@ -141,6 +141,16 @@ et `SetCeilings`, les masquaient dans le contrat OpenAPI.
 
 Un job lancé avec `--detach` (`debussy run --detach`, `debussy test --detach`) est marqué `detached` : son propriétaire est parti faire autre chose, ou a terminé son run. Quand il se termine (`done`, perdu, `expired` ; pas `cancelled`, que son propriétaire sait), la passe du moteur (`Debussy.sweep`, après celle de la file) le remet **une fois** à son propriétaire : `Queue.report(tell)`, sur le modèle de `assignments.report()` pour une délégation. Si le propriétaire est une session, elle reçoit un message (le code, la durée, où lire la sortie) et se réveille, même si son run était fini ; tout autre propriétaire (le Directeur, une entrée du moteur) est marqué prévenu sans message. `told_at` n'est écrit que si `tell` a dit oui (la pause le refuse) : une passe suivante le redit. Un job en ligne n'est jamais dit : son propriétaire l'attend. Un `run` en ligne que le timeout de Bash interrompt n'est pas détaché ; la surveillance (`[watch]`) reste le filet. Migration : `jobs.detached` et `jobs.told_at` (`SCHEMA_V5`).
 
+## Amendement (2026-11-21, carte 88) : la pause de la file
+
+D4 connaît le PAUSE de Debussy (`<runtime>/PAUSE`), qui **refuse** tout nouveau job. La file a désormais sa propre pause, distincte :
+le Directeur seul la pose (`Queue.pause`, `POST /queue/pause`) et la lève (`Queue.resume`, `POST /queue/resume`), une session est refusée
+(`DIRECTOR_ONLY`). Elle **retient** et ne refuse pas : un job déposé est accepté, `queued`, avec la raison « file en pause » (`Held("PAUSED")`,
+juste après le PAUSE global, avant la capacité, le groupe et la machine), et la passe ne le démarre pas. Elle n'arrête aucun job en cours.
+Elle est rangée au grand livre (`queue_ceilings.paused_at`, qui garde le premier horodatage d'une pause répétée) : elle survit à un
+redémarrage. Ce n'est pas un plafond (`reset` n'y touche pas). `resume` lance la passe aussitôt. La CLI n'a pas de verbe `pause` : elle
+dit la pause (`debussy run`, une seule fois, quand un job attend ; `run ceilings`, « paused since »).
+
 ## Le découpage
 
 1. Le squelette, cette ADR et les mots *Job* et *File* du glossaire (livré ici). 2. Le cœur : modèle, `submit`/`get`, la passe, le superviseur,

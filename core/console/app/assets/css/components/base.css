@@ -246,6 +246,7 @@
 .tabs[data-fade="end"] { mask-image: linear-gradient(to right, var(--sk-ink) calc(100% - 3em), transparent); }
 .tabs[data-fade="start"] { mask-image: linear-gradient(to left, var(--sk-ink) calc(100% - 3em), transparent); }
 .tabs[data-fade="both"] { mask-image: linear-gradient(to right, transparent, var(--sk-ink) 3em, var(--sk-ink) calc(100% - 3em), transparent); }
+.tabs__mark { vertical-align: -2px; }
 .tabs__count { min-width: 2.2ch; margin-left: 6px; padding: 0 7px; text-align: center; border-radius: var(--sk-round); background: var(--sk-sunk); color: var(--sk-ink2); font: 600 11.5px/18px var(--sk-font-mono); }
 .tabs__tab { margin-bottom: -1px; padding: 8px 12px; border-bottom: 2px solid transparent; color: var(--sk-ink2); font-size: 13.5px; font-weight: 600; text-decoration: none; white-space: nowrap; }
 .tabs__tab:hover { color: var(--sk-ink); }

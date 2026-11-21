@@ -47,7 +47,8 @@ defineEmits<{ save: []; reset: [] }>();
                               fold = true   (ses cartes s'affichent repliées sur une ligne par défaut)
                               sort = { by = "entered" } ou { activity = ["asks", "awaits", "running", "idle"] }   (l'ordre de ses cartes ; sans : la plus haute d'abord)
                               demandable = ["…"]   (les types d'artefact que le Directeur peut demander pour y entrer)
-                              sort = { activity = ["asks", "awaits"], by = "entered" }   (l'ordre des cartes de l'état sur la page : l'activité qui passe devant, puis ce qui départage)
+                              sort = { activity = ["asks", …], by = "newest" ou "entered" }   (l'ordre de ses cartes sur la page du board : les mots d'activité qui passent d'abord, puis le tri dans un groupe)
+||||||| 9b9336f77
                               steward = "…"   (le poste de Stage Steward, prévenu de chaque carte qui y entre ; l'ancienne clé master se lit encore une version)
                               steward_after = "7d"   (avec steward : prévenu seulement après ce séjour, 1m à 7d)
 [[columns]]                   id, label, states = ["…"]   (sans : une colonne par état)

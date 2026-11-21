@@ -7,7 +7,7 @@ import { useQueueCeilings } from "./useQueueCeilings.ts";
 startEach(import.meta.url);
 
 const ceilings = (over: Partial<QueueCeilings> = {}): QueueCeilings => ({
-  cap: 1, cap_source: "default", cap_min: 1, cap_max: 8, timeout_s: 1800, timeout_source: "default", timeout_min: 60, timeout_max: 86400, hold_at: "bad", hold_at_source: "default", mem_mib: 4096, mem_source: "default", mem_min_mib: 64, mem_max_mib: 1048576, ...over,
+  cap: 1, cap_source: "default", cap_min: 1, cap_max: 8, timeout_s: 1800, timeout_source: "default", timeout_min: 60, timeout_max: 86400, hold_at: "bad", hold_at_source: "default", mem_mib: 4096, mem_source: "default", mem_min_mib: 64, mem_max_mib: 1048576, paused_at: null, ...over,
 });
 
 test("the ceilings are read, and read again every half minute", async () => {
@@ -47,5 +47,22 @@ test("handing a ceiling back names it, and a refusal is shown with the ceilings 
   assert.equal(await result.reset(["cap"]), true);
   assert.deepEqual(gateway.to("PUT /api/queue/ceilings")[1]?.body, { reset: ["cap"] });
   assert.equal(result.ceilings.value?.cap_source, "default");
+  await unmount();
+});
+
+test("pausing and resuming keep the ceilings as the gateway answers them, and a refusal is shown", async () => {
+  gateway.on("GET /api/queue/ceilings", () => ceilings());
+  gateway.on("POST /api/queue/pause", () => ceilings({ paused_at: "2026-11-21T10:00:00Z" }));
+  const { result, unmount } = await mountComposable(() => useQueueCeilings());
+  await tick(0);
+  assert.equal(await result.pause(), true);
+  assert.equal(result.ceilings.value?.paused_at, "2026-11-21T10:00:00Z");
+  gateway.on("POST /api/queue/resume", () => ceilings());
+  assert.equal(await result.resume(), true);
+  assert.equal(result.ceilings.value?.paused_at, null);
+  gateway.on("POST /api/queue/pause", () => { throw gateway.failure(403, "seul le Directeur met la file en pause"); });
+  assert.equal(await result.pause(), false);
+  assert.match(result.failure.value, /seul le Directeur/);
+  assert.equal(result.ceilings.value?.paused_at, null);
   await unmount();
 });

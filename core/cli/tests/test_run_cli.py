@@ -268,3 +268,38 @@ def test_the_help_of_run_says_to_send_heavy_commands_through_it_and_to_detach_a_
     out = " ".join(cli("run", "--help").output.split())
     assert "Heavy commands" in out and "go through the line" in out and "--detach" in out and "debussy run wait --id N" in out
     assert "not a boundary" in out
+
+
+def test_a_command_run_under_the_pause_says_so_once_waits_and_gives_its_code_after_resume(world, cli):
+    from debussy.kernel.caller import DIRECTOR
+
+    world.executor.answers["true"] = ("", 0)
+    world.queue.pause(DIRECTOR)
+    slept = []
+
+    def sleep(seconds):
+        slept.append(seconds)
+        if len(slept) == 3:
+            world.queue.resume(DIRECTOR)
+
+    world.queue._sleep = sleep
+    r = cli("run", "--", "true")
+    assert r.exit_code == 0 and len(slept) >= 3
+    assert r.output.count("the queue is paused by the Director") == 1
+    assert "debussy run wait --id 1" in r.output
+
+
+def test_detach_under_the_pause_says_nothing_of_it(world, cli):
+    from debussy.kernel.caller import DIRECTOR
+
+    world.queue.pause(DIRECTOR)
+    r = cli("run", "--detach", "--", "true")
+    assert r.output.strip() == "1"
+
+
+def test_ceilings_say_since_when_the_line_is_paused(world, cli):
+    from debussy.kernel.caller import DIRECTOR
+
+    assert "paused" not in cli("run", "ceilings").output
+    at = world.queue.pause(DIRECTOR).paused_at
+    assert cli("run", "ceilings").output.strip().endswith(f"; paused since {at}")

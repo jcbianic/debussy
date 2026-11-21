@@ -102,12 +102,22 @@ def test_a_line_held_by_the_machine_waits_for_the_director_with_nothing_to_press
     assert (a.tone, a.act, a.text, a.detail) == (
         "warn",
         "",
-        "La file des commandes longues est retenue par la machine",
+        "La file des commandes longues est retenue",
         "machine saturée : cpu 91 % : en attente",
     )
     world.pressure = Pressure()
     world.queue.sweep()
     assert "queue_held" not in kinds(k)  # the machine let the job start: the line goes
+
+
+def test_a_paused_line_is_told_to_the_director_even_with_nothing_waiting(world, demo, tmp_path):
+    k = keeper(world, demo, tmp_path)
+    k.start("")
+    world.queue.pause(DIRECTOR)
+    [a] = [a for a in k.state().attention if a.kind == "queue_held"]
+    assert (a.tone, a.act, a.text, a.detail) == ("warn", "", "La file des commandes longues est retenue", "file en pause")
+    world.queue.resume(DIRECTOR)
+    assert "queue_held" not in kinds(k)
 
 
 def test_what_waits_comes_the_most_pressing_first_each_with_its_act(world, demo, tmp_path):

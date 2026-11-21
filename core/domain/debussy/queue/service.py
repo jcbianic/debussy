@@ -6,12 +6,14 @@
   get(id) / list(history)                a job / the jobs that wait or run and the last `history` that ended (None: every one): its state, its place in line and why it waits. `list` reads the ledger alone (the console
                                          polls it) and says the capacity and what the last pass saw of the machine; `get` reads the machine now
   wait(id, timeout)                      the pass, again and again, until the job ends or `timeout` seconds pass; the job's view
-  output(id, offset)                     what the job wrote from `offset` on, read from its file (a verb of its own, not polled)
+  output(id, offset, limit)              a window of what the job wrote, cut on characters, read from its file (a verb of its own, not polled)
   cancel(id, caller)                     a waiting job never starts; a running one has its process group stopped. Its owner's or the Director's:
                                          another session is refused (NOT_YOURS), a guard against a mistake, never a boundary (ADR 0018)
   ceilings() / set_ceilings(req, caller) the cap, the default timeout and the holding level: the ledger's, else the environment's, else the
                                          code's; the Director sets them, anyone reads, the next decision reads them (ADR 0052)
-  held()                                 why the machine holds the line now (what the last pass saw), empty when it holds none or nothing waits
+  pause(caller) / resume(caller)         the Director holds the line (what is asked is accepted and waits, `file en pause`; what runs goes on) or lets it run
+                                         again, and the pass starts what waits; idempotent, kept in the ledger, so it outlives a restart. Not `<runtime>/PAUSE`, which refuses
+  held()                                 why the line is held now: the Director's pause, else the machine (what the last pass saw), empty when it holds none or nothing waits
   report(tell)                           the engine's pass after `sweep`: each detached job that ended is handed once to `tell` (its owner's word); marked told only when it says yes
   sweep()                                the engine's pass: the jobs that ended, the lost ones, those past their timeout (stopped, `expired`),
                                          then as many starts as the cap and the machine's pressure allow (read once, with the lock released)
@@ -58,6 +60,7 @@ class Queue:
         paused: Callable[[], bool] = lambda: False,
         pressure: Callable[[], d.Pressure] = d.Pressure,
         terms_for: Callable[[str], d.Terms] = lambda owner: d.Terms(),
+        named_for: Callable[[str], d.Named] = lambda owner: d.Named(owner),
         clock: Callable[[], str] = now,
         sleep: Callable[[float], None] = time.sleep,
         poll: float = 0.5,
@@ -69,10 +72,11 @@ class Queue:
             executor,
             d.baseline(env or {}, os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") if ram is None else ram),
         )
-        self._paused, self._pressure, self._terms_for, self._clock, self._sleep, self._poll = (
+        self._paused, self._pressure, self._terms_for, self._named_for, self._clock, self._sleep, self._poll = (
             paused,
             pressure,
             terms_for,
+            named_for,
             clock,
             sleep,
             poll,
@@ -94,6 +98,7 @@ class Queue:
             raise invalid("TIMEOUT", "le délai est d'au moins une seconde")
         paused, owner = self._paused(), who.key(caller)
         terms = self._terms_for(owner)  # what the owner's group asks, read outside the ledger's lock, kept on the job
+        named = self._named_for(owner)  # who it is, read once too and kept on the job
         with self._lock, self._store.transaction():
             now_ = self._now()
             verdict = d.admit(d.Facts(paused, len(self._store.running()), now_.cap))
@@ -110,6 +115,8 @@ class Queue:
                 json.dumps(dict(env or {})),
                 now_.mem_mib,
                 detached,
+                named.name,
+                json.dumps(named.where),
             )
         self.sweep()
         return self.get(id)
@@ -138,15 +145,23 @@ class Queue:
                 return job
             self._sleep(self._poll)
 
-    def output(self, id: int, offset: int = 0) -> OutputView:
-        self.get(id)
-        text, next_offset = self._executor.output(id, offset)
-        return OutputView(text=text, offset=next_offset)
+    def output(self, id: int, offset: int | None = 0, limit: int | None = None) -> OutputView:
+        """A window of the job's output, cut on characters: from byte `offset` (None: the last `limit` bytes) by at most `limit` (None:
+        to the end). Reads the file with the lock released, and neither the other jobs nor the machine."""
+        with self._lock:
+            if self._store.get(id) is None:
+                raise not_found("JOB", f"aucun job {id}")
+        data, start, size = self._executor.output(id, offset, limit)
+        data, lost_head, _ = d.utf8_cut(data, start > 0, start + len(data) < size)
+        start += lost_head
+        return OutputView(text=data.decode(errors="replace"), offset=start + len(data), start=start, size=size)
 
     def held(self) -> str:
-        """Why the machine holds the line now, from what the last pass saw of it, in words; empty when no job waits or the machine lets one start.
-        The ledger and memory alone: the instance's page, which says it, is polled."""
+        """Why the line is held now, in words: the Director's pause (even with nothing waiting, so it is not forgotten), else the machine, from what
+        the last pass saw of it; empty when it holds none or no job waits. The ledger and memory alone: the instance's page, which says it, is polled."""
         with self._lock:
+            if self._queue_paused():
+                return d.PAUSED_WHY
             if not self._store.queued():
                 return ""
             now_ = self._now()
@@ -200,6 +215,22 @@ class Queue:
                 self._store.set_ceiling(name, None)
             return self._ceilings()
 
+    def pause(self, caller: Caller = DIRECTOR) -> QueueCeilings:
+        """Hold the line, the Director's: nothing new starts, nothing running stops. Paused already, the first stamp stays."""
+        d.ceilings_director_only(caller)
+        with self._lock, self._store.transaction():
+            self._store.pause(self._clock())
+            return self._ceilings()
+
+    def resume(self, caller: Caller = DIRECTOR) -> QueueCeilings:
+        """Let the line run again, the Director's, and start at once what waits (the ledger released)."""
+        d.ceilings_director_only(caller)
+        with self._lock, self._store.transaction():
+            self._store.resume()
+            shown = self._ceilings()
+        self.sweep()
+        return shown
+
     def sweep(self) -> Swept:
         paused, machine = self._paused(), self._pressure()
         self._seen = machine
@@ -234,6 +265,10 @@ class Queue:
             mem_mib=row["mem_mib"] if row and row["mem_mib"] is not None else b.mem_mib,
         )
 
+    def _queue_paused(self) -> bool:
+        row = self._store.ceilings()
+        return row is not None and row["paused_at"] is not None
+
     def _ceilings(self) -> QueueCeilings:
         row, b = self._store.ceilings(), self._base
         said = {
@@ -247,6 +282,7 @@ class Queue:
                 "cap": now_.cap, "cap_source": source["cap"], "timeout_s": now_.timeout_s, "timeout_source": source["timeout"],
                 "hold_at": now_.hold_at, "hold_at_source": source["hold_at"],
                 "mem_mib": now_.mem_mib, "mem_source": source["mem"],
+                "paused_at": row["paused_at"] if row else None,
             }
         )  # fmt: skip
 
@@ -256,7 +292,7 @@ class Queue:
         line = self._store.live()
         running = [r for r in line if r["state"] == "running"]
         by_group = Counter(r["group_key"] for r in running if r["group_key"])
-        now_ = self._now()
+        now_, queue_paused = self._now(), self._queue_paused()
         waiting = {id: place for place, id in enumerate((r["id"] for r in line if r["state"] == "queued"), 1)}
 
         def why(r: sqlite3.Row) -> str:
@@ -270,6 +306,7 @@ class Queue:
                 r["group_key"],
                 by_group[r["group_key"]],
                 r["group_share"],
+                queue_paused,
             )
             verdict = d.admit(facts)
             return verdict.why if isinstance(verdict, d.Held) else "en attente de la passe du moteur"
@@ -278,7 +315,8 @@ class Queue:
             JobView.model_validate(
                 {
                     **dict(r),
-                    "owner_name": r["owner"],
+                    "owner_name": r["owner_name"] or r["owner"],
+                    "owner_where": [{"key": k, "name": n} for k, n in json.loads(r["owner_where"])],
                     "place": waiting.get(r["id"]) if r["state"] == "queued" else None,
                     "held_by": why(r) if r["state"] == "queued" else "",
                     "lost": r["state"] == "done" and r["returncode"] is None,
@@ -333,7 +371,7 @@ class Queue:
         started = 0
         while True:
             with self._lock, self._store.transaction():
-                now_, running = self._now(), self._store.running()
+                now_, running, queue_paused = self._now(), self._store.running(), self._queue_paused()
                 by_group = Counter(r["group_key"] for r in running if r["group_key"])
                 chosen = None
                 for row in self._store.queued():  # in the order they were asked; one held by its group's share lets the ones behind pass
@@ -348,6 +386,7 @@ class Queue:
                             row["group_key"],
                             by_group[row["group_key"]],
                             row["group_share"],
+                            queue_paused,
                         )
                     )
                     if isinstance(verdict, d.Go):

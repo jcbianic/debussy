@@ -134,3 +134,16 @@ test("the compact header docks to the bar, square and full width, and what stick
 test("a page with a rail does not bleed on the rail's side", () => {
   assert.match(rule(sheet("page.css"), ".page[data-rail]"), /--sk-bleed-r:\s*0px/);
 });
+
+test("the page tells what is docked beside its content where the header's foot is: its docking height plus its own, as it is now", async () => {
+  install();
+  const realComputed = window.getComputedStyle;
+  define(globalThis, "getComputedStyle", { value: () => ({ top: "68px" }) });
+  define(window, "getComputedStyle", { value: () => ({ top: "68px" }) });
+  try {
+    const { find } = await mount(Page, {}, slots);
+    assert.equal((find(".page") as HTMLElement).style.getPropertyValue("--sk-head-bottom"), `${68 + HEAD}px`);
+  } finally {
+    define(window, "getComputedStyle", { value: realComputed });
+  }
+});

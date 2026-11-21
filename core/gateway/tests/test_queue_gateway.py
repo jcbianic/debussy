@@ -130,3 +130,42 @@ def test_the_polled_list_is_bounded_to_the_last_ended_jobs(client, world):
     assert [j["id"] for j in client.get("/queue/jobs").json()] == [1, 2, 3]
     assert [j["id"] for j in client.get("/queue/jobs", params={"history": 1}).json()] == [3]
     assert client.get("/queue/jobs", params={"history": 501}).status_code == 422
+
+
+def test_the_line_is_paused_and_resumed_by_the_director(client, world):
+    assert client.get("/queue/ceilings").json()["paused_at"] is None
+    paused = client.post("/queue/pause")
+    assert paused.status_code == 200 and paused.json()["paused_at"] is not None
+    assert client.get("/queue/ceilings").json()["paused_at"] == paused.json()["paused_at"]
+    world.queue.submit(["a"], "/w", DIRECTOR)
+    job = client.get("/queue/jobs/1").json()
+    assert (job["state"], job["held_by"]) == ("queued", "file en pause")
+    resumed = client.post("/queue/resume")
+    assert resumed.status_code == 200 and resumed.json()["paused_at"] is None
+    assert client.get("/queue/jobs/1").json()["state"] == "running"
+
+
+def test_without_an_offset_the_output_is_read_from_its_end_and_a_window_over_a_mebibyte_is_refused(client, world):
+    world.executor.stay = True
+    world.queue.submit(["a"], "/w", DIRECTOR)
+    world.executor.say(1, "0123456789")
+    end = client.get("/queue/jobs/1/output", params={"limit": 4}).json()
+    assert (end["text"], end["start"], end["offset"], end["size"]) == ("6789", 6, 10, 10)
+    assert client.get("/queue/jobs/1/output").json()["text"] == "0123456789"  # the window is 1 MiB by default
+    assert client.get("/queue/jobs/1/output", params={"offset": 2, "limit": 3}).json()["text"] == "234"
+    assert client.get("/queue/jobs/1/output", params={"limit": (1 << 20) + 1}).status_code == 422
+    assert client.get("/queue/jobs/1/output", params={"limit": 0}).status_code == 422
+
+
+def test_the_raw_output_is_the_whole_file_in_chunks_with_no_path_in_the_answer(client, world):
+    world.executor.stay = True
+    world.queue.submit(["a"], "/w", DIRECTOR)
+    text = "é€😀 ligne\n" * 20_000  # several 64 KiB chunks, cut on characters
+    world.executor.say(1, text)
+    raw = client.get("/queue/jobs/1/output/raw")
+    assert raw.status_code == 200
+    assert raw.content == text.encode()
+    assert raw.headers["content-type"] == "text/plain; charset=utf-8"
+    assert raw.headers["content-disposition"] == 'inline; filename="job-1.out"'
+    assert "/" not in raw.headers["content-disposition"].replace("inline;", "") and "jobs" not in str(raw.headers)
+    assert client.get("/queue/jobs/99/output/raw").status_code == 404

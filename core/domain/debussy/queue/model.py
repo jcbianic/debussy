@@ -8,14 +8,17 @@ may start now (ADR 0052).
                      `timeout_s` is what it was born with)
     HOLD_AT          the level of the machine from which the line holds: `warn` or `bad` (`bad` by default)
     JOB_ENV          the variable the supervisor sets in a job's environment (its id): `inside_a_job(env)` tells a command that it runs under one
+    Named            who the owner is (a name, the places to show): read once, at the deposit
     Terms            what the owner's group asks of its jobs, as the composition root reads it: a group (a board's id) and its share
     Pressure         how loaded the machine is, as the composition root reads it for the queue: a level and, in words, what is loaded
     MEM_*            the memory a job's whole tree may weigh, in MiB: 0 (no limit) or 64 MiB to 1 TiB; a quarter of the RAM by default (ADR 0052, D9)
     size(text)       a size in MiB, from `512M`, `8G`, `1T` or a bare number of MiB
     baseline(env, ram)  the ceilings the code and the environment give (`DEBUSSY_QUEUE_CAP`, `_TIMEOUT`, `_HOLD_AT`, `_MEM`; `ram` in bytes gives the
                      memory default), the ledger's come over them
+    utf8_cut(data, head, tail)  a window of a file's bytes cut on character boundaries, and what it dropped at each end
     START_GRACE      how long a claimed job may wait for its pid before it is lost, in seconds
-    admit(facts)     Go, Held (kept, the pass starts it when a place is free and the machine allows) or Refused (the pause)"""
+    admit(facts)     Go, Held (kept, the pass starts it when a place is free and the machine allows; the Director's pause of the line holds
+                     it too, `PAUSED`) or Refused (the pause of Debussy, `<runtime>/PAUSE`)"""
 
 from __future__ import annotations
 
@@ -41,6 +44,7 @@ HOLD_LEVELS = ("warn", "bad")
 HOLD_DEFAULT = "bad"
 CEILINGS = ("cap", "timeout", "hold_at", "mem")  # what the Director sets, and hands back by these names
 MEM_MIN_MIB, MEM_MAX_MIB = 64, 1 << 20
+PAUSED_WHY = "file en pause"  # why a job waits while the Director holds the line, and what the instance's attention says of it
 START_GRACE = 60
 JOB_ENV = "DEBUSSY_JOB_ID"
 
@@ -62,6 +66,27 @@ def size(text: str) -> int:
     if not (found := re.fullmatch(r"(\d+)([MGT]?)", text)):
         raise invalid("SIZE", f"taille illisible : « {text} » (512M, 8G, ou un nombre de Mio)")
     return int(found[1]) * {"": 1, "M": 1, "G": 1 << 10, "T": 1 << 20}[found[2]]
+
+
+def utf8_cut(data: bytes, head: bool, tail: bool) -> tuple[bytes, int, int]:
+    """A window of a file's bytes cut on UTF-8 boundaries: `head` when it starts inside the file, `tail` when it stops before its end.
+    Drops at most 3 continuation bytes at the start (the end of a character begun before) and, at the end, a sequence its lead byte
+    announces longer than what is left; bytes that no lead byte explains are kept, they are invalid, not unfinished. Gives the
+    window and how many bytes it dropped at the start and at the end, so that the next read begins on a boundary."""
+    lost_head = 0
+    if head:
+        while lost_head < min(3, len(data)) and data[lost_head] & 0xC0 == 0x80:
+            lost_head += 1
+    lost_tail = 0
+    if tail:
+        for back in range(1, min(3, len(data) - lost_head) + 1):
+            byte = data[-back]
+            if byte & 0xC0 == 0x80:
+                continue
+            need = 4 if byte >= 0xF0 else 3 if byte >= 0xE0 else 2 if byte >= 0xC0 else 1
+            lost_tail = back if need > back else 0
+            break
+    return data[lost_head : len(data) - lost_tail], lost_head, lost_tail
 
 
 def checked_mem(mib: int) -> int:
@@ -160,6 +185,15 @@ class Terms:
 
 
 @dataclass(frozen=True)
+class Named:
+    """Who an owner is, as a person reads it, from the composition root: its `name` and `where`, the places to show beside it, each an
+    opaque `(key, name)` pair, the agent first when there is one. Copied on each job when it is queued."""
+
+    name: str
+    where: tuple[tuple[str, str], ...] = ()
+
+
+@dataclass(frozen=True)
 class Facts:
     """What decides a start: PAUSE is set, how many jobs run, the instance's cap, the machine's pressure and the level the line holds at,
     how many jobs this pass has started already, and for a job of a group: how many of the group run and the share the job was born with."""
@@ -173,6 +207,7 @@ class Facts:
     group: str = ""
     group_running: int = 0
     group_share: int = 0
+    queue_paused: bool = False  # the Director paused the line: what is asked waits (last, the calls are positional)
 
 
 @dataclass(frozen=True)
@@ -196,11 +231,13 @@ type Verdict = Go | Held | Refused
 
 
 def admit(f: Facts) -> Verdict:
-    """The first gate that objects wins: the pause refuses; a full queue holds; a group at its share holds (and only its own jobs: the
+    """The first gate that objects wins: the pause refuses; the Director's pause of the line holds; a full queue holds; a group at its share holds (and only its own jobs: the
     ones behind may pass); a machine as loaded as the line holds at holds; a machine at
     `warn` (the line holding at `bad`) lets one job start per pass, its reading being no fresher than the Host's last sample."""
     if f.paused:
         return Refused("PAUSE", "Debussy est en pause (<runtime>/PAUSE)")
+    if f.queue_paused:
+        return Held("PAUSED", PAUSED_WHY)
     if f.running >= f.cap:
         return Held("CAPACITY", f"{f.running} job{'s' if f.running > 1 else ''} en cours sur {f.cap} : en attente d'une place")
     if f.group and f.group_share and f.group_running >= f.group_share:
