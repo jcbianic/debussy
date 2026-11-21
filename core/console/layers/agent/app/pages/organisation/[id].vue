@@ -59,7 +59,7 @@ useCrumbName(id, () => data.value?.agent.name);   // reached by its emitted id, 
     </BaseNotice>
     <BaseNotice v-if="data.agent.error" tone="bad" icon="i-lucide-file-warning">{{ data.agent.error }}</BaseNotice>
     <template v-if="tab === 'assignments'">
-      <BaseFold v-if="data.conversations.length" :title="$t('agent.conversations.title')" icon="i-lucide-message-square" :count="data.conversations.length" data-test="agent-conversations">
+      <BaseFold v-if="data.conversations.length" name="agent-conversations" :title="$t('agent.conversations.title')" icon="i-lucide-message-square" :count="data.conversations.length">
         <AgentConversations :conversations="data.conversations" :places="data.places" />
       </BaseFold>
       <BaseFold v-if="data.discussions.length" :title="$t('agent.discussions.title')" icon="i-lucide-crown" :count="data.discussions.length" data-test="agent-discussions">
@@ -96,7 +96,7 @@ useCrumbName(id, () => data.value?.agent.name);   // reached by its emitted id, 
     <template v-else-if="tab === 'learning'">
       <AgentProposals v-if="data.proposals.length" :proposals="data.proposals" :busy="decision.busy.value" :error="decision.failure.value" @decide="decision.decide" />
       <BaseEmpty v-else>{{ $t('agent.page.noProposal') }}</BaseEmpty>
-      <BaseFold v-if="data.learnings.length" :title="$t('agent.learn.reviews')" icon="i-lucide-graduation-cap" :count="data.learnings.length" data-test="agent-learnings">
+      <BaseFold v-if="data.learnings.length" name="agent-learnings" :title="$t('agent.learn.reviews')" icon="i-lucide-graduation-cap" :count="data.learnings.length">
         <AgentTable :assignments="data.learnings" :owners="owners" />
       </BaseFold>
     </template>

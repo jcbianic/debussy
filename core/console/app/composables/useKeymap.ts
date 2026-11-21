@@ -33,7 +33,8 @@ export function useCommands(acts: () => Acts) {
 
 /** For the layout: every command now (the page's first, then where to go, then the console's gestures that have an act), each with the
  * keys the instance chooses (`chosen`, its `[shortcuts]`) or its own, bound to the keyboard; the keymap, for the palette and the
- * tooltips. It gives the pages the keymap and the catalogue (useKeyboard). */
+ * tooltips. It gives the pages the keymap and the catalogue (useKeyboard). Every command says what it is before it runs (ADR 0083,
+ * `emitConsoleEvent`): by its key, `via: "key"`; `run(id)`, the palette's, `via: "palette"`. */
 export function useKeymap(o: { destinations: () => readonly Destination[]; acts: () => Partial<Record<ConsoleCommandId, () => void>>;
   chosen: () => Readonly<Record<string, readonly string[]>> | undefined }) {
   const route = useRoute();
@@ -55,9 +56,10 @@ export function useKeymap(o: { destinations: () => readonly Destination[]; acts:
     ...consoleSpecs(tongue.value),
     ...extensionSpecs(declared, tongue.value),
   ], pages, o.chosen() ?? {}, tongue.value));
-  defineShortcuts(computed(() => shortcuts(bound.value)));
+  defineShortcuts(computed(() => shortcuts(bound.value.map((c) => announced(c, "key", emitConsoleEvent)))));
   provide(KEYBOARD, { bound, catalogue });
-  return bound;
+  const run = (id: string) => { const c = bound.value.find((b) => b.id === id); if (c) announced(c, "palette", emitConsoleEvent).run(); };
+  return { bound, run };
 }
 
 /** For a page: the keymap now, and the catalogue of every command (the Raccourcis page); empty out of the layout. */

@@ -1,14 +1,14 @@
 <script setup lang="ts">
-// A foldable section: its icon and its title (and a count or a state on the right, in a `tone` and said in full by `countLabel`), its content that folds. Open by default; its `actions` slot sits beside the head, a button of its own. Inside a
+// A foldable section: its `name`, a literal of the source (never `:name`: the lint refuses it), which the section carries as its data-test, so that an extension that observes the console knows it (ADR 0083); its icon and its title (and a count or a state on the right, in a `tone` and said in full by `countLabel`), its content that folds. Open by default; its `actions` slot sits beside the head, a button of its own. Inside a
 // page's rail it declares itself to it: the rail folded into a gutter shows its icon, which unfolds the rail and opens the section.
-const props = defineProps<{ title: string; icon: string; count?: string | number; countTitle?: string; tone?: Tone; countLabel?: string }>();
+const props = defineProps<{ name: string; title: string; icon: string; count?: string | number; countTitle?: string; tone?: Tone; countLabel?: string }>();
 const open = defineModel<boolean>("open", { default: true });
 const el = useTemplateRef<HTMLElement>("el");
 useRailSection({ get icon() { return props.icon; }, get title() { return props.title; }, open, el });
 </script>
 
 <template>
-  <section ref="el" class="fold" :data-open="open || undefined">
+  <section ref="el" class="fold" :data-test="name" :data-open="open || undefined">
     <div class="fold__bar">
       <button type="button" class="fold__head" :aria-expanded="open" @click="open = !open">
         <UIcon :name="open ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" class="icon-s" />

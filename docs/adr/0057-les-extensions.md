@@ -128,3 +128,12 @@ extension qui aura du code reprendra ces preuves dans son ticket.
 
 La marque de D11 et D12 s'appelle désormais `data-no-extension` (et `NO_EXTENSION` dans `fields.ts`) : elle dit qu'un champ ne prend rien
 d'une extension, et non plus le nom de la dictée. Cela règle le « à confirmer » de D12.
+
+## Amendement du 2026-11-22 (carte 104) : D11 (e), `onConsoleEvent`
+
+Ce que le core offre à une couche gagne un cinquième point (voir l'ADR 0083, D5) : *(e) ce que la console lui dit*. Le plugin d'une
+couche appelle `onConsoleEvent(listener)` (`app/composables/useConsoleEvents.ts`, dans le navigateur seulement) et reçoit un événement
+d'un type fermé, `ConsoleEvent` : `command {id, via}`, dit par `useKeymap` (une touche ou la palette), et `compose {surface, outcome,
+files}`, dit par `Composer` (envoyé, reformulation demandée ou acceptée). Un écouteur qui lève n'empêche ni la commande ni l'envoi ;
+sans écouteur, rien ne se passe. Le core pose aussi deux marqueurs que la couche lit (`data-surface` sur le `Composer`, `name` de
+`BaseFold` rendu en `data-test`). Une extension éteinte : aucun écouteur.

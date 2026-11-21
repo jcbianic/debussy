@@ -59,7 +59,7 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
       <BoardDefinition v-if="file" v-model="draft" :file="file" :busy="editing.busy.value" :failure="editing.failure.value" :dirty="dirty" :cursor="cursor" @save="c.save" @reset="c.reset" />
     </div>
     <template #rail>
-      <BaseFold :title="t('board.config.workflow')" icon="i-lucide-workflow">
+      <BaseFold name="board-config-workflow" :title="t('board.config.workflow')" icon="i-lucide-workflow">
         <BoardWorkflowFacts :flow="flow" :selected="selected" @reveal="c.reveal" />
       </BaseFold>
       <BoardStewardRail :detail="data" :now="now" :persona="talk.stewardPersona.value" @pick="showTalk" @begin="beginTalk" />
