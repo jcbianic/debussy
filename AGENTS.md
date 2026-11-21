@@ -93,8 +93,8 @@ Each rule names what holds it: a test, a lint rule or a contract. A new rule com
 - **Tests for everything.** A change to a brick, the kernel, the CLI, the gateway or the console comes with its tests, in the package
   where it lives, through its interface: a test imports a brick or a module by its package, never its files, but those listed in
   `REACHED_BY_TESTS` (core/tests/test_architecture.py), with why, a list that only shrinks (`test_a_test_reaches_a_brick_through_its_package`). Write the test first when you can (`/tdd`). A console presenter's test sits beside it
-  (`Columns.test.ts`) and mounts it with `console/test/mount.ts`: props in; what it draws, and the events it emits, out. `pnpm test` runs every
-  file in one process: a composable's test opens with `startEach(import.meta.url)` and awaits the `unmount()` of what it mounts (`stop`,
+  (`Columns.test.ts`) and mounts it with `console/test/mount.ts`: props in; what it draws, and the events it emits, out. `pnpm test` runs the files
+  in a few processes, each its share in one process (`console/scripts/test.mjs`; `TEST_PROCESSES=1`, all in one): a composable's test opens with `startEach(import.meta.url)` and awaits the `unmount()` of what it mounts (`stop`,
   `console/test/composable.ts`, fails the test that leaves one mounted). `pytest --cov` fails under 95 % of lines and branches.
 - **A new brick lives in four places** (ADR 0014, its checklist): `domain/debussy/<brick>/` (exporting `wire` and its `SCHEMA_V1`, called by `build.py` and `schema.py`), `cli/…/<brick>.py`,
   `gateway/…/<brick>.py`, `console/layers/<brick>/`, and its name in the import contracts (`[tool.importlinter]`, core/pyproject.toml).

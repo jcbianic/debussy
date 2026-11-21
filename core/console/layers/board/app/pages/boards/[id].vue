@@ -102,6 +102,7 @@ useCommands(() => boardActs({
 }));
 await Promise.all([b.ready, journal.ready, recruited.ready, veille.ready]);
 useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
+useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, its crumb says its name
 </script>
 
 <template>

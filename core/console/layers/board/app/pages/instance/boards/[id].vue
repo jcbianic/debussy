@@ -24,6 +24,7 @@ await Promise.all([c.ready, team.ready]);
 // Its commands' acts (ADR 0031): the previous and the next conversation with its steward, while the panel is open with two or more.
 useCommands(() => boardActs({ step: talk.open.value && talk.walkable.value.length > 1 ? talk.step : undefined, steward: data.value?.board.steward ? () => { talk.open.value = !talk.open.value; } : undefined }));
 useHead({ title: computed(() => `${data.value?.board.name ?? id.value} · configuration`) });
+useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, its crumb says its name
 </script>
 
 <template>
