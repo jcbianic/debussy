@@ -36,6 +36,9 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests", "domain/tests", "cli/tests", "gateway/tests", "tools/tests", "../extensions/*/tests"]
 addopts = "-p no:cacheprovider --import-mode=importlib --strict-markers"
+# A passing test's `tmp_path` goes with it, in its worker: a run left some 40 000 files that the next one deleted in one process, seconds
+# before its first test and after its last. A failing test's stays, to be read.
+tmp_path_retention_policy = "failed"
 # `slow`: a test that waits on real time (a timeout, a kill, a whole pytest run). The fast track (`debussy test --fast`) leaves it out.
 markers = ["slow: waits on real time; left out of the fast track (`-m 'not slow'`)"]
 

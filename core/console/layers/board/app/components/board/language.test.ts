@@ -2,8 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { inLanguage } from "../../../../../test/i18n.ts";
-import type { BoardDetail } from "../../utils/boards.ts";
+import { inLanguage, tongueOf } from "../../../../../test/i18n.ts";
+import { boardWaitingFold, type BoardDetail } from "../../utils/boards.ts";
 import Capacity from "./Capacity.vue";
 import NewCard from "./NewCard.vue";
 import Remove from "./Remove.vue";
@@ -83,7 +83,8 @@ test("the rail says its definition and its delay in English", async () => {
 
 test("what waits on a board is grouped in English, the rank and the date as the page says them", async () => {
   await inLanguage("en", async () => {
-    const { find } = await mount(Line, { board: "flux", cards: [{ card: 7, title: "Une carte", reason: "capacity", rank: 2, since: "2026-11-10T10:00:00Z" }] });
-    assert.match(text(find, "[data-test=board-line]"), /Board full\s*no\. 2\s*Une carte\s*since/);
+    const fold = boardWaitingFold({ paused: false, cards: [{ card: 7, title: "Une carte", reason: "capacity", rank: 2, since: "2026-11-10T10:00:00Z", late: false }] } as never, false, tongueOf("en"));
+    const { find } = await mount(Line, { board: "flux", fold, now: Date.parse("2026-11-10T13:05:00Z") });
+    assert.match(text(find, "[data-test=board-line]"), /Held by the machine · 1\s*Board full\s*no\. 2\s*Une carte\s*for 3 h 05/);
   });
 });
