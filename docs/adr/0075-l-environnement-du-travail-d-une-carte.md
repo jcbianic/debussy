@@ -32,6 +32,9 @@ l'instance* est ce qui dit où elle est : `DEBUSSY_HOME`, `DEBUSSY_INSTANCE`, `D
 de qui demande (`DEBUSSY_SESSION_ID`, `DEBUSSY_RUN_ID`, `DEBUSSY_JOB_ID` : qui demande n'est pas où est l'instance) et les autres réglages
 (`DEBUSSY_CLAUDE`, les plafonds…), qui ne désignent aucune Donnée. Le code d'une branche lancé dans un clone ne trouve donc aucune
 instance : il travaille sur des Données à lui, comme l'e2e le faisait déjà (`cleanEnv`).
+Le travail perd aussi l'environnement Python du Debussy qui le lance : `VIRTUAL_ENV`, et l'entrée `<VIRTUAL_ENV>/bin` de son PATH, celle-là
+seule (un autre `.venv` du PATH, ou le dossier d'un Debussy installé dans un Python système, reste) ; un `pip install` du travail
+n'atterrit pas dans le virtualenv de l'instance.
 
 **D2. L'instance se joint par son lanceur.** Le *lanceur* est le `debussy` que le travail trouve en premier sur son PATH :
 `<Données>/bin/debussy`, un script qui lance le Debussy qui fait tourner l'instance (le `debussy` à côté de l'interpréteur qui lance le
@@ -53,6 +56,8 @@ avec `debussy agent delegate --cwd <dossier de travail>` : une délégation trav
 Ce que le handler fait de ces dossiers est son gabarit (`card-handler`), que l'instance tire à nouveau. Un agent qui l'oublie se trouve dans un dossier
 vide : l'erreur se voit, au lieu de travailler sans bruit sur l'arbre d'une autre carte. Le diff se lit toujours sur `card-<n>` dans le
 clone.
+
+- **`debussy test` lancé depuis un checkout tourne dans un runtime à lui** (carte 72) : un runtime temporaire, sans instance, supprimé à la fin ; le ledger de l'instance n'est ni ouvert ni migré, rien n'est mesuré (dit sur stderr) et `--detach` est refusé : c'est le `debussy test --detach` de l'instance qui détache et mesure.
 
 ## Les gardes
 

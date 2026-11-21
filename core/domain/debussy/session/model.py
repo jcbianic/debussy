@@ -287,6 +287,7 @@ class Listed:
     entry: SessionEntry
     runs: int = 0
     pending: int = 0
+    said: bool = False  # its last run ended with something said (a result)
     pending_since: str = ""  # when its oldest message that waits came (empty: none waits)
     sub_sessions: int = 0  # its sub-sessions not archived
     owner_name: str = ""
@@ -317,6 +318,12 @@ class Message:
     @property
     def names(self) -> list[str]:
         return self.files.split("\n") if self.files else []
+
+
+def awaits(status: SessionStatus, pending: int, said: bool) -> bool:
+    """Whether a session waits for whoever it speaks to: its last run is over and ended on something said, and no message is left for
+    it to read: the last word is its own. A message told since makes it run again, so the wait ends with the answer."""
+    return status == "done" and pending == 0 and said
 
 
 def check_files(sizes: Sequence[int]) -> None:

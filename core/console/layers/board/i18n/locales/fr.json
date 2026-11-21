@@ -3,6 +3,8 @@
     "one": "Board",
     "configTitle": "{name} · configuration",
     "commands": {
+      "steward": "Parler au Steward du board",
+      "team": "Équipe du board",
       "talkPrevious": "Conversation précédente avec le Steward",
       "talkNext": "Conversation suivante avec le Steward",
       "delete": "Supprimer le board"
@@ -15,7 +17,14 @@
       "newRequest": "Nouvelle requête"
     },
     "recruit": {
-      "see": "Voir {name} : sa page"
+      "kept": "{name} tient le poste {post} : il se libère depuis la page Configurer.",
+      "awaits": "vous attend",
+      "awaitsSuffix": " : vous attend",
+      "missions": "{n} carte en cours | {n} cartes en cours",
+      "reliefs": "{n} relève | {n} relèves",
+      "filter": "Voir la carte en cours de {name} | Voir les {n} cartes en cours de {name}",
+      "talk": "Parler à {name}",
+      "talkPresence": "Parler à {name} ({presence})"
     },
     "capacity": {
       "less": "Une carte de moins (0 : aucune limite)",
@@ -119,18 +128,14 @@
       "see": "Voir la définition",
       "late": "Retard",
       "lateText": "après {n} min d'attente du Directeur",
-      "watch": "Garde",
-      "keepsNone": "ne garde aucune carte",
-      "stalledSince": "{state} · arrêtée depuis {since}",
-      "tried": "essai {n}/{tries}, signalée {at}",
-      "notTold": "pas encore signalée",
-      "asks": "le Directeur est interrogé",
-      "unsaid": "{n} carte arrêtée, pas encore signalée | {n} cartes arrêtées, pas encore signalées",
-      "agents": "Agents du board"
+      "posts": "Postes"
     },
     "recruitPills": {
-      "label": "Recrues du board",
-      "more": "{n} autre recrue | {n} autres recrues"
+      "all": "{n} agent | {n} agents",
+      "working": "{n} agent au travail sur {all} | {n} agents au travail sur {all}",
+      "rest": "{n} autre agent | {n} autres agents",
+      "openRest": "{rest} : l'équipe entière",
+      "openAll": "L'équipe entière"
     },
     "remove": {
       "title": "Supprimer le board",
@@ -182,7 +187,10 @@
       "failureRate": "Taux d'échec (30 j)",
       "delivered": "Réussies",
       "failed": "Échouées",
-      "running": "En cours"
+      "running": "En cours",
+      "typeCost": "Coût",
+      "typeLead": "Délai",
+      "noTarget": "sans cible"
     },
     "table": {
       "board": "Board",
@@ -200,7 +208,10 @@
       "placeholder": "Titre, brief, numéro…",
       "unfold": "Déplier les cartes",
       "fold": "Replier les cartes",
-      "tab": "Vue du board"
+      "tab": "Vue du board",
+      "agentCards": "Cartes de {name}",
+      "clearAgent": "Retirer le filtre : cartes de {name}",
+      "clear": "Retirer le filtre"
     },
     "tabs": {
       "cards": "Cartes",
@@ -218,13 +229,30 @@
       "waiting": "En attente",
       "stats": "Stats",
       "quality": "Qualité",
-      "routines": "Routines",
       "journal": "Journal",
       "journalEmpty": "Rien n'est encore arrivé au board.",
       "railEmpty": "Rien n'est écrit ici.",
       "noMatch": "Aucune carte ne correspond à « {search} ».",
       "noType": "Ce board n'a pas encore de type de carte : aucune carte ne s'y pose avant. Demandez-en un à son Steward.",
-      "notFound": "Board introuvable : {id}"
+      "notFound": "Board introuvable : {id}",
+      "seeAll": "Voir toutes les cartes",
+      "noAgentMatch": "Aucune carte de {name} ne correspond à « {search} ».",
+      "noAgentCard": "{name} n'a aucune carte en cours sur ce board."
+    },
+    "team": {
+      "label": "Équipe du board"
+    },
+    "presence": {
+      "working": "au travail",
+      "quiet": "silencieux"
+    },
+    "talk": {
+      "context": "Voit les cartes et l'équipe du board · lecture seule",
+      "contextDeclared": "Voit les cartes et l'équipe du board · lecture seule déclarée"
+    },
+    "stewardPill": {
+      "talk": "Parler au Board Steward du board {board} ({name})",
+      "start": "Démarrer le Board Steward du board {board}"
     }
   }
 }

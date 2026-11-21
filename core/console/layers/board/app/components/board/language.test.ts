@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import { inLanguage } from "../../../../../test/i18n.ts";
-import type { BoardDetail, BoardWatch } from "../../utils/boards.ts";
+import type { BoardDetail } from "../../utils/boards.ts";
 import Capacity from "./Capacity.vue";
 import NewCard from "./NewCard.vue";
 import Remove from "./Remove.vue";
@@ -72,15 +72,11 @@ test("the header's pill counts what is to decide and the answers, each agreeing,
   });
 });
 
-test("the rail says the watch and its cards in English, the unsaid ones agreeing with their number", async () => {
+test("the rail says its definition and its delay in English", async () => {
   const detail = { board: { id: "flux", name: "Flux", updated_at: "2026-01-01T10:00:00Z", watch: {}, steward: null, types: [], states: [], activity: { first: "", late: 5 }, issues: [], repositories: [] }, definition: "", steward: null, conversations: [], sessions: [], journal: [] } as unknown as BoardDetail;
-  const watch = (unsaid: number[]): BoardWatch => ({ keepers: [{ name: "task-1", cards: [{ id: 3, title: "Garde", state: "doing", since: "2026-11-10T10:00:00Z", told_at: "", n: 0, tries: 2, asks: true }] }], unsaid } as unknown as BoardWatch);
   await inLanguage("en", async () => {
-    const one = await mount(Rail, { detail, watch: watch([4]) });
-    assert.match(text(one.find, "[data-test=board-facts]"), /Definition[\s\S]*Delay\s*after 5 min waiting for the Director/);
-    assert.match(text(one.find, "[data-test=board-watch-card]"), /doing · stopped since[\s\S]*not reported yet · the Director is being asked/);
-    assert.equal(text(one.find, "[data-test=board-watch-unsaid]"), "1 card stopped, not reported yet");
-    assert.equal(text((await mount(Rail, { detail, watch: watch([4, 5]) })).find, "[data-test=board-watch-unsaid]"), "2 cards stopped, not reported yet");
+    const { find } = await mount(Rail, { detail });
+    assert.match(text(find, "[data-test=board-facts]"), /Definition[\s\S]*Delay\s*after 5 min waiting for the Director/);
   });
 });
 

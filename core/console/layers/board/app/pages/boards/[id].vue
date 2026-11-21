@@ -1,14 +1,14 @@
 <script setup lang="ts">
 // Orchestrator: a board, its cards; the page its entry in the sidebar opens. Two views, chosen in its header and kept in the URL: its
-// cards in columns that share the whole width, a search among them (title, brief, number, kept in the URL), a way to put one on it, in the column of the state a card is born in (a card is
+// cards in columns that share the whole width, a search among them (title, brief, number, kept in the URL) and a filter to the cards of one agent (the number of a recruit in the rail, `?agent=`, a chip in the tools), a way to put one on it, in the column of the state a card is born in (a card is
 // created and seen in its board), to arm one from an issue of its groups when it declares some, its capacity (the places of the cards
 // at work, a minus and a plus that set it; the cards that wait their turn in the rail), to move them, to relaunch one and to fold them
-// to a line; or its journal, the frieze of what happened to it and to its cards, in the whole width. Above both, under its tools, the Veille: a band of
-// who watches the board (its steward, whose pill opens a panel with the conversation, a post's board having none; its task steward; the
-// summary of its stage stewards, which leads to the columns; its routines), and in the head of every state of the columns its watch mark
-// (its stage steward's pill, or « sans veille »); a click on a steward, a mark, a routine or a stalled card's keeper opens its panel (BoardStewardsPanel), where one
+// to a line; or its journal, the frieze of what happened to it and to its cards, in the whole width. In its header, which stays at the top, its team: its
+// Steward first (its crowned face, name and state, a post's board having none; `s`), then three faces with their state and « +N » that opens the whole team
+// (`e`), where an agent is recruited; every click on an agent goes through `openAgent`, every click on a post through `openPost`. In the head of every state of the columns its watch mark
+// (its stage steward's face and state, or « sans veille »); a click on a steward, a mark, a row of the Veille or a stalled card's keeper opens its panel (BoardStewardsPanel), where one
 // converses with its session. What waits for a verdict is taken in a panel the layout holds (the Card layer's): a tile's « Trancher » and the header's pill put `?decide=N` in the address, and the page reads its cards again when it changes. In the rail, which folds to give its width back to the columns,
-// its steward first (its conversations, which open its panel), its recruits (the agents that hold its posts, the head crowned: a panel of conversation each, or the agent's page), its routines (the cards it opens by itself: when, what holds them), where its
+// its Veille (the guard, the states watched, the routines it opens cards by: when, what holds them), where its
 // definition is and who holds a post of it, its cards' journal (their lines, all of them or those written at one of its states). « Supprimer » (a board of its own, never a post's), in its
 // actions beside « Configurer » and as a command of the palette, asks for the board's name before it deletes it with its cards. A board whose definition no longer reads is still opened: why, in place of its cards,
 // which wait for it to be repaired, and its steward to help. Its configuration is a page of the instance. It alone reads and acts; the
@@ -26,24 +26,18 @@ const copy = useCopyId();
 const tab = computed(() => boardTab(route.query));
 // What is searched among its cards lives in the URL (`?q=`), like the view.
 const search = ref(boardSearch(route.query));
-const showTab = (t: BoardTab) => router.replace({ query: { ...boardTabQuery(t), ...boardSearchQuery(search.value) } });
+// The agent whose cards are shown lives there too (`?agent=`), beside the search and kept when the view changes.
+const agent = ref(boardAgent(route.query));
+const showTab = (t: BoardTab) => router.replace({ query: { ...boardTabQuery(t), ...boardSearchQuery(search.value), ...boardAgentQuery(agent.value) } });
 watch(search, (text) => router.replace({ query: { ...route.query, q: undefined, ...boardSearchQuery(text) } }));
-const b = useBoard(id, search);
+watch(agent, (who) => router.replace({ query: { ...route.query, agent: undefined, ...boardAgentQuery(who) } }));
+const b = useBoard(id, search, agent);
 const { data, error, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, looking, look, describing, editLook, turns, awaiting, toDecide, longest, stats, waiting, capacitating, setCapacity, applyPreset, setBoardPause, stateLines, setStateCapacity, setStatePause, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, message, files, telling, newType, typing, asking } = b;
 // What watches it (the Veille): its stewards, read again and again; the panel of one, and the conversation with its session.
 const veille = useBoardStewards(id, () => !!data.value?.board.problem);
 const switchOne = (key: string, on: boolean) => (routine.value ? switchRoutine(key, on) : veille.switchSteward(key, on));   // a routine's switch or a post's, whichever the panel shows
-const anyStage = computed(() => veille.stewards.value.some((m) => m.kind === "stage"));
-const pinged = ref(false);   // the marks of the watched states lit a moment, when the band's summary asks for the columns
 const routine = computed(() => routines.value.find((r) => r.routine.id === veille.routine.value));
 const stateLabel = computed(() => data.value?.board.states.find((s) => s.id === veille.current.value?.state)?.label ?? "");
-const showStates = async () => {
-  const marks = [...document.querySelectorAll<HTMLElement>("[data-test=board-stage-mark]")];
-  const targets = marks.length ? marks : [...document.querySelectorAll<HTMLElement>("[data-test=board-stage-none]")];
-  targets[0]?.scrollIntoView({ block: "center", behavior: "smooth" });
-  pinged.value = false; await nextTick(); pinged.value = true;
-  setTimeout(() => { pinged.value = false; }, 2000);
-};
 const removal = useBoardRemoval(id);   // « Supprimer »: a confirmation that asks for the board's name
 const { ready: limitsReady, limits } = useLimits();
 await limitsReady;
@@ -70,20 +64,44 @@ watch(() => route.query.decide, () => { void b.refresh(); });
 // Its steward's conversation, read while the panel is open; what is told is read again once told.
 const talk = useBoardSteward(data, b.refresh);
 const tell = async () => { if (await b.tell(talk.target.value)) await talk.told(); };
-// From the rail: a conversation shown, or begun, in the panel.
-const showTalk = (name: string) => { talk.pick(name); talk.open.value = true; };
-const beginTalk = () => { talk.begin(); talk.open.value = true; };
-// Its recruits (the agents that hold its posts): the pills that follow its steward in the header, all of them in the rail; each one whose
+// Its team (the agents that hold its posts): its steward's pill and the faces that follow it in the header, all of them in the team behind « +N »; each one whose
 // file lets the Director converse with it opens the same panel, SessionTalk, the agent's page draws too. The steward's own panel is above.
-const recruited = useBoardRecruits(id, () => data.value?.board.updated_at ?? "");
+const recruited = useBoardRecruits(id, () => data.value?.board.updated_at ?? "", () => data.value?.board.bounded ?? true, () => data.value?.board.name ?? "");
 const head = computed(() => (data.value ? boardHeadOf(data.value.board) : undefined));
+const stewardFace = computed(() => (head.value ? boardFaceOf(recruited.recruits.value, head.value) : undefined));   // the same persona as the team's popover
 const pills = computed(() => boardRecruitPills(recruited.recruits.value, head.value));
+const moreAwait = computed(() => pills.value.more.some((r) => r.awaits));   // a conversation waits for the Director behind « +N »
+const teamOpen = ref(false);   // the team behind « +N », which `e` also opens
+const atWork = veille.atWork;   // who has a session at work (none while the board is unreadable: no state is said)
+const working = computed(() => (atWork.value ? recruited.recruits.value.filter((r) => atWork.value!.includes(r.agent)).length : null));   // how many of the team are at work
+// The agent that plays each card's handler, as the tiles draw it: its face and name from the recruits, its state from who is at work.
+const handlers = computed(() => Object.fromEntries(recruited.recruits.value.map((r) => {
+  const presence = boardPresence(atWork.value, r.agent);
+  return [r.agent, { id: r.agent, name: r.agent_name, has_face: r.has_face, state: boardPresenceText(presence), presence }];
+})));
+const stewardPresence = computed(() => (head.value ? boardPresence(atWork.value, head.value) : undefined));
+// The number of a recruit filters the cards to its own (a second click, the chip's cross or another number take it off or replace it); from the journal it goes to the cards.
+const filterTo = (who: string) => { teamOpen.value = false; agent.value = boardAgentFilter(agent.value, who); if (agent.value && tab.value !== "cards") showTab("cards"); };
+const filtered = computed(() => recruited.recruits.value.find((r) => r.agent === agent.value) ?? (agent.value ? { agent: agent.value, agent_name: agent.value, has_face: false, missions: count.value } : undefined));
+const noFilter = () => { agent.value = ""; };
 // From the Veille: the steward's panel, or the steward asked for a guard (the message written for it), or a change to a brief.
 const askGuard = () => { message.value = "Ajoute une garde [watch] à ce board."; talk.open.value = true; };
 const askChange = () => { veille.open.value = false; talk.open.value = true; };
-const talkTo = (agent: string) => { if (agent === head.value) talk.open.value = true; else recruited.show(agent); };
-// Its commands' acts (ADR 0031; its meta declares them): the previous and the next conversation, while the panel is open with two or more.
-useCommands(() => boardActs(talk.open.value && talk.walkable.value.length > 1 ? talk.step : undefined, data.value && !boardIsPost(data.value.board) ? () => { removal.open.value = true; } : undefined));
+// The two acts every click on an agent or a post goes through (the panels they open are today's; one panel will replace them): an agent's conversation (the steward's
+// own panel for the head), and a post's panel (on the keeper named, if any).
+const openAgent = (agent: string) => { teamOpen.value = false; if (!agent || agent === head.value) talk.open.value = true; else recruited.show(agent); };
+// A state's mark shows the face and the state of the agent that watches it, read from the recruits and from who is at work.
+const markAgent = (state: string) => { const m = boardStewardFor(veille.stewards.value, state); return m ? boardStewardAgent(m) : ""; };
+const markFace = (state: string) => boardFaceOf(recruited.recruits.value, markAgent(state));
+const markPresence = (state: string) => boardPresence(atWork.value, markAgent(state));
+const openPost = (key: string, by = "") => veille.show(key, by);
+// Its commands' acts (ADR 0031; its meta declares them): the steward's panel (`s`, shown or hidden) and the team (`e`), the previous and the next conversation, while the panel is open with two or more.
+useCommands(() => boardActs({
+  steward: data.value?.board.steward ? () => { talk.open.value = !talk.open.value; } : undefined,
+  team: recruited.recruits.value.length ? () => { teamOpen.value = !teamOpen.value; } : undefined,
+  step: talk.open.value && talk.walkable.value.length > 1 ? talk.step : undefined,
+  remove: data.value && !boardIsPost(data.value.board) ? () => { removal.open.value = true; } : undefined,
+}));
 await Promise.all([b.ready, journal.ready, recruited.ready, veille.ready]);
 useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
 </script>
@@ -97,19 +115,24 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
     <template #description><BoardDescription :text="data.board.description" line /></template>
     <template #actions>
       <BoardToDecide v-if="!data.board.problem" :verdicts="toDecide.verdicts" :answers="toDecide.answers" :first="longest" @open="decide" />
-      <BoardRecruitPills :shown="pills.shown" :more="pills.more" @open="recruited.show" />
+      <BoardStewardPill v-if="data.board.steward" :board="data.board" :steward="data.steward ?? null" :persona="stewardFace ?? talk.stewardPersona.value" :waiting="talk.waiting.value" :presence="stewardPresence" @open="openAgent(head ?? '')" />
+      <BoardRecruitPills v-model:open="teamOpen" :shown="pills.shown" :more="pills.more.length" :all="recruited.recruits.value.length" :working="working" :at-work="atWork" :awaiting="moreAwait" @open="openAgent">
+        <template #team>
+          <BoardTeam :recruits="recruited.recruits.value" :head="head" :at-work="atWork" :agent="agent" :adding="recruited.adding.value" :options="recruited.options.value" :added="recruited.added.value"
+                     :written="recruited.written.value" :warned="recruited.warned.value" :busy="recruited.recruiting.busy.value" :failure="recruited.recruiting.failure.value"
+                     @open="openAgent" @filter="filterTo" @toggle="recruited.toggle" @recruit="recruited.recruit" @dismiss="recruited.dismiss" @copy="copy" />
+        </template>
+      </BoardRecruitPills>
       <UButton v-if="!data.board.problem && tab === 'cards'" class="page-head__compact" icon="i-lucide-search" color="neutral" variant="outline" :aria-label="$t('board.tools.search')" :title="$t('board.page.searchTitle')" data-test="board-search-jump" @click="focusSearch" />
       <BaseSegmented class="page-head__compact" :model-value="tab" :options="tabs" :label="$t('board.tools.tab')" data-test="board-tab-compact" @update:model-value="showTab" />
       <BoardMore :configurable="!boardIsPost(data.board)" :removable="!boardIsPost(data.board)" :to="boardConfigPath(data.board.id)" @edit="editLook" @remove="removal.open.value = true" />
     </template>
     <template #tools>
-      <BoardTools v-model:search="search" :turns="turns" :awaiting="awaiting" :presets="data.board.presets" :preset="data.board.preset" :modified="data.board.modified" :busy="capacitating.busy.value"
-                  :tab="tab" :dense="dense" :problem="!!data.board.problem" @set="setCapacity" @pause="setBoardPause" @apply="applyPreset" @tab="showTab" @fold="foldAll" />
+      <BoardTools v-model:search="search" :agent="filtered" :turns="turns" :awaiting="awaiting" :presets="data.board.presets" :preset="data.board.preset" :modified="data.board.modified" :busy="capacitating.busy.value"
+                  :tab="tab" :dense="dense" :problem="!!data.board.problem" @set="setCapacity" @pause="setBoardPause" @apply="applyPreset" @tab="showTab" @fold="foldAll" @clear="noFilter" />
     </template>
     <BoardRemove v-if="!boardIsPost(data.board)" v-model:open="removal.open.value" v-model:typed="removal.typed.value" :board="data.board" :removal="removal.removal.value" :busy="removal.removing.busy.value" :error="removal.removing.failure.value || removal.reading.failure.value" @confirm="removal.remove" />
     <BoardEditLook v-model:open="looking" v-model:form="look" :icons="limits?.board.icons ?? []" :colors="limits?.board.colors ?? []" :busy="describing.busy.value" :error="describing.failure.value" @submit="b.describe" />
-    <BoardStewards :board="data.board" :steward="data.steward ?? null" :persona="talk.stewardPersona.value" :waiting="talk.waiting.value" :stewards="veille.stewards.value" :states="data.board.states" :routines="routines" :now="now"
-                  @steward="talk.open.value = true" @open="veille.show" @ghost="askGuard" @states="showStates" @routine="(r) => veille.show(`routine:${r}`)" />
     <template v-if="tab === 'journal'">
       <BaseJournalToday v-if="digest" :digest="digest" :day="journalUtcDay(now)" :now="now" :owner-to="ownerTo" />
       <BaseJournalRhythm v-if="digest" v-model:open="rhythmOpen" :digest="digest" :now="now" @day="goTo" />
@@ -120,14 +143,18 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
     </template>
     <BaseNotice v-else-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board, tongue) }}</BaseNotice>
     <template v-else>
-      <BaseNotice v-if="search.trim() && !count" tone="info" icon="i-lucide-search-x" data-test="board-no-match">{{ $t('board.page.noMatch', { search: search.trim() }) }}</BaseNotice>
+      <BaseNotice v-if="filtered && !count" tone="info" icon="i-lucide-users" data-test="board-no-agent-card">
+        {{ search.trim() ? $t('board.page.noAgentMatch', { name: filtered.agent_name, search: search.trim() }) : $t('board.page.noAgentCard', { name: filtered.agent_name }) }}
+        <button type="button" class="board-recruits__link" data-test="board-no-agent-all" @click="noFilter">{{ $t('board.page.seeAll') }}</button>
+      </BaseNotice>
+      <BaseNotice v-else-if="search.trim() && !count" tone="info" icon="i-lucide-search-x" data-test="board-no-match">{{ $t('board.page.noMatch', { search: search.trim() }) }}</BaseNotice>
       <BaseNotice v-if="!data.board.types.length" tone="info" icon="i-lucide-shapes" data-test="board-no-type">{{ $t('board.page.noType') }}</BaseNotice>
       <BaseNotice v-if="capacitating.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-capacity-error">{{ capacitating.failure.value }}</BaseNotice>
       <BaseNotice v-if="relaunching.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-relaunch-error">{{ relaunching.failure.value }}</BaseNotice>
-      <BaseColumns :columns="columns" :strays="strays" :splits="splits" :watched="b.watchedByCard.value" :board="id" :busy="relaunching.busy.value" :now="now" :dense="dense" :folded="folded"
-                   :card-to="cardTo" :session-to="sessionTo" @relaunch="b.relaunch" @decide="decide" @fold="fold" @keeper="veille.keeper">
+      <BaseColumns :columns="columns" :agents="handlers" :strays="strays" :splits="splits" :watched="b.watchedByCard.value" :board="id" :busy="relaunching.busy.value" :now="now" :dense="dense" :folded="folded"
+                   :card-to="cardTo" :session-to="sessionTo" @relaunch="b.relaunch" @decide="decide" @fold="fold" @keeper="veille.keeper" @agent="openAgent">
         <template #limit="{ state }">
-          <BoardStageMark :state="{ id: state, label: data.board.states.find((s) => s.id === state)?.label ?? state }" :steward="boardStewardFor(veille.stewards.value, state)" :ping="pinged && (!anyStage || !!boardStewardFor(veille.stewards.value, state))" @open="veille.show" />
+          <BoardStageMark :state="{ id: state, label: data.board.states.find((s) => s.id === state)?.label ?? state }" :steward="boardStewardFor(veille.stewards.value, state)" :face="markFace(state)" :presence="markPresence(state)" @open="openPost" />
           <BoardColumnLimit v-if="boardLimitedState(data.board.states, state)" :state="boardLimitedState(data.board.states, state)!" :line="stateLines[state]" :busy="capacitating.busy.value" @capacity="setStateCapacity" @pause="setStatePause" />
         </template>
         <template #start>
@@ -141,9 +168,6 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       </BaseColumns>
     </template>
     <template #rail>
-      <BoardStewardRail :detail="data" :now="now" :persona="talk.stewardPersona.value" @pick="showTalk" @begin="beginTalk" />
-      <BoardRecruits :recruits="recruited.recruits.value" :head="head" :adding="recruited.adding.value" :options="recruited.options.value" :step="recruited.step.value" :added="recruited.added.value"
-                     :busy="recruited.recruiting.busy.value" :failure="recruited.recruiting.failure.value" @open="talkTo" @toggle="recruited.toggle" @choose="recruited.choose" @back="recruited.back" @recruit="recruited.recruit" @copy="copy" />
       <BaseFold v-if="!data.board.problem" :title="$t('board.page.waiting')" icon="i-lucide-clock" :count="waiting.length">
         <BoardLine :board="data.board.id" :cards="waiting" />
       </BaseFold>
@@ -153,10 +177,9 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       <BaseFold v-if="!data.board.problem" v-model:open="qualityOpen" :title="$t('board.page.quality')" icon="i-lucide-trending-up">
         <BoardQuality :trend="quality.trend.value" />
       </BaseFold>
-      <BaseFold v-if="!data.board.problem && routines.length" :title="$t('board.page.routines')" icon="i-lucide-repeat" :count="routines.length">
-        <BoardRoutines :board="data.board.id" :routines="routines" :now="now" :busy="routining.busy.value" :failure="routining.failure.value" @run="runRoutine" @switch="switchRoutine" />
-      </BaseFold>
-      <BoardRail :detail="data" :watch="b.watching.value" />
+      <BoardStewards :board="data.board" :stewards="veille.stewards.value" :states="data.board.states" :routines="routines" :now="now" :watch="b.watching.value" :recruits="recruited.recruits.value" :at-work="atWork"
+                     :busy="routining.busy.value" :failure="routining.failure.value" @open="openPost" @ghost="askGuard" @run="runRoutine" @switch="switchRoutine" />
+      <BoardRail :detail="data" />
       <BaseFold v-if="tab !== 'journal'" :title="$t('board.page.journal')" icon="i-lucide-scroll-text">
         <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" :scope="`board:${id}`" :digest="digest" :line-to="lineTo" :file-to="fileTo"
                      :empty="$t('board.page.railEmpty')" @older="older">
@@ -167,12 +190,13 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
     <BoardSteward v-if="data.board.steward" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :steward="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
                  :fresh="talk.fresh.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.archiving.busy.value" :failure="telling.failure.value || talk.archiving.failure.value"
                  @tell="tell" @pick="talk.pick" @begin="talk.begin" @archive="talk.archive" />
-    <BoardStewardsPanel v-model:open="veille.open.value" :board="data.board" :entry="veille.current.value" :routine="routine" :state-label="stateLabel" :tab="veille.tab.value" :highlight="veille.highlight.value" :now="now"
-                       :busy="routining.busy.value || veille.switching.busy.value" :failure="routining.failure.value || veille.switching.failure.value" @tab="(t) => veille.tab.value = t" @talk="veille.talk" @ask="askChange" @run="runRoutine" @switch="switchOne" />
-    <SessionTalk v-model:open="veille.talking.value" v-model:message="veille.message.value" :title="veille.title.value" :conversations="[]" :session="veille.session.value" selected="" :fresh="false" :chat="veille.chat.value" :now="now"
-                 :busy="veille.saying.busy.value" :failure="veille.saying.failure.value" @tell="veille.say" />
-    <SessionTalk v-model:open="recruited.open.value" v-model:message="recruited.message.value" :title="recruited.title.value" :conversations="recruited.conversations.value" :session="recruited.session.value"
+    <BoardStewardsPanel v-model:open="veille.open.value" v-model:view="veille.view.value" v-model:message="veille.message.value" v-model:reason="veille.reason.value" v-model:relieved-keeper="veille.relieveName.value" :board="data.board" :entry="veille.current.value" :routine="routine" :state-label="stateLabel" :states="data.board.states"
+                       :keeper="veille.keeperName.value" :target="veille.target.value" :session="veille.session.value" :run="veille.run.value" :chat="veille.chat.value" :draft="!!veille.message.value.trim()" :now="now"
+                       :busy="routining.busy.value || veille.switching.busy.value || veille.relieving.busy.value" :failure="routining.failure.value || veille.switching.failure.value || veille.relieving.failure.value" :asking="veille.asking.value" :relief="veille.relieved.value" :saying="veille.saying.busy.value" :say-failure="veille.saying.failure.value"
+                       @choose="veille.choose" @tell="veille.say" @ask="askChange" @run="runRoutine" @switch="switchOne" @confirming="veille.ask" @dismiss="veille.asking.value = ''" @relieve="veille.relieve" />
+    <SessionTalk v-model:open="recruited.open.value" v-model:message="recruited.message.value" :title="recruited.title.value" :context="recruited.context.value" :conversations="recruited.conversations.value" :session="recruited.session.value"
                  :selected="recruited.selected.value" :fresh="recruited.fresh.value" :chat="recruited.chat.value" :now="now" :busy="recruited.telling.busy.value" :failure="recruited.telling.failure.value"
+                 speech="Dire à l'agent, à propos du board" start="Pas encore de conversation sur ce board : le premier message la fait naître. L'agent lit le board et son dépôt ; on lui demande de n'y rien écrire."
                  @tell="recruited.tell" @pick="recruited.pick" @begin="recruited.begin" />
   </AppPage>
   <AppPage v-else>

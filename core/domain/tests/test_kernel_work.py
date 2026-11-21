@@ -85,3 +85,17 @@ def test_a_branch_s_code_run_in_the_work_finds_no_instance(tmp_path):
     assert Settings.from_env(inherited, cwd=clone).ledger == s.ledger
     there = Settings.from_env(work.env(inherited), cwd=clone)
     assert there.instance is None and there.ledger != s.ledger  # Data of its own
+
+
+def test_the_work_carries_no_virtualenv_of_the_debussy_that_launches_it(tmp_path):
+    """A `pip install` in the work would otherwise land in the instance's environment: only its own `bin` leaves the PATH."""
+    s = an_instance(tmp_path)
+    work = Work.of(s)
+    env = work.env({"VIRTUAL_ENV": "/i/.venv", "PATH": os.pathsep.join(["/i/.venv/bin", "/usr/bin", "/x/.venv/bin"])})
+    assert "VIRTUAL_ENV" not in env
+    assert env["PATH"].split(os.pathsep) == [str(s.runtime / "bin"), "/usr/bin", "/x/.venv/bin"]  # another environment's bin stays
+    assert work.env({"PATH": "/i/.venv/bin:/usr/bin"})["PATH"].split(os.pathsep) == [
+        str(s.runtime / "bin"),
+        "/i/.venv/bin",
+        "/usr/bin",
+    ]  # no VIRTUAL_ENV: no entry is a venv's

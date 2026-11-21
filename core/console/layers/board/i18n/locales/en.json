@@ -3,6 +3,8 @@
     "one": "Board",
     "configTitle": "{name} · settings",
     "commands": {
+      "steward": "Talk to the board's Steward",
+      "team": "The board's team",
       "talkPrevious": "Previous conversation with the steward",
       "talkNext": "Next conversation with the steward",
       "delete": "Delete the board"
@@ -15,7 +17,14 @@
       "newRequest": "New request"
     },
     "recruit": {
-      "see": "See {name}: its page"
+      "kept": "{name} holds the post {post}: it is freed from the Configure page.",
+      "awaits": "waits for you",
+      "awaitsSuffix": ": waits for you",
+      "missions": "{n} card in progress | {n} cards in progress",
+      "reliefs": "{n} relief | {n} reliefs",
+      "filter": "See {name}'s card in progress | See {name}'s {n} cards in progress",
+      "talk": "Talk to {name}",
+      "talkPresence": "Talk to {name} ({presence})"
     },
     "capacity": {
       "less": "One card fewer (0: no limit)",
@@ -119,18 +128,14 @@
       "see": "See the definition",
       "late": "Delay",
       "lateText": "after {n} min waiting for the Director",
-      "watch": "Watch",
-      "keepsNone": "keeps no card",
-      "stalledSince": "{state} · stopped since {since}",
-      "tried": "try {n}/{tries}, reported {at}",
-      "notTold": "not reported yet",
-      "asks": "the Director is being asked",
-      "unsaid": "{n} card stopped, not reported yet | {n} cards stopped, not reported yet",
-      "agents": "Board agents"
+      "posts": "Posts"
     },
     "recruitPills": {
-      "label": "Board recruits",
-      "more": "{n} other recruit | {n} other recruits"
+      "all": "{n} agent | {n} agents",
+      "working": "{n} agent at work out of {all} | {n} agents at work out of {all}",
+      "rest": "{n} other agent | {n} other agents",
+      "openRest": "{rest}: the whole team",
+      "openAll": "The whole team"
     },
     "remove": {
       "title": "Delete the board",
@@ -182,7 +187,10 @@
       "failureRate": "Failure rate (30 d)",
       "delivered": "Succeeded",
       "failed": "Failed",
-      "running": "Running"
+      "running": "Running",
+      "typeCost": "Cost",
+      "typeLead": "Lead time",
+      "noTarget": "no target"
     },
     "table": {
       "board": "Board",
@@ -200,7 +208,10 @@
       "placeholder": "Title, brief, number…",
       "unfold": "Unfold the cards",
       "fold": "Fold the cards",
-      "tab": "Board view"
+      "tab": "Board view",
+      "agentCards": "{name}'s cards",
+      "clearAgent": "Remove the filter: {name}'s cards",
+      "clear": "Remove the filter"
     },
     "tabs": {
       "cards": "Cards",
@@ -218,13 +229,30 @@
       "waiting": "Waiting",
       "stats": "Stats",
       "quality": "Quality",
-      "routines": "Routines",
       "journal": "Journal",
       "journalEmpty": "Nothing has happened to the board yet.",
       "railEmpty": "Nothing is written here.",
       "noMatch": "No card matches “{search}”.",
       "noType": "This board has no card type yet: no card can be put on it before. Ask its Steward for one.",
-      "notFound": "Board not found: {id}"
+      "notFound": "Board not found: {id}",
+      "seeAll": "See all cards",
+      "noAgentMatch": "None of {name}'s cards matches « {search} ».",
+      "noAgentCard": "{name} has no card in progress on this board."
+    },
+    "team": {
+      "label": "The board's team"
+    },
+    "presence": {
+      "working": "at work",
+      "quiet": "quiet"
+    },
+    "talk": {
+      "context": "Sees the board's cards and team · read-only",
+      "contextDeclared": "Sees the board's cards and team · read-only, as declared"
+    },
+    "stewardPill": {
+      "talk": "Talk to the board's Board Steward, {board} ({name})",
+      "start": "Start the board's Board Steward, {board}"
     }
   }
 }
