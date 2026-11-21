@@ -52,9 +52,10 @@ test("the sidebar's hints and badge agree at 0, 1 and 2, in French and in Englis
 });
 
 test("the count of boards and the steps of a folded zone agree at 0, 1 and 2, in French and in English", () => {
-  const say = (key: "board.list.count" | "board.flow.steps", language: typeof en) => [0, 1, 2].map((n) => language.t(key, { n }));
-  assert.deepEqual(say("board.list.count", en), ["0 boards", "1 board", "2 boards"]);
-  assert.deepEqual(say("board.list.count", fr), ["0 board(s)", "1 board(s)", "2 board(s)"]);
-  assert.deepEqual(say("board.flow.steps", en), ["0 steps", "1 step", "2 steps"]);
-  assert.deepEqual(say("board.flow.steps", fr), ["0 étape", "1 étape", "2 étapes"]);
+  const boards = (language: typeof en) => [0, 1, 2].map((n) => language.t("board.list.count", { n }));
+  const steps = (language: typeof en) => [0, 1, 2].map((n) => language.t("board.flow.steps", { n }));
+  assert.deepEqual(boards(en), ["0 boards", "1 board", "2 boards"]);
+  assert.deepEqual(boards(fr), ["0 board(s)", "1 board(s)", "2 board(s)"]);
+  assert.deepEqual(steps(en), ["0 steps", "1 step", "2 steps"]);
+  assert.deepEqual(steps(fr), ["0 étape", "1 étape", "2 étapes"]);
 });
