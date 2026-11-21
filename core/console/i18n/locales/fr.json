@@ -243,13 +243,21 @@
       "wait": {
         "handler": "Son handler doit {on}",
         "job": "Job {on}",
-        "delegation": "Attend le {on}"
+        "delegation": "Attend le {on}",
+        "stage": "Son stage steward l'a en charge"
       },
       "keeperTitle": "Arrêtée, dite à {by} : ouvrir son panneau.",
       "keptBy": "gardée par {by}",
       "handedTitle": "Ouvrir le panneau de son stage steward.",
       "handedOpen": "ouvrir sa veille",
-      "handedLabel": "Ouvrir la veille de la carte {id}"
+      "handedLabel": "Ouvrir la veille de la carte {id}",
+      "miss": {
+        "cost": "Hors cible : le coût de la carte dépasse la cible de son board",
+        "lead": "Hors cible : le délai de la carte dépasse la cible de son board",
+        "stay": "Hors cible : le séjour de la carte dans cet état dépasse la cible de son board"
+      },
+      "agentTalk": "Parler à {name}",
+      "agentTalkState": "Parler à {name} ({state})"
     },
     "home": {
       "title": "Accueil",

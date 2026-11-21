@@ -5,7 +5,7 @@ interface, on an in-memory ledger; the handler is the session `card-<n>`, the de
 import pytest
 
 from debussy.agent import AssignmentTell, Birth
-from debussy.card import NewCard
+from debussy.card import NewCard, Split, SubCard
 from debussy.card import model as d
 from debussy.session import Start, Tell
 
@@ -88,7 +88,7 @@ def test_the_three_splits_add_up_to_the_total_and_the_handlers_share_is_the_card
     assert sum(m.cost_usd for m in got.models) == pytest.approx(got.total_usd)
     assert sum(f.cost_usd for f in got.families) == pytest.approx(got.total_usd)
     assert sum(p.cost_usd for p in got.phases) == pytest.approx(got.total_usd)
-    assert got.parts[0].cost_usd == world.cards.get(str(card)).activity.cost_usd  # delegations are not in the activity's cost
+    assert got.parts[0].cost_usd == 4.0  # the handler's share: the activity's cost is the card's, delegations in
     assert world.cards.timeline(str(card)).cost_usd == pytest.approx(got.total_usd)
 
 
@@ -168,3 +168,55 @@ def test_runs_that_say_the_cumulative_are_added_once_by_the_card_its_parts_model
     assert sum(p.cost_usd for p in got.phases) == pytest.approx(4.0)
     handler = world.sessions.get(name).session
     assert handler.cost_usd == handler.tree_cost_usd == pytest.approx(3.0)  # the tree is the sum of its sessions' own costs
+
+
+def test_a_card_costs_the_same_in_its_activity_its_stats_and_its_cost(world, card):
+    helper = world.sessions.tell(Tell(name="aide", text="x", start=Start(owner=f"card:{card}", cwd="/w")))
+    world.agent.finish(helper.run, cost=2.0)
+    world.sessions.sweep()
+    total = world.cards.cost(str(card)).total_usd  # the handler 4, a delegation 1.75, a session by hand 2
+    assert total == pytest.approx(7.75)
+    assert world.cards.get(str(card)).activity.cost_usd == pytest.approx(total)
+    assert world.cards.on_board("costs").columns[0].states[0].cards[0].activity.cost_usd == pytest.approx(total)
+    world.cards.set_state(str(card), "done")
+    assert world.cards.stats("costs").budget_per_card_usd == pytest.approx(total)
+
+
+@pytest.fixture
+def mother(world, card):
+    """Card 1 (cost 5.75) cut into cards 2 and 3, whose handlers cost 1 and 2.5; card 4 is another's, 9."""
+    world.cards.split(str(card), Split(cards=[SubCard(title="A"), SubCard(title="B")]))
+    for n, cost in ((2, 1.0), (3, 2.5)):
+        run = world.sessions.get(f"card-{n}").runs[0].id
+        world.agent.served(run, "claude-opus-5-5", cost)
+        world.agent.finish(run, cost=cost)
+        world.sessions.sweep()
+    world.cards.create(NewCard(title="Autre", board="costs"))
+    world.agent.finish(world.sessions.get("card-4").runs[0].id, cost=9.0)
+    world.sessions.sweep()
+    return card
+
+
+def test_a_mother_costs_its_sub_cards_too(world, mother):
+    got = world.cards.cost(str(mother))
+    assert [(p.part, p.agent, p.count, p.cost_usd) for p in got.parts][-1] == ("sub-cards", "", 2, 3.5)
+    assert got.total_usd == pytest.approx(9.25)
+    assert world.cards.get(str(mother)).activity.cost_usd == pytest.approx(9.25)
+    assert world.cards.cost("2").total_usd == pytest.approx(1.0)  # a sub-card costs its own work
+    assert world.cards.get("2").activity.cost_usd == pytest.approx(1.0)
+    assert world.cards.timeline(str(mother)).cost_usd == pytest.approx(5.75)  # its own work: not aligned with its cost
+
+
+def test_a_mother_s_parts_models_and_families_add_up_to_its_total(world, mother):
+    got = world.cards.cost(str(mother))
+    assert sum(p.cost_usd for p in got.parts) == pytest.approx(got.total_usd)
+    assert sum(m.cost_usd for m in got.models) == pytest.approx(got.total_usd)
+    assert sum(f.cost_usd for f in got.families) == pytest.approx(got.total_usd)
+    assert sum(p.cost_usd for p in got.phases) == pytest.approx(5.75)  # the phases are its own work
+
+
+def test_a_board_s_cost_counts_each_run_once(world, mother):
+    world.at = "2026-11-08T11:00:00Z"
+    got = world.cards.stats("costs")
+    assert got.cost_usd == pytest.approx(5.75 + 3.5 + 9.0)  # the sum of the runs, not of the cards' costs: no sub-card twice
+    assert got.cost_7d_usd == pytest.approx(got.cost_usd)
