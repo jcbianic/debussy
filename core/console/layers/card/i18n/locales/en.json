@@ -693,6 +693,9 @@
       "lead": "Lead time",
       "stay": "Stay · {state}",
       "within": "within target"
+    },
+    "texts": {
+      "unreadable": "(the file cannot be read)"
     }
   }
 }

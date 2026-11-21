@@ -693,6 +693,9 @@
       "lead": "Délai",
       "stay": "Séjour · {state}",
       "within": "dans la cible"
+    },
+    "texts": {
+      "unreadable": "(le fichier ne se lit pas)"
     }
   }
 }
