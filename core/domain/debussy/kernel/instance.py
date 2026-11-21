@@ -54,6 +54,7 @@ owns it, and its definition is a versioned file of its repository, not a table o
     debussy_version()    the version of Debussy that runs (its package's, as its tag says it)
     debussy_build()      that version and the commit it was installed at (the package's metadata, PEP 610; empty in a checkout)
     tagged(version)      a version of the package as its tag says it: `0.2.0.dev3` is the nightly `0.2.0-nightly.3` (ADR 0015, C2)
+    released(version)    the tag a version stands on: `0.2.0-nightly.3+2.g0fed43a`, a checkout 2 commits above it, is `0.2.0-nightly.3`
 
 Only what every brick needs to know the instance it runs for (`Settings` reads it); what Debussy does for the instance (create it,
 say what runs, its versions, its session, its restart) is the module `debussy.instance`, which reads `steward` too: the kernel keeps it
@@ -382,8 +383,14 @@ def _archive(table: object, bad: Callable[[str], DomainError]) -> Archive:
 
 
 def tagged(v: str) -> str:
-    """A version of the package as its tag says it (`0.2.0.dev3` is `0.2.0-nightly.3`); a published version is unchanged."""
-    return re.sub(r"\.dev(\d+)$", r"-nightly.\1", v)
+    """A version of the package as its tag says it (`0.2.0.dev3` is `0.2.0-nightly.3`); a published version is unchanged. A checkout
+    above its tag keeps how far (`0.2.0.dev3+2.g0fed43a` is `0.2.0-nightly.3+2.g0fed43a`): the version is the tag's, tools/version.py."""
+    return re.sub(r"\.dev(\d+)(?=\+|$)", r"-nightly.\1", v)
+
+
+def released(v: str) -> str:
+    """The version of the tag `v` stands on: itself at a tag, the tag below it in a checkout above one (its local part dropped)."""
+    return v.partition("+")[0]
 
 
 def debussy_version() -> str:

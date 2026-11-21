@@ -6,13 +6,22 @@
 # `uv sync` here installs the three; `uv run pytest` runs every package's tests, the architecture's and the extensions'.
 [project]
 name = "debussy-core"
-version = "0.2.0.dev7"
+dynamic = ["version"]
 description = "Debussy: the workspace of its domain, CLI and gateway."
 requires-python = ">=3.14"
 dependencies = ["debussy", "debussy-cli", "debussy-gateway"]
 
 [tool.uv]
 package = false
+
+# Never built (`package = false`), but uv reads its metadata: its version is the tag's too, as its members' (tools/version.py).
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+source = "code"
+path = "tools/version.py"
 
 [tool.uv.workspace]
 members = ["domain", "cli", "gateway"]
