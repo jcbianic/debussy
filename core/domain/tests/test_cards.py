@@ -1,7 +1,6 @@
 """`Cards` through its interface, on an in-memory ledger shared with `Sessions`: create, get, list, set_state, archive, unarchive."""
 
 import pytest
-from pydantic import ValidationError
 
 from conftest import touching
 from debussy import card as card_brick
@@ -81,9 +80,25 @@ def test_the_title_is_one_line_trimmed(world):
     assert card(world, "  Un titre  ").title == "Un titre"
     assert kind_of(lambda: card(world, "deux\nlignes")) == (Kind.INVALID, "TITLE")
     assert kind_of(lambda: card(world, "x" * 121)) == (Kind.INVALID, "TITLE")
-    assert kind_of(lambda: card(world, "   ")) == (Kind.INVALID, "TITLE")
-    with pytest.raises(ValidationError):
-        NewCard(title="")
+    assert kind_of(lambda: card(world, "   ", brief="")) == (Kind.INVALID, "TITLE")
+    assert kind_of(lambda: card(world, "", brief="  ")) == (Kind.INVALID, "TITLE")
+
+
+def test_a_card_made_of_a_brief_alone_is_titled_with_its_first_line_and_says_it_is_provisional(world):
+    c = card(world, "", brief="\n  Une page  qui liste\nles sessions.")
+    assert c.title == "Une page qui liste"
+    assert world.cards.get(str(c.id)).card.title == "Une page qui liste" and world.cards.get(str(c.id)).title_provisional
+    long = card(world, "", brief="x" * 100)
+    assert long.title == "x" * 59 + "…"
+
+
+def test_a_card_given_a_title_is_not_provisional_and_a_title_wins_over_the_brief(world):
+    c = card(world, "Mon titre", brief="Autre chose")
+    assert (c.title, world.cards.get(str(c.id)).title_provisional) == ("Mon titre", False)
+
+
+def test_a_card_with_neither_title_nor_brief_is_refused(world):
+    assert kind_of(lambda: world.cards.create(NewCard())) == (Kind.INVALID, "TITLE")
 
 
 def test_a_title_is_the_same_rule_for_a_card_as_for_a_session(world):
@@ -545,7 +560,7 @@ def test_a_cards_type_changes_while_its_state_is_on_the_new_path_and_the_journal
 
 
 def test_a_card_is_renamed_and_the_journal_says_who_from_what_and_to_what(world):
-    c = str(card(world, "Idée vague").id)
+    c = str(card(world, "Idée vague", caller=Caller("session", "id-0001")).id)  # a title the Director did not give
     before = world.cards.get(c).card.updated_at
     assert world.cards.rename(c, "  Un titre précis ", Caller("session", "id-0001")).title == "Un titre précis"
     d = world.cards.get(c)
@@ -553,7 +568,7 @@ def test_a_card_is_renamed_and_the_journal_says_who_from_what_and_to_what(world)
     assert [e.title for e in world.cards.list(query="précis").cards] == ["Un titre précis"]
     assert world.cards.list(query="vague").total == 0
     assert [(e.kind, e.actor, e.text) for e in d.journal] == [
-        ("created", "director", "Idée vague"),
+        ("created", "id-0001", "Idée vague"),
         ("renamed", "id-0001", "Un titre précis"),
     ]
     renamed = Journal(world.ledger).of(f"card:{c}")[-1]  # the old title is kept in its data, for whoever reads it

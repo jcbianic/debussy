@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { goId } from "./keys.ts";
-import { HOME_NAV, isCurrent, navItems, parentPath, resolveCrumbs, shapeCrumbs, type NavSection } from "./nav.ts";
+import { HOME_NAV, isCurrent, navItems, navPath, parentPath, resolveCrumbs, shapeCrumbs, type NavSection } from "./nav.ts";
 
 test("crumbs keep their fixed labels and take a param's value from the route", () => {
   const specs = [{ label: "Sessions", to: "/sessions" }, { param: "name" }];
@@ -31,6 +31,15 @@ test("an entry is current on its path and below it, not on a mere prefix", () =>
   assert.equal(isCurrent(sessions, "/sessions/demo"), true);
   assert.equal(isCurrent(sessions, "/sessionsx"), false);
   assert.equal(isCurrent(sessions, "/cards"), false);
+});
+
+test("a page that draws its own trail is current where its trail starts: a card, at its own address, is in its board", () => {
+  const trail = { path: "/cards/1", crumbs: [{ label: "Le flux", to: "/boards/k7m2qx" }, { label: "Une carte", to: "/cards/1" }, { label: "Journal" }] };
+  assert.equal(navPath("/cards/1", trail), "/boards/k7m2qx");
+  assert.equal(isCurrent({ match: "/boards/k7m2qx" }, navPath("/cards/1", trail)), true);
+  assert.equal(navPath("/cards/2", trail), "/cards/2");   // another page's trail says nothing of this one
+  assert.equal(navPath("/cards/1", { path: "/cards/1", crumbs: [{ label: "Journal" }] }), "/cards/1");   // a trail with no link
+  assert.equal(navPath("/cards/1", null), "/cards/1");
 });
 
 test("the home's entry is current on the home alone: every path starts with the root", () => {
