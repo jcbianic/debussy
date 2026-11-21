@@ -17,6 +17,7 @@ from debussy.build import Debussy
 from debussy.kernel.director import Credentials
 from debussy.kernel.instance import read as read_instance
 from debussy.kernel.settings import Settings
+from debussy_gateway import openapi
 from debussy_gateway.app import create_app
 
 if TYPE_CHECKING:
@@ -94,3 +95,10 @@ def demo(instance_of: Callable[..., TestClient]) -> TestClient:
 def demo_folder(tmp_path: Path) -> Path:
     """The folder of the instance `instance_of` defines."""
     return tmp_path / "demo"
+
+
+@pytest.fixture(scope="session")
+def contract() -> dict[str, Any]:
+    """The gateway's OpenAPI document (`debussy_gateway.openapi`, the console's types' source), built once for a worker: it costs a
+    second or more, and the tests that read it only read it."""
+    return openapi.document()

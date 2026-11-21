@@ -59,7 +59,8 @@ class Templates:
         )
 
     def list(self) -> builtins.list[TemplateView]:
-        return [self._view(id) for id in self._ids_of_templates()]
+        origins = self._origins()  # the instance's files read once, not once per template
+        return [self._view(id, origins) for id in self._ids_of_templates()]
 
     def pull(self, id: str, caller: Caller) -> TemplateView:
         """The template `id` written as a new agent of the instance, at an id emitted now, not committed, under `template = "<id>"`.
@@ -167,8 +168,8 @@ class Templates:
         path = self._agents / f"{id}.toml" if self._agents is not None else None
         return path if path is not None and path.is_file() and self.adopted(id) else None
 
-    def _view(self, id: str) -> TemplateView:
-        made = self._makers(id)
+    def _view(self, id: str, origins: Mapping[str, str | None] | None = None) -> TemplateView:
+        made = self._makers(id, origins)
         return TemplateView(id=id, state="pulled" if made else "to_pull", agent=made[0] if made else "")
 
     def _origins(self) -> dict[str, str | None]:
@@ -184,9 +185,9 @@ class Templates:
             found[f.stem] = word
         return found
 
-    def _makers(self, word: str) -> builtins.list[str]:
-        """The agents of the instance that come from the template `word`, by id."""
-        return [id for id, w in self._origins().items() if w == word]
+    def _makers(self, word: str, origins: Mapping[str, str | None] | None = None) -> builtins.list[str]:
+        """The agents of the instance that come from the template `word`, by id (`origins`: the files' as read, else read now)."""
+        return [id for id, w in (self._origins() if origins is None else origins).items() if w == word]
 
     def _one(self, word: str) -> str | None:
         """The agent that comes from the template `word` (None: none does); INVALID when two do, saying to name one by its id."""
