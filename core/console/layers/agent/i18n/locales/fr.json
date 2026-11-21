@@ -202,9 +202,16 @@
       "send": "Demander",
       "noConversation": "Le fichier de cet agent n'écrit pas {line} : on ne peut pas lui poser de question d'ici."
     },
+    "evolve": {
+      "label": "Faire évoluer",
+      "menu": "Faire évoluer l'agent",
+      "discuss": "En discuter avec le steward",
+      "discussHint": "Rien n'est modifié ; une décision devient une demande suivie à part.",
+      "learn": "Apprendre de ses missions",
+      "learnHint": "L'agent RH relit ses missions et propose un changement."
+    },
     "learn": {
       "title": "Apprendre de ses missions",
-      "trigger": "Apprendre",
       "submit": "Lancer",
       "help": "L'agent RH relit les missions choisies et propose une nouvelle version de son fichier. Rien ne change sans vous : la proposition attend votre décision.",
       "among": "Les missions à relire",
@@ -257,16 +264,14 @@
       "agentViewLabel": "Vue de l'agent",
       "affectationsMeta": "{n} mission(s) · {cost}",
       "talkTitle": "Parler à l'agent lui-même : il agit dans le dépôt, avec ses outils",
-      "discuss": "Discuter",
-      "discussTitle": "Parler au steward de l'instance, à propos de cet agent : il n'édite rien, une évolution décidée devient une demande suivie à part",
       "undeclared": "Ni le core ni l'instance ne déclarent cet agent : son fichier a été supprimé, ou il est déclaré ailleurs. Ses missions restent.",
       "noAssignmentYet": "Aucune mission ne l'a encore joué.",
       "noVersion": "Pas encore de version : une version naît avec une mission.",
       "noComparison": "Rien à comparer : il ne tient aucun poste de handler.",
-      "noProposal": "Aucune proposition : « Apprendre » fait relire ses missions à l'agent RH, qui en propose une.",
+      "noProposal": "Aucune proposition : « Faire évoluer › Apprendre de ses missions » fait relire ses missions à l'agent RH, qui en propose une.",
       "noInstructions": "Aucune instruction : Claude Code tel qu'il est.",
-      "conversation": "Conversation · {name}",
-      "discussion": "Discussion à propos de · {name}",
+      "conversation": "Conversation avec {name}",
+      "discussion": "Avec le steward · à propos de {name}",
       "speech": "Dire au steward",
       "placeholder": "Qu'aimeriez-vous changer chez cet agent ?",
       "newDiscussion": "+ Nouvelle discussion",
@@ -357,6 +362,10 @@
       "place": "Lieu",
       "session": "Session courante",
       "awaits": "vous attend"
+    },
+    "discussions": {
+      "title": "Discussions avec le steward",
+      "name": "Discussion"
     },
     "skills": {
       "info": "Une session de l'agent n'a que ces skills, jamais ceux du dépôt où elle travaille. Un changement vaut pour les missions nées après ; le fichier de l'agent est écrit, à committer.",
