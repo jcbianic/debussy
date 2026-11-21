@@ -329,7 +329,7 @@
 .stewards-panel__list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .stewards-panel__list li { display: flex; align-items: flex-start; gap: 10px; padding: 9px 6px; border-bottom: 1px solid var(--sk-line); border-radius: 8px; }
 .stewards-panel__list li:last-child { border-bottom: 0; }
-.stewards-panel__list li[data-lit] { background: color-mix(in oklab, var(--sk-accent) 9%, transparent); }
+.stewards-panel__list li[data-lit] { background: color-mix(in oklab, var(--sk-accent) 9%, transparent); box-shadow: inset 3px 0 0 var(--sk-accent); }
 .stewards-panel__what { display: flex; flex: 1; flex-direction: column; min-width: 0; font-size: 13px; }
 .stewards-panel__what small { color: var(--sk-ink2); font-size: 12px; }
 .stewards-panel__told { flex: none; color: var(--sk-ink3); font: 600 11px var(--sk-font-mono); }

@@ -244,7 +244,8 @@ def test_a_board_is_paused_with_no_state_held_against_its_cards_and_resumed(clie
     assert client.put("/boards/b/capacity", json={"value": 2}).status_code == 200
     assert client.put("/boards/b/pause", json={"paused": True}).json() == {"board": "b", "state": "", "paused": True}
     assert client.get("/boards/b").json()["board"]["paused"] is True
-    assert client.get("/boards").json()["boards"][0]["paused"] is True
+    [listed] = [x for x in client.get("/boards").json()["boards"] if x["id"] == "b"]  # beside it, its posts' boards, at ids drawn
+    assert listed["paused"] is True
     client.post("/cards", json={"title": "un", "board": "b"})
     turns = client.get("/cards/board/b").json()["turns"]
     assert (turns["capacity"], turns["paused"], turns["active"], turns["queue"]) == (2, True, [], [1])

@@ -85,6 +85,9 @@ before(async () => {
   cookie = given.headers.getSetCookie()[0].split(";")[0];
   browser = await chromium.launch();
   page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
+  // The browser's own full screen resizes a headless window to a screen of its own and then refuses to be resized, for every test after: the viewer's full screen is
+  // played here without it (the CSS alone, as on an iPhone, where Escape is the frame's); its calls to the API are proven by the unit tests, which simulate it.
+  await page.addInitScript(() => { Element.prototype.requestFullscreen = () => Promise.reject(new Error("no browser full screen in the e2e")); });
   errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   // A failed resource says its address, so that an error in the console is traced to the request that caused it.
@@ -202,7 +205,7 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
   // the Accueil alone first, with no header, then two sections, Boards then Opération; a board defined has its own entry too, once the engine's pass has registered it, before « Gérer les boards »
   assert.deepEqual(await page.locator("#rail nav h2").evaluateAll((h) => h.map((e) => e.dataset.test)), ["nav-section-boards", "nav-section-operation"]);
   assert.deepEqual(await page.locator("#rail nav h2").allInnerTexts(), ["BOARDS", "OPÉRATION"]);   // innerText follows the header's uppercase
-  assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Accueil", "Gérer les boards", "Organisation", "Observabilité", "Instance Steward"]);
+  assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Accueil", "Gérer les boards", "Organisation", "Skills", "Observabilité", "Instance Steward"]);
   assert.equal(await page.locator("#rail nav a").first().getAttribute("data-test"), "nav-home");   // above « Boards »
   assert.equal(await page.locator("[data-test=nav-home]").getAttribute("aria-current"), null);   // not the page: no path below the root is the home
   assert.equal(await page.locator("[data-test=tab-count-Sessions]").count(), 0);   // the tab Sessions has a badge only while a run goes
@@ -2183,10 +2186,15 @@ test("the captures of a card are consulted key by key, side by side or stacked, 
   assert.match(await page.locator("[data-test=card-band-before]").innerText(), /manque/);
   await page.click("[data-test=card-config-0]");
   await page.locator("[data-test=card-captures]").press("ArrowLeft");   // the one key: no stepper is drawn, and the arrow stays on it
-  await page.click("button:has-text('Superposition')");
-  await page.locator("[data-test=card-overlay] img").first().waitFor();
-  assert.equal(await page.locator("[data-test=card-overlay] img").count(), 2);
-  assert.match(await page.locator("[data-test=card-band-before]").innerText(), /v5/);   // both refs stay in the stacked view
+  assert.equal(await page.locator("button:has-text('Superposition')").count(), 0);   // the superposition is gone
+  await page.click("button:has-text('Balayage')");
+  const frame = page.locator("[data-test=card-sweep-frame]");
+  await frame.waitFor();
+  assert.equal(await page.locator("[data-test=card-sweep] img").count(), 2);
+  const box = await frame.boundingBox();
+  await page.mouse.click(box.x + box.width * 0.25, box.y + box.height / 2);   // a click on the image puts the curtain
+  assert.equal(await frame.evaluate((el) => el.style.getPropertyValue("--sk-sweep")), "25%");
+  assert.match(await page.locator("[data-test=card-band-before]").innerText(), /v5/);   // both refs stay in the swept view
   assert.match(await page.locator("[data-test=card-band-after]").innerText(), /card-8/);
   await page.click("[data-test=viewer-zoom-in]");
   assert.equal(await page.locator("[data-test=viewer-zoom-level]").innerText(), "150 %");
@@ -2200,6 +2208,60 @@ test("the captures of a card are consulted key by key, side by side or stacked, 
   await page.locator("[data-test=card-validated]").waitFor();
   await page.click("[data-test=card-tab-journal]");
   await page.locator("[data-test=journal] li", { hasText: "Le bandeau déborde." }).waitFor();
+});
+
+test("the captures fill the window in full screen: the stage scrolls, the curtain's grip stays in sight from 150 to 400 %, f and Échap toggle it", async () => {
+  writeFileSync(join(instance, "boards", "ecrans.toml"), ECRANS);
+  for (let i = 0; i < 100 && (await gateway(`/boards/ecrans`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Des écrans en grand", board: "ecrans" }) })).json();
+  const dir = join(tmp, "grand");
+  mkdirSync(dir, { recursive: true });
+  const files = [["avant-mobile.png", [200, 80, 60]], ["apres-mobile.png", [60, 160, 90]], ["apres-desktop.png", [60, 90, 160]]].map(([n, rgb]) => { const f = join(dir, n); writeFileSync(f, solid(600, 1400, rgb)); return f; });
+  const manifest = join(dir, "manifeste.toml");
+  writeFileSync(manifest, MANIFEST);
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "screens", "--file", manifest, ...files.flatMap((f) => ["--file", f])).status, 0);
+  const shot = async (name) => { if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, name) }); };   // for a demo, not a check
+  try {
+    await page.goto(`${BASE}/boards/ecrans/cards/${id}/artifacts/screens/1`);
+    const captures = page.locator("[data-test=card-captures]");
+    await captures.waitFor();
+    await hydrated();
+    await page.click("button:has-text('Balayage')");
+    const frame = page.locator("[data-test=card-sweep-frame]");
+    await frame.waitFor();
+    await page.keyboard.press("f");   // the command of the page, in the palette as « Plein écran »
+    await page.waitForSelector("[data-test=card-captures][data-full]");
+    assert.deepEqual(await captures.evaluate((el) => { const r = el.getBoundingClientRect(); return [r.width, r.height].map(Math.round); }), await page.evaluate(() => [innerWidth, innerHeight]));   // the window's
+    assert.ok(await page.evaluate(() => document.activeElement?.matches("[data-test=card-captures]")), "the frame has the focus: the arrows reach it");
+    assert.match(await page.locator("[data-test=card-feedback-send]").evaluate((el) => String(el.getBoundingClientRect().bottom <= innerHeight)), /true/);   // the queue stays in sight
+    const box = await frame.boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + 40);
+    assert.equal(await frame.evaluate((el) => el.style.getPropertyValue("--sk-sweep")), "50%");
+    await shot("captures-full-sweep.png");
+    const shots = page.locator("[data-test=card-shots]");
+    for (const zoom of [1, 2, 3, 4, 5]) {   // 100, 150, 200, 300, 400 %
+      if (zoom > 1) await page.click("[data-test=viewer-zoom-in]");
+      await shots.evaluate((el) => { el.scrollTop = el.scrollHeight / 2; });
+      const grip = await page.locator("[data-test=card-sweep-grip]").boundingBox();
+      const stage = await shots.boundingBox();
+      assert.ok(grip.y >= stage.y - 1 && grip.y + grip.height <= stage.y + stage.height + 1, `the grip is in sight at ${await page.locator("[data-test=viewer-zoom-level]").innerText()}: ${JSON.stringify({ grip, stage })}`);
+    }
+    await page.keyboard.press("ArrowRight");   // still full: the key changes
+    assert.ok(await captures.getAttribute("data-full") !== null);
+    await page.keyboard.press("Escape");   // no browser full screen here: the frame's own Escape
+    await page.waitForSelector("[data-test=card-captures]:not([data-full])");
+    await page.keyboard.press("f");
+    await page.waitForSelector("[data-test=card-captures][data-full]");
+    await page.click("[data-test=viewer-full]");
+    await page.waitForSelector("[data-test=card-captures]:not([data-full])");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.click("[data-test=viewer-full]");
+    await page.waitForSelector("[data-test=card-captures][data-full]");
+    await shot("captures-full-390.png");
+    await page.click("[data-test=viewer-full]");
+  } finally {   // a window left narrow would fail the next tests
+    await page.setViewportSize({ width: 1200, height: 800 });
+  }
 });
 
 // ---- a card armed from an issue (ADR 0029): its issue groups are set on its configuration (the ledger's), a fake gh plays GitHub
@@ -2849,7 +2911,13 @@ test("the images of a demo open in a viewer: a step to the next, zoomed, closed 
   await page.click("[data-test=viewer-zoom-in]");
   assert.equal(await page.locator("[data-test=viewer-zoom-level]").innerText(), "150 %");
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "viewer-3-next-zoomed.png") });
-  assert.equal(await page.locator("[data-test=viewer-full]").count(), 0);   // the page of the artifact is the large view, not the browser's full screen
+  const viewer = page.locator("[data-test=card-viewer]");
+  await page.click("[data-test=viewer-full]");   // the whole frame covers the window, its bar kept
+  assert.equal(await viewer.getAttribute("data-full"), "true");
+  assert.deepEqual(await viewer.evaluate((el) => { const r = el.getBoundingClientRect(); return [r.width, r.height].map(Math.round); }), await page.evaluate(() => [innerWidth, innerHeight]));   // the window's
+  assert.equal(await page.locator("[data-test=viewer-full]").getAttribute("aria-label"), "Quitter le plein écran (Échap)");
+  await page.click("[data-test=viewer-full]");
+  assert.equal(await viewer.getAttribute("data-full"), null);
   await page.keyboard.press("ArrowLeft");   // navigable by the keyboard
   assert.equal(await page.locator("[data-test=viewer-count]").innerText(), "1 / 2");
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "viewer-4-back.png") });
@@ -4369,6 +4437,40 @@ test("a dag: the Director enters a box, answers, finds the draft after a new dep
   await page.locator("[data-test=card-dag-box-a]", { hasText: "Prise en compte (v3)" }).waitFor();
   await page.locator("[data-test=card-dag-tracks]", { hasText: "Prise en compte (v3)" }).waitFor();
   await page.setViewportSize({ width: 1200, height: 800 });
+});
+
+test("the page Skills, reached from the sidebar: a skill written in skills/, opened, its SKILL.md edited, ticked on an agent, dropped once off it", async () => {
+  const created = debussy("agent", "create", "--name", "Scribe", "--json");   // an agent is born at an id the system emits (ADR 0076)
+  assert.equal(created.status, 0, created.stderr);
+  const scribeFile = join(instance, "agents", `${JSON.parse(created.stdout).id}.toml`);
+  assert.equal(debussy("skills", "write", "--skill", "relecture", "--description", "Relire un texte").status, 0);
+  await page.goto(`${BASE}/observability/sessions`);
+  await page.click("[data-test=nav-skills]");
+  await page.waitForURL(/\/skills$/);
+  const row = page.locator("[data-test=skills-row]", { hasText: "relecture" });
+  await row.waitFor();
+  assert.match(await row.innerText(), /Relire un texte[\s\S]*de l'instance[\s\S]*sur aucun agent/);
+  await row.locator("[data-test=skills-open]").click();
+  await page.waitForURL(/\/skills\/relecture$/);
+  await page.locator("[data-test=skill-edit]").click();
+  await page.locator("[data-test=skill-draft] textarea, textarea[data-test=skill-draft]").fill("---\nname: relecture\ndescription: Relire deux fois\n---\n# Relecture\n\nDeux passes.");
+  await page.locator("[data-test=skill-save]").click();
+  await page.locator("[data-test=skill-text]", { hasText: "Deux passes." }).waitFor();
+  assert.match(readFileSync(join(instance, "skills", "relecture", "SKILL.md"), "utf8"), /Relire deux fois/);   // written in the instance's repository
+  const scribe = page.locator("[data-test=skill-agent]", { hasText: /^Scribe/ }).locator("input");
+  await scribe.check();
+  for (let i = 0; i < 50 && !readFileSync(scribeFile, "utf8").includes("relecture"); i++) await new Promise((r) => setTimeout(r, 100));
+  assert.match(readFileSync(scribeFile, "utf8"), /^skills = \["relecture"\]/m);
+  await page.click("[data-test=skill-drop-open]");
+  await page.click("button[type=submit]:has-text('Supprimer son dossier')");
+  await page.getByText(/relecture est installé sur /).waitFor();   // refused while an agent has it
+  await page.keyboard.press("Escape");
+  await scribe.uncheck();
+  for (let i = 0; i < 50 && readFileSync(scribeFile, "utf8").includes("relecture"); i++) await new Promise((r) => setTimeout(r, 100));
+  await page.click("[data-test=skill-drop-open]");
+  await page.click("button[type=submit]:has-text('Supprimer son dossier')");
+  await page.waitForURL(/\/skills$/);
+  assert.equal(existsSync(join(instance, "skills", "relecture")), false);
 });
 
 test("`debussy stop` stops the gateway and the console, and `debussy start` with them", async () => {

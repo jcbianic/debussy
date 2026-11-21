@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 import pytest
 
 from debussy.artifact import ArtifactType
-from debussy.board import grammar, prompts
+from debussy.board import grammar, poste, prompts
 from debussy.board import model as m
 from debussy.board.definition import Repository
 from debussy.cycle import Cycles, Facts, fold
@@ -525,6 +525,50 @@ def test_the_starter_is_a_valid_board_with_its_name():
 )
 def test_a_mistake_is_refused_with_its_place(text, where):
     assert where in refused(text)
+
+
+# ---- a state's sort (card 84)
+
+
+def sorting(sort):
+    """The state of a minimal board that declares `sort` (TOML), as parsed."""
+    return grammar.parse(minimal(states=f'[[states]]\nid = "todo"\n{sort}\n')).cards.states[0].sort
+
+
+def test_a_state_reads_its_sort():
+    assert sorting('sort = { activity = ["asks", "idle"], by = "entered" }') == c.Sort(activity=("asks", "idle"), by="entered")
+    assert sorting('sort = { by = "newest" }') == c.Sort()
+
+
+def test_a_state_that_declares_no_sort_or_an_empty_one_has_the_default():
+    assert sorting("") == c.Sort() and sorting("sort = {}") == c.Sort() and sorting("sort = { activity = [] }") == c.Sort()
+
+
+@pytest.mark.parametrize(
+    ("sort", "where"),
+    [
+        ('sort = { activity = ["asked"] }', "states[0].sort.activity : 'asked' n'est pas un mot d'activité (connus : done,"),
+        ('sort = { activity = ["running", "idle", "running"] }', "states[0].sort.activity : running est cité deux fois"),
+        ('sort = { by = "oldest" }', "states[0].sort.by : 'oldest' n'est pas un départage (newest ou entered)"),
+        ("sort = { when = 1 }", "states[0].sort.when : clé inconnue (connues : activity, by)"),
+        ('sort = "entered"', "states[0].sort : une table est attendue"),
+        ('sort = { activity = "asks" }', "states[0].sort.activity : une liste est attendue"),
+        ("sort = { activity = [3] }", "states[0].sort.activity[0] : un mot est attendu"),
+    ],
+)
+def test_a_sort_that_is_a_mistake_is_refused_with_its_place_and_its_state(sort, where):
+    why = refused(minimal(states=f'[[states]]\nid = "todo"\n{sort}\n'))
+    assert where in why and "todo" in why
+
+
+def test_the_grammar_teaches_the_sort_to_the_steward_who_writes_a_board():
+    assert "sort = {" in grammar.__doc__
+    assert "sort = {" in prompts.founding("b", "B", "un brief", "inst")
+
+
+def test_the_states_of_a_post_s_board_declare_no_sort():
+    states = grammar.parse(poste.stub("Requêtes")).cards.states
+    assert states and all(s.sort == c.Sort() for s in states)
 
 
 # ---- conditions, admit, moves
