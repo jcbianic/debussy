@@ -70,7 +70,7 @@
       "settings": "Réglages",
       "askTitle": "Demander des artefacts",
       "ask": "Demander",
-      "noSession": "Aucune session : ses affectations n'en ont pas encore (owner {owner}).",
+      "noSession": "Aucune session : ses missions n'en ont pas encore (owner {owner}).",
       "factType": "Type",
       "factIssue": "Issue",
       "noType": "aucun",

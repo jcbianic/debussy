@@ -12,7 +12,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from debussy.git._process import git
-from debussy.git.repository import head
 
 BINARY_SNIFF = 8000  # a file with a NUL byte in its first bytes is binary, as git reads it
 
@@ -36,17 +35,20 @@ class Tree:
 
 
 def tree(root: Path) -> Tree | None:
-    commit = head(root)
     status = git("status", "--porcelain", folder=root)
     tracked = git("ls-files", "-z", folder=root)
-    if commit is None or not status.ok or not tracked.ok:
+    merged = git("merge-base", "HEAD", "origin/HEAD", folder=root)
+    found = merged.out.strip() if merged.ok else ""
+    # the short ids of the commit and of the base, in one read: in the order asked, the base said once when it is the commit
+    ids = git("log", "--no-walk=unsorted", "--format=%h", "HEAD", *([found] if found else []), "--", folder=root)
+    short = ids.out.split() if ids.ok else []
+    if not short or not status.ok or not tracked.ok:
         return None
     lines = {p: n for p in sorted(tracked.out.split("\0")) if p and (n := _count(root / p)) is not None}
-    merged = git("merge-base", "HEAD", "origin/HEAD", folder=root)
-    base = head(root, merged.out.strip()) if merged.ok else None
-    diff = git("diff", "--numstat", "-z", "-M", merged.out.strip(), folder=root) if base else None
+    base = short[-1] if found else ""
+    diff = git("diff", "--numstat", "-z", "-M", found, folder=root) if base else None
     changes = _changes(diff.out) if diff is not None and diff.ok else ()
-    return Tree(commit, bool(status.out.strip()), base or "", changes, lines)
+    return Tree(short[0], bool(status.out.strip()), base, changes, lines)
 
 
 def _count(path: Path) -> int | None:

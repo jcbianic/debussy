@@ -46,7 +46,7 @@ async function autoImports() {
     components.set(name, pathToFileURL(resolvePath(NUXT, path)).href);
   const stubs = new Set(Object.keys(await import("./stubs.mjs")));
   // What a composable may use of Nuxt: the stand-ins of test/nuxt.ts.
-  const nuxt = new Set(Object.keys(await import("./nuxt.ts")).filter((n) => /^(use|navigate|refresh)[A-Z]/.test(n)));
+  const nuxt = new Set(Object.keys(await import("./nuxt.ts")).filter((n) => /^(use|navigate|refresh|reload)[A-Z]/.test(n)));
   return (maps = { values, composables, nuxt, components, stubs, ...(await import("vue/compiler-sfc")) });
 }
 
@@ -99,6 +99,8 @@ function composable(raw, { values, composables, nuxt }) {
 }
 
 export async function load(href, context, next) {
+  // A file imported `?raw` (the drawing of the curtain): its text, as Vite gives it.
+  if (href.endsWith("?raw")) return { format: "module", shortCircuit: true, source: `export default ${JSON.stringify(readFileSync(fileURLToPath(href.slice(0, -4)), "utf8"))};` };
   if (href.endsWith("/node_modules/vue/index.mjs")) {
     const vue = await next(href, context);
     return { ...vue, source: `import "${url("test/window.mjs")}";\n${vue.source}` };

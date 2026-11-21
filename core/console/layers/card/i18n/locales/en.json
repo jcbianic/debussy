@@ -70,7 +70,7 @@
       "settings": "Settings",
       "askTitle": "Ask for artifacts",
       "ask": "Ask",
-      "noSession": "No session: its assignments have none yet (owner {owner}).",
+      "noSession": "No session: its missions have none yet (owner {owner}).",
       "factType": "Type",
       "factIssue": "Outcome",
       "noType": "none",
