@@ -145,6 +145,7 @@ from debussy.card.views import (
     DepositCount,
     Deposited,
     DepositedFile,
+    GapView,
     IssueView,
     JournalLine,
     Keeper,
@@ -169,6 +170,7 @@ from debussy.card.views import (
     SubCardView,
     Timeline,
     TurnsView,
+    TypeStats,
     WaitingCard,
     WaitingCards,
     WaitReason,
@@ -1184,7 +1186,29 @@ class Cards:
             recapped_at=last.at if (last := _last_recap(journal)) else "",
             measure=j.measure_rows(j.measurement(m) if (m := _last_measured(journal)) else None),
             split=self._split_of(c),
+            targets=self._gaps(c, cycles, cost, now, [*sessions, *below]),
         )
+
+    def _gaps(self, c: CardEntry, cycles: Cycles | None, cost: float, now: str, owned: Sequence[SessionView]) -> builtins.list[GapView]:
+        """The targets of `c`'s board that apply to it, read at `now` (ADR 0077): the one definition of its three figures. Its cost is
+        `cost`; its lead runs from its birth to now while it is under way, to its success when it has succeeded, and none when it failed;
+        its stay, under way alone, is the time in its state, and, when that is above the target, the time the card was not held aside nor
+        awaiting the Director (the open phase of its timeline, `owned` its sessions): waiting for a place counts. Nothing is read when no
+        target applies, or off the board (archived)."""
+        if cycles is None or c.archived_at is not None or not (targets := cycles.cards.targets):
+            return []
+        outcome = cycles.cards.outcome(c.state)
+        lead = None if outcome == "failure" else round(seconds(c.created_at, c.state_at if outcome else now))
+        stay, limit = None, dict(targets.stay).get(c.state)
+        if not outcome and limit is not None:
+            stay = round(seconds(c.state_at or c.created_at, now))
+            if stay > limit and (phase := next((p for p in self._told(c, owned).phases if p.open), None)):
+                stay = phase.split.work_s + phase.split.system_s
+        labels = {x.id: x.label for x in cycles.cards.states}
+        return [
+            GapView.of(g, labels.get(g.state, g.state) if g.state else "")
+            for g in targets.gaps(c.type, c.state, cost=cost, lead_s=lead, stay_s=stay)
+        ]
 
     def _split_of(self, c: CardEntry) -> CardSplit | None:
         """The split `c` belongs to, as its parent card or as a sub-card (ADR 0069): her sub-cards not archived, each placed on the parent
@@ -1809,8 +1833,31 @@ class Cards:
             own[c.id] = sum(cost for _, cost in mine.values())
             kept.append((c, outcome))
         costs = self._costs([c for c, _ in kept], own)
-        seen = [st.Seen(outcome, c.created_at, c.state_at, costs[c.id]) for c, outcome in kept]
-        return BoardStats.of(board, st.tally(seen, runs, self._clock()))
+        seen = [st.Seen(outcome, c.created_at, c.state_at, costs[c.id], c.type) for c, outcome in kept]
+        at = self._clock()
+        return BoardStats.of(board, st.tally(seen, runs, at), self._by_type(cycles, seen, at))
+
+    @staticmethod
+    def _by_type(cycles: Cycles, seen: Sequence[st.Seen], at: str) -> builtins.list[TypeStats]:
+        """The types of a board that have a cost or a lead target (ADR 0077), each with its medians beside them; none without targets."""
+        targets = cycles.cards.targets
+        cost, lead, found = dict(targets.cost), dict(targets.lead), st.by_type(seen, at)
+        rows = []
+        for t in cycles.cards.types:
+            if t.id in cost or t.id in lead:
+                f = found.get(t.id, st.Figures(0, None, None))
+                rows.append(
+                    TypeStats(
+                        type=t.id,
+                        label=t.label,
+                        cards=f.cards,
+                        cost_median_usd=f.cost_median,
+                        cost_target_usd=cost.get(t.id),
+                        lead_median_s=f.lead_median,
+                        lead_target_s=lead.get(t.id),
+                    )
+                )
+        return rows
 
     def waiting(self, board: str) -> WaitingCards:
         """What waits on the board, every card not archived (the 500 newest) whose activity is `queued` or `unstarted`, each with its

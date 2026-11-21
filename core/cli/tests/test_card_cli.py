@@ -1118,3 +1118,62 @@ def test_relieve_hands_a_card_to_a_new_handler_and_says_so_in_the_journal(world,
     assert r.exit_code == 0 and r.output.strip().startswith("relieved card-1")
     assert "relieved" in cli("card", "show", "--id", "1").output and "new agent" in cli("card", "show", "--id", "1").output
     assert cli("card", "relieve").exit_code == 2 and cli("card", "relieve", "--id", "9").exit_code == 1  # no --id; no such card
+
+
+TARGETED = """
+[board]
+name = "Cibles"
+[[types]]
+id = "work"
+label = "Travail"
+handler = "card-handler"
+[[states]]
+id = "build"
+label = "Construction"
+[[states]]
+id = "done"
+end = "success"
+[targets]
+cost = { work = 2.0 }
+lead = { work = "1h" }
+stay = { build = "15m" }
+"""
+
+
+def test_show_says_each_target_that_applies_beside_its_value_and_whether_it_is_over(world, cli):
+    world.define("cibles", TARGETED)
+    world.at = "2026-11-20T10:00:00Z"
+    cli("card", "create", "--title", "Le tableau", "--board", "cibles")
+    world.agent.finish(world.sessions.get("card-1").runs[0].id, cost=1.0)
+    world.sessions.sweep()
+    world.at = "2026-11-20T11:30:00Z"
+    line = next(x for x in cli("card", "show", "--id", "1").output.splitlines() if x.startswith("targets"))
+    assert line == "targets  cost $1.00 / $2.00  lead 1h30 / 1h00 over  stay Construction 1h30 / 15m over"
+    got = json.loads(cli("card", "show", "--id", "1", "--json").output)["targets"]
+    assert [(g["measure"], g["value"], g["over"]) for g in got] == [("cost", 1.0, False), ("lead", 5400, True), ("stay", 5400, True)]
+
+
+def test_show_says_nothing_of_targets_on_a_board_that_sets_none(world, cli):
+    world.add_board("self", "draft")
+    cli("card", "create", "--title", "Le tableau", "--board", "self")
+    assert "targets" not in cli("card", "show", "--id", "1").output
+
+
+def test_stats_tells_each_type_with_a_target_its_medians_beside_them(world, cli):
+    world.define("cibles", TARGETED)
+    world.at = "2026-11-20T10:00:00Z"
+    cli("card", "create", "--title", "Le tableau", "--board", "cibles")
+    assert "type work" in cli("card", "stats", "--board", "cibles").output  # nothing ended yet
+    world.agent.finish(world.sessions.get("card-1").runs[0].id, cost=3.0)
+    world.sessions.sweep()
+    world.at = "2026-11-20T10:30:00Z"
+    cli("card", "state", "--id", "1", "--to", "done")
+    out = cli("card", "stats", "--board", "cibles").output
+    assert "type work  1 card(s)  cost $3.00 (target $2.00)  lead 30m (target 1h00)" in out
+    stats = json.loads(cli("card", "stats", "--board", "cibles", "--json").output)
+    assert [(t["type"], t["cost_median_usd"], t["lead_median_s"]) for t in stats["by_type"]] == [("work", 3.0, 1800)]
+
+
+def test_stats_of_a_board_without_targets_has_no_type_line(world, cli):
+    world.define("auto", AUTO)
+    assert "type " not in cli("card", "stats", "--board", "auto").output

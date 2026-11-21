@@ -28,7 +28,7 @@ Its interface is this package:
     fold(lines)                                    # what a cycle reads of a journal (any brick's lines): the last deposit of each type,
                                                    # the last decision of each, the last demand for each state (`Facts`)
 
-    Cycle, State, CardType, Column, Post, Activity, Watch, Targets, the conditions    what a board's grammar builds a cycle of
+    Cycle, State, CardType, Column, Post, Activity, Watch, Targets, Gap, the conditions    what a board's grammar builds a cycle of
 
 Behind it, its files, all pure: model.py (the words and their rules), judge.py (`Cycle`, its judgement), views.py (what crosses the
 interface), rules.py (`CycleRules`, `Cycles`). Refusals are `kernel.errors.DomainError`s."""
@@ -55,6 +55,7 @@ from debussy.cycle.model import (
     Doing,
     Draw,
     Facts,
+    Gap,
     JournalKind,
     Line,
     Option,
@@ -111,6 +112,7 @@ __all__ = [
     "Doing",
     "Draw",
     "Facts",
+    "Gap",
     "JournalKind",
     "JournalKindView",
     "Line",
