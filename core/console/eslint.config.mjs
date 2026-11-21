@@ -1,5 +1,7 @@
 // The console's ESLint: Nuxt's recommended rules (Vue, TypeScript), without formatting, and the project's architecture rules
 // (lint/debussy.mjs). `pnpm lint`; the proof that each rule bites is in lint/rules.test.mjs.
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import vueI18n from "@intlify/eslint-plugin-vue-i18n";
 import withNuxt from "./.nuxt/eslint.config.mjs";
 import { BRICKS, I18N_PENDING, RAW_TEXT, SESSION_PATH_HOME, TIME_ZONE_HOME, UTILITY_CLASSES, keymapSyntax, pageSyntax, plugin, presenterSyntax, shellSyntax } from "./lint/debussy.mjs";
@@ -82,6 +84,12 @@ export default withNuxt(
     name: "debussy/pages-in-the-frame",
     files: BRICKS.map((b) => `layers/${b}/app/pages/**/*.vue`),
     rules: { "vue/no-restricted-syntax": ["error", ...pageSyntax] },
+  },
+  {
+    // `pnpm lint` keeps each file's result in a cache (node_modules/.cache/eslint/), which ESLint drops when the config changes, never when
+    // a rule's code does: the rules' fingerprint is in the config, so a rule edited in lint/debussy.mjs lints every file again.
+    name: "debussy/cache",
+    settings: { debussyRules: createHash("sha256").update(readFileSync(new URL("./lint/debussy.mjs", import.meta.url))).digest("hex") },
   },
   {
     name: "debussy/no-layout-rules",

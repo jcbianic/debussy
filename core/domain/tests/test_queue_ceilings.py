@@ -179,3 +179,20 @@ def test_only_the_director_sets_the_memory_ceiling(world):
         world.queue.set_ceilings(SetQueueCeilings(mem_mib=1024), Caller("session", "ab12"))
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "DIRECTOR_ONLY")
     assert world.queue.ceilings().mem_source == "default"
+
+
+def test_an_old_ledger_is_migrated_to_the_label_and_keeps_its_jobs(tmp_path):
+    from debussy import queue as queue_brick
+    from debussy.kernel.sqlite import Ledger
+    from debussy.schema import MIGRATIONS, open_ledger
+
+    path = tmp_path / "l.sqlite"
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(queue_brick.SCHEMA_V8)], migrate=True)
+    old.db.execute(
+        "INSERT INTO jobs (owner, command, cwd, state, requested_at, timeout_s) VALUES ('ticket:1', 'make', '/w', 'queued', 't', 60)"
+    )
+    old.db.commit()
+    del old
+    ledger = open_ledger(path, migrate=True)
+    db = ledger.db
+    assert [tuple(r) for r in db.execute("SELECT owner, command, label FROM jobs")] == [("ticket:1", "make", None)]
