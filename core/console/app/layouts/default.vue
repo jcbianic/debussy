@@ -62,6 +62,9 @@ const favicon = computed(() => instanceFaviconUrl(about.value?.instance, stamp.v
 useHead({ titleTemplate: (title) => instanceTitle(title, about.value), link: [{ key: "icon", rel: "icon", type: "image/svg+xml", href: favicon }] });
 
 const palette = usePalette();
+const typed = ref("");   // what the palette's field holds: the cards it finds are asked of the gateway (useCardSearch)
+const { cards: found, answered } = useCardSearch(typed);
+watch(palette, (shown) => { if (!shown) typed.value = ""; });   // closed: the next opening starts from an empty field
 const overlays = useOverlays();   // what the extensions' layers draw over the page (none, unless an extension is on)
 const decide = useCardDecidePanel();   // the verdict of a card, in a panel any page opens with `?decide=N` (the board's tiles do)
 const fab = useBoardFab();   // the floating button that puts a card on any board (the command `newCard` opens it)
@@ -121,7 +124,7 @@ await settledReads();   // what the header and the sidebar draw is read before t
       <CardDecidePanel v-model:open="decide.open.value" :detail="decide.detail.value" :pieces="decide.pieces.value" :texts="decide.texts.value" :answers="decide.answers.value" :left="decide.remaining.value"
                        :busy="decide.deciding.busy.value" :failure="decide.deciding.failure.value" @decide="decide.decide" @skip="decide.skip" />
     </ClientOnly>
-    <AppPalette v-model:open="palette" :commands="bound" @run="run" />
+    <AppPalette v-model:open="palette" v-model:search-term="typed" :commands="bound" :cards="found" :answered="answered" @run="run" @open="(n) => navigateTo(`/cards/${n}`)" />
     <Transition name="curtain"><AppCurtain v-if="reach.state.value !== 'up'" :state="reach.state.value" @retry="reach.retry" /></Transition>
     <ClientOnly><component :is="overlay" v-for="(overlay, i) in overlays" :key="i" /></ClientOnly>
   </div>

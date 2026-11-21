@@ -4,6 +4,9 @@ GET    /cards?board=&state=&q=&agent=&archived=&all=&limit=&offset=
                                                  a page of cards not archived (archived: the archived ones only; all: every card),
                                                  newest first (limit: 50, at most 200), and how many match (agent: the cards it serves on the
                                                  board, 422 BOARD without one)
+GET    /cards/search?q=&limit=                  the cards that match `q` (a number, `99` or `#99`, words of the title or the brief; case and accents ignored), every
+                                                 board: the exact number first, the archived last, `limit` of them (8, from 1 to 50; 422 beyond); no `q`: the
+                                                 latest not archived; the ledger alone, never a brief (the palette's and the mentions' read)
 POST   /cards                                   {title?, brief?, board?, state?, files?: [{name, data (base64)}]}  create (201): a title or a brief
                                                  (422 for neither); the files are kept with the brief and told to its handler (422 FILES past the bounds)
 POST   /cards/arm                               {board, group?, issue, type?}  a card armed from an issue of one of its board's groups
@@ -87,6 +90,7 @@ from debussy.card import (
     Commented,
     Decide,
     Decided,
+    FoundCards,
     NewCard,
     Pruned,
     QualityTrend,
@@ -160,6 +164,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().cards.list(
             board=board, state=state, query=q, agent=agent, archived=None if all else archived, limit=limit, offset=offset, activity=True
         )
+
+    @r.get("/search", response_model=FoundCards)  # before `/{id}`
+    def search_cards(q: str = "", limit: int = Query(8, ge=1, le=50)) -> FoundCards:
+        return bricks().cards.search(q, limit)
 
     @r.post("", response_model=CardView, status_code=201)
     def create_card(body: NewCard) -> CardView:
