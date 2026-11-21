@@ -19,7 +19,7 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   /** The board deleted, with its cards, file and rows; answers what went. Not undone. */
   remove: (id: string) => gateway<BoardRemoval>(at(id), { method: "DELETE" }),
   /** A board initiated: its Board Steward is born in the instance's repository and writes its file. */
-  create: (body: Schemas["NewBoard"]) => gateway<BoardTold>("/api/boards", { method: "POST", body }),
+  create: async (body: Omit<Schemas["NewBoard"], "files">, files: File[] = []) => gateway<BoardTold>("/api/boards", { method: "POST", body: { ...body, ...(files.length ? { files: await Promise.all(files.map(toUpload)) } : {}) } }),
   /** A draft read as a board, without saving it: its workflow to draw, or its first mistake (422). */
   check: (text: string) => gateway<BoardChecked>("/api/boards/check", { method: "POST", body: { text } }),
   /** The whole definition replaced: checked, written to its file and adopted; a mistake changes nothing. */
@@ -33,7 +33,7 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   /** A conversation with the steward retitled, by its session's id (the Session brick's route): nothing is woken, nothing is sent. */
   annotateSteward: (session: string, title: string) => gateway<Schemas["SessionView"]>(`/api/sessions/${encodeURIComponent(session)}/annotate`, { method: "POST", body: { title } }),
   /** A card type asked of the board: its steward is told to write it in the board's file. */
-  askType: (id: string, body: Schemas["NewType"]) => gateway<BoardTold>(`${at(id)}/types`, { method: "POST", body }),
+  askType: async (id: string, body: Omit<Schemas["NewType"], "files">, files: File[] = []) => gateway<BoardTold>(`${at(id)}/types`, { method: "POST", body: { ...body, ...(files.length ? { files: await Promise.all(files.map(toUpload)) } : {}) } }),
   /** The board's steward, by its session's id: its runs and its messages (light, read again while its panel is open). */
   steward: (id: string) => gateway<Schemas["Detail"]>(`/api/sessions/${encodeURIComponent(id)}`, { query: { steps: 0 } }),
   /** What its runs said and did (dearer: read when a run starts or ends, and while one goes). */

@@ -36,6 +36,9 @@ def test_a_session_is_created_without_a_start_a_name_or_an_effort_and_is_told_by
     assert r.status_code == 201 and r.json()["name"].startswith("session-")
     assert client.post("/sessions", json={"text": "x", "start": {"effort": "high"}}).status_code == 201
     assert client.get(f"/sessions/{r.json()['session']}").json()["session"]["name"] == r.json()["name"]
+    filed = client.post("/sessions", json={"files": [{"name": "n.txt", "data": "bm90ZXM="}]})  # base64, and files alone are a first message
+    assert filed.status_code == 201
+    assert client.get(f"/sessions/{filed.json()['session']}").json()["messages"][-1]["files"][0]["name"].endswith("n.txt")
 
 
 def test_a_refusal_of_a_brick_is_404_422_or_409_with_its_code_and_reason(client, world):

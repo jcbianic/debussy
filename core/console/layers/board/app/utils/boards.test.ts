@@ -12,7 +12,7 @@ const BOARD: BoardView = {
 const UNREADABLE: BoardView = { ...BOARD, start: "", states: [], columns: [], repositories: [], migration: "", problem: "decisions : se déclare dans un type de carte" };
 
 test("a new-board form starts empty, and a name is all it needs: the system emits the id", () => {
-  assert.deepEqual(emptyNewBoard(), { name: "", brief: "", repository: "", clone: "" });
+  assert.deepEqual(emptyNewBoard(), { name: "", brief: "", repository: "", clone: "", files: [] });
   assert.equal(canCreateBoard(emptyNewBoard()), false);
   assert.equal(canCreateBoard({ ...emptyNewBoard(), name: "  " }), false);
   assert.equal(canCreateBoard({ ...emptyNewBoard(), name: "Mon Board" }), true);
@@ -20,7 +20,7 @@ test("a new-board form starts empty, and a name is all it needs: the system emit
 });
 
 test("the request is the form, trimmed", () => {
-  assert.deepEqual(toBoardRequest({ name: " B ", brief: " trois états\n", repository: " acme/b ", clone: " /srv/b " }),
+  assert.deepEqual(toBoardRequest({ name: " B ", brief: " trois états\n", repository: " acme/b ", clone: " /srv/b ", files: [] }),
     { name: "B", brief: "trois états", repository: "acme/b", clone: "/srv/b" });
 });
 
@@ -154,7 +154,7 @@ test("an issue group's form starts on open issues assigned to @me, is filled fro
 
 test("a type asked of the board needs an id and is sent trimmed", () => {
   assert.equal(canAskBoardType(emptyNewBoardType()), false);
-  assert.deepEqual(toBoardTypeRequest({ id: " analyse ", label: " Analyse ", brief: " Une question. " }), { id: "analyse", label: "Analyse", brief: "Une question." });
+  assert.deepEqual(toBoardTypeRequest({ id: " analyse ", label: " Analyse ", brief: " Une question. ", files: [] }), { id: "analyse", label: "Analyse", brief: "Une question." });
 });
 
 const TURNS = { capacity: 3, active: [1, 2], queue: [4, 5], paused: false };

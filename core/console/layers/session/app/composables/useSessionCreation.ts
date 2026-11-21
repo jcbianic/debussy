@@ -9,7 +9,7 @@ export function useSessionCreation() {
 
   async function submit(): Promise<string | null> {
     let id: string | null = null;
-    const ok = await run(async () => { id = (await api.create(toRequest(form.value))).session; });
+    const ok = await run(async () => { id = (await api.create(toRequest(form.value), form.value.files)).session; });
     if (!ok) return null;
     open.value = false;
     form.value = emptyNewSession();

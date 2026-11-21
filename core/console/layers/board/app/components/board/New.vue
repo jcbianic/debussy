@@ -8,14 +8,14 @@ import type { NewBoard } from "../../utils/boards";
 defineProps<{ busy: boolean; error: string; ready: boolean }>();
 const open = defineModel<boolean>("open", { required: true });
 const form = defineModel<NewBoard>("form", { required: true });
-function set(field: keyof NewBoard, v: string | number) { form.value = { ...form.value, [field]: String(v) }; }
+function set(field: "name" | "brief" | "repository" | "clone", v: string | number) { form.value = { ...form.value, [field]: String(v) }; }
 defineEmits<{ submit: [] }>();
 </script>
 
 <template>
   <BaseFormDialog v-model:open="open" title="Nouveau board" trigger="Nouveau board" submit="Demander" :busy="busy" :error="error" :ready="ready" data-test="new-board" @submit="$emit('submit')">
     <UFormField label="Nom" required help="ce que la console montre ; son id est émis par Debussy, deux boards peuvent porter le même nom"><UInput :model-value="form.name" class="field-wide" autofocus data-test="new-board-name" @update:model-value="(v) => set('name', v)" /></UFormField>
-    <UFormField label="Ce qu'il doit faire" help="ses états, ce qu'il faut pour entrer dans chacun… ; son Steward naît et écrit son fichier dans le dépôt de l'instance"><BaseComposer surface="board-brief" mode="form" :model-value="form.brief" data-test="new-board-brief" @update:model-value="(v) => set('brief', v)" @submit="ready && $emit('submit')" /></UFormField>
+    <UFormField label="Ce qu'il doit faire" help="ses états, ce qu'il faut pour entrer dans chacun… ; son Steward naît et écrit son fichier dans le dépôt de l'instance"><BaseComposer surface="board-brief" mode="form" :model-value="form.brief" :files="form.files" data-test="new-board-brief" @update:model-value="(v) => set('brief', v)" @update:files="(files) => (form = { ...form, files: files ?? [] })" @submit="ready && $emit('submit')" /></UFormField>
     <details class="form-more">
       <summary>Dépôt et clone</summary>
       <div class="form-stack">

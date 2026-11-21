@@ -158,15 +158,15 @@ export type BoardTold = Schemas["Told"];
 export type BoardClone = Schemas["CloneView"];
 /** The form of a new board; the gateway receives a `Schemas["NewBoard"]` of it (POST /boards): a session writes its file. Its
  * repository is the instance's Product by default, its clone Debussy's. */
-export interface NewBoard { name: string; brief: string; repository: string; clone: string }
+export interface NewBoard { name: string; brief: string; repository: string; clone: string; files: File[] }
 
-export const emptyNewBoard = (): NewBoard => ({ name: "", brief: "", repository: "", clone: "" });
+export const emptyNewBoard = (): NewBoard => ({ name: "", brief: "", repository: "", clone: "", files: [] });
 
 /** A name is all it needs: the system emits the board's id (ADR 0076), the Director never types one. */
 export const canCreateBoard = (f: NewBoard) => f.name.trim().length > 0;
 
 /** What the gateway receives: the fields trimmed. */
-export const toBoardRequest = (f: NewBoard): Schemas["NewBoard"] => ({
+export const toBoardRequest = (f: NewBoard): Omit<Schemas["NewBoard"], "files"> => ({   // its files go as uploads (`useBoardsApi`)
   name: f.name.trim(), brief: f.brief.trim(), repository: f.repository.trim(), clone: f.clone.trim(),
 });
 
@@ -292,11 +292,11 @@ export function toBoardCardRequest(board: string, card: NewBoardCard): Schemas["
 }
 
 /** The form of a card type asked of a board (POST /boards/{id}/types): its steward writes it in the board's file (ADR 0030). */
-export interface NewBoardType { id: string; label: string; brief: string }
-export const emptyNewBoardType = (): NewBoardType => ({ id: "", label: "", brief: "" });
+export interface NewBoardType { id: string; label: string; brief: string; files: File[] }
+export const emptyNewBoardType = (): NewBoardType => ({ id: "", label: "", brief: "", files: [] });
 /** An id is enough; its shape is a rule of the board, which the gateway judges. */
 export const canAskBoardType = (f: NewBoardType) => f.id.trim().length > 0;
-export const toBoardTypeRequest = (f: NewBoardType): Schemas["NewType"] => ({ id: f.id.trim(), label: f.label.trim(), brief: f.brief.trim() });
+export const toBoardTypeRequest = (f: NewBoardType): Omit<Schemas["NewType"], "files"> => ({ id: f.id.trim(), label: f.label.trim(), brief: f.brief.trim() });
 /** The boards a card may be put on from anywhere (the floating button): those whose definition reads, a post's board apart (its
  * requests are made from its post). */
 export const boardsOpenToCards = <B extends Pick<BoardView, "problem" | "post">>(boards: readonly B[]): B[] => boards.filter((b) => !b.problem && !b.post);
