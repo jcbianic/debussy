@@ -3,7 +3,7 @@
 // title; Escape, the cross or leaving the field leaves it as it was. It closes once the send went through (`busy` over with no
 // `failure`) and stays open, with its why, when it did not. A presenter: the page does the renaming.
 const { t } = useI18n();
-const props = defineProps<{ title: string; editable: boolean; busy: boolean; failure: string }>();
+const props = defineProps<{ title: string; editable: boolean; busy: boolean; failure: string; provisional?: boolean }>();
 const emit = defineEmits<{ rename: [title: string] }>();
 const root = ref<HTMLElement | null>(null);
 const editor = ref<HTMLElement | null>(null);
@@ -51,7 +51,7 @@ watch(() => props.editable, (now) => { if (!now) editing.value = false; });
 </script>
 
 <template>
-  <span ref="root" class="card-title" @focusout="left">
+  <span ref="root" class="card-title" :data-provisional="provisional || undefined" @focusout="left">
     <span v-if="editing" ref="editor" class="card-title__editor">
       <input
         ref="field" v-model="draft" type="text" maxlength="120" class="card-title__field" :aria-label="t('card.rename.field')" :disabled="busy" data-test="card-title-field"
