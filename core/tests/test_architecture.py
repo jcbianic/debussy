@@ -450,7 +450,9 @@ INTERFACE = {
     # the agents of a post beside their ids; the file is read, and the CLI and the console read the name from the view
     # ADR 0076 (card 58, PR 5b): + rekey: the agents' files under the ids the ledger's migration drew; a verb of that one migration, to remove once every instance has passed it
     # + SCHEMA_V10: assignments.read_only, the mark of a read-only birth kept so that each launch is worked out under it (card 42, ADR 0079)
-    "agent": (52, 31),
+    # ADR 0081 (card 94): + Rewording, Reworded (the request and the proposal of a draft reworded by an agent) and reword, reworded (the verbs
+    # that ask it and read it): the surface's one door to an agent, over every field the Director writes in; the console and the gateway use both
+    "agent": (54, 33),
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (

@@ -34,6 +34,10 @@ GET  /agents/{id}/documents/read?path=                      one document, its te
 PUT  /agents/{id}/documents                                 the Director edits a document: `{path, text}` written straight in its file, traced
 POST /agents/{id}/learn                                     the Director asks it to learn from the assignments the body chooses
                                                             (ADR 0042, D8): a learning born; 409 when there is nothing to read
+POST /agents/rewordings                                     the Director has a draft reworded by an agent (ADR 0081): an assignment owned by
+                                                            `reword:<surface>`, one session each; 409 paused, 422 a blank draft or a bad surface
+GET  /agents/rewordings/{session}                           its proposal (working, held, done, failed): the ledger alone, polled while it works;
+                                                            404 for a session that rewords nothing
 POST /agents/{id}/conversations                             the Director says something to the agent, in one of its conversations
                                                             (ADR 0050): the newest not archived, the one `conversation` names, or a
                                                             `new` one; its page lists them (`conversations`); 404 when unknown, 409 paused
@@ -66,6 +70,8 @@ from debussy.agent import (
     Installed,
     Learning,
     LibrarySkill,
+    Reworded,
+    Rewording,
     SkillDetail,
     SkillSource,
     SkillUsage,
@@ -221,6 +227,14 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/agents/{id}/learn", response_model=Told, status_code=201)
     def learn(id: str, body: Learning) -> Told:
         return bricks().assignments.learn(id, body, DIRECTOR)
+
+    @r.post("/agents/rewordings", response_model=Told, status_code=201)
+    def reword(body: Rewording) -> Told:
+        return bricks().assignments.reword(body, DIRECTOR)
+
+    @r.get("/agents/rewordings/{session}", response_model=Reworded)
+    def reworded(session: str) -> Reworded:
+        return bricks().assignments.reworded(session)
 
     @r.post("/agents/{id}/conversations", response_model=Told, status_code=201)
     def converse(id: str, body: Talk) -> Told:
