@@ -9,6 +9,7 @@ import type { CardDagFreshness } from "../../utils/dag";
 import type { CardAnswerDrafts, CardBoxDrafts, CardCaptureDrafts, CardAnswers, CardChange, CardChoice, CardComment, CardDetail, CardLinkState, CardPrototypeMessage, CardReply, CardReviewComment, CardTimelineView, CardCost, CardRecap } from "../../utils/cards";
 import type { JournalDigest, JournalLine, JournalWho } from "~/utils/journal";
 
+const { t } = useI18n();
 const props = defineProps<{
   detail: CardDetail; tab: string; focus: string | null; now: number; texts: Readonly<Record<number, string>>; shown?: number; fresh?: readonly number[]; timeline?: CardTimelineView | null; cost?: CardCost | null; recap?: CardRecap | null; chat?: Chat | null; relations?: CardRelationsRead | null; instruments?: Readonly<Record<string, CardInstrumentsRead>>;
   telling?: boolean; told?: string; unread?: boolean;
@@ -33,12 +34,12 @@ const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<s
 const emit = defineEmits<{ want: [parties: string[]]; tab: [id: string]; focus: [state: string | null]; decide: [choice: CardChoice]; answer: [a: CardAnswers]; reply: [r: CardReply]; comment: [batch: CardComment[]]; older: []; links: []; tell: []; session: [id: string]; frame: [el: HTMLIFrameElement, mounted: boolean]; version: [n: number]; sendPrototype: []; dropPrototype: []; file: [key: string]; review: [c: CardReviewComment]; sendReview: []; discardReview: [index: number]; amendReview: [index: number, text: string] }>();
 // The view of the talk tab (the page keeps it in the address), and the exchange chosen in the Relations view (null: none).
 const talkView = defineModel<"chat" | "tree" | "relations">("lecture", { default: "chat" });
-const TALK_VIEWS = [
-  { id: "chat" as const, label: "Conversation" }, { id: "tree" as const, label: "Arbre", hint: "Le handler et ses sous-sessions" },
-  { id: "relations" as const, label: "Relations", hint: "Qui a travaillé sur la carte, avec qui, et ce qu'ils se sont dit" },
-];
+const TALK_VIEWS = computed(() => [
+  { id: "chat" as const, label: t("card.talk.chat") }, { id: "tree" as const, label: t("card.talk.tree"), hint: t("card.talk.treeHint") },
+  { id: "relations" as const, label: t("card.talk.relations"), hint: t("card.talk.relationsHint") },
+]);
 // The exchange chosen, `a|b`, is the page's to hold (`v-model:pair`): the star and the tree both show it, so it stays chosen from one to the other.
-const { zone } = useFormat();
+const { lasting, zone } = useFormat();
 const pair = defineModel<string | null>("pair", { default: null });
 // The centre of the star is asked by the page from the address (`?centre=`, an assignment's name; "" the handler, and so a name nobody bears).
 const centreName = defineModel<string>("centre", { default: "" });
@@ -75,7 +76,7 @@ const seen = computed(() => {
   const when = at.value;
   return Object.fromEntries(Object.entries(props.instruments).map(([k, v]) => [k, cardInstrumentsAt(v, when)]));
 });
-const readingNote = computed(() => (at.value === null ? "" : `Lecture à ${cardClock(at.value, zone.value)} : ce qui vient après est masqué`));
+const readingNote = computed(() => (at.value === null ? "" : t("card.talk.readingAt", { time: cardClock(at.value, zone.value) })));
 const exchange = computed(() => (relationsAtTime.value && picked.value && picked.value !== centre.value ? cardExchangeView(relationsAtTime.value, centre.value, picked.value, zone.value, props.now) : null));
 const stepExchange = (by: number) => { if (relationsAtTime.value && picked.value) picked.value = cardRelationsStep(relationsAtTime.value, centre.value, picked.value, by) ?? picked.value; };
 // Moving the centre lets go of the choice; the handler is "" in the address.
@@ -121,7 +122,7 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
   <div class="card-dash" data-test="card-dashboard">
     <template v-if="detail.card.brief">
       <button type="button" class="card-brief__toggle" :aria-expanded="briefOpen" data-test="card-brief-toggle" @click="briefOpen = !briefOpen">
-        <UIcon :name="briefOpen ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" class="icon-s" /><UIcon name="i-lucide-align-left" class="icon-s" /><b>Description</b>
+        <UIcon :name="briefOpen ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" class="icon-s" /><UIcon name="i-lucide-align-left" class="icon-s" /><b>{{ t("card.dash.description") }}</b>
         <span v-if="!briefOpen" class="card-brief__line">{{ briefLine }}</span>
       </button>
       <div v-if="briefOpen" class="card-brief" data-test="card-brief"><BaseMarkdown :text="detail.card.brief" /></div>
@@ -129,9 +130,9 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
     <BaseClamp v-if="recap" data-test="card-recap-clamp"><CardRecapText :recap="recap" /></BaseClamp>
     <CardCourse v-if="detail.course.length" :course="detail.course" :focus="focus" @focus="(s) => emit('focus', s)" />
     <p class="card-totals num" data-test="card-totals">
-      <span>Temps <b>{{ lasting(age) }}</b></span>
-      <span class="card-totals__wait">Attente du Directeur <b>{{ lasting(detail.waited) }}</b><template v-if="waiting"> + {{ lasting(waiting) }} en cours</template></span>
-      <span>Sessions <b>{{ detail.sessions.length }}</b></span>
+      <span>{{ t("card.dash.time") }} <b>{{ lasting(age) }}</b></span>
+      <span class="card-totals__wait">{{ t("card.dash.directorWait") }} <b>{{ lasting(detail.waited) }}</b><template v-if="waiting">{{ t("card.dash.ongoing", { time: lasting(waiting) }) }}</template></span>
+      <span>{{ t("card.dash.sessions") }} <b>{{ detail.sessions.length }}</b></span>
     </p>
     <CardPieces v-if="pieces.length && !expected.length" :pieces="pieces" :active="tab" @select="(t) => emit('tab', t)" />
     <div class="card-split" :data-talk="tab === CARD_TALK_TAB || undefined" :data-fill="fills || undefined">
@@ -140,9 +141,9 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
         <template v-if="shelf">
           <header class="card-panel__head">
             <h2>{{ shelf.label }}</h2>
-            <small>{{ shelf.versions.length }} version{{ shelf.versions.length > 1 ? "s" : "" }} · {{ shelf.count }} {{ shelf.form === "link" ? "lien" : "fichier" }}{{ shelf.count > 1 ? "s" : "" }}<template v-if="shelf.open"> · {{ shelf.open }} question{{ shelf.open > 1 ? "s" : "" }} ouverte{{ shelf.open > 1 ? "s" : "" }}</template></small>
+            <small>{{ t("card.dash.versions", { n: shelf.versions.length }) }} · {{ shelf.form === "link" ? t("card.versions.links", { n: shelf.count }) : t("card.versions.files", { n: shelf.count }) }}<template v-if="shelf.open"> · {{ t("card.questions.open", { n: shelf.open }) }}</template></small>
             <UButton
-              v-if="shelf.form === 'link' && shelf.count" size="xs" color="neutral" variant="outline" icon="i-lucide-refresh-cw" label="Actualiser"
+              v-if="shelf.form === 'link' && shelf.count" size="xs" color="neutral" variant="outline" icon="i-lucide-refresh-cw" :label="t('card.dash.refresh')"
               :loading="linksBusy" data-test="card-links-refresh" @click="emit('links')"
             />
           </header>
@@ -164,14 +165,14 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
         </template>
         <template v-else-if="tab === CARD_TALK_TAB">
           <header class="card-panel__head">
-            <h2>Échange</h2>
-            <small>La conversation avec le handler de la carte.</small>
-            <BaseSegmented v-if="detail.handler" v-model="talkView" :options="TALK_VIEWS" label="Vue de l'échange" data-test="card-talk-view" />
-            <UButton v-if="detail.handler" :to="sessionPath(detail.handler)" size="xs" color="neutral" variant="ghost" icon="i-lucide-arrow-up-right" label="Sa page" data-test="card-talk-page" />
+            <h2>{{ t("card.tabs.talk") }}</h2>
+            <small>{{ t("card.talk.title") }}</small>
+            <BaseSegmented v-if="detail.handler" v-model="talkView" :options="TALK_VIEWS" :label="t('card.talk.view')" data-test="card-talk-view" />
+            <UButton v-if="detail.handler" :to="sessionPath(detail.handler)" size="xs" color="neutral" variant="ghost" icon="i-lucide-arrow-up-right" :label="t('card.talk.page')" data-test="card-talk-page" />
           </header>
           <template v-if="talkView === 'relations'">
-            <BaseEmpty v-if="!detail.handler" data-test="relations-none">Pas de handler : les relations apparaîtront quand la carte en aura un.</BaseEmpty>
-            <BaseEmpty v-else-if="!relations" data-test="relations-loading">Les relations se lisent…</BaseEmpty>
+            <BaseEmpty v-if="!detail.handler" data-test="relations-none">{{ t("card.talk.noHandlerRelations") }}</BaseEmpty>
+            <BaseEmpty v-else-if="!relations" data-test="relations-loading">{{ t("card.talk.readingRelations") }}</BaseEmpty>
             <div v-else class="card-rel" :data-open="picked !== null || unfolded !== null || undefined" data-test="relations-view">
               <p v-if="readingNote" class="card-rel__lecture" data-test="relations-lecture">{{ readingNote }}</p>
               <CardRelations
@@ -183,15 +184,15 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
               <CardRelationsInstruments v-if="unfolded && asked" :name="asked.name" :kind="unfolded.kind" :read="asked.read" :command="command" :tool="tool" @command="(c) => (pill = c ? `cmd:${c}` : null)" />
               <SessionLinkPanel v-else-if="exchange" :view="exchange" :item="null" @step="stepExchange" @close="picked = null">
                 <template #actions>
-                  <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-git-fork" label="Voir dans l'arbre" data-test="relations-in-tree" @click="talkView = 'tree'" />
+                  <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-git-fork" :label="t('card.talk.inTree')" data-test="relations-in-tree" @click="talkView = 'tree'" />
                   <template v-if="delegate">
-                    <b class="card-rel__usedtitle">Ce qu'a utilisé {{ centreParty(delegate)?.name }}</b>
+                    <b class="card-rel__usedtitle">{{ t("card.talk.used", { name: centreParty(delegate)?.name }) }}</b>
                     <UButton
                       v-for="k in (['tools', 'skills'] as const)" :key="k" size="xs" color="neutral" variant="outline" :icon="k === 'tools' ? 'i-lucide-wrench' : 'i-lucide-zap'"
-                      :label="`${k === 'tools' ? 'Outils' : 'Skills'} · ${cardInstrumentsSummary(seen?.[delegate], k)}`" data-test="relations-used" :data-kind="k" @click="unfold({ who: delegate, kind: k })"
+                      :label="k === 'tools' ? t('card.talk.tools', { summary: cardInstrumentsSummary(seen?.[delegate], k) }) : t('card.talk.skills', { summary: cardInstrumentsSummary(seen?.[delegate], k) })" data-test="relations-used" :data-kind="k" @click="unfold({ who: delegate, kind: k })"
                     />
                   </template>
-                  <UButton v-if="canCentre" size="xs" color="neutral" variant="outline" icon="i-lucide-crosshair" :label="`Centrer sur ${centreParty(picked!)?.name}`" data-test="relations-centre-on" @click="recentre(picked!)" />
+                  <UButton v-if="canCentre" size="xs" color="neutral" variant="outline" icon="i-lucide-crosshair" :label="t('card.talk.centreOn', { name: centreParty(picked!)?.name })" data-test="relations-centre-on" @click="recentre(picked!)" />
                 </template>
               </SessionLinkPanel>
               <CardRelationsSummary v-else :relations="relationsAtTime!" :centre="centre" @select="(k) => (picked = k)" />
@@ -199,23 +200,23 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
           </template>
           <template v-else-if="talkView === 'tree' && detail.handler">
             <SessionTreeView v-if="family" v-model:pair="treePair" :tree="family" :now="now" inline @enter="enterSession" />
-            <BaseEmpty v-else>L'arbre se lit…</BaseEmpty>
+            <BaseEmpty v-else>{{ t("card.talk.readingTree") }}</BaseEmpty>
           </template>
           <SessionChat v-else-if="detail.handler && chat" :chat="chat" :session="detail.handler.name" :now="now">
             <template #footer>
-              <BaseComposer v-model="message" v-model:files="files" :busy="telling ?? false" :failure="told ?? ''" label="Dire au handler" placeholder="Où en est la carte ?" data-test="card-tell" @submit="emit('tell')" />
+              <BaseComposer v-model="message" v-model:files="files" :busy="telling ?? false" :failure="told ?? ''" :label="t('card.talk.tellHandler')" :placeholder="t('card.talk.tellPlaceholder')" data-test="card-tell" @submit="emit('tell')" />
             </template>
           </SessionChat>
           <div v-else class="card-talk__start" data-test="card-talk-start">
-            <BaseEmpty v-if="detail.handler">La conversation se lit…</BaseEmpty>
-            <BaseEmpty v-else>Pas de handler : si son board en donne un, le premier message le démarre.</BaseEmpty>
-            <BaseComposer v-model="message" v-model:files="files" :busy="telling ?? false" :failure="told ?? ''" label="Dire au handler" placeholder="Où en est la carte ?" data-test="card-tell" @submit="emit('tell')" />
+            <BaseEmpty v-if="detail.handler">{{ t("card.talk.reading") }}</BaseEmpty>
+            <BaseEmpty v-else>{{ t("card.talk.noHandler") }}</BaseEmpty>
+            <BaseComposer v-model="message" v-model:files="files" :busy="telling ?? false" :failure="told ?? ''" :label="t('card.talk.tellHandler')" :placeholder="t('card.talk.tellPlaceholder')" data-test="card-tell" @submit="emit('tell')" />
           </div>
         </template>
         <template v-else-if="tab === CARD_DIFF_TAB">
           <header class="card-panel__head">
-            <h2>Diff</h2>
-            <small>Ce que la carte a modifié : un fichier à gauche, son diff à droite.</small>
+            <h2>{{ t("card.tabs.diff") }}</h2>
+            <small>{{ t("card.panel.diffHint") }}</small>
           </header>
           <CardChanges :files="changes ?? null" :selected="changesFile" :branch="changesBranch" :busy="changesBusy" :failure="changesFailure"
             :queue="review" :sending="reviewing" :send-failure="reviewFailure"
@@ -224,20 +225,20 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
         </template>
         <template v-else-if="tab === CARD_TIMELINE_TAB">
           <header class="card-panel__head">
-            <h2>Chronologie</h2>
-            <small>Le journal de la carte raconté dans le temps, état par état.</small>
+            <h2>{{ t("card.tabs.timeline") }}</h2>
+            <small>{{ t("card.panel.timelineHint") }}</small>
           </header>
           <CardCostSplit v-if="cost" :cost="cost" />
           <CardTimeline v-if="timeline" :timeline="timeline" :outcome="detail.outcome" />
-          <BaseEmpty v-else>La chronologie se lit…</BaseEmpty>
+          <BaseEmpty v-else>{{ t("card.panel.readingTimeline") }}</BaseEmpty>
         </template>
         <template v-else>
           <header class="card-panel__head">
-            <h2>Journal</h2>
-            <span v-if="focus" class="card-focus" data-test="card-focus">pendant « {{ focused }} »
-              <button type="button" aria-label="Retirer le filtre" @click="emit('focus', null)"><UIcon name="i-lucide-x" /></button>
+            <h2>{{ t("card.tabs.journal") }}</h2>
+            <span v-if="focus" class="card-focus" data-test="card-focus">{{ t("card.panel.during", { state: focused }) }}
+              <button type="button" :aria-label="t('card.panel.removeFilter')" @click="emit('focus', null)"><UIcon name="i-lucide-x" /></button>
             </span>
-            <small v-else>Un état du parcours filtre le journal.</small>
+            <small v-else>{{ t("card.panel.journalHint") }}</small>
           </header>
           <BaseJournal v-model:who="who" :lines="lines" :now="now" :scope="`card:${detail.card.id}`" :owner="false" :file-to="(l) => cardArtifactUrl(detail.card.id, l.id)" :digest="journalDigest" :more="more" :busy="journalBusy" :failure="journalFailure" @older="emit('older')" />
         </template>

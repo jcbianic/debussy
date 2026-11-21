@@ -313,7 +313,27 @@
       "message": "À propos de ton artefact « {name} » ({type}, version {version}, carte {card}) : "
     },
     "talk": {
-      "reading": "La conversation se lit…"
+      "reading": "La conversation se lit…",
+      "title": "La conversation avec le handler de la carte.",
+      "view": "Vue de l'échange",
+      "chat": "Conversation",
+      "tree": "Arbre",
+      "treeHint": "Le handler et ses sous-sessions",
+      "relations": "Relations",
+      "relationsHint": "Qui a travaillé sur la carte, avec qui, et ce qu'ils se sont dit",
+      "page": "Sa page",
+      "noHandlerRelations": "Pas de handler : les relations apparaîtront quand la carte en aura un.",
+      "readingRelations": "Les relations se lisent…",
+      "readingTree": "L'arbre se lit…",
+      "readingAt": "Lecture à {time} : ce qui vient après est masqué",
+      "inTree": "Voir dans l'arbre",
+      "used": "Ce qu'a utilisé {name}",
+      "tools": "Outils · {summary}",
+      "skills": "Skills · {summary}",
+      "centreOn": "Centrer sur {name}",
+      "tellHandler": "Dire au handler",
+      "tellPlaceholder": "Où en est la carte ?",
+      "noHandler": "Pas de handler : si son board en donne un, le premier message le démarre."
     },
     "artifactPage": {
       "version": "version {n}",
@@ -406,7 +426,8 @@
       "last": "dernière",
       "open": "Ouvrir en pleine page",
       "close": "Fermer",
-      "enlarge": "Agrandir l'image"
+      "enlarge": "Agrandir l'image",
+      "files": "{n} fichier | {n} fichiers"
     },
     "captures": {
       "before": "Avant",
@@ -439,6 +460,23 @@
       "validatedCount": "Validées {n} / {of}",
       "feedback": "{n} retour en file | {n} retours en file",
       "send": "Envoyer ({n})"
+    },
+    "dash": {
+      "description": "Description",
+      "time": "Temps",
+      "directorWait": "Attente du Directeur",
+      "ongoing": " + {time} en cours",
+      "sessions": "Sessions",
+      "versions": "{n} version | {n} versions",
+      "refresh": "Actualiser"
+    },
+    "panel": {
+      "diffHint": "Ce que la carte a modifié : un fichier à gauche, son diff à droite.",
+      "timelineHint": "Le journal de la carte raconté dans le temps, état par état.",
+      "readingTimeline": "La chronologie se lit…",
+      "during": "pendant « {state} »",
+      "removeFilter": "Retirer le filtre",
+      "journalHint": "Un état du parcours filtre le journal."
     }
   }
 }

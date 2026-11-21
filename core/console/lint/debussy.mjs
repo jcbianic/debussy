@@ -32,7 +32,6 @@ export const I18N_PENDING = [
   "layers/card/app/components/card/DagBox.vue",
   "layers/card/app/components/card/DagList.vue",
   "layers/card/app/components/card/DagTrail.vue",
-  "layers/card/app/components/card/Dashboard.vue",
   "layers/card/app/components/card/DecidePanel.vue",
   "layers/card/app/components/card/Outline.vue",
   "layers/card/app/components/card/PrototypeProposal.vue",

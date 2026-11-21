@@ -313,7 +313,27 @@
       "message": "About your artifact “{name}” ({type}, version {version}, card {card}): "
     },
     "talk": {
-      "reading": "Reading the conversation…"
+      "reading": "Reading the conversation…",
+      "title": "The conversation with the card's handler.",
+      "view": "Exchange view",
+      "chat": "Conversation",
+      "tree": "Tree",
+      "treeHint": "The handler and its sub-sessions",
+      "relations": "Relations",
+      "relationsHint": "Who worked on the card, with whom, and what they said to each other",
+      "page": "Its page",
+      "noHandlerRelations": "No handler: the relations will appear once the card has one.",
+      "readingRelations": "Reading the relations…",
+      "readingTree": "Reading the tree…",
+      "readingAt": "Reading at {time}: what comes after is hidden",
+      "inTree": "See in the tree",
+      "used": "What {name} used",
+      "tools": "Tools · {summary}",
+      "skills": "Skills · {summary}",
+      "centreOn": "Centre on {name}",
+      "tellHandler": "Tell the handler",
+      "tellPlaceholder": "Where does the card stand?",
+      "noHandler": "No handler: if its board gives one, the first message starts it."
     },
     "artifactPage": {
       "version": "version {n}",
@@ -406,7 +426,8 @@
       "last": "latest",
       "open": "Open full page",
       "close": "Close",
-      "enlarge": "Enlarge the image"
+      "enlarge": "Enlarge the image",
+      "files": "{n} file | {n} files"
     },
     "captures": {
       "before": "Before",
@@ -439,6 +460,23 @@
       "validatedCount": "Approved {n} / {of}",
       "feedback": "{n} feedback queued | {n} feedbacks queued",
       "send": "Send ({n})"
+    },
+    "dash": {
+      "description": "Description",
+      "time": "Time",
+      "directorWait": "Director's wait",
+      "ongoing": " + {time} ongoing",
+      "sessions": "Sessions",
+      "versions": "{n} version | {n} versions",
+      "refresh": "Refresh"
+    },
+    "panel": {
+      "diffHint": "What the card changed: a file on the left, its diff on the right.",
+      "timelineHint": "The card's journal told through time, state by state.",
+      "readingTimeline": "Reading the timeline…",
+      "during": "during “{state}”",
+      "removeFilter": "Remove the filter",
+      "journalHint": "A state of the course filters the journal."
     }
   }
 }
