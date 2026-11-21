@@ -43,7 +43,18 @@ from debussy.queue.fake import FakeExecutor
 from debussy.queue.model import Named, Pressure, Terms, duration, inside_a_job, size
 from debussy.queue.runner import Local
 from debussy.queue.service import Queue
-from debussy.queue.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6, SCHEMA_V7, SCHEMA_V8, SCHEMA_V9, SCHEMA_V10
+from debussy.queue.store import (
+    SCHEMA_V1,
+    SCHEMA_V2,
+    SCHEMA_V3,
+    SCHEMA_V4,
+    SCHEMA_V5,
+    SCHEMA_V6,
+    SCHEMA_V7,
+    SCHEMA_V8,
+    SCHEMA_V9,
+    SCHEMA_V10,
+)
 from debussy.queue.views import JobView, OutputView, QueueCeilings, SetQueueCeilings, Swept
 
 
