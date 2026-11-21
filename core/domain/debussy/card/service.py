@@ -90,6 +90,7 @@ import builtins
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from functools import partial
 from pathlib import Path
 
 from debussy import git
@@ -176,7 +177,7 @@ from debussy.card.views import (
     Write,
     Written,
 )
-from debussy.cycle import DIRECTOR_ONLY, ArtifactTypeView, CardTypeView, Cycles, DecisionView, Facts, WaitingView, Works
+from debussy.cycle import DIRECTOR_ONLY, ArtifactTypeView, CardTypeView, Cycles, DecisionView, Facts, Sort, WaitingView, Works
 from debussy.cycle import Wait as CycleWait
 from debussy.git import BranchChanges, FilePatch, Gh, Issue, Pull, branch_changes, is_pull, locate
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Wait
@@ -1101,6 +1102,7 @@ class Cards:
             pause = self._store.paused([c.id]).get(c.id)
             kept = self._store.watched(c.board).get(c.id, "") if c.board else ""
             told = self._store.told("watch", [c.id]).get(c.id)
+            stage = self._handed(c, self._store.told("stage", [c.id]).get(c.id), self._store.off(c.board) if c.board else {})
             kids = self._store.sub_states([c.id]).get(c.id, [])
         owned = self._agents.owned(f"card:{c.id}")
         below = [s for _, _, mine in self._pass.delegations({f"card:{c.id}": owned})[f"card:{c.id}"] for s in mine]  # in no session's tree
@@ -1151,6 +1153,7 @@ class Cards:
             kept,
             told,
             jobs,
+            stage,
         )
         return CardDetail(
             card=self._card(c, names),
@@ -1355,7 +1358,7 @@ class Cards:
         )
 
     def on_board(self, board: str, query: str = "", only: Sequence[int] | None = None) -> CardsOnBoard:
-        """A board's cards not archived (the 500 newest; `only` names the cards wanted, those of the board among them, no cap), placed in its columns at their state, each with the states it may be moved to
+        """A board's cards not archived (the 500 newest, cut by number before the sort of each state, card 84; `only` names the cards wanted, those of the board among them, no cap), placed in its columns at their state, each with the states it may be moved to
         and why its board refuses the others (`moves`, asked for each card on what its journal holds) and the decisions it awaits
         (`awaited`); those off their type's path (a state it does not go through, or the board does not declare) or off their type
         are `strays`, which the board's steward puts back. Its board's cycles are asked once (`cycle_for`), from
@@ -1373,6 +1376,8 @@ class Cards:
         for c in found:
             if cycles.cards.on_path(facts[c.id]) and c.id not in together and c.id not in mothers:
                 at.setdefault(c.state, []).append(placed[c.id])
+        for state, cards in at.items():  # each state's own order (card 84); none declared: the highest number first
+            cards.sort(key=partial(_ranked, cycles.cards.sort(state)))
         grouped_at = Counter(state for state, _ in together.values())
         parents = sorted({p for _, p in together.values()} | set(mothers))
         read = {c.id for c in found}
@@ -1470,6 +1475,8 @@ class Cards:
             direct = self._sessions.find(owners=owners, archived=None) if owners else []  # given to a card by hand, outside an agent
             kept = self._store.watched(board)
             told = self._store.told("watch", (c.id for c in found))
+            staged = self._store.told("stage", (c.id for c in found))
+            off = self._store.off(board)
         assignments = self._agents.owned_by(owners)
         now = self._clock()
         delegated = {
@@ -1516,6 +1523,7 @@ class Cards:
                     kept.get(c.id, ""),
                     told.get(c.id),
                     jobs.get(c.id, ()),
+                    self._handed(c, staged.get(c.id), off),
                 ),
                 moves=cycles.cards.moves(facts[c.id]),
                 awaited=awaited[c.id],
@@ -1656,7 +1664,7 @@ class Cards:
             live = self._store.listed(board=board)
             kept = self._store.watched(board) if guarded else {}
             watch_told = self._store.told("watch", (c.id for c, *_ in candidates))
-            stage_told = self._store.told("stage", (c.id for c in live))
+            stage_keys = self._store.told("stage", (c.id for c in live))
             off = self._store.off(board)
         known = self._agents.agent_names({h.agent for m in declared for h in m.post.agents})
         out = []
@@ -1664,7 +1672,7 @@ class Cards:
             key = f"stage:{m.state}" if m.state else "watch"
             if m.state:
                 told = [
-                    (c, c.state_at, shifted(c.state_at, m.after * 60), stage_told.get(c.id) == (c.state, c.state_at))
+                    (c, c.state_at, shifted(c.state_at, m.after * 60), d.stage_told(stage_keys.get(c.id), c))
                     for c in live
                     if c.state == m.state
                 ]
@@ -2169,6 +2177,12 @@ class Cards:
         return self._card(c, self._names([c.requester]))
 
     @staticmethod
+    def _handed(c: CardEntry, key: Sequence[str] | None, off: Mapping[str, str]) -> str:
+        """The stage steward that has the card in hand, or empty: the entry it is in was told to the steward of its state, and that
+        post is not switched off."""
+        return d.steward_name(c.board, c.state) if c.state and d.stage_told(key, c) and f"stage:{c.state}" not in off else ""
+
+    @staticmethod
     def _activity(
         c: CardEntry,
         journal: Sequence[Entry],
@@ -2190,6 +2204,7 @@ class Cards:
         kept: str = "",
         told: tuple[str, ...] | None = None,
         jobs: Sequence[Job] = (),
+        stage: str = "",
     ) -> CardActivity:
         """What the card is doing now (ADR 0023): what is its own (its type's handler, its assignments' sessions and their trees, its
         journal's stamps, its progress) given to its board's cycles, which weigh it (`cycles.cards.doing`: its end states, what it awaits
@@ -2198,7 +2213,7 @@ class Cards:
         (ADR 0046). `pause`: since when and why the Director put it aside (ADR 0059), if he did. `cycles`: its board's (None: on no board). `jobs`: its live jobs in the queue, each a wait (running, or in line). `below`: the sessions of the delegations under its assignments, owned by
         assignments and in no session's tree: they count as work, not in its cost (the handler's share). `kept`, `told`: the task
         steward `card_watch` keeps it with, and the key of what it was last told for the watch (`stop_told`): `kept_by` says who keeps the
-        stop under way, once told."""
+        stop under way, once told. `stage`: the stage steward that has it in hand (`_handed`), empty when none does."""
         at_work = [*owned, *below]
         active = sum(s.status in ("starting", "running") for s in at_work) + sum(s.tree_active for s in at_work)
         sub_waiting = sum(s.tree_pending for s in at_work) + sum(s.pending > 0 for s in below)  # sub-sessions with a message waiting
@@ -2231,6 +2246,7 @@ class Cards:
             turn=turn,
             paused=pause[0] if pause else "",
             waits=tuple(waits),
+            handed=bool(stage),
         )
         at = {e.id: e.at for e in journal if e.id is not None}
         opened = j.unanswered(journal, held, facts.deposits.values()) if cycles is not None and c.archived_at is None else []
@@ -2251,7 +2267,7 @@ class Cards:
             since=doing.since,
             late=doing.late,
             stalled=doing.stalled,
-            kept_by=kept if doing.stalled and d.stop_told(told, doing.since) else "",
+            kept_by=stage if doing.word == "handed" else kept if doing.stalled and d.stop_told(told, doing.since) else "",
             waits_for=doing.waits_for,
             waits_on=doing.waits_on,
             handler=handler.id if handler is not None else "",
@@ -2401,6 +2417,11 @@ def _text(file: Path) -> str:
         raise not_found("FILE", f"pas de fichier {file}") from None
     except (OSError, UnicodeDecodeError) as e:
         raise invalid("FILE", f"{file} : {e}") from None
+
+
+def _ranked(sort: Sort, p: PlacedCard) -> tuple[int, bool, float, int]:
+    """Where a card ranks at its state under `sort`: its number, its entry into the state and what it is doing."""
+    return sort.key(p.card.id, p.card.state_at, p.activity.word)
 
 
 def _groups(

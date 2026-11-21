@@ -49,6 +49,10 @@ class CycleRules:
         """The board's states, in order: where a card is born, whence it enters each, what it takes, and its end states (`end`)."""
         return [StateView.of(s, self._cycle) for s in self._cycle.states]
 
+    def sort(self, state: str) -> d.Sort:
+        """The order its board gives the cards at `state` (card 84); newest first when the state declares none or is not one."""
+        return next((s.sort for s in self._cycle.states if s.id == state), d.Sort())
+
     @cached_property
     def _types(self) -> dict[str, CardTypeView]:
         return {t.id: CardTypeView.of(t, self._cycle) for t in [*self._cycle.types, d.OFF]}
@@ -159,6 +163,8 @@ class CycleRules:
             if works.turn or not (wait or works.sub_waiting):
                 return "queue", f"session {session}"
             return (wait.who, wait.what) if wait else ("queue", f"message à une sous-session de {session}, attend une place")
+        if word == "handed":
+            return "stage", f"stage steward de l'état {facts.state}"
         if word == "idle" and (owed := self._cycle.owed(facts)):
             return "handler", ", ".join(
                 f"redéposer « {x.label} » (antérieur aux réponses)" if x.stale else f"déposer « {x.label} »" for x in owed

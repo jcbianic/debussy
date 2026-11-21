@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardStepText, cardTab, cardArtifactUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardPrimary, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardLineKey, cardLineStore, cardLineQueue, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailArtifacts, cardRailCost, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardDecidePieces, cardDecideAnswers, cardDecideTabs, cardDecideNothing, cardDecideNextText, cardArtifactIsSvg } from "./cards.ts";
+import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardSweepAt, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardStepText, cardTab, cardArtifactUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardPrimary, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardLineKey, cardLineStore, cardLineQueue, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailArtifacts, cardRailCost, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardDecidePieces, cardDecideAnswers, cardDecideTabs, cardDecideNothing, cardDecideNextText, cardArtifactIsSvg, cardArtifactViewed } from "./cards.ts";
 import { parentPath } from "../../../../app/utils/nav.ts";
 import { DAG, QUESTIONS, QUESTIONS_WIDE } from "../../test/fixtures.ts";
 import type { CardGroup, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
@@ -127,6 +127,15 @@ test("a version's proofs are grouped by key in the plan's order, a config is rea
   assert.equal(cardProofsPaired(proofs), 1);
   assert.equal(cardConfigText("device=mobile,theme=dark"), "mobile · dark");
   assert.equal(cardConfigText(""), "sans axe");
+});
+
+test("the curtain is placed as a rounded per cent of the frame, kept between 0 and 100, and 50 when the frame has no width", () => {
+  const rect = { left: 100, width: 200 };
+  assert.equal(cardSweepAt(160, rect), 30);
+  assert.equal(cardSweepAt(251, rect), 76);
+  assert.equal(cardSweepAt(50, rect), 0);
+  assert.equal(cardSweepAt(900, rect), 100);
+  assert.equal(cardSweepAt(10, { left: 0, width: 0 }), 50);
 });
 
 test("a pull request's state is said and tinted; a state GitHub did not give is not", () => {
@@ -623,4 +632,23 @@ test("the panel's tabs: a piece each, in order, then « Réponses » when there 
   assert.deepEqual(cardDecideTabs([a, b], []).map((t) => t.id), ["piece:5", "piece:6"]);
   assert.deepEqual(cardDecideTabs([], [1]), [{ id: "answers", label: "Réponses" }]);
   assert.deepEqual(cardDecideTabs([], []), []);
+});
+
+test("« Plein écran » is f on the artifact page only: the card's page keeps f for « Ouvrir l'artefact en pleine page »", () => {
+  const full = CARD_ARTIFACT_COMMANDS.list.find((c) => c.id === "card.viewer.full");
+  assert.deepEqual([full?.label, full?.keys], ["Plein écran", ["f"]]);
+  assert.equal(CARD_COMMANDS.list.some((c) => c.id === "card.viewer.full"), false);
+  assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.artifact.open")?.keys, ["f"]);
+  const keys = CARD_ARTIFACT_COMMANDS.list.flatMap((c) => c.keys);
+  assert.equal(keys.filter((k) => k === "f").length, 1);   // one command per key on a page
+});
+
+test("a viewer is drawn for captures, and for an image that is not pruned and of no prototype, questionnaire or dag", () => {
+  const png = { name: "a.png", pruned: false }, txt = { name: "a.md", pruned: false };
+  assert.equal(cardArtifactViewed("captures", undefined), true);
+  assert.equal(cardArtifactViewed("file", png), true);
+  assert.equal(cardArtifactViewed("file", { ...png, pruned: true }), false);
+  assert.equal(cardArtifactViewed("file", txt), false);
+  assert.equal(cardArtifactViewed("file", undefined), false);
+  for (const form of ["prototype", "questionnaire", "dag", "link"]) assert.equal(cardArtifactViewed(form, png), false);
 });

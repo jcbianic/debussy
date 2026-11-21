@@ -332,9 +332,13 @@ French: *agent*.
 _Avoid_: Role (the former word, ADR 0067), persona (ADR 0032's two halves of it), identity, worker, bot, subagent (Claude Code's)
 
 **Skill library**:
-A source of skills the instance plugs in: a Git repository (`owner/repo`) or a folder, written in `skills.toml`; every `SKILL.md` it holds is
-a skill of the catalogue. An agent has no access to the skills of the repository it works in: it has those **installed** on it (`skills` in
-its file), taken from the catalogue (ADR 0066). French: *bibliothèque de skills*.
+A source of skills the instance plugs in: a Git repository (`owner/repo`), written in `skills.toml`; every `SKILL.md` it holds is a skill
+it offers. The instance **pulls** the skills it wants: a skill pulled is a line of `skills.toml` (committed), with its library, its folder
+there and its version, downloaded into the runtime; an **update** is a newer version of that folder, which the Director reads and applies.
+A skill **of the instance** lives in its `skills/` folder (committed): written there, or **made its own** from a pulled one, which then
+follows its library no more. The catalogue is the skills pulled and those of the instance. An agent has no access to the skills of the
+repository it works in: it has those **installed** on it (`skills` in its file), taken from the catalogue (ADR 0066, ADR 0077). French:
+*bibliothèque de skills*; *tirer*, *mise à jour*, *faire sien*.
 
 **Agent template**:
 A model: an agent's file, complete (instructions, tools, **brief**), that the Debussy package carries and the instance **pulls**. Its id is the
@@ -787,7 +791,7 @@ _Avoid_: Status, phase, note (a decision's), comment
 What a card is doing now, in one word the core computes from its state, what it waits for (the waiting lines the Director may answer,
 the decisions he alone takes) and its assignments' sessions: *done*, *paused* (the Director put the card aside, ADR 0059: it says so even when it asks or awaits, and leaves « À vous »), *asks* (an answer from the Director), *awaits* (his verdict;
 never both: a card that asks asks first, and awaits only once the last answer is in), *failed*, *running* (one of its sessions runs, or a delegation is at work), *queued* (a gate holds
-its handler, a message waits a place, or its board is full), *unstarted*, *idle* or *manual* (ADR 0023). It is never kept, and it is not a
+its handler, a message waits a place, or its board is full), *handed* (the stage steward of its state has it in hand: the entry was told to it and its post is on; neither a stop nor « en cours », and never *stalled*; `waits_for` is *stage*, `kept_by` the steward; it yields to every word above), *unstarted*, *idle* or *manual* (ADR 0023). It is never kept, and it is not a
 state. The cards that *await* the Director are those whose activity is *awaits* or
 *asks*, on a board that is not paused; their number by board is the badge of its link in the console's sidebar, and the count of « À vous ». French: *activité*.
 _Avoid_: Status (a session's), state, stage, health
@@ -966,6 +970,13 @@ _Avoid_: Terminal, final
 **Folded state**:
 A state its board marks `fold = true`: the console shows its cards folded to a line by default. The reader may unfold one card; the
 board does not tie it to the end states. French: *état replié*.
+
+**Sort**:
+The order a board gives the cards at one of its states (`sort` on its `[[states]]`): first the words of their **activity** it names, in
+that order, each a group of its own, the others after; then, within a group, the highest number first (`newest`, the default) or the
+last entry into the state first (`entered`). A state that declares none shows its cards newest first. It reads no clock: a card changes
+place only when its number, its entry or its activity changes. French: *tri*.
+_Avoid_: Order, priority (who is served first, ADR 0038)
 
 **Stray**:
 A card whose place its board does not admit: moved to a state it may not enter, whoever moved it (an agent or the Director), or
