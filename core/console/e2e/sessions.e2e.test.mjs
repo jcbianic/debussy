@@ -3716,7 +3716,7 @@ test("a card whose handler rested without a word is stalled after the board's th
   assert.equal(await tile.getAttribute("data-stalled"), null);   // not yet: a minute must pass
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "watch-1-idle.png") });   // for a demo, not a check
   // the Veille (card 56, 85): a fold of the rail reads its task steward and a row for « Atterrissage », its stage steward's (not yet born); the column's mark
-  // carries the agent's face and state, its name in the tooltip; « En cours » says « sans veille » and is no button; the panel, read top to bottom, sees the card arrive in its queue, then be told
+  // carries the agent's face and state, its name in the tooltip; « En cours » shows no mark at all (card 91); the panel, read top to bottom, sees the card arrive in its queue, then be told
   const band = page.locator("[data-test=board-stewards]");
   await band.locator("[data-test=board-stewards-task]", { hasText: "Task Steward" }).waitFor();
   assert.equal(await band.locator("[data-test=board-veille-states] button").count(), 1);
@@ -3727,11 +3727,7 @@ test("a card whose handler rested without a word is stalled after the board's th
   assert.match(await mark.getAttribute("title"), /watcher/i);
   assert.match(await mark.locator("[data-test=board-stage-presence]").innerText(), /^(au travail|silencieux)$/);
   await mark.locator("[data-status=unborn]").waitFor();
-  const none = page.locator("[data-test=board-stage-none]");
-  assert.equal(await none.count(), 1);
-  assert.equal(await none.evaluate((e) => e.tagName), "SPAN");
-  await none.click();
-  assert.equal(await page.locator("[role=dialog]").count(), 0);   // nothing opens: nobody is told of what enters « En cours »
+  assert.equal(await page.locator("[data-test=board-stage-none]").count(), 0);   // « En cours » has no stage steward: it shows nothing
   await band.locator("[data-test=board-stewards-task]").click();
   const veille = page.locator("[role=dialog]");
   const upcoming = veille.locator("[data-test=steward-upcoming] li", { hasText: "Une carte qui se tait" });
