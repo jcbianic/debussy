@@ -154,7 +154,6 @@ useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
       </BaseColumns>
     </template>
     <template #rail>
-                     :busy="recruited.recruiting.busy.value" :failure="recruited.recruiting.failure.value" @open="openAgent" @toggle="recruited.toggle" @choose="recruited.choose" @back="recruited.back" @recruit="recruited.recruit" @copy="copy" />
       <BaseFold v-if="!data.board.problem" title="En attente" icon="i-lucide-clock" :count="waiting.length">
         <BoardLine :board="data.board.id" :cards="waiting" />
       </BaseFold>
