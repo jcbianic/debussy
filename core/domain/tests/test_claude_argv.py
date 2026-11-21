@@ -75,12 +75,15 @@ class Wired:
         (self.world.folder.parent / "agents" / f"{id}.toml").write_text(text)
 
     def settle(self, runs: int) -> None:
-        """Wait until `runs` runs wrote their argv and their exit code, then let the pass settle them."""
-        for _ in range(200):
+        """Wait until `runs` runs wrote their argv, then let the pass settle them: a run ends for the pass once its supervisor, which
+        writes the exit code and then exits, is gone, so the pass is asked again until no run is going."""
+        for _ in range(400):
             if len(self.seen()) >= runs and len(list(self.logs.glob("*.rc"))) >= runs:
-                break
+                self.sessions.sweep()
+                if self.sessions.capacity().running == 0:
+                    return
             time.sleep(0.05)
-        self.sessions.sweep()
+        raise AssertionError("a run did not end in time")
 
     def seen(self) -> list[list[str]]:
         return [json.loads(x) for x in self.argv.read_text().splitlines()] if self.argv.is_file() else []
