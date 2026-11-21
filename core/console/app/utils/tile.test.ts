@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../test/i18n.ts";
-import type { PlacedActivity, PlacedCard } from "./tile.ts";
-import { tileActivity, tileAwaitedText, tileBand, tileCost, tileMessage, tileMiss, tileSince, tileSpan, tileTime, tileWait } from "./tile.ts";
+import type { PlacedActivity, PlacedCard, TileAgent } from "./tile.ts";
+import { tileActivity, tileAwaitedText, tileBand, tileCost, tileMessage, tileMiss, tileFaces, tileSince, tileSpan, tileTime, tileWait } from "./tile.ts";
 const FR_TONGUE = tongueOf("fr");
 
-const QUIET: PlacedActivity = { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "", missed: [] };
+const QUIET: PlacedActivity = { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, at_work: [], cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "", missed: [] };
 const NOW = Date.parse("2026-11-09T12:00:00Z");
 const on = (activity: Partial<PlacedActivity>, awaited: PlacedCard["awaited"] = [], waiting: PlacedCard["waiting"] = []): PlacedCard => ({
   card: { id: 1, title: "T", brief: "", brief_files: [], board: "flux", board_name: "Flux", state: "todo", state_at: "", created_at: "2026-11-09T09:00:00Z", updated_at: "", requester: "director", requester_name: "director", archived_at: null, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
@@ -153,4 +153,42 @@ test("in English, a handed card and the figures over their target are said in En
   assert.equal(tileMessage(on({ word: "handed", waits_for: "stage", waits_on: "landing", kept_by: "stage-x" }), NOW, en)?.text, "Its stage steward has it:");
   assert.equal(tileWait({ ...QUIET, waits_for: "stage", waits_on: "landing" }, en), "Its stage steward has it");
   assert.equal(tileMiss({ ...QUIET, missed: ["lead"] }, en).lead, "Over target: the card's lead time exceeds its board's target");
+});
+
+const EN_TONGUE = tongueOf("en");
+const TEAM: Record<string, TileAgent> = Object.fromEntries(["ravel", "satie", "verdi", "bach", "liszt"].map((id) => [id, { id, name: id[0]!.toUpperCase() + id.slice(1), has_face: false, state: "" }]));
+const WORDS = { working: "au travail", quiet: "silencieux" };
+const atWork = (...agents: string[]) => agents.map((agent) => ({ agent, agent_name: agent, session: `s-${agent}` }));
+const sessionTo = (id: string) => `/sessions/${id}`;
+const faces = (activity: Partial<PlacedActivity>, team = TEAM, words = WORDS) => tileFaces({ ...QUIET, ...activity }, team, words, sessionTo);
+
+test("the handler comes first, then the agents at work in the brick's order", () => {
+  const f = faces({ handler_agent: "ravel", active: 1, at_work: atWork("verdi", "satie") });
+  assert.equal(f.handler?.id, "ravel");
+  assert.deepEqual(f.others.map((x) => x.id), ["verdi", "satie"]);
+  assert.deepEqual(f.more, []);
+});
+
+test("beyond three faces the rest is counted apart", () => {
+  const four = atWork("satie", "verdi", "bach", "liszt");
+  const withHandler = faces({ handler_agent: "ravel", active: 1, at_work: four });
+  assert.deepEqual([withHandler.others.map((x) => x.id), withHandler.more.map((x) => x.id)], [["satie", "verdi"], ["bach", "liszt"]]);
+  const without = faces({ at_work: four });
+  assert.equal(without.handler, null);
+  assert.deepEqual([without.others.map((x) => x.id), without.more.map((x) => x.id)], [["satie", "verdi", "bach"], ["liszt"]]);
+});
+
+test("an agent of the team is drawn from the team, at work; one off the team by its name, linked to its session", () => {
+  const f = faces({ at_work: [{ agent: "satie", agent_name: "satie", session: "s1" }, { agent: "zz", agent_name: "Zoé", session: "s2" }] });
+  assert.deepEqual(f.others[0], { ...TEAM.satie, state: "au travail", presence: "working" });
+  assert.deepEqual(f.others[1], { id: "zz", name: "Zoé", has_face: false, state: "", to: "/sessions/s2" });
+});
+
+test("a handler with no session at work is quiet, in the reader's words", () => {
+  const working = { ...TEAM, ravel: { ...TEAM.ravel!, state: "au travail", presence: "working" as const } };
+  assert.equal(faces({ handler_agent: "ravel", active: 1 }, working).handler?.state, "au travail");
+  const fr = faces({ handler_agent: "ravel", active: 0 }, working, { working: tongueOf("fr").t("board.presence.working"), quiet: tongueOf("fr").t("board.presence.quiet") });
+  const en = faces({ handler_agent: "ravel", active: 0 }, working, { working: EN_TONGUE.t("board.presence.working"), quiet: EN_TONGUE.t("board.presence.quiet") });
+  assert.deepEqual([fr.handler?.presence, fr.handler?.state, en.handler?.state], ["quiet", "silencieux", "quiet"]);
+  assert.equal(faces({ handler_agent: "nobody", active: 1 }).handler, null);   // a handler off the team is not drawn
 });
