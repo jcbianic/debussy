@@ -420,6 +420,18 @@ export function boardStatsFacts(s: BoardStats) {
   ];
 }
 
+/** A board's types that have a target as the rail's « Par type » rows (ADR 0078): each measure's median beside its target (« $1.80 / $2.00 »), « — » when
+ * no card ended, the target « — » (titled « sans cible ») when the board sets none; `miss`: the median is above its target, the one comparison here: the aggregate
+ * warns no one. */
+export function boardTargetRows(types: readonly BoardStats["by_type"][number][]) {
+  const cell = (median: number | null, target: number | null, say: (n: number) => string) => ({
+    text: median === null ? "—" : `${say(median)} / ${target === null ? "—" : say(target)}`,
+    miss: median !== null && target !== null && median > target,
+    title: median !== null && target === null ? "sans cible" : "",
+  });
+  return types.map((t) => ({ type: t.type, label: t.label, cost: cell(t.cost_median_usd, t.cost_target_usd, usd), lead: cell(t.lead_median_s, t.lead_target_s, lasting) }));
+}
+
 const BOARD_WAIT_REASONS: [BoardWaiting["reason"], string][] = [
   ["capacity", "Board plein"],
   ["start", "Démarrage à venir"],
