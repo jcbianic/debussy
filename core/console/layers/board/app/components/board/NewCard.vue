@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Put a card on the board: a title (the only one required), what is asked, and its type when the board declares several (the first by
+// Put a card on the board: what is asked first, then a title (one of the two is enough: left empty, the handler gives it one), and its type when the board declares several (the first by
 // default); what it asks for its next step (BaseAsk); it is born in the board's state marked as its start (`born`, its label). A card is created here, in its board. Presenter: the page holds the form
 // (v-model:form) and sends it (useBoard). `trigger` is the button that opens it (none: the page opens it, as the floating one does); the slot
 // `top` is above the fields.
@@ -25,15 +25,15 @@ defineEmits<{ submit: [] }>();
 </script>
 
 <template>
-  <BaseFormDialog v-model:open="open" :title="named.title" :trigger="named.trigger" :submit="t('board.newCard.submit')" :busy="busy" :error="error" :ready="!!form.title.trim()" data-test="board-new-card" @submit="$emit('submit')">
+  <BaseFormDialog v-model:open="open" :title="named.title" :trigger="named.trigger" :submit="t('board.newCard.submit')" :busy="busy" :error="error" :ready="canCreateBoardCard(form)" data-test="board-new-card" @submit="$emit('submit')">
     <slot name="top" />
-    <UFormField :label="t('board.newCard.title')" required :help="t('board.newCard.titleHelp', { where })"><UInput :model-value="form.title" class="field-wide" autofocus data-test="board-new-card-title" @update:model-value="(v) => set('title', v)" /></UFormField>
+    <UFormField :label="t('board.newCard.brief')"><UTextarea :model-value="form.brief" class="field-wide" :rows="6" autofocus data-test="board-new-card-brief" @update:model-value="(v) => set('brief', v)" /></UFormField>
+    <UFormField :label="t('board.newCard.title')" :help="t('board.newCard.titleHelp', { where })"><UInput :model-value="form.title" class="field-wide" data-test="board-new-card-title" @update:model-value="(v) => set('title', v)" /></UFormField>
     <UFormField v-if="types.length > 1" :label="t('board.newCard.type')">
       <select :value="form.type" class="board-move" data-test="board-new-card-type" @change="(e) => set('type', (e.target as HTMLSelectElement).value)">
         <option v-for="(ty, i) in types" :key="ty.id" :value="i === 0 ? '' : ty.id">{{ ty.label }}</option>
       </select>
     </UFormField>
     <BaseAsk :types="asked" :steps="steps" :form="form.ask" @update:form="(ask) => (form = { ...form, ask })" />
-    <UFormField :label="t('board.newCard.brief')"><UTextarea :model-value="form.brief" class="field-wide" :rows="6" data-test="board-new-card-brief" @update:model-value="(v) => set('brief', v)" /></UFormField>
   </BaseFormDialog>
 </template>

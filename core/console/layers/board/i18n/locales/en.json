@@ -86,7 +86,7 @@
     "newCard": {
       "submit": "Put",
       "title": "Title",
-      "titleHelp": "what is to be done, in a few words; it is born {where}",
+      "titleHelp": "leave empty: the handler will set it; it is born {where}",
       "bornIn": "in the state “{state}”",
       "bornInDefault": "in the board's birth state",
       "type": "Type",

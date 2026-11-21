@@ -291,3 +291,88 @@ def test_a_conversation_of_a_board_writes_on_no_card_not_even_one_of_its_board(t
 def test_the_steward_of_a_board_is_not_held_read_only(two, verb):
     steward = Caller("session", two.boards.tell("auto", "Bonjour").session)
     assert not refused_as_read_only(two, "2", steward, verb)
+
+
+# ---- the title of a card: provisional until the handler gives it one, the Director's never overwritten
+
+
+def provisional_card(w):
+    return str(w.cards.create(NewCard(title="", brief="Une page qui liste\nles sessions.", board="auto")).id)
+
+
+def test_the_handler_replaces_a_provisional_title_once_and_the_card_is_no_longer_provisional(two):
+    c = provisional_card(two)
+    assert two.cards.get(c).title_provisional
+    two.cards.rename(c, "Liste des sessions", session_of(two, c))
+    d = two.cards.get(c)
+    assert (d.card.title, d.title_provisional) == ("Liste des sessions", False)
+    [renamed] = [e for e in d.journal if e.kind == "renamed"]
+    assert renamed.text == "Liste des sessions"
+    assert two.cards.on_board("auto").columns[0].states[0].cards[-1].title_provisional is False
+
+
+def test_the_placed_card_says_it_is_provisional_until_it_is_renamed(two):
+    c = provisional_card(two)
+
+    def placed():
+        cards = [p for col in two.cards.on_board("auto").columns for s in col.states for p in s.cards if p.card.id == int(c)]
+        return cards[0].title_provisional
+
+    assert placed() is True
+    two.cards.rename(c, "Liste des sessions", session_of(two, c))
+    assert placed() is False
+
+
+def test_nobody_but_the_director_changes_the_title_the_director_gave_at_creation(two):
+    before = [(e.kind, e.text) for e in two.cards.get("1").journal]
+    with pytest.raises(DomainError) as e:
+        two.cards.rename("1", "Autre", session_of(two, "1"))
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "DIRECTOR_TITLE")
+    assert [(x.kind, x.text) for x in two.cards.get("1").journal] == before
+    assert two.cards.get("1").card.title == "Une"
+    two.cards.rename("1", "Autre")  # the Director may
+
+
+def test_nobody_but_the_director_changes_a_title_the_director_wrote_by_hand(two):
+    c = provisional_card(two)
+    two.cards.rename(c, "Mon titre")
+    with pytest.raises(DomainError) as e:
+        two.cards.rename(c, "Autre", session_of(two, c))
+    assert e.value.code == "DIRECTOR_TITLE"
+    assert two.cards.get(c).card.title == "Mon titre"
+
+
+def test_a_card_titled_by_a_session_stays_renamable_by_it(two):
+    c = provisional_card(two)
+    two.cards.rename(c, "Premier", session_of(two, c))
+    two.cards.rename(c, "Second", session_of(two, c))
+    assert two.cards.get(c).card.title == "Second"
+
+
+def test_the_handler_is_told_a_provisional_title_in_its_opening_message(two):
+    c = provisional_card(two)
+    first = two.sessions.get(f"card-{c}").messages[0].body
+    assert "Son titre est provisoire : la première ligne de la demande." in first
+    assert "Son titre est provisoire" not in two.sessions.get("card-1").messages[0].body
+
+
+def test_a_card_renamed_by_the_director_while_it_waited_is_not_said_provisional_when_it_starts(world):
+    world.define("auto", AUTO)
+    world.boards.set_capacity("auto", SetCapacity(value=1))
+    first = world.cards.create(NewCard(title="Première", board="auto"))
+    c = world.cards.create(NewCard(title="", brief="Une demande", board="auto"))  # in line behind the first
+    world.cards.rename(str(c.id), "Donné par le Directeur")
+    world.cards.archive(str(first.id))
+    world.cards.sweep()
+    assert "provisoire" not in world.sessions.get(f"card-{c.id}").messages[0].body
+
+
+def test_an_handler_renaming_tells_nobody_and_changes_nothing_it_awaits(two):
+    c = provisional_card(two)
+
+    def sessions():
+        return [(s.id, len(two.sessions.get(s.id).messages)) for s in two.cards.get(c).sessions]
+
+    before, awaited = sessions(), two.cards.get(c).awaited
+    two.cards.rename(c, "Liste des sessions", session_of(two, c))
+    assert sessions() == before and two.cards.get(c).awaited == awaited
