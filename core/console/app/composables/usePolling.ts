@@ -2,7 +2,9 @@
 // reads nothing, and reads again as soon as it is shown (utils/polling.ts, whileShown). The timer is keyed by the data it
 // refreshes (utils/polling.ts): components that read the same data share one timer (the shell and a page read the same list without
 // doubling the requests), and when the `key` changes (a search typed) the old timer is given back and the new one taken. Without a
-// key, each call has its own. Prefer usePolledRead, which keys the timer by the read's own data key.
+// key, each call has its own. Prefer usePolledRead, which keys the timer by the read's own data key. `during`, if given, is when this
+// holder polls: while it is false it gives its timer back (another holder of the key keeps it ticking), and when it becomes true it
+// reads at once and takes it again (the shell's reads that only one page shows: the Home's cards awaiting, the Observabilité badges).
 const timers = sharedTimers();
 let paused = 0;
 
@@ -14,14 +16,17 @@ export function pausePolling(): () => void {
   return () => { if (!given) { given = true; paused -= 1; } };
 }
 
-export function usePolling(fn: () => Promise<unknown>, o: { ms?: number; key?: MaybeRefOrGetter<string> } = {}) {
+export function usePolling(fn: () => Promise<unknown>, o: { ms?: number; key?: MaybeRefOrGetter<string>; during?: () => boolean } = {}) {
   const own = Symbol("polling");
-  const timer = timers.follow(() => { if (!paused) fn().catch(() => {}); }, o.ms ?? 2000);
+  const read = () => { if (!paused) fn().catch(() => {}); };
+  const timer = timers.follow(read, o.ms ?? 2000);
   const keyed = () => (o.key === undefined ? own : toValue(o.key));
+  const held = () => !o.during || o.during();
+  const hold = (k: ReturnType<typeof keyed>, on: boolean) => (on ? timer.to(k) : timer.release());
   let unwatch: (() => void) | undefined;
   onMounted(() => {
-    timer.to(keyed());
-    unwatch = watch(keyed, (k) => timer.to(k));
+    hold(keyed(), held());
+    unwatch = watch([keyed, held], ([k, on], [, was]) => { hold(k, on); if (on && !was) read(); });
   });
   onBeforeUnmount(() => { unwatch?.(); timer.release(); });
 }

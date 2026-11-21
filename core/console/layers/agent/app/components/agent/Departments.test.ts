@@ -7,7 +7,7 @@ import Departments from "./Departments.vue";
 const agent = (id: string, o: Partial<AgentView> = {}): AgentView =>
   ({
     id, declared_by: ["instance"], name: "", face: "", personality: "", instructions: "", model: "", effort: "", skills: [], allowed_tools: [],
-    disallowed_tools: [], error: "", assignments: 0, cost_usd: 0, department: "", ...o,
+    disallowed_tools: [], error: "", assignments: 0, cost_usd: 0, department: "", ...o, shown: o.shown || o.name || id,
   }) as AgentView;
 const agents = [
   agent("ravel", { name: "Maurice Ravel", department: "Tech", assignments: 3, cost_usd: 1.5 }),

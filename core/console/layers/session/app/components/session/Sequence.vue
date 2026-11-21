@@ -18,7 +18,7 @@ const emit = defineEmits<{ select: [pair: number, item: string]; enter: [session
          :data-session="c.id" @click="c.hue !== 'director' && emit('enter', c.id)">
         <line class="seq__life" :x1="c.x" :x2="c.x" y1="70" :y2="layout.height" />
         <rect class="seq__head-box" :x="c.x - layout.colWidth / 2 + 8" y="6" :width="layout.colWidth - 16" height="64" rx="3" />
-        <text class="seq__name" :x="c.x" y="24" text-anchor="middle">{{ c.name }}</text>
+        <text class="seq__name" :x="c.x" y="24" text-anchor="middle">{{ c.name }}<title>{{ c.full }}</title></text>
         <text class="seq__role" :x="c.x" y="37" text-anchor="middle">{{ c.hue === "director" ? "humain" : c.role }}</text>
         <text class="seq__sub" :x="c.x" y="49" text-anchor="middle">{{ c.head }}<title>{{ c.title }}</title></text>
         <text v-if="c.cost" class="seq__cost" :x="c.x" y="61" text-anchor="middle">{{ c.cost }}</text>

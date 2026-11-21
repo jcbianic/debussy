@@ -22,6 +22,7 @@ Its interface is this package, and nothing else may be imported from outside the
     assignments.costs("lead", since="2026-11-01", version=2)   # what a session of it costs: mean, median, p90, histogram, the days' series (a session alone, whole, on the day it started)
     assignments.compared("lead")      # the agents of each post it holds compared on the post's assignments, by agent and by version (ADR 0042, D9)
     assignments.owned("ticket:7").current("lead")        # what an owner has through its assignments; the current session of the one in a role
+    assignments.labels(["assignment:3"])    what a person reads of the sessions of these owners, « Verdi · steward d'étape landing · Debussy »
     assignments.names(["id-1"]); assignments.last_said("assignment:3")   # sessions' names; what its current session said last (a handover)
     SessionView, Told, Attachment     Session's words its verbs speak (a current session, what a message did, a file attached), for a brick
                                       above that names no Session
@@ -59,6 +60,9 @@ Its interface is this package, and nothing else may be imported from outside the
 
     assignments.learn("lead", Learning(among="last", last=5))   # the Director asks an agent to learn from its assignments (ADR 0042,
                                   # D8): a learning born, an assignment of `hr` owned by `agent:lead`, told what lead is and what it did
+    assignments.reword(Rewording(draft="…", surface="brief-form", about="ticket:7"))   # the Director asks an agent to reword a draft (ADR 0081):
+                                  # an assignment of the agent `reword` names, owned by `reword:brief-form`, archived by `report` once its run ended
+    assignments.reworded(session)   # its proposal: working, held, done with its text, failed with why (the ledger alone)
     assignments.converse("air", "Crée un agent", DIRECTOR, conversation="", new=False)   # the Director talks with any agent (ADR 0050): an
                                   # assignment of its role owned by `director`, `talk-air`, `talk-air.2`…, in the instance's repository;
                                   # read in `agent("air").conversations`
@@ -130,6 +134,8 @@ from debussy.agent.views import (
     OwnerWork,
     PostHolder,
     PostWork,
+    Reworded,
+    Rewording,
     SkillDetail,
     SkillSource,
     SkillUsage,
@@ -153,12 +159,13 @@ def wire(
     reads: Sequence[str] = (),
     places: Callable[[Sequence[str]], Mapping[str, str]] = lambda owners: {},
     team: Callable[[str], Sequence[str] | None] = lambda owner: None,
+    threads: Mapping[str, str] | None = None,
     repo: Callable[[], Path | None] = lambda: None,
 ) -> Assignments:
     """The brick on the ledger, its sessions run by Session, the agents the instance declares read from its `agents/`; `labels`: what a person reads for each kind of post they give (a word with none shows as itself);
     `posts`: every post they give and the agents who hold it, as they say them; `works`: the work of those posts, as they say it (ADR
     0042, D9); `denied`: the tools no agent ever has, which they give (ADR 0065, D6). The brick names none of them: `build.py` hands
-    them down; `reads`: what Bash is read as when a birth is marked read-only (ADR 0079), which they give too; `places`: what the owners of a conversation held elsewhere are called, which they name; `team`: the agents a root owner bounds a new delegation to (ADR 0079), none for one that bounds nothing."""
+    them down; `reads`: what Bash is read as when a birth is marked read-only (ADR 0079), which they give too; `threads`: what a thread their assignments are born with says, by its kind (the owners' own words; Agent adds its own); `places`: what the owners an assignment is held for are called (the owner's key to its name, none for one it does not know), which they name; `list`, `get` and an agent's page show an owner by it, one ask per page; `team`: the agents a root owner bounds a new delegation to (ADR 0079), none for one that bounds nothing."""
     folder = settings.instance.folder / AGENTS if settings.instance else None
     relief = settings.instance.relief if settings.instance else Relief()
     library = Library(folder, settings.runtime, claude=settings.claude_dir) if settings.instance else None
@@ -174,6 +181,7 @@ def wire(
         reads=reads,
         places=places,
         team=team,
+        threads=threads,
         skills=library,
         runtime=settings.runtime,
         repo=repo,
@@ -220,6 +228,8 @@ __all__ = [
     "Persona",
     "PostHolder",
     "PostWork",
+    "Reworded",
+    "Rewording",
     "SessionView",
     "SkillDetail",
     "SkillSource",

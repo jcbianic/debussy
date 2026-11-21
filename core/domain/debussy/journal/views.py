@@ -31,7 +31,7 @@ class Line(View):
     owner it belongs to (`owner`, `<kind>:<ref>`; `owner_name`) and the owner it falls under at the scope read (`parent`, opaque, empty:
     none); its kind (opaque) and what it carries (`text`, `note`, the place of the line it answers, `to`; `label`, the owner's word for
     this kind); its closed vocabulary (`weight`, `role`, `tone`); the state its owner was at (`state`, `state_label`, its `state_rank` in
-    the owner's course, -1 for none, `state_ranks`, how many states there are, and `state_end`, the end it leads to); and its `file`."""
+    the owner's course, -1 for none, `state_ranks`, how many states there are, and `state_end`, the end it leads to); its `file`, and the `files` its text was written with."""
 
     id: int
     at: str
@@ -54,6 +54,7 @@ class Line(View):
     state_ranks: int = 0
     state_end: End = ""
     file: FileRef | None = None
+    files: list[FileRef] = []  # the files its text was written with, kept where the owner keeps them
 
 
 class Page(View):

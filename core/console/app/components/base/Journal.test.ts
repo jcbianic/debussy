@@ -8,7 +8,7 @@ import Journal from "./Journal.vue";
 const NOW = Date.parse("2026-11-09T10:17:00Z");
 const line = (id: number, at: string, more: Partial<JournalLine> = {}): JournalLine => ({
   id, at, actor: "id-1", actor_name: "card-42", owner: "card:42", owner_name: "Le tri", parent: "board:self", kind: "state", text: "build", note: "", to: 0,
-  label: "", weight: "fact", role: "moves", tone: "", state: "build", state_label: "Construction", state_rank: 1, state_ranks: 3, state_end: "", file: null, ...more,
+  label: "", weight: "fact", role: "moves", tone: "", state: "build", state_label: "Construction", state_rank: 1, state_ranks: 3, state_end: "", file: null, files: [], ...more,
 });
 const LINES = [
   line(1, "2026-11-08T10:40:00Z", { kind: "artifact", role: "attaches", weight: "trace", text: "demo.gif", file: { name: "demo.gif", label: "La démo", image: true } }),
@@ -199,4 +199,13 @@ test("a day's header takes the band of its hours and its facts from the digest, 
   assert.equal(days[1]!.querySelector("header .journal-heat"), null);   // the digest holds no 8th
   await set({ digest: undefined });
   assert.equal(findAll("header .journal-heat").length, 0);
+});
+
+test("a line written with files links each one by the page's address, an image drawn as one", async () => {
+  const created = line(9, "2026-11-09T09:00:00Z", { kind: "created", text: "Une carte", files: [{ name: "0a1b2c3d4e5f-photo.png", label: "", image: true }, { name: "6f7e8d9c0b1a-notes.txt", label: "", image: false }] });
+  const { findAll } = await mount(Journal, { lines: [created], now: NOW, scope: "card:42", attachmentTo: (l: JournalLine, f: { name: string }) => `/api/cards/42/files/${f.name}` });
+  const links = findAll("[data-test=line-file]") as HTMLAnchorElement[];
+  assert.deepEqual(links.map((a) => a.getAttribute("href")), ["/api/cards/42/files/0a1b2c3d4e5f-photo.png", "/api/cards/42/files/6f7e8d9c0b1a-notes.txt"]);
+  assert.deepEqual(links.map((a) => a.textContent!.trim()), ["photo.png", "notes.txt"]);   // the name the Director gave, without the media's prefix
+  assert.deepEqual(findAll("[data-test=line-file] img").map((i) => i.getAttribute("src")), ["/api/cards/42/files/0a1b2c3d4e5f-photo.png"]);
 });

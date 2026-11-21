@@ -81,7 +81,7 @@ class Debussy:
 
         def place(owner: str) -> tuple[str, str]:
             if owner not in places:
-                holder = self.assignments.get(owner).assignment.owner if owner.startswith("assignment:") else owner
+                holder = self.assignments.get(owner, named=False).assignment.owner if owner.startswith("assignment:") else owner
                 kind, _, ref = holder.partition(":")
                 if kind == "card":
                     card_ = self.cards.get(ref).card
@@ -235,8 +235,11 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
     """Every brick wired on `ledger`, the extensions not loaded yet. On a ledger new on this machine, the bricks adopt what the instance's
     repository carries as they wire (ADR 0076, D7): whoever creates the ledger wires them, `init_ledger` too."""
     sessions = session.wire(
-        ledger, s, terms=lambda owner, role: assignments.terms(owner, role)
-    )  # an assignment says at each launch of its sessions when they give way and the tools they must have
+        ledger,
+        s,
+        terms=lambda owner, role: assignments.terms(owner, role),
+        labels=lambda owners: assignments.labels(owners),
+    )  # an assignment says at each launch of its sessions when they give way and the tools they must have, and how a person reads them
     assignments = agent.wire(
         ledger,
         s,
@@ -246,7 +249,8 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         works=lambda id: cards.works(id),
         denied=card.DENIED,
         reads=git.READS,
-        places=lambda owners: {k: b.name for b in boards.list().boards if (k := f"board:{b.id}") in owners},
+        places=lambda owners: {**boards.named(owners), **cards.named(owners)},
+        threads=board.THREADS,
         team=lambda owner: delegation_team(cards, boards)(owner),
         repo=lambda: product_clone(boards, s),
     )  # the agents the bricks above declare, the posts they give and who holds them (the instance's first), their work, what none runs

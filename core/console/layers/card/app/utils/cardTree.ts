@@ -37,7 +37,7 @@ export function cardTree(r: CardRelationsRead): Tree {
   const sessions = members.map((p): TreeNode => {
     const last = p.runs.at(-1);
     return {
-      id: p.key, name: p.name, title: p.persona || p.role, role: p.role, status: statusOf(p), archived: cardPartyState(p) === "archived",
+      id: p.key, name: p.name, label: p.name, title: p.persona || p.role, role: p.role, status: statusOf(p), archived: cardPartyState(p) === "archived",
       owner: p.owner, owner_name: p.owner_name, depth: p.depth, started_at: p.runs[0]?.started_at ?? (p.first_at || r.start), ended_at: last && last.status !== "running" ? last.ended_at ?? null : null,
       cost_usd: p.cost_usd, tree_cost_usd: below(p.key),
       runs: p.runs.map((x) => ({ n: x.n, status: x.status as TreeNode["runs"][number]["status"], started_at: x.started_at, ended_at: x.ended_at ?? null, cost_usd: null, result: "" })),

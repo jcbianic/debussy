@@ -14,7 +14,7 @@ defineEmits<{ submit: [] }>();
   <BaseFormDialog v-model:open="open" title="Modifier le board" submit="Enregistrer" :busy="busy" :error="error" :ready="canSetBoardLook(form)" data-test="board-edit" @submit="$emit('submit')">
     <UFormField label="Nom" required><UInput :model-value="form.name" class="field-wide" autofocus data-test="board-edit-name" @update:model-value="(v) => set('name', v)" /></UFormField>
     <UFormField label="Description" help="ce à quoi sert le board ; elle se replie sur deux lignes dans son en-tête">
-      <UTextarea :model-value="form.description" class="field-wide" :rows="5" data-test="board-edit-description" @update:model-value="(v) => set('description', v)" />
+      <UTextarea :model-value="form.description" data-editor class="field-wide" :rows="5" data-test="board-edit-description" @update:model-value="(v) => set('description', v)" />
     </UFormField>
     <UFormField label="Icône">
       <select :value="form.icon" class="board-move" data-test="board-edit-icon" @change="(e) => set('icon', (e.target as HTMLSelectElement).value)">

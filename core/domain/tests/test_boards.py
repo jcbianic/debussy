@@ -90,7 +90,9 @@ def test_a_board_being_created_is_pending_until_the_pass_registers_its_file_and_
     told = world.boards.create(NewBoard(name="Flux"))
     id = told.board
     pending = [(p.id, p.session, p.session_name, p.status) for p in world.boards.list().pending]
-    assert pending == [(id, told.session, f"steward-{id}", "starting")]  # its session by its id, what a link follows, and its name
+    assert pending == [
+        (id, told.session, "board-steward · steward", "starting")
+    ]  # its session by its id, what a link follows, and its label
     assert kind_of(lambda: world.boards.rules(id)) == (Kind.NOT_FOUND, "UNKNOWN")  # no card before its file
     world.written(id, TWO)  # what its steward does: its file, at the id it was given
     listed = world.boards.list()
@@ -109,6 +111,14 @@ def test_two_boards_asked_for_by_the_same_name_are_two_boards_with_two_ids(world
         world.written(id, TWO.replace("Deux", "Essai"))
     assert sorted(b.id for b in world.boards.list().boards if not b.model) == sorted([one.board, two.board])
     assert {b.name for b in world.boards.list().boards if not b.model} == {"Essai"}
+
+
+def test_the_boards_among_owners_are_named_from_the_ledger_and_any_other_owner_is_left_out(world):
+    world.define("b", TWO)
+    asked = ["board:b", "board:nope", "ticket:7", "director"]
+    assert world.boards.named(asked) == {"board:b": "Deux"}
+    (world.folder / "b.toml").unlink()  # the ledger alone: no file read
+    assert world.boards.named(asked) == {"board:b": "Deux"} and world.boards.named([]) == {}
 
 
 def test_a_board_is_asked_for_by_a_name_and_no_id_is_taken(world):
@@ -689,10 +699,15 @@ def test_a_note_is_a_line_in_the_words_of_who_writes_it_and_the_steward_is_shown
     world.boards.tell("b", "Veille.")
     steward = world.sessions.get("steward-b").session.id
     line = world.boards.note("b", "  Deux cartes attendent la revue.\n", Caller("session", steward))
-    assert (line.actor, line.actor_name, line.kind, line.text) == (steward, "steward-b", "note", "Deux cartes attendent la revue.")
+    assert (line.actor, line.actor_name, line.kind, line.text) == (
+        steward,
+        "board-steward · steward · Deux",
+        "note",
+        "Deux cartes attendent la revue.",
+    )
     world.boards.note("b", "D'ailleurs.", Caller("session", "s9"))  # a session the board does not own: shown by its id
     assert journal(world, "b")[-2:] == [
-        (steward, "steward-b", "note", "Deux cartes attendent la revue."),
+        (steward, "board-steward · steward · Deux", "note", "Deux cartes attendent la revue."),
         ("s9", "s9", "note", "D'ailleurs."),
     ]
     assert [x.id for x in world.boards.get("b").journal] == sorted(x.id for x in world.boards.get("b").journal)
@@ -2036,3 +2051,15 @@ def test_files_without_text_keep_the_composed_title(world):
 def test_the_founding_conversation_is_titled_by_the_brief(world):
     id = world.boards.create(NewBoard(name="Flux", brief="\nUn board de flux\nTrois états.")).board
     assert world.sessions.get(f"steward-{id}").session.title == "Un board de flux"
+
+
+def test_a_new_board_and_a_new_type_take_files_that_go_to_the_steward_with_the_brief(world):
+    from debussy.session import Attachment
+
+    told = world.boards.create(NewBoard(name="Livraison", files=[Attachment(name="maquette.png", data=b"\x89PNG")]))
+    [view] = world.sessions.get(f"steward-{told.board}").messages[-1].files
+    assert world.sessions.attachment(f"steward-{told.board}", view.name).read_bytes() == b"\x89PNG"
+    world.define("b", TWO)
+    world.boards.ask_type("b", NewType(id="analyse", files=[Attachment(name="n.txt", data=b"notes")]))
+    [view] = world.sessions.get("steward-b").messages[-1].files
+    assert world.sessions.attachment("steward-b", view.name).read_bytes() == b"notes"

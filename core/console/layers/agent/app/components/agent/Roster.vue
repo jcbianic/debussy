@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The agents as a table: each with the first line of what it is, who declares it (the core, the instance's file, or both), its model and
-// effort, the persona it presents itself as, how many assignments have it and what they cost; its id leads to its page and has its copy button (`copy`, the page puts it on the clipboard). An agent file that does
+// effort, the persona it presents itself as, how many assignments have it and what they cost; its name (`shown`) leads to its page and its id has its copy button (`copy`, the page puts it on the clipboard). An agent file that does
 // not read says why.
 import type { AgentView } from "../../utils/assignments";
 
@@ -8,7 +8,7 @@ defineProps<{ agents: AgentView[] }>();
 defineEmits<{ copy: [id: string] }>();
 const COLUMNS: TableColumn[] = [
   { id: "role", label: "Agent" }, { id: "declared", label: "Déclaré par" }, { id: "model", label: "Modèle" },
-  { id: "persona", label: "Persona" }, { id: "assignments", label: "Affectations", class: "num" }, { id: "cost", label: "Coût", class: "num" },
+  { id: "persona", label: "Persona" }, { id: "assignments", label: "Missions", class: "num" }, { id: "cost", label: "Coût", class: "num" },
 ];
 const BY: Record<string, string> = { core: "le core", instance: "l'instance" };
 const firstLine = (text: string) => text.split("\n").find((l) => l.trim()) ?? "";
@@ -18,7 +18,7 @@ const rowAttrs = () => ({ "data-test": "agent-row" });
 <template>
   <BaseTable :rows="agents" :columns="COLUMNS" :row-key="(r) => r.id" :row-attrs="rowAttrs" data-test="agents">
     <template #cell-role="{ row }">
-      <NuxtLink :to="agentPath(row.id)" class="agent-name agent-link">{{ row.id }}</NuxtLink>
+      <NuxtLink :to="agentPath(row.id)" class="agent-name agent-link">{{ row.shown }}</NuxtLink>
       <BaseCopyId :id="row.id" @copy="(id) => $emit('copy', id)" />
       <span v-if="firstLine(row.instructions)" class="agent-title agent-brief" :title="firstLine(row.instructions)">{{ firstLine(row.instructions) }}</span>
       <span v-if="row.error" class="agent-error" data-test="agent-error">{{ row.error }}</span>

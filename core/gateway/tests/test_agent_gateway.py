@@ -83,7 +83,7 @@ def test_the_director_launches_a_learning_and_its_proposal_is_shown_on_the_agent
     d = client.get("/agents/lead").json()
     assert [x["owner"] for x in d["learnings"]] == ["agent:lead"]
     [p] = d["proposals"]
-    assert (p["assignment_name"], p["changes"], p["version"], p["decision"]) == ("hr-1", ["instructions"], True, "")
+    assert (p["assignment_name"], p["changes"], p["version"], p["decision"]) == ("hr", ["instructions"], True, "")
     assert '+instructions = "Tu testes."' in p["diff"] and p["session"]["name"] == "hr-1"
     assert client.post("/agents/lead/learn", json={"among": "version", "last": 0}).status_code == 422
     assert client.post("/agents/ghost/learn", json={}).status_code == 404
@@ -285,3 +285,22 @@ def test_the_director_discusses_an_agent_with_the_instances_steward_in_threads_s
 
 def test_without_an_instance_there_is_no_steward_to_discuss_with(client):
     assert client.post("/agents/air/discuss", json={"text": "x"}).status_code == 404
+
+
+def test_the_director_has_a_draft_reworded_and_reads_the_proposal(world, client):
+    r = client.post("/agents/rewordings", json={"draft": "un brouillon", "surface": "brief-form", "about": "ticket:7"})
+    assert r.status_code == 201 and r.json()["outcome"] == "started"
+    told = r.json()
+    assert client.get(f"/agents/rewordings/{told['session']}").json() == {"state": "working", "text": "", "why": ""}
+    world.agent.finish(told["run"], result="Un brouillon clair.")
+    world.sessions.sweep()
+    assert client.get(f"/agents/rewordings/{told['session']}").json() == {"state": "done", "text": "Un brouillon clair.", "why": ""}
+    assert world.assignments.get(told["name"]).assignment.owner == "reword:brief-form"
+
+
+def test_a_rewording_that_cannot_be_asked_or_read_maps_to_http(world, client):
+    assert client.post("/agents/rewordings", json={"draft": "x", "surface": "Pas un mot"}).status_code == 422
+    assert client.post("/agents/rewordings", json={"draft": "  ", "surface": "reply"}).status_code == 422
+    assert client.get("/agents/rewordings/personne").status_code == 404
+    world.paused = True
+    assert client.post("/agents/rewordings", json={"draft": "x", "surface": "reply"}).status_code == 409

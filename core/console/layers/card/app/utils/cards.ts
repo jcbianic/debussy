@@ -29,10 +29,10 @@ export type CardDecided = Schemas["Decided"];
 /** A kind of line the card's journal takes, as its type declares it. */
 export type CardJournalKind = Schemas["JournalKindView"];
 /** A line the Director writes to the journal; an answer names the line it answers (`to`: its place in the journal). */
-export type CardWrite = { kind: string; text: string; to?: number };
+export type CardWrite = { kind: string; text: string; to?: number; files?: File[] };
 export const emptyCardWrite = (): CardWrite => ({ kind: "", text: "" });
 /** What the Director chose on an awaited decision. */
-export type CardChoice = { decision: string; option: string; note: string; ask?: Schemas["Ask"] };
+export type CardChoice = { decision: string; option: string; note: string; ask?: Schemas["Ask"]; files?: File[] };
 
 /** An artifact type the Director asked for, a step of the card, as its board reads it now (required, deposited, missing). */
 export type CardDemand = Schemas["DemandedView"];
@@ -55,7 +55,7 @@ export type CardAwaited = Schemas["AwaitedView"];
  *  answer it with. Not a questionnaire's question: that one is `CardQuestion`, settled by `card answer`. */
 export type CardWaitingLine = Schemas["WaitingLine"];
 /** What the Director writes to answer a waiting line: the kind of his answer, the line it answers (its place), what it says. */
-export type CardReply = { kind: string; to: number; text: string };
+export type CardReply = { kind: string; to: number; text: string; files?: File[] };
 /** A state of the card's board on its course: its visits, the time spent there, current, visited or never. */
 export type CardStep = Schemas["CourseStep"];
 /** A big step of the course, a column of its board: its states as steps, the time spent in all of them. */
@@ -69,11 +69,11 @@ export type CardQuestion = Schemas["QuestionView"];
 /** What the Director answers to a question of a questionnaire: an option, a note, or both (no option and a note: a free answer). */
 export type CardAnswer = { artifact: number; question: string; option: string; note: string };
 /** The answers of a questionnaire sent at once, with the Director's closing word for the handler (absent when there is none). */
-export type CardAnswers = Schemas["Answers"];
+export type CardAnswers = Omit<Schemas["Answers"], "files"> & { files?: File[] };   // its files go as uploads (`useCardsApi`)
 
 export type CardProof = Schemas["ProofView"];
 /** A piece of the Director's feedback on a capture (its line in the journal): a text, a verdict (`validated`), or both. */
-export type CardComment = { artifact: number; text: string; validated?: boolean; line?: number; box?: string };
+export type CardComment = { artifact: number; text: string; validated?: boolean; line?: number; box?: string; files?: File[] };
 
 /** A key of a proof plan, with the configs the plan asks it in (each a proof, with its two sides). */
 export type CardCaptureKey = { key: string; label: string; expect: string; proofs: readonly CardProof[] };
@@ -111,7 +111,7 @@ export type CardChange = Schemas["CardChange"];
 export type CardDiffRow = Schemas["DiffRow"];
 export type CardDiffComment = Schemas["DiffComment"];
 /** A comment on a line of the diff, as the queue holds it and `POST /cards/{id}/review` takes it. */
-export type CardReviewComment = Schemas["ReviewComment"] & { side: "new" | "old" };
+export type CardReviewComment = Omit<Schemas["ReviewComment"], "files"> & { side: "new" | "old"; files?: File[] };   // its files go as uploads (`useCardsApi`)
 
 /** The tab of the conversation with the card's handler. */
 export const CARD_TALK_TAB = "echange";
@@ -270,25 +270,45 @@ export function cardRowSpot(r: CardDiffRow): { line: number; side: "new" | "old"
   return r.old != null ? { line: r.old, side: "old" } : null;
 }
 
+/**
+ * The range from `a` to `b` on one side, the two ends put in order: `null` when they are not on the same side or a number is missing between
+ * them in the diff (a hole, or a line that is not on that side). The brick's rule (`locate`), which stays the judge: it serves the shift-click,
+ * the drag and the check that a range queued is still whole in the diff read again. One line is a range of one.
+ */
+export function cardSpotRange(rows: readonly CardDiffRow[], a: { line: number; side: string }, b: { line: number; side: string }): { line: number; end_line: number; side: "new" | "old" } | null {
+  if (a.side !== b.side || (a.side !== "new" && a.side !== "old")) return null;
+  const side = a.side;
+  const [line, end_line] = a.line <= b.line ? [a.line, b.line] : [b.line, a.line];
+  const have = new Set(rows.flatMap((r) => (r[side] == null ? [] : [r[side]!])));
+  for (let n = line; n <= end_line; n++) if (!have.has(n)) return null;
+  return { line, end_line, side };
+}
+
+/** The lines a comment covers, as a person reads them: `10`, or `10–14` (`sep` changes the dash). */
+export const cardSpanText = (c: { line: number; end_line?: number | null }, sep = "–") => (c.end_line && c.end_line > c.line ? `${c.line}${sep}${c.end_line}` : `${c.line}`);
+
 /** What tells a line of a file from another: `new:5`, `old:5`. */
 export const cardSpotKey = (c: { line: number; side: string }) => `${c.side}:${c.line}`;
+
+/** What a queue or a draft is kept as in the browser: JSON, the files of its comments left out (a browser keeps none: they live as long as the page). */
+export const cardKept = (x: unknown): string => JSON.stringify(x, (key, value) => (key === "files" ? undefined : value));
 
 /** Where a card's queue of comments is kept in the browser (`sessionStorage`), one per card. */
 export const cardReviewStore = (card: string) => `debussy:card:${card}:review`;
 
-/** The queue read back from what was kept: the comments that are whole, none if it is not a list. */
+/** The queue read back from what was kept: the comments that are whole (a queue from before ranges has no `end_line`; one that is not a whole number from `line` up is left out), none if it is not a list. */
 export function cardReviewQueue(raw: string | null): CardReviewComment[] {
   try {
     const list: unknown = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(list)) return [];
-    return list.filter((c): c is CardReviewComment => !!c && typeof c.path === "string" && typeof c.text === "string" && Number.isInteger(c.line) && (c.side === "new" || c.side === "old"));
+    return list.filter((c): c is CardReviewComment => !!c && typeof c.path === "string" && typeof c.text === "string" && Number.isInteger(c.line) && (c.side === "new" || c.side === "old") && (c.end_line == null || (Number.isInteger(c.end_line) && c.end_line >= c.line)));
   } catch {
     return [];
   }
 }
 
 /** A comment on a line of a file of text deposited on a card (`line` from 1, as the brick counts them), as the queue holds it and `POST /cards/{id}/comments` takes it. */
-export type CardLineComment = { artifact: number; line: number; text: string };
+export type CardLineComment = { artifact: number; line: number; text: string; files?: File[] };
 
 /** What tells a line comment of another: its artifact and its line. */
 export const cardLineKey = (c: { artifact: number; line: number }) => `${c.artifact}:${c.line}`;
@@ -315,7 +335,7 @@ export type CardAnswerDraft = { option: string; other: boolean; note: string };
 /** The answers drafted to a questionnaire's questions, by question, for each deposit of it (its artifact id). */
 export type CardAnswerDrafts = Record<string, Record<string, CardAnswerDraft>>;
 /** What is queued for a key and config of captures: the capture it is given on, a verdict, a text. The drafts are by `key|config`. */
-export type CardCaptureDraft = { artifact: number; validated: boolean; text: string };
+export type CardCaptureDraft = { artifact: number; validated: boolean; text: string; files?: File[] };
 export type CardCaptureDrafts = Record<string, CardCaptureDraft>;
 /** What is begun in a box of a dag: its drafts by question, and the print each question had when it was drafted (a question rewritten since loses its draft). The boxes are by `<type>:<box>`. */
 export type CardBoxDraft = { drafts: Record<string, CardAnswerDraft>; prints: Record<string, string> };
@@ -420,6 +440,8 @@ export function cardFileName(path: string): { name: string; dir: string } {
 }
 
 /** Where an artifact's file is served (inline). */
+/** Where a file a card was created with is served, by the name its media keeps it under. */
+export const cardFileUrl = (card: number, name: string) => `/api/cards/${card}/files/${encodeURIComponent(name)}`;
 export const cardArtifactUrl = (card: number, artifact: number) => `/api/cards/${card}/artifacts/${artifact}`;
 
 /** Whether an artifact is shown as text, by its name (its file is read and drawn as it is). */
@@ -773,3 +795,6 @@ export function cardDecideNothing(card: Pick<Schemas["CardDetail"], "activity" |
 
 /** The button that leaves a card for the next, with how many wait. */
 export const cardDecideNextText = (left: number) => `Carte suivante (${left} restante${left > 1 ? "s" : ""})`;
+
+/** A card as the owner of a mission: « #89 Its title » (the domain names a card's mission's owner by its title), leading to its page. */
+export const cardOwner = (ref: string, name: string) => ({ icon: "i-lucide-square-kanban", label: `#${ref} ${name}`.trim(), to: cardPath({ id: Number(ref) }) });

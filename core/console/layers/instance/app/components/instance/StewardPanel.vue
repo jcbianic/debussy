@@ -5,6 +5,7 @@ import type { InstanceSession } from "../../utils/instance";
 
 defineProps<{ sessions: readonly InstanceSession[]; busy: boolean; failure: string; now: number }>();
 const draft = defineModel<string>({ required: true });
+const files = defineModel<File[]>("files", { required: true });
 defineEmits<{ start: []; close: [] }>();
 </script>
 
@@ -22,7 +23,7 @@ defineEmits<{ start: []; close: [] }>();
         <SessionStatus :status="s.status" :pending="s.pending" />
       </li>
     </ul>
-    <BaseComposer v-model="draft" :busy="busy" :failure="failure" icon="i-lucide-message-square-plus" label="Nouveau sujet"
+    <BaseComposer v-model="draft" v-model:files="files" surface="instance-steward" :busy="busy" :failure="failure" icon="i-lucide-message-square-plus" label="Nouveau sujet"
                   placeholder="Le sujet (facultatif)…" aria-label="Sujet d'un nouveau sujet de l'instance" optional data-test="steward-new" @submit="$emit('start')" />
     <NuxtLink to="/instance" class="instance-pop__link" data-test="steward-link" @click="$emit('close')">La page Instance <UIcon name="i-lucide-arrow-right" class="icon-s" /></NuxtLink>
   </div>

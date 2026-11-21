@@ -22,7 +22,7 @@ test("a session's page follows its id, never its name, which archiving frees", (
 
 test("a new-session form starts empty, and each call gives a fresh one", () => {
   const a = emptyNewSession();
-  assert.deepEqual(a, { name: "", text: "", cwd: "", model: "", effort: "", role: "", thread: "" });
+  assert.deepEqual(a, { name: "", text: "", cwd: "", model: "", effort: "", role: "", thread: "", files: [] });
   a.name = "x";
   assert.equal(emptyNewSession().name, "");
 });
@@ -88,7 +88,7 @@ test("the list is « filtered » only when a search, a status or the archived re
 });
 
 const v = (name: string, o: Partial<SessionView> = {}): SessionView => ({
-  id: `id-${name}`, name, status: "done", started_at: "2026-11-08T15:00:04Z", ended_at: null, owner: "director", owner_name: "director", requester: "director", requester_name: "director", role: "", thread: "",
+  id: `id-${name}`, name, label: name, status: "done", started_at: "2026-11-08T15:00:04Z", ended_at: null, owner: "director", owner_name: "director", requester: "director", requester_name: "director", role: "", thread: "",
   cwd: "", model: "", effort: "", cost_usd: 0, runs: 1, pending: 0, awaits: false, pending_since: "", sub_sessions: 0, tree_active: 0, tree_pending: 0, tree_cost_usd: 0, archived: false, title: "", archived_reason: "", context: null, failure: "", ...o,
 });
 

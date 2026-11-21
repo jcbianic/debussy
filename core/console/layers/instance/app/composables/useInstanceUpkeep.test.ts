@@ -88,3 +88,15 @@ test("a session started opens its page, and the draft is cleared", async () => {
   assert.deepEqual(nuxt.navigations, ["/observability/sessions/s%207"]);
   await unmount();
 });
+
+test("the files of a new subject go in base64 with the text, and are forgotten once it is started", async () => {
+  gateway.on("GET /api/instance/upkeep", upkeep("idle"));
+  gateway.on("POST /api/instance/sessions", { session: "s 7" });
+  const { result, unmount } = await open();
+  result.files.value = [new File(["bonjour"], "n.txt")];
+  await result.start();
+  await settle();
+  assert.deepEqual(gateway.to("POST /api/instance/sessions")[0]!.body, { text: "", files: [{ name: "n.txt", data: "Ym9uam91cg==" }] });
+  assert.deepEqual(result.files.value, []);
+  await unmount();
+});

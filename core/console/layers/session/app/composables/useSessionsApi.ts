@@ -20,7 +20,7 @@ export const useSessionsApi = (gateway = useGateway()) => ({   // with the Direc
   tree: (key: string) => gateway<Tree>(`${at(key)}/tree`),
   /** The title only; empty, it is cleared. */
   annotate: (key: string, title: string) => gateway<SessionView>(`${at(key)}/annotate`, { method: "POST", body: { title } }),
-  create: (body: NewSessionRequest) => gateway<Told>("/api/sessions", { method: "POST", body }),
+  create: async (body: Omit<NewSessionRequest, "files">, files: File[] = []) => gateway<Told>("/api/sessions", { method: "POST", body: { ...body, ...(files.length ? { files: await Promise.all(files.map(toUpload)) } : {}) } }),
   tell: (key: string, text: string, files: { name: string; data: string }[] = []) => gateway<Told>(`${at(key)}/messages`, { method: "POST", body: { text, files } }),
   /** Interrupts the live run; the session stays and a message wakes it. */
   stop: (key: string, reason = "") => gateway(`${at(key)}/stop`, { method: "POST", body: { reason } }),

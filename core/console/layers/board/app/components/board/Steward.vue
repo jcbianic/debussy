@@ -19,7 +19,7 @@ defineEmits<{ tell: []; pick: [name: string]; begin: []; archive: [name: string]
 </script>
 
 <template>
-  <USlideover v-model:open="open" :title="`Steward · ${board.name}`" :description="steward ? steward.name : 'pas encore démarré'"
+  <USlideover v-model:open="open" :title="`Steward · ${board.name}`" :description="steward ? steward.label : 'pas encore démarré'"
               :ui="{ content: 'board-talk', body: 'board-talk__body' }">
     <template #actions>
       <UButton v-if="steward" :to="sessionPath(steward)" size="sm" color="neutral" variant="ghost" icon="i-lucide-arrow-up-right" label="Sa page" data-test="board-steward-page" />
@@ -32,15 +32,15 @@ defineEmits<{ tell: []; pick: [name: string]; begin: []; archive: [name: string]
           <SessionTitle v-if="steward && chat && !fresh" class="board-talk__title" :title="steward.title" :busy="busy" :failure="failure" @save="$emit('retitle', $event)" />
           <SessionChat v-if="steward && chat" :chat="chat" :session="steward.name" :now="now">
             <template #footer>
-              <BaseComposer v-model="message" v-model:files="files" :busy="busy" :failure="failure" label="Dire au Steward"
+              <BaseComposer v-model="message" v-model:files="files" surface="board-steward" :about="`board:${board.id}`" :busy="busy" :failure="failure" label="Dire au Steward"
                             :placeholder="board.problem ? 'Aide-moi à réparer sa définition.' : 'Où en est le board ?'" data-test="board-talk" @submit="$emit('tell')" />
             </template>
           </SessionChat>
           <div v-else class="board-talk__start" data-test="board-talk-start">
             <BaseEmpty v-if="steward">La conversation se lit…</BaseEmpty>
             <BaseEmpty v-else-if="fresh">Nouvelle conversation : le premier message la fait naître, avec les instructions du board.</BaseEmpty>
-            <BaseEmpty v-else>Pas encore de Steward : le premier message le fait naître, une affectation du board, avec les instructions du board.</BaseEmpty>
-            <BaseComposer v-model="message" v-model:files="files" :busy="busy" :failure="failure" label="Dire au Steward"
+            <BaseEmpty v-else>Pas encore de Steward : le premier message le fait naître, une mission du board, avec les instructions du board.</BaseEmpty>
+            <BaseComposer v-model="message" v-model:files="files" surface="board-steward" :about="`board:${board.id}`" :busy="busy" :failure="failure" label="Dire au Steward"
                           :placeholder="board.problem ? 'Aide-moi à réparer sa définition.' : 'Où en est le board ?'" data-test="board-talk" @submit="$emit('tell')" />
           </div>
         </div>

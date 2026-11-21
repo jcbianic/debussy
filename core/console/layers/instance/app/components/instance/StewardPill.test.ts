@@ -8,7 +8,7 @@ const session = (o: Record<string, unknown> = {}) => ({
   id: "s1", name: "sujet-1", title: "", status: "idle", pending: 0, started_at: "2026-11-09T11:00:00Z", ended_at: null, ...o,
 }) as unknown as InstanceSession;
 const persona = { id: "claire", name: "Claire", function: "instance-steward", has_face: true };
-const props = (o: Record<string, unknown> = {}) => ({ sessions: [], persona: null, busy: false, failure: "", now: Date.parse("2026-11-09T12:00:00Z"), modelValue: "", ...o });
+const props = (o: Record<string, unknown> = {}) => ({ sessions: [], persona: null, busy: false, failure: "", now: Date.parse("2026-11-09T12:00:00Z"), modelValue: "", files: [], ...o });
 const text = (el: Element | null) => el!.textContent!.replace(/\s+/g, " ").trim();
 
 test("before any subject: « à démarrer », no face, no name", async () => {

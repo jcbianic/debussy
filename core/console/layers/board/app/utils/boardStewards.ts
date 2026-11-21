@@ -27,6 +27,9 @@ export const boardStewardFor = (stewards: readonly BoardStewardState[] | undefin
 /** The agent that holds a steward's post (its first holder), or the post's function when none is named: who the Director talks to. */
 export const boardStewardAgent = (m: Pick<BoardStewardState, "post">): string => m.post.agents[0]?.agent ?? m.post.function ?? "";
 
+/** The name of that agent, as a person reads it (the function when no holder is named). */
+export const boardStewardAgentName = (m: Pick<BoardStewardState, "post">): string => m.post.agents[0]?.agent_name ?? m.post.function ?? "";
+
 /** A duration of minutes: « 5 min », « 1 h », « 1 h 30 ». */
 export const boardMinutesText = (m: number): string => (m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60}` : `${m / 60} h`);
 

@@ -15,8 +15,9 @@ def test_agents_md_says_where_pull_requests_go_and_that_heavy_runs_are_queued() 
     assert "debussy test" in section and "debussy run -- <command>" in section
 
 
-def test_agents_md_says_a_branch_rebases_on_next_and_is_squash_merged() -> None:
+def test_agents_md_says_a_branch_rebases_on_next_and_is_squash_merged_on_a_green_fast_track() -> None:
     text = AGENTS_MD.read_text(encoding="utf-8")
     section = text.split("\n## From a branch to `next`\n", 1)[1].split("\n## ", 1)[0]
     assert "git rebase origin/next" in section and "never merges it" in section
     assert "Squash-merge" in section and "latest `next`" in section
+    assert "uv run debussy test --fast" in section and "A green fast track is all a squash-merge needs" in section

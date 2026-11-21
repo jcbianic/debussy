@@ -2,7 +2,7 @@
 // The board's definition, to edit: the TOML text of its file, which the gateway checks whole when it is saved. A mistake is refused with
 // its place (« states[2].from : … ») and changes nothing: the board stays on its active definition. Why the file does not read, unless
 // it is the active definition (then it is the board's own problem, which the page says). Presenter: the page holds the draft (v-model)
-// and saves it. Its hint sums up the grammar of core/domain/debussy/board/model.py in French; Definition.test.ts holds it to it.
+// and saves it. Its file is shown by its folder: the name of the file is the board's id, which is not read (card 87), the whole path is in the tooltip. Its hint sums up the grammar of core/domain/debussy/board/model.py in French; Definition.test.ts holds it to it.
 import type { BoardFile } from "../../utils/boards";
 
 const props = defineProps<{ file: BoardFile; busy: boolean; failure: string; dirty: boolean; cursor?: { line: number; at: number } | null }>();
@@ -22,10 +22,10 @@ defineEmits<{ save: []; reset: [] }>();
 
 <template>
   <section ref="root" class="board-definition" data-test="board-definition">
-    <p class="board-definition__file"><code>{{ file.path }}</code> — {{ boardFileText(file) }}</p>
+    <p class="board-definition__file"><code :title="file.path">{{ file.path.replace(/[^/]+$/, "") }}</code> — {{ boardFileText(file) }}</p>
     <BaseNotice v-if="file.problem && file.status !== 'same'" tone="bad" icon="i-lucide-file-warning" data-test="board-file-problem">{{ file.problem }}</BaseNotice>
     <form class="form-stack form-stack--start" @submit.prevent="$emit('save')">
-      <UTextarea v-model="draft" data-no-extension class="field-wide board-editor" :rows="24" spellcheck="false" aria-label="Définition du board (TOML)" data-test="board-editor" />
+      <UTextarea v-model="draft" data-editor data-no-extension class="field-wide board-editor" :rows="24" spellcheck="false" aria-label="Définition du board (TOML)" data-test="board-editor" />
       <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="board-save-error">{{ failure }}</BaseNotice>
       <div class="board-definition__actions">
         <UButton type="submit" label="Enregistrer" icon="i-lucide-save" :loading="busy" :disabled="!dirty" data-test="board-save" />
@@ -48,6 +48,7 @@ defineEmits<{ save: []; reset: [] }>();
                               sort = { by = "entered" } ou { activity = ["asks", "awaits", "running", "idle"] }   (l'ordre de ses cartes ; sans : la plus haute d'abord)
                               demandable = ["…"]   (les types d'artefact que le Directeur peut demander pour y entrer)
                               sort = { activity = ["asks", …], by = "newest" ou "entered" }   (l'ordre de ses cartes sur la page du board : les mots d'activité qui passent d'abord, puis le tri dans un groupe)
+||||||| 9b9336f77
                               steward = "…"   (le poste de Stage Steward, prévenu de chaque carte qui y entre ; l'ancienne clé master se lit encore une version)
                               steward_after = "7d"   (avec steward : prévenu seulement après ce séjour, 1m à 7d)
 [[columns]]                   id, label, states = ["…"]   (sans : une colonne par état)
@@ -75,7 +76,7 @@ defineEmits<{ save: []; reset: [] }>();
 [[test]]                      id, run, cwd, heavy = true   (les étapes de `debussy test`, dans l'ordre ; run sans shell ; heavy : par la file)
 
 Un poste prend un agent ("ravel"), une liste (["ravel", "satie"] : à parts égales) ou des poids ({ ravel = 2, satie = 1 }),
-chaque affectation qu'il donne tire son agent au hasard, selon les poids.
+chaque mission qu'il donne tire son agent au hasard, selon les poids.
 Une condition ne concerne que les cartes dont le type déclare ce qu'elle lit. Une carte ne
 passe que par le chemin de son type ; hors de son chemin, elle peut aller n'importe où sur lui.</pre>
     </details>

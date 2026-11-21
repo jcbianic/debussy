@@ -10,6 +10,7 @@ import re
 from pathlib import Path
 
 from conftest import touching
+from debussy.agent import AssignmentTell, Birth
 from debussy.card import NewCard
 from debussy.kernel.caller import DIRECTOR
 from debussy.session import Start, Tell
@@ -90,7 +91,12 @@ def test_what_the_console_polls_touches_nothing_outside_the_ledger(world, demo):
         "b",
         '[board]\nname = "b"\n[[states]]\nid = "todo"\n[[states]]\nid = "doing"\n[[types]]\nid = "card"\nhandler = "card-handler"\n',
     )
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    (world.folder.parent / "agents" / "card-handler.toml").write_text(
+        '[persona]\nname = "Mozart"\n'
+    )  # a persona to read: the label of its sessions
     card = world.cards.create(NewCard(title="Un tableau", board="b"))
+    world.assignments.tell(AssignmentTell(name="talk-1", text="salut", birth=Birth(role="card-handler", owner="director", thread="talk")))
     session = world.sessions.tell(Tell(name="s", text="salut", start=Start(cwd="/w"))).session
     job = world.queue.submit(["make"], "/w", DIRECTOR)
     ids = {"boards": "b", "board": "b", "cards": str(card.id), "sessions": session, "jobs": str(job.id)}

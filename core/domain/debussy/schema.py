@@ -172,8 +172,11 @@ MIGRATIONS: tuple[str, ...] = (
     REKEYED,  # 82. the ledger rewritten under them: owners and keys, the journal in place, its content never (ADR 0076, H7; ADR 0062 amended)
     agent.SCHEMA_V10,  # 83. assignments.read_only: an assignment born read-only stays so at every launch (ADR 0079)
     queue.SCHEMA_V8,  # 84. jobs.label: a few words that say what a job is for, null for the jobs born before
-    queue.SCHEMA_V9,  # 85. queue_ceilings.paused_at: since when the Director holds the line (ADR 0052, amended)
-    queue.SCHEMA_V10,  # 86. jobs.owner_name, owner_where: who a job is for, as a person reads it, copied at its deposit (ADR 0052, card 88)
+    session.SCHEMA_V15,  # 85. runs_live, runs_started, messages_session: the live runs, a period's spend and a session's messages read by an index
+    queue.SCHEMA_V9,  # 86. jobs_state, jobs_untold: the line and the detached jobs not told read by an index, not every job that ever ran
+    card.SCHEMA_V21,  # 87. cards.brief_files: the files a card is created with, kept in its media (ADR 0080)
+    queue.SCHEMA_V10,  # 88. queue_ceilings.paused_at: since when the Director holds the line (ADR 0052, amended)
+    queue.SCHEMA_V11,  # 89. jobs.owner_name, owner_where: who a job is for, as a person reads it, copied at its deposit (ADR 0052, card 88)
 )
 
 

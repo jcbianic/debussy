@@ -11,7 +11,7 @@ import json
 from collections.abc import Mapping
 from typing import Literal
 
-from pydantic import BaseModel, Field, StrictFloat, StrictInt, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt, field_validator
 
 from debussy.kernel.caller import key, shown
 from debussy.kernel.text import TITLE_MAX
@@ -42,7 +42,9 @@ class Start(BaseModel):
 
 
 class Attachment(BaseModel):
-    """A file told with a message: its name, where it came from, and its bytes."""
+    """A file told with a message: its name and its bytes, which a JSON body carries in base64 (the gateway's contract, ADR 0080)."""
+
+    model_config = ConfigDict(val_json_bytes="base64", ser_json_bytes="base64")
 
     name: str
     data: bytes
@@ -237,6 +239,7 @@ class StepView(View):
 class SessionView(View):
     id: str
     name: str
+    label: str = ""  # what a person reads of it: the label its owner gives (« Verdi · steward d'étape landing · Debussy »), else its name
     status: SessionStatus
     started_at: str
     ended_at: str | None = None
@@ -275,6 +278,7 @@ class SessionView(View):
         return cls(
             id=s.id,
             name=s.name,
+            label=s.name,
             status=s.status,
             started_at=s.started_at,
             ended_at=s.ended_at,
@@ -505,6 +509,7 @@ class TreeNode(View):
 
     id: str
     name: str
+    label: str = ""  # what a person reads of it (its owner's label, else its name); `name` stays its address
     title: str = ""
     role: str = ""
     status: SessionStatus

@@ -16,6 +16,9 @@ def test_a_board_asked_for_starts_its_board_steward_and_is_listed_as_pending(cli
     assert r.status_code == 201 and (r.json()["outcome"], r.json()["name"]) == ("started", f"steward-{id}")
     assert is_issued(id) and world.sessions.get(f"steward-{id}").messages[0].sender == "director"
     assert [p["id"] for p in client.get("/boards").json()["pending"]] == [id]
+    with_file = client.post("/boards", json={"name": "Site", "files": [{"name": "n.txt", "data": "bm90ZXM="}]})  # base64
+    [view] = world.sessions.get(f"steward-{with_file.json()['board']}").messages[-1].files
+    assert world.sessions.attachment(f"steward-{with_file.json()['board']}", view.name).read_bytes() == b"notes"
 
 
 def test_list_detail_file_and_edit_are_the_bricks_reads_and_its_edit(client, world):
@@ -222,6 +225,8 @@ def test_a_card_type_is_asked_of_the_boards_steward(client, world):
     assert [(t["id"], t["states"], t["birth"]) for t in board["types"]] == [("card", ["todo", "doing", "done"], "todo")]
     told = client.post("/boards/flux/types", json={"id": "analyse", "label": "Analyse", "brief": "Une question."})
     assert told.status_code == 200 and told.json()["name"] == "steward-flux"
+    filed = client.post("/boards/flux/types", json={"id": "autre", "files": [{"name": "n.txt", "data": "bm90ZXM="}]})
+    assert filed.status_code == 200 and len(world.sessions.get("steward-flux").messages[-1].files) == 1
     exists = client.post("/boards/flux/types", json={"id": "card"})
     assert exists.status_code == 409 and exists.json()["code"] == "EXISTS"
     assert client.post("/boards/flux/types", json={"id": ""}).status_code == 422

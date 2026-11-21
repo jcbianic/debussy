@@ -15,6 +15,7 @@ const sections = computed<NavSection[]>(() => [   // the sidebar's groups: the h
 ]);
 
 provide(MENTIONS, useMentions());   // what every composer suggests after `@` (agents) and `#` (cards)
+provide(REWORD, useReword());   // what every composer asks to have a draft reworded (ADR 0081)
 const resumeBoard = useBoardResume();   // a paused board offers to resume from the sidebar
 const instanceLink = useInstanceNav();   // the instance's link, at the very bottom of the sidebar
 const route = useRoute();
@@ -29,7 +30,11 @@ const { mode, modes } = useMode();
 const { collapsed, toggle } = useSidebar();
 const drawer = useNavDrawer();
 const aside = useAsideDrawer();
-provideObservabilityCounts({ Sessions: useSessionRunning(), Cartes: useCardCount(), Affectations: useAssignmentCount(), File: useQueueRunning() });   // the badges of the Observabilité tabs, whichever tab is shown
+// What the shell reads for one page alone is polled while that page is shown (read once, then again when it comes back): the Home's, the Observabilité tabs' badges.
+const onHome = () => route.path === "/";
+const onObservability = () => route.path.startsWith("/observability");
+provideObservabilityCounts({ Sessions: useSessionRunning(), Cartes: useCardCount(onObservability), Missions: useAssignmentCount(onObservability), File: useQueueRunning(onObservability) });   // the badges of the Observabilité tabs, whichever tab is shown
+provideOwners({ card: cardOwner, board: boardOwner });   // how a mission shows whom it works for: the agent layer names no brick, the layout gives it theirs
 const { host, error: hostError } = useHost();   // the header's card: the machine at a glance, its measures in a popover
 const { capacity, error: capacityError } = useSessionCapacity();   // the header's card: the runs going over the cap, and its setting in a popover
 const ceilings = useSessionCeilings();
@@ -41,7 +46,7 @@ const leave = () => logout().then(() => reloadQuota());   // the header's card: 
 const { about, update, check, checking, failure, apply, applying, applyFailure } = useInstance();
 const now = useNow();
 const steward = useInstanceSteward();   // the header's steward pill: the subjects (the page Instance's read, shared) and the persona on duty
-const awaiting = useCardsAwaiting();   // the Home's, with the readings above and the upkeep's attention: the shell names no brick, so the layout hands them over
+const awaiting = useCardsAwaiting(onHome);   // the Home's, with the readings above and the upkeep's attention: the shell names no brick, so the layout hands them over
 const { boards } = useBoardList();
 provideHome({ cards: computed(() => awaiting.data.value?.cards), cardsError: awaiting.error, boards, upkeep: computed(() => steward.upkeep.value ?? null), capacity, capacityError, host, hostError, quota });   // `steward.ready` is awaited below: no upkeep after it is a read that failed
 const tag = computed(() => instanceTag(about.value));   // a dev instance: on the brand, and before the tab's title
@@ -69,6 +74,7 @@ const bound = useKeymap({
   }),
   chosen: () => shortcuts.value?.chosen,
 });
+const reach = useReachable();   // the curtain: the server out of reach (a restart, an update), until it answers
 const run = (id: string) => bound.value.find((c) => c.id === id)?.run();
 await steward.ready;
 await settledReads();   // what the header and the sidebar draw is read before the server draws it, so that the browser hydrates onto the same text
@@ -94,7 +100,7 @@ await settledReads();   // what the header and the sidebar draw is read before t
           <SessionCapacityPill :capacity="capacity ?? null" :ceilings="ceilings.ceilings.value ?? null" :busy="ceilings.busy.value" :error="ceilings.failure.value" @set="ceilings.set" @reset="ceilings.reset" />
           <HostCard :host="host ?? null" />
           <AccountQuotaCard :quota="quota" :account="account ?? null" :leaving="leaving" :failure="logoutFailure" @open="readAccount()" @logout="leave" />
-          <InstanceStewardPill v-model="steward.draft.value" :sessions="steward.sessions.value" :persona="steward.persona.value" :busy="steward.starting.value"
+          <InstanceStewardPill v-model="steward.draft.value" v-model:files="steward.files.value" :sessions="steward.sessions.value" :persona="steward.persona.value" :busy="steward.starting.value"
                               :failure="steward.startFailure.value" :now="now" @start="steward.start" />
           <InstanceUpdatePill :about="about ?? null" :update="update" :upkeep="steward.upkeep.value ?? null" :now="now" :checking="checking" :check-error="failure" :applying="applying"
                               :apply-error="applyFailure" @check="check" @apply="apply" />
@@ -109,6 +115,7 @@ await settledReads();   // what the header and the sidebar draw is read before t
                        :busy="decide.deciding.busy.value" :failure="decide.deciding.failure.value" @decide="decide.decide" @skip="decide.skip" />
     </ClientOnly>
     <AppPalette v-model:open="palette" :commands="bound" @run="run" />
+    <Transition name="curtain"><AppCurtain v-if="reach.state.value !== 'up'" :state="reach.state.value" @retry="reach.retry" /></Transition>
     <ClientOnly><component :is="overlay" v-for="(overlay, i) in overlays" :key="i" /></ClientOnly>
   </div>
 </template>

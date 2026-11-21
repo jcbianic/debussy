@@ -1,15 +1,16 @@
 <script setup lang="ts">
-// The review's queue (the diff's, or the lines of a file of text: anything with a path, a line and a text), « En attente (n) »: each comment with its file and line, taken back (`discard`) or reworded (`amend`), and the
+// The review's queue (the diff's, or the lines of a file of text: anything with a path, a line, perhaps an end_line, and a text), « En attente (n) »: each comment with its file and line, taken back (`discard`) or reworded (`amend`), and the
 // button that sends them all as one batch (`send`). What the gateway refused is said under it, the queue kept. Nothing is sent by itself.
 
-defineProps<{ queue: readonly { path: string; line: number; text: string }[]; sending?: boolean; failure?: string }>();
-const emit = defineEmits<{ send: []; discard: [index: number]; amend: [index: number, text: string] }>();
+defineProps<{ queue: readonly { path: string; line: number; end_line?: number | null; text: string; files?: File[] }[]; sending?: boolean; failure?: string }>();
+const emit = defineEmits<{ send: []; discard: [index: number]; amend: [index: number, text: string, files: File[]] }>();
 const editing = ref<number | null>(null);
 const draft = ref("");
-function edit(i: number, text: string) { editing.value = i; draft.value = text; }
+const attached = ref<File[]>([]);   // the files of the comment being reworded
+function edit(i: number, text: string, files: File[] = []) { editing.value = i; draft.value = text; attached.value = files; }
 function save(i: number) {
   const text = draft.value.trim();
-  if (text) emit("amend", i, text);
+  if (text) emit("amend", i, text, attached.value);
   editing.value = null;
 }
 </script>
@@ -20,15 +21,15 @@ function save(i: number) {
     <p v-if="!queue.length" class="card-review-queue__none">Aucun commentaire en file. Rien n'est envoyé tant que vous ne cliquez pas sur « Envoyer le lot ».</p>
     <ul v-else role="list">
       <li v-for="(c, i) in queue" :key="i" data-test="card-queued">
-        <code class="mono">{{ c.path }}:{{ c.line }}</code>
+        <code class="mono">{{ c.path }}:{{ cardSpanText(c, "-") }}</code>
         <template v-if="editing === i">
-          <textarea v-model="draft" class="card-composer__text" aria-label="Modifier le commentaire" @keydown.esc="editing = null" />
+          <BaseComposer v-model="draft" v-model:files="attached" surface="review-line" mode="form" aria-label="Modifier le commentaire" @keydown.esc="editing = null" @submit="save(i)" />
           <span class="card-review-queue__acts"><button type="button" data-test="card-queued-save" @click="save(i)">Enregistrer</button><button type="button" @click="editing = null">Annuler</button></span>
         </template>
         <template v-else>
-          <span>{{ c.text }}</span>
+          <span>{{ c.text }}<small v-if="c.files?.length" data-test="card-queued-files"> · {{ c.files.map((f) => f.name).join(", ") }}</small></span>
           <span class="card-review-queue__acts">
-            <button type="button" data-test="card-queued-edit" @click="edit(i, c.text)">Modifier</button>
+            <button type="button" data-test="card-queued-edit" @click="edit(i, c.text, c.files)">Modifier</button>
             <button type="button" aria-label="Retirer ce commentaire" data-test="card-queued-discard" @click="emit('discard', i)">Retirer</button>
           </span>
         </template>

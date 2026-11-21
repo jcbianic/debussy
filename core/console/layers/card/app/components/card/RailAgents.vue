@@ -4,16 +4,17 @@
 // conversation is read on the agent's page. It draws and asks; the page acts.
 import type { CardAgent } from "../../utils/cards";
 
-const props = defineProps<{ agents: readonly CardAgent[]; busy: boolean; failure: string; told: string }>();
-const emit = defineEmits<{ talk: [say: { agent: string; text: string }] }>();
+const props = defineProps<{ agents: readonly CardAgent[]; busy: boolean; failure: string; told: string; card?: number }>();
+const emit = defineEmits<{ talk: [say: { agent: string; text: string; files?: File[] }] }>();
 const chosen = ref("");
 const text = ref("");
+const files = ref<File[]>([]);
 const agent = computed(() => props.agents.find((a) => a.id === chosen.value) ?? null);
 const persona = (a: CardAgent) => ({ id: a.id, name: a.name, has_face: a.has_face });
 function talk(id: string) { chosen.value = id; }
 function pick(id: string) { chosen.value = chosen.value === id ? "" : id; }
-function send() { if (agent.value && text.value.trim()) emit("talk", { agent: agent.value.id, text: text.value.trim() }); }
-watch(() => props.busy, (now, was) => { if (was && !now && !props.failure) text.value = ""; });   // sent: empty again; refused: kept
+function send() { if (agent.value && (text.value.trim() || files.value.length)) emit("talk", { agent: agent.value.id, text: text.value.trim(), ...(files.value.length ? { files: files.value } : {}) }); }
+watch(() => props.busy, (now, was) => { if (was && !now && !props.failure) text.value = ""; files.value = []; });   // sent: empty again; refused: kept
 </script>
 
 <template>
@@ -22,20 +23,19 @@ watch(() => props.busy, (now, was) => { if (was && !now && !props.failure) text.
       <button type="button" class="rail-agent" :aria-pressed="chosen === a.id" :title="`Parler à ${a.name} de cette carte`" :data-test="`rail-agent-${a.id}`" @click="pick(a.id)">
         <BasePersonaFace :persona="persona(a)" />
         <b>{{ a.name }}</b>
-        <small>{{ a.id }} · {{ a.interventions }} {{ a.interventions > 1 ? "interventions" : "intervention" }}</small>
+        <small>{{ a.interventions }} {{ a.interventions > 1 ? "interventions" : "intervention" }}</small>
         <BasePill>{{ a.status }}</BasePill>
       </button>
       <BaseTalkButton :name="a.name" @talk="talk(a.id)" />
     </div>
   </div>
   <p v-else class="rail-note" data-test="rail-no-agent">Aucun agent n'est encore intervenu sur cette carte.</p>
-  <form v-if="agent" class="rail-talk" data-test="rail-talk" @submit.prevent="send">
+  <div v-if="agent" class="rail-talk" data-test="rail-talk">
     <p class="rail-note">Conversation avec <b>{{ agent.name }}</b>, la carte en contexte : son adresse lui est donnée, il la lit.</p>
-    <UTextarea v-model="text" :rows="2" :placeholder="`Parler à ${agent.name} de cette carte…`" :aria-label="`Message à ${agent.name}`" data-test="rail-talk-text" />
-    <div class="rail-talk__foot">
-      <UButton type="submit" size="sm" color="neutral" variant="outline" label="Démarrer" :loading="busy" :disabled="!text.trim()" data-test="rail-talk-send" />
-      <NuxtLink v-if="told === agent.id" :to="agentPath(agent.id)" data-test="rail-talk-open">Ouvrir la conversation →</NuxtLink>
+    <BaseComposer v-model="text" v-model:files="files" surface="card-agent" :about="card ? `card:${card}` : ''" label="Démarrer" :busy="busy" :placeholder="`Parler à ${agent.name} de cette carte…`" :aria-label="`Message à ${agent.name}`" data-test="rail-talk-text" @submit="send" />
+    <div v-if="told === agent.id" class="rail-talk__foot">
+      <NuxtLink :to="agentPath(agent.id)" data-test="rail-talk-open">Ouvrir la conversation →</NuxtLink>
     </div>
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="rail-talk-failure">{{ failure }}</BaseNotice>
-  </form>
+  </div>
 </template>

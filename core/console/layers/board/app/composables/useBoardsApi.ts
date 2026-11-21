@@ -4,7 +4,7 @@
 import type { Schemas } from "~/utils/gateway.gen";
 import type { BoardQuality } from "../utils/boardQuality";
 import type { BoardStewards } from "../utils/boardStewards";
-import type { BoardRecruit, BoardRecruitable, BoardTalks, BoardRecruitTalk, BoardTalk, BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardWaiting, BoardStats, BoardClone, BoardRoutine, BoardDetail, BoardFile, BoardListing, BoardRemoval, BoardTold, BoardView, BoardChecked, NewBoardCard } from "../utils/boards";
+import type { BoardRecruit, BoardRecruitable, BoardTalks, BoardRecruitTalk, BoardTalk, BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardStats, BoardClone, BoardRoutine, BoardDetail, BoardFile, BoardListing, BoardRemoval, BoardTold, BoardView, BoardChecked, NewBoardCard } from "../utils/boards";
 const at = (id: string) => `/api/boards/${encodeURIComponent(id)}`;
 
 export const useBoardsApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
@@ -19,7 +19,7 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   /** The board deleted, with its cards, file and rows; answers what went. Not undone. */
   remove: (id: string) => gateway<BoardRemoval>(at(id), { method: "DELETE" }),
   /** A board initiated: its Board Steward is born in the instance's repository and writes its file. */
-  create: (body: Schemas["NewBoard"]) => gateway<BoardTold>("/api/boards", { method: "POST", body }),
+  create: async (body: Omit<Schemas["NewBoard"], "files">, files: File[] = []) => gateway<BoardTold>("/api/boards", { method: "POST", body: { ...body, ...(files.length ? { files: await Promise.all(files.map(toUpload)) } : {}) } }),
   /** A draft read as a board, without saving it: its workflow to draw, or its first mistake (422). */
   check: (text: string) => gateway<BoardChecked>("/api/boards/check", { method: "POST", body: { text } }),
   /** The whole definition replaced: checked, written to its file and adopted; a mistake changes nothing. */
@@ -33,7 +33,7 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   /** A conversation with the steward retitled, by its session's id (the Session brick's route): nothing is woken, nothing is sent. */
   annotateSteward: (session: string, title: string) => gateway<Schemas["SessionView"]>(`/api/sessions/${encodeURIComponent(session)}/annotate`, { method: "POST", body: { title } }),
   /** A card type asked of the board: its steward is told to write it in the board's file. */
-  askType: (id: string, body: Schemas["NewType"]) => gateway<BoardTold>(`${at(id)}/types`, { method: "POST", body }),
+  askType: async (id: string, body: Omit<Schemas["NewType"], "files">, files: File[] = []) => gateway<BoardTold>(`${at(id)}/types`, { method: "POST", body: { ...body, ...(files.length ? { files: await Promise.all(files.map(toUpload)) } : {}) } }),
   /** The board's steward, by its session's id: its runs and its messages (light, read again while its panel is open). */
   steward: (id: string) => gateway<Schemas["Detail"]>(`/api/sessions/${encodeURIComponent(id)}`, { query: { steps: 0 } }),
   /** What its runs said and did (dearer: read when a run starts or ends, and while one goes). */
@@ -63,7 +63,7 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   /** One of the board's presets applied at once (ADR 0053): its capacities and its states' pauses set together; answers the board. */
   applyPreset: (id: string, name: string) => gateway<BoardView>(`${at(id)}/preset`, { method: "PUT", body: { name } }),
   /** What waits on the board, by reason, whatever its search: the ledger alone, read again and again. */
-  waiting: (id: string) => gateway<{ board: string; cards: BoardWaiting[] }>(`/api/cards/board/${encodeURIComponent(id)}/waiting`),
+  waiting: (id: string) => gateway<Schemas["WaitingCards"]>(`/api/cards/board/${encodeURIComponent(id)}/waiting`),
   /** What the board has cost and delivered: the ledger alone, read when its fold is shown and on a slow tick, never with the cards. */
   /** The repository's quality over the board's cards (ADR 0070): read from the ledger, when its section opens. */
   quality: (id: string) => gateway<BoardQuality>(`/api/cards/board/${encodeURIComponent(id)}/quality`),
@@ -75,7 +75,7 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   /** A steward relieved now, by the Director, a reason required (the brick refuses it while it works or its post is off): a new session of its post, told what its former kept. `name`: which task steward. */
   relieveSteward: (id: string, post: string, reason: string, name = "") => gateway<Schemas["Told"]>(`${at(id)}/stewards/${encodeURIComponent(post)}/relieve`, { method: "POST", body: { reason, name } }),
   /** A message said to a session, by its id (the Session brick's route): a steward's session, whose panel is open. */
-  say: (session: string, text: string) => gateway<Schemas["Told"]>(`/api/sessions/${encodeURIComponent(session)}/messages`, { method: "POST", body: { text } }),
+  say: (session: string, text: string, files: { name: string; data: string }[] = []) => gateway<Schemas["Told"]>(`/api/sessions/${encodeURIComponent(session)}/messages`, { method: "POST", body: { text, ...(files.length ? { files } : {}) } }),
   /** A post (`watch`, `stage:<state>`) switched off or on on this machine: what watches the board, as it is now. */
   switchSteward: (id: string, post: string, on: boolean) => gateway<BoardStewards>(`${at(id)}/stewards/${encodeURIComponent(post)}`, { method: "PUT", body: { on } }),
   /** A routine's card opened now, whatever holds it back. */
@@ -88,8 +88,8 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   /** Every board's cards not archived, counted by state: one light read of the ledger for the sidebar's bars. */
   counts: () => gateway<Schemas["CardCounts"]>("/api/cards/counts"),
   /** A card put on the board: it is born in its first state. */
-  addCard: (id: string, card: NewBoardCard) =>
-    gateway<Schemas["CardView"]>("/api/cards", { method: "POST", body: toBoardCardRequest(id, card) }),
+  addCard: async (id: string, card: NewBoardCard) =>
+    gateway<Schemas["CardView"]>("/api/cards", { method: "POST", body: { ...toBoardCardRequest(id, card), files: await Promise.all(card.files.map(toUpload)) } }),
   /** A card relaunched: its handler asked where it is, or started when it has none. */
   relaunch: (card: number) => gateway<BoardTold>(`/api/cards/${card}/relaunch`, { method: "POST" }),
   /** One of the board's issue groups set (a new one, or its filters): kept by the ledger, this machine's. */

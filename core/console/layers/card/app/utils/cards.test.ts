@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardSweepAt, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardStepText, cardTab, cardArtifactUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardPrimary, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardLineKey, cardLineStore, cardLineQueue, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailArtifacts, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardDecidePieces, cardDecideAnswers, cardDecideTabs, cardDecideNothing, cardDecideNextText, cardArtifactIsSvg, cardArtifactViewed } from "./cards.ts";
+import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardSweepAt, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardStepText, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardPrimary, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardLineKey, cardLineStore, cardLineQueue, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailArtifacts, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardDecidePieces, cardDecideAnswers, cardDecideTabs, cardDecideNothing, cardDecideNextText, cardArtifactIsSvg, cardArtifactViewed, cardReviewQueue, cardSpanText, cardSpotRange } from "./cards.ts";
 import { parentPath } from "../../../../app/utils/nav.ts";
 import { DAG, QUESTIONS, QUESTIONS_WIDE } from "../../test/fixtures.ts";
-import type { CardDetail, CardGroup, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
+import type { CardDetail, CardDiffRow, CardGroup, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
 
 test("a card's address is /cards/<n>, with a board or none; its home is where the board shows it", () => {
   assert.equal(cardPath({ id: 3 }), "/cards/3");
@@ -20,6 +20,7 @@ test("the old address leads to /cards/<n>, artifacts included, whatever the boar
 
 test("an artifact is served by its line, and shown when it is an image", () => {
   assert.equal(cardArtifactUrl(3, 7), "/api/cards/3/artifacts/7");
+  assert.equal(cardFileUrl(3, "a1b2-photo 1.png"), "/api/cards/3/files/a1b2-photo%201.png");   // a file of the card's brief, by its name
   assert.equal(cardArtifactIsImage({ name: "capture.PNG" }), true);
   assert.equal(cardArtifactIsImage({ name: "demo.gif" }), true);
   assert.equal(cardArtifactIsImage({ name: "cadrage.md" }), false);
@@ -678,4 +679,35 @@ test("the rail's targets are worded one row each: its value, its target, its sig
 test("a gap of exactly nothing over is in its target, and a measure read at zero is worded, never hidden", () => {
   const t = cardRailTargets([{ measure: "cost", state: "", state_label: "", value: 0, target: 2, over: false, delta: -2 }]);
   assert.deepEqual([t.rows[0]!.value, t.rows[0]!.gap, t.over], ["$0.00", "dans la cible", 0]);
+});
+
+const R = (kind: CardDiffRow["kind"], old: number | null, nw: number | null): CardDiffRow => ({ kind, old, new: nw, text: `t${old}/${nw}` });
+const DIFF_ROWS = [R("hunk", null, null), R("ctx", 4, 4), R("del", 5, null), R("del", 6, null), R("add", null, 5), R("add", null, 6), R("add", null, 7), R("ctx", 8, 9), R("add", null, 11)];
+
+test("a range of lines is the two ends put in order, on one side, with no line missing between them", () => {
+  const n = (line: number) => ({ line, side: "new" as const });
+  const o = (line: number) => ({ line, side: "old" as const });
+  assert.deepEqual(cardSpotRange(DIFF_ROWS, n(5), n(7)), { line: 5, end_line: 7, side: "new" });
+  assert.deepEqual(cardSpotRange(DIFF_ROWS, n(7), n(5)), { line: 5, end_line: 7, side: "new" }, "upwards is accepted");
+  assert.deepEqual(cardSpotRange(DIFF_ROWS, n(6), n(6)), { line: 6, end_line: 6, side: "new" }, "one line is a range of one");
+  assert.deepEqual(cardSpotRange(DIFF_ROWS, n(4), n(7)), { line: 4, end_line: 7, side: "new" }, "removed lines between are not in it");
+  assert.deepEqual(cardSpotRange(DIFF_ROWS, o(5), o(6)), { line: 5, end_line: 6, side: "old" });
+  assert.equal(cardSpotRange(DIFF_ROWS, n(5), o(6)), null, "two sides");
+  assert.equal(cardSpotRange(DIFF_ROWS, n(9), n(11)), null, "a hole in the numbering (10)");
+  assert.equal(cardSpotRange(DIFF_ROWS, n(5), n(30)), null, "an end outside the diff");
+  assert.deepEqual(cardSpotRange(DIFF_ROWS, o(4), o(6)), { line: 4, end_line: 6, side: "old" }, "a context row has both numbers");
+  assert.equal(cardSpotRange(DIFF_ROWS, o(6), o(8)), null, "old 7 is not in the diff");
+});
+
+test("a range is written as its first line alone, or as first–last", () => {
+  assert.equal(cardSpanText({ line: 10 }), "10");
+  assert.equal(cardSpanText({ line: 10, end_line: 10 }), "10");
+  assert.equal(cardSpanText({ line: 10, end_line: 14 }), "10–14");
+  assert.equal(cardSpanText({ line: 10, end_line: 14 }, "-"), "10-14");
+});
+
+test("a queue kept before ranges is read back, and a range that cannot be one is dropped", () => {
+  const c = { path: "a.py", line: 3, side: "new", text: "x" };
+  const kept = cardReviewQueue(JSON.stringify([c, { ...c, end_line: 5 }, { ...c, end_line: 3 }, { ...c, end_line: 2 }, { ...c, end_line: "5" }, { ...c, end_line: 5.5 }, { ...c, end_line: null }]));
+  assert.deepEqual(kept.map((x) => x.end_line), [undefined, 5, 3, null], "an end before the start, or not a whole number, leaves the comment out");
 });

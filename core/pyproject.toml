@@ -6,13 +6,22 @@
 # `uv sync` here installs the three; `uv run pytest` runs every package's tests, the architecture's and the extensions'.
 [project]
 name = "debussy-core"
-version = "0.2.0.dev7"
+dynamic = ["version"]
 description = "Debussy: the workspace of its domain, CLI and gateway."
 requires-python = ">=3.14"
 dependencies = ["debussy", "debussy-cli", "debussy-gateway"]
 
 [tool.uv]
 package = false
+
+# Never built (`package = false`), but uv reads its metadata: its version is the tag's too, as its members' (tools/version.py).
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+source = "code"
+path = "tools/version.py"
 
 [tool.uv.workspace]
 members = ["domain", "cli", "gateway"]
@@ -36,6 +45,9 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests", "domain/tests", "cli/tests", "gateway/tests", "tools/tests", "../extensions/*/tests"]
 addopts = "-p no:cacheprovider --import-mode=importlib --strict-markers"
+# A passing test's `tmp_path` goes with it, in its worker: a run left some 40 000 files that the next one deleted in one process, seconds
+# before its first test and after its last. A failing test's stays, to be read.
+tmp_path_retention_policy = "failed"
 # `slow`: a test that waits on real time (a timeout, a kill, a whole pytest run). The fast track (`debussy test --fast`) leaves it out.
 markers = ["slow: waits on real time; left out of the fast track (`-m 'not slow'`)"]
 
@@ -136,7 +148,7 @@ type = "forbidden"
 source_modules = ["debussy.session.model", "debussy.session.gates", "debussy.session.trace", "debussy.session.tree", "debussy.session.stream",
     "debussy.session.views", "debussy.card.stats", "debussy.board.poste", "debussy.board.records",
     "debussy.host.model", "debussy.host.views", "debussy.queue.model", "debussy.queue.views", "debussy.account.model", "debussy.agent.model", "debussy.agent.conversation",
-    "debussy.agent.learning", "debussy.agent.skills", "debussy.artifact.model", "debussy.runtime.pin", "debussy.artifact.views", "debussy.journal.model", "debussy.journal.views", "debussy.journal.digest", "debussy.git.model", "debussy.git.patch", "debussy.git.reads", "debussy.ids.model"]
+    "debussy.agent.learning", "debussy.agent.rewording", "debussy.agent.skills", "debussy.artifact.model", "debussy.runtime.pin", "debussy.artifact.views", "debussy.journal.model", "debussy.journal.views", "debussy.journal.digest", "debussy.git.model", "debussy.git.patch", "debussy.git.reads", "debussy.ids.model"]
 forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket", "pathlib",
     "debussy.session.store", "debussy.session.runner", "debussy.session._supervise", "debussy.session.fake",
     "debussy.session.service", "debussy.kernel.sqlite", "debussy.kernel.settings", "debussy.kernel.work",
@@ -145,7 +157,7 @@ forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket"
     "debussy.host.store", "debussy.host.probe", "debussy.host.service",
     "debussy.queue.store", "debussy.queue.service", "debussy.queue.runner", "debussy.queue._supervise", "debussy.queue.fake",
     "debussy.account.claude", "debussy.account.service", "debussy.account.quota", "debussy.account.store",
-    "debussy.agent.store", "debussy.agent.service", "debussy.agent.templates", "debussy.agent.library", "debussy.agent.context", "debussy.agent.documents",
+    "debussy.agent.store", "debussy.agent.service", "debussy.agent.templates", "debussy.agent.folder", "debussy.agent.library", "debussy.agent.context", "debussy.agent.documents",
     "debussy.git.github", "debussy.git.branch", "debussy.git.repository",
 ]
 
@@ -168,7 +180,7 @@ forbidden_modules = ["sqlite3", "subprocess", "os", "shutil", "signal", "socket"
     "debussy.host.store", "debussy.host.probe", "debussy.host.service",
     "debussy.queue.store", "debussy.queue.service", "debussy.queue.runner", "debussy.queue._supervise", "debussy.queue.fake",
     "debussy.account.claude", "debussy.account.service", "debussy.account.quota", "debussy.account.store",
-    "debussy.agent.store", "debussy.agent.service", "debussy.agent.templates", "debussy.agent.library", "debussy.agent.context", "debussy.agent.documents",
+    "debussy.agent.store", "debussy.agent.service", "debussy.agent.templates", "debussy.agent.folder", "debussy.agent.library", "debussy.agent.context", "debussy.agent.documents",
     "debussy.git.github", "debussy.git.branch", "debussy.git.repository",
 ]
 

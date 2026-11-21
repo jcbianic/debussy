@@ -39,7 +39,8 @@ from debussy.kernel.views import View
 
 UPSTREAM = "https://github.com/jcbianic/debussy.git"
 RELEASE = re.compile(r"v(\d+\.\d+\.\d+(?:-nightly\.\d+)?)")  # the tag of a published version, or of a nightly
-NUMBERS = re.compile(r"(\d+)\.(\d+)\.(\d+)(?:(?:-nightly\.|\.dev)(\d+))?")  # a version as its tag or its package says it
+# A version as its tag or its package says it; a checkout above its tag (`+2.g0fed43a`) counts as that tag: what it holds above, no tag has.
+NUMBERS = re.compile(r"(\d+)\.(\d+)\.(\d+)(?:(?:-nightly\.|\.dev)(\d+))?(?:\+[0-9a-z.]+)?")
 
 By = Literal["tag", "commit"]
 

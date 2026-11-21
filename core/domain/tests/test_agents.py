@@ -265,6 +265,31 @@ def test_a_sub_agent_is_owned_by_an_agent_named_by_its_key_or_its_name_and_shown
     assert kind_of(lambda: tell(world, "", "x", Birth(role="subject", owner="assignment:99"))) == (Kind.NOT_FOUND, "OWNER")
 
 
+def test_an_owner_a_brick_above_names_is_shown_by_that_name_asked_once_for_the_page_and_an_unknown_one_by_its_key(tmp_path):
+    asked: list[list[str]] = []
+
+    def places(owners):
+        asked.append(list(owners))
+        return {"ticket:7": "Le ticket sept"}
+
+    ledger = open_ledger(":memory:")
+    sessions = Sessions(ledger, FakeAgent(), media=tmp_path, clock=lambda: "2026-11-08T10:00:00Z")
+    ids.Ids(ledger).adopt(["lead"], "agent")
+    assignments = Assignments(ledger, sessions, places=places)
+    for name, owner in (("a", "ticket:7"), ("b", "ticket:7"), ("c", "ticket:9")):
+        assignments.tell(AssignmentTell(name=name, text="x", birth=Birth(role="lead", owner=owner)), DIRECTOR)
+    listed = assignments.list().assignments
+    assert sorted((a.name, a.owner, a.owner_name) for a in listed) == [
+        ("a", "ticket:7", "Le ticket sept"),
+        ("b", "ticket:7", "Le ticket sept"),
+        ("c", "ticket:9", "ticket:9"),
+    ]
+    assert len(asked) == 1 and sorted(asked[0]) == ["ticket:7", "ticket:9"]
+    assert assignments.get("a").assignment.owner_name == "Le ticket sept"
+    assert assignments.agent("lead").assignments[0].owner_name in {"Le ticket sept", "ticket:9"}
+    assert assignments.owned("ticket:7").assignments[0].owner_name == "ticket:7"  # `owned` is for the bricks above: it asks nothing
+
+
 # ---- archived when its sessions are, woken by a message
 
 
@@ -358,6 +383,23 @@ def test_more_owners_than_a_query_may_chain_are_read_at_once(world):
     owned = world.assignments.owned_by(owners)
     assert len(owned) == 1001 and [a.name for a in owned["ticket:7"].assignments] == ["lead-7"]
     assert [s.name for s in owned["ticket:8"].sessions] == ["lead-8"] and owned["ticket:9"].assignments == []
+
+
+def test_owners_read_at_once_are_named_by_their_key_or_their_name_and_an_unknown_one_is_not_found(world):
+    declare(world, "lead", '[persona]\nname = "Ravel"\n')
+    for n in range(3):
+        tell(world, f"lead-{n}", "x", Birth(role="lead", owner=f"ticket:{n}"))
+    tell(world, "scout-0", "y", Birth(role="scout", owner="assignment:lead-0"))
+    owned = world.assignments.owned_by([f"ticket:{n}" for n in range(3)])
+    listed = world.assignments.list(role="lead", named=False).assignments
+    assert [a.name for n in range(3) for a in owned[f"ticket:{n}"].assignments] == ["lead-0", "lead-1", "lead-2"]
+    assert [(a.name, a.role_name, a.current.name if a.current else "") for a in listed] == [
+        (f"lead-{n}", "Ravel", f"lead-{n}") for n in (2, 1, 0)
+    ]
+    lead = owned["ticket:0"].assignments[0]
+    by_key, by_name = world.assignments.owned_by([lead.key, "assignment:lead-0"]).values()
+    assert [a.name for a in by_key.assignments] == [a.name for a in by_name.assignments] == ["scout-0"]
+    assert kind_of(lambda: world.assignments.owned_by(["assignment:99"])) == (Kind.NOT_FOUND, "OWNER")
 
 
 def test_the_list_is_narrowed_and_paged(world):

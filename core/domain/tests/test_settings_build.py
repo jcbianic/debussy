@@ -391,7 +391,11 @@ def test_a_read_only_birth_under_the_built_instance_reads_bash_as_what_the_modul
 def test_the_end_of_a_detached_job_wakes_the_session_that_owns_it_once(tmp_path, monkeypatch):
     agent, executor = FakeAgent(), FakeExecutor()  # nothing runs for real: the test plays each end and each pass, so no clock decides it
     monkeypatch.setattr(
-        session, "wire", lambda ledger, s, terms=None: Sessions(ledger, agent, media=s.runtime / "media" / "sessions", terms=terms)
+        session,
+        "wire",
+        lambda ledger, s, terms=None, labels=None: Sessions(
+            ledger, agent, media=s.runtime / "media" / "sessions", terms=terms, labels=labels
+        ),
     )
     monkeypatch.setattr(
         queue,

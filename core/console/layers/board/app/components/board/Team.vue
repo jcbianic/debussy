@@ -38,7 +38,7 @@ const dismiss = (agent: string) => {
       <button v-for="o in options" :key="o.agent" type="button" class="board-recruits__option" :disabled="busy" data-test="board-recruit-option" @click="$emit('recruit', o)">
         <BasePersonaFace :persona="{ id: o.agent, name: o.agent_name, has_face: o.has_face }" />
         <span class="board-recruit__text">
-          <span class="board-recruit__name">{{ o.agent_name }} <code class="mono board-recruit__id" data-test="board-recruit-option-id">{{ o.agent }}</code></span>
+          <span class="board-recruit__name">{{ o.agent_name }}</span>
         </span>
       </button>
       <p v-if="!options?.length" class="board-recruits__none" data-test="board-recruit-none">Aucun agent à recruter.</p>

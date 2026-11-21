@@ -69,7 +69,7 @@ test("« Recruter » opens the choice; one click on an agent recruits it, and no
   assert.deepEqual(closed.emitted.toggle, [[]]);
   const farrenc = option("farrenc");
   const open = await mount(Team, { recruits: [recruit("ravel")], head: "ravel", atWork: [], adding: true, options: [farrenc, option("chopin")] });
-  assert.match(open.find("[data-test=board-recruit-option-id]")!.textContent!, /farrenc/);
+  assert.equal(open.find("[data-test=board-recruit-option-id]"), null);   // the id is copied from the team, never read here
   (open.findAll("[data-test=board-recruit-option]")[0] as HTMLElement).click();
   assert.deepEqual(open.emitted.recruit, [[farrenc]]);
   assert.equal(open.findAll("[data-test=board-recruit-post]").length, 0);   // no second step

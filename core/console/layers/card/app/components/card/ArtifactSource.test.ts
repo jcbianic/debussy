@@ -28,6 +28,23 @@ test("a row opens a field under it, and the comment is emitted for its line", as
   assert.ok(find("[data-test=source-composer]") === null, "the field closes once the comment is queued");
 });
 
+test("a file dropped on the field goes up with the comment on its line", async () => {
+  const photo = new File(["x"], "photo.png", { type: "image/png" });
+  const { find, findAll, emitted } = await mount(ArtifactSource, of());
+  await click(rows(findAll)[2]!.querySelector("[data-test=source-add]"));
+  const e = new Event("drop", { bubbles: true, cancelable: true });
+  Object.defineProperty(e, "dataTransfer", { value: { files: [photo] } });
+  find("[data-test=source-composer] [data-test=composer]")!.dispatchEvent(e);
+  await new Promise((r) => setTimeout(r, 0));
+  const field = find("[data-test=source-composer] textarea") as HTMLTextAreaElement;
+  field.value = "Voir.";
+  field.dispatchEvent(new Event("input"));
+  await new Promise((r) => setTimeout(r, 0));
+  find("[data-test=source-composer]")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, text: "Voir.", files: [photo] }]]);
+});
+
 test("sent comments show under their line, queued ones apart from them", async () => {
   const deposit = { ...FRAMING.versions[1]!.deposits[0]!, comments: [sent, { ...sent, text: "Sur le fichier entier.", line: 0, anchor: "" }] };
   const { find, findAll } = await mount(ArtifactSource, of({ deposit, queued: [{ artifact: 5, line: 4, text: "À envoyer." }, { artifact: 6, line: 4, text: "D'un autre fichier." }] }));

@@ -15,6 +15,7 @@ from dataclasses import fields, replace
 from typing import TYPE_CHECKING, Any, cast
 
 from debussy.kernel.caller import Caller
+from debussy.kernel.caller import key as party_key
 from debussy.kernel.sqlite import Ledger
 from debussy.session.model import Event, Listed, Message, ModelUsage, Owner, Period, Run, SessionEntry
 
@@ -221,6 +222,14 @@ SCHEMA_V14 = """
     ALTER TABLE runs ADD COLUMN debussy TEXT NOT NULL DEFAULT '';
 """
 
+# 85. the reads that scanned tables which only grow: the live runs (`_LIVE`, the capacity, at each launch and in the pass), a period's
+# spend (the budget's gate) and a session's messages. `runs_live` holds the few live runs alone; its WHERE is `_LIVE`'s, word for word.
+SCHEMA_V15 = """
+    CREATE INDEX runs_live ON runs(status) WHERE status IN ('starting', 'running');
+    CREATE INDEX runs_started ON runs(started_at, cost_usd);
+    CREATE INDEX messages_session ON messages(session_id, id);
+"""
+
 # How a dataclass of the brick lies in its table: each field is the column of its name, but for these (renamed), and a party (an
 # `Owner`, a `Caller`) is two columns, `<column>_kind` and `<column>_ref`. `_row` writes a row from it, `_load` reads it back.
 _COLUMN = {"session": "session_id", "run": "run_id", "requested_by": "by", "by": "sender"}
@@ -363,12 +372,10 @@ class SessionStore:
         row = self._db.execute("SELECT * FROM sessions WHERE name=? AND archived_at IS NULL", (name,)).fetchone()
         return _load(SessionEntry, row) if row else None
 
-    def names(self, ids: Iterable[str]) -> dict[str, str]:
-        """The name of each of these session ids that exists (the others are left out)."""
-        rows = self._db.execute(
-            "SELECT id, name FROM sessions WHERE id IN (SELECT value FROM json_each(?))", (json.dumps(sorted(set(ids))),)
-        )
-        return {r["id"]: r["name"] for r in rows}
+    def names(self, ids: Iterable[str]) -> dict[str, tuple[str, str]]:
+        """The name and the owner's key (`kernel.caller.key`) of each of these session ids that exists (the others are left out)."""
+        rows = self._db.execute("SELECT * FROM sessions WHERE id IN (SELECT value FROM json_each(?))", (json.dumps(sorted(set(ids))),))
+        return {e.id: (e.name, party_key(e.owner)) for e in (_load(SessionEntry, r) for r in rows)}
 
     def family(self, root: str, limit: int, under: Mapping[str, str] = {}) -> tuple[list[SessionEntry], list[Run], list[Message]]:
         """The sessions below `root`, itself included (those whose owner is a session, recursively, and those `under` draws below one: session id to the id it hangs from), at most `limit` of them, the nearest

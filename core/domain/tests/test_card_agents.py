@@ -117,3 +117,21 @@ def test_only_the_director_converses_and_the_card_must_exist(card, world):
     with pytest.raises(DomainError) as e:
         world.cards.converse("99", "reviewer", "x")
     assert e.value.kind == Kind.NOT_FOUND
+
+
+def test_the_owner_of_an_assignment_is_read_by_its_name_in_the_list_and_in_the_detail(card, world):
+    play(world, "air", f"card:{card}", "on-card")
+    play(world, "air", "board:ag", "on-board")
+    play(world, "air", "card:999", "on-nothing")  # an owner that no longer reads is shown by its key
+    listed = {a.name: a.owner_name for a in world.assignments.list(role="air").assignments}
+    assert listed == {"on-card": "Un rail", "on-board": "Agents", "on-nothing": "card:999"}
+    assert world.assignments.get("on-card").assignment.owner_name == "Un rail"
+
+
+def test_a_conversation_about_a_card_takes_files(card, world):
+    from debussy.session import Attachment
+
+    declare(world, "reviewer", 'instructions = "Tu relis."\n')
+    told = world.cards.converse(card, "reviewer", "", files=[Attachment(name="n.txt", data=b"notes")])
+    [view] = world.sessions.get(told.session).messages[-1].files
+    assert world.sessions.attachment(told.session, view.name).read_bytes() == b"notes"
