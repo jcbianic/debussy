@@ -7,6 +7,7 @@
     "commands": {
       "save": "Enregistrer les raccourcis"
     },
+    "page": "La page Instance",
     "close": "Fermer",
     "cancel": "Annuler",
     "versions": "Versions",
@@ -28,6 +29,9 @@
       "updateConfirm": "Confirmer la mise à jour et le redémarrage",
       "start": "Nouvelle session",
       "open": "Voir la session"
+    },
+    "agent": {
+      "title": "Gère debussy.toml : l'agent {post}"
     },
     "boards": {
       "title": "Boards",
@@ -63,6 +67,15 @@
       "remove": "Retirer l'image"
     },
     "extension": {
+      "none": "L'instance ne déclare aucune extension.",
+      "talk": "Discuter",
+      "open": "Ouvrir la conversation",
+      "close": "Fermer",
+      "placeholder": "Que voulez-vous en faire ? (facultatif)",
+      "aria": "Ce que vous voulez dire à l'agent de l'extension {name}",
+      "general": "Discuter des extensions (installer, comparer, dépanner…)",
+      "generalPlaceholder": "De quoi voulez-vous parler ? (facultatif)",
+      "generalAria": "Ce que vous voulez dire à l'agent des extensions",
       "loaded": "chargée",
       "off": "éteinte",
       "absent": "absente",
@@ -79,21 +92,78 @@
       "none_said": "aucune déclarée",
       "declared": "{n} déclarée | {n} déclarées",
       "loadedCount": "{n} chargée | {n} chargées",
+      "table": "debussy.toml · [extensions.{'<'}nom{'>'}]",
+      "intro": "Ce qui est branché sur l'instance, tel qu'au démarrage. On les gère en parlant à l'agent : choisissez une extension, ou ouvrez une discussion libre. C'est lui qui édite {file} pour vous ; la console ne l'écrit jamais.",
+      "restartNeed": "{need} pour appliquer : {what}.",
+      "restartRequired": "Redémarrage requis",
       "restartChanges": "les changements de debussy.toml"
+    },
+    "rail": {
+      "repo": "Dépôt de l'instance",
+      "id": "Id",
+      "folder": "Dossier",
+      "engine": "Moteur",
+      "runs": "Tourne",
+      "checkout": "Checkout",
+      "follows": "Suit",
+      "channel": "Canal",
+      "checked": "Vérifié",
+      "state": "État",
+      "pause": "Pause",
+      "pauseYes": "oui : rien de nouveau ne démarre",
+      "pauseNo": "non"
     },
     "restart": {
       "button": "Redémarrer"
     },
+    "sessions": {
+      "title": "Sessions de l'instance",
+      "text": "Une session par sujet, dans le dossier de l'instance : elle la met en place avec vous (sa définition, son README, son CLAUDE.md, l'accès au Product) et redémarre Debussy quand sa définition a changé. Vous lui parlez sur sa page.",
+      "pending": "+{n} en attente",
+      "new": "Nouvelle session",
+      "placeholder": "Le sujet de la nouvelle session (facultatif)…",
+      "aria": "Sujet d'une nouvelle session de l'instance"
+    },
+    "stewardPanel": {
+      "none": "L'agent de l'instance naît avec le premier sujet : ouvrez-en un.",
+      "new": "Nouveau sujet",
+      "placeholder": "Le sujet (facultatif)…",
+      "aria": "Sujet d'un nouveau sujet de l'instance"
+    },
     "stewardPill": {
+      "aria": "Instance : {text}",
       "toStart": "à démarrer",
       "running": "{n} en cours",
       "pending": "{n} en attente",
       "rest": "au repos"
     },
     "shortcut": {
+      "see": "Voir et modifier",
+      "none": "aucun",
+      "instance": "instance",
+      "aria": "Raccourcis : {label}",
+      "noneAria": "{label} : aucun raccourci",
+      "noneTitle": "Aucun raccourci",
+      "ownAria": "{label} : ses touches par défaut",
+      "ownTitle": "Ses touches par défaut",
       "problem": "Les tables [shortcuts] ne se lisent pas : la console garde ses touches. {problem}",
       "chosenNone": "Les touches de la console : l'instance n'en choisit aucune",
-      "chosen": "{n} commande aux touches choisies par l'instance | {n} commandes aux touches choisies par l'instance"
+      "chosen": "{n} commande aux touches choisies par l'instance | {n} commandes aux touches choisies par l'instance",
+      "askTitle": "Demander à l'instance",
+      "askText": "Une session de l'instance édite {file} pour vous : elle reçoit la grammaire, toutes les commandes de la console et leurs touches, puis ce que vous écrivez ici. Vous la suivez sur sa page.",
+      "open": "Ouvrir la session",
+      "placeholder": "Par exemple : g p pour le board produit, aucun raccourci pour le compte…",
+      "askAria": "Ce que la session de l'instance doit changer aux raccourcis",
+      "writeTitle": "Écrire un raccourci",
+      "one": "Une touche",
+      "chord": "Un accord",
+      "two": "Deux touches",
+      "several": "Plusieurs",
+      "noneKey": "Aucun",
+      "byDefault": "Par défaut",
+      "emptyField": "le champ vide",
+      "grammar": "{meta} est ⌘ sur macOS, Ctrl ailleurs. Avec {alt} : une lettre, un chiffre, une touche F ou une flèche. Une touche ne va qu'à une commande : celle que l'instance donne est retirée aux autres. Évitez les chiffres et les crochets seuls, qui demandent Maj ou AltGr sur un clavier AZERTY.",
+      "save": "Enregistrer"
     },
     "transition": {
       "asked": "Demandé",
@@ -150,7 +220,14 @@
       "check": "Vérifier maintenant",
       "apply": "Mettre à jour",
       "confirmTo": "Confirmer : passer à {target} et redémarrer",
-      "confirmPull": "Confirmer : tirer le dépôt et redémarrer"
+      "confirmPull": "Confirmer : tirer le dépôt et redémarrer",
+      "unchecked": "Rien n'est vérifié : le dépôt de Debussy n'a pas répondu.",
+      "checked": "Vérifié {ago}",
+      "ledger": "Ledger v{ledger} · le code lit jusqu'à v{reads}",
+      "ledgerAhead": "ledger en avance sur le code",
+      "ledgerBehind": "ledger en retard sur le code",
+      "ariaLag": "Debussy {version} : {lag}",
+      "aria": "Debussy {version}"
     }
   }
 }

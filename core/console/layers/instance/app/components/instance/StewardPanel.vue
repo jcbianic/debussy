@@ -6,24 +6,24 @@ import type { InstanceSession } from "../../utils/instance";
 defineProps<{ sessions: readonly InstanceSession[]; busy: boolean; failure: string; now: number }>();
 const draft = defineModel<string>({ required: true });
 defineEmits<{ start: []; close: [] }>();
+const { t } = useI18n();
+const { ago } = useFormat();
 </script>
 
 <template>
   <div class="instance-pop instance-steward__pop" data-test="steward-pop">
-    <p v-if="!sessions.length" class="instance-pop__text" data-test="steward-none">
-      L'agent de l'instance naît avec le premier sujet : ouvrez-en un.
-    </p>
+    <p v-if="!sessions.length" class="instance-pop__text" data-test="steward-none">{{ t("instance.stewardPanel.none") }}</p>
     <ul v-else class="instance-steward__list">
       <li v-for="s in sessions" :key="s.id" data-test="steward-subject">
         <NuxtLink :to="sessionPath(s)" class="instance-sessions__link" @click="$emit('close')">
           <b>{{ s.title || s.name }}</b>
-          <span class="instance-sessions__meta"><span class="mono">{{ s.name }}</span> · {{ ago(s.ended_at ?? s.started_at, now) }}<template v-if="s.pending"> · +{{ s.pending }} en attente</template></span>
+          <span class="instance-sessions__meta"><span class="mono">{{ s.name }}</span> · {{ ago(s.ended_at ?? s.started_at, now) }}<template v-if="s.pending"> · {{ t("instance.sessions.pending", { n: s.pending }) }}</template></span>
         </NuxtLink>
         <SessionStatus :status="s.status" :pending="s.pending" />
       </li>
     </ul>
-    <BaseComposer v-model="draft" :busy="busy" :failure="failure" icon="i-lucide-message-square-plus" label="Nouveau sujet"
-                  placeholder="Le sujet (facultatif)…" aria-label="Sujet d'un nouveau sujet de l'instance" optional data-test="steward-new" @submit="$emit('start')" />
-    <NuxtLink to="/instance" class="instance-pop__link" data-test="steward-link" @click="$emit('close')">La page Instance <UIcon name="i-lucide-arrow-right" class="icon-s" /></NuxtLink>
+    <BaseComposer v-model="draft" :busy="busy" :failure="failure" icon="i-lucide-message-square-plus" :label="t('instance.stewardPanel.new')"
+                  :placeholder="t('instance.stewardPanel.placeholder')" :aria-label="t('instance.stewardPanel.aria')" optional data-test="steward-new" @submit="$emit('start')" />
+    <NuxtLink to="/instance" class="instance-pop__link" data-test="steward-link" @click="$emit('close')">{{ t("instance.page") }} <UIcon name="i-lucide-arrow-right" class="icon-s" /></NuxtLink>
   </div>
 </template>

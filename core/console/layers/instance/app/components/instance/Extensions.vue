@@ -8,39 +8,41 @@ import type { InstanceExtension } from "../../utils/instance";
 defineProps<{ extensions: readonly InstanceExtension[]; talking: string | null | undefined; busy: boolean; failure: string }>();
 const draft = defineModel<string>({ required: true });
 defineEmits<{ open: [name: string | null]; close: []; ask: [] }>();
+const { t } = useI18n();
+const tongue = useTongue();
 </script>
 
 <template>
   <section class="instance-extensions" data-test="extensions">
-    <p v-if="!extensions.length" class="instance-extensions__none" data-test="extensions-none">L'instance ne déclare aucune extension.</p>
+    <p v-if="!extensions.length" class="instance-extensions__none" data-test="extensions-none">{{ t("instance.extension.none") }}</p>
     <ul v-else class="instance-extensions__list">
       <li v-for="e in extensions" :key="e.name" class="instance-extension" :data-state="e.state" :data-current="talking === e.name || undefined" :data-test="`extension-${e.name}`">
         <div class="instance-extension__row">
           <div class="instance-extension__info">
             <b class="mono">{{ e.name }}</b>
-            <BasePill :tone="extensionState(e).tone" :data-test="`extension-${e.name}-state`">{{ extensionState(e).label }}</BasePill>
-            <p v-if="extensionWhy(e)" class="instance-extension__why" :data-test="`extension-${e.name}-why`">{{ extensionWhy(e) }}</p>
+            <BasePill :tone="extensionState(e, tongue).tone" :data-test="`extension-${e.name}-state`">{{ extensionState(e, tongue).label }}</BasePill>
+            <p v-if="extensionWhy(e, tongue)" class="instance-extension__why" :data-test="`extension-${e.name}-why`">{{ extensionWhy(e, tongue) }}</p>
           </div>
-          <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-message-square" label="Discuter" :data-test="`extension-${e.name}-talk`" @click="$emit('open', e.name)" />
+          <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-message-square" :label="t('instance.extension.talk')" :data-test="`extension-${e.name}-talk`" @click="$emit('open', e.name)" />
         </div>
         <div v-if="talking === e.name" class="instance-extension__ask">
-          <BaseComposer v-model="draft" :busy="busy" :failure="failure" icon="i-lucide-message-square-plus" label="Ouvrir la conversation" optional
-                        placeholder="Que voulez-vous en faire ? (facultatif)" :aria-label="`Ce que vous voulez dire à l'agent de l'extension ${e.name}`" data-test="extension-ask" @submit="$emit('ask')" />
+          <BaseComposer v-model="draft" :busy="busy" :failure="failure" icon="i-lucide-message-square-plus" :label="t('instance.extension.open')" optional
+                        :placeholder="t('instance.extension.placeholder')" :aria-label="t('instance.extension.aria', { name: e.name })" data-test="extension-ask" @submit="$emit('ask')" />
           <div class="instance-extension__sugg">
-            <UButton v-for="s in extensionSuggestions(e)" :key="s" size="xs" color="neutral" variant="soft" :label="s" data-test="extension-suggestion" @click="draft = s" />
-            <UButton size="xs" color="neutral" variant="ghost" label="Fermer" data-test="extension-close" @click="$emit('close')" />
+            <UButton v-for="s in extensionSuggestions(e, tongue)" :key="s" size="xs" color="neutral" variant="soft" :label="s" data-test="extension-suggestion" @click="draft = s" />
+            <UButton size="xs" color="neutral" variant="ghost" :label="t('instance.extension.close')" data-test="extension-close" @click="$emit('close')" />
           </div>
         </div>
       </li>
     </ul>
     <div class="instance-extension instance-extension--general" :data-current="talking === null || undefined" data-test="extensions-general">
-      <UButton v-if="talking !== null" color="neutral" variant="outline" icon="i-lucide-plus" label="Discuter des extensions (installer, comparer, dépanner…)" data-test="extensions-general-talk" @click="$emit('open', null)" />
+      <UButton v-if="talking !== null" color="neutral" variant="outline" icon="i-lucide-plus" :label="t('instance.extension.general')" data-test="extensions-general-talk" @click="$emit('open', null)" />
       <div v-else class="instance-extension__ask">
-        <BaseComposer v-model="draft" :busy="busy" :failure="failure" icon="i-lucide-message-square-plus" label="Ouvrir la conversation" optional
-                      placeholder="De quoi voulez-vous parler ? (facultatif)" aria-label="Ce que vous voulez dire à l'agent des extensions" data-test="extension-ask" @submit="$emit('ask')" />
+        <BaseComposer v-model="draft" :busy="busy" :failure="failure" icon="i-lucide-message-square-plus" :label="t('instance.extension.open')" optional
+                      :placeholder="t('instance.extension.generalPlaceholder')" :aria-label="t('instance.extension.generalAria')" data-test="extension-ask" @submit="$emit('ask')" />
         <div class="instance-extension__sugg">
-          <UButton v-for="s in extensionSuggestions(null)" :key="s" size="xs" color="neutral" variant="soft" :label="s" data-test="extension-suggestion" @click="draft = s" />
-          <UButton size="xs" color="neutral" variant="ghost" label="Fermer" data-test="extension-close" @click="$emit('close')" />
+          <UButton v-for="s in extensionSuggestions(null, tongue)" :key="s" size="xs" color="neutral" variant="soft" :label="s" data-test="extension-suggestion" @click="draft = s" />
+          <UButton size="xs" color="neutral" variant="ghost" :label="t('instance.extension.close')" data-test="extension-close" @click="$emit('close')" />
         </div>
       </div>
     </div>

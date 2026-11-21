@@ -7,6 +7,7 @@ import { SHORTCUTS_COMMANDS } from "../../utils/instance";
 
 definePageMeta({ crumbs: [{ label: tk("shell.crumbs.instance"), to: "/instance" }, { label: tk("instance.shortcuts") }], commands: SHORTCUTS_COMMANDS });
 const { t } = useI18n();
+const tongue = useTongue();
 useHead({ title: () => t("instance.shortcuts") });
 const { catalogue } = useKeyboard();
 const s = useInstanceShortcuts();
@@ -25,14 +26,14 @@ useCommands(() => ({ "shortcuts.save": changed.value ? save : undefined }));
 </script>
 
 <template>
-  <AppPage rail-label="Raccourcis">
-    <template #title>Raccourcis clavier</template>
+  <AppPage :rail-label="t('instance.shortcuts')">
+    <template #title>{{ t("instance.shortcutsTitle") }}</template>
     <template #meta>
-      <BaseMeta data-test="shortcuts-meta"><span>{{ instanceShortcutsSaid(shortcuts) }}</span><span class="mono">debussy.toml · [shortcuts]</span></BaseMeta>
+      <BaseMeta data-test="shortcuts-meta"><span>{{ instanceShortcutsSaid(shortcuts, tongue) }}</span><span class="mono">{{ SHORTCUTS_TABLE }}</span></BaseMeta>
     </template>
     <template #actions>
-      <UButton label="Annuler" color="neutral" variant="outline" :disabled="!changed || saving" @click="reset" />
-      <UButton icon="i-lucide-save" label="Enregistrer" :disabled="!changed" :loading="saving" data-test="shortcuts-save" @click="save" />
+      <UButton :label="t('instance.cancel')" color="neutral" variant="outline" :disabled="!changed || saving" @click="reset" />
+      <UButton icon="i-lucide-save" :label="t('instance.shortcut.save')" :disabled="!changed" :loading="saving" data-test="shortcuts-save" @click="save" />
     </template>
     <BaseNotice v-if="saveFailure" tone="bad" icon="i-lucide-circle-alert" data-test="shortcuts-error">{{ saveFailure }}</BaseNotice>
     <InstanceShortcutTable v-model:draft="draft" :sections="sections" :busy="saving" />
