@@ -1,4 +1,4 @@
-// The catalogues of the console (ADR 0073): where they are, what they hold, which keys the code uses, and what is wrong with them.
+// The catalogues of the console (ADR 0080): where they are, what they hold, which keys the code uses, and what is wrong with them.
 // The ESLint plugin's `no-missing-keys` and `no-unused-keys` read `t`, `$t` and `keypath` in .js and .vue files under the console's
 // folder: not `tk`, not a .ts, not an extension's layer, which lives outside it. This does, and replaces them (lint/catalogues.test.mjs).
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
