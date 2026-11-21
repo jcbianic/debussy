@@ -487,14 +487,15 @@ INTERFACE = {
         8,
     ),  # + digest, Digest, Wait: what a scope did by UTC day, from its lines and the waits its readers say, one definition of the Director's wait that Card gives (ADR 0070, card 45 T3a); + purge, SCHEMA_V2: the journal of an owner that is deleted goes with it (card 15); + page, Reader, Every, ALL, Line, Page, FileRef, Role, Weight, Tone, End: it reads at any scope, through the readers its owners give (ADR 0070)
     "git": (
-        20,
+        24,
         0,
-    ),  # + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4); + clone, update: a library of skills kept (ADR 0066); - branch_diff, parse_diff, + BranchChanges, branch_changes: a card's branch read in one verb (card 31); run and PULL stay until the dev mode goes (ADR 0064 D2); + Tree, tree: the commit, the dirty state, the diff against the base and the lines of each tracked file, a read that an agent cannot make in Debussy's place, its figure would only be its claim (card 69, ADR 0070)
+    ),  # + revision, fetch, export, changes: a skill pulled at a version, downloaded, and the diff of its update, which no agent can make in Debussy's place (ADR 0078); + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4); + clone, update: a library of skills kept (ADR 0066); - branch_diff, parse_diff, + BranchChanges, branch_changes: a card's branch read in one verb (card 31); run and PULL stay until the dev mode goes (ADR 0064 D2); + Tree, tree: the commit, the dirty state, the diff against the base and the lines of each tracked file, a read that an agent cannot make in Debussy's place, its figure would only be its claim (card 69, ADR 0070)
     "cycle": (
-        44,
+        47,
         0,
-    ),  # + Wait: what moves for a card outside its orchestrator's run (card 50); + WATCH_TRIES (card 46, T2: `[watch] tries`); its words, its rules and its views, out of Board's (ADR 0065, D10); - AllCards, AllLanes (card 12)
+    ),  # + Gap: a figure read against its target, which Card shows in its views (ADR 0078, card 83, T2; Targets came with 45, Gap had no user before); + Targets: a board's indicative figures, which Board's grammar builds and Card will set a card's against (ADR 0078, card 83); + Wait: what moves for a card outside its orchestrator's run (card 50); + WATCH_TRIES (card 46, T2: `[watch] tries`); its words, its rules and its views, out of Board's (ADR 0065, D10); - AllCards, AllLanes (card 12)
     # ADR 0069: + ChildrenEnded, the condition `{ children = "ended" }` that Board's grammar reads and builds
+    # card 84: + Sort, a state's sort, which Board's grammar reads and builds
 }
 
 

@@ -48,6 +48,11 @@ whose grammar is this module's:
     id = "done"
     end = "success"                     # optional: an end state, a card there is done whatever its sessions do: "success" or "failure"
     fold = true                         # optional: the console shows the cards there folded to a line by default (the reader may unfold one)
+    sort = { by = "entered" }           # optional: the order of the cards of this state on the board's page (default: `{}`, the highest number first).
+                                        # `activity`: the words of what a card is doing that come first, each a group of its own in this order, the
+                                        # others after in one (asks, awaits, running, idle, queued, failed, ...: `Sort.WORDS`); `by`, within a group:
+                                        # "newest" (the highest number first, the default) or "entered" (the last entry into the state first, which
+                                        # in a delivered state is the latest delivery); e.g. sort = { activity = ["asks", "awaits", "running", "idle"] }
     steward = "promoter"                # optional: its Stage Steward's post, an agent the board owns, told each card that enters (ADR 0040)
     steward_after = "7d"                # optional, with steward: told a card only once it has stayed that long (1m to 7d), not on entry
 
@@ -132,6 +137,13 @@ whose grammar is this module's:
                                         # told (1m to 7d; no key: the board does not watch for it; there is no 0)
     pool = 5                            # optional: the cards each task steward keeps at most (1 to 20; default 5)
 
+    [targets]                           # optional: what the Director expects, figures that are indicative: nothing is refused or held back
+                                        # for them, a card beyond one is told to the board's steward (ADR 0078)
+    cost = { m = 8, s = 2.5 }           # optional: the most a card of a type should cost, in dollars (above 0), by type id
+    lead = { m = "2d" }                 # optional: the longest from a card's birth to its success, by type id (1m to 90d)
+    stay = { landing = "15m" }          # optional: the longest a card stays in a state once taken in hand, by state id, never an end state
+                                        # (1m to 7d); the wait for the Director and the card's pause do not count
+
     [[routines]]                        # optional: a card the board opens by itself, every so often, under conditions (ADR 0041)
     id = "architecture"                 # a word, unique among the routines
     label = "Hygiène d'architecture"    # optional (default: the id)
@@ -199,13 +211,14 @@ the board's repository on GitHub by their filters (`IssueGroup`, checked by `che
 from __future__ import annotations
 
 import json
+import math
 import posixpath
 import re
 import shlex
 import tomllib
 from collections.abc import Collection, Mapping
 from dataclasses import replace
-from typing import Any
+from typing import Any, cast
 
 from debussy.artifact import AXES_MAX, AXIS_VALUES_MAX, FORMS, INTERACTIVES, ArtifactType
 from debussy.board import poste
@@ -233,6 +246,7 @@ from debussy.board.model import (
     ICONS,
     LABEL_MAX,
     LATE_MAX,
+    LEAD_MAX,
     NAME_AN_AGENT,
     POOL_MAX,
     REPOSITORY,
@@ -258,6 +272,7 @@ from debussy.cycle import (
     WATCH_POOL,
     WATCH_TRIES,
     Activity,
+    ActivityWord,
     CardType,
     ChildrenEnded,
     Column,
@@ -270,10 +285,12 @@ from debussy.cycle import (
     JournalKind,
     Option,
     Post,
+    Sort,
     State,
+    Targets,
     Watch,
 )
-from debussy.kernel.errors import invalid
+from debussy.kernel.errors import DomainError, invalid
 from debussy.kernel.tomlids import Place, retranslate
 from debussy.kernel.views import Former
 
@@ -570,7 +587,7 @@ class _Reader:
         self.keys(
             data,
             "",
-            {"board", "states", "columns", "types", "activity", "routines", "presets", "watch", "test", "repositories"},
+            {"board", "states", "columns", "types", "activity", "routines", "presets", "watch", "targets", "test", "repositories"},
         )
         head = self.table(data.get("board"), "board")
         model = head["model"] if isinstance(head.get("model"), str) else ""
@@ -600,6 +617,7 @@ class _Reader:
         routines = self.routines(data.get("routines", []), cards)
         presets = self.presets(data.get("presets", []), cards)
         watch = self.watch(data["watch"]) if "watch" in data else None
+        targets = self.targets(data["targets"], cards) if "targets" in data else Targets()
         tests = self.tests(data.get("test", []))
         return Definition(
             name,
@@ -620,6 +638,7 @@ class _Reader:
             bool(former),
             tuple(self.former),
             requests_for,
+            targets,
         )
 
     def requests_for(self, value: Any, at: str) -> str:
@@ -805,6 +824,7 @@ class _Reader:
                 FORMER_MASTER,
                 FORMER_MASTER_AFTER,
                 "demandable",
+                "sort",
             },
         )
         key = self.former_key(s, at, STEWARD, FORMER_MASTER)
@@ -824,9 +844,40 @@ class _Reader:
         after = self.minutes(s[delay], f"{at}.{delay}") if delay in s else 0
         if after and not steward:
             raise self.bad(f"{at}.{delay}", "un délai n'a de sens qu'avec un stage steward : ajoutez steward = \"<agent>\"")
+        sort = self.sort(s["sort"], f"{at}.sort", id) if "sort" in s else Sort()
         return State(
-            id, self.label(s.get("label"), id, f"{at}.label"), sources, when, str(end), self.flag(s, "fold", at), steward, after, demandable
+            id,
+            self.label(s.get("label"), id, f"{at}.label"),
+            sources,
+            when,
+            str(end),
+            self.flag(s, "fold", at),
+            steward,
+            after,
+            demandable,
+            sort,
         )
+
+    def sort(self, value: Any, at: str, state_id: str) -> Sort:
+        """A state's `sort` (card 84): the words of activity that come first, each once and in order, and what breaks a tie in a group.
+        A refusal names the state with the place."""
+        try:
+            return self._sort(value, at)
+        except DomainError as e:
+            raise invalid("DEFINITION", f"{e.why} (état {state_id})") from e
+
+    def _sort(self, value: Any, at: str) -> Sort:
+        t = self.table(value, at)
+        self.keys(t, at, {"activity", "by"})
+        words = [self.word(w, f"{at}.activity[{i}]") for i, w in enumerate(self.items(t.get("activity", []), f"{at}.activity"))]
+        if unknown := next((w for w in words if w not in Sort.WORDS), None):
+            raise self.bad(f"{at}.activity", f"{unknown!r} n'est pas un mot d'activité (connus : {', '.join(Sort.WORDS)})")
+        if twice := sorted({w for w in words if words.count(w) > 1}):
+            raise self.bad(f"{at}.activity", f"{twice[0]} est cité deux fois")
+        by = t.get("by", "newest")
+        if by not in Sort.BY:
+            raise self.bad(f"{at}.by", f"{by!r} n'est pas un départage (newest ou entered)")
+        return Sort(cast(tuple[ActivityWord, ...], tuple(words)), by)
 
     def demandable(self, value: Any, at: str) -> tuple[str, ...]:
         """The artifact types a state may be demanded: each one declared by a card type, once; a state with none is asked nothing."""
@@ -837,12 +888,13 @@ class _Reader:
         self.unique(list(found), at)
         return found
 
-    def minutes(self, value: Any, at: str, example: str = '"30m"') -> int:
-        """A duration written `30m`, `2h` or `1d`, in minutes: one minute to a week (`example`: the one the refusal quotes)."""
+    def minutes(self, value: Any, at: str, example: str = '"30m"', most: int = EVERY_MAX) -> int:
+        """A duration written `30m`, `2h` or `1d`, in minutes: one minute to a week, or to `most` minutes (`example`: the one the refusal
+        quotes)."""
         found = EVERY.fullmatch(value) if isinstance(value, str) else None
         minutes = int(found[1]) * EVERY_UNIT[found[2]] if found else 0
-        if not 1 <= minutes <= EVERY_MAX:
-            raise self.bad(at, f'une durée de 1m à 7d ({example}, "2h", "1d"), pas {value!r}')
+        if not 1 <= minutes <= most:
+            raise self.bad(at, f'une durée de 1m à {most // EVERY_UNIT["d"]}d ({example}, "2h", "1d"), pas {value!r}')
         return minutes
 
     def when(self, value: Any, at: str) -> tuple[Condition, ...]:
@@ -971,6 +1023,39 @@ class _Reader:
                 f"les fois qu'une carte arrêtée est signalée avant qu'on interroge le Directeur, un entier de 1 à {TRIES_MAX}, pas {tries!r}",
             )
         return Watch(steward, stalled, pool, silent, tries)
+
+    def targets(self, value: Any, cards: Cycle) -> Targets:
+        """The board's targets (ADR 0078): a cost and a lead by type, a stay by state, each one indicative. A type or a state the board
+        does not declare is refused, and so is a stay at an end state, where a card is done."""
+        t = self.table(value, "targets")
+        self.keys(t, "targets", {"cost", "lead", "stay"})
+        types = {x.id for x in cards.types}
+        states = {x.id: x for x in cards.states}
+
+        def each(measure: str, known: set[str], what: str) -> dict[str, Any]:
+            found = self.table(t.get(measure, {}), f"targets.{measure}")
+            for id in found:
+                if id not in known:
+                    raise self.bad(f"targets.{measure}.{id}", f"{id!r} n'est pas {what} du board")
+            return found
+
+        cost = {id: self.cost(v, f"targets.cost.{id}") for id, v in each("cost", types, "un type").items()}
+        lead = {id: self.minutes(v, f"targets.lead.{id}", '"2d"', LEAD_MAX) * 60 for id, v in each("lead", types, "un type").items()}
+        stay = each("stay", set(states), "un état")
+        for id in stay:
+            if states[id].end:
+                raise self.bad(f"targets.stay.{id}", "un état de fin : une carte qui y est est finie, elle n'y séjourne plus")
+        return Targets(
+            tuple(cost.items()),
+            tuple(lead.items()),
+            tuple((id, self.minutes(v, f"targets.stay.{id}", '"15m"') * 60) for id, v in stay.items()),
+        )
+
+    def cost(self, value: Any, at: str) -> float:
+        """A target cost: a number of dollars above 0."""
+        if isinstance(value, bool) or not isinstance(value, int | float) or not 0 < value < math.inf:
+            raise self.bad(at, f"un coût en dollars, un nombre au-dessus de 0 (8 ou 2.5), pas {value!r}")
+        return float(value)
 
     def tests(self, value: Any) -> tuple[TestStep, ...]:
         raw = self.tables(value, "test")

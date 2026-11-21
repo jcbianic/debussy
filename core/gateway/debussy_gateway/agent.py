@@ -16,12 +16,18 @@ GET  /agents/{id}/costs?since=&until=&version=              what a session of it
                                                             empty: from the first session); the console reads it when its window changes
 GET  /agents/{id}/skills/usage                              what it did with its skills over all its sessions: calls, last use, never used
                                                             (reads their streams: the console reads it when its tab is shown, never polled)
-POST /agents/{id}/skills                                    skills installed on it (the Director's: its file written, not committed), a name no library
-                                                            holds being 404; POST /agents/{id}/skills/remove uninstalls them (ADR 0066)
-GET  /skills/sources                                        the libraries of skills the instance plugs in; POST /skills/sources plugs one in (422 when
-                                                            it holds no skill), POST /skills/sources/remove unplugs it, POST /skills/sources/update
-                                                            brings the Git ones up to date
-GET  /skills?agent=                                         the catalogue, the skills of `agent` marked installed; GET /skills/{name} a skill to read
+POST /agents/{id}/skills                                    skills installed on it (the Director's: its file written), one a library offers pulled
+                                                            first, a name no library holds being 404; POST /agents/{id}/skills/remove uninstalls them
+GET  /skills/sources                                        the libraries of skills the instance plugs in; POST /skills/sources plugs one in (422 for a
+                                                            folder or one with no skill), POST /skills/sources/remove unplugs it (409 while an agent
+                                                            installs one of its skills), POST /skills/sources/update reads their copies again
+GET  /skills?agent=                                         every skill: the instance's, pulled, offered (ADR 0077), the skills of `agent` marked
+                                                            installed; GET /skills/{name} a skill to read, with what its update changes (git is read:
+                                                            the console reads both when its page is shown, never polled)
+POST /skills/pull, /skills/upgrade, /skills/drop            `{skills}` pulled, moved to their update (none: each that has one), out of the catalogue
+                                                            (409 while an agent installs one); each answers the names it acted on
+POST /skills/write; POST /skills/{name}/own; PUT /skills/{name}    a skill of the instance written from nothing, a pulled one made its own,
+                                                            the `SKILL.md` of one of its own edited; each answers the skill as it is now
 GET  /agents/{id}/documents                                 the paths it keeps (`owns`, ADR 0068) and the Markdown documents under them: files are read, so the
                                                             console reads it when its tab is shown, never polled
 GET  /agents/{id}/documents/read?path=                      one document, its text and the Director's last edits; 404 when the agent does not keep it
@@ -90,6 +96,15 @@ class Names(BaseModel):
 
 class SourceRef(BaseModel):
     source: str = ""
+
+
+class NewSkill(BaseModel):
+    name: str
+    description: str = ""
+
+
+class SkillText(BaseModel):
+    text: str
 
 
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
@@ -161,6 +176,36 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/skills/{name}", response_model=SkillDetail)
     def skill_detail(name: str) -> SkillDetail:
         return bricks().assignments.skills.show(name)
+
+    @r.post("/skills/pull", response_model=list[str])
+    def pull_skills(body: Names) -> list[str]:
+        return bricks().assignments.skills.pull(body.skills, DIRECTOR)
+
+    @r.post("/skills/upgrade", response_model=list[str])
+    def upgrade_skills(body: Names) -> list[str]:
+        return bricks().assignments.skills.upgrade(body.skills, DIRECTOR)
+
+    @r.post("/skills/drop", response_model=list[str])
+    def drop_skills(body: Names) -> list[str]:
+        return bricks().assignments.skills.drop(body.skills, DIRECTOR)
+
+    @r.post("/skills/write", response_model=SkillDetail, status_code=201)
+    def write_skill(body: NewSkill) -> SkillDetail:
+        skills = bricks().assignments.skills
+        skills.write(body.name, body.description, DIRECTOR)
+        return skills.show(body.name)
+
+    @r.post("/skills/{name}/own", response_model=SkillDetail)
+    def own_skill(name: str) -> SkillDetail:
+        skills = bricks().assignments.skills
+        skills.own(name, DIRECTOR)
+        return skills.show(name)
+
+    @r.put("/skills/{name}", response_model=SkillDetail)
+    def edit_skill(name: str, body: SkillText) -> SkillDetail:
+        skills = bricks().assignments.skills
+        skills.edit(name, body.text, DIRECTOR)
+        return skills.show(name)
 
     @r.get("/agents/{id}/documents", response_model=DocumentList)
     def agent_documents(id: str) -> DocumentList:

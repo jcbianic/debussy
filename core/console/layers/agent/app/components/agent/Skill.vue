@@ -1,0 +1,57 @@
+<script setup lang="ts">
+// A skill (ADR 0077): what its update changes (or what its library changed since the instance made it its own) and the agents it would
+// reach, its SKILL.md (edited here when it is the instance's), its files, and the agents it is installed on, ticked to install or untick
+// to uninstall. Presenter: the page acts (useSkill).
+import type { SkillCandidate, SkillDetail } from "../../utils/agentSkills";
+
+const props = defineProps<{ detail: SkillDetail; agents: SkillCandidate[]; busy?: boolean; error?: string }>();
+const emit = defineEmits<{ install: [agent: string]; uninstall: [agent: string]; save: [text: string] }>();
+const editing = ref(false);
+const draft = ref("");
+const edit = () => { draft.value = props.detail.text; editing.value = true; };
+const save = () => { emit("save", draft.value); editing.value = false; };
+const tick = (agent: string, on: boolean) => (on ? emit("install", agent) : emit("uninstall", agent));
+</script>
+
+<template>
+  <div class="skills-section" data-test="skill">
+    <BaseNotice v-if="error" tone="bad" icon="i-lucide-circle-alert" data-test="skill-error">{{ error }}</BaseNotice>
+    <div class="skill-page">
+    <div class="skill-page__main">
+      <section v-if="detail.diff.length" class="skills-section" data-test="skill-update">
+        <h3 class="agent-costs__head">{{ detail.skill.state === "pulled" ? `Mise à jour : ${detail.skill.version} → ${detail.skill.update}` : `Ce que ${detail.skill.origin.split("@")[0]} a changé depuis` }}</h3>
+        <BaseNotice v-if="detail.skill.state === 'pulled'" :tone="detail.skill.agents.length ? 'warn' : 'info'" icon="i-lucide-arrow-up-circle">
+          {{ detail.skill.agents.length ? `Installé sur ${detail.skill.agents.join(", ")} : la nouvelle version vaut pour leurs affectations nées après ; celles en cours gardent ${detail.skill.version}.` : "Installé sur aucun agent : la mise à jour ne change aucune session." }}
+        </BaseNotice>
+        <BaseNotice v-else tone="info" icon="i-lucide-info">Rien n'est appliqué : ce skill est celui de l'instance, reprenez à la main ce qui vous sert.</BaseNotice>
+        <BaseDiff :lines="detail.diff" />
+      </section>
+      <section class="skills-section" data-test="skill-text">
+        <div class="skills-toolbar">
+          <h3 class="agent-costs__head">SKILL.md</h3>
+          <template v-if="detail.skill.state === 'own'">
+            <UButton v-if="!editing" size="xs" color="neutral" variant="outline" icon="i-lucide-pencil" label="Modifier" data-test="skill-edit" @click="edit" />
+            <template v-else>
+              <UButton size="xs" icon="i-lucide-save" label="Enregistrer" :disabled="busy" data-test="skill-save" @click="save" />
+              <UButton size="xs" color="neutral" variant="ghost" label="Annuler" @click="editing = false" />
+            </template>
+          </template>
+        </div>
+        <UTextarea v-if="editing" v-model="draft" :rows="20" class="agent-documents__editor" aria-label="Le SKILL.md" data-test="skill-draft" />
+        <BaseMarkdown v-else :text="skillBody(detail.text)" class="agent-instructions" />
+        <p v-if="detail.files.length" class="agent-title" data-test="skill-files">Fichiers : {{ detail.files.join(", ") }}</p>
+      </section>
+    </div>
+    <section class="skills-section skill-page__agents" data-test="skill-agents">
+      <h3 class="agent-costs__head">Agents</h3>
+      <ul v-if="agents.length" class="skills-list" role="list">
+        <li v-for="a in agents" :key="a.id" data-test="skill-agent">
+          <BaseCheck :model-value="detail.skill.agents.includes(a.id)" :disabled="busy" @update:model-value="tick(a.id, $event)">{{ a.name }}<span v-if="a.name !== a.id" class="agent-title">{{ a.id }}</span></BaseCheck>
+        </li>
+      </ul>
+      <BaseEmpty v-else>Aucun agent n'a de fichier dans l'instance.</BaseEmpty>
+      <p class="agent-title">Cocher écrit skills = […] dans le fichier de l'agent (à committer){{ detail.skill.state === "library" ? ", le skill tiré d'abord" : "" }} ; ses affectations en cours gardent leurs skills.</p>
+    </section>
+    </div>
+  </div>
+</template>

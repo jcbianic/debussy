@@ -1,6 +1,6 @@
 [project]
 name = "debussy-cli"
-version = "0.2.0.dev6"
+version = "0.2.0.dev7"
 description = "The `debussy` command: a noun per brick, and `debussy start`, which runs the gateway and the console."
 requires-python = ">=3.14"
 # debussy-gateway: `debussy start` runs it as a process (never imported).
