@@ -10,14 +10,6 @@ export function metaKey(platform = process.platform) {
   return platform === "darwin" ? "Meta" : "Control";
 }
 
-// An e2e test's own limit. The run's `--test-timeout` bounds a whole file: node runs each file in a process of its own, as one test of the run.
-export const TEST_TIMEOUT = 120_000;
-
-/** `node:test`'s `test`, each test bounded to `ms` unless its options say otherwise. */
-export function bounded(test, ms = TEST_TIMEOUT) {
-  return (name, options, fn) => (typeof options === "function" ? test(name, { timeout: ms }, options) : test(name, { timeout: ms, ...options }, fn));
-}
-
 /** Whether nothing listens on `port` of the loopback. */
 export function isFree(port) {
   return new Promise((resolve) => {

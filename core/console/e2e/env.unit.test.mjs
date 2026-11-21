@@ -2,12 +2,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, globSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "node:net";
-import { bounded, cleanEnv, e2ePorts, freePort, isFree, metaKey, TEST_TIMEOUT } from "./env.mjs";
+import { cleanEnv, e2ePorts, freePort, isFree, metaKey } from "./env.mjs";
 
 const ENV_MJS = join(dirname(fileURLToPath(import.meta.url)), "env.mjs");
 
@@ -26,15 +26,15 @@ test("the e2e starts debussy from the cleaned environment, not from the shell's"
   assert.doesNotMatch(source, /\.\.\.process\.env/);
 });
 
-test("each e2e test has its own limit, 120 s unless its options say otherwise: the run's bounds a whole file", () => {
-  const calls = [];
-  const test = bounded((...args) => calls.push(args));
-  const fn = () => {};
-  test("plain", fn);
-  test("skipped", { skip: true }, fn);
-  test("longer", { timeout: 300_000 }, fn);
-  assert.equal(TEST_TIMEOUT, 120_000);
-  assert.deepEqual(calls, [["plain", { timeout: 120_000 }, fn], ["skipped", { timeout: 120_000, skip: true }, fn], ["longer", { timeout: 300_000 }, fn]]);
+test("every e2e test gives its own limit, its options spread with it: the run's `--test-timeout` bounds a whole file", () => {
+  const here = dirname(ENV_MJS);
+  const files = globSync(["*.e2e.test.mjs", "../../../extensions/*/e2e/*.e2e.test.mjs"], { cwd: here });
+  assert.ok(files.length > 0);
+  const unbounded = files.flatMap((file) => readFileSync(join(here, file), "utf8").split("\n")
+    .map((line, i) => [line, `${file}:${i + 1}`])
+    .filter(([line]) => /^\s*test\(/.test(line) && (!/\bEACH\b|\btimeout:/.test(line) || /\bEACH, \{/.test(line)))   // `EACH, { … }`: its options taken for the test
+    .map(([, at]) => at));
+  assert.deepEqual(unbounded, []);
 });
 
 test("the meta key of the shortcuts is ⌘ on macOS and Ctrl elsewhere", () => {
