@@ -331,8 +331,8 @@
       "where": "Où en est le board ?",
       "reading": "La conversation se lit…",
       "freshStart": "Nouvelle conversation : le premier message la fait naître, avec les instructions du board.",
-      "noSteward": "Pas encore de Steward : le premier message le fait naître, une affectation du board, avec les instructions du board.",
-      "railNone": "Pas encore de Steward : le premier message le fait naître, une affectation du board (owner {owner}).",
+      "noSteward": "Pas encore de Steward : le premier message le fait naître, une mission du board, avec les instructions du board.",
+      "railNone": "Pas encore de Steward : le premier message le fait naître, une mission du board (owner {owner}).",
       "new": "Nouvelle conversation"
     },
     "talks": {
@@ -497,6 +497,22 @@
       "write": "Écrire au steward…",
       "reading": "La conversation se lit…",
       "nobody": "Personne à qui parler : il n'est pas encore né."
+    },
+    "awaiting": {
+      "label": "{n} carte vous attend | {n} cartes vous attendent",
+      "since": "depuis {span}",
+      "late": "en retard",
+      "loading": "Lecture en cours…",
+      "failed": "Ce qui attend sur ce board n'a pas pu être lu : l'absence d'une carte ne dit rien.",
+      "paused": "Board en pause : ce qui vous attend n'y est pas compté.",
+      "none": "Rien ne vous attend.",
+      "held": "Retenues par la machine · {n}",
+      "asks": "Répondre",
+      "awaits": "Trancher"
+    },
+    "nav": {
+      "cards": "{n} carte | {n} cartes",
+      "board": "board {id}"
     }
   }
 }

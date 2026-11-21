@@ -31,6 +31,16 @@ test("a run that is starting or running is live, the others are not", () => {
   assert.equal(chat.runs[1]?.end, null);
 });
 
+test("a message waits for a run to come only when no run is live: none, finished or failed, yes; live or empty queue, no", () => {
+  const pending = [msg("attend", { state: "pending" })];
+  const live = run(2, { status: "running", ended_at: null, result: "", cost_usd: null });
+  assert.equal(buildChat(detail([], pending)).waiting, true);
+  assert.equal(buildChat(detail([run(1)], pending)).waiting, true);
+  assert.equal(buildChat(detail([run(1, { status: "failed" })], pending)).waiting, true);
+  assert.equal(buildChat(detail([run(1), live], pending)).waiting, false);
+  assert.equal(buildChat(detail([run(1)], [])).waiting, false);
+});
+
 const say = (text: string) => ({ say: text, tool: null });
 const call = (t: ToolView) => ({ say: "", tool: t });
 

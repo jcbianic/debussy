@@ -1,0 +1,221 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../../../test/mount.ts";
+import type { CardChange, CardDiffComment } from "../../utils/cards.ts";
+import ChangeDiff from "./ChangeDiff.vue";
+
+const row = (kind: "hunk" | "add" | "del" | "ctx", old: number | null, nw: number | null, text = `l${old ?? ""}${nw ?? ""}`) => ({ kind, old, new: nw, text });
+// rows: 0 hunk, 1 ctx 4, 2 del 5, 3 add 5, 4 add 6, 5 add 7, 6 ctx 8/9, 7 add 11 (the line 10 is not in the diff)
+const FILE: CardChange = { path: "core/tri.py", kind: "edit", added: 4, removed: 1, truncated: false, comments: [], rows: [
+  row("hunk", null, null, "@@ -4,5 +4,8 @@"), row("ctx", 4, 4), row("del", 5, null), row("add", null, 5), row("add", null, 6), row("add", null, 7), row("ctx", 8, 9), row("add", null, 11),
+] };
+const sent = (more: Partial<CardDiffComment> = {}): CardDiffComment => ({ text: "Pourquoi ?", at: "2026-11-09T10:00:00Z", actor: "director", actor_name: "director", line: 5, end_line: 7, side: "new", anchor: "l5\nl6\nl7", outdated: false, ...more });
+const tick = () => new Promise((r) => setTimeout(r, 0));
+const rowsOf = (findAll: (s: string) => Element[]) => findAll("[data-test=card-row]");
+const plus = (findAll: (s: string) => Element[], i: number) => rowsOf(findAll)[i]!.querySelector("[data-test=card-comment-add]") as HTMLElement;
+const click = async (el: Element, shiftKey = false) => { el.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey, cancelable: true })); await tick(); };
+const pointer = async (el: Element, type: string, init: MouseEventInit = {}) => {
+  const e = new MouseEvent(type, { bubbles: type !== "pointerleave", cancelable: true, button: 0, ...init });
+  el.dispatchEvent(e);
+  await tick();
+  return e;
+};
+const marked = (findAll: (s: string) => Element[]) => rowsOf(findAll).flatMap((r, i) => (r.hasAttribute("data-range") ? [i] : []));
+const composerAfter = (findAll: (s: string) => Element[]) => rowsOf(findAll).findIndex((r) => r.nextElementSibling?.querySelector("[data-test=card-composer]"));
+const type = async (find: (s: string) => Element | null, text: string) => {
+  const field = find("[data-test=card-composer] textarea") as HTMLTextAreaElement;
+  field.value = text;
+  field.dispatchEvent(new Event("input"));
+  await tick();
+  find("[data-test=card-composer]")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  await tick();
+};
+
+test("a click on a « + » then a shift-click on another of the same side marks the range and opens the field under its last line", async () => {
+  const { find, findAll, emitted, unmount } = await mount(ChangeDiff, { file: FILE });
+  await click(plus(findAll, 3));
+  assert.deepEqual(marked(findAll), [3]);
+  await click(plus(findAll, 5), true);
+  assert.deepEqual(marked(findAll), [3, 4, 5]);
+  assert.equal(composerAfter(findAll), 5);
+  await type(find, "Et le reste ?");
+  assert.deepEqual(emitted.comment, [[{ path: "core/tri.py", line: 5, end_line: 7, side: "new", text: "Et le reste ?" }]]);
+  assert.deepEqual(marked(findAll), [], "the field closes once queued");
+  unmount();
+});
+
+test("a range upwards is the same range", async () => {
+  const { find, findAll, emitted, unmount } = await mount(ChangeDiff, { file: FILE });
+  await click(plus(findAll, 5));
+  await click(plus(findAll, 3), true);
+  assert.deepEqual(marked(findAll), [3, 4, 5]);
+  await type(find, "Haut");
+  assert.deepEqual(emitted.comment, [[{ path: "core/tri.py", line: 5, end_line: 7, side: "new", text: "Haut" }]]);
+  unmount();
+});
+
+test("a single line is emitted with no end_line", async () => {
+  const { find, findAll, emitted, unmount } = await mount(ChangeDiff, { file: FILE });
+  await click(plus(findAll, 4));
+  await type(find, "Une");
+  assert.deepEqual(emitted.comment, [[{ path: "core/tri.py", line: 6, side: "new", text: "Une" }]]);
+  unmount();
+});
+
+test("a shift-click that cannot make a range (other side, a hole) is a plain click", async () => {
+  const { findAll, unmount } = await mount(ChangeDiff, { file: FILE });
+  await click(plus(findAll, 3));
+  await click(plus(findAll, 2), true);   // a removed line: the other side
+  assert.deepEqual(marked(findAll), [2], "the field moved to that line alone");
+  await click(plus(findAll, 6), true);   // new 9 from old 5: not the same side as the last « + »
+  assert.deepEqual(marked(findAll), [6]);
+  await click(plus(findAll, 7), true);   // new 11 from new 9: the 10 is missing
+  assert.deepEqual(marked(findAll), [7]);
+  unmount();
+});
+
+test("a shift-click with no « + » clicked before is a plain click", async () => {
+  const { findAll, unmount } = await mount(ChangeDiff, { file: FILE });
+  await click(plus(findAll, 4), true);
+  assert.deepEqual(marked(findAll), [4]);
+  unmount();
+});
+
+test("dragging from a « + » over the rows marks the range as it goes and opens the field at the release", async () => {
+  const { find, findAll, emitted, unmount } = await mount(ChangeDiff, { file: FILE });
+  const down = await pointer(plus(findAll, 3), "pointerdown");
+  assert.equal(down.defaultPrevented, true, "no text selection starts from a « + »");
+  assert.ok(find("[data-test=card-diff] .diff")!.hasAttribute("data-dragging"));
+  await pointer(rowsOf(findAll)[4]!.querySelector("code")!, "pointerover");
+  await pointer(rowsOf(findAll)[5]!.querySelector(".diff__n")!, "pointerover");
+  assert.deepEqual(marked(findAll), [3, 4, 5]);
+  assert.equal(composerAfter(findAll), -1, "no field while the pointer is down");
+  await pointer(rowsOf(findAll)[5]!.querySelector("code")!, "pointerup");
+  assert.ok(!find(".diff")!.hasAttribute("data-dragging"));
+  assert.equal(composerAfter(findAll), 5);
+  await type(find, "Glissé");
+  assert.deepEqual(emitted.comment, [[{ path: "core/tri.py", line: 5, end_line: 7, side: "new", text: "Glissé" }]]);
+  unmount();
+});
+
+test("dragging upwards makes the same range", async () => {
+  const { findAll, unmount } = await mount(ChangeDiff, { file: FILE });
+  await pointer(plus(findAll, 5), "pointerdown");
+  await pointer(rowsOf(findAll)[3]!, "pointerover");
+  await pointer(rowsOf(findAll)[3]!, "pointerup");
+  assert.deepEqual(marked(findAll), [3, 4, 5]);
+  unmount();
+});
+
+test("a drag that crosses a removed line or a hole keeps its last valid range", async () => {
+  const { findAll, unmount } = await mount(ChangeDiff, { file: FILE });
+  await pointer(plus(findAll, 3), "pointerdown");
+  await pointer(rowsOf(findAll)[4]!, "pointerover");
+  await pointer(rowsOf(findAll)[2]!, "pointerover");   // removed line, other side
+  assert.deepEqual(marked(findAll), [3, 4]);
+  await pointer(rowsOf(findAll)[7]!, "pointerover");   // new 11: the 10 is missing
+  assert.deepEqual(marked(findAll), [3, 4]);
+  await pointer(rowsOf(findAll)[5]!, "pointerover");   // back on a valid line: the range goes on
+  assert.deepEqual(marked(findAll), [3, 4, 5]);
+  await pointer(rowsOf(findAll)[5]!, "pointerup");
+  assert.equal(composerAfter(findAll), 5);
+  unmount();
+});
+
+test("pressing on the code or the numbers starts no range: text stays selectable and copyable", async () => {
+  const { find, findAll, unmount } = await mount(ChangeDiff, { file: FILE });
+  const code = rowsOf(findAll)[4]!.querySelector("code")!;
+  const down = await pointer(code, "pointerdown");
+  assert.equal(down.defaultPrevented, false);
+  await pointer(rowsOf(findAll)[5]!.querySelector("code")!, "pointerover");
+  await pointer(code, "pointerup");
+  assert.deepEqual(marked(findAll), []);
+  assert.ok(!find(".diff")!.hasAttribute("data-dragging"));
+  assert.equal(composerAfter(findAll), -1);
+  const number = rowsOf(findAll)[4]!.querySelector(".diff__n")!;
+  assert.equal((await pointer(number, "pointerdown")).defaultPrevented, false);
+  unmount();
+});
+
+test("another button than the main one starts no drag", async () => {
+  const { find, findAll, unmount } = await mount(ChangeDiff, { file: FILE });
+  assert.equal((await pointer(plus(findAll, 3), "pointerdown", { button: 2 })).defaultPrevented, false);
+  assert.ok(!find(".diff")!.hasAttribute("data-dragging"));
+  unmount();
+});
+
+test("leaving the diff with the button down cancels the drag and leaves things as they were", async () => {
+  const { find, findAll, unmount } = await mount(ChangeDiff, { file: FILE });
+  await click(plus(findAll, 1));
+  await pointer(plus(findAll, 3), "pointerdown");
+  await pointer(rowsOf(findAll)[4]!, "pointerover");
+  await pointer(find(".diff")!, "pointerleave");
+  assert.ok(!find(".diff")!.hasAttribute("data-dragging"));
+  assert.deepEqual(marked(findAll), [1], "the field that was open stays where it was");
+  await pointer(rowsOf(findAll)[5]!, "pointerover");
+  assert.deepEqual(marked(findAll), [1], "a pointer over the rows no longer extends anything");
+  unmount();
+});
+
+test("a drag that ends on its own line, then the click of the « + », opens one field, not two", async () => {
+  const { findAll, unmount } = await mount(ChangeDiff, { file: FILE });
+  await pointer(plus(findAll, 4), "pointerdown");
+  await pointer(plus(findAll, 4), "pointerup");
+  assert.deepEqual(marked(findAll), [], "one line is the click's business");
+  await click(plus(findAll, 4));
+  assert.deepEqual(marked(findAll), [4]);
+  assert.equal(findAll("[data-test=card-composer]").length, 1);
+  await pointer(plus(findAll, 4), "pointerdown");
+  await pointer(plus(findAll, 4), "pointerup");
+  await click(plus(findAll, 4));
+  assert.deepEqual(marked(findAll), [], "the « + » of the open line closes it");
+  unmount();
+});
+
+test("a sent comment on a range marks its lines, and its note, under the last, says which lines", async () => {
+  const { findAll, unmount } = await mount(ChangeDiff, { file: { ...FILE, comments: [sent(), sent({ line: 6, end_line: 6, text: "Une seule.", anchor: "l6" })] } });
+  const noted = rowsOf(findAll).flatMap((r, i) => (r.hasAttribute("data-noted") ? [i] : []));
+  assert.deepEqual(noted, [3, 4, 5], "only the range marks its lines");
+  const notes = findAll("[data-test=card-notes]");
+  assert.equal(notes.length, 2, "under line 6 (alone) and line 7 (the end of the range)");
+  assert.equal(rowsOf(findAll)[5]!.nextElementSibling!.querySelector("[data-test=card-note-sent]")!.textContent!.includes("lignes 5–7"), true);
+  assert.equal(rowsOf(findAll)[4]!.nextElementSibling!.querySelector("[data-test=card-note-sent]")!.textContent!.includes("lignes"), false);
+  unmount();
+});
+
+test("a range sent that is no longer whole closes the file, with its lines cited", async () => {
+  const gone = sent({ line: 12, end_line: 14, anchor: "a\nb\nc", text: "Disparue." });
+  const stale = sent({ outdated: true, text: "Changée." });
+  const { findAll, unmount } = await mount(ChangeDiff, { file: { ...FILE, comments: [gone, stale] } });
+  const old = findAll("[data-test=card-note-old]");
+  assert.equal(old.length, 2);
+  assert.match(old[0]!.textContent!, /lignes 12–14/);
+  assert.equal(old[0]!.querySelector("code")!.textContent, "a\nb\nc");
+  assert.match(old[1]!.textContent!, /lignes 5–7/);
+  assert.equal(rowsOf(findAll).some((r) => r.hasAttribute("data-noted")), false, "an outdated comment marks nothing");
+  unmount();
+});
+
+test("a queued range is marked and noted under its last line; one that is no longer whole in the diff read is told apart", async () => {
+  const q = (more = {}) => ({ path: "core/tri.py", line: 5, end_line: 7, side: "new" as const, text: "À envoyer.", ...more });
+  const queued = [q(), q({ line: 9, end_line: 11, text: "Trou." }), q({ line: 40, end_line: 41, text: "Hors diff." }), q({ path: "autre.py", text: "Ailleurs." })];
+  const { findAll, unmount } = await mount(ChangeDiff, { file: FILE, queued });
+  assert.deepEqual(rowsOf(findAll).flatMap((r, i) => (r.hasAttribute("data-noted") ? [i] : [])), [3, 4, 5]);
+  assert.match(rowsOf(findAll)[5]!.nextElementSibling!.querySelector("[data-test=card-note-queued]")!.textContent!, /lignes 5–7/);
+  const lost = findAll("[data-test=card-note-lost]");
+  assert.deepEqual(lost.map((l) => l.textContent!.match(/lignes \d+–\d+/)![0]), ["lignes 9–11", "lignes 40–41"]);
+  assert.equal(findAll("[data-test=card-note-queued]").length, 1, "the other file's comment is not drawn");
+  unmount();
+});
+
+test("another file starts from nothing", async () => {
+  const { findAll, set, unmount } = await mount(ChangeDiff, { file: FILE });
+  await click(plus(findAll, 3));
+  await click(plus(findAll, 5), true);
+  await set({ file: { ...FILE, path: "autre.py" } });
+  assert.deepEqual(marked(findAll), []);
+  assert.equal(findAll("[data-test=card-composer]").length, 0);
+  await click(plus(findAll, 3), true);   // the last « + » of the other file does not count
+  assert.deepEqual(marked(findAll), [3]);
+  unmount();
+});
