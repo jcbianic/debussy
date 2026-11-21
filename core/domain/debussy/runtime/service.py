@@ -3,7 +3,10 @@ instance's mode on this machine, and its restart and update asked of the `debuss
 
     about()               what runs: Debussy's version, the checkout it runs from and its commit, the version the instance pins (read
                           once: what runs does not change under a process), and the instance's mode here (`dev`, read each time from the
-                          ledger)
+                          ledger), and the ledger's schema version (`ledger`, read each time, another Debussy may have migrated the file) beside
+                          the one this code reads up to (`reads`)
+    serve()               the Debussy that runs says so in the ledger (its root, version, commit, the time): `build.init_ledger` calls it,
+                          at each start and restart, so a session's CLI can tell whether it is this one (`debussy.runtime.own`)
     set_dev(dev, caller, checkout=)
                           the instance runs here as a dev instance, from `checkout` (default: the one this Debussy runs from), or (False)
                           in production. The Director's alone, kept in the ledger, applied at once (it goes, ADR 0064 D2)
@@ -30,20 +33,22 @@ Who may ask a restart or an update is the instance's to say: the runtime names n
 from __future__ import annotations
 
 import contextlib
+import sys
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Literal
 
 from debussy.git import publish_pin
 from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.clock import now
 from debussy.kernel.errors import invalid, not_found, refused
-from debussy.kernel.instance import debussy_version
+from debussy.kernel.instance import debussy_build, debussy_version
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.views import View
 from debussy.runtime import backup
 from debussy.runtime.cycle import Cycle, Phase
 from debussy.runtime.pin import NOT_PINNED, pinned, repinned
-from debussy.runtime.store import RuntimeStore
+from debussy.runtime.store import Engine, RuntimeStore
 from debussy.runtime.update import By, UpdateCheck, Updates, head
 
 
@@ -55,6 +60,10 @@ class RuntimeView(View):
     commit: str | None = None  # the commit of that checkout (its short hash); None: installed, or git does not answer there
     dev: Path | None = None  # the instance runs here as a dev instance, from this checkout of Debussy; None: in production
     pinned: str | None = None  # the version of Debussy the instance pins (its pyproject.toml's tag); None: no tag, or no instance
+    ledger: int = (
+        0  # the schema version of the ledger's file now: above `reads`, a newer Debussy migrated it; below, an older copy replaced it
+    )
+    reads: int = 0  # the schema version this code reads up to
 
 
 class Restart(View):
@@ -78,13 +87,14 @@ class Runtime:
         *,
         pyproject: Path | None = None,
         backups: Path = Path("backups"),
+        clock: Callable[[], str] = now,
         publish: Callable[[Path, str], Literal["pushed", "unchanged", "none"]] = publish_pin,
     ):
         """`pyproject`: the instance's `pyproject.toml`, where it pins Debussy; None: Debussy runs for no instance (its own tests): it
         has no mode, and nothing to update. `backups`: where the ledger is kept before an update; `publish`: how the pin is committed and
         pushed (the module Git's)."""
         self._store, self._lock, self._ledger = RuntimeStore(ledger), ledger.lock, ledger
-        self._backups, self._publish = backups, publish
+        self._backups, self._publish, self._clock = backups, publish, clock
         self._checkout, self._updates, self._cycle, self._pyproject = checkout, updates, cycle, pyproject
         self._bare = pyproject is None
         self._about: RuntimeView | None = None
@@ -96,8 +106,17 @@ class Runtime:
                 checkout=self._checkout,
                 commit=head(self._checkout),
                 pinned=pinned(self._pin_file()),
+                reads=self._ledger.latest,
             )
-        return self._about.model_copy(update={"dev": self._dev()})
+        return self._about.model_copy(update={"dev": self._dev(), "ledger": self._ledger.version})
+
+    def serve(self) -> None:
+        """Inscribe this Debussy as the ledger's engine: its code's root (the checkout, or the environment it is installed in), its
+        version and commit. A restart or an update writes it again; the root of an update in place does not move."""
+        root = (self._checkout or Path(sys.prefix)).resolve()
+        engine = Engine(root, *debussy_build(), self._clock())
+        with self._lock, self._store.transaction():
+            self._store.set_engine(engine)
 
     def set_dev(self, dev: bool, caller: Caller = DIRECTOR, *, checkout: Path | None = None) -> RuntimeView:
         if self._bare:

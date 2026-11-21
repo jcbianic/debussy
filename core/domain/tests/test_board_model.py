@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 import pytest
 
 from debussy.artifact import ArtifactType
-from debussy.board import grammar, prompts
+from debussy.board import grammar, poste, prompts
 from debussy.board import model as m
 from debussy.board.definition import Repository
 from debussy.cycle import Cycles, Facts, fold
@@ -340,7 +340,7 @@ def test_a_board_puts_agents_at_its_posts_declared_by_the_instance_or_the_core()
     with pytest.raises(DomainError) as e:
         grammar.parse(text, agents=["chef"])
     assert e.value.why.startswith("types[0].handler : l'agent 'dev-lead' n'est déclaré ni par l'instance (agents/dev-lead.toml)")
-    assert (master := grammar.parse(text).steward) is not None and master.agents == (
+    assert (steward := grammar.parse(text).steward) is not None and steward.agents == (
         ("chef", 1),
     )  # an adopted definition: its agents are not checked again
     core = minimal(TYPE + 'handler = "card-handler"\n')
@@ -527,6 +527,50 @@ def test_a_mistake_is_refused_with_its_place(text, where):
     assert where in refused(text)
 
 
+# ---- a state's sort (card 84)
+
+
+def sorting(sort):
+    """The state of a minimal board that declares `sort` (TOML), as parsed."""
+    return grammar.parse(minimal(states=f'[[states]]\nid = "todo"\n{sort}\n')).cards.states[0].sort
+
+
+def test_a_state_reads_its_sort():
+    assert sorting('sort = { activity = ["asks", "idle"], by = "entered" }') == c.Sort(activity=("asks", "idle"), by="entered")
+    assert sorting('sort = { by = "newest" }') == c.Sort()
+
+
+def test_a_state_that_declares_no_sort_or_an_empty_one_has_the_default():
+    assert sorting("") == c.Sort() and sorting("sort = {}") == c.Sort() and sorting("sort = { activity = [] }") == c.Sort()
+
+
+@pytest.mark.parametrize(
+    ("sort", "where"),
+    [
+        ('sort = { activity = ["asked"] }', "states[0].sort.activity : 'asked' n'est pas un mot d'activité (connus : done,"),
+        ('sort = { activity = ["running", "idle", "running"] }', "states[0].sort.activity : running est cité deux fois"),
+        ('sort = { by = "oldest" }', "states[0].sort.by : 'oldest' n'est pas un départage (newest ou entered)"),
+        ("sort = { when = 1 }", "states[0].sort.when : clé inconnue (connues : activity, by)"),
+        ('sort = "entered"', "states[0].sort : une table est attendue"),
+        ('sort = { activity = "asks" }', "states[0].sort.activity : une liste est attendue"),
+        ("sort = { activity = [3] }", "states[0].sort.activity[0] : un mot est attendu"),
+    ],
+)
+def test_a_sort_that_is_a_mistake_is_refused_with_its_place_and_its_state(sort, where):
+    why = refused(minimal(states=f'[[states]]\nid = "todo"\n{sort}\n'))
+    assert where in why and "todo" in why
+
+
+def test_the_grammar_teaches_the_sort_to_the_steward_who_writes_a_board():
+    assert "sort = {" in grammar.__doc__
+    assert "sort = {" in prompts.founding("b", "B", "un brief", "inst")
+
+
+def test_the_states_of_a_post_s_board_declare_no_sort():
+    states = grammar.parse(poste.stub("Requêtes")).cards.states
+    assert states and all(s.sort == c.Sort() for s in states)
+
+
 # ---- conditions, admit, moves
 
 
@@ -710,6 +754,7 @@ BRIEF_BEFORE_ADR_0056 = (
     "- `done` done (une carte y a fini, réussie) ; depuis todo\n\n"
     "Ses types de carte (le premier est celui d'une carte qui n'en nomme pas ; le cadrage peut en changer) :\n"
     "- `t` Type : todo → done\n\n"
+    "L'équipe du board : `board-steward`.\n\n"
     "Le board lui-même et son journal : `debussy board show --id b`."
 )
 
@@ -755,6 +800,28 @@ def test_a_board_that_declares_test_steps_points_its_handler_to_them():
 def test_a_board_that_declares_no_test_step_tells_nothing_of_testing():
     d = grammar.parse(GATED)
     assert "Tester" not in prompts.handler("auto", d, d.cards.types[0])
+
+
+TEAM = GATED.replace('name = "Auto"\n', 'name = "Auto"\nsteward = "ravel"\n').replace('handler = "card-handler"', 'handler = "lucie"')
+
+
+def test_the_team_is_the_holders_then_the_recruits_each_once_and_only_the_holders_without_the_key():
+    d = grammar.parse(TEAM)
+    assert d.team() == ("ravel", "lucie") and d.recruits is None
+    listed = grammar.parse(TEAM.replace('steward = "ravel"\n', 'steward = "ravel"\nrecruits = ["satie", "lucie"]\n'))
+    assert listed.team() == ("ravel", "lucie", "satie")  # the holders in the posts' order, then the listed that hold none
+    assert grammar.parse(TEAM.replace('steward = "ravel"\n', 'steward = "ravel"\nrecruits = []\n')).team() == ("ravel", "lucie")
+
+
+def test_the_handler_and_the_steward_are_told_the_team_as_data_beside_the_pointer_that_names_them():
+    d = grammar.parse(TEAM.replace('steward = "ravel"\n', 'steward = "ravel"\nrecruits = ["satie"]\n'))
+    for told in (prompts.handler("auto", d, d.cards.types[0]), prompts.brief("auto", d)):
+        assert "L'équipe du board : `ravel`, `lucie`, `satie`." in told and "debussy board show --id auto" in told
+    bare = grammar.parse(
+        minimal('[[types]]\nid = "t"\n', '[[states]]\nid = "todo"\n').replace('name = "B"\n', 'name = "B"\nsteward = false\n')
+    )
+    assert bare.team() == ()  # no holder, no recruit: nothing to say
+    assert "L'équipe" not in prompts.brief("b", bare) and "L'équipe" not in prompts.handler("b", bare, bare.cards.types[0])
 
 
 def test_the_workflow_and_the_card_type_say_the_board_its_conditions_artifacts_and_decisions():
@@ -1431,7 +1498,7 @@ def test_a_recruit_is_written_at_the_key_the_file_says():
     for key in ("handler", "orchestrator"):
         text = minimal(TYPE + f'{key} = "satie"\n')
         d = grammar.parse(text)
-        assert d.posts()[1][0].startswith("Handler")  # after the Board Master's
+        assert d.posts()[1][0].startswith("Handler")  # after the Board Steward's
         assert f'{key} = ["satie", "ravel"]' in grammar.recruit(text, d, 1, "ravel")
 
 

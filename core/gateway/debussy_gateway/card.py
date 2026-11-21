@@ -1,12 +1,13 @@
 """card: the Card brick over HTTP. Each route parses, calls `Cards`, returns its view; the director is the caller.
 
-GET    /cards?board=&state=&q=&archived=&all=&limit=&offset=
+GET    /cards?board=&state=&q=&agent=&archived=&all=&limit=&offset=
                                                  a page of cards not archived (archived: the archived ones only; all: every card),
-                                                 newest first (limit: 50, at most 200), and how many match
-POST   /cards                                   {title, brief?, board?, state?}  create (201)
+                                                 newest first (limit: 50, at most 200), and how many match (agent: the cards it serves on the
+                                                 board, 422 BOARD without one)
+POST   /cards                                   {title?, brief?, board?, state?}  create (201): a title or a brief (422 for neither)
 POST   /cards/arm                               {board, group?, issue, type?}  a card armed from an issue of one of its board's groups
                                                  (201); 409 ARMED, NOT_IN_GROUP, GITHUB
-GET    /cards/board/{board}?query=              a board's cards not archived (those that match `query`) in its columns, each with its moves: every other state, and
+GET    /cards/board/{board}?query=&agent=       a board's cards not archived (those that match `query`, those `agent` serves) in its columns, each with its moves: every other state, and
                                                  why refused; `turns`: its capacity, who works and who waits for a place
 GET    /cards/home?session=                      where a session belongs: its card and board, or its board (a steward), or nothing
 GET    /cards/board/{board}/stats                what a board has cost and delivered: the ledger alone
@@ -16,7 +17,11 @@ GET    /cards/counts                             every board's cards not archive
 GET    /cards/board/{board}/issues?group=       the issues of one of its groups, read on GitHub now (a read of its own, never polled),
                                                  each with the card armed from it
 GET    /cards/{id}                              one card, archived or not: its journal, the sessions it owns, its moves on its board
+GET    /cards/{id}/relations                    who worked on it, with whom, and what they said (parties, runs, states, exchanges word for word): the ledger alone
+GET    /cards/{id}/instruments?party=           the tools (Bash by command), skills and connectors one party used, over its sessions: its assignment's key or name, empty
+                                                 its handler; 404 PARTY for another. Read from their traces, on demand (a read of its own, never polled)
 GET    /cards/{id}/cost                         what it cost and how that splits: by who worked, by model and family, by phase; the ledger alone
+GET    /cards/{id}/tree                         its handler's family, the sessions of its delegations drawn under their owner's current session; 404 without a handler
 GET    /cards/{id}/recap                        its last recap, a file read now (a read of its own, never polled): the archivist's words then Debussy's
                                                  figures; null when it has none
 POST   /cards/{id}/prune                         the files of its earlier versions dropped, each type of artifact keeping its last (a link, and what the
@@ -69,8 +74,10 @@ from debussy.card import (
     CardCounts,
     CardDetail,
     CardDiff,
+    CardInstruments,
     CardLinks,
     CardListing,
+    CardRelations,
     CardsOnBoard,
     CardView,
     Comment,
@@ -90,7 +97,7 @@ from debussy.card import (
     Written,
 )
 from debussy.kernel.caller import DIRECTOR
-from debussy.session import Told
+from debussy.session import Told, Tree
 from debussy_gateway.session import Upload
 
 # A deposited file is shown, never run: opened on its own, an HTML or SVG a session wrote runs no script in the console's origin,
@@ -141,13 +148,14 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         board: str = "",
         state: str = "",
         q: str = "",
+        agent: str = "",
         archived: bool = False,
         all: bool = False,
         limit: int = Query(50, ge=0, le=200),
         offset: int = Query(0, ge=0),
     ) -> CardListing:
         return bricks().cards.list(
-            board=board, state=state, query=q, archived=None if all else archived, limit=limit, offset=offset, activity=True
+            board=board, state=state, query=q, agent=agent, archived=None if all else archived, limit=limit, offset=offset, activity=True
         )
 
     @r.post("", response_model=CardView, status_code=201)
@@ -159,8 +167,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().cards.arm(body, DIRECTOR)
 
     @r.get("/board/{board}", response_model=CardsOnBoard)
-    def cards_on_board(board: str, query: str = "") -> CardsOnBoard:
-        return bricks().cards.on_board(board, query)
+    def cards_on_board(board: str, query: str = "", agent: str = "") -> CardsOnBoard:
+        return bricks().cards.on_board(board, query, agent=agent)
 
     @r.get("/counts", response_model=CardCounts)
     def card_counts() -> CardCounts:
@@ -213,6 +221,18 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/{id}/cost", response_model=CardCost)
     def card_cost(id: str) -> CardCost:
         return bricks().cards.cost(id)
+
+    @r.get("/{id}/relations", response_model=CardRelations)
+    def card_relations(id: str) -> CardRelations:
+        return bricks().cards.relations(id)
+
+    @r.get("/{id}/instruments", response_model=CardInstruments)
+    def card_instruments(id: str, party: str = "") -> CardInstruments:
+        return bricks().cards.instruments(id, party)
+
+    @r.get("/{id}/tree", response_model=Tree)
+    def card_tree(id: str) -> Tree:
+        return bricks().cards.tree(id)
 
     @r.post("/{id}/title", response_model=CardView)
     def rename_card(id: str, body: Title) -> CardView:

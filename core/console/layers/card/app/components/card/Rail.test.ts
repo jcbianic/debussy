@@ -5,11 +5,11 @@ import type { CardDetail } from "../../utils/cards.ts";
 import Rail from "./Rail.vue";
 
 const detail = (archived_at: string | null, board = ""): CardDetail => ({
-  card: { id: 1, title: "T", brief: "", state: "todo", state_at: "", board, requester: "director", requester_name: "director", created_at: "", updated_at: "", archived_at, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
+  card: { id: 1, title: "T", brief: "", state: "todo", state_at: "", board, board_name: board, requester: "director", requester_name: "director", created_at: "", updated_at: "", archived_at, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
   board_name: "",
   board_icon: "",
-  activity: { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "" },
-  journal: [], sessions: [], moves: [], handler: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [], waiting: [], course: [], since: "", groups: [], waited: 0, demands: [], ask_steps: [], agents: [], recapped_at: "", split: null, measure: [],
+  activity: { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "", missed: [] },
+  title_provisional: false, journal: [], sessions: [], moves: [], handler: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [], waiting: [], course: [], since: "", groups: [], waited: 0, demands: [], ask_steps: [], agents: [], recapped_at: "", split: null, measure: [], targets: [],
 });
 const button = (find: (s: string) => Element | null, test: string) => find(`[data-test=${test}]`) as HTMLButtonElement | null;
 
@@ -187,4 +187,18 @@ test("no demand from the rail for a card off a board, an archived one, or a type
   assert.equal(find("[data-test=card-demand-submit]"), null);
   await set({ detail: asking({ type: { ...ofType, artifacts: [] } as never }) });
   assert.equal(find("[data-test=card-demand-submit]"), null);
+});
+
+const target = (g: Partial<CardDetail["targets"][number]>): CardDetail["targets"][number] => ({ measure: "cost", state: "", state_label: "", value: 3.2, target: 2, over: true, delta: 1.2, ...g });
+const folds = (findAll: (s: string) => Element[]) => findAll(".fold").map((f) => ({ title: f.querySelector(".fold__title")!.textContent, open: f.getAttribute("data-open"), count: f.querySelector(".fold__head b")?.textContent }));
+
+test("with a target that applies, « Cibles » sits under « Coût », open when one is over, with its count", async () => {
+  const { findAll } = await mount(Rail, { detail: { ...detail(null, "flux"), targets: [target({}), target({ measure: "lead", value: 600, target: 900, over: false, delta: -300 })] }, busy: false, failure: "" });
+  assert.deepEqual(findAll(".fold__title").map((t) => t.textContent), ["En cours", "Agents", "Artefacts", "Coût", "Cibles", "Métriques", "Qualité", "Sessions", "Réglages"]);
+  assert.deepEqual(folds(findAll).find((f) => f.title === "Cibles"), { title: "Cibles", open: "true", count: "1" });
+});
+
+test("with every target met, « Cibles » is there, folded, and counts none", async () => {
+  const { findAll } = await mount(Rail, { detail: { ...detail(null, "flux"), targets: [target({ over: false, delta: -1 })] }, busy: false, failure: "" });
+  assert.deepEqual(folds(findAll).find((f) => f.title === "Cibles"), { title: "Cibles", open: null, count: "0" });
 });

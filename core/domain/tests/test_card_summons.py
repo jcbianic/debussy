@@ -2,12 +2,19 @@
 they are given: no ledger, no agent. The contract of the telling, once per entry and retried by the next pass when it was refused, is
 proven here once, through the interface, for the two proofs it keeps (a card's place in a line, an entry told to a steward)."""
 
+from debussy import ids
 from debussy.board import Posting, SetCapacity
 from debussy.card import SCHEMA_V15, SCHEMA_V16, NewCard
 from debussy.card import model as d
 from debussy.card.store import CardStore
 from debussy.kernel.sqlite import Ledger
 from debussy.schema import MIGRATIONS, open_ledger
+
+
+def before_the_rekey(path):
+    """The ledger as the migration under test leaves it: opened to the entry before the rekey, which rewrites the keys of what it cites."""
+    return Ledger(path, MIGRATIONS[: MIGRATIONS.index(ids.SCHEMA_V2)], migrate=True)
+
 
 LANDING = """
 [board]
@@ -62,7 +69,7 @@ def test_the_stage_steward_is_told_in_the_order_the_cards_entered_what_is_there_
     out = d.staged("b", [b, a], {}, stage_of({"staging": STAGE}), "2026-11-10T11:00:00Z", lambda s: "", lambda n: ["build", "staging"])
     assert [s.card.id for s in out] == [2, 1]  # by the time they entered, then their number
     assert "venue de `build`" in out[0].text and "Les cartes déjà là : 1." in out[0].text
-    assert out[0].steward == d.Steward("b", "stage-b-staging", "Stage Steward de l'état staging du board b", STAGE)
+    assert out[0].steward == d.Steward("b", "stage-b-staging", "Stage Steward de l'état staging du board b", STAGE, "stage:staging")
     assert out[0].proof == d.Proof("stage", ("staging", a.state_at)) and not out[0].archiving
 
 
@@ -137,7 +144,7 @@ def test_a_card_in_a_state_that_wakes_someone_is_told_to_them_once_per_entry_in_
 
 def test_a_stalled_card_goes_to_its_keeper_else_the_first_task_steward_with_a_place_else_a_new_one():
     o = Posting(role="watcher", brief="", pool=2)
-    cards = [(card(i), f"2026-11-10T09:0{i}:00Z", False) for i in (1, 2, 3, 4, 5)]
+    cards = [(card(i), f"2026-11-10T09:0{i}:00Z", False, "", "") for i in (1, 2, 3, 4, 5)]
     kept = {4: "task-b-1", 5: "task-b-2"}
     out = d.watched("b", cards, {3: ("2026-11-10T09:03:00Z",)}, kept, o, "2026-11-10T10:00:00Z")
     assert [(s.card.id, s.steward.name) for s in out if s.steward] == [(1, "task-b-1"), (2, "task-b-2"), (4, "task-b-1"), (5, "task-b-2")]
@@ -145,6 +152,12 @@ def test_a_stalled_card_goes_to_its_keeper_else_the_first_task_steward_with_a_pl
     assert out[0].proof == d.Proof("watch", (card(1).state_at, "1", "2026-11-10T09:01:00Z"), "task-b-1")
     assert "il y a 59 min" in out[0].text and "Essai 1/2" in out[0].text
     assert out[0].steward is not None and out[0].steward.title == "Task Steward 1 du board b"
+    assert [(s.steward.name, s.steward.thread) for s in out if s.steward] == [
+        ("task-b-1", "task:1"),
+        ("task-b-2", "task:2"),
+        ("task-b-1", "task:1"),
+        ("task-b-2", "task:2"),
+    ]
 
 
 # ----------------------------------------------------------------------------------------------------------------- one table
@@ -195,7 +208,7 @@ def test_the_migration_copies_what_was_told_and_a_stage_row_stands_for_a_wake_to
     old.db.execute("INSERT INTO card_watch (card_id, watcher) VALUES (3, 'task-x-1')")
     old.db.execute("INSERT INTO card_watch_told (card_id, since) VALUES (3, 'c')")
     del old
-    store = CardStore(open_ledger(path, migrate=True))
+    store = CardStore(before_the_rekey(path))
     assert store.told("line", [1, 2, 3]) == {1: ("landing", "a")}
     assert store.told("stage", [1, 2, 3]) == {2: ("staging", "b")}
     assert store.told("wake", [1, 2, 3]) == {2: ("staging", "b")}
@@ -206,7 +219,12 @@ def test_the_migration_copies_what_was_told_and_a_stage_row_stands_for_a_wake_to
 def test_a_stalled_card_with_every_pool_full_gets_a_new_task_steward():
     o = Posting(role="watcher", brief="", pool=1)
     out = d.watched(
-        "b", [(card(1), "2026-11-10T09:01:00Z", False), (card(2), "2026-11-10T09:02:00Z", False)], {}, {}, o, "2026-11-10T10:00:00Z"
+        "b",
+        [(card(1), "2026-11-10T09:01:00Z", False, "", ""), (card(2), "2026-11-10T09:02:00Z", False, "", "")],
+        {},
+        {},
+        o,
+        "2026-11-10T10:00:00Z",
     )
     assert [s.steward.name for s in out if s.steward] == ["task-b-1", "task-b-2"]
 

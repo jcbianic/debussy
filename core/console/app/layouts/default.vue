@@ -7,7 +7,7 @@
 // commands, with the shortcuts the instance chooses (`[shortcuts]` of its debussy.toml, read again on each navigation: they apply without
 // a restart), bound here once for the whole console; the palette (⌘K, ?, the header's button) lists them, the Raccourcis page edits them.
 const boardsNav = useBoardNav();   // a board defined, an entry each
-const operationNav = [useAgentNav(), useObservabilityNav()];   // an entry each
+const operationNav = [useAgentNav(), useSkillsNav(), useObservabilityNav()];   // an entry each
 const sections = computed<NavSection[]>(() => [   // the sidebar's groups: the home alone, with no header, then, each under one, the boards and what the instance runs on (the Steward closes it)
   { id: "home", items: [HOME_NAV] },
   { id: "boards", label: "Boards", items: [...boardsNav.value, BOARDS_NAV] },
@@ -95,7 +95,7 @@ await settledReads();   // what the header and the sidebar draw is read before t
           <AccountQuotaCard :quota="quota" :account="account ?? null" :leaving="leaving" :failure="logoutFailure" @open="readAccount()" @logout="leave" />
           <InstanceStewardPill v-model="steward.draft.value" :sessions="steward.sessions.value" :persona="steward.persona.value" :busy="steward.starting.value"
                               :failure="steward.startFailure.value" :now="now" @start="steward.start" />
-          <InstanceUpdatePill :about="about ?? null" :update="update" :now="now" :checking="checking" :check-error="failure" :applying="applying"
+          <InstanceUpdatePill :about="about ?? null" :update="update" :upkeep="steward.upkeep.value ?? null" :now="now" :checking="checking" :check-error="failure" :applying="applying"
                               :apply-error="applyFailure" @check="check" @apply="apply" />
         </template>
       </AppHeader>

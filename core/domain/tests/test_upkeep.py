@@ -12,6 +12,7 @@ from debussy.kernel.instance import FILE, read
 from debussy.kernel.settings import Settings
 from debussy.kernel.text import TITLE_MAX
 from debussy.runtime import Cycle
+from debussy.schema import MIGRATIONS
 from debussy.session import Start, Tell
 
 TOML = '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\nproduct = "acme/app"\n'
@@ -60,6 +61,8 @@ def test_bare_there_is_nothing_to_keep(world):
         "budget_held": False,
         "budget_recomputed": False,
         "queue_held": "",
+        "ledger": len(MIGRATIONS),
+        "reads": len(MIGRATIONS),
         "attention": [],  # bare, nothing waits
     }
     for act in (lambda: world.instance.start("x"), world.instance.restart):
@@ -442,3 +445,12 @@ def test_the_discussion_is_told_to_edit_nothing_and_to_ask_for_an_evolution_as_a
     assert "pas par toi" in told  # the card is carried out later, by another
     assert "debussy " not in told  # the core names no command to an agent: it says what, not how
     assert first.index(told) < first.index("« Léa » (lead)")  # the brief of the thread, then the fiche
+
+
+def test_a_discussion_is_found_by_its_thread_about_the_agent_not_by_its_name(world, lead):
+    lead.discuss("lead", "un", DIRECTOR)
+    [a] = [a for a in world.assignments.list(role=ROLE, archived=None).assignments if a.name == "agent-lead"]
+    assert a.thread == "about:lead"
+    world.ledger.db.execute("UPDATE assignments SET name = 'other' WHERE name = 'agent-lead'")
+    assert lead.discuss("lead", "deux", DIRECTOR).outcome != "started"
+    assert [d.name for d in world.assignments.agent("lead").discussions] == ["other"]

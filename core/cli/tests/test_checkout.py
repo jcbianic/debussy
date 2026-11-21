@@ -1,10 +1,12 @@
 """`debussy test` through typer: the steps of the caller's board (`[[test]]`, ADR 0052), else Debussy's own, run in the repository's tree; a
-light step where `debussy test` runs, a heavy one as a job of the queue (a fake executor here), the first failure stopping the rest."""
+light step where `debussy test` runs, a heavy one as a job of the queue (a fake executor here), the first failure stopping the rest. Run from a checkout, it runs Debussy's own steps on a runtime of its own (card 72)."""
 
 import os
 import subprocess
+import tempfile
 
 import pytest
+from typer.testing import CliRunner
 
 from debussy.card import NewCard
 from debussy.journal import Journal
@@ -64,9 +66,13 @@ def repo(tmp_path, monkeypatch):
 @pytest.fixture
 def terminal(world, repo, monkeypatch, tmp_path):
     """The stack where light steps run, recording them, and settings with no checkout: `debussy test` runs in `repo`, whatever Debussy is."""
+    from debussy.kernel import settings as kernel_settings
     from debussy.kernel.settings import Settings
 
     fake = Terminal()
+    monkeypatch.setattr(
+        kernel_settings, "checkout", lambda start=None: None
+    )  # installed: run from a checkout, `debussy test` isolates itself
     monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"DEBUSSY_RUNTIME": str(tmp_path / "runtime")}))
     monkeypatch.setattr(wiring, "stack", lambda s: fake)
     monkeypatch.setattr(stack, "running", lambda s: None)
@@ -101,10 +107,28 @@ def test_debussys_own_steps_are_the_checks_with_the_heavy_ones_marked(tmp_path):
     root = debussy_checkout(tmp_path)
     (root / "core" / "console" / "node_modules").mkdir(parents=True)  # installed: no install step
     steps = checkout.default_steps(root)
-    assert [s.id for s in steps] == ["ruff", "format", "imports", "mypy", "pytest", "lint", "test", "typecheck", "e2e", "report"]
+    assert [s.id for s in steps] == ["ruff", "format", "imports", "mypy", "pytest", "types", "lint", "test", "typecheck", "e2e", "report"]
     assert {s.id for s in steps if s.heavy} == {"mypy", "pytest", "typecheck", "e2e", "report"}
     assert [(s.id, s.report) for s in steps if s.report] == [("report", root / "core" / ".venv" / "debussy-report.json")]  # the last step
     assert steps[0].cwd == root / "core" and steps[-2].cwd == root / "core" / "console"
+    pytest_step = next(s for s in steps if s.id == "pytest")
+    assert pytest_step.argv == ("uv", "run", "pytest", "-n", "auto", "--cov", "--junitxml=.venv/junit-pytest.xml")  # every test, every core
+
+
+def test_debussys_fast_track_is_the_checks_up_to_the_consoles_tests_with_pytest_spared_its_slow_tests_and_its_floor(tmp_path):
+    root = debussy_checkout(tmp_path)
+    (root / "core" / "console" / "node_modules").mkdir(parents=True)
+    steps = checkout.default_steps(root, fast=True)
+    assert [s.id for s in steps] == ["ruff", "format", "imports", "mypy", "pytest", "types", "lint", "test"]
+    assert next(s for s in steps if s.id == "pytest").argv == ("uv", "run", "pytest", "-n", "auto", "-m", "not slow")
+    assert not any(s.report for s in steps) and checkout.default_steps(root)[: len(steps) - 4] == steps[: len(steps) - 4]
+    assert checkout.steps_for([], root, fast=True) == steps
+
+
+def test_the_consoles_types_are_generated_before_its_tests_which_import_them(tmp_path):
+    for fast in (False, True):
+        ids = [s.id for s in checkout.default_steps(debussy_checkout(tmp_path / str(fast)), fast)]
+        assert ids.index("types") < ids.index("lint") < ids.index("test")
 
 
 # --- running
@@ -208,6 +232,26 @@ def test_detach_queues_one_job_for_the_whole_suite_and_prints_its_id(world, cli,
     assert terminal.ran == []
 
 
+def test_detach_hands_the_fast_track_to_the_job(world, cli, terminal, alpha):
+    world.executor.stay = True
+    assert cli("test", "--board", "alpha", "--fast", "--detach", env={"DEBUSSY_SESSION_ID": alpha}).exit_code == 0
+    assert [j.command for j in world.queue.list()] == ["debussy test --board alpha --fast"]
+
+
+def test_fast_in_a_checkout_of_debussy_lists_its_fast_track(world, cli, terminal, repo):
+    debussy_checkout(repo)
+    (repo / "core" / "console" / "node_modules").mkdir(parents=True)
+    r = cli("test", "--fast", "--list")
+    assert r.exit_code == 0 and [x.split()[0] for x in r.output.splitlines()][-3:] == ["types", "lint", "test"]
+    assert "-m not slow" in r.output and "e2e" not in r.output and "--cov" not in r.output
+
+
+def test_a_board_that_declares_its_steps_has_no_fast_track_and_fast_runs_them_all_saying_so(world, cli, terminal, alpha):
+    r = cli("test", "--fast", env={"DEBUSSY_SESSION_ID": alpha})
+    assert r.exit_code == 0 and "all 3 steps passed" in r.output and "with no fast track: every one runs" in r.output
+    assert [j.command for j in world.queue.list()] == ["uv run pytest --cov", "pnpm e2e"]
+
+
 def test_under_a_job_there_is_nothing_to_detach(world, cli, terminal, alpha):
     r = cli("test", "--detach", env={"DEBUSSY_SESSION_ID": alpha, "DEBUSSY_JOB_ID": "9"})
     assert r.exit_code == 2 and world.queue.list() == []
@@ -223,10 +267,89 @@ def test_an_installed_debussy_with_no_repository_has_nothing_to_test(world, cli,
     assert cli("test").exit_code == 1 and terminal.ran == []
 
 
+@pytest.fixture
+def from_a_checkout(world, repo, terminal, monkeypatch, tmp_path):
+    """Debussy run from a checkout (`repo`) over an instance's ledger one migration behind this code, with one light and one heavy step
+    of its own: what the isolated run opens is real (a temporary runtime, its own ledger), the light step is played, the heavy one is `true`.
+    Gives `invoke(*args, env=)`, the instance's ledger file and the temporary runtimes made (`cli` would hand the world's bricks over)."""
+    from debussy.build import build
+    from debussy.kernel import settings as kernel_settings
+    from debussy.kernel.settings import Settings
+    from debussy.kernel.sqlite import Ledger
+    from debussy.schema import MIGRATIONS
+    from debussy_cli import app as debussy
+
+    runtime = tmp_path / "instance-runtime"
+    runtime.mkdir()
+    Ledger(runtime / "debussy.sqlite", MIGRATIONS[:-1], migrate=True).db.close()
+    monkeypatch.setattr(kernel_settings, "checkout", lambda start=None: repo)
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"DEBUSSY_RUNTIME": str(runtime)}))
+    monkeypatch.setattr(wiring, "debussy", lambda s=None: build(s or wiring.settings()))
+    monkeypatch.setattr(wiring, "interactive", lambda: False)
+    monkeypatch.delenv("DEBUSSY_SESSION_ID", raising=False)
+    monkeypatch.delenv("DEBUSSY_JOB_ID", raising=False)
+    made = []
+    real = tempfile.mkdtemp
+
+    def mkdtemp(*a, **k):
+        made.append(real(*a, **k))
+        return made[-1]
+
+    monkeypatch.setattr(tempfile, "mkdtemp", mkdtemp)
+    steps = [
+        checkout.Step("lint", ("uv", "run", "ruff", "check"), repo),
+        checkout.Step("pytest", ("true",), repo, heavy=True),
+    ]
+    monkeypatch.setattr(checkout, "default_steps", lambda root, fast=False: steps)
+    (repo / "core" / "cli" / "debussy_cli").mkdir(parents=True)
+
+    def invoke(*args, env=None):
+        for k, v in (env or {}).items():
+            monkeypatch.setenv(k, v)
+        return CliRunner().invoke(debussy.app, list(args))
+
+    return invoke, runtime / "debussy.sqlite", made
+
+
+def _jobs_and_version(ledger_file):
+    import sqlite3
+
+    db = sqlite3.connect(ledger_file)
+    try:
+        return db.execute("SELECT COUNT(*) FROM jobs").fetchone()[0], db.execute("PRAGMA user_version").fetchone()[0]
+    finally:
+        db.close()
+
+
+def test_from_a_checkout_the_suite_runs_on_a_runtime_of_its_own_and_the_instance_s_ledger_keeps_its_version(from_a_checkout, terminal):
+    cli, ledger_file, made = from_a_checkout
+    before = _jobs_and_version(ledger_file)
+    r = cli("test")
+    assert r.exit_code == 0, r.output
+    assert [n for n, *_ in terminal.ran] == ["lint"] and "all 2 steps passed" in r.output
+    assert _jobs_and_version(ledger_file) == before and before[0] == 0  # no job written in the instance's ledger, its version unchanged
+    assert len(made) == 1 and made[0] != str(ledger_file.parent) and not os.path.exists(made[0])  # a runtime of its own, removed
+
+
+def test_from_a_checkout_nothing_is_measured_and_it_says_so(from_a_checkout):
+    cli, _, _ = from_a_checkout
+    r = cli("test", env={"DEBUSSY_SESSION_ID": "unknown"})
+    assert r.exit_code == 0, r.output
+    assert "nothing is measured" in r.output and "measured card" not in r.output and "was not measured" not in r.output
+
+
+def test_from_a_checkout_the_suite_does_not_detach(from_a_checkout, terminal):
+    cli, ledger_file, made = from_a_checkout
+    r = cli("test", "--detach")
+    assert r.exit_code == 2 and "--detach" in r.output and terminal.ran == [] and made == []
+    assert _jobs_and_version(ledger_file)[0] == 0
+
+
 def test_the_help_of_test_says_what_it_runs_and_how_to_follow_a_long_suite(world, cli):
     out = " ".join(cli("test", "--help").output.split())
     assert "board's" in out and "heavy" in out and "--list" in out and "--detach" in out and "debussy run wait --id N" in out
     assert "debussy run -- <command>" in out  # what is heavy and no step of the board goes through the line as well
+    assert "--fast" in out and "fast track" in out
 
 
 # --- the measure taken once every step passed in a card's session (ADR 0070)
@@ -307,6 +430,13 @@ def test_listing_the_steps_or_detaching_the_suite_measures_nothing(world, cli, t
     assert measures(world) == []
 
 
+def test_the_fast_track_passes_and_measures_nothing_the_full_suite_does(world, cli, terminal, work, repo):
+    committed(repo)
+    r = cli("test", "--fast", env=work)
+    assert r.exit_code == 0 and "all 2 steps passed" in r.output and "the fast track measures nothing" in r.output
+    assert measures(world) == []
+
+
 def test_a_job_that_runs_the_suite_measures_the_card_of_its_session(world, cli, terminal, work, repo):
     committed(repo)
     assert cli("test", env={**work, "DEBUSSY_JOB_ID": "9"}).exit_code == 0 and len(measures(world)) == 1
@@ -334,7 +464,7 @@ def reporting(world, terminal, work, repo, monkeypatch):
     monkeypatch.setattr(
         checkout,
         "steps_for",
-        lambda declared, root: [
+        lambda declared, root, fast=False: [
             checkout.Step("lint", ("lint",), root),
             checkout.Step(REPORT_STEP, ("report",), root, report=path),
         ],

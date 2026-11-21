@@ -21,13 +21,19 @@ PATCH  /boards/{id}            {name?, description?, icon?, color?}  its name, d
 PUT    /boards/{id}/definition       {text}  the definition replaced, checked whole; 422 with the mistake's place, nothing changed
 POST   /boards/{id}/steward          {text, conversation?, new?}  a message to its Board Steward, in the conversation named (archived or
                                      not; 404 CONVERSATION), a new one, or by default the newest not archived; the journal keeps it
+POST   /boards/{id}/recruits/{agent}/conversations   {text, conversation?, new?}  the Director's message to a recruit of the board, in one of
+                                     its conversations about it (read-only, declared; 404 CONVERSATION; 409 NOT_RECRUIT for an agent that is
+                                     none of the team)
+GET    /boards/{id}/recruits/{agent}/conversations   its conversations about the board, newest first, and `read_only` (declared | real)
 PUT    /boards/{id}/pause           {paused, state?}  the board paused or resumed, or the state (ADR 0048, 0037; an unknown or end state 422), the ledger's
 GET    /boards/{id}/stewards         what watches it (card 56): its task stewards and stage stewards (the archivist among them), each with its post read
-                                     without drawing, its assignments, the cards told and to tell, the next due; the ledger alone
+                                     without drawing, its assignments, the cost of each and of each of its stewards (reliefs included), their last words, the cards each keeps
+                                     (the try n of N, since when, whether the Director is asked), the notices a suspended post holds, the cards told and
+                                     to tell, the next due; the ledger alone
 PUT    /boards/{id}/stewards/{post}  {on}  the steward's post (`watch`, or `stage:<state>`, encoded `stage%3A<state>`) switched on or off on
                                      this machine (the ledger's, never the file): what watches the board as it is; 404 STEWARD
-GET    /boards/{id}/watch           its task stewards and the cards each keeps: the try n of N, since when, whether the Director is asked, and
-                                     the cards stalled not told yet (ADR 0046, D6); empty with no `[watch]`
+POST   /boards/{id}/stewards/{post}/relieve  {reason, name?}  the steward of that post relieved now by the Director (card 80): a new one told
+                                     what its former kept; 409 WORKING (at work) or OFF (post switched off), 422 WHY (no reason), 404 STEWARD
 GET    /boards/{id}/routines        its routines, each where it is: its last card, when it is due, what holds it back (ADR 0041); the
                                      quota is read, so the console reads it apart from the board's cards
 POST   /boards/{id}/routines/{routine}/run   the routine's card opened now, whatever holds it back (201); 404 ROUTINE
@@ -56,6 +62,7 @@ from pydantic import BaseModel, Field
 
 from debussy.board import (
     ApplyPreset,
+    BoardCreated,
     BoardDetail,
     BoardListing,
     BoardView,
@@ -79,11 +86,12 @@ from debussy.board import (
     SetCapacity,
     SetPause,
     SetQueueShare,
+    Talks,
     TestStepView,
     WorkflowText,
 )
 from debussy.build import Debussy
-from debussy.card import BoardWatch, CardView, Routines, RoutineState, Stewards
+from debussy.card import CardView, Routines, RoutineState, Stewards
 from debussy.kernel.caller import DIRECTOR
 from debussy.session import Told
 from debussy_gateway.session import Upload
@@ -108,6 +116,11 @@ class Switch(BaseModel):
     on: bool
 
 
+class Relieve(BaseModel):
+    reason: str = ""  # the Director's why: required, the brick says 422 WHY when it is empty
+    name: str = ""  # which task steward, by default the first
+
+
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
     r = APIRouter(prefix="/boards", tags=["boards"])
 
@@ -115,8 +128,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def list_boards(q: str = "", limit: int = Query(50, ge=0, le=200), offset: int = Query(0, ge=0)) -> BoardListing:
         return bricks().boards.list(query=q, limit=limit, offset=offset)
 
-    @r.post("", response_model=Told, status_code=201)
-    def create_board(body: NewBoard) -> Told:
+    @r.post("", response_model=BoardCreated, status_code=201)
+    def create_board(body: NewBoard) -> BoardCreated:
         return bricks().boards.create(body, DIRECTOR)
 
     @r.post("/check", response_model=Checked)
@@ -146,6 +159,20 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/{id}/recruits", response_model=BoardView)
     def recruit(id: str, body: NewRecruit) -> BoardView:
         return bricks().boards.recruit(id, body, DIRECTOR)
+
+    @r.delete("/{id}/recruits/{agent}", response_model=BoardView)
+    def dismiss(id: str, agent: str) -> BoardView:
+        return bricks().boards.dismiss(id, agent, DIRECTOR)
+
+    @r.post("/{id}/recruits/{agent}/conversations", response_model=Told, status_code=201)
+    def talk_to_recruit(id: str, agent: str, body: Say) -> Told:
+        return bricks().boards.talk(
+            id, agent, body.text, DIRECTOR, conversation=body.conversation, new=body.new, files=[f.attachment() for f in body.files]
+        )
+
+    @r.get("/{id}/recruits/{agent}/conversations", response_model=Talks)
+    def recruit_conversations(id: str, agent: str) -> Talks:
+        return bricks().boards.talks(id, agent)
 
     @r.get("/{id}/file", response_model=FileView)
     def board_file(id: str) -> FileView:
@@ -181,9 +208,9 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def switch_steward(id: str, post: str, body: Switch) -> Stewards:
         return bricks().cards.switch_steward(id, post, body.on, DIRECTOR)
 
-    @r.get("/{id}/watch", response_model=BoardWatch)
-    def board_watch(id: str) -> BoardWatch:
-        return bricks().cards.watch(id)
+    @r.post("/{id}/stewards/{post}/relieve", response_model=Told)
+    def relieve_steward(id: str, post: str, body: Relieve) -> Told:
+        return bricks().cards.relieve_steward(id, post, body.reason, body.name, DIRECTOR)
 
     @r.get("/{id}/routines", response_model=Routines)
     def board_routines(id: str) -> Routines:

@@ -5,7 +5,7 @@ refused is told by a later pass. Through the interface, on an in-memory ledger."
 import pytest
 
 from conftest import World
-from debussy.card import NewCard, Write
+from debussy.card import Decide, NewCard, Write
 from debussy.kernel.caller import DIRECTOR, Caller
 
 WATCHED = """
@@ -344,39 +344,169 @@ def test_a_replayed_pass_writes_no_second_line_and_a_new_stop_writes_one(asking)
     assert len(watch_lines(asking, c)) == 2
 
 
-def test_the_watch_reads_who_keeps_which_card_at_which_try(asking):
+def keepers(w):
+    """The task stewards of the board's watch, as `Cards.stewards` reads them."""
+    return next(m for m in w.cards.stewards("veille").stewards if m.id == "watch")
+
+
+def test_the_stewards_read_who_keeps_which_card_at_which_try(asking):
     (c,) = stall(asking)
-    assert asking.cards.watch("veille").unsaid == [int(c)]
+    assert [x.card for x in keepers(asking).cards if not x.told] == [int(c)]
     asking.cards.sweep()
     stop_again(asking, c)
     asking.cards.sweep()
-    w = asking.cards.watch("veille")
-    assert w.board == "veille" and w.unsaid == []
-    (k,) = w.keepers
+    watch = keepers(asking)
+    assert [x for x in watch.cards if not x.told] == []
+    (k,) = watch.keepers
     assert k.name == "task-veille-1" and k.session and k.status
     (card,) = k.cards
     assert (card.id, card.n, card.tries, card.asks) == (int(c), 2, 2, True)
     assert card.title == "Carte 0" and card.state == "build"
     assert card.told_at == watch_lines(asking, c)[-1].at
     assert card.since
+    assert k.last_card == int(c)
 
 
 def test_a_card_whose_type_asks_nothing_says_so(watched):
     stall(watched, 1)
     watched.cards.sweep()
-    (card,) = watched.cards.watch("veille").keepers[0].cards
+    (card,) = keepers(watched).keepers[0].cards
     assert (card.n, card.asks) == (1, False)
 
 
-def test_a_card_finished_leaves_the_watch(asking):
+def test_a_card_finished_leaves_the_keepers(asking):
     (c,) = stall(asking)
     asking.cards.sweep()
     asking.cards.set_state(c, "done")
     asking.cards.sweep()
-    assert asking.cards.watch("veille").keepers == []
+    assert [k.cards for k in keepers(asking).keepers] == [[]]  # the keeper stays, the card is gone
 
 
-def test_a_board_without_a_watch_has_none_to_show(tmp_path):
+def test_a_board_without_a_watch_has_no_steward_to_show(tmp_path):
     w = World(folder=tmp_path / "boards")
     w.define("veille", WATCHED.replace('[watch]\nsteward = "gardien"\nstalled = "1m"\npool = 5\n', ""))
-    assert w.cards.watch("veille").keepers == []
+    assert w.cards.stewards("veille").stewards == []
+
+
+def test_a_task_steward_costs_what_its_assignments_cost_its_relief_included_and_says_its_last_words(watched):
+    stall(watched)
+    watched.cards.sweep()
+    first = watched.assignments.get("task-veille-1").assignment.current.id
+    run = watched.sessions.get(first).runs[-1].id
+    watched.agent.usage(run, used=150_000, window=200_000)
+    watched.agent.finish(run, result="La carte 1 est gardée.", cost=0.5)
+    watched.sessions.sweep()
+    assert keepers(watched).keepers[0].last_said == "La carte 1 est gardée."
+    stall(watched)
+    watched.cards.sweep()
+    watched.debussy.sweep()
+    watch = keepers(watched)
+    (k,) = watch.keepers
+    owned = [a for a in watched.assignments.list(owner="board:veille", archived=None).assignments if a.role == "gardien"]
+    assert len(owned) == 2  # the relief
+    total = round(sum(a.cost_usd for a in owned), 4)
+    assert total > 0 and round(watch.cost_usd, 4) == total and round(k.cost_usd, 4) == total
+
+
+def test_the_notices_a_suspended_post_holds_back_are_counted(watched):
+    stall(watched, 2)
+    watched.cards.switch_steward("veille", "watch", False)
+    watched.cards.sweep()
+    watch = keepers(watched)
+    assert (watch.status, watch.held) == ("off", 2)
+    watched.cards.switch_steward("veille", "watch", True)
+    assert keepers(watched).held == 0
+
+
+SHIPPING = """
+[board]
+name = "Veille"
+
+[[types]]
+id = "work"
+handler = "card-handler"
+
+[[types.artifacts]]
+id = "demo"
+label = "La démo"
+
+[[types.artifacts]]
+id = "pr"
+label = "La PR"
+
+[[types.decisions]]
+id = "validation"
+label = "Validation"
+on = ["demo"]
+options = [{ id = "ok", label = "Validé", green = true }]
+
+[watch]
+steward = "gardien"
+stalled = "1m"
+pool = 5
+
+[[states]]
+id = "validation"
+
+[[states]]
+id = "landing"
+from = ["validation"]
+when = [{ decision = "validation" }, { artifact = "pr" }]
+
+[[states]]
+id = "delivered"
+end = "success"
+"""
+
+
+def told(w):
+    a = w.assignments.get("task-veille-1").assignment
+    return w.sessions.get(a.current.id).messages[-1].body
+
+
+def test_the_message_names_who_a_card_waits_for_and_what_it_owes(tmp_path):
+    w = World(cap=40, folder=tmp_path / "boards")
+    w.define("veille", SHIPPING)
+    c = str(w.cards.create(NewCard(title="Livrer", board="veille", type="work")).id)
+    demo = tmp_path / "demo.md"
+    demo.write_text("la démo")
+    w.cards.deposit(c, "demo", demo, HANDLER)
+    w.agent.finish(w.sessions.get("card-1").runs[-1].id)
+    w.sessions.sweep()
+    w.cards.decide(c, Decide(decision="validation", option="ok"))  # it wakes the handler: which rests again
+    w.agent.finish(w.sessions.get("card-1").runs[-1].id)
+    w.sessions.sweep()
+    tick(w, 1)
+    assert w.cards.get(c).activity.word == "idle"
+    w.cards.sweep()
+    assert "Elle attend : handler : déposer « La PR »." in told(w)
+
+
+def test_the_message_says_nothing_is_identified_for_a_failed_card_that_owes_nothing(watched):
+    (c,) = stall(watched)
+    watched.cards.relaunch(c)
+    watched.agent.finish(watched.sessions.get("card-1").runs[-1].id, rc=1, error=True)
+    watched.sessions.sweep()
+    tick(watched, 1)
+    assert watched.cards.get(c).activity.word == "failed"
+    watched.cards.sweep()
+    assert "Elle attend : rien d'identifié." in told(watched)
+
+
+def test_a_task_steward_past_its_threshold_is_relieved_by_the_pass_and_the_next_card_goes_to_its_relief(watched):
+    stall(watched)
+    watched.cards.sweep()
+    steward = watched.assignments.get("task-veille-1").assignment.current.id
+    run = watched.sessions.get(steward).runs[-1].id
+    watched.agent.usage(run, used=150_000, window=200_000)  # 75 %: past the instance's 70
+    watched.agent.finish(run, result="La carte 1 est gardée.")
+    watched.sessions.sweep()
+    (second,) = stall(watched)
+    watched.cards.sweep()  # told while it is full: held for its relief
+    watched.debussy.sweep()
+
+    found = [a for a in watched.assignments.list(owner="board:veille", archived=None).assignments if a.role == "gardien"]
+    assert [(a.name, a.archived) for a in found] == [("task-veille-1", False), ("task-veille-1", True)]
+    prompt = watched.agent.launches[-1][0].prompt
+    assert "La carte 1 est gardée." in prompt and f"La carte {second} " in prompt
+    assert [x.text for x in watched.boards.get("veille").journal if x.kind == "handover"] == ["task-veille-1 : La carte 1 est gardée."]

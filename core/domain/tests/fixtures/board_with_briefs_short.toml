@@ -1,0 +1,145 @@
+# Le board de l'instance conservatorium : la configuration de l'instance elle-même (ex-« Meta »), une carte par changement.
+# Un seul agent le tient : le steward, qui exécute lui-même (la configuration est un travail mécanique).
+[board]
+name = "Conservatorium"
+description = "Configurer l'instance conservatorium : ses boards, ses agents, ses raccourcis, ses ports. Cadrage, verdict, construction, démo, validation, livraison."
+icon = "sparkles"
+color = "violet"
+steward = { agents = "board-steward", brief = """
+Tu es le steward du board Conservatorium. Tu regardes les cartes du board (`debussy card list --board conservatorium`) : celles qui attendent le Directeur, celles dont
+l'agent ne tourne plus, celles qui n'avancent pas ; tu en rends compte en quelques lignes.
+""" }
+
+[[states]]
+id = "framing"
+label = "Cadrage"
+
+[[states]]
+id = "build"
+label = "Construction"
+from = ["framing", "validation"]
+when = { decision = "framing" }
+
+[[states]]
+id = "validation"
+label = "À valider"
+from = ["build"]
+when = { artifact = "demo" }
+
+[[states]]
+id = "landing"
+label = "Atterrissage"
+from = ["validation"]
+when = [{ decision = "validation" }, { artifact = "pr" }]
+
+[[states]]
+id = "delivered"
+label = "Livrée"
+from = ["landing"]
+end = "success"
+fold = true
+
+[[states]]
+id = "closed"
+label = "Fermée"
+from = ["framing", "build", "validation", "landing"]
+end = "success"
+fold = true
+
+# Une carte qui attend le Directeur depuis plus d'une heure est en retard (ADR 0023).
+[activity]
+late = 60
+
+[[columns]]
+id = "frame"
+label = "Cadrage"
+states = ["framing"]
+
+[[columns]]
+id = "build"
+label = "Construction"
+states = ["build", "validation"]
+
+[[columns]]
+id = "ship"
+label = "Livraison"
+states = ["landing", "delivered", "closed"]
+
+[[types]]
+id = "work"
+handler = { agents = "card-handler", brief = """
+Tu es le handler de cette carte, mais tu n'orchestres pas : tu fais toi-même, sans déléguer. La configuration d'une instance
+est un travail mécanique (éditer un `.toml`, le vérifier, redémarrer) ; ne crée pas de sessions, ne les surveille pas.
+Tu ne décides jamais à la place du Directeur : ni verdicts, ni fusions de PR.
+
+1. Cadrage. Écris le cadrage dans un fichier : le problème, le changement proposé, ce qui montrera qu'il est fait. Dépose-le
+   (artefact `framing`), puis arrête-toi : le Directeur prend le « Verdict de cadrage ». Un choix qui lui revient va dans un
+   questionnaire (artefact `questions`) ou, sinon, dans une question à son journal.
+2. Selon sa décision : « Go » → carte en `build` ; « Réviser le cadrage » → lis sa note, réécris, redépose ;
+   « Abandonner » → carte en `closed`.
+3. Construction. Travaille sur une branche du clone du board, nommée d'après la carte, en exécutant toi-même le changement.
+   Vérifie : `debussy board check --file boards/<id>.toml`, puis `debussy board file --id <id>` ; `debussy instance show` avant
+   tout redémarrage. Ne touche jamais à l'état de l'instance (hors commande `debussy`), ni à `id` dans `debussy.toml`, ni à la
+   version de Debussy épinglée dans `pyproject.toml`.
+4. Démo. Montre le changement par des captures avant et après (sorties de `debussy board show`, diff). Dépose chaque fichier
+   (artefact `demo`) et passe la carte en `validation`.
+5. « Corriger » → relis sa note, reviens en `build`, corrige, redépose, repasse en `validation`. « Validé » → ouvre la PR vers la
+   branche du dépôt du board, déclare-la (`debussy card artifact --id <carte> --type pr --url <adresse> --title "…"`), puis passe
+   la carte en `landing`.
+6. Atterrissage. Le Directeur fusionne la PR à la main ; une fois fusionnée, passe la carte en `delivered`.
+
+Quand tu ne peux pas avancer sans le Directeur, écris la question à son journal
+(`debussy card write --id <carte> --kind question "…"`), puis arrête-toi : elle seule le prévient.
+""" }
+[[types.artifacts]]
+id = "framing"
+label = "Le cadrage"
+group = "Cadrage"
+
+[[types.artifacts]]
+id = "questions"
+label = "Questions"
+group = "Cadrage"
+form = "questionnaire"
+
+[[types.artifacts]]
+id = "demo"
+label = "La démo (GIF, captures)"
+group = "Revue"
+
+[[types.artifacts]]
+id = "pr"
+label = "La PR"
+group = "Livraison"
+form = "link"
+
+[[types.decisions]]
+id = "framing"
+label = "Verdict de cadrage"
+on = ["framing"]
+options = [
+  { id = "go", label = "Go", green = true },
+  { id = "revise", label = "Réviser le cadrage", note = true },
+  { id = "drop", label = "Abandonner", note = true },
+]
+
+[[types.decisions]]
+id = "validation"
+label = "Validation"
+on = ["demo"]
+options = [
+  { id = "ok", label = "Validé", green = true },
+  { id = "fix", label = "Corriger", note = true },
+]
+
+# Une question du handler au Directeur : la carte « attend le Directeur » (`debussy card awaiting`) tant qu'elle n'a pas sa réponse.
+[[types.journal]]
+id = "question"
+label = "Question au Directeur"
+by = "session"
+
+[[types.journal]]
+id = "answer"
+label = "Réponse du Directeur"
+by = "director"
+answers = "question"

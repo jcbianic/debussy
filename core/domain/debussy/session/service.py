@@ -45,7 +45,7 @@ from __future__ import annotations
 import builtins
 import json
 import time
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -55,6 +55,7 @@ from debussy.kernel.caller import DIRECTOR, Caller, engine, shown
 from debussy.kernel.caller import key as party_key
 from debussy.kernel.clock import new_id, now, shifted
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
+from debussy.kernel.instance import debussy_build
 from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, checked_title
@@ -130,6 +131,12 @@ type Rank = Callable[[str, str], tuple[int, ...]]
 type TermsFor = Callable[[str, str], LaunchTerms | None]
 """What a brick above says of the sessions an owner holds in a role, given once at the wiring and read before every act that may launch a
 run, the lock released: when they give way to a new one, the tools they must have (None: nothing to say)."""
+
+
+def _launcher() -> str:
+    """The Debussy launching a run, `version` or `version@commit`: what the run keeps of it."""
+    version, commit = debussy_build()
+    return f"{version}@{commit}" if commit else version
 
 
 class Sessions:
@@ -219,6 +226,8 @@ class Sessions:
             text = d.SEPARATOR.join(x for x in (req.text.strip(), *waited) if x)
             self._store.deliver([m.id for m in pending if m.id is not None], "", at)
             told, launching = self._tell(req.model_copy(update={"text": text}), caller, paused, terms)
+            if told.session != s.id:
+                self._carry_title(s, self._need(told.session), at)
         if launching is not None and not self._launch(launching):
             return Told(outcome="held", session=told.session, name=told.name, why="le lancement a échoué : repris par la passe")
         return told
@@ -228,11 +237,14 @@ class Sessions:
         no run or message is touched, nothing is woken, and an archived session can be retitled. The first verb to enforce rights."""
         with self._acting():
             s, at, title = self._need(key), self._clock(), title.strip()
-            if not d.may_annotate(s, caller):
-                raise _Refusal(
-                    refused("NOT_YOURS", f"{s.name} : seuls le Directeur, son propriétaire et elle-même peuvent la retitrer"),
-                    Event(at, caller, "annotate", s.id, outcome="refused", detail="NOT_YOURS"),
+            directors = d.directors_title(self._store.events(s.id))
+            if not d.may_annotate(s, caller, directors):
+                code, why = (
+                    ("DIRECTOR_TITLE", f"{s.name} : le Directeur a donné ce titre, lui seul le change")
+                    if directors and caller.kind == "session" and d.may_annotate(s, caller)
+                    else ("NOT_YOURS", f"{s.name} : seuls le Directeur, son propriétaire et elle-même peuvent la retitrer")
                 )
+                raise _Refusal(refused(code, why), Event(at, caller, "annotate", s.id, outcome="refused", detail=code))
             self._store.save_session(replace(s, title=checked_title(title)))
             self._act("annotate", caller, s.id, detail=title, at=at)
         with self._lock:
@@ -508,23 +520,28 @@ class Sessions:
         with self._lock:
             return self._store.names(ids)
 
-    def tree(self, key: str) -> Tree:
+    def tree(self, key: str, under: Mapping[str, str] = {}) -> Tree:
         """The family of a session: from `key` up through its owners (while an owner is a session) to the root, then the whole tree below
-        it, depth first, with every message told to a session of it. A read: nothing is written."""
+        it, depth first, with every message told to a session of it. `under` draws sessions below others (session id to the id it hangs
+        from), for a brick above that owns them otherwise. A read: nothing is written."""
         with self._lock:
             focus = s = self._need(key)
             seen = {s.id}
             while s.owner.kind == "session" and (up := self._store.session(s.owner.ref)) is not None and up.id not in seen:
                 seen.add(up.id)
                 s = up
-            found, runs, said = self._store.family(s.id, tree.MAX_SESSIONS + 1)
+            found, runs, said = self._store.family(s.id, tree.MAX_SESSIONS + 1, under)
             partial = len(found) > tree.MAX_SESSIONS
             found = found[: tree.MAX_SESSIONS]
             ids = {x.id for x in found}
-            who = {x.owner.ref for x in found if x.owner.kind == "session"} | {m.by.ref for m in said if m.by.kind == "session"}
+            who = (
+                {x.owner.ref for x in found if x.owner.kind == "session"}
+                | set(under.values())
+                | {m.by.ref for m in said if m.by.kind == "session"}
+            )
             names = {**self._store.names(who), **{x.id: x.name for x in found}}
             kept = [m for m in said if m.session in ids]
-            return tree.assemble(focus.id, s.id, found, runs, kept, names, partial=partial)
+            return tree.assemble(focus.id, s.id, found, runs, kept, names, partial=partial, under=under)
 
     # --------------------------------------------------------------------------------------------------------------- internals
 
@@ -631,6 +648,12 @@ class Sessions:
         name = req.name if req.name and not self._store.name_taken(req.name) else self._free_name()
         return None, name, start.model_copy(update={"owner": req.owner, "role": req.role})
 
+    def _carry_title(self, old: SessionEntry, new: SessionEntry, at: str) -> None:
+        """Inside a transaction: when the title of `old` is the Director's and `new` takes it over (the same title), `new` is written an
+        `annotate` line of the Director's, so that his title stays his on the session that follows: the rule stays one fold of the trail."""
+        if new.title == old.title and d.directors_title(self._store.events(old.id)):
+            self._act("annotate", DIRECTOR, new.id, detail=f"repris de {old.name}", at=at)
+
     def _succeed(self, s: SessionEntry, r: LaunchTerms, caller: Caller, at: str) -> SessionEntry:
         """Inside a transaction: `s` archived, and a new session of its owner and role, with its name and options, in its place; told
         first `r.instructions` and where `s` stopped (`model.succession_note`), then what waited for `s`, its files read where `s` keeps
@@ -654,6 +677,7 @@ class Sessions:
         )
         self._store.save_session(n)
         self._act("create", caller, n.id, detail=f"prend la suite de {s.id}", at=at)
+        self._carry_title(s, n, at)
         first = d.SEPARATOR.join(x for x in (r.instructions.strip(), d.succession_note(s, runs[-1] if runs else None)) if x)
         self._store.add_message(Message(n.id, at, first, by=caller))
         for m in pending:
@@ -685,7 +709,16 @@ class Sessions:
             return None
         at = self._clock()
         expects = json.dumps(list(terms.expects)) if terms is not None and terms.expects else ""
-        run = Run(id=self._new_id(), session=s.id, n=len(runs) + 1, status="starting", started_at=at, requested_by=caller, expects=expects)
+        run = Run(
+            id=self._new_id(),
+            session=s.id,
+            n=len(runs) + 1,
+            status="starting",
+            started_at=at,
+            requested_by=caller,
+            expects=expects,
+            debussy=_launcher(),
+        )
         self._store.save_run(run)
         self._store.deliver([m.id for m in pending if m.id is not None], run.id, at)
         self._refresh(s.id)

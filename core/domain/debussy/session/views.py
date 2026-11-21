@@ -131,6 +131,7 @@ class RunView(View):
     stop_reason: str = ""
     expects: list[str] = []  # the tools its owner expected of it when it was launched
     missing: list[str] = []  # those its `init` lacked: why the engine failed it
+    debussy: str = ""  # the Debussy that launched it, `version` or `version@commit`; "" for a run of before it was kept
     models: list[RunModelView] = []  # its cost by model, the dearest first (`Sessions.get` reads it)
 
     @field_validator("expects", "missing", mode="before")
@@ -252,6 +253,7 @@ class SessionView(View):
     cost_usd: float = 0.0
     runs: int = 0
     pending: int = 0
+    awaits: bool = False  # it spoke last: its run ended on something said and nothing is left for it to read (`model.awaits`)
     pending_since: str = ""  # when its oldest message that waits came (empty: none waits)
     sub_sessions: int = 0  # its sub-sessions not archived
     tree_active: int = 0  # the sessions below it, at any depth, in a run now (archived ones too)
@@ -289,6 +291,7 @@ class SessionView(View):
             cost_usd=s.cost_usd,
             runs=x.runs,
             pending=x.pending,
+            awaits=d.awaits(s.status, x.pending, x.said),
             pending_since=x.pending_since,
             sub_sessions=x.sub_sessions,
             tree_active=x.tree_active,

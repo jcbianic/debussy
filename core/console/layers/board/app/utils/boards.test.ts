@@ -1,27 +1,27 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { BoardWaiting, BoardConversation, BoardCards, BoardRoutine, BoardState, BoardView, BoardWatch } from "./boards.ts";
-import { boardWatchByCard, boardRecentConversations, boardAgents, boardRecruitPills, boardHeadOf, boardRecruitText, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardToDecide, boardLongestAwaiting, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardWaitingGroups, boardStewardText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryFacts, boardCardPath, boardConfigPath, boardNavItems, boardSelfTag, boardPath, boardPipeline, emptyNewBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, canRemoveBoard, boardRemovalText, BOARD_LIST_PATH, boardArmOffered, BOARD_POST_MODEL_TEXT, BOARDS_NAV, BOARD_TABS } from "./boards.ts";
+import type { BoardStats, BoardWaiting, BoardConversation, BoardCards, BoardRoutine, BoardState, BoardView, BoardWatch } from "./boards.ts";
+import { boardConversationTitle, boardWatchByCard, boardRecentConversations, boardRecruitPills, boardHeadOf, boardRecruitText, boardTalkContext, boardTalkTitle, boardAgent, boardAgentQuery, boardAgentFilter, boardRecruitSub, boardLineSpan, boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardsOpenToCards, cardFabBoard, boardAwaiting, boardToDecide, boardLongestAwaiting, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardWaitingGroups, boardStewardText, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, boardIcon, boardCloneText, boardRepositoryFacts, boardConfigPath, boardNavItems, boardSelfTag, boardPath, boardPipeline, emptyNewBoardCard, canCreateBoardCard, toBoardCardRequest, boardDraft, boardNextDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, canRemoveBoard, boardRemovalText, BOARD_LIST_PATH, boardArmOffered, BOARD_POST_MODEL_TEXT, BOARDS_NAV, BOARD_TABS, boardTargetRows, boardWatchOf, boardPresence, boardFaceOf, BOARD_PRESENCE, boardPresenceText } from "./boards.ts";
 
 const state = (id: string, sources: string[] | null = null, label = id): BoardState => ({ id, label, start: id === "todo", sources, when: "", end: "", fold: false, steward: null, demandable: [] });
 const BOARD: BoardView = {
   id: "flux", name: "Flux", description: "", created_at: "", updated_at: "", requester: "director", requester_name: "director", start: "todo",
   states: [state("todo", null, "À faire"), state("doing", ["todo"])], columns: [{ id: "all", label: "Tout", states: ["todo", "doing"] }],
-  types: [], issues: [], steward: { function: "board-steward", agents: [{ agent: "board-steward", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 }, routines: [], presets: [], preset: "", modified: false, watch: null, repositories: [{ id: "product", repository: "acme/p", role: "", default: true, product: true }], migration: "", former: [], problem: "", icon: "kanban", color: "", is_self: false, group: "", group_rank: 0, capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "", post: false,
+  types: [], issues: [], steward: { function: "board-steward", agents: [{ agent: "board-steward", agent_name: "board-steward", weight: 1, share: 100 }] }, activity: { first: "awaits", late: 0 }, routines: [], presets: [], preset: "", modified: false, watch: null, repositories: [{ id: "product", repository: "acme/p", role: "", default: true, product: true }], migration: "", former: [], problem: "", bounded: false, file: "", icon: "kanban", color: "", is_self: false, group: "", group_rank: 0, capacity: 0, state_capacity: {}, state_pause: {}, paused: false, model: "", post: false,
 };
 const UNREADABLE: BoardView = { ...BOARD, start: "", states: [], columns: [], repositories: [], migration: "", problem: "decisions : se déclare dans un type de carte" };
 
-test("a new-board form starts empty, and an id is all it needs: its form is the board's rule, judged by the gateway", () => {
-  assert.deepEqual(emptyNewBoard(), { id: "", name: "", brief: "", repository: "", clone: "" });
+test("a new-board form starts empty, and a name is all it needs: the system emits the id", () => {
+  assert.deepEqual(emptyNewBoard(), { name: "", brief: "", repository: "", clone: "" });
   assert.equal(canCreateBoard(emptyNewBoard()), false);
-  assert.equal(canCreateBoard({ ...emptyNewBoard(), id: "  " }), false);
-  assert.equal(canCreateBoard({ ...emptyNewBoard(), id: "Mon Board" }), true);
-  assert.equal(canCreateBoard({ ...emptyNewBoard(), id: " livraison " }), true);
+  assert.equal(canCreateBoard({ ...emptyNewBoard(), name: "  " }), false);
+  assert.equal(canCreateBoard({ ...emptyNewBoard(), name: "Mon Board" }), true);
+  assert.equal(canCreateBoard({ ...emptyNewBoard(), name: " Livraison " }), true);
 });
 
 test("the request is the form, trimmed", () => {
-  assert.deepEqual(toBoardRequest({ id: " b ", name: " B ", brief: " trois états\n", repository: " acme/b ", clone: " /srv/b " }),
-    { id: "b", name: "B", brief: "trois états", repository: "acme/b", clone: "/srv/b" });
+  assert.deepEqual(toBoardRequest({ name: " B ", brief: " trois états\n", repository: " acme/b ", clone: " /srv/b " }),
+    { name: "B", brief: "trois états", repository: "acme/b", clone: "/srv/b" });
 });
 
 test("whence a state is entered, and the file beside the definition, in words", () => {
@@ -53,7 +53,6 @@ test("a file read again replaces a draft left as it was read, and keeps a draft 
 test("a board has its page and its configuration, each board defined its entry in the sidebar, and its cards are seen in it", () => {
   assert.equal(boardPath("a b"), "/boards/a%20b");
   assert.equal(boardConfigPath("a b"), "/instance/boards/a%20b");
-  assert.equal(boardCardPath("le flux", 3), "/boards/le%20flux/cards/3");
   assert.deepEqual(boardNavItems([BOARD]), [{ id: "board-flux", to: "/boards/flux", match: "/boards/flux", label: "Flux", icon: "i-lucide-kanban", hint: "board flux", keys: ["g b"] }]);
   assert.deepEqual(boardNavItems([BOARD, { ...BOARD, id: "ops" }]).map((i) => i.keys), [["g b"], undefined]);   // the first board only
   assert.deepEqual(boardNavItems([]), []);
@@ -221,8 +220,9 @@ test("the journal tab says what it holds: what happened to the board and to its 
 });
 
 test("a steward's pill says in its tooltip what a click does", () => {
-  assert.equal(boardStewardText({ name: "Flux" }, { name: "steward-flux" }), "Parler au Steward du board Flux (steward-flux)");
-  assert.equal(boardStewardText({ name: "Flux" }, null), "Démarrer le Steward du board Flux");
+  assert.equal(boardStewardText({ name: "Flux" }, { name: "steward-flux" }), "Parler au Board Steward du board Flux (steward-flux)");
+  assert.equal(boardStewardText({ name: "Flux" }, { name: "steward-flux" }, "working"), "Parler au Board Steward du board Flux (steward-flux) · au travail");
+  assert.equal(boardStewardText({ name: "Flux" }, null), "Démarrer le Board Steward du board Flux");
 });
 
 
@@ -290,6 +290,20 @@ test("the search among a board's cards is read from the URL and written there on
   assert.deepEqual(boardSearchQuery("  "), {});
 });
 
+test("the agent whose cards are shown is read from the URL and written there only when there is one, beside the search", () => {
+  assert.equal(boardAgent({}), "");
+  assert.equal(boardAgent({ agent: "farrenc" }), "farrenc");
+  assert.equal(boardAgent({ agent: ["a", "b"] }), "a");
+  assert.deepEqual(boardAgentQuery("farrenc"), { agent: "farrenc" });
+  assert.deepEqual(boardAgentQuery(""), {});
+});
+
+test("a click on a number sets the filter, a second click on the same one or the cross removes it, another number replaces it", () => {
+  assert.equal(boardAgentFilter("", "farrenc"), "farrenc");
+  assert.equal(boardAgentFilter("farrenc", "farrenc"), "");
+  assert.equal(boardAgentFilter("farrenc", "ravel"), "ravel");
+});
+
 test("a line of a text is its span, for the editor's cursor", () => {
   assert.deepEqual(boardLineSpan("ab\ncde\nf", 2), [3, 6]);
   assert.deepEqual(boardLineSpan("ab\ncde\nf", 1), [0, 2]);
@@ -333,23 +347,6 @@ test("the rail lists a board's three most recent conversations that are not arch
   assert.deepEqual(boardRecentConversations([]), []);
 });
 
-test("a board's agents are those who hold one of its posts, once each, with the posts they hold", () => {
-  const post = (function_: string, ...agents: string[]) => ({ function: function_, agents: agents.map((agent) => ({ agent, weight: 1, share: 100 })) });
-  const board: BoardView = {
-    ...BOARD,
-    steward: post("board-steward", "lead"),
-    watch: { steward: post("task-steward", "watcher", "lead"), pool: 5, stalled: 30, tries: 2 },
-    types: [{ id: "carte", label: "Carte", handler: post("handler", "builder") } as BoardView["types"][number]],
-    states: [{ ...state("todo"), steward: post("stage-steward", "builder") }, state("doing")],
-  };
-  assert.deepEqual(boardAgents(board), [
-    { agent: "lead", functions: ["board-steward", "task-steward"] },
-    { agent: "watcher", functions: ["task-steward"] },
-    { agent: "builder", functions: ["handler", "stage-steward"] },
-  ]);
-  assert.deepEqual(boardAgents({ ...BOARD, steward: post("board-steward") }), []);
-});
-
 test("a post's board is the core's model: the sidebar and the instance's own boards leave it out, and its cards are requests", () => {
   const post: BoardView = { ...BOARD, id: "poste-master-flux", name: "Requêtes du Board Steward de Flux", model: "poste", post: true, steward: null };
   assert.deepEqual([boardIsPost(BOARD), boardIsPost(post)], [false, true]);
@@ -362,17 +359,19 @@ test("a post's board is the core's model: the sidebar and the instance's own boa
   assert.match(BOARD_POST_MODEL_TEXT, /modèle de Debussy/);
 });
 
-test("the board's page declares [ and ] for the steward's conversations, and gives them acts only while there is a conversation to go to", () => {
-  assert.deepEqual(BOARD_COMMANDS.list.map((c) => [c.id, c.keys]), [["board.talk.previous", ["["]], ["board.talk.next", ["]"]], ["board.delete", undefined]]);   // deleting has no default key
+test("the board's page declares s for its steward, e for its team and [ ] for the steward's conversations; acts come only when there is something to open", () => {
+  assert.deepEqual(BOARD_COMMANDS.list.map((c) => [c.id, c.keys]), [["board.steward", ["s"]], ["board.team", ["e"]], ["board.talk.previous", ["["]], ["board.talk.next", ["]"]], ["board.delete", undefined]]);   // deleting has no default key
   const seen: number[] = [];
-  let asked = 0;
-  const acts = boardActs((by) => seen.push(by), () => { asked += 1; });
+  const asked: string[] = [];
+  const acts = boardActs({ step: (by) => seen.push(by), remove: () => asked.push("remove"), steward: () => asked.push("steward"), team: () => asked.push("team") });
   acts["board.delete"]!();
-  assert.equal(asked, 1);
+  acts["board.steward"]!();
+  acts["board.team"]!();
+  assert.deepEqual(asked, ["remove", "steward", "team"]);
   acts["board.talk.next"]!();
   acts["board.talk.previous"]!();
   assert.deepEqual(seen, [1, -1]);
-  assert.deepEqual(boardActs(undefined), { "board.talk.previous": undefined, "board.talk.next": undefined, "board.delete": undefined });
+  assert.deepEqual(boardActs({}), { "board.steward": undefined, "board.team": undefined, "board.talk.previous": undefined, "board.talk.next": undefined, "board.delete": undefined });
 });
 
 test("a board's look form starts from its words, needs a name, and is sent trimmed", () => {
@@ -402,23 +401,47 @@ test("« Gérer les boards » closes the boards' section: the page of the boards
   assert.deepEqual([...boardNavItems([]), BOARDS_NAV].map((i) => i.label), ["Gérer les boards"]);
 });
 
-const recruit = (agent: string) => ({ agent, agent_name: agent.toUpperCase(), posts: ["P"], on_duty: false, has_face: false, assignments: 0 });
+const recruit = (agent: string) => ({ agent, agent_name: agent.toUpperCase(), posts: ["P"], department: "", working: false, awaits: false, has_face: false, missions: 0, reliefs: 0 });
 
-test("the header draws the steward and two other recruits, then folds the rest into +N; without a steward, three recruits", () => {
+test("the header draws the steward apart, then three faces, and folds the rest into +N; without a steward, three faces", () => {
   const all = ["ravel", "satie", "lucie", "faure", "debussy"].map((a) => recruit(a));
   const pills = boardRecruitPills(all, "ravel");
-  assert.deepEqual(pills.shown.map((r) => r.agent), ["satie", "lucie"]);   // the steward's pill is the third
-  assert.deepEqual(pills.more.map((r) => r.agent), ["faure", "debussy"]);
-  assert.deepEqual(boardRecruitPills(all, undefined).shown.map((r) => r.agent), ["ravel", "satie", "lucie"]);
-  assert.deepEqual(boardRecruitPills(all.slice(0, 2), "ravel"), { shown: [all[1]], more: [] });   // it all fits: no +N
-  assert.deepEqual(boardRecruitPills([all[0]!], "ravel"), { shown: [], more: [] });   // the steward alone
+  assert.equal(pills.steward?.agent, "ravel");   // the steward is apart, first
+  assert.deepEqual(pills.shown.map((r) => r.agent), ["satie", "lucie", "faure"]);   // then three faces
+  assert.deepEqual(pills.more.map((r) => r.agent), ["debussy"]);   // N = recruits - 4
+  const none = boardRecruitPills(all, undefined);
+  assert.equal(none.steward, undefined);
+  assert.deepEqual(none.shown.map((r) => r.agent), ["ravel", "satie", "lucie"]);
+  assert.deepEqual(boardRecruitPills(all.slice(0, 4), "ravel").more, []);   // it all fits: no +N
+  const alone = boardRecruitPills([all[0]!], "ravel");
+  assert.deepEqual([alone.steward, alone.shown, alone.more], [all[0], [], []]);   // the steward alone
 });
 
-test("the head of a board is the first holder of its steward's post, none without one; a recruit says where its button leads", () => {
-  const held = (...agents: string[]) => ({ function: "board-steward", agents: agents.map((agent) => ({ agent, weight: 1, share: 100 })) });
+test("an agent is at work when the board says so, quiet otherwise, and says nothing while the board cannot say (an unreadable definition)", () => {
+  assert.equal(boardPresence(["ravel"], "ravel"), "working");
+  assert.equal(boardPresence(["ravel"], "satie"), "quiet");
+  assert.equal(boardPresence(null, "ravel"), undefined);
+  assert.deepEqual(BOARD_PRESENCE, { working: "au travail", quiet: "silencieux" });
+  assert.equal(boardPresenceText("working"), "au travail");
+  assert.equal(boardPresenceText(undefined), "");
+});
+
+test("the head of a board is the first holder of its steward's post, none without one; a recruit's face says whom a click talks to", () => {
+  const held = (...agents: string[]) => ({ function: "board-steward", agents: agents.map((agent) => ({ agent, agent_name: agent, weight: 1, share: 100 })) });
   assert.equal(boardHeadOf({ ...BOARD, steward: held("ravel", "satie") }), "ravel");
   assert.equal(boardHeadOf({ ...BOARD, steward: undefined } as never), undefined);
-  assert.equal(boardRecruitText(recruit("ravel")), "Voir RAVEL : sa page");
+  assert.equal(boardRecruitText(recruit("ravel")), "Parler à RAVEL");
+  assert.equal(boardRecruitText(recruit("ravel"), "quiet"), "Parler à RAVEL (silencieux)");
+  assert.equal(boardRecruitText({ ...recruit("ravel"), awaits: true }, "working"), "Parler à RAVEL (au travail) : vous attend");   // a conversation waits for the Director
+});
+
+test("a recruit's subtitle is its posts, or its department when it holds none, or nothing; the brick's order is kept", () => {
+  assert.equal(boardRecruitSub({ posts: ["A", "B"], department: "Tech" }), "A, B");
+  assert.equal(boardRecruitSub({ posts: [], department: "Design" }), "Design");
+  assert.equal(boardRecruitSub({ posts: [], department: "" }), "");
+  const team = ["farrenc", "ravel", "chopin", "cage", "bach"].map((a) => recruit(a));   // not alphabetical: no sort
+  assert.deepEqual(boardRecruitPills(team, "farrenc").shown.map((r) => r.agent), ["ravel", "chopin", "cage"]);
+  assert.deepEqual(boardRecruitPills(team, "farrenc").more.map((r) => r.agent), ["bach"]);
 });
 
 test("a board is deleted only once its name is typed exactly", () => {
@@ -434,10 +457,67 @@ test("what a deletion takes is said in words, in the plural when there are sever
   assert.equal(BOARD_LIST_PATH, "/instance/boards");
 });
 
+test("a recruit's panel says who and where, and the rights in the brick's word", () => {
+  assert.equal(boardTalkTitle("Farrenc", "debussy"), "Farrenc · debussy");
+  assert.equal(boardTalkContext("declared"), "Voit les cartes et l'équipe du board · lecture seule déclarée");
+  assert.equal(boardTalkContext("real"), "Voit les cartes et l'équipe du board · lecture seule");
+});
+
 test("the watch's cards are found by number, each with its keeper and its round", () => {
   const w: BoardWatch = { board: "flux", unsaid: [], keepers: [
-    { name: "task-flux-1", session: "", status: "", cards: [{ id: 4, title: "A", state: "build", since: "", told_at: "2026-11-19T14:52:00Z", n: 1, tries: 2, asks: false }] },
+    { name: "task-flux-1", session: "", status: "", cost_usd: 0, last_said: "", last_card: 4, cards: [{ id: 4, title: "A", state: "build", since: "", told_at: "2026-11-19T14:52:00Z", n: 1, tries: 2, asks: false }] },
   ] };
   assert.deepEqual(boardWatchByCard(w), { 4: { keeper: "task-flux-1", told_at: "2026-11-19T14:52:00Z", n: 1, tries: 2 } });
   assert.deepEqual(boardWatchByCard(null), {});
+});
+
+test("the face of an agent is read from the recruits, none when it is no recruit", () => {
+  const recruits = [{ agent: "ravel", agent_name: "Ravel", has_face: true }] as unknown as Parameters<typeof boardFaceOf>[0];
+  assert.deepEqual(boardFaceOf(recruits, "ravel"), { id: "ravel", name: "Ravel", has_face: true });
+  assert.equal(boardFaceOf(recruits, "satie"), undefined);
+});
+
+
+test("the watch is read from the stewards: the post `watch`, its keepers and the cards not told yet", () => {
+  const keepers = [{ name: "task-flux-1", session: "", status: "", cost_usd: 0, last_said: "", last_card: 0, cards: [] }];
+  const stewards = { board: "flux", stewards: [
+    { id: "stage:landing", keepers: [], cards: [{ card: 2, told: false }] },
+    { id: "watch", keepers, cards: [{ card: 4, told: true }, { card: 9, told: false }] },
+  ] } as unknown as Parameters<typeof boardWatchOf>[0];
+  assert.deepEqual(boardWatchOf(stewards), { board: "flux", keepers, unsaid: [9] });
+  assert.equal(boardWatchOf({ board: "flux", stewards: [] }), null);
+  assert.equal(boardWatchOf(null), null);
+});
+
+test("a board's types with a target are worded one row each: the median beside its target, over it marked", () => {
+  const type = (t: Partial<BoardStats["by_type"][number]>): BoardStats["by_type"][number] => ({ type: "m", label: "Moyenne", cards: 3, cost_median_usd: 1.8, cost_target_usd: 2, lead_median_s: 7200, lead_target_s: 3600, ...t });
+  assert.deepEqual(boardTargetRows([]), []);
+  const rows = boardTargetRows([type({}), type({ type: "s", label: "Petite", cost_median_usd: 2.5, lead_median_s: null }), type({ type: "l", label: "Grande", cost_target_usd: null, lead_target_s: null, cards: 0, cost_median_usd: null, lead_median_s: null })]);
+  assert.deepEqual(rows.map((r) => [r.label, r.cost.text, r.cost.miss, r.lead.text, r.lead.miss]), [
+    ["Moyenne", "$1.80 / $2.00", false, "2 h 00 / 1 h 00", true],
+    ["Petite", "$2.50 / $2.00", true, "—", false],
+    ["Grande", "—", false, "—", false],
+  ]);
+});
+
+test("a type with no target for a measure shows its median alone, its target « — » titled « sans cible »", () => {
+  const [row] = boardTargetRows([{ type: "m", label: "Moyenne", cards: 2, cost_median_usd: 1.8, cost_target_usd: null, lead_median_s: 600, lead_target_s: 900 }]);
+  assert.deepEqual([row!.cost.text, row!.cost.title, row!.cost.miss], ["$1.80 / —", "sans cible", false]);
+  assert.deepEqual([row!.lead.text, row!.lead.title], ["10 min / 15 min", ""]);
+});
+
+test("a conversation is shown by its current session's title, or by its own when the session is not read", () => {
+  const talk = (title: string, current: { title: string } | null) => ({ title, current }) as unknown as BoardConversation;
+  assert.equal(boardConversationTitle(talk("Steward du board X", { title: "Les cartes bloquées" })), "Les cartes bloquées");
+  assert.equal(boardConversationTitle(talk("Steward du board X", { title: "" })), "Steward du board X");
+  assert.equal(boardConversationTitle(talk("Steward du board X", null)), "Steward du board X");
+});
+
+test("a card is put on a board with a title or with what is asked, and not with neither", () => {
+  const form = emptyNewBoardCard();
+  assert.equal(canCreateBoardCard(form), false);
+  assert.equal(canCreateBoardCard({ ...form, title: "  ", brief: " \n " }), false);
+  assert.equal(canCreateBoardCard({ ...form, title: "Le tableau" }), true);
+  assert.equal(canCreateBoardCard({ ...form, brief: "Une page." }), true);
+  assert.deepEqual(toBoardCardRequest("self", { ...form, brief: " Une page. " }), { title: "", brief: "Une page.", board: "self", type: "" });   // no title: the card derives its own
 });

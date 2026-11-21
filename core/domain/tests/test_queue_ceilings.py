@@ -193,5 +193,6 @@ def test_an_old_ledger_is_migrated_to_the_label_and_keeps_its_jobs(tmp_path):
     )
     old.db.commit()
     del old
-    db = open_ledger(path, migrate=True).db
-    assert db.execute("SELECT owner, command, label FROM jobs").fetchall() == [("ticket:1", "make", None)]
+    ledger = open_ledger(path, migrate=True)
+    db = ledger.db
+    assert [tuple(r) for r in db.execute("SELECT owner, command, label FROM jobs")] == [("ticket:1", "make", None)]

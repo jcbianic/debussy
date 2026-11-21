@@ -55,3 +55,9 @@ test("what a card waits for besides the Director is said under its title, after 
   const { find } = await mount(RailSummary, { detail: detail("queued", { activity: { word: "queued", since: "", progress: "Plan validé.", cost_usd: 0, waits_for: "job", waits_on: "415 « x », en file n° 2" } as never, course: [] }), links: {}, now: NOW });
   assert.equal(find("[data-test=rail-sub]")!.textContent, "Job 415 « x », en file n° 2");
 });
+
+test("a handed card says in the rail that its stage steward has it, never the state's id", async () => {
+  const { find } = await mount(RailSummary, { detail: detail("handed", { activity: { word: "handed", since: "", progress: "", cost_usd: 0, waits_for: "stage", waits_on: "landing", kept_by: "stage-x" } as never, course: [] }), links: {}, now: NOW });
+  assert.equal(find("[data-test=rail-activity] b")!.textContent, "En charge");
+  assert.equal(find("[data-test=rail-sub]")!.textContent, "Son stage steward l'a en charge");
+});

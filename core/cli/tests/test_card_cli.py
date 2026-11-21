@@ -38,6 +38,12 @@ def test_create_show_list_state_archive(world, cli):
     assert cli("card", "state", "--id", "1", "--to", "draft").exit_code == 3  # an archived card no longer moves
 
 
+def test_a_card_is_created_from_a_brief_alone_and_refused_with_neither_title_nor_brief(cli):
+    r = cli("card", "create", "--brief", "Une page qui liste\nles sessions.")
+    assert r.exit_code == 0 and r.output.strip() == "created 1 « Une page qui liste »"
+    assert cli("card", "create").exit_code == 2
+
+
 def test_unarchive_brings_a_card_back(cli):
     cli("card", "create", "--title", "Le tableau", "--state", "cadrage")
     cli("card", "archive", "--id", "1")
@@ -299,7 +305,7 @@ def test_a_card_of_a_type_and_a_line_written_to_its_journal(world, tmp_path, cli
     assert cli("card", "create", "--title", "T", "--board", "auto", "--type", "bug").exit_code == 2
     cli("card", "create", "--title", "Une idée", "--board", "auto")
     shown = cli("card", "show", "--id", "1").output
-    assert "board auto  type fix  state review" in shown and "its journal takes" not in shown
+    assert "board auto « Auto »  type fix  state review" in shown and "its journal takes" not in shown
     handler = {"DEBUSSY_SESSION_ID": world.cards.get("2").handler.id}
     r = cli("card", "write", "--id", "2", "--kind", "question", "Une", "page", "?", env=handler)
     assert r.exit_code == 0 and r.output.strip() == f"written {base + 4} question"
@@ -563,8 +569,10 @@ def test_rename_changes_a_cards_title_and_the_journal_says_who(world, cli):
     assert cli("card", "rename", "--id", "1", "--title", "x" * 121).exit_code == 2
     assert cli("card", "rename", "--id", "9", "--title", "Autre").exit_code == 1
     s = world.sessions.tell(Tell(name="un", text="x", start=Start())).session
-    cli("card", "rename", "--id", "1", "--title", "Par une session", env={"DEBUSSY_SESSION_ID": s})
-    assert world.cards.get("1").journal[-1].actor == s
+    assert cli("card", "rename", "--id", "1", "--title", "Par une session", env={"DEBUSSY_SESSION_ID": s}).exit_code == 3  # the Director's
+    cli("card", "create", "--brief", "Une demande")
+    assert cli("card", "rename", "--id", "2", "--title", "Par une session", env={"DEBUSSY_SESSION_ID": s}).exit_code == 0
+    assert world.cards.get("2").journal[-1].actor == s
     cli("card", "archive", "--id", "1")
     assert cli("card", "rename", "--id", "1", "--title", "Trop tard").exit_code == 3
 
@@ -652,6 +660,17 @@ def test_cost_tells_what_a_card_cost_by_who_worked_by_model_and_by_phase(world, 
     got = json.loads(cli("card", "cost", "--id", "1", "--json").output)
     assert (got["card"], got["total_usd"], [p["part"] for p in got["parts"]]) == (1, 0.25, ["direct"])
     assert cli("card", "cost", "--id", "9").exit_code == 1
+
+
+def test_the_head_of_show_is_the_total_of_cost(world, cli):
+    world.add_board("self", "draft", "on-hold")
+    cli("card", "create", "--title", "Le tableau", "--board", "self")
+    world.sessions.tell(Tell(name="aide", text="Lis.", start=Start(owner="card:1")))
+    world.agent.finish(world.sessions.get("aide").runs[0].id, cost=0.25)
+    world.sessions.sweep()
+    shown = cli("card", "show", "--id", "1").output
+    assert "0.25 $" in next(x for x in shown.splitlines() if x.startswith("activity"))
+    assert cli("card", "cost", "--id", "1").output.splitlines()[0] == "card 1  $0.25"
 
 
 def test_a_duration_reads_in_seconds_minutes_hours_or_days_and_a_wait_says_whether_it_is_open():
@@ -819,6 +838,61 @@ def test_a_declared_session_the_ledger_does_not_know_warns_and_acts_as_the_direc
     assert r.exit_code == 0 and "warning: DEBUSSY_SESSION_ID inconnue is not in the ledger: acting as the director" in r.output
     assert world.sessions.get("card-1").messages[-1].sender == "director"
     assert "warning" not in cli("card", "tell", "--id", "1", "Et là.").output  # none declared: nothing to say
+
+
+def test_list_by_agent_shows_the_cards_it_serves_and_asks_for_a_board(world, cli):
+    world.define("self", '[board]\nname = "self"\n[[types]]\nid = "work"\nhandler = "bach"\n[[states]]\nid = "draft"\n')
+    for t in ("Une", "Deux", "Trois"):
+        cli("card", "create", "--title", t, "--board", "self")
+    served = "bach"
+    r = cli("card", "list", "--board", "self", "--agent", served, "--limit", "2")
+    assert r.exit_code == 0 and r.output.splitlines()[-1] == "-- 2 of 3 card(s)"
+    assert cli("card", "list", "--board", "self", "--agent", "nobody").output.strip().endswith("-- 0 of 0 card(s)")
+    assert cli("card", "list", "--agent", served).exit_code == 2
+
+
+def test_relations_lists_the_director_the_handler_and_each_delegation_with_what_they_said(world, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    me = world.sessions.get("card-1").session.id
+    key = world.assignments.owned("card:1").assignments[0].key
+    for name in ("archi-1", "dev-1"):
+        told = world.assignments.tell(
+            AssignmentTell(name=name, text="Fais-le.", birth=Birth(role="reviewer", owner=key)), Caller("session", me)
+        )
+        world.sessions.tell(Tell(name="card-1", text="Fait."), Caller("session", told.session))
+    out = cli("card", "relations", "--id", "1").output.splitlines()
+    assert out[0].startswith("card 1  live  ") and "root card-1" in out[0]
+    assert [x.split()[1] for x in out[1:]] == ["Directeur", "card-1", "archi-1", "dev-1"]
+    assert "↓1 ↑1" in out[3] and out[3].split()[0] == "1" and out[4].split()[0] == "2"
+    got = json.loads(cli("card", "relations", "--id", "1", "--json").output)
+    assert (got["card"], got["root_name"], [p["name"] for p in got["parties"]]) == (
+        1,
+        "card-1",
+        ["Directeur", "card-1", "archi-1", "dev-1"],
+    )
+    assert len(got["exchanges"]) == 3
+    assert cli("card", "relations", "--id", "9").exit_code == 1
+
+
+def test_instruments_tell_a_partys_tools_with_bash_by_command_its_skills_and_that_a_party_is_unknown(world, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    me = world.sessions.get("card-1").session.id
+    key = world.assignments.owned("card:1").assignments[0].key
+    told = world.assignments.tell(
+        AssignmentTell(name="dev-1", text="Fais-le.", birth=Birth(role="reviewer", owner=key)), Caller("session", me)
+    )
+    for line in ("git fetch", "git log", "sed -n 1p f", "cd /w && grep x f", "ls"):
+        world.agent.call(told.run, "Bash", line)
+    world.agent.call(told.run, "Monitor", "")
+    out = cli("card", "instruments", "--id", "1", "--party", "dev-1").output.splitlines()
+    assert out == ["card 1  dev-1", "Bash 5 : git 2, grep 1, ls 1, sed 1", "Monitor 1", "no skill"]
+    got = json.loads(cli("card", "instruments", "--id", "1", "--party", "dev-1", "--json").output)
+    assert (got["party_name"], got["readable"], [t["name"] for t in got["tools"]]) == ("dev-1", True, ["Bash", "Monitor"])
+    assert cli("card", "instruments", "--id", "1").output.splitlines()[0] == "card 1  card-1"
+    assert cli("card", "instruments", "--id", "1", "--party", "nobody").exit_code == 1
+    assert cli("card", "instruments", "--id", "9").exit_code == 1
 
 
 FRAMED = """
@@ -1063,3 +1137,62 @@ def test_relieve_hands_a_card_to_a_new_handler_and_says_so_in_the_journal(world,
     assert r.exit_code == 0 and r.output.strip().startswith("relieved card-1")
     assert "relieved" in cli("card", "show", "--id", "1").output and "new agent" in cli("card", "show", "--id", "1").output
     assert cli("card", "relieve").exit_code == 2 and cli("card", "relieve", "--id", "9").exit_code == 1  # no --id; no such card
+
+
+TARGETED = """
+[board]
+name = "Cibles"
+[[types]]
+id = "work"
+label = "Travail"
+handler = "card-handler"
+[[states]]
+id = "build"
+label = "Construction"
+[[states]]
+id = "done"
+end = "success"
+[targets]
+cost = { work = 2.0 }
+lead = { work = "1h" }
+stay = { build = "15m" }
+"""
+
+
+def test_show_says_each_target_that_applies_beside_its_value_and_whether_it_is_over(world, cli):
+    world.define("cibles", TARGETED)
+    world.at = "2026-11-20T10:00:00Z"
+    cli("card", "create", "--title", "Le tableau", "--board", "cibles")
+    world.agent.finish(world.sessions.get("card-1").runs[0].id, cost=1.0)
+    world.sessions.sweep()
+    world.at = "2026-11-20T11:30:00Z"
+    line = next(x for x in cli("card", "show", "--id", "1").output.splitlines() if x.startswith("targets"))
+    assert line == "targets  cost $1.00 / $2.00  lead 1h30 / 1h00 over  stay Construction 1h30 / 15m over"
+    got = json.loads(cli("card", "show", "--id", "1", "--json").output)["targets"]
+    assert [(g["measure"], g["value"], g["over"]) for g in got] == [("cost", 1.0, False), ("lead", 5400, True), ("stay", 5400, True)]
+
+
+def test_show_says_nothing_of_targets_on_a_board_that_sets_none(world, cli):
+    world.add_board("self", "draft")
+    cli("card", "create", "--title", "Le tableau", "--board", "self")
+    assert "targets" not in cli("card", "show", "--id", "1").output
+
+
+def test_stats_tells_each_type_with_a_target_its_medians_beside_them(world, cli):
+    world.define("cibles", TARGETED)
+    world.at = "2026-11-20T10:00:00Z"
+    cli("card", "create", "--title", "Le tableau", "--board", "cibles")
+    assert "type work" in cli("card", "stats", "--board", "cibles").output  # nothing ended yet
+    world.agent.finish(world.sessions.get("card-1").runs[0].id, cost=3.0)
+    world.sessions.sweep()
+    world.at = "2026-11-20T10:30:00Z"
+    cli("card", "state", "--id", "1", "--to", "done")
+    out = cli("card", "stats", "--board", "cibles").output
+    assert "type work  1 card(s)  cost $3.00 (target $2.00)  lead 30m (target 1h00)" in out
+    stats = json.loads(cli("card", "stats", "--board", "cibles", "--json").output)
+    assert [(t["type"], t["cost_median_usd"], t["lead_median_s"]) for t in stats["by_type"]] == [("work", 3.0, 1800)]
+
+
+def test_stats_of_a_board_without_targets_has_no_type_line(world, cli):
+    world.define("auto", AUTO)
+    assert "type " not in cli("card", "stats", "--board", "auto").output

@@ -1,7 +1,7 @@
 """card: the noun of the Card brick. Each verb parses its options, calls `Cards`, prints the view.
 
-    debussy card create --title T [--brief B | --brief-file F] [--board B] [--state S] [--type T] [--ask TYPE[:optional] … [--for S]] [--json]
-        a new card: what is asked, the board it sits on (fixed), its first state (a word). Prints `created <id> « <title> »`. --ask:
+    debussy card create [--title T] [--brief B | --brief-file F] [--board B] [--state S] [--type T] [--ask TYPE[:optional] … [--for S]] [--json]
+        a new card, with a title or a brief: what is asked, the board it sits on (fixed), its first state (a word). Prints `created <id> « <title> »`. --ask:
         artifacts asked for its next step (or S, a step ahead), each required, or optional with `:optional` (see `card demand`)
     debussy card split --id N --title T [--title T …] [--brief B …] [--type T …] [--json]
         the card cut into 2 to 5 sub-cards, born together on its board (ADR 0069): the n-th --brief and --type go with the n-th --title
@@ -25,8 +25,15 @@
         what the card cost and how that splits, each way adding up to the total: by who worked (its handler, each agent it
         delegated to; the stewards of its board are not imputed to it), by model and family (estimated: the model asked for, as the run did
         not say which served it), and by phase of its timeline
-    debussy card list [--board B] [--state S] [-q TEXT] [-a] [--limit N] [--offset N] [--json]
-        the cards not archived, newest first (-a: the archived ones too)
+    debussy card relations --id N [--json]
+        who worked on the card, with whom, and what they said: the Director, its handler and each delegation in the order of their
+        first exchange, one line each: its rank, name, persona · agent, state now, runs, cost, what went down (↓) and came back (↑)
+        between it and the party above it, and when they first spoke
+    debussy card instruments --id N [--party NAME] [--json]
+        what a party used on the card, over its sessions: its tools most used first (Bash with its commands), its skills, its connectors;
+        the party is the name or key of an assignment of the card (default: its handler). Read from their traces: dearer than the others
+    debussy card list [--board B [--agent A]] [--state S] [-q TEXT] [-a] [--limit N] [--offset N] [--json]
+        the cards not archived, newest first (-a: the archived ones too; --agent: those A serves on the board, as its count in `board show`)
     debussy card state --id N --to S [--json]
         the card's state becomes S, a word the core does not interpret; the journal says who and when
     debussy card type --id N --to T [--json]
@@ -109,7 +116,9 @@ from debussy.card import (
     CardActivity,
     CardCost,
     CardDetail,
+    CardInstruments,
     CardListing,
+    CardRelations,
     CardSplit,
     CardView,
     Comment,
@@ -132,7 +141,7 @@ from debussy.card import (
 )
 from debussy.kernel.errors import invalid, not_found
 from debussy_cli import wiring
-from debussy_cli.common import Json, caller_of, duration, guarded, output, read_text
+from debussy_cli.common import Json, caller_of, duration, guarded, named, output, read_text
 
 app = typer.Typer(
     help=(
@@ -167,7 +176,9 @@ def asked(ask: list[str] | None, to: str) -> Ask | None:
 
 
 def line(c: CardView) -> str:
-    return f"{c.id:>4}  {c.state or '-':<14} {c.board or '-':<12} {c.title}" + ("  archived" if c.archived_at else "")
+    return f"{c.id:>4}  {c.state or '-':<14} {named(c.board, c.board_name) if c.board else '-':<12} {c.title}" + (
+        "  archived" if c.archived_at else ""
+    )
 
 
 def split_lines(s: CardSplit, card: int) -> list[str]:
@@ -195,6 +206,31 @@ def measure_lines(d: CardDetail) -> list[str]:
     return ["measure:", *(f"  {r.metric:<13} card: {reading(r.card)}{named(r.files)}  repo: {reading(r.repo)}" for r in d.measure)]
 
 
+def target_line(d: CardDetail) -> str:
+    """A card's figures beside their targets in one line (`over` where a figure is above its target); empty when none applies."""
+    parts = []
+    for g in d.targets:
+        if g.measure == "cost":
+            figure = f"cost ${g.value:.2f} / ${g.target:.2f}"
+        else:
+            where = f" {g.state_label or g.state}" if g.measure == "stay" else ""
+            figure = f"{g.measure}{where} {duration(round(g.value))} / {duration(round(g.target))}"
+        parts.append(figure + (" over" if g.over else ""))
+    return "targets  " + "  ".join(parts) if parts else ""
+
+
+def type_lines(s: BoardStats) -> list[str]:
+    """Each type of a board with a target: its medians beside its targets, `-` where there is none."""
+    rows = []
+    for t in s.by_type:
+        cost = "-" if t.cost_median_usd is None else f"${t.cost_median_usd:.2f}"
+        cost_target = "-" if t.cost_target_usd is None else f"${t.cost_target_usd:.2f}"
+        lead = "-" if t.lead_median_s is None else duration(t.lead_median_s)
+        lead_target = "-" if t.lead_target_s is None else duration(t.lead_target_s)
+        rows.append(f"type {t.type}  {t.cards} card(s)  cost {cost} (target {cost_target})  lead {lead} (target {lead_target})")
+    return rows
+
+
 def activity_lines(a: CardActivity) -> list[str]:
     """What the card is doing now: its activity since when, late or stalled or not, its sessions at work and what they cost; its last progress."""
     working = f"  {a.active} session(s) at work" if a.active else ""
@@ -217,7 +253,9 @@ def activity_lines(a: CardActivity) -> list[str]:
 @app.command()
 @guarded
 def create(
-    title: Annotated[str, typer.Option(help="What is to be done, in a few words on one line.")] = "",
+    title: Annotated[
+        str, typer.Option(help="What is to be done, in a few words on one line (default: the first line of the brief, provisional).")
+    ] = "",
     brief: Annotated[str, typer.Option(help="What is asked, in free text.")] = "",
     brief_file: Annotated[Path | None, typer.Option("--brief-file", help="Read the brief from this file.")] = None,
     board: Annotated[str, typer.Option(help="The board it sits on, by name (fixed at creation).")] = "",
@@ -283,13 +321,15 @@ def show(id: Id = "", as_json: Json = False) -> None:
         kind = f"  type {c.type}" if c.type else ""
         lines = [
             f"{c.id}  « {c.title} »",
-            f"board {c.board or '-'}{kind}  state {c.state or '-'}  by {c.requester_name}  created {c.created_at}",
+            f"board {named(c.board, c.board_name) if c.board else '-'}{kind}  state {c.state or '-'}  by {c.requester_name}  created {c.created_at}",
             *activity_lines(d.activity),
         ]
         if c.issue:
             lines.append(f"armed from {c.issue}  {c.issue_url}")
         if c.archived_at:
             lines.append(f"archived {c.archived_at}")
+        if d.targets:
+            lines.append(target_line(d))
         if d.split:
             lines += split_lines(d.split, c.id)
         if d.outcome:
@@ -399,6 +439,64 @@ def cost(id: Id = "", as_json: Json = False) -> None:
     output(wiring.debussy().cards.cost(_needed(id)), as_json, text)
 
 
+@app.command()
+@guarded
+def relations(id: Id = "", as_json: Json = False) -> None:
+    """Who worked on a card, with whom, and what they said: one line a party, the Director first, then its handler and the delegations in order of entry."""
+
+    def text(r: CardRelations) -> str:
+        exchange = {(e.a, e.b): e for e in r.exchanges}
+        parent = {p.key: p.owner if p.depth > 0 else r.root for p in r.parties}
+        lines = [
+            f"card {r.card}  {'live' if r.live else 'ended'}  root {r.root_name or '-'}  {len(r.parties)} part(ies)  {len(r.messages)} message(s)"
+        ]
+        for p in r.parties:
+            above = parent[p.key]
+            e = exchange.get((p.key, above)) or exchange.get((above, p.key)) or next((x for x in r.exchanges if p.key in (x.a, x.b)), None)
+            down, up = (e.down, e.up) if e and e.b == p.key else (e.up, e.down) if e else (0, 0)
+            who = " · ".join(x for x in (p.persona, p.agent) if x)
+            state = p.states[-1].state if p.states else "-"
+            lines.append(
+                "  ".join(
+                    x
+                    for x in (
+                        f"{p.entered or '·':>2}",
+                        p.name,
+                        who,
+                        state if p.kind == "assignment" else "",
+                        f"{len(p.runs)} run(s)" if p.kind == "assignment" else "",
+                        f"${p.cost_usd:.2f}" if p.kind == "assignment" else "",
+                        f"↓{down} ↑{up}" if e else "",
+                        p.first_at[11:16] if p.first_at else "",
+                    )
+                    if x
+                )
+            )
+        return "\n".join(lines)
+
+    output(wiring.debussy().cards.relations(_needed(id)), as_json, text)
+
+
+Party = Annotated[str, typer.Option("--party", help="An assignment of the card, by name or key (default: its handler).")]
+
+
+@app.command()
+@guarded
+def instruments(id: Id = "", party: Party = "", as_json: Json = False) -> None:
+    """What a party used on a card: its tools (Bash by command), skills and connectors, added up over its sessions."""
+
+    def text(i: CardInstruments) -> str:
+        lines = [f"card {i.card}  {i.party_name}" + ("" if i.readable else "  (a trace did not read)")]
+        for t in i.tools:
+            top = ", ".join(f"{c.name} {c.uses}" for c in t.commands[:4]) + ("…" if len(t.commands) > 4 else "")
+            lines.append(f"{t.name} {t.uses}" + (f" : {top}" if top else ""))
+        lines += [f"skill {s.name} {s.uses}" for s in i.skills] or ["no skill"]
+        lines += [f"connector {c.name} {c.status} {c.calls}" for c in i.connectors]
+        return "\n".join(lines)
+
+    output(wiring.debussy().cards.instruments(_needed(id), party), as_json, text)
+
+
 def split_text(x: TimeSplit) -> str:
     return f"work {duration(x.work_s)} · wait {duration(x.wait_s)} · system {duration(x.system_s)}"
 
@@ -419,6 +517,7 @@ def row_text(r: TimelineRow) -> str:
 def list_(
     board: Annotated[str, typer.Option(help="Only this board.")] = "",
     state: Annotated[str, typer.Option(help="Only this state.")] = "",
+    agent: Annotated[str, typer.Option(help="With --board: only the cards this agent serves there.")] = "",
     query: Annotated[str, typer.Option("--query", "-q", help="Only the cards whose title or brief contains this text.")] = "",
     every: Annotated[bool, typer.Option("-a", "--all", help="Archived cards too.")] = False,
     limit: Annotated[int, typer.Option(min=0, help="At most N cards (0: all).")] = 0,
@@ -432,7 +531,7 @@ def list_(
         return "\n".join([*rows, f"-- {len(listing.cards)} of {listing.total} card(s)"])
 
     listing = wiring.debussy().cards.list(
-        board=board, state=state, query=query, archived=None if every else False, limit=limit, offset=offset
+        board=board, state=state, query=query, agent=agent, archived=None if every else False, limit=limit, offset=offset
     )
     output(listing, as_json, text)
 
@@ -455,7 +554,7 @@ def awaiting(as_json: Json = False) -> None:
 @app.command()
 @guarded
 def stats(board: Board = "", as_json: Json = False) -> None:
-    """What a board has cost and delivered: the cost of its runs over 24 h, 7 d and for ever, the mean cost of a finished card, the median delivery and the failure rate over 30 d, the cards delivered, failed and under way (`-` where there is nothing to draw it from)."""
+    """What a board has cost and delivered: the cost of its runs over 24 h, 7 d and for ever, the mean cost of a finished card, the median delivery and the failure rate over 30 d, the cards delivered, failed and under way, and each type that has a target, its medians beside it (`-` where there is nothing to draw it from)."""
     if not board:
         raise invalid("BOARD", "give --board")
 
@@ -470,6 +569,7 @@ def stats(board: Board = "", as_json: Json = False) -> None:
                 f"delivery   {delivery} (median, 30 d)",
                 f"failures   {failure} (30 d)",
                 f"cards      {s.delivered} delivered, {s.failed} failed, {s.running} under way",
+                *type_lines(s),
             ]
         )
 
