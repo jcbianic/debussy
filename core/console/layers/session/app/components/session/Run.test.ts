@@ -47,6 +47,14 @@ test("a failed run tints its line and its bubble; a live one types until it answ
   assert.ok(live.find(".bubble__typing"));
 });
 
+test("a live run read again with more steps keeps the same dots element, so the animation never restarts", async () => {
+  const live = run({ status: "running", live: true, end: null, cost: null, result: "" });
+  const { find, set } = await mount(Run, { session: "s", run: live, now });
+  const dots = find(".bubble__typing");
+  await set({ run: { ...live, steps: [{ say: "je lis", tool: null }] } });
+  assert.equal(find(".bubble__typing"), dots);
+});
+
 test("a run ended without an answer says its status", async () => {
   const { find } = await mount(Run, { session: "s", run: run({ status: "lost", failed: true, result: "" }), now });
   assert.equal(find(".chat__none")?.textContent, "lost");

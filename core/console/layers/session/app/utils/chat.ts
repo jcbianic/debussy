@@ -13,7 +13,11 @@ export interface ChatRun {
 }
 /** Who the senders of a conversation are: the Director, and the persona read for each session that wrote (by its id; null when its owner is no agent). */
 export interface Who { director: DirectorSpeaker | null; agents: Record<string, Persona | null> }
-export interface Chat { runs: ChatRun[]; queue: MessageView[]; last: ChatRun | null; persona?: Persona | null; who?: Who }
+export interface Chat {
+  runs: ChatRun[]; queue: MessageView[]; last: ChatRun | null; persona?: Persona | null; who?: Who;
+  /** What waits will be read by a run to come: messages are queued and no run is live. */
+  waiting: boolean;
+}
 
 /** A message's sender as it is drawn: its voice, the side it speaks from (the Director's, to the right; the others', to the left), its bubble. */
 export interface Speaker { voice: Voice; side: "left" | "right"; bubble: "out" | "other" }
@@ -65,7 +69,8 @@ export function buildChat(d: Detail, trace: Trace | null = null, persona: Person
     n: r.n, id: r.id, status: r.status, live: isRunning(r.status), failed: statusTone(r.status) === "bad", start: r.started_at, end: r.ended_at,
     cost: r.cost_usd, models: r.models, debussy: r.debussy, turns: r.turns, asked: d.messages.filter((m) => m.run === r.id), steps: traced.get(r.id)?.steps ?? [], result: outcome(r, tongue),
   }));
-  return { runs, queue: d.messages.filter((m) => m.state === "pending"), last: runs[runs.length - 1] ?? null, persona, who };
+  const queue = d.messages.filter((m) => m.state === "pending");
+  return { runs, queue, last: runs[runs.length - 1] ?? null, persona, who, waiting: queue.length > 0 && !runs.some((r) => r.live) };
 }
 
 /** The current run from the scroll position: the last whose marker went past the top; at the very bottom, the last run. */

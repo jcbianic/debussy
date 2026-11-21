@@ -170,8 +170,8 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
       </BaseColumns>
     </template>
     <template #rail>
-      <BaseFold v-if="!data.board.problem" :title="$t('board.page.waiting')" icon="i-lucide-clock" :count="waiting.length">
-        <BoardLine :board="data.board.id" :cards="waiting" />
+      <BaseFold v-if="!data.board.problem" :title="$t('board.page.waiting')" icon="i-lucide-clock" :count="waiting.count || undefined" tone="warn" :count-label="boardAwaitingLabel(waiting.count, tongue)">
+        <BoardLine :board="data.board.id" :fold="waiting" :now="now" />
       </BaseFold>
       <BaseFold v-if="!data.board.problem" :title="$t('board.page.stats')" icon="i-lucide-chart-column">
         <BoardStatsFacts :stats="stats" />
