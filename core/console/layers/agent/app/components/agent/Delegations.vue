@@ -11,7 +11,7 @@ defineProps<{ given: AssignmentView[]; received: AssignmentView[]; owners?: Owne
   <section class="agent-delegations" data-test="delegations-given">
     <h3 class="agent-delegations-head">Données · {{ given.length }}</h3>
     <AgentTable v-if="given.length" :assignments="given" :owners="owners" />
-    <BaseEmpty v-else>Ses affectations n'ont rien délégué.</BaseEmpty>
+    <BaseEmpty v-else>Ses missions n'ont rien délégué.</BaseEmpty>
   </section>
   <section class="agent-delegations" data-test="delegations-received">
     <h3 class="agent-delegations-head">Reçues · {{ received.length }}</h3>

@@ -42,7 +42,7 @@ useHead({ title: computed(() => data.value?.agent.name || id.value) });
 <template>
   <AppPage v-if="data" rail-label="Agent">
     <template #title>{{ data.agent.name || data.agent.id }}</template>
-    <template #meta><BaseMeta class="meta--fixed"><span>{{ data.agent.id }}</span><span>{{ data.agent.assignments }} affectation(s) · {{ usd(data.agent.cost_usd) }}</span></BaseMeta></template>
+    <template #meta><BaseMeta class="meta--fixed"><span>{{ data.agent.id }}</span><span>{{ data.agent.assignments }} mission(s) · {{ usd(data.agent.cost_usd) }}</span></BaseMeta></template>
     <template #actions>
       <BaseSegmented :model-value="tab" :options="tabs" label="Vue de l'agent" data-test="agent-tab" @update:model-value="showTab" />
       <BaseTalkButton :name="data.agent.name || data.agent.id" labelled data-test="talk-open" title="Parler à l'agent lui-même : il agit dans le dépôt, avec ses outils" @talk="talk.open.value = true" />
@@ -50,7 +50,7 @@ useHead({ title: computed(() => data.value?.agent.name || id.value) });
       <AgentLearn v-model:open="learning.open.value" v-model:form="learning.form.value" :busy="learning.busy.value" :error="learning.failure.value" @submit="learning.submit" />
     </template>
     <BaseNotice v-if="!data.agent.declared_by.length && !data.agent.error" tone="warn" icon="i-lucide-file-question" data-test="agent-undeclared">
-      Ni le core ni l'instance ne déclarent cet agent : son fichier a été supprimé, ou il est déclaré ailleurs. Ses affectations restent.
+      Ni le core ni l'instance ne déclarent cet agent : son fichier a été supprimé, ou il est déclaré ailleurs. Ses missions restent.
     </BaseNotice>
     <BaseNotice v-if="data.agent.error" tone="bad" icon="i-lucide-file-warning">{{ data.agent.error }}</BaseNotice>
     <template v-if="tab === 'assignments'">
@@ -58,14 +58,14 @@ useHead({ title: computed(() => data.value?.agent.name || id.value) });
         <AgentConversations :conversations="data.conversations" :places="data.places" />
       </BaseFold>
       <AgentTable v-if="data.assignments.length" :assignments="data.assignments" :owners="owners" version />
-      <BaseEmpty v-else>Aucune affectation ne l'a encore joué.</BaseEmpty>
+      <BaseEmpty v-else>Aucune mission ne l'a encore joué.</BaseEmpty>
     </template>
     <template v-else-if="tab === 'delegations'">
       <AgentDelegations :given="data.given" :received="data.received" :owners="owners" />
     </template>
     <template v-else-if="tab === 'versions'">
       <AgentVersions v-if="data.versions.length" :versions="data.versions" />
-      <BaseEmpty v-else>Pas encore de version : une version naît avec une affectation.</BaseEmpty>
+      <BaseEmpty v-else>Pas encore de version : une version naît avec une mission.</BaseEmpty>
     </template>
     <template v-else-if="tab === 'skills'">
       <AgentSkills v-if="skills.usage.value && skills.catalogue.value" :usage="skills.usage.value" :catalogue="skills.catalogue.value"
@@ -87,7 +87,7 @@ useHead({ title: computed(() => data.value?.agent.name || id.value) });
     </template>
     <template v-else-if="tab === 'learning'">
       <AgentProposals v-if="data.proposals.length" :proposals="data.proposals" :busy="decision.busy.value" :error="decision.failure.value" @decide="decision.decide" />
-      <BaseEmpty v-else>Aucune proposition : « Apprendre » fait relire ses affectations à l'agent RH, qui en propose une.</BaseEmpty>
+      <BaseEmpty v-else>Aucune proposition : « Apprendre » fait relire ses missions à l'agent RH, qui en propose une.</BaseEmpty>
       <BaseFold v-if="data.learnings.length" title="Relectures" icon="i-lucide-graduation-cap" :count="data.learnings.length" data-test="agent-learnings">
         <AgentTable :assignments="data.learnings" :owners="owners" />
       </BaseFold>

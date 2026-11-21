@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// Orchestrator: the Observabilité page's tab Affectations: every assignment not archived, newest first, a role held for an owner and played by
+// Orchestrator: the Observabilité page's tab Missions: every assignment not archived, newest first, a role held for an owner and played by
 // sessions (ADR 0028), each leading to its current session. It alone speaks to the brick's composables; the agent/ components only show.
-definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "Affectations" }], observability: { label: "Affectations", order: 30 } });
-useHead({ title: "Affectations · Observabilité" });
+definePageMeta({ crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "Missions" }], observability: { label: "Missions", order: 30 } });
+useHead({ title: "Missions · Observabilité" });
 const tabs = useObservabilityTabs();
 const counts = useObservabilityCounts();
 const owners = useOwners();   // how the shell shows whom a mission works for

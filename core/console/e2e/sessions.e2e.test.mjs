@@ -1067,6 +1067,14 @@ test("the sessions a card owns are in its rail", async () => {
   await page.waitForURL("**/cards/1");
 });
 
+test("a mission a card owns shows « #<id> <title> » in the Missions table and leads to the card", async () => {
+  await page.goto(`${BASE}/observability/assignments`);
+  const owner = page.locator("[data-test=assignment-owner] a", { hasText: "#1 Le tableau des cartes" }).first();
+  await owner.waitFor();
+  await owner.click();
+  await page.waitForURL("**/cards/1");
+});
+
 test("the list shows the cards, each opening in its board; a card is archived in two steps, leaves its board and keeps its page", async () => {
   await page.goto(`${BASE}/observability/cards`);
   await cardRow("Le tableau des cartes").waitFor();
@@ -1110,9 +1118,9 @@ test("the list shows the cards, each opening in its board; a card is archived in
   assert.equal(await page.locator("[data-test=board-card]", { hasText: "Une carte de trop" }).count(), 0);
   await page.goto(`${BASE}/observability/cards`);
   assert.equal(await page.locator("[data-test=tab-count-Cartes]").innerText(), "1");
-  await page.goto(`${BASE}/observability/host`);   // the badges of Cartes and Affectations are on every tab of the page, so their tabs do not jump from one to the next
+  await page.goto(`${BASE}/observability/host`);   // the badges of Cartes and Missions are on every tab of the page, so their tabs do not jump from one to the next
   await page.locator("[data-test=tab-count-Cartes]").waitFor();
-  assert.match(await page.locator("[data-test=tab-count-Affectations]").innerText(), /^[\d–]+$/);
+  assert.match(await page.locator("[data-test=tab-count-Missions]").innerText(), /^[\d–]+$/);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "observability-badges.png") });   // for a demo, not a check
   await page.goto(`${BASE}/cards/2`);   // its own address; kept: its page says it is archived, and its journal says who did it
   await page.waitForURL("**/cards/2");
@@ -2482,7 +2490,7 @@ test("Observabilité opens on its first tab, the Sessions; its tab Machine shows
   await page.click("[data-test=tab-Machine]");
   await page.waitForURL(/\/observability\/host$/);
   assert.equal(await page.locator("[data-test=tab-Machine]").getAttribute("aria-current"), "page");
-  await page.locator("[data-test=tab-count-Cartes]").waitFor();   // the badges of Cartes and Affectations are on every tab
+  await page.locator("[data-test=tab-count-Cartes]").waitFor();   // the badges of Cartes and Missions are on every tab
   await page.locator("[data-test=host-measure-cpu] .gauge").waitFor();
   assert.match(await page.locator("[data-test=host-level]").innerText(), /^machine /);
   await page.locator("[data-test=host-history] svg").waitFor();   // the gateway's pass sampled the machine when it started
@@ -2892,7 +2900,7 @@ test("the floating button puts a card on a board from a page that is none, and s
 
 test("the tabs of Observabilité stay where they are from one tab to the next, the counts being badges", async () => {
   const tops = [];
-  for (const [path, tab] of [["host", "Machine"], ["cards", "Cartes"], ["quota", "Quota"], ["assignments", "Affectations"]]) {
+  for (const [path, tab] of [["host", "Machine"], ["cards", "Cartes"], ["quota", "Quota"], ["assignments", "Missions"]]) {
     const res = await page.goto(`${BASE}/observability/${path}`);
     // Where the page is when the tab is not current says why (a door, an error page, another address), which « waiting for » does not.
     await page.locator(`[data-test=tab-${tab}][aria-current=page]`).waitFor().catch(async (cause) => {
@@ -2903,7 +2911,7 @@ test("the tabs of Observabilité stay where they are from one tab to the next, t
   }
   assert.equal(new Set(tops).size, 1, `the tabs moved: ${tops}`);
   await page.goto(`${BASE}/observability/assignments`);
-  assert.match(await page.locator("[data-test=tab-count-Affectations]").innerText(), /^\d+$/);
+  assert.match(await page.locator("[data-test=tab-count-Missions]").innerText(), /^\d+$/);
 });
 
 test("the row of tabs of Observabilité fades where tabs are left to see: at 1200 px the last ones, then the first ones once scrolled; none when all fit", async () => {

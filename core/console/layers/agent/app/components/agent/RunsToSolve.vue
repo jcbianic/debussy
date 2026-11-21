@@ -16,7 +16,7 @@ const bars = computed(() => runBars(props.costs));
 <template>
   <div class="agent-costs__runs" data-test="agent-runs">
     <BaseTiles :tiles="tiles" class="agent-costs__runs-tiles" />
-    <BaseEmpty v-if="!runs.resolved">Aucune affectation n'est résolue dans cette fenêtre.</BaseEmpty>
-    <BaseBars v-else :bars="bars" :from="`${runs.histogram[0]?.runs} run(s)`" :to="`${runs.histogram.at(-1)?.runs} run(s)`" label="Répartition des runs par affectation résolue" values data-test="agent-runs-histogram" />
+    <BaseEmpty v-if="!runs.resolved">Aucune mission n'est résolue dans cette fenêtre.</BaseEmpty>
+    <BaseBars v-else :bars="bars" :from="`${runs.histogram[0]?.runs} run(s)`" :to="`${runs.histogram.at(-1)?.runs} run(s)`" label="Répartition des runs par mission résolue" values data-test="agent-runs-histogram" />
   </div>
 </template>
