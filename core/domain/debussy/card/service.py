@@ -1153,6 +1153,7 @@ class Cards:
             told,
             jobs,
             stage,
+            _agent_of(owned.assignment()),
         )
         return CardDetail(
             card=self._card(c, names),
@@ -1521,6 +1522,7 @@ class Cards:
                     told.get(c.id),
                     jobs.get(c.id, ()),
                     self._handed(c, staged.get(c.id), off),
+                    _agent_of(assignments[f"card:{c.id}"].assignment()),
                 ),
                 moves=cycles.cards.moves(facts[c.id]),
                 awaited=awaited[c.id],
@@ -2205,6 +2207,7 @@ class Cards:
         told: tuple[str, ...] | None = None,
         jobs: Sequence[Job] = (),
         stage: str = "",
+        agent: str = "",
     ) -> CardActivity:
         """What the card is doing now (ADR 0023): what is its own (its type's handler, its assignments' sessions and their trees, its
         journal's stamps, its progress) given to its board's cycles, which weigh it (`cycles.cards.doing`: its end states, what it awaits
@@ -2272,6 +2275,7 @@ class Cards:
             waits_on=doing.waits_on,
             handler=handler.id if handler is not None else "",
             handler_name=handler.name if handler is not None else "",
+            handler_agent=agent if handler is not None else "",
             active=active,
             cost_usd=round(sum(s.tree_cost_usd for s in owned), 6),
             deposited=[DepositCount(id=a.id, label=a.label, count=counts[a.id]) for a in (type.artifacts if type else [])],
@@ -2407,6 +2411,11 @@ def _clipped(command: str) -> str:
 def _last_recap(journal: Sequence[Entry]) -> Entry | None:
     """The last line of a journal that keeps a recap: a line `recap` with its file (one without is no recap)."""
     return next((e for e in reversed(journal) if e.kind == "recap" and e.data.get("file")), None)
+
+
+def _agent_of(a: AssignmentView | None) -> str:
+    """The agent that plays the card's handler: the role of its assignment, when that has a current session (empty: none)."""
+    return a.role if a is not None and a.current is not None else ""
 
 
 def _text(file: Path) -> str:
