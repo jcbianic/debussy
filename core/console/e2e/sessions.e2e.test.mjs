@@ -3705,6 +3705,8 @@ test("the File tab shows the line of jobs: one runs, one waits and says why, and
     await page.getByRole("columnheader", { name: "Attente" }).first().waitFor();
     await waiting.click();   // its panel: it has not begun
     await page.locator("[data-test=queue-output-empty]").getByText("Il n'a pas commencé.").waitFor();
+    await page.locator("[data-test=queue-result-close]").click();   // on a narrow screen the panel is a sheet over the list: closed to reach its buttons
+    await page.locator("[data-test=queue-result]").waitFor({ state: "detached" });
     await waiting.locator("[data-test=queue-cancel]").click();   // confirmed in a second step
     await waiting.locator("[data-test=queue-cancel-confirm]").click();
     const gone = page.locator("[data-test=queue-history] [data-test=queue-job-2]");
@@ -3722,23 +3724,26 @@ test("the File tab shows the line of jobs: one runs, one waits and says why, and
 test("the File tab's panel follows a job: « un » is there, « deux » arrives with no reload, a failure says its code, and ?job= reopens the panel", async () => {
   const run = (...args) => spawnSync("uv", ["run", "debussy", "run", "--detach", "--", ...args], { cwd: core, env, encoding: "utf8" });
   try {
-    assert.equal(run("sh", "-c", "echo un; sleep 3; echo deux; sleep 60").status, 0);
+    const first = run("sh", "-c", "echo un; sleep 3; echo deux; sleep 60");   // its id is printed: the jobs of the tests before took the first ones
+    assert.equal(first.status, 0);
+    const one = Number(first.stdout.trim());
     await page.goto(`${BASE}/observability/queue`);
-    await page.locator("[data-test=queue-working] [data-test=queue-job-1]").click();
+    await page.locator(`[data-test=queue-working] [data-test=queue-job-${one}]`).click();
     const text = page.locator("[data-test=queue-output-text]");
     await text.getByText("un").waitFor();
     assert.equal(await page.locator("[data-test=queue-follow]").isChecked(), true);   // it runs: the end is followed
     await text.getByText("deux").waitFor();   // read while the job runs, the page not reloaded
-    assert.match(page.url(), /[?&]job=1\b/);
+    assert.match(page.url(), new RegExp(`[?&]job=${one}\\b`));
     await page.reload();   // the job is in the address
     await page.locator("[data-test=queue-result]").waitFor();
     await page.locator("[data-test=queue-output-text]").getByText("un").waitFor();
     await page.locator("[data-test=queue-result-close]").click();
     await page.locator("[data-test=queue-result]").waitFor({ state: "detached" });
     assert.doesNotMatch(page.url(), /job=/);
-    await gateway("/queue/jobs/1/cancel", { method: "POST", headers: json, body: "{}" });
-    assert.equal(run("sh", "-c", "echo Error; exit 3").status, 0);
-    await page.goto(`${BASE}/observability/queue?job=2`);
+    await gateway(`/queue/jobs/${one}/cancel`, { method: "POST", headers: json, body: "{}" });
+    const second = run("sh", "-c", "echo Error; exit 3");
+    assert.equal(second.status, 0);
+    await page.goto(`${BASE}/observability/queue?job=${Number(second.stdout.trim())}`);
     await page.locator("[data-test=queue-result] [data-test=queue-ended]").getByText("code 3").waitFor();
     await page.locator("[data-test=queue-output-text]").getByText("Error").waitFor();
     await page.fill("[data-test=queue-search]", "error");   // literal, any case: the output's « Error » is marked
