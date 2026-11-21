@@ -2258,6 +2258,8 @@ class Cards:
                     cost_usd=round(sum(s.tree_cost_usd for s in mine), 6),
                     runs=runs,
                     received=received,
+                    title=max(mine, key=lambda s: (s.started_at, s.id)).title if mine else "",
+                    born_at=a.born_at,
                 )
             )
         found = versions(held.values(), j.seals(journal, words))  # what the card's page and its recap count by
@@ -2282,7 +2284,8 @@ class Cards:
 
     def instruments(self, key: str, party: str = "") -> CardInstruments:
         """What a party used on the card (`CardInstruments`): the tools (`Bash` by command), the skills and the connectors of its
-        sessions, added up. `party` is the key of an assignment of the card (`assignment:<id>`) or its name; empty, its handler.
+        sessions, added up. `party` is the key of an assignment of the card (`assignment:<id>`) or its name, that of any mission of the
+        party it belongs to (ADR 0082), which answers under the key and the name of its oldest; empty, its handler's party.
         Another is NOT_FOUND `PARTY`. Dearer than `relations` (it reads the trace of each session, with the lock released): the console
         asks it on demand, never in a loop. A trace that does not read leaves `readable` false and the rest is given."""
         with self._lock:
@@ -2292,7 +2295,9 @@ class Cards:
         mine = next((x for x in found if (party and party in (x[1].key, x[1].name)) or (not party and x[0] == 0)), None)
         if mine is None:
             raise not_found("PARTY", f"carte {c.id} : pas d'affectation {party!r}" if party else f"carte {c.id} : pas de handler")
-        _, a, sessions = mine
+        who = rel.party_of([rel.Member(x[1].key, x[1].name, x[1].owner, x[1].owner_name, x[0], agent=x[1].role) for x in found])
+        theirs = [x for x in found if who[x[1].key] == who[mine[1].key]]
+        a, sessions = theirs[0][1], [s for x in theirs for s in x[2]]
         used = []
         for s in sessions:
             starts = {r.n: r.started_at for r in self._sessions.get(s.id).runs}
@@ -2414,14 +2419,15 @@ class Cards:
 
     def _intervened(self, card: int, journal: Sequence[Entry]) -> builtins.list[CardAgent]:
         """The agents that intervened on a card (`model.workers`): those that work for it (its handler's assignments, the delegations
-        below them) and those whose session wrote a line of its journal (a steward, an archivist). A session of no agent is none."""
+        below them) and those whose session wrote a line of its journal (a steward, an archivist), each with its sessions there, the newest
+        first. The sessions of no agent make a last entry, "Sans agent" (its id is empty)."""
         seen = {s.id: s for s in self._reach(card).sessions}
         for ref in dict.fromkeys(e.actor.ref for e in journal if e.actor.kind == "session" and e.actor.ref not in seen):
             try:
                 seen[ref] = self._sessions.get(ref).session
             except DomainError:
                 continue  # a session the ledger no longer knows
-        served, persona = [], {}
+        served, persona, mine, loose = [], {}, {}, []
         for s in seen.values():
             if s.owner not in persona:
                 try:
@@ -2430,8 +2436,15 @@ class Cards:
                     persona[s.owner] = None
             if (p := persona[s.owner]) is not None:
                 served.append(d.Served(p.id, s.id, s.status, s.started_at))
+                mine.setdefault(p.id, []).append(s)
+            else:
+                loose.append(s)
         by = {p.id: p for p in persona.values() if p is not None}
-        return [
+
+        def newest(sessions: Sequence[SessionView]) -> builtins.list[SessionView]:
+            return sorted(sessions, key=lambda s: (s.started_at, s.id), reverse=True)
+
+        agents = [
             CardAgent(
                 id=w.agent,
                 name=by[w.agent].name,
@@ -2439,9 +2452,24 @@ class Cards:
                 session=w.session,
                 status=w.status,
                 interventions=w.interventions,
+                sessions=newest(mine[w.agent]),
             )
             for w in d.workers(served)
         ]
+        if loose:
+            last = newest(loose)
+            agents.append(
+                CardAgent(
+                    id="",
+                    name="Sans agent",
+                    has_face=False,
+                    session=last[0].id,
+                    status=last[0].status,
+                    interventions=len(loose),
+                    sessions=last,
+                )
+            )
+        return agents
 
     def _told(self, c: CardEntry, owned: Sequence[SessionView]) -> Timeline:
         """The card's timeline, told from the sessions that work for it."""

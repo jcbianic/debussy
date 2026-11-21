@@ -529,7 +529,8 @@ class CardAgent(View):
     """An agent that intervened on a card (`CardDetail.agents`): its id (its role), who speaks (its persona's name, else its id), whether
     it has a face to fetch (`Assignments.face`), its newest session on the
     card and that session's status, and its interventions: how many of its sessions worked there (handler, delegations, and any
-    agent whose session wrote on the card, a steward or an archivist among them)."""
+    agent whose session wrote on the card, a steward or an archivist among them); `sessions` lists them, the newest first. The
+    sessions of no agent (given by hand) make a last entry with an empty `id`, named "Sans agent"."""
 
     id: str
     name: str
@@ -537,6 +538,7 @@ class CardAgent(View):
     session: str
     status: str
     interventions: int
+    sessions: list[SessionView] = []
 
 
 class SubCardView(View):
@@ -1249,11 +1251,24 @@ class RelationArtifact(View):
     deposits: list[str]
 
 
+class RelationMission(View):
+    """One assignment of a party (nested in `RelationParty.missions`, not exported): its key and name, the title of its newest session
+    (empty if none), its sessions (ids), when it was born and its own states, the same step function as the party's."""
+
+    key: str
+    name: str
+    title: str = ""
+    sessions: list[str] = []
+    first_at: str = ""
+    states: list[RelationState] = []
+
+
 class RelationParty(View):
-    """Who took part in a card: the Director, an assignment of the card (its handler at depth 0, a delegation at depth 1, 2…: one
-    party whatever its number of sessions), or another (the engine, a session of no card). `key`: `director`, `assignment:<id>`,
-    `engine:…`, or a session's id; `owner`: `card:<n>` for the card's own, `assignment:<id>` for a delegation; `entered`: its rank among
-    the delegations by first exchange (1, 2…; 0 for the others)."""
+    """Who took part in a card: the Director, an agent under one parent (ADR 0082: its missions, the assignments of the card, and their
+    sessions, one party; the handler at depth 0, a delegation at depth 1, 2…), or another (the engine, a session of no card). `key`:
+    `director`, the key of the party's oldest mission (`assignment:<id>`), `engine:…`, or a session's id; `owner`: the key of the
+    parent party, `card:<n>` for the card's own; `entered`: its rank among the delegations by first exchange (1, 2…; 0 for the others);
+    `missions`: its assignments, the oldest first; `also`: the keys of the other parties of the same agent, under other parents."""
 
     key: str
     name: str
@@ -1272,6 +1287,8 @@ class RelationParty(View):
     runs: list[RelationRun] = []
     states: list[RelationState] = []
     artifacts: list[RelationArtifact] = []
+    missions: list[RelationMission] = []
+    also: list[str] = []
 
 
 class RelationMessage(View):

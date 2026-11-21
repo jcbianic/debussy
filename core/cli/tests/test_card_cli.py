@@ -898,10 +898,8 @@ def test_relations_lists_the_director_the_handler_and_each_delegation_with_what_
     cli("card", "create", "--title", "T", "--board", "auto")
     me = world.sessions.get("card-1").session.id
     key = world.assignments.owned("card:1").assignments[0].key
-    for name in ("archi-1", "dev-1"):
-        told = world.assignments.tell(
-            AssignmentTell(name=name, text="Fais-le.", birth=Birth(role="reviewer", owner=key)), Caller("session", me)
-        )
+    for name, role in (("archi-1", "architect"), ("dev-1", "developer")):
+        told = world.assignments.tell(AssignmentTell(name=name, text="Fais-le.", birth=Birth(role=role, owner=key)), Caller("session", me))
         world.sessions.tell(Tell(name="card-1", text="Fait."), Caller("session", told.session))
     out = cli("card", "relations", "--id", "1").output.splitlines()
     assert out[0].startswith("card 1  live  ") and "root card-handler" in out[0]
@@ -1290,3 +1288,18 @@ def test_relations_adds_the_artifacts_a_party_deposited_with_their_version_to_it
     assert "La PR v2" in line  # two links, two versions: the rule the tab counts by
     director = next(x for x in cli("card", "relations", "--id", "1").output.splitlines() if x.split()[1:2] == ["Directeur"])
     assert "La PR" not in director
+
+
+def test_relations_counts_the_missions_of_a_party_and_instruments_accepts_the_key_of_any_of_them(world, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    me = world.sessions.get("card-1").session.id
+    key = world.assignments.owned("card:1").assignments[0].key
+    for name in ("dev-1", "dev-2"):
+        world.assignments.tell(AssignmentTell(name=name, text="Fais-le.", birth=Birth(role="developer", owner=key)), Caller("session", me))
+    out = cli("card", "relations", "--id", "1").output.splitlines()
+    assert [x.split()[1] for x in out[1:]] == ["Directeur", "card-1", "dev-1"]
+    assert "2 missions" in out[3] and "missions" not in out[2]
+    newer = world.assignments.get("dev-2").assignment.key
+    got = json.loads(cli("card", "instruments", "--id", "1", "--party", newer, "--json").output)
+    assert got["party_name"] == "dev-1"

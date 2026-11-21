@@ -22,7 +22,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 from collections.abc import Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
 from debussy.card.views import (
@@ -36,6 +36,7 @@ from debussy.card.views import (
     RelationArtifact,
     RelationExchange,
     RelationMessage,
+    RelationMission,
     RelationParty,
     RelationRun,
     RelationState,
@@ -76,7 +77,8 @@ class Said:
 @dataclass(frozen=True)
 class Member:
     """An assignment of the card: its key and name, who owns it (`owner`, `owner_name`), its depth, who it is (`agent`, `persona`), its
-    sessions (ids), what they cost together, their runs and the messages they received."""
+    sessions (ids), what they cost together, their runs and the messages they received; `title` is its newest session's, `born_at`
+    when it was given."""
 
     key: str
     name: str
@@ -91,6 +93,8 @@ class Member:
     cost_usd: float = 0.0
     runs: Sequence[Run] = ()
     received: Sequence[Said] = ()
+    title: str = ""
+    born_at: str = ""
 
 
 @dataclass(frozen=True)
@@ -137,6 +141,8 @@ def relations(
     """The card's relations. `members`: its assignments, the card's own first (the oldest is its handler), then the delegations;
     `lines`: its journal, those written by a session; `ignored`: the sessions that are no party's (given by hand); `within`: each
     sub-session of a party's session, by the session it hangs from: its deposits are its party's, its messages are none's."""
+    assignments = members
+    members, missions, also = _group(assignments)
     of = {s: m for m in members for s in m.sessions}
     names = {DIRECTOR: DIRECTOR_NAME, **{m.key: m.name for m in members}}
     other: dict[str, tuple[str, str]] = {}  # the parties that are none of the above, by key: their name
@@ -232,6 +238,8 @@ def relations(
                 names,
                 _states(m, [c for c in members if c.owner == m.key]),
                 _artifacts(s for s in said if s.kind == "deposit" and s.sender == m.key),
+                [_mission(a, _states(a, [c for c in assignments if c.owner == a.key])) for a in missions[m.key]],
+                also[m.key],
             )
             for m in members_in_order
         ),
@@ -301,6 +309,8 @@ def _party(
     names: Mapping[str, str],
     states: list[RelationState],
     artifacts: list[RelationArtifact],
+    missions: list[RelationMission],
+    also: list[str],
 ) -> RelationParty:
     runs = sorted((r for r in m.runs), key=lambda r: (r.started_at, r.session, r.n))
     return RelationParty(
@@ -332,6 +342,57 @@ def _party(
         ],
         states=states,
         artifacts=artifacts,
+        missions=missions,
+        also=also,
+    )
+
+
+def _mission(m: Member, states: list[RelationState]) -> RelationMission:
+    return RelationMission(key=m.key, name=m.name, title=m.title, sessions=list(m.sessions), first_at=m.born_at, states=states)
+
+
+def party_of(assignments: Sequence[Member]) -> dict[str, str]:
+    """The key of the party of each assignment, by its key: the oldest's of those of one agent under one parent party, top down (the
+    order given is the age within a depth). An assignment of no agent is a party of its own."""
+    party: dict[str, str] = {}
+    found: dict[tuple[str, str], str] = {}  # (agent, parent party) -> the key of its party
+    for m in sorted(assignments, key=lambda m: m.depth):
+        parent = party.get(m.owner, m.owner)
+        party[m.key] = found.setdefault((m.agent, parent), m.key) if m.agent else m.key
+    return party
+
+
+def _group(assignments: Sequence[Member]) -> tuple[list[Member], dict[str, list[Member]], dict[str, list[str]]]:
+    """The assignments as parties: those of one agent under one parent party make one, top down (a delegate's parent is the party of its
+    owner), under the key and the name of the oldest. Returns the parties (an assignment standing for each, in the order given), the
+    missions of each by its key, and, by key, the other parties of the same agent."""
+    party = party_of(assignments)
+    missions: dict[str, list[Member]] = {}
+    for m in assignments:
+        missions.setdefault(party[m.key], []).append(m)
+    parties = [_merge(missions[m.key], party) for m in assignments if party[m.key] == m.key]
+    name = {p.key: p.name for p in parties}
+    parties = [replace(p, owner_name=name.get(p.owner, p.owner_name)) for p in parties]
+    same: dict[str, list[str]] = {}
+    for p in parties:
+        if p.agent:
+            same.setdefault(p.agent, []).append(p.key)
+    return parties, missions, {p.key: [k for k in same.get(p.agent, []) if k != p.key] for p in parties}
+
+
+def _merge(missions: Sequence[Member], party: Mapping[str, str]) -> Member:
+    """One assignment standing for a party: the oldest's key and name, all its sessions, cost, runs and messages."""
+    first = missions[0]
+    return replace(
+        first,
+        owner=party.get(first.owner, first.owner),
+        persona=next((m.persona for m in missions if m.persona), ""),
+        has_face=any(m.has_face for m in missions),
+        archived=all(m.archived for m in missions),
+        sessions=[s for m in missions for s in m.sessions],
+        cost_usd=round(sum(m.cost_usd for m in missions), 6),
+        runs=[r for m in missions for r in m.runs],
+        received=[x for m in missions for x in m.received],
     )
 
 

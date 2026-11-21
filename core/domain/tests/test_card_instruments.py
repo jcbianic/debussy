@@ -294,3 +294,18 @@ def test_the_mcp_calls_of_two_sessions_of_the_party_add_up_and_the_latest_status
     mcp(world, second.run, "github", "get_me")
     [gh] = world.cards.instruments(str(card), party="dev-1").connectors
     assert (gh.calls, gh.status, gh.failing, [t.uses for t in gh.tools]) == (2, "connected", False, [2])
+
+
+def test_the_key_or_the_name_of_any_mission_of_a_party_reads_the_whole_party_under_the_key_of_its_oldest(world, card):
+    world.at = "2026-11-08T10:01:00Z"
+    one = delegate(world, card, "dev-1")
+    world.at = "2026-11-08T10:02:00Z"
+    two = delegate(world, card, "dev-2")
+    world.agent.call(one.run, "Bash", "git fetch")
+    world.agent.call(two.run, "Bash", "git push")
+    oldest = world.assignments.get("dev-1").assignment.key
+    newer = world.assignments.get("dev-2").assignment.key
+    whole = world.cards.instruments(str(card), party=oldest)
+    assert (whole.party, whole.party_name, [(t.name, t.uses) for t in whole.tools]) == (oldest, "dev-1", [("Bash", 2)])
+    assert world.cards.instruments(str(card), party=newer) == whole
+    assert world.cards.instruments(str(card), party="dev-2") == whole
