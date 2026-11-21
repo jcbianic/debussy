@@ -26,6 +26,6 @@ test("a bar for each number of runs, from the least to the most", async () => {
 test("no assignment resolved says so and draws no chart", async () => {
   const none = { resolved: 0, mean: 0, median: 0, unresolved: 0, under_way: 3, histogram: [] };
   const { find } = await mount(RunsToSolve, { costs: costs(none) });
-  assert.match(find("[data-test=agent-runs]")!.textContent!, /Aucune affectation n'est résolue/);
+  assert.match(find("[data-test=agent-runs]")!.textContent!, /Aucune mission n'est résolue/);
   assert.equal(find(".bars"), null);
 });

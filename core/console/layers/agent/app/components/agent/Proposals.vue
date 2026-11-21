@@ -23,7 +23,7 @@ const { shortTime } = useFormat();
       <BaseMarkdown :text="p.why" class="agent-instructions" />
       <BaseNotice v-if="p.error" tone="bad" icon="i-lucide-file-warning">{{ p.error }}</BaseNotice>
       <BaseNotice v-if="p.decision === 'accepted'" tone="info" icon="i-lucide-file-check" data-test="agent-proposal-written">
-        Son fichier est écrit dans le dépôt de l'instance : committez-le. Ses prochaines affectations naissent de lui.
+        Son fichier est écrit dans le dépôt de l'instance : committez-le. Ses prochaines missions naissent de lui.
       </BaseNotice>
       <div v-if="!p.decision" class="agent-proposal-acts">
         <UButton icon="i-lucide-check" label="Accepter" :loading="busy" :disabled="busy || !!p.error" data-test="agent-proposal-accept" @click="$emit('decide', p.id, true)" />

@@ -8,7 +8,7 @@ export type AgentPostBox = Schemas["PostBox"];
 
 export type OrganisationView = "posts" | "departments" | "list";
 export const ORGANISATION_VIEWS: { id: OrganisationView; label: string; hint: string }[] = [
-  { id: "posts", label: "Postes", hint: "chaque poste et ses agents, avec leur part de ses affectations" },
+  { id: "posts", label: "Postes", hint: "chaque poste et ses agents, avec leur part de ses missions" },
   { id: "departments", label: "Départements", hint: "les agents par département, avec leurs chiffres" },
   { id: "list", label: "Liste", hint: "les agents par id, ce qui les déclare et ce qu'ils coûtent" },
 ];

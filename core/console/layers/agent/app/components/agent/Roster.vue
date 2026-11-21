@@ -8,7 +8,7 @@ defineProps<{ agents: AgentView[] }>();
 defineEmits<{ copy: [id: string] }>();
 const COLUMNS: TableColumn[] = [
   { id: "role", label: "Agent" }, { id: "declared", label: "Déclaré par" }, { id: "model", label: "Modèle" },
-  { id: "persona", label: "Persona" }, { id: "assignments", label: "Affectations", class: "num" }, { id: "cost", label: "Coût", class: "num" },
+  { id: "persona", label: "Persona" }, { id: "assignments", label: "Missions", class: "num" }, { id: "cost", label: "Coût", class: "num" },
 ];
 const BY: Record<string, string> = { core: "le core", instance: "l'instance" };
 const firstLine = (text: string) => text.split("\n").find((l) => l.trim()) ?? "";
