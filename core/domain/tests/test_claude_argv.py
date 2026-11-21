@@ -12,6 +12,7 @@ import stat
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -19,8 +20,8 @@ from debussy.agent import Assignments, AssignmentTell, Birth, Library
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.settings import Settings
 from debussy.kernel.work import Work
-from debussy.session import Sessions, Start, Tell
-from debussy.session.runner import ClaudeLocal
+from debussy.session import Kit, Sessions, Start, Tell
+from debussy.session.claude import ClaudeLocal
 
 DENIED = ("Bash(debussy ticket close *)", "WebFetch")  # what the instance's bricks above deny every agent
 READS = ("Bash(read *)",)  # what Bash reads as in a read-only launch
@@ -49,11 +50,15 @@ class Wired:
             (claude_dir / "settings.json").write_text(json.dumps({"hooks": HOOKS, "model": "opus"}))
         self.logs = tmp_path / "logs"
         runner = ClaudeLocal(
-            self.logs, work=Work.of(Settings(home=None, runtime=tmp_path / "data")), claude=str(stub), claude_dir=claude_dir
+            self.logs,
+            work=Work.of(Settings(home=None, runtime=tmp_path / "data")),
+            claude=str(stub),
+            claude_dir=claude_dir,
+            plugins=tmp_path / "rt" / "skills" / "plugins",
         )
         agents = world.folder.parent / "agents"
         agents.mkdir(exist_ok=True)
-        self.library = Library(agents, tmp_path / "rt", claude=claude_dir) if skills else None
+        self.library = Library(agents, tmp_path / "rt") if skills else None
         ids = iter(f"sid-{n:04d}" for n in range(1, 99))
         self.sessions = Sessions(
             world.ledger,
@@ -100,8 +105,9 @@ def flags(argv: list[str], name: str) -> str:
     return argv[argv.index(name) + 1]
 
 
-def agents_of(argv: list[str]) -> dict:
-    return json.loads(flags(argv, "--agents"))
+def agents_of(argv: list[str]) -> dict[str, Any]:
+    agents: dict[str, Any] = json.loads(flags(argv, "--agents"))
+    return agents
 
 
 # ---- no agent
@@ -193,6 +199,7 @@ def test_the_skills_of_an_agent_are_its_definition_s_when_the_instance_has_no_li
 
 def isolated(world, tmp_path, hooks=False, context=False) -> Wired:
     wired = Wired(world, tmp_path, skills=True, hooks=hooks)
+    assert wired.library is not None
     wired.library.write("review", "Ours", DIRECTOR)
     work = tmp_path / "work"
     (work / ".claude" / "skills" / "mine").mkdir(parents=True)
@@ -229,7 +236,7 @@ def test_an_isolated_session_is_given_no_setting_source_and_a_plugin_of_the_skil
     plugin = Path(
         flags(argv, "--plugin-dir")
         .replace("<tmp>", str(tmp_path))
-        .replace("<hash>", Path(wired.library._plugins).iterdir().__next__().name)
+        .replace("<hash>", (tmp_path / "rt" / "skills" / "plugins").iterdir().__next__().name)
     )
     assert [p.name for p in (plugin / "skills").iterdir()] == ["review"]  # the repository's skill is not there, nor the one gone
 
@@ -265,3 +272,58 @@ def test_the_first_run_launches_a_session_and_the_next_resumes_it_with_the_same_
     second = wired.normal(wired.seen()[1])
     assert first[-2:] == ["--session-id", "sid-0001"] and second[-2:] == ["--resume", "sid-0001"]
     assert first[:-2] == second[:-2]
+
+
+# ---- rows of before the kit: the words their starter gave, or the agent they keep, translated now
+
+
+def legacy(w: Wired, args: list[str], kept: bool) -> None:
+    """The assignment and its session as a Debussy before the kit wrote them: the words in `args`, no kit, and the agent kept or not."""
+    with w.world.ledger.lock:
+        w.world.ledger.db.execute("UPDATE assignments SET args = ?, kit = ''", (json.dumps(args),))
+        w.world.ledger.db.execute("UPDATE sessions SET args = ?, kit = ''", (json.dumps(args),))
+        if not kept:
+            w.world.ledger.db.execute("UPDATE assignments SET agent = ''")
+        w.world.ledger.db.commit()
+
+
+def test_an_assignment_born_before_the_kit_is_resumed_with_the_argv_of_its_agent_translated_now(wired):
+    wired.agent('instructions = "Tu mènes."\nallowed_tools = ["Read"]\n')
+    first = wired.born()
+    legacy(wired, ["--agents", "{}", "--agent", "former"], kept=True)  # what a former translation wrote: not what the agent says now
+    wired.assignments.tell(AssignmentTell(name="lead-1", text="encore", birth=Birth(role="lead", owner="ticket:1")), DIRECTOR)
+    wired.settle(2)
+    assert wired.normal(wired.seen()[1])[:-2] == first[:-2] and wired.normal(wired.seen()[1])[-2:] == ["--resume", "sid-0001"]
+
+
+def test_an_assignment_born_before_the_kit_and_before_its_agent_was_kept_is_resumed_with_the_arguments_it_stored(wired):
+    wired.agent('instructions = "Tu mènes."\n')
+    wired.born()
+    legacy(wired, ["--agents", '{"lead": {"model": "opus"}}', "--agent", "lead"], kept=False)
+    wired.assignments.tell(AssignmentTell(name="lead-1", text="encore", birth=Birth(role="lead", owner="ticket:1")), DIRECTOR)
+    wired.settle(2)
+    assert wired.normal(wired.seen()[1])[8:] == ["--agents", '{"lead": {"model": "opus"}}', "--agent", "lead", "--resume", "sid-0001"]
+
+
+def test_a_session_of_before_the_kit_with_no_owner_s_word_is_launched_with_the_arguments_its_starter_gave(wired):
+    wired.sessions.tell(Tell(name="old", text="hi", start=Start(cwd=str(wired.tmp), args=["--append-system-prompt", "Ancien."])), DIRECTOR)
+    wired.settle(1)
+    assert wired.normal(wired.seen()[0])[8:] == ["--append-system-prompt", "Ancien.", "--session-id", "sid-0001"]
+
+
+# ---- the translation itself, with no process
+
+
+@pytest.mark.parametrize("content", [None, "{}", '{"model": "x"}', "not json", '{"hooks": {}}', "[1]"])
+def test_an_isolated_kit_in_an_instance_without_hooks_in_its_settings_gets_no_settings_option(wired, content):
+    claude = wired.tmp / "claude-dir"
+    if content is not None:
+        (claude / "settings.json").write_text(content)
+    runner = ClaudeLocal(wired.logs, work=None, claude_dir=claude)  # type: ignore[arg-type]
+    assert runner.translate(Kit(agent="lead", isolated=True)) == ["--setting-sources", ""]
+
+
+def test_a_kit_that_is_not_isolated_is_given_none_of_the_isolation(wired):
+    (wired.tmp / "claude-dir" / "settings.json").write_text(json.dumps({"hooks": HOOKS}))
+    runner = ClaudeLocal(wired.logs, work=None, claude_dir=wired.tmp / "claude-dir")  # type: ignore[arg-type]
+    assert runner.translate(Kit(agent="lead", context_file="/x.md", folders={"a": "/a"})) == []

@@ -3,8 +3,6 @@ NotebookEdit) and delegate (Agent), and Bash is read as the patterns the bricks 
 pattern does not bound Bash under `bypassPermissions` (measured). The agent stays the file's: no new version, and the same assignment
 without the mark is launched as before."""
 
-import json
-
 from debussy import agent as agent_brick
 from debussy.agent import AssignmentTell, Birth
 from debussy.kernel.caller import DIRECTOR
@@ -21,26 +19,25 @@ def declare(world, text):
 
 def born(world, name, **birth):
     world.assignments.tell(AssignmentTell(name=name, text="go", birth=Birth(role="dev", owner=f"ticket:{name}", **birth)), DIRECTOR)
-    args = world.agent.launches[-1][0].args
-    return json.loads(args[args.index("--agents") + 1])["dev"]
+    return world.agent.launches[-1][0].kit
 
 
 def test_a_read_only_birth_loses_the_tools_that_write_and_delegate_and_reads_bash_as_the_patterns(world):
     declare(world, 'allowed_tools = ["Read", "Write", "Edit", "Bash", "Agent", "Grep"]\n')
-    defined = born(world, "talk", read_only=True)
-    assert defined["tools"] == ["Read", *READS, "Grep"]  # Bash replaced where it stood
-    assert defined["disallowedTools"] == ["Write", "Edit", "NotebookEdit", "Agent"]
+    kit = born(world, "talk", read_only=True)
+    assert kit.tools == ("Read", *READS, "Grep")  # Bash replaced where it stood
+    assert kit.denied == ("Write", "Edit", "NotebookEdit", "Agent")
 
 
 def test_an_agent_with_every_tool_is_read_only_by_what_it_never_has(world):
     declare(world, 'instructions = "Tu codes."\n')
-    defined = born(world, "talk", read_only=True)
-    assert "tools" not in defined and defined["disallowedTools"] == ["Write", "Edit", "NotebookEdit", "Agent"]
+    kit = born(world, "talk", read_only=True)
+    assert kit.tools is None and kit.denied == ("Write", "Edit", "NotebookEdit", "Agent")
 
 
 def test_the_same_agent_born_without_the_mark_keeps_all_its_tools_and_the_version_is_the_same(world):
     declare(world, 'allowed_tools = ["Read", "Write", "Bash"]\n')
-    assert born(world, "work")["tools"] == ["Read", "Write", "Bash"]
+    assert born(world, "work").tools == ("Read", "Write", "Bash")
     born(world, "talk", read_only=True)
     assert len({v.fingerprint for v in world.assignments.agent("dev").versions}) == 1
 
@@ -54,8 +51,7 @@ def test_the_terms_of_a_read_only_assignment_say_its_tools_and_expect_none_that_
     declare(world, WHOLE)
     born(world, "talk", read_only=True)
     terms = world.assignments.terms("assignment:1", "dev")
-    defined = json.loads(terms.args[terms.args.index("--agents") + 1])["dev"]
-    assert defined["tools"] == ["Read", *READS] and defined["disallowedTools"] == ["Write", "Edit", "NotebookEdit", "Agent"]
+    assert terms.kit.tools == ("Read", *READS) and terms.kit.denied == ("Write", "Edit", "NotebookEdit", "Agent")
     assert terms.expects == ("Read", "Bash")  # no Write, Edit, NotebookEdit, nor Task (the Agent tool): they are not there, so not expected
 
 
@@ -67,8 +63,7 @@ def test_a_read_only_assignment_stays_read_only_at_every_launch_not_at_its_birth
     world.assignments.tell(
         AssignmentTell(name="talk", text="et maintenant ?", birth=Birth(role="dev", owner="ticket:talk", read_only=True)), DIRECTOR
     )
-    args = world.agent.launches[-1][0].args
-    assert json.loads(args[args.index("--agents") + 1])["dev"]["tools"] == ["Read", *READS]
+    assert world.agent.launches[-1][0].kit.tools == ("Read", *READS)
     assert len(world.agent.launches) >= 2 and world.sessions.get("talk").runs[-1].expects == ["Read", "Bash"]
 
 
@@ -76,8 +71,7 @@ def test_the_assignment_of_the_same_agent_without_the_mark_keeps_its_tools_and_e
     declare(world, WHOLE)
     born(world, "work")
     terms = world.assignments.terms("assignment:1", "dev")
-    defined = json.loads(terms.args[terms.args.index("--agents") + 1])["dev"]
-    assert defined["tools"] == ["Read", "Write", "Edit", "NotebookEdit", "Bash", "Agent"] and "disallowedTools" not in defined
+    assert terms.kit.tools == ("Read", "Write", "Edit", "NotebookEdit", "Bash", "Agent") and terms.kit.denied == ()
     assert terms.expects == ("Read", "Write", "Edit", "NotebookEdit", "Bash", "Task")
 
 

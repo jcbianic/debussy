@@ -236,6 +236,12 @@ SCHEMA_V16 = """
     CREATE INDEX messages_sender ON messages(sender_kind, sender_ref, id);
 """
 
+# 91. what a session is given to run on (`Kit`, ADR 0083), as JSON, given to each run: it takes the place of `args`, the launch arguments in
+# Claude Code's words, which stay read for the sessions of before and are no longer written.
+SCHEMA_V17 = """
+    ALTER TABLE sessions ADD COLUMN kit TEXT NOT NULL DEFAULT '';
+"""
+
 # How a dataclass of the brick lies in its table: each field is the column of its name, but for these (renamed), and a party (an
 # `Owner`, a `Caller`) is two columns, `<column>_kind` and `<column>_ref`. `_row` writes a row from it, `_load` reads it back.
 _COLUMN = {"session": "session_id", "run": "run_id", "requested_by": "by", "by": "sender"}

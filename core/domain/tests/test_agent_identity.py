@@ -1,4 +1,4 @@
-"""A declared role (ADR 0032), pure: its grammar, how one completes another, and its words for Claude Code."""
+"""A declared role (ADR 0032), pure: its grammar, how one completes another, and what it hands a session (its kit)."""
 
 import json
 
@@ -6,6 +6,7 @@ import pytest
 
 from debussy.agent import Agent, Persona, parse_agent
 from debussy.kernel.errors import DomainError, Kind
+from debussy.session import Kit
 
 FULL = {
     "instructions": "Tu mènes.\n",
@@ -60,7 +61,7 @@ def test_what_a_role_cannot_be_is_refused_saying_where():
 def test_an_agent_says_its_department_and_it_does_not_change_its_version():
     r = parse_agent("satie", {"department": " Tech "}, "agents/satie.toml")
     assert r.department == "Tech"
-    assert r.args() == Agent("satie").args()  # where an agent sits says nothing to Claude Code
+    assert r.kit() == Agent("satie").kit()  # where an agent sits says nothing to Claude Code
 
 
 def test_a_reports_to_is_refused_saying_to_remove_it():
@@ -73,29 +74,36 @@ def test_a_department_one_file_can_tell_wrong_is_refused():
     assert why({"department": "D" * 61}).startswith("agents/lead.toml.department")
 
 
-def test_a_role_in_claude_codes_words_restricts_by_an_agent_definition_and_adds_to_the_system_prompt():
-    args = parse_agent("lead", FULL, "x").args()
-    assert args[0] == "--agents" and args[2:4] == ["--agent", "lead"] and args[4] == "--append-system-prompt"
-    assert json.loads(args[1]) == {
-        "lead": {
-            "description": "L'agent lead de Debussy",
-            "prompt": "",  # a prompt would replace Claude Code's whole system prompt
-            "tools": ["Bash(debussy *)", "Read"],
-            "disallowedTools": ["WebFetch"],
-            "skills": ["tdd", "pr"],
-            "model": "opus",
-            "effort": "high",
-        }
-    }
-    assert args[5] == "Tu t'appelles Ravel.\nPrécis, bref.\n\nTu mènes."
-    assert Agent("lead").args() == []
-    # What no agent runs, which the bricks above give: an option, never the definition's `disallowedTools`, where Claude Code takes a
-    # `Bash(...)` pattern for the whole tool and the agent loses Bash.
-    assert Agent("lead").args(("Bash(debussy ticket close *)",)) == ["--disallowedTools=Bash(debussy ticket close *)"]
-    mixed = Agent("lead", disallowed_tools=("WebFetch", "Bash(rm *)")).args(("Bash(debussy ticket close *)", "WebFetch"))
-    assert mixed[:2] == ["--disallowedTools=Bash(rm *)", "--disallowedTools=Bash(debussy ticket close *)"]
-    assert json.loads(mixed[3])["lead"]["disallowedTools"] == ["WebFetch"] and mixed[4:] == ["--agent", "lead"]
-    assert Agent("lead", instructions="Tu mènes.").args() == ["--append-system-prompt", "Tu mènes."]
+def test_an_agent_is_given_to_a_session_as_a_kit_in_no_harness_s_words():
+    kit = parse_agent("lead", FULL, "x").kit()
+    assert kit == Kit(
+        agent="lead",
+        instructions="Tu t'appelles Ravel.\nPrécis, bref.\n\nTu mènes.",
+        tools=("Bash(debussy *)", "Read"),
+        denied=("WebFetch",),
+        skills=("tdd", "pr"),
+        model="opus",
+        effort="high",
+    )
+    assert Agent("lead").kit() == Kit(agent="lead")  # an agent that restricts nothing says nothing
+    # What no agent runs, which the bricks above give, is denied with what the agent never has: whole tools and patterns together.
+    assert Agent("lead").kit(("Bash(debussy ticket close *)",)).denied == ("Bash(debussy ticket close *)",)
+    mixed = Agent("lead", disallowed_tools=("WebFetch", "Bash(rm *)")).kit(("Bash(debussy ticket close *)", "WebFetch"))
+    assert mixed.denied == ("WebFetch", "Bash(rm *)", "Bash(debussy ticket close *)")
+    assert Agent("lead", instructions="Tu mènes.").kit().instructions == "Tu mènes."
+
+
+def test_a_kit_keeps_the_difference_between_no_tools_named_and_none_allowed():
+    assert Agent("lead").kit().tools is None and Agent("lead", allowed_tools=()).kit().tools == ()
+    assert Agent("lead").kit().skills is None and Agent("lead", skills=()).kit().skills == ()
+    kit = parse_agent("lead", FULL, "x").kit()
+    assert Kit.model_validate_json(kit.model_dump_json()) == kit  # what an assignment keeps
+
+
+def test_a_read_only_kit_loses_the_tools_that_write_and_reads_bash_as_the_patterns():
+    kit = Agent("lead", allowed_tools=("Read", "Write", "Bash", "Agent")).kit(("WebFetch",), ("Bash(read *)",))
+    assert kit.tools == ("Read", "Bash(read *)")
+    assert kit.denied == ("WebFetch", "Write", "Edit", "NotebookEdit", "Agent")
 
 
 # ---- what it no longer says (ADR 0067): a post's kind is the key that declares it, a template is only a model

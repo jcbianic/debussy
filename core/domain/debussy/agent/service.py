@@ -39,7 +39,7 @@
                              its sessions give way to a new one (its threshold, its post's else its model's else the instance's
                              (`Relief.of`), its brief, what the new one is told first, whether its post relieves it) and the tools its
                              run must have (`expects`: those the agent it was born of names, as it keeps it, less those it never has) and its
-                             launch arguments (`args`: that agent translated again, with what the instance denies now);
+                             its kit (`kit`: that agent worked out again, with what the instance denies now);
                              Session reads it before every launch, given once at its wiring (ADR 0042, D5, D6)
 
 An agent's sessions are owned by `assignment:<id>`, an opaque kind for Session (ADR 0016): the agent starts them, Session runs them. The
@@ -115,7 +115,7 @@ from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import Relief
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, clipped_title, opening_title
-from debussy.session import Attachment, Effort, LaunchTerms, Sessions, SessionView, Start, Tell, Told
+from debussy.session import Attachment, Effort, Kit, LaunchTerms, Sessions, SessionView, Start, Tell, Told
 
 RETIRE_DEPTH = 8  # how far below an owner its assignments' delegations are followed
 
@@ -784,13 +784,13 @@ class Assignments:
         return self._terms(found[0], self._sessions.held(owner, role))
 
     def _terms(self, a: Listed, current: SessionView | None) -> LaunchTerms:
-        """The word of `a`'s sessions: its threshold (`_at`), its brief, and the agent it keeps in Claude Code's words, worked out now (a
-        read of files, the lock released); no arguments when it keeps no agent, its own stay."""
+        """The word of `a`'s sessions: its threshold (`_at`), its brief, and the agent it keeps as a kit, worked out now (a
+        read of files, the lock released); no kit when it keeps no agent, its session's own stays."""
         e = a.entry
         reads = self._reads if e.read_only else None  # the mark is kept with the assignment: each launch is worked out under it
-        args = tuple(self._translation(Agent.from_kept(e.agent), e.cwd, reads)) if e.agent else None
+        kit = self._translation(Agent.from_kept(e.agent), e.cwd, reads) if e.agent else None
         expects = Agent.from_kept(e.agent).expects(self._denied, reads) if e.agent else ()
-        return LaunchTerms(at=self._at(a, current), instructions=e.brief, hold=e.relief, expects=expects, args=args)
+        return LaunchTerms(at=self._at(a, current), instructions=e.brief, hold=e.relief, expects=expects, kit=kit)
 
     def _at(self, a: Listed, current: SessionView | None) -> float:
         """The threshold of `a`'s sessions as a share of their window, read for the model of its current session (`Relief.of`), or of the assignment's."""
@@ -1192,34 +1192,39 @@ class Assignments:
         told = identity.owning(role.id, {role.id: role, **keepers}) if keepers else ""
         return "\n\n".join(x for x in (told, self._edited(role.id) if role.owns else "") if x)
 
-    def _launch(self, role: Agent | None, birth: Birth | None) -> Sequence[str]:
-        """Read before the lock (files): the launch arguments a birth gives its assignment, kept as the fallback of one that keeps no
-        agent (`_translation`)."""
+    def _launch(self, role: Agent | None, birth: Birth | None) -> Kit | None:
+        """Read before the lock (files): the kit a birth gives its assignment, kept as the fallback of one that keeps no agent
+        (`_translation`)."""
         if role is None or birth is None:
-            return []
+            return None
         return self._translation(role, birth.cwd, self._reads if birth.read_only else None)
 
-    def _translation(self, role: Agent, cwd: str, reads: Sequence[str] | None = None) -> Sequence[str]:
-        """The launch arguments of `role`, in Claude Code's words: its own skills alone when the brick isolates its sessions (ADR 0066:
-        its `skills` are then a plugin, not a Claude Code agent's list), the arguments of its definition otherwise. Files are read, and
-        written when what they say changed: never with the lock held. `reads`: given, the agent is read-only (`Agent.args`)."""
+    def _translation(self, role: Agent, cwd: str, reads: Sequence[str] | None = None) -> Kit:
+        """The kit of `role`, in the words of no harness: its own skills alone when the brick isolates its sessions (ADR 0066: its `skills`
+        are then the folders of those installed, not a list of names), what its definition says otherwise. Files are read, and written
+        when what they say changed: never with the lock held. `reads`: given, the agent is read-only (`Agent.kit`)."""
         if not self._isolated:
-            return role.args(self._denied, reads)
+            return role.kit(self._denied, reads)
         where = cwd or (str(self._agents.parent) if self._agents is not None else "")
-        return [*replace(role, skills=None).args(self._denied, reads), *self.skills.isolation(role, where)]
+        isolation = self.skills.isolation(role, where)
+        return (
+            replace(role, skills=None)
+            .kit(self._denied, reads)
+            .model_copy(update={"isolated": True, "folders": isolation.folders, "context_file": isolation.context})
+        )
 
-    def _born_of(self, name: str, birth: Birth | None) -> tuple[Agent | None, Sequence[str]]:
-        """What a request that may make an assignment born reads before the lock: the declared agent and its arguments, none when the
+    def _born_of(self, name: str, birth: Birth | None) -> tuple[Agent | None, Kit | None]:
+        """What a request that may make an assignment born reads before the lock: the declared agent and its kit, none when the
         assignment it names is there already (its launches work the agent it keeps out themselves: a file declared badly since stops
         no one's work, only a birth)."""
         with self._lock:
             owner = self._owner(birth.owner) if birth is not None else None
             if d.target(name, self._store.assignment(name) if name else None, owner) is not None:
-                return None, []
+                return None, None
         role = self._declared(birth)
         return role, self._launch(role, birth)
 
-    def _resolve(self, name: str, birth: Birth | None, role: Agent | None, caller: Caller, launch: Sequence[str], kept: str = "") -> Listed:
+    def _resolve(self, name: str, birth: Birth | None, role: Agent | None, caller: Caller, launch: Kit | None, kept: str = "") -> Listed:
         """Inside a transaction: the agent a request names, or the one it makes born (`model.target`) with its declared `role`."""
         found = self._store.assignment(name) if name else None
         owner = self._owner(birth.owner) if birth is not None else None
@@ -1230,7 +1235,7 @@ class Assignments:
             raise refused("GONE", f"l'affectation {name!r} a été archivée pendant la demande : à refaire")
         return self._born(name, birth, role, caller, launch, kept)
 
-    def _born(self, name: str, birth: Birth, role: Agent, caller: Caller, launch: Sequence[str], kept: str = "") -> Listed:
+    def _born(self, name: str, birth: Birth, role: Agent, caller: Caller, launch: Kit | None, kept: str = "") -> Listed:
         """Inside a transaction: an assignment born of `birth`, named `name` (none: by the brick), with its declared `role`."""
         owner = self._owner(birth.owner)
         entry = AssignmentEntry(
@@ -1244,7 +1249,7 @@ class Assignments:
             effort=role.effort or "",
             cwd=birth.cwd,
             brief="\n\n".join(x for x in ((role.brief or "").strip(), kept, birth.brief.strip()) if x),
-            args=json.dumps(launch, ensure_ascii=False),
+            kit=launch.model_dump_json() if launch is not None else "",
             agent=role.kept(),
             threshold=birth.threshold,
             relief=birth.relief,
@@ -1269,7 +1274,8 @@ class Assignments:
             effort=cast(Effort, e.effort),
             cwd=e.cwd,
             instructions=e.brief,
-            args=json.loads(e.args) if e.args else [],
+            kit=Kit.model_validate_json(e.kit) if e.kit else None,
+            args=[] if e.kit else json.loads(e.args) if e.args else [],
         )
         return Tell(owner=_own(a), role=e.role, name=e.name, text=text, files=list(files), start=start)
 

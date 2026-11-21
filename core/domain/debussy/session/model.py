@@ -258,7 +258,10 @@ class SessionEntry:
     cost_usd: float = 0.0
     archived_at: str | None = None
     archived_reason: str = ""
-    args: str = ""  # its runs' launch arguments as its starter gave them, a JSON list ("" for none): kept and given, never read
+    args: str = (
+        ""  # of before the kit: its runs' launch arguments as its starter gave them, a JSON list ("" for none): read, no longer written
+    )
+    kit: str = ""  # what it is given to run on (`Kit`), as JSON ("" for none): given to each run, translated by the harness's adapter
     context_used: int = 0  # how full its context was at the end of its last run that said so (`filled`), kept for a cheap read
     context_window: int = 0
     context_model: str = ""

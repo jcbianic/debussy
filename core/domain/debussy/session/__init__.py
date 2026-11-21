@@ -33,10 +33,11 @@ another brick, an extension):
 
     wire(ledger, settings)    the brick on its real adapters (Claude on this machine), its variables read from `settings.env`
     FakeAgent                 the runner that runs nothing, for tests (it writes the stream-json a run would; the same parse reads it): Sessions(open_ledger(":memory:"), FakeAgent(), media=tmp_path)
-    SCHEMA_V1…SCHEMA_V16     its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V17     its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py and gates.py (the words and the rules, pure), store.py (its tables), runner.py (the seam
-to Claude Code: `AgentRunner`, `ClaudeLocal`) with _supervise.py (the process that waits for claude), stream.py (what a stream-json
+to a harness: `AgentRunner`, `Launch`, in the words of no harness) and claude.py (`ClaudeLocal`: Claude Code, where the Kit is translated
+into its command line) with _supervise.py (the process that waits for the CLI), stream.py (what a stream-json
 says of a run: one parse for both adapters, pure), fake.py (it writes stream-json too), service.py
 (`Sessions`), views.py (what crosses the interface), tree.py (a session's family and its links, pure), trace.py (what runs did, pure).
 Refusals are `kernel.errors.DomainError`s.
@@ -54,10 +55,10 @@ from collections.abc import Callable
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.work import Work
+from debussy.session.claude import ClaudeLocal
 from debussy.session.fake import FakeAgent
 from debussy.session.model import SESSION_STATUSES as STATUSES
 from debussy.session.model import Effort, check_files, env_cap, with_files
-from debussy.session.runner import ClaudeLocal
 from debussy.session.service import LabelsFor, Rank, Sessions, TermsFor
 from debussy.session.store import (
     SCHEMA_V1,
@@ -76,6 +77,7 @@ from debussy.session.store import (
     SCHEMA_V14,
     SCHEMA_V15,
     SCHEMA_V16,
+    SCHEMA_V17,
 )
 from debussy.session.stream import parse_stream
 from debussy.session.views import (
@@ -84,6 +86,7 @@ from debussy.session.views import (
     Ceilings,
     CostByModel,
     Detail,
+    Kit,
     LaunchTerms,
     Listing,
     RateWindowView,
@@ -123,6 +126,7 @@ def wire(
         claude=env.get("DEBUSSY_CLAUDE", "claude"),
         claude_dir=settings.claude_dir,
         permission_mode=env.get("DEBUSSY_PERMISSION_MODE", "bypassPermissions"),
+        plugins=settings.runtime / "skills" / "plugins",
     )
     return Sessions(
         ledger,
@@ -155,6 +159,7 @@ __all__ = [
     "SCHEMA_V14",
     "SCHEMA_V15",
     "SCHEMA_V16",
+    "SCHEMA_V17",
     "STATUSES",
     "Archived",
     "Attachment",
@@ -163,6 +168,7 @@ __all__ = [
     "Detail",
     "Effort",
     "FakeAgent",
+    "Kit",
     "LaunchTerms",
     "Listing",
     "Rank",

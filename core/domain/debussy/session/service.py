@@ -85,6 +85,7 @@ from debussy.session.views import (
     Detail,
     Ended,
     FamilyCostView,
+    Kit,
     LaunchTerms,
     Listing,
     MessageView,
@@ -643,6 +644,7 @@ class Sessions:
                 title=title,
                 thread=start.thread,
                 args=json.dumps(start.args) if start.args else "",
+                kit=start.kit.model_dump_json() if start.kit is not None else "",
             )
             self._store.save_session(s)
             self._act("create", caller, s.id, at=at)
@@ -720,6 +722,7 @@ class Sessions:
             title=s.title,
             thread=s.thread,
             args=s.args,
+            kit=s.kit,
         )
         self._store.save_session(n)
         self._act("create", caller, n.id, detail=f"prend la suite de {s.id}", at=at)
@@ -769,6 +772,7 @@ class Sessions:
         self._store.deliver([m.id for m in pending if m.id is not None], run.id, at)
         self._refresh(s.id)
         prompt = d.SEPARATOR.join(d.with_files(m.body, [str(self._media.path(s.id, n)) for n in m.names]) for m in pending)
+        kit = terms.kit if terms is not None and terms.kit is not None else Kit.model_validate_json(s.kit) if s.kit else None
         return _Launching(
             run,
             Launch(
@@ -778,7 +782,8 @@ class Sessions:
                 cwd=s.cwd,
                 model=s.model,
                 effort=s.effort,
-                args=s.launch_args if terms is None or terms.args is None else terms.args,
+                kit=kit,
+                args=() if kit is not None else s.launch_args,
             ),
             resume=bool(runs),
         )

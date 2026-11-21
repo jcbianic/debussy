@@ -20,6 +20,28 @@ from debussy.session import model as d
 from debussy.session.model import Effort, Event, Listed, Message, MessageState, RunStatus, SessionStatus
 
 
+class Kit(BaseModel):
+    """What a session is given to run on, in the words of no harness (ADR 0083, D3): the Agent brick works it out at each launch and
+    each harness's adapter translates it. Tools are named as Claude Code names them (D4).
+
+    `agent`: its id. `instructions`: what the agent is, added to the harness's own. `tools`: the only tools it has, None for all (a
+    read-only agent's already folded by Agent). `denied`: the tools it never has, whole ones and patterns (`Bash(rm *)`) together.
+    `skills`: the names of its skills, when it is not isolated (None: not said). `folders`: the skills installed on it, by name, each at
+    its folder, when it is `isolated` (its own skills alone, the repository's out). `context_file`: the file the Agent brick wrote of the
+    repository's context, given back as instructions; empty for none. `model`, `effort`: as the agent declares them."""
+
+    agent: str = ""
+    instructions: str = ""
+    tools: tuple[str, ...] | None = None
+    denied: tuple[str, ...] = ()
+    skills: tuple[str, ...] | None = None
+    folders: dict[str, str] = {}
+    isolated: bool = False
+    context_file: str = ""
+    model: str = ""
+    effort: str = ""
+
+
 class Start(BaseModel):
     """What a session is started with. Given only for a name that does not exist yet (or whose session is archived)."""
 
@@ -31,7 +53,10 @@ class Start(BaseModel):
     thread: str = ""
     owner: str = ""  # director | external | session:<name> | <kind>:<ref> of another brick; empty: derived from the caller
     instructions: str = ""  # what it is told first, before the message, by the tell that starts it (joined with `SEPARATOR`)
-    args: list[str] = []  # what the starter adds to each run's command line (a brick above's words for Claude Code): kept, never read
+    kit: Kit | None = None  # what the session is given to run on (ADR 0083): kept, given to each run
+    args: list[
+        str
+    ] = []  # of before the kit: what a starter added to each run's command line in Claude Code's words; read, no longer written
 
     @field_validator("owner")
     @classmethod
@@ -57,14 +82,14 @@ class LaunchTerms(BaseModel):
     then where its predecessor stopped, then what waited for it; the old one is archived. Never during a run: a run going ends as it
     is, and the next one is the new session's. With `hold`, past `at` what waits is held instead, no run and no new session: the brick
     above relieves it (`Sessions.hand_over`). `expects`: the tools the run must have when it starts, as Claude Code's `init` lists them;
-    one missing, the run fails naming it and stops (empty: none expected). `args`: the arguments every run of the owner's sessions is
-    launched with, worked out again by the owner at each launch; None, the session's own as its starter gave them."""
+    one missing, the run fails naming it and stops (empty: none expected). `kit`: what every run of the owner's sessions is given to run
+    on, worked out again by the owner at each launch; None, the session's own as its starter gave it."""
 
     at: float = Field(gt=0, le=1)
     instructions: str = ""
     hold: bool = False
     expects: tuple[str, ...] = ()
-    args: tuple[str, ...] | None = None
+    kit: Kit | None = None
 
 
 class Tell(BaseModel):

@@ -1,11 +1,11 @@
-"""identity: a declared agent (ADR 0032, 0042, 0067), its grammar and what it is in Claude Code's words (pure: the service reads the
+"""identity: a declared agent (ADR 0032, 0042, 0067), its grammar and the kit it hands a session (pure: the service reads the
 instance's files).
 
 An agent is an identity, and the instance's file alone (`agents/<id>.toml`, in its repository) is its definition: the core declares none
 (ADR 0017 A12), nothing above completes it, and it knows no template and no post (ADR 0067). Every key is known; another is a mistake,
 refused:
 
-    instructions = \"\"\"…\"\"\"                  # what the agent is: added to Claude Code's system prompt
+    instructions = \"\"\"…\"\"\"                  # what the agent is: added to the harness's own instructions
     brief = \"\"\"…\"\"\"                         # what its session is told first, before the data its birth brings (ADR 0032, D7 bis)
     skills = ["tdd", "pr"]                   # the skills installed on it, from the instance's libraries: its session has these and no other (ADR 0066)
     allowed_tools = ["Bash(debussy *)", "Read"]   # the only tools it has (unwritten: all)
@@ -24,7 +24,7 @@ refused:
     parse(id, table, where)    the agent a table declares; INVALID with where it is wrong
     template_of(table, where)  the template a file says it was copied from (`template = "hr"`), None when it says none
     an_image(face)             whether its face names an image, by its suffix: the gateway serves no other file
-    agent.args(denied)         its launch arguments for Claude Code, with the tools no agent has (`denied`)
+    agent.kit(denied, reads)   what a session of it is given (`Kit`, in no harness's words), with the tools no agent has (`denied`)
     agent.kept()               the agent whole, as an assignment keeps the one it was born of
     conflict(agents, of=)      the first two agents that keep the same path or nested ones, in words naming both; None when none does
     owning(id, agents)         what the first message of an agent's session tells of the documents kept (its own, the others')
@@ -42,6 +42,7 @@ from typing import Any
 
 from debussy.agent.model import KIND, checked_role
 from debussy.kernel.errors import DomainError, invalid
+from debussy.session import Kit
 
 AGENTS = "agents"  # the instance's folder of agents, in its repository: one file each, `<id>.toml`
 FORMER = "roles"  # where an agent was declared before ADR 0042: refused, saying where to write
@@ -109,7 +110,7 @@ class Agent:
     persona: Persona = Persona()
 
     def prompt(self) -> str:
-        """What is added to Claude Code's system prompt: who the agent presents itself as, then its instructions."""
+        """What is added to the harness's own instructions (the kit's `instructions`): who the agent presents itself as, then its instructions."""
         p = self.persona
         lines = [*([f"Tu t'appelles {p.name}."] if p.name else []), *([p.personality.strip()] if p.personality else [])]
         return "\n\n".join(x for x in ("\n".join(lines), (self.instructions or "").strip()) if x)
@@ -151,47 +152,30 @@ class Agent:
         named = (*allowed, *(t for t in (*(self.disallowed_tools or ()), *denied) if "(" in t))
         return tuple(t for t in dict.fromkeys(_tool(n) for n in named) if t not in banned and t not in UNLISTED)
 
-    def args(self, denied: Sequence[str] = (), reads: Sequence[str] | None = None) -> list[str]:
-        """The agent in Claude Code's words: an agent definition (`--agents`, `--agent`) for what restricts it, with an empty prompt, and
-        its prompt in `--append-system-prompt` (a definition's prompt would replace Claude Code's whole system prompt). Its tools are
-        the definition's `tools`, which hold under `bypassPermissions`, where `--allowed-tools` holds nothing. `denied`: the tools
-        every agent of the instance never has, which the bricks above give (a permission, no instruction), added to those it never has;
-        not the agent's, they make no version of it.
+    def kit(self, denied: Sequence[str] = (), reads: Sequence[str] | None = None) -> Kit:
+        """The agent as a session is given it (ADR 0083): its instructions, the tools it has, those it never has, its skills, its model
+        and effort, in the words of no harness. `denied`: the tools every agent of the instance never has, which the bricks above give (a
+        permission, no instruction), added to those it never has; not the agent's, they make no version of it. Whether it is isolated, the
+        folders of its skills and the file of its context are the service's to add: they are files.
 
-        A tool never had by its name (`WebFetch`) stays in the definition's `disallowedTools`. One never had for some of its uses
-        (`Bash(rm *)`) goes to `--disallowedTools=` instead: in a definition, Claude Code takes such a pattern for the
-        whole tool and removes Bash from the agent (measured: 25 tools, no Bash), where the option keeps it and denies the pattern.
-
-        `reads`: given, the agent is read-only for this launch (a birth marked so, ADR 0079): it loses `WRITERS`, and Bash, where it has it, is
-        read as these patterns. Declared, not proven: under `bypassPermissions` a Bash pattern leaves Bash whole (measured), the agent's
-        brief is what asks it to write nothing. It makes no version: `kept` stays the file's."""
+        `reads`: given, the agent is read-only for this launch (a birth marked so, ADR 0079): it loses `WRITERS`, and Bash, where it has it,
+        is read as these patterns. Declared, not proven: under Claude Code's `bypassPermissions` a Bash pattern leaves Bash whole
+        (measured), the agent's brief is what asks it to write nothing. It makes no version: `kept` stays the file's."""
         tools = self.allowed_tools
         if reads is not None:
             if tools is not None:
                 kept = [x for t in tools for x in ([*reads] if t.partition("(")[0] == "Bash" else [t]) if x not in WRITERS]
                 tools = tuple(dict.fromkeys(kept))
             denied = (*denied, *WRITERS)
-        every = tuple(dict.fromkeys((*(self.disallowed_tools or ()), *denied)))
-        never = tuple(t for t in every if "(" not in t) or None
-        scoped = [f"--disallowedTools={t}" for t in every if "(" in t]
-        defined: dict[str, Any] = {
-            key: list(value) if isinstance(value, tuple) else value
-            for key, value in (
-                ("tools", tools),
-                ("disallowedTools", never),
-                ("skills", self.skills),
-                ("model", self.model),
-                ("effort", self.effort),
-            )
-            if value is not None and value != ""
-        }
-        args = list(scoped)
-        if defined:
-            agent = {"description": f"L'agent {self.id} de Debussy", "prompt": "", **defined}
-            args += ["--agents", json.dumps({self.id: agent}, ensure_ascii=False), "--agent", self.id]
-        if prompt := self.prompt():
-            args += ["--append-system-prompt", prompt]
-        return args
+        return Kit(
+            agent=self.id,
+            instructions=self.prompt(),
+            tools=tools,
+            denied=tuple(dict.fromkeys((*(self.disallowed_tools or ()), *denied))),
+            skills=self.skills,
+            model=self.model or "",
+            effort=self.effort or "",
+        )
 
 
 UNLISTED = ("Grep", "Glob")  # named by an agent, never in Claude Code's `init.tools` (measured on 2.1.328): its Bash gives them

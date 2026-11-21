@@ -57,12 +57,12 @@ def test_each_call_is_a_new_assignment_and_a_new_session(world):
 
 def test_with_no_file_a_generic_agent_serves_it_and_a_pulled_template_speaks_for_it(world):
     ask(world)
-    args = world.agent.launches[-1][0].args
-    assert "--append-system-prompt" not in args and "--agents" not in args  # no file: generic (ADR 0042, D1 bis)
+    kit = world.agent.launches[-1][0].kit
+    assert kit.instructions == "" and kit.tools is None and kit.model == ""  # no file: generic (ADR 0042, D1 bis)
     world.assignments.templates.pull("reword", DIRECTOR)
     told = ask(world)
-    args = " ".join(world.agent.launches[-1][0].args)
-    assert '"model": "haiku"' in args and '"tools": ["Read"]' in args and "Tu clarifies" in args
+    kit = world.agent.launches[-1][0].kit
+    assert kit.model == "haiku" and kit.tools == ("Read",) and "Tu clarifies" in kit.instructions
     assert world.assignments.get(told.name).assignment.role == world.assignments.templates.resolve("reword")
 
 

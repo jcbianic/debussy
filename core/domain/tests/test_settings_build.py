@@ -1,6 +1,5 @@
 """The settings every brick shares, the composition root, and the Session brick wired on its real adapters by `wire`."""
 
-import json
 import sqlite3
 import time
 from pathlib import Path
@@ -18,7 +17,7 @@ from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.queue import FakeExecutor, Queue
 from debussy.schema import MIGRATIONS, open_ledger
-from debussy.session import FakeAgent, Sessions, Start, Tell
+from debussy.session import FakeAgent, Kit, Sessions, Start, Tell
 
 
 def test_defaults_derive_from_the_home():
@@ -370,9 +369,9 @@ def test_no_agent_born_under_the_built_instance_may_take_a_decision(tmp_path):
     d.assignments._ids.adopt(["lead"], "agent")  # registered, with no file: an agent the ledger knows
     d.assignments.tell(AssignmentTell(name="lead-1", text="go", birth=Birth(role="lead", owner="ticket:1")), DIRECTOR)
     with sqlite3.connect(d.settings.ledger) as db:  # a generic agent, declared nowhere: what none runs is still added
-        args = json.loads(db.execute("SELECT args FROM assignments WHERE name = 'lead-1'").fetchone()[0])
-    assert "--disallowedTools=Bash(debussy card decide *)" in args  # an option: in the agent's definition it would remove Bash
-    assert "--agents" not in args or "disallowedTools" not in json.loads(args[args.index("--agents") + 1]).popitem()[1]
+        kit = Kit.model_validate_json(db.execute("SELECT kit FROM assignments WHERE name = 'lead-1'").fetchone()[0])
+        args = db.execute("SELECT args FROM assignments WHERE name = 'lead-1'").fetchone()[0]
+    assert kit.denied == ("Bash(debussy card decide *)",) and args == ""  # a kit, no longer the words of a harness
 
 
 def test_a_read_only_birth_under_the_built_instance_reads_bash_as_what_the_module_git_reads(tmp_path):
@@ -382,10 +381,9 @@ def test_a_read_only_birth_under_the_built_instance_reads_bash_as_what_the_modul
     d.assignments._ids.adopt(["dev"], "agent")  # a file written by hand at a readable id: nothing emitted it, the test's registry adopts it
     d.assignments.tell(AssignmentTell(name="talk-1", text="go", birth=Birth(role="dev", owner="board:a", read_only=True)), DIRECTOR)
     with sqlite3.connect(d.settings.ledger) as db:
-        args = json.loads(db.execute("SELECT args FROM assignments WHERE name = 'talk-1'").fetchone()[0])
-    defined = json.loads(args[args.index("--agents") + 1])["dev"]
-    assert defined["tools"] == ["Read", *git.READS] and "Bash(git log *)" in git.READS
-    assert defined["disallowedTools"] == ["Write", "Edit", "NotebookEdit", "Agent"]
+        kit = Kit.model_validate_json(db.execute("SELECT kit FROM assignments WHERE name = 'talk-1'").fetchone()[0])
+    assert kit.tools == ("Read", *git.READS) and "Bash(git log *)" in git.READS
+    assert kit.denied == ("Bash(debussy card decide *)", "Write", "Edit", "NotebookEdit", "Agent")
 
 
 def test_the_end_of_a_detached_job_wakes_the_session_that_owns_it_once(tmp_path, monkeypatch):

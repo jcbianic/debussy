@@ -1,5 +1,5 @@
-"""What a run of an assignment is launched with: the agent the assignment keeps in Claude Code's words, worked out again at every launch
-(ADR 0042, D9), never the arguments it was born with. Through `Assignments`, the ledger's world and a FakeAgent."""
+"""What a run of an assignment is launched with: the agent the assignment keeps, as a kit, worked out again at every launch (ADR 0042,
+D9; ADR 0083), never what it was born with. Through `Assignments`, the ledger's world and a FakeAgent."""
 
 import json
 
@@ -31,18 +31,14 @@ def ends(world, told):
 
 
 def last(world):
-    return list(world.agent.launches[-1][0].args)
-
-
-def definition(args):
-    return json.loads(args[args.index("--agents") + 1])["lead"]
+    return world.agent.launches[-1][0]
 
 
 def born_with(world, args):
     """The assignment as nightly.5 made it: its own arguments (and its session's) are the ones a former translation wrote."""
     with world.ledger.lock:
-        world.ledger.db.execute("UPDATE assignments SET args = ?", (json.dumps(args),))
-        world.ledger.db.execute("UPDATE sessions SET args = ?", (json.dumps(args),))
+        world.ledger.db.execute("UPDATE assignments SET args = ?, kit = ''", (json.dumps(args),))  # a row of before has no kit
+        world.ledger.db.execute("UPDATE sessions SET args = ?, kit = ''", (json.dumps(args),))
         world.ledger.db.commit()
 
 
@@ -61,8 +57,8 @@ def test_an_assignment_born_before_resumes_with_the_agent_it_keeps_translated_no
 
     tell(a)
 
-    assert f"--disallowedTools={DECIDE}" in last(world)
-    assert "disallowedTools" not in definition(last(world)) and definition(last(world))["tools"] == ["Bash", "Read"]
+    assert last(world).kit.denied == (DECIDE,) and last(world).kit.tools == ("Bash", "Read")
+    assert last(world).args == ()  # the words a former translation wrote are not given: the kit says it all
     assert world.agent.launches[-1][1] is not None  # a resume, not a new session
     assert world.sessions.get(first.session).runs[-1].expects == ["Bash", "Read"]
 
@@ -74,7 +70,7 @@ def test_what_the_instance_denies_now_comes_with_the_next_resume_of_an_assignmen
 
     tell(assignments(world, denied=("Bash(x *)", "Bash(y *)")))
 
-    assert {"--disallowedTools=Bash(x *)", "--disallowedTools=Bash(y *)"} <= set(last(world))
+    assert last(world).kit.denied == ("Bash(x *)", "Bash(y *)")
 
 
 def test_the_resume_does_not_read_the_agent_s_file_again(world):
@@ -85,7 +81,7 @@ def test_the_resume_does_not_read_the_agent_s_file_again(world):
 
     tell(a)
 
-    assert definition(last(world))["tools"] == ["Bash", "Read"]
+    assert last(world).kit.tools == ("Bash", "Read")
 
 
 def test_an_assignment_born_of_no_kept_agent_resumes_with_the_arguments_it_stored(world):
@@ -98,7 +94,7 @@ def test_an_assignment_born_of_no_kept_agent_resumes_with_the_arguments_it_store
 
     tell(a)
 
-    assert last(world) == ["--agents", "{}"]
+    assert last(world).kit is None and last(world).args == ("--agents", "{}")
 
 
 def test_the_same_translation_comes_after_a_renewal_an_archive_and_a_tell_by_name(world):
@@ -111,18 +107,18 @@ def test_the_same_translation_comes_after_a_renewal_an_archive_and_a_tell_by_nam
 
     renewed = tell(a)  # past the threshold: a new session of the assignment
     assert renewed.session != first.session
-    assert f"--disallowedTools={DECIDE}" in last(world) and "disallowedTools" not in definition(last(world))
+    assert last(world).kit.denied == (DECIDE,) and last(world).args == ()
 
     ends(world, renewed)
     born_with(world, nightly_5())
     world.sessions.tell(Tell(name=renewed.session, text="Par son nom."))  # `session tell --name`: no assignment speaks
-    assert f"--disallowedTools={DECIDE}" in last(world) and "disallowedTools" not in definition(last(world))
+    assert last(world).kit.denied == (DECIDE,) and last(world).args == ()
 
     ends(world, _told(world))
     world.sessions.archive(renewed.session)
     born_with(world, nightly_5())
     tell(a, "Après l'archivage.")  # a tell after `session archive`: a new session
-    assert f"--disallowedTools={DECIDE}" in last(world) and "disallowedTools" not in definition(last(world))
+    assert last(world).kit.denied == (DECIDE,) and last(world).args == ()
 
 
 def _told(world):
