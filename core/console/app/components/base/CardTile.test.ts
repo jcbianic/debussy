@@ -22,6 +22,7 @@ const placed = (activity: Partial<PlacedActivity> = {}, more: Partial<PlacedCard
   awaited: [],
   waiting: [],
   outcome: "",
+  title_provisional: false,
   ...more,
 });
 /** A tile as a page draws it: the card's page and its handler's are the page's to name (props), not the tile's. */
@@ -346,4 +347,13 @@ test("a card with no target missed draws what it drew before: no mark, no title 
   assert.equal(find("[data-test=board-card-skeleton] [aria-label]"), null);
   assert.equal(find("[data-test=board-card-skeleton] [data-icon=i-lucide-target]"), null);
   assert.deepEqual([...find("[data-test=board-card-skeleton]")!.querySelectorAll("span[title]")].map((x) => x.getAttribute("title")), ["Temps de la carte", "Coût de ses sessions, sous-sessions comprises", "Ses sessions au travail"]);
+});
+
+test("a card whose title is provisional says so for the style to dim it, and a titled one does not", async () => {
+  const m = await mount(CardTile, props(placed({}, { title_provisional: true })));
+  assert.equal(m.find("[data-test=board-card]")!.hasAttribute("data-provisional"), true);
+  m.unmount();
+  const titled = await mount(CardTile, props(placed({}, { title_provisional: false })));
+  assert.equal(titled.find("[data-test=board-card]")!.hasAttribute("data-provisional"), false);
+  titled.unmount();
 });

@@ -61,6 +61,12 @@ export function isCurrent(item: Pick<NavItem, "match">, path: string): boolean {
   return path === item.match || (item.match !== "/" && path.startsWith(`${item.match}/`));
 }
 
+/** The address the sidebar reads as the current page: the page's own, or, when the page draws its own trail (`trail`, for its path
+ * alone), where that trail starts: a card, at its one address `/cards/<n>`, is in its board. */
+export function navPath(path: string, trail: { path: string; crumbs: readonly Crumb[] } | null): string {
+  return (trail?.path === path && trail.crumbs.find((c) => c.to)?.to) || path;
+}
+
 /** Where « up » leads from a page: its nearest crumb above it that is a link; null: the page has none (a board, the sessions). */
 export function parentPath(crumbs: readonly Crumb[]): string | null {
   return crumbs.slice(0, -1).findLast((c) => c.to)?.to ?? null;

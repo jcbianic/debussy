@@ -17,13 +17,13 @@ test("a card's form updates the page's model, field by field, and is sent once i
     busy: false, error: "", open: true, form: { title: "", brief: "", type: "", ask: ASK }, "onUpdate:form": (f: unknown) => forms.push(f),
   });
   const send = find("button[type=submit]") as HTMLButtonElement;
-  assert.equal(send.disabled, true);   // no title, nothing to send
+  assert.equal(send.disabled, true);   // neither a title nor what is asked, nothing to send
   await fill(find("[data-test=board-new-card-title]"), "Le tableau");
   assert.deepEqual(forms.at(-1), { title: "Le tableau", brief: "", type: "", ask: ASK });
   await set({ form: { title: "Le tableau", brief: "", type: "", ask: ASK } });
+  assert.equal(send.disabled, false);   // a title is enough
   await fill(find("[data-test=board-new-card-brief]"), "Une page.");
   assert.deepEqual(forms.at(-1), { title: "Le tableau", brief: "Une page.", type: "", ask: ASK });
-  assert.equal(send.disabled, false);
   find("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
   assert.deepEqual(emitted.submit, [[]]);
 });
@@ -109,4 +109,18 @@ test("a request's form takes its words from the page: its trigger and its title"
   const { find } = await mount(NewCard, { busy: false, error: "", open: false, form: { title: "", brief: "", type: "", ask: ASK }, trigger: "Nouvelle requête", title: "Nouvelle requête" });
   assert.match(find("[data-test=board-new-card]")!.textContent!, /Nouvelle requête/);
   assert.doesNotMatch(find("[data-test=board-new-card]")!.textContent!, /Nouvelle carte/);
+});
+
+test("what is asked comes first and takes the focus, the title follows and says it may be left empty, and what is asked alone is enough", async () => {
+  const { find, set } = await mount(NewCard, { busy: false, error: "", open: true, form: { title: "", brief: "", type: "", ask: ASK } });
+  const brief = find("[data-test=board-new-card-brief]")!;
+  const title = find("[data-test=board-new-card-title]")!;
+  assert.ok(brief.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING);
+  assert.ok(brief.hasAttribute("autofocus") && !title.hasAttribute("autofocus"));
+  assert.match(find("[data-label=Titre]")!.getAttribute("help")!, /laisser vide : le handler le posera/);
+  assert.equal(find("[data-label=Titre]")!.hasAttribute("required"), false);
+  const send = find("button[type=submit]") as HTMLButtonElement;
+  assert.equal(send.disabled, true);
+  await set({ form: { title: "", brief: "Une page.", type: "", ask: ASK } });
+  assert.equal(send.disabled, false);
 });
