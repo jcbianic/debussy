@@ -59,7 +59,7 @@ from dataclasses import asdict, replace
 from pathlib import Path
 from typing import cast
 
-from debussy.agent import identity, learning
+from debussy.agent import identity, learning, rewording
 from debussy.agent import model as d
 from debussy.agent import skills as words
 from debussy.agent.conversation import free, live
@@ -100,13 +100,15 @@ from debussy.agent.views import (
     PostBox,
     PostComparison,
     PostWork,
+    Reworded,
+    Rewording,
     RunsToSolve,
     SessionCosts,
     SkillUsage,
     Unfilled,
 )
 from debussy.ids import Ids, is_issued
-from debussy.kernel.caller import DIRECTOR, Caller, key
+from debussy.kernel.caller import DIRECTOR, Caller, engine, key
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import Relief
@@ -272,6 +274,7 @@ class Assignments:
         telling: a pass that dies in between loses a word rather than says it twice. While Debussy is paused it reads nothing (a tell
         would be refused): what ended waits for its resumption. A run whose delegation is not at rest is skipped, its cursor moved all
         the same (see `_at_rest`): the delegation's end is told when its last word comes (ADR 0028, D2, amended 2026-11-21). How many were told."""
+        self._archive_rewordings()
         if self._sessions.capacity().paused:
             return 0
         with self._lock, self._store.transaction():
@@ -375,6 +378,53 @@ class Assignments:
             brief=brief,
         )
         return self.tell(AssignmentTell(birth=birth), caller)
+
+    def reword(self, req: Rewording, caller: Caller = DIRECTOR) -> Told:
+        """A draft the Director asks an agent to reword (ADR 0081): an assignment of the agent the word `reword` names (its file, else the
+        generic agent served under it), owned by `reword:<surface>`, one session each, told the draft, the surface and what it points at.
+        It proposes and sends nothing; `reworded` reads the proposal. The Director's act alone, refused while Debussy is paused; the
+        ceilings of the runs hold it like any run (outcome `held`). INVALID for a blank draft."""
+        if caller.kind != "director":
+            raise refused("DIRECTOR", "seul le Directeur fait reformuler un brouillon (ADR 0081)")
+        checked_text(req.draft)
+        if self._sessions.capacity().paused:
+            raise refused("PAUSED", "Debussy est en pause : la reformulation attend sa reprise")
+        birth = Birth(
+            role=self.resolve(rewording.REWORD),
+            owner=rewording.owner(req.surface),
+            title=clipped_title(f"Reformuler : {req.surface}"),
+            cwd=str(self._agents.parent) if self._agents is not None else "",
+            brief=rewording.brief(req.draft, req.surface, req.about),
+            thread=rewording.THREAD,
+        )
+        return self.tell(AssignmentTell(birth=birth), caller)
+
+    def reworded(self, session: str) -> Reworded:
+        """The proposal of a rewording's session: its state, the text its last run gave and why it failed or waits. The ledger alone, cheap
+        to read in a loop; an archived session still answers. NOT_FOUND `REWORD` for a session that is no rewording's."""
+        detail = self._sessions.get(session)
+        kind, _, ref = detail.session.owner.partition(":")
+        with self._lock:
+            found = self._store.listed(id=int(ref)) if kind == "assignment" and ref.isdigit() else []
+        if not found or found[0].entry.thread != rewording.THREAD:
+            raise not_found("REWORD", f"la session {session!r} ne reformule aucun brouillon")
+        last = detail.runs[-1] if detail.runs else None
+        state, text, why = rewording.settle(
+            detail.session.status, last.result if last else "", detail.session.failure, last is not None and last.status == "stopped"
+        )
+        if state == "held":
+            cap = self._sessions.capacity()
+            why = rewording.held_why(cap.budget_held, cap.running, cap.cap)
+        return Reworded(state=state, text=text, why=why)
+
+    def _archive_rewordings(self) -> None:
+        """A rewording's session leaves the living ones once its run ended, done, failed or stopped: it stays read in Observabilité with its cost."""
+        with self._lock:
+            held = self._store.listed(thread=rewording.THREAD, archived=False)
+            sessions = self._sessions.find(owners=[_own(a) for a in held], archived=False) if held else []
+        for s in sessions:
+            if not s.live and s.status != "held":
+                self._sessions.archive(s.id, engine("agent"), "reformulation finie")
 
     def converse(
         self,

@@ -7,7 +7,7 @@ import StewardPanel from "./StewardPanel.vue";
 const session = (o: Record<string, unknown> = {}) => ({
   id: "s1", name: "sujet-1", title: "Icône", status: "idle", pending: 0, started_at: "2026-11-09T11:00:00Z", ended_at: null, ...o,
 }) as unknown as InstanceSession;
-const props = (o: Record<string, unknown> = {}) => ({ sessions: [], busy: false, failure: "", now: Date.parse("2026-11-09T12:00:00Z"), modelValue: "", ...o });
+const props = (o: Record<string, unknown> = {}) => ({ sessions: [], busy: false, failure: "", now: Date.parse("2026-11-09T12:00:00Z"), modelValue: "", files: [], ...o });
 
 test("without a subject, it says a subject makes the steward born, and offers a new one", async () => {
   const { find, findAll } = await mount(StewardPanel, props());

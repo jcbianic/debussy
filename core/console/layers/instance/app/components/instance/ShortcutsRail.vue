@@ -3,6 +3,7 @@
 // its keys, then what the Director writes; its page opens), and how a shortcut is written, to write one by hand.
 defineProps<{ busy: boolean; failure: string }>();
 const draft = defineModel<string>({ required: true });
+const files = defineModel<File[]>("files", { required: true });
 defineEmits<{ ask: [] }>();
 </script>
 
@@ -12,7 +13,7 @@ defineEmits<{ ask: [] }>();
       Une session de l'instance édite <code>debussy.toml</code> pour vous : elle reçoit la grammaire, toutes les commandes de la console et
       leurs touches, puis ce que vous écrivez ici. Vous la suivez sur sa page.
     </p>
-    <BaseComposer v-model="draft" :busy="busy" :failure="failure" icon="i-lucide-message-square-plus" label="Ouvrir la session"
+    <BaseComposer v-model="draft" v-model:files="files" surface="instance-steward" :busy="busy" :failure="failure" icon="i-lucide-message-square-plus" label="Ouvrir la session"
                   placeholder="Par exemple : g p pour le board produit, aucun raccourci pour le compte…"
                   aria-label="Ce que la session de l'instance doit changer aux raccourcis" optional data-test="shortcuts-ask" @submit="$emit('ask')" />
   </BaseFold>

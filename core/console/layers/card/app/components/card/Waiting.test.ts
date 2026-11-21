@@ -55,3 +55,29 @@ test("a refusal is shown under the tickets", async () => {
   await set({ failure: "la ligne 14 a déjà sa réponse" });
   assert.match(find("[data-test=card-waiting]")!.textContent!, /la ligne 14 a déjà sa réponse/);
 });
+
+test("Ctrl+Enter in a reply sends it as the first kind, and an empty reply sends nothing", async () => {
+  const { find, emitted } = await mount(Waiting, props());
+  const field = () => find("[data-test=card-reply-14]")!;
+  const chord = () => field().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true, cancelable: true }));
+  chord();
+  assert.equal(emitted.reply, undefined);
+  await write(find, "card-reply-14", " Une seule. ");
+  chord();
+  assert.deepEqual(emitted.reply, [[{ kind: "answer", to: 14, text: "Une seule." }]]);
+});
+const photo = new File(["x"], "photo.png", { type: "image/png" });
+const drop = async (el: Element | null) => {
+  const e = new Event("drop", { bubbles: true, cancelable: true });
+  Object.defineProperty(e, "dataTransfer", { value: { files: [photo] } });
+  el?.dispatchEvent(e);
+  await new Promise((r) => setTimeout(r, 0));
+};
+
+test("a file dropped on a reply goes up with it", async () => {
+  const { find, emitted } = await mount(Waiting, props());
+  await write(find, "card-reply-14", "Voir ceci.");
+  await drop(find("[data-test=composer]"));
+  (find("[data-test=card-reply-14-answer]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.reply, [[{ kind: "answer", to: 14, text: "Voir ceci.", files: [photo] }]]);
+});

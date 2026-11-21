@@ -15,6 +15,6 @@ const submit = () => { const s = toNewSkill(name.value, description.value); emit
                   submit="Créer" :busy="busy" :error="error" :ready="!!toNewSkill(name, description).name" data-test="skills-write-open" @submit="submit">
     <p class="agent-title">Il naît dans skills/&lt;nom&gt;/SKILL.md du dépôt de l'instance, que les agents ne lisent pas : seule une installation le leur donne.</p>
     <UInput v-model="name" placeholder="nom : minuscules, chiffres, - . _" aria-label="Son nom" data-test="skills-write-name" />
-    <UTextarea v-model="description" :rows="2" placeholder="Quand s'en servir, en une phrase" aria-label="Ce qu'il fait" data-test="skills-write-description" />
+    <UTextarea v-model="description" data-editor :rows="2" placeholder="Quand s'en servir, en une phrase" aria-label="Ce qu'il fait" data-test="skills-write-description" />
   </BaseFormDialog>
 </template>

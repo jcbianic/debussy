@@ -25,7 +25,7 @@ defineEmits<{ save: []; reset: [] }>();
     <p class="board-definition__file"><code>{{ file.path }}</code> — {{ boardFileText(file) }}</p>
     <BaseNotice v-if="file.problem && file.status !== 'same'" tone="bad" icon="i-lucide-file-warning" data-test="board-file-problem">{{ file.problem }}</BaseNotice>
     <form class="form-stack form-stack--start" @submit.prevent="$emit('save')">
-      <UTextarea v-model="draft" data-no-extension class="field-wide board-editor" :rows="24" spellcheck="false" aria-label="Définition du board (TOML)" data-test="board-editor" />
+      <UTextarea v-model="draft" data-editor data-no-extension class="field-wide board-editor" :rows="24" spellcheck="false" aria-label="Définition du board (TOML)" data-test="board-editor" />
       <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="board-save-error">{{ failure }}</BaseNotice>
       <div class="board-definition__actions">
         <UButton type="submit" label="Enregistrer" icon="i-lucide-save" :loading="busy" :disabled="!dirty" data-test="board-save" />

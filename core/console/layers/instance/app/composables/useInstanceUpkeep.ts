@@ -21,8 +21,9 @@ export function useInstanceUpkeep() {
   usePolling(poll, { key: "instance-upkeep" });   // the header's steward reads it too: one timer for both
 
   const draft = ref("");
+  const files = ref<File[]>([]);   // what goes with it
   const opening = useAct();
-  const start = () => opening.run(async () => { const t = await api.start(draft.value); draft.value = ""; await navigateTo(sessionPath({ id: t.session })); });
+  const start = () => opening.run(async () => { const t = await api.start(draft.value, await Promise.all(files.value.map(toUpload))); draft.value = ""; files.value = []; await navigateTo(sessionPath({ id: t.session })); });
   const again = useAct();
   const restart = () => again.run(async () => {
     await api.restart();
@@ -37,7 +38,7 @@ export function useInstanceUpkeep() {
   const ready = asyncData.then(() => undefined);
   return {
     ready, upkeep, transition, dismiss: () => { transition.value = null; },
-    draft, start, starting: opening.busy, startFailure: opening.failure,
+    draft, files, start, starting: opening.busy, startFailure: opening.failure,
     restart, restarting: again.busy, restartFailure: again.failure,
     setIcon, settingIcon: drawing.busy, iconFailure: drawing.failure,
   };

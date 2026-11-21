@@ -16,6 +16,7 @@ const props = defineProps<{
 const open = defineModel<boolean>("open", { required: true });
 const view = defineModel<BoardStewardsView>("view", { required: true });
 const message = defineModel<string>("message", { required: true });
+const files = defineModel<File[]>("files", { required: true });
 const reason = defineModel<string>("reason", { required: true });
 const relievedKeeper = defineModel<string>("relievedKeeper", { required: true });
 defineEmits<{ choose: [name: string]; tell: []; ask: []; run: [id: string]; switch: [id: string, on: boolean]; confirming: [what: "relieve" | "suspend" | "resume"]; dismiss: []; relieve: [] }>();
@@ -67,7 +68,7 @@ const views = computed(() => [
         </p>
         <BaseSegmented :model-value="view" :options="views" label="Vue du panneau" data-test="steward-view" @update:model-value="pick" />
       </header>
-      <BoardStewardTalk v-if="view === 'talk'" v-model:message="message" :entry="m" :target="target?.name ?? ''" :session="session" :chat="chat" :busy="saying" :failure="sayFailure" :now="now" @choose="$emit('choose', $event)" @tell="$emit('tell')" />
+      <BoardStewardTalk v-if="view === 'talk'" v-model:message="message" v-model:files="files" :entry="m" :target="target?.name ?? ''" :session="session" :chat="chat" :busy="saying" :failure="sayFailure" :now="now" @choose="$emit('choose', $event)" @tell="$emit('tell')" />
       <template v-else>
         <section class="steward-sec">
           <p class="steward-section"><span class="steward-label">Maintenant<template v-if="m.kind === 'task' && target"> · {{ target.name }}</template></span></p>

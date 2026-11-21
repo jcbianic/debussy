@@ -8,7 +8,7 @@ const extensions = [
   { name: "demo-late", state: "failed", why: "module « debussy_demo_late » introuvable" },
   { name: "demo-off", state: "off", why: "" },
 ];
-const props = { extensions, talking: undefined, busy: false, failure: "", modelValue: "" };
+const props = { extensions, talking: undefined, busy: false, failure: "", modelValue: "", files: [] };
 
 test("each declared extension is a card: its state in words, and the cause of a fault or of an extension turned off", async () => {
   const { find, findAll } = await mount(Extensions, props);

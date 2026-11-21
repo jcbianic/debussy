@@ -117,3 +117,12 @@ def test_only_the_director_converses_and_the_card_must_exist(card, world):
     with pytest.raises(DomainError) as e:
         world.cards.converse("99", "reviewer", "x")
     assert e.value.kind == Kind.NOT_FOUND
+
+
+def test_a_conversation_about_a_card_takes_files(card, world):
+    from debussy.session import Attachment
+
+    declare(world, "reviewer", 'instructions = "Tu relis."\n')
+    told = world.cards.converse(card, "reviewer", "", files=[Attachment(name="n.txt", data=b"notes")])
+    [view] = world.sessions.get(told.session).messages[-1].files
+    assert world.sessions.attachment(told.session, view.name).read_bytes() == b"notes"

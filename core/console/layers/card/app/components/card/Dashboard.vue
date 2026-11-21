@@ -30,7 +30,7 @@ const boxDrafts = defineModel<CardBoxDrafts>("boxDrafts", { default: () => ({}) 
 const dagLast = defineModel<string>("dagLast", { default: "" });   // the box the arrows chose in the DAG
 const box = defineModel<string>("box", { default: "" });
 const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<string>() });
-const emit = defineEmits<{ want: [parties: string[]]; tab: [id: string]; focus: [state: string | null]; decide: [choice: CardChoice]; answer: [a: CardAnswers]; reply: [r: CardReply]; comment: [batch: CardComment[]]; older: []; links: []; tell: []; session: [id: string]; frame: [el: HTMLIFrameElement, mounted: boolean]; version: [n: number]; sendPrototype: []; dropPrototype: []; file: [key: string]; review: [c: CardReviewComment]; sendReview: []; discardReview: [index: number]; amendReview: [index: number, text: string] }>();
+const emit = defineEmits<{ want: [parties: string[]]; tab: [id: string]; focus: [state: string | null]; decide: [choice: CardChoice]; answer: [a: CardAnswers]; reply: [r: CardReply]; comment: [batch: CardComment[]]; older: []; links: []; tell: []; session: [id: string]; frame: [el: HTMLIFrameElement, mounted: boolean]; version: [n: number]; sendPrototype: []; dropPrototype: []; file: [key: string]; review: [c: CardReviewComment]; sendReview: []; discardReview: [index: number]; amendReview: [index: number, text: string, files: File[]] }>();
 // The view of the talk tab (the page keeps it in the address), and the exchange chosen in the Relations view (null: none).
 const talkView = defineModel<"chat" | "tree" | "relations">("lecture", { default: "chat" });
 const TALK_VIEWS = [
@@ -119,12 +119,17 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
 
 <template>
   <div class="card-dash" data-test="card-dashboard" :data-talk="tab === CARD_TALK_TAB || undefined" :data-fill="fills || undefined">
-    <template v-if="detail.card.brief">
+    <template v-if="detail.card.brief || detail.card.brief_files.length">
       <button type="button" class="card-brief__toggle" :aria-expanded="briefOpen" data-test="card-brief-toggle" @click="briefOpen = !briefOpen">
         <UIcon :name="briefOpen ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" class="icon-s" /><UIcon name="i-lucide-align-left" class="icon-s" /><b>Description</b>
         <span v-if="!briefOpen" class="card-brief__line">{{ briefLine }}</span>
       </button>
-      <div v-if="briefOpen" class="card-brief" data-test="card-brief"><BaseMarkdown :text="detail.card.brief" /></div>
+      <div v-if="briefOpen" class="card-brief" data-test="card-brief">
+        <BaseMarkdown v-if="detail.card.brief" :text="detail.card.brief" />
+        <ul v-if="detail.card.brief_files.length" class="card-brief__files">
+          <li v-for="f in detail.card.brief_files" :key="f.name"><a :href="cardFileUrl(detail.card.id, f.name)" target="_blank" rel="noopener" class="card-link" data-test="card-brief-file"><img v-if="f.image" :src="cardFileUrl(detail.card.id, f.name)" :alt="attachedName(f.name)" loading="lazy">{{ attachedName(f.name) }}</a></li>
+        </ul>
+      </div>
     </template>
     <BaseClamp v-if="recap" data-test="card-recap-clamp"><CardRecapText :recap="recap" /></BaseClamp>
     <CardCourse v-if="detail.course.length" :course="detail.course" :focus="focus" @focus="(s) => emit('focus', s)" />
@@ -203,13 +208,13 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
           </template>
           <SessionChat v-else-if="detail.handler && chat" :chat="chat" :session="detail.handler.name" :now="now">
             <template #footer>
-              <BaseComposer v-model="message" v-model:files="files" :busy="telling ?? false" :failure="told ?? ''" label="Dire au handler" placeholder="Où en est la carte ?" data-test="card-tell" @submit="emit('tell')" />
+              <BaseComposer v-model="message" v-model:files="files" surface="card-handler" :about="`card:${detail.card.id}`" :busy="telling ?? false" :failure="told ?? ''" label="Dire au handler" placeholder="Où en est la carte ?" data-test="card-tell" @submit="emit('tell')" />
             </template>
           </SessionChat>
           <div v-else class="card-talk__start" data-test="card-talk-start">
             <BaseEmpty v-if="detail.handler">La conversation se lit…</BaseEmpty>
             <BaseEmpty v-else>Pas de handler : si son board en donne un, le premier message le démarre.</BaseEmpty>
-            <BaseComposer v-model="message" v-model:files="files" :busy="telling ?? false" :failure="told ?? ''" label="Dire au handler" placeholder="Où en est la carte ?" data-test="card-tell" @submit="emit('tell')" />
+            <BaseComposer v-model="message" v-model:files="files" surface="card-handler" :about="`card:${detail.card.id}`" :busy="telling ?? false" :failure="told ?? ''" label="Dire au handler" placeholder="Où en est la carte ?" data-test="card-tell" @submit="emit('tell')" />
           </div>
         </template>
         <template v-else-if="tab === CARD_DIFF_TAB">
@@ -219,7 +224,7 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
           </header>
           <CardChanges :files="changes ?? null" :selected="changesFile" :branch="changesBranch" :busy="changesBusy" :failure="changesFailure"
             :queue="review" :sending="reviewing" :send-failure="reviewFailure"
-            @select="(k) => emit('file', k)" @comment="(c) => emit('review', c)" @send="emit('sendReview')" @discard="(i) => emit('discardReview', i)" @amend="(i, t) => emit('amendReview', i, t)"
+            @select="(k) => emit('file', k)" @comment="(c) => emit('review', c)" @send="emit('sendReview')" @discard="(i) => emit('discardReview', i)" @amend="(i, t, f) => emit('amendReview', i, t, f)"
           />
         </template>
         <template v-else-if="tab === CARD_TIMELINE_TAB">
@@ -239,7 +244,7 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
             </span>
             <small v-else>Un état du parcours filtre le journal.</small>
           </header>
-          <BaseJournal v-model:who="who" :lines="lines" :now="now" :scope="`card:${detail.card.id}`" :owner="false" :file-to="(l) => cardArtifactUrl(detail.card.id, l.id)" :digest="journalDigest" :more="more" :busy="journalBusy" :failure="journalFailure" @older="emit('older')" />
+          <BaseJournal v-model:who="who" :lines="lines" :now="now" :scope="`card:${detail.card.id}`" :owner="false" :file-to="(l) => cardArtifactUrl(detail.card.id, l.id)" :attachment-to="(l, f) => cardFileUrl(detail.card.id, f.name)" :digest="journalDigest" :more="more" :busy="journalBusy" :failure="journalFailure" @older="emit('older')" />
         </template>
       </section>
     </div>

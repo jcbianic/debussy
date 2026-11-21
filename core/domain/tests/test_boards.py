@@ -2044,3 +2044,15 @@ def test_files_without_text_keep_the_composed_title(world):
 def test_the_founding_conversation_is_titled_by_the_brief(world):
     id = world.boards.create(NewBoard(name="Flux", brief="\nUn board de flux\nTrois états.")).board
     assert world.sessions.get(f"steward-{id}").session.title == "Un board de flux"
+
+
+def test_a_new_board_and_a_new_type_take_files_that_go_to_the_steward_with_the_brief(world):
+    from debussy.session import Attachment
+
+    told = world.boards.create(NewBoard(name="Livraison", files=[Attachment(name="maquette.png", data=b"\x89PNG")]))
+    [view] = world.sessions.get(f"steward-{told.board}").messages[-1].files
+    assert world.sessions.attachment(f"steward-{told.board}", view.name).read_bytes() == b"\x89PNG"
+    world.define("b", TWO)
+    world.boards.ask_type("b", NewType(id="analyse", files=[Attachment(name="n.txt", data=b"notes")]))
+    [view] = world.sessions.get("steward-b").messages[-1].files
+    assert world.sessions.attachment("steward-b", view.name).read_bytes() == b"notes"

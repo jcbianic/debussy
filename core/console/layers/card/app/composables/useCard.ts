@@ -52,14 +52,14 @@ export function useCard(id: Ref<string>) {
   const talking = useAct();
   const talked = ref("");   // the agent whose conversation about this card the Director has begun (the rail then leads to it)
   /** A conversation with an agent that intervened, the card in its context: true once begun. */
-  const talk = (say: { agent: string; text: string }) => talking.run(async () => { await api.talkAbout(id.value, say.agent, say.text); talked.value = say.agent; });
+  const talk = (say: { agent: string; text: string; files?: File[] }) => talking.run(async () => { await api.talkAbout(id.value, say.agent, say.text, await Promise.all((say.files ?? []).map(toUpload))); talked.value = say.agent; });
   watch(id, () => { talked.value = ""; });
 
   const writing = useAct();
   const line = ref(emptyCardWrite());
   const write = () => writing.run(async () => {
     const kind = line.value.kind || data.value?.writable[0]?.id || "";
-    await api.write(id.value, { kind, text: line.value.text });
+    await api.write(id.value, { kind, text: line.value.text, files: line.value.files });
     line.value = emptyCardWrite();
     await refresh();
   });

@@ -112,7 +112,7 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
 
   /** The form's type asked of the board's steward; the page goes to the steward's session, where it writes it with the Director. */
   const askType = () => asking.run(async () => {
-    const told = await api.askType(id.value, toBoardTypeRequest(newType.value));
+    const told = await api.askType(id.value, toBoardTypeRequest(newType.value), newType.value.files);
     typing.value = false;
     newType.value = emptyNewBoardType();
     await navigateTo(sessionPath({ id: told.session }));

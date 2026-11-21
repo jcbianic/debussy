@@ -68,6 +68,39 @@ test("a conversation with an agent about the card goes through the gateway; a re
   assert.equal(await result.talk({ agent: "reviewer", text: "Alors ?" }), true);
   assert.equal(result.talked.value, "reviewer");
   assert.deepEqual(gateway.to("POST /api/cards/1/agents/reviewer/conversations").at(-1)!.body, { text: "Alors ?" });
+  assert.equal(await result.talk({ agent: "reviewer", text: "", files: [new File([new Uint8Array([0x89, 0x50])], "photo.png")] }), true);
+  assert.deepEqual(gateway.to("POST /api/cards/1/agents/reviewer/conversations").at(-1)!.body, { text: "", files: [{ name: "photo.png", data: "iVA=" }] });
+  await settle();
+  await unmount();
+});
+
+test("a line written from the rail takes its files with it, and its draft is empty again", async () => {
+  gateway.on("POST /api/cards/1/journal", {});
+  gateway.on("GET /api/cards/1", { writable: [{ id: "note" }] });
+  const { result, unmount } = await mountComposable(() => useCard(ref("1")));
+  await settle();
+  result.line.value = { kind: "", text: "Voir.", files: [new File([new Uint8Array([0x89, 0x50])], "photo.png")] };
+  assert.equal(await result.write(), true);
+  assert.deepEqual(gateway.to("POST /api/cards/1/journal").at(-1)!.body, { kind: "note", text: "Voir.", files: [{ name: "photo.png", data: "iVA=" }] });
+  assert.deepEqual(result.line.value, { kind: "", text: "" });
+  await unmount();
+});
+
+test("the files of a verdict, a reply, a send and a comment go as uploads in base64, and none are sent when there are none", async () => {
+  for (const route of ["decisions", "journal", "answers", "comments"]) gateway.on(`POST /api/cards/1/${route}`, {});
+  gateway.on("GET /api/cards/1", {});
+  const { result, unmount } = await mountComposable(() => useCard(ref("1")));
+  const photo = new File([new Uint8Array([0x89, 0x50])], "photo.png", { type: "image/png" });
+  const upload = { name: "photo.png", data: "iVA=" };
+  assert.equal(await result.decide({ decision: "validation", option: "ok", note: "Voir.", files: [photo] }), true);
+  assert.deepEqual(gateway.to("POST /api/cards/1/decisions").at(-1)!.body, { decision: "validation", option: "ok", note: "Voir.", files: [upload] });
+  assert.equal(await result.reply({ kind: "answer", to: 14, text: "Voir.", files: [photo] }), true);
+  assert.deepEqual(gateway.to("POST /api/cards/1/journal").at(-1)!.body, { kind: "answer", to: 14, text: "Voir.", files: [upload] });
+  const answers = [{ artifact: 12, question: "tri", option: "a", note: "" }];
+  assert.equal(await result.answer({ answers, files: [photo] }), true);
+  assert.deepEqual(gateway.to("POST /api/cards/1/answers").at(-1)!.body, { answers, files: [upload] });
+  assert.equal(await result.comment([{ artifact: 40, box: "canal", text: "Voir.", files: [photo] }, { artifact: 40, box: "canal", text: "Sans." }]), true);
+  assert.deepEqual(gateway.to("POST /api/cards/1/comments").at(-1)!.body, [{ artifact: 40, box: "canal", text: "Voir.", files: [upload] }, { artifact: 40, box: "canal", text: "Sans." }]);
   await settle();
   await unmount();
 });

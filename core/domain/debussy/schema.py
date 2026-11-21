@@ -174,6 +174,7 @@ MIGRATIONS: tuple[str, ...] = (
     queue.SCHEMA_V8,  # 84. jobs.label: a few words that say what a job is for, null for the jobs born before
     session.SCHEMA_V15,  # 85. runs_live, runs_started, messages_session: the live runs, a period's spend and a session's messages read by an index
     queue.SCHEMA_V9,  # 86. jobs_state, jobs_untold: the line and the detached jobs not told read by an index, not every job that ever ran
+    card.SCHEMA_V21,  # 87. cards.brief_files: the files a card is created with, kept in its media (ADR 0080)
 )
 
 

@@ -9,7 +9,7 @@ from typing import Literal, cast
 
 from pydantic import BaseModel, Field
 
-from debussy.agent import AssignmentView, SessionView, Told
+from debussy.agent import AssignmentView, Attachment, SessionView, Told
 from debussy.board import definition, poste
 from debussy.board import model as d
 from debussy.board.records import BoardEntry, LineKind
@@ -30,6 +30,7 @@ class NewBoard(BaseModel):
     brief: str = ""  # what the board is for: its states, what it takes to enter them… in the Director's words
     repository: str = ""  # owner/name; default: the instance's Product
     clone: str = ""  # an absolute path; default: in the instance's runtime (<runtime>/clones/<id>)
+    files: list[Attachment] = []  # attached to the brief, told to the Board Steward with it (ADR 0043)
 
 
 class BoardCreated(Told):
@@ -125,6 +126,7 @@ class NewType(BaseModel):
     id: str = Field(min_length=1)
     label: str = ""  # default: the id
     brief: str = ""
+    files: list[Attachment] = []  # attached to the brief, told to the steward with it (ADR 0043)
 
 
 class Designate(BaseModel):

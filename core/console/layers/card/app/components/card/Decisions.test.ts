@@ -35,7 +35,6 @@ test("an option that asks for a note is chosen once it is written, and the choic
   const { find, emitted, set } = await mount(Decisions, { ...BASE });
   const fix = find("[data-test=card-option-validation-fix]") as HTMLButtonElement;
   assert.ok(fix.disabled);
-  assert.equal(find("[data-test=card-note-validation]")!.getAttribute("rows"), "3");
   const note = find("[data-test=card-note-validation]") as HTMLTextAreaElement;
   note.value = "Trop lent.";
   note.dispatchEvent(new Event("input"));
@@ -57,6 +56,22 @@ test("the main button is the green option until a note is written, then the one 
   await Promise.resolve();
   await Promise.resolve();
   assert.ok(solid("fix") && !solid("ok"));
+});
+
+const chord = (el: Element) => el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
+
+test("the note is the common field in form mode: Ctrl+Enter takes the main option, once it may be chosen", async () => {
+  const { find, emitted } = await mount(Decisions, { ...BASE });
+  assert.ok(find("[data-test=composer][data-mode=form]"));
+  const note = find("[data-test=card-note-validation]") as HTMLTextAreaElement;
+  chord(note);
+  assert.deepEqual(emitted.decide?.at(-1), [{ decision: "validation", option: "ok", note: "" }]);
+  note.value = "Trop lent.";
+  note.dispatchEvent(new Event("input"));
+  await Promise.resolve();
+  await Promise.resolve();
+  chord(note);
+  assert.deepEqual(emitted.decide?.at(-1), [{ decision: "validation", option: "fix", note: "Trop lent." }]);
 });
 
 const types = [{ id: "shots", label: "Les captures" }, { id: "proto", label: "Le prototype" }];
@@ -98,4 +113,21 @@ test("a pick taken back asks nothing: the decision goes up without a demand", as
   await nextTick();
   (find("[data-test=card-option-validation-ok]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.decide?.at(-1), [{ decision: "validation", option: "ok", note: "" }]);
+});
+const photo = new File(["x"], "photo.png", { type: "image/png" });
+const drop = async (el: Element | null) => {
+  const e = new Event("drop", { bubbles: true, cancelable: true });
+  Object.defineProperty(e, "dataTransfer", { value: { files: [photo] } });
+  el?.dispatchEvent(e);
+  await new Promise((r) => setTimeout(r, 0));
+};
+
+test("a file dropped on a note goes up with the decision, and the note and its files are empty again", async () => {
+  const { find, emitted } = await mount(Decisions, { ...BASE });
+  await drop(find("[data-test=composer]"));
+  assert.equal(find("[data-test=chip]")!.textContent!.includes("photo.png"), true);
+  (find("[data-test=card-option-validation-ok]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.decide?.at(-1), [{ decision: "validation", option: "ok", note: "", files: [photo] }]);
+  await new Promise((r) => setTimeout(r, 0));   // drawn again: the files are the note's, empty once chosen
+  assert.equal(find("[data-test=chip]"), null);
 });

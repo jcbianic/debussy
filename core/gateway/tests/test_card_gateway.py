@@ -238,6 +238,23 @@ def test_answers_come_in_a_batch_or_free_all_or_none(client, world, tmp_path):
     assert client.post("/cards/1/answers", json={"answers": []}).status_code == 422
 
 
+def test_a_send_carries_its_files_in_base64_and_the_journal_serves_them(client, world, tmp_path):
+    world.define("auto", AUTO + '[[types.artifacts]]\nid = "questions"\nform = "questionnaire"\n')
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    q = tmp_path / "q.toml"
+    q.write_text(QUESTIONS)
+    asked = world.cards.deposit("1", "questions", q)
+    mine = {"artifact": asked.id, "question": "tri", "option": "c"}
+    sent = client.post("/cards/1/answers", json={"answers": [mine], "files": [{"name": "photo.png", "data": "iVBORw0K"}]})
+    assert sent.status_code == 200
+    [closing] = [e for e in client.get("/journal", params={"scope": "card:1"}).json()["lines"] if e["kind"] == "closing"]
+    [f] = closing["files"]
+    served = client.get(f"/cards/1/files/{f['name']}")
+    assert served.status_code == 200 and served.content == b"\x89PNG\r\n"  # the bytes it was sent
+    bad = client.post("/cards/1/answers", json={"answers": [mine], "files": [{"name": "x", "data": ""}]})
+    assert bad.status_code == 422 and bad.json()["code"] == "FILES"
+
+
 def test_an_artifact_is_served_inline_with_its_type_and_a_missing_one_is_404(client, world, tmp_path):
     world.define("auto", AUTO)
     client.post("/cards", json={"title": "T", "board": "auto"})
@@ -631,6 +648,11 @@ def test_the_director_talks_to_an_agent_with_the_card_in_its_context(client, wor
     [talk] = world.assignments.agent("reviewer").conversations
     assert "debussy card show --id 1" in world.sessions.get(talk.current.id).messages[0].body
     assert client.post("/cards/9/agents/reviewer/conversations", json={"text": "x"}).status_code == 404
+    files = {"files": [{"name": "n.txt", "data": "bm90ZXM="}]}  # base64, files alone make a message
+    assert client.post("/cards/1/agents/reviewer/conversations", json=files).status_code == 201
+    assert (
+        world.sessions.attachment(talk.current.id, world.sessions.get(talk.current.id).messages[-1].files[0].name).read_bytes() == b"notes"
+    )
 
 
 def test_the_cards_of_an_agent_are_read_by_both_routes_and_a_list_without_a_board_refuses(client, world):

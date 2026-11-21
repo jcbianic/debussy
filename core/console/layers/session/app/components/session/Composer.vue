@@ -8,5 +8,5 @@ defineEmits<{ submit: [] }>();
 </script>
 
 <template>
-  <BaseComposer v-model="text" v-model:files="files" :busy="busy" :failure="failure" :placeholder="live ? 'Le message sera lu par le prochain run…' : 'Écrire à la session…'" data-test="message" @submit="$emit('submit')" />
+  <BaseComposer v-model="text" v-model:files="files" surface="session-message" :busy="busy" :failure="failure" :placeholder="live ? 'Le message sera lu par le prochain run…' : 'Écrire à la session…'" data-test="message" @submit="$emit('submit')" />
 </template>

@@ -83,7 +83,7 @@ function patch(more: Partial<Draft>) {
 }
 function send() {
   if (!queued.value.length) return;
-  emit("comment", queued.value.map((d) => ({ artifact: d.artifact, text: d.text.trim(), validated: d.validated })));
+  emit("comment", queued.value.map((d) => ({ artifact: d.artifact, text: d.text.trim(), validated: d.validated, ...(d.files?.length ? { files: d.files } : {}) })));
 }
 // The page sends the batch; the queue empties once it went through, and stays when it was refused.
 watch(() => props.busy, (now, was) => { if (was && !now && !props.failure) queue.value = {}; });
@@ -152,7 +152,7 @@ const sent = computed(() => SIDES.flatMap((s) => (proof.value?.[s.id]?.comments 
           <p v-for="(c, i) in sent" :key="i" class="card-line__note"><b>{{ c.actor_name }}</b> · {{ shortTime(c.at) }} · {{ c.side.toLowerCase() }} — {{ c.validated ? "validée" : "" }}{{ c.validated && c.text ? " · " : "" }}{{ c.text }}</p>
         </blockquote>
         <div class="card-comments__new">
-          <UTextarea :model-value="draft.text" class="field-wide" :rows="1" placeholder="Commenter cette config (dit au handler)" data-test="card-note" @update:model-value="patch({ text: $event })" />
+          <BaseComposer surface="capture" :about="`card:${card}`" :model-value="draft.text" :files="draft.files ?? []" mode="form" placeholder="Commenter cette config (dit au handler)" data-test="card-note" @update:model-value="patch({ text: $event })" @update:files="patch({ files: $event ?? [] })" @submit="queued.length && !busy && send()" />
           <UButton size="sm" :label="draft.validated ? 'Validée (retirer)' : 'Valider'" :variant="draft.validated ? 'solid' : 'outline'" :aria-pressed="draft.validated" :disabled="!target(proof)" data-test="card-validate" @click="patch({ validated: !draft.validated })" />
         </div>
       </section>

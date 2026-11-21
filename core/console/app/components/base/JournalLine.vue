@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // One fact of a journal (its hour is its episode's: said once there): its role's icon, who wrote it and what, a decision's note quoted, the state its owner was at (a pastille
-// coloured by its step, always with its label). A deposit links to its file, which the page names (`fileTo`).
-import type { JournalLine } from "~/utils/journal";
+// coloured by its step, always with its label). A deposit links to its file, which the page names (`fileTo`); the files a text was written with are linked
+// below it, each at the address the page gives (`attachmentTo`), an image drawn as one.
+import type { JournalAttachment, JournalLine } from "~/utils/journal";
 
-defineProps<{ line: JournalLine; fileTo?: (line: JournalLine) => string }>();
+defineProps<{ line: JournalLine; fileTo?: (line: JournalLine) => string; attachmentTo?: (line: JournalLine, file: JournalAttachment) => string }>();
 </script>
 
 <template>
@@ -13,6 +14,12 @@ defineProps<{ line: JournalLine; fileTo?: (line: JournalLine) => string }>();
       <!-- one line: Vue drops a blank that holds a line break between two elements -->
       <p><b>{{ line.actor_name }}</b> <template v-if="line.role === 'attaches' && line.file">a déposé <a :href="fileTo?.(line)" target="_blank" rel="noopener" class="card-link">{{ line.text }}</a> <small>{{ line.file.label }}</small></template><template v-else>{{ journalLineText(line) }}</template> <BasePill v-if="line.role === 'judges'" :tone="line.tone === 'green' ? 'ok' : 'bad'" outline>{{ line.tone === "green" ? "verte" : "renvoyée au handler" }}</BasePill></p>
       <blockquote v-if="line.note" class="journal-line__note">{{ line.note }}</blockquote>
+      <ul v-if="line.files.length" class="journal-line__files">
+        <li v-for="f in line.files" :key="f.name">
+          <a v-if="attachmentTo" :href="attachmentTo(line, f)" target="_blank" rel="noopener" class="card-link" data-test="line-file"><img v-if="f.image" :src="attachmentTo(line, f)" :alt="attachedName(f.name)" loading="lazy">{{ attachedName(f.name) }}</a>
+          <b v-else data-test="line-file">{{ attachedName(f.name) }}</b>
+        </li>
+      </ul>
     </div>
     <BasePill v-if="line.state_label" outline class="journal-line__state"><i class="journal-state-dot" :data-step="journalStateStep(line) ?? undefined" aria-hidden="true" />{{ line.state_label }}</BasePill>
   </li>

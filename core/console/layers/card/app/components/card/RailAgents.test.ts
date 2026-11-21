@@ -26,13 +26,13 @@ test("a click chooses an agent and a message begins the conversation with it, on
   (find("[data-test=rail-agent-steward]") as HTMLButtonElement).click();
   await set({});
   assert.match(find("[data-test=rail-talk]")!.textContent!, /Conversation avec Bach/);
-  const send = find("[data-test=rail-talk-send]") as HTMLButtonElement;
+  const send = find("[data-test=rail-talk] button[type=submit]") as HTMLButtonElement;
   assert.ok(send.disabled);   // nothing said
   const text = find("[data-test=rail-talk-text]") as HTMLTextAreaElement;
   text.value = "  Où en es-tu ?  ";
   text.dispatchEvent(new Event("input"));
   await set({});
-  find("[data-test=rail-talk]")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  find("[data-test=rail-talk] [data-test=composer]")!.dispatchEvent(new Event("submit", { cancelable: true }));
   assert.deepEqual(emitted.talk, [[{ agent: "steward", text: "Où en es-tu ?" }]]);
   (find("[data-test=rail-agent-steward]") as HTMLButtonElement).click();
   await set({});
@@ -71,4 +71,17 @@ test("« Converser » beside each agent chooses it, the same box as a click on i
   (findAll("[data-test=talk-button]")[1] as HTMLButtonElement).click();
   await set({});
   assert.match(find("[data-test=rail-talk]")!.textContent!, /Conversation avec Bach/);
+});
+
+test("a file dropped in the box goes with the message, and files alone begin the conversation", async () => {
+  const photo = new File(["x"], "photo.png", { type: "image/png" });
+  const { find, set, emitted } = await mount(RailAgents, props());
+  (find("[data-test=rail-agent-steward]") as HTMLButtonElement).click();
+  await set({});
+  const e = new Event("drop", { bubbles: true, cancelable: true });
+  Object.defineProperty(e, "dataTransfer", { value: { files: [photo] } });
+  find("[data-test=rail-talk] [data-test=composer]")!.dispatchEvent(e);
+  await new Promise((r) => setTimeout(r, 0));
+  find("[data-test=rail-talk] [data-test=composer]")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  assert.deepEqual(emitted.talk, [[{ agent: "steward", text: "", files: [photo] }]]);
 });

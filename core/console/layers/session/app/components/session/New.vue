@@ -7,13 +7,13 @@ import type { NewSession } from "../../utils/sessions";
 defineProps<{ busy: boolean; error: string; ready: boolean }>();
 const open = defineModel<boolean>("open", { required: true });
 const form = defineModel<NewSession>("form", { required: true });
-function set(field: keyof NewSession, v: string | number) { form.value = { ...form.value, [field]: String(v) }; }
+function set(field: Exclude<keyof NewSession, "files">, v: string | number) { form.value = { ...form.value, [field]: String(v) }; }
 defineEmits<{ submit: [] }>();
 </script>
 
 <template>
   <BaseFormDialog v-model:open="open" title="Nouvelle session" trigger="Nouvelle session" submit="Démarrer" :busy="busy" :error="error" :ready="ready" data-test="new-session" @submit="$emit('submit')">
-    <UFormField label="Premier message" required><UTextarea :model-value="form.text" class="field-wide" :rows="5" autofocus @update:model-value="(v) => set('text', v)" /></UFormField>
+    <UFormField label="Premier message" required><BaseComposer surface="session-first" mode="form" :model-value="form.text" :files="form.files" autofocus data-test="new-session-text" @update:model-value="(v) => set('text', v)" @update:files="(files) => (form = { ...form, files: files ?? [] })" @submit="ready && $emit('submit')" /></UFormField>
     <UFormField label="Modèle"><BaseSegmented :model-value="form.model" :options="MODELS" label="Modèle" data-test="model" @update:model-value="(v) => set('model', v)" /></UFormField>
     <UFormField label="Effort" help="le temps de réflexion que Claude s'accorde"><BaseSegmented :model-value="form.effort" :options="EFFORTS" label="Effort" data-test="effort" @update:model-value="(v) => set('effort', v)" /></UFormField>
     <details class="form-more">

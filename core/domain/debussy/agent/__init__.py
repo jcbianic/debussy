@@ -59,6 +59,9 @@ Its interface is this package, and nothing else may be imported from outside the
 
     assignments.learn("lead", Learning(among="last", last=5))   # the Director asks an agent to learn from its assignments (ADR 0042,
                                   # D8): a learning born, an assignment of `hr` owned by `agent:lead`, told what lead is and what it did
+    assignments.reword(Rewording(draft="…", surface="brief-form", about="ticket:7"))   # the Director asks an agent to reword a draft (ADR 0081):
+                                  # an assignment of the agent `reword` names, owned by `reword:brief-form`, archived by `report` once its run ended
+    assignments.reworded(session)   # its proposal: working, held, done with its text, failed with why (the ledger alone)
     assignments.converse("air", "Crée un agent", DIRECTOR, conversation="", new=False)   # the Director talks with any agent (ADR 0050): an
                                   # assignment of its role owned by `director`, `talk-air`, `talk-air.2`…, in the instance's repository;
                                   # read in `agent("air").conversations`
@@ -130,6 +133,8 @@ from debussy.agent.views import (
     OwnerWork,
     PostHolder,
     PostWork,
+    Reworded,
+    Rewording,
     SkillDetail,
     SkillSource,
     SkillUsage,
@@ -220,6 +225,8 @@ __all__ = [
     "Persona",
     "PostHolder",
     "PostWork",
+    "Reworded",
+    "Rewording",
     "SessionView",
     "SkillDetail",
     "SkillSource",

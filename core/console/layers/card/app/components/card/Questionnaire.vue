@@ -29,10 +29,10 @@ const keep = (d: Record<string, Draft>) => {
   const { [String(current.value?.id)]: _dropped, ...rest } = kept.value;
   kept.value = Object.keys(d).length ? { ...rest, [String(current.value?.id)]: d } : rest;
 };
-function send(answers: { question: string; option: string; note: string }[], closing: string) {
+function send(answers: { question: string; option: string; note: string }[], closing: string, files: File[]) {
   const artifact = current.value!.id;
   const all = answers.map((a) => ({ artifact, ...a }));
-  emit("answer", closing ? { answers: all, closing } : { answers: all });
+  emit("answer", { answers: all, ...(closing ? { closing } : {}), ...(files.length ? { files } : {}) });
 }
 </script>
 

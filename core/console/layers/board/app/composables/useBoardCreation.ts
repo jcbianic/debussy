@@ -9,7 +9,7 @@ export function useBoardCreation() {
 
   async function submit(): Promise<string | null> {
     let session: string | null = null;
-    const ok = await run(async () => { session = (await api.create(toBoardRequest(form.value))).session; });
+    const ok = await run(async () => { session = (await api.create(toBoardRequest(form.value), form.value.files)).session; });
     if (!ok) return null;
     open.value = false;
     form.value = emptyNewBoard();

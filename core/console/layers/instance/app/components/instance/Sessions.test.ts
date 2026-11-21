@@ -10,7 +10,7 @@ const session = (o: Partial<InstanceSession>): InstanceSession =>
 
 test("each session of the instance leads to its page, the newest first, with its status", async () => {
   const sessions = [session({ id: "i2", name: "instance-2", title: "Le README", status: "running", pending: 1 }), session({})];
-  const { findAll } = await mount(Sessions, { sessions, busy: false, failure: "", now: NOW, modelValue: "" });
+  const { findAll } = await mount(Sessions, { sessions, busy: false, failure: "", now: NOW, modelValue: "", files: [] });
   const rows = findAll("[data-test=instance-session-row]");
   assert.deepEqual(rows.map((r) => r.querySelector("a")!.getAttribute("href")), ["/observability/sessions/i2", "/observability/sessions/i1"]); // by its id
   assert.match(rows[0]!.textContent!, /Le README[\s\S]*instance-2[\s\S]*\+1 en attente[\s\S]*running/);
@@ -19,11 +19,21 @@ test("each session of the instance leads to its page, the newest first, with its
 });
 
 test("without any, it says what one is for; a new one may start without a subject", async () => {
-  const { find, emitted } = await mount(Sessions, { sessions: [], busy: false, failure: "", now: NOW, modelValue: "" });
+  const { find, emitted } = await mount(Sessions, { sessions: [], busy: false, failure: "", now: NOW, modelValue: "", files: [] });
   assert.match(find(".instance-panel__text")!.textContent!, /Une session par sujet/);
   const start = find("button[type=submit]") as HTMLButtonElement;
   assert.equal(start.getAttribute("aria-label"), "Nouvelle session");
   assert.equal(start.disabled, false);
   (find("form") as HTMLFormElement).dispatchEvent(new Event("submit"));
   assert.deepEqual(emitted.start, [[]]);
+});
+
+test("a file dropped on the composer of a new session is the page's", async () => {
+  const photo = new File(["x"], "photo.png", { type: "image/png" });
+  const { find, emitted } = await mount(Sessions, { sessions: [], busy: false, failure: "", now: NOW, modelValue: "", files: [] });
+  const e = new Event("drop", { bubbles: true, cancelable: true });
+  Object.defineProperty(e, "dataTransfer", { value: { files: [photo] } });
+  find("[data-test=composer]")!.dispatchEvent(e);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(emitted["update:files"]?.at(-1), [[photo]]);
 });

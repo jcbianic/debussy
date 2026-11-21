@@ -4,7 +4,8 @@ GET    /cards?board=&state=&q=&agent=&archived=&all=&limit=&offset=
                                                  a page of cards not archived (archived: the archived ones only; all: every card),
                                                  newest first (limit: 50, at most 200), and how many match (agent: the cards it serves on the
                                                  board, 422 BOARD without one)
-POST   /cards                                   {title?, brief?, board?, state?}  create (201): a title or a brief (422 for neither)
+POST   /cards                                   {title?, brief?, board?, state?, files?: [{name, data (base64)}]}  create (201): a title or a brief
+                                                 (422 for neither); the files are kept with the brief and told to its handler (422 FILES past the bounds)
 POST   /cards/arm                               {board, group?, issue, type?}  a card armed from an issue of one of its board's groups
                                                  (201); 409 ARMED, NOT_IN_GROUP, GITHUB
 GET    /cards/board/{board}?query=&agent=       a board's cards not archived (those that match `query`, those `agent` serves) in its columns, each with its moves: every other state, and
@@ -17,6 +18,7 @@ GET    /cards/counts                             every board's cards not archive
 GET    /cards/board/{board}/issues?group=       the issues of one of its groups, read on GitHub now (a read of its own, never polled),
                                                  each with the card armed from it
 GET    /cards/{id}                              one card, archived or not: its journal, the sessions it owns, its moves on its board
+GET    /cards/{id}/files/{name}                 a file its brief was created with (`brief_files`), shown inline in a sandbox; 404 for a name it does not carry
 GET    /cards/{id}/relations                    who worked on it, with whom, and what they said (parties, runs, states, exchanges word for word): the ledger alone
 GET    /cards/{id}/instruments?party=           the tools (Bash by command), skills and connectors one party used, over its sessions: its assignment's key or name, empty
                                                  its handler; 404 PARTY for another. Read from their traces, on demand (a read of its own, never polled)
@@ -98,8 +100,7 @@ from debussy.card import (
     Written,
 )
 from debussy.kernel.caller import DIRECTOR
-from debussy.session import Told, Tree
-from debussy_gateway.session import Upload
+from debussy.session import Attachment, Told, Tree
 
 # A deposited file is shown, never run: opened on its own, an HTML or SVG a session wrote runs no script in the console's origin,
 # where the Director's cookie is sent.
@@ -132,11 +133,12 @@ class CardText(BaseModel):
 
 class CardSay(BaseModel):
     text: str = ""  # may be empty when files go with it
-    files: list[Upload] = []
+    files: list[Attachment] = []
 
 
 class CardTalk(BaseModel):
-    text: str
+    text: str = ""  # may be empty when files go with it
+    files: list[Attachment] = []
     conversation: str = ""
     new: bool = False
 
@@ -274,7 +276,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/{id}/answers", response_model=Answered)
     def answer_card(id: str, body: Answer | list[Answer] | Answers) -> Answered:
         if isinstance(body, Answers):
-            return bricks().cards.answer(id, body.answers, DIRECTOR, body.closing)
+            return bricks().cards.answer(id, body.answers, DIRECTOR, body.closing, body.files)
         return bricks().cards.answer(id, body, DIRECTOR)
 
     @r.post("/{id}/comments", response_model=Commented)
@@ -292,6 +294,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
             f.path, filename=f.name, content_disposition_type="inline", headers=PROTOTYPE if f.form == "prototype" else ISOLATED
         )
 
+    @r.get("/{id}/files/{name}", response_class=FileResponse)
+    def card_file(id: str, name: str) -> FileResponse:
+        return FileResponse(bricks().cards.attachment(id, name), content_disposition_type="inline", headers=ISOLATED)
+
     @r.get("/{id}/artifacts/{n}/source", response_model=ArtifactSource)
     def card_artifact_source(id: str, n: str) -> ArtifactSource:
         return bricks().cards.source(id, n)
@@ -306,11 +312,11 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("/{id}/handler", response_model=Told)
     def tell_card_handler(id: str, body: CardSay) -> Told:
-        return bricks().cards.tell(id, body.text, DIRECTOR, [f.attachment() for f in body.files])
+        return bricks().cards.tell(id, body.text, DIRECTOR, body.files)
 
     @r.post("/{id}/agents/{agent}/conversations", response_model=Told, status_code=201)
     def talk_about_card(id: str, agent: str, body: CardTalk) -> Told:
-        return bricks().cards.converse(id, agent, body.text, DIRECTOR, conversation=body.conversation, new=body.new)
+        return bricks().cards.converse(id, agent, body.text, DIRECTOR, conversation=body.conversation, new=body.new, files=body.files)
 
     @r.post("/{id}/relaunch", response_model=Told)
     def relaunch_card(id: str) -> Told:

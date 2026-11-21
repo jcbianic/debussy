@@ -7,7 +7,7 @@ import type { NewBoardType } from "../../utils/boards";
 defineProps<{ busy: boolean; error: string }>();
 const open = defineModel<boolean>("open", { required: true });
 const form = defineModel<NewBoardType>("form", { required: true });
-function set(field: keyof NewBoardType, v: string | number) { form.value = { ...form.value, [field]: String(v) }; }
+function set(field: "id" | "label" | "brief", v: string | number) { form.value = { ...form.value, [field]: String(v) }; }
 defineEmits<{ submit: [] }>();
 </script>
 
@@ -16,7 +16,7 @@ defineEmits<{ submit: [] }>();
     <UFormField label="Id" required help="un mot : minuscules, chiffres, _ -"><UInput :model-value="form.id" class="field-wide" autofocus data-test="board-new-type-id" @update:model-value="(v) => set('id', v)" /></UFormField>
     <UFormField label="Libellé"><UInput :model-value="form.label" class="field-wide" data-test="board-new-type-label" @update:model-value="(v) => set('label', v)" /></UFormField>
     <UFormField label="Ce qu'il est" help="son chemin parmi les états du board, quand le choisir ; le Steward du board l'écrit dans son fichier">
-      <UTextarea :model-value="form.brief" class="field-wide" :rows="6" data-test="board-new-type-brief" @update:model-value="(v) => set('brief', v)" />
+      <BaseComposer surface="card-type" mode="form" :model-value="form.brief" :files="form.files" data-test="board-new-type-brief" @update:model-value="(v) => set('brief', v)" @update:files="(files) => (form = { ...form, files: files ?? [] })" @submit="canAskBoardType(form) && $emit('submit')" />
     </UFormField>
   </BaseFormDialog>
 </template>

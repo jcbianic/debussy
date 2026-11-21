@@ -6,10 +6,17 @@
 // line and grows to five. Keys, the same everywhere: Enter sends and
 // Shift+Enter breaks the line; Ctrl/Cmd+Enter always sends; on a touch screen Enter breaks the line, the button sends.
 // `@` (an agent) or `#` (a card), typed at the start of a word, opens a list upward the shell provides (MENTIONS): arrows move in it, Enter or Tab
-// chooses, Escape closes it. Choosing replaces the sign and what followed with the precise id: the sign only opened the list.
+// chooses, Escape closes it.
+// `mode`: "conversation" (the default) is what is above; "form" is the same field inside a form (a brief, a verdict's note, a review comment):
+// the root is a div (no form in a form), no send button, Enter breaks the line, Ctrl/Cmd+Enter emits `submit`, which each form wires to its own validation. Choosing replaces the sign and what followed with the precise id: the sign only opened the list.
+// `surface` (required: the word of the place the text is written, `utils/reword.ts`) and `about` (what it points at, `card:12`) tell an agent where a draft comes from.
+// « Reformuler » (ADR 0081), when the shell provides REWORD and the text is not empty: an agent proposes, the Director decides. The area is frozen, with « Annuler », while it works
+// or a gate holds it; a proposal is shown under the original, to accept (the text is replaced, Ctrl/Cmd+Z puts the original back while the text is as accepted) or reject (Escape too);
+// nothing is sent meanwhile; the files do not move. A failure says why and leaves the draft as it was.
 defineOptions({ inheritAttrs: false });
-const props = withDefaults(defineProps<{ placeholder?: string; busy?: boolean; failure?: string; label?: string; icon?: string; optional?: boolean }>(),
-  { placeholder: "", busy: false, failure: "", label: "Envoyer", icon: "i-lucide-send", optional: false });
+const props = withDefaults(defineProps<{ placeholder?: string; busy?: boolean; failure?: string; label?: string; icon?: string; optional?: boolean; mode?: "conversation" | "form"; surface: ComposerSurface; about?: string }>(),
+  { placeholder: "", busy: false, failure: "", label: "Envoyer", icon: "i-lucide-send", optional: false, mode: "conversation", about: "" });
+const inForm = computed(() => props.mode === "form");
 const text = defineModel<string>({ required: true });
 const files = defineModel<File[] | undefined>("files", { default: undefined });
 const emit = defineEmits<{ submit: [] }>();
@@ -20,6 +27,31 @@ const onPaste = (e: ClipboardEvent) => { const pasted = [...(e.clipboardData?.fi
 const over = ref(false);   // a file is above: the form says it takes it
 const onDrop = (e: DragEvent) => { over.value = false; if (files.value) add(e.dataTransfer?.files); };
 const canSend = computed(() => props.optional || !!text.value.trim() || !!files.value?.length);
+const reword = inject(REWORD, null);
+const rewording = ref("");   // the session of the rewording asked here
+const waiting = ref(false);   // the request is on its way
+const refused = ref("");   // why the request was refused
+const proposal = computed(() => (reword && rewording.value ? reword.seen[rewording.value] : undefined));
+const going = computed(() => rewordGoes(proposal.value));
+const proposing = computed(() => proposal.value?.state === "done");
+const locked = computed(() => waiting.value || going.value || proposing.value);   // the field is frozen and nothing is sent
+const reason = computed(() => refused.value || (proposal.value && proposal.value.state !== "done" ? proposal.value.why : ""));
+const accepted = ref<{ original: string; text: string } | null>(null);   // what Ctrl/Cmd+Z puts back
+const drop = () => { if (reword && rewording.value) reword.forget(rewording.value); rewording.value = ""; };
+const reformulate = async () => {
+  if (!reword) return;
+  drop(); refused.value = ""; waiting.value = true;
+  try { rewording.value = await reword.ask({ draft: text.value, surface: props.surface, about: props.about }); }
+  catch (e) { refused.value = errorText(e); }
+  finally { waiting.value = false; }
+};
+const cancel = async () => { const s = rewording.value; rewording.value = ""; if (reword && s) await reword.cancel(s).catch(() => {}); };
+const accept = () => { const p = proposal.value; if (!p) return; accepted.value = { original: text.value, text: p.text }; text.value = p.text; drop(); };
+// Escape rejects a proposal, wherever the focus is. A dialog closes on Escape from a listener of the document, in capture: the window's, which comes first, takes the key.
+const onEscape = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); drop(); } };
+watch(proposing, (on) => { if (on) window.addEventListener("keydown", onEscape, true); else window.removeEventListener("keydown", onEscape, true); });
+onBeforeUnmount(() => window.removeEventListener("keydown", onEscape, true));
+const onSubmit = () => { if (!locked.value) emit("submit"); };
 const source = inject(MENTIONS, null);
 const area = ref<HTMLTextAreaElement | null>(null);   // the text area, known by the events it sends
 const mention = ref<{ trigger: MentionTrigger; start: number; caret: number } | null>(null);
@@ -58,15 +90,19 @@ const onKeydown = (e: KeyboardEvent) => {
     if (e.key === "Escape") { e.preventDefault(); return close(); }
   }
   const chord = e.ctrlKey || e.metaKey;
-  if (e.key !== "Enter" || e.shiftKey || e.isComposing || e.keyCode === 229 || (!fine.value && !chord)) return;   // 229: a word being composed
-  e.preventDefault();   // sent or not, Enter adds no line
-  if (canSend.value && !props.busy && !e.repeat) emit("submit");   // a key held down sends once
+  if (chord && !e.shiftKey && e.key.toLowerCase() === "z" && accepted.value && text.value === accepted.value.text) {   // the native history does not know the replacement
+    e.preventDefault(); text.value = accepted.value.original; accepted.value = null; return;
+  }
+  if (e.key !== "Enter" || e.shiftKey || e.isComposing || e.keyCode === 229 || (!chord && (inForm.value || !fine.value))) return;   // 229: a word being composed
+  e.preventDefault();   // sent or not, the key adds no line
+  if ((inForm.value || canSend.value) && !props.busy && !locked.value && !e.repeat) emit("submit");   // a key held down sends once
 };
 </script>
 
 <template>
-  <form class="composer" data-test="composer" :data-drop="(over && files) || undefined" @submit.prevent="$emit('submit')" @paste="onPaste" @dragover.prevent="over = true" @dragleave="over = false" @drop.prevent="onDrop">
+  <component :is="inForm ? 'div' : 'form'" class="composer" :data-mode="mode" data-test="composer" :data-drop="(over && files) || undefined" @submit.prevent="onSubmit" @paste="onPaste" @dragover.prevent="over = true" @dragleave="over = false" @drop.prevent="onDrop">
     <BaseNotice v-if="failure" tone="bad">{{ failure }}</BaseNotice>
+    <BaseNotice v-if="reason" :tone="going ? 'warn' : 'bad'" data-test="reword-why">{{ reason }}</BaseNotice>
     <div class="composer__card">
       <div v-if="files?.length" class="composer__files">
         <BasePill v-for="(f, i) in files" :key="i" outline data-test="chip">
@@ -79,13 +115,24 @@ const onKeydown = (e: KeyboardEvent) => {
           <UButton class="composer__icon" color="neutral" variant="ghost" icon="i-lucide-paperclip" aria-label="Joindre un fichier" title="Joindre un fichier" data-test="attach" @click="picker?.click()" />
           <input ref="picker" type="file" multiple hidden data-test="picker" @change="onPick">
         </template>
-        <UTextarea v-model="text" class="composer__area" variant="none" autoresize :maxrows="5" :rows="1" :placeholder="placeholder" :aria-describedby="fine ? hint : undefined" :aria-keyshortcuts="fine ? 'Enter Control+Enter Meta+Enter' : 'Control+Enter Meta+Enter'" v-bind="$attrs" @keydown="onKeydown" @input="look" @click="look" @blur="close" />
-        <UButton class="composer__icon composer__send" type="submit" :icon="icon" :aria-label="label" :title="label" :loading="busy" :disabled="!canSend" />
+        <UTextarea v-model="text" class="composer__area" variant="none" autoresize :maxrows="5" :rows="1" :placeholder="placeholder" :readonly="locked" :aria-describedby="fine ? hint : undefined" :aria-keyshortcuts="fine && !inForm ? 'Enter Control+Enter Meta+Enter' : 'Control+Enter Meta+Enter'" v-bind="$attrs" @keydown="onKeydown" @input="look" @click="look" @blur="close" />
+        <UButton v-if="!inForm" class="composer__icon composer__send" type="submit" :icon="icon" :aria-label="label" :title="label" :loading="busy" :disabled="!canSend || locked" />
+      </div>
+      <div v-if="proposal && proposing" class="composer__proposal" role="region" aria-label="Proposition de reformulation" data-test="reword-proposal">
+        <p class="composer__proposed">{{ proposal.text }}</p>
+        <div class="composer__verdict">
+          <UButton size="xs" icon="i-lucide-check" data-test="reword-accept" @click="accept">Accepter</UButton>
+          <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-x" data-test="reword-reject" @click="drop">Rejeter</UButton>
+        </div>
       </div>
       <ul v-if="items.length" class="composer__mentions" role="listbox" data-test="mentions">
         <li v-for="(m, i) in items" :key="m.id" role="option" :aria-selected="i === at" :data-active="i === at || undefined" data-test="mention" @mousedown.prevent="choose(m)">{{ m.label }}</li>
       </ul>
     </div>
-    <small v-if="fine" :id="hint" class="composer__hint" data-test="composer-hint">Entrée envoie · Maj+Entrée : nouvelle ligne</small>
-  </form>
+    <div v-if="fine || reword" class="composer__foot">
+      <small v-if="fine" :id="hint" class="composer__hint" data-test="composer-hint">{{ inForm ? "⌘/Ctrl+Entrée valide · Entrée : nouvelle ligne" : "Entrée envoie · Maj+Entrée : nouvelle ligne" }}</small>
+      <UButton v-if="reword && going" size="xs" color="neutral" variant="ghost" icon="i-lucide-square" data-test="reword-cancel" @click="cancel">Annuler</UButton>
+      <UButton v-else-if="reword && !locked" class="composer__reword" size="xs" color="neutral" variant="ghost" icon="i-lucide-wand-sparkles" :disabled="!text.trim()" data-test="reword" @click="reformulate">Reformuler</UButton>
+    </div>
+  </component>
 </template>
