@@ -139,6 +139,12 @@ def _launcher() -> str:
     return f"{version}@{commit}" if commit else version
 
 
+type LabelsFor = Callable[[Sequence[str]], Mapping[str, str]]
+"""What a brick above says of how to read the sessions of each owner (`<kind>:<ref>`), given once at the wiring and read with the lock
+released: the owner's label, which shows a session instead of its name; an owner it says nothing of keeps its sessions' names. It must
+never ask Session to show a party (`names`), or the calculation turns in a circle."""
+
+
 class Sessions:
     def __init__(
         self,
@@ -151,11 +157,13 @@ class Sessions:
         cap_from_env: bool = False,
         paused: Callable[[], bool] = lambda: False,
         terms: TermsFor | None = None,
+        labels: LabelsFor | None = None,
         clock: Callable[[], str] = now,
         new_id: Callable[[], str] = new_id,
     ):
         self._store, self._runner, self._media = SessionStore(ledger), runner, Media(media)
         self._terms = terms
+        self._say = labels
         self._model, self._cap, self._cap_from_env, self._paused, self._clock, self._new_id = (
             model,
             cap,
@@ -249,7 +257,7 @@ class Sessions:
             self._act("annotate", caller, s.id, detail=title, at=at)
         with self._lock:
             [x] = self._store.listed(id=s.id)
-            return SessionView.of(x)
+        return self._labelled([SessionView.of(x)])[0]
 
     def sweep(self, rank: Rank | None = None) -> Swept:
         """The engine's pass, idempotent: settle the live runs, then wake what waits (held starts, queued messages), each in its own
@@ -301,13 +309,14 @@ class Sessions:
             runs = self._store.runs(x.entry.id)
             served = self._store.served(r.id for r in runs)
             messages = self._store.messages(x.entry.id)
-            names = self._store.names(m.by.ref for m in messages if m.by.kind == "session")
+            named = self._store.names(m.by.ref for m in messages if m.by.kind == "session")
+        names = self._read(named)
         seen: list[StepView] = []
         if steps and runs:
             last = runs[-1]
             seen = [StepView.model_validate(x) for x in self._runner.observe(_ref(last), steps).steps]
         return Detail(
-            session=SessionView.of(x),
+            session=self._labelled([SessionView.of(x)])[0],
             runs=[
                 RunView.model_validate(r).model_copy(
                     update={"models": [RunModelView.model_validate(m) for m in d.run_costs(r, served.get(r.id, ()), x.entry.model)]}
@@ -331,7 +340,8 @@ class Sessions:
         started, else the newest archived. The pick a `tell` addressed by owner and role makes, for a brick above that shows it."""
         with self._lock:
             found = self._store.held(self._owner(owner), role) if owner and role else None
-            return SessionView.of(self._store.listed(id=found.id)[0]) if found else None
+            view = SessionView.of(self._store.listed(id=found.id)[0]) if found else None
+        return self._labelled([view])[0] if view else None
 
     def ended(self, after: int | None) -> Ended:
         """The runs that ended after `after` (a cursor this read gave), the oldest first: a run settled done, failed or lost, never one
@@ -341,7 +351,8 @@ class Sessions:
             if after is None:
                 return Ended(cursor=self._store.last_line())
             found = self._store.settled(after)
-            names = self._store.names(s.owner.ref for _, _, s in found if s.owner.kind == "session")
+            named = self._store.names(s.owner.ref for _, _, s in found if s.owner.kind == "session")
+        names = self._read(named)
         runs = [
             RunEnded(
                 session=s.id,
@@ -365,8 +376,9 @@ class Sessions:
         with self._lock:
             s = self._need(key)
             events = self._store.events(s.id, limit)
-            names = self._store.names(e.actor.ref for e in events if e.actor.kind == "session")
-            return [TrailLine.of(e, names) for e in events]
+            named = self._store.names(e.actor.ref for e in events if e.actor.kind == "session")
+        names = self._read(named)
+        return [TrailLine.of(e, names) for e in events]
 
     def trace(self, key: str) -> Trace:
         """What a session's runs did, read from their streams: each run's words and tools, and for the session where it works, the
@@ -418,7 +430,7 @@ class Sessions:
             }
             found = self._store.listed(**narrowed, sort=sort, asc=asc, limit=limit, offset=offset)
             at = self._clock()
-            return Listing(
+            listing = Listing(
                 sessions=[SessionView.of(x) for x in found],
                 capacity=capacity,
                 total=self._store.counted(**narrowed),
@@ -428,6 +440,7 @@ class Sessions:
                     spent_week=self._store.spent(_before(at, 7)),
                 ),
             )
+        return listing.model_copy(update={"sessions": self._labelled(listing.sessions)})
 
     def find(
         self, *, owner: str = "", owners: Sequence[str] = (), role: str = "", archived: bool | None = False, limit: int = 0
@@ -440,9 +453,10 @@ class Sessions:
         with self._lock:
             narrowed = self._owner(owner) if owner else None
             several = tuple(self._owner(o) for o in owners if o)
-            return [
+            found = [
                 SessionView.of(x) for x in self._store.listed(owner=narrowed, owners=several, role=role, archived=archived, limit=limit)
             ]
+        return self._labelled(found)
 
     def by_model(self, owners: Sequence[str]) -> CostByModel:
         """What the sessions these owners hold (`<kind>:<ref>`) cost, with every session below them, split by model and by family:
@@ -512,13 +526,31 @@ class Sessions:
                 return None
             s = self._need(r.session)
         windows = [RateWindowView(**w) for w in json.loads(r.rate_limits)]
-        return RateLimits(seen_at=r.rate_limits_at, session=s.id, session_name=s.name, run=r.id, windows=windows)
+        name = self._read({s.id: (s.name, party_key(s.owner))})[s.id]
+        return RateLimits(seen_at=r.rate_limits_at, session=s.id, session_name=name, run=r.id, windows=windows)
 
     def names(self, ids: Iterable[str]) -> dict[str, str]:
-        """The name of each of these session ids, for a brick above that shows a party (`kernel.caller.shown`): a session is read by
-        its name, followed by its id. An id that answers to no session is left out (it is then shown as it is)."""
+        """What a person reads of each of these session ids, for a brick above that shows a party (`kernel.caller.shown`): the label its
+        owner gives (`labels`, at the wiring), else its name. The name stays its address. An id that answers to no session is left out
+        (it is then shown as it is). The owners are asked once the lock is released."""
         with self._lock:
-            return self._store.names(ids)
+            named = self._store.names(ids)
+        return self._read(named)
+
+    def _read(self, named: Mapping[str, tuple[str, str]]) -> dict[str, str]:
+        """`named` (id to name and owner's key) as a person reads it: the owner's label when it gives one, else the name. Lock released."""
+        said = self._labels(o for _, o in named.values())
+        return {id: said.get(o, n) for id, (n, o) in named.items()}
+
+    def _labels(self, owners: Iterable[str]) -> Mapping[str, str]:
+        """The labels the owners give (`labels`), none without a seam; read with the lock released, before anything that shows a party."""
+        asked = sorted(set(owners))
+        return self._say(asked) if self._say is not None and asked else {}
+
+    def _labelled(self, views: builtins.list[SessionView]) -> builtins.list[SessionView]:
+        """`views` with the label their owner gives, a session whose owner says nothing keeping its name. Lock released."""
+        said = self._labels(v.owner for v in views)
+        return [v.model_copy(update={"label": said[v.owner]}) if v.owner in said else v for v in views]
 
     def tree(self, key: str, under: Mapping[str, str] = {}) -> Tree:
         """The family of a session: from `key` up through its owners (while an owner is a session) to the root, then the whole tree below
@@ -539,9 +571,10 @@ class Sessions:
                 | set(under.values())
                 | {m.by.ref for m in said if m.by.kind == "session"}
             )
-            names = {**self._store.names(who), **{x.id: x.name for x in found}}
+            named = {**self._store.names(who), **{x.id: (x.name, party_key(x.owner)) for x in found}}
             kept = [m for m in said if m.session in ids]
-            return tree.assemble(focus.id, s.id, found, runs, kept, names, partial=partial, under=under)
+        names = self._read(named)
+        return tree.assemble(focus.id, s.id, found, runs, kept, names, partial=partial, under=under)
 
     # --------------------------------------------------------------------------------------------------------------- internals
 

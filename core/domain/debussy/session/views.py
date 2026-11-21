@@ -237,6 +237,7 @@ class StepView(View):
 class SessionView(View):
     id: str
     name: str
+    label: str = ""  # what a person reads of it: the label its owner gives (« Verdi · steward d'étape landing · Debussy »), else its name
     status: SessionStatus
     started_at: str
     ended_at: str | None = None
@@ -275,6 +276,7 @@ class SessionView(View):
         return cls(
             id=s.id,
             name=s.name,
+            label=s.name,
             status=s.status,
             started_at=s.started_at,
             ended_at=s.ended_at,

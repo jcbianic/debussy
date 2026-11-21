@@ -167,13 +167,13 @@ def test_a_cards_timeline_reads_its_journal_its_sessions_runs_and_the_directors_
     assert t.total_s == t.split.work_s + t.split.wait_s + t.split.system_s > 0
     framing, build = t.phases
     assert (framing.state, framing.label, framing.by_name, build.label, build.by_name, build.open) == (
-        "framing", "Cadrage", "director", "Construction", "card-1", True,
+        "framing", "Cadrage", "director", "Construction", "card-handler · carte 1 · Un tableau", True,
     )  # fmt: skip
     kinds = [(r.kind, r.session_name or r.text) for r in framing.rows]
     assert ("run", "card-1") in kinds and ("run", "sub") in kinds and ("wait", "Verdict de cadrage") in kinds  # its sub-session's too
     assert [(r.status, r.open) for r in framing.rows if r.kind == "run"] == [("done", False), ("failed", False), ("starting", True)]  # the
     # decision, told to the handler, woke it
-    assert next(r for r in framing.rows if r.kind == "artifact").actor_name == "card-1"
+    assert next(r for r in framing.rows if r.kind == "artifact").actor_name == "card-handler · carte 1 · Un tableau"
     assert [(f.kind, f.count) for f in t.friction] == [("failed", 1)]
     assert (t.runs, t.sessions, t.interventions) == (3, 2, 1)
     assert sum(p.total_s for p in t.phases) == t.total_s

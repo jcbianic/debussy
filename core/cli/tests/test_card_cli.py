@@ -183,7 +183,7 @@ def test_an_artifact_a_decision_and_the_handler(world, tmp_path, cli):
     assert [v.n for v in next(t for g in world.cards.get("1").groups for t in g.types if t.type == "demo").versions] == [1, 2]
     shown = cli("card", "show", "--id", "1").output
     assert "awaits the decision validation « Validation » of the Director: ok (Validé), fix (Corriger) with a note" in shown
-    assert f"artifact {base + 2}  La démo: demo.gif  by card-1" in shown and "handler card-1 " in shown
+    assert f"artifact {base + 2}  La démo: demo.gif  by card-handler · carte 1 · T" in shown and "handler card-1 " in shown
     assert "course review*: review* 1x" in shown and "course delivered: delivered 0x" in shown
     assert cli("card", "decide", "--id", "1", "--decision", "validation", "--option", "ok", env=handler).exit_code == 3
     r = cli("card", "decide", "--id", "1", "--decision", "validation", "--option", "fix", "--note", "Trop lent.")
@@ -250,7 +250,7 @@ def test_a_link_is_deposited_shown_and_read_for_its_state(world, cli):
     handler = {"DEBUSSY_SESSION_ID": world.cards.get("1").handler.id}
     r = cli("card", "artifact", "--id", "1", "--type", "pr", "--url", url, "--title", "Le tableau", env=handler)
     assert r.exit_code == 0 and r.output.strip() == f"deposited {base + 2} pr « Le tableau »"
-    assert f"artifact {base + 2}  La PR: Le tableau  {url}  by card-1" in cli("card", "show", "--id", "1").output
+    assert f"artifact {base + 2}  La PR: Le tableau  {url}  by card-handler · carte 1 · T" in cli("card", "show", "--id", "1").output
     assert cli("card", "links", "--id", "1").output.strip() == f"link {base + 2}  -"
     world.on_pulls[url] = Pull("merged", "Le tableau, enfin")
     assert cli("card", "links", "--id", "1").output.strip() == f"link {base + 2}  merged  Le tableau, enfin"

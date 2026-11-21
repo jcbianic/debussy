@@ -36,7 +36,7 @@ def test_the_end_of_a_run_of_a_delegation_is_told_to_its_owners_current_session_
     assert line.assignments.report() == 1
     s = line.sessions.get(ravel.session)
     last = s.messages[-1]
-    assert (last.sender, last.sender_name) == (told.session, "relecture")
+    assert (last.sender, last.sender_name) == (told.session, "satie · pour ravel")
     assert "La délégation relecture (satie) a fini son run 1 : done." in last.body and "Tout est bon." in last.body
     assert s.runs[-1].n == 2  # woken to go on
     assert line.assignments.report() == 0  # told once

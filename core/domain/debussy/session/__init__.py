@@ -14,7 +14,8 @@ another brick, an extension):
     sessions.get("demo", steps=5); sessions.list(owner="ticket:12"); sessions.stop("demo", caller, reason="assez")
     sessions.trace("demo")     # what its runs did: their words and tools, the files changed, skills, connectors, context, its folder
     sessions.archive("demo", caller); sessions.sweep()   # sweep(rank=): the order a brick above gives to what waits; what an owner says at each launch
-                               # (when its session gives way to a new one, the tools it expects: `LaunchTerms`) is `terms`, given at `wire`
+                               # (when its session gives way to a new one, the tools it expects: `LaunchTerms`) is `terms`, given at `wire`; so is `labels`, how the sessions of an
+                               # owner are read (`SessionView.label`, and `names` and every `x_name`): the owner's label, else the name, which stays the address
     sessions.annotate("demo", "Un titre", caller)    # the title only
     sessions.trail("demo", limit=20)   # its trail, newest first: every act on it, who declared it, how it went (a refusal too)
     sessions.tree("demo")      # the family of a session: its root, every sub-session below, the messages between them, its links
@@ -54,7 +55,7 @@ from debussy.session.fake import FakeAgent
 from debussy.session.model import SESSION_STATUSES as STATUSES
 from debussy.session.model import Effort, env_cap
 from debussy.session.runner import ClaudeLocal
-from debussy.session.service import Rank, Sessions, TermsFor
+from debussy.session.service import LabelsFor, Rank, Sessions, TermsFor
 from debussy.session.store import (
     SCHEMA_V1,
     SCHEMA_V2,
@@ -103,7 +104,7 @@ def rate_windows_of(lines: list[str]) -> list[RateWindowView]:
     return [RateWindowView(**w.__dict__) for w in summary.rate_limits]
 
 
-def wire(ledger: Ledger, settings: Settings, terms: TermsFor | None = None) -> Sessions:
+def wire(ledger: Ledger, settings: Settings, terms: TermsFor | None = None, labels: LabelsFor | None = None) -> Sessions:
     """The brick on the ledger and on Claude Code on this machine, as the environment says."""
     env = settings.env
     runner = ClaudeLocal(
@@ -122,6 +123,7 @@ def wire(ledger: Ledger, settings: Settings, terms: TermsFor | None = None) -> S
         cap_from_env="DEBUSSY_CAP" in env,
         paused=settings.paused,
         terms=terms,
+        labels=labels,
     )
 
 

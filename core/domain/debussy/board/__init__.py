@@ -57,6 +57,8 @@ another brick, an extension):
     read_post(value, at, function, agents)   a post declared outside a board's file (the instance's), in the grammar of a board's
     FUNCTIONS                           the posts a board gives (board-steward, stage-steward, task-steward, handler), the words of
                                          an agent's function, which `build.py` hands to Agent (ADR 0042)
+    THREADS                             what a thread a board gives its agents says (`steward`, `stage:<state>`, `task:<n>`), which `build.py`
+                                         hands to Agent for a session's label (card 87)
     wire(ledger, settings, assignments)    the brick on the ledger and on the instance's `boards/` folder, above Agent: it
                                          names no Session (its agents' sessions, their names and what they said are read through Agent)
     SCHEMA_V1…SCHEMA_V15                its tables, entries of the one ledger's migrations (`debussy.schema`)
@@ -82,6 +84,7 @@ from debussy.board.model import (
     HANDLER_ROLE,
     ICONS,
     STEWARD_ROLE,
+    THREADS,
     checked_id,
     checked_state,
     post_of,
@@ -218,6 +221,7 @@ __all__ = [
     "SCHEMA_V14",
     "SCHEMA_V15",
     "STEWARD_ROLE",
+    "THREADS",
     "ApplyPreset",
     "BoardCreated",
     "BoardDetail",

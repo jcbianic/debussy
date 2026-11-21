@@ -53,6 +53,7 @@ from __future__ import annotations
 
 import builtins
 import json
+import threading
 import tomllib
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, replace
@@ -138,6 +139,7 @@ class Assignments:
         reads: Sequence[str] = (),
         places: Callable[[Sequence[str]], Mapping[str, str]] = lambda owners: {},
         team: Callable[[str], Sequence[str] | None] = lambda owner: None,
+        threads: Mapping[str, str] | None = None,
         skills: Library | None = None,
         runtime: Path | None = None,
         repo: Callable[[], Path | None] = lambda: None,
@@ -156,6 +158,9 @@ class Assignments:
         self._works, self._labels, self._denied = works, dict(labels or {}), tuple(denied)
         self._reads = tuple(reads)  # what Bash reads as in a read-only launch, given by the bricks above
         self._places = places
+        self._busy = threading.local()  # whether this thread is working out labels (`labels`)
+        self._threads = {**(threads or {}), **d.OWN_THREADS}  # what each kind of thread says: the owners' and Agent's own
+        self._read_at: dict[str, tuple[_Stamp, tuple[Agent | None, str]]] = {}  # each declaration read, with the stamp of its file
         self._worked: tuple[_Stamp, dict[str, str]] = ((), {})  # the names worked out, and the stamp of the files they come from
         self._team = team  # the team a root owner bounds a delegation's birth to (None: not bounded), given by the bricks above
         self._isolated = (
@@ -794,6 +799,46 @@ class Assignments:
         by a session (`kernel.caller.shown`)."""
         return self._sessions.names(ids)
 
+    def labels(self, owners: Sequence[str]) -> dict[str, str]:
+        """What a person reads of the sessions each of these owners holds, `<agent> · <what it holds> · <where>` (`model.label`): the agent
+        by its name, its thread by the words of its owners (`threads`), where by what `places` names (a delegation: « pour <agent> »).
+        Worked out from what the assignment kept, never from a name; an owner that is not an assignment is left out. A read of the ledger
+        and of the agents' files; it asks no verb that shows a party except through `places`, whose own reads may reach Session again: a
+        read of labels that this very thread is making answers none (`_busy`), so the calculation never turns in a circle. The lock is not
+        held while `places` is asked."""
+        if getattr(self._busy, "on", False):
+            return {}
+        self._busy.on = True
+        try:
+            return self._labelled(owners)
+        finally:
+            self._busy.on = False
+
+    def _labelled(self, owners: Sequence[str]) -> dict[str, str]:
+        with self._lock:
+            kept = {o: self._store.assignment(o) for o in dict.fromkeys(owners) if o.startswith("assignment:")}
+            above = {
+                a.entry.owner.ref: self._store.assignment(f"assignment:{a.entry.owner.ref}")
+                for a in kept.values()
+                if a is not None and a.entry.owner.kind == "assignment"
+            }
+        found = {o: a for o, a in kept.items() if a is not None}
+        placed = [a.entry.owner for a in found.values() if a.entry.owner.kind not in ("director", "assignment")]
+        named = self._places([f"{p.kind}:{p.ref}" for p in placed]) if placed else {}
+        agents = {a.entry.role for a in [*found.values(), *(x for x in above.values() if x)]}
+        agents |= {a.entry.thread.partition(":")[2] for a in found.values() if a.entry.thread.startswith("about:")}
+        who = self.agent_names(agents)
+        said: dict[str, str] = {}
+        for o, a in found.items():
+            e = a.entry
+            if e.owner.kind == "assignment":
+                up = above.get(e.owner.ref)
+                where = f"pour {who[up.entry.role]}" if up is not None else ""
+            else:
+                where = named.get(f"{e.owner.kind}:{e.owner.ref}", "")
+            said[o] = d.label(who[e.role], d.said(e.thread, self._threads, who), where)
+        return said
+
     def last_said(self, key: str) -> str:
         """What the current session of the assignment `key` said at the end of its last run ("" before one, or with no current session):
         what a relief hands over (ADR 0042, D5)."""
@@ -944,7 +989,19 @@ class Assignments:
         return PostComparison(scope=work.scope, scope_name=work.scope_name, post=work.post, function=work.function, agents=agents)
 
     def _declarations(self, id: str) -> tuple[Agent | None, str]:
-        """The agent `id` as the instance declares it (None: not there), and why the instance's file does not read."""
+        """The agent `id` as the instance declares it (None: not there), and why the instance's file does not read. Read once, and again
+        only when `agents/` or one of its files changed (a `stat` each, nothing opened), as `agent_names` is: a page that polls reads it."""
+        if self._agents is None:
+            return self._declare(id)
+        stamp = self._stamp([id])  # taken before the file is read: a change during the read is seen at the next call
+        if (kept := self._read_at.get(id)) is not None and kept[0] == stamp:
+            return kept[1]
+        found = self._declare(id)
+        if found[0] is None or not found[0].owns:  # what an agent that keeps documents declares depends on the others' files too
+            self._read_at[id] = (stamp, found)
+        return found
+
+    def _declare(self, id: str) -> tuple[Agent | None, str]:
         try:
             mine = self._read(id)
             if mine is not None and mine.owns and (clash := identity.conflict({**self._keepers(), id: mine}, of=id)):
