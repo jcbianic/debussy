@@ -30,7 +30,8 @@ const { mode, modes } = useMode();
 const { collapsed, toggle } = useSidebar();
 const drawer = useNavDrawer();
 const aside = useAsideDrawer();
-provideObservabilityCounts({ Sessions: useSessionRunning(), Cartes: useCardCount(), Affectations: useAssignmentCount() });   // the badges of the Observabilité tabs, whichever tab is shown
+provideObservabilityCounts({ Sessions: useSessionRunning(), Cartes: useCardCount(), Missions: useAssignmentCount() });   // the badges of the Observabilité tabs, whichever tab is shown
+provideOwners({ card: cardOwner, board: boardOwner });   // how a mission shows whom it works for: the agent layer names no brick, the layout gives it theirs
 const { host, error: hostError } = useHost();   // the header's card: the machine at a glance, its measures in a popover
 const { capacity, error: capacityError } = useSessionCapacity();   // the header's card: the runs going over the cap, and its setting in a popover
 const ceilings = useSessionCeilings();
@@ -70,6 +71,7 @@ const bound = useKeymap({
   }),
   chosen: () => shortcuts.value?.chosen,
 });
+const reach = useReachable();   // the curtain: the server out of reach (a restart, an update), until it answers
 const run = (id: string) => bound.value.find((c) => c.id === id)?.run();
 await steward.ready;
 await settledReads();   // what the header and the sidebar draw is read before the server draws it, so that the browser hydrates onto the same text
@@ -110,6 +112,7 @@ await settledReads();   // what the header and the sidebar draw is read before t
                        :busy="decide.deciding.busy.value" :failure="decide.deciding.failure.value" @decide="decide.decide" @skip="decide.skip" />
     </ClientOnly>
     <AppPalette v-model:open="palette" :commands="bound" @run="run" />
+    <Transition name="curtain"><AppCurtain v-if="reach.state.value !== 'up'" :state="reach.state.value" @retry="reach.retry" /></Transition>
     <ClientOnly><component :is="overlay" v-for="(overlay, i) in overlays" :key="i" /></ClientOnly>
   </div>
 </template>
