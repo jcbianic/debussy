@@ -31,14 +31,14 @@ const tabs = computed(() => sessionTabs(tree.value?.sessions.length ?? 1));
 
 // Its commands' acts (ADR 0031; its meta declares them): a tab each, and in the tree the next and the previous link.
 useCommands(() => sessionActs(showTab, tab.value === "tree" && (treeView.value?.pairs.length ?? 0) > 1 ? (by: number) => treeView.value?.step(by) : undefined));
-const name = computed(() => data.value?.session.name ?? key.value);
-useCrumbName(key, () => data.value?.session.name);   // reached by its id, it is shown by its name
+const name = computed(() => data.value?.session.label || data.value?.session.name || key.value);
+useCrumbName(key, () => data.value?.session.label || data.value?.session.name);   // reached by its id, it is shown by its name
 useHead({ title: computed(() => name.value) });
 </script>
 
 <template>
   <AppPage v-if="data && chat" rail-label="Session">
-    <template #title>{{ data.session.name }}</template>
+    <template #title>{{ data.session.label || data.session.name }}</template>
     <template #meta>
       <SessionTitle :title="data.session.title" :busy="annotating.busy.value" :failure="annotating.failure.value" :max="limits?.session.title" @save="retitle" />
       <SessionMeta :session="data.session" :persona="persona" @copy="copy" />
@@ -54,7 +54,7 @@ useHead({ title: computed(() => name.value) });
     </SessionChat>
     <SessionTreeView v-else-if="tree" ref="treeView" :tree="tree" :now="now" :inspected="inspected" @enter="inspected = $event" @leave="inspected = null">
       <template #inspector>
-        <SessionInspect v-if="inspecting.chat.value && inspecting.data.value?.session.id === inspected" :id="inspected!" :name="inspecting.data.value.session.name" :chat="inspecting.chat.value" :now="now" @close="inspected = null" />
+        <SessionInspect v-if="inspecting.chat.value && inspecting.data.value?.session.id === inspected" :id="inspected!" :name="inspecting.data.value.session.label || inspecting.data.value.session.name" :chat="inspecting.chat.value" :now="now" @close="inspected = null" />
       </template>
     </SessionTreeView>
     <template #rail>

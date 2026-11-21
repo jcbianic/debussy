@@ -31,14 +31,14 @@ const facts = computed(() => {
     <UButton size="xs" variant="ghost" color="neutral" icon="i-lucide-x" aria-label="Revenir à l'état des sessions" data-test="peek-close" @click="emit('close')" />
   </div>
   <div class="sess-peek" data-test="peek">
-    <h2 class="sess-peek__name">{{ session.name }}</h2>
+    <h2 class="sess-peek__name" :title="session.label || session.name">{{ session.label || session.name }}</h2>
     <p class="sess-peek__status"><SessionStatus :status="session.status" :pending="session.pending" /><small v-if="session.archived" class="sess-tag">archivée</small><BaseCopyId :id="session.id" @copy="(id) => emit('copy', id)" /></p>
     <BaseFacts :facts="facts" />
   </div>
   <BaseFold v-if="session.sub_sessions" title="Sous-sessions" icon="i-lucide-git-fork" :count="session.sub_sessions">
     <ul v-if="subSessions" class="sess-subs" data-test="sub-sessions">
       <li v-for="c in subSessions" :key="c.id">
-        <button type="button" @click="emit('select', c.id)"><SessionStatus :status="c.status" />{{ c.name }}</button>
+        <button type="button" @click="emit('select', c.id)"><SessionStatus :status="c.status" /><span class="sess-subs__name" :title="c.label || c.name">{{ c.label || c.name }}</span></button>
         <span class="num">{{ usd(c.cost_usd) }}</span>
       </li>
     </ul>

@@ -7,7 +7,7 @@ import { BESIDE_MIN, buildPairs, countsText, GEOMETRY, sequenceWidth, pairCounts
 
 const T = (min: number, sec = 0) => `2026-11-08T10:${String(min).padStart(2, "0")}:${String(sec).padStart(2, "0")}Z`;
 const node = (o: Partial<TreeNode> & { id: string; name: string }): TreeNode => ({
-  title: "", role: "", status: "done", archived: false, owner: "director", owner_name: "director", depth: 0, started_at: T(0), ended_at: null, cost_usd: 0, tree_cost_usd: 0, runs: [], link: null, ...o,
+  label: o.name, title: "", role: "", status: "done", archived: false, owner: "director", owner_name: "director", depth: 0, started_at: T(0), ended_at: null, cost_usd: 0, tree_cost_usd: 0, runs: [], link: null, ...o,
 });
 const msg = (o: Partial<TreeMessage> & { id: number; sender: string; session: string; body: string; at: string }): TreeMessage => ({
   sender_name: o.sender, sender_run: null, run: 1, state: "delivered", delivered_at: o.at, link: null, ...o,
@@ -294,4 +294,13 @@ test("a session's column says its own cost, and the cost of what is below it onl
   const t: Tree = { ...tree, sessions: [node({ id: "p", name: "p", cost_usd: 0.25, tree_cost_usd: 0.75 }), node({ id: "q", name: "q", cost_usd: 0.5, tree_cost_usd: 0.5 })], messages: [], links: [] };
   const l = sequence(t, buildPairs(t), "UTC");
   assert.deepEqual(l.columns.map((c) => c.cost), ["", "$0.25 · sous-arbre $0.75", "$0.50"]);
+});
+
+test("a session of the tree is drawn by its label, its name staying its address", () => {
+  const labelled: Tree = { ...tree, sessions: [node({ id: "a", name: "stage-x-landing", label: "Verdi · steward d'étape landing · Debussy" })], messages: [], links: [] };
+  const party = partiesOf(labelled).get("a")!;
+  assert.equal(party.name, "Verdi · steward d'étape landing · Debussy");
+  assert.equal(party.id, "a");
+  const column = sequence(labelled, buildPairs(labelled), "UTC").columns.find((c) => c.id === "a")!;
+  assert.equal(column.full, "Verdi · steward d'étape landing · Debussy");
 });

@@ -4386,7 +4386,7 @@ test("the page Skills, reached from the sidebar: a skill written in skills/, ope
 // Every test before has run its pages: none left an error in the browser's console (the stop below closes them).
 test("no error reached the browser's console", EACH, () => assert.deepEqual(errors, []));
 
-test("the console shows no emitted id: no page of the Director's reads one of the registry's, but where a session is drawn (87b lifts that)", EACH, async () => {
+test("the console shows no emitted id: no page of the Director's reads one of the registry's", EACH, async () => {
   // A board, a card and two agents of one name, all asked for by their names: the system emits their ids (ADR 0076).
   const [verdi, autreVerdi] = [agentNamed("Verdi"), agentNamed("Verdi")];
   const garde = await boardNamed("Garde", () => LIVRAISON.replace('name = "Livraison"\n', `name = "Garde"\nrecruits = ["${verdi}"]\n`));
@@ -4403,10 +4403,9 @@ test("the console shows no emitted id: no page of the Director's reads one of th
     await page.goto(`${BASE}${path}`);
     await hydrated();
     await page.waitForLoadState("networkidle");
-    // The text a person reads, less what a session's components draw: a session link, a row, its conversation, an assignment's name (composed by the core: 87b-2), a mark (87b gives them a label, and this exclusion goes).
+    // The text a person reads, the sessions' and assignments' labels included (87b).
     const seen = await page.evaluate(() => {
       const body = document.body.cloneNode(true);
-      body.querySelectorAll("[data-session], [data-test=chat], .assignment-name, a[href*='/observability/sessions/'], [data-test=session-row]").forEach((e) => e.remove());
       body.querySelectorAll("script, style").forEach((e) => e.remove());   // the page's payload is data, not text
       return body.textContent;
     });

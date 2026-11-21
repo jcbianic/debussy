@@ -67,3 +67,12 @@ def test_an_assignment_is_shown_by_its_label_and_keeps_its_key(world):
     born(world, verdi, f"board:{board.id}", "stage:landing", "stage-lc-landing")
     a = world.assignments.get("stage-lc-landing").assignment
     assert (a.label, a.name, a.key.startswith("assignment:")) == ("Verdi · steward d'étape landing · Debussy", "stage-lc-landing", True)
+
+
+def test_a_node_of_a_tree_carries_its_label_and_keeps_its_name(world):
+    """Session: `TreeNode.label` is what a person reads, `name` the address (87b-3)."""
+    board = world.add_board("lt", "landing", "done", name="Debussy")
+    verdi = agent(world, "Verdi")
+    s = born(world, verdi, f"board:{board.id}", "stage:landing", "stage-lt-landing")
+    node = world.sessions.tree(s.id).sessions[0]
+    assert (node.label, node.name) == ("Verdi · steward d'étape landing · Debussy", "stage-lt-landing")

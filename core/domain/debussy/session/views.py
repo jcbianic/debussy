@@ -507,6 +507,7 @@ class TreeNode(View):
 
     id: str
     name: str
+    label: str = ""  # what a person reads of it (its owner's label, else its name); `name` stays its address
     title: str = ""
     role: str = ""
     status: SessionStatus
