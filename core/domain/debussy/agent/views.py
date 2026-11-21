@@ -29,6 +29,7 @@ class Birth(BaseModel):
     threshold: int = Field(default=0, ge=0, le=100)  # its post's threshold, in percent of the window (ADR 0042, D6); 0: its post says none
     relief: bool = False  # its post relieves it at its threshold (a steward's: ADR 0042, D5), rather than it starting a new session
     thread: str = ""  # what its owner gives it to hold (ADR 0076, H6), kept at its birth: `steward`, `stage:<state>`, `task:<n>`, `talk`, `about:<agent>`
+    read_only: bool = False  # it is launched without the tools that write or delegate (a conversation held at a brick above: ADR 0079)
 
     model_config = ConfigDict(extra="forbid")  # a model or an effort is the role's, not the birth's
 
@@ -115,6 +116,13 @@ class AssignmentView(View):
     archived: bool = False  # all its sessions are
     thread: str = ""  # what its owner gave it to hold, as it was born with it (`Birth.thread`)
     due: bool = False  # its current session, at rest, reached its threshold: it starts a new one, or is relieved, at its next run
+
+    @property
+    def working(self) -> bool:
+        """Its current session, or a session below it at any depth, is in a run or has a message waiting: a relief now would archive a
+        session whose run goes on. The one definition, read by whoever relieves."""
+        c = self.current
+        return c is not None and (c.live or c.tree_active > 0 or c.tree_pending > 0)
 
     @classmethod
     def of(
@@ -567,8 +575,12 @@ class AgentDetail(View):
     comparisons: list[PostComparison] = []  # the agents of each post it holds compared, as the bricks above give their work
     learnings: list[AssignmentView] = []  # the learnings that studied it, newest first (ADR 0042, D8)
     proposals: list[AgentProposal] = []  # what they proposed, newest first
-    conversations: list[AssignmentView] = []  # the Director's conversations with it, newest first (ADR 0050)
+    # the Director's conversations with it, newest first, each at its place: its `owner` (the instance's, ADR 0050, or a brick above's, ADR 0079)
+    conversations: list[AssignmentView] = []
     conversation: AssignmentView | None = None  # the one a message reaches by default: the newest not archived
+    places: dict[
+        str, str
+    ] = {}  # what the owners of the conversations held elsewhere than the instance are called, by owner (an unknown one is left out)
     discussions: list[AssignmentView] = []  # the Director's threads with the instance's steward about it, newest first
     discussion: AssignmentView | None = None  # the one a message reaches by default: the newest not archived
     file: str = ""  # its file in the instance's `agents/`, as written; empty when the instance writes none

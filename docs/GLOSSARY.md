@@ -163,8 +163,8 @@ is lost, Debussy starts again with a gap in its memory.
 _Avoid_: State (one snapshot of Data), runtime
 
 **Instance context**:
-What tells a command which instance it acts for and where that instance is: its folder, its Data, the checkout Debussy runs from if
-any, and this machine's settings for it. The Director's commands and Debussy's own carry it; the work Debussy launches for an agent (a
+What tells a command which instance it acts for and where that instance is: its folder, its Data, the checkout or virtualenv Debussy
+runs from if any, and this machine's settings for it. The Director's commands and Debussy's own carry it; the work Debussy launches for an agent (a
 session, a job, a test step) never does, and reaches the instance through its **launcher** (ADR 0075). French: *contexte de l'instance*.
 _Avoid_: Environment (all of a process's variables), configuration
 
@@ -426,14 +426,22 @@ agent among them at weighted random; it takes any agent the instance declares. T
 its Board Steward's, the Board Stewards under the Instance Steward's (ADR 0042, 0074). French: *poste*.
 _Avoid_: Role, seat, slot, position
 
+**Recruit**:
+An agent of a board's team (ADR 0079): a **holder** of one of its posts, or an agent its file lists in `[board] recruits`, which holds none and
+says its department instead. The board's file declares it, the instance's agents' files say who it is. Recruiting writes the list, it fills no post;
+a post is filled from the board's configuration. Its **head** is the holder of the Board Steward's post, the first recruit. A recruit gives no right: the post does. French: *recrue*, *tête*.
+_Avoid_: Assigned, member
+
+**Holder**:
+A recruit that holds a post of its board. French: *titulaire*.
+
+**Team**:
+The recruits of a board, the Board Steward's holder first, then the other holders in the file's order, then the others in the order of `recruits`. It is
+unbounded (`None`) when the file has no `recruits` key, the holders alone when the list is empty. French: *équipe*.
+
 **Brief** (a post's):
 The work to do at a post, in the board's words: the text of the post's long form (`handler = { agents = "…", brief = "…" }`). It enters play only at an **assignment**, told first to the agent the post draws, after the agent's own `brief` and before the data of the birth; the agent never knows it. For a task a delegation gives, the brief is the text of the delegation; for a card, the card. One mechanism: the brief always comes from the owner (ADR 0067). French: *brief du poste*.
 _Avoid_: Complement (the former `[agents.<id>]` of a board), guide, instructions (the agent's)
-
-**Recruit**:
-An agent that holds a post of a board (its Board Steward, a Stage Steward, a Handler, its Task Steward), once, with
-every post it holds there. Its **head** is the holder of the Board Steward's post, the first recruit. A recruit gives no right: the post does. French: *recruté*, *tête*.
-_Avoid_: Assigned, member
 
 **Assignment**:
 An agent given to an owner, played by sessions: a card's handler, a **relief** of a steward, a delegation. Every session is an

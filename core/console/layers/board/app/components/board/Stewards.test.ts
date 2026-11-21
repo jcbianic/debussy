@@ -14,16 +14,16 @@ const entry = (id: string, more: Partial<BoardStewardState> = {}) => ({
 const states = (...ids: string[]) => ids.map((id) => ({ id, label: id.toUpperCase() }));
 const routine = (more = {}) => ({ routine: { id: "hygiene", label: "Hygiène d'architecture", every: 360, title: "T", type: "", brief: "", quota: "", places: 0 }, on: true, card: 0, last_at: "", next_at: "2026-11-19T10:12:00Z", held: "waiting", why: "", ...more }) as unknown as BoardRoutine;
 const board = (more = {}) => ({ id: "flux", name: "Flux", problem: "", steward: post("lead"), watch: { pool: 5, stalled: 15 }, ...more }) as unknown as BoardView;
-const recruit = (agent: string) => ({ agent, agent_name: agent.toUpperCase(), has_face: false, posts: [], on_duty: false }) as unknown as BoardRecruit;
+const recruit = (agent: string) => ({ agent, agent_name: agent.toUpperCase(), has_face: false, posts: [], department: "", working: false, awaits: false, missions: 0, reliefs: 0 }) as unknown as BoardRecruit;
 const props = (more = {}) => ({ board: board(), stewards: [entry("watch")], states: states("a", "b", "c"), routines: [], now: NOW, watch: null, recruits: [recruit("board-steward")], atWork: null, busy: false, failure: "", ...more });
 const watching = (): BoardWatch => ({
   board: "flux", unsaid: [9],
   keepers: [
-    { name: "task-flux-1", session: "id-1", status: "running", cards: [
+    { name: "task-flux-1", session: "id-1", status: "running", cost_usd: 0.4, last_said: "", last_card: 7, cards: [
       { id: 4, title: "Le tableau", state: "build", since: "2026-11-19T14:30:00Z", told_at: "2026-11-19T14:52:00Z", n: 1, tries: 2, asks: false },
       { id: 7, title: "La grille", state: "framing", since: "2026-11-19T13:00:00Z", told_at: "2026-11-19T14:10:00Z", n: 2, tries: 2, asks: true },
     ] },
-    { name: "task-flux-2", session: "", status: "", cards: [] },
+    { name: "task-flux-2", session: "", status: "", cost_usd: 0, last_said: "", last_card: 0, cards: [] },
   ],
 });
 const flat = (el: Element): string => { const out: string[] = []; const walk = (n: Node) => { if (n.nodeType === 3) out.push(n.textContent!.trim()); else n.childNodes.forEach(walk); }; walk(el); return out.filter(Boolean).join(" "); };

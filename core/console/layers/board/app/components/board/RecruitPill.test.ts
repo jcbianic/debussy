@@ -5,7 +5,7 @@ import type { BoardRecruit } from "../../utils/boards.ts";
 import RecruitPill from "./RecruitPill.vue";
 
 const recruit = (o: Partial<BoardRecruit> = {}) =>
-  ({ agent: "ravel", agent_name: "Ravel", posts: ["Board Steward", "Review"], on_duty: false, has_face: false, assignments: 0, ...o }) as BoardRecruit;
+  ({ agent: "ravel", agent_name: "Ravel", posts: ["Board Steward", "Review"], working: false, has_face: false, missions: 0, reliefs: 0, ...o }) as BoardRecruit;
 
 test("a recruit's face is a button: a click opens the conversation with it, and no « Converser » stands beside it", async () => {
   const { find, emitted } = await mount(RecruitPill, { recruit: recruit() });
@@ -29,10 +29,10 @@ test("its name, its posts and its state are said on hover and focus, in the two 
 });
 
 test("with no state to say (an unreadable board) it shows none, and a face or an initial is drawn", async () => {
-  const none = await mount(RecruitPill, { recruit: recruit({ on_duty: true }) });
+  const none = await mount(RecruitPill, { recruit: recruit({ awaits: true }) });
   assert.equal(none.find("[data-test=board-recruit-pill]")!.getAttribute("data-presence"), null);
   assert.equal(none.find("[data-test=board-recruit-presence]"), null);
-  assert.equal(none.find("[data-test=board-recruit-pill]")!.getAttribute("data-duty"), "true");
+  assert.equal(none.find("[data-test=board-recruit-pill]")!.getAttribute("data-awaits"), "true");
   assert.equal(none.find(".persona__initial")!.textContent!.trim(), "R");
   const face = await mount(RecruitPill, { recruit: recruit({ has_face: true }) });
   assert.equal(face.find("img")!.getAttribute("src"), "/api/agents/ravel/face");

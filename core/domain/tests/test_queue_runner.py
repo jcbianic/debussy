@@ -82,13 +82,19 @@ def test_a_job_started_by_another_queue_runs_in_the_environment_its_caller_had(t
 def test_a_job_carries_no_context_of_the_instance_and_finds_its_launcher_first(tmp_path):
     """ADR 0075: the caller's environment, which a session's `debussy` filled with the instance's context, reaches the job without it."""
     q = queue(tmp_path)
-    env = {"PATH": os.environ["PATH"], **dict.fromkeys(CONTEXT, "/the/instance"), "DEBUSSY_SESSION_ID": "s-1"}
+    env = {
+        "PATH": f"/the/instance/.venv/bin{os.pathsep}{os.environ['PATH']}",
+        **dict.fromkeys(CONTEXT, "/the/instance"),
+        "VIRTUAL_ENV": "/the/instance/.venv",
+        "DEBUSSY_SESSION_ID": "s-1",
+    }
     job = q.submit([sys.executable, "-c", "import os, json; print(json.dumps(dict(os.environ)))"], str(tmp_path), DIRECTOR, env=env)
     assert q.wait(job.id, timeout=30).returncode == 0
     seen = json.loads(q.output(job.id).text)
     assert not set(CONTEXT) & seen.keys()
     assert (seen["DEBUSSY_SESSION_ID"], seen["DEBUSSY_JOB_ID"]) == ("s-1", str(job.id))
     assert seen["PATH"].split(os.pathsep)[0] == str(tmp_path / "bin")
+    assert "/the/instance/.venv/bin" not in seen["PATH"].split(os.pathsep)  # nor the instance's virtualenv
 
 
 # --- a real tree: a parent, a child that ignores SIGTERM, and a grandchild, all in the job's group
@@ -319,7 +325,9 @@ def test_a_job_and_its_children_run_ten_steps_nicer_than_who_queued_it(tmp_path)
     ended = q.wait(q.submit(command(tmp_path, "nicer", NICE_BODY), str(tmp_path), DIRECTOR).id, timeout=30)
     words = q.output(ended.id).text.split()
     ours = os.nice(0)
-    want = min(ours + 10, 19)  # `os.nice` stops at 19 on macOS too, which a runner already niced (under `debussy run`) reaches
+    want = min(
+        ours + 10, 19
+    )  # the kernel caps a nice at 19 (macOS too: measured), which a caller already niced under `debussy test` reaches
     assert (ended.returncode, int(words[words.index("job") + 1]), int(words[words.index("child") + 1])) == (0, want, want)
 
 

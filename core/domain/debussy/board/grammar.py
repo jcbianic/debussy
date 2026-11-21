@@ -28,6 +28,9 @@ whose grammar is this module's:
                                         # `master` is the former key of `steward` here, at a state's and at the watch's (and `master_after`
                                         # of `steward_after`): read for one more version and said (`Definition.former`); both at once
                                         # are refused: keep `steward` (ADR 0074)
+    recruits = ["architect", "developer"] # optional: the agents of its team beside the holders of its posts (ADR 0079), each declared by the
+                                        # instance, none twice; a holder may be listed too, it is one recruit. The key absent says nothing
+                                        # of the team; an empty list says the holders alone
     model = "poste"                     # optional: the board takes the core's model of a post's board (ADR 0051) whole: its states, its
                                         # type `requete`, no steward. The file then says only name, description, icon and color (and `for`,
                                         # whose requests it holds, which only the core writes); any other key or table is the model's,
@@ -216,7 +219,7 @@ import posixpath
 import re
 import shlex
 import tomllib
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import replace
 from typing import Any, cast
 
@@ -320,6 +323,7 @@ def parse(text: str, agents: Collection[str] | None = None) -> Definition:
         posts += [(_said("watch", STEWARD, FORMER_MASTER, old), x.watch.steward)] if x.watch else []
         for at, post in [(at, p) for at, p in posts if p is not None]:
             _held(at, post, agents)
+        _declared("board.recruits", x.recruits or (), agents)
     return x
 
 
@@ -335,7 +339,12 @@ def post(value: Any, at: str, function: str, agents: Collection[str] | None = No
 
 def _held(at: str, post: Post, known: Collection[str]) -> None:
     """Each agent `post` takes is declared by the instance (`known`); else refused, saying where to declare it."""
-    for id, _ in post.agents:
+    _declared(at, [id for id, _ in post.agents], known)
+
+
+def _declared(at: str, ids: Collection[str], known: Collection[str]) -> None:
+    """Each of `ids`, the agents named at `at`, is declared by the instance (`known`); else refused, saying where to declare it."""
+    for id in ids:
         if id not in known:
             raise invalid(
                 "DEFINITION", f"{at} : l'agent {id!r} n'est déclaré ni par l'instance (agents/{id}.toml) ni par un template du core"
@@ -345,24 +354,37 @@ def _held(at: str, post: Post, known: Collection[str]) -> None:
 def describe(text: str, changes: Mapping[str, str]) -> str:
     """The file `text` with the keys of its `[board]` table set to `changes` (a key to its text; an empty text removes the key, which
     goes back to its default), the rest of the file as it was. A key the table lacks is added at its end."""
+    return _board_keys(text, {k: v or None for k, v in changes.items()})
+
+
+def team(text: str, recruits: Sequence[str]) -> str:
+    """The file `text` with its `[board] recruits` set to `recruits` (an empty list is written: the key present and empty bounds the team
+    to its holders, which is not the key absent), the rest of the file as it was. The key a file lacks is added at the table's end."""
+    return _board_keys(text, {"recruits": list(recruits)})
+
+
+def _board_keys(text: str, changes: Mapping[str, Any]) -> str:
+    """The keys of the `[board]` table set to `changes` (a key to its value, written as JSON, which TOML reads as it does; None removes it)."""
     lines = text.splitlines(keepends=True)
     keys: dict[str, tuple[int, int]] = {}  # each key of the table: its first line, past its last
     start = end = quote = None
-    key = ""
+    key, depth = "", 0  # `depth`: the brackets a value written over several lines has left open
     for n, line in enumerate(lines):
         head = line.strip()
-        if quote is None and head.startswith("["):
+        if quote is None and not depth and head.startswith("["):
             if start is not None:
                 break
             start = n + 1 if head.split("#")[0].strip() == "[board]" else None
             continue
         if start is None:
             continue
-        if quote is None and "=" in head and not head.startswith("#"):
+        if quote is None and not depth and "=" in head and not head.startswith("#"):
             key = head.split("=", 1)[0].strip()
             keys[key] = (n, n + 1)
-        elif key and (quote is not None):
+            depth = _depth(head.split("=", 1)[1])
+        elif key and (quote is not None or depth):
             keys[key] = (keys[key][0], n + 1)
+            depth = max(depth + _depth(head), 0) if quote is None else depth
         for mark in ('"""', "'''"):
             if line.count(mark) % 2:
                 quote = None if quote == mark else quote or mark
@@ -375,13 +397,19 @@ def describe(text: str, changes: Mapping[str, str]) -> str:
     skipping = {n for k in changes if k in keys for n in range(*keys[k])}
     for n, line in enumerate(lines):
         for k in changes:
-            if k in keys and keys[k][0] == n and changes[k]:
+            if k in keys and keys[k][0] == n and changes[k] is not None:
                 out.append(f"{k} = {json.dumps(changes[k], ensure_ascii=False)}\n")
         if n not in skipping:
             out.append(line)
         if n + 1 == at:
-            out += [f"{k} = {json.dumps(v, ensure_ascii=False)}\n" for k, v in changes.items() if k not in keys and v]
+            out += [f"{k} = {json.dumps(v, ensure_ascii=False)}\n" for k, v in changes.items() if k not in keys and v is not None]
     return "".join(out)
+
+
+def _depth(text: str) -> int:
+    """The brackets and braces `text` opens and does not close, its strings and its comment left out."""
+    bare = re.sub(r"\"(?:[^\"\\]|\\.)*\"|'[^']*'", "", text).split("#")[0]
+    return sum((c in "[{") - (c in "]}") for c in bare)
 
 
 def _said(place: str, new: str, old: str, former: set[str]) -> str:
@@ -435,15 +463,52 @@ def _toml(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
+def _span(chunk: str, key: str) -> tuple[int, int] | None:
+    """Where the value of `key` sits in an inline table's text `chunk`: its start and end offsets, the text of long strings skipped."""
+    i, depth = 0, 0
+    while i < len(chunk):
+        c = chunk[i]
+        if c == "#" and depth == 0:
+            return None
+        if c in "\"'":
+            mark = c * 3 if chunk.startswith(c * 3, i) else c
+            end = i + len(mark)
+            while end < len(chunk) and not chunk.startswith(mark, end):
+                end += 2 if mark == '"' and chunk[end] == "\\" else 1
+            i = end + len(mark)
+        elif c in "[{":
+            depth, i = depth + 1, i + 1
+        elif c in "]}":
+            depth, i = depth - 1, i + 1
+        elif depth == 1 and (m := re.compile(rf"{key}\s*=\s*").match(chunk, i)) and not chunk[i - 1].isalnum() and chunk[i - 1] not in "-_":
+            start, j, d = m.end(), m.end(), 0
+            while j < len(chunk):
+                if chunk[j] == '"':
+                    j = chunk.index('"', j + 1) + 1
+                    continue
+                d += (chunk[j] in "[{") - (chunk[j] in "]}")
+                if d < 0 or (d == 0 and chunk[j] == ","):
+                    break
+                j += 1
+                if d == 0 and chunk[j - 1] in "]}":
+                    break
+            while chunk[j - 1].isspace():
+                j -= 1
+            return start, j
+        else:
+            i += 1
+    return None
+
+
 def translated(text: str, boards: Mapping[str, str], agents: Mapping[str, str]) -> str:
-    """The file `text` with the ids it cites translated (ADR 0076): the agents its posts take (`[board]` and `[[states]]` `steward`, `[[types]]`
+    """The file `text` with the ids it cites translated (ADR 0076): the agents its posts take and its team lists (`[board]` `recruits`, `[board]` and `[[states]]` `steward`, `[[types]]`
     `handler`, `[watch]` `steward`, a word, a list, a table of weights or the long form; a file that still says the former keys, read for a version
     (ADR 0076, 0074), is translated all the same), and the board a post's board is for (`for = "steward:<id>"`). Nothing else is touched: a comment,
     a brief and every other line stay as they were. `boards`, `agents`: new id by old id."""
     posts = [
         (table, key)
         for table, keys in (
-            ("[board]", (STEWARD, FORMER_MASTER)),
+            ("[board]", (STEWARD, FORMER_MASTER, "recruits")),
             ("[[states]]", (STEWARD, FORMER_MASTER)),
             ("[[types]]", (HANDLER_KEY, FORMER_ORCHESTRATOR)),
             ("[watch]", (STEWARD, FORMER_MASTER)),
@@ -493,6 +558,19 @@ def recruit(text: str, x: Definition, n: int, agent: str) -> str:
     comment = next(
         (lines[first][i:].rstrip() for i, c in enumerate(lines[first]) if c == "#" and _value(lines[first][:i], key) is not None), ""
     )
+    if (
+        isinstance(value, dict) and "agents" in value
+    ):  # a long form: only the agents' value is written, the brief's text stays byte for byte
+        chunk = "".join(lines[first : last + 1])
+        at = _span(chunk, "agents")
+        if at:
+            return (
+                "".join(lines[:first])
+                + chunk[: at[0]]
+                + _toml(_added(value["agents"], agent))
+                + chunk[at[1] :]
+                + "".join(lines[last + 1 :])
+            )
     indent = lines[first][: len(lines[first]) - len(lines[first].lstrip())]
     said = f"{indent}{key} = {_toml(_added(value, agent))}" + (f"  {comment}" if comment else "") + "\n"
     return "".join([*lines[:first], said, *lines[last + 1 :]])
@@ -597,7 +675,7 @@ class _Reader:
             data, head = self.modeled(data, head)
         elif "for" in head:
             raise self.bad("board.for", f'ne se dit que dans un board qui prend le modèle {poste.NAME} (`model = "{poste.NAME}"`)')
-        self.keys(head, "board", {"name", "description", "repository", "icon", "color", "self", STEWARD, FORMER_MASTER})
+        self.keys(head, "board", {"name", "description", "repository", "icon", "color", "self", STEWARD, FORMER_MASTER, "recruits"})
         steward = self.former_key(head, "board", STEWARD, FORMER_MASTER)
         name = self.text(head.get("name"), "board.name", required=True)
         description = self.text(head.get("description", ""), "board.description", one_line=False)
@@ -619,6 +697,7 @@ class _Reader:
         watch = self.watch(data["watch"]) if "watch" in data else None
         targets = self.targets(data["targets"], cards) if "targets" in data else Targets()
         tests = self.tests(data.get("test", []))
+        recruits = self.recruits(head["recruits"]) if "recruits" in head else None
         return Definition(
             name,
             cards,
@@ -638,8 +717,17 @@ class _Reader:
             bool(former),
             tuple(self.former),
             requests_for,
+            recruits,
             targets,
         )
+
+    def recruits(self, value: Any) -> tuple[str, ...]:
+        """The agents `[board] recruits` lists: a list of words, none twice."""
+        if not isinstance(value, list):
+            raise self.bad("board.recruits", 'une liste d\'agents est attendue : recruits = ["<agent>", …]')
+        found = [self.word(x, f"board.recruits[{i}]") for i, x in enumerate(value)]
+        self.unique(found, "board.recruits")
+        return tuple(found)
 
     def requests_for(self, value: Any, at: str) -> str:
         """`for` of a post's board (card 58), whose requests it holds: `"instance"`, or `"steward:<id of a board>"`."""

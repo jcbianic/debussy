@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from typing import Literal
 
 from debussy.cycle import Post
 from debussy.kernel.errors import invalid, not_found
@@ -31,6 +32,8 @@ ISSUE_STATES = {"open": "ouvertes", "closed": "fermées", "all": "ouvertes ou fe
 WORD = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")  # a state, a column, an artifact type, a decision, an option (a card's word)
 LABEL_MAX = 60
 DESCRIPTION_MAX = 600  # what a type of artifact may say of what it holds
+# How a recruit is held to read in a conversation of the board: declared, Bash staying whole (measured 2026-11-19).
+READ_ONLY: Literal["declared", "real"] = "declared"
 STEWARD_ROLE = "board-steward"
 STEWARD_TALK = "steward"  # the head of the names of a board steward's conversations: `steward-<board>`, `steward-<board>.2`…
 HANDLER_ROLE = "card-handler"  # the session a card of the board owns, started with it
@@ -98,6 +101,18 @@ COLORS = ("red", "orange", "yellow", "green", "teal", "blue", "violet", "pink")
 
 
 HANDOVER_MAX = 1500  # how much of the end of its last run a relief that leaves writes as its handover
+
+
+def steward_name(board: str, state: str = "", n: int = 1) -> str:
+    """The name of the assignment a steward has on `board`, the one rule of the names: `stage-<board>-<state>` for a stage steward (`state`),
+    `task-<board>-<n>` for the n-th task steward. Nothing else composes one (Card reads it from Board)."""
+    return f"stage-{board}-{state}" if state else f"task-{board}-{n}"
+
+
+def post_of(thread: str) -> str | None:
+    """The post a steward holds by the thread it was born with (ADR 0076, H6): `watch` for `task:<n>`, `stage:<state>` itself; None for
+    the Board Steward's or a recruit's. A name is never cut (Card reads it from Board)."""
+    return "watch" if thread.startswith("task:") else thread if thread.startswith("stage:") else None
 
 
 def handed_over(result: str) -> str:

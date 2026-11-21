@@ -46,16 +46,16 @@
         the presets of pace the board's file declares (ADR 0054); with --name N, one applied at once: the capacity of the board and of
         its states and the states paused that it names (the others resumed), never the board's pause; says the turns like capacity
     debussy board stewards --id ID [--json]
-        what watches the board: its task stewards and stage stewards, each with its post, status, cards and next due card
+        what watches the board: its task stewards and stage stewards, each with its post, status, cost, the steward of each (its session, cost, last words, the cards it keeps and the try each is at, n of N), the cards and the next due card
     debussy board steward on|off --id ID --post P [--json]
         the steward's post (`watch`, `stage:<state>`) switched on again, or off, on this machine: off, it is told nothing, and what is due
         is told once it is back on; kept by the ledger, never in the board's file; exit 1 for a post the board does not declare
+    debussy board steward relieve --id ID --post P [--name N] --reason WHY [--json]
+        the steward of the post relieved now (card 80): a new one told what its former kept; --name picks a task steward; the Director's,
+        a reason required; exit 3 while it works (WORKING) or its post is off (OFF), 1 for a post or a steward not born
     debussy board routines --id ID [--json]
         the routines the board declares (ADR 0041), each where it is: its interval, the card it last opened and when, when it is due
         next, whether it is on, and what holds it back now (the pause, its card in flight, its interval, the quota, the places)
-    debussy board watch --id ID [--json]
-        the board's watch (ADR 0046): each task steward and the cards it keeps, the try each is at (n of N), when it was told and since
-        when the card stands still, whether the Director is asked; then the cards stalled and not told yet
     debussy board routine run --id ID --routine R [--json]
         the routine's card opened now, whatever holds it back, written as who runs it (the Director outside a session)
     debussy board routine on|off --id ID --routine R [--json]
@@ -99,12 +99,13 @@ from debussy.board import (
     NewType,
     PresetView,
     QueueShareView,
+    Recruit,
     Removal,
     SetCapacity,
     SetPause,
     SetQueueShare,
 )
-from debussy.card import BoardWatch, Routines, RoutineState, StateLineView, Stewards, TurnsView
+from debussy.card import Routines, RoutineState, StateLineView, Stewards, TurnsView
 from debussy.cycle import AWAITS, CardTypeView, StateView
 from debussy.kernel.errors import invalid
 from debussy.kernel.views import Former
@@ -249,6 +250,14 @@ def migration_text(migration: str) -> str:
     return f"to migrate: replace `repository` in [board] with\n{migration.rstrip()}"
 
 
+def recruit_text(r: Recruit) -> str:
+    """A line of the team `board show` lists: the agent, whether it is at work, its cards in progress (the reliefs it holds are not said),
+    then its posts, or its department when it holds none (nothing if it says none)."""
+    what = "; ".join(r.posts) or r.department
+    progress = f", {r.missions} card{'s' if r.missions > 1 else ''} in progress" if r.missions else ""
+    return f"  {r.agent_name} ({r.agent}){', at work' if r.working else ''}{progress}{f': {what}' if what else ''}"
+
+
 def former_text(f: Former) -> str:
     """A former form a file still says (ADR 0073), a line each: where it is, and what it says now."""
     return f"to migrate: {f.text}"
@@ -308,7 +317,7 @@ def show(
         if recruits := boards.recruits(d.board.id):
             lines += [
                 "recruits:",
-                *(f"  {r.agent_name} ({r.agent}){' on duty' if r.on_duty else ''}: {'; '.join(r.posts)}" for r in recruits),
+                *(recruit_text(r) for r in recruits),
             ]
         lines += ["journal:", *(f"  {line_text(x)}" for x in d.journal)]
         return "\n".join(lines)
@@ -370,23 +379,45 @@ def edit(id: Id = "", file: File = None, as_json: Json = False) -> None:
 def recruit(
     id: Id = "",
     agent: Annotated[
-        str, typer.Option(help="An agent the instance declares that holds no post of the board (without: list those it could.)")
+        str, typer.Option(help="An agent the instance declares that is not of the team (without: list those it could recruit.)")
     ] = "",
-    post: Annotated[str, typer.Option(help="The post it enters, as the list says it: needed when the board has several posts.")] = "",
+    post: Annotated[
+        str, typer.Option(help="A post of the board to hold, as `board show` says it (without: it joins the team, holds none).")
+    ] = "",
     as_json: Json = False,
 ) -> None:
-    """List the agents a board could recruit, or with `--agent` add one to a post of its file (checked whole: a refusal changes nothing)."""
+    """List the agents a board could recruit, or with `--agent` add one to its team (`[board] recruits`) or, with `--post`, to a post of its file (checked whole: a refusal changes nothing)."""
     debussy = wiring.debussy()
     key = _needed(id)
     if not agent:
         found = debussy.boards.recruitable(key)
-        text = "\n".join(f"{r.agent}  {', '.join(r.posts)}" for r in found)
+        text = "\n".join(r.agent for r in found)
         typer.echo(json.dumps([r.model_dump() for r in found], indent=2) if as_json else text)
         return
     output(
         debussy.boards.recruit(key, NewRecruit(agent=agent, post=post), caller_of(debussy)),
         as_json,
         lambda b: f"recruited {agent} into {b.id}",
+    )
+
+
+@app.command()
+@guarded
+def dismiss(
+    id: Id = "",
+    agent: Annotated[
+        str, typer.Option(help="A recruit of the team, listed in `[board] recruits` (a holder of a post is not dismissed.)")
+    ] = "",
+    as_json: Json = False,
+) -> None:
+    """Remove an agent from a board's team (`[board] recruits`), as an edit is: checked whole, a refusal changes nothing."""
+    if not agent:
+        raise invalid("AGENT", "give --agent")
+    debussy = wiring.debussy()
+    output(
+        debussy.boards.dismiss(_needed(id), agent, caller_of(debussy)),
+        as_json,
+        lambda b: f"dismissed {agent} from {b.id}",
     )
 
 
@@ -438,6 +469,27 @@ def tell(
     body = read_text(prompt_file) if prompt_file else " ".join(text or [])
     debussy = wiring.debussy()
     told = debussy.boards.tell(_needed(id), body, caller_of(debussy), conversation=conversation, new=new)
+    output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
+
+
+@app.command()
+@guarded
+def talk(
+    text: Annotated[list[str] | None, typer.Argument(help="What to say (words joined).")] = None,
+    id: Id = "",
+    agent: Annotated[str, typer.Option(help="A recruit of the team, as `board show` lists it.")] = "",
+    conversation: Annotated[str, typer.Option("--conversation", help="The conversation to speak in, by its name (archived or not).")] = "",
+    new: Annotated[bool, typer.Option("--new", help="Begin another conversation with the recruit.")] = False,
+    as_json: Json = False,
+) -> None:
+    """Say something to a recruit of a board, in one of its conversations about it (by default the newest not archived; the first
+    message opens it): it reads the board, held to read only. The Director's act: refused inside a session, and for an agent that is not
+    of the team (its own page talks to it: `agent talk`)."""
+    if not agent:
+        raise invalid("AGENT", "give --agent")
+    debussy = wiring.debussy()
+    body = " ".join(text or [])
+    told = debussy.boards.talk(_needed(id), agent, body, caller_of(debussy), conversation=conversation, new=new)
     output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
 
 
@@ -607,6 +659,20 @@ def stewards_text(x: Stewards) -> str:
         if m.agents:
             seen = (f"{a.name} ({f'session {a.current.id}, {a.current.status}' if a.current else 'no session'})" for a in m.agents)
             out.append(f"  agents: {', '.join(seen)}")
+        if m.cost_usd:
+            out.append(f"  cost: {m.cost_usd:.2f} USD")
+        if m.held:
+            out.append(f"  held back: {m.held} notice(s), told once the post is on again")
+        for k in m.keepers:
+            out.append(f"  steward {k.name} ({k.status + ' ' + k.session if k.session else 'no session'}), {k.cost_usd:.2f} USD")
+            if k.last_said:
+                out.append(f"    last said: {k.last_said.splitlines()[0][:100]}")
+            for w in k.cards:
+                ask = ", asks the Director" if w.asks else ""
+                out.append(
+                    f"    card {w.id} « {w.title} » at {w.state}: try {w.n}/{w.tries}, told {w.told_at or 'never'},"
+                    f" stopped since {w.since}{ask}"
+                )
         for c in m.cards:
             when = f"stalled since {c.since}" if m.kind == "task" else f"in the state since {c.since}"
             when = when if c.told else f"due at {c.at}"
@@ -628,27 +694,6 @@ def routine_text(x: RoutineState) -> str:
 
 def routines_text(x: Routines) -> str:
     return "\n".join([routine_text(r) for r in x.routines] or [f"{x.board}: no routine"])
-
-
-def watch_text(x: BoardWatch) -> str:
-    lines: list[str] = []
-    for k in x.keepers:
-        lines.append(f"{k.name} ({k.status + ' ' + k.session if k.session else 'no session'})")
-        for c in k.cards:
-            ask = ", asks the Director" if c.asks else ""
-            lines.append(
-                f"  card {c.id} « {c.title} » at {c.state}: try {c.n}/{c.tries}, told {c.told_at or 'never'}, stopped since {c.since}{ask}"
-            )
-    if x.unsaid:
-        lines.append("not told yet: " + ", ".join(str(i) for i in x.unsaid))
-    return "\n".join(lines or [f"{x.board}: no card kept"])
-
-
-@app.command()
-@guarded
-def watch(id: Id = "", as_json: Json = False) -> None:
-    """Say a board's watch: its task stewards, the cards each keeps and the try each is at, and the cards not told yet."""
-    output(wiring.debussy().cards.watch(_needed(id)), as_json, watch_text)
 
 
 routine_app = typer.Typer(help="A board's routines: the cards it opens by itself. Run one now, switch one off or on.", no_args_is_help=True)
@@ -680,6 +725,21 @@ def steward_off(id: Id = "", post: Post = "", as_json: Json = False) -> None:
     """Switch a steward off on this machine: it is told nothing; what is due is told once it is back on. The board's file is not touched."""
     debussy = wiring.debussy()
     output(debussy.cards.switch_steward(_needed(id), _post(post), False, caller_of(debussy)), as_json, stewards_text)
+
+
+@steward_app.command("relieve")
+@guarded
+def steward_relieve(
+    id: Id = "",
+    post: Post = "",
+    reason: Annotated[str, typer.Option("--reason", help="Why: written in the board's journal, required.")] = "",
+    name: Annotated[str, typer.Option("--name", help="The task steward to relieve (default: the first).")] = "",
+    as_json: Json = False,
+) -> None:
+    """Relieve a steward now: a new one of its post takes the hand, told what its former kept, which is archived with the reason."""
+    debussy = wiring.debussy()
+    told = debussy.cards.relieve_steward(_needed(id), _post(post), reason, name, caller_of(debussy))
+    output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
 
 
 @app.command()

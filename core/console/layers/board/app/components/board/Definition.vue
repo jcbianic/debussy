@@ -38,6 +38,7 @@ defineEmits<{ save: []; reset: [] }>();
                               icon = "…", color = "…"   (son allure, parmi celles que Debussy connaît)
                               self = true   (le board de l'instance, celui qui porte son dépôt ; un seul au plus)
                               steward = "…"   (le poste de Board Steward ; sans : board-steward, celui du core ; false : aucun ; l'ancienne clé master se lit encore une version)
+                              recruits = ["…"]   (les agents de l'équipe qui ne tiennent aucun poste ; les titulaires en font partie sans y être listés)
                               model = "poste"   (prend le modèle du core ; le fichier ne dit alors que name, description, icon, color)
 [[repositories]]              id (un mot), repository = "owner/name", role, default = true   (un seul par défaut ; sans : le Product)
 [[states]]                    id (un mot), label, start = true, from = ["…"]   (sans from : de partout)
@@ -72,7 +73,7 @@ defineEmits<{ save: []; reset: [] }>();
 [[test]]                      id, run, cwd, heavy = true   (les étapes de `debussy test`, dans l'ordre ; run sans shell ; heavy : par la file)
 
 Un poste prend un agent ("ravel"), une liste (["ravel", "satie"] : à parts égales) ou des poids ({ ravel = 2, satie = 1 }),
-tous de sa fonction ; chaque affectation qu'il donne tire son agent au hasard, selon les poids.
+chaque affectation qu'il donne tire son agent au hasard, selon les poids.
 Une condition ne concerne que les cartes dont le type déclare ce qu'elle lit. Une carte ne
 passe que par le chemin de son type ; hors de son chemin, elle peut aller n'importe où sur lui.</pre>
     </details>

@@ -46,9 +46,12 @@ def test_the_recruits_of_a_board_are_a_read_of_their_own_with_the_agents_names(c
             "agent": "board-steward",
             "agent_name": r.json()[0]["agent_name"],
             "posts": ["Board Steward"],
-            "on_duty": False,
+            "department": "",
+            "missions": 0,
+            "reliefs": 0,
+            "working": False,
+            "awaits": False,
             "has_face": False,
-            "assignments": 0,
         }
     ]
     assert "recruits" not in client.get("/boards/livraison").json()  # polled: the agents' files are read here, not there
@@ -315,27 +318,46 @@ def test_a_preset_of_the_board_is_applied_at_once(client, world):
     assert client.put("/boards/b/preset", json={"name": ""}).status_code == 422
 
 
-def test_the_recruitable_are_listed_and_recruiting_edits_the_board_file(client, world):
+def test_the_recruitable_are_listed_and_recruiting_and_dismissing_edit_the_board_file(client, world):
     folder = world.folder.parent / "agents"
     folder.mkdir(exist_ok=True)
     (folder / "chopin.toml").write_text('[persona]\nname = "Chopin"\n')
     world.define("livraison", FLOW)
     r = client.get("/boards/livraison/recruitable")
-    assert r.status_code == 200 and r.json() == [
-        {
-            "agent": "chopin",
-            "agent_name": "Chopin",
-            "posts": ["Board Steward"],
-            "has_face": False,
-        }
-    ]
-    assert client.post("/boards/livraison/recruits", json={"agent": "chopin", "post": "Board Steward"}).status_code == 200
+    assert r.status_code == 200 and r.json() == [{"agent": "chopin", "agent_name": "Chopin", "has_face": False}]
+    r = client.post("/boards/livraison/recruits", json={"agent": "chopin"})
+    assert r.status_code == 200 and r.json()["bounded"] and r.json()["file"] == "boards/livraison.toml"
     assert [x["agent"] for x in client.get("/boards/livraison/recruits").json()] == ["board-steward", "chopin"]
     assert client.get("/boards/livraison/recruitable").json() == []
-    assert client.post("/boards/livraison/recruits", json={"agent": "chopin"}).status_code == 409  # already holds a post
+    assert client.post("/boards/livraison/recruits", json={"agent": "chopin"}).status_code == 409  # of the team already
     assert client.post("/boards/livraison/recruits", json={"agent": "ghost"}).status_code == 404
     assert client.post("/boards/livraison/recruits", json={"agent": ""}).status_code == 422
     assert client.get("/boards/absent/recruitable").status_code == 404
+    assert client.delete("/boards/livraison/recruits/board-steward").status_code == 409  # a holder
+    assert client.delete("/boards/livraison/recruits/chopin").status_code == 200
+    assert [x["agent"] for x in client.get("/boards/livraison/recruits").json()] == ["board-steward"]
+    assert client.delete("/boards/livraison/recruits/chopin").status_code == 404
+    assert client.post("/boards/livraison/recruits", json={"agent": "chopin", "post": "Board Steward"}).status_code == 200
+
+
+def test_a_recruit_is_talked_to_and_its_conversations_listed_with_how_it_is_held_to_read(client, world):
+    folder = world.folder.parent / "agents"
+    folder.mkdir(exist_ok=True)
+    for id in ("chopin", "ravel"):
+        (folder / f"{id}.toml").write_text(f'[persona]\nname = "{id.title()}"\n')
+    world.define("livraison", FLOW)
+    assert client.post("/boards/livraison/recruits/ravel/conversations", json={"text": "x"}).status_code == 409  # NOT_RECRUIT
+    client.post("/boards/livraison/recruits", json={"agent": "chopin"})
+    r = client.post("/boards/livraison/recruits/chopin/conversations", json={"text": "Où en est-on ?"})
+    assert r.status_code == 201 and r.json()["name"] == "talk-livraison-chopin"
+    client.post("/boards/livraison/recruits/chopin/conversations", json={"text": "Autre", "new": True})
+    listed = client.get("/boards/livraison/recruits/chopin/conversations").json()
+    assert listed["read_only"] == "declared" and [c["name"] for c in listed["conversations"]] == [
+        "talk-livraison-chopin.2",
+        "talk-livraison-chopin",
+    ]
+    assert client.post("/boards/livraison/recruits/chopin/conversations", json={"text": "x", "conversation": "nope"}).status_code == 404
+    assert client.post("/boards/absent/recruits/chopin/conversations", json={"text": "x"}).status_code == 404
 
 
 def test_the_former_master_route_no_longer_answers(client, world):
@@ -364,6 +386,17 @@ def test_a_boards_stewards_are_read(client, world):
     assert client.get("/boards/zz/stewards").status_code == 404
 
 
+def test_a_steward_is_relieved_by_the_director_or_refused(client, world):
+    world.define("b", FLOW + 'handler = "card-handler"\n[watch]\nsteward = "gardien"\nstalled = "15m"\npool = 5\n')
+    gone = client.post("/boards/b/stewards/watch/relieve", json={"reason": "x"})
+    assert gone.status_code == 404 and gone.json()["code"] == "STEWARD"  # none is born
+    assert client.post("/boards/b/stewards/watch/relieve", json={}).status_code == 422  # no reason
+    assert client.post("/boards/zz/stewards/watch/relieve", json={"reason": "x"}).status_code == 404
+    client.put("/boards/b/stewards/watch", json={"on": False})
+    off = client.post("/boards/b/stewards/watch/relieve", json={"reason": "x"})
+    assert off.status_code == 409 and off.json()["code"] == "OFF"
+
+
 def test_a_steward_is_switched_off_and_on(client, world):
     world.define(
         "b",
@@ -387,22 +420,22 @@ def test_a_steward_is_switched_off_and_on(client, world):
     assert client.put("/boards/zz/stewards/watch", json={"on": True}).status_code == 404
 
 
-def test_a_boards_watch_is_read_with_its_keepers_and_their_cards(client, world):
+def test_the_stewards_are_read_with_their_keepers_and_their_cards(client, world):
     world.define(
         "b",
         FLOW.replace('[[types]]\nid = "card"\n', "")
         + '[[types]]\nid = "card"\nhandler = "card-handler"\n[watch]\nsteward = "gardien"\nstalled = "1m"\n',
     )
-    assert client.get("/boards/b/watch").json() == {"board": "b", "keepers": [], "unsaid": []}
+    assert client.get("/boards/b/stewards").json()["stewards"][0]["keepers"] == []
     card = world.cards.create(NewCard(title="Une carte", board="b"))
     world.agent.finish(world.sessions.get(world.cards.get(str(card.id)).handler.name).runs[-1].id)
     world.sessions.sweep()
     for _ in range(60):
         world.clock()
-    assert client.get("/boards/b/watch").json()["unsaid"] == [card.id]
+    assert [x["card"] for x in client.get("/boards/b/stewards").json()["stewards"][0]["cards"] if not x["told"]] == [card.id]
     world.cards.sweep()
-    got = client.get("/boards/b/watch").json()
-    (keeper,) = got["keepers"]
-    assert (keeper["name"], got["unsaid"]) == ("task-b-1", [])
+    watch = client.get("/boards/b/stewards").json()["stewards"][0]
+    (keeper,) = watch["keepers"]
+    assert (keeper["name"], watch["held"], watch["cost_usd"]) == ("task-b-1", 0, 0.0)
     assert (keeper["cards"][0]["id"], keeper["cards"][0]["n"], keeper["cards"][0]["tries"]) == (card.id, 1, 2)
-    assert client.get("/boards/zz/watch").status_code == 404
+    assert client.get("/boards/b/watch").status_code in (404, 405)

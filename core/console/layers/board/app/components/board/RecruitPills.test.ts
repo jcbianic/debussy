@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import RecruitPills from "./RecruitPills.vue";
 
-const recruit = (agent: string, o: Partial<{ on_duty: boolean; posts: string[] }> = {}) =>
-  ({ agent, agent_name: agent.toUpperCase(), posts: ["Stage Steward todo"], on_duty: false, has_face: false, assignments: 0, ...o });
+const recruit = (agent: string, o: Partial<{ awaits: boolean; posts: string[] }> = {}) =>
+  ({ agent, agent_name: agent.toUpperCase(), posts: ["Stage Steward todo"], department: "", working: false, awaits: false, has_face: false, missions: 0, reliefs: 0, ...o });
 
 test("the header draws three faces with their state, then « +N »; a face opens the conversation with its agent", async () => {
   const shown = [recruit("satie"), recruit("lucie"), recruit("faure")];
@@ -34,4 +34,11 @@ test("on an unreadable board the faces carry no state, and with every agent in v
 test("a board with nobody on its team draws nothing", async () => {
   const { find } = await mount(RecruitPills, { shown: [], more: 0, all: 0, working: 0, atWork: [] });
   assert.equal(find("[data-test=board-recruit-pills]"), null);
+});
+
+test("« +N » carries the mark of a conversation waiting for the Director when a hidden agent has one", async () => {
+  const quiet = await mount(RecruitPills, { shown: [], more: 2, all: 3, working: null, atWork: null });
+  assert.equal(quiet.find("[data-test=board-recruit-more]")!.getAttribute("data-awaits"), null);
+  const waiting = await mount(RecruitPills, { shown: [], more: 2, all: 3, working: null, atWork: null, awaiting: true });
+  assert.equal(waiting.find("[data-test=board-recruit-more]")!.getAttribute("data-awaits"), "true");
 });
