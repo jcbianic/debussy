@@ -15,8 +15,9 @@
 [data-series="swap"] { --sk-series: var(--sk-role-3); }
 [data-series="disk"] { --sk-series: var(--sk-role-4); }
 
-/* HostCard: in the header, the machine at a glance; on a narrow screen, only its icon and the dot of its level: under 1320 px its figures give way
-   to the crumbs, which need the room (at 1200 px the header's tools took all of it and the crumbs' links were 0 px wide). */
+/* HostCard: in the header, the machine at a glance; on a narrow header, only its icon and the dot of its level: under 1360 px of header (the sidebar's width
+   aside, which a media query would not see) its figures give way to the crumbs, which need the room (at 1440 px with the sidebar open
+   the header's tools took all of it and the crumbs' links were 0 px wide). */
 .host-card { display: inline-flex; align-items: center; gap: 8px; padding: 3px 10px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink2); font: 600 11.5px/18px var(--sk-font-mono); cursor: pointer; }
 .host-card:hover, .host-card[aria-expanded="true"] { border-color: var(--sk-ink3); color: var(--sk-ink); }
 .host-card__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--sk-ok); }
@@ -26,7 +27,7 @@
 .host-card__value small { color: var(--sk-ink3); font-size: 10.5px; font-weight: 500; }
 .host-card__value[data-tone="warn"] { color: var(--sk-warn); }
 .host-card__value[data-tone="bad"] { color: var(--sk-bad); }
-@media (width < 1320px) { .host-card__value { display: none; } }
+@container topbar (width < 1360px) { .host-card__value { display: none; } }
 
 /* The card's popover (outside the header: Nuxt UI mounts it at the root): a row per measure, its bar tinted by its level. */
 .host-pop { display: grid; gap: 12px; width: min(320px, calc(100vw - 32px)); padding: 14px; }

@@ -38,6 +38,7 @@ button.quota-card { cursor: pointer; }
 .quota-card__value[data-tone="bad"] { color: var(--sk-bad); }
 .quota-card__other { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-warn); }
 @media (width < 700px) { .quota-card__value, .quota-card__other-text { display: none; } }
+@container topbar (width < 1360px) { .quota-card__value { display: none; } }  /* its dot says the level; the figures give way to the crumbs */
 
 /* The card's popover: the account, each window's bar (as the machine's popover), the ways on. */
 .quota-pop { display: grid; gap: 12px; width: min(320px, calc(100vw - 32px)); padding: 14px; }
