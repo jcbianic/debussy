@@ -1,10 +1,10 @@
 {
   "agent": {
     "organisation": "Organisation",
-    "assignments": "Affectations",
+    "assignments": "Missions",
     "one": "Agent",
     "commands": {
-      "assignments": "Affectations",
+      "assignments": "Missions",
       "delegations": "Délégations",
       "versions": "Versions",
       "skills": "Skills",
@@ -17,13 +17,13 @@
       "comparison": "Comparaison",
       "instructions": "Instructions",
       "learning": "Apprentissage",
-      "learn": "Apprendre de ses affectations",
+      "learn": "Apprendre de ses missions",
       "posts": "Postes",
       "departments": "Départements",
       "list": "Liste"
     },
     "tab": {
-      "assignments": "Affectations · {n}",
+      "assignments": "Missions · {n}",
       "delegations": "Délégations · {n}",
       "versions": "Versions · {n}",
       "skills": "Skills · {n}",
@@ -35,12 +35,12 @@
     },
     "tabHint": {
       "assignments": "chacune avec la version de l'agent dont elle est née",
-      "delegations": "celles que ses affectations ont données, celles qu'il a reçues",
-      "versions": "ce que l'agent était à la naissance de ses affectations",
+      "delegations": "celles que ses missions ont données, celles qu'il a reçues",
+      "versions": "ce que l'agent était à la naissance de ses missions",
       "skills": "ceux installés sur l'agent, leur usage, et le catalogue des bibliothèques de l'instance",
       "documents": "les documents que l'agent garde : les consulter, les éditer, l'interroger",
       "costs": "ce que coûte une de ses sessions : moyenne, médiane, histogramme, évolution",
-      "comparison": "les agents de chacun de ses postes, comparés sur les affectations du poste",
+      "comparison": "les agents de chacun de ses postes, comparés sur les missions du poste",
       "instructions": "ce qu'est l'agent, ajouté au prompt système de Claude Code",
       "learning": "ce que ses relectures ont proposé, contre son fichier d'aujourd'hui"
     },
@@ -48,7 +48,7 @@
       "posts": "Postes",
       "departments": "Départements",
       "list": "Liste",
-      "postsHint": "chaque poste et ses agents, avec leur part de ses affectations",
+      "postsHint": "chaque poste et ses agents, avec leur part de ses missions",
       "departmentsHint": "les agents par département, avec leurs chiffres",
       "listHint": "les agents par id, ce qui les déclare et ce qu'ils coûtent"
     },
@@ -76,7 +76,7 @@
       "refused": "refusée",
       "waiting": "en attente du Directeur",
       "title": "Proposition {id}",
-      "written": "Son fichier est écrit dans le dépôt de l'instance : committez-le. Ses prochaines affectations naissent de lui.",
+      "written": "Son fichier est écrit dans le dépôt de l'instance : committez-le. Ses prochaines missions naissent de lui.",
       "accept": "Accepter",
       "refuse": "Refuser"
     },
@@ -117,7 +117,7 @@
     "col": {
       "agent": "Agent",
       "share": "Part",
-      "assignments": "Affectations",
+      "assignments": "Missions",
       "outcome": "Issue",
       "meanCost": "Coût moyen",
       "meanDuration": "Durée moyenne",
@@ -129,7 +129,7 @@
       "declared": "Déclaré par",
       "model": "Modèle",
       "persona": "Persona",
-      "name": "Affectation",
+      "name": "Mission",
       "version": "Version",
       "role": "Rôle",
       "owner": "Pour",
@@ -137,7 +137,9 @@
       "skill": "Skill",
       "usage": "Usage",
       "number": "Version",
-      "since": "Depuis"
+      "since": "Depuis",
+      "sessionShort": "Session",
+      "sessionHint": "Une mission travaille dans une session Claude Code. Quand le contexte de la session atteint son seuil, la mission continue dans une session neuve et les précédentes sont archivées. Le lien ouvre la session en cours."
     },
     "comparison": {
       "thisAgent": "cet agent",
@@ -168,13 +170,13 @@
       "median": "Médiane",
       "unresolved": "Non résolues",
       "underWay": "En cours",
-      "empty": "Aucune affectation n'est résolue dans cette fenêtre.",
-      "histogram": "Répartition des runs par affectation résolue"
+      "empty": "Aucune mission n'est résolue dans cette fenêtre.",
+      "histogram": "Répartition des runs par mission résolue"
     },
     "delegations": {
       "given": "Données · {n}",
       "received": "Reçues · {n}",
-      "noneGiven": "Ses affectations n'ont rien délégué.",
+      "noneGiven": "Ses missions n'ont rien délégué.",
       "noneReceived": "Aucun agent ne lui a délégué de travail."
     },
     "departments": {
@@ -203,11 +205,11 @@
       "noConversation": "Le fichier de cet agent n'écrit pas {line} : on ne peut pas lui poser de question d'ici."
     },
     "learn": {
-      "title": "Apprendre de ses affectations",
+      "title": "Apprendre de ses missions",
       "trigger": "Apprendre",
       "submit": "Lancer",
-      "help": "L'agent RH relit les affectations choisies et propose une nouvelle version de son fichier. Rien ne change sans vous : la proposition attend votre décision.",
-      "among": "Les affectations à relire",
+      "help": "L'agent RH relit les missions choisies et propose une nouvelle version de son fichier. Rien ne change sans vous : la proposition attend votre décision.",
+      "among": "Les missions à relire",
       "howMany": "Combien",
       "howManyHelp": "les plus récentes, de 1 à 100",
       "reviews": "Relectures"
@@ -243,7 +245,8 @@
       "renewed": "{n}ᵉ session",
       "renewedTitle": "a changé de session {n} fois, à son seuil : les précédentes sont archivées",
       "none": "aucune encore",
-      "declared": "déclarée"
+      "declared": "déclarée",
+      "due": "nouvelle session au prochain tour"
     },
     "page": {
       "organisationMeta": "Les agents que le core et l'instance déclarent, leurs postes et leurs départements.",
@@ -251,18 +254,18 @@
       "gateway": "La passerelle ne répond pas.",
       "noAgent": "Aucun agent déclaré.",
       "assignmentsMeta": "Les agents donnés à un propriétaire, joués par des sessions.",
-      "noAssignment": "Aucune affectation.",
+      "noAssignment": "Aucune mission.",
       "agentRail": "Agent",
       "agentViewLabel": "Vue de l'agent",
-      "affectationsMeta": "{n} affectation(s) · {cost}",
+      "affectationsMeta": "{n} mission(s) · {cost}",
       "talkTitle": "Parler à l'agent lui-même : il agit dans le dépôt, avec ses outils",
       "discuss": "Discuter",
       "discussTitle": "Parler au steward de l'instance, à propos de cet agent : il n'édite rien, une évolution décidée devient une demande suivie à part",
-      "undeclared": "Ni le core ni l'instance ne déclarent cet agent : son fichier a été supprimé, ou il est déclaré ailleurs. Ses affectations restent.",
-      "noAssignmentYet": "Aucune affectation ne l'a encore joué.",
-      "noVersion": "Pas encore de version : une version naît avec une affectation.",
+      "undeclared": "Ni le core ni l'instance ne déclarent cet agent : son fichier a été supprimé, ou il est déclaré ailleurs. Ses missions restent.",
+      "noAssignmentYet": "Aucune mission ne l'a encore joué.",
+      "noVersion": "Pas encore de version : une version naît avec une mission.",
       "noComparison": "Rien à comparer : il ne tient aucun poste de handler.",
-      "noProposal": "Aucune proposition : « Apprendre » fait relire ses affectations à l'agent RH, qui en propose une.",
+      "noProposal": "Aucune proposition : « Apprendre » fait relire ses missions à l'agent RH, qui en propose une.",
       "noInstructions": "Aucune instruction : Claude Code tel qu'il est.",
       "conversation": "Conversation · {name}",
       "discussion": "Discussion à propos de · {name}",
@@ -295,7 +298,7 @@
       "noMatch": "Aucun skill ne correspond.",
       "noSkill": "Aucun skill : branchez une bibliothèque, ou écrivez-en un.",
       "librariesNote": "Brancher une bibliothèque ne donne rien aux agents : on en tire les skills voulus, inscrits à leur version dans skills.toml (à committer), puis on les installe sur un agent. « Vérifier » relit les bibliothèques et dit leurs mises à jour.",
-      "updatesNote": "Rien ne s'applique seul : une affectation en cours garde sa version, les suivantes ont la nouvelle.",
+      "updatesNote": "Rien ne s'applique seul : une mission en cours garde sa version, les suivantes ont la nouvelle.",
       "upgradeAll": "Tout mettre à jour ({n})",
       "seeChange": "Voir le changement",
       "upToDate": "Tout est à jour. « Vérifier » relit les bibliothèques."
@@ -316,7 +319,7 @@
       "dropNote": "{what} Refusé tant qu'un agent l'a installé.",
       "updateTitle": "Mise à jour : {from} → {to}",
       "changedSince": "Ce que {library} a changé depuis",
-      "installedOn": "Installé sur {agents} : la nouvelle version vaut pour leurs affectations nées après ; celles en cours gardent {version}.",
+      "installedOn": "Installé sur {agents} : la nouvelle version vaut pour leurs missions nées après ; celles en cours gardent {version}.",
       "installedNowhere": "Installé sur aucun agent : la mise à jour ne change aucune session.",
       "nothingApplied": "Rien n'est appliqué : ce skill est celui de l'instance, reprenez à la main ce qui vous sert.",
       "edit": "Modifier",
@@ -325,7 +328,7 @@
       "draft": "Le SKILL.md",
       "agents": "Agents",
       "noAgent": "Aucun agent n'a de fichier dans l'instance.",
-      "tickNote": "Cocher écrit skills = […] dans le fichier de l'agent (à committer){first} ; ses affectations en cours gardent leurs skills.",
+      "tickNote": "Cocher écrit skills = […] dans le fichier de l'agent (à committer){first} ; ses missions en cours gardent leurs skills.",
       "pulledFirst": ", le skill tiré d'abord"
     },
     "skillPlug": {
@@ -358,7 +361,7 @@
       "awaits": "vous attend"
     },
     "skills": {
-      "info": "Une session de l'agent n'a que ces skills, jamais ceux du dépôt où elle travaille. Un changement vaut pour les affectations nées après ; le fichier de l'agent est écrit, à committer.",
+      "info": "Une session de l'agent n'a que ces skills, jamais ceux du dépôt où elle travaille. Un changement vaut pour les missions nées après ; le fichier de l'agent est écrit, à committer.",
       "installed": "Installés",
       "calledNotInstalled": "appelé sans être installé",
       "uninstall": "Désinstaller",

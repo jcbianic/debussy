@@ -441,6 +441,12 @@
     "talk": {
       "with": "Talk with {name}",
       "label": "Talk"
+    },
+    "curtain": {
+      "failed": "Debussy does not answer.",
+      "retry": "Try again",
+      "restarting": "Debussy is restarting…",
+      "slow": "It takes longer than usual…"
     }
   }
 }
