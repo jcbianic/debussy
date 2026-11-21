@@ -110,3 +110,18 @@ def test_the_correspondence_a_migration_left_is_read_by_kind_and_settled_once_us
     assert ids.rekeyed() == {"board": {"alpha": "b4n8vz"}, "agent": {"ravel": "k7m2qx"}}
     ids.settle()
     assert ids.rekeyed() == {}
+
+
+def test_a_registry_seeds_a_kind_only_while_it_holds_none_of_it(ledger):
+    ids = Ids(ledger)
+    ids.seed(["k7m2qx"], "thing")
+    ids.seed(["m2k7qx"], "thing")  # the kind is no longer empty: a file written since is not adopted
+    ids.seed(["p3d9ra"], "other")  # the test is by kind: another kind's ids do not count
+    assert ids.known("k7m2qx", "thing") and not ids.known("m2k7qx", "thing") and ids.known("p3d9ra", "other")
+
+
+def test_a_seed_that_finds_nothing_to_inscribe_leaves_the_kind_empty(ledger):
+    ids = Ids(ledger)
+    ids.seed([], "thing")
+    ids.seed(["k7m2qx"], "thing")
+    assert ids.known("k7m2qx", "thing")

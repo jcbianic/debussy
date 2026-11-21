@@ -7,7 +7,6 @@ from debussy.kernel.instance import read as read_instance
 from debussy.kernel.settings import Settings
 from debussy.schema import MIGRATIONS
 from debussy.session import SessionLimits, Tell
-from debussy_gateway import openapi
 
 
 def test_a_session_is_created_told_stopped_and_archived_as_the_director(client, world):
@@ -24,11 +23,11 @@ def test_a_session_is_created_told_stopped_and_archived_as_the_director(client, 
     assert client.post("/sessions/alpha/archive").status_code == 200
 
 
-def test_a_run_is_served_with_the_debussy_that_launched_it(client):
+def test_a_run_is_served_with_the_debussy_that_launched_it(client, contract):
     client.post("/sessions", json={"name": "alpha", "text": "salut", "start": {"cwd": "/w"}})
     run = client.get("/sessions/alpha").json()["runs"][-1]
     assert run["debussy"].startswith(debussy_version())
-    assert "debussy" in openapi.document()["components"]["schemas"]["RunView"]["required"]
+    assert "debussy" in contract["components"]["schemas"]["RunView"]["required"]
 
 
 def test_a_session_is_created_without_a_start_a_name_or_an_effort_and_is_told_by_name_or_id(client):
@@ -306,10 +305,10 @@ def answered(doc):
     return seen
 
 
-def test_every_view_the_gateway_answers_with_says_every_field_is_there():
+def test_every_view_the_gateway_answers_with_says_every_field_is_there(contract):
     # A view derives from `kernel.views.View`: its OpenAPI schema requires every field, so the console's generated types never make
     # optional a field that is always there (ADR 0016). Every model a route answers with, at any depth, not a sample of them.
-    doc = openapi.document()
+    doc = contract
     schemas = doc["components"]["schemas"]
     partial = sorted(n for n in answered(doc) if set(schemas[n].get("required", [])) != set(schemas[n].get("properties", {})))
     assert not partial, f"answered with a model that is no View (some fields optional in the console's types): {partial}"

@@ -221,6 +221,14 @@ SCHEMA_V14 = """
     ALTER TABLE runs ADD COLUMN debussy TEXT NOT NULL DEFAULT '';
 """
 
+# 85. the reads that scanned tables which only grow: the live runs (`_LIVE`, the capacity, at each launch and in the pass), a period's
+# spend (the budget's gate) and a session's messages. `runs_live` holds the few live runs alone; its WHERE is `_LIVE`'s, word for word.
+SCHEMA_V15 = """
+    CREATE INDEX runs_live ON runs(status) WHERE status IN ('starting', 'running');
+    CREATE INDEX runs_started ON runs(started_at, cost_usd);
+    CREATE INDEX messages_session ON messages(session_id, id);
+"""
+
 # How a dataclass of the brick lies in its table: each field is the column of its name, but for these (renamed), and a party (an
 # `Owner`, a `Caller`) is two columns, `<column>_kind` and `<column>_ref`. `_row` writes a row from it, `_load` reads it back.
 _COLUMN = {"session": "session_id", "run": "run_id", "requested_by": "by", "by": "sender"}
