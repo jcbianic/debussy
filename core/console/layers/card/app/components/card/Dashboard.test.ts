@@ -17,9 +17,23 @@ test("a card's page draws its course, its tabs, the open type and, at its foot, 
   assert.ok(!find("[data-test=card-brief-toggle]"), "the toggle is the header's");
   assert.ok(!find("[data-test=card-totals]"), "the totals are the rail's");
   assert.ok(find("[data-test=card-course]"));
-  assert.match(find("[data-test=card-panel]")!.textContent!, /La démo\s*1 version · 2 fichiers/);
   assert.ok(find("[data-test=card-versions]"));
   assert.ok(find("[data-test=card-decisions] [data-decision=validation]"));
+});
+
+test("a file, a prototype and a captures tab have no head of their own; the panel is named by the open tab", async () => {
+  const proto = { ...DEMO, form: "prototype" as const };
+  const types = { file: DEMO, prototype: proto, captures: CAPTURES };
+  for (const [form, type] of Object.entries(types)) {
+    const { find } = await mount(Dashboard, props({ tab: type.type, detail: detail({ groups: [{ label: "", types: [type] }] }) }));
+    assert.equal(find("[data-test=card-panel] h2"), null, form);
+    assert.equal(find("[data-test=card-panel] .card-panel__head"), null, form);
+  }
+  const { find, set } = await mount(Dashboard, props());
+  const panel = find("[role=tabpanel]")!;
+  assert.equal(panel.getAttribute("aria-labelledby"), "card-tab-demo");
+  await set({ tab: "journal" });
+  assert.equal(panel.getAttribute("aria-labelledby"), "card-tab-journal");
 });
 
 test("while an answer is awaited, the foot says so in one line and draws no decision; once given, the decision is back", async () => {

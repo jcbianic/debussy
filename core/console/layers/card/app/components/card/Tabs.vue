@@ -17,7 +17,7 @@ const emit = defineEmits<{ select: [id: string] }>();
       <p class="card-tabs__label">{{ t("card.tabs.handler") }}</p>
       <ul role="tablist">
         <li>
-          <button type="button" role="tab" class="card-tab card-tab--talk" :aria-selected="active === CARD_TALK_TAB" data-test="card-tab-talk" @click="emit('select', CARD_TALK_TAB)">
+          <button :id="`card-tab-${CARD_TALK_TAB}`" type="button" role="tab" class="card-tab card-tab--talk" :aria-selected="active === CARD_TALK_TAB" data-test="card-tab-talk" @click="emit('select', CARD_TALK_TAB)">
             <UIcon name="i-lucide-messages-square" /><span class="card-tab__label">{{ t("card.tabs.talk") }}</span><span v-if="live" class="card-tab__live" :title="t('card.tabs.live')" /><span v-if="unread && active !== CARD_TALK_TAB" class="card-tab__dot" :title="t('card.tabs.unread')" data-test="card-talk-unread" />
           </button>
         </li>
@@ -28,7 +28,7 @@ const emit = defineEmits<{ select: [id: string] }>();
       <ul role="tablist">
         <li v-for="tab in g.types" :key="tab.type">
           <button
-            type="button" role="tab" class="card-tab" :aria-selected="active === tab.type" :data-empty="!tab.count || undefined"
+            :id="`card-tab-${tab.type}`" type="button" role="tab" class="card-tab" :aria-selected="active === tab.type" :data-empty="!tab.count || undefined"
             :title="tab.description || undefined" :data-test="`card-tab-${tab.type}`" @click="emit('select', tab.type)"
           >
             <UIcon :name="TAB_ICONS[tab.form] ?? 'i-lucide-file-text'" />
@@ -44,17 +44,17 @@ const emit = defineEmits<{ select: [id: string] }>();
       <p class="card-tabs__label">{{ t("card.tabs.observability") }}</p>
       <ul role="tablist">
         <li>
-          <button type="button" role="tab" class="card-tab" :aria-selected="active === 'diff'" :data-empty="!diff || undefined" data-test="card-tab-diff" @click="emit('select', 'diff')">
+          <button id="card-tab-diff" type="button" role="tab" class="card-tab" :aria-selected="active === 'diff'" :data-empty="!diff || undefined" data-test="card-tab-diff" @click="emit('select', 'diff')">
             <UIcon name="i-lucide-git-compare" /><span class="card-tab__label">{{ t("card.tabs.diff") }}</span><span v-if="diff != null" class="card-tab__count num">{{ diff }}</span>
           </button>
         </li>
         <li>
-          <button type="button" role="tab" class="card-tab" :aria-selected="active === 'journal'" data-test="card-tab-journal" @click="emit('select', 'journal')">
+          <button id="card-tab-journal" type="button" role="tab" class="card-tab" :aria-selected="active === 'journal'" data-test="card-tab-journal" @click="emit('select', 'journal')">
             <UIcon name="i-lucide-scroll-text" /><span class="card-tab__label">{{ t("card.tabs.journal") }}</span><span class="card-tab__count num">{{ journal }}</span>
           </button>
         </li>
         <li>
-          <button type="button" role="tab" class="card-tab" :aria-selected="active === CARD_TIMELINE_TAB" data-test="card-tab-timeline" @click="emit('select', CARD_TIMELINE_TAB)">
+          <button :id="`card-tab-${CARD_TIMELINE_TAB}`" type="button" role="tab" class="card-tab" :aria-selected="active === CARD_TIMELINE_TAB" data-test="card-tab-timeline" @click="emit('select', CARD_TIMELINE_TAB)">
             <UIcon name="i-lucide-chart-gantt" /><span class="card-tab__label">{{ t("card.tabs.timeline") }}</span>
           </button>
         </li>

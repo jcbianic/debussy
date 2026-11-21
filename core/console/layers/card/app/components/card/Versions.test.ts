@@ -24,13 +24,43 @@ test("a chip asks the version to be shown", async () => {
   assert.deepEqual(emitted.show, [[1]]);
 });
 
-test("another version starts afresh: the source asked for a markdown is not kept", async () => {
-  const { find, findAll, set } = await mount(Versions, { shelf: FRAMING, card: 1, texts: { 5: "# v2", 3: "# v1" } });
+test("one Formaté / Source, in the row, turns every markdown of the version to its source, and another version starts afresh", async () => {
+  const two = { ...FRAMING, versions: [{ ...FRAMING.versions[0]!, deposits: [...FRAMING.versions[0]!.deposits, { ...FRAMING.versions[0]!.deposits[0]!, id: 4, name: "notes.md" }] }, FRAMING.versions[1]!] };
+  const { find, findAll, set } = await mount(Versions, { shelf: two, card: 1, texts: { 5: "# v2", 3: "# un", 4: "# deux" }, shown: 1 });
+  assert.equal(findAll(".segmented").length, 1, "a single choice for the version");
+  assert.ok(find(".card-version-aside .segmented"), "in the row's right group");
+  assert.equal(findAll(".card-version-stage .md").length, 2);
   (findAll(".segmented button")[1] as HTMLElement).click();
   await new Promise((r) => setTimeout(r, 0));
-  assert.ok(find("pre"));
-  await set({ shown: 1 });
-  assert.ok(find("pre") === null);
+  assert.deepEqual(findAll(".card-version-stage pre").map((p) => p.textContent), ["# un", "# deux"], "both markdown files turn to source");
+  await set({ shown: 2 });
+  assert.ok(find("pre") === null, "another version is back to Formaté");
+  assert.equal(findAll(".segmented button")[0]!.getAttribute("aria-pressed"), "true");
+});
+
+test("a version with no markdown has no Formaté / Source", async () => {
+  const { find } = await mount(Versions, { shelf: DEMO, card: 1, texts: {} });
+  assert.ok(find(".segmented") === null);
+  const txt = { ...FRAMING, versions: [{ ...FRAMING.versions[1]!, deposits: [{ ...FRAMING.versions[1]!.deposits[0]!, name: "notes.txt" }] }] };
+  assert.ok((await mount(Versions, { shelf: txt, card: 1, texts: {} })).find(".segmented") === null);
+});
+
+test("the row says who deposited, the decision or that one is awaited, and leads to the version's page, all in one group of the row", async () => {
+  const { find } = await mount(Versions, { shelf: FRAMING, card: 1, board: "self", texts: {}, shown: 1 });
+  const meta = find("[data-test=card-version-meta]")!;
+  assert.ok(meta.closest(".card-version-line") && meta.closest("[data-test=card-version-row]") === null);
+  assert.match(meta.textContent!, /par card-1.*Verdict de cadrage : Réviser/);
+  assert.doesNotMatch(meta.textContent!, /\d{1,2}:\d{2}|nov/, "no date: the chip has it");
+  const open = find("[data-test=card-version-open-1]")!;
+  assert.equal(open.getAttribute("href"), "/cards/1/artifacts/framing/1");
+  assert.equal(open.getAttribute("aria-label"), "Ouvrir en pleine page");
+  assert.ok(meta.contains(open));
+  const awaiting = await mount(Versions, { shelf: DEMO, card: 1, texts: {} });
+  assert.match(awaiting.find("[data-test=card-version-meta]")!.textContent!, /décision attendue/);
+  for (const form of ["prototype", "questionnaire"] as const)
+    assert.equal((await mount(Versions, { shelf: { ...FRAMING, form }, card: 1, texts: {}, shown: 2 })).find("[data-test=card-version-open-2]")!.getAttribute("href"), "/cards/1/artifacts/framing/2", form);
+  const gone = { ...FRAMING, versions: [FRAMING.versions[0]!, { ...FRAMING.versions[1]!, deposits: [{ ...FRAMING.versions[1]!.deposits[0]!, pruned: true }] }] };
+  assert.ok((await mount(Versions, { shelf: gone, card: 1, texts: {} })).find("[data-test=card-version-open-2]") === null, "every file pruned: no page");
 });
 
 test("with one version the row has one chip", async () => {
@@ -55,9 +85,12 @@ test("a link type keeps its stack: each deposit as a row with its state, opened 
   assert.ok(find("[data-test^=card-version-open]") === null);
 });
 
-test("an older version warns that a newer one was deposited, and « Voir la dernière » asks for the newest", async () => {
+test("an older version says « ancienne » in the row, and « Voir la dernière » shows the newest", async () => {
   const { find, emitted, set } = await mount(Versions, { shelf: FRAMING, card: 1, texts: {}, shown: 1 });
-  assert.match(find("[data-test=card-version-old]")!.textContent!, /Ancienne version : une plus récente a été déposée/);
+  const old = find("[data-test=card-version-old]")!;
+  assert.match(old.textContent!, /ancienne/);
+  assert.ok(old.closest(".card-version-line") && find("[data-test=card-version-row]")!.contains(old) === false, "in the row, beside the chips");
+  assert.ok(find(".notice") === null, "no full-width notice");
   (find("[data-test=card-version-latest]") as HTMLElement).click();
   assert.deepEqual(emitted.show, [[2]]);
   await set({ shown: 2 });

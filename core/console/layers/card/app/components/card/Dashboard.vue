@@ -128,9 +128,9 @@ const inBox = computed(() => !!dag.value && !!box.value);
     <CardPieces v-if="pieces.length && !expected.length" :pieces="pieces" :active="tab" @select="(t) => emit('tab', t)" />
     <div class="card-split" :data-talk="tab === CARD_TALK_TAB || undefined" :data-fill="fills || undefined">
       <CardTabs :groups="detail.groups" :active="tab" :journal="detail.journal.length" :diff="changes?.length" :unread="unread" :live="!!detail.handler && isOngoing(detail.handler.status)" :demands="detail.demands" @select="(t) => emit('tab', t)" />
-      <section class="card-panel" role="tabpanel" data-test="card-panel">
+      <section class="card-panel" role="tabpanel" :aria-labelledby="`card-tab-${tab}`" data-test="card-panel">
         <template v-if="shelf">
-          <header class="card-panel__head">
+          <header v-if="!['file', 'prototype', 'captures'].includes(shelf.form)" class="card-panel__head">
             <h2>{{ shelf.label }}</h2>
             <small>{{ t("card.dash.versions", { n: shelf.versions.length }) }} · {{ shelf.form === "link" ? t("card.versions.links", { n: shelf.count }) : t("card.versions.files", { n: shelf.count }) }}<template v-if="shelf.open"> · {{ t("card.questions.open", { n: shelf.open }) }}</template></small>
             <UButton

@@ -15,6 +15,11 @@ test("the tabs are the board's types of artifact by category, then the card's ow
   assert.equal(find("[data-test=card-tab-framing] .card-tab__dot"), null);
 });
 
+test("every tab has a stable id, for the panel it opens to be named by it", async () => {
+  const { findAll } = await mount(Tabs, { groups: GROUPS, active: "demo", journal: 15 });
+  assert.deepEqual(findAll("[role=tab]").map((b) => b.id), ["card-tab-echange", "card-tab-framing", "card-tab-questions", "card-tab-demo", "card-tab-diff", "card-tab-journal", "card-tab-timeline"]);
+});
+
 test("the card's timeline is a tab of its own, after its journal, and a click asks for it", async () => {
   const { find, emitted } = await mount(Tabs, { groups: GROUPS, active: "timeline", journal: 15 });
   assert.equal(find("[data-test=card-tab-timeline]")!.getAttribute("aria-selected"), "true");

@@ -6,12 +6,14 @@ import VersionStage from "./VersionStage.vue";
 
 const click = (el: Element | null) => (el as HTMLButtonElement).click();
 const stage = (shelf: typeof FRAMING, n: number, more: Record<string, unknown> = {}) =>
-  mount(VersionStage, { shelf, version: shelf.versions.find((v) => v.n === n)!, card: 1, texts: {}, ...more });
+  mount(VersionStage, { shelf, version: shelf.versions.find((v) => v.n === n)!, card: 1, texts: {}, source: false, ...more });
 
-test("a version is drawn with who and when, the decision that closed it and its note, and no fold", async () => {
+test("a version is drawn with its decision's note folded to a line, and no head and no fold: the row above says the rest", async () => {
   const { find } = await stage(FRAMING, 1, { texts: { 3: "- un" } });
-  assert.match(find("[data-test=card-version-meta]")!.textContent!, /Version 1.*card-1.*Verdict de cadrage : Réviser/);
+  assert.ok(find("[data-test=card-version-meta]") === null);
+  assert.ok(find("[data-test=card-version-open-1]") === null);
   assert.equal(find("blockquote")!.textContent, "Garde le tri actuel.");
+  assert.ok(find("blockquote")!.closest(".clamp"), "the note is in a BaseClamp");
   assert.equal(find("[data-test=card-version-1] .md li")!.textContent, "un");   // a markdown is shown formatted, once read
   assert.ok(find("details") === null && find("summary") === null);
 });
@@ -23,9 +25,8 @@ test("a file pruned away is named and no link or image leads to it, nor the page
   assert.ok(find("a") === null);
 });
 
-test("the current version says a decision awaits on it; an image is drawn; every file opens", async () => {
-  const { find, findAll } = await stage(DEMO, 1);
-  assert.match(find("[data-test=card-version-meta]")!.textContent!, /décision attendue/);
+test("an image is drawn; every file opens", async () => {
+  const { findAll } = await stage(DEMO, 1);
   assert.deepEqual(findAll("img").map((i) => i.getAttribute("src")), ["/api/cards/1/artifacts/8", "/api/cards/1/artifacts/9"]);
   assert.deepEqual(findAll("figcaption a").map((a) => a.textContent), ["avant.png", "apres.png"]);
 });
@@ -55,18 +56,18 @@ test("a video is drawn in a player that reads the artifact, not as an image or a
   assert.equal(find("figcaption a")!.textContent, "parcours.mp4");
 });
 
-test("a markdown can be read as its source, and a text that is not markdown is always shown as it is", async () => {
-  const { find, findAll } = await stage(FRAMING, 2, { texts: { 5: "# Cadrage v2" } });
-  assert.deepEqual(findAll(".segmented button").map((b) => [b.textContent, b.getAttribute("aria-pressed")]), [["Formaté", "true"], ["Source", "false"]]);
-  (findAll(".segmented button")[1] as HTMLElement).click();
-  await new Promise((r) => setTimeout(r, 0));
+test("a markdown is read as its source when the version asks for it (`source`), and a text that is not markdown is always shown as it is; the stage has no selector of its own", async () => {
+  const { find, findAll, set } = await stage(FRAMING, 2, { texts: { 5: "# Cadrage v2" }, source: false });
+  assert.ok(find(".segmented") === null);
+  assert.ok(find(".md") && find("pre") === null);
+  await set({ source: true });
   assert.equal(find("pre")!.textContent, "# Cadrage v2");
   assert.ok(find(".md") === null);
 
   const txt = { ...FRAMING, versions: [{ ...FRAMING.versions[1]!, deposits: [{ ...FRAMING.versions[1]!.deposits[0]!, name: "notes.txt" }] }] };
-  const other = await stage(txt, 2, { texts: { 5: "# brut" } });
+  const other = await stage(txt, 2, { texts: { 5: "# brut" }, source: false });
   assert.equal(other.find("pre")!.textContent, "# brut");
-  assert.ok(other.find(".segmented") === null);
+  assert.equal(findAll(".segmented").length, 0);
 });
 
 test("a diff is drawn with its additions, removals and hunks tinted, and stays out of the markdown view", async () => {
@@ -84,13 +85,6 @@ test("a prototype is played in a frame, with its link kept below it to open it a
   assert.equal(find("figcaption a")!.getAttribute("href"), "/api/cards/1/artifacts/21");
   assert.deepEqual(emitted.frame?.map(([el, on]) => [el === find("iframe"), on]), [[true, true]]);   // its frame is said to the page
   assert.ok((await stage(FRAMING, 2)).find("iframe") === null);
-});
-
-test("the version leads to its page, on its board or none", async () => {
-  assert.equal((await stage(FRAMING, 2, { board: "self" })).find("[data-test=card-version-open-2]")!.getAttribute("href"), "/cards/1/artifacts/framing/2");
-  assert.equal((await stage(FRAMING, 1)).find("[data-test=card-version-open-1]")!.getAttribute("href"), "/cards/1/artifacts/framing/1");
-  for (const form of ["prototype", "questionnaire"] as const)
-    assert.equal((await stage({ ...FRAMING, form }, 2)).find("[data-test=card-version-open-2]")!.getAttribute("href"), "/cards/1/artifacts/framing/2", form);
 });
 
 test("the image of an SVG carries data-svg, in the thumbnail and in the viewer; a PNG's never does", async () => {
