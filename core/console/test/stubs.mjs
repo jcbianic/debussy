@@ -27,7 +27,7 @@ export const UAlert = element("UAlert", "p", ["title"], (p) => ({ role: "alert",
 /** A popover drawn open: its trigger (default slot) then its content. */
 export const UPopover = defineComponent({
   name: "UPopover", props: ["open", "content"], emits: ["update:open"],
-  setup: (_, { slots }) => () => h("div", { "data-popover": "" }, [slots.default?.(), slots.content?.()]),
+  setup: (p, { slots }) => () => h("div", { "data-popover": "", "data-open": p.open ? "" : undefined }, [slots.default?.(), slots.content?.()]),
 });
 /** A dialog drawn open: its trigger (default slot) then its body, or its whole content. */
 export const UModal = defineComponent({

@@ -21,6 +21,7 @@ from debussy.cycle import (
     CardTypeView,
     DecisionView,
     DemandedView,
+    Gap,
     JournalKindView,
     MoveView,
     PostView,
@@ -87,6 +88,7 @@ class CardView(View):
     title: str
     brief: str = ""
     board: str = ""
+    board_name: str = ""  # its board's name, what a person reads (empty on no board; its id when the board does not read)
     state: str = ""
     state_at: str = ""  # when it entered its state (empty: it has none)
     created_at: str
@@ -101,13 +103,14 @@ class CardView(View):
     parent: int = 0  # the card whose split it was born of (ADR 0069), fixed at birth; 0: none
 
     @classmethod
-    def of(cls, c: CardEntry, names: Mapping[str, str]) -> CardView:
-        """`names`: the names of the sessions among its parties (`Sessions.names`)."""
+    def of(cls, c: CardEntry, names: Mapping[str, str], boards: Mapping[str, str] | None = None) -> CardView:
+        """`names`: the names of the sessions among its parties (`Sessions.names`); `boards`: the boards' names, by id."""
         return cls(
             id=c.id,
             title=c.title,
             brief=c.brief,
             board=c.board,
+            board_name=(boards or {}).get(c.board) or c.board,
             state=c.state,
             state_at=c.state_at,
             created_at=c.created_at,
@@ -485,20 +488,19 @@ class DepositCount(View):
 class CardActivity(View):
     """What a card is doing now (ADR 0023), computed by the brick, never kept: its activity (`word`), since when (`since`, a stamp),
     whether it has awaited the Director longer than its board allows (`late`), whether it is stalled (`stalled`, ADR 0046), whether the Director put it aside (`paused_since`, ADR 0059), its handler (its session's id, what a link
-    follows, and its name; empty: none), how many of its sessions and of their trees are in a run (`active`) and what they cost, the
+    follows, its name and the agent that plays it; empty: none), how many of its sessions and of their trees are in a run (`active`) and what they cost, the
     types of artifact its type declares and how many of each were deposited, and its last progress and when it was said."""
 
     word: ActivityWord
     since: str = ""
     late: bool = False
     stalled: bool = False  # its handler stopped without a word for longer than its board's watch allows (ADR 0046)
-    kept_by: str = (
-        ""  # the task steward its stop under way was told to (its assignment's name); empty: not stalled, or not told yet (card 56)
-    )
-    waits_for: str = ""  # who it waits for (`director`, `handler`, `queue`), and what (`waits_on`), read from its states, decisions, artifacts and journal; empty: nothing is identified
+    kept_by: str = ""  # the steward that holds the card now (its assignment's name): the stage steward of `handed`, or the task steward its stop under way was told to (card 56); empty: none
+    waits_for: str = ""  # who it waits for (`director`, `handler`, `queue`, `stage`), and what (`waits_on`), read from its states, decisions, artifacts and journal; empty: nothing is identified
     waits_on: str = ""
     handler: str = ""
     handler_name: str = ""
+    handler_agent: str = ""  # the agent that plays it (its id, as the board's team says it); empty: none
     active: int = 0
     cost_usd: float = 0.0
     deposited: list[DepositCount] = []
@@ -509,6 +511,9 @@ class CardActivity(View):
     paused_since: str = ""  # the Director put it aside at this stamp (word `paused`, ADR 0059); empty: it is not
     paused_reason: str = ""  # why, in his words (empty: none given, or it is not)
     failure: str = ""  # word `failed`: why the engine stopped its handler's run, a tool missing at launch; empty for any other failure
+    missed: list[
+        Literal["cost", "lead", "stay"]
+    ] = []  # the figures the pass judged over their target (ADR 0078), read from what it kept, never recomputed
 
 
 class CardAgent(View):
@@ -600,6 +605,25 @@ class QualityTrend(View):
     time_median_s: float | None = None
 
 
+class GapView(View):
+    """A card's figure beside the target its board sets it (ADR 0078): the `measure` (`cost`, `lead` or `stay`), the `state` it is read
+    in (`stay` alone, with its `state_label`), its `value` and its `target`, in dollars for a cost and in seconds for the others; `over`:
+    above its target, `delta` by how much (negative: under). The lead and the stay of a card under way are the time elapsed when it was
+    read, frozen there. Indicative: nothing is refused or moved for it."""
+
+    measure: Literal["cost", "lead", "stay"]
+    state: str = ""
+    state_label: str = ""
+    value: float
+    target: float
+    over: bool
+    delta: float
+
+    @classmethod
+    def of(cls, g: Gap, label: str = "") -> GapView:
+        return cls(measure=g.measure, state=g.state, state_label=label, value=g.value, target=g.target, over=g.over, delta=g.delta)  # type: ignore[arg-type]
+
+
 class CardDetail(View):
     """A card, its journal (oldest first), its assignments' sessions (newest first, archived ones too, with those it owns directly) and its
     handler's current session among them, its artifacts and the decisions taken on it (oldest first), and on a board each other
@@ -635,6 +659,7 @@ class CardDetail(View):
     recapped_at: str = ""  # when its last recap was written; "": none (the text is `Cards.recap_of`'s: a file, read apart)
     split: CardSplit | None = None  # its split, as the parent card or as a sub-card (ADR 0069); None: it is in none
     measure: list[MeasureRow] = []  # its last measure's seven metrics, always all there (ADR 0070); every reading None before a first one
+    targets: list[GapView] = []  # each target of its board that applies to it, read now (ADR 0078); empty: none applies
 
 
 class DiffRow(View):
@@ -755,12 +780,26 @@ class WaitingCards(View):
     cards: list[WaitingCard]
 
 
+class TypeStats(View):
+    """A card type that has a cost or a lead target (ADR 0078), its medians beside them: `cards` that ended within 30 days, the median
+    cost of those (`cost_median_usd`) and the median lead of those that succeeded (`lead_median_s`), None where nothing draws it, and the
+    `cost_target_usd` and `lead_target_s` its board sets (None: none)."""
+
+    type: str
+    label: str
+    cards: int
+    cost_median_usd: float | None = None
+    cost_target_usd: float | None = None
+    lead_median_s: int | None = None
+    lead_target_s: int | None = None
+
+
 class BoardStats(View):
     """What a board has cost and delivered, from its cards' sessions' runs and its journal's stamps: `cost_24h_usd`, `cost_7d_usd`,
     `cost_usd` (for ever) the cost of the runs started within each window; `budget_per_card_usd` the mean cost of a card that ended;
     `delivery_median_s` the median seconds from a card's birth to its success, the Director's wait included, and `failure_rate` the
     share of cards that ended in failure, both over the last 30 days; `delivered`, `failed`, `running` the cards by outcome. None:
-    nothing to draw it from."""
+    nothing to draw it from. `by_type`: its types that have a target, each with its medians (empty: the board sets none)."""
 
     board: str
     cost_24h_usd: float
@@ -772,9 +811,10 @@ class BoardStats(View):
     delivered: int
     failed: int
     running: int
+    by_type: list[TypeStats] = []
 
     @classmethod
-    def of(cls, board: str, t: st.Tally) -> BoardStats:
+    def of(cls, board: str, t: st.Tally, by_type: list[TypeStats] | None = None) -> BoardStats:
         return cls(
             board=board,
             cost_24h_usd=t.cost_24h,
@@ -786,6 +826,7 @@ class BoardStats(View):
             delivered=t.delivered,
             failed=t.failed,
             running=t.running,
+            by_type=by_type or [],
         )
 
 
@@ -798,7 +839,7 @@ class CardCounts(View):
 
 
 class CardsAtState(View):
-    """A state of the board, in its column, and the cards at it, newest first."""
+    """A state of the board, in its column, and the cards at it, in its state's sort (newest first when it declares none)."""
 
     state: str
     label: str
@@ -867,6 +908,34 @@ class Routines(View):
     routines: list[RoutineState] = []
 
 
+class WatchedCard(View):
+    """A card a task steward keeps (ADR 0046, D6): where it stands (`state`), the stop it was last told of (`since`), when (`told_at`), the
+    try it is at (`n` of `tries`: 0 and `told_at` empty for a card kept before the round was written), and whether the Director is
+    asked (`asks`: a question of his is open on it)."""
+
+    id: int
+    title: str
+    state: str
+    since: str = ""
+    told_at: str = ""
+    n: int = 0
+    tries: int
+    asks: bool = False
+
+
+class Keeper(View):
+    """A task steward of a board, with the cards it keeps: its name, its current session (`session`, its id; empty while it has none)
+    and that session's `status`."""
+
+    name: str
+    session: str = ""
+    status: str = ""
+    cost_usd: float = 0.0  # what the assignments of this name cost, its reliefs' included
+    last_said: str = ""  # the end of its current session's last run ("" before one)
+    last_card: int = 0  # the card it was told of last (0: none it keeps now)
+    cards: list[WatchedCard] = []
+
+
 class StewardCard(View):
     """A card told, or to tell, to a steward (`StewardState.cards`)."""
 
@@ -876,6 +945,20 @@ class StewardCard(View):
     at: str  # the instant the pass tells it (or told it): `since` + `stalled`, or `state_at` + `after`
     told: bool  # told for this stop, or this entry
     kept_by: str = ""  # the watch's: the task steward that keeps it (`card_watch`); empty: none
+
+
+class Handled(View):
+    """A card a steward handled (`StewardState.handled`): `at` the notice, and how it stands. A task steward's: its keeper, the try `n` and
+    the stop it said (`since`), `lifted`, `raised` or `ongoing`; a stage steward's: `left` (to `to`) or `still` there."""
+
+    card: int
+    title: str
+    at: str
+    outcome: Literal["lifted", "raised", "ongoing", "left", "still"]
+    keeper: str = ""
+    n: int = 0
+    since: str = ""
+    to: str = ""
 
 
 class StewardState(View):
@@ -895,16 +978,23 @@ class StewardState(View):
     status: Literal["unborn", "idle", "running", "failed", "off"]  # `off`, switched off on this machine, comes first
     off_since: str = ""
     in_charge: int = 0  # the cards told to it
+    cost_usd: float = 0.0  # what all its assignments cost, its reliefs' included
+    held: int = 0  # the notices a suspended post holds back: the cards due, told when it is on again (0 when it is on)
+    keepers: list[Keeper] = []  # a line per steward of the post (an assignment's name: its reliefs share it), by name
     cards: list[StewardCard] = []  # those told first (by `since`), then those to tell (by `at`)
     next_card: int = 0  # the first card to tell; 0: none known (a stage steward's: at the next entry)
     next_at: str = ""
+    handled: list[Handled] = []  # the cards it handled, the latest first, bounded
 
 
 class Stewards(View):
-    """What watches a board: its stewards, the guard's first, then its states' in the cycle's order. Empty: no `[watch]`, no stage steward."""
+    """What watches a board: its stewards, the guard's first, then its states' in the cycle's order. Empty: no `[watch]`, no stage steward.
+    `at_work`: the agents with a session at work for the board, whether or not it declares a steward: its Board Steward, its stewards, the
+    handlers of its live cards (by agent id)."""
 
     board: str
     stewards: list[StewardState] = []
+    at_work: list[str] = []
 
 
 class CardsOnBoard(View):
@@ -1112,35 +1202,147 @@ class CardCost(View):
     phases: list[CostPhase]
 
 
-class WatchedCard(View):
-    """A card a task steward keeps (ADR 0046, D6): where it stands (`state`), the stop it was last told of (`since`), when (`told_at`), the
-    try it is at (`n` of `tries`: 0 and `told_at` empty for a card kept before the round was written), and whether the Director is
-    asked (`asks`: a question of his is open on it)."""
+class RelationRun(View):
+    """A run of one of a party's sessions. `by`: who set it off, the sender of the first message this run read (`by_name`, its name)."""
 
-    id: int
-    title: str
-    state: str
-    since: str = ""
-    told_at: str = ""
-    n: int = 0
-    tries: int
-    asks: bool = False
+    session: str
+    n: int
+    status: str
+    started_at: str
+    ended_at: str | None = None
+    by: str = ""
+    by_name: str = ""
 
 
-class Keeper(View):
-    """A task steward of a board, with the cards it keeps: its name, its current session (`session`, its id; empty while it has none)
-    and that session's `status`."""
+class RelationState(View):
+    """A party's state from `at` on: a step function, in order, of which the last one is now."""
+
+    at: str
+    state: Literal["running", "idle", "done", "failed", "archived"]
+
+
+class RelationParty(View):
+    """Who took part in a card: the Director, an assignment of the card (its handler at depth 0, a delegation at depth 1, 2…: one
+    party whatever its number of sessions), or another (the engine, a session of no card). `key`: `director`, `assignment:<id>`,
+    `engine:…`, or a session's id; `owner`: `card:<n>` for the card's own, `assignment:<id>` for a delegation; `entered`: its rank among
+    the delegations by first exchange (1, 2…; 0 for the others)."""
+
+    key: str
+    name: str
+    kind: Literal["director", "assignment", "other"]
+    agent: str = ""
+    role: str = ""
+    persona: str = ""
+    has_face: bool = False
+    owner: str = ""
+    owner_name: str = ""
+    depth: int = 0
+    entered: int = 0
+    first_at: str = ""
+    sessions: int = 0
+    cost_usd: float = 0.0
+    runs: list[RelationRun] = []
+    states: list[RelationState] = []
+
+
+class RelationMessage(View):
+    """What one party said to another: a message (`m<id>`) or a line of the card's journal (`j<place>`) signed by a party's session,
+    which goes to the Director. `preamble` is the brief its start put first, shown apart from `text`; `delivered_at` and `run` say when,
+    and by which run of `to`, it was read."""
+
+    id: str
+    at: str
+    kind: Literal["message", "journal"]
+    sender: str
+    sender_name: str
+    to: str
+    to_name: str
+    preamble: str = ""
+    text: str
+    label: str = ""
+    delivered_at: str | None = None
+    run: int | None = None
+
+
+class RelationExchange(View):
+    """What two parties said to each other, in order, word for word: `a` is the one above (the Director, the owner), `down` counts what
+    went from `a` to `b`, `up` what came back."""
+
+    a: str
+    a_name: str
+    b: str
+    b_name: str
+    messages: list[str]
+    down: int
+    up: int
+    first_at: str
+    last_at: str
+
+
+class CardRelations(View):
+    """Who worked on a card, with whom, and what they said, from the registry alone. `parties`: the Director, the card's own
+    assignments, the delegations by entry, then the others; `messages` in time; `exchanges` by first message. `root`: its handler's
+    assignment ("" when it has none)."""
+
+    card: int
+    start: str
+    end: str
+    live: bool
+    root: str = ""
+    root_name: str = ""
+    parties: list[RelationParty]
+    messages: list[RelationMessage]
+    exchanges: list[RelationExchange]
+
+
+class CardToolCall(View):
+    """One call of a tool: when its run began (`at`), its session and run number, its line, whether it went well; for `Bash`, the
+    command it ran (`command`: the first simple command of the line)."""
+
+    at: str
+    session: str
+    run: int
+    arg: str = ""
+    ok: bool = True
+    command: str = ""
+
+
+class CardToolCount(View):
+    name: str
+    uses: int
+
+
+class CardTool(View):
+    """A tool a party used on the card: its uses, its calls; `Bash` also counts its commands, most used first."""
 
     name: str
-    session: str = ""
-    status: str = ""
-    cards: list[WatchedCard] = []
+    uses: int
+    commands: list[CardToolCount] = []
+    calls: list[CardToolCall] = []
 
 
-class BoardWatch(View):
-    """A board's watch (ADR 0046, D6): its task stewards and the cards each keeps, and `unsaid`, the cards stalled and not yet told (the
-    pause holds them back, or the next pass is due). Empty when the board declares no `[watch]`."""
+class CardSkill(View):
+    """A skill a party activated: its uses, and the start of each run that activated it."""
 
-    board: str
-    keepers: list[Keeper] = []
-    unsaid: list[int] = []
+    name: str
+    uses: int
+    at: list[str] = []
+
+
+class CardConnector(View):
+    name: str
+    status: str
+    calls: int
+
+
+class CardInstruments(View):
+    """The tools, skills and connectors one party used on the card, added up over its sessions (`Cards.instruments`), most used first.
+    `readable` is false when a trace of one of its sessions did not read: the rest is given all the same."""
+
+    card: int
+    party: str
+    party_name: str
+    readable: bool = True
+    tools: list[CardTool] = []
+    skills: list[CardSkill] = []
+    connectors: list[CardConnector] = []

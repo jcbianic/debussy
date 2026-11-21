@@ -83,15 +83,18 @@ CAPTURES = (
 )
 
 
-def brief(id: str, d: Definition, groups: tuple[IssueGroup, ...] = ()) -> str:
+def brief(id: str, d: Definition, groups: tuple[IssueGroup, ...] = (), requests: str = "") -> str:
     """What a board's steward is told first, its opening message (ADR 0032, D7 bis): the board in a few lines (and its issue groups, which
-    the ledger keeps) and where to read it again. What to do with it is its agent's instructions, never here (ADR 0017, A12)."""
+    the ledger keeps), where to read it again and the board that holds the requests made of its steward (`requests`: its id, which says
+    nothing; empty when it has none yet). What to do with it is its agent's instructions, never here (ADR 0017, A12)."""
     return "\n".join(
         [
             *_described(id, d),
             *_grouped(groups),
+            *_team(d),
             "",
             f"Le board lui-même et son journal : `debussy board show --id {id}`.",
+            *([f"Les requêtes qu'on t'adresse sont les cartes du board `{requests}`."] if requests else []),
         ]
     )
 
@@ -111,7 +114,26 @@ def handler(id: str, d: Definition, t: CardType) -> str:
             "À lire pour t'orienter :",
             f"- `debussy board show --id {id} --workflow` : les états du board, d'où l'on entre dans chacun, ce qu'il faut pour y entrer, ses types de carte ;",
             f"- `debussy board show --id {id} --card-type {t.id}` : le type de ta carte (`{t.id}`), ce qu'elle porte et ce que prend son journal.",
+            *_team(d),
             *(TESTING if d.tests else []),
+        ]
+    )
+
+
+def talk(id: str, d: Definition, workdir: str) -> str:
+    """What a recruit is told first when the Director talks to it about a board, after its own brief (card 42, ADR 0079): whom it speaks
+    to, the board (its name, a line of its description), where its clone is, and where to read the rest.
+    Data and pointers: what the recruit may read and what it leaves alone is its agent's instructions (ADR 0017, A12); no card, no post's brief."""
+    about = d.description.strip().splitlines()[0] if d.description.strip() else ""
+    return "\n".join(
+        [
+            f"## Conversation sur le board « {d.name} » (`{id}`)",
+            "",
+            "Tu parles au Directeur, depuis ce board : ce n'est pas le travail d'une carte.",
+            *([about] if about else []),
+            "",
+            f"Son dépôt est à `{workdir}`.",
+            f"Le board, son équipe et son journal : `debussy board show --id {id}`.",
         ]
     )
 
@@ -197,6 +219,12 @@ def _described(id: str, d: Definition) -> list[str]:
         own = "".join(f" ; {st} depuis {', '.join(w) or 'aucun état'}" for st, w in x.sources)
         lines.append(f"- `{x.id}` {x.label} : {' → '.join(x.states)}{own}")
     return lines
+
+
+def _team(d: Definition) -> list[str]:
+    """The board's team as data, its agents' ids (`Definition.team`; their names are `debussy board show`'s): nothing for a board
+    that has none (card 42, D)."""
+    return ["", "L'équipe du board : " + ", ".join(f"`{a}`" for a in d.team()) + "."] if d.team() else []
 
 
 def _grouped(groups: tuple[IssueGroup, ...]) -> list[str]:

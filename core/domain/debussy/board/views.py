@@ -9,7 +9,7 @@ from typing import Literal, cast
 
 from pydantic import BaseModel, Field
 
-from debussy.agent import AssignmentView, SessionView
+from debussy.agent import AssignmentView, SessionView, Told
 from debussy.board import definition, poste
 from debussy.board import model as d
 from debussy.board.records import BoardEntry, LineKind
@@ -22,15 +22,20 @@ type FileStatus = Literal["same", "changed", "invalid", "missing"]
 
 
 class NewBoard(BaseModel):
-    """What the Director asks for a new board: its id (its file's name, fixed), its name, what it is for, in free text, the repository
-    its cards move forward and the path of its clone on this machine. A session writes its file in the instance's repository from
-    that."""
+    """What the Director asks for a new board: its name, what it is for, in free text, the repository its cards move forward and the
+    path of its clone on this machine. Its id is not asked: the system emits it (ADR 0076). A session writes its file in the instance's
+    repository from that."""
 
-    id: str = Field(min_length=1)
-    name: str = ""  # default: the id
+    name: str = Field(min_length=1)  # what the console shows; two boards may bear the same
     brief: str = ""  # what the board is for: its states, what it takes to enter them… in the Director's words
     repository: str = ""  # owner/name; default: the instance's Product
     clone: str = ""  # an absolute path; default: in the instance's runtime (<runtime>/clones/<id>)
+
+
+class BoardCreated(Told):
+    """A board asked for: its Board Steward told (`Told`), and `board`, the id the system emitted for it: what every command asks for."""
+
+    board: str
 
 
 class GroupIssues(BaseModel):
@@ -322,6 +327,16 @@ class BoardView(View):
     modified: bool = False  # a setting that `preset` names has moved since it was applied (computed here, from the ledger's settings)
     post: bool = False  # a post's board (ADR 0051), reached from its post: the sidebar and the card form leave it out
     problem: str = ""  # why its active definition no longer reads; empty: it reads
+    bounded: bool = False  # its file says `[board] recruits`: the team is those it lists and its holders, no others (ADR 0079)
+    file: str = (
+        ""  # where its file is in the instance's repository (`boards/<id>.toml`), for a message that says where something was written
+    )
+
+    def posts(self) -> list[PostView]:
+        """Every post the board's file names: its Board Steward's, its watch's, its stage stewards' and its handlers'."""
+        found = [self.steward, self.watch.steward if self.watch else None]
+        found += [s.steward for s in self.states] + [t.handler for t in self.types]
+        return [p for p in found if p is not None]
 
     @classmethod
     def unreadable(
@@ -351,7 +366,7 @@ class BoardView(View):
             paused=paused,
             group=place[0],
             group_rank=place[1],
-            post=poste.addressee(b.id) is not None,
+            post=poste.takes_model(b.definition),
             problem=problem,
         )
 
@@ -369,8 +384,9 @@ class BoardView(View):
         paused: bool = False,
         place: tuple[str, int] = ("", 0),
         applied: str = "",
+        file: str = "",
     ) -> BoardView:
-        """`names`: the names of the sessions among its parties (`Assignments.names`); `product`: the instance's; `groups`: its issue
+        """`file`: where its file is in the instance's repository, which the service knows; `names`: the names of the sessions among its parties (`Assignments.names`); `product`: the instance's; `groups`: its issue
         groups, which the ledger keeps; `capacity`, `state_capacity`, `state_pause` and `paused`: its capacities and pauses, which it keeps
         too; `place`: the name and the rank of its group, from the instance's file; `applied`: the last preset applied, which the ledger keeps too."""
         last = next((p for p in x.presets if p.id == applied), None)
@@ -402,6 +418,8 @@ class BoardView(View):
             repositories=[RepositoryView(**vars(r), product=not x.repositories) for r in repositories],
             migration=x.migration,
             former=list(x.former),
+            bounded=x.recruits is not None,
+            file=file,
             icon=x.icon,
             color=x.color,
             is_self=x.is_self,
@@ -480,29 +498,42 @@ class BoardLineView(View):
 
 
 class Recruit(View):
-    """An agent that holds a post of a board (card 75), once, with every post it holds there, in the order the board's file says them:
-    the first is the head, the Board Steward's holder. `on_duty`: a relief of it lives at one of its posts."""
+    """An agent of a board's team (card 75, ADR 0079), once: a holder of its posts, with every post it holds there in the order the file
+    says them, or an agent `[board] recruits` lists that holds none (`posts` empty, its `department` says where it sits). The team
+    runs in the file's order: the first is the head, the Board Steward's holder. `missions`: the cards it serves on this board (Card's
+    `served`); `reliefs`: those of its posts that live; `working`: a session of either runs."""
 
     agent: str
     agent_name: str
     posts: list[str]
-    on_duty: bool
+    department: str = ""  # its file's; empty when it says none
+    missions: int
+    reliefs: int
+    working: bool
+    awaits: bool = False  # a conversation of the Director with it, at this board, has its last word: it waits for his answer (card 42)
     has_face: bool  # its file gives it an image to fetch
-    assignments: int  # its assignments of this board not archived: the reliefs it holds
+
+
+class Talks(View):
+    """The conversations the Director holds with one recruit of a board (card 42): its assignments owned by the board, newest first,
+    archived ones too. `read_only` says how the recruit is held to read: `declared` (it is launched without Write, Edit, NotebookEdit and
+    Agent, and its brief asks it to write nothing, but Bash stays whole: measured 2026-11-19), or `real` once a launch can bound Bash."""
+
+    conversations: list[AssignmentView] = []
+    read_only: Literal["declared", "real"]
 
 
 class Recruitable(View):
-    """An agent the instance declares that holds no post of a board, and could hold one: `posts`, the posts of the board, in the order
-    of the file (never none: a board with no post has nothing to recruit for)."""
+    """An agent the instance declares that is not of a board's team: it may be recruited."""
 
     agent: str
     agent_name: str
-    posts: list[str]
     has_face: bool  # its file gives it an image to fetch
 
 
 class NewRecruit(BaseModel):
-    """An agent to recruit into a board: `post` is one of its `Recruitable.posts`, which it may leave empty when there is only one."""
+    """An agent to recruit into a board: into its team (`[board] recruits`) when `post` is empty, else to that post of the board, one of
+    the labels its posts have."""
 
     agent: str = Field(min_length=1)
     post: str = ""

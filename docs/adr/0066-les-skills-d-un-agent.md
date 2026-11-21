@@ -16,6 +16,10 @@ Option A retenue après l'essai réel de Claude Code (`docs/research/skills-isol
    ni les réglages du projet), un `--plugin-dir` assemblé par Debussy (un plugin `debussy`, qui ne contient que les skills installés, gardé
    par son contenu dans `<runtime>/skills/plugins/`) ; ses skills sont `debussy:<nom>` pour Claude Code. Les skills intégrés de Claude
    Code restent visibles : on ne les gère pas.
+   *Amendé (carte 72)* : les hooks de l'instance reviennent. Debussy lit `settings.json` du dossier Claude de l'instance, n'en garde que la
+   clé `hooks` et la passe en JSON à `--settings '{"hooks": …}'` (aucun fichier écrit) ; ni `enabledPlugins`, ni `permissions`, ni `env`,
+   ni `model`. Les chemins des hooks sont absolus, pas `$CLAUDE_PROJECT_DIR`. Fichier absent, illisible, sans hooks ou à hooks vides :
+   aucun `--settings`.
 4. **Le `CLAUDE.md` du dépôt est rendu** : retirer la source `project` retire aussi les `CLAUDE.md`. Le core les relit (celui du dossier et
    ceux au-dessus, ses `@imports` résolus, relatifs, cinq niveaux) et les donne par `--append-system-prompt-file`. Les `CLAUDE.md` de
    sous-dossiers, chargés à la demande par Claude Code, ne le sont plus.

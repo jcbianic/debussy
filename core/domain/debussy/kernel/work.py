@@ -23,7 +23,7 @@ from pathlib import Path
 from debussy.kernel.instance import LOCAL_KEYS
 from debussy.kernel.settings import Settings
 
-CONTEXT = ("DEBUSSY_HOME", "DEBUSSY_INSTANCE", "DEBUSSY_RUNTIME", *LOCAL_KEYS)
+CONTEXT = ("DEBUSSY_HOME", "DEBUSSY_INSTANCE", "DEBUSSY_RUNTIME", "VIRTUAL_ENV", *LOCAL_KEYS)
 LAUNCHER = "debussy"
 
 
@@ -48,11 +48,13 @@ class Work:
         return cls(settings.runtime / "bin", context, (python or Path(sys.executable)).parent / LAUNCHER)
 
     def env(self, base: Mapping[str, str]) -> dict[str, str]:
-        """`base` without the instance's context, the launcher's folder first on its PATH (once); the launcher written first when it is
-        not there or says something else."""
+        """`base` without the instance's context, the launcher's folder first on its PATH (once), and without the `bin` of the virtualenv
+        `base` names (that one entry: the work installs nothing into the Debussy that launched it); the launcher written first when it
+        is not there or says something else."""
         self._ready()
         here = str(self.bin)
-        rest = [p for p in base["PATH"].split(os.pathsep) if p != here] if base.get("PATH") else []
+        venv = f"{base['VIRTUAL_ENV']}/bin" if base.get("VIRTUAL_ENV") else None
+        rest = [p for p in base["PATH"].split(os.pathsep) if p not in (here, venv)] if base.get("PATH") else []
         return {**{k: v for k, v in base.items() if k not in CONTEXT}, "PATH": os.pathsep.join([here, *rest])}
 
     def launcher(self) -> str:

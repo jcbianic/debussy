@@ -6,6 +6,9 @@
         an assignment: its role, its owner, who asked for it, its current session and all its sessions, what they cost
     debussy agent list [--json]
         every agent declared, by the core and by the instance's `agents/`, or played: who declares it, its assignments and their cost
+    debussy agent create --name N [--json]
+        an agent born by its name: the system emits its id and writes `agents/<id>.toml` with its persona's name alone (not committed);
+        none is typed, two agents may bear the same name. Prints `created <id> « <name> »`: the id is what every other command asks for
     debussy agent show --name ID [--json]
         an agent: who it presents itself as, its instructions, its permissions, its assignments with their version, its versions,
         its learnings and what they proposed
@@ -48,6 +51,7 @@ import typer
 from debussy.agent import (
     AgentComparisons,
     AgentCosts,
+    AgentCreated,
     AgentDetail,
     AgentListing,
     AgentProposal,
@@ -57,11 +61,12 @@ from debussy.agent import (
     Delegation,
     DocumentList,
     Learning,
+    NewAgent,
     Tallied,
 )
 from debussy.kernel.errors import invalid
 from debussy_cli import skill, wiring
-from debussy_cli.common import Json, caller_of, duration, guarded, output, read_text
+from debussy_cli.common import Json, caller_of, duration, guarded, named, output, read_text
 
 agents = typer.Typer(help="Agents: who the instance declares, one file each in its `agents/`. List them, read one.", no_args_is_help=True)
 agents.add_typer(skill.agent_skill, name="skill")
@@ -75,7 +80,7 @@ NOBODY = "declared by nobody: neither the core nor the instance (its file is gon
 def line(a: AssignmentView, what: str = "") -> str:
     """An assignment on a line; `what`: the column after its name, its role unless said (an agent's page says its version there)."""
     session = f"{a.current.name} {a.current.status}" if a.current else "no session"
-    return f"{a.key:<9} {a.name:<20} {what or a.role:<18} for {a.owner_name:<16} {session}  ${a.cost_usd:.2f}" + (
+    return f"{a.key:<9} {a.name:<20} {what or named(a.role, a.role_name):<18} for {a.owner_name:<16} {session}  ${a.cost_usd:.2f}" + (
         "  archived" if a.archived else ""
     )
 
@@ -113,7 +118,7 @@ def show(name: Name = "", as_json: Json = False) -> None:
         a = d.assignment
         lines = [
             f"{a.key}  {a.name}" + (f"  « {a.title} »" if a.title else "") + ("  archived" if a.archived else ""),
-            f"role {a.role}  for {a.owner_name}  asked by {a.requester_name}  born {a.born_at}",
+            f"role {named(a.role, a.role_name)}  for {a.owner_name}  asked by {a.requester_name}  born {a.born_at}",
             f"model {a.model or '-'}  effort {a.effort or '-'}  in {a.cwd or '-'}  cost ${a.cost_usd:.2f}",
             (f"current session {a.current.name} {a.current.status}" + _changed(a.sessions))
             if a.current
@@ -159,6 +164,18 @@ def list_agents(as_json: Json = False) -> None:
     output(wiring.debussy().assignments.agents(), as_json, text)
 
 
+@agents.command("create")
+@guarded
+def create_agent(
+    name: Annotated[str, typer.Option("--name", help="Its name, the persona's: the system emits its id.")],
+    as_json: Json = False,
+) -> None:
+    """Create an agent by its name: its id is emitted and its file written in the instance's `agents/` (to commit)."""
+    debussy = wiring.debussy()
+    made: AgentCreated = debussy.assignments.create(NewAgent(name=name), caller_of(debussy))
+    output(made, as_json, lambda a: f"created {a.id} « {a.name} »")
+
+
 @agents.command("show")
 @guarded
 def show_agent(name: AgentId = "", as_json: Json = False) -> None:
@@ -186,7 +203,7 @@ def show_agent(name: AgentId = "", as_json: Json = False) -> None:
         ]
         lines += [f"skill {skill.usage_line(u)}" for u in wiring.debussy().assignments.skill_usage(a.id) if u.installed or u.calls]
         lines += [line(x, f"v{x.version}") for x in d.assignments]
-        lines += [f"delegated to {x.role}  " + line(x) for x in d.given]
+        lines += [f"delegated to {named(x.role, x.role_name)}  " + line(x) for x in d.given]
         lines += [f"delegated by {x.owner_name}  " + line(x) for x in d.received]
         lines += [
             f"version {v.number}" + ("  declared" if v.declared else "") + f"  {v.assignments} assignment(s)  ${v.cost_usd:.2f}"

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from debussy import account, board, build, host, instance, queue, session
+from debussy import account, board, build, git, host, instance, queue, session
 from debussy.agent import AssignmentTell, Birth
 from debussy.card import NewCard
 from debussy.kernel import settings
@@ -89,6 +89,17 @@ def test_the_labels_of_the_kinds_of_post_the_board_and_the_instance_give_reach_t
     assert shown == {"board-steward": "Board Steward", "instance-steward": "Instance Steward"}
     assert {*board.FUNCTIONS, *instance.FUNCTIONS} >= {"stage-steward", "task-steward"}  # the six words, each with its label
     assert all(board.FUNCTIONS.values()) and all(instance.FUNCTIONS.values())
+
+
+def test_the_names_of_the_boards_reach_the_agent_brick_to_say_where_a_conversation_is_held(tmp_path):
+    d = _instance(tmp_path, "")
+    (tmp_path / "agents").mkdir()
+    (tmp_path / "agents" / "dev.toml").write_text('instructions = "Tu codes."\n')
+    d.assignments._ids.adopt(["dev"], "agent")  # a file written by hand at a readable id: the test's registry adopts it
+    at = Birth(role="dev", owner="board:a", title="Dev · a")
+    d.assignments.converse("dev", "bonjour", DIRECTOR, at=at)
+    d.assignments.converse("dev", "ailleurs", DIRECTOR, at=at.model_copy(update={"owner": "board:gone"}))
+    assert d.assignments.agent("dev").places == {"board:a": "a"}  # a board that is no more is left out: the page keeps the owner's key
 
 
 def test_a_missing_claude_ends_the_run_as_failed_not_lost(tmp_path):
@@ -181,6 +192,7 @@ def _instance(folder: Path, priority: str) -> build.Debussy:
         )
     env = {"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(folder / "runtime"), "DEBUSSY_CLAUDE": "/nonexistent/claude"}
     d = build.build(Settings.from_env(env))
+    d.boards._ids.adopt(["a", "b"], "board")  # files written by hand at readable ids: nothing emitted them, the test's registry adopts them
     d.boards.sync()
     return d
 
@@ -275,8 +287,9 @@ def test_an_agent_s_page_shows_the_posts_the_boards_and_the_instance_give_it(tmp
 def test_a_request_of_the_instance_wakes_its_steward_and_one_of_a_board_its_own(tmp_path):
     d = _instance(tmp_path, "")
     d.boards.sync()  # the post's boards, written by the pass
-    one = d.cards.create(NewCard(title="Une requête", board="poste-instance")).id
-    two = d.cards.create(NewCard(title="Une autre", board="poste-master-a")).id
+    post = {d.boards.addressee(b.id): b.id for b in d.boards.list().boards}  # the boards of post, emitted: found by their `for`
+    one = d.cards.create(NewCard(title="Une requête", board=post[("instance", "")])).id
+    two = d.cards.create(NewCard(title="Une autre", board=post[("steward", "a")])).id
     d.cards.sweep()
     d.cards.sweep()
     told = [(s.name, m.body) for s in d.sessions.list().sessions for m in d.sessions.get(s.name).messages if "t'attend" in m.body]
@@ -331,11 +344,25 @@ def test_the_instance_says_which_claude_folder_it_runs_under(tmp_path):
 
 def test_no_agent_born_under_the_built_instance_may_take_a_decision(tmp_path):
     d = _instance(tmp_path, "")
+    d.assignments._ids.adopt(["lead"], "agent")  # registered, with no file: an agent the ledger knows
     d.assignments.tell(AssignmentTell(name="lead-1", text="go", birth=Birth(role="lead", owner="ticket:1")), DIRECTOR)
     with sqlite3.connect(d.settings.ledger) as db:  # a generic agent, declared nowhere: what none runs is still added
         args = json.loads(db.execute("SELECT args FROM assignments WHERE name = 'lead-1'").fetchone()[0])
     assert "--disallowedTools=Bash(debussy card decide *)" in args  # an option: in the agent's definition it would remove Bash
     assert "--agents" not in args or "disallowedTools" not in json.loads(args[args.index("--agents") + 1]).popitem()[1]
+
+
+def test_a_read_only_birth_under_the_built_instance_reads_bash_as_what_the_module_git_reads(tmp_path):
+    d = _instance(tmp_path, "")
+    (tmp_path / "agents").mkdir()
+    (tmp_path / "agents" / "dev.toml").write_text('allowed_tools = ["Read", "Write", "Bash"]\n')
+    d.assignments._ids.adopt(["dev"], "agent")  # a file written by hand at a readable id: nothing emitted it, the test's registry adopts it
+    d.assignments.tell(AssignmentTell(name="talk-1", text="go", birth=Birth(role="dev", owner="board:a", read_only=True)), DIRECTOR)
+    with sqlite3.connect(d.settings.ledger) as db:
+        args = json.loads(db.execute("SELECT args FROM assignments WHERE name = 'talk-1'").fetchone()[0])
+    defined = json.loads(args[args.index("--agents") + 1])["dev"]
+    assert defined["tools"] == ["Read", *git.READS] and "Bash(git log *)" in git.READS
+    assert defined["disallowedTools"] == ["Write", "Edit", "NotebookEdit", "Agent"]
 
 
 def test_the_end_of_a_detached_job_wakes_the_session_that_owns_it_once(tmp_path, monkeypatch):
@@ -386,3 +413,20 @@ def test_the_end_of_a_detached_job_of_the_director_is_marked_told_with_no_messag
         time.sleep(0.1)
     db.close()
     assert d.sessions.list().sessions == []  # marked told, and nobody to wake
+
+
+def test_a_delegation_is_bounded_by_the_team_of_the_board_its_root_owner_leads_to_and_by_no_other_owner(tmp_path):
+    d = _instance(tmp_path, "")
+    (tmp_path / "agents").mkdir()
+    (tmp_path / "agents" / "cage.toml").write_text("")
+    d.assignments._ids.adopt(["cage"], "agent")  # a file written by hand at a readable id: the test's registry adopts it
+    d.boards.edit(
+        "a",
+        '[board]\nname = "a"\nrecruits = ["cage"]\n[[states]]\nid = "build"\n[[states]]\nid = "landing"\n[[types]]\nid = "card"\nlabel = "Carte"\n',
+        DIRECTOR,
+    )
+    on_a, on_b = d.cards.create(NewCard(title="x", board="a")).id, d.cards.create(NewCard(title="y", board="b")).id
+    team = build.delegation_team(d.cards, d.boards)
+    assert team(f"card:{on_a}") == ["board-steward", "cage"] == team("board:a")  # the card's board, or the board itself
+    assert team(f"card:{on_b}") is None and team("board:b") is None  # a board with no `recruits` key: not bounded
+    assert team("director") is None and team("hr") is None and team("card:999") is None and team("agent:x") is None
