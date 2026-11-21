@@ -111,7 +111,7 @@ class Pass:
                 tell = AssignmentTell(name=handler.key)
             else:
                 cwd, told = self.workplace(c)
-                tell = self.address(c, o, cwd, "", told, self.mother(c))
+                tell = self.address(c, o, cwd, "", told, self.mother(c), self.provisional(c))
             self._agents.tell(tell, caller)
         except DomainError:
             return False
@@ -213,6 +213,11 @@ class Pass:
             return self._boards.workdir(c.board), told
         return str(home), "\n\n".join(x for x in (told, d.workplaces_brief(c, [(r, str(w)) for r, w in places])) if x)
 
+    def provisional(self, c: CardEntry) -> bool:
+        """Whether the card's title is still the one derived from its brief, now: read when its handler starts, so a card the
+        Director titled while it waited for its place is not said provisional."""
+        return j.provisional(self._journals.last([d.owner(c.id)], j.TITLED).get(d.owner(c.id)))
+
     def mother(self, c: CardEntry) -> CardEntry | None:
         """The parent card of a sub-card (what its opening message names, ADR 0069); None for a card that has none."""
         if not c.parent:
@@ -222,7 +227,13 @@ class Pass:
 
     @staticmethod
     def address(
-        c: CardEntry, o: Posting, cwd: str, text: str = "", repositories: str = "", mother: CardEntry | None = None
+        c: CardEntry,
+        o: Posting,
+        cwd: str,
+        text: str = "",
+        repositories: str = "",
+        mother: CardEntry | None = None,
+        provisional: bool = False,
     ) -> AssignmentTell:
         """A message to the card's handler, born with it when it has none: its role for the card, its sessions working in `cwd`
         (its board's `workdir`), and its brief, what its board says, its repositories when it has several, and its card."""
@@ -231,7 +242,7 @@ class Pass:
             owner=f"card:{c.id}",
             title=f"Handler de la carte {c.id}",
             cwd=cwd,
-            brief=d.briefed(c, o.brief, repositories, mother),
+            brief=d.briefed(c, o.brief, repositories, mother, provisional),
             threshold=o.threshold,
         )
         return AssignmentTell(name=d.handler(c.id), text=text, birth=birth)
