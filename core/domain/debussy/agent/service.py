@@ -266,7 +266,8 @@ class Assignments:
         delegation's session (the end of its run is its last word). Its first pass reads from then on. An owner that has no session is
         told nothing: it never spoke (the Instance Steward, whose subjects the Director opens and reads). The cursor moves before the
         telling: a pass that dies in between loses a word rather than says it twice. While Debussy is paused it reads nothing (a tell
-        would be refused): what ended waits for its resumption. How many were told."""
+        would be refused): what ended waits for its resumption. A run whose delegation is not at rest is skipped, its cursor moved all
+        the same (see `_at_rest`): the delegation's end is told when its last word comes (ADR 0028, D2, amended 2026-11-21). How many were told."""
         if self._sessions.capacity().paused:
             return 0
         with self._lock, self._store.transaction():
@@ -275,7 +276,7 @@ class Assignments:
             pairs = [(r, pair) for r in ended.runs if (pair := self._delegation(r.owner, r.role)) is not None]
         told = 0
         for r, (owner, agent) in pairs:
-            if self._sessions.held(_own(owner), owner.entry.role) is None:
+            if self._sessions.held(_own(owner), owner.entry.role) is None or not self._at_rest(r.owner, r.role):
                 continue
             try:
                 self._speak(owner, d.reported(r.name, agent, r.n, r.status, r.result), Caller("session", r.session))
@@ -311,6 +312,15 @@ class Assignments:
             at = found[0]
             seen.add(at.entry.id)
             chain.append(at.entry.role)
+
+    def _at_rest(self, owner: str, role: str) -> bool:
+        """Whether the delegation `owner` (`assignment:<id>`) holds in `role` waits on nothing: its current session has no message
+        pending and is not `starting` or `running` again, and none of the delegations it owns has a session `starting` or `running`.
+        A session `held` by a gate is no run going: a consultation blocked by a gate reports all the same."""
+        current = self._sessions.held(owner, role)
+        if current is not None and (current.pending > 0 or current.status in _GOING):
+            return False
+        return not any(s.status in _GOING for s in self.owned_by([owner])[owner].sessions)
 
     def _delegation(self, owner: str, role: str) -> tuple[Listed, str] | None:
         """Inside the lock: the owner of the delegation whose sessions `owner` holds in `role` (`assignment:<id>`), and the
@@ -1133,6 +1143,9 @@ class _Organisation:
         """The agent `id` as declared, with the assignments that play it (`held`) and what they cost."""
         mine, error = self.declared[id]
         return AgentView.of(id, mine, error, len(held), sum(x.cost_usd for x in held))
+
+
+_GOING = ("starting", "running")
 
 
 def _own(a: Listed) -> str:
