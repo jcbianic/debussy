@@ -4,6 +4,7 @@
 // storage, per card), and acts as the tab does: answer a questionnaire, comment captures, send what a prototype proposed, unfold the wider contexts of its questions (`contexts`, and `c` through `useCommands`), the viewer in full screen (`full`, and `f`), and talk to the author of the version when it is a session (`talk`, in a panel `talking` opens).
 export function useCardArtifactPage(id: Ref<string>, type: Ref<string>, n: Ref<number>) {
   const route = useRoute();
+  const tongue = useTongue();
   const card = useCard(id);
   const { data } = card;
   const drafts = useCardDrafts(() => id.value);
@@ -34,7 +35,7 @@ export function useCardArtifactPage(id: Ref<string>, type: Ref<string>, n: Ref<n
   /** The file of the version is read line by line, to be commented, when it is a text of a file's form (a capture, a prototype, a questionnaire, a link have no line). */
   const margin = computed(() => !!deposit.value && !deposit.value.pruned && cardArtifactIsText(deposit.value) && cardLineCommentable(shelf.value?.form ?? ""));
   const review = useCardLineReview(() => id.value, () => deposit.value?.id ?? 0, () => margin.value, card.refresh);
-  const crumbs = computed(() => (data.value ? cardArtifactCrumbs(data.value.card, data.value.board_name, type.value, shelf.value?.label ?? type.value, n.value) : undefined));
+  const crumbs = computed(() => (data.value ? cardArtifactCrumbs(data.value.card, data.value.board_name, type.value, shelf.value?.label ?? type.value, n.value, tongue.value) : undefined));
   /** Where « Retour » leads: the card, on the tab of the type (the same place the command `up` leads to). */
   const back = computed(() => parentPath(crumbs.value ?? []) ?? undefined);
   /** The wider contexts unfolded, and `c` on the last deposit of the version shown (a questionnaire's: the page's commands give it its act). */
@@ -57,6 +58,6 @@ export function useCardArtifactPage(id: Ref<string>, type: Ref<string>, n: Ref<n
   const talking = ref(false);
   /** The session that made the version, when one did: a Director's or the engine's deposit has nobody to talk to. */
   const author = computed(() => (deposit.value?.actor_kind === "session" ? deposit.value.actor : ""));
-  const talk = useCardArtifactTalk(() => author.value, () => talking.value, () => (data.value && deposit.value ? cardAuthorMessage(data.value.card, type.value, n.value, deposit.value.name) : ""));
+  const talk = useCardArtifactTalk(() => author.value, () => talking.value, () => (data.value && deposit.value ? cardAuthorMessage(data.value.card, type.value, n.value, deposit.value.name, tongue.value) : ""));
   return { full, source, outline, review, talking, talk, back, data: card.data, error: card.error, ready: card.ready, answering: card.answering, answer, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, commenting: card.commenting, comment: card.comment, prototyping: card.prototyping, answerDrafts: drafts.answers, contexts: widened.contexts, captureDrafts: drafts.captures, frame: inbox.frame, proposal, dropPrototype: inbox.drop, sendPrototype, shelf, version, latest, deposit, select, texts, crumbs };
 }

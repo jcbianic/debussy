@@ -303,6 +303,142 @@
     },
     "files": {
       "pending": "{n} commentaire(s) en file"
+    },
+    "author": {
+      "archived": "Session archivée : l'envoi la réveille.",
+      "discuss": "Discuter avec l'auteur",
+      "byEngine": "Déposé par le moteur : pas de session à qui parler.",
+      "byDirector": "Déposé par le Directeur : pas de session à qui parler.",
+      "tell": "Dire à l'auteur",
+      "message": "À propos de ton artefact « {name} » ({type}, version {version}, carte {card}) : "
+    },
+    "talk": {
+      "reading": "La conversation se lit…"
+    },
+    "artifactPage": {
+      "version": "version {n}",
+      "missing": "Cette version n'existe pas.",
+      "noLink": "Un lien n'a pas de page : il s'ouvre depuis l'onglet de la carte.",
+      "older": "Une ancienne version : une plus récente a été déposée depuis.",
+      "files": "Fichiers de la version",
+      "pruned": "{name} · fichier retiré par l'élagage",
+      "reload": "Le prototype se recharge à chaque retour sur cette page : ce qu'il montrait est perdu, une proposition en attente est gardée.",
+      "other": "Cette forme se lit dans l'onglet de la carte.",
+      "view": "Affichage du fichier",
+      "formatted": "Formaté",
+      "source": "Source",
+      "railLabel": "Version",
+      "back": "Retour",
+      "backToCard": "Retour à la carte",
+      "outline": "Sommaire",
+      "queue": "File d'envoi",
+      "author": "Auteur"
+    },
+    "source": {
+      "label": "Source de {name}"
+    },
+    "recap": {
+      "kept": "Ce qu'on en garde"
+    },
+    "expected": {
+      "label": "Réponse attendue",
+      "ask": ": {label} — {open}"
+    },
+    "questions": {
+      "open": "{n} question ouverte | {n} questions ouvertes"
+    },
+    "pieces": {
+      "label": "Pièces du verdict"
+    },
+    "answered": {
+      "said": "{who} a répondu",
+      "saidLabel": "{who} a répondu : {label}",
+      "saidOther": "{who} a répondu : Autre : « {note} »"
+    },
+    "question": {
+      "context": "Contexte élargi"
+    },
+    "questionnaire": {
+      "none": "Aucune question n'est posée.",
+      "send": "Envoyer les réponses",
+      "done": "Questionnaire terminé"
+    },
+    "steps": {
+      "done": "{label} · {n} réponse | {label} · {n} réponses",
+      "edit": "Modifier mes réponses",
+      "list": "Les questions",
+      "review": "Revoir et envoyer",
+      "recap": "Récapitulatif",
+      "progress": "Question {n} / {of}",
+      "advised": "Conseillée",
+      "advisedOption": "{label} (conseillée)",
+      "advisedWhy": "Conseillée :",
+      "other": "Autre…",
+      "otherShort": "Autre",
+      "otherPlaceholder": "Votre réponse",
+      "notePlaceholder": "Une note, pour l'handler (facultative)",
+      "validate": "Valider",
+      "yours": "Vos réponses",
+      "unanswered": "Sans réponse",
+      "modify": "Modifier",
+      "closing": "Un mot de clôture, pour le handler (facultatif)",
+      "previous": "Précédent",
+      "previousCompact": "‹ Précédente",
+      "next": "Suivant",
+      "nextCompact": "Suivante · {n}/{of} ›",
+      "reviewCompact": "Revoir et envoyer ›"
+    },
+    "versions": {
+      "none": "Rien n'est encore déposé.",
+      "version": "Version {n}",
+      "links": "{n} lien | {n} liens",
+      "awaited": "décision attendue",
+      "old": "Ancienne version : une plus récente a été déposée",
+      "latest": "Voir la dernière",
+      "row": "Versions",
+      "newer": "Versions plus récentes",
+      "older": "Versions plus anciennes",
+      "chip": "Version {n}, {time}",
+      "chipState": "Version {n}, {time}, {state}",
+      "ok": "validée",
+      "bad": "refusée",
+      "new": "nouvelle",
+      "last": "dernière",
+      "open": "Ouvrir en pleine page",
+      "close": "Fermer",
+      "enlarge": "Agrandir l'image"
+    },
+    "captures": {
+      "before": "Avant",
+      "after": "Après",
+      "sideBySide": "Côte à côte",
+      "sweep": "Balayage",
+      "betweenCommits": "Entre commits",
+      "sweepShort": "Balayage indisponible : il manque un côté.",
+      "sweepWhy": "Le Balayage a besoin des deux côtés : il manque l'avant ou l'après de cette clé et de cette config.",
+      "alt": "{key} ({config}), {side}",
+      "noAxis": "sans axe",
+      "versionLabel": "Version",
+      "mode": "Mode d'affichage",
+      "compareTo": "Comparer à",
+      "comparedSide": "Côté comparé",
+      "none": "Aucune capture n'est encore déposée : le handler les dépose une à une (une image, sa clé, sa description, son côté), avec un manifeste.",
+      "keys": "Clés des captures",
+      "expect": "À attendre",
+      "configs": "Configurations",
+      "otherConfigs": "Autres configs ({n})",
+      "missing": "manque",
+      "notDeposited": "Cette capture n'est pas encore déposée.",
+      "curtain": "Rideau : de l'avant à l'après",
+      "curtainAt": "Avant jusqu'à {n} %, après au-delà",
+      "validatedHere": "Validée à ce commit",
+      "validated": "validée",
+      "note": "Commenter cette config (dit au handler)",
+      "approved": "Validée (retirer)",
+      "approve": "Valider",
+      "validatedCount": "Validées {n} / {of}",
+      "feedback": "{n} retour en file | {n} retours en file",
+      "send": "Envoyer ({n})"
     }
   }
 }

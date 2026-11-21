@@ -303,6 +303,142 @@
     },
     "files": {
       "pending": "{n} comment queued | {n} comments queued"
+    },
+    "author": {
+      "archived": "Archived session: sending wakes it.",
+      "discuss": "Talk to the author",
+      "byEngine": "Deposited by the engine: no session to talk to.",
+      "byDirector": "Deposited by the Director: no session to talk to.",
+      "tell": "Tell the author",
+      "message": "About your artifact “{name}” ({type}, version {version}, card {card}): "
+    },
+    "talk": {
+      "reading": "Reading the conversation…"
+    },
+    "artifactPage": {
+      "version": "version {n}",
+      "missing": "This version does not exist.",
+      "noLink": "A link has no page: it opens from the card's tab.",
+      "older": "An older version: a newer one has been deposited since.",
+      "files": "Files of the version",
+      "pruned": "{name} · file removed by pruning",
+      "reload": "The prototype reloads each time you come back to this page: what it showed is lost, a pending proposal is kept.",
+      "other": "This form is read in the card's tab.",
+      "view": "File display",
+      "formatted": "Formatted",
+      "source": "Source",
+      "railLabel": "Version",
+      "back": "Back",
+      "backToCard": "Back to the card",
+      "outline": "Outline",
+      "queue": "Send queue",
+      "author": "Author"
+    },
+    "source": {
+      "label": "Source of {name}"
+    },
+    "recap": {
+      "kept": "What is kept of it"
+    },
+    "expected": {
+      "label": "Answer awaited",
+      "ask": ": {label} — {open}"
+    },
+    "questions": {
+      "open": "{n} open question | {n} open questions"
+    },
+    "pieces": {
+      "label": "Pieces of the verdict"
+    },
+    "answered": {
+      "said": "{who} answered",
+      "saidLabel": "{who} answered: {label}",
+      "saidOther": "{who} answered: Other: “{note}”"
+    },
+    "question": {
+      "context": "Wider context"
+    },
+    "questionnaire": {
+      "none": "No question is asked.",
+      "send": "Send the answers",
+      "done": "Questionnaire finished"
+    },
+    "steps": {
+      "done": "{label} · {n} answer | {label} · {n} answers",
+      "edit": "Edit my answers",
+      "list": "The questions",
+      "review": "Review and send",
+      "recap": "Summary",
+      "progress": "Question {n} / {of}",
+      "advised": "Advised",
+      "advisedOption": "{label} (advised)",
+      "advisedWhy": "Advised:",
+      "other": "Other…",
+      "otherShort": "Other",
+      "otherPlaceholder": "Your answer",
+      "notePlaceholder": "A note, for the handler (optional)",
+      "validate": "Confirm",
+      "yours": "Your answers",
+      "unanswered": "No answer",
+      "modify": "Edit",
+      "closing": "A closing word, for the handler (optional)",
+      "previous": "Previous",
+      "previousCompact": "‹ Previous",
+      "next": "Next",
+      "nextCompact": "Next · {n}/{of} ›",
+      "reviewCompact": "Review and send ›"
+    },
+    "versions": {
+      "none": "Nothing is deposited yet.",
+      "version": "Version {n}",
+      "links": "{n} link | {n} links",
+      "awaited": "decision awaited",
+      "old": "Older version: a newer one has been deposited",
+      "latest": "See the latest",
+      "row": "Versions",
+      "newer": "Newer versions",
+      "older": "Older versions",
+      "chip": "Version {n}, {time}",
+      "chipState": "Version {n}, {time}, {state}",
+      "ok": "approved",
+      "bad": "refused",
+      "new": "new",
+      "last": "latest",
+      "open": "Open full page",
+      "close": "Close",
+      "enlarge": "Enlarge the image"
+    },
+    "captures": {
+      "before": "Before",
+      "after": "After",
+      "sideBySide": "Side by side",
+      "sweep": "Sweep",
+      "betweenCommits": "Between commits",
+      "sweepShort": "Sweep unavailable: a side is missing.",
+      "sweepWhy": "The sweep needs both sides: the before or the after of this key and config is missing.",
+      "alt": "{key} ({config}), {side}",
+      "noAxis": "no axis",
+      "versionLabel": "Version",
+      "mode": "Display mode",
+      "compareTo": "Compare to",
+      "comparedSide": "Side compared",
+      "none": "No capture is deposited yet: the handler deposits them one by one (an image, its key, its description, its side), with a manifest.",
+      "keys": "Capture keys",
+      "expect": "To expect",
+      "configs": "Configurations",
+      "otherConfigs": "Other configs ({n})",
+      "missing": "missing",
+      "notDeposited": "This capture is not deposited yet.",
+      "curtain": "Curtain: from before to after",
+      "curtainAt": "Before up to {n} %, after beyond",
+      "validatedHere": "Approved at this commit",
+      "validated": "approved",
+      "note": "Comment on this config (told to the handler)",
+      "approved": "Approved (withdraw)",
+      "approve": "Approve",
+      "validatedCount": "Approved {n} / {of}",
+      "feedback": "{n} feedback queued | {n} feedbacks queued",
+      "send": "Send ({n})"
     }
   }
 }

@@ -14,8 +14,9 @@ const open = defineModel<boolean>("open", { default: false });
     <CardQuestionHead v-model:open="open" :question="question" :shortcut="shortcut" />
     <p v-if="question.answer" class="card-question__answer">
       <UIcon name="i-lucide-message-circle-reply" />
-      <span v-if="question.answer.label || !question.answer.note"><b>{{ question.answer.actor_name }}</b> a répondu<template v-if="question.answer.label"> : {{ question.answer.label }}</template></span>
-      <span v-else><b>{{ question.answer.actor_name }}</b> a répondu : Autre : « {{ question.answer.note }} »</span>
+      <i18n-t v-if="question.answer.label" keypath="card.answered.saidLabel" tag="span"><template #who><b>{{ question.answer.actor_name }}</b></template><template #label>{{ question.answer.label }}</template></i18n-t>
+      <i18n-t v-else-if="!question.answer.note" keypath="card.answered.said" tag="span"><template #who><b>{{ question.answer.actor_name }}</b></template></i18n-t>
+      <i18n-t v-else keypath="card.answered.saidOther" tag="span"><template #who><b>{{ question.answer.actor_name }}</b></template><template #note>{{ question.answer.note }}</template></i18n-t>
     </p>
     <blockquote v-if="question.answer?.label && question.answer.note" class="card-line__note">{{ question.answer.note }}</blockquote>
   </article>

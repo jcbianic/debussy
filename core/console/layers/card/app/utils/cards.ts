@@ -98,7 +98,7 @@ export function cardSweepAt(x: number, rect: { left: number; width: number }): n
 }
 
 /** A config as a person reads it: « device=mobile,theme=dark » → « mobile · dark »; « sans axe » for none. */
-export const cardConfigText = (config: string) => config ? config.split(",").map((c) => c.split("=")[1] ?? c).join(" · ") : "sans axe";
+export const cardConfigText = (config: string, { t }: Tongue = FRENCH) => config ? config.split(",").map((c) => c.split("=")[1] ?? c).join(" · ") : t("card.captures.noAxis");
 
 /** How many of a version's proofs have both sides. */
 export const cardProofsPaired = (proofs: readonly CardProof[]) => proofs.filter((p) => p.before && p.after).length;
@@ -223,19 +223,19 @@ export const cardArtifactHasPage = (shelf: Pick<CardShelf, "form">) => shelf.for
 
 /** The trail of a version's page: where the card is seen (its board, or the cards), the card, the tab of its type (a link that keeps
  *  the tab: « up » leads back to it), and the version. */
-export function cardArtifactCrumbs(card: Pick<CardView, "id" | "title" | "board">, boardName: string, type: string, label: string, n: number) {
+export function cardArtifactCrumbs(card: Pick<CardView, "id" | "title" | "board">, boardName: string, type: string, label: string, n: number, { t }: Tongue = FRENCH) {
   return [
-    ...(card.board ? [{ label: boardName || card.board, to: cardHome(card) }] : [{ label: "Observabilité", to: "/observability" }, { label: "Cartes", to: CARDS_LIST }]),
+    ...(card.board ? [{ label: boardName || card.board, to: cardHome(card) }] : [{ label: t("shell.observability.label"), to: "/observability" }, { label: t("card.title"), to: CARDS_LIST }]),
     { label: card.title, to: cardPath(card) },
     { label, to: `${cardPath(card)}?vue=${encodeURIComponent(type)}` },
-    { label: `version ${n}` },
+    { label: t("card.artifactPage.version", { n }) },
   ];
 }
 
 /** What the Director starts a talk with the author of a version with: the artifact cited by its card, type, version and name. The
  *  Director completes it and sends it; nothing goes before. */
-export const cardAuthorMessage = (card: Pick<CardView, "id">, type: string, version: number, name: string) =>
-  `À propos de ton artefact « ${name} » (${type}, version ${version}, carte ${card.id}) : `;
+export const cardAuthorMessage = (card: Pick<CardView, "id">, type: string, version: number, name: string, { t }: Tongue = FRENCH) =>
+  t("card.author.message", { name, type, version, card: card.id });
 
 /** A type in the card's menu: its label, and its board's reason when it refuses it. */
 export const cardRetypeText = (t: CardDetail["retypes"][number]): string => (t.refused ? `${t.label} — ${t.refused}` : t.label);

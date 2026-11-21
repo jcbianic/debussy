@@ -20,8 +20,8 @@ useHead({ title: () => t("card.artifactTitle", { label: shelf.value?.label ?? ty
 </script>
 
 <template>
-  <AppPage v-if="data" rail-label="Version">
-    <template #title>{{ shelf?.label ?? type }} · version {{ n }}</template>
+  <AppPage v-if="data" :rail-label="t('card.artifactPage.railLabel')">
+    <template #title>{{ t("card.artifactTitle", { label: shelf?.label ?? type, n }) }}</template>
     <template #meta>
       <BaseMeta v-if="deposit" class="num" data-test="artifact-meta">
         <span>{{ deposit.actor_name }}</span>
@@ -41,21 +41,21 @@ useHead({ title: () => t("card.artifactTitle", { label: shelf.value?.label ?? ty
     />
     <span v-if="review.queue.value.length" hidden data-rail-pending data-test="artifact-pending" />
     <template #rail>
-      <BaseFold title="Retour" icon="i-lucide-arrow-left">
-        <UButton v-if="back" :to="back" size="sm" color="neutral" variant="outline" icon="i-lucide-arrow-left" label="Retour à la carte" data-test="artifact-back" />
+      <BaseFold :title="t('card.artifactPage.back')" icon="i-lucide-arrow-left">
+        <UButton v-if="back" :to="back" size="sm" color="neutral" variant="outline" icon="i-lucide-arrow-left" :label="t('card.artifactPage.backToCard')" data-test="artifact-back" />
       </BaseFold>
-      <BaseFold v-if="outline.length" title="Sommaire" icon="i-lucide-list-tree">
+      <BaseFold v-if="outline.length" :title="t('card.artifactPage.outline')" icon="i-lucide-list-tree">
         <CardOutline :entries="outline" />
       </BaseFold>
-      <BaseFold v-if="review.lines.value" title="File d'envoi" icon="i-lucide-list-checks" :count="review.queue.value.length">
+      <BaseFold v-if="review.lines.value" :title="t('card.artifactPage.queue')" icon="i-lucide-list-checks" :count="review.queue.value.length">
         <CardChangeQueue :queue="queued" :sending="review.sending.value" :failure="review.sendFailure.value" @send="review.send" @discard="review.discard" @amend="review.amend" />
       </BaseFold>
-      <BaseFold v-if="deposit" title="Auteur" icon="i-lucide-user-round">
+      <BaseFold v-if="deposit" :title="t('card.artifactPage.author')" icon="i-lucide-user-round">
         <CardArtifactAuthor :name="deposit.actor_name" :kind="deposit.actor_kind" :archived="talk.session.value?.archived" @discuss="talking = true" />
       </BaseFold>
     </template>
   </AppPage>
   <AppPage v-else>
-    <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">Carte introuvable : {{ id }}</BaseNotice>
+    <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">{{ t("card.page.notFound", { id }) }}</BaseNotice>
   </AppPage>
 </template>

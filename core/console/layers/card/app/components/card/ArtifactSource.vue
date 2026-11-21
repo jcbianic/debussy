@@ -5,6 +5,7 @@
 // belong to this version), then those queued. A comment on the artifact as a whole (`line` 0) is not a line's and is not drawn here; one whose line is no longer as it was (`anchor`) closes the file, « sur une ancienne version ».
 // A capture has no margin (its comments are made on it as a whole); a diff deposited is tinted by what its lines begin with.
 import type { CardArtifact, CardLineComment } from "../../utils/cards";
+const { t } = useI18n();
 const { shortTime } = useFormat();
 
 const props = defineProps<{ form: string; deposit: Pick<CardArtifact, "id" | "name" | "comments">; lines: readonly string[]; queued?: readonly CardLineComment[]; diff?: boolean }>();
@@ -32,29 +33,29 @@ watch(() => props.deposit.id, () => { open.value = null; draft.value = ""; });
 </script>
 
 <template>
-  <section class="source mono" data-test="source" :aria-label="`Source de ${deposit.name}`">
+  <section class="source mono" data-test="source" :aria-label="t('card.source.label', { name: deposit.name })">
     <template v-for="x in rows" :key="x.line">
       <div class="source__row" :data-kind="x.kind" :data-margin="margin || undefined" :data-open="open === x.line || undefined" data-test="source-row">
         <span v-if="margin" class="source__gut">
-          <button type="button" class="card-diff__add" :aria-label="`Commenter la ligne ${x.line}`" title="Commenter cette ligne" data-test="source-add" @click="ask(x.line)">+</button>
+          <button type="button" class="card-diff__add" :aria-label="t('card.diff.commentLine', { line: x.line })" :title="t('card.diff.comment')" data-test="source-add" @click="ask(x.line)">+</button>
         </span>
         <i class="source__n">{{ x.line }}</i><code>{{ x.text || " " }}</code>
       </div>
       <div v-if="x.sent.length || x.queued.length || open === x.line" class="card-notes" data-test="source-notes">
-        <p v-for="(c, j) in x.sent" :key="`s${j}`" class="card-note" data-test="source-note-sent"><small>Envoyé · {{ c.actor_name }} · {{ shortTime(c.at) }}</small>{{ c.text }}</p>
-        <p v-for="(c, j) in x.queued" :key="`q${j}`" class="card-note" data-queued data-test="source-note-queued"><small>En file, pas encore envoyé</small>{{ c.text }}</p>
+        <p v-for="(c, j) in x.sent" :key="`s${j}`" class="card-note" data-test="source-note-sent"><small>{{ t("card.diff.sent", { who: c.actor_name, at: shortTime(c.at) }) }}</small>{{ c.text }}</p>
+        <p v-for="(c, j) in x.queued" :key="`q${j}`" class="card-note" data-queued data-test="source-note-queued"><small>{{ t("card.diff.queued") }}</small>{{ c.text }}</p>
         <form v-if="open === x.line" class="card-composer" data-test="source-composer" @submit.prevent="add(x.line)">
-          <textarea v-model="draft" class="card-composer__text" :aria-label="`Votre commentaire sur ${deposit.name}:${x.line}`" placeholder="Commentaire sur cette ligne…" autofocus @keydown.ctrl.enter.prevent="add(x.line)" @keydown.meta.enter.prevent="add(x.line)" @keydown.esc="ask(x.line)" />
+          <textarea v-model="draft" class="card-composer__text" :aria-label="t('card.diff.yourComment', { path: deposit.name, line: x.line })" :placeholder="t('card.diff.placeholder')" autofocus @keydown.ctrl.enter.prevent="add(x.line)" @keydown.meta.enter.prevent="add(x.line)" @keydown.esc="ask(x.line)" />
           <div class="card-composer__row">
-            <button type="submit" class="card-composer__go" :disabled="!draft.trim()" data-test="source-queue">Mettre en file</button>
-            <button type="button" @click="ask(x.line)">Annuler</button>
-            <small>Ctrl+Entrée met en file ; rien n'est envoyé.</small>
+            <button type="submit" class="card-composer__go" :disabled="!draft.trim()" data-test="source-queue">{{ t("card.diff.enqueue") }}</button>
+            <button type="button" @click="ask(x.line)">{{ t("card.cancel") }}</button>
+            <small>{{ t("card.diff.hint") }}</small>
           </div>
         </form>
       </div>
     </template>
     <div v-if="old.length" class="card-notes" data-test="source-old">
-      <p v-for="(c, j) in old" :key="`o${j}`" class="card-note" data-test="source-note-old"><small>Envoyé sur une ancienne version · ligne {{ c.line }} : {{ c.anchor }}</small>{{ c.text }}</p>
+      <p v-for="(c, j) in old" :key="`o${j}`" class="card-note" data-test="source-note-old"><small>{{ t("card.diff.old", { line: c.line, anchor: c.anchor }) }}</small>{{ c.text }}</p>
     </div>
   </section>
 </template>

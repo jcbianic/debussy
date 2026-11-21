@@ -7,13 +7,15 @@
 // not editable; what is missing is said. It is drawn in a BaseViewer (zoom, full
 // screen, `v-model:full`, the page's `f`; the focus on opening, « n / N » and ← → from key to key). The brick pairs the sides and gives the commits: this only draws.
 import type { CardCaptureDraft as Draft, CardCaptureDrafts, CardComment, CardProof, CardShelf, CardVersion } from "../../utils/cards";
+const { t } = useI18n();
+const tongue = useTongue();
 const { shortTime } = useFormat();
 
 const props = defineProps<{ shelf: CardShelf; card: number; busy: boolean; failure: string }>();
 const emit = defineEmits<{ comment: [batch: CardComment[]] }>();
 
 type Mode = "side" | "sweep" | "commits";
-const SIDES = [{ id: "before", label: "Avant", tone: "before" }, { id: "after", label: "Après", tone: "after" }] as const;
+const sides = computed(() => [{ id: "before" as const, label: t("card.captures.before"), tone: "before" }, { id: "after" as const, label: t("card.captures.after"), tone: "after" }]);
 
 const version = ref<number | null>(null);
 const against = ref<number | null>(null);
@@ -37,24 +39,22 @@ const before = computed(() => other.value?.proofs.find((p) => p.key === proof.va
 const swept = computed(() => !!(proof.value?.before && proof.value?.after));
 const shown = computed<Mode>(() => (mode.value === "sweep" && !swept.value) || (mode.value === "commits" && !other.value) ? "side" : mode.value);
 const modes = computed(() => [
-  { id: "side", label: "Côte à côte" },
-  { id: "sweep", label: "Balayage", disabled: !swept.value, hint: swept.value ? undefined : SWEEP_WHY },
-  ...(versions.value.length > 1 ? [{ id: "commits", label: "Entre commits" }] : []),
+  { id: "side", label: t("card.captures.sideBySide") },
+  { id: "sweep", label: t("card.captures.sweep"), disabled: !swept.value, hint: swept.value ? undefined : t("card.captures.sweepWhy") },
+  ...(versions.value.length > 1 ? [{ id: "commits", label: t("card.captures.betweenCommits") }] : []),
 ]);
-const SWEEP_SHORT = "Balayage indisponible : il manque un côté.";
-const SWEEP_WHY = "Le Balayage a besoin des deux côtés : il manque l'avant ou l'après de cette clé et de cette config.";
 /** The two panes drawn: the sides of the proof, or, between commits, the chosen side of the other version and of this one. */
 const kept = <T extends { pruned?: boolean }>(shot: T | null | undefined) => (shot && !shot.pruned ? shot : null);   // a file pruned away is no image to draw
 const panes = computed(() => shown.value === "commits"
-  ? [{ ...SIDES[0], label: versionLabel(other.value), shot: kept(before.value?.[side.value]) }, { ...SIDES[1], label: versionLabel(current.value), shot: kept(proof.value?.[side.value]) }]
-  : SIDES.map((s) => ({ ...s, shot: kept(proof.value?.[s.id]) })));
+  ? [{ ...sides.value[0]!, label: versionLabel(other.value), shot: kept(before.value?.[side.value]) }, { ...sides.value[1]!, label: versionLabel(current.value), shot: kept(proof.value?.[side.value]) }]
+  : sides.value.map((s) => ({ ...s, shot: kept(proof.value?.[s.id]) })));
 const paired = (k: { proofs: readonly CardProof[] }) => cardProofsPaired(k.proofs);
 
 function versionLabel(v?: CardVersion) {
   if (!v) return "";
-  return [`Version ${v.n}`, v.commit.slice(0, 7), v.commit_at && shortTime(v.commit_at)].filter(Boolean).join(" · ");   // a commit declared has no date
+  return [t("card.versions.version", { n: v.n }), v.commit.slice(0, 7), v.commit_at && shortTime(v.commit_at)].filter(Boolean).join(" · ");   // a commit declared has no date
 }
-const alt = (label: string) => `${open.value?.label} (${cardConfigText(proof.value?.config ?? "")}), ${label.toLowerCase()}`;
+const alt = (label: string) => t("card.captures.alt", { key: open.value?.label, config: cardConfigText(proof.value?.config ?? "", tongue.value), side: label.toLowerCase() });
 /** A press puts the curtain where it lands and a drag follows it. The mouse and the pen press anywhere; a finger drags from the grip only (a tap places, as a click). */
 function place(e: MouseEvent) { sweep.value = cardSweepAt(e.clientX, (e.currentTarget as HTMLElement).getBoundingClientRect()); }
 function grab(e: PointerEvent) {
@@ -87,38 +87,38 @@ function send() {
 }
 // The page sends the batch; the queue empties once it went through, and stays when it was refused.
 watch(() => props.busy, (now, was) => { if (was && !now && !props.failure) queue.value = {}; });
-const sent = computed(() => SIDES.flatMap((s) => (proof.value?.[s.id]?.comments ?? []).map((c) => ({ ...c, side: s.label }))));
+const sent = computed(() => sides.value.flatMap((s) => (proof.value?.[s.id]?.comments ?? []).map((c) => ({ ...c, side: s.label }))));
 </script>
 
 <template>
   <BaseViewer v-model:full="full" class="card-captures" data-test="card-captures" autofocus :count="keys.length" :index="keys.findIndex((k) => k.key === open?.key)" @step="step">
     <template #bar>
       <template v-if="current && keys.length">
-        <BaseSegmented v-if="versions.length > 1" :model-value="String(current.n)" :options="versions.map((v) => ({ id: String(v.n), label: versionLabel(v) }))" label="Version" @update:model-value="version = Number($event)" />
-        <BaseSegmented v-model="mode" :options="modes" label="Mode d'affichage" />
+        <BaseSegmented v-if="versions.length > 1" :model-value="String(current.n)" :options="versions.map((v) => ({ id: String(v.n), label: versionLabel(v) }))" :label="t('card.captures.versionLabel')" @update:model-value="version = Number($event)" />
+        <BaseSegmented v-model="mode" :options="modes" :label="t('card.captures.mode')" />
         <template v-if="shown === 'commits'">
-          <BaseSegmented :model-value="String(other?.n)" :options="versions.filter((v) => v !== current).map((v) => ({ id: String(v.n), label: versionLabel(v) }))" label="Comparer à" @update:model-value="against = Number($event)" />
-          <BaseSegmented v-model="side" :options="SIDES" label="Côté comparé" />
+          <BaseSegmented :model-value="String(other?.n)" :options="versions.filter((v) => v !== current).map((v) => ({ id: String(v.n), label: versionLabel(v) }))" :label="t('card.captures.compareTo')" @update:model-value="against = Number($event)" />
+          <BaseSegmented v-model="side" :options="sides" :label="t('card.captures.comparedSide')" />
         </template>
-        <span v-if="mode === 'sweep' && !swept" class="card-captures__why" data-test="card-sweep-why">{{ SWEEP_SHORT }}</span>
+        <span v-if="mode === 'sweep' && !swept" class="card-captures__why" data-test="card-sweep-why">{{ t("card.captures.sweepShort") }}</span>
       </template>
     </template>
 
-    <BaseEmpty v-if="!current || !keys.length">Aucune capture n'est encore déposée : le handler les dépose une à une (une image, sa clé, sa description, son côté), avec un manifeste.</BaseEmpty>
+    <BaseEmpty v-if="!current || !keys.length">{{ t("card.captures.none") }}</BaseEmpty>
     <template v-else>
-      <nav class="card-captures__keys" aria-label="Clés des captures">
+      <nav class="card-captures__keys" :aria-label="t('card.captures.keys')">
         <button
           v-for="k in keys" :key="k.key" type="button" class="card-key" :aria-pressed="k.key === open?.key" :data-complete="paired(k) === k.proofs.length || undefined" :data-test="`card-key-${k.key}`" @click="pick(k.key)"
         >{{ k.label }} <small class="num">{{ paired(k) }}/{{ k.proofs.length }}</small></button>
       </nav>
 
-      <p v-if="open?.expect" class="card-captures__expect" data-test="card-expect"><UIcon name="i-lucide-eye" /> <span><b>À attendre</b> : {{ open.expect }}</span></p>
+      <p v-if="open?.expect" class="card-captures__expect" data-test="card-expect"><UIcon name="i-lucide-eye" /> <span><b>{{ t("card.captures.expect") }}</b> : {{ open.expect }}</span></p>
 
-      <div v-if="reference && apart.length" class="card-captures__configs" role="group" aria-label="Configurations">
-        <button type="button" class="card-config" :aria-pressed="reference.config === proof?.config" :data-missing="!(reference.before && reference.after) || undefined" :data-validated="reference.validated || undefined" data-test="card-config-0" @click="config = reference.config">{{ cardConfigText(reference.config) }}</button>
+      <div v-if="reference && apart.length" class="card-captures__configs" role="group" :aria-label="t('card.captures.configs')">
+        <button type="button" class="card-config" :aria-pressed="reference.config === proof?.config" :data-missing="!(reference.before && reference.after) || undefined" :data-validated="reference.validated || undefined" data-test="card-config-0" @click="config = reference.config">{{ cardConfigText(reference.config, tongue) }}</button>
         <details class="card-captures__apart" :open="proof !== reference || undefined" data-test="card-configs-apart">
-          <summary>Autres configs ({{ apart.length }})</summary>
-          <button v-for="(p, i) in apart" :key="p.config" type="button" class="card-config" :aria-pressed="p.config === proof?.config" :data-missing="!(p.before && p.after) || undefined" :data-validated="p.validated || undefined" :data-test="`card-config-${i + 1}`" @click="config = p.config">{{ cardConfigText(p.config) }}</button>
+          <summary>{{ t("card.captures.otherConfigs", { n: apart.length }) }}</summary>
+          <button v-for="(p, i) in apart" :key="p.config" type="button" class="card-config" :aria-pressed="p.config === proof?.config" :data-missing="!(p.before && p.after) || undefined" :data-validated="p.validated || undefined" :data-test="`card-config-${i + 1}`" @click="config = p.config">{{ cardConfigText(p.config, tongue) }}</button>
         </details>
       </div>
 
@@ -127,11 +127,11 @@ const sent = computed(() => SIDES.flatMap((s) => (proof.value?.[s.id]?.comments 
           <figcaption class="card-shot__band" :data-test="`card-band-${s.id}`">
             <b>{{ s.label }}</b>
             <code v-if="s.shot">{{ s.shot.ref }}</code>
-            <span v-else>manque</span>
+            <span v-else>{{ t("card.captures.missing") }}</span>
           </figcaption>
           <div v-if="shown === 'side' || shown === 'commits'" class="card-shot__stage">
             <img v-if="s.shot" :src="cardArtifactUrl(card, s.shot.id)" :alt="alt(s.label)">
-            <BaseEmpty v-else>Cette capture n'est pas encore déposée.</BaseEmpty>
+            <BaseEmpty v-else>{{ t("card.captures.notDeposited") }}</BaseEmpty>
           </div>
         </figure>
         <div v-if="shown === 'sweep'" class="card-shot__stage card-sweep" data-test="card-sweep">
@@ -141,25 +141,25 @@ const sent = computed(() => SIDES.flatMap((s) => (proof.value?.[s.id]?.comments 
           >
             <img v-for="s in panes" :key="s.id" :data-side="s.tone" :src="cardArtifactUrl(card, s.shot!.id)" :alt="alt(s.label)" draggable="false">
             <span class="card-sweep__line"><span class="card-sweep__grip" aria-hidden="true" data-test="card-sweep-grip"><UIcon name="i-lucide-chevrons-left-right" /></span></span>
-            <input v-model.number="sweep" type="range" min="0" max="100" step="2" class="sr-only" aria-label="Rideau : de l'avant à l'après" :aria-valuetext="`Avant jusqu'à ${sweep} %, après au-delà`" data-test="card-sweep-range">
+            <input v-model.number="sweep" type="range" min="0" max="100" step="2" class="sr-only" :aria-label="t('card.captures.curtain')" :aria-valuetext="t('card.captures.curtainAt', { n: sweep })" data-test="card-sweep-range">
           </div>
         </div>
       </div>
 
       <section v-if="proof" class="card-feedback" data-test="card-feedback">
-        <p v-if="proof.validated" class="card-feedback__done" data-test="card-validated"><UIcon name="i-lucide-check" /> Validée à ce commit</p>
+        <p v-if="proof.validated" class="card-feedback__done" data-test="card-validated"><UIcon name="i-lucide-check" /> {{ t("card.captures.validatedHere") }}</p>
         <blockquote v-if="sent.length" class="card-comments" data-test="card-comments">
-          <p v-for="(c, i) in sent" :key="i" class="card-line__note"><b>{{ c.actor_name }}</b> · {{ shortTime(c.at) }} · {{ c.side.toLowerCase() }} — {{ c.validated ? "validée" : "" }}{{ c.validated && c.text ? " · " : "" }}{{ c.text }}</p>
+          <p v-for="(c, i) in sent" :key="i" class="card-line__note"><b>{{ c.actor_name }}</b> · {{ shortTime(c.at) }} · {{ c.side.toLowerCase() }} — {{ c.validated ? t("card.captures.validated") : "" }}{{ c.validated && c.text ? " · " : "" }}{{ c.text }}</p>
         </blockquote>
         <div class="card-comments__new">
-          <UTextarea :model-value="draft.text" class="field-wide" :rows="1" placeholder="Commenter cette config (dit au handler)" data-test="card-note" @update:model-value="patch({ text: $event })" />
-          <UButton size="sm" :label="draft.validated ? 'Validée (retirer)' : 'Valider'" :variant="draft.validated ? 'solid' : 'outline'" :aria-pressed="draft.validated" :disabled="!target(proof)" data-test="card-validate" @click="patch({ validated: !draft.validated })" />
+          <UTextarea :model-value="draft.text" class="field-wide" :rows="1" :placeholder="t('card.captures.note')" data-test="card-note" @update:model-value="patch({ text: $event })" />
+          <UButton size="sm" :label="draft.validated ? t('card.captures.approved') : t('card.captures.approve')" :variant="draft.validated ? 'solid' : 'outline'" :aria-pressed="draft.validated" :disabled="!target(proof)" data-test="card-validate" @click="patch({ validated: !draft.validated })" />
         </div>
       </section>
       <footer class="card-queue" data-test="card-queue">
-        <span data-test="card-validated-count">Validées {{ current?.validated ?? 0 }} / {{ current?.proofs.length ?? 0 }}</span>
-        <span data-test="card-feedback-count">{{ queued.length }} retour{{ queued.length > 1 ? "s" : "" }} en file</span>
-        <UButton size="sm" :label="`Envoyer (${queued.length})`" :disabled="!queued.length" :loading="busy" data-test="card-feedback-send" @click="send" />
+        <span data-test="card-validated-count">{{ t("card.captures.validatedCount", { n: current?.validated ?? 0, of: current?.proofs.length ?? 0 }) }}</span>
+        <span data-test="card-feedback-count">{{ t("card.captures.feedback", { n: queued.length }) }}</span>
+        <UButton size="sm" :label="t('card.captures.send', { n: queued.length })" :disabled="!queued.length" :loading="busy" data-test="card-feedback-send" @click="send" />
       </footer>
       <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
     </template>
