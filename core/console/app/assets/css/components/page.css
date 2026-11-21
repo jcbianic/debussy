@@ -31,6 +31,17 @@ html { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .page[data-compact] .page-head__main > :not(.page-title, :focus-within) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .page[data-compact] .page-title { overflow: hidden; font-size: 17px; text-overflow: ellipsis; white-space: nowrap; }
 .page[data-compact] .page-head__lead { display: inline-block; margin-right: 8px; vertical-align: -2px; color: var(--sk-ink2); }
+/* `head="line"` (AppPage): the compact header from the first render, with only what differs from it. The meta stays in view on the line, beside the title, and
+   only the title gives way; the actions are never scrolled aside (the page degrades them, by a container query on the header, which this makes the
+   container); the header touches the bar and what comes after it. The rail keeps its own top (`padding-top` was the page's, shared with it). */
+.page[data-head="line"], .page[data-head="line"][data-rail] { padding-top: 0; }   /* the rail's own rule (below) would give it 16px back */
+.page[data-head="line"][data-rail] .page__rail { margin-top: 14px; }
+.page[data-head="line"] .page-head { container-type: inline-size; margin-bottom: 0; }
+.page[data-head="line"] .page-head__main { display: flex; flex-basis: 0; align-items: center; gap: 4px 12px; }
+.page[data-head="line"] .page-head__main > :not(.page-title, :focus-within) { position: static; width: auto; height: auto; overflow: visible; clip-path: none; flex: none; }
+.page[data-head="line"] .page-head__main > .meta { flex-wrap: nowrap; margin: 0; white-space: nowrap; }
+.page[data-head="line"] .page-title { flex: 0 1 auto; min-width: 0; overflow: visible; }
+.page[data-head="line"] .page-head__actions { flex-wrap: nowrap; max-width: none; overflow-x: visible; }
 /* A header with tools (`tools` slot) has two levels: the title and the actions, then, in `.page-head__below` and full width, the description and the
    tools. Compact, it keeps its first level only (the page puts what must stay there, `.page-head__compact`, which shows only then); its actions do not
    scroll sideways, a menu opens out of them. */

@@ -3,7 +3,7 @@
 // decision taken, or awaited) and « nouvelle » on a version that arrived while reading, else « dernière » on the newest. The one shown is the one selected; a click, or the arrows in the row,
 // choose another (→ the older neighbour, ← the newer, Home the newest, End the oldest: no wrap, the focus follows). It knows nothing of the address: it says which version is asked for.
 // With many versions the row scrolls sideways (never wraps), keeps the shown chip in view, and shows a chevron on each side where chips are left to see: it scrolls
-// by one width and changes nothing else. The vertical wheel is not taken: it scrolls the page.
+// by one width and changes nothing else. The vertical wheel is not taken: it scrolls the page. What is said of the version shown (the `aside` slot: who, the decision, a way to its page...) sits to the right of the strip, held to its width, out of what scrolls.
 import type { CardShelf } from "../../utils/cards";
 import type { ScrollEdges } from "~/utils/scroll";
 
@@ -51,6 +51,7 @@ function onKey(e: KeyboardEvent, i: number) {
 </script>
 
 <template>
+  <div class="card-version-line">
   <div class="card-version-bar">
     <button
       v-if="edges === 'start' || edges === 'both'" type="button" class="card-version-bar__more" data-side="newer" :aria-label="t('card.versions.newer')"
@@ -72,5 +73,7 @@ function onKey(e: KeyboardEvent, i: number) {
       v-if="edges === 'end' || edges === 'both'" type="button" class="card-version-bar__more" data-side="older" :aria-label="t('card.versions.older')"
       data-test="card-version-older" @click="page(1)"
     ><UIcon name="i-lucide-chevron-right" /></button>
+  </div>
+  <div v-if="$slots.aside" class="card-version-aside"><slot name="aside" /></div>
   </div>
 </template>

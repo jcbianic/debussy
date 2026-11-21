@@ -144,6 +144,7 @@
       "paused": "Paused",
       "resume": "Resume",
       "put": "Pause",
+      "short": "Pause",
       "why": "Why? (optional)",
       "reason": "Reason for the pause",
       "confirm": "Confirm the pause"
@@ -184,10 +185,7 @@
     },
     "page": {
       "number": "No. {id}",
-      "board": "board {board}",
-      "noBoard": "no board",
       "issue": "issue {issue}",
-      "createdBy": "created by {who}",
       "archived": "archived",
       "since": "for {time}",
       "notFound": "Card not found: {id}"
@@ -336,7 +334,6 @@
     },
     "talk": {
       "reading": "Reading the conversation…",
-      "title": "The conversation with the card's handler.",
       "view": "Exchange view",
       "chat": "Conversation",
       "tree": "Tree",
@@ -361,7 +358,6 @@
       "version": "version {n}",
       "missing": "This version does not exist.",
       "noLink": "A link has no page: it opens from the card's tab.",
-      "older": "An older version: a newer one has been deposited since.",
       "files": "Files of the version",
       "pruned": "{name} · file removed by pruning",
       "reload": "The prototype reloads each time you come back to this page: what it showed is lost, a pending proposal is kept.",
@@ -435,8 +431,10 @@
       "version": "Version {n}",
       "links": "{n} link | {n} links",
       "awaited": "decision awaited",
-      "old": "Older version: a newer one has been deposited",
       "latest": "See the latest",
+      "olderShort": "older",
+      "by": "by {who}",
+      "view": "File display",
       "row": "Versions",
       "newer": "Newer versions",
       "older": "Older versions",
@@ -485,10 +483,6 @@
     },
     "dash": {
       "description": "Description",
-      "time": "Time",
-      "directorWait": "Director's wait",
-      "ongoing": " + {time} ongoing",
-      "sessions": "Sessions",
       "versions": "{n} version | {n} versions",
       "refresh": "Refresh"
     },
