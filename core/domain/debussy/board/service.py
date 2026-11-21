@@ -145,8 +145,10 @@ def _parsed(text: str) -> definition.Definition:
 
 def _checked(text: str, agents: Collection[str]) -> definition.Definition:
     """A definition checked whole, the agents its posts take declared by the instance or the core (`agents`, their ids): before it is
-    adopted."""
-    return grammar.parse(text, agents)
+    adopted. The text is read once (`_parsed`), its agents checked each time: the instance's may have changed."""
+    x = _parsed(text)
+    grammar.held(x, agents)
+    return x
 
 
 def _problem(text: str) -> str:
@@ -187,7 +189,6 @@ class Boards:
         missions: Callable[[str], Mapping[str, tuple[Sequence[int], bool]]] = lambda id: {},
         clock: Callable[[], str] = now,
         ids: Ids | None = None,
-        adopt: bool = False,
     ):
         """`files`: the instance's folder of boards (None: Debussy runs for no instance); `cwd`: the instance's repository, where its
         sessions work; `instance`: its name; `product`: its Product (owner/name), a board's repository by default; `clones_at`: where
@@ -195,16 +196,16 @@ class Boards:
         read at each ask so that a change applies at once (default: none); `archive`: the instance's `[archive]` (ADR 0055), whose archivist
         holds the stage steward's post at the final states (default: none); `held`: how many cards a board has, archived
         ones too, and `purge`: how they go with it when it is deleted, both handed by the composition root, for Board names no Card
-        (default: it has none); `ids`: the registry that emits a board's id (ADR 0076; default: the ledger's own); `adopt`: the ledger is new on this machine, so the
-        files of the folder at the form of an emitted id are adopted by the registry now (ADR 0076, D7; default: no)."""
+        (default: it has none); `ids`: the registry that emits a board's id (ADR 0076; default: the ledger's own).
+        The files of the folder at the form of an emitted id are seeded into a registry that holds no board yet (ADR 0076, D7)."""
         self._held, self._purge, self._missions = held, purge, missions
         self._store, self._agents, self._files, self._clock = BoardStore(ledger), assignments, files, clock
         self._cwd, self._instance, self._product, self._clones = cwd, instance, product, clones_at
         self._chance, self._groups, self._archive = chance, groups, archive
         self._lock = ledger.lock
         self._ids = ids or Ids(ledger)
-        if adopt and files is not None:
-            self._ids.adopt([id for id in files.ids() if is_issued(id)], "board")
+        if files is not None:
+            self._ids.seed([id for id in files.ids() if is_issued(id)], "board")  # listed before the ledger's lock is taken
         self._journals = Journal(ledger)  # its journal: the module's, as the owner `board:<id>` (ADR 0065, D7)
 
     # ------------------------------------------------------------------------------------------------------------------ writes
