@@ -152,7 +152,7 @@ const sent = computed(() => SIDES.flatMap((s) => (proof.value?.[s.id]?.comments 
           <p v-for="(c, i) in sent" :key="i" class="card-line__note"><b>{{ c.actor_name }}</b> · {{ shortTime(c.at) }} · {{ c.side.toLowerCase() }} — {{ c.validated ? "validée" : "" }}{{ c.validated && c.text ? " · " : "" }}{{ c.text }}</p>
         </blockquote>
         <div class="card-comments__new">
-          <UTextarea :model-value="draft.text" class="field-wide" :rows="1" placeholder="Commenter cette config (dit au handler)" data-test="card-note" @update:model-value="patch({ text: $event })" />
+          <BaseComposer :model-value="draft.text" mode="form" placeholder="Commenter cette config (dit au handler)" data-test="card-note" @update:model-value="patch({ text: $event })" @submit="queued.length && !busy && send()" />
           <UButton size="sm" :label="draft.validated ? 'Validée (retirer)' : 'Valider'" :variant="draft.validated ? 'solid' : 'outline'" :aria-pressed="draft.validated" :disabled="!target(proof)" data-test="card-validate" @click="patch({ validated: !draft.validated })" />
         </div>
       </section>

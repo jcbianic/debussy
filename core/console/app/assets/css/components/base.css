@@ -415,6 +415,8 @@ html.dark .viewer img[data-svg] { filter: invert(1) hue-rotate(180deg); }
 /* The area grows to five lines, but never past a fifth of a short window: the thread and the foot keep their room. */
 .composer__area textarea { max-height: max(6.5rem, 20dvh); padding: 8px 4px; border: 0; border-radius: 0; outline: 0; background: transparent; box-shadow: none; }
 .composer__area textarea:focus, .composer__area textarea:focus-visible { border: 0; outline: 0; box-shadow: none; }   /* the card shows the focus, not the area */
+.composer[data-mode="form"] .composer__row { align-items: flex-start; }
+.composer[data-mode="form"] .composer__area textarea { min-height: 5.5rem; max-height: max(12rem, 40dvh); }   /* a form's field starts at a few lines and has no send button */
 .composer__icon { flex: none; width: 36px; height: 36px; justify-content: center; }
 .composer__send:not(:disabled) { background: var(--sk-accent); color: var(--sk-on-accent); }
 .composer__send:disabled { background: var(--sk-sunk); color: var(--sk-ink3); opacity: 1; }

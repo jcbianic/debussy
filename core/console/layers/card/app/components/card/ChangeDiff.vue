@@ -48,7 +48,7 @@ watch(() => props.file.path, () => { open.value = null; draft.value = ""; });
           <p v-for="(c, j) in x.sent" :key="`s${j}`" class="card-note" data-test="card-note-sent"><small>Envoyé · {{ c.actor_name }} · {{ shortTime(c.at) }}</small>{{ c.text }}</p>
           <p v-for="(c, j) in x.queued" :key="`q${j}`" class="card-note" data-queued data-test="card-note-queued"><small>En file, pas encore envoyé</small>{{ c.text }}</p>
           <form v-if="x.spot && open === x.key" class="card-composer" data-test="card-composer" @submit.prevent="add(x.spot)">
-            <textarea v-model="draft" class="card-composer__text" :aria-label="`Votre commentaire sur ${file.path}:${x.spot.line}`" placeholder="Commentaire sur cette ligne…" autofocus @keydown.ctrl.enter.prevent="add(x.spot)" @keydown.meta.enter.prevent="add(x.spot)" @keydown.esc="ask(x.key)" />
+            <BaseComposer v-model="draft" mode="form" :aria-label="`Votre commentaire sur ${file.path}:${x.spot.line}`" placeholder="Commentaire sur cette ligne…" autofocus @keydown.esc="ask(x.key)" @submit="add(x.spot)" />
             <div class="card-composer__row">
               <button type="submit" class="card-composer__go" :disabled="!draft.trim()" data-test="card-comment-queue">Mettre en file</button>
               <button type="button" @click="ask(x.key)">Annuler</button>

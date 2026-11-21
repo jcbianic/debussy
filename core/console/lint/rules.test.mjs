@@ -182,6 +182,16 @@ test("a .vue file of an extension's console layer is held to the console's look:
   assert.ok((await eslintRules(path, vue("", '<p class="flex gap-2">x</p>'))).includes("vue/no-restricted-class"));
 });
 
+test("a text is written in <BaseComposer>: a bare <textarea> or <UTextarea> is refused, the common field and a marked editor are not", async () => {
+  for (const [path, tag] of [["layers/card/app/components/card/Bad.vue", "<textarea v-model=\"t\" />"], ["layers/board/app/components/board/Bad.vue", "<UTextarea v-model=\"t\" />"], ["app/components/base/Bad.vue", "<u-textarea v-model=\"t\" />"], ["e2e/probe/debussy_probe/console/app/components/Bad.vue", "<textarea v-model=\"t\" />"]]) {
+    assert.ok((await eslintRules(path, vue("const t = ref('');", tag))).includes("debussy/one-composer"), `${path} ${tag}`);
+  }
+  assert.deepEqual(await eslintRules("layers/card/app/components/card/Good.vue", vue("const t = ref('');", '<BaseComposer v-model="t" mode="form" />')), []);
+  assert.deepEqual(await eslintRules("layers/agent/app/components/agent/Good.vue", vue("const t = ref('');", '<UTextarea v-model="t" data-editor :rows="20" />')), []);
+  assert.deepEqual(await eslintRules("layers/agent/app/components/agent/Good.vue", vue("const t = ref('');", '<textarea v-model="t" data-editor />')), []);
+  assert.deepEqual(await eslintRules("app/components/base/Composer.vue", vue("const t = ref('');", '<UTextarea v-model="t" />')), []);   // the common field is the one that draws it
+});
+
 test("only utils/format.ts reads a time zone: Intl, timeZone, toLocale*String and the local accessors of Date are refused elsewhere", async () => {
   for (const [path, code] of [
     ["layers/card/app/utils/bad.ts", 'export const f = (at: string) => new Date(at).toLocaleString("fr-FR", { timeZone: "UTC" });\n'],

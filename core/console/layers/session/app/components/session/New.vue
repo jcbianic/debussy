@@ -13,7 +13,7 @@ defineEmits<{ submit: [] }>();
 
 <template>
   <BaseFormDialog v-model:open="open" title="Nouvelle session" trigger="Nouvelle session" submit="Démarrer" :busy="busy" :error="error" :ready="ready" data-test="new-session" @submit="$emit('submit')">
-    <UFormField label="Premier message" required><UTextarea :model-value="form.text" class="field-wide" :rows="5" autofocus @update:model-value="(v) => set('text', v)" /></UFormField>
+    <UFormField label="Premier message" required><BaseComposer mode="form" :model-value="form.text" autofocus data-test="new-session-text" @update:model-value="(v) => set('text', v)" @submit="ready && $emit('submit')" /></UFormField>
     <UFormField label="Modèle"><BaseSegmented :model-value="form.model" :options="MODELS" label="Modèle" data-test="model" @update:model-value="(v) => set('model', v)" /></UFormField>
     <UFormField label="Effort" help="le temps de réflexion que Claude s'accorde"><BaseSegmented :model-value="form.effort" :options="EFFORTS" label="Effort" data-test="effort" @update:model-value="(v) => set('effort', v)" /></UFormField>
     <details class="form-more">

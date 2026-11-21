@@ -212,3 +212,54 @@ test("no source, or a sign inside a word, suggests nothing", async () => {
   assert.equal((await typing("@re", null)).find("[data-test=mentions]"), null);
   assert.equal((await typing("jc@re")).find("[data-test=mentions]"), null);
 });
+
+// Form mode: the same field in a form (a brief, a verdict's note, a review comment): no send button, the form validates.
+const formHint = "⌘/Ctrl+Entrée valide · Entrée : nouvelle ligne";
+const form = (more: Record<string, unknown> = {}, fine = true) => typed({ mode: "form", ...more }, fine);
+
+test("in form mode the root is a div (no form inside a form) and there is no send button", async () => {
+  const { find } = await form();
+  assert.equal(find("[data-test=composer]")?.tagName, "DIV");
+  assert.equal(find("button[type=submit]"), null);
+  assert.equal(find("[data-test=composer]")?.getAttribute("data-mode"), "form");
+});
+
+test("in form mode Enter breaks the line and sends nothing; Ctrl+Enter and Cmd+Enter validate", async () => {
+  const { area, emitted } = await form();
+  assert.equal(press(area, {}).defaultPrevented, false);
+  assert.equal(emitted.submit, undefined);
+  assert.equal(press(area, { ctrlKey: true }).defaultPrevented, true);
+  press(area, { metaKey: true });
+  assert.equal(emitted.submit?.length, 2);
+});
+
+test("in form mode a touch screen validates by the chord alone, and a busy or held key validates nothing", async () => {
+  const touch = await form({}, false);
+  assert.equal(press(touch.area, {}).defaultPrevented, false);
+  press(touch.area, { ctrlKey: true });
+  assert.equal(touch.emitted.submit?.length, 1);
+  const busy = await form({ busy: true });
+  press(busy.area, { ctrlKey: true });
+  press((await form()).area, { ctrlKey: true, repeat: true });
+  assert.equal(busy.emitted.submit, undefined);
+});
+
+test("in form mode the hint says the chord, and the form's own validation decides on an empty text", async () => {
+  const { find, area, emitted } = await form({ modelValue: "" });
+  assert.equal(find("[data-test=composer-hint]")?.textContent, formHint);
+  assert.equal(area.getAttribute("aria-keyshortcuts"), "Control+Enter Meta+Enter");
+  press(area, { ctrlKey: true });
+  assert.equal(emitted.submit?.length, 1);
+});
+
+test("in form mode files and mentions work as in a conversation", async () => {
+  const { find, findAll } = await form({ files: [photo] });
+  assert.match(findAll("[data-test=chip]")[0]?.textContent ?? "", /photo\.png/);
+  assert.ok(find("[data-test=attach]"));
+  const m = await mount(Composer, { modelValue: "à @ca", mode: "form" }, undefined, [[MENTIONS, source]]);
+  const area = m.find("textarea") as HTMLTextAreaElement;
+  area.value = "à @ca"; area.setSelectionRange(5, 5);
+  area.dispatchEvent(new Event("input", { bubbles: true }));
+  await flush();
+  assert.equal(m.findAll("[data-test=mention]").length, 1);
+});

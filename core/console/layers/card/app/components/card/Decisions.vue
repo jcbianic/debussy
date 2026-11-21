@@ -7,7 +7,7 @@
 // number, its state, the decision and how long it has awaited), then the card's title, large. Its buttons are as tall as the note they answer.
 import type { CardAwaited, CardChoice, CardView } from "../../utils/cards";
 
-withDefaults(
+const props = withDefaults(
   defineProps<{ decisions: readonly CardAwaited[]; busy: boolean; failure: string; types?: readonly { id: string; label: string }[]; steps?: readonly { state: string; label: string; demandable: readonly string[] }[]; card: Pick<CardView, "id" | "title" | "state">; boardIcon?: string; boardName?: string }>(),
   { types: () => [], steps: () => [], boardIcon: "", boardName: "" },
 );
@@ -19,6 +19,11 @@ function choose(decision: string, option: string) {
   emit("decide", { decision, option, note: (notes.value[decision] ?? "").trim(), ...(asked ? { ask: asked } : {}) });
   notes.value = { ...notes.value, [decision]: "" };
   ask.value = emptyAsk();
+}
+/** Ctrl/Cmd+Enter in a note takes the option the button highlights, when it may be chosen. */
+function primary(x: CardAwaited) {
+  const o = x.options.find((o) => o.id === cardPrimary(x.options, notes.value[x.id] ?? ""));
+  if (o && !props.busy && cardCanChoose(o, notes.value[x.id] ?? "")) choose(x.id, o.id);
 }
 </script>
 
@@ -45,7 +50,7 @@ function choose(decision: string, option: string) {
     </div>
     <article v-for="x in decisions" :key="x.id" class="card-decision" :data-decision="x.id">
       <div class="card-decision__act">
-        <UTextarea v-model="notes[x.id]" class="field-wide" :rows="3" autoresize :maxrows="8" placeholder="Une note, pour le handler" :data-test="`card-note-${x.id}`" />
+        <BaseComposer v-model="notes[x.id]" mode="form" placeholder="Une note, pour le handler" :data-test="`card-note-${x.id}`" @submit="primary(x)" />
         <div class="card-options">
           <UButton
             v-for="o in x.options" :key="o.id" size="xl" class="card-options__btn" :color="o.id === cardPrimary(x.options, notes[x.id] ?? '') ? 'primary' : 'neutral'" :variant="o.id === cardPrimary(x.options, notes[x.id] ?? '') ? 'solid' : 'outline'"

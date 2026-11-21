@@ -26,13 +26,13 @@ test("a click chooses an agent and a message begins the conversation with it, on
   (find("[data-test=rail-agent-steward]") as HTMLButtonElement).click();
   await set({});
   assert.match(find("[data-test=rail-talk]")!.textContent!, /Conversation avec Bach/);
-  const send = find("[data-test=rail-talk-send]") as HTMLButtonElement;
+  const send = find("[data-test=rail-talk] button[type=submit]") as HTMLButtonElement;
   assert.ok(send.disabled);   // nothing said
   const text = find("[data-test=rail-talk-text]") as HTMLTextAreaElement;
   text.value = "  Où en es-tu ?  ";
   text.dispatchEvent(new Event("input"));
   await set({});
-  find("[data-test=rail-talk]")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  find("[data-test=rail-talk] [data-test=composer]")!.dispatchEvent(new Event("submit", { cancelable: true }));
   assert.deepEqual(emitted.talk, [[{ agent: "steward", text: "Où en es-tu ?" }]]);
   (find("[data-test=rail-agent-steward]") as HTMLButtonElement).click();
   await set({});

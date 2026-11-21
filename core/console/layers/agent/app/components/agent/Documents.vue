@@ -53,17 +53,16 @@ const { zone } = useFormat();
               </template>
             </span>
           </header>
-          <UTextarea v-if="editing" v-model="draft" :rows="18" class="agent-documents__editor" aria-label="Texte du document" data-test="agent-document-draft" />
+          <UTextarea v-if="editing" v-model="draft" data-editor :rows="18" class="agent-documents__editor" aria-label="Texte du document" data-test="agent-document-draft" />
           <BaseMarkdown v-else :text="doc.text" class="agent-instructions" data-test="agent-document-text" />
         </template>
         <BaseEmpty v-else data-test="agent-documents-pick">Choisissez un document pour le lire.</BaseEmpty>
       </section>
     </div>
-    <form v-if="canAsk" class="agent-documents__ask" data-test="agent-documents-ask" @submit.prevent="ask">
+    <div v-if="canAsk" class="agent-documents__ask" data-test="agent-documents-ask">
       <label class="agent-costs__head" for="agent-documents-question">{{ askLabel(doc) }}</label>
-      <UTextarea id="agent-documents-question" v-model="question" :rows="2" class="agent-documents__question" :placeholder="doc ? 'Sa réponse arrive dans la conversation avec l\'agent, qui a le document sous les yeux…' : 'Sa réponse arrive dans la conversation avec l\'agent…'" data-test="agent-documents-question" />
-      <UButton type="submit" icon="i-lucide-message-square" label="Demander" :disabled="busy || !question.trim()" data-test="agent-documents-send" />
-    </form>
+      <BaseComposer id="agent-documents-question" v-model="question" label="Demander" icon="i-lucide-message-square" :busy="busy" class="agent-documents__question" :placeholder="doc ? 'Sa réponse arrive dans la conversation avec l\'agent, qui a le document sous les yeux…' : 'Sa réponse arrive dans la conversation avec l\'agent…'" data-test="agent-documents-question" @submit="ask" />
+    </div>
     <BaseNotice v-else tone="info" icon="i-lucide-info">Le fichier de cet agent n'écrit pas <code>conversation = true</code> : on ne peut pas lui poser de question d'ici.</BaseNotice>
   </div>
 </template>

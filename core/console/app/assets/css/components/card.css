@@ -492,7 +492,6 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-note[data-queued] { border-style: dashed; }
 .card-note small { display: block; color: var(--sk-ink3); }
 .card-composer { display: flex; flex-direction: column; gap: 6px; }
-.card-composer__text { width: 100%; min-height: 60px; padding: 6px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: inherit; resize: vertical; }
 .card-composer__row, .card-review-queue__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .card-composer__row small { color: var(--sk-ink3); }
 .card-composer__go:disabled { opacity: .5; cursor: default; }

@@ -16,7 +16,7 @@ defineEmits<{ submit: [] }>();
     <UFormField label="Id" required help="un mot : minuscules, chiffres, _ -"><UInput :model-value="form.id" class="field-wide" autofocus data-test="board-new-type-id" @update:model-value="(v) => set('id', v)" /></UFormField>
     <UFormField label="Libellé"><UInput :model-value="form.label" class="field-wide" data-test="board-new-type-label" @update:model-value="(v) => set('label', v)" /></UFormField>
     <UFormField label="Ce qu'il est" help="son chemin parmi les états du board, quand le choisir ; le Steward du board l'écrit dans son fichier">
-      <UTextarea :model-value="form.brief" class="field-wide" :rows="6" data-test="board-new-type-brief" @update:model-value="(v) => set('brief', v)" />
+      <BaseComposer mode="form" :model-value="form.brief" data-test="board-new-type-brief" @update:model-value="(v) => set('brief', v)" @submit="canAskBoardType(form) && $emit('submit')" />
     </UFormField>
   </BaseFormDialog>
 </template>

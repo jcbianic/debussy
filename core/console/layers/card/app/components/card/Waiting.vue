@@ -6,10 +6,12 @@
 // what was written. Not a questionnaire's questions (CardQuestionnaire): those are settled by a reply of the core's, an avis.
 import type { CardReply, CardWaitingLine } from "../../utils/cards";
 
-defineProps<{ lines: readonly CardWaitingLine[]; now: number; busy: boolean; failure: string }>();
+const props = defineProps<{ lines: readonly CardWaitingLine[]; now: number; busy: boolean; failure: string }>();
 const emit = defineEmits<{ reply: [reply: CardReply] }>();
 const texts = ref<Record<number, string>>({});
 const written = (place: number) => (texts.value[place] ?? "").trim();
+/** Ctrl/Cmd+Enter in a reply sends it as the first kind the line takes (the answer; a drop is never the key's). */
+function reply(w: CardWaitingLine) { const kind = w.answerable[0]; if (kind && written(w.id) && !props.busy) emit("reply", { kind: kind.id, to: w.id, text: written(w.id) }); }
 </script>
 
 <template>
@@ -22,7 +24,7 @@ const written = (place: number) => (texts.value[place] ?? "").trim();
       </p>
       <BaseMarkdown :text="w.text" class="card-ticket__text" />
       <div v-if="w.answerable.length" class="card-decision__act">
-        <UTextarea v-model="texts[w.id]" class="field-wide" :rows="2" placeholder="Ta réponse" :data-test="`card-reply-${w.id}`" />
+        <BaseComposer v-model="texts[w.id]" mode="form" placeholder="Ta réponse" :data-test="`card-reply-${w.id}`" @submit="reply(w)" />
         <div class="card-options">
           <UButton
             v-for="k in w.answerable" :key="k.id" size="sm" color="primary" :label="w.answerable.length > 1 ? k.label : 'Répondre'" :loading="busy"

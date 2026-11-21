@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import withNuxt from "./.nuxt/eslint.config.mjs";
-import { BRICKS, SESSION_PATH_HOME, TIME_ZONE_HOME, UTILITY_CLASSES, keymapSyntax, pageSyntax, plugin, presenterSyntax, shellSyntax } from "./lint/debussy.mjs";
+import { BRICKS, COMPOSER_HOME, SESSION_PATH_HOME, TIME_ZONE_HOME, UTILITY_CLASSES, keymapSyntax, pageSyntax, plugin, presenterSyntax, shellSyntax } from "./lint/debussy.mjs";
 
 export default withNuxt(
   {
@@ -40,6 +40,13 @@ export default withNuxt(
     ignores: [TIME_ZONE_HOME],
     plugins: { debussy: plugin },
     rules: { "debussy/time-zone": "error" },
+  },
+  {
+    name: "debussy/one-composer",
+    files: ["**/*.vue"],
+    ignores: [COMPOSER_HOME],
+    plugins: { debussy: plugin },
+    rules: { "debussy/one-composer": "error" },
   },
   {
     name: "debussy/shell-names-no-brick",

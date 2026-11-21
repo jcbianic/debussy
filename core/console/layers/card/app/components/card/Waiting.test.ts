@@ -55,3 +55,14 @@ test("a refusal is shown under the tickets", async () => {
   await set({ failure: "la ligne 14 a déjà sa réponse" });
   assert.match(find("[data-test=card-waiting]")!.textContent!, /la ligne 14 a déjà sa réponse/);
 });
+
+test("Ctrl+Enter in a reply sends it as the first kind, and an empty reply sends nothing", async () => {
+  const { find, emitted } = await mount(Waiting, props());
+  const field = () => find("[data-test=card-reply-14]")!;
+  const chord = () => field().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true, cancelable: true }));
+  chord();
+  assert.equal(emitted.reply, undefined);
+  await write(find, "card-reply-14", " Une seule. ");
+  chord();
+  assert.deepEqual(emitted.reply, [[{ kind: "answer", to: 14, text: "Une seule." }]]);
+});

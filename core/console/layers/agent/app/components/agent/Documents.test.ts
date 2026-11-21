@@ -19,7 +19,7 @@ const list = {
 const doc = { agent: "architect", path: "repo:docs/architecture/overview.md", name: "overview.md", mode: "shared", text: "# Vue d'ensemble\n\nTrois briques.", modified: "", edits: [] } as DocumentRead;
 type Mounted = Awaited<ReturnType<typeof mount>>;
 const type = async (m: Mounted, text: string) => { const t = m.find("[data-test=agent-documents-question]") as HTMLTextAreaElement; t.value = text; t.dispatchEvent(new Event("input")); await nextTick(); };
-const send = (m: Mounted) => m.find("[data-test=agent-documents-ask]")!.dispatchEvent(new Event("submit", { cancelable: true }));
+const send = (m: Mounted) => m.find("[data-test=agent-documents-ask] [data-test=composer]")!.dispatchEvent(new Event("submit", { cancelable: true }));
 const props = { list, doc: null, editing: false, canAsk: true };
 
 test("each kept path is shown with its mode and its documents, and one that is not there says why", async () => {
@@ -57,7 +57,7 @@ test("being edited, the document is a text to write, saved or dropped; the last 
 test("a question is general, or about the document open; an empty one is not sent; an agent that cannot be talked to says so", async () => {
   const general = await mount(Documents, props);
   assert.match(general.find("[data-test=agent-documents-ask]")!.textContent!, /Poser une question à l'agent/);
-  assert.equal((general.find("[data-test=agent-documents-send]") as HTMLButtonElement).disabled, true);
+  assert.equal((general.find("[data-test=agent-documents-ask] button[type=submit]") as HTMLButtonElement).disabled, true);
   await type(general, "Où en est-on ?");
   send(general);
   assert.deepEqual(general.emitted.ask, [["Où en est-on ?", ""]]);

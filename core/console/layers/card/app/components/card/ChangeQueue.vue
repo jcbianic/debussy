@@ -22,7 +22,7 @@ function save(i: number) {
       <li v-for="(c, i) in queue" :key="i" data-test="card-queued">
         <code class="mono">{{ c.path }}:{{ c.line }}</code>
         <template v-if="editing === i">
-          <textarea v-model="draft" class="card-composer__text" aria-label="Modifier le commentaire" @keydown.esc="editing = null" />
+          <BaseComposer v-model="draft" mode="form" aria-label="Modifier le commentaire" @keydown.esc="editing = null" @submit="save(i)" />
           <span class="card-review-queue__acts"><button type="button" data-test="card-queued-save" @click="save(i)">Enregistrer</button><button type="button" @click="editing = null">Annuler</button></span>
         </template>
         <template v-else>

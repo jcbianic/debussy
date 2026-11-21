@@ -35,7 +35,6 @@ test("an option that asks for a note is chosen once it is written, and the choic
   const { find, emitted, set } = await mount(Decisions, { ...BASE });
   const fix = find("[data-test=card-option-validation-fix]") as HTMLButtonElement;
   assert.ok(fix.disabled);
-  assert.equal(find("[data-test=card-note-validation]")!.getAttribute("rows"), "3");
   const note = find("[data-test=card-note-validation]") as HTMLTextAreaElement;
   note.value = "Trop lent.";
   note.dispatchEvent(new Event("input"));
@@ -57,6 +56,22 @@ test("the main button is the green option until a note is written, then the one 
   await Promise.resolve();
   await Promise.resolve();
   assert.ok(solid("fix") && !solid("ok"));
+});
+
+const chord = (el: Element) => el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
+
+test("the note is the common field in form mode: Ctrl+Enter takes the main option, once it may be chosen", async () => {
+  const { find, emitted } = await mount(Decisions, { ...BASE });
+  assert.ok(find("[data-test=composer][data-mode=form]"));
+  const note = find("[data-test=card-note-validation]") as HTMLTextAreaElement;
+  chord(note);
+  assert.deepEqual(emitted.decide?.at(-1), [{ decision: "validation", option: "ok", note: "" }]);
+  note.value = "Trop lent.";
+  note.dispatchEvent(new Event("input"));
+  await Promise.resolve();
+  await Promise.resolve();
+  chord(note);
+  assert.deepEqual(emitted.decide?.at(-1), [{ decision: "validation", option: "fix", note: "Trop lent." }]);
 });
 
 const types = [{ id: "shots", label: "Les captures" }, { id: "proto", label: "Le prototype" }];

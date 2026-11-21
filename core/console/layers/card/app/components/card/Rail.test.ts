@@ -60,7 +60,7 @@ test("what the sections ask is passed on: a tab to open, a conversation to begin
   text.value = "Alors ?";
   text.dispatchEvent(new Event("input"));
   await set({});
-  find("[data-test=rail-talk]")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  find("[data-test=rail-talk] [data-test=composer]")!.dispatchEvent(new Event("submit", { cancelable: true }));
   assert.deepEqual(emitted.talk, [[{ agent: "reviewer", text: "Alors ?" }]]);
 });
 

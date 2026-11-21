@@ -29,13 +29,12 @@ watch(() => props.busy, (now, was) => { if (was && !now && !props.failure) text.
     </div>
   </div>
   <p v-else class="rail-note" data-test="rail-no-agent">Aucun agent n'est encore intervenu sur cette carte.</p>
-  <form v-if="agent" class="rail-talk" data-test="rail-talk" @submit.prevent="send">
+  <div v-if="agent" class="rail-talk" data-test="rail-talk">
     <p class="rail-note">Conversation avec <b>{{ agent.name }}</b>, la carte en contexte : son adresse lui est donnée, il la lit.</p>
-    <UTextarea v-model="text" :rows="2" :placeholder="`Parler à ${agent.name} de cette carte…`" :aria-label="`Message à ${agent.name}`" data-test="rail-talk-text" />
-    <div class="rail-talk__foot">
-      <UButton type="submit" size="sm" color="neutral" variant="outline" label="Démarrer" :loading="busy" :disabled="!text.trim()" data-test="rail-talk-send" />
-      <NuxtLink v-if="told === agent.id" :to="agentPath(agent.id)" data-test="rail-talk-open">Ouvrir la conversation →</NuxtLink>
+    <BaseComposer v-model="text" label="Démarrer" :busy="busy" :placeholder="`Parler à ${agent.name} de cette carte…`" :aria-label="`Message à ${agent.name}`" data-test="rail-talk-text" @submit="send" />
+    <div v-if="told === agent.id" class="rail-talk__foot">
+      <NuxtLink :to="agentPath(agent.id)" data-test="rail-talk-open">Ouvrir la conversation →</NuxtLink>
     </div>
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="rail-talk-failure">{{ failure }}</BaseNotice>
-  </form>
+  </div>
 </template>

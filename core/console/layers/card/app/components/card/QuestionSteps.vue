@@ -136,10 +136,10 @@ function send() {
         />
       </div>
       <p v-if="shown.recommend && shown.why" class="card-question__why"><b>Conseillée :</b> {{ shown.why }}</p>
-      <UTextarea
-        :model-value="draftOf(shown.id).note" class="field-wide" :rows="draftOf(shown.id).other ? 3 : 1"
+      <BaseComposer
+        :model-value="draftOf(shown.id).note" mode="form"
         :placeholder="draftOf(shown.id).other ? 'Votre réponse' : 'Une note, pour l\'handler (facultative)'" :disabled="locked" :data-test="`card-answer-note-${shown.id}`"
-        @update:model-value="(v: string) => type(shown!.id, v)"
+        @update:model-value="(v: string) => type(shown!.id, v)" @submit="draftOf(shown!.id).other && answered(shown!.id) && advance()"
       />
       <UButton v-if="draftOf(shown.id).other" size="sm" color="primary" label="Valider" :disabled="!answered(shown.id)" :data-test="`card-answer-validate-${shown.id}`" @click="advance" />
     </article>
@@ -152,7 +152,7 @@ function send() {
           <UButton size="xs" color="neutral" variant="ghost" label="Modifier" @click="edit(i)" />
         </li>
       </ol>
-      <UTextarea v-if="!locked" v-model="closing" class="field-wide" :rows="2" placeholder="Un mot de clôture, pour le handler (facultatif)" data-test="card-closing" />
+      <BaseComposer v-if="!locked" v-model="closing" mode="form" placeholder="Un mot de clôture, pour le handler (facultatif)" data-test="card-closing" @submit="!busy && send()" />
     </article>
     <div class="card-steps">
       <UButton size="sm" color="neutral" variant="outline" 

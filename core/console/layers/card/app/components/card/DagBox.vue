@@ -26,7 +26,7 @@ const thread = computed(() => cardDagThread(props.node, zone.value));
 const said = ref("");   // the comment being written
 const asking = computed(() => (props.node.state === "dashed" ? "Orienter ce qui reste à préciser" : "Commenter sans envoyer la boîte"));
 function comment() {
-  if (said.value.trim()) emit("comment", said.value.trim());
+  if (said.value.trim() && !props.commenting) emit("comment", said.value.trim());
 }
 // Sent, the text is cleared; refused, it stays with its why.
 watch(() => props.commenting, (now, was) => { if (was && !now && !props.commentFailure) said.value = ""; });
@@ -61,7 +61,7 @@ watch(() => props.commenting, (now, was) => { if (was && !now && !props.commentF
       <p v-else class="card-dag__empty" data-test="card-dag-thread-empty">Aucun échange sur cette boîte.</p>
       <div class="card-dag__composer" data-test="card-dag-comment">
         <p class="card-dag__ask" data-test="card-dag-comment-label">{{ asking }}</p>
-        <UTextarea v-model="said" :rows="2" :aria-label="asking" />
+        <BaseComposer v-model="said" mode="form" :aria-label="asking" @submit="comment" />
         <BaseNotice v-if="commentFailure" tone="bad" icon="i-lucide-circle-alert" data-test="card-dag-comment-failure">{{ commentFailure }}</BaseNotice>
         <UButton size="sm" color="neutral" variant="outline" label="Envoyer le commentaire" :disabled="!said.trim()" :loading="commenting" data-test="card-dag-comment-send" @click="comment" />
       </div>

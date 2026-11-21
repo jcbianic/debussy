@@ -124,3 +124,15 @@ test("what is asked comes first and takes the focus, the title follows and says 
   await set({ form: { title: "", brief: "Une page.", type: "", ask: ASK } });
   assert.equal(send.disabled, false);
 });
+
+test("what is asked is the common field in form mode: Enter breaks the line, Ctrl+Enter sends the form once it is ready", async () => {
+  const chord = (el: Element, init: KeyboardEventInit) => el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...init }));
+  const empty = await mount(NewCard, { busy: false, error: "", open: true, form: { title: "", brief: "", type: "", ask: ASK } });
+  assert.ok(empty.find("[data-test=composer][data-mode=form]"));
+  chord(empty.find("[data-test=board-new-card-brief]")!, { ctrlKey: true });
+  assert.equal(empty.emitted.submit, undefined, "not ready: nothing leaves");
+  const ready = await mount(NewCard, { busy: false, error: "", open: true, form: { title: "", brief: "Une page.", type: "", ask: ASK } });
+  assert.equal(chord(ready.find("[data-test=board-new-card-brief]")!, {}), true, "Enter is left to the line break");
+  chord(ready.find("[data-test=board-new-card-brief]")!, { ctrlKey: true });
+  assert.deepEqual(ready.emitted.submit, [[]]);
+});

@@ -124,3 +124,16 @@ test("the questions of a box are a list of radios with « Conseillée », a colu
   assert.equal(find("[data-test=card-steps-col]")!.querySelectorAll("button").length, 4);   // three questions, then « Revoir et envoyer »
   assert.match(find("[data-test=card-next]")!.textContent!, /^Suivante · 2\/3 ›$/);
 });
+
+test("Ctrl+Enter sends the comment, once", async () => {
+  const { find, emitted } = await mount(DagBox, base("canal", { commenting: false, commentFailure: "" }));
+  const area = find("[data-test=card-dag-comment] textarea") as HTMLTextAreaElement;
+  const chord = () => area.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
+  chord();
+  assert.equal(emitted.comment, undefined);
+  area.value = "Un mot.";
+  area.dispatchEvent(new Event("input"));
+  await tick();
+  chord();
+  assert.deepEqual(emitted.comment, [["Un mot."]]);
+});

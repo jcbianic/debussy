@@ -9,6 +9,7 @@
 //   - the look lives in app/assets/css/: neither <style> nor utility class in a .vue;
 //   - a session's page is built in one place, `sessionPath(session)`: its link follows its id, never its name, which archiving frees;
 //   - only utils/format.ts reads a time zone (`debussy/time-zone`): the rest formats through `useFormat()`;
+//   - text is written in one field, `<BaseComposer>` (`debussy/one-composer`): no `<textarea>` nor `<UTextarea>` elsewhere, but a file edited as such, marked `data-editor`;
 //   - the keyboard is one keymap, bound by the layout (ADR 0031): a brick declares its commands (its page's meta and useCommands, NavItem.keys), it binds none.
 // The bricks are read from layers/: a new layer is covered without touching this file.
 import { readdirSync } from "node:fs";
@@ -180,4 +181,24 @@ const timeZone = {
   },
 };
 
-export const plugin = { meta: { name: "debussy" }, rules: { "layer-boundary": layerBoundary, "layer-calls": layerCalls, "session-link": sessionLink, "time-zone": timeZone } };
+/** The one file that draws a text area: the common field. */
+export const COMPOSER_HOME = "app/components/base/Composer.vue";
+
+// A text the Director writes goes through `<BaseComposer>` (mentions, keys, files, one look). An element marked `data-editor` is the exception:
+// a file edited as such (a TOML definition, a SKILL.md, an agent's document, a description). The mark is the declaration; the review weighs it.
+const oneComposer = {
+  meta: { type: "problem", docs: { description: "a text is written in <BaseComposer>, not in a bare text area" }, schema: [],
+    messages: { bare: "write text in `<BaseComposer>` (mode=\"form\" in a form), not in a bare `<{{name}}>`; a file edited as such is marked `data-editor`" } },
+  create(context) {
+    const services = context.sourceCode.parserServices;
+    if (!services?.defineTemplateBodyVisitor) return {};
+    const marked = (node) => node.startTag.attributes.some((a) => !a.directive && a.key.name === "data-editor");
+    return services.defineTemplateBodyVisitor({
+      VElement(node) {
+        if (/^(u-?)?textarea$/i.test(node.rawName) && !marked(node)) context.report({ node, messageId: "bare", data: { name: node.rawName } });
+      },
+    });
+  },
+};
+
+export const plugin = { meta: { name: "debussy" }, rules: { "layer-boundary": layerBoundary, "layer-calls": layerCalls, "one-composer": oneComposer, "session-link": sessionLink, "time-zone": timeZone } };

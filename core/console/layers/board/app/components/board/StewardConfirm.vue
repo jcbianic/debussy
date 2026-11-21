@@ -38,7 +38,7 @@ const submit = () => { if (ready.value) emit("confirm"); };
             <label v-for="k in entry.keepers" :key="k.name"><input v-model="keeperName" type="radio" name="keeper" :value="k.name" :data-test="`steward-confirm-keeper-${k.name}`">{{ k.name }}</label>
           </fieldset>
           <UFormField label="Motif (obligatoire, dit à la relève)">
-            <UTextarea v-model="reason" class="field-wide" placeholder="Ex. : son contexte est plein, il tourne en rond sur la n° 57." autofocus data-test="steward-confirm-reason" />
+            <UInput v-model="reason" class="field-wide" placeholder="Ex. : son contexte est plein, il tourne en rond sur la n° 57." autofocus data-test="steward-confirm-reason" />
           </UFormField>
         </template>
         <template v-else-if="kind === 'suspend'">
