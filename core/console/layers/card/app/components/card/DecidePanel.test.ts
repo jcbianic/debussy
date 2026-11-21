@@ -14,7 +14,7 @@ test("the panel is the card's: its title, its board and number, and a way to its
   const { find } = await mount(DecidePanel, base);
   assert.equal(find("[data-slideover]")!.getAttribute("data-slideover"), "Le tri");
   assert.equal(find("[data-description]")!.textContent, "Self · n° 1");
-  assert.equal(find("[data-test=card-decide-page]")!.getAttribute("href"), "/boards/self/cards/1");
+  assert.equal(find("[data-test=card-decide-page]")!.getAttribute("href"), "/cards/1");
 });
 
 test("above the verdict, the piece it is taken on, read as markdown", async () => {
@@ -24,13 +24,54 @@ test("above the verdict, the piece it is taken on, read as markdown", async () =
   assert.match(text(piece.querySelector(".md"))!, /Trier par activité\./);   // formatted, not its source
 });
 
-test("under the piece, the answers the Director gave to the questionnaire, then the verdict's options", async () => {
+test("with a piece and answers, two tabs: the piece first, the answers on a click, the verdict still there", async () => {
   const { find, findAll } = await mount(DecidePanel, base);
-  assert.equal(findAll("[data-test^=card-answered-]").length, 2);
-  assert.equal(find("[data-test=card-decisions]") !== null, true);
-  const order = [find("[data-test=card-decide-piece]"), find("[data-test=card-answered-mobile]"), find("[data-test=card-decisions]")] as Element[];
-  assert.equal(order[0]!.compareDocumentPosition(order[1]!) & Node.DOCUMENT_POSITION_FOLLOWING, Node.DOCUMENT_POSITION_FOLLOWING);
-  assert.equal(order[1]!.compareDocumentPosition(order[2]!) & Node.DOCUMENT_POSITION_FOLLOWING, Node.DOCUMENT_POSITION_FOLLOWING);
+  const tabs = findAll("[data-test=card-decide-tabs] button");
+  assert.deepEqual(tabs.map((t) => text(t)), ["cadrage.md", "Réponses"]);
+  assert.equal(tabs[0]!.getAttribute("aria-pressed"), "true");
+  assert.equal(find("[data-test=card-decide-read] [data-test=card-decide-piece]") !== null, true);
+  assert.equal(findAll("[data-test^=card-answered-]").length, 0);
+  (tabs[1] as HTMLButtonElement).click();
+  await new Promise((r) => setTimeout(r));
+  assert.equal(findAll("[data-test=card-decide-read] [data-test^=card-answered-]").length, 2);
+  assert.equal(find("[data-test=card-decide-piece]"), null);
+  assert.equal(find("[data-test=card-decide-foot] [data-test=card-decisions]") !== null, true);
+});
+
+test("a single piece with no answers has no tab bar", async () => {
+  const { find } = await mount(DecidePanel, { ...base, answers: [] });
+  assert.equal(find("[data-test=card-decide-tabs]"), null);
+  assert.match(text(find("[data-test=card-decide-read] .md"))!, /Trier par activité\./);
+});
+
+test("two pieces: a click on the second tab shows the second piece", async () => {
+  const plan = { ...framing, id: 6, type: "plan", name: "plan.md" };
+  const { find, findAll } = await mount(DecidePanel, { ...base, answers: [], pieces: [framing, plan], texts: { 5: "# Le cadrage", 6: "# Le plan" } });
+  assert.equal(text(find("[data-test=card-decide-piece-name]")), "cadrage.md");
+  (findAll("[data-test=card-decide-tabs] button")[1] as HTMLButtonElement).click();
+  await new Promise((r) => setTimeout(r));
+  assert.equal(text(find("[data-test=card-decide-piece-name]")), "plan.md");
+  assert.match(text(find("[data-test=card-decide-read] .md"))!, /Le plan/);
+});
+
+test("another card brings the panel back to its first tab", async () => {
+  const { find, findAll, set } = await mount(DecidePanel, base);
+  (findAll("[data-test=card-decide-tabs] button")[1] as HTMLButtonElement).click();
+  await new Promise((r) => setTimeout(r));
+  assert.equal(find("[data-test=card-decide-piece]"), null);
+  await set({ detail: detail({ card: { ...awaiting.card, id: 2 }, awaited: awaiting.awaited }) });
+  assert.equal(find("[data-test=card-decide-piece]") !== null, true);
+});
+
+test("the verdict, its failure, « Carte suivante » and the notice stand in the foot, outside the reading zone", async () => {
+  const { find } = await mount(DecidePanel, { ...base, left: 1, failure: "non" });
+  for (const t of ["card-decisions", "card-decide-failure", "card-decide-next"]) {
+    assert.equal(find(`[data-test=card-decide-foot] [data-test=${t}]`) !== null, true, t);
+    assert.equal(find(`[data-test=card-decide-read] [data-test=${t}]`), null, t);
+  }
+  const done = detail({ awaited: [] });
+  const m = await mount(DecidePanel, { ...base, detail: done, pieces: [], answers: [] });
+  assert.equal(m.find("[data-test=card-decide-foot] [data-test=card-decide-nothing]") !== null, true);
 });
 
 test("a verdict chosen goes up with the card's decision and option", async () => {
@@ -46,10 +87,10 @@ test("a verdict already taken says so, with no options", async () => {
   assert.equal(find("[data-test=card-decisions]"), null);
 });
 
-test("a card whose orchestrator owes a deposit offers nothing to decide, and says what it owes", async () => {
-  const due = detail({ awaited: [], activity: { ...detail().activity, word: "idle", waits_for: "orchestrator", waits_on: "redéposer « Le cadrage »" } });
+test("a card whose handler owes a deposit offers nothing to decide, and says what it owes", async () => {
+  const due = detail({ awaited: [], activity: { ...detail().activity, word: "idle", waits_for: "handler", waits_on: "redéposer « Le cadrage »" } });
   const { find } = await mount(DecidePanel, { ...base, detail: due, pieces: [], answers: [] });
-  assert.equal(text(find("[data-test=card-decide-nothing]")), "Rien à trancher : son orchestrateur doit redéposer « Le cadrage »");
+  assert.equal(text(find("[data-test=card-decide-nothing]")), "Rien à trancher : son handler doit redéposer « Le cadrage »");
   assert.equal(find("[data-test=card-decisions]"), null);
 });
 

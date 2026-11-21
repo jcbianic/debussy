@@ -1,6 +1,6 @@
 """rules: a cycle's judgement read once, in the views that cross the module's interface (`CycleRules`): it judges a card on
 its facts (`model.Facts`) by its cycle (`judge.Cycle`: its states, its end states among them, its types) and weighs its activity by its
-board's `[activity]` and `[watch]` (the board's, not the cycle's). `Cycles` is what a board's file gives: the cycle of its
+board's `[activity]` and `[watch]` (the board's, not the cycle's), and holds its `[targets]` (ADR 0078). `Cycles` is what a board's file gives: the cycle of its
 cards and the columns of its cards' states. A card asks for them once, then judges as often as it
 needs on what was read."""
 
@@ -34,10 +34,22 @@ class CycleRules:
     """The rules of a board's cycle of cards, judging a card on its facts (`judge.Cycle`), in the interface's
     views. Its states and its types are drawn once, however many it judges."""
 
-    def __init__(self, cycle: judge.Cycle, activity: d.Activity | None = None, watch: d.Watch | None = None):
+    def __init__(
+        self,
+        cycle: judge.Cycle,
+        activity: d.Activity | None = None,
+        watch: d.Watch | None = None,
+        targets: d.Targets | None = None,
+    ):
         """`cycle`: the cycle judged; `activity`: how its board weighs a card's activity (`[activity]`, the board's, not the cycle's;
-        None: the default weighing); `watch`: its board's watch (ADR 0046; None: none)."""
+        None: the default weighing); `watch`: its board's watch (ADR 0046; None: none); `targets`: its board's (ADR 0078; None: none)."""
         self._cycle, self._activity, self._watch = cycle, activity or d.Activity(), watch
+        self._targets = targets or d.Targets()
+
+    @property
+    def targets(self) -> d.Targets:
+        """The board's targets (ADR 0078), which a card sets its figures against: the rule is the value's (`Targets.gaps`)."""
+        return self._targets
 
     @property
     def start(self) -> str:
@@ -48,6 +60,10 @@ class CycleRules:
     def states(self) -> list[StateView]:
         """The board's states, in order: where a card is born, whence it enters each, what it takes, and its end states (`end`)."""
         return [StateView.of(s, self._cycle) for s in self._cycle.states]
+
+    def sort(self, state: str) -> d.Sort:
+        """The order its board gives the cards at `state` (card 84); newest first when the state declares none or is not one."""
+        return next((s.sort for s in self._cycle.states if s.id == state), d.Sort())
 
     @cached_property
     def _types(self) -> dict[str, CardTypeView]:
@@ -68,7 +84,7 @@ class CycleRules:
         return [DecisionView.of(x, d.pieces(t, x, facts)) for x in self._cycle.awaited(facts)]
 
     def due(self, facts: d.Facts) -> list[DecisionView]:
-        """The decisions the card is due: its orchestrator must deposit their pieces first (`judge.Cycle.due`)."""
+        """The decisions the card is due: its handler must deposit their pieces first (`judge.Cycle.due`)."""
         return [DecisionView.of(x) for x in self._cycle.due(facts)]
 
     def allow(self, facts: d.Facts, decision: str, option: str, note: str) -> Allowed:
@@ -107,7 +123,7 @@ class CycleRules:
         """What a card with these facts is doing now (`model.Activity.doing`): its activity, since when, whether it is late. It is
         `done` at an end state of this cycle; it `asks` for the lines it `asked` that he may answer and `awaits`
         the decisions only he takes among those it `awaited` (`awaited` and `waiting`, which the caller has read); `works` is what the card says of
-        its orchestrator and its sessions, `at` the stamps of its journal's lines, `entered` when it entered its state. The weighing
+        its handler and its sessions, `at` the stamps of its journal's lines, `entered` when it entered its state. The weighing
         is the board's (`[activity]`), not the cycle's. `spoke`: when the card last said where it is, or wrote a line of a
         kind its own type declares (`kinds`): it is `stalled` by the board's watch (ADR 0046) unless that is later than its stop. `opened`:
         the places of a questionnaire's open questions, which the card's brick reads: the card `asks` (an interactive session is
@@ -145,7 +161,7 @@ class CycleRules:
     ) -> tuple[str, str]:
         """Who a card waits for and what, read from what the board already knows (empty: nothing is identified): the Director, for a
         line he may answer, a questionnaire or a decision he alone takes; the queue, for a session that waits its place (`session`: its
-        name, or what the card says of what waits (`works.wait`); its orchestrator, once it rests, for the pieces it still owes
+        name, or what the card says of what waits (`works.wait`); its handler, once it rests, for the pieces it still owes
         (`judge.Cycle.owed`). A card in line by its rank (`works.turn`) waits for its own session's place."""
         wait = works.wait
         lines = [w.id for w in asked if w.answerable]
@@ -159,8 +175,10 @@ class CycleRules:
             if works.turn or not (wait or works.sub_waiting):
                 return "queue", f"session {session}"
             return (wait.who, wait.what) if wait else ("queue", f"message à une sous-session de {session}, attend une place")
+        if word == "handed":
+            return "stage", f"stage steward de l'état {facts.state}"
         if word == "idle" and (owed := self._cycle.owed(facts)):
-            return "orchestrator", ", ".join(
+            return "handler", ", ".join(
                 f"redéposer « {x.label} » (antérieur aux réponses)" if x.stale else f"déposer « {x.label} »" for x in owed
             )
         return "", ""
@@ -177,12 +195,17 @@ class CycleRules:
 
     @property
     def watched(self) -> bool:
-        """Whether the board watches its cards (ADR 0046): it has task masters, and a card's `stalled` is worth computing."""
+        """Whether the board watches its cards (ADR 0046): it has task stewards, and a card's `stalled` is worth computing."""
         return self._watch is not None
 
     def kinds(self, facts: d.Facts) -> tuple[str, ...]:
         """The kinds of line the card's own type declares: a line of one says where the card is, as `progress` does."""
         return tuple(k.id for k in self._cycle.type_of(facts).journal)
+
+    def question(self, facts: d.Facts) -> str:
+        """The kind of line the Director answers on the card's type (ADR 0046, D5), the one the core asks him with; empty: the type has none."""
+        q = self._cycle.type_of(facts).question()
+        return q.id if q else ""
 
     def demand(self, facts: d.Facts, to: str, required: Sequence[str], optional: Sequence[str]) -> Asked:
         """A demand the card may be given for its next step (`to`: "" the next one of its path), or refused (`judge.Cycle.demand`)."""
@@ -227,7 +250,7 @@ class CycleRules:
         if not self._cycle.types:
             raise refused(
                 "NO_TYPE",
-                f"le board « {self._cycle.name} » n'a pas encore de type de carte : demandez-en un à son master, une carte ne s'y pose qu'ensuite",
+                f"le board « {self._cycle.name} » n'a pas encore de type de carte : demandez-en un à son Board Steward, une carte ne s'y pose qu'ensuite",
             )
         t = self._cycle.type(type)
         if t is None:
@@ -257,7 +280,7 @@ class CycleRules:
         return self._cycle.outcome(state)
 
     def post(self, type: str = "") -> str:
-        """What a person reads of the post of the orchestrator of a type of the board ("" its first) (`judge.Cycle.post`)."""
+        """What a person reads of the post of the handler of a type of the board ("" its first) (`judge.Cycle.post`)."""
         return self._cycle.post(self._cycle.type_of(d.Facts(type=type)))
 
     def on_path(self, facts: d.Facts) -> bool:
@@ -290,11 +313,12 @@ class Cycles:
         columns: Sequence[d.Column] = (),
         activity: d.Activity | None = None,
         watch: d.Watch | None = None,
+        targets: d.Targets | None = None,
     ) -> Cycles:
-        """The cycle of a board's cards, its `activity` and its `watch` weighing them."""
+        """The cycle of a board's cards, its `activity` and its `watch` weighing them, its `targets` setting their figures."""
         return cls(
             columns=[ColumnView.of(c) for c in columns],
-            cards=CycleRules(cards, activity, watch),
+            cards=CycleRules(cards, activity, watch, targets),
         )
 
     @classmethod

@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from debussy import account, agent, artifact, board, card, host, journal, queue, runtime, session
+from debussy import account, agent, artifact, board, card, host, ids, journal, queue, runtime, session
 from debussy.kernel.sqlite import Ledger
 
 # The lanes were removed (the Director's decision, to start again from zero), and with them the four entries that made their tables.
@@ -46,6 +46,47 @@ LANES_DROPPED = """
     DROP TABLE lanes;
 """
 
+# The ids the system emitted take the place of the boards' and the agents' (ADR 0076, H7 and H8; ADR 0062 amended: a migration may change
+# the key of a line's owner, never its content). `ids.SCHEMA_V2` drew them into `id_rekey`; this entry reads that correspondence and
+# rewrites every column that cites one: the boards' own and their settings, the owners `board:<id>` and `agent:<id>`, the pending jobs'
+# group, the roles, the proposals' agents and the threads `about:<agent>`. The journal's two triggers go and come back identical, so that
+# the lines keep their places and their sequence. The history stays word for word: what an assignment was born of, the texts and data of
+# the journal, the names. `card_watch` is emptied: the task stewards are born again at the next stop.
+REKEYED = """
+    UPDATE boards SET id = (SELECT new FROM id_rekey WHERE kind = 'board' AND old = boards.id) WHERE id IN (SELECT old FROM id_rekey WHERE kind = 'board');
+    UPDATE board_capacity SET board = (SELECT new FROM id_rekey WHERE kind = 'board' AND old = board_capacity.board) WHERE board IN (SELECT old FROM id_rekey WHERE kind = 'board');
+    UPDATE board_clones SET board = (SELECT new FROM id_rekey WHERE kind = 'board' AND old = board_clones.board) WHERE board IN (SELECT old FROM id_rekey WHERE kind = 'board');
+    UPDATE board_issue_groups SET board = (SELECT new FROM id_rekey WHERE kind = 'board' AND old = board_issue_groups.board) WHERE board IN (SELECT old FROM id_rekey WHERE kind = 'board');
+    UPDATE board_pause SET board = (SELECT new FROM id_rekey WHERE kind = 'board' AND old = board_pause.board) WHERE board IN (SELECT old FROM id_rekey WHERE kind = 'board');
+    UPDATE board_preset SET board = (SELECT new FROM id_rekey WHERE kind = 'board' AND old = board_preset.board) WHERE board IN (SELECT old FROM id_rekey WHERE kind = 'board');
+    UPDATE board_queue_share SET board = (SELECT new FROM id_rekey WHERE kind = 'board' AND old = board_queue_share.board) WHERE board IN (SELECT old FROM id_rekey WHERE kind = 'board');
+    UPDATE board_repository_clones SET board = (SELECT new FROM id_rekey WHERE kind = 'board' AND old = board_repository_clones.board) WHERE board IN (SELECT old FROM id_rekey WHERE kind = 'board');
+    UPDATE board_state_capacity SET board = (SELECT new FROM id_rekey WHERE kind = 'board' AND old = board_state_capacity.board) WHERE board IN (SELECT old FROM id_rekey WHERE kind = 'board');
+    UPDATE board_state_pause SET board = (SELECT new FROM id_rekey WHERE kind = 'board' AND old = board_state_pause.board) WHERE board IN (SELECT old FROM id_rekey WHERE kind = 'board');
+    UPDATE card_off SET board = (SELECT new FROM id_rekey WHERE kind = 'board' AND old = card_off.board) WHERE board IN (SELECT old FROM id_rekey WHERE kind = 'board');
+    UPDATE cards SET board = (SELECT new FROM id_rekey WHERE kind = 'board' AND old = cards.board) WHERE board IN (SELECT old FROM id_rekey WHERE kind = 'board');
+    UPDATE jobs SET group_key = (SELECT new FROM id_rekey WHERE kind = 'board' AND old = jobs.group_key) WHERE group_key IN (SELECT old FROM id_rekey WHERE kind = 'board');
+    UPDATE sessions SET owner_ref = (SELECT new FROM id_rekey WHERE kind = 'board' AND old = sessions.owner_ref) WHERE owner_kind = 'board' AND owner_ref IN (SELECT old FROM id_rekey WHERE kind = 'board');
+    UPDATE assignments SET owner_ref = (SELECT new FROM id_rekey WHERE kind = 'board' AND old = assignments.owner_ref) WHERE owner_kind = 'board' AND owner_ref IN (SELECT old FROM id_rekey WHERE kind = 'board');
+    UPDATE artifacts SET owner_ref = (SELECT new FROM id_rekey WHERE kind = 'board' AND old = artifacts.owner_ref) WHERE owner_kind = 'board' AND owner_ref IN (SELECT old FROM id_rekey WHERE kind = 'board');
+    UPDATE assignments SET owner_ref = (SELECT new FROM id_rekey WHERE kind = 'agent' AND old = assignments.owner_ref) WHERE owner_kind = 'agent' AND owner_ref IN (SELECT old FROM id_rekey WHERE kind = 'agent');
+    UPDATE assignments SET role = (SELECT new FROM id_rekey WHERE kind = 'agent' AND old = assignments.role) WHERE role IN (SELECT old FROM id_rekey WHERE kind = 'agent');
+    UPDATE sessions SET role = (SELECT new FROM id_rekey WHERE kind = 'agent' AND old = sessions.role) WHERE role IN (SELECT old FROM id_rekey WHERE kind = 'agent');
+    UPDATE agent_proposals SET agent = (SELECT new FROM id_rekey WHERE kind = 'agent' AND old = agent_proposals.agent) WHERE agent IN (SELECT old FROM id_rekey WHERE kind = 'agent');
+    UPDATE assignments SET thread = 'about:' || (SELECT new FROM id_rekey WHERE kind = 'agent' AND old = substr(assignments.thread, 7))
+      WHERE thread LIKE 'about:%' AND substr(thread, 7) IN (SELECT old FROM id_rekey WHERE kind = 'agent');
+    DELETE FROM card_watch;
+    DROP TRIGGER journal_never_rewritten;
+    DROP TRIGGER journal_never_removed;
+    UPDATE journal SET owner_ref = (SELECT new FROM id_rekey WHERE kind = 'board' AND old = journal.owner_ref) WHERE owner_kind = 'board' AND owner_ref IN (SELECT old FROM id_rekey WHERE kind = 'board');
+    UPDATE journal SET owner_ref = (SELECT new FROM id_rekey WHERE kind = 'agent' AND old = journal.owner_ref) WHERE owner_kind = 'agent' AND owner_ref IN (SELECT old FROM id_rekey WHERE kind = 'agent');
+    CREATE TRIGGER journal_never_rewritten BEFORE UPDATE ON journal
+      BEGIN SELECT RAISE(ABORT, 'a line of a journal is never rewritten'); END;
+    CREATE TRIGGER journal_never_removed BEFORE DELETE ON journal
+      WHEN NOT EXISTS (SELECT 1 FROM journal_purged WHERE owner_kind = OLD.owner_kind AND owner_ref = OLD.owner_ref)
+      BEGIN SELECT RAISE(ABORT, 'a line of a journal is never removed'); END;
+"""
+
 MIGRATIONS: tuple[str, ...] = (
     session.SCHEMA_V1,  # 1. sessions, runs, messages, events
     session.SCHEMA_V2,  # 2. sessions.title; messages.sender_kind and sender_ref
@@ -74,7 +115,7 @@ MIGRATIONS: tuple[str, ...] = (
     card.SCHEMA_V8,  # 25. card_in_line: a card told it waits in line at a state, until it is told its turn
     board.SCHEMA_V7,  # 26. board_state_pause: a state paused, since when, this machine's
     account.SCHEMA_V3,  # 27. quota_probe: the probe's last reading and how it went, once in <runtime>/quota.json
-    card.SCHEMA_V9,  # 28. card_stage_told: a card told to the stage master of the state it entered, once per entry
+    card.SCHEMA_V9,  # 28. card_stage_told: a card told to the stage steward of the state it entered, once per entry
     board.SCHEMA_V8,  # 29. board_issue_groups.status: the status on a GitHub Project an arming dialog first shows
     card.SCHEMA_V10,  # 30. cards.routine: the routine a card was opened by; card_routine_off: the routines switched off, this machine's
     _LANES_V1,  # 31. lanes, lane_journal
@@ -89,10 +130,10 @@ MIGRATIONS: tuple[str, ...] = (
     agent.SCHEMA_V7,  # 40. agent_proposals: what a learning proposes of an agent's file, for the Director to accept or refuse
     agent.SCHEMA_V8,  # 41. assignment_ended: where the Agent brick's pass read the runs that ended up to
     board.SCHEMA_V9,  # 42. board_pause: a board paused, since when, this machine's
-    card.SCHEMA_V11,  # 43. card_watch, card_watch_told: the task master that keeps a stalled card, and the stop it was last told of (ADR 0046)
+    card.SCHEMA_V11,  # 43. card_watch, card_watch_told: the task steward that keeps a stalled card, and the stop it was last told of (ADR 0046)
     session.SCHEMA_V8,  # 44. session_ceilings: the caps on this machine's runs, set from the console (ADR 0049)
     session.SCHEMA_V9,  # 45. session_ceilings.budget_usd, budget_period: the budget over a sliding period (ADR 0049, D5)
-    _LANES_V4,  # 46. lanes.seen: the last state of a lane settled toward the orchestrator of the lane it lands in
+    _LANES_V4,  # 46. lanes.seen: the last state of a lane settled toward the handler of the lane it lands in
     queue.SCHEMA_V1,  # 47. jobs: the long commands asked to run, in line (ADR 0052)
     queue.SCHEMA_V2,  # 48. queue_ceilings: the cap, the default timeout and the holding level, the Director's to set (ADR 0052)
     board.SCHEMA_V10,  # 49. board_queue_share: how many of a board's jobs the queue lets run at once, this machine's (ADR 0052)
@@ -102,7 +143,7 @@ MIGRATIONS: tuple[str, ...] = (
     board.SCHEMA_V11,  # 53. board_preset: the last preset applied to a board, this machine's (ADR 0054)
     board.SCHEMA_V12,  # 54. board_repository_clones: the path designated for a board's clone, by repository; board_clones' rows taken over (ADR 0056)
     board.SCHEMA_V13,  # 55. board_issue_groups.repository: the repository an issue group reads, the default one when empty (ADR 0056)
-    card.SCHEMA_V12,  # 56. card_pause: a card put aside by the Director, since when, why, and what was held for its orchestrator (ADR 0059)
+    card.SCHEMA_V12,  # 56. card_pause: a card put aside by the Director, since when, why, and what was held for its handler (ADR 0059)
     artifact.SCHEMA_V1,  # 57. artifacts: a row per deposit, known by its owner and its place in the owner's journal (ADR 0060)
     card.SCHEMA_V13,  # 58. the cards' deposits so far copied into artifacts, their lines kept as they are (ADR 0060, D9)
     session.SCHEMA_V11,  # 59. a run's cost is its own: sessions.cost_base_usd, session_model_base; the costs so far rewritten as deltas
@@ -118,8 +159,18 @@ MIGRATIONS: tuple[str, ...] = (
     queue.SCHEMA_V5,  # 69. jobs.mem_limit_mib, peak_mib, stopped_by: a job's memory limit, its peak and why the queue stopped it (ADR 0052, D9)
     queue.SCHEMA_V6,  # 70. queue_ceilings.mem_mib: the memory limit the Director sets for the jobs queued next (ADR 0052, D9)
     session.SCHEMA_V13,  # 71. runs.expects and runs.missing: the tools a run's owner expected of it, and those its init lacked
-    card.SCHEMA_V18,  # 72. card_off: what this machine switched off, a routine, the watch, a stage master; card_routine_off copied
+    card.SCHEMA_V18,  # 72. card_off: what this machine switched off, a routine, the watch, a stage steward; card_routine_off copied
     card.SCHEMA_V19,  # 73. card_routine_off dropped: card_off holds what it held
+    queue.SCHEMA_V7,  # 74. jobs.detached and jobs.told_at: a detached job's end is told to its owner, once (ADR 0052)
+    card.SCHEMA_V20,  # 75. the card's orchestrator is its handler: the role `card-orchestrator` of assignments and sessions becomes `card-handler` (ADR 0073)
+    board.SCHEMA_V15,  # 76. the four posts are stewards: the roles of the four posts and the names the core composed for their conversations (ADR 0074)
+    runtime.SCHEMA_V2,  # 77. debussy_engine: the Debussy that serves the ledger, its root, version and commit (card 77)
+    session.SCHEMA_V14,  # 78. runs.debussy: the Debussy that launched a run, its version and commit (card 77)
+    agent.SCHEMA_V9,  # 79. assignments.thread: what its owner gave an assignment to hold, filled from the names it had (ADR 0076, H6)
+    ids.SCHEMA_V1,  # 80. ids: the ids the system emitted, each with its kind (ADR 0076, D5)
+    ids.SCHEMA_V2,  # 81. id_rekey: an emitted id drawn for each board and agent the ledger cites, but those already emitted (ADR 0076, H8)
+    REKEYED,  # 82. the ledger rewritten under them: owners and keys, the journal in place, its content never (ADR 0076, H7; ADR 0062 amended)
+    agent.SCHEMA_V10,  # 83. assignments.read_only: an assignment born read-only stays so at every launch (ADR 0079)
 )
 
 

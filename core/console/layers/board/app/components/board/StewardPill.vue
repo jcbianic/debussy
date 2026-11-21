@@ -1,0 +1,27 @@
+<script setup lang="ts">
+// A board's Board Steward at the head of its page's header, first of its team: its persona's crowned face and name (a crown and the word « Steward »
+// when no agent plays it), its state in the two words the board always uses (au travail, silencieux: none while the board cannot say), how many of its
+// conversations wait, or that the first message will make it born. Its post's name, « Board Steward », is in the tooltip. A click asks to open the
+// conversation with it (the page opens its panel). Compact or narrow, CSS keeps its face alone. A presenter.
+import type { BoardPresence, BoardSteward, BoardView } from "../../utils/boards";
+
+import type { Persona } from "~/utils/persona";
+
+const props = defineProps<{ board: BoardView; steward: BoardSteward | null; persona?: Persona | null; waiting: number; presence?: BoardPresence }>();
+defineEmits<{ open: [] }>();
+const text = computed(() => boardStewardText(props.board, props.steward, props.presence));
+</script>
+
+<template>
+  <button type="button" class="steward-pill" :data-presence="presence" data-test="board-steward-pill" :title="text" :aria-label="text" aria-keyshortcuts="s" @click="$emit('open')">
+    <span v-if="persona" class="steward-pill__face"><BasePersonaFace :persona="persona" /><UIcon name="i-lucide-crown" class="icon-s steward-pill__crown" /></span>
+    <UIcon v-else name="i-lucide-crown" class="icon-s steward-pill__crown" />
+    <span class="steward-pill__text">
+      <span v-if="persona" class="steward-pill__label steward-pill__name" data-test="board-steward-name">{{ persona.name }}</span>
+      <span v-else class="steward-pill__label">Steward</span>
+      <small v-if="!steward" class="steward-pill__none">à démarrer</small>
+      <small v-else-if="presence" class="steward-pill__state" data-test="board-steward-presence">{{ boardPresenceText(presence) }}</small>
+    </span>
+    <small v-if="waiting > 0" class="steward-pill__waiting num" data-test="board-steward-waiting">{{ waiting }} {{ waiting > 1 ? "attendent" : "attend" }}</small>
+  </button>
+</template>

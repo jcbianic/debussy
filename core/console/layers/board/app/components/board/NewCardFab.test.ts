@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import NewCardFab from "./NewCardFab.vue";
 
-const type = (id: string, label: string) => ({ id, label, artifacts: [], decisions: [], journal: [], orchestrator: null });
+const type = (id: string, label: string) => ({ id, label, artifacts: [], decisions: [], journal: [], handler: null });
 const board = (id: string, name: string, birth: string, types = [type("card", "Carte")]) => ({
   id, name, types, states: [{ id: "a", label: "Ailleurs", start: false }, { id: "b", label: birth, start: true }],
 });
@@ -24,9 +24,10 @@ test("the button opens the form", async () => {
   assert.deepEqual(opened, [true]);
 });
 
-test("the form has a tab per board, the one chosen pressed", async () => {
+test("the form has a tab per board, the one chosen pressed, each by its name with its id beside it in monospace", async () => {
   const { find, findAll } = await mount(NewCardFab, props({ open: true }));
-  assert.deepEqual(findAll("[data-test=card-fab-boards] button").map((b) => [b.textContent, b.getAttribute("aria-pressed")]), [["Self", "true"], ["Flux", "false"]]);
+  assert.deepEqual(findAll("[data-test=card-fab-boards] button").map((b) => [b.textContent, b.getAttribute("aria-pressed")]), [["Selfself", "true"], ["Fluxflux", "false"]]);
+  assert.deepEqual(findAll("[data-test=card-fab-boards] .segmented__tag.mono").map((t) => t.textContent), ["self", "flux"]);
   assert.ok(find("[data-test=board-new-card-title]"));
 });
 

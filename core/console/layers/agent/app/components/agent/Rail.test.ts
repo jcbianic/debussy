@@ -27,10 +27,10 @@ test("an agent without a persona or a face says so, and its tools when it restri
 });
 
 test("the posts it holds, each where it is, with its weight and its share; without a post, none", async () => {
-  const post: AgentPost = { agent: "lead", on_duty: false, scope: "ticket:7", scope_name: "Le ticket 7", post: "Orchestrateur des tickets", function: "orchestrator", weight: 3, share: 75, requests: "" };
+  const post: AgentPost = { agent: "lead", on_duty: false, scope: "ticket:7", scope_name: "Le ticket 7", post: "Handler des tickets", function: "handler", weight: 3, share: 75, requests: "" };
   const { find } = await mount(Rail, { agent: agent({}), face: null, posts: [post] });
-  assert.match(find("[data-test=agent-posts]")!.textContent!, /Orchestrateur des tickets[\s\S]*Le ticket 7 · poids 3 · 75 %/);
-  assert.doesNotMatch(find("[data-test=agent-posts]")!.textContent!, /orchestrator/);   // the word is not written, the label is
+  assert.match(find("[data-test=agent-posts]")!.textContent!, /Handler des tickets[\s\S]*Le ticket 7 · poids 3 · 75 %/);
+  assert.doesNotMatch(find("[data-test=agent-posts]")!.textContent!, /handler/);   // the word is not written, the label is
   const idle = await mount(Rail, { agent: agent({}), face: null, posts: [] });
   assert.match(idle.find("[data-test=agent-posts]")!.textContent!, /Aucun poste : il ne reçoit que des délégations/);
 });
@@ -45,8 +45,14 @@ test("its department sits with its persona and leads to the departments; without
 });
 
 test("a post that holds requests leads to them", async () => {
-  const post: AgentPost = { agent: "lead", on_duty: false, scope: "flux:1", scope_name: "Flux", post: "Maître", function: "master", weight: 1, share: 100, requests: "poste-master-flux" };
-  const { find, findAll } = await mount(Rail, { agent: agent({}), face: null, posts: [post, { ...post, post: "Task Master", requests: "" }] });
+  const post: AgentPost = { agent: "lead", on_duty: false, scope: "flux:1", scope_name: "Flux", post: "Steward", function: "steward", weight: 1, share: 100, requests: "poste-master-flux" };
+  const { find, findAll } = await mount(Rail, { agent: agent({}), face: null, posts: [post, { ...post, post: "Task Steward", requests: "" }] });
   assert.deepEqual(findAll("[data-test=agent-post-requests]").map((a) => a.getAttribute("href")!.endsWith("/poste-master-flux")), [true]);
-  assert.match(find("[data-test=agent-post-requests]")!.textContent!, /Requêtes · Maître, Flux/);
+  assert.match(find("[data-test=agent-post-requests]")!.textContent!, /Requêtes · Steward, Flux/);
+});
+
+test("its rail gives its id to copy, exactly", async () => {
+  const { find, emitted } = await mount(Rail, { agent: agent({ id: "k7m2qx" }), face: null, posts: [] });
+  (find("[data-test=agent-id] [data-test=copy-id]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.copy, [["k7m2qx"]]);
 });

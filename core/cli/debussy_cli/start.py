@@ -78,6 +78,10 @@ def start(
     typer.echo(_ports_line(s))
     ledger = init_ledger(settings)
     typer.echo(_ledger_line(ledger, verbose))
+    if (
+        ledger.rekeying and (rekeyed := _rekeyed(settings, s, verbose)) is not settings
+    ):  # `debussy.toml` now cites the emitted ids: its definition is read again
+        settings, s = rekeyed, _site(rekeyed, gateway_port, console_port)
     if init_only:
         return
     # `debussy stop` (SIGTERM, and systemd) and a closed terminal (SIGHUP) stop it as Ctrl-C does: the services, in their own sessions,
@@ -201,6 +205,23 @@ def _pin(s: stack.Site, settings: Settings, cycle: Cycle) -> None:
         typer.echo(f"pin of debussy {update.target}: {said}")
 
 
+def _rekeyed(settings: Settings, s: stack.Site, verbose: bool) -> Settings:
+    """The step that gives the boards and the agents their emitted ids, past the ledger (ADR 0076): done once, while the ledger holds the
+    correspondence its migration left, and said. It stops the start when it fails (the next start does it again whole). The settings, read again
+    when `debussy.toml` changed; the same ones otherwise."""
+    try:
+        done = wiring.debussy(settings).instance.rekey()
+    except DomainError as e:
+        typer.echo(f"REKEY: {e}", err=True)
+        raise typer.Exit(1) from None
+    if done.restart or done.boards or done.agents or done.archived or done.folders or done.mentions:
+        typer.echo(
+            f"ids: {done.boards} boards and {done.agents} agents renamed, {done.archived} sessions archived, {done.folders} folders renamed; "
+            f"{done.mentions} mentions of an old id in the texts, listed in {s.runtime / 'rekey.md' if verbose else 'rekey.md'}"
+        )
+    return _again(settings, s, verbose) if done.restart else settings
+
+
 def _ledger_line(ledger: LedgerState, verbose: bool) -> str:
     """The ledger, its version and what was done to it; where it is only when asked."""
     return f"ledger {str(ledger.path) + ' ' if verbose else ''}v{ledger.version} ({ledger.what})"
@@ -293,7 +314,7 @@ def _serve(s: stack.Site, st: stack.Stack, settings: Settings, *, dev: bool, reb
 
 
 def _verify() -> None:
-    """After an update that went through: the instance's master is asked to check that the boards came up. It never stops Debussy."""
+    """After an update that went through: the instance's steward is asked to check that the boards came up. It never stops Debussy."""
     try:
         told = wiring.debussy().instance.verify()
     except DomainError as e:

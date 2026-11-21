@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PALETTES } from "../../../../app/utils/appearance.ts";
-import { BESIDE_MIN, buildPairs, countsText, GEOMETRY, sequenceWidth, hm, pairCounts, pairIndex, pairItems, pairView, partiesOf, ROLE_HUES, roleHue, sequence, waitText, type Tree, type TreeMessage, type TreeNode } from "./sessionTree.ts";
+import { ROLE_HUES, roleHue, roleHues } from "../../../../app/utils/role.ts";
+import { BESIDE_MIN, buildPairs, countsText, GEOMETRY, sequenceWidth, pairCounts, pairIndex, pairItems, pairView, partiesOf, sequence, treeHues, waitText, type Tree, type TreeMessage, type TreeNode } from "./sessionTree.ts";
 
 const T = (min: number, sec = 0) => `2026-11-08T10:${String(min).padStart(2, "0")}:${String(sec).padStart(2, "0")}Z`;
 const node = (o: Partial<TreeNode> & { id: string; name: string }): TreeNode => ({
@@ -79,14 +80,30 @@ test("a role's colour is a slot its word always lands in, whatever the word: no 
 
 test("the Director keeps its own colour; a session whose role is the word « director » does not take it", () => {
   const t: Tree = { ...tree, sessions: [node({ id: "s", name: "s", role: "director" }), node({ id: "n", name: "n" })], messages: [], links: [] };
-  const l = sequence(t, buildPairs(t));
+  const l = sequence(t, buildPairs(t), "UTC");
   assert.deepEqual(l.columns.map((c) => [c.role, c.hue]), [["", "director"], ["director", roleHue("director")], ["", "none"]]);
   assert.notEqual(roleHue("director"), "director");
 });
 
+test("two roles that hash to one slot get two colours, in the columns and in the panel, the first to come keeping its own", () => {
+  const words = ["architect", "ux-designer", "product-owner", "developer", "lead", "reviewer", "tester", "writer", "planner", "analyst"];
+  const [a, b] = words.flatMap((x) => words.filter((y) => x < y && roleHue(x) === roleHue(y)).map((y) => [x, y] as const))[0]!;
+  const t: Tree = {
+    ...tree, sessions: [node({ id: "s", name: "s", role: a }), node({ id: "n", name: "n", role: b, owner: "s", owner_name: "s", depth: 1, link: 0 })],
+    messages: [msg({ id: 1, sender: "s", session: "n", body: "go", at: T(1), link: 0 }), msg({ id: 2, sender: "n", session: "s", body: "fait", at: T(2), link: 0 })],
+    links: [{ owner: "s", owner_name: "s", session: "n", steps: [{ at: T(1), message: 1, run: null }, { at: T(2), message: 2, run: null }], down: 1, up: 1, results: 0 }],
+  };
+  const l = sequence(t, buildPairs(t), "UTC");
+  assert.deepEqual(l.columns.map((c) => c.hue), ["director", roleHue(a), roleHues([a, b]).get(b)]);
+  assert.notEqual(l.columns[1]!.hue, l.columns[2]!.hue);
+  assert.deepEqual(l.arrows.map((x) => x.hue), [l.columns[1]!.hue, l.columns[2]!.hue], "an arrow takes its sender's colour");
+  assert.deepEqual(pairView(t, buildPairs(t), 0, "UTC")!.items.map((i) => i.hue), [l.columns[1]!.hue, l.columns[2]!.hue], "and so does a line of the panel");
+  assert.equal(treeHues(t).get(b), l.columns[2]!.hue);
+});
+
 test("a session with no sub-session is a flat tree: the Director's column, its own, and the bar of its run", () => {
   const solo: Tree = { ...tree, sessions: [node({ id: "s", name: "s", runs: [{ n: 1, status: "done", started_at: T(0), ended_at: T(2), cost_usd: null, result: "" }] })], messages: [], links: [] };
-  const l = sequence(solo, buildPairs(solo), NOW);
+  const l = sequence(solo, buildPairs(solo), "UTC", NOW);
   assert.deepEqual(l.columns.map((c) => c.id), ["director", "s"]);
   assert.equal(l.arrows.length, 0);
   assert.equal(l.bars.length, 1);
@@ -105,16 +122,21 @@ test("every palette gives a colour to the Director, to no role and to each slot,
 
 test("waiting is said in minutes when it is long, and pending counts from now", () => {
   const m = tree.messages;
-  assert.equal(waitText(m[1]!), "lu par r1");
-  assert.equal(waitText(m[2]!), "lu 10:06 par r1 (+3 min)");
-  assert.equal(waitText(m[3]!), "en attente");
-  assert.equal(waitText(m[3]!, Date.parse(T(7))), "en attente · 3 min");
-  assert.equal(hm(T(5, 9)), "10:05");
-  assert.equal(hm(""), "—");
+  assert.equal(waitText(m[1]!, "UTC"), "lu par r1");
+  assert.equal(waitText(m[2]!, "UTC"), "lu 10:06 par r1 (+3 min)");
+  assert.equal(waitText(m[3]!, "UTC"), "en attente");
+  assert.equal(waitText(m[3]!, "UTC", Date.parse(T(7))), "en attente · 3 min");
+});
+
+test("a time is read in the zone given", () => {
+  const m = tree.messages;
+  assert.equal(waitText(m[2]!, "Europe/Paris"), "lu 11:06 par r1 (+3 min)");
+  assert.equal(pairView(tree, buildPairs(tree), 0, "Europe/Paris", Date.parse(T(12)))!.items[0]!.time, "11:02");
+  assert.ok(sequence(tree, buildPairs(tree), "Europe/Paris", NOW).arrows.some((a) => a.time === "11:02"));
 });
 
 test("the view of a link says every message and result word for word, with who to whom and which runs", () => {
-  const v = pairView(tree, buildPairs(tree), 0, Date.parse(T(12)))!;
+  const v = pairView(tree, buildPairs(tree), 0, "UTC", Date.parse(T(12)))!;
   assert.equal(v.title, "lead ⇄ impl-a");
   assert.equal(v.what, "lien propriétaire → sous-session · « Partie A »");
   assert.equal(v.summary, "lien propriétaire → sous-session · « Partie A » · ↓1 ↑1 · 1 résultat");
@@ -126,25 +148,25 @@ test("the view of a link says every message and result word for word, with who t
   assert.equal(v.items[0]!.body, "partie A\nligne 2");
   assert.equal(v.items[1]!.wait, "en attente depuis 3 min");
   assert.equal(v.items[2]!.body, "A est faite\nplus bas");
-  assert.equal(v.items[1]!.hue, roleHue("builder"));
-  assert.equal(v.items[2]!.hue, roleHue("builder"), "a result takes the colour of the session that gives it");
-  assert.equal(pairView(tree, buildPairs(tree), 99), null);
+  assert.equal(v.items[1]!.hue, treeHues(tree).get("builder"));
+  assert.equal(v.items[2]!.hue, treeHues(tree).get("builder"), "a result takes the colour of the session that gives it");
+  assert.equal(pairView(tree, buildPairs(tree), 99, "UTC"), null);
 });
 
 test("the view of a side exchange has plain arrows and no link wording", () => {
-  const v = pairView(tree, buildPairs(tree), 4)!;
+  const v = pairView(tree, buildPairs(tree), 4, "UTC")!;
   assert.equal(v.what, "échange hors lien");
   assert.deepEqual(v.items.map((i) => i.dir), ["→"]);
-  assert.equal(pairView(tree, buildPairs(tree), 3)!.what, "messages du Directeur");
+  assert.equal(pairView(tree, buildPairs(tree), 3, "UTC")!.what, "messages du Directeur");
 });
 
 const NOW = Date.parse(T(12));
 test("the sequence: a column per party, the Director first, the outsiders last, one row per event in time order", () => {
-  const l = sequence(tree, buildPairs(tree), NOW);
+  const l = sequence(tree, buildPairs(tree), "UTC", NOW);
   const { colWidth, left, top, row } = GEOMETRY;
   assert.deepEqual(l.columns.map((c) => c.id), ["director", "lead", "ia", "rev", "ib", "x1"]);
   assert.deepEqual(l.columns.map((c) => c.x), l.columns.map((_, i) => left + i * colWidth + colWidth / 2));
-  assert.deepEqual([l.columns[4]!.role, l.columns[4]!.hue], ["weird", roleHue("weird")], "any role word is shown, and coloured");
+  assert.deepEqual([l.columns[4]!.role, l.columns[4]!.hue], ["weird", treeHues(tree).get("weird")], "any role word is shown, and coloured");
   assert.deepEqual([l.columns[0]!.hue, l.columns[5]!.hue], ["director", "none"], "the Director has its colour, an outsider none");
   assert.equal(l.width, left + 6 * colWidth + 10);
   assert.deepEqual(l.arrows.map((a) => a.id), ["m1", "m2", "m3", "m4", "m5", "ia-r1", "m6"]);
@@ -153,7 +175,7 @@ test("the sequence: a column per party, the Director first, the outsiders last, 
 });
 
 test("arrows point from the sender to the recipient, a result goes up to its owner, a sister exchange is marked", () => {
-  const l = sequence(tree, buildPairs(tree), NOW);
+  const l = sequence(tree, buildPairs(tree), "UTC", NOW);
   const by = (id: string) => l.arrows.find((a) => a.id === id)!;
   assert.ok(by("m2").x2 > by("m2").x1, "owner to the sub-session, to the right");
   assert.ok(by("m5").x2 < by("m5").x1, "sub-session to the owner, to the left");
@@ -164,8 +186,26 @@ test("arrows point from the sender to the recipient, a result goes up to its own
   assert.equal(by("m6").pair, 5);
 });
 
+test("a session drawn under another by a brick above sends its result to the session that carries it, not to its owner", () => {
+  const grafted: Tree = {
+    root: "lead", focus: "lead", partial: false, counts: { sessions: 2, runs: 2, running: 0, cost_usd: 0 },
+    sessions: [
+      node({ id: "lead", name: "lead", runs: [{ n: 1, status: "done", started_at: T(0), ended_at: T(9), cost_usd: 0, result: "" }] }),
+      node({ id: "dg", name: "relecture", owner: "assignment:7", owner_name: "assignment:7", depth: 1, link: 0, runs: [{ n: 1, status: "done", started_at: T(2), ended_at: T(8), cost_usd: 0, result: "relu" }] }),
+    ],
+    messages: [msg({ id: 1, sender: "lead", sender_name: "lead", session: "dg", body: "relis", at: T(2), link: 0 })],
+    links: [{ owner: "lead", owner_name: "lead", session: "dg", steps: [{ at: T(2), message: 1, run: null }, { at: T(8), message: null, run: 1 }], down: 1, up: 0, results: 1 }],
+  };
+  const l = sequence(grafted, buildPairs(grafted), "UTC", NOW);
+  const result = l.arrows.find((a) => a.kind === "result")!;
+  assert.deepEqual([result.from, result.to], ["dg", "lead"]);
+  assert.ok(result.x2 < result.x1, "up to the session that carries it");
+  assert.deepEqual(l.columns.map((c) => c.id), ["director", "lead", "dg"], "no column for its owner, nor « hors de l'arbre »");
+  assert.ok(!partiesOf(grafted).has("assignment:7"));
+});
+
 test("labels carry the first line of the message, the result is prefixed, the sub-label says the runs and the wait", () => {
-  const l = sequence(tree, buildPairs(tree), NOW);
+  const l = sequence(tree, buildPairs(tree), "UTC", NOW);
   const by = (id: string) => l.arrows.find((a) => a.id === id)!;
   assert.equal(by("m2").label, "partie A");
   assert.equal(by("m2").sub, "r1 → lu par r1");
@@ -180,12 +220,12 @@ test("labels carry the first line of the message, the result is prefixed, the su
 test("a label too long for its arrow is cut with an ellipsis", () => {
   const long = "x".repeat(300);
   const t: Tree = { ...tree, messages: [msg({ id: 1, sender: "lead", session: "ia", body: long, at: T(2) })] };
-  const a = sequence(t, buildPairs(t), NOW).arrows[0]!;
+  const a = sequence(t, buildPairs(t), "UTC", NOW).arrows[0]!;
   assert.ok(a.label.endsWith("…") && a.label.length < 30);
 });
 
 test("run bars sit on their column between the rows by interpolation; a live run is open down to the bottom", () => {
-  const l = sequence(tree, buildPairs(tree), NOW);
+  const l = sequence(tree, buildPairs(tree), "UTC", NOW);
   const ys = new Map(l.arrows.map((a) => [a.id, a.y]));
   const ia = l.bars.find((b) => b.session === "ia")!;
   assert.equal(ia.y1, ys.get("m2"));          // started at the time of m2
@@ -209,14 +249,14 @@ test("between two rows a time is placed in proportion", () => {
     messages: [msg({ id: 1, sender: "director", session: "lead", body: "a", at: T(0) }), msg({ id: 2, sender: "director", session: "lead", body: "b", at: T(1) })],
     links: [{ owner: "lead", owner_name: "lead", session: "ia", steps: [], down: 0, up: 0, results: 0 }],
   };
-  const l = sequence(t, buildPairs(t), NOW);
+  const l = sequence(t, buildPairs(t), "UTC", NOW);
   const [a, b] = [l.arrows[0]!.y, l.arrows[1]!.y];
   assert.equal(l.bars[0]!.y2, a + (b - a) / 2);
 });
 
 test("a tree with no event still has a layout", () => {
   const t: Tree = { root: "s", focus: "s", partial: false, counts: { sessions: 1, runs: 1, running: 1, cost_usd: 0 }, messages: [], links: [], sessions: [node({ id: "s", name: "s", runs: [{ n: 1, status: "running", started_at: T(0), ended_at: null, cost_usd: null, result: "" }] })] };
-  const l = sequence(t, buildPairs(t));
+  const l = sequence(t, buildPairs(t), "UTC");
   assert.equal(l.arrows.length, 0);
   assert.equal(l.columns.length, 2);
   assert.ok(l.height > GEOMETRY.top);
@@ -224,19 +264,19 @@ test("a tree with no event still has a layout", () => {
 
 test("the columns tighten to fit the width they are given, down to a floor, then the diagram scrolls", () => {
   const { colWidth, minColWidth, left } = GEOMETRY;
-  const wide = sequence(tree, buildPairs(tree), NOW, 2000);
+  const wide = sequence(tree, buildPairs(tree), "UTC", NOW, 2000);
   assert.equal(wide.colWidth, colWidth);   // room to spare: the full width, never wider
-  const fit = sequence(tree, buildPairs(tree), NOW, 900);
+  const fit = sequence(tree, buildPairs(tree), "UTC", NOW, 900);
   assert.ok(fit.colWidth < colWidth && fit.width <= 900, "six columns tighten to hold in 900 px");
   assert.equal(fit.colWidth, Math.floor((900 - left - 10) / 6));
-  const tight = sequence(tree, buildPairs(tree), NOW, 300);
+  const tight = sequence(tree, buildPairs(tree), "UTC", NOW, 300);
   assert.equal(tight.colWidth, minColWidth);   // no narrower than the floor: beyond it, it scrolls
   assert.ok(tight.width > 300);
   assert.ok(fit.columns.every((c) => c.head.length <= Math.floor((fit.colWidth - 24) / 6.4)), "a title is cut to its column");
 });
 
 test("a run's label sits left of its bar, where the arrows' labels never start", () => {
-  const l = sequence(tree, buildPairs(tree), NOW);
+  const l = sequence(tree, buildPairs(tree), "UTC", NOW);
   for (const b of l.bars) assert.ok(b.labelX < b.x - 6, `r${b.n} of ${b.session}`);
   for (const a of l.arrows) {
     const start = Math.min(a.x1, a.x2) + 4;   // where its label and sub-label begin: just right of the left end's bar
@@ -252,6 +292,6 @@ test("the panel is beside the diagram only when the tree is wide enough; the dia
 
 test("a session's column says its own cost, and the cost of what is below it only when that is more", () => {
   const t: Tree = { ...tree, sessions: [node({ id: "p", name: "p", cost_usd: 0.25, tree_cost_usd: 0.75 }), node({ id: "q", name: "q", cost_usd: 0.5, tree_cost_usd: 0.5 })], messages: [], links: [] };
-  const l = sequence(t, buildPairs(t));
+  const l = sequence(t, buildPairs(t), "UTC");
   assert.deepEqual(l.columns.map((c) => c.cost), ["", "$0.25 · sous-arbre $0.75", "$0.50"]);
 });

@@ -143,3 +143,7 @@ export const runBars = (c: AgentCosts) =>
 /** The bars of the series: a day each, the dollars its sessions cost. */
 export const costDays = (c: AgentCosts) =>
   c.series.map((d) => ({ key: d.day, label: d.day, value: d.cost_usd, text: `${usd(d.cost_usd)} · ${d.sessions} session(s)` }));
+
+/** Where a conversation of the agent is held, from its owner: « instance » for the Director's own (ADR 0050); for any other, the name the brick gives
+ *  its owner (`AgentDetail.places`), the owner as the brick wrote it when it names none. */
+export const agentPlace = (owner: string, places: Readonly<Record<string, string>>): string => (owner === "director" ? "instance" : (places[owner] ?? owner));

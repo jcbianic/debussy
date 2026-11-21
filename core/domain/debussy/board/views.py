@@ -9,28 +9,33 @@ from typing import Literal, cast
 
 from pydantic import BaseModel, Field
 
-from debussy.agent import AssignmentView, SessionView
+from debussy.agent import AssignmentView, SessionView, Told
 from debussy.board import definition, poste
 from debussy.board import model as d
 from debussy.board.records import BoardEntry, LineKind
-from debussy.cycle import AWAITS, Activity, CardTypeView, ColumnView, PostView, StateView, Watch
+from debussy.cycle import AWAITS, WATCH_TRIES, Activity, CardTypeView, ColumnView, PostView, StateView, Watch
 from debussy.journal import Entry
 from debussy.kernel.caller import key, shown
-from debussy.kernel.views import View
+from debussy.kernel.views import Former, View
 
 type FileStatus = Literal["same", "changed", "invalid", "missing"]
 
 
 class NewBoard(BaseModel):
-    """What the Director asks for a new board: its id (its file's name, fixed), its name, what it is for, in free text, the repository
-    its cards move forward and the path of its clone on this machine. A session writes its file in the instance's repository from
-    that."""
+    """What the Director asks for a new board: its name, what it is for, in free text, the repository its cards move forward and the
+    path of its clone on this machine. Its id is not asked: the system emits it (ADR 0076). A session writes its file in the instance's
+    repository from that."""
 
-    id: str = Field(min_length=1)
-    name: str = ""  # default: the id
+    name: str = Field(min_length=1)  # what the console shows; two boards may bear the same
     brief: str = ""  # what the board is for: its states, what it takes to enter them… in the Director's words
     repository: str = ""  # owner/name; default: the instance's Product
     clone: str = ""  # an absolute path; default: in the instance's runtime (<runtime>/clones/<id>)
+
+
+class BoardCreated(Told):
+    """A board asked for: its Board Steward told (`Told`), and `board`, the id the system emitted for it: what every command asks for."""
+
+    board: str
 
 
 class GroupIssues(BaseModel):
@@ -115,7 +120,7 @@ class Removal(View):
 
 class NewType(BaseModel):
     """A card type the Director asks of a board: its id (a word), its label, and in free text what it is for (its path, when to choose
-    it). The board's master writes it in the board's file from that."""
+    it). The board's steward writes it in the board's file from that."""
 
     id: str = Field(min_length=1)
     label: str = ""  # default: the id
@@ -131,7 +136,7 @@ class Designate(BaseModel):
 
 
 class ActivityView(View):
-    """How the board weighs its cards' activity (ADR 0023): which comes first when a card awaits the Director and its orchestrator
+    """How the board weighs its cards' activity (ADR 0023): which comes first when a card awaits the Director and its handler
     failed (`awaits` or `failed`), and after how many minutes a card awaiting the Director is late (0: never)."""
 
     first: str = AWAITS
@@ -189,16 +194,18 @@ class TestStepView(View):
 
 
 class WatchView(View):
-    """The board's watch (ADR 0046): the post of its task masters, the cards each keeps at most (`pool`) and the minutes (`stalled`) a
-    card must have stood still, unexplained, to be told to one."""
+    """The board's watch (ADR 0046): the post of its task stewards, the cards each keeps at most (`pool`) and the minutes (`stalled`) a
+    card must have stood still, unexplained, to be told to one, and the times (`tries`) it is, for one entry in a state, before the
+    Director is asked."""
 
-    master: PostView
+    steward: PostView
     pool: int
     stalled: int
+    tries: int
 
     @classmethod
     def of(cls, w: Watch) -> WatchView:
-        return cls(master=PostView.of(w.master), pool=w.pool, stalled=w.stalled)
+        return cls(steward=PostView.of(w.steward), pool=w.pool, stalled=w.stalled, tries=w.tries)
 
 
 class IssueGroupView(View):
@@ -247,19 +254,22 @@ class IssueSource(View):
     repository: str
 
 
-class Orchestration(View):
-    """What a card of the board is given as its orchestrator, from the board's rules alone: its role, and what it is told first before its
+class Posting(View):
+    """What a card of the board is given as its handler, from the board's rules alone: its role, and what it is told first before its
     card (its post's brief, then the data of its birth). Where it works is
     the board's `workdir`."""
 
     role: str
     brief: str
-    after: int = 0  # a stage master's: the minutes a card must have stayed in its state before it is told (0: on entry)
+    after: int = 0  # a stage steward's: the minutes a card must have stayed in its state before it is told (0: on entry)
     pruning: bool = False  # the archivist's: the instance asks it to prune the artifacts too (`[archive] prune`, ADR 0056)
-    archiving: bool = False  # the archivist's, the instance's (ADR 0056): a stage master of a final state no state of the board names
+    archiving: bool = False  # the archivist's, the instance's (ADR 0056): a stage steward of a final state no state of the board names
     threshold: int = 0  # its post's threshold, in percent of its sessions' window (ADR 0042, D6); 0: its post says none
-    pool: int = 0  # a task master's: the cards it keeps at most
-    stalled: int = 0  # a task master's: the minutes a card must have stood still, unexplained, to be told to it
+    pool: int = 0  # a task steward's: the cards it keeps at most
+    stalled: int = 0  # a task steward's: the minutes a card must have stood still, unexplained, to be told to it
+    tries: int = (
+        WATCH_TRIES  # a task steward's: the times a card is told to it for one entry in a state; at the last, the Director is asked
+    )
 
 
 class RepositoryView(View):
@@ -291,17 +301,17 @@ class BoardView(View):
     issues: list[
         IssueGroupView
     ] = []  # its issue groups, kept by the ledger, the first the default: what a card may be armed from, each on its repository
-    master: PostView | None = PostView.of(d.MASTER_POST)  # its Board Master's post; None: it has none (`master = false`)
+    steward: PostView | None = PostView.of(d.STEWARD_POST)  # its Board Steward's post; None: it has none (`steward = false`)
     activity: ActivityView = ActivityView()
     routines: list[RoutineView] = []  # the cards it opens by itself, in its file's order (ADR 0041)
-    watch: WatchView | None = None  # its task masters (ADR 0046); None: it has none
+    watch: WatchView | None = None  # its task stewards (ADR 0046); None: it has none
     repositories: list[
         RepositoryView
     ] = []  # its file's, the default one marked; the instance's Product alone (id `product`) when its file names none
     migration: str = (
         ""  # its file says `[board] repository`, the former form: the `[[repositories]]` to write instead; empty: nothing to migrate
     )
-    decided_by: list[str] = []  # where a decision of its file still says `by`, the former form (ADR 0065): to remove; empty: none
+    former: list[Former] = []  # where its file still says a former form, read for a version (ADR 0073): to write anew; empty: none
     icon: str = d.DEFAULT_ICON  # one of `model.ICONS`, a name of Lucide's
     color: str = ""  # one of `model.COLORS`; empty: none
     is_self: bool = False  # the board of the instance itself (its file says `self = true`)
@@ -317,6 +327,16 @@ class BoardView(View):
     modified: bool = False  # a setting that `preset` names has moved since it was applied (computed here, from the ledger's settings)
     post: bool = False  # a post's board (ADR 0051), reached from its post: the sidebar and the card form leave it out
     problem: str = ""  # why its active definition no longer reads; empty: it reads
+    bounded: bool = False  # its file says `[board] recruits`: the team is those it lists and its holders, no others (ADR 0079)
+    file: str = (
+        ""  # where its file is in the instance's repository (`boards/<id>.toml`), for a message that says where something was written
+    )
+
+    def posts(self) -> list[PostView]:
+        """Every post the board's file names: its Board Steward's, its watch's, its stage stewards' and its handlers'."""
+        found = [self.steward, self.watch.steward if self.watch else None]
+        found += [s.steward for s in self.states] + [t.handler for t in self.types]
+        return [p for p in found if p is not None]
 
     @classmethod
     def unreadable(
@@ -346,7 +366,7 @@ class BoardView(View):
             paused=paused,
             group=place[0],
             group_rank=place[1],
-            post=poste.addressee(b.id) is not None,
+            post=poste.takes_model(b.definition),
             problem=problem,
         )
 
@@ -364,8 +384,9 @@ class BoardView(View):
         paused: bool = False,
         place: tuple[str, int] = ("", 0),
         applied: str = "",
+        file: str = "",
     ) -> BoardView:
-        """`names`: the names of the sessions among its parties (`Assignments.names`); `product`: the instance's; `groups`: its issue
+        """`file`: where its file is in the instance's repository, which the service knows; `names`: the names of the sessions among its parties (`Assignments.names`); `product`: the instance's; `groups`: its issue
         groups, which the ledger keeps; `capacity`, `state_capacity`, `state_pause` and `paused`: its capacities and pauses, which it keeps
         too; `place`: the name and the rank of its group, from the instance's file; `applied`: the last preset applied, which the ledger keeps too."""
         last = next((p for p in x.presets if p.id == applied), None)
@@ -387,7 +408,7 @@ class BoardView(View):
             state_capacity=dict(state_capacity or {}),
             state_pause=dict(state_pause or {}),
             paused=paused,
-            master=PostView.of(x.master) if x.master else None,
+            steward=PostView.of(x.steward) if x.steward else None,
             activity=ActivityView.of(x.activity),
             routines=[RoutineView.of(r) for r in x.routines],
             presets=[PresetView.of(p) for p in x.presets],
@@ -396,7 +417,9 @@ class BoardView(View):
             watch=WatchView.of(x.watch) if x.watch else None,
             repositories=[RepositoryView(**vars(r), product=not x.repositories) for r in repositories],
             migration=x.migration,
-            decided_by=list(x.decided_by),
+            former=list(x.former),
+            bounded=x.recruits is not None,
+            file=file,
             icon=x.icon,
             color=x.color,
             is_self=x.is_self,
@@ -459,7 +482,7 @@ class CardTypeText(View):
 
 class BoardLineView(View):
     """A line of a board's journal: its place, when, who signed it (`actor`, its key, and `actor_name`, what a person reads), what kind,
-    its text (the board's name, what a definition did to its states, what was told to its master, a note)."""
+    its text (the board's name, what a definition did to its states, what was told to its steward, a note)."""
 
     id: int
     at: str
@@ -475,29 +498,42 @@ class BoardLineView(View):
 
 
 class Recruit(View):
-    """An agent that holds a post of a board (card 75), once, with every post it holds there, in the order the board's file says them:
-    the first is the head, the Board Master's holder. `on_duty`: a relief of it lives at one of its posts."""
+    """An agent of a board's team (card 75, ADR 0079), once: a holder of its posts, with every post it holds there in the order the file
+    says them, or an agent `[board] recruits` lists that holds none (`posts` empty, its `department` says where it sits). The team
+    runs in the file's order: the first is the head, the Board Steward's holder. `missions`: the cards it serves on this board (Card's
+    `served`); `reliefs`: those of its posts that live; `working`: a session of either runs."""
 
     agent: str
     agent_name: str
     posts: list[str]
-    on_duty: bool
+    department: str = ""  # its file's; empty when it says none
+    missions: int
+    reliefs: int
+    working: bool
+    awaits: bool = False  # a conversation of the Director with it, at this board, has its last word: it waits for his answer (card 42)
     has_face: bool  # its file gives it an image to fetch
-    assignments: int  # its assignments of this board not archived: the reliefs it holds
+
+
+class Talks(View):
+    """The conversations the Director holds with one recruit of a board (card 42): its assignments owned by the board, newest first,
+    archived ones too. `read_only` says how the recruit is held to read: `declared` (it is launched without Write, Edit, NotebookEdit and
+    Agent, and its brief asks it to write nothing, but Bash stays whole: measured 2026-11-19), or `real` once a launch can bound Bash."""
+
+    conversations: list[AssignmentView] = []
+    read_only: Literal["declared", "real"]
 
 
 class Recruitable(View):
-    """An agent the instance declares that holds no post of a board, and could hold one: `posts`, the posts of the board, in the order
-    of the file (never none: a board with no post has nothing to recruit for)."""
+    """An agent the instance declares that is not of a board's team: it may be recruited."""
 
     agent: str
     agent_name: str
-    posts: list[str]
     has_face: bool  # its file gives it an image to fetch
 
 
 class NewRecruit(BaseModel):
-    """An agent to recruit into a board: `post` is one of its `Recruitable.posts`, which it may leave empty when there is only one."""
+    """An agent to recruit into a board: into its team (`[board] recruits`) when `post` is empty, else to that post of the board, one of
+    the labels its posts have."""
 
     agent: str = Field(min_length=1)
     post: str = ""
@@ -505,14 +541,14 @@ class NewRecruit(BaseModel):
 
 class BoardDetail(View):
     """A board, the text of its active definition, its clones, and the sessions of its assignments (newest first, archived ones too), its
-    master's current session among them, and its journal, oldest first. Its file is no part of it
+    steward's current session among them, and its journal, oldest first. Its file is no part of it
     (`Boards.file`): the console polls it."""
 
     board: BoardView
     definition: str
     clones: list[CloneView]  # one per repository, the default one first
-    master: SessionView | None = None  # the current session of its newest conversation not archived
-    conversations: list[AssignmentView] = []  # its master's conversations, archived ones too, newest first
+    steward: SessionView | None = None  # the current session of its newest conversation not archived
+    conversations: list[AssignmentView] = []  # its steward's conversations, archived ones too, newest first
     sessions: list[SessionView] = []
     journal: list[BoardLineView] = []
 
@@ -526,10 +562,10 @@ class Unloaded(View):
 
 
 class Pending(View):
-    """A board being created: its Board Master writing its file, until the pass registers it."""
+    """A board being created: its Board Steward writing its file, until the pass registers it."""
 
     id: str
-    session: str  # its master's current session's id, what its page's link follows ("" while it has none)
+    session: str  # its steward's current session's id, what its page's link follows ("" while it has none)
     session_name: str  # its name, for a person (its conversation's while it has none)
     status: str
 
@@ -640,7 +676,7 @@ class Checked(View):
     states: list[str]
     workflow: Workflow
     migration: str = ""  # the file says `[board] repository`, the former form: the `[[repositories]]` to write instead
-    decided_by: list[str] = []  # where a decision of the file still says `by`, the former form (ADR 0065): to remove
+    former: list[Former] = []  # where the file still says a former form (ADR 0073): to write anew
 
 
 class Synced(View):

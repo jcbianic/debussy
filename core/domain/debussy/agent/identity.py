@@ -13,6 +13,7 @@ refused:
     model = "opus"
     effort = "high"                          # low | medium | high | xhigh | max
     department = "Tech"                      # a label that groups the organisation for the Director
+    template = "hr"                          # the word of the template it was copied from (ADR 0076): where it comes from, not received, no part of its version
     owns = ["repo:docs/architecture/", { path = "instance:roadmap/", mode = "strict" }]   # the documents it keeps, alone (ADR 0068)
 
     [persona]                                # optional: who the agent presents itself as
@@ -21,6 +22,7 @@ refused:
     personality = "…"
 
     parse(id, table, where)    the agent a table declares; INVALID with where it is wrong
+    template_of(table, where)  the template a file says it was copied from (`template = "hr"`), None when it says none
     an_image(face)             whether its face names an image, by its suffix: the gateway serves no other file
     agent.args(denied)         its launch arguments for Claude Code, with the tools no agent has (`denied`)
     agent.kept()               the agent whole, as an assignment keeps the one it was born of
@@ -36,7 +38,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, fields
 from typing import Any
 
-from debussy.agent.model import checked_role
+from debussy.agent.model import KIND, checked_role
 from debussy.kernel.errors import DomainError, invalid
 
 AGENTS = "agents"  # the instance's folder of agents, in its repository: one file each, `<id>.toml`
@@ -45,8 +47,7 @@ EFFORTS = ("low", "medium", "high", "xhigh", "max")
 LISTS = ("skills", "allowed_tools", "disallowed_tools")
 LINE = ("department",)  # where an agent sits in the organisation
 FORMER_KEYS = {  # what a file of an earlier version wrote: refused, saying what replaced it (ADR 0067)
-    "function": "le type d'un poste se lit à la clé qui le déclare (master, orchestrator…) : retirez la clé",
-    "template": "un template n'est qu'un modèle copié dans agents/ : l'agent n'en garde aucun lien, retirez la clé",
+    "function": "le type d'un poste se lit à la clé qui le déclare (steward, handler…) : retirez la clé",
     "conversation": "tout agent se converse, sans drapeau (ADR 0050, D2) : retirez la clé",
     "reports_to": "la hiérarchie n'existe plus, la délégation est ouverte (ADR 0071) : retirez la clé",
 }
@@ -84,6 +85,9 @@ class Persona:
     name: str | None = None
     face: str | None = None  # a relative path in the instance's repository
     personality: str | None = None
+
+
+WRITERS = ("Write", "Edit", "NotebookEdit", "Agent")  # the tools a read-only agent never has: they write, or hand the work to another
 
 
 @dataclass(frozen=True)
@@ -129,16 +133,23 @@ class Agent:
             **kept, persona=Persona(**{k: v for k, v in (data.get("persona") or {}).items() if k in {"name", "face", "personality"}})
         )
 
-    def expects(self, denied: Sequence[str] = ()) -> tuple[str, ...]:
+    def expects(self, denied: Sequence[str] = (), reads: Sequence[str] | None = None) -> tuple[str, ...]:
         """The tools a session of this agent must have when it starts, as Claude Code's `init` lists them: each one it names, `allowed_tools`
         first, a pattern (`Bash(debussy *)`) for its tool, then the tools a pattern bans in part (`disallowed_tools`, `denied`: a partial
         ban supposes the tool); less every tool banned whole (`WebFetch`). `Grep` and `Glob` are not expected (this Claude Code gives them
-        through Bash, no tool of their own) and `Agent` is `Task` there. None named: none expected, `allowed_tools` empty meaning all."""
+        through Bash, no tool of their own) and `Agent` is `Task` there. None named: none expected, `allowed_tools` empty meaning all.
+
+        `reads`: given, the agent is read-only (`args`): `WRITERS` are banned whole, so not expected, and Bash is the tool its patterns are."""
+        if reads is not None:
+            denied = (*denied, *WRITERS)
+        allowed = self.allowed_tools or ()
+        if reads is not None:
+            allowed = tuple(x for t in allowed for x in ([*reads] if t.partition("(")[0] == "Bash" else [t]))
         banned = {_tool(t) for t in (*(self.disallowed_tools or ()), *denied) if "(" not in t}
-        named = (*(self.allowed_tools or ()), *(t for t in (*(self.disallowed_tools or ()), *denied) if "(" in t))
+        named = (*allowed, *(t for t in (*(self.disallowed_tools or ()), *denied) if "(" in t))
         return tuple(t for t in dict.fromkeys(_tool(n) for n in named) if t not in banned and t not in UNLISTED)
 
-    def args(self, denied: Sequence[str] = ()) -> list[str]:
+    def args(self, denied: Sequence[str] = (), reads: Sequence[str] | None = None) -> list[str]:
         """The agent in Claude Code's words: an agent definition (`--agents`, `--agent`) for what restricts it, with an empty prompt, and
         its prompt in `--append-system-prompt` (a definition's prompt would replace Claude Code's whole system prompt). Its tools are
         the definition's `tools`, which hold under `bypassPermissions`, where `--allowed-tools` holds nothing. `denied`: the tools
@@ -147,14 +158,24 @@ class Agent:
 
         A tool never had by its name (`WebFetch`) stays in the definition's `disallowedTools`. One never had for some of its uses
         (`Bash(rm *)`) goes to `--disallowedTools=` instead: in a definition, Claude Code takes such a pattern for the
-        whole tool and removes Bash from the agent (measured: 25 tools, no Bash), where the option keeps it and denies the pattern."""
+        whole tool and removes Bash from the agent (measured: 25 tools, no Bash), where the option keeps it and denies the pattern.
+
+        `reads`: given, the agent is read-only for this launch (a birth marked so, ADR 0079): it loses `WRITERS`, and Bash, where it has it, is
+        read as these patterns. Declared, not proven: under `bypassPermissions` a Bash pattern leaves Bash whole (measured), the agent's
+        brief is what asks it to write nothing. It makes no version: `kept` stays the file's."""
+        tools = self.allowed_tools
+        if reads is not None:
+            if tools is not None:
+                kept = [x for t in tools for x in ([*reads] if t.partition("(")[0] == "Bash" else [t]) if x not in WRITERS]
+                tools = tuple(dict.fromkeys(kept))
+            denied = (*denied, *WRITERS)
         every = tuple(dict.fromkeys((*(self.disallowed_tools or ()), *denied)))
         never = tuple(t for t in every if "(" not in t) or None
         scoped = [f"--disallowedTools={t}" for t in every if "(" in t]
         defined: dict[str, Any] = {
             key: list(value) if isinstance(value, tuple) else value
             for key, value in (
-                ("tools", self.allowed_tools),
+                ("tools", tools),
                 ("disallowedTools", never),
                 ("skills", self.skills),
                 ("model", self.model),
@@ -202,6 +223,17 @@ def an_image(face: str) -> bool:
     return face.lower().endswith(FACES)
 
 
+def template_of(table: Any, where: str) -> str | None:
+    """The word of the template a file says it was copied from (ADR 0076): None when it says none; INVALID when it is no word. It is
+    where the agent comes from: the agent does not receive it and it is no part of its version."""
+    if not isinstance(table, dict) or "template" not in table:
+        return None
+    word = table["template"]
+    if not isinstance(word, str) or KIND.fullmatch(word) is None:
+        raise invalid("BAD_AGENT", f"{where}.template : le mot d'un template est attendu, en minuscules (hr), pas {word!r}")
+    return word
+
+
 def parse(id: str, table: Any, where: str) -> Agent:
     """The agent `table` declares under the id `id`; INVALID (`BAD_AGENT`) saying `where` it is wrong."""
 
@@ -216,7 +248,8 @@ def parse(id: str, table: Any, where: str) -> Agent:
         raise bad("", "une table est attendue")
     if former := next((k for k in FORMER_KEYS if k in table), None):
         raise bad(f".{former}", FORMER_KEYS[former])
-    known = {"instructions", "brief", "model", "effort", "owns", "persona", *LISTS, *LINE}
+    template_of(table, where)  # a bad word is refused here too
+    known = {"instructions", "brief", "model", "effort", "owns", "persona", "template", *LISTS, *LINE}
     if unknown := sorted(set(table) - known):
         raise bad(f".{unknown[0]}", f"clé inconnue ; un agent connaît {', '.join(sorted(known))}")
 

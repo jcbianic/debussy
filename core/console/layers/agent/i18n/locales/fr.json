@@ -3,6 +3,7 @@
     "organisation": "Organisation",
     "assignments": "Affectations",
     "one": "Agent",
+    "skills": "Skills",
     "commands": {
       "assignments": "Affectations",
       "delegations": "Délégations",

@@ -1,18 +1,19 @@
 """board: the noun of the Board brick. Each verb parses its options, calls `Boards`, prints the view.
 
-    debussy board create --id ID [--name N] [--brief B | --brief-file F] [--repository OWNER/NAME] [--clone PATH] [--json]
-        a board initiated, in an instance only: its Board Master, the agent of the board, is born in the instance's repository and
-        writes `boards/<id>.toml` from the brief; the pass then registers the board. Its repository is the
-        instance's Product unless --repository names another; --clone designates the path of its clone. Prints
-        `creating <id>: <outcome> <session> run <n>`
+    debussy board create --name N [--brief B | --brief-file F] [--repository OWNER/NAME] [--clone PATH] [--json]
+        a board initiated, in an instance only: the system emits its id (ADR 0076: none is typed, two boards may bear the same name),
+        its Board Steward, the agent of the board, is born in the instance's repository and writes `boards/<id>.toml` from the brief;
+        the pass then registers the board. Its repository is the instance's Product unless --repository names another; --clone
+        designates the path of its clone. Prints `creating <id> « <name> »: <outcome> <session> run <n>`: the id is what every other
+        command asks for (`--id`)
     debussy board check --file F [--json]
         F read as a board: its name and its states, or its first mistake with its place (exit 2)
     debussy board show --id ID [--definition | --workflow | --card-type TYPE] [--json]
-        a board: its states (where a card is born, whence each is entered, what it takes), its columns, its clone, its master, or
+        a board: its states (where a card is born, whence each is entered, what it takes), its columns, its clone, its steward, or
         why its active definition no longer reads, and its journal (what happened to it, oldest first, each line signed);
         --definition prints the active definition's text; --workflow its states (whence each is entered, what it takes) and its card
         types, in words; --card-type TYPE one card type in words (what its cards carry, what their journal takes; "" the first):
-        what the orchestrator of a card reads at the start of its assignment
+        what the handler of a card reads at the start of its assignment
     debussy board file --id ID [--json]
         its file beside its active definition: same, changed (adopted at the next pass), invalid (and why) or missing
     debussy board list [-q TEXT] [--limit N] [--offset N] [--json]
@@ -23,11 +24,11 @@
         the board's definition becomes F's text: checked whole, written to its file and adopted; a mistake is refused (exit 2) with
         its place, and nothing changes
     debussy board type --id ID --type T [--label L] [--brief B | --brief-file F] [--json]
-        a card type asked of the board: its master is told to write it in the board's file, which the pass then adopts
+        a card type asked of the board: its steward is told to write it in the board's file, which the pass then adopts
     debussy board note --id ID (--file F | TEXT…) [--json]
-        a line of the board's journal, signed by the session that writes it: what its master sees or decides (never the Director)
+        a line of the board's journal, signed by the session that writes it: what its steward sees or decides (never the Director)
     debussy board tell --id ID (--prompt-file F | TEXT…)
-        say TEXT to the board's master, the agent the board owns (`board:<id>`, of the role its file names); the first message makes it born
+        say TEXT to the board's steward, the agent the board owns (`board:<id>`, of the role its file names); the first message makes it born
     debussy board designate --id ID [--path PATH] [--repository RID] [--json]
         the path of the clone of the board's repository (--repository: its id in the board; default: the default one) on this machine,
         absolute; without --path, none: Debussy's, in the instance's runtime
@@ -44,11 +45,14 @@
     debussy board preset --id ID [--name N] [--json]
         the presets of pace the board's file declares (ADR 0054); with --name N, one applied at once: the capacity of the board and of
         its states and the states paused that it names (the others resumed), never the board's pause; says the turns like capacity
-    debussy board masters --id ID [--json]
-        what watches the board: its task masters and stage masters, each with its post, status, cards and next due card
-    debussy board master on|off --id ID --post P [--json]
-        the master's post (`watch`, `stage:<state>`) switched on again, or off, on this machine: off, it is told nothing, and what is due
+    debussy board stewards --id ID [--json]
+        what watches the board: its task stewards and stage stewards, each with its post, status, cost, the steward of each (its session, cost, last words, the cards it keeps and the try each is at, n of N), the cards and the next due card
+    debussy board steward on|off --id ID --post P [--json]
+        the steward's post (`watch`, `stage:<state>`) switched on again, or off, on this machine: off, it is told nothing, and what is due
         is told once it is back on; kept by the ledger, never in the board's file; exit 1 for a post the board does not declare
+    debussy board steward relieve --id ID --post P [--name N] --reason WHY [--json]
+        the steward of the post relieved now (card 80): a new one told what its former kept; --name picks a task steward; the Director's,
+        a reason required; exit 3 while it works (WORKING) or its post is off (OFF), 1 for a post or a steward not born
     debussy board routines --id ID [--json]
         the routines the board declares (ADR 0041), each where it is: its interval, the card it last opened and when, when it is due
         next, whether it is on, and what holds it back now (the pause, its card in flight, its interval, the quota, the places)
@@ -95,19 +99,21 @@ from debussy.board import (
     NewType,
     PresetView,
     QueueShareView,
+    Recruit,
     Removal,
     SetCapacity,
     SetPause,
     SetQueueShare,
 )
-from debussy.card import Masters, Routines, RoutineState, StateLineView, TurnsView
+from debussy.card import Routines, RoutineState, StateLineView, Stewards, TurnsView
 from debussy.cycle import AWAITS, CardTypeView, StateView
 from debussy.kernel.errors import invalid
+from debussy.kernel.views import Former
 from debussy_cli import wiring
-from debussy_cli.common import Json, caller_of, guarded, output, read_text
+from debussy_cli.common import Json, caller_of, guarded, named, output, read_text
 
 app = typer.Typer(
-    help="Boards: ask for one, check a definition, read, list, edit, set its look, tell its master, note its journal, its clone, its issue groups, its capacity, its routines.",
+    help="Boards: ask for one, check a definition, read, list, edit, set its look, tell its steward, note its journal, its clone, its issue groups, its capacity, its routines.",
     no_args_is_help=True,
 )
 
@@ -129,7 +135,7 @@ def state_line(s: StateView) -> str:
 def board_text(b: BoardView) -> str:
     lines = [f"{b.id}  « {b.name} »  by {b.requester_name}  updated {b.updated_at}"]
     if b.problem:
-        lines += [f"unreadable: its active definition no longer reads ({b.problem})", "repair its file; its master can help"]
+        lines += [f"unreadable: its active definition no longer reads ({b.problem})", "repair its file; its steward can help"]
         return "\n".join(lines)
     if b.description:
         lines.append(b.description)
@@ -144,7 +150,7 @@ def board_text(b: BoardView) -> str:
     for t in b.types:
         lines += type_lines(t)
     if not b.types:
-        lines.append("no card type yet: the board takes no card (debussy board type asks its master for one)")
+        lines.append("no card type yet: the board takes no card (debussy board type asks its steward for one)")
     if b.activity.first != AWAITS or b.activity.late:
         late = f", late after {b.activity.late} min awaiting the Director" if b.activity.late else ""
         lines.append(f"activity: {b.activity.first} first{late}")
@@ -158,12 +164,11 @@ def board_text(b: BoardView) -> str:
         lines.append("repository none")
     if b.migration:
         lines.append(migration_text(b.migration))
-    if b.decided_by:
-        lines.append(decided_by_text(b.decided_by))
+    lines += [former_text(f) for f in b.former]
     lines += [f"issue group {g.id} « {g.label} »: {g.criteria}{group_repository(g)}" for g in b.issues]
     lines += [f"routine {r.id} « {r.label} »: a card every {every_text(r.every)}" for r in b.routines]
     if b.watch:
-        agents = ", ".join(h.agent for h in b.watch.master.agents)
+        agents = ", ".join(named(h.agent, h.agent_name) for h in b.watch.steward.agents)
         lines.append(f"watch: {agents} keep {b.watch.pool} card(s) each, told of one stalled for {every_text(b.watch.stalled)}")
     if b.capacity:
         lines.append(f"capacity {b.capacity} card(s) at work at once")
@@ -182,7 +187,7 @@ def groups_text(x: IssueGroups) -> str:
 
 
 def type_lines(t: CardTypeView) -> list[str]:
-    """A card type: what a card of it carries (artifacts, decisions, journal kinds) and its orchestrator, a line each."""
+    """A card type: what a card of it carries (artifacts, decisions, journal kinds) and its handler, a line each."""
     own = "".join(f"; {s} ← {', '.join(w) or 'nowhere'}" for s, w in t.sources.items())
     lines = [f"type {t.id} « {t.label} »: {' → '.join(t.states)}{own}"]
     if t.artifacts:
@@ -193,9 +198,9 @@ def type_lines(t: CardTypeView) -> list[str]:
         lines.append(f"  decision {x.id} « {x.label} »{on}: {options}")
     for k in t.journal:
         lines.append(f"  journal {k.id} « {k.label} »" + (f" (by {k.by})" if k.by else ""))
-    if t.orchestrator:
-        held = ", ".join(f"{a.agent} ({a.share} %)" for a in t.orchestrator.agents)
-        lines.append(f"  orchestrator: each card is given one, its agent drawn among {held}")
+    if t.handler:
+        held = ", ".join(f"{named(a.agent, a.agent_name)} ({a.share} %)" for a in t.handler.agents)
+        lines.append(f"  handler: each card is given one, its agent drawn among {held}")
     return lines
 
 
@@ -216,8 +221,7 @@ def clone_text(c: CloneView, named: bool = False) -> str:
 @app.command()
 @guarded
 def create(
-    id: Id = "",
-    name: Annotated[str, typer.Option(help="Its name (default: the id).")] = "",
+    name: Annotated[str, typer.Option(help="Its name, what the console shows: the system emits its id.")],
     brief: Annotated[str, typer.Option(help="What the board is for: its states, what it takes to enter them…")] = "",
     brief_file: Annotated[Path | None, typer.Option("--brief-file", help="Read the brief from this file.")] = None,
     repository: Annotated[
@@ -229,12 +233,16 @@ def create(
     clone: Annotated[str, typer.Option(help="The path of its clone, absolute (default: in the runtime).")] = "",
     as_json: Json = False,
 ) -> None:
-    """Initiate a board: its Board Master, an agent of the board, is born and writes its file in the instance's repository."""
+    """Initiate a board: its id is emitted, its Board Steward, an agent of the board, is born and writes its file in the instance's repository."""
     brief = read_text(brief_file) if brief_file else brief
-    req = NewBoard.model_validate({"id": id, "name": name, "brief": brief, "repository": repository, "clone": clone})
+    req = NewBoard.model_validate({"name": name, "brief": brief, "repository": repository, "clone": clone})
     debussy = wiring.debussy()
-    told = debussy.boards.create(req, caller_of(debussy))
-    output(told, as_json, lambda t: f"creating {req.id.strip()}: {t.outcome} {t.name}" + (f" run {t.n}" if t.n else ""))
+    made = debussy.boards.create(req, caller_of(debussy))
+    output(
+        made,
+        as_json,
+        lambda t: f"creating {t.board} « {req.name.strip()} »: {t.outcome} {t.name}" + (f" run {t.n}" if t.n else ""),
+    )
 
 
 def migration_text(migration: str) -> str:
@@ -242,9 +250,17 @@ def migration_text(migration: str) -> str:
     return f"to migrate: replace `repository` in [board] with\n{migration.rstrip()}"
 
 
-def decided_by_text(places: list[str]) -> str:
-    """Where a file still says `by` on a decision, which is always the Director's now (ADR 0065)."""
-    return f"to migrate: remove {', '.join(places)} (a decision is always the Director's)"
+def recruit_text(r: Recruit) -> str:
+    """A line of the team `board show` lists: the agent, whether it is at work, its cards in progress (the reliefs it holds are not said),
+    then its posts, or its department when it holds none (nothing if it says none)."""
+    what = "; ".join(r.posts) or r.department
+    progress = f", {r.missions} card{'s' if r.missions > 1 else ''} in progress" if r.missions else ""
+    return f"  {r.agent_name} ({r.agent}){', at work' if r.working else ''}{progress}{f': {what}' if what else ''}"
+
+
+def former_text(f: Former) -> str:
+    """A former form a file still says (ADR 0073), a line each: where it is, and what it says now."""
+    return f"to migrate: {f.text}"
 
 
 @app.command()
@@ -260,7 +276,7 @@ def check(file: File = None, as_json: Json = False) -> None:
         lambda c: (
             f"ok « {c.name} »: {' → '.join(c.states)} (born in {c.start})"
             + (f"\n{migration_text(c.migration)}" if c.migration else "")
-            + (f"\n{decided_by_text(c.decided_by)}" if c.decided_by else "")
+            + "".join(f"\n{former_text(f)}" for f in c.former)
         ),
     )
 
@@ -277,7 +293,7 @@ def show(
     ] = None,
     as_json: Json = False,
 ) -> None:
-    """A board: its states, columns, clone, master and journal; or its workflow, or one card type, in words."""
+    """A board: its states, columns, clone, steward and journal; or its workflow, or one card type, in words."""
     if definition + workflow + (card_type is not None) > 1:
         raise invalid("SHOW", "give one of --definition, --workflow, --card-type")
     boards = wiring.debussy().boards
@@ -292,16 +308,16 @@ def show(
         if definition:
             return d.definition.rstrip()
         lines = [board_text(d.board), *(clone_text(c, len(d.clones) > 1) for c in d.clones)]
-        if d.board.master is None:
-            lines.append("master: no master (master = false)")
+        if d.board.steward is None:
+            lines.append("steward: no steward (steward = false)")
         else:
-            lines.append(f"master {d.master.name} {d.master.status}" if d.master else "master: none yet (debussy board tell)")
+            lines.append(f"steward {d.steward.name} {d.steward.status}" if d.steward else "steward: none yet (debussy board tell)")
         if len(d.conversations) > 1 or any(c.archived for c in d.conversations):
             lines += ["conversations:", *(f"  {c.name}{' (archived)' if c.archived else ''}" for c in d.conversations)]
         if recruits := boards.recruits(d.board.id):
             lines += [
                 "recruits:",
-                *(f"  {r.agent_name} ({r.agent}){' on duty' if r.on_duty else ''}: {'; '.join(r.posts)}" for r in recruits),
+                *(recruit_text(r) for r in recruits),
             ]
         lines += ["journal:", *(f"  {line_text(x)}" for x in d.journal)]
         return "\n".join(lines)
@@ -363,23 +379,45 @@ def edit(id: Id = "", file: File = None, as_json: Json = False) -> None:
 def recruit(
     id: Id = "",
     agent: Annotated[
-        str, typer.Option(help="An agent the instance declares that holds no post of the board (without: list those it could.)")
+        str, typer.Option(help="An agent the instance declares that is not of the team (without: list those it could recruit.)")
     ] = "",
-    post: Annotated[str, typer.Option(help="The post it enters, as the list says it: needed when the board has several posts.")] = "",
+    post: Annotated[
+        str, typer.Option(help="A post of the board to hold, as `board show` says it (without: it joins the team, holds none).")
+    ] = "",
     as_json: Json = False,
 ) -> None:
-    """List the agents a board could recruit, or with `--agent` add one to a post of its file (checked whole: a refusal changes nothing)."""
+    """List the agents a board could recruit, or with `--agent` add one to its team (`[board] recruits`) or, with `--post`, to a post of its file (checked whole: a refusal changes nothing)."""
     debussy = wiring.debussy()
     key = _needed(id)
     if not agent:
         found = debussy.boards.recruitable(key)
-        text = "\n".join(f"{r.agent}  {', '.join(r.posts)}" for r in found)
+        text = "\n".join(r.agent for r in found)
         typer.echo(json.dumps([r.model_dump() for r in found], indent=2) if as_json else text)
         return
     output(
         debussy.boards.recruit(key, NewRecruit(agent=agent, post=post), caller_of(debussy)),
         as_json,
         lambda b: f"recruited {agent} into {b.id}",
+    )
+
+
+@app.command()
+@guarded
+def dismiss(
+    id: Id = "",
+    agent: Annotated[
+        str, typer.Option(help="A recruit of the team, listed in `[board] recruits` (a holder of a post is not dismissed.)")
+    ] = "",
+    as_json: Json = False,
+) -> None:
+    """Remove an agent from a board's team (`[board] recruits`), as an edit is: checked whole, a refusal changes nothing."""
+    if not agent:
+        raise invalid("AGENT", "give --agent")
+    debussy = wiring.debussy()
+    output(
+        debussy.boards.dismiss(_needed(id), agent, caller_of(debussy)),
+        as_json,
+        lambda b: f"dismissed {agent} from {b.id}",
     )
 
 
@@ -409,7 +447,7 @@ def type_(
     brief_file: Annotated[Path | None, typer.Option("--brief-file", help="Read the brief from this file.")] = None,
     as_json: Json = False,
 ) -> None:
-    """Ask the board for a card type: its master writes it in the board's file."""
+    """Ask the board for a card type: its steward writes it in the board's file."""
     req = NewType.model_validate({"id": type, "label": label, "brief": read_text(brief_file) if brief_file else brief})
     debussy = wiring.debussy()
     told = debussy.boards.ask_type(_needed(id), req, caller_of(debussy))
@@ -423,14 +461,35 @@ def tell(
     id: Id = "",
     prompt_file: Annotated[Path | None, typer.Option("--prompt-file", help="Read what to say from this file.")] = None,
     conversation: Annotated[str, typer.Option("--conversation", help="The conversation to speak in, by its name (archived or not).")] = "",
-    new: Annotated[bool, typer.Option("--new", help="Begin another conversation with the master.")] = False,
+    new: Annotated[bool, typer.Option("--new", help="Begin another conversation with the steward.")] = False,
     as_json: Json = False,
 ) -> None:
-    """Say something to the board's master, an agent the board owns, in one of its conversations (by default the newest not archived;
+    """Say something to the board's steward, an agent the board owns, in one of its conversations (by default the newest not archived;
     the first message makes it born)."""
     body = read_text(prompt_file) if prompt_file else " ".join(text or [])
     debussy = wiring.debussy()
     told = debussy.boards.tell(_needed(id), body, caller_of(debussy), conversation=conversation, new=new)
+    output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
+
+
+@app.command()
+@guarded
+def talk(
+    text: Annotated[list[str] | None, typer.Argument(help="What to say (words joined).")] = None,
+    id: Id = "",
+    agent: Annotated[str, typer.Option(help="A recruit of the team, as `board show` lists it.")] = "",
+    conversation: Annotated[str, typer.Option("--conversation", help="The conversation to speak in, by its name (archived or not).")] = "",
+    new: Annotated[bool, typer.Option("--new", help="Begin another conversation with the recruit.")] = False,
+    as_json: Json = False,
+) -> None:
+    """Say something to a recruit of a board, in one of its conversations about it (by default the newest not archived; the first
+    message opens it): it reads the board, held to read only. The Director's act: refused inside a session, and for an agent that is not
+    of the team (its own page talks to it: `agent talk`)."""
+    if not agent:
+        raise invalid("AGENT", "give --agent")
+    debussy = wiring.debussy()
+    body = " ".join(text or [])
+    told = debussy.boards.talk(_needed(id), agent, body, caller_of(debussy), conversation=conversation, new=new)
     output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
 
 
@@ -587,19 +646,33 @@ def every_text(minutes: int) -> str:
     return f"{minutes}m"
 
 
-def masters_text(x: Masters) -> str:
+def stewards_text(x: Stewards) -> str:
     out = []
-    for m in x.masters:
-        post = ", ".join(f"{h.agent} ({h.share}%)" for h in m.post.agents)
+    for m in x.stewards:
+        post = ", ".join(f"{named(h.agent, h.agent_name)} ({h.share}%)" for h in m.post.agents)
         if m.kind == "task":
-            head = f"{m.id}: task master, post {post}, stalled {every_text(m.stalled)}, pool {m.pool}"
+            head = f"{m.id}: task steward, post {post}, stalled {every_text(m.stalled)}, pool {m.pool}"
         else:
-            who = f"archivist of {m.state} (stage master)" if m.archiving else f"stage master of {m.state}"
+            who = f"archivist of {m.state} (stage steward)" if m.archiving else f"stage steward of {m.state}"
             head = f"{m.id}: {who}, post {post}, " + (f"after {every_text(m.after)}" if m.after else "on entry")
         out.append(f"{head}: {m.status}" + (f" since {m.off_since}" if m.status == "off" else ""))
         if m.agents:
             seen = (f"{a.name} ({f'session {a.current.id}, {a.current.status}' if a.current else 'no session'})" for a in m.agents)
             out.append(f"  agents: {', '.join(seen)}")
+        if m.cost_usd:
+            out.append(f"  cost: {m.cost_usd:.2f} USD")
+        if m.held:
+            out.append(f"  held back: {m.held} notice(s), told once the post is on again")
+        for k in m.keepers:
+            out.append(f"  steward {k.name} ({k.status + ' ' + k.session if k.session else 'no session'}), {k.cost_usd:.2f} USD")
+            if k.last_said:
+                out.append(f"    last said: {k.last_said.splitlines()[0][:100]}")
+            for w in k.cards:
+                ask = ", asks the Director" if w.asks else ""
+                out.append(
+                    f"    card {w.id} « {w.title} » at {w.state}: try {w.n}/{w.tries}, told {w.told_at or 'never'},"
+                    f" stopped since {w.since}{ask}"
+                )
         for c in m.cards:
             when = f"stalled since {c.since}" if m.kind == "task" else f"in the state since {c.since}"
             when = when if c.told else f"due at {c.at}"
@@ -607,7 +680,8 @@ def masters_text(x: Masters) -> str:
             out.append(f"  card {c.card} « {c.title} » {when}, {'told' if c.told else 'not told'}{kept}")
         if m.next_card:
             out.append(f"  next: card {m.next_card} at {m.next_at}")
-    return "\n".join(out or [f"{x.board}: no master (no [watch], no stage master)"])
+    out = out or [f"{x.board}: no steward (no [watch], no stage steward)"]
+    return "\n".join([*out, *([f"at work: {', '.join(x.at_work)}"] if x.at_work else [])])
 
 
 def routine_text(x: RoutineState) -> str:
@@ -625,32 +699,47 @@ def routines_text(x: Routines) -> str:
 routine_app = typer.Typer(help="A board's routines: the cards it opens by itself. Run one now, switch one off or on.", no_args_is_help=True)
 app.add_typer(routine_app, name="routine")
 Routine = Annotated[str, typer.Option("--routine", help="The routine, by id (a word of the board's file).")]
-master_app = typer.Typer(help="A board's masters: switch a post off or on again, on this machine.", no_args_is_help=True)
-app.add_typer(master_app, name="master")
-Post = Annotated[str, typer.Option("--post", help="The master's post: watch, or stage:<state>.")]
+steward_app = typer.Typer(help="A board's stewards: switch a post off or on again, on this machine.", no_args_is_help=True)
+app.add_typer(steward_app, name="steward")
+Post = Annotated[str, typer.Option("--post", help="The steward's post: watch, or stage:<state>.")]
 
 
 @app.command()
 @guarded
-def masters(id: Id = "", as_json: Json = False) -> None:
-    """Say what watches a board: its task masters and stage masters, each with its post, status, cards and next due card."""
-    output(wiring.debussy().cards.masters(_needed(id)), as_json, masters_text)
+def stewards(id: Id = "", as_json: Json = False) -> None:
+    """Say what watches a board: its task stewards and stage stewards, each with its post, status, cards and next due card."""
+    output(wiring.debussy().cards.stewards(_needed(id)), as_json, stewards_text)
 
 
-@master_app.command("on")
+@steward_app.command("on")
 @guarded
-def master_on(id: Id = "", post: Post = "", as_json: Json = False) -> None:
-    """Switch a master on again, on this machine: what was due while it was off is told once."""
+def steward_on(id: Id = "", post: Post = "", as_json: Json = False) -> None:
+    """Switch a steward on again, on this machine: what was due while it was off is told once."""
     debussy = wiring.debussy()
-    output(debussy.cards.switch_master(_needed(id), _post(post), True, caller_of(debussy)), as_json, masters_text)
+    output(debussy.cards.switch_steward(_needed(id), _post(post), True, caller_of(debussy)), as_json, stewards_text)
 
 
-@master_app.command("off")
+@steward_app.command("off")
 @guarded
-def master_off(id: Id = "", post: Post = "", as_json: Json = False) -> None:
-    """Switch a master off on this machine: it is told nothing; what is due is told once it is back on. The board's file is not touched."""
+def steward_off(id: Id = "", post: Post = "", as_json: Json = False) -> None:
+    """Switch a steward off on this machine: it is told nothing; what is due is told once it is back on. The board's file is not touched."""
     debussy = wiring.debussy()
-    output(debussy.cards.switch_master(_needed(id), _post(post), False, caller_of(debussy)), as_json, masters_text)
+    output(debussy.cards.switch_steward(_needed(id), _post(post), False, caller_of(debussy)), as_json, stewards_text)
+
+
+@steward_app.command("relieve")
+@guarded
+def steward_relieve(
+    id: Id = "",
+    post: Post = "",
+    reason: Annotated[str, typer.Option("--reason", help="Why: written in the board's journal, required.")] = "",
+    name: Annotated[str, typer.Option("--name", help="The task steward to relieve (default: the first).")] = "",
+    as_json: Json = False,
+) -> None:
+    """Relieve a steward now: a new one of its post takes the hand, told what its former kept, which is archived with the reason."""
+    debussy = wiring.debussy()
+    told = debussy.cards.relieve_steward(_needed(id), _post(post), reason, name, caller_of(debussy))
+    output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
 
 
 @app.command()
@@ -755,7 +844,7 @@ def _needed(id: str) -> str:
 
 def _post(post: str) -> str:
     if not post:
-        raise invalid("MASTER", "give --post")
+        raise invalid("STEWARD", "give --post")
     return post
 
 

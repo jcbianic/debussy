@@ -3,8 +3,10 @@
     "one": "Board",
     "configTitle": "{name} · configuration",
     "commands": {
-      "talkPrevious": "Conversation précédente avec le master",
-      "talkNext": "Conversation suivante avec le master",
+      "steward": "Parler au Steward du board",
+      "team": "Équipe du board",
+      "talkPrevious": "Conversation précédente avec le Steward",
+      "talkNext": "Conversation suivante avec le Steward",
       "delete": "Supprimer le board"
     }
   }

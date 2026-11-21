@@ -1,14 +1,15 @@
 """card: the Card brick over HTTP. Each route parses, calls `Cards`, returns its view; the director is the caller.
 
-GET    /cards?board=&state=&q=&archived=&all=&limit=&offset=
+GET    /cards?board=&state=&q=&agent=&archived=&all=&limit=&offset=
                                                  a page of cards not archived (archived: the archived ones only; all: every card),
-                                                 newest first (limit: 50, at most 200), and how many match
+                                                 newest first (limit: 50, at most 200), and how many match (agent: the cards it serves on the
+                                                 board, 422 BOARD without one)
 POST   /cards                                   {title, brief?, board?, state?}  create (201)
 POST   /cards/arm                               {board, group?, issue, type?}  a card armed from an issue of one of its board's groups
                                                  (201); 409 ARMED, NOT_IN_GROUP, GITHUB
-GET    /cards/board/{board}?query=              a board's cards not archived (those that match `query`) in its columns, each with its moves: every other state, and
+GET    /cards/board/{board}?query=&agent=       a board's cards not archived (those that match `query`, those `agent` serves) in its columns, each with its moves: every other state, and
                                                  why refused; `turns`: its capacity, who works and who waits for a place
-GET    /cards/home?session=                      where a session belongs: its card and board, or its board (a master), or nothing
+GET    /cards/home?session=                      where a session belongs: its card and board, or its board (a steward), or nothing
 GET    /cards/board/{board}/stats                what a board has cost and delivered: the ledger alone
 GET    /cards/board/{board}/waiting              what waits on a board, by reason, whatever its search: the ledger alone
 GET    /cards/awaiting                           the cards not archived that await the Director, every board, the longest wait first
@@ -16,7 +17,11 @@ GET    /cards/counts                             every board's cards not archive
 GET    /cards/board/{board}/issues?group=       the issues of one of its groups, read on GitHub now (a read of its own, never polled),
                                                  each with the card armed from it
 GET    /cards/{id}                              one card, archived or not: its journal, the sessions it owns, its moves on its board
+GET    /cards/{id}/relations                    who worked on it, with whom, and what they said (parties, runs, states, exchanges word for word): the ledger alone
+GET    /cards/{id}/instruments?party=           the tools (Bash by command), skills and connectors one party used, over its sessions: its assignment's key or name, empty
+                                                 its handler; 404 PARTY for another. Read from their traces, on demand (a read of its own, never polled)
 GET    /cards/{id}/cost                         what it cost and how that splits: by who worked, by model and family, by phase; the ledger alone
+GET    /cards/{id}/tree                         its handler's family, the sessions of its delegations drawn under their owner's current session; 404 without a handler
 GET    /cards/{id}/recap                        its last recap, a file read now (a read of its own, never polled): the archivist's words then Debussy's
                                                  figures; null when it has none
 POST   /cards/{id}/prune                         the files of its earlier versions dropped, each type of artifact keeping its last (a link, and what the
@@ -27,23 +32,23 @@ POST   /cards/{id}/type                         {to}  its type becomes `to`, one
 POST   /cards/{id}/archive                      {reason?}  out of the default lists and off its board, kept with its journal
 POST   /cards/{id}/unarchive                    {reason?}  back in the lists and on its board, at its state, which may change again
 POST   /cards/{id}/pause                        {reason?}  put aside: nothing started or told for it until it resumes; 409 on an archived card
-POST   /cards/{id}/resume                       back at work: its orchestrator told what was kept, in one message; 409 on an archived card
-POST   /cards/{id}/decisions                    {decision, option, note?}  a decision its board declares, told to its orchestrator
+POST   /cards/{id}/resume                       back at work: its handler told what was kept, in one message; 409 on an archived card
+POST   /cards/{id}/decisions                    {decision, option, note?}  a decision its board declares, told to its handler
 POST   /cards/{id}/comments                     {artifact, text, validated, line?} or a list of them: comments on captures of it (a verdict is the Director's), or
                                                  on lines of a text file (line from 1; 422 COMMENT_LINE past its end, COMMENT_FORM on another form), told once
 POST   /cards/{id}/review                       {path, line, side?, text} or a list of them  comments on lines of the diff of its branch, a
-                                                 journal line each (all or none), told to its orchestrator in one message; 422 for a
+                                                 journal line each (all or none), told to its handler in one message; 422 for a
                                                  file or line not in the diff; it moves nothing
 
 POST   /cards/{id}/answers                      {artifact, question, option?, note?}, a list of them, or {answers, closing?}  answers to questions of a
-                                                 questionnaire on it, a journal line each (all or none), told to its orchestrator in one
+                                                 questionnaire on it, a journal line each (all or none), told to its handler in one
                                                  message, a closing word at its end; an option, a note or both: a note alone is a free answer; it moves nothing
 GET    /cards/{id}/artifacts/{n}                the file of the artifact at line n of its journal, shown inline, never with the right to run a script (a prototype: its own, apart)
 GET    /cards/{id}/artifacts/{n}/source         {lines}: the text of a file artifact, line by line, as a comment's line counts them
 GET    /cards/{id}/links                        what GitHub says now of the links deposited on it (read on demand, never by GET /cards/{id})
-POST   /cards/{id}/orchestrator                 {text}  a message to its orchestrator, started by it if it has none
-POST   /cards/{id}/relaunch                     its orchestrator asked where the card is, then to go on (started if it has none)
-POST   /cards/{id}/journal                      {kind, text, to?}  a line of a kind its type declares, told to its orchestrator; a kind
+POST   /cards/{id}/handler                      {text}  a message to its handler, started by it if it has none
+POST   /cards/{id}/relaunch                     its handler asked where the card is, then to go on (started if it has none)
+POST   /cards/{id}/journal                      {kind, text, to?}  a line of a kind its type declares, told to its handler; a kind
                                                  that answers another names the line it answers by its place (`to`), which waits"""
 
 from __future__ import annotations
@@ -69,8 +74,10 @@ from debussy.card import (
     CardCounts,
     CardDetail,
     CardDiff,
+    CardInstruments,
     CardLinks,
     CardListing,
+    CardRelations,
     CardsOnBoard,
     CardView,
     Comment,
@@ -90,7 +97,7 @@ from debussy.card import (
     Written,
 )
 from debussy.kernel.caller import DIRECTOR
-from debussy.session import Told
+from debussy.session import Told, Tree
 from debussy_gateway.session import Upload
 
 # A deposited file is shown, never run: opened on its own, an HTML or SVG a session wrote runs no script in the console's origin,
@@ -141,13 +148,14 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         board: str = "",
         state: str = "",
         q: str = "",
+        agent: str = "",
         archived: bool = False,
         all: bool = False,
         limit: int = Query(50, ge=0, le=200),
         offset: int = Query(0, ge=0),
     ) -> CardListing:
         return bricks().cards.list(
-            board=board, state=state, query=q, archived=None if all else archived, limit=limit, offset=offset, activity=True
+            board=board, state=state, query=q, agent=agent, archived=None if all else archived, limit=limit, offset=offset, activity=True
         )
 
     @r.post("", response_model=CardView, status_code=201)
@@ -159,8 +167,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().cards.arm(body, DIRECTOR)
 
     @r.get("/board/{board}", response_model=CardsOnBoard)
-    def cards_on_board(board: str, query: str = "") -> CardsOnBoard:
-        return bricks().cards.on_board(board, query)
+    def cards_on_board(board: str, query: str = "", agent: str = "") -> CardsOnBoard:
+        return bricks().cards.on_board(board, query, agent=agent)
 
     @r.get("/counts", response_model=CardCounts)
     def card_counts() -> CardCounts:
@@ -213,6 +221,18 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/{id}/cost", response_model=CardCost)
     def card_cost(id: str) -> CardCost:
         return bricks().cards.cost(id)
+
+    @r.get("/{id}/relations", response_model=CardRelations)
+    def card_relations(id: str) -> CardRelations:
+        return bricks().cards.relations(id)
+
+    @r.get("/{id}/instruments", response_model=CardInstruments)
+    def card_instruments(id: str, party: str = "") -> CardInstruments:
+        return bricks().cards.instruments(id, party)
+
+    @r.get("/{id}/tree", response_model=Tree)
+    def card_tree(id: str) -> Tree:
+        return bricks().cards.tree(id)
 
     @r.post("/{id}/title", response_model=CardView)
     def rename_card(id: str, body: Title) -> CardView:
@@ -283,8 +303,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def write_card_journal(id: str, body: Write) -> Written:
         return bricks().cards.write(id, body, DIRECTOR)
 
-    @r.post("/{id}/orchestrator", response_model=Told)
-    def tell_card_orchestrator(id: str, body: CardSay) -> Told:
+    @r.post("/{id}/handler", response_model=Told)
+    def tell_card_handler(id: str, body: CardSay) -> Told:
         return bricks().cards.tell(id, body.text, DIRECTOR, [f.attachment() for f in body.files])
 
     @r.post("/{id}/agents/{agent}/conversations", response_model=Told, status_code=201)

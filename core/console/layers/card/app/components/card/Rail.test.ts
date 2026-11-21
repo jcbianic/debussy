@@ -5,11 +5,11 @@ import type { CardDetail } from "../../utils/cards.ts";
 import Rail from "./Rail.vue";
 
 const detail = (archived_at: string | null, board = ""): CardDetail => ({
-  card: { id: 1, title: "T", brief: "", state: "todo", state_at: "", board, requester: "director", requester_name: "director", created_at: "", updated_at: "", archived_at, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
+  card: { id: 1, title: "T", brief: "", state: "todo", state_at: "", board, board_name: board, requester: "director", requester_name: "director", created_at: "", updated_at: "", archived_at, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
   board_name: "",
   board_icon: "",
-  activity: { word: "manual", since: "", late: false, stalled: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "" },
-  journal: [], sessions: [], moves: [], orchestrator: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [], waiting: [], course: [], since: "", groups: [], waited: 0, demands: [], ask_steps: [], agents: [], recapped_at: "", split: null, measure: [],
+  activity: { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "", missed: [] },
+  journal: [], sessions: [], moves: [], handler: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [], waiting: [], course: [], since: "", groups: [], waited: 0, demands: [], ask_steps: [], agents: [], recapped_at: "", split: null, measure: [], targets: [],
 });
 const button = (find: (s: string) => Element | null, test: string) => find(`[data-test=${test}]`) as HTMLButtonElement | null;
 
@@ -36,7 +36,7 @@ test("the rail answers « where is it? » first: its head, its agents, what it h
   const open = (title: string) => findAll(".fold").find((f) => f.querySelector(".fold__title")!.textContent === title)!.getAttribute("data-open");
   assert.deepEqual(["En cours", "Agents", "Artefacts", "Coût"].map(open), ["true", "true", "true", "true"]);   // open
   assert.deepEqual(["Métriques", "Qualité", "Sessions", "Réglages"].map(open), [null, null, null, null]);   // folded
-  assert.equal(findAll(".fold__title").some((t) => /Carte|Orchestrateur|Où elle peut aller/.test(t.textContent!)), false);
+  assert.equal(findAll(".fold__title").some((t) => /Carte|Handler|Où elle peut aller/.test(t.textContent!)), false);
 });
 
 test("a card off a board has no agents section; the metrics are read when their section opens", async () => {
@@ -51,7 +51,7 @@ test("a card off a board has no agents section; the metrics are read when their 
 
 test("what the sections ask is passed on: a tab to open, a conversation to begin", async () => {
   const d = { ...detail(null, "flux"), agents: [{ id: "reviewer", name: "Revue", has_face: false, session: "s2", status: "done", interventions: 1 }] } as CardDetail;
-  const { find, set, emitted } = await mount(Rail, { detail: d, busy: false, failure: "", cost: { card: 1, total_usd: 2, parts: [{ part: "orchestrator", agent: "o", count: 1, cost_usd: 2 }], models: [], families: [], phases: [] } });
+  const { find, set, emitted } = await mount(Rail, { detail: d, busy: false, failure: "", cost: { card: 1, total_usd: 2, parts: [{ part: "handler", agent: "o", count: 1, cost_usd: 2 }], models: [], families: [], phases: [] } });
   (find("[data-test=rail-cost-open]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.open, [["timeline"]]);
   (find("[data-test=rail-agent-reviewer]") as HTMLButtonElement).click();
@@ -111,7 +111,7 @@ test("a stray says so, and a card on no board has no type to change", async () =
   assert.doesNotMatch(find("[data-test=card-facts]")!.textContent!, /Type/);
 });
 
-test("the Director moves no card, on a board or on none: its orchestrator does (ADR 0065)", async () => {
+test("the Director moves no card, on a board or on none: its handler does (ADR 0065)", async () => {
   const moves = [{ state: "doing", label: "En cours", refused: "" }];
   const { find, set } = await mount(Rail, { detail: { ...detail(null, "flux"), moves }, busy: false, failure: "" });
   assert.equal(find("[data-test=card-move]"), null);
@@ -187,4 +187,18 @@ test("no demand from the rail for a card off a board, an archived one, or a type
   assert.equal(find("[data-test=card-demand-submit]"), null);
   await set({ detail: asking({ type: { ...ofType, artifacts: [] } as never }) });
   assert.equal(find("[data-test=card-demand-submit]"), null);
+});
+
+const target = (g: Partial<CardDetail["targets"][number]>): CardDetail["targets"][number] => ({ measure: "cost", state: "", state_label: "", value: 3.2, target: 2, over: true, delta: 1.2, ...g });
+const folds = (findAll: (s: string) => Element[]) => findAll(".fold").map((f) => ({ title: f.querySelector(".fold__title")!.textContent, open: f.getAttribute("data-open"), count: f.querySelector(".fold__head b")?.textContent }));
+
+test("with a target that applies, « Cibles » sits under « Coût », open when one is over, with its count", async () => {
+  const { findAll } = await mount(Rail, { detail: { ...detail(null, "flux"), targets: [target({}), target({ measure: "lead", value: 600, target: 900, over: false, delta: -300 })] }, busy: false, failure: "" });
+  assert.deepEqual(findAll(".fold__title").map((t) => t.textContent), ["En cours", "Agents", "Artefacts", "Coût", "Cibles", "Métriques", "Qualité", "Sessions", "Réglages"]);
+  assert.deepEqual(folds(findAll).find((f) => f.title === "Cibles"), { title: "Cibles", open: "true", count: "1" });
+});
+
+test("with every target met, « Cibles » is there, folded, and counts none", async () => {
+  const { findAll } = await mount(Rail, { detail: { ...detail(null, "flux"), targets: [target({ over: false, delta: -1 })] }, busy: false, failure: "" });
+  assert.deepEqual(folds(findAll).find((f) => f.title === "Cibles"), { title: "Cibles", open: null, count: "0" });
 });

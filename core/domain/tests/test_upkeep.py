@@ -5,13 +5,14 @@ import pytest
 
 from debussy import instance, runtime
 from debussy.agent import AssignmentTell, Birth
-from debussy.instance.upkeep import MASTER, ROLE, VERIFY, VERIFY_TOPIC, Upkeep, brief
+from debussy.instance.upkeep import ROLE, STEWARD, VERIFY, VERIFY_TOPIC, Upkeep, brief
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import FILE, read
 from debussy.kernel.settings import Settings
 from debussy.kernel.text import TITLE_MAX
 from debussy.runtime import Cycle
+from debussy.schema import MIGRATIONS
 from debussy.session import Start, Tell
 
 TOML = '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\nproduct = "acme/app"\n'
@@ -60,6 +61,8 @@ def test_bare_there_is_nothing_to_keep(world):
         "budget_held": False,
         "budget_recomputed": False,
         "queue_held": "",
+        "ledger": len(MIGRATIONS),
+        "reads": len(MIGRATIONS),
         "attention": [],  # bare, nothing waits
     }
     for act in (lambda: world.instance.start("x"), world.instance.restart):
@@ -68,20 +71,20 @@ def test_bare_there_is_nothing_to_keep(world):
         assert e.value.kind is Kind.NOT_FOUND and e.value.code == "NO_INSTANCE"
 
 
-def test_a_subject_is_a_sub_agent_of_the_instance_s_master_its_session_in_its_folder_told_the_brief_then_the_text(world, kept, tmp_path):
+def test_a_subject_is_a_sub_agent_of_the_instance_s_steward_its_session_in_its_folder_told_the_brief_then_the_text(world, kept, tmp_path):
     told = kept.start("  Le Product a changé de nom.\nVérifie-le.  ")
     assert (told.outcome, told.name) == ("started", "instance-1")
     [s] = kept.state().sessions
     subject = world.assignments.get(s.owner).assignment
-    master = world.assignments.get(subject.owner).assignment
+    steward = world.assignments.get(subject.owner).assignment
     assert (s.role, s.cwd, s.title) == (ROLE, str(tmp_path / "demo"), "Le Product a changé de nom.")
-    assert (subject.name, subject.role, subject.owner_name) == ("instance-1", ROLE, MASTER)
-    assert (master.name, master.role, master.owner, master.current, master.title) == (
-        MASTER,
-        MASTER,
+    assert (subject.name, subject.role, subject.owner_name) == ("instance-1", ROLE, STEWARD)
+    assert (steward.name, steward.role, steward.owner, steward.current, steward.title) == (
+        STEWARD,
+        STEWARD,
         "instance:demo",
         None,
-        "Master de l'instance Démo",
+        "Steward de l'instance Démo",
     )
     [first] = prompts(world)
     assert first.startswith("L'instance « Démo », c'est son dépôt") and first.endswith("---\n\nLe Product a changé de nom.\nVérifie-le.")
@@ -99,7 +102,7 @@ def test_the_instance_s_session_title_is_cut_to_the_title_s_limit_whatever_its_n
     assert s.title.startswith("L'instance DDD") and len(s.title) == TITLE_MAX
 
 
-def test_each_start_is_a_new_sub_agent_one_per_subject_under_one_master_newest_first(world, kept, tmp_path):
+def test_each_start_is_a_new_sub_agent_one_per_subject_under_one_steward_newest_first(world, kept, tmp_path):
     first = kept.start("")  # the brief alone
     assert prompts(world) == [brief(read(tmp_path / "demo"), tmp_path / "state")]
     second = kept.start("x" * 200)
@@ -107,7 +110,7 @@ def test_each_start_is_a_new_sub_agent_one_per_subject_under_one_master_newest_f
     assert [a.name for a in world.assignments.list(owner="assignment:1").assignments] == [
         "instance-2",
         "instance-1",
-    ]  # one master, born once
+    ]  # one steward, born once
     sessions = kept.state().sessions
     assert [s.id for s in sessions] == [second.session, first.session]
     assert sessions[1].title == "L'instance Démo" and len(sessions[0].title) == 120 and sessions[0].title.endswith("…")
@@ -219,7 +222,7 @@ def test_the_state_says_when_debussy_is_paused(world, tmp_path):
     assert k.state().paused is True and "paused" in [a.kind for a in k.state().attention]
 
 
-def test_verify_is_a_subject_of_the_master_told_to_check_the_boards(world, kept):
+def test_verify_is_a_subject_of_the_steward_told_to_check_the_boards(world, kept):
     told = kept.verify()
     assert told.outcome == "started" and world.sessions.get(told.session).session.title == VERIFY_TOPIC[:TITLE_MAX]
     (prompt,) = prompts(world)
@@ -227,14 +230,14 @@ def test_verify_is_a_subject_of_the_master_told_to_check_the_boards(world, kept)
     assert "debussy board list" in VERIFY and "debussy card awaiting" in VERIFY
 
 
-# ---- its Instance Master's post (ADR 0042)
+# ---- its Instance Steward's post (ADR 0042)
 
 
-def defined(world, tmp_path, master, chance=None):
-    """An instance whose `[instance] master` is `master` (a TOML value), ravel and satie declared Instance Masters, faure declared too."""
+def defined(world, tmp_path, steward, chance=None, key="steward"):
+    """An instance whose `[instance] steward` (or its former `master`, `key`) is `steward` (a TOML value), ravel and satie declared, faure too."""
     folder = tmp_path / "posted"
     folder.mkdir()
-    (folder / FILE).write_text(TOML + f"master = {master}\n")
+    (folder / FILE).write_text(TOML + f"{key} = {steward}\n")
     agents = world.folder.parent / "agents"
     agents.mkdir(exist_ok=True)
     for id in ("ravel", "satie"):
@@ -244,7 +247,7 @@ def defined(world, tmp_path, master, chance=None):
     return upkept(world, folder, tmp_path, **kw)
 
 
-def test_the_master_is_drawn_from_the_instance_s_post_when_born_and_keeps_its_agent(world, tmp_path):
+def test_the_steward_is_drawn_from_the_instance_s_post_when_born_and_keeps_its_agent(world, tmp_path):
     asked = []
 
     def chance(ids, weights):
@@ -253,44 +256,54 @@ def test_the_master_is_drawn_from_the_instance_s_post_when_born_and_keeps_its_ag
 
     kept = defined(world, tmp_path, "{ ravel = 2, satie = 1 }", chance)
     kept.start("Un sujet.")
-    kept.start("Un autre.")  # satie is drawn, the master already born keeps ravel
-    master = world.assignments.get(MASTER).assignment
-    assert (master.name, master.role, master.owner) == (MASTER, "ravel", "instance:demo") and asked[0] == (["ravel", "satie"], [2, 1])
-    assert [a.owner_name for a in world.assignments.list(role=ROLE, archived=None).assignments] == [MASTER, MASTER]
+    kept.start("Un autre.")  # satie is drawn, the steward already born keeps ravel
+    steward = world.assignments.get(STEWARD).assignment
+    assert (steward.name, steward.role, steward.owner) == (STEWARD, "ravel", "instance:demo") and asked[0] == (["ravel", "satie"], [2, 1])
+    assert [a.owner_name for a in world.assignments.list(role=ROLE, archived=None).assignments] == [STEWARD, STEWARD]
     assert [(p.agent, p.scope, p.scope_name, p.post, p.function, p.weight, p.share, p.on_duty) for p in kept.posts()] == [
-        ("ravel", "instance:demo", "Démo", "Instance Master", "instance-master", 2, 67, True),  # its master, born of ravel
-        ("satie", "instance:demo", "Démo", "Instance Master", "instance-master", 1, 33, False),
+        ("ravel", "instance:demo", "Démo", "Instance Steward", "instance-steward", 2, 67, True),  # its steward, born of ravel
+        ("satie", "instance:demo", "Démo", "Instance Steward", "instance-steward", 1, 33, False),
     ]
 
 
-def test_without_a_post_the_master_is_the_cores_agent_and_holds_it_whole(world, kept):
-    assert [p.on_duty for p in kept.posts()] == [False]  # no master born yet: nobody on duty
+def test_without_a_post_the_steward_is_the_cores_agent_and_holds_it_whole(world, kept):
+    assert [p.on_duty for p in kept.posts()] == [False]  # no steward born yet: nobody on duty
     kept.start("x")
-    assert world.assignments.get(MASTER).assignment.role == MASTER
-    assert [(p.agent, p.post, p.share) for p in kept.posts()] == [(MASTER, "Instance Master", 100)]
+    assert world.assignments.get(STEWARD).assignment.role == STEWARD
+    assert [(p.agent, p.post, p.share) for p in kept.posts()] == [(STEWARD, "Instance Steward", 100)]
 
 
 def test_a_post_that_takes_an_agent_nobody_declares_does_not_read_and_says_why(world, tmp_path):
     kept = defined(world, tmp_path, '["ravel", "nadia"]')
     why = kept.state().problem
-    assert "instance.master : l'agent 'nadia' n'est déclaré ni par l'instance (agents/nadia.toml)" in why
+    assert "instance.steward : l'agent 'nadia' n'est déclaré ni par l'instance (agents/nadia.toml)" in why
     for act in (lambda: kept.start("x"), kept.restart):
         with pytest.raises(DomainError) as e:
             act()
-        assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_INSTANCE") and "instance.master" in e.value.why
+        assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_INSTANCE") and "instance.steward" in e.value.why
     assert kept.posts() == []  # what runs does not read: it shows no post
 
 
 @pytest.mark.parametrize(
-    ("master", "why"),
+    ("steward", "why"),
     [
-        ('"debussy"', "instance.master : l'agent 'debussy' n'est déclaré ni par l'instance (agents/debussy.toml)"),
-        ("{ ravel = 0 }", "instance.master.ravel : le poids d'un agent"),
-        ("3", "instance.master : un poste prend un agent"),
+        ('"debussy"', "instance.steward : l'agent 'debussy' n'est déclaré ni par l'instance (agents/debussy.toml)"),
+        ("{ ravel = 0 }", "instance.steward.ravel : le poids d'un agent"),
+        ("3", "instance.steward : un poste prend un agent"),
     ],
 )
-def test_a_post_is_read_in_the_grammar_of_a_board_s(world, tmp_path, master, why):
-    assert why in defined(world, tmp_path, master).state().problem
+def test_a_post_is_read_in_the_grammar_of_a_board_s(world, tmp_path, steward, why):
+    assert why in defined(world, tmp_path, steward).state().problem
+
+
+def test_the_former_master_key_of_the_instance_gives_the_same_post_and_names_itself_when_it_does_not_read(world, tmp_path):
+    for key, wanted in (("steward", ""), ("master", "")):
+        folder = tmp_path / key
+        folder.mkdir()
+        assert defined(world, folder, "{ ravel = 2, satie = 1 }", key=key).state().problem == wanted
+    folder = tmp_path / "bad"
+    folder.mkdir()
+    assert "instance.master : l'agent 'nadia' n'est déclaré ni" in defined(world, folder, '"nadia"', key="master").state().problem
 
 
 def archived(world, tmp_path, agent):
@@ -358,7 +371,7 @@ def test_a_reload_says_what_only_a_restart_applies_and_when_the_definition_does_
     assert "BAD_INSTANCE" in r.problem and r.restart == []
 
 
-# ---- a discussion about an agent, with the instance's master (card 34)
+# ---- a discussion about an agent, with the instance's steward (card 34)
 
 
 @pytest.fixture
@@ -380,7 +393,7 @@ def test_a_discussion_is_a_subject_named_for_the_agent_told_the_brief_the_fiche_
     assert (told.outcome, told.name) == ("started", "agent-lead")
     [s] = lead.state().sessions
     subject = world.assignments.get(s.owner).assignment
-    assert (subject.name, subject.role, subject.owner_name, s.cwd) == ("agent-lead", ROLE, MASTER, str(tmp_path / "demo"))
+    assert (subject.name, subject.role, subject.owner_name, s.cwd) == ("agent-lead", ROLE, STEWARD, str(tmp_path / "demo"))
     first = prompts(world)[-1]
     assert first.startswith("L'instance « Démo », c'est son dépôt")
     assert "« Léa » (lead)" in first and "Tu mènes." in first and "debussy agent show --id lead" in first
@@ -439,3 +452,12 @@ def test_the_discussion_is_told_to_edit_nothing_and_to_ask_for_an_evolution_as_a
     assert "pas par toi" in told  # the card is carried out later, by another
     assert "debussy " not in told  # the core names no command to an agent: it says what, not how
     assert first.index(told) < first.index("« Léa » (lead)")  # the brief of the thread, then the fiche
+
+
+def test_a_discussion_is_found_by_its_thread_about_the_agent_not_by_its_name(world, lead):
+    lead.discuss("lead", "un", DIRECTOR)
+    [a] = [a for a in world.assignments.list(role=ROLE, archived=None).assignments if a.name == "agent-lead"]
+    assert a.thread == "about:lead"
+    world.ledger.db.execute("UPDATE assignments SET name = 'other' WHERE name = 'agent-lead'")
+    assert lead.discuss("lead", "deux", DIRECTOR).outcome != "started"
+    assert [d.name for d in world.assignments.agent("lead").discussions] == ["other"]

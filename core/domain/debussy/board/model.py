@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from typing import Literal
 
 from debussy.cycle import Post
 from debussy.kernel.errors import invalid, not_found
@@ -20,6 +21,7 @@ LOGIN = re.compile(r"@me|[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})")  # an issue group's
 EVERY = re.compile(r"(\d{1,4})([mhd])")  # a routine's interval: a number, then m (minutes), h (hours) or d (days)
 EVERY_UNIT = {"m": 1, "h": 60, "d": 24 * 60}  # in minutes
 EVERY_MAX = 7 * 24 * 60  # a routine's interval, in minutes: a week at most (a minute at least)
+LEAD_MAX = 90 * 24 * 60  # a lead target (`[targets]`, ADR 0078), in minutes: 90 days at most (a minute at least)
 ROUTINE_QUOTAS = ("ok", "warn")  # the levels of the account's quota a routine may ask at worst (`bad` would ask for nothing)
 TEST_STEPS_MAX = 30  # the most test steps a board declares (`[[test]]`, ADR 0052)
 SHELL_OPERATORS = frozenset(
@@ -30,20 +32,28 @@ ISSUE_STATES = {"open": "ouvertes", "closed": "fermées", "all": "ouvertes ou fe
 WORD = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")  # a state, a column, an artifact type, a decision, an option (a card's word)
 LABEL_MAX = 60
 DESCRIPTION_MAX = 600  # what a type of artifact may say of what it holds
-MASTER_ROLE = "board-master"
-ORCHESTRATOR_ROLE = "card-orchestrator"  # the session a card of the board owns, started with it
+# How a recruit is held to read in a conversation of the board: declared, Bash staying whole (measured 2026-11-19).
+READ_ONLY: Literal["declared", "real"] = "declared"
+STEWARD_ROLE = "board-steward"
+STEWARD_TALK = "steward"  # the head of the names of a board steward's conversations: `steward-<board>`, `steward-<board>.2`…
+HANDLER_ROLE = "card-handler"  # the session a card of the board owns, started with it
 ROLE = re.compile(r"[a-z][a-z0-9-]{0,31}")  # a role's name, as the Agent brick has it
-BOARD_MASTER, STAGE_MASTER, TASK_MASTER, ORCHESTRATOR = (
-    "board-master",
-    "stage-master",
-    "task-master",
-    "orchestrator",
+FORMER_ORCHESTRATOR = (
+    "orchestrator"  # the former word of the handler's post, read for a version (ADR 0073): a card type's key, a priority's function
 )
+BOARD_STEWARD, STAGE_STEWARD, TASK_STEWARD, HANDLER = (
+    "board-steward",
+    "stage-steward",
+    "task-steward",
+    "handler",
+)
+STEWARD, STEWARD_AFTER = "steward", "steward_after"  # the key of a steward's post at each scope (ADR 0074), and of a stage steward's delay
+FORMER_MASTER, FORMER_MASTER_AFTER = "master", "master_after"  # their former keys, read for a version and said (ADR 0074)
 FUNCTIONS = {
-    BOARD_MASTER: "Board Master",
-    STAGE_MASTER: "Stage Master",
-    TASK_MASTER: "Task Master",
-    ORCHESTRATOR: "Orchestrateur",
+    BOARD_STEWARD: "Board Steward",
+    STAGE_STEWARD: "Stage Steward",
+    TASK_STEWARD: "Task Steward",
+    HANDLER: "Handler",
 }  # the posts a board gives, an agent's function among them (ADR 0042), each with the label a person reads
 WEIGHT_MAX = 99  # the most an agent may weigh at a post
 NAME_AN_AGENT = 'nommez un agent : {key} = "<id>", déclaré dans [agents.<id>] ou dans agents/<id>.toml de l\'instance'
@@ -68,10 +78,12 @@ CORE_KINDS = (
     "comment",
     "progress",
     "measured",
+    "watch",
 )  # the kinds the Card brick writes itself
 
 LATE_MAX = 7 * 24 * 60  # `[activity] late`, in minutes: a week at most
-POOL_MAX = 20  # the most cards `[watch] pool` may give a task master
+TRIES_MAX = 5  # the most `[watch] tries` may be
+POOL_MAX = 20  # the most cards `[watch] pool` may give a task steward
 
 # A board's look, to tell it apart at a glance: its icon, a name of Lucide's (the icons the console draws), and its colour, a tint every
 # palette of the console defines. Closed lists, like the rest of the grammar: a name out of them is a mistake refused, not a blank drawn.
@@ -91,6 +103,18 @@ COLORS = ("red", "orange", "yellow", "green", "teal", "blue", "violet", "pink")
 HANDOVER_MAX = 1500  # how much of the end of its last run a relief that leaves writes as its handover
 
 
+def steward_name(board: str, state: str = "", n: int = 1) -> str:
+    """The name of the assignment a steward has on `board`, the one rule of the names: `stage-<board>-<state>` for a stage steward (`state`),
+    `task-<board>-<n>` for the n-th task steward. Nothing else composes one (Card reads it from Board)."""
+    return f"stage-{board}-{state}" if state else f"task-{board}-{n}"
+
+
+def post_of(thread: str) -> str | None:
+    """The post a steward holds by the thread it was born with (ADR 0076, H6): `watch` for `task:<n>`, `stage:<state>` itself; None for
+    the Board Steward's or a recruit's. A name is never cut (Card reads it from Board)."""
+    return "watch" if thread.startswith("task:") else thread if thread.startswith("stage:") else None
+
+
 def handed_over(result: str) -> str:
     """The handover a relief that leaves writes in its owner's journal (ADR 0042, D5): the end of its last run, its last words."""
     said = result.strip()
@@ -99,9 +123,9 @@ def handed_over(result: str) -> str:
     return said or "(son dernier run n'a rien dit)"
 
 
-MASTER_POST = Post(
-    BOARD_MASTER, ((MASTER_ROLE, 1),)
-)  # a board's Board Master when its file names none: the agent of that name, the instance's
+STEWARD_POST = Post(
+    BOARD_STEWARD, ((STEWARD_ROLE, 1),)
+)  # a board's Board Steward when its file names none: the agent of that name, the instance's
 
 
 @dataclass(frozen=True)

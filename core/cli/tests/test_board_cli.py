@@ -1,9 +1,11 @@
 """`debussy board …` through typer, on the in-memory bricks: each verb parses, calls `Boards`, prints; refusals become exit codes."""
 
 import json
+import re
 
 from debussy.board import CloneView
 from debussy.card import NewCard
+from debussy.ids import is_issued
 from debussy_cli.board import clone_text
 
 LIVRAISON = """# Un board de la livraison
@@ -46,15 +48,19 @@ states = ["todo", "doing"]
 """
 
 
-def test_create_starts_the_board_master_and_check_reads_a_file(world, tmp_path, cli):
-    r = cli("board", "create", "--id", "flux", "--name", "Le flux", "--brief", "Deux états.")
-    assert r.exit_code == 0 and r.output.strip() == "creating flux: started master-flux run 1"
-    assert "Deux états." in world.sessions.get("master-flux").messages[0].body
+def test_create_starts_the_board_steward_and_check_reads_a_file(world, tmp_path, cli):
+    r = cli("board", "create", "--name", "Le flux", "--brief", "Deux états.")
+    [id] = re.findall(r"creating (\S+) « Le flux »: started steward-\1 run 1", r.output)
+    assert r.exit_code == 0 and is_issued(id) and world.registry.known(id, "board")  # the id is printed, emitted, in the registry
+    assert "Deux états." in world.sessions.get(f"steward-{id}").messages[0].body
     f = tmp_path / "brief.md"
     f.write_text("depuis un fichier")
-    assert cli("board", "create", "--id", "autre", "--brief-file", str(f)).exit_code == 0
-    assert "depuis un fichier" in world.sessions.get("master-autre").messages[0].body
-    assert cli("board", "create", "--id", "flux").exit_code == 3  # being created
+    other = cli("board", "create", "--name", "Autre", "--brief-file", str(f), "--json")
+    assert other.exit_code == 0 and json.loads(other.output)["board"] != id
+    assert "depuis un fichier" in world.sessions.get(f"steward-{json.loads(other.output)['board']}").messages[0].body
+    assert cli("board", "create", "--name", "Le flux").exit_code == 0  # the same name: another board, another id
+    assert cli("board", "create", "--brief", "sans nom").exit_code == 2  # a name is required
+    assert cli("board", "create", "--id", "flux", "--name", "X").exit_code == 2  # and no id is taken
     d = tmp_path / "flux.toml"
     d.write_text(FLOW)
     assert cli("board", "check", "--file", str(d)).output.strip() == "ok « Flux »: todo → doing (born in todo)"
@@ -67,15 +73,44 @@ def test_create_starts_the_board_master_and_check_reads_a_file(world, tmp_path, 
 def test_show_says_the_recruits_of_a_board_and_the_posts_each_holds(world, cli):
     world.define("livraison", LIVRAISON)
     shown = cli("board", "show", "--id", "livraison").output
-    assert "recruits:\n  board-master (board-master): Board Master\n" in shown
+    assert "recruits:\n  board-steward (board-steward): Board Steward\n" in shown
     assert "recruits:" not in cli("board", "show", "--id", "livraison", "--definition").output
+
+
+def test_show_lists_the_whole_team_with_the_posts_of_the_holders_and_the_department_of_the_others_and_check_names_the_unknown(
+    world, tmp_path, cli
+):
+    agents = world.folder.parent / "agents"
+    agents.mkdir()
+    for id, name, department in [("ravel", "Ravel", ""), ("farrenc", "Farrenc", "Tech"), ("chopin", "Chopin", "")]:
+        (agents / f"{id}.toml").write_text((f'department = "{department}"\n' if department else "") + f'[persona]\nname = "{name}"\n')
+    world.define("livraison", LIVRAISON.replace('icon = "kanban"', 'icon = "kanban"\nmaster = "ravel"\nrecruits = ["farrenc", "chopin"]'))
+    shown = cli("board", "show", "--id", "livraison").output
+    assert "recruits:\n  Ravel (ravel): Board Steward\n  Farrenc (farrenc): Tech\n  Chopin (chopin)\n" in shown
+    f = tmp_path / "b.toml"
+    f.write_text(LIVRAISON.replace('icon = "kanban"', 'icon = "kanban"\nrecruits = ["ghost"]'))
+    r = cli("board", "check", "--file", str(f))
+    assert r.exit_code == 2 and "ghost" in r.output and "board.recruits" in r.output
+
+
+def test_show_says_the_cards_in_progress_of_a_recruit_and_when_it_is_at_work(world, cli):
+    agents = world.folder.parent / "agents"
+    agents.mkdir()
+    for id, name in [("ravel", "Ravel"), ("farrenc", "Farrenc"), ("chopin", "Chopin")]:
+        (agents / f"{id}.toml").write_text(f'[persona]\nname = "{name}"\n')
+    world.define("livraison", LIVRAISON.replace('icon = "kanban"', 'icon = "kanban"\nmaster = "ravel"\nrecruits = ["farrenc", "chopin"]'))
+    world.missions = lambda id: {"farrenc": ([3, 7], True), "chopin": ([4], False)}
+    shown = cli("board", "show", "--id", "livraison").output
+    assert "  Ravel (ravel): Board Steward\n" in shown  # no card, at rest: nothing said
+    assert "  Farrenc (farrenc), at work, 2 cards in progress\n" in shown
+    assert "  Chopin (chopin), 1 card in progress\n" in shown
 
 
 def test_show_list_edit(world, tmp_path, cli, verb):
     world.define("livraison", LIVRAISON)
     shown = cli("board", "show", "--id", "livraison").output
     assert "livraison  « Livraison »  by engine:sweep" in shown and "  * todo" in shown and "← doing" in shown
-    assert "master: none yet" in shown and ": same" not in shown  # its file is a verb of its own
+    assert "steward: none yet" in shown and ": same" not in shown  # its file is a verb of its own
     assert "icon kanban, color blue" in shown  # its look, as its file declares it
     assert "    done             Fait  ← doing  (end: success)" in shown and "activity:" not in shown
     assert cli("board", "file", "--id", "livraison").output.strip() == f"file {world.folder / 'livraison.toml'}: same"
@@ -92,7 +127,7 @@ def test_show_list_edit(world, tmp_path, cli, verb):
     assert "activity: failed first, late after 45 min awaiting the Director" in cli("board", "show", "--id", "livraison").output
     listed = cli("board", "list").output
     assert "livraison" in listed and "2 state(s)  Flux" in listed and "-- 3 of 3 board(s)" in listed
-    assert "poste-master-livraison" in listed and "[model poste]" in listed
+    assert world.post_of("livraison") in listed and "[model poste]" in listed
     assert json.loads(cli("board", "list", "-q", "zzz", "--json").output)["total"] == 0
 
 
@@ -102,7 +137,7 @@ def test_a_mistaken_edit_is_exit_2_and_refusals_have_their_codes(world, tmp_path
     f.write_text(FLOW.replace('from = ["todo"]', 'from = ["nowhere"]'))
     r = cli("board", "edit", "--id", "flux", "--file", str(f))
     assert r.exit_code == 2 and "DEFINITION" in r.output
-    assert cli("board", "create", "--id", "Pas Un Id").exit_code == 2
+    assert cli("board", "create", "--name", "  ").exit_code == 2
     assert cli("board", "check", "--file", str(tmp_path / "absent.toml")).exit_code == 1
     assert cli("board", "edit", "--id", "flux").exit_code == 2  # no --file
     assert cli("board", "show").exit_code == 2  # no --id
@@ -116,7 +151,8 @@ def test_the_list_says_which_files_are_no_board_and_sync_registers_the_valid_one
     (world.folder / "casse.toml").write_text("[board]\n")
     out = cli("board", "list").output
     assert "-- 0 of 0 board(s)" in out and "not a board:" in out and "casse.toml" in out
-    assert cli("board", "sync").output.strip() == "registered flux, poste-instance, poste-master-flux; adopted -"
+    synced = cli("board", "sync").output.strip()
+    assert re.fullmatch(r"registered flux, \w{6}, \w{6}; adopted -", synced)  # then the boards of post, whose ids are emitted
     assert cli("board", "sync").output.strip() == "registered -; adopted -"
     (world.folder / "flux.toml").write_text(FLOW + "\n# édité\n")
     assert "edited" not in cli("board", "show", "--id", "flux").output
@@ -131,62 +167,62 @@ def test_tell_speaks_in_a_new_or_a_named_conversation_and_show_lists_them(world,
     world.define("b", FLOW)
     cli("board", "tell", "--id", "b", "un")
     assert "conversations:" not in cli("board", "show", "--id", "b").output
-    assert cli("board", "tell", "--id", "b", "--new", "deux").output.strip() == "started master-b.2 run 1"
-    assert cli("board", "tell", "--id", "b", "--conversation", "master-b", "trois").output.startswith("queued master-b")
+    assert cli("board", "tell", "--id", "b", "--new", "deux").output.strip() == "started steward-b.2 run 1"
+    assert cli("board", "tell", "--id", "b", "--conversation", "steward-b", "trois").output.startswith("queued steward-b")
     assert cli("board", "tell", "--id", "b", "--conversation", "zz", "x").exit_code == 1
-    world.sessions.archive("master-b")
-    assert "  master-b (archived)" in cli("board", "show", "--id", "b").output
+    world.sessions.archive("steward-b")
+    assert "  steward-b (archived)" in cli("board", "show", "--id", "b").output
 
 
-def test_tell_starts_then_resumes_the_master(world, tmp_path, cli):
+def test_tell_starts_then_resumes_the_steward(world, tmp_path, cli):
     world.define("b", FLOW)
     r = cli("board", "tell", "--id", "b", "où", "en", "est-on")
-    assert r.exit_code == 0 and r.output.strip() == "started master-b run 1"
-    assert "master master-b starting" in cli("board", "show", "--id", "b").output
+    assert r.exit_code == 0 and r.output.strip() == "started steward-b run 1"
+    assert "steward steward-b starting" in cli("board", "show", "--id", "b").output
     p = tmp_path / "msg.md"
     p.write_text("encore")
-    assert cli("board", "tell", "--id", "b", "--prompt-file", str(p)).output.startswith("queued master-b")
+    assert cli("board", "tell", "--id", "b", "--prompt-file", str(p)).output.startswith("queued steward-b")
     assert cli("board", "tell", "--id", "b").exit_code == 2  # nothing to say: the brick refuses
     assert cli("board", "tell", "--id", "b", "   ").exit_code == 2  # a blank one too
 
 
-def test_sync_says_the_master_it_relieved_and_show_prints_its_handover(world, cli):
+def test_sync_says_the_steward_it_relieved_and_show_prints_its_handover(world, cli):
     world.define("b", FLOW)
     first = world.boards.tell("b", "Bonjour.")
     world.boards.tell("b", "Et ensuite ?")  # queued while it runs
     world.agent.usage(first.run, used=160_000, window=200_000)
     world.agent.finish(first.run, result="Deux cartes attendent.")
     world.sessions.sweep()
-    assert cli("board", "sync").output.strip() == "registered -; adopted -; relieved master-b"
+    assert cli("board", "sync").output.strip() == "registered -; adopted -; relieved steward-b"
     out = cli("board", "show", "--id", "b").output
-    assert "handover master-b : Deux cartes attendent." in out
+    assert "handover steward-b : Deux cartes attendent." in out
 
 
 def test_note_writes_the_journal_and_show_prints_it_each_line_on_one_line(world, tmp_path, cli):
     world.define("b", FLOW)
     cli("board", "tell", "--id", "b", "où en est-on ?")
-    master = {"DEBUSSY_SESSION_ID": world.sessions.get("master-b").session.id}
-    r = cli("board", "note", "--id", "b", "deux", "cartes", "attendent", env=master)
+    steward = {"DEBUSSY_SESSION_ID": world.sessions.get("steward-b").session.id}
+    r = cli("board", "note", "--id", "b", "deux", "cartes", "attendent", env=steward)
     assert (
         r.exit_code == 0
         and r.output.startswith("noted ")
-        and r.output.rstrip().endswith("master-b             note     deux cartes attendent")
+        and r.output.rstrip().endswith("steward-b            note     deux cartes attendent")
     )
     p = tmp_path / "note.md"
     p.write_text("sur\ndeux lignes\n")
-    assert cli("board", "note", "--id", "b", "--file", str(p), env=master).exit_code == 0
+    assert cli("board", "note", "--id", "b", "--file", str(p), env=steward).exit_code == 0
     out = cli("board", "show", "--id", "b").output
     journal = out[out.index("journal:") :].splitlines()[1:]
     assert [line.split()[1:] for line in journal] == [
         ["engine:sweep", "created", "Flux"],
         ["director", "told", "où", "en", "est-on", "?"],
-        ["master-b", "note", "deux", "cartes", "attendent"],
-        ["master-b", "note", "sur", "deux", "lignes"],
+        ["steward-b", "note", "deux", "cartes", "attendent"],
+        ["steward-b", "note", "sur", "deux", "lignes"],
     ]
-    noted = json.loads(cli("board", "note", "--id", "b", "vu", "--json", env=master).output)
-    assert (noted["kind"], noted["actor_name"], noted["text"]) == ("note", "master-b", "vu")
-    assert cli("board", "note", "--id", "b", env=master).exit_code == 2  # nothing to note
-    assert cli("board", "note", "--id", "z", "x", env=master).exit_code == 1
+    noted = json.loads(cli("board", "note", "--id", "b", "vu", "--json", env=steward).output)
+    assert (noted["kind"], noted["actor_name"], noted["text"]) == ("note", "steward-b", "vu")
+    assert cli("board", "note", "--id", "b", env=steward).exit_code == 2  # nothing to note
+    assert cli("board", "note", "--id", "z", "x", env=steward).exit_code == 1
     assert cli("board", "note", "--id", "b", "vu").exit_code == 3  # the Director's lines are his acts' (ADR 0065)
 
 
@@ -204,18 +240,18 @@ def test_a_board_whose_definition_no_longer_reads_says_why_and_its_cards_are_ref
     world.outdate("flux", FLOW + "[orchestrator]\n")  # ADR 0021's board-wide orchestrator, a card type's since
     shown = cli("board", "show", "--id", "flux").output
     assert "unreadable: its active definition no longer reads (" in shown
-    assert "states" not in shown and "master: none yet" in shown
+    assert "states" not in shown and "steward: none yet" in shown
     assert "flux                  unreadable  Flux" in cli("board", "list").output
     r = cli("card", "create", "--title", "T", "--board", "flux")
     assert r.exit_code == 3 and "UNREADABLE" in r.output
-    assert cli("board", "tell", "--id", "flux", "répare-le").output.strip() == "started master-flux run 1"
+    assert cli("board", "tell", "--id", "flux", "répare-le").output.strip() == "started steward-flux run 1"
 
 
 def test_a_boards_repository_and_its_clone(world, tmp_path, cli):
-    r = cli("board", "create", "--id", "site", "--repository", "acme/site", "--clone", str(tmp_path / "site"))
-    assert r.exit_code == 0 and 'repository = "acme/site"' in world.sessions.get("master-site").messages[0].body
-    assert "[[repositories]]" in world.sessions.get("master-site").messages[0].body
-    assert cli("board", "create", "--id", "x", "--repository", "acme").exit_code == 2
+    r = cli("board", "create", "--name", "Site", "--repository", "acme/site", "--clone", str(tmp_path / "site"), "--json")
+    steward = world.sessions.get(f"steward-{json.loads(r.output)['board']}").messages[0].body
+    assert r.exit_code == 0 and 'repository = "acme/site"' in steward and "[[repositories]]" in steward
+    assert cli("board", "create", "--name", "X", "--repository", "acme").exit_code == 2
     world.define("b", LIVRAISON)
     shown = cli("board", "show", "--id", "b").output
     assert "repository acme/produit (the instance's Product)" in shown and "(in the runtime): not there yet" in shown
@@ -248,8 +284,8 @@ def test_board_show_lists_the_repositories(world, cli):
 
 
 def test_board_create_repository_asks_for_a_default_repository(world, cli):
-    cli("board", "create", "--id", "site", "--repository", "acme/site")
-    assert "`default = true`" in world.sessions.get("master-site").messages[0].body
+    made = cli("board", "create", "--name", "Site", "--repository", "acme/site", "--json")
+    assert "`default = true`" in world.sessions.get(f"steward-{json.loads(made.output)['board']}").messages[0].body
 
 
 def test_board_show_and_check_of_an_empty_former_repository_key(world, tmp_path, cli):
@@ -276,6 +312,71 @@ def test_board_check_of_a_legacy_file_says_what_to_write(world, tmp_path, cli):
     assert "to migrate" not in cli("board", "check", "--file", str(f)).output
 
 
+HANDLER_BOARD = (
+    '[board]\nname = "B"\n[[types]]\nid = "t"\n{key} = {{ agents = "card-handler", brief = "Fais ceci." }}\n[[states]]\nid = "todo"\n'
+)
+
+
+def test_board_check_of_a_board_that_says_handler_says_no_former_form(tmp_path, cli):
+    f = tmp_path / "b.toml"
+    f.write_text(HANDLER_BOARD.format(key="handler"))
+    out = cli("board", "check", "--file", str(f))
+    assert out.exit_code == 0 and "to migrate" not in out.output
+    assert json.loads(cli("board", "check", "--file", str(f), "--json").output)["former"] == []
+
+
+def test_board_check_of_the_former_orchestrator_key_reads_it_and_names_the_handler(tmp_path, cli):
+    f = tmp_path / "b.toml"
+    f.write_text(HANDLER_BOARD.format(key="orchestrator"))
+    out = cli("board", "check", "--file", str(f))
+    assert out.exit_code == 0 and out.output.endswith("to migrate: types[0].orchestrator is now `handler`\n")
+    assert json.loads(cli("board", "check", "--file", str(f), "--json").output)["former"] == [
+        {"place": "types[0].orchestrator", "now": "handler"}
+    ]
+
+
+def test_board_check_of_both_keys_is_invalid(tmp_path, cli):
+    f = tmp_path / "b.toml"
+    f.write_text(HANDLER_BOARD.format(key="handler").replace("[[states]]", 'orchestrator = "x"\n[[states]]'))
+    out = cli("board", "check", "--file", str(f))
+    assert out.exit_code == 2 and "garde `handler`" in out.output
+
+
+STEWARD_BOARD = '[board]\nname = "B"\n{key} = "board-steward"\n[[states]]\nid = "todo"\n{key} = "board-steward"\n{after} = "1d"\n[watch]\n{key} = "board-steward"\nstalled = "1h"\n'
+
+
+def test_board_check_of_a_board_that_says_steward_says_no_former_form(tmp_path, cli):
+    f = tmp_path / "b.toml"
+    f.write_text(STEWARD_BOARD.format(key="steward", after="steward_after"))
+    out = cli("board", "check", "--file", str(f))
+    assert out.exit_code == 0 and "to migrate" not in out.output
+    assert json.loads(cli("board", "check", "--file", str(f), "--json").output)["former"] == []
+
+
+def test_board_check_of_the_former_master_keys_reads_them_and_names_the_steward_each_time(tmp_path, cli):
+    f = tmp_path / "b.toml"
+    f.write_text(STEWARD_BOARD.format(key="master", after="master_after"))
+    out = cli("board", "check", "--file", str(f))
+    assert out.exit_code == 0
+    assert out.output.endswith(
+        "to migrate: board.master is now `steward`\nto migrate: states[0].master is now `steward`\n"
+        "to migrate: states[0].master_after is now `steward_after`\nto migrate: watch.master is now `steward`\n"
+    )
+    assert [x["now"] for x in json.loads(cli("board", "check", "--file", str(f), "--json").output)["former"]] == [
+        "steward",
+        "steward",
+        "steward_after",
+        "steward",
+    ]
+
+
+def test_board_check_of_both_the_steward_and_the_former_master_is_invalid(tmp_path, cli):
+    f = tmp_path / "b.toml"
+    f.write_text(STEWARD_BOARD.format(key="steward", after="steward_after").replace("[watch]", 'master = "x"\n[watch]', 1))
+    out = cli("board", "check", "--file", str(f))
+    assert out.exit_code == 2 and "garde `steward`" in out.output
+
+
 def test_board_check_of_a_decision_that_still_says_by_says_to_remove_it(tmp_path, cli):
     f = tmp_path / "b.toml"
     f.write_text(
@@ -283,8 +384,10 @@ def test_board_check_of_a_decision_that_still_says_by_says_to_remove_it(tmp_path
         '[[states]]\nid = "todo"\n'
     )
     out = cli("board", "check", "--file", str(f))
-    assert out.exit_code == 0 and out.output.endswith("to migrate: remove types[0].decisions[0].by (a decision is always the Director's)\n")
-    assert json.loads(cli("board", "check", "--file", str(f), "--json").output)["decided_by"] == ["types[0].decisions[0].by"]
+    assert out.exit_code == 0 and out.output.endswith("to migrate: remove types[0].decisions[0].by\n")
+    assert json.loads(cli("board", "check", "--file", str(f), "--json").output)["former"] == [
+        {"place": "types[0].decisions[0].by", "now": ""}
+    ]
 
 
 def test_board_designate_for_a_repository(world, cli, tmp_path):
@@ -301,10 +404,10 @@ def test_a_clone_nowhere_says_so():
     assert clone_text(CloneView(path="")) == "clone: nowhere (no instance, no path designated)"
 
 
-def test_show_says_the_conditions_the_decisions_and_the_orchestrator(world, cli):
+def test_show_says_the_conditions_the_decisions_and_the_handler(world, cli):
     world.define(
         "auto",
-        '[board]\nname = "Auto"\n[[types]]\nid = "work"\norchestrator = "card-orchestrator"\n[[types.artifacts]]\nid = "demo"\n[[types.decisions]]\nid = "validation"\nlabel = "Validation"\non = ["demo"]\n'
+        '[board]\nname = "Auto"\n[[types]]\nid = "work"\nhandler = "card-handler"\n[[types.artifacts]]\nid = "demo"\n[[types.decisions]]\nid = "validation"\nlabel = "Validation"\non = ["demo"]\n'
         'by = "director"\noptions = [{ id = "ok", green = true }, { id = "fix", note = true }]\n[[states]]\nid = "review"\n'
         '[[states]]\nid = "done"\nwhen = { decision = "validation" }\n',
     )
@@ -312,8 +415,8 @@ def test_show_says_the_conditions_the_decisions_and_the_orchestrator(world, cli)
     assert "done             done  if une décision verte « Validation »" in shown
     assert "type work « work »" in shown
     assert "  decision validation « Validation » on demo: ok (green), fix (note)" in shown
-    assert "to migrate: remove types[0].decisions[0].by (a decision is always the Director's)" in shown  # the former `by`, read
-    assert "  orchestrator: each card is given one, its agent drawn among card-orchestrator (100 %)" in shown
+    assert "to migrate: remove types[0].decisions[0].by" in shown  # the former `by`, read
+    assert "  handler: each card is given one, its agent drawn among card-handler (100 %)" in shown
 
 
 def test_group_sets_an_issue_group_show_lists_it_and_ungroup_removes_it(world, cli):
@@ -346,7 +449,7 @@ def test_board_group_for_a_repository(world, cli):
 
 
 def test_a_boards_capacity_is_set_said_and_shown_with_who_works_and_who_waits(world, cli):
-    world.define("b", LIVRAISON + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n')
+    world.define("b", LIVRAISON + '[[types]]\nid = "w"\nhandler = "card-handler"\n')
     assert cli("board", "capacity", "--id", "b").output.strip() == "capacity b: no limit; at work: none; none in line"
     assert "card(s) at work at once" not in cli("board", "show", "--id", "b").output
     r = cli("board", "capacity", "--id", "b", "--value", "1")
@@ -368,12 +471,12 @@ def test_a_boards_capacity_is_set_said_and_shown_with_who_works_and_who_waits(wo
     assert cli("board", "capacity").exit_code == 2
 
 
-def test_type_asks_the_boards_master_for_a_card_type_and_show_says_when_there_is_none(world, cli, tmp_path):
+def test_type_asks_the_boards_steward_for_a_card_type_and_show_says_when_there_is_none(world, cli, tmp_path):
     world.define("nu", '[board]\nname = "Nu"\n[[states]]\nid = "todo"\n')
     assert "no card type yet: the board takes no card" in cli("board", "show", "--id", "nu").output
     r = cli("board", "type", "--id", "nu", "--type", "analyse", "--label", "Analyse", "--brief", "Une question.")
-    assert r.exit_code == 0 and r.output.strip() == "type analyse: started master-nu run 1"
-    assert "Une question." in world.sessions.get("master-nu").messages[0].body
+    assert r.exit_code == 0 and r.output.strip() == "type analyse: started steward-nu run 1"
+    assert "Une question." in world.sessions.get("steward-nu").messages[0].body
     f = tmp_path / "brief.md"
     f.write_text("depuis un fichier")
     assert cli("board", "type", "--id", "nu", "--type", "bug", "--brief-file", str(f)).exit_code == 0
@@ -396,7 +499,7 @@ def test_a_board_is_paused_and_resumed_with_its_capacity_as_it_was(world, cli):
 
 
 def test_a_states_capacity_is_set_and_said_with_who_has_a_place_and_who_waits(world, cli):
-    world.define("b", LIVRAISON + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n')
+    world.define("b", LIVRAISON + '[[types]]\nid = "w"\nhandler = "card-handler"\n')
     assert (
         cli("board", "capacity", "--id", "b", "--state", "doing").output.strip() == "capacity b doing: no limit; placed: none; none in line"
     )
@@ -418,7 +521,7 @@ def test_a_states_capacity_is_set_and_said_with_who_has_a_place_and_who_waits(wo
 
 
 def test_a_state_is_paused_and_resumed_and_its_line_says_so(world, cli):
-    world.define("b", LIVRAISON + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n')
+    world.define("b", LIVRAISON + '[[types]]\nid = "w"\nhandler = "card-handler"\n')
     r = cli("board", "capacity", "--id", "b", "--state", "doing", "--pause")
     assert r.exit_code == 0 and r.output.strip() == "capacity b doing: no limit, paused; placed: none; none in line"
     assert cli("card", "create", "--title", "un", "--board", "b").exit_code == 0
@@ -435,14 +538,14 @@ def test_a_state_is_paused_and_resumed_and_its_line_says_so(world, cli):
 
 ROUTINES = (
     LIVRAISON
-    + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n'
+    + '[[types]]\nid = "w"\nhandler = "card-handler"\n'
     + '[[routines]]\nid = "hygiene"\nlabel = "Hygiène"\nevery = "2h"\ntitle = "Hygiène"\n[routines.when]\nquota = "warn"\nplaces = 2\n'
     + '[[routines]]\nid = "vite"\nevery = "45m"\ntitle = "Vite"\n'
 )
 
 
 def test_a_boards_watch_is_said_by_board_show(world, cli):
-    world.define("b", LIVRAISON + '[watch]\nmaster = "gardien"\nstalled = "90m"\n')
+    world.define("b", LIVRAISON + '[watch]\nsteward = "gardien"\nstalled = "90m"\n')
     assert "watch: gardien keep 5 card(s) each, told of one stalled for 90m" in cli("board", "show", "--id", "b").output
     world.define("plain", LIVRAISON)
     assert "watch:" not in cli("board", "show", "--id", "plain").output
@@ -484,7 +587,7 @@ def test_a_routine_that_does_not_exist_or_is_not_named_is_refused(world, cli):
     assert cli("board", "routines", "--id", "nu").output.strip() == "nu: no routine"
 
 
-def test_show_workflow_and_card_type_print_what_an_orchestrator_reads(world, cli):
+def test_show_workflow_and_card_type_print_what_an_handler_reads(world, cli):
     world.define("flux", FLOW)
     w = cli("board", "show", "--id", "flux", "--workflow")
     assert w.exit_code == 0 and w.output.startswith("## Le board « Flux » (`flux`)") and "- `doing` doing" in w.output
@@ -497,11 +600,11 @@ def test_show_workflow_and_card_type_print_what_an_orchestrator_reads(world, cli
     assert cli("board", "show", "--id", "flux", "--workflow", "--definition").exit_code == 2
 
 
-def test_a_board_without_master_says_so_and_refuses_what_is_told_to_it(world, cli):
-    world.define("seul", '[board]\nname = "Seul"\nmaster = false\n[[states]]\nid = "todo"\n')
-    assert "master: no master" in cli("board", "show", "--id", "seul").output
+def test_a_board_without_steward_says_so_and_refuses_what_is_told_to_it(world, cli):
+    world.define("seul", '[board]\nname = "Seul"\nsteward = false\n[[states]]\nid = "todo"\n')
+    assert "steward: no steward" in cli("board", "show", "--id", "seul").output
     r = cli("board", "tell", "--id", "seul", "bonjour")
-    assert r.exit_code == 3 and "NO_MASTER" in r.output
+    assert r.exit_code == 3 and "NO_STEWARD" in r.output
     assert cli("board", "type", "--id", "seul", "--type", "analyse").exit_code == 3
 
 
@@ -553,10 +656,12 @@ def test_list_and_show_say_the_group_and_the_self_board_in_the_instances_order(w
     for id in ("a", "b", "c"):
         world.define(id, LIVRAISON.replace('name = "Livraison"', f'name = "Board {id}"' + ("\nself = true" if id == "b" else "")))
     world.groups = (("Famille", ("c", "a")),)
-    rows = cli("board", "list").output.splitlines()  # the post boards the pass makes come after these, unnamed
+    rows = [
+        r for r in cli("board", "list").output.splitlines() if "[model poste]" not in r
+    ]  # the post boards the pass makes are unnamed, by their emitted ids
     assert [r.split()[0] for r in rows[:3]] == ["c", "a", "b"]
     assert "[Famille]" in rows[0] and "[Famille]" in rows[1] and "[" not in rows[2] and "(self)" in rows[2] and "(self)" not in rows[0]
-    listed = json.loads(cli("board", "list", "--json").output)["boards"][:3]
+    listed = [b for b in json.loads(cli("board", "list", "--json").output)["boards"] if not b["post"]][:3]
     assert [(b["id"], b["group"], b["group_rank"], b["is_self"]) for b in listed] == [
         ("c", "Famille", 0, False),
         ("a", "Famille", 0, False),
@@ -567,76 +672,170 @@ def test_list_and_show_say_the_group_and_the_self_board_in_the_instances_order(w
     assert "the instance's own board (self)" in shown and "group" not in shown
 
 
-def test_recruit_lists_what_a_board_could_recruit_then_adds_one_to_its_file(world, cli):
+def test_recruit_lists_what_a_board_could_recruit_then_adds_one_to_its_team_or_to_a_post(world, cli):
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     for id in ("debussy", "chopin", "satie"):
         (world.folder.parent / "agents" / f"{id}.toml").write_text("")
     world.define("livraison", LIVRAISON + '[[types]]\nid = "carte"\n')
-    assert cli("board", "recruit", "--id", "livraison").output.splitlines() == [
-        "chopin  Board Master",
-        "debussy  Board Master",
-        "satie  Board Master",
-    ]
+    assert cli("board", "recruit", "--id", "livraison").output.splitlines() == ["chopin", "debussy", "satie"]
     r = cli("board", "recruit", "--id", "livraison", "--agent", "debussy")
     assert r.exit_code == 0 and r.output.strip() == "recruited debussy into livraison"
-    assert 'master = ["board-master", "debussy"]' in (world.folder / "livraison.toml").read_text()
-    assert cli("board", "recruit", "--id", "livraison").output.splitlines() == ["chopin  Board Master", "satie  Board Master"]
-    assert cli("board", "recruit", "--id", "livraison", "--agent", "debussy").exit_code == 3  # already holds a post
-    assert cli("board", "recruit", "--id", "livraison", "--agent", "satie", "--post", "nope").exit_code == 2  # not a post of the board
+    assert 'recruits = ["debussy"]' in (world.folder / "livraison.toml").read_text()
+    assert cli("board", "recruit", "--id", "livraison").output.splitlines() == ["chopin", "satie"]
+    assert cli("board", "recruit", "--id", "livraison", "--agent", "debussy").exit_code == 3  # of the team already
+    r = cli("board", "recruit", "--id", "livraison", "--agent", "satie", "--post", "Board Steward")
+    assert r.exit_code == 0 and 'steward = ["board-steward", "satie"]' in (world.folder / "livraison.toml").read_text()
+    assert cli("board", "recruit", "--id", "livraison", "--agent", "chopin", "--post", "nope").exit_code == 2  # not a post of the board
     assert cli("board", "recruit", "--id", "livraison", "--agent", "ghost").exit_code == 1
-    assert [r["agent"] for r in json.loads(cli("board", "recruit", "--id", "livraison", "--json").output)] == ["chopin", "satie"]
+    assert [r["agent"] for r in json.loads(cli("board", "recruit", "--id", "livraison", "--json").output)] == ["chopin"]
 
 
-def test_a_boards_masters_are_said(world, cli):
+def test_dismiss_removes_a_recruit_from_the_team_and_refuses_a_holder(world, cli):
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    for id in ("debussy", "chopin"):
+        (world.folder.parent / "agents" / f"{id}.toml").write_text("")
+    world.define("livraison", LIVRAISON.replace('icon = "kanban"', 'icon = "kanban"\nmaster = "debussy"\nrecruits = ["chopin"]'))
+    r = cli("board", "dismiss", "--id", "livraison", "--agent", "chopin")
+    assert r.exit_code == 0 and r.output.strip() == "dismissed chopin from livraison"
+    assert "recruits = []" in (world.folder / "livraison.toml").read_text()
+    assert cli("board", "dismiss", "--id", "livraison", "--agent", "chopin").exit_code == 1  # no longer of the team
+    r = cli("board", "dismiss", "--id", "livraison", "--agent", "debussy")
+    assert r.exit_code == 3 and "Board Steward" in r.output and "Configurer" in r.output  # a holder
+
+
+def test_talk_says_something_to_a_recruit_in_a_conversation_of_the_board_and_refuses_one_that_is_none(world, cli):
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    for id in ("debussy", "chopin"):
+        (world.folder.parent / "agents" / f"{id}.toml").write_text("")
+    world.define("livraison", LIVRAISON.replace('icon = "kanban"', 'icon = "kanban"\nrecruits = ["chopin"]'))
+    r = cli("board", "talk", "--id", "livraison", "--agent", "chopin", "Où", "en", "est-on", "?")
+    assert r.exit_code == 0 and r.output.startswith("started talk-livraison-chopin")
+    assert cli("board", "talk", "--id", "livraison", "--agent", "chopin", "--new", "Autre").output.startswith(
+        "started talk-livraison-chopin.2"
+    )
+    assert cli("board", "talk", "--id", "livraison", "--agent", "chopin", "--conversation", "talk-livraison-chopin.9", "x").exit_code == 1
+    assert cli("board", "talk", "--id", "livraison", "--agent", "debussy", "x").exit_code == 3  # NOT_RECRUIT
+    assert cli("board", "talk", "--id", "livraison", "x").exit_code == 2  # no agent
+    assert cli("agent", "talk", "--id", "debussy", "x").exit_code == 0  # its own page still talks to it
+
+
+def test_the_help_of_the_instance_steward_says_steward_never_master(cli):
+    shown = [
+        cli("agent", "--help").output,
+        cli("agent", "tell", "--help").output,
+        cli("instance", "--help").output,
+        cli("instance", "reload", "--help").output,
+    ]
+    assert all(h.strip() and "master" not in h.lower() for h in shown)
+    assert "instance's steward" in shown[1]
+
+
+def test_the_help_of_board_and_card_says_steward_never_master(cli):
+    shown = [cli("board", "--help").output, cli("card", "--help").output, cli("board", "tell", "--help").output]
+    assert all(h.strip() and "master" not in h.lower() for h in shown)
+    assert "steward" in shown[0].lower()
+
+
+def test_a_boards_stewards_are_said(world, cli):
     world.define(
         "b",
         LIVRAISON
-        + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n[watch]\nmaster = "gardien"\nstalled = "15m"\npool = 5\n'
-        + '[[states]]\nid = "landing"\nmaster = "lander"\nmaster_after = "4h"\n',
+        + '[[types]]\nid = "w"\nhandler = "card-handler"\n[watch]\nsteward = "gardien"\nstalled = "15m"\npool = 5\n'
+        + '[[states]]\nid = "landing"\nsteward = "lander"\nsteward_after = "4h"\n',
     )
     world.define("plain", LIVRAISON)
-    r = cli("board", "masters", "--id", "b")
+    r = cli("board", "stewards", "--id", "b")
     assert r.exit_code == 0 and r.output.splitlines() == [
-        "watch: task master, post gardien (100%), stalled 15m, pool 5: unborn",
-        "stage:landing: stage master of landing, post lander (100%), after 4h: unborn",
+        "watch: task steward, post gardien (100%), stalled 15m, pool 5: unborn",
+        "stage:landing: stage steward of landing, post lander (100%), after 4h: unborn",
     ]
-    data = json.loads(cli("board", "masters", "--id", "b", "--json").output)
-    assert [m["id"] for m in data["masters"]] == ["watch", "stage:landing"]
-    assert cli("board", "masters", "--id", "plain").output.strip() == "plain: no master (no [watch], no stage master)"
-    assert cli("board", "masters", "--id", "zz").exit_code == 1
-    assert cli("board", "masters").exit_code == 2
+    data = json.loads(cli("board", "stewards", "--id", "b", "--json").output)
+    assert [m["id"] for m in data["stewards"]] == ["watch", "stage:landing"]
+    assert data["at_work"] == []
+    assert cli("board", "stewards", "--id", "plain").output.strip() == "plain: no steward (no [watch], no stage steward)"
+    assert cli("card", "create", "--title", "T", "--board", "b").exit_code == 0  # its handler is at work
+    assert cli("board", "stewards", "--id", "b").output.splitlines()[-1] == "at work: card-handler"
+    assert json.loads(cli("board", "stewards", "--id", "b", "--json").output)["at_work"] == ["card-handler"]
+    assert cli("board", "stewards", "--id", "zz").exit_code == 1
+    assert cli("board", "stewards").exit_code == 2
 
 
-def test_the_masters_of_a_board_say_their_agents_and_their_cards(world, cli):
-    world.define("b", LIVRAISON + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n[watch]\nmaster = "gardien"\nstalled = "1m"\n')
+def test_the_stewards_of_a_board_say_their_agents_and_their_cards(world, cli):
+    world.define("b", LIVRAISON + '[[types]]\nid = "w"\nhandler = "card-handler"\n[watch]\nsteward = "gardien"\nstalled = "1m"\n')
     world.at = "2026-11-10T10:00:00Z"
     card = world.cards.create(NewCard(title="Une", board="b")).id
-    world.agent.finish(world.sessions.get(world.cards.get(str(card)).orchestrator.name).runs[-1].id)
+    world.agent.finish(world.sessions.get(world.cards.get(str(card)).handler.name).runs[-1].id)
     world.sessions.sweep()
-    out = cli("board", "masters", "--id", "b").output.splitlines()
+    out = cli("board", "stewards", "--id", "b").output.splitlines()
     assert f"  card {card} « Une » due at 2026-11-10T10:01:00Z, not told" in out and f"  next: card {card} at 2026-11-10T10:01:00Z" in out
     world.at = "2026-11-10T10:02:00Z"
     world.cards.sweep()
-    out = cli("board", "masters", "--id", "b").output.splitlines()
+    out = cli("board", "stewards", "--id", "b").output.splitlines()
     assert out[0].endswith(": running") and out[1].startswith("  agents: task-b-1 (session id-")
     assert f"  card {card} « Une » stalled since 2026-11-10T10:00:00Z, told, kept by task-b-1" in out
 
 
-def test_a_master_is_switched_off_and_on_and_the_file_stays_the_same(world, cli):
+def test_a_steward_is_switched_off_and_on_and_the_file_stays_the_same(world, cli):
     world.define(
         "b",
         LIVRAISON
-        + '[[types]]\nid = "w"\norchestrator = "card-orchestrator"\n[watch]\nmaster = "gardien"\nstalled = "15m"\npool = 5\n'
-        + '[[states]]\nid = "landing"\nmaster = "lander"\n',
+        + '[[types]]\nid = "w"\nhandler = "card-handler"\n[watch]\nsteward = "gardien"\nstalled = "15m"\npool = 5\n'
+        + '[[states]]\nid = "landing"\nsteward = "lander"\n',
     )
-    r = cli("board", "master", "off", "--id", "b", "--post", "watch")
+    r = cli("board", "steward", "off", "--id", "b", "--post", "watch")
     assert r.exit_code == 0 and r.output.splitlines()[0].startswith(
-        "watch: task master, post gardien (100%), stalled 15m, pool 5: off since "
+        "watch: task steward, post gardien (100%), stalled 15m, pool 5: off since "
     )
-    assert cli("board", "master", "off", "--id", "b", "--post", "stage:landing", "--json").exit_code == 0
-    assert [m["status"] for m in json.loads(cli("board", "masters", "--id", "b", "--json").output)["masters"]] == ["off", "off"]
+    assert cli("board", "steward", "off", "--id", "b", "--post", "stage:landing", "--json").exit_code == 0
+    assert [m["status"] for m in json.loads(cli("board", "stewards", "--id", "b", "--json").output)["stewards"]] == ["off", "off"]
     assert cli("board", "file", "--id", "b").output.strip().endswith(": same")
-    on = json.loads(cli("board", "master", "on", "--id", "b", "--post", "watch", "--json").output)
-    assert [m["status"] for m in on["masters"]] == ["unborn", "off"]
-    assert cli("board", "master", "on", "--id", "b", "--post", "stage:nowhere").exit_code == 1
-    assert cli("board", "master", "on", "--id", "b").exit_code == 2  # --post is asked for
+    on = json.loads(cli("board", "steward", "on", "--id", "b", "--post", "watch", "--json").output)
+    assert [m["status"] for m in on["stewards"]] == ["unborn", "off"]
+    assert cli("board", "steward", "on", "--id", "b", "--post", "stage:nowhere").exit_code == 1
+    assert cli("board", "steward", "on", "--id", "b").exit_code == 2  # --post is asked for
+
+
+def test_a_steward_is_relieved_with_a_reason_and_refused_without_one(world, cli):
+    world.define("b", LIVRAISON + '[[types]]\nid = "w"\nhandler = "card-handler"\n[watch]\nsteward = "gardien"\nstalled = "1m"\n')
+    assert cli("board", "steward", "relieve", "--id", "b", "--post", "watch", "--reason", "x").exit_code == 1  # none is born
+    assert cli("board", "steward", "relieve", "--id", "b", "--post", "watch").exit_code == 2  # a reason is asked for
+    assert cli("board", "steward", "relieve", "--id", "b", "--reason", "x").exit_code == 2  # so is the post
+
+
+WATCHING = LIVRAISON + '[[types]]\nid = "w"\nhandler = "card-handler"\n[watch]\nsteward = "gardien"\nstalled = "1m"\n'
+
+
+def test_a_steward_at_rest_is_relieved_and_one_at_work_is_refused(world, cli):
+    world.define("b", WATCHING)
+    stall_one(world)
+    world.cards.sweep()
+    assert cli("board", "steward", "relieve", "--id", "b", "--post", "watch", "--reason", "x").exit_code == 3  # its run is under way
+    world.agent.finish(world.sessions.get(world.assignments.get("task-b-1").assignment.current.id).runs[-1].id)
+    world.sessions.sweep()
+    r = cli("board", "steward", "relieve", "--id", "b", "--post", "watch", "--reason", "elle tourne en rond", "--json")
+    assert r.exit_code == 0 and json.loads(r.output)["name"] == "task-b-1"
+
+
+def stall_one(world, title="Une carte"):
+    """A card whose handler rested a minute ago: stalled."""
+    c = world.cards.create(NewCard(title=title, board="b"))
+    world.agent.finish(world.sessions.get(world.cards.get(str(c.id)).handler.name).runs[-1].id)
+    world.sessions.sweep()
+    for _ in range(60):
+        world.clock()
+    return c.id
+
+
+def test_the_stewards_say_who_keeps_which_card_and_at_which_try(world, cli):
+    world.define("b", WATCHING)
+    c = stall_one(world)
+    assert f"card {c} « Une carte » due at" in cli("board", "stewards", "--id", "b").output  # not told yet
+    world.cards.sweep()
+    r = cli("board", "stewards", "--id", "b")
+    assert r.exit_code == 0 and "  steward task-b-1 (" in r.output
+    assert f"    card {c} « Une carte » at todo: try 1/2, told " in r.output and "stopped since" in r.output
+    assert "asks the Director" not in r.output
+    got = json.loads(cli("board", "stewards", "--id", "b", "--json").output)
+    (k,) = got["stewards"][0]["keepers"]
+    assert (k["name"], k["cards"][0]["n"], k["cards"][0]["tries"]) == ("task-b-1", 1, 2)
+    assert cli("board", "watch", "--id", "b").exit_code == 2  # the command is gone

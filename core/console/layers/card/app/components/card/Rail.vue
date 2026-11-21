@@ -1,11 +1,12 @@
 <script setup lang="ts">
 // A card's rail, from « where is it? » to the settings: what it is doing or awaits, where it is on its course and what it cost
 // (RailSummary), the agents that intervened, each one a click from a conversation with the card in its context (RailAgents), what it
-// holds (RailArtifacts), what it cost and to whom (RailCost), its figures (RailMetrics, read when opened), its measure (RailQuality), what the Director asked for
-// (Demandes), its sessions, and, folded, its settings: its facts (no move: its orchestrator moves it, ADR 0065), its type (a stray says so, its board's master puts it back), a line to its journal, and archiving it
+// holds (RailArtifacts), what it cost and to whom (RailCost), its board's targets and where it stands to them, open when one is over (RailTargets, ADR 0078), its figures (RailMetrics, read when opened), its measure (RailQuality), what the Director asked for
+// (Demandes), its sessions, and, folded, its settings: its facts (no move: its handler moves it, ADR 0065), its type (a stray says so, its board's steward puts it back), a line to its journal, and archiving it
 // (BaseArchive, in two steps; it is kept with its journal, but its state no longer changes), or, archived, unarchiving it (one step).
 import type { CardCost, CardDetail, CardLinkState, CardTimelineView, CardWrite } from "../../utils/cards";
 import type { AskBody } from "../../../../../app/utils/ask";
+const { shortTime } = useFormat();
 
 const props = withDefaults(
   defineProps<{
@@ -27,6 +28,7 @@ const askable = computed(() => !!card.value.board && !card.value.archived_at && 
 function submitAsk() { if (asked.value) emit("demand", asked.value); }
 watch(() => props.asking, (now, was) => { if (was && !now && !props.askFailure) ask.value = emptyAsk(); });   // done: empty again; refused: kept, to be corrected
 const card = computed(() => props.detail.card);
+const targets = computed(() => cardRailTargets(props.detail.targets));
 const facts = computed(() => [
   ...(card.value.board ? [{ label: "Type", value: props.detail.type?.label || card.value.type || "aucun" }] : []),
   ...(card.value.board ? [{ label: "Issue", value: cardOutcomeText(props.detail.outcome) }] : []),
@@ -42,10 +44,11 @@ function submitType() { if (retype.value) { emit("type", retype.value); retype.v
   <BaseFold title="En cours" icon="i-lucide-gauge"><CardRailSummary :detail="detail" :links="links" :now="now" @open="(tab) => emit('open', tab)" /></BaseFold>
   <BaseFold v-if="card.board" title="Agents" icon="i-lucide-users" :count="detail.agents.length">
     <CardRailAgents :agents="detail.agents" :busy="talking" :failure="talkFailure" :told="talked" @talk="(say) => emit('talk', say)" />
-    <CardRelieve v-if="detail.orchestrator && !card.archived_at" :busy="relieving" :failure="relieveFailure" @relieve="(reason) => emit('relieve', reason)" />
+    <CardRelieve v-if="detail.handler && !card.archived_at" :busy="relieving" :failure="relieveFailure" @relieve="(reason) => emit('relieve', reason)" />
   </BaseFold>
   <BaseFold title="Artefacts" icon="i-lucide-package"><CardRailArtifacts :groups="detail.groups" :links="links" @open="(tab) => emit('open', tab)" /></BaseFold>
   <BaseFold title="Coût" icon="i-lucide-circle-dollar-sign"><CardRailCost :cost="cost" @open="emit('open', CARD_TIMELINE_TAB)" /></BaseFold>
+  <BaseFold v-if="detail.targets.length" :open="targets.over > 0" title="Cibles" icon="i-lucide-target" :count="targets.over"><CardRailTargets :targets="detail.targets" /></BaseFold>
   <BaseFold v-model:open="metricsOpen" title="Métriques" icon="i-lucide-chart-no-axes-column"><CardRailMetrics :timeline="timeline" /></BaseFold>
   <BaseFold :open="false" title="Qualité" icon="i-lucide-gauge"><CardRailQuality :rows="detail.measure" /></BaseFold>
   <BaseFold v-if="askable || detail.demands.length" :open="false" title="Demandes" icon="i-lucide-hand-helping" :count="detail.demands.length">
@@ -72,7 +75,7 @@ function submitType() { if (retype.value) { emit("type", retype.value); retype.v
       <BaseFacts :facts="facts" data-test="card-facts" />
       <template v-if="card.board && !card.archived_at && (detail.retypes.length || detail.stray)">
         <h4 class="rail-settings__head">Changer de type</h4>
-        <p v-if="detail.stray" class="rail-note" data-test="card-stray">Égarée : hors du chemin de son type. Le master du board la replace.</p>
+        <p v-if="detail.stray" class="rail-note" data-test="card-stray">Égarée : hors du chemin de son type. Le steward du board la replace.</p>
         <form v-if="detail.retypes.length" class="inline-form" @submit.prevent="submitType">
           <select v-model="retype" class="select" aria-label="Nouveau type" data-test="card-retype">
             <option value="">changer de type…</option>
@@ -87,7 +90,7 @@ function submitType() { if (retype.value) { emit("type", retype.value); retype.v
           <option v-for="k in detail.writable" :key="k.id" :value="k.id">{{ k.label }}</option>
         </select>
         <BaseComposer v-model="lineText" :busy="writing" :failure="wrote" :label="detail.writable.length > 1 ? 'Écrire au journal' : `Écrire : ${detail.writable[0]!.label}`"
-          placeholder="Pour l'orchestrateur, et pour la suite" data-test="card-line" @submit="emit('write')" />
+          placeholder="Pour le handler, et pour la suite" data-test="card-line" @submit="emit('write')" />
       </template>
       <div v-if="card.archived_at" class="archive">
         <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-archive-restore" label="Désarchiver" :loading="busy" data-test="card-unarchive" @click="emit('unarchive')" />

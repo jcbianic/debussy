@@ -5,7 +5,7 @@
 import type { Schemas } from "~/utils/gateway.gen";
 import type { PageCommands } from "~/utils/keys";
 import { tk } from "../../../../app/utils/i18n.ts";
-import { lasting, shortTime, usd } from "../../../../app/utils/format.ts";
+import { dayOf, hour, lasting, shortTime, usd } from "../../../../app/utils/format.ts";
 import { journalLineIcon, journalLineText } from "../../../../app/utils/journal.ts";
 
 export type CardView = Schemas["CardView"];
@@ -25,7 +25,7 @@ export type CardLinkState = Schemas["LinkState"];
 /** A decision its board declares, which the card awaits: its options, each green or not, with a note or not. */
 export type CardDecision = Schemas["DecisionView"];
 export type CardOption = Schemas["OptionView"];
-/** A decision taken on the card, and what telling its orchestrator came to. */
+/** A decision taken on the card, and what telling its handler came to. */
 export type CardDecided = Schemas["Decided"];
 /** A kind of line the card's journal takes, as its type declares it. */
 export type CardJournalKind = Schemas["JournalKindView"];
@@ -69,7 +69,7 @@ export type CardVersion = Schemas["VersionView"];
 export type CardQuestion = Schemas["QuestionView"];
 /** What the Director answers to a question of a questionnaire: an option, a note, or both (no option and a note: a free answer). */
 export type CardAnswer = { artifact: number; question: string; option: string; note: string };
-/** The answers of a questionnaire sent at once, with the Director's closing word for the orchestrator (absent when there is none). */
+/** The answers of a questionnaire sent at once, with the Director's closing word for the handler (absent when there is none). */
 export type CardAnswers = Schemas["Answers"];
 
 export type CardProof = Schemas["ProofView"];
@@ -90,6 +90,12 @@ export function cardCaptureKeys(proofs: readonly CardProof[]): CardCaptureKey[] 
   return keys;
 }
 
+/** Where a pointer at `x` puts the sweep's curtain: a per cent of the frame, rounded and kept in 0–100 (50 for a frame with no width). */
+export function cardSweepAt(x: number, rect: { left: number; width: number }): number {
+  if (rect.width <= 0) return 50;
+  return Math.min(100, Math.max(0, Math.round(((x - rect.left) / rect.width) * 100)));
+}
+
 /** A config as a person reads it: « device=mobile,theme=dark » → « mobile · dark »; « sans axe » for none. */
 export const cardConfigText = (config: string) => config ? config.split(",").map((c) => c.split("=")[1] ?? c).join(" · ") : "sans axe";
 
@@ -108,7 +114,7 @@ export type CardDiffComment = Schemas["DiffComment"];
 /** A comment on a line of the diff, as the queue holds it and `POST /cards/{id}/review` takes it. */
 export type CardReviewComment = Schemas["ReviewComment"] & { side: "new" | "old" };
 
-/** The tab of the conversation with the card's orchestrator. */
+/** The tab of the conversation with the card's handler. */
 export const CARD_TALK_TAB = "echange";
 
 /** The tab that tells its journal as time (its timeline): where its time went, state by state. */
@@ -131,7 +137,7 @@ export const cardStageText = (g: Pick<CardStage, "status" | "seconds">): string 
 export const cardAnswerAwaited = (groups: readonly CardGroup[]): CardShelf[] => groups.flatMap((g) => g.types).filter((s) => s.open > 0);
 
 /** The tab a card's page opens on: the type that asks for an answer (open questions, a prototype not yet decided and newer than what a
- *  decision awaits on), else the type a decision awaits, else the talk when its orchestrator said something not read yet, else the type deposited last,
+ *  decision awaits on), else the type a decision awaits, else the talk when its handler said something not read yet, else the type deposited last,
  *  else its journal. */
 export function cardDefaultTab(groups: readonly CardGroup[], unread = false): string {
   const shelves = groups.flatMap((g) => g.types);
@@ -160,7 +166,7 @@ export function cardVerdictPieces(awaited: readonly Pick<CardAwaited, "deposits"
   return types.flatMap((type) => { const t = shelves.find((s) => s.type === type); return t ? [{ type, label: t.label, count: t.count }] : []; });
 }
 
-/** Whether the orchestrator ran more than the Director has seen (`seen`: the runs it had when its talk was last open). */
+/** Whether the handler ran more than the Director has seen (`seen`: the runs it had when its talk was last open). */
 export const cardTalkUnread = (runs: number | undefined, seen: number) => (runs ?? 0) > seen;
 
 /** What a tab is called in the header's trail: the fixed ones as the tabs say it, an artifact's type by its label. */
@@ -187,7 +193,7 @@ export function sessionHomeCrumbs(home: SessionHome | null | undefined, name: st
   if (!home?.board) return undefined;
   return [
     { label: home.board_name || home.board, to: cardHome(home) },
-    ...(home.card ? [{ label: home.card_title, to: cardPath({ id: home.card, board: home.board }) }] : []),
+    ...(home.card ? [{ label: home.card_title, to: cardPath({ id: home.card }) }] : []),
     { label: name },
   ];
 }
@@ -195,12 +201,20 @@ export function sessionHomeCrumbs(home: SessionHome | null | undefined, name: st
 /** Where a card is seen: its board's page (it is created and seen there); a card with no board, among the cards. */
 export const cardHome = (c: Pick<CardView, "board">) => (c.board ? `/boards/${encodeURIComponent(c.board)}` : CARDS_LIST);
 
-/** A card's page: in its board, or among the cards when it has none. */
-export const cardPath = (c: Pick<CardView, "id" | "board">) => (c.board ? `${cardHome(c)}/cards/${c.id}` : `/cards/${c.id}`);
+/** A card's page: `/cards/<n>`, whatever its board (the number is the address; the board is only shown). */
+export const cardPath = (c: Pick<CardView, "id">) => `/cards/${c.id}`;
 
-/** A version of an artifact type has a page of its own: `/boards/<board>/cards/<id>/artifacts/<type>/<n>` (or `/cards/<id>/…`), `n`
+/** Where the old address of a card, `/boards/<any>/cards/<n>[/artifacts/<type>/<n>]`, leads: the canonical one. The board in the old
+ *  address is never read (it may be wrong, or the card may have moved). */
+export const cardRedirectPath = (params: { id?: string | string[]; type?: string | string[]; n?: string | string[] }) => {
+  const one = (v: string | string[] | undefined) => String(Array.isArray(v) ? v[0] : v);
+  const card = `/cards/${encodeURIComponent(one(params.id))}`;
+  return params.type === undefined ? card : `${card}/artifacts/${encodeURIComponent(one(params.type))}/${encodeURIComponent(one(params.n))}`;
+};
+
+/** A version of an artifact type has a page of its own: `/cards/<id>/artifacts/<type>/<n>`, `n`
  *  being the version's number. A version with several files names the one shown by `?f=` (the id of its line in the journal). */
-export const cardArtifactPath = (c: Pick<CardView, "id" | "board">, type: string, n: number) => `${cardPath(c)}/artifacts/${encodeURIComponent(type)}/${n}`;
+export const cardArtifactPath = (c: Pick<CardView, "id">, type: string, n: number) => `${cardPath(c)}/artifacts/${encodeURIComponent(type)}/${n}`;
 
 /** Whether a type's versions have a page that reads them: every form but a link, which is only a reference to somewhere else. */
 export const cardArtifactHasPage = (shelf: Pick<CardShelf, "form">) => shelf.form !== "link";
@@ -357,8 +371,15 @@ export const CARD_COMMANDS: PageCommands = { page: tk("card.one"), list: [
   ...CARD_DAG_MOVES,
 ] };
 
-/** The commands of an artifact's page (a questionnaire, a dag): the same `c`, which creates no card there, and those of the dag. */
-export const CARD_ARTIFACT_COMMANDS: PageCommands = { page: tk("card.artifact"), list: [CARD_QUESTION_CONTEXT, CARD_DAG_BACK, CARD_DAG_NEXT, ...CARD_DAG_MOVES] };
+/** Full screen for the viewer of an artifact's page (`f`; card 79): on the card's page `f` opens the artifact's page, which is where this one lives. */
+const CARD_VIEWER_FULL = { id: "card.viewer.full", label: tk("card.commands.viewerFull"), icon: "i-lucide-maximize", keys: ["f"] } as const;
+
+/** The commands of an artifact's page (a questionnaire, a dag, a viewer): the same `c`, which creates no card there, those of the dag, and full screen. */
+export const CARD_ARTIFACT_COMMANDS: PageCommands = { page: tk("card.artifact"), list: [CARD_QUESTION_CONTEXT, CARD_DAG_BACK, CARD_DAG_NEXT, ...CARD_DAG_MOVES, CARD_VIEWER_FULL] };
+
+/** Whether the page of a version draws a viewer: captures, or an image that is not pruned away, of no prototype, questionnaire, dag or link. */
+export const cardArtifactViewed = (form: string, deposit?: Pick<CardArtifact, "name" | "pruned">) =>
+  form === "captures" || (!["prototype", "questionnaire", "dag", "link"].includes(form) && !!deposit && !deposit.pruned && cardArtifactIsImage(deposit));
 
 /** Their acts: those of the Diff tab, only with two files or more to go between (`step` takes 1 or −1), the artifact's page, only when
  *  the open tab holds a version that has one (`open`), `pause`, which puts the card aside or takes it back when it is not archived, and
@@ -511,10 +532,10 @@ export const cardFrictionChips = (t: CardTimelineView): CardFrictionChip[] =>
 export const cardPhaseLabel = (p: CardPhase): string => (p.state ? p.label : "Avant son premier état");
 
 /** When a phase began and ended, to the minute (« maintenant » while the card is in it; its end's hour alone, the same day). */
-export function cardPhaseWindow(p: CardPhase): string {
-  const start = shortTime(p.start);
-  const end = shortTime(p.end);
-  return `${start} → ${p.open ? "maintenant" : end.slice(0, 5) === start.slice(0, 5) ? end.slice(6) : end}`;
+export function cardPhaseWindow(p: CardPhase, zone: string): string {
+  const start = shortTime(p.start, zone);
+  if (p.open) return `${start} → maintenant`;
+  return `${start} → ${dayOf(p.end, zone) === dayOf(p.start, zone) ? hour(p.end, zone) : shortTime(p.end, zone)}`;
 }
 
 /** A phase is unfolded at first when it is the card's last (it is in it, or ended there), or when it met friction. */
@@ -573,7 +594,7 @@ export function cardPrototypeProposal(m: CardPrototypeMessage, groups: readonly 
   return `Le prototype propose : réponse « ${option} » à « ${asked?.text ?? m.question} »` + (m.note ? `, avec la note « ${m.note} »` : "");
 }
 
-const COST_PARTS: Record<CardCost["parts"][number]["part"], string> = { orchestrator: "Orchestrateur", delegation: "Délégation", direct: "Donnée à la main" };
+const COST_PARTS: Record<CardCost["parts"][number]["part"], string> = { handler: "Handler", delegation: "Délégation", direct: "Donnée à la main", "sub-cards": "Sous-cartes" };
 const COST_FAMILIES: Record<string, string> = { opus: "Opus", sonnet: "Sonnet", haiku: "Haiku", other: "Autre" };
 
 /** A line of the split by who worked: its part, and the agent when there is one (several assignments of it: how many). */
@@ -624,15 +645,27 @@ export function cardRailArtifacts(groups: readonly CardGroup[]): { type: string;
   });
 }
 
-/** The cost's split in a bar: who worked, by part (the orchestrator, the delegations together, what was given by hand), each with its
+/** The cost's split in a bar: who worked, by part (the handler, the delegations together, what was given by hand), each with its
  * share of the total; the models in a line (« Sonnet 83 % · Opus 17 % »). */
-export function cardRailCost(c: CardCost): { parts: { part: "orchestrator" | "delegation" | "direct"; label: string; cost_usd: number; pct: number }[]; models: string } {
-  const labels = { orchestrator: "Orchestrateur", delegation: "Délégations", direct: "À la main" } as const;
-  const sum = (p: "orchestrator" | "delegation" | "direct") => c.parts.filter((x) => x.part === p).reduce((n, x) => n + x.cost_usd, 0);
+export function cardRailCost(c: CardCost): { parts: { part: CardCost["parts"][number]["part"]; label: string; cost_usd: number; pct: number }[]; models: string } {
+  const labels = { handler: "Handler", delegation: "Délégations", direct: "À la main", "sub-cards": "Sous-cartes" } as const;
+  const sum = (p: keyof typeof labels) => c.parts.filter((x) => x.part === p).reduce((n, x) => n + x.cost_usd, 0);
   const pct = (n: number) => (c.total_usd ? Math.round((n / c.total_usd) * 100) : 0);
-  const parts = (["orchestrator", "delegation", "direct"] as const).map((p) => ({ part: p, label: labels[p], cost_usd: sum(p), pct: pct(sum(p)) })).filter((p) => p.cost_usd > 0);
+  const parts = (Object.keys(labels) as (keyof typeof labels)[]).map((p) => ({ part: p, label: labels[p], cost_usd: sum(p), pct: pct(sum(p)) })).filter((p) => p.cost_usd > 0);
   const models = c.families.filter((f) => f.cost_usd > 0).map((f) => `${cardCostFamilyLabel(f)} ${pct(f.cost_usd)} %`).join(" · ");
   return { parts, models };
+}
+
+/** The rail's targets (ADR 0078): a row per target that applies, the brick's `GapView` worded (a lead and a stay are the time elapsed when the card was
+ * read); `gap` is signed (« +$1.20 ») or « dans la cible »; `over`: how many rows are over their target. */
+export function cardRailTargets(targets: readonly CardDetail["targets"][number][]): { rows: { key: string; label: string; value: string; target: string; gap: string; over: boolean }[]; over: number } {
+  const say = (g: CardDetail["targets"][number], n: number) => (g.measure === "cost" ? usd(n) : lasting(n));
+  const label = (g: CardDetail["targets"][number]) => (g.measure === "cost" ? "Coût" : g.measure === "lead" ? "Délai" : `Séjour · ${g.state_label || g.state}`);
+  const rows = targets.map((g) => ({
+    key: `${g.measure}:${g.state}`, label: label(g), value: say(g, g.value), target: say(g, g.target),
+    gap: g.over ? `+${say(g, g.delta)}` : "dans la cible", over: g.over,
+  }));
+  return { rows, over: rows.filter((r) => r.over).length };
 }
 
 export type CardMeasureRow = Schemas["MeasureRow"];
@@ -719,15 +752,21 @@ export function cardDecidePieces(awaited: readonly { deposits: readonly Schemas[
   return [...last.values()];
 }
 
+/** The tabs of the panel's reading zone: one per piece (its name), then « Réponses » when the Director answered something. The ids are `piece:<id>` and `answers`. */
+export function cardDecideTabs(pieces: readonly { id: number; name: string }[], answers: readonly unknown[]): { id: string; label: string }[] {
+  const tabs = pieces.map((p) => ({ id: `piece:${p.id}`, label: p.name }));
+  return answers.length ? [...tabs, { id: "answers", label: "Réponses" }] : tabs;
+}
+
 /** The answers given to the card's questionnaires (the last deposit of each one's current version): what the Director said, read beside the pieces. */
 export function cardDecideAnswers(groups: readonly Schemas["ArtifactGroup"][]): Schemas["QuestionView"][] {
   return groups.flatMap((g) => g.types).filter((s) => s.form === "questionnaire")
     .flatMap((s) => s.versions.at(-1)?.deposits.at(-1)?.questions ?? []).filter((q) => q.answer);
 }
 
-/** What the panel says when a card has no verdict to take: its orchestrator owes a deposit (the card's own `waits_on`), else the verdict already taken (« Déjà tranchée : Go, 12:50 »), else nothing. */
+/** What the panel says when a card has no verdict to take: its handler owes a deposit (the card's own `waits_on`), else the verdict already taken (« Déjà tranchée : Go, 12:50 »), else nothing. */
 export function cardDecideNothing(card: Pick<Schemas["CardDetail"], "activity" | "decisions">): string {
-  if (card.activity.waits_for === "orchestrator") return `Rien à trancher : son orchestrateur doit ${card.activity.waits_on}`;
+  if (card.activity.waits_for === "handler") return `Rien à trancher : son handler doit ${card.activity.waits_on}`;
   const taken = card.decisions.at(-1);
   if (taken) return `Déjà tranchée : ${taken.text.split(" : ").pop()}, ${taken.at.slice(11, 16)}`;
   return "Rien à trancher sur cette carte.";

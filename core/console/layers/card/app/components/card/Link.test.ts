@@ -9,7 +9,7 @@ const link = (more = {}) => ({ id: 7, type: "pr", label: "La PR", name: "Le tabl
 test("a link says its title, where it points, who deposited it and when, and opens in another tab", async () => {
   const { find } = await mount(Link, { link: link() });
   assert.equal(find(".card-linkrow__title")!.textContent, "Le tableau");
-  assert.match(find("small")!.textContent!, /^github\.com\/acme\/produit\/pull\/12 · card-13 · 09\/11 10:00$/);
+  assert.match(find("small")!.textContent!, /^github\.com\/acme\/produit\/pull\/12 · card-13 · 09\/11 11:00$/);
   const open = find("[data-test=card-link-open]")!;
   assert.deepEqual([open.getAttribute("href"), open.getAttribute("target"), open.getAttribute("rel")], [URL, "_blank", "noopener noreferrer"]);
   assert.equal(find("[data-test=card-link-state]"), null, "no state read: none drawn");

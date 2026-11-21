@@ -1,14 +1,18 @@
 """The Queue brick on the real executor: a job is a command in a process group of its own, whose output and return code are files."""
 
 import contextlib
+import json
 import os
 import signal
 import subprocess
 import sys
 import time
 
+import pytest
+
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.settings import Settings
+from debussy.kernel.work import CONTEXT, Work
 from debussy.queue import Queue, wire
 from debussy.queue.runner import Local
 from debussy.schema import open_ledger
@@ -75,6 +79,24 @@ def test_a_job_started_by_another_queue_runs_in_the_environment_its_caller_had(t
     assert other.output(job.id).text.split() == ["yes", str(job.id)]
 
 
+def test_a_job_carries_no_context_of_the_instance_and_finds_its_launcher_first(tmp_path):
+    """ADR 0075: the caller's environment, which a session's `debussy` filled with the instance's context, reaches the job without it."""
+    q = queue(tmp_path)
+    env = {
+        "PATH": f"/the/instance/.venv/bin{os.pathsep}{os.environ['PATH']}",
+        **dict.fromkeys(CONTEXT, "/the/instance"),
+        "VIRTUAL_ENV": "/the/instance/.venv",
+        "DEBUSSY_SESSION_ID": "s-1",
+    }
+    job = q.submit([sys.executable, "-c", "import os, json; print(json.dumps(dict(os.environ)))"], str(tmp_path), DIRECTOR, env=env)
+    assert q.wait(job.id, timeout=30).returncode == 0
+    seen = json.loads(q.output(job.id).text)
+    assert not set(CONTEXT) & seen.keys()
+    assert (seen["DEBUSSY_SESSION_ID"], seen["DEBUSSY_JOB_ID"]) == ("s-1", str(job.id))
+    assert seen["PATH"].split(os.pathsep)[0] == str(tmp_path / "bin")
+    assert "/the/instance/.venv/bin" not in seen["PATH"].split(os.pathsep)  # nor the instance's virtualenv
+
+
 # --- a real tree: a parent, a child that ignores SIGTERM, and a grandchild, all in the job's group
 
 TREE = """
@@ -117,7 +139,7 @@ def survivors(pids):
 
 def stopped(tmp_path, how, script=TREE, names=("parent", "child", "grandchild"), settle=0.5):
     """Cancel (or let expire) a job running `script`; the ended job, and the pids of `names` still alive. `settle`: seconds for the supervisor to have read the tree."""
-    q = Queue(open_ledger(":memory:"), Local(tmp_path / "jobs", grace=0.5, every=0.1))
+    q = Queue(open_ledger(":memory:"), Local(tmp_path / "jobs", work=Work.of(Settings(home=None, runtime=tmp_path)), grace=0.5, every=0.1))
     job = q.submit([sys.executable, "-c", script], str(tmp_path), DIRECTOR, timeout_s=3 if how == "expire" else None)
     pids = pids_said(q, job, *names)
     try:
@@ -134,11 +156,13 @@ def stopped(tmp_path, how, script=TREE, names=("parent", "child", "grandchild"),
                 os.kill(p, signal.SIGKILL)
 
 
+@pytest.mark.slow
 def test_a_cancelled_job_leaves_no_survivor_not_even_the_one_that_ignores_sigterm(tmp_path):
     ended, left = stopped(tmp_path, "cancel")
     assert (ended.state, left) == ("cancelled", [])
 
 
+@pytest.mark.slow
 def test_a_job_past_its_timeout_expires_with_its_whole_tree_gone(tmp_path):
     ended, left = stopped(tmp_path, "expire")
     assert (ended.state, left) == ("expired", [])
@@ -151,16 +175,19 @@ OUTSIDE = TREE.replace(
 )
 
 
+@pytest.mark.slow
 def test_a_cancelled_job_leaves_no_survivor_even_outside_its_group(tmp_path):
     ended, left = stopped(tmp_path, "cancel", OUTSIDE)
     assert (ended.state, left) == ("cancelled", [])
 
 
+@pytest.mark.slow
 def test_an_expired_job_leaves_no_survivor_even_outside_its_group(tmp_path):
     ended, left = stopped(tmp_path, "expire", OUTSIDE)
     assert (ended.state, left) == ("expired", [])
 
 
+@pytest.mark.slow
 def test_an_orphan_seen_once_is_stopped_with_its_job(tmp_path):
     """The command starts B in a session of its own; B starts C (deaf to SIGTERM) in another and dies; C is init's, but was seen."""
     deaf = (
@@ -183,12 +210,17 @@ time.sleep(60)
 
 # --- the memory of a job's tree (ADR 0052, D9): weighed by its supervisor, killed whole past the limit. Sober: 256 MiB at most, under a 64 MiB limit
 
-HEAVY = "b = bytearray(256 << 20)\nfor i in range(0, len(b), 4096): b[i] = 1\nprint('heavy', os.getpid(), flush=True)\ntime.sleep(60)\n"
+# It says its pid before it grows: the supervisor may kill it at 64 MiB, before it is done touching its 256.
+HEAVY = "print('heavy', os.getpid(), flush=True)\nb = bytearray(256 << 20)\nfor i in range(0, len(b), 4096): b[i] = 1\ntime.sleep(60)\n"
 
 
 def guarded(tmp_path, mem="64"):
     """A queue on the real executor reading every tenth of a second, its memory ceiling from the environment."""
-    return Queue(open_ledger(":memory:"), Local(tmp_path / "jobs", grace=0.5, every=0.1), env={"DEBUSSY_QUEUE_MEM": mem})
+    return Queue(
+        open_ledger(":memory:"),
+        Local(tmp_path / "jobs", work=Work.of(Settings(home=None, runtime=tmp_path)), grace=0.5, every=0.1),
+        env={"DEBUSSY_QUEUE_MEM": mem},
+    )
 
 
 def command(tmp_path, name, body):
@@ -227,6 +259,7 @@ def assert_killed_for_memory(ended):
     assert ended.peak_mib is not None and ended.peak_mib >= 64
 
 
+@pytest.mark.slow
 def test_a_job_over_its_memory_limit_is_killed_whole_with_137_and_its_cause(tmp_path):
     q, started = guarded(tmp_path), time.monotonic()
     ended, _pids, left = run_to_the_end(q, tmp_path, "over", HEAVY, ["heavy"])
@@ -234,6 +267,7 @@ def test_a_job_over_its_memory_limit_is_killed_whole_with_137_and_its_cause(tmp_
     assert (left, time.monotonic() - started < 5) == ([], True)
 
 
+@pytest.mark.slow
 def test_a_process_that_left_the_group_still_weighs_and_is_killed_with_the_job(tmp_path):
     body = f"""
 child = subprocess.Popen([sys.executable, "-c", "import os, time\\n" + {HEAVY!r}], start_new_session=True)
@@ -245,6 +279,7 @@ child.wait()
     assert left == []
 
 
+@pytest.mark.slow
 def test_an_orphan_seen_once_still_weighs_and_is_killed_with_the_job(tmp_path):
     """The job's command starts B in a session of its own; B starts C in another and dies; C, now init's, grows later."""
     heavy_later = "time.sleep(1.5)\n" + HEAVY
@@ -263,6 +298,7 @@ time.sleep(60)
     assert left == []
 
 
+@pytest.mark.slow
 def test_a_job_under_its_limit_ends_with_its_own_code_and_its_peak(tmp_path):
     q = guarded(tmp_path, mem="1G")
     body = "b = bytearray(32 << 20)\nfor i in range(0, len(b), 4096): b[i] = 1\ntime.sleep(1)\nsys.exit(3)\n"
@@ -272,6 +308,7 @@ def test_a_job_under_its_limit_ends_with_its_own_code_and_its_peak(tmp_path):
     assert (tmp_path / "jobs" / f"{ended.id}.rc").read_text() == "3"
 
 
+@pytest.mark.slow
 def test_a_limit_of_zero_kills_nothing(tmp_path):
     q = guarded(tmp_path, mem="0")
     body = "b = bytearray(128 << 20)\nfor i in range(0, len(b), 4096): b[i] = 1\ntime.sleep(1)\n"
@@ -288,7 +325,9 @@ def test_a_job_and_its_children_run_ten_steps_nicer_than_who_queued_it(tmp_path)
     ended = q.wait(q.submit(command(tmp_path, "nicer", NICE_BODY), str(tmp_path), DIRECTOR).id, timeout=30)
     words = q.output(ended.id).text.split()
     ours = os.nice(0)
-    want = min(ours + 10, 19 if sys.platform != "darwin" else 20)
+    want = min(
+        ours + 10, 19
+    )  # the kernel caps a nice at 19 (macOS too: measured), which a caller already niced under `debussy test` reaches
     assert (ended.returncode, int(words[words.index("job") + 1]), int(words[words.index("child") + 1])) == (0, want, want)
 
 

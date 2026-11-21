@@ -9,12 +9,19 @@ import pytest
 from pydantic import ValidationError
 
 from debussy import agent as agent_brick
+from debussy import ids
 from debussy.agent import Assignments, AssignmentTell, Birth
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.sqlite import Ledger
 from debussy.schema import MIGRATIONS, open_ledger
 from debussy.session import FakeAgent, Sessions, Start, Tell, Told
+
+
+def before_the_rekey(path):
+    """The ledger as the migration under test leaves it: opened to the entry before the rekey, which rewrites the keys of what it cites."""
+    return Ledger(path, MIGRATIONS[: MIGRATIONS.index(ids.SCHEMA_V2)], migrate=True)
+
 
 LEAD = Birth(
     role="lead",
@@ -108,10 +115,10 @@ def test_every_declared_role_is_listed_with_its_agents_and_what_they_cost(world)
         "lead",
         'instructions = "Tu mènes."\nmodel = "sonnet"\nskills = ["tdd"]\n[persona]\nname = "Ravel"\nface = "imagery/ravel.png"\n',
     )
-    declare(world, "keeper", "")
+    declare(world, "porter", "")  # not "keeper": six letters of the alphabet of the ids read as one emitted (ADR 0076)
     declare(world, "scribe", 'effort = "low"\n')
     tell(world, "lead-7", "go", Birth(role="lead", owner="ticket:7"))
-    keeper, lead, scribe = world.assignments.agents().agents  # by id
+    lead, keeper, scribe = world.assignments.agents().agents  # by id
     assert (lead.id, lead.declared_by, lead.model, lead.instructions, lead.skills) == (
         "lead",
         ["instance"],
@@ -120,7 +127,7 @@ def test_every_declared_role_is_listed_with_its_agents_and_what_they_cost(world)
         ["tdd"],
     )
     assert (lead.name, lead.face, lead.assignments) == ("Ravel", "imagery/ravel.png", 1)
-    assert (keeper.id, keeper.declared_by, keeper.assignments) == ("keeper", ["instance"], 0)
+    assert (keeper.id, keeper.declared_by, keeper.assignments) == ("porter", ["instance"], 0)
     assert (scribe.id, scribe.declared_by, scribe.effort, scribe.model, scribe.assignments) == ("scribe", ["instance"], "low", "", 0)
 
 
@@ -136,27 +143,27 @@ def test_a_post_may_name_the_agents_declared_and_each_agent_has_the_kind_of_post
     world.assignments = agent_brick.Assignments(
         world.ledger,
         world.sessions,
+        ids=world.registry,
         agents=world.folder.parent / "agents",
         labels={"chief": "Chef"},
         posts=lambda: [holding("a", 1, 100), holding("a", 1, 100, label="Autre")],
     )
     declare(world, "a", "")
     declare(world, "b", 'effort = "low"\n')
-    assert {"a", "b", "task-master"} <= set(world.assignments.declared())  # the files, and the templates of the package
+    assert {"a", "b", "task-steward"} <= set(world.assignments.declared())  # the files, and the templates of the package
     assert world.assignments.kinds() == {"a": "chief"}  # the first post it holds; none for the agent holding none
     [box, *_] = world.assignments.agents().posts
     assert (box.function, box.function_name) == ("chief", "Chef")  # the post's kind, labelled
 
 
-def test_a_file_that_still_says_function_or_template_is_refused_saying_what_replaced_it(world):
-    for key, why in (("function", "se lit à la clé qui le déclare"), ("template", "n'est qu'un modèle")):
-        declare(world, "lead", f'{key} = "x"\n')
-        [lead] = [a for a in world.assignments.agents().agents if a.id == "lead"]
-        assert lead.declared_by == [] and why in lead.error
+def test_a_file_that_still_says_function_is_refused_saying_what_replaced_it(world):
+    declare(world, "lead", 'function = "x"\n')
+    [lead] = [a for a in world.assignments.agents().agents if a.id == "lead"]
+    assert lead.declared_by == [] and "se lit à la clé qui le déclare" in lead.error
 
 
 def test_a_bare_instance_declares_no_role(world):
-    bare = agent_brick.Assignments(world.ledger, world.sessions)
+    bare = agent_brick.Assignments(world.ledger, world.sessions, ids=world.registry)
     assert bare.agents().agents == []
 
 
@@ -305,6 +312,7 @@ def test_its_current_session_is_one_pick_read_alone_or_with_its_owners_whatever_
     countdown = itertools.count(9999, -1)
     ledger, second = open_ledger(":memory:"), lambda: "2026-11-08T10:00:00Z"
     sessions = Sessions(ledger, FakeAgent(), media=tmp_path, clock=second, new_id=lambda: f"id-{next(countdown):04d}")
+    ids.Ids(ledger).adopt(["lead"], "agent")
     assignments = Assignments(ledger, sessions, clock=second)
     sessions.archive(assignments.tell(AssignmentTell(name="lead-7", text="x", birth=LEAD), DIRECTOR).session)
     sessions.archive(sessions.tell(Tell(name="lead-7b", text="y", start=Start(owner="assignment:1", role="lead"))).session)
@@ -381,7 +389,7 @@ def test_the_migration_gives_an_agent_to_each_session_a_brick_above_owned_and_le
             (id, name, at, kind, ref, role, archived),
         )
     del old
-    ledger = open_ledger(path, migrate=True)
+    ledger = before_the_rekey(path)
     owners = dict(ledger.db.execute("SELECT id, owner_kind || ':' || owner_ref FROM sessions").fetchall())
     assert owners == {"s1": "assignment:1", "s2": "assignment:2", "s3": "director:", "s4": "session:s1", "s5": "assignment:3"}
     assignments = ledger.db.execute("SELECT id, name, role, owner_kind, owner_ref, model, born_at FROM assignments ORDER BY id").fetchall()
@@ -544,7 +552,7 @@ def test_an_assignment_born_before_its_agent_was_kept_with_a_persona_is_a_versio
 
 
 def test_an_agent_of_more_assignments_than_a_query_may_name_is_read_whole(world):
-    for n in range(1001):  # an orchestrator's, one per owner: more owners than one expression of SQLite may name (1000)
+    for n in range(1001):  # a handler's, one per owner: more owners than one expression of SQLite may name (1000)
         world.assignments.birth(f"lead-{n}", Birth(role="lead", owner=f"ticket:{n}"))
     tell(world, "lead-1000", "x")
     d = world.assignments.agent("lead")
@@ -574,7 +582,11 @@ def test_an_agent_shows_the_posts_it_holds_as_the_brick_above_says_them(world):
     held = holding("lead", 2, 67)
     declare(world, "scout", "")
     world.assignments = agent_brick.Assignments(
-        world.ledger, world.sessions, agents=world.folder.parent / "agents", posts=lambda: [held, holding("other", 1, 33)]
+        world.ledger,
+        world.sessions,
+        ids=world.registry,
+        agents=world.folder.parent / "agents",
+        posts=lambda: [held, holding("other", 1, 33)],
     )
     assert world.assignments.agent("lead").posts == [held] and world.assignments.agent("scout").posts == []
 
@@ -583,7 +595,9 @@ def test_the_listing_boxes_each_post_with_its_agents_their_weights_and_shares_in
     given = [holding("lead", 2, 67), holding("scout", 1, 33), holding("lead", 1, 100, scope="ticket:8", label="Second")]
     declare(world, "lead", '[persona]\nname = "Ravel"\n')
     declare(world, "scout", "")
-    world.assignments = agent_brick.Assignments(world.ledger, world.sessions, agents=world.folder.parent / "agents", posts=lambda: given)
+    world.assignments = agent_brick.Assignments(
+        world.ledger, world.sessions, ids=world.registry, agents=world.folder.parent / "agents", posts=lambda: given
+    )
     boxes = world.assignments.agents().posts
     assert [(b.scope, b.scope_name, b.post, b.function) for b in boxes] == [
         ("ticket:7", "Le ticket 7", "Chef", "chief"),
@@ -714,7 +728,7 @@ def post(*owners, holders=(("lead", 2, 67), ("scout", 1, 33))):
 def compared(world, work, id="lead"):
     """The comparisons on the page of agent `id`, its posts' work given by `work`."""
     world.assignments = agent_brick.Assignments(
-        world.ledger, world.sessions, agents=world.folder.parent / "agents", works=lambda _: [work], clock=world.clock
+        world.ledger, world.sessions, ids=world.registry, agents=world.folder.parent / "agents", works=lambda _: [work], clock=world.clock
     )
     return world.assignments.agent(id).comparisons
 
@@ -781,7 +795,7 @@ def test_a_run_still_going_counts_up_to_now_and_an_agent_without_posts_compares_
     world.at = "2026-11-08T10:03:00Z"
     [c] = compared(world, post(("ticket:1", "success", 0)))  # its owner ended while its run still goes
     assert (c.agents[0].finished, c.agents[0].work_s) == (1, 180)
-    world.assignments = agent_brick.Assignments(world.ledger, world.sessions)
+    world.assignments = agent_brick.Assignments(world.ledger, world.sessions, ids=world.registry)
     assert world.assignments.agent("lead").comparisons == []
 
 

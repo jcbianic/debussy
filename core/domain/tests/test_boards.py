@@ -1,5 +1,5 @@
 """`Boards` through its interface, on an in-memory ledger shared with `Sessions` and a folder of files: create, edit, get, file,
-list, tell (its master), note (its journal), sync (the engine's pass over the files), and what the Card brick asks (rules, workdir,
+list, tell (its steward), note (its journal), sync (the engine's pass over the files), and what the Card brick asks (rules, workdir,
 issues: its issue groups read on GitHub)."""
 
 import sqlite3
@@ -9,12 +9,12 @@ import pytest
 from pydantic import ValidationError
 
 from debussy import board as board_brick
+from debussy import ids
 from debussy.board import (
     CAPACITY_MAX,
-    MASTER_ROLE,
-    ORCHESTRATOR_ROLE,
+    HANDLER_ROLE,
+    STEWARD_ROLE,
     BoardFiles,
-    BoardLimits,
     Boards,
     GroupIssues,
     NewBoard,
@@ -28,6 +28,7 @@ from debussy.board.grammar import starter
 from debussy.board.store import BoardStore
 from debussy.cycle import Facts, MoveView, RetypeView
 from debussy.git import Issue
+from debussy.ids import is_issued
 from debussy.journal import Entry, Journal
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -38,7 +39,19 @@ from debussy.kernel.text import TITLE_MAX
 from debussy.schema import MIGRATIONS, open_ledger
 from debussy.session import Start, Tell
 
+
+def before_the_rekey(path):
+    """The ledger as the migration under test leaves it: opened to the entry before the rekey, which rewrites the keys of what it cites."""
+    return Ledger(path, MIGRATIONS[: MIGRATIONS.index(ids.SCHEMA_V2)], migrate=True)
+
+
 TWO = '[board]\nname = "Deux"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["todo"]\n'
+
+
+def forced(*drawn):
+    """A draw that gives these ids in turn."""
+    it = iter(drawn)
+    return lambda: next(it)
 
 
 def kind_of(fn):
@@ -47,65 +60,75 @@ def kind_of(fn):
     return e.value.kind, e.value.code
 
 
-# ---- create: the Board Master writes the file (ADR 0065, D9)
+# ---- create: the Board Steward writes the file (ADR 0065, D9)
 
 
-def test_a_board_initiated_makes_its_board_master_born_an_agent_of_the_board_working_in_the_instances_repository(world):
-    told = world.boards.create(NewBoard(id="livraison", name="Livraison", brief="Trois états, la revue exige un diff."))
-    assert (told.outcome, told.name) == ("started", "master-livraison")
-    s = world.sessions.get("master-livraison").session
-    master = world.assignments.get(s.owner).assignment
-    assert (master.name, master.owner, master.role) == ("master-livraison", "board:livraison", MASTER_ROLE)
-    assert (s.role, s.cwd, s.title) == (MASTER_ROLE, str(world.folder.parent), "Master du board Livraison")
-    prompt = world.sessions.get("master-livraison").messages[0].body
-    assert prompt.startswith("Le board `livraison` (« Livraison ») de l'instance Test est à écrire : son fichier `boards/livraison.toml`")
+def test_a_board_initiated_makes_its_board_steward_born_an_agent_of_the_board_working_in_the_instances_repository(world):
+    told = world.boards.create(NewBoard(name="Livraison", brief="Trois états, la revue exige un diff."))
+    id = told.board
+    assert is_issued(id) and world.registry.known(id, "board")  # emitted by the system, in the registry from its birth (ADR 0076)
+    assert (told.outcome, told.name) == ("started", f"steward-{id}")
+    s = world.sessions.get(f"steward-{id}").session
+    steward = world.assignments.get(s.owner).assignment
+    assert (steward.name, steward.owner, steward.role) == (f"steward-{id}", f"board:{id}", STEWARD_ROLE)
+    assert (s.role, s.cwd, s.title) == (STEWARD_ROLE, str(world.folder.parent), "Steward du board Livraison")
+    prompt = world.sessions.get(f"steward-{id}").messages[0].body
+    assert prompt.startswith(f"Le board `{id}` (« Livraison ») de l'instance Test est à écrire : son fichier `boards/{id}.toml`")
     assert "Trois états, la revue exige un diff." in prompt and "[[states]]" in prompt
     assert "debussy board check" not in prompt and "Commite" not in prompt  # how to write it is its agent's (ADR 0017, A12)
     assert "Les icônes : kanban, rocket, " in prompt and "Les couleurs : red, orange, " in prompt  # the looks to choose from
-    assert not (world.folder / "livraison.toml").exists() and world.boards.list().boards == []  # nothing until its master writes it
+    assert not (world.folder / f"{id}.toml").exists() and world.boards.list().boards == []  # nothing until its steward writes it
 
 
-def test_the_master_s_title_is_one_line_cut_to_the_title_s_limit_whatever_the_name(world):
-    world.boards.create(NewBoard(id="long", name="Un nom\nsur deux lignes " + "x" * 200))
-    title = world.sessions.get("master-long").session.title
-    assert title.startswith("Master du board Un nom sur deux lignes x") and title.endswith("x…") and len(title) == TITLE_MAX
+def test_the_steward_s_title_is_one_line_cut_to_the_title_s_limit_whatever_the_name(world):
+    id = world.boards.create(NewBoard(name="Un nom\nsur deux lignes " + "x" * 200)).board
+    title = world.sessions.get(f"steward-{id}").session.title
+    assert title.startswith("Steward du board Un nom sur deux lignes x") and title.endswith("x…") and len(title) == TITLE_MAX
 
 
-def test_a_board_being_created_is_pending_until_the_pass_registers_its_file_and_its_master_stays_its_master(world):
-    told = world.boards.create(NewBoard(id="flux"))
+def test_a_board_being_created_is_pending_until_the_pass_registers_its_file_and_its_steward_stays_its_steward(world):
+    told = world.boards.create(NewBoard(name="Flux"))
+    id = told.board
     pending = [(p.id, p.session, p.session_name, p.status) for p in world.boards.list().pending]
-    assert pending == [("flux", told.session, "master-flux", "starting")]  # its session by its id, what a link follows, and its name
-    assert kind_of(lambda: world.boards.rules("flux")) == (Kind.NOT_FOUND, "UNKNOWN")  # no card before its file
-    world.define("flux", TWO)  # what its master does
+    assert pending == [(id, told.session, f"steward-{id}", "starting")]  # its session by its id, what a link follows, and its name
+    assert kind_of(lambda: world.boards.rules(id)) == (Kind.NOT_FOUND, "UNKNOWN")  # no card before its file
+    world.written(id, TWO)  # what its steward does: its file, at the id it was given
     listed = world.boards.list()
-    assert [b.id for b in listed.boards if not b.model] == ["flux"] and listed.pending == []
-    d = world.boards.get("flux")
+    assert [b.id for b in listed.boards if not b.model] == [id] and listed.pending == []
+    d = world.boards.get(id)
     assert (d.board.requester, d.board.requester_name) == ("engine:sweep", "engine:sweep")
-    assert [x.name for x in d.sessions] == ["master-flux"] and d.master is not None and d.master.name == "master-flux"
-    assert world.boards.tell("flux", "Et maintenant ?").name == "master-flux"  # the conversation that wrote the file goes on
+    assert [x.name for x in d.sessions] == [f"steward-{id}"] and d.steward is not None and d.steward.name == f"steward-{id}"
+    assert world.boards.tell(id, "Et maintenant ?").name == f"steward-{id}"  # the conversation that wrote the file goes on
 
 
-def test_a_board_is_refused_when_its_id_is_bad_it_exists_or_is_being_created(world):
-    assert kind_of(lambda: world.boards.create(NewBoard(id="Mon Board"))) == (Kind.INVALID, "ID")
-    world.define("b", TWO)
-    assert kind_of(lambda: world.boards.create(NewBoard(id="b"))) == (Kind.REFUSED, "EXISTS")
-    world.folder.joinpath("c.toml").write_text("# un fichier déjà là")
-    assert kind_of(lambda: world.boards.create(NewBoard(id="c"))) == (Kind.REFUSED, "EXISTS")
-    world.boards.create(NewBoard(id="d"))
-    assert kind_of(lambda: world.boards.create(NewBoard(id="d"))) == (Kind.REFUSED, "CREATING")
-    world.sessions.archive("master-d")  # given up: it may be asked again
-    assert world.boards.create(NewBoard(id="d")).outcome == "started"
+def test_two_boards_asked_for_by_the_same_name_are_two_boards_with_two_ids(world):
+    one, two = (world.boards.create(NewBoard(name="Essai")) for _ in range(2))
+    assert one.board != two.board and one.name != two.name
+    assert {p.id for p in world.boards.list().pending} == {one.board, two.board}
+    for id in (one.board, two.board):
+        world.written(id, TWO.replace("Deux", "Essai"))
+    assert sorted(b.id for b in world.boards.list().boards if not b.model) == sorted([one.board, two.board])
+    assert {b.name for b in world.boards.list().boards if not b.model} == {"Essai"}
 
 
-def test_the_id_limit_served_is_the_one_a_new_board_is_held_to(world):
-    most = BoardLimits().id
-    assert kind_of(lambda: world.boards.create(NewBoard(id="b" * (most + 1)))) == (Kind.INVALID, "ID")
-    assert world.boards.create(NewBoard(id="b" * most)).outcome == "started"
+def test_a_board_is_asked_for_by_a_name_and_no_id_is_taken(world):
+    assert kind_of(lambda: world.boards.create(NewBoard(name="  "))) == (Kind.INVALID, "NAME")
+    with pytest.raises(ValidationError):
+        NewBoard(name="")
+    assert "id" not in NewBoard.model_fields  # the creation reads no id typed (ADR 0076, D1)
+    assert world.sessions.list().total == 0
+
+
+def test_the_id_emitted_avoids_the_files_already_in_the_folder(world):
+    world.folder.mkdir(parents=True)
+    (world.folder / "k7m2qx.toml").write_text("# un fichier déjà là")
+    world.boards._ids._draw = forced("k7m2qx", "m2k7qx")  # a draw that meets a file first
+    assert world.boards.create(NewBoard(name="Essai")).board == "m2k7qx"
 
 
 def test_without_an_instance_no_board_is_created_or_edited(world):
     bare = Boards(open_ledger(":memory:"), world.assignments, None)
-    assert kind_of(lambda: bare.create(NewBoard(id="b"))) == (Kind.NOT_FOUND, "NO_INSTANCE")
+    assert kind_of(lambda: bare.create(NewBoard(name="B"))) == (Kind.NOT_FOUND, "NO_INSTANCE")
     assert bare.sync() == Synced() and bare.list().unloaded == []
     world.define("b", TWO)  # a board the ledger holds, read by Debussy running for no instance: no file beside it
     bare_on_the_ledger = Boards(world.store._ledger, world.assignments, None)
@@ -170,13 +193,13 @@ def test_the_list_is_by_id_searched_and_paged(world):
     world.add_board("garden", "todo", name="Garden")
     world.add_board("tulip", "todo", name="Tulip")
     assert [b.id for b in world.boards.list().boards if not b.model] == ["garden", "self", "tulip"]
-    assert [b.id for b in world.boards.list(query="AUTO").boards] == [
-        "poste-master-self",
-        "self",
-    ]  # the name too (and the post's board, named after it), whatever the case
-    assert [b.id for b in world.boards.list(query="tul").boards] == ["poste-master-tulip", "tulip"]  # and the id
-    page = world.boards.list(query="poste-master", limit=1, offset=1)  # the posts' boards are in the list
-    assert [b.id for b in page.boards] == ["poste-master-self"] and page.total == 3
+    assert [b.id for b in world.boards.list(query="AUTO").boards] == sorted(
+        ["self", world.post_of("self")]
+    )  # the name too (and the post's board, named after it), whatever the case
+    assert [b.id for b in world.boards.list(query="tul").boards] == sorted(["tulip", world.post_of("tulip")])  # and the id
+    page = world.boards.list(query="Board Steward", limit=1, offset=1)  # the posts' boards are in the list, found by their name
+    posts = sorted(world.post_of(b) for b in ("self", "garden", "tulip"))
+    assert [b.id for b in page.boards] == [posts[1]] and page.total == 3
     assert kind_of(lambda: world.boards.list(offset=-1)) == (Kind.INVALID, "PAGE")
 
 
@@ -191,7 +214,11 @@ def test_the_pass_registers_the_valid_files_of_the_folder_and_the_list_says_why_
     why = [u.problem for u in listed.unloaded]
     assert why[0].startswith("ce nom de fichier") and why[1].startswith("board.name") and why[2].startswith("valide")
     synced = world.boards.sync()
-    assert (synced.registered, synced.adopted) == (["deux", "poste-instance", "poste-master-deux"], [])
+    assert (synced.registered[0], len(synced.registered), synced.adopted) == (
+        "deux",
+        3,
+        [],
+    )  # then the boards of post, whose ids are emitted
     b = world.boards.get("deux").board
     assert (b.name, b.requester) == ("Deux", "engine:sweep")
     assert [u.id for u in world.boards.list().unloaded] == ["Mauvais Nom", "casse"]
@@ -207,7 +234,7 @@ def test_a_file_that_is_not_utf8_text_is_no_board_and_says_so_without_stopping_t
         ("deux", False),
         ("latin", True),
     ]
-    assert world.boards.sync().registered == ["deux", "poste-master-deux"]
+    assert [world.boards.addressee(i) for i in world.boards.sync().registered] == [None, ("steward", "deux")]
     (world.folder / "b.toml").write_bytes(b"\xff\xfe")
     file = world.boards.file("b")
     assert (file.status, file.text) == ("invalid", "") and file.problem.startswith("ce fichier n'est pas du texte UTF-8")
@@ -215,7 +242,7 @@ def test_a_file_that_is_not_utf8_text_is_no_board_and_says_so_without_stopping_t
 
 
 def test_an_empty_folder_has_no_boards(world):
-    assert world.boards.list().unloaded == [] and world.boards.sync().registered == ["poste-instance"]
+    assert world.boards.list().unloaded == [] and [world.boards.addressee(i) for i in world.boards.sync().registered] == [("instance", "")]
 
 
 # ---- what the Card brick asks: its board's rules, the active definition read once
@@ -265,7 +292,7 @@ GATED = """
 name = "Auto"
 [[types]]
 id = "work"
-orchestrator = { agents = "card-orchestrator", brief = "Fais avancer la carte." }
+handler = { agents = "card-handler", brief = "Fais avancer la carte." }
 [[types.artifacts]]
 id = "framing"
 label = "Le cadrage"
@@ -305,7 +332,7 @@ def test_a_boards_rules_carry_its_end_states(world):
     assert [(s.id, s.end) for s in rules.cards.states] == [("a", ""), ("z", "success")]  # the card cycle's
 
 
-def test_a_board_shows_its_conditions_its_decisions_and_its_orchestrator(world):
+def test_a_board_shows_its_conditions_its_decisions_and_its_handler(world):
     b = world.define("auto", GATED)
     assert [(s.id, s.when) for s in b.states] == [("framing", ""), ("build", "une décision verte « Verdict de cadrage »")]
     [t] = b.types
@@ -316,7 +343,7 @@ def test_a_board_shows_its_conditions_its_decisions_and_its_orchestrator(world):
         ["framing"],
         [("go", "Go", True, False), ("revise", "Réviser", False, True)],
     )
-    assert t.orchestrator is not None and [(a.agent, a.weight, a.share) for a in t.orchestrator.agents] == [(ORCHESTRATOR_ROLE, 1, 100)]
+    assert t.handler is not None and [(a.agent, a.weight, a.share) for a in t.handler.agents] == [(HANDLER_ROLE, 1, 100)]
     plain = world.define("b", TWO).types
     assert plain == []  # no type declared: none, the board takes no card (ADR 0030)
 
@@ -342,44 +369,45 @@ def test_a_cards_type_is_its_own_the_boards_first_for_none_or_off_once_the_board
     assert cards.type_of(Facts(type="fix")).label == "Correction"
 
 
-def test_a_cards_orchestrator_works_in_the_boards_clone_once_it_is_there(world):
+def test_a_cards_handler_works_in_the_boards_clone_once_it_is_there(world):
     world.define("auto", GATED)
-    o = world.boards.rules("auto").cards.orchestration()
-    assert o is not None and o.role == ORCHESTRATOR_ROLE
+    o = world.boards.rules("auto").cards.handler()
+    assert o is not None and o.role == HANDLER_ROLE
     assert o.brief.startswith(
         "Fais avancer la carte.\n\n## Le board « Auto » (`auto`)"
     )  # its post's brief, then the data and "debussy board show --id auto --workflow" in o.brief
     assert "--card-type work" in o.brief
+    assert "L'équipe du board : `board-steward`, `card-handler`." in o.brief  # the rules pass the team on (card 42, D)
     assert world.boards.workdir("auto") == str(world.folder.parent)  # the instance's repository, until its clone is there
     world.remote("acme/produit")
     where = world.clone("auto").path
     assert world.boards.workdir("auto") == where
-    assert world.define("b", TWO) and world.boards.rules("b").cards.orchestration() is None
+    assert world.define("b", TWO) and world.boards.rules("b").cards.handler() is None
     assert kind_of(lambda: world.boards.workdir("z")) == (Kind.NOT_FOUND, "UNKNOWN")
 
 
 def test_a_board_still_being_created_says_so_to_a_card(world):
-    world.boards.create(NewBoard(id="flux"))
+    id = world.boards.create(NewBoard(name="Flux")).board
     with pytest.raises(DomainError) as e:
-        world.boards.rules("flux")
-    assert e.value.kind == Kind.NOT_FOUND and "encore en création (agent master-flux)" in e.value.why
-    world.define("flux", TWO)  # its author session wrote it
-    assert world.boards.cycles("flux").cards.start == "todo"
+        world.boards.rules(id)
+    assert e.value.kind == Kind.NOT_FOUND and f"encore en création (agent steward-{id})" in e.value.why
+    world.written(id, TWO)  # its author session wrote it
+    assert world.boards.cycles(id).cards.start == "todo"
 
 
-# ---- its master
+# ---- its steward
 
 
-def test_the_first_message_to_the_master_makes_it_born_an_agent_of_the_board_its_session_briefed(world):
+def test_the_first_message_to_the_steward_makes_it_born_an_agent_of_the_board_its_session_briefed(world):
     (world.folder.parent / "agents").mkdir()
-    (world.folder.parent / "agents" / "board-master.toml").write_text('model = "opus"\ninstructions = "Veille."\n')
+    (world.folder.parent / "agents" / "board-steward.toml").write_text('model = "opus"\ninstructions = "Veille."\n')
     world.define("b", TWO)
     told = world.boards.tell("b", "Où en est-on ?")
-    assert (told.outcome, told.name) == ("started", "master-b")
-    s = world.sessions.get("master-b")
-    master = world.assignments.get(s.session.owner).assignment
-    assert (master.name, master.owner, master.role, master.current.id) == ("master-b", "board:b", MASTER_ROLE, s.session.id)
-    assert (s.session.role, s.session.model, s.session.title) == (MASTER_ROLE, "opus", "Master du board Deux")
+    assert (told.outcome, told.name) == ("started", "steward-b")
+    s = world.sessions.get("steward-b")
+    steward = world.assignments.get(s.session.owner).assignment
+    assert (steward.name, steward.owner, steward.role, steward.current.id) == ("steward-b", "board:b", STEWARD_ROLE, s.session.id)
+    assert (s.session.role, s.session.model, s.session.title) == (STEWARD_ROLE, "opus", "Steward du board Deux")
     prompt = s.messages[0].body
     assert prompt.startswith("## Le board « Deux » (`b`)") and prompt.endswith("---\n\nOù en est-on ?")
     args = world.agent.launches[-1][0].args
@@ -388,56 +416,66 @@ def test_the_first_message_to_the_master_makes_it_born_an_agent_of_the_board_its
         "`debussy board show --id b`" in prompt and "debussy card" not in prompt and "board note" not in prompt
     )  # data and a pointer, no consigne (ADR 0017, A12)
     d = world.boards.get("b")
-    assert d.master is not None and d.master.name == "master-b" and [x.name for x in d.sessions] == ["master-b"]
+    assert d.steward is not None and d.steward.name == "steward-b" and [x.name for x in d.sessions] == ["steward-b"]
 
 
-def test_the_master_is_the_agent_the_board_names_as_the_instance_declares_it_and_its_post_brief_is_told_first(world):
+def test_a_steward_no_file_names_is_the_agent_that_comes_from_the_board_steward_template_whatever_its_id(world):
+    (world.folder.parent / "agents").mkdir()
+    (world.folder.parent / "agents" / "beethoven.toml").write_text('template = "board-steward"\nmodel = "opus"\ninstructions = "Veille."\n')
+    world.define("b", TWO)  # its file names no steward: the core's default, a word of a template
+    world.boards.tell("b", "Où en est-on ?")
+    s = world.sessions.get("steward-b")
+    assert (s.session.role, s.session.model) == ("beethoven", "opus")
+    assert world.assignments.get(s.session.owner).assignment.role == "beethoven"
+
+
+def test_the_steward_is_the_agent_the_board_names_as_the_instance_declares_it_and_its_post_brief_is_told_first(world):
     roles = world.folder.parent / "agents"
     roles.mkdir()
     (roles / "chef.toml").write_text('model = "haiku"\ninstructions = "Tu diriges."\n[persona]\nname = "Ravel"\n')
-    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = { agents = "chef", brief = "Regarde les cartes." }\n'))
+    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nsteward = { agents = "chef", brief = "Regarde les cartes." }\n'))
     world.boards.tell("b", "Où en est-on ?")
-    s = world.sessions.get("master-b")
+    s = world.sessions.get("steward-b")
     args = world.agent.launches[-1][0].args
     assert (s.session.role, s.session.model) == ("chef", "haiku") and args[
         args.index("--append-system-prompt") + 1
     ] == "Tu t'appelles Ravel.\n\nTu diriges."
     assert s.messages[0].body.startswith("Regarde les cartes.\n\n## Le board")
-    assert world.boards.get("b").master.id == s.session.id and world.boards.tell("b", "Et ensuite ?").session == s.session.id
+    assert world.boards.get("b").steward.id == s.session.id and world.boards.tell("b", "Et ensuite ?").session == s.session.id
 
 
-def test_each_conversation_of_the_master_draws_its_agent_from_the_boards_post(world):
+def test_each_conversation_of_the_steward_draws_its_agent_from_the_boards_post(world):
     agents = ""
-    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = { ravel = 2, messiaen = 1 }\n') + agents)
+    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nsteward = { ravel = 2, messiaen = 1 }\n') + agents)
     world.chance = lambda ids, weights: "messiaen"
     world.boards.tell("b", "Bonjour.")
     world.chance = lambda ids, weights: "ravel"
     world.boards.tell("b", "Et ensuite ?")  # the same conversation: its agent stays
     world.boards.tell("b", "Un autre sujet.", new=True)
     assert [(a.name, a.role) for a in world.assignments.list(owner="board:b").assignments] == [
-        ("master-b.2", "ravel"),
-        ("master-b", "messiaen"),
+        ("steward-b.2", "ravel"),
+        ("steward-b", "messiaen"),
     ]
-    assert [(a.agent, a.weight, a.share) for a in world.boards.get("b").board.master.agents] == [("ravel", 2, 67), ("messiaen", 1, 33)]
+    assert [(a.agent, a.weight, a.share) for a in world.boards.get("b").board.steward.agents] == [("ravel", 2, 67), ("messiaen", 1, 33)]
 
 
 def test_an_agent_holds_its_posts_on_every_board_that_reads_with_its_weight_and_share(world):
     agents = ""
-    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = { ravel = 2, messiaen = 1 }\n') + agents)
-    world.define("c", TWO.replace('name = "Deux"\n', 'name = "Trois"\nmaster = "ravel"\n') + agents)
+    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nsteward = { ravel = 2, messiaen = 1 }\n') + agents)
+    world.define("c", TWO.replace('name = "Deux"\n', 'name = "Trois"\nsteward = "ravel"\n') + agents)
     held = [(p.agent, p.scope, p.scope_name, p.post, p.function, p.weight, p.share) for p in world.boards.posts()]
     assert held == [
-        ("ravel", "board:b", "Deux", "Board Master", "board-master", 2, 67),
-        ("messiaen", "board:b", "Deux", "Board Master", "board-master", 1, 33),
-        ("ravel", "board:c", "Trois", "Board Master", "board-master", 1, 100),
+        ("ravel", "board:b", "Deux", "Board Steward", "board-steward", 2, 67),
+        ("messiaen", "board:b", "Deux", "Board Steward", "board-steward", 1, 33),
+        ("ravel", "board:c", "Trois", "Board Steward", "board-steward", 1, 100),
     ]
     assert world.assignments.agent("ravel").posts == [p for p in world.boards.posts() if p.agent == "ravel"]  # what its page shows
     assert [p.on_duty for p in world.boards.posts()] == [False, False, False]  # no relief yet
 
 
-def test_the_agent_of_a_masters_relief_not_archived_is_on_duty_at_its_post(world):
+def test_the_agent_of_a_stewards_relief_not_archived_is_on_duty_at_its_post(world):
     agents = ""
-    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = { ravel = 2, messiaen = 1 }\n') + agents)
+    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nsteward = { ravel = 2, messiaen = 1 }\n') + agents)
     world.chance = lambda ids, weights: "messiaen"
     world.boards.tell("b", "Bonjour.")
     assert [(p.agent, p.on_duty) for p in world.boards.posts()] == [("ravel", False), ("messiaen", True)]
@@ -453,29 +491,29 @@ def test_a_board_declaring_an_agent_no_longer_reads_and_says_where_the_text_goes
 
 
 def test_a_board_naming_an_agent_declared_nowhere_does_not_check_until_the_instance_declares_it(world):
-    text = TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = "chef"\n')
+    text = TWO.replace('name = "Deux"\n', 'name = "Deux"\nsteward = "chef"\n')
     with pytest.raises(DomainError) as e:
         world.boards.check(text)
-    assert e.value.why.startswith("board.master : l'agent 'chef' n'est déclaré ni par l'instance")
+    assert e.value.why.startswith("board.steward : l'agent 'chef' n'est déclaré ni par l'instance")
     (world.folder.parent / "agents").mkdir()
     (world.folder.parent / "agents" / "chef.toml").write_text('model = "opus"\n')
     assert world.boards.check(text).name == "Deux"  # any agent the instance declares may hold any post
 
 
-def test_the_master_s_title_fits_the_title_s_limit_with_the_longest_board_name(world):
+def test_the_steward_s_title_fits_the_title_s_limit_with_the_longest_board_name(world):
     world.define("b", TWO.replace('"Deux"', '"' + "n" * 120 + '"'))
     world.boards.tell("b", "Où en est-on ?")
-    title = world.sessions.get("master-b").session.title
-    assert title.startswith("Master du board nnn") and len(title) == TITLE_MAX
+    title = world.sessions.get("steward-b").session.title
+    assert title.startswith("Steward du board nnn") and len(title) == TITLE_MAX
 
 
 def test_a_message_naming_an_archived_conversation_wakes_it(world):
     world.define("b", starter("b"))
     world.boards.tell("b", "un")
-    world.sessions.archive("master-b")
-    told = world.boards.tell("b", "deux", conversation="master-b")
-    assert told.name == "master-b" and told.outcome in ("queued", "resumed")
-    assert [m.body for m in world.sessions.get("master-b").messages][-1] == "deux"
+    world.sessions.archive("steward-b")
+    told = world.boards.tell("b", "deux", conversation="steward-b")
+    assert told.name == "steward-b" and told.outcome in ("queued", "resumed")
+    assert [m.body for m in world.sessions.get("steward-b").messages][-1] == "deux"
     assert len(world.assignments.owned("board:b").sessions) == 1 and world.assignments.list(owner="board:b", archived=None).total == 1
 
 
@@ -483,64 +521,64 @@ def test_a_new_conversation_is_another_agent_and_a_message_goes_to_the_newest_no
     world.define("b", starter("b"))
     world.boards.tell("b", "un")
     second = world.boards.tell("b", "deux", new=True)
-    assert (second.outcome, second.name) == ("started", "master-b.2")
+    assert (second.outcome, second.name) == ("started", "steward-b.2")
     d = world.boards.get("b")
-    assert [c.name for c in d.conversations] == ["master-b.2", "master-b"] and d.master is not None and d.master.name == "master-b.2"
-    assert world.boards.tell("b", "trois").name == "master-b.2"
-    assert world.boards.tell("b", "quatre", conversation="master-b").name == "master-b"
-    assert world.assignments.get("master-b.2").assignment.role == world.assignments.get("master-b").assignment.role
+    assert [c.name for c in d.conversations] == ["steward-b.2", "steward-b"] and d.steward is not None and d.steward.name == "steward-b.2"
+    assert world.boards.tell("b", "trois").name == "steward-b.2"
+    assert world.boards.tell("b", "quatre", conversation="steward-b").name == "steward-b"
+    assert world.assignments.get("steward-b.2").assignment.role == world.assignments.get("steward-b").assignment.role
 
 
 def test_an_archived_conversation_leaves_the_default_and_with_none_left_a_message_makes_one_born(world):
     world.define("b", starter("b"))
     world.boards.tell("b", "un")
     world.boards.tell("b", "deux", new=True)
-    world.sessions.archive("master-b.2")
+    world.sessions.archive("steward-b.2")
     d = world.boards.get("b")
     assert (
-        [(c.name, c.archived) for c in d.conversations] == [("master-b.2", True), ("master-b", False)]
-        and d.master is not None
-        and d.master.name == "master-b"
+        [(c.name, c.archived) for c in d.conversations] == [("steward-b.2", True), ("steward-b", False)]
+        and d.steward is not None
+        and d.steward.name == "steward-b"
     )
-    assert world.boards.tell("b", "trois").name == "master-b"
-    world.sessions.archive("master-b")
-    assert world.boards.get("b").master is None
+    assert world.boards.tell("b", "trois").name == "steward-b"
+    world.sessions.archive("steward-b")
+    assert world.boards.get("b").steward is None
     born = world.boards.tell("b", "quatre")
-    assert (born.outcome, born.name) == ("started", "master-b")  # its name freed by archiving
+    assert (born.outcome, born.name) == ("started", "steward-b")  # its name freed by archiving
     assert [c.archived for c in world.boards.get("b").conversations] == [False, True, True]
 
 
 def test_a_conversation_the_board_does_not_have_is_not_found(world):
     world.define("b", starter("b"))
-    assert kind_of(lambda: world.boards.tell("b", "x", conversation="master-z")) == (Kind.NOT_FOUND, "CONVERSATION")
+    assert kind_of(lambda: world.boards.tell("b", "x", conversation="steward-z")) == (Kind.NOT_FOUND, "CONVERSATION")
 
 
-def test_a_blank_message_to_the_master_is_refused_even_when_the_board_adds_its_own_words(world):
+def test_a_blank_message_to_the_steward_is_refused_even_when_the_board_adds_its_own_words(world):
     assert kind_of(lambda: world.boards.tell("b", "")) == (Kind.INVALID, "TEXT")
     assert kind_of(lambda: world.boards.tell("b", "  \n ")) == (Kind.INVALID, "TEXT")
     assert world.assignments.owned("board:b").assignments == []
 
 
-def test_a_master_is_told_only_for_a_board(world):
+def test_a_steward_is_told_only_for_a_board(world):
     assert kind_of(lambda: world.boards.tell("z", "x")) == (Kind.NOT_FOUND, "UNKNOWN")
 
 
-def test_two_messages_in_a_row_start_one_master_and_the_second_is_queued(world):
+def test_two_messages_in_a_row_start_one_steward_and_the_second_is_queued(world):
     world.define("b", starter("b"))
     first, second = world.boards.tell("b", "un"), world.boards.tell("b", "deux")
-    assert (first.outcome, second.outcome, second.name) == ("started", "queued", "master-b")
+    assert (first.outcome, second.outcome, second.name) == ("started", "queued", "steward-b")
     assert len(world.assignments.owned("board:b").sessions) == 1 and world.assignments.list(owner="board:b", archived=None).total == 1
-    assert world.sessions.get("master-b").messages[-1].body == "deux"
+    assert world.sessions.get("steward-b").messages[-1].body == "deux"
 
 
-def test_a_session_named_like_the_master_but_not_the_boards_does_not_block_it(world):
+def test_a_session_named_like_the_steward_but_not_the_boards_does_not_block_it(world):
     world.define("b", starter("b"))
-    squatter = world.sessions.tell(Tell(name="master-b", text="x", start=Start()))
+    squatter = world.sessions.tell(Tell(name="steward-b", text="x", start=Start()))
     told = world.boards.tell("b", "Bonjour")
-    assert told.outcome == "started" and told.name != "master-b"  # the brick named it: the name was taken
+    assert told.outcome == "started" and told.name != "steward-b"  # the brick named it: the name was taken
     d = world.boards.get("b")
-    assert d.master is not None and d.master.name == told.name and world.assignments.get(d.master.owner).assignment.owner == "board:b"
-    assert [m.body for m in world.sessions.get("master-b").messages] == ["x"]  # the squatter was not told
+    assert d.steward is not None and d.steward.name == told.name and world.assignments.get(d.steward.owner).assignment.owner == "board:b"
+    assert [m.body for m in world.sessions.get("steward-b").messages] == ["x"]  # the squatter was not told
     assert world.sessions.get(squatter.session).session.owner == "director"
 
 
@@ -571,8 +609,8 @@ def test_a_card_is_refused_on_a_board_that_no_longer_reads_until_its_file_is_rep
     assert kind_of(lambda: world.boards.rules("b")) == (Kind.REFUSED, "UNREADABLE")
     with pytest.raises(DomainError) as e:
         world.boards.rules("b")
-    assert e.value.why.startswith("le board b ne se lit plus (decisions : ") and "boards/b.toml" in e.value.why and "master" in e.value.why
-    (world.folder / "b.toml").write_text(TWO.replace("Deux", "Deux réparé"))  # the Director, or its master, repairs the file
+    assert e.value.why.startswith("le board b ne se lit plus (decisions : ") and "boards/b.toml" in e.value.why and "steward" in e.value.why
+    (world.folder / "b.toml").write_text(TWO.replace("Deux", "Deux réparé"))  # the Director, or its steward, repairs the file
     assert world.boards.file("b").status == "changed" and world.boards.sync().adopted == ["b"]
     assert world.boards.get("b").board.problem == "" and world.boards.cycles("b").cards.start == "todo"
     world.outdate("b", OLD)
@@ -580,17 +618,17 @@ def test_a_card_is_refused_on_a_board_that_no_longer_reads_until_its_file_is_rep
     assert world.boards.cycles("b").cards.start == "todo"
 
 
-def test_the_master_of_a_board_that_no_longer_reads_is_started_to_repair_it_and_told_why_until_it_reads(world):
+def test_the_steward_of_a_board_that_no_longer_reads_is_started_to_repair_it_and_told_why_until_it_reads(world):
     world.define("b", TWO + "")
     world.outdate("b", OLD + "")
     problem = world.boards.get("b").board.problem
     told = world.boards.tell("b", "Aide-moi à le réparer.")
-    assert (told.outcome, told.name) == ("started", "master-b")
-    s = world.sessions.get("master-b")
+    assert (told.outcome, told.name) == ("started", "steward-b")
+    s = world.sessions.get("steward-b")
     assert (world.assignments.get(s.session.owner).assignment.owner, s.session.role, s.session.title) == (
         "board:b",
-        MASTER_ROLE,
-        "Master du board Deux",
+        STEWARD_ROLE,
+        "Steward du board Deux",
     )
     assert s.session.model == "sonnet"  # Debussy's default: its file's model no longer reads either
     first = s.messages[0].body
@@ -602,11 +640,11 @@ def test_the_master_of_a_board_that_no_longer_reads_is_started_to_repair_it_and_
     )
     assert first.endswith("---\n\nAide-moi à le réparer.")
     world.boards.tell("b", "Et maintenant ?")
-    again = world.sessions.get("master-b").messages[-1].body
+    again = world.sessions.get("steward-b").messages[-1].body
     assert again.startswith("Le board `b` ne se lit plus") and "## La grammaire" not in again and again.endswith("---\n\nEt maintenant ?")
     world.boards.edit("b", TWO)
     world.boards.tell("b", "Merci.")
-    assert world.sessions.get("master-b").messages[-1].body == "Merci."  # it reads again: the message alone
+    assert world.sessions.get("steward-b").messages[-1].body == "Merci."  # it reads again: the message alone
 
 
 # ---- its journal
@@ -637,32 +675,32 @@ def test_each_definition_adopted_is_a_line_signed_by_who_adopted_it_with_the_sta
     assert journal(world, "b")[-1][2:] == ("defined", "+doing +shipped -done")
 
 
-def test_what_is_told_to_the_master_is_a_line_of_the_journal_signed_by_who_told_it(world):
+def test_what_is_told_to_the_steward_is_a_line_of_the_journal_signed_by_who_told_it(world):
     world.define("b", TWO)
-    world.boards.tell("b", "Où en est-on ?")  # it starts the master: the line keeps the message, not the brief before it
+    world.boards.tell("b", "Où en est-on ?")  # it starts the steward: the line keeps the message, not the brief before it
     world.boards.tell("b", "Et la revue ?", Caller("session", "s1"))
     assert journal(world, "b")[1:] == [("director", "director", "told", "Où en est-on ?"), ("s1", "s1", "told", "Et la revue ?")]
 
 
-def test_a_note_is_a_line_in_the_words_of_who_writes_it_and_the_master_is_shown_by_its_name(world):
+def test_a_note_is_a_line_in_the_words_of_who_writes_it_and_the_steward_is_shown_by_its_name(world):
     world.define("b", TWO)
     world.boards.tell("b", "Veille.")
-    master = world.sessions.get("master-b").session.id
-    line = world.boards.note("b", "  Deux cartes attendent la revue.\n", Caller("session", master))
-    assert (line.actor, line.actor_name, line.kind, line.text) == (master, "master-b", "note", "Deux cartes attendent la revue.")
+    steward = world.sessions.get("steward-b").session.id
+    line = world.boards.note("b", "  Deux cartes attendent la revue.\n", Caller("session", steward))
+    assert (line.actor, line.actor_name, line.kind, line.text) == (steward, "steward-b", "note", "Deux cartes attendent la revue.")
     world.boards.note("b", "D'ailleurs.", Caller("session", "s9"))  # a session the board does not own: shown by its id
     assert journal(world, "b")[-2:] == [
-        (master, "master-b", "note", "Deux cartes attendent la revue."),
+        (steward, "steward-b", "note", "Deux cartes attendent la revue."),
         ("s9", "s9", "note", "D'ailleurs."),
     ]
     assert [x.id for x in world.boards.get("b").journal] == sorted(x.id for x in world.boards.get("b").journal)
 
 
-def test_a_card_type_asked_of_the_master_is_a_short_line_of_the_journal_not_the_whole_prompt(world):
+def test_a_card_type_asked_of_the_steward_is_a_short_line_of_the_journal_not_the_whole_prompt(world):
     world.define("b", TWO)
     world.boards.ask_type("b", NewType(id="analyse", brief="Des analyses, en trois temps."))
     assert journal(world, "b")[-1] == ("director", "director", "told", "un type de carte « analyse » à écrire dans le board")
-    assert "analyse" in world.sessions.get("master-b").messages[-1].body  # the master was told the whole of it
+    assert "analyse" in world.sessions.get("steward-b").messages[-1].body  # the steward was told the whole of it
 
 
 def test_an_empty_note_a_note_to_no_board_or_the_directors_is_refused_and_writes_nothing(world):
@@ -675,10 +713,10 @@ def test_an_empty_note_a_note_to_no_board_or_the_directors_is_refused_and_writes
     assert [x.kind for x in world.boards.get("b").journal] == ["created"]
 
 
-def test_the_masters_opening_message_is_the_board_and_where_to_read_it_never_what_to_do(world):
+def test_the_stewards_opening_message_is_the_board_and_where_to_read_it_never_what_to_do(world):
     world.define("b", TWO)
     world.boards.tell("b", "Veille.")
-    opening = world.sessions.get("master-b").messages[0].body
+    opening = world.sessions.get("steward-b").messages[0].body
     assert "`debussy board show --id b`" in opening and "board note" not in opening and "session annotate" not in opening
 
 
@@ -691,7 +729,7 @@ def test_the_migration_that_brings_the_journal_gives_each_board_its_first_line(t
         (TWO,),
     )
     del old
-    [line] = Journal(open_ledger(path, migrate=True)).of("board:b")
+    [line] = Journal(before_the_rekey(path)).of("board:b")
     assert (line.at, line.actor, line.kind, line.text) == ("2026-11-01T10:00:00Z", Caller("engine", "sweep"), "created", "Deux")
 
 
@@ -713,7 +751,7 @@ def test_the_migration_hands_each_boards_journal_to_the_module_journal_in_its_or
     )
     old.db.commit()
     del old
-    ledger = open_ledger(path, migrate=True)
+    ledger = before_the_rekey(path)
     journals = Journal(ledger).of_each(["board:a", "board:b", "card:1"])
     assert [(x.actor, x.kind, x.text, x.state) for x in journals["board:b"]] == [
         (Caller("director"), "created", "Deux", ""),
@@ -760,9 +798,10 @@ def test_the_folder_is_used_and_the_sessions_launched_with_the_lock_released(wor
         return launch(x)
 
     world.agent.launch = watched
-    boards.create(NewBoard(id="a"))
+    boards.create(NewBoard(name="A"))
     world.folder.mkdir()
     world.folder.joinpath("b.toml").write_text(TWO)
+    world.registry.adopt(["b"], "board")
     boards.list()
     boards.sync()
     boards.get("b")
@@ -790,7 +829,7 @@ def test_the_ledger_is_read_and_written_by_the_boards_with_its_lock_held(world):
     held = _Held(world, world.boards._store._db)
     world.boards._store._db = held
     boards = world.boards
-    boards.create(NewBoard(id="z"))
+    boards.create(NewBoard(name="Z"))
     boards.list()
     boards.get("a")
     boards.rules("a")
@@ -819,7 +858,7 @@ def test_boards_read_by_several_threads_while_another_writes_never_trip_the_shar
         start.wait()
         for i in range(rounds):
             try:
-                assert world.boards.list(query="poste-master").total == 3
+                assert world.boards.list(query="Board Steward").total == 3
                 world.boards.get("abc"[i % 3])
                 world.boards.rules("abc"[i % 3])
             except Exception as e:
@@ -873,23 +912,68 @@ def test_what_the_console_polls_and_a_card_asks_of_a_board_touches_no_file(world
 # ---- wiring
 
 
+def adopting(*names):
+    """A ledger of its own whose registry has these boards: files a test writes by hand at readable ids (nothing emitted them)."""
+    ledger = open_ledger(":memory:")
+    ids.Ids(ledger).adopt(names, "board")
+    return ledger
+
+
 def test_wire_reads_the_instances_boards_folder_and_works_in_its_repository(world, tmp_path):
     inst = Instance(folder=tmp_path, id="i", name="Inst", version="0.1.0", product="acme/inst")
     boards = wire(
-        open_ledger(":memory:"),
+        adopting("b"),
         Settings(home=None, runtime=tmp_path / "r", instance=inst),
         world.assignments,
     )
     (tmp_path / "boards").mkdir()
     (tmp_path / "boards" / "b.toml").write_text(TWO)
-    assert boards.sync().registered == ["b", "poste-instance", "poste-master-b"] and boards.file("b").path == str(
-        tmp_path / "boards" / "b.toml"
-    )
+    assert boards.sync().registered[0] == "b" and boards.file("b").path == str(tmp_path / "boards" / "b.toml")
     b = boards.get("b")
     assert [r.repository for r in b.board.repositories] == ["acme/inst"] and b.clones[0].path == str(tmp_path / "r" / "clones" / "b")
-    told = boards.create(NewBoard(id="c"))
+    told = boards.create(NewBoard(name="C"))
     assert world.sessions.get(told.name).session.cwd == str(tmp_path)
     assert "de l'instance Inst" in world.sessions.get(told.name).messages[0].body
+
+
+# ---- adoption: only the files whose id was emitted (ADR 0076, D1, D7)
+
+
+def test_a_file_written_by_hand_at_the_form_of_an_id_is_refused_with_its_reason(world):
+    world.folder.mkdir(parents=True)
+    (world.folder / "k7m2qx.toml").write_text(TWO)  # the form of an id, never emitted
+    assert world.boards.sync().registered == [world.post_of()] and world.boards.list().boards[0].id != "k7m2qx"
+    [refused] = [u for u in world.boards.list().unloaded if u.id == "k7m2qx"]
+    assert refused.problem == "id non émis par Debussy : un board se crée par `debussy board create --name`"
+    assert kind_of(lambda: world.boards.get("k7m2qx")) == (Kind.NOT_FOUND, "UNKNOWN")
+
+
+def test_a_file_at_an_id_the_system_emitted_is_adopted_and_one_at_a_word_is_refused_with_its_reason(world):
+    world.registry.lenient = False  # nothing adopts the word: it is a file written by hand
+    emitted = world.boards.create(NewBoard(name="Essai")).board
+    world.written(emitted, TWO)
+    world.folder.joinpath("medicis.toml").write_text(TWO)
+    world.boards.sync()
+    assert emitted in {b.id for b in world.boards.list().boards} and "medicis" not in {b.id for b in world.boards.list().boards}
+    [refused] = [u for u in world.boards.list().unloaded if u.id == "medicis"]
+    assert refused.problem == "id non émis par Debussy : un board se crée par `debussy board create --name`"
+    assert kind_of(lambda: world.boards.get("medicis")) == (Kind.NOT_FOUND, "UNKNOWN")
+
+
+def test_a_ledger_new_on_this_machine_adopts_the_boards_its_repository_carries_and_an_existing_one_refuses_them(world, tmp_path):
+    inst = Instance(folder=tmp_path, id="i", name="Inst", version="0.1.0", product="acme/inst")
+    settings = Settings(home=None, runtime=tmp_path / "r", instance=inst)
+    (tmp_path / "boards").mkdir()
+    (tmp_path / "boards" / "k7m2qx.toml").write_text(TWO)
+    ledger = open_ledger(tmp_path / "r" / "debussy.sqlite")
+    assert ledger.migrated_from == 0  # created now
+    assert wire(ledger, settings, world.assignments).sync().registered[0] == "k7m2qx"
+    again = open_ledger(tmp_path / "r" / "debussy.sqlite")  # the same ledger, opened another day
+    assert again.migrated_from != 0
+    (tmp_path / "boards" / "m2k7qx.toml").write_text(TWO)  # the same file, written by hand now
+    boards = wire(again, settings, world.assignments)
+    assert boards.sync().registered == [] and [b.id for b in boards.list().boards if not b.model] == ["k7m2qx"]
+    assert [u.id for u in boards.list().unloaded] == ["m2k7qx"]
 
 
 def test_wire_without_an_instance_has_no_folder(world, tmp_path):
@@ -898,7 +982,7 @@ def test_wire_without_an_instance_has_no_folder(world, tmp_path):
         Settings(home=tmp_path, runtime=tmp_path / "runtime"),
         world.assignments,
     )
-    assert kind_of(lambda: bare.create(NewBoard(id="b"))) == (Kind.NOT_FOUND, "NO_INSTANCE")
+    assert kind_of(lambda: bare.create(NewBoard(name="B"))) == (Kind.NOT_FOUND, "NO_INSTANCE")
 
 
 # ---- its repository and its clone
@@ -907,7 +991,7 @@ def test_wire_without_an_instance_has_no_folder(world, tmp_path):
 def test_a_board_shows_the_look_its_file_declares_or_the_default_one(world):
     b = world.define("b", TWO.replace('name = "Deux"', 'name = "Deux"\nicon = "rocket"\ncolor = "teal"'))
     assert (b.icon, b.color) == ("rocket", "teal")
-    assert (world.boards.list().boards[0].icon, world.boards.get("b").board.color) == ("rocket", "teal")
+    assert (next(x for x in world.boards.list().boards if x.id == "b").icon, world.boards.get("b").board.color) == ("rocket", "teal")
     b = world.define("c", TWO)
     assert (b.icon, b.color) == ("kanban", "")
 
@@ -974,19 +1058,19 @@ def test_a_legacy_board_is_told_the_text_to_write(world):
 
 
 def test_a_board_asked_for_with_its_repository_and_its_clone(world, tmp_path):
-    world.boards.create(NewBoard(id="site", repository="acme/site", clone=str(tmp_path / "site")))
-    assert "un `[[repositories]]` à `default = true`" in world.sessions.get("master-site").messages[0].body
-    assert 'repository = "acme/site"' in world.sessions.get("master-site").messages[0].body
-    world.define("site", TWO.replace('name = "Deux"', 'name = "Deux"\nrepository = "acme/site"'))
-    c = world.boards.get("site").clones[0]
+    site = world.boards.create(NewBoard(name="Site", repository="acme/site", clone=str(tmp_path / "site"))).board
+    assert "un `[[repositories]]` à `default = true`" in world.sessions.get(f"steward-{site}").messages[0].body
+    assert 'repository = "acme/site"' in world.sessions.get(f"steward-{site}").messages[0].body
+    world.written(site, TWO.replace('name = "Deux"', 'name = "Deux"\nrepository = "acme/site"'))
+    c = world.boards.get(site).clones[0]
     assert (c.path, c.designated, c.present) == (str(tmp_path / "site"), True, False)  # designated before the board existed
-    world.boards.create(NewBoard(id="flux", repository="acme/produit"))  # the Product: nothing to write
-    assert "Son dépôt : le Product de l'instance" in world.sessions.get("master-flux").messages[0].body
+    flux = world.boards.create(NewBoard(name="Flux", repository="acme/produit")).board  # the Product: nothing to write
+    assert "Son dépôt : le Product de l'instance" in world.sessions.get(f"steward-{flux}").messages[0].body
 
 
 def test_a_board_asked_for_with_a_bad_repository_or_a_relative_clone_is_refused(world):
-    assert kind_of(lambda: world.boards.create(NewBoard(id="b", repository="acme"))) == (Kind.INVALID, "REPOSITORY")
-    assert kind_of(lambda: world.boards.create(NewBoard(id="b", clone="clones/b"))) == (Kind.INVALID, "PATH")
+    assert kind_of(lambda: world.boards.create(NewBoard(name="B", repository="acme"))) == (Kind.INVALID, "REPOSITORY")
+    assert kind_of(lambda: world.boards.create(NewBoard(name="B", clone="clones/b"))) == (Kind.INVALID, "PATH")
     assert world.sessions.list().total == 0
 
 
@@ -1136,7 +1220,7 @@ def test_the_repositories_of_a_board_that_does_not_read_or_takes_a_model_are_non
     world.define("b", APP_API)
     world.outdate("b", OLD)
     assert world.boards.repositories("b") == []  # what the card asks waits for its file to be repaired
-    assert world.boards.repositories("poste-instance") == []  # a post's board has no repository (ADR 0051)
+    assert world.boards.repositories(world.post_of()) == []  # a post's board has no repository (ADR 0051)
 
 
 def test_designating_a_path_for_a_repository_leaves_the_default_one_alone(world, tmp_path):
@@ -1206,7 +1290,7 @@ def test_a_boards_issue_groups_are_set_in_the_ledger_and_shown_with_their_filter
     assert [g.id for g in world.boards.get("b").board.issues] == ["backlog", "closed"] and world.boards.get("b").board.issues[
         1
     ].state == "closed"
-    assert [g.id for g in world.boards.list().boards[0].issues] == ["backlog", "closed"]
+    assert [g.id for g in next(x for x in world.boards.list().boards if x.id == "b").issues] == ["backlog", "closed"]
     assert not (world.folder / "b.toml").read_text().count("backlog")  # no part of its file: the machine's
     again = world.boards.group("b", GroupIssues(id="backlog", label="Mes issues", assignee="octocat")).groups
     assert [(g.id, g.label, g.assignee, g.milestone) for g in again] == [
@@ -1244,7 +1328,7 @@ def test_an_issue_group_is_refused_when_the_board_lacks_it_or_has_no_repository(
 def test_wire_reads_an_issue_group_on_the_instances_product(world, tmp_path):
     inst = Instance(folder=tmp_path, id="i", name="Inst", version="0.1.0", product="acme/inst")
     boards = wire(
-        open_ledger(":memory:"),
+        adopting("b"),
         Settings(home=None, runtime=tmp_path / "r", instance=inst),
         world.assignments,
     )
@@ -1257,10 +1341,10 @@ def test_wire_reads_an_issue_group_on_the_instances_product(world, tmp_path):
     assert kind_of(lambda: bare.issue_group("b")) == (Kind.NOT_FOUND, "UNKNOWN")
 
 
-def test_the_master_is_told_the_boards_issue_groups_and_not_how_to_arm_a_card(world):
+def test_the_steward_is_told_the_boards_issue_groups_and_not_how_to_arm_a_card(world):
     grouped(world)
     world.boards.tell("b", "Quoi de neuf ?")
-    first = world.sessions.get("master-b").messages[0].body
+    first = world.sessions.get("steward-b").messages[0].body
     assert "- `backlog` À cadrer : ouvertes · assignées à vous (@me) · milestone « v5 »" in first
     assert "debussy card arm" not in first
 
@@ -1273,7 +1357,7 @@ def test_a_boards_capacity_is_set_in_the_ledger_shown_by_the_board_and_zero_lift
     assert world.boards.get("b").board.capacity == 0 and world.boards.capacity("b") == 0  # no limit by default
     assert world.boards.set_capacity("b", SetCapacity(value=3)).capacity == 3
     assert world.boards.capacity("b") == 3
-    assert world.boards.get("b").board.capacity == 3 and world.boards.list().boards[0].capacity == 3
+    assert world.boards.get("b").board.capacity == 3 and next(x for x in world.boards.list().boards if x.id == "b").capacity == 3
     assert world.boards.edit("b", TWO.replace("Deux", "Deux bis")).capacity == 3  # an edited definition leaves it
     assert not (world.folder / "b.toml").read_text().count("capacity")  # no part of its file: the machine's
     assert world.boards.set_capacity("b", SetCapacity(value=0)).capacity == 0
@@ -1300,7 +1384,7 @@ def test_a_board_is_paused_and_resumed_without_touching_its_capacity_nor_its_sta
     done = world.boards.set_pause("b", SetPause(paused=True))
     assert (done.board, done.state, done.paused) == ("b", "", True)
     assert world.boards.paused("b") is True
-    assert world.boards.get("b").board.paused and world.boards.list().boards[0].paused
+    assert world.boards.get("b").board.paused and next(x for x in world.boards.list().boards if x.id == "b").paused
     assert (world.boards.capacity("b"), world.boards.state_pause("b")) == (3, {})
     world.boards.set_capacity("b", SetCapacity(value=0))  # lifting the limit is not lifting the pause
     assert world.boards.paused("b") is True
@@ -1374,8 +1458,8 @@ def _rows(ledger, sql):
 def test_a_ledger_before_the_repository_clones_keeps_its_designated_paths_as_the_default_repositorys(world, tmp_path):
     path = tmp_path / "d.sqlite"
     _ledger_before_the_repository_clones(path)
-    ledger = open_ledger(path, migrate=True)
-    assert ledger.version == len(MIGRATIONS)
+    ledger = before_the_rekey(path)
+    assert ledger.version == MIGRATIONS.index(ids.SCHEMA_V2)
     assert _rows(ledger, "SELECT board, repository, path FROM board_repository_clones ORDER BY board") == [
         ("a", "", "/srv/a"),
         ("later", "", "/srv/later"),
@@ -1449,8 +1533,8 @@ def test_groups_of_a_ledger_before_they_name_a_repository_read_the_default_one_a
     old = _ledger_before_the_groups_name_a_repository(path)
     before = [tuple(r) for r in old.db.execute(GROUP_FIELDS).fetchall()]
     del old
-    ledger = open_ledger(path, migrate=True)
-    assert ledger.version == len(MIGRATIONS)
+    ledger = before_the_rekey(path)
+    assert ledger.version == MIGRATIONS.index(ids.SCHEMA_V2)
     assert [tuple(r) for r in ledger.db.execute(GROUP_FIELDS).fetchall()] == before  # every filter intact
     assert _rows(ledger, "SELECT board, id, repository FROM board_issue_groups ORDER BY board, rowid") == [
         ("a", "tout", ""),
@@ -1498,13 +1582,13 @@ def test_a_failing_group_repository_migration_leaves_the_file_at_the_version_bef
     assert len(_rows(after, GROUP_FIELDS)) == 3
 
 
-def test_a_board_without_a_type_takes_no_card_and_its_master_is_asked_for_one(world):
+def test_a_board_without_a_type_takes_no_card_and_its_steward_is_asked_for_one(world):
     world.define("nu", '[board]\nname = "Nu"\n[[states]]\nid = "todo"\n')
     assert kind_of(lambda: world.boards.cycles("nu").cards.type()) == (Kind.REFUSED, "NO_TYPE")
     told = world.boards.ask_type("nu", NewType(id=" analyse ", label="Analyse", brief="Une question."))
-    assert (told.outcome, told.name) == ("started", "master-nu")
+    assert (told.outcome, told.name) == ("started", "steward-nu")
     assert (
-        "Le Directeur demande un type de carte pour ce board : `analyse` (« Analyse »)" in world.sessions.get("master-nu").messages[0].body
+        "Le Directeur demande un type de carte pour ce board : `analyse` (« Analyse »)" in world.sessions.get("steward-nu").messages[0].body
     )
     world.define("b", TWO + '[[types]]\nid = "carte"\n')
     assert kind_of(lambda: world.boards.ask_type("b", NewType(id="carte"))) == (Kind.REFUSED, "EXISTS")
@@ -1539,7 +1623,7 @@ def test_a_boards_rules_judge_a_cards_path_type_and_outcome(world):
     )
 
 
-def test_files_go_to_the_master_and_a_message_may_be_only_files(world):
+def test_files_go_to_the_steward_and_a_message_may_be_only_files(world):
     from debussy.session import Attachment
 
     world.define("b", TWO)
@@ -1670,7 +1754,7 @@ def test_a_board_whose_columns_hold_one_state_each_is_flat_whatever_their_names(
     assert world.boards.check(solo).workflow.flat
 
 
-# ---- the master's relief (ADR 0042, D5): at its threshold, its post passes the hand
+# ---- the steward's relief (ADR 0042, D5): at its threshold, its post passes the hand
 
 
 def _full(world, key, result):
@@ -1681,9 +1765,9 @@ def _full(world, key, result):
     world.sessions.sweep()
 
 
-def test_a_master_past_its_threshold_is_relieved_its_handover_in_the_board_s_journal_its_agent_drawn_again(world):
+def test_a_steward_past_its_threshold_is_relieved_its_handover_in_the_board_s_journal_its_agent_drawn_again(world):
     agents = ""
-    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = { ravel = 1, messiaen = 1 }\n') + agents)
+    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nsteward = { ravel = 1, messiaen = 1 }\n') + agents)
     world.chance = lambda ids, weights: "ravel"
     first = world.boards.tell("b", "Bonjour.")
     _full(world, first.session, "Deux cartes attendent le Directeur.")
@@ -1691,16 +1775,16 @@ def test_a_master_past_its_threshold_is_relieved_its_handover_in_the_board_s_jou
     second = world.boards.tell("b", "Et ensuite ?")
 
     talks = world.boards.get("b").conversations
-    assert [(a.name, a.role, a.archived) for a in talks] == [("master-b", "messiaen", False), ("master-b", "ravel", True)]
-    assert world.boards.get("b").master.id == second.session != first.session
+    assert [(a.name, a.role, a.archived) for a in talks] == [("steward-b", "messiaen", False), ("steward-b", "ravel", True)]
+    assert world.boards.get("b").steward.id == second.session != first.session
     handover = [x for x in world.boards.get("b").journal if x.kind == "handover"]
-    assert [(x.actor, x.text) for x in handover] == [(first.session, "master-b : Deux cartes attendent le Directeur.")]
+    assert [(x.actor, x.text) for x in handover] == [(first.session, "steward-b : Deux cartes attendent le Directeur.")]
     prompt = world.agent.launches[-1][0].prompt
     assert "Deux cartes attendent le Directeur." in prompt and prompt.endswith("Et ensuite ?")
     assert "relevée" in world.sessions.get(first.session).session.archived_reason
 
 
-def test_below_its_threshold_the_master_is_told_as_before(world):
+def test_below_its_threshold_the_steward_is_told_as_before(world):
     world.define("b", TWO)
     first = world.boards.tell("b", "Bonjour.")
     run = world.sessions.get(first.session).runs[-1].id
@@ -1711,8 +1795,8 @@ def test_below_its_threshold_the_master_is_told_as_before(world):
     assert not [x for x in world.boards.get("b").journal if x.kind == "handover"]
 
 
-def test_what_waited_on_a_full_master_is_handed_to_its_relief_by_the_pass(world):
-    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nmaster = { agents = "board-master", threshold = 50 }\n'))
+def test_what_waited_on_a_full_steward_is_handed_to_its_relief_by_the_pass(world):
+    world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nsteward = { agents = "board-steward", threshold = 50 }\n'))
     first = world.boards.tell("b", "Bonjour.")
     world.boards.tell("b", "Et la carte 3 ?")  # queued while it runs
     run = world.sessions.get(first.session).runs[-1].id
@@ -1721,18 +1805,18 @@ def test_what_waited_on_a_full_master_is_handed_to_its_relief_by_the_pass(world)
     world.debussy.sweep()
 
     d = world.boards.get("b")
-    assert d.master.id != first.session and [a.archived for a in d.conversations] == [False, True]
+    assert d.steward.id != first.session and [a.archived for a in d.conversations] == [False, True]
     assert world.agent.launches[-1][0].prompt.endswith("Et la carte 3 ?")
-    assert [x.text for x in d.journal if x.kind == "handover"] == ["master-b : Fait."]
+    assert [x.text for x in d.journal if x.kind == "handover"] == ["steward-b : Fait."]
 
 
-def test_the_masters_opening_message_does_not_ask_it_to_title_its_conversation(world):
+def test_the_stewards_opening_message_does_not_ask_it_to_title_its_conversation(world):
     world.define("b", TWO)
     world.boards.tell("b", "Bonjour.")
-    assert "debussy session annotate" not in world.sessions.get("master-b").messages[0].body
+    assert "debussy session annotate" not in world.sessions.get("steward-b").messages[0].body
 
 
-def test_a_relief_keeps_the_title_the_master_gave_its_conversation(world):
+def test_a_relief_keeps_the_title_the_steward_gave_its_conversation(world):
     world.define("b", TWO)
     first = world.boards.tell("b", "Bonjour.")
     world.sessions.annotate(first.session, "Les cartes bloquées", Caller("session", first.session))
@@ -1748,10 +1832,10 @@ def test_a_relief_of_an_untitled_conversation_keeps_the_default_title(world):
     first = world.boards.tell("b", "Bonjour.")
     _full(world, first.session, "Fait.")
     second = world.boards.tell("b", "Et ensuite ?")
-    assert world.sessions.get(second.session).session.title == "Master du board Deux"
+    assert world.sessions.get(second.session).session.title == "Steward du board Deux"
 
 
-def test_a_master_titles_its_own_conversation_and_not_another(world):
+def test_a_steward_titles_its_own_conversation_and_not_another(world):
     world.define("b", TWO)
     one = world.boards.tell("b", "Un.")
     two = world.boards.tell("b", "Deux.", new=True)
@@ -1779,8 +1863,8 @@ SELF = TWO.replace('name = "Deux"', 'name = "Deux"\nself = true')
 
 
 def mine(world, **page):
-    """The boards listed, but the post boards the pass makes of its own (`poste-…`): their place is the unnamed group's end."""
-    return [b for b in world.boards.list(**page).boards if not b.id.startswith("poste-")]
+    """The boards listed, but the post boards the pass makes of its own: their place is the unnamed group's end."""
+    return [b for b in world.boards.list(**page).boards if not b.post]
 
 
 def ordered(world, **page):
@@ -1865,7 +1949,7 @@ def test_a_board_that_was_self_may_stop_being_so_for_another(world):
 def test_wire_reads_the_groups_of_the_instances_file_at_each_ask_and_none_while_it_does_not_read(world, tmp_path):
     inst = Instance(folder=tmp_path, id="i", name="Inst", version="0.1.0")
     boards = wire(
-        open_ledger(":memory:"),
+        adopting("a", "b"),
         Settings(home=None, runtime=tmp_path / "r", instance=inst),
         world.assignments,
     )
@@ -1887,10 +1971,10 @@ def test_a_boards_lines_are_read_with_their_role_and_the_boards_name(world):
     world.define("b", TWO)
     world.sessions.tell(Tell(name="bob", text="bonjour", start=Start(cwd=".")))
     bob = Caller("session", "id-0001")
-    world.boards.note("b", "Un mot du master.", bob)
+    world.boards.note("b", "Un mot du Steward.", bob)
     world.boards.edit("b", TWO.replace("Deux", "Trois"))
     with world.ledger.lock, world.ledger.transaction():
-        for kind, text in (("told", "Au master : pense à X."), ("handover", "Passation.")):
+        for kind, text in (("told", "Au Steward : pense à X."), ("handover", "Passation.")):
             Journal(world.ledger).write(Entry("board:b", "2026-11-08T11:00:00Z", bob, kind, text))
     page = world.journal.page("board:b")
     assert [(x.kind, x.role, x.weight, x.owner, x.owner_name) for x in page.lines] == [
@@ -1901,7 +1985,7 @@ def test_a_boards_lines_are_read_with_their_role_and_the_boards_name(world):
         ("handover", "hands", "fact", "board:b", "Trois"),
     ]
     note = page.lines[1]
-    assert (note.actor, note.actor_name, note.text, note.parent, note.state) == ("id-0001", "bob", "Un mot du master.", "", "")
+    assert (note.actor, note.actor_name, note.text, note.parent, note.state) == ("id-0001", "bob", "Un mot du Steward.", "", "")
 
 
 def test_a_boards_empty_definition_line_is_read_as_it_is(world):

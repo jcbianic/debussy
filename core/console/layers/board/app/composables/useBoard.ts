@@ -1,15 +1,16 @@
 // An open board, on its cards: its read and its cards in its columns (both light, neither reads a file: read again and again),
-// the form of a new card (or, on a board without a card type, of a type asked of its master), the arming dialog (the issues of one of its
+// the form of a new card (or, on a board without a card type, of a type asked of its steward), the arming dialog (the issues of one of its
 // groups, read on GitHub when it opens, never polled), its capacity held against its cards (who works, who waits) and what waits, whatever the reason (read apart, whatever its search) and its figures (cost, delivery: read apart, on a slow tick) and set a card at a time,
-// and its acts (put a card on it, arm one from an issue, relaunch one (never move one: its orchestrator does, ADR 0065), speak to its master from the rail or its panel),
-// its routines (read apart, run now, switched off or on). The board's cards page speaks to the gateway only through here; its configuration, through useBoardConfig; the master's
-// conversation, through useBoardMaster. Its own words (name, description, icon, colour) are changed from a dialog it holds the form of.
-export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
+// and its acts (put a card on it, arm one from an issue, relaunch one (never move one: its handler does, ADR 0065), speak to its steward from the rail or its panel),
+// its routines (read apart, run now, switched off or on). The board's cards page speaks to the gateway only through here; its configuration, through useBoardConfig; the steward's
+// conversation, through useBoardSteward. Its own words (name, description, icon, colour) are changed from a dialog it holds the form of.
+export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: Ref<string> = ref("")) {
   const api = useBoardsApi();
   const boards = useBoardList();   // the sidebar reads the same list: a pause shows there at once
   const detail = usePolledRead(() => `board-${id.value}`, () => api.detail(id.value), { watch: [id] });
-  // `search` narrows the cards to those that match it (the brick finds them); a new text reads them again.
-  const cards = usePolledRead(() => `board-cards-${id.value}`, () => api.cards(id.value, search.value), { watch: [id, search] });
+  // `search` narrows the cards to those that match it (the brick finds them), `agent` to those that agent serves (the same ones its number counts);
+  // a new text or a new agent reads them again.
+  const cards = usePolledRead(() => `board-cards-${id.value}`, () => api.cards(id.value, search.value, agent.value), { watch: [id, search, agent] });
   // What waits, whatever the reason, is the brick's reading of every card of the board: the search narrows the cards, never this.
   const waited = usePolledRead(() => `board-waiting-${id.value}`, () => api.waiting(id.value), { watch: [id] });
   // Its figures change slowly and cost an aggregate of the ledger: a read of their own on a slow tick, not the cards' tick, not `refresh`.
@@ -31,6 +32,15 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
   const runRoutine = (routine: string) => routining.run(async () => { await api.runRoutine(id.value, routine); await Promise.all([refresh(), routined.refresh()]); });
   /** A routine switched on or off on this machine: its routines read again. */
   const switchRoutine = (routine: string, on: boolean) => routining.run(async () => { await api.switchRoutine(id.value, routine, on); await routined.refresh(); });
+
+  // Its watch (who keeps which stalled card, at which try): a read of its own, on a slow tick, and only when the board declares one.
+  const watched = usePolledRead(
+    () => `board-watch-${id.value}`,
+    async () => { await detail.ready; return detail.data.value?.board.watch ? boardWatchOf(await api.stewards(id.value)) : null; },
+    { watch: [id], ms: 15_000, when: () => !!detail.data.value?.board.watch },
+  );
+  const watching = computed<BoardWatch | null>(() => watched.data.value ?? null);
+  const watchedByCard = computed(() => boardWatchByCard(watching.value));
 
   const columns = computed(() => cards.data.value?.columns ?? []);
   const strays = computed(() => cards.data.value?.strays ?? []);
@@ -80,7 +90,7 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
 
   /** The form's card put on the board: the dialog closes and the form empties. */
   const addCard = () => adding.run(async () => { await api.addCard(id.value, newCard.value); open.value = false; newCard.value = emptyNewBoardCard(); await refresh(); });
-  /** A card's orchestrator asked where it is (started when it has none); a refusal (the pause) is in `relaunching.failure`. */
+  /** A card's handler asked where it is (started when it has none); a refusal (the pause) is in `relaunching.failure`. */
   const relaunch = (card: number) => relaunching.run(async () => { await api.relaunch(card); await refresh(); });
   /** The issues of the form's group, read on GitHub now: when the dialog opens, when its group changes, on « Relire ». A read for a
    * group the form has left since is dropped. */
@@ -93,14 +103,14 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
   watch(() => arming.value.group, () => { armable.value = null; if (armOpen.value) void readIssues(); });
   /** The issue chosen armed into a card of the board: the dialog closes and the form empties. */
   const arm = () => armed.run(async () => { await api.arm(id.value, arming.value); armOpen.value = false; arming.value = emptyBoardArming(); await refresh(); });
-  /** The message to the board's master, which the first one starts. */
+  /** The message to the board's steward, which the first one starts. */
   const tell = (talk?: BoardTalk) => telling.run(async () => {
     await api.tell(id.value, message.value, talk, await Promise.all(files.value.map(toUpload)));
     message.value = ""; files.value = [];
     await detail.refresh();
   });
 
-  /** The form's type asked of the board's master; the page goes to the master's session, where it writes it with the Director. */
+  /** The form's type asked of the board's steward; the page goes to the steward's session, where it writes it with the Director. */
   const askType = () => asking.run(async () => {
     const told = await api.askType(id.value, toBoardTypeRequest(newType.value));
     typing.value = false;
@@ -109,9 +119,9 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
   });
 
   /** To await in `<script setup>` so that the first read is done on the server. */
-  const ready = Promise.all([detail.ready, cards.ready, waited.ready, routined.ready]).then(() => undefined);
+  const ready = Promise.all([detail.ready, cards.ready, waited.ready, routined.ready, watched.ready]).then(() => undefined);
   return {
-    ready, refresh, data, error, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, turns, awaiting, toDecide, longest, stats, waiting, capacitating, setCapacity, setBoardPause, applyPreset, stateLines, setStateCapacity, setStatePause, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
+    ready, refresh, data, error, watching, watchedByCard, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, turns, awaiting, toDecide, longest, stats, waiting, capacitating, setCapacity, setBoardPause, applyPreset, stateLines, setStateCapacity, setStatePause, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
     readIssues, armed, arm, message, files, telling, tell, newType, typing, asking, askType, looking, look, describing, editLook, describe,
   };
 }

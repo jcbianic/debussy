@@ -13,6 +13,8 @@
       "requiredTitle": "Obligatoire"
     },
     "time": {
+      "today": "Aujourd'hui",
+      "yesterday": "Hier",
       "now": "à l'instant",
       "agoMinutes": "il y a {n} min",
       "agoHours": "il y a {n} h",
@@ -171,7 +173,7 @@
     "columns": {
       "birth": "naissance",
       "strays": "Hors de leur chemin",
-      "straysText": "Ces cartes sont à un état que leur type ne traverse pas (ou que le board ne déclare plus), ou leur type n'est plus déclaré : le master du board les replace, ou changez leur type depuis leur page.",
+      "straysText": "Ces cartes sont à un état que leur type ne traverse pas (ou que le board ne déclare plus), ou leur type n'est plus déclaré : le Steward du board les replace, ou changez leur type depuis leur page.",
       "noState": "sans état"
     },
     "composer": {
@@ -194,7 +196,9 @@
       "zoomIn": "Zoomer"
     },
     "tile": {
-      "stalledTitle": "Son orchestrateur s'est arrêté sans un mot depuis plus longtemps que la garde du board ne l'admet.",
+      "stalledTitle": "Son handler s'est arrêté sans un mot depuis plus longtemps que la garde du board ne l'admet.",
+      "stalledTold": "Signalée à {keeper} à {hour}, essai {n}/{tries}",
+      "stalledNotYet": "Pas encore signalée",
       "stalled": "sans un mot",
       "late": "en retard",
       "see": "voir {name}",
@@ -221,26 +225,39 @@
         "failed": "En échec",
         "running": "En cours",
         "queued": "En file",
-        "unstarted": "Sans orchestrateur",
+        "unstarted": "Sans handler",
         "idle": "À l'arrêt",
-        "manual": "À la main"
+        "manual": "À la main",
+        "handed": "En charge"
       },
       "say": {
         "pausedWhy": "Mise de côté : {why}",
         "paused": "Mise de côté par le Directeur : rien ne démarre pour elle.",
-        "failed": "Son orchestrateur a échoué :",
+        "failed": "Son handler a échoué :",
         "queuedPaused": "Son état est en pause : elle attend, en file, la reprise (n° {turn}).",
         "queuedFull": "Son état est plein : elle attend, en file, que la carte qui l'occupe en sorte (n° {turn}).",
-        "queuedBoard": "Le board est plein : son orchestrateur part dès qu'une place se libère (n° {turn}).",
-        "unstarted": "Son type lui donne un orchestrateur ; il n'a pas démarré."
+        "queuedBoard": "Le board est plein : son handler part dès qu'une place se libère (n° {turn}).",
+        "unstarted": "Son type lui donne un handler ; il n'a pas démarré.",
+        "handed": "Son stage steward l'a en charge :"
       },
       "wait": {
-        "orchestrator": "Son orchestrateur doit {on}",
+        "handler": "Son handler doit {on}",
         "job": "Job {on}",
-        "delegation": "Attend le {on}"
+        "delegation": "Attend le {on}",
+        "stage": "Son stage steward l'a en charge"
       },
       "keeperTitle": "Arrêtée, dite à {by} : ouvrir son panneau.",
-      "keptBy": "gardée par {by}"
+      "keptBy": "gardée par {by}",
+      "handedTitle": "Ouvrir le panneau de son stage steward.",
+      "handedOpen": "ouvrir sa veille",
+      "handedLabel": "Ouvrir la veille de la carte {id}",
+      "miss": {
+        "cost": "Hors cible : le coût de la carte dépasse la cible de son board",
+        "lead": "Hors cible : le délai de la carte dépasse la cible de son board",
+        "stay": "Hors cible : le séjour de la carte dans cet état dépasse la cible de son board"
+      },
+      "agentTalk": "Parler à {name}",
+      "agentTalkState": "Parler à {name} ({state})"
     },
     "home": {
       "title": "Accueil",
@@ -311,7 +328,7 @@
         "boardCreated": "a enregistré le board « {text} »",
         "boardDefined": "a adopté une définition : états {text}",
         "boardDefinedBare": "a adopté une définition, sans changer ses états",
-        "boardTold": "a dit au master : {text}",
+        "boardTold": "a dit au steward : {text}",
         "boardHandover": "a passé la main à sa relève : {text}",
         "boardNoted": "a noté : {text}",
         "created": "a créé la carte « {text} »",
@@ -324,7 +341,7 @@
         "paused": "a mis la carte en pause : {text}",
         "pausedBare": "a mis la carte en pause",
         "resumed": "a repris la carte",
-        "relieved": "a relevé l'orchestrateur : {text}",
+        "relieved": "a relevé le handler : {text}",
         "recap": "a écrit le récap : {text}",
         "pruned": "a élagué les anciennes versions : {text}",
         "measured": "a mesuré l'arbre : {text}",
@@ -373,7 +390,7 @@
       "older": "Lignes plus anciennes",
       "deposited": "a déposé",
       "green": "verte",
-      "sentBack": "renvoyée à l'orchestrateur",
+      "sentBack": "renvoyée au handler",
       "facts": {
         "movedTitle": "Cartes qui ont changé d'état",
         "moved": "{n} ont bougé",

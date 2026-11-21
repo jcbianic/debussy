@@ -2,7 +2,7 @@
 // words (the console writes the sentence, from the line's owner and kind), its icon (its role's) and hour, and the lines by day. The pages
 // that show a journal (a card's, a board's, the instance's) share it; the links are theirs. Tested by `pnpm test`.
 import type { Schemas } from "~/utils/gateway.gen";
-import { FRENCH, type Tongue } from "./format.ts";
+import { dayLabel, dayOf, FRENCH, type Tongue } from "./format.ts";
 
 /** A line of a journal, as a person reads it: its owner (a card, a board), the state it was at, who wrote it, its data. */
 export type JournalLine = Schemas["Line"];
@@ -74,6 +74,7 @@ export function journalLineText(l: Said, tongue: Tongue = FRENCH): string {
   if (l.kind === "progress") return t("shell.journal.line.progress", { text });
   if (l.kind === "state") return t("shell.journal.line.state", { state: l.state_label || text });
   if (l.kind === "type") return t("shell.journal.line.type", { text });
+  if (l.kind === "watch") return l.text;   // the core's own line (« signalée à task-x-1, essai 2/2 »), as the CLI says it
   if (l.kind === "closing") return t("shell.journal.line.closing", { text });
   if (l.kind === "demand") return t("shell.journal.line.demand", { text });
   if (l.kind === "comment") return t("shell.journal.line.comment", { text });
@@ -90,25 +91,10 @@ const ROLE_ICONS: Record<JournalLine["role"], string> = {
 const KIND_ICONS: Record<string, string> = {
   created: "i-lucide-file-plus-2", state: "i-lucide-milestone", artifact: "i-lucide-paperclip", decision: "i-lucide-gavel",
   archived: "i-lucide-archive", unarchived: "i-lucide-archive-restore", reply: "i-lucide-message-circle-reply", progress: "i-lucide-signpost",
-  type: "i-lucide-shapes", renamed: "i-lucide-pencil-line", recap: "i-lucide-scroll-text", pruned: "i-lucide-scissors", split: "i-lucide-split", measured: "i-lucide-ruler",
+  type: "i-lucide-shapes", watch: "i-lucide-bell-ring", renamed: "i-lucide-pencil-line", recap: "i-lucide-scroll-text", pruned: "i-lucide-scissors", split: "i-lucide-split", measured: "i-lucide-ruler",
 };
 /** A line's icon, by its role (a row of a timeline, which has none, by its kind). */
 export const journalLineIcon = (l: { kind: string; role?: JournalLine["role"] }) => (l.role ? ROLE_ICONS[l.role] : KIND_ICONS[l.kind]) ?? "i-lucide-dot";
-
-/** A line's hour, as the ledger writes it (UTC): « 14:02 ». */
-export const journalLineHour = (iso: string) => /T(\d{2}:\d{2})/.exec(iso)?.[1] ?? "—";
-
-const DAY_FORMAT: Record<string, Intl.DateTimeFormat> = {};   // by language, made once
-const dayFormat = (language: string) => (DAY_FORMAT[language] ??= new Intl.DateTimeFormat(language === "en" ? "en-US" : "fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }));
-/** A day of the ledger (UTC, `2026-11-07`) in words, from `now`: « Aujourd'hui », « Hier », « samedi 7 novembre ». */
-export function journalDayLabel(day: string, now: number, { language, t }: Tongue = FRENCH): string {
-  const today = new Date(now).toISOString().slice(0, 10);
-  const yesterday = new Date(now - 86_400_000).toISOString().slice(0, 10);
-  if (day === today) return t("shell.journal.today");
-  if (day === yesterday) return t("shell.journal.yesterday");
-  const at = Date.parse(`${day}T12:00:00Z`);
-  return Number.isNaN(at) ? day : dayFormat(language).format(at);
-}
 
 /** The most that separates two lines of one episode. */
 const EPISODE_GAP = 25 * 60_000;
@@ -117,13 +103,13 @@ const EPISODE_GAP = 25 * 60_000;
 export type JournalEpisode = { id: number; owner: string; side: "director" | "others"; day: string; lines: JournalLine[] };
 
 /** Lines (given oldest first) as episodes, the newest first (by their last line). A line joins the episode of its owner and side when it
- *  follows that episode's last line by 25 minutes at most, the same UTC day; a line of a board is an episode alone. */
-export function journalEpisodes(lines: readonly JournalLine[]): JournalEpisode[] {
+ *  follows that episode's last line by 25 minutes at most, the same day in the reader's zone; a line of a board is an episode alone. */
+export function journalEpisodes(lines: readonly JournalLine[], zone: string): JournalEpisode[] {
   const all: JournalEpisode[] = [];
   const open = new Map<string, JournalEpisode>();   // the last episode of each owner and side
   for (const l of lines) {
     const side = l.actor === "director" ? "director" : "others";
-    const day = l.at.slice(0, 10);
+    const day = dayOf(l.at, zone);
     const key = `${l.owner}|${side}`;
     const last = open.get(key);
     const prev = last?.lines[last.lines.length - 1];
@@ -224,13 +210,13 @@ export function journalStateStep(l: Pick<JournalLine, "state_rank" | "state_rank
   return l.state_ranks === 1 ? 0 : (Math.round((l.state_rank / (l.state_ranks - 1)) * 5) as JournalStep);
 }
 
-/** A journal's lines (given oldest first) as they are read: by day, the newest day first, each day its episodes, the newest first. */
-export function journalDays(lines: readonly JournalLine[], now: number, tongue: Tongue = FRENCH): { day: string; label: string; episodes: JournalEpisode[] }[] {
+/** A journal's lines (given oldest first) as they are read: by day in the reader's zone, the newest day first, each day its episodes, the newest first. */
+export function journalDays(lines: readonly JournalLine[], now: number, zone: string, tongue: Tongue = FRENCH): { day: string; label: string; episodes: JournalEpisode[] }[] {
   const days: { day: string; label: string; episodes: JournalEpisode[] }[] = [];
-  for (const e of journalEpisodes(lines)) {
+  for (const e of journalEpisodes(lines, zone)) {
     const last = days[days.length - 1];
     if (last && last.day === e.day) last.episodes.push(e);
-    else days.push({ day: e.day, label: journalDayLabel(e.day, now, tongue), episodes: [e] });
+    else days.push({ day: e.day, label: dayLabel(e.day, now, zone, tongue), episodes: [e] });
   }
   return days;
 }
