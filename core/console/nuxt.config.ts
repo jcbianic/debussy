@@ -15,7 +15,7 @@ export default defineNuxtConfig({
   // ESLint (eslint.config.mjs) thus knows the auto-imports and the layers; no formatting rule.
   eslint: { config: { stylistic: false } },
   // The text of the console is in the catalogues of the layers (i18n/locales/{fr,en}.json, one per layer, each key under its layer's
-  // prefix): French is the reference. No language in the URLs; the plugin of the shell picks the language (ADR 0073), the module detects none.
+  // prefix): French is the reference. No language in the URLs; the plugin of the shell picks the language (ADR 0080), the module detects none.
   i18n: {
     strategy: "no_prefix",
     detectBrowserLanguage: false,

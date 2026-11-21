@@ -1,35 +1,45 @@
-// The recruits of a board, how one more is recruited (a list of the agents it could recruit, a second step to choose the post), and the panel that converses with one: the agents that hold its posts (read once: their files are read, and
+// The recruits of a board, how one more is recruited or sent away (a list of the agents it could recruit, one click), and the panel that converses with one: the agents that hold its posts (read once: their files are read, and
 // again only when its definition changes), and, for the one whose panel is open, its conversations as the Agent brick says them (ADR 0050),
 // each an assignment: the one shown, a new one begun, and the chat of the one shown (`useBoardSessionChat`). Read while the panel is open only. The same panel as the agent's page
 // draws (SessionTalk); the layer reads the same routes by its own relay, for a layer calls no other's composable.
-/** `board`: the board's id; `changed`: what says its definition changed (its stamp), so the recruits are read again. */
-export function useBoardRecruits(board: MaybeRefOrGetter<string>, changed: MaybeRefOrGetter<string>) {
+/** `board`: the board's id; `changed`: what says its definition changed (its stamp), so the recruits are read again; `bounded`: whether its
+ *  file already says `recruits` (the brick says so), which the first recruitment changes and the panel then warns of. */
+export function useBoardRecruits(board: MaybeRefOrGetter<string>, changed: MaybeRefOrGetter<string>, bounded: MaybeRefOrGetter<boolean> = true, boardName: MaybeRefOrGetter<string> = "") {
   const api = useBoardsApi();
   const recruited = useAsyncData(() => `board-recruits-${toValue(board)}`, () => api.recruits(toValue(board)), {
     default: () => [], watch: [() => toValue(changed)],
   });
   const recruits = recruited.data;
 
-  // Recruiting (card 3): the list of the agents the board could recruit, read each time it is opened, and for one that fits several posts,
-  // the second step that asks which. A recruitment edits the board's file, then the recruits are read again and the new one is marked.
+  // Recruiting (cards 3 and 42): the list of the agents the board could recruit, read each time it is opened; a click recruits into the
+  // team, no post to choose. A recruitment or a dismissal edits the board's file (not committed), then the recruits are read again: the
+  // brick says where it wrote (`written`), and a first recruitment on a board whose file had no `recruits` says the team now bounds (`warned`).
   const adding = ref(false);
   const options = ref<BoardRecruitable[]>([]);
-  const step = ref<BoardRecruitable | null>(null);   // the agent whose post is being chosen
   const added = ref("");   // the agent recruited last
+  const written = ref("");   // the file the last edit wrote, as the brick says it; "": none yet
+  const warned = ref(false);   // that edit created the team's bound
   const recruiting = useAct();
   const toggle = async () => {
-    adding.value = !adding.value; step.value = null;
+    adding.value = !adding.value;
     if (adding.value) await recruiting.run(async () => { options.value = await api.recruitable(toValue(board)); });
   };
-  const recruit = async (who: BoardRecruitable, post: string): Promise<boolean> => {
-    if (!(await recruiting.run(() => api.recruitInto(toValue(board), who.agent, post)))) return false;
-    adding.value = false; step.value = null; added.value = who.agent;
+  const recruit = async (who: BoardRecruitable): Promise<boolean> => {
+    const first = !toValue(bounded);
+    let view: BoardView | undefined;
+    if (!(await recruiting.run(async () => { view = await api.recruitInto(toValue(board), who.agent); }))) return false;
+    adding.value = false; added.value = who.agent; written.value = view?.file ?? ""; warned.value = warned.value || first;
     await recruited.refresh();
     return true;
   };
-  /** Choose an agent: it enters its only post at once, or the second step asks which of its posts. */
-  const choose = async (who: BoardRecruitable) => { if (who.posts.length > 1) step.value = who; else await recruit(who, who.posts[0] ?? ""); };
-  const back = () => { step.value = null; };
+  /** Send a recruit away: the team's line of the file only; a holder is refused, the reason kept in `failure`. */
+  const dismiss = async (who: string): Promise<boolean> => {
+    let view: BoardView | undefined;
+    if (!(await recruiting.run(async () => { view = await api.dismiss(toValue(board), who); }))) return false;
+    added.value = ""; written.value = view?.file ?? "";
+    await recruited.refresh();
+    return true;
+  };
 
   const agent = ref("");   // the recruit whose panel is open; "": none
   const open = computed({ get: () => !!agent.value, set: (v: boolean) => { if (!v) agent.value = ""; } });
@@ -37,14 +47,19 @@ export function useBoardRecruits(board: MaybeRefOrGetter<string>, changed: Maybe
   const fresh = ref(false);   // a new conversation being begun
   const message = ref("");
   const telling = useAct();
-  const { data: detail, refresh: reload } = useAsyncData(() => `board-recruit-${agent.value}`, () => (agent.value ? api.recruit(agent.value) : Promise.resolve(null)), { watch: [agent] });
+  const { data: detail, refresh: reload } = useAsyncData(() => `board-recruit-${agent.value}`, () => (agent.value ? api.recruitTalks(toValue(board), agent.value) : Promise.resolve(null)), { watch: [agent] });
 
   const conversations = computed(() => detail.value?.conversations ?? []);
-  const session = computed(() => (fresh.value ? null : picked.value ? conversations.value.find((c) => c.name === picked.value)?.current ?? null : detail.value?.conversation?.current ?? null));
-  const selected = computed(() => (fresh.value ? "" : picked.value || detail.value?.conversation?.name || ""));
+  // The conversation by default is the newest not archived (the brick lists them newest first), as `tell` aims at it.
+  const latest = computed(() => conversations.value.find((c) => !c.archived) ?? null);
+  const session = computed(() => (fresh.value ? null : picked.value ? conversations.value.find((c) => c.name === picked.value)?.current ?? null : latest.value?.current ?? null));
+  const selected = computed(() => (fresh.value ? "" : picked.value || latest.value?.name || ""));
   const target = computed<BoardRecruitTalk>(() => (fresh.value ? { new: true } : picked.value ? { conversation: picked.value } : {}));
-  /** The panel's title: who is spoken to. */
-  const title = computed(() => `Conversation · ${detail.value?.agent.name || agent.value}`);
+  /** The panel's title: who is spoken to, and where (the board's name). */
+  const spoken = computed(() => recruits.value.find((r) => r.agent === agent.value)?.agent_name || agent.value);
+  const title = computed(() => boardTalkTitle(spoken.value, toValue(boardName) || toValue(board)));
+  /** What the panel says of the rights: the brick's word (`read_only`), not decided here; "" until it is read. */
+  const context = computed(() => (detail.value ? boardTalkContext(detail.value.read_only) : ""));
 
   const id = computed(() => (open.value ? session.value?.id ?? "" : ""));
   const { read, chat } = useBoardSessionChat(id, "board-recruit");
@@ -56,12 +71,12 @@ export function useBoardRecruits(board: MaybeRefOrGetter<string>, changed: Maybe
   /** Say what is written to the conversation aimed at, then read the agent again: a conversation born by it is the one shown. */
   const tell = async (): Promise<boolean> => {
     if (!agent.value || !message.value.trim()) return false;
-    if (!(await telling.run(() => api.recruitTell(agent.value, message.value, target.value)))) return false;
+    if (!(await telling.run(() => api.recruitTell(toValue(board), agent.value, message.value, target.value)))) return false;
     message.value = "";
     await reload();
     if (fresh.value) { picked.value = conversations.value[0]?.name ?? ""; fresh.value = false; }
     await read.refresh();
     return true;
   };
-  return { recruits, adding, options, step, added, recruiting, toggle, choose, recruit, back, ready: recruited.then(() => undefined), open, agent, title, message, fresh, conversations, selected, session, telling, chat, show, pick, begin, tell };
+  return { recruits, adding, options, added, written, warned, recruiting, toggle, recruit, dismiss, ready: recruited.then(() => undefined), open, agent, title, context, message, fresh, conversations, selected, session, telling, chat, show, pick, begin, tell };
 }
