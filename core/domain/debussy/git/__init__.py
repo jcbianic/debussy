@@ -31,7 +31,7 @@ from debussy.git.model import Issue, IssueProject, Pull, is_pull
 from debussy.git.patch import FilePatch, locate
 from debussy.git.pin import publish_pin
 from debussy.git.reads import READS
-from debussy.git.repository import PULL, clone, head, root, run, tags, update
+from debussy.git.repository import PULL, changes, clone, export, fetch, head, revision, root, run, tags, update
 from debussy.git.tree import Tree, tree
 
 __all__ = [
