@@ -2176,7 +2176,7 @@ class Cards:
             members.append(
                 rel.Member(
                     key=a.key,
-                    name=a.name,
+                    name=a.label,
                     owner=a.owner,
                     owner_name=a.owner_name,
                     depth=depth,
@@ -2353,10 +2353,11 @@ class Cards:
         with self._lock:
             journal, held = self._journal(c.id)
         runs: dict[tuple[str, int], tl.Run] = {}
-        for s in owned:
-            for x in self._sessions.tree(s.id).sessions:
-                for r in x.runs:
-                    runs[(x.id, r.n)] = tl.Run(x.id, x.name, r.n, r.status, r.started_at, r.ended_at, r.cost_usd)
+        nodes = [x for s in owned for x in self._sessions.tree(s.id).sessions]
+        labels = self._sessions.names([x.id for x in nodes])  # what a person reads of each, the lock released
+        for x in nodes:
+            for r in x.runs:
+                runs[(x.id, r.n)] = tl.Run(x.id, labels.get(x.id, x.name), r.n, r.status, r.started_at, r.ended_at, r.cost_usd)
         cycles = self._cycles(c)
         t = tl.timeline(
             journal,
@@ -2561,7 +2562,7 @@ class Cards:
             waits_for=doing.waits_for,
             waits_on=doing.waits_on,
             handler=handler.id if handler is not None else "",
-            handler_name=handler.name if handler is not None else "",
+            handler_name=handler.label if handler is not None else "",
             handler_agent=agent if handler is not None else "",
             active=active,
             cost_usd=round(cost, 6),

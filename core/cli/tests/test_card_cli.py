@@ -904,14 +904,14 @@ def test_relations_lists_the_director_the_handler_and_each_delegation_with_what_
         )
         world.sessions.tell(Tell(name="card-1", text="Fait."), Caller("session", told.session))
     out = cli("card", "relations", "--id", "1").output.splitlines()
-    assert out[0].startswith("card 1  live  ") and "root card-1" in out[0]
-    assert [x.split()[1] for x in out[1:]] == ["Directeur", "card-1", "archi-1", "dev-1"]
+    assert out[0].startswith("card 1  live  ") and "root card-handler" in out[0]
+    assert [x.split()[1] for x in out[1:]] == ["Directeur", "card-handler", "reviewer", "reviewer"]
     assert "↓1 ↑1" in out[3] and out[3].split()[0] == "1" and out[4].split()[0] == "2"
     got = json.loads(cli("card", "relations", "--id", "1", "--json").output)
     assert (got["card"], got["root_name"], [p["name"] for p in got["parties"]]) == (
         1,
-        "card-1",
-        ["Directeur", "card-1", "archi-1", "dev-1"],
+        "card-handler · carte 1 · T",
+        ["Directeur", "card-handler · carte 1 · T", "reviewer · pour card-handler", "reviewer · pour card-handler"],
     )
     assert len(got["exchanges"]) == 3
     assert cli("card", "relations", "--id", "9").exit_code == 1

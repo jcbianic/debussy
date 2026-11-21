@@ -39,7 +39,7 @@ class Run:
     """A run of a session the card owns (or of one of their sub-sessions), as the Session brick reports it."""
 
     session: str  # its session's id
-    name: str  # its session's name
+    name: str  # its session's label, what a person reads (its name is its address)
     n: int
     status: str
     start: str

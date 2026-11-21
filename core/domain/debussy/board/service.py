@@ -1016,7 +1016,7 @@ class Boards:
                 Pending(
                     id=board,
                     session=a.current.id if a.current else "",
-                    session_name=a.current.name if a.current else a.name,
+                    session_name=a.current.label if a.current else a.label,
                     status=a.current.status if a.current else "held",
                 )
                 for a in self._agents.list(role=d.STEWARD_ROLE, named=False).assignments

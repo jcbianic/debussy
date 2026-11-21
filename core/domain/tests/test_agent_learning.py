@@ -147,7 +147,7 @@ def test_a_learning_proposes_the_file_of_the_agent_it_studies_shown_on_its_page_
     p = proposed(world, new)
     assert (p.assignment, p.assignment_name, p.why, p.file, p.decision) == (
         "assignment:2",
-        "hr-1",
+        "hr",  # its label: what a person reads, not its name `hr-1`
         "Il oubliait les tests (assignment:1).",
         new,
         "",

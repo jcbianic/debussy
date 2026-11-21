@@ -170,7 +170,9 @@ def test_a_cards_timeline_reads_its_journal_its_sessions_runs_and_the_directors_
         "framing", "Cadrage", "director", "Construction", "card-handler · carte 1 · Un tableau", True,
     )  # fmt: skip
     kinds = [(r.kind, r.session_name or r.text) for r in framing.rows]
-    assert ("run", "card-1") in kinds and ("run", "sub") in kinds and ("wait", "Verdict de cadrage") in kinds  # its sub-session's too
+    assert (
+        ("run", "card-handler · carte 1 · Un tableau") in kinds and ("run", "sub") in kinds and ("wait", "Verdict de cadrage") in kinds
+    )  # its sub-session's too
     assert [(r.status, r.open) for r in framing.rows if r.kind == "run"] == [("done", False), ("failed", False), ("starting", True)]  # the
     # decision, told to the handler, woke it
     assert next(r for r in framing.rows if r.kind == "artifact").actor_name == "card-handler · carte 1 · Un tableau"

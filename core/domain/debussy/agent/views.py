@@ -99,6 +99,7 @@ class AssignmentView(View):
     id: int
     key: str  # `assignment:<id>`: what a link follows and an owner names
     name: str
+    label: str = ""  # what a person reads of it, its owner `assignment:<id>`'s label (its sessions'), else its name
     role: str  # the agent it plays, by its id
     role_name: str = ""  # that agent's name, what a person reads (its persona's, else its id)
     owner: str
@@ -136,6 +137,7 @@ class AssignmentView(View):
             id=a.id,
             key=f"assignment:{a.id}",
             name=a.name,
+            label=current.label if current is not None and current.label else a.name,
             role=a.role,
             role_name=role_name or a.role,
             owner=key(a.owner),

@@ -90,7 +90,9 @@ def test_a_board_being_created_is_pending_until_the_pass_registers_its_file_and_
     told = world.boards.create(NewBoard(name="Flux"))
     id = told.board
     pending = [(p.id, p.session, p.session_name, p.status) for p in world.boards.list().pending]
-    assert pending == [(id, told.session, f"steward-{id}", "starting")]  # its session by its id, what a link follows, and its name
+    assert pending == [
+        (id, told.session, "board-steward · steward", "starting")
+    ]  # its session by its id, what a link follows, and its label
     assert kind_of(lambda: world.boards.rules(id)) == (Kind.NOT_FOUND, "UNKNOWN")  # no card before its file
     world.written(id, TWO)  # what its steward does: its file, at the id it was given
     listed = world.boards.list()

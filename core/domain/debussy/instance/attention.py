@@ -169,10 +169,10 @@ def attention(
         )
     if broken := next((s for s in sessions if s.status in ("failed", "lost")), None):
         how = "s'est arrêtée en erreur" if broken.status == "failed" else "a été perdue (son processus a disparu)"
-        text = f"La session de l'instance {broken.name} {how}"
+        text = f"La session de l'instance {broken.label} {how}"
         out.append(
             Attention(
-                kind="session_failed", tone="bad", text=text, detail=broken.title, act="open", session=broken.id, session_name=broken.name
+                kind="session_failed", tone="bad", text=text, detail=broken.title, act="open", session=broken.id, session_name=broken.label
             )
         )
     if paused:

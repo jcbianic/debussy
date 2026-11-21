@@ -933,7 +933,7 @@ class Assignments:
                 AgentProposal(
                     id=p.id,
                     assignment=f"assignment:{p.assignment}",
-                    assignment_name=a.name if a else f"assignment:{p.assignment}",
+                    assignment_name=a.label if a else f"assignment:{p.assignment}",
                     session=a.current if a else None,
                     proposed_at=p.proposed_at,
                     why=p.why,

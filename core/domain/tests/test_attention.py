@@ -236,14 +236,14 @@ def test_a_failed_or_lost_session_of_the_instance_waits(world, demo, tmp_path):
     assert (a.kind, a.act, a.text, a.detail) == (
         "session_failed",
         "open",
-        f"La session de l'instance {told.name} s'est arrêtée en erreur",
+        "La session de l'instance instance · pour instance-steward s'est arrêtée en erreur",
         "L'instance Démo",
     )
-    assert (a.session, a.session_name) == (told.session, told.name)
+    assert (a.session, a.session_name) == (told.session, "instance · pour instance-steward")
     again = world.sessions.tell(Tell(name=told.session, text="encore"))
     world.agent.vanish(again.run)
     world.sessions.sweep()
-    assert k.state().attention[0].text == f"La session de l'instance {told.name} a été perdue (son processus a disparu)"
+    assert k.state().attention[0].text == "La session de l'instance instance · pour instance-steward a été perdue (son processus a disparu)"
 
 
 def test_an_instance_without_a_product_says_so(world, tmp_path):

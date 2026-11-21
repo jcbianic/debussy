@@ -243,7 +243,7 @@ def test_propose_reads_the_file_on_stdin_or_from_a_path_inside_a_learning_and_sh
     hr = {"DEBUSSY_SESSION_ID": world.sessions.get("hr-1").session.id}
     r = cli("agent", "propose", "--file", "-", "--why", "Il oubliait les tests.", env=hr, input='instructions = "Tu testes."\n')
     assert r.exit_code == 0, r.output
-    assert r.output.splitlines()[0].startswith("proposal 1  by hr-1 (assignment:2)")
+    assert r.output.splitlines()[0].startswith("proposal 1  by hr (assignment:2)")
     assert r.output.splitlines()[0].endswith("a new version: instructions  waiting for the Director")
     assert r.output.splitlines()[1] == "  Il oubliait les tests."
     path = tmp_path / "lead.toml"

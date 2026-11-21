@@ -58,3 +58,12 @@ def test_a_session_of_the_director_keeps_its_name(world):
     world.sessions.tell(Tell(name="demo", text="bonjour", start=Start(cwd=".")), DIRECTOR)
     s = world.sessions.get("demo").session
     assert (s.label, world.sessions.names([s.id])) == ("demo", {s.id: "demo"})
+
+
+def test_an_assignment_is_shown_by_its_label_and_keeps_its_key(world):
+    """Agent: `AssignmentView.label` is its sessions' label; key and name stay the address (87b-2)."""
+    board = world.add_board("lc", "landing", "done", name="Debussy")
+    verdi = agent(world, "Verdi")
+    born(world, verdi, f"board:{board.id}", "stage:landing", "stage-lc-landing")
+    a = world.assignments.get("stage-lc-landing").assignment
+    assert (a.label, a.name, a.key.startswith("assignment:")) == ("Verdi · steward d'étape landing · Debussy", "stage-lc-landing", True)
