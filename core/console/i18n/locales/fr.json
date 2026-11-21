@@ -447,6 +447,9 @@
       "retry": "Réessayer",
       "restarting": "Debussy redémarre…",
       "slow": "C'est plus long que d'habitude…"
+    },
+    "owner": {
+      "director": "Directeur"
     }
   }
 }

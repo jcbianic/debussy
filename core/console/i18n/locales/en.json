@@ -447,6 +447,9 @@
       "retry": "Try again",
       "restarting": "Debussy is restarting…",
       "slow": "It takes longer than usual…"
+    },
+    "owner": {
+      "director": "Director"
     }
   }
 }

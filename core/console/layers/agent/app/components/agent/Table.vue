@@ -10,12 +10,13 @@ import type { Owners } from "../../../../../app/utils/owner";
 const props = defineProps<{ assignments: (AssignmentView & Partial<Pick<AgentAssignment, "version">>)[]; version?: boolean; owners?: Owners }>();
 const { t } = useI18n();
 const { ago } = useFormat();
+const tongue = useTongue();
 const columns = computed<TableColumn[]>(() => [
   { id: "name", label: t("agent.col.name") }, props.version ? { id: "version", label: t("agent.col.version") } : { id: "role", label: t("agent.col.agent") },
   { id: "owner", label: t("agent.col.owner") }, { id: "session", label: t("agent.col.sessionShort"), hint: t("agent.col.sessionHint") }, { id: "cost", label: t("agent.col.cost"), class: "num" },
 ]);
 const rowAttrs = () => ({ "data-test": "assignment-row" });
-const forWhom = (a: AssignmentView) => ownerShown(props.owners ?? {}, a.owner, a.owner_name);
+const forWhom = (a: AssignmentView) => ownerShown(props.owners ?? {}, a.owner, a.owner_name, tongue.value);
 </script>
 
 <template>
