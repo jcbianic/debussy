@@ -315,16 +315,20 @@ def parse(text: str, agents: Collection[str] | None = None) -> Definition:
         raise invalid("DEFINITION", f"TOML illisible : {e}") from None
     x = _Reader().board(data)
     if agents is not None:
-        old = {f.place for f in x.former}
-        posts = [(_said("board", STEWARD, FORMER_MASTER, old), x.steward)] + [
-            (_key_at(i, old), t.handler) for i, t in enumerate(x.cards.types)
-        ]
-        posts += [(_said(f"states[{i}]", STEWARD, FORMER_MASTER, old), s.steward) for i, s in enumerate(x.cards.states)]
-        posts += [(_said("watch", STEWARD, FORMER_MASTER, old), x.watch.steward)] if x.watch else []
-        for at, post in [(at, p) for at, p in posts if p is not None]:
-            _held(at, post, agents)
-        _declared("board.recruits", x.recruits or (), agents)
+        held(x, agents)
     return x
+
+
+def held(x: Definition, agents: Collection[str]) -> None:
+    """The agents the posts and the team of `x` take, each declared by the instance (`agents`, their ids); the first that is not, refused
+    with where it is. What `parse` checks of a definition it read, for one read already."""
+    old = {f.place for f in x.former}
+    posts = [(_said("board", STEWARD, FORMER_MASTER, old), x.steward)] + [(_key_at(i, old), t.handler) for i, t in enumerate(x.cards.types)]
+    posts += [(_said(f"states[{i}]", STEWARD, FORMER_MASTER, old), s.steward) for i, s in enumerate(x.cards.states)]
+    posts += [(_said("watch", STEWARD, FORMER_MASTER, old), x.watch.steward)] if x.watch else []
+    for at, post in [(at, p) for at, p in posts if p is not None]:
+        _held(at, post, agents)
+    _declared("board.recruits", x.recruits or (), agents)
 
 
 def post(value: Any, at: str, function: str, agents: Collection[str] | None = None) -> Post:
