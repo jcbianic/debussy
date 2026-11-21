@@ -94,6 +94,13 @@ def tick(w, minutes):
 # ---- the activity
 
 
+def test_a_card_says_the_agent_that_handles_it_on_its_page_and_on_its_board(act):
+    c = new(act)
+    d = act.cards.get(c)
+    assert d.activity.handler_agent == "card-handler"
+    assert placed(act, c).activity.handler_agent == "card-handler"
+
+
 def test_a_card_whose_handler_works_is_running_and_its_board_shows_the_same(act):
     c = new(act)
     d = act.cards.get(c)

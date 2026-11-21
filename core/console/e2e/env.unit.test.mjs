@@ -1,11 +1,15 @@
 // The e2e runs on the checkout it is launched from, whatever shell launches it: a session's environment never reaches `debussy start`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "node:net";
 import { cleanEnv, e2ePorts, freePort, isFree, metaKey } from "./env.mjs";
+
+const ENV_MJS = join(dirname(fileURLToPath(import.meta.url)), "env.mjs");
 
 test("the environment of a session is removed, the rest of the shell is kept", () => {
   const shell = {
@@ -44,3 +48,30 @@ test("a port the environment names is kept when it is free, and refused when ano
     server.close();
   }
 });
+
+// A child registers `onKilled` over a teardown that removes its folder and counts its runs in a file beside it; it is sent `signal`.
+async function killed(signal) {
+  const root = mkdtempSync(join(tmpdir(), "onkilled-"));
+  const folder = join(root, "work"), runs = join(root, "runs");
+  writeFileSync(runs, "");
+  const code = `import { mkdirSync, rmSync, appendFileSync } from "node:fs";
+    import { onKilled } from ${JSON.stringify(ENV_MJS)};
+    mkdirSync(${JSON.stringify(folder)});
+    onKilled(async () => { await new Promise((r) => setTimeout(r, 50)); appendFileSync(${JSON.stringify(runs)}, "x"); rmSync(${JSON.stringify(folder)}, { recursive: true }); });
+    console.log("ready"); setInterval(() => {}, 1000);`;
+  const child = spawn(process.execPath, ["--input-type=module", "-e", code], { stdio: ["ignore", "pipe", "inherit"] });
+  const exit = new Promise((resolve) => child.once("exit", (status, sig) => resolve({ status, sig })));
+  await Promise.race([new Promise((resolve) => child.stdout.once("data", resolve)), exit]);   // ready, or already gone
+  child.kill(signal);
+  child.kill(signal);   // a second signal while it tidies must not tidy twice
+  const done = await exit;
+  const result = { ...done, folderLeft: existsSync(folder), runs: readFileSync(runs, "utf8").length };
+  rmSync(root, { recursive: true, force: true });
+  return result;
+}
+
+for (const [signal, status] of [["SIGTERM", 143], ["SIGINT", 130], ["SIGHUP", 129]]) {
+  test(`a process killed by ${signal} tidies up once, then exits ${status}`, async () => {
+    assert.deepEqual(await killed(signal), { status, sig: null, folderLeft: false, runs: 1 });
+  });
+}
