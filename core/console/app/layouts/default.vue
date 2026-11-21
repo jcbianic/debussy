@@ -12,12 +12,15 @@ const operationNav = [useAgentNav(), useSkillsNav(), useObservabilityNav()];   /
 const sections = computed<NavSection[]>(() => [   // the sidebar's groups, each under a header: the boards, then what the instance runs on (the Steward closes it)
   { id: "home", items: [{ ...HOME_NAV, label: t("shell.home.title") }] },
   { id: "boards", label: t("shell.sidebar.boards"), items: [...boardsNav.value, { ...BOARDS_NAV, label: t("board.nav.manage") }] },
-  { id: "operation", label: t("shell.sidebar.operation"), items: [...operationNav.map((b) => b.value), INSTANCE_STEWARD_NAV] },
+  { id: "operation", label: t("shell.sidebar.operation"), items: [...operationNav.map((b) => b.value), { ...INSTANCE_STEWARD_NAV, label: t("instance.steward") }] },
 ]);
 
 provide(MENTIONS, useMentions());   // what every composer suggests after `@` (agents) and `#` (cards)
 const resumeBoard = useBoardResume();   // a paused board offers to resume from the sidebar
 const instanceLink = useInstanceNav();   // the instance's link, at the very bottom of the sidebar
+const extensionsNav = computed(() => ({ ...EXTENSIONS_NAV, label: t("instance.extensions") }));   // the pages apart say their name in the reader's language
+const shortcutsPage = computed(() => ({ ...SHORTCUTS_PAGE, label: t("instance.shortcutsTitle") }));
+const accountPage = computed(() => ({ ...ACCOUNT_PAGE, label: t("account.title") }));
 const route = useRoute();
 const crumbNames = useCrumbNames();   // what a page calls a value of its route (useCrumbName)
 const trail = useCrumbTrail();   // the trail a page draws itself (useCrumbs), for its own path only
@@ -61,7 +64,7 @@ const observabilityTabs = useObservabilityTabs();
 const observability = computed(() => observabilityTabs.value.map((tab) => ({ ...tab, label: t("shell.observabilityTab", { tab: tab.label }), icon: OBSERVABILITY_NAV.icon })));
 const parent = computed(() => parentPath(crumbs.value));
 const bound = useKeymap({
-  destinations: () => [...navItems(sections.value), ...observability.value, instanceLink.value, EXTENSIONS_NAV, SHORTCUTS_PAGE, ACCOUNT_PAGE],
+  destinations: () => [...navItems(sections.value), ...observability.value, instanceLink.value, extensionsNav.value, shortcutsPage.value, accountPage.value],
   acts: () => ({
     palette: () => (palette.value = !palette.value),   // ⌘K closes it too (in its field, ? is a letter)
     newCard: fab.targets.value.length ? () => (fab.open.value = true) : undefined,
@@ -84,7 +87,7 @@ await settledReads();   // what the header and the sidebar draw is read before t
                 :fold-keys="commandKbds(bound, 'sidebar')" @toggle="toggle" @close="drawer.open.value = false" @resume="resumeBoard">
       <template #foot>
         <AppRailLink :item="navWithKeys([instanceLink], bound)[0]!" :path="route.path" :collapsed="collapsed && !drawer.narrow.value" />
-        <AppRailLink :item="navWithKeys([EXTENSIONS_NAV], bound)[0]!" :path="route.path" :collapsed="collapsed && !drawer.narrow.value" />
+        <AppRailLink :item="navWithKeys([extensionsNav], bound)[0]!" :path="route.path" :collapsed="collapsed && !drawer.narrow.value" />
         <AccountLink :current="route.path.startsWith('/account')" :collapsed="collapsed && !drawer.narrow.value" />
         <AppAppearance v-model:palette="colours" v-model:style="style" v-model:mode="mode" v-model:language="language" :palettes="palettes" :styles="styles" :modes="modes" :languages="languages" :collapsed="collapsed && !drawer.narrow.value" />
       </template>
