@@ -41,7 +41,7 @@ _Avoid_: Module (a module of the domain is not a brick, below), feature, plugin,
 A part of the domain that is not a brick: it has its words and rules, sometimes a table of the ledger, but the Director does not
 address it as a thing of its own, so it has no command, route or console layer of its own, and the bricks reach it through its
 interface alone. The **instance** is one (its mode on this machine), **Artefact** another (the artifacts' table, ADR 0060),
-**Journal** a third (the journals' lines, ADR 0062), **Cycle** a fourth (a board's rules, ADR 0065), **Ids** a fifth (the registry of emitted ids, ADR 0076). A table belongs to one brick or one module, whose store alone writes it. French:
+**Journal** a third (the journals' lines, ADR 0062), **Cycle** a fourth (a board's rules, ADR 0065), **Ids** a fifth (the registry of emitted ids, ADR 0076), **Chantier** a sixth (the **worksite**, ADR 0083). A table belongs to one brick or one module, whose store alone writes it. French:
 *module*.
 _Avoid_: Brick, library, helper
 
@@ -818,6 +818,12 @@ job of the queue one of its sessions asked for (running, or in line), or a messa
 says who is awaited (`waits_for`), what (`waits_on`) and since when. It does not outrank *failed*. French: *attente*.
 _Avoid_: Pending (a message's state), blocked
 
+**Referral**:
+What an agent asks the Director to settle, for an owner (a card): one or several questions, each with its options or none (a free
+question, answered by a note), the one it recommends and why; open until he has answered each question asked, then closed for good, a
+new one opened if more is needed. What he chooses is a **decision**. A module of the domain (ADR 0084, proposed). French: *saisine*.
+_Avoid_: Verdict request, ask, pending decision
+
 **Due decision**:
 A decision asked by the board and not taken whose pieces the Director cannot judge yet: they are absent, or were deposited before his last
 answer (*stale*: an answer makes the pieces before it obsolete). It is the handler's to deposit them (again); a decision whose pieces are
@@ -930,6 +936,12 @@ path of that machine, kept in the ledger by repository, not in the board's file)
 it there; Debussy says where it is and whether its folder is there, and clones nothing (ADR 0063).
 French: *clone*.
 _Avoid_: Checkout, workspace (a session's), worktree
+
+**Worksite**:
+Where a card works, apart from every other: its own folder, a work folder for each of its board's repositories, what its branch
+changed, what git says of its tree, the state of its pull requests. A card has one, shared with no other card; its delegations work in
+it. It holds no git of its own: the worktree in a work folder is its agent's. A module of the domain (ADR 0083). French: *chantier*.
+_Avoid_: Workspace, workplace, sandbox, worktree
 
 **Repository**:
 A git repository a board's cards move forward, declared in its file (`[[repositories]]`, ADR 0056): an **id** (a word, unique in the board),

@@ -7,6 +7,7 @@ was removed or kept, `new` for what was added or kept, read from the `@@ -a,b +c
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -73,7 +74,9 @@ def parse(text: str) -> list[FilePatch]:
     return files
 
 
-def locate(files: list[FilePatch], path: str, side: Side, line: int, end: int | None = None) -> tuple[tuple[int, int], list[Row]] | None:
+def locate(
+    files: Sequence[FilePatch], path: str, side: Side, line: int, end: int | None = None
+) -> tuple[tuple[int, int], list[Row]] | None:
     """The rows of `path` that are lines `line` to `end` (`line` alone by default) on `side` and the place of the first (the file's,
     then the row's, in the diff's order), or None: `end` before `line`, or a line of the range that `side` does not hold. The new side
     holds what was added or kept, the old side what was removed; that every line is there is the whole rule of a range: a gap, another
