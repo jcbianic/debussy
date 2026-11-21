@@ -267,7 +267,7 @@ class Assignments:
         told nothing: it never spoke (the Instance Steward, whose subjects the Director opens and reads). The cursor moves before the
         telling: a pass that dies in between loses a word rather than says it twice. While Debussy is paused it reads nothing (a tell
         would be refused): what ended waits for its resumption. A run whose delegation is not at rest is skipped, its cursor moved all
-        the same (see `_at_rest`): the delegation's end is told when its last word comes. How many were told."""
+        the same (see `_at_rest`): the delegation's end is told when its last word comes (ADR 0028, D2, amended 2026-11-21). How many were told."""
         if self._sessions.capacity().paused:
             return 0
         with self._lock, self._store.transaction():
