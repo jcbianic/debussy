@@ -31,7 +31,12 @@ def kept(world, tmp_path):
     declare(world, "architect", ARCH)
     declare(world, "developer", "")
     world.assignments = agent_brick.Assignments(
-        world.ledger, world.sessions, agents=world.folder.parent / "agents", repo=lambda: clone, clock=world.assignments._clock
+        world.ledger,
+        world.sessions,
+        ids=world.registry,
+        agents=world.folder.parent / "agents",
+        repo=lambda: clone,
+        clock=world.assignments._clock,
     )
     return world.assignments, clone
 

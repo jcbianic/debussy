@@ -452,3 +452,12 @@ def test_the_discussion_is_told_to_edit_nothing_and_to_ask_for_an_evolution_as_a
     assert "pas par toi" in told  # the card is carried out later, by another
     assert "debussy " not in told  # the core names no command to an agent: it says what, not how
     assert first.index(told) < first.index("« Léa » (lead)")  # the brief of the thread, then the fiche
+
+
+def test_a_discussion_is_found_by_its_thread_about_the_agent_not_by_its_name(world, lead):
+    lead.discuss("lead", "un", DIRECTOR)
+    [a] = [a for a in world.assignments.list(role=ROLE, archived=None).assignments if a.name == "agent-lead"]
+    assert a.thread == "about:lead"
+    world.ledger.db.execute("UPDATE assignments SET name = 'other' WHERE name = 'agent-lead'")
+    assert lead.discuss("lead", "deux", DIRECTOR).outcome != "started"
+    assert [d.name for d in world.assignments.agent("lead").discussions] == ["other"]

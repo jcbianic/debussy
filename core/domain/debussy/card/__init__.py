@@ -14,6 +14,8 @@ another brick, an extension):
     cards.get("12"); cards.list(board="self", query="tableau")   # the list: the cards not archived (archived=None: all); ids=[3, 5]: only those numbers
     cards.on_board("self", only=[3, 5])            # (only: just those cards of the board, with no cap of 500)
     cards.on_board("self")                         # its cards in its columns, each with its moves and its activity (ADR 0023), who works and who waits (`turns`)
+    cards.relations("12")                          # who worked on it, with whom, and what they said: parties, runs, states, exchanges word for word (the registry alone)
+    cards.instruments("12", party="archi-12")      # the tools (Bash by command), skills and connectors one party used on it, over its sessions: read from their traces, on demand, never polled
     cards.works("satie")                           # the work of each handler post it holds: each card of the type, its outcome, the Director's interventions
     cards.waiting("self")                         # what waits on a board, by reason (capacity, start, state, paused, gate), whatever its search
     cards.stats("self")                           # what a board has cost and delivered: cost by window, the mean per card, the median delivery, the failure rate
@@ -40,7 +42,7 @@ another brick, an extension):
     cards.relaunch("12", caller)                   # its handler asked where the card is (started if it has none)
     cards.sweep()                                  # the engine's pass: the cards in line started, the oldest first, while a place is left
     cards.stewards("self")                          # what watches a board: its task stewards and stage stewards, each with its post, its cards told and to tell, the next due (card 56)
-    cards.watch("self")                            # a board's task stewards and the cards each keeps: the try n of N, since when, the Director asked (ADR 0046, D6)
+    cards.stewards("self")                         # what watches a board: each steward, its cost, its keepers and the cards each keeps, the try n of N (ADR 0046, D6; card 80)
     cards.routines("self")                         # a board's routines, each where it is: its last card, when it is due, what holds it back (ADR 0041)
     cards.run_routine("self", "hygiene", caller); cards.switch("self", "hygiene", False)    # a routine's card opened now; a routine switched off
     cards.progress("12", "Plan validé, deux sous-sessions construisent", caller)    # where it is, a line of the core's kind `progress`
@@ -60,7 +62,7 @@ another brick, an extension):
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), journal.py (the journal read: its kinds of line, written
 and read back; every view of a card is folded from it, pure), timeline.py (its journal told as time, pure), recap.py (what a finished
-card keeps of itself, pure), store.py (its tables), service.py (`Cards`; its journal kept by the module Journal, `debussy.journal`, as
+card keeps of itself, pure), relations.py (who worked on it and what they said, pure), store.py (its tables), service.py (`Cards`; its journal kept by the module Journal, `debussy.journal`, as
 the owner `card:<n>`; its artifacts by the module Artefact; its recaps' files by `kernel.media`), views.py (what crosses the interface). Refusals are `kernel.errors.DomainError`s."""
 
 from __future__ import annotations
@@ -103,14 +105,15 @@ from debussy.card.views import (
     Ask,
     AwaitingCards,
     BoardStats,
-    BoardWatch,
     CardActivity,
     CardCost,
     CardCounts,
     CardDetail,
     CardDiff,
+    CardInstruments,
     CardLinks,
     CardListing,
+    CardRelations,
     CardsOnBoard,
     CardSplit,
     CardView,
@@ -218,14 +221,15 @@ __all__ = [
     "Ask",
     "AwaitingCards",
     "BoardStats",
-    "BoardWatch",
     "CardActivity",
     "CardCost",
     "CardCounts",
     "CardDetail",
     "CardDiff",
+    "CardInstruments",
     "CardLinks",
     "CardListing",
+    "CardRelations",
     "CardSplit",
     "CardView",
     "Cards",

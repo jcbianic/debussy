@@ -4,23 +4,25 @@
 // its page, one message says what matters, a fixed skeleton gives its number, its time, what its sessions cost and how many are at
 // work, its type's artifacts say what was deposited, and its foot offers the one useful gesture (decide, relaunch, start or open).
 // Folded: one line. It decides nothing: the activity arrives computed, its words come from utils/tile.ts; the card's page (`to`) and its
-// handler's (`cardHandlerTo`, empty when it has none: it is then not linked) are named by the page, which knows its routes; it
-// emits a relaunch, a fold, a decide (« Trancher »: the page opens the verdict where the card is; the title stays the link to its page), and, on a stalled card its board's task steward was told of (`kept_by`, the brick's: the tile counts nothing), the keeper. A stray (at a state its board does not declare) shows its state, which no column names, and so does a card
+// handler's (`cardHandlerTo`, empty when it has none: it is then not linked) are named by the page, which knows its routes; the agent that plays the handler (`agent`: face, name, and its state) is drawn above the foot, in place of the sessions' count, and a click emits it (`agent`); it
+// emits a relaunch, a fold, a decide (« Trancher »: the page opens the verdict where the card is; the title stays the link to its page), and, on a card a steward holds (`kept_by`, the brick's: the tile counts nothing; a task steward's when it is stalled, a badge in the band; a stage steward's when it is handed, a link in the message, a flag once folded), the keeper. A stray (at a state its board does not declare) shows its state, which no column names, and so does a card
 // that is `labelled`, in a halo that holds several states. A parent card at home (`meta`: her split, ADR 0069) is a compact meta tile: no
-// activity of her own, her sub-cards' bar and what ended; the brick computes the counts.
-import type { PlacedCard, TileWatch } from "../../utils/tile";
+// activity of her own, her sub-cards' bar and what ended; the brick computes the counts. A figure over its board's target (`missed`, the brick's, ADR 0078)
+// takes a mark, `data-miss`, the target for its icon and its words in `title` and `aria-label`: the cost, the time, or, for the stay, the band's time since; folded, the cost, and a target for a late time.
+import type { PlacedCard, TileAgent, TileWatch } from "../../utils/tile";
 import type { CardSplit } from "../../utils/split";
 
 const props = withDefaults(defineProps<{
-  placed: PlacedCard; state: string; now: number; busy: boolean; folded: boolean; to: string; cardHandlerTo: string; stray?: boolean; labelled?: boolean; meta?: CardSplit; watch?: TileWatch | null;
-}>(), { stray: false, labelled: false, meta: undefined, watch: null });
-const emit = defineEmits<{ relaunch: [card: number]; fold: [card: number]; decide: [card: number]; keeper: [card: number, by: string] }>();
+  placed: PlacedCard; state: string; now: number; busy: boolean; folded: boolean; to: string; cardHandlerTo: string; stray?: boolean; labelled?: boolean; meta?: CardSplit; watch?: TileWatch | null; agent?: TileAgent | null;
+}>(), { stray: false, labelled: false, meta: undefined, watch: null, agent: null });
+const emit = defineEmits<{ relaunch: [card: number]; fold: [card: number]; decide: [card: number]; keeper: [card: number, by: string]; agent: [id: string] }>();
 const card = computed(() => props.placed.card);
 const a = computed(() => props.placed.activity);
 const look = computed(() => tileActivity(a.value.word));
 const label = computed(() => tileBand(a.value, props.state));
 const message = computed(() => tileMessage(props.placed, props.now));
 const stalledTip = computed(() => tileStalledTip(props.watch));
+const miss = computed(() => tileMiss(a.value));
 </script>
 
 <template>
@@ -42,10 +44,12 @@ const stalledTip = computed(() => tileStalledTip(props.watch));
       <span class="cardtile__signals" data-test="board-card-signals">
         <span v-if="a.word === 'asks' || a.word === 'awaits'" class="cardtile__pip" role="img" :aria-label="look.label" />
         <span v-else-if="a.word === 'running'" class="cardtile__live num" :title="label"><span class="cardtile__led" />{{ a.active || "" }}</span>
+        <button v-else-if="a.word === 'handed' && a.kept_by" type="button" class="cardtile__fold" :title="label" :aria-label="`Ouvrir la veille de la carte ${card.id}`" data-test="board-card-keeper" @click="emit('keeper', card.id, a.kept_by)"><UIcon :name="look.icon" class="icon-s" /></button>
         <UIcon v-else :name="look.icon" class="icon-s" :aria-label="label" />
-        <button v-if="a.stalled && a.kept_by" type="button" class="cardtile__stalled cardtile__keeper" :title="`Arrêtée, dite à ${a.kept_by} : ouvrir son panneau.`" data-test="board-card-keeper" @click="emit('keeper', card.id, a.kept_by)">gardée par {{ a.kept_by }}</button>
+        <button v-if="a.stalled && a.kept_by" type="button" class="cardtile__keeper cardtile__stalled" :title="`Arrêtée, dite à ${a.kept_by} : ouvrir son panneau.`" data-test="board-card-keeper" @click="emit('keeper', card.id, a.kept_by)">gardée par {{ a.kept_by }}</button>
         <span v-else-if="a.stalled" class="cardtile__stalled" :title="stalledTip" data-test="board-card-stalled">sans un mot</span>
-        <span class="num">{{ tileCost(a) }}</span>
+        <UIcon v-if="miss.lead" name="i-lucide-target" class="icon-s" role="img" :title="miss.lead" :aria-label="miss.lead" data-miss />
+        <span class="num" :data-miss="miss.cost ? '' : undefined" :title="miss.cost || undefined" :aria-label="miss.cost || undefined">{{ tileCost(a) }}</span>
       </span>
       <button type="button" class="cardtile__fold" aria-expanded="false" :aria-label="`Déplier la carte ${card.id}`" @click="emit('fold', card.id)">
         <UIcon name="i-lucide-chevron-down" class="icon-m" />
@@ -57,9 +61,9 @@ const stalledTip = computed(() => tileStalledTip(props.watch));
         <UIcon v-else :name="look.icon" class="icon-s" />
         <b>{{ label }}</b>
         <span v-if="a.late" class="cardtile__late">en retard</span>
-        <button v-if="a.stalled && a.kept_by" type="button" class="cardtile__stalled cardtile__keeper" :title="`Arrêtée, dite à ${a.kept_by} : ouvrir son panneau.`" data-test="board-card-keeper" @click="emit('keeper', card.id, a.kept_by)">gardée par {{ a.kept_by }}</button>
+        <button v-if="a.stalled && a.kept_by" type="button" class="cardtile__keeper cardtile__stalled" :title="`Arrêtée, dite à ${a.kept_by} : ouvrir son panneau.`" data-test="board-card-keeper" @click="emit('keeper', card.id, a.kept_by)">gardée par {{ a.kept_by }}</button>
         <span v-else-if="a.stalled" class="cardtile__stalled" :title="stalledTip" data-test="board-card-stalled">sans un mot</span>
-        <span class="cardtile__since num">{{ tileSince(a, now) }}</span>
+        <span class="cardtile__since num" :data-miss="miss.stay ? '' : undefined" :title="miss.stay || undefined" :aria-label="miss.stay || undefined">{{ tileSince(a, now) }}</span>
         <button type="button" class="cardtile__fold" aria-expanded="true" :aria-label="`Replier la carte ${card.id}`" @click="emit('fold', card.id)">
           <UIcon name="i-lucide-chevron-up" class="icon-m" />
         </button>
@@ -68,20 +72,24 @@ const stalledTip = computed(() => tileStalledTip(props.watch));
       <p v-if="message" class="cardtile__message" :data-kind="message.kind" data-test="board-card-message">
         {{ message.text }}
         <NuxtLink v-if="a.word === 'failed' && a.handler" :to="cardHandlerTo" class="cardtile__link">voir {{ a.handler_name }}</NuxtLink>
+        <button v-if="a.word === 'handed' && a.kept_by" type="button" class="cardtile__link" title="Ouvrir le panneau de son stage steward." data-test="board-card-keeper" @click="emit('keeper', card.id, a.kept_by)">ouvrir sa veille</button>
         <small v-if="message.when">{{ message.when }}</small>
       </p>
       <p class="cardtile__skeleton" data-test="board-card-skeleton">
         <span class="num">n° {{ card.id }}</span>
         <span v-if="stray || labelled" class="num" data-test="board-card-state">{{ state }}</span>
-        <span class="num" title="Temps de la carte"><UIcon name="i-lucide-hourglass" class="icon-s" />{{ tileTime(placed, now) }}</span>
-        <span class="num" title="Coût de ses sessions, sous-sessions comprises"><UIcon name="i-lucide-coins" class="icon-s" />{{ tileCost(a) }}</span>
-        <span class="num" title="Ses sessions au travail"><UIcon name="i-lucide-users" class="icon-s" />{{ a.active || "—" }}</span>
+        <span class="num" :title="miss.lead || 'Temps de la carte'" :aria-label="miss.lead || undefined" :data-miss="miss.lead ? '' : undefined"><UIcon :name="miss.lead ? 'i-lucide-target' : 'i-lucide-hourglass'" class="icon-s" />{{ tileTime(placed, now) }}</span>
+        <span class="num" :title="miss.cost || 'Coût de ses sessions, sous-sessions comprises'" :aria-label="miss.cost || undefined" :data-miss="miss.cost ? '' : undefined"><UIcon :name="miss.cost ? 'i-lucide-target' : 'i-lucide-coins'" class="icon-s" />{{ tileCost(a) }}</span>
+        <span v-if="!agent" class="num" title="Ses sessions au travail"><UIcon name="i-lucide-users" class="icon-s" />{{ a.active || "—" }}</span>
       </p>
       <p v-if="a.deposited.length" class="cardtile__deposits" data-test="board-card-deposits">
         <span v-for="x in a.deposited" :key="x.id" class="cardtile__deposit" :data-none="!x.count || undefined">
           <UIcon name="i-lucide-paperclip" class="icon-s" />{{ x.label }}{{ x.count > 1 ? ` · ${x.count}` : x.count ? "" : " —" }}
         </span>
       </p>
+      <button v-if="agent" type="button" class="cardtile__who" :data-presence="agent.presence" :aria-label="`Parler à ${agent.name}${agent.state ? ` (${agent.state})` : ''}`" data-test="board-card-agent" @click="emit('agent', agent.id)">
+        <BasePersonaFace :persona="{ id: agent.id, name: agent.name, has_face: agent.has_face }" small /><b>{{ agent.name }}</b><span v-if="agent.state">{{ agent.state }}</span>
+      </button>
       <div class="cardtile__foot">
         <button v-if="look.act === 'relaunch' || look.act === 'start'" type="button" class="cardtile__cell" data-kind="relaunch" :disabled="busy" data-test="board-relaunch" @click="emit('relaunch', card.id)">
           <UIcon :name="look.act === 'start' ? 'i-lucide-play' : 'i-lucide-rotate-ccw'" class="icon-s" />{{ look.act === "start" ? "Démarrer" : "Relancer" }}

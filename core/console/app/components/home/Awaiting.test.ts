@@ -25,7 +25,7 @@ test("the cards are a group per board, headed by its name and how many wait, the
 test("a line leads to the card, says how long it waits and the gesture it asks", async () => {
   const { find } = await mount(Awaiting, props());
   const line = find("[data-test=home-card-2]")!;
-  assert.equal(line.getAttribute("href"), "/boards/debussy/cards/2");
+  assert.equal(line.getAttribute("href"), "/cards/2");
   assert.equal(line.getAttribute("data-late"), "true");
   assert.match(line.textContent!, /#2 · depuis 1 j/);
   assert.match(line.querySelector("[data-test=home-card-gesture]")!.textContent!, /Trancher/);
