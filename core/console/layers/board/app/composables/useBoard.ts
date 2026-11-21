@@ -4,12 +4,13 @@
 // and its acts (put a card on it, arm one from an issue, relaunch one (never move one: its handler does, ADR 0065), speak to its steward from the rail or its panel),
 // its routines (read apart, run now, switched off or on). The board's cards page speaks to the gateway only through here; its configuration, through useBoardConfig; the steward's
 // conversation, through useBoardSteward. Its own words (name, description, icon, colour) are changed from a dialog it holds the form of.
-export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
+export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: Ref<string> = ref("")) {
   const api = useBoardsApi();
   const boards = useBoardList();   // the sidebar reads the same list: a pause shows there at once
   const detail = usePolledRead(() => `board-${id.value}`, () => api.detail(id.value), { watch: [id] });
-  // `search` narrows the cards to those that match it (the brick finds them); a new text reads them again.
-  const cards = usePolledRead(() => `board-cards-${id.value}`, () => api.cards(id.value, search.value), { watch: [id, search] });
+  // `search` narrows the cards to those that match it (the brick finds them), `agent` to those that agent serves (the same ones its number counts);
+  // a new text or a new agent reads them again.
+  const cards = usePolledRead(() => `board-cards-${id.value}`, () => api.cards(id.value, search.value, agent.value), { watch: [id, search, agent] });
   // What waits, whatever the reason, is the brick's reading of every card of the board: the search narrows the cards, never this.
   const waited = usePolledRead(() => `board-waiting-${id.value}`, () => api.waiting(id.value), { watch: [id] });
   // Its figures change slowly and cost an aggregate of the ledger: a read of their own on a slow tick, not the cards' tick, not `refresh`.
@@ -35,7 +36,7 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref("")) {
   // Its watch (who keeps which stalled card, at which try): a read of its own, on a slow tick, and only when the board declares one.
   const watched = usePolledRead(
     () => `board-watch-${id.value}`,
-    async () => { await detail.ready; return detail.data.value?.board.watch ? api.watch(id.value) : null; },
+    async () => { await detail.ready; return detail.data.value?.board.watch ? boardWatchOf(await api.stewards(id.value)) : null; },
     { watch: [id], ms: 15_000, when: () => !!detail.data.value?.board.watch },
   );
   const watching = computed<BoardWatch | null>(() => watched.data.value ?? null);

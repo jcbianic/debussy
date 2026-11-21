@@ -6,43 +6,44 @@
 import type { JournalDigest, JournalOwnerRef } from "~/utils/journal";
 
 const props = defineProps<{ digest: JournalDigest; day: string; now: number; ownerTo?: (owner: string) => string }>();
+const { t } = useI18n();
+const tongue = useTongue();
+const today = computed(() => journalToday(props.digest, props.day));
 const { zone } = useFormat();
-const t = computed(() => journalToday(props.digest, props.day));
-const plural = (n: number, one: string, many: string) => (n > 1 ? many : one);
 /** What an owner is called in a chip: a card by its number, anything else by its name. */
-const chip = (o: JournalOwnerRef) => (o.owner.startsWith("card:") ? `n° ${o.owner.slice(5)}` : o.name || o.owner.split(":").slice(1).join(":"));
-const since = (iso: string) => journalDuration(Math.max(0, (props.now - Date.parse(iso)) / 1000));
+const chip = (o: JournalOwnerRef) => (o.owner.startsWith("card:") ? t("shell.journal.cardRef", { id: o.owner.slice(5) }) : o.name || o.owner.split(":").slice(1).join(":"));
+const since = (iso: string) => journalDuration(Math.max(0, (props.now - Date.parse(iso)) / 1000), tongue.value);
 </script>
 
 <template>
-  <section class="journal-today" aria-label="Aujourd'hui" data-test="journal-today">
+  <section class="journal-today" :aria-label="t('shell.journal.today')" data-test="journal-today">
     <div class="journal-today__grid">
     <header>
-      <span class="journal-today__title">{{ dayLabel(day, now, zone) }}</span>
-      <span>{{ t.lines }} {{ plural(t.lines, "ligne", "lignes") }}, dont {{ t.traces }} {{ t.traces > 1 ? "dépôts et points d'avancement" : "dépôt ou point d'avancement" }}</span>
+      <span class="journal-today__title">{{ dayLabel(day, now, zone, tongue) }}</span>
+      <span>{{ t('shell.journal.glance.summary', { lines: t('shell.journal.glance.lines', { n: today.lines }), traces: t('shell.journal.glance.traces', { n: today.traces }) }) }}</span>
     </header>
     <div data-test="journal-today-moved">
-      <b class="num">{{ t.moved.length }}</b><span>{{ plural(t.moved.length, "a changé d'état", "ont changé d'état") }}</span>
-      <p><template v-for="o in t.moved" :key="o.owner"><NuxtLink v-if="ownerTo?.(o.owner)" :to="ownerTo(o.owner)" :title="o.name">{{ chip(o) }}</NuxtLink><span v-else :title="o.name">{{ chip(o) }}</span></template></p>
+      <b class="num">{{ today.moved.length }}</b><span>{{ t('shell.journal.glance.moved', { n: today.moved.length }) }}</span>
+      <p><template v-for="o in today.moved" :key="o.owner"><NuxtLink v-if="ownerTo?.(o.owner)" :to="ownerTo(o.owner)" :title="o.name">{{ chip(o) }}</NuxtLink><span v-else :title="o.name">{{ chip(o) }}</span></template></p>
     </div>
     <div data-test="journal-today-verdicts">
-      <b class="num">{{ t.green.length + t.notGreen.length }}</b><span>{{ plural(t.green.length + t.notGreen.length, "verdict", "verdicts") }} · {{ t.green.length }} {{ plural(t.green.length, "vert", "verts") }} · {{ t.notGreen.length }} {{ plural(t.notGreen.length, "renvoyé", "renvoyés") }}</span>
+      <b class="num">{{ today.green.length + today.notGreen.length }}</b><span>{{ t('shell.journal.glance.verdicts', { verdicts: t('shell.journal.glance.verdict', { n: today.green.length + today.notGreen.length }), green: t('shell.journal.glance.green', { n: today.green.length }), sent: t('shell.journal.glance.sentBack', { n: today.notGreen.length }) }) }}</span>
       <p>
-        <template v-for="o in t.green" :key="`g${o.owner}`"><NuxtLink v-if="ownerTo?.(o.owner)" :to="ownerTo(o.owner)" :title="o.name" data-tone="ok">{{ chip(o) }}</NuxtLink><span v-else :title="o.name" data-tone="ok">{{ chip(o) }}</span></template>
-        <template v-for="o in t.notGreen" :key="`b${o.owner}`"><NuxtLink v-if="ownerTo?.(o.owner)" :to="ownerTo(o.owner)" :title="o.name" data-tone="bad">{{ chip(o) }}</NuxtLink><span v-else :title="o.name" data-tone="bad">{{ chip(o) }}</span></template>
+        <template v-for="o in today.green" :key="`g${o.owner}`"><NuxtLink v-if="ownerTo?.(o.owner)" :to="ownerTo(o.owner)" :title="o.name" data-tone="ok">{{ chip(o) }}</NuxtLink><span v-else :title="o.name" data-tone="ok">{{ chip(o) }}</span></template>
+        <template v-for="o in today.notGreen" :key="`b${o.owner}`"><NuxtLink v-if="ownerTo?.(o.owner)" :to="ownerTo(o.owner)" :title="o.name" data-tone="bad">{{ chip(o) }}</NuxtLink><span v-else :title="o.name" data-tone="bad">{{ chip(o) }}</span></template>
       </p>
     </div>
     <div data-test="journal-today-ended">
-      <b class="num">{{ t.delivered.length + t.closed.length }}</b><span>{{ t.delivered.length }} {{ plural(t.delivered.length, "livrée", "livrées") }} · {{ t.closed.length }} {{ plural(t.closed.length, "fermée", "fermées") }}</span>
+      <b class="num">{{ today.delivered.length + today.closed.length }}</b><span>{{ t('shell.journal.glance.ended', { delivered: t('shell.journal.delivered', { n: today.delivered.length }), closed: t('shell.journal.closed', { n: today.closed.length }) }) }}</span>
       <p>
-        <template v-for="o in [...t.delivered, ...t.closed]" :key="o.owner"><NuxtLink v-if="ownerTo?.(o.owner)" :to="ownerTo(o.owner)" :title="o.name">{{ chip(o) }}</NuxtLink><span v-else :title="o.name">{{ chip(o) }}</span></template>
+        <template v-for="o in [...today.delivered, ...today.closed]" :key="o.owner"><NuxtLink v-if="ownerTo?.(o.owner)" :to="ownerTo(o.owner)" :title="o.name">{{ chip(o) }}</NuxtLink><span v-else :title="o.name">{{ chip(o) }}</span></template>
       </p>
     </div>
-    <div class="journal-today__wait" data-test="journal-today-waiting" :data-empty="t.waiting.length ? undefined : 'true'">
-      <b class="num">{{ t.waiting.length }}</b>
-      <span v-if="t.waiting.length">{{ plural(t.waiting.length, "vous attend", "vous attendent") }} maintenant<template v-if="t.waits"> · aujourd'hui, {{ t.waits }} {{ plural(t.waits, "attente", "attentes") }}, la plus longue {{ journalDuration(t.longest) }}</template></span>
-      <span v-else>personne ne vous attend<template v-if="t.waits"> · aujourd'hui, {{ t.waits }} {{ plural(t.waits, "attente", "attentes") }}, la plus longue {{ journalDuration(t.longest) }}</template></span>
-      <p><template v-for="w in t.waiting" :key="`${w.owner}${w.since}`"><NuxtLink v-if="ownerTo?.(w.owner)" :to="ownerTo(w.owner)" :title="`${w.name} : ${w.what.join(', ')}`" data-tone="wait">{{ chip(w) }} <small>depuis {{ since(w.since) }}</small></NuxtLink><span v-else :title="`${w.name} : ${w.what.join(', ')}`" data-tone="wait">{{ chip(w) }} <small>depuis {{ since(w.since) }}</small></span></template></p>
+    <div class="journal-today__wait" data-test="journal-today-waiting" :data-empty="today.waiting.length ? undefined : 'true'">
+      <b class="num">{{ today.waiting.length }}</b>
+      <span v-if="today.waiting.length">{{ t('shell.journal.glance.waiting', { n: today.waiting.length }) }}<template v-if="today.waits"> {{ t('shell.journal.glance.waitsToday', { n: today.waits, duration: journalDuration(today.longest, tongue) }) }}</template></span>
+      <span v-else>{{ t('shell.journal.glance.nobody') }}<template v-if="today.waits"> {{ t('shell.journal.glance.waitsToday', { n: today.waits, duration: journalDuration(today.longest, tongue) }) }}</template></span>
+      <p><template v-for="w in today.waiting" :key="`${w.owner}${w.since}`"><NuxtLink v-if="ownerTo?.(w.owner)" :to="ownerTo(w.owner)" :title="`${w.name} : ${w.what.join(', ')}`" data-tone="wait">{{ chip(w) }} <small>{{ t('shell.journal.glance.sinceWhen', { duration: since(w.since) }) }}</small></NuxtLink><span v-else :title="`${w.name} : ${w.what.join(', ')}`" data-tone="wait">{{ chip(w) }} <small>{{ t('shell.journal.glance.sinceWhen', { duration: since(w.since) }) }}</small></span></template></p>
     </div>
     </div>
   </section>

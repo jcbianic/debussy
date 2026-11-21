@@ -2,12 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../test/mount.ts";
 import type { PlacedActivity, PlacedCard } from "../../utils/tile.ts";
+import { tileMiss } from "../../utils/tile.ts";
 import CardTile from "./CardTile.vue";
 
 const NOW = Date.parse("2026-11-09T12:00:00Z");
 const quiet: PlacedActivity = {
-  word: "manual", since: "2026-11-09T11:48:00Z", late: false, stalled: false, handler: "", handler_name: "", active: 0, cost_usd: 0,
-  deposited: [{ id: "framing", label: "Le cadrage", count: 0 }, { id: "demo", label: "La démo", count: 0 }], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "",
+  word: "manual", since: "2026-11-09T11:48:00Z", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, cost_usd: 0,
+  deposited: [{ id: "framing", label: "Le cadrage", count: 0 }, { id: "demo", label: "La démo", count: 0 }], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "", missed: [],
 };
 const FRAMING = { id: "framing", label: "Verdict de cadrage", on: ["framing"], by: "director", options: [{ id: "go", label: "Go", green: true, note: false }] };
 /** A card on the board `self`, created at 09:00, doing what `activity` says (the rest as a quiet card's). */
@@ -279,4 +280,68 @@ test("folded, a card running only a job shows its LED without a « 0 »", async 
   const { find } = await mount(CardTile, props(placed({ word: "running", active: 0, waits_for: "job", waits_on: "415 « x », en cours depuis 3 min" }), { folded: true }));
   assert.equal(text(find(".cardtile__live")), "");
   assert.notEqual(find(".cardtile__led"), null);
+});
+
+const RAVEL = { id: "ravel", name: "Ravel", has_face: false, state: "au travail", presence: "working" as const };
+
+test("a card with an agent at its handler shows it: face, name and state, in place of the sessions count, and a click opens it", async () => {
+  const { find, emitted } = await mount(CardTile, props(placed({ word: "running", handler: "id-12", handler_name: "card-12", handler_agent: "ravel", active: 1 }), { agent: RAVEL }));
+  const who = find("[data-test=board-card-agent]")!;
+  assert.equal(text(who.querySelector("b")), "Ravel");
+  assert.equal(text(who.querySelector("span:not(.persona__face)")), "au travail");
+  assert.equal(who.getAttribute("data-presence"), "working");
+  assert.equal(who.getAttribute("aria-label"), "Parler à Ravel (au travail)");
+  assert.equal(who.querySelector(".persona__initial")!.textContent, "R");
+  assert.equal(find("[title='Ses sessions au travail']"), null);
+  (who as HTMLButtonElement).click();
+  assert.deepEqual(emitted.agent, [["ravel"]]);
+});
+
+test("a card whose agent is silent says so, and one with no agent keeps its sessions count", async () => {
+  const quietRavel = { ...RAVEL, state: "silencieux", presence: "quiet" as const };
+  const { find } = await mount(CardTile, props(placed({ handler: "id-12", handler_name: "card-12", handler_agent: "ravel" }), { agent: quietRavel }));
+  assert.equal(text(find("[data-test=board-card-agent] span:not(.persona__face)")), "silencieux");
+  assert.equal(find("[data-test=board-card-agent]")!.getAttribute("data-presence"), "quiet");
+  const none = await mount(CardTile, props(placed()));
+  assert.equal(none.find("[data-test=board-card-agent]"), null);
+  assert.equal(text(none.find("[title='Ses sessions au travail']")), "—");
+});
+
+test("a card over its cost or lead target marks that figure, with its words, and the tile shows no other signal for it", async () => {
+  const { find } = await mount(CardTile, props(placed({ word: "running", handler: "id-12", handler_name: "card-12", cost_usd: 3.2, missed: ["cost", "lead"] })));
+  const skeleton = [...find("[data-test=board-card-skeleton]")!.querySelectorAll("span[title]")];
+  const marked = skeleton.filter((x) => x.hasAttribute("data-miss"));
+  assert.equal(marked.length, 2);
+  assert.match(marked[0]!.getAttribute("title")!, /^Hors cible : le délai/);   // hourglass: the lead
+  assert.match(marked[1]!.getAttribute("title")!, /^Hors cible : le coût/);
+  assert.ok(marked.every((x) => x.getAttribute("aria-label") === x.getAttribute("title")));
+  assert.ok(marked.every((x) => x.querySelector("[data-icon=i-lucide-target]") !== null), "the icon becomes the target");
+  assert.equal(find("[data-test=board-card]")!.hasAttribute("data-late"), false);   // no concurrent signal
+  assert.equal(find(".cardtile__since")!.hasAttribute("data-miss"), false);
+});
+
+test("a card over its stay target marks the time since it entered its state", async () => {
+  const { find } = await mount(CardTile, props(placed({ word: "running", handler: "id-12", handler_name: "card-12", missed: ["stay"] })));
+  const since = find(".cardtile__since")!;
+  assert.equal(since.hasAttribute("data-miss"), true);
+  assert.match(since.getAttribute("title")!, /^Hors cible : le séjour/);
+  assert.equal(find("[data-test=board-card-skeleton] [data-miss]"), null);
+});
+
+test("folded, the over-target cost carries the mark, and a lead over its target adds a target icon with its words", async () => {
+  const { find, findAll } = await mount(CardTile, props(placed({ word: "running", handler: "id-12", handler_name: "card-12", cost_usd: 3.2, active: 1, missed: ["cost", "lead"] }), { folded: true }));
+  const signals = find("[data-test=board-card-signals]")!;
+  assert.equal(signals.querySelector(".num[data-miss]")!.textContent, "$3.20");
+  const icon = findAll("[data-test=board-card-signals] [data-icon=i-lucide-target]");
+  assert.deepEqual(icon.map((i) => i.getAttribute("aria-label")), [tileMiss({ missed: ["lead"] }).lead]);
+  const calm = await mount(CardTile, props(placed({ word: "running", handler: "id-12", handler_name: "card-12", cost_usd: 3.2, active: 1, missed: ["cost"] }), { folded: true }));
+  assert.equal(calm.find("[data-test=board-card-signals] [data-icon=i-lucide-target]"), null);
+});
+
+test("a card with no target missed draws what it drew before: no mark, no title on its figures", async () => {
+  const { find } = await mount(CardTile, props(placed({ word: "running", handler: "id-12", handler_name: "card-12", cost_usd: 3.2 })));
+  assert.equal(find("[data-miss]"), null);
+  assert.equal(find("[data-test=board-card-skeleton] [aria-label]"), null);
+  assert.equal(find("[data-test=board-card-skeleton] [data-icon=i-lucide-target]"), null);
+  assert.deepEqual([...find("[data-test=board-card-skeleton]")!.querySelectorAll("span[title]")].map((x) => x.getAttribute("title")), ["Temps de la carte", "Coût de ses sessions, sous-sessions comprises", "Ses sessions au travail"]);
 });

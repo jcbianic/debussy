@@ -5,11 +5,12 @@
 import type { CardSplit } from "../../utils/split";
 
 const props = defineProps<{ cards: CardSplit["cards"] }>();
-const kinds = computed(() => props.cards.map((c) => ({ id: c.id, title: `n° ${c.id} · ${c.title}`, kind: subCardKind(c) })));
+const { t } = useI18n();
+const kinds = computed(() => props.cards.map((c) => ({ id: c.id, title: t("shell.split.subTitle", { id: c.id, title: c.title }), kind: subCardKind(c) })));
 const label = computed(() => {
   const ended = kinds.value.filter((k) => k.kind === "done" || k.kind === "closed").length;
   const you = kinds.value.filter((k) => k.kind === "you").length;
-  return [ended && `${ended} ${ended > 1 ? "terminées" : "terminée"}`, you && `${you} ${you > 1 ? "vous attendent" : "vous attend"}`].filter(Boolean).join(", ");
+  return [ended && t("shell.split.ended", { n: ended }), you && t("shell.split.waiting", { n: you })].filter(Boolean).join(", ");
 });
 </script>
 

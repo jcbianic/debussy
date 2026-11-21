@@ -4,7 +4,7 @@ reads a file, uses a skill, edits a file, writes one and runs a command that fai
 then the result with the context window. `claude auth …` plays Claude Code's account (the page Compte); every run reports the quota (`rate_limit_event`), the probe's too.
 A prompt with a line `DELEGATE name=<n> title=<t> role=<r> brief=<text>` also delegates, as an agent would: it runs `debussy session tell
 --create --name <n> --title <t> --role <r> "<text>"`, the `debussy` first on its PATH, the instance's launcher, since its environment has no
-context of the instance (ADR 0075); it inherits DEBUSSY_SESSION_ID from its run, so the new session's owner is the one it runs in. A line `ASSIGN to=<agent> name=<n> brief=<text>` delegates: `debussy agent delegate --to … --name … --brief …`. A prompt with "[lent]" keeps the run going for 6 seconds, long enough to look at it live."""
+context of the instance (ADR 0075); it inherits DEBUSSY_SESSION_ID from its run, so the new session's owner is the one it runs in. A line `ASSIGN to=<agent> name=<n> brief=<text>` delegates: `debussy agent delegate --to … --name … --brief …`. A line `ASSIGN_OR_ASK to=<agent> name=<n> ask=<text>` delegates, and when it is refused (exit 3) writes `ask` to the card's journal as a question. A prompt with "[lent]" keeps the run going for 6 seconds, long enough to look at it live."""
 import json
 import os
 import re
@@ -65,6 +65,12 @@ for m in re.finditer(r"^DELEGATE name=(\S+) title=(.+?) role=(\S+) brief=(.*)$",
 for m in re.finditer(r"^ASSIGN to=(\S+) name=(\S+) brief=(.*)$", prompt, re.M):
     to, name, brief = m.groups()
     subprocess.run(["debussy", "agent", "delegate", "--to", to, "--name", name, "--brief", brief], check=False, capture_output=True, text=True)
+for m in re.finditer(r"^ASSIGN_OR_ASK to=(\S+) name=(\S+) ask=(.*)$", prompt, re.M):  # delegates; refused (exit 3), asks the Director on its card instead
+    to, name, ask = m.groups()
+    r = subprocess.run(["debussy", "agent", "delegate", "--to", to, "--name", name, "--brief", "Fais-le."], check=False, capture_output=True, text=True)
+    if r.returncode == 3:
+        card = re.search(r"card show --id (\d+)", prompt)  # its card, as the first message names it
+        subprocess.run(["debussy", "card", "write", "--id", card.group(1) if card else "", "--kind", "question", ask], check=False, capture_output=True, text=True)
 emit({"type": "assistant", "message": {"usage": usage(60_000), "content": [
     {"type": "text", "text": "Je lis : " + prompt[:40]},
     {"type": "tool_use", "id": "t1", "name": "Read", "input": {"file_path": "/work/notes.md"}},

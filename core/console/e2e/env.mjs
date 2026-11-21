@@ -43,3 +43,19 @@ export async function e2ePorts(prefix, shell = process.env) {
   }
   return ports;
 }
+
+const SIGNALS = { SIGHUP: 1, SIGINT: 2, SIGTERM: 15 };
+
+/**
+ * Runs `teardown` once when the process is killed by SIGTERM, SIGINT or SIGHUP, then exits 128+n: a `node:test` `after` does not run
+ * when the run is killed, and what it would have removed stays (a `debussy-e2e-*` folder, a gateway). A SIGKILL runs no handler.
+ */
+export function onKilled(teardown) {
+  let tidying;
+  for (const [signal, n] of Object.entries(SIGNALS)) {
+    process.on(signal, () => {
+      tidying ??= Promise.resolve().then(teardown).catch((e) => console.error(e));
+      tidying.then(() => process.exit(128 + n));
+    });
+  }
+}

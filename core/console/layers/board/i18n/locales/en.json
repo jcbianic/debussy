@@ -3,6 +3,8 @@
     "one": "Board",
     "configTitle": "{name} · settings",
     "commands": {
+      "steward": "Talk to the board's Steward",
+      "team": "The board's team",
       "talkPrevious": "Previous conversation with the steward",
       "talkNext": "Next conversation with the steward",
       "delete": "Delete the board"

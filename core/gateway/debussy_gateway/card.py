@@ -1,12 +1,13 @@
 """card: the Card brick over HTTP. Each route parses, calls `Cards`, returns its view; the director is the caller.
 
-GET    /cards?board=&state=&q=&archived=&all=&limit=&offset=
+GET    /cards?board=&state=&q=&agent=&archived=&all=&limit=&offset=
                                                  a page of cards not archived (archived: the archived ones only; all: every card),
-                                                 newest first (limit: 50, at most 200), and how many match
+                                                 newest first (limit: 50, at most 200), and how many match (agent: the cards it serves on the
+                                                 board, 422 BOARD without one)
 POST   /cards                                   {title, brief?, board?, state?}  create (201)
 POST   /cards/arm                               {board, group?, issue, type?}  a card armed from an issue of one of its board's groups
                                                  (201); 409 ARMED, NOT_IN_GROUP, GITHUB
-GET    /cards/board/{board}?query=              a board's cards not archived (those that match `query`) in its columns, each with its moves: every other state, and
+GET    /cards/board/{board}?query=&agent=       a board's cards not archived (those that match `query`, those `agent` serves) in its columns, each with its moves: every other state, and
                                                  why refused; `turns`: its capacity, who works and who waits for a place
 GET    /cards/home?session=                      where a session belongs: its card and board, or its board (a steward), or nothing
 GET    /cards/board/{board}/stats                what a board has cost and delivered: the ledger alone
@@ -147,13 +148,14 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         board: str = "",
         state: str = "",
         q: str = "",
+        agent: str = "",
         archived: bool = False,
         all: bool = False,
         limit: int = Query(50, ge=0, le=200),
         offset: int = Query(0, ge=0),
     ) -> CardListing:
         return bricks().cards.list(
-            board=board, state=state, query=q, archived=None if all else archived, limit=limit, offset=offset, activity=True
+            board=board, state=state, query=q, agent=agent, archived=None if all else archived, limit=limit, offset=offset, activity=True
         )
 
     @r.post("", response_model=CardView, status_code=201)
@@ -165,8 +167,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().cards.arm(body, DIRECTOR)
 
     @r.get("/board/{board}", response_model=CardsOnBoard)
-    def cards_on_board(board: str, query: str = "") -> CardsOnBoard:
-        return bricks().cards.on_board(board, query)
+    def cards_on_board(board: str, query: str = "", agent: str = "") -> CardsOnBoard:
+        return bricks().cards.on_board(board, query, agent=agent)
 
     @r.get("/counts", response_model=CardCounts)
     def card_counts() -> CardCounts:
