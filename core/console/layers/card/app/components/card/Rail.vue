@@ -30,7 +30,7 @@ const askable = computed(() => !!card.value.board && !card.value.archived_at && 
 function submitAsk() { if (asked.value) emit("demand", asked.value); }
 watch(() => props.asking, (now, was) => { if (was && !now && !props.askFailure) ask.value = emptyAsk(); });   // done: empty again; refused: kept, to be corrected
 const card = computed(() => props.detail.card);
-const targets = computed(() => cardRailTargets(props.detail.targets));
+const targets = computed(() => cardRailTargets(props.detail.targets, tongue.value));
 const facts = computed(() => [
   ...(card.value.board ? [{ label: t("card.rail.factType"), value: props.detail.type?.label || card.value.type || t("card.rail.noType") }] : []),
   ...(card.value.board ? [{ label: t("card.rail.factIssue"), value: cardOutcomeText(props.detail.outcome, tongue.value) }] : []),

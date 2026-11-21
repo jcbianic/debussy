@@ -114,7 +114,23 @@
       "byModel": "Par modèle",
       "byPhase": "Par phase",
       "beforeFirst": "Avant le premier état",
-      "title": "Où est passé l'argent"
+      "title": "Où est passé l'argent",
+      "part": {
+        "handler": "Handler",
+        "delegation": "Délégation",
+        "direct": "Donnée à la main",
+        "subCards": "Sous-cartes"
+      },
+      "family": {
+        "other": "Autre"
+      },
+      "estimated": " (estimé)",
+      "rail": {
+        "handler": "Handler",
+        "delegation": "Délégations",
+        "direct": "À la main",
+        "subCards": "Sous-cartes"
+      }
     },
     "metrics": {
       "reading": "Lecture de la chronologie…",
@@ -583,6 +599,12 @@
       "fileReading": "Le fichier se lit…",
       "seeDeposit": "Voir ce dépôt sur la page de la carte",
       "theirAnswers": "Ses réponses"
+    },
+    "targets": {
+      "cost": "Coût",
+      "lead": "Délai",
+      "stay": "Séjour · {state}",
+      "within": "dans la cible"
     }
   }
 }
