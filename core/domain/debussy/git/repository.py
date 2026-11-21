@@ -13,7 +13,7 @@ tree a folder is in (a look at the folders, no process).
     root(folder)           the root of the tree `folder` is in, or None when it is in none
     revision(repo, ref)    the full id `ref` names in a copy (a commit, or `<commit>:<path>`: a folder's tree at that commit), or None
     fetch(repo, commit)    that commit had in a shallow copy, fetched from its remote when it is not there; False when it cannot be
-    export(repo, commit, path, folder)    a folder of the copy as it is at a commit, written in `folder` (a skill pulled, ADR 0076)
+    export(repo, commit, path, folder)    a folder of the copy as it is at a commit, written in `folder` (a skill pulled, ADR 0077)
     changes(repo, old, new, path)         the diff of a folder between two commits, line by line (a skill's update)"""
 
 from __future__ import annotations

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// An agent's skills (ADR 0066, ADR 0076): those installed on it, each with its use (calls, the last one, or « jamais utilisé »), and the
+// An agent's skills (ADR 0066, ADR 0077): those installed on it, each with its use (calls, the last one, or « jamais utilisé »), and the
 // instance's catalogue, from which the Director installs (one a library offers is pulled first), a skill explored before it is (its
 // SKILL.md and files). The libraries, the pulls and the updates are the page Skills'. Presenter: the page acts (useAgentSkills).
 import type { LibrarySkill, SkillDetail, SkillUsage } from "../../utils/agentSkills";

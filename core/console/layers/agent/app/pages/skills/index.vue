@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Orchestrator: the page Skills of the instance (ADR 0076, variant A of the prototype). Its tabs, kept in the URL: the catalogue (every
+// Orchestrator: the page Skills of the instance (ADR 0077, variant A of the prototype). Its tabs, kept in the URL: the catalogue (every
 // skill of the libraries and of skills/, its state, its agents; one a library offers pulled from here), the libraries (plugged in two
 // steps: the source, then the skills to pull; unplugged), and the updates of the skills pulled (applied one by one or all at once).
 // « Vérifier » reads the libraries again; « Écrire un skill » makes one in skills/ and opens its page. Read when shown, never polled

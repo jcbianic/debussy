@@ -1,4 +1,4 @@
-// The page Skills (ADR 0076): the instance's catalogue and its libraries, read when the page is shown (the brick reads git: never polled)
+// The page Skills (ADR 0077): the instance's catalogue and its libraries, read when the page is shown (the brick reads git: never polled)
 // and again after each act. A refusal of the brick stays in `failure`.
 import type { LibrarySkill, SkillDetail, SkillSource } from "../utils/agentSkills";
 

@@ -1,4 +1,4 @@
-"""skill: the skills of an agent, the instance's catalogue and the libraries they come from (ADR 0066, ADR 0076). Each verb parses its
+"""skill: the skills of an agent, the instance's catalogue and the libraries they come from (ADR 0066, ADR 0077). Each verb parses its
 options, calls `Assignments.skills`, prints.
 
     debussy agent skill list [--id AGENT] [--json]       every skill: the instance's (skills/), pulled, or offered by a library, with its

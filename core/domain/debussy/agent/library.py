@@ -1,4 +1,4 @@
-"""library: the skills an agent can have (ADR 0066, ADR 0076). The instance plugs libraries in (Git repositories, written in its
+"""library: the skills an agent can have (ADR 0066, ADR 0077). The instance plugs libraries in (Git repositories, written in its
 `skills.toml`, each copied into the runtime) and pulls the skills it wants from them: a pin of `skills.toml` (committed) says a skill's
 library, folder and version, and the runtime keeps it downloaded at that version, where no agent reads it. A skill of the instance lives
 in its `skills/` folder, committed: written there, or made its own from a pulled one. The catalogue is the instance's skills and those
@@ -125,7 +125,7 @@ class Library:
 
     def add(self, ref: str, caller: Caller) -> SkillSource:
         """The library `ref` plugged in (written in `skills.toml`). Refused to a session, without an instance and for a library plugged
-        already; INVALID for a folder (ADR 0076, D4) or a library with no skill; NOT_FOUND for a repository that does not answer."""
+        already; INVALID for a folder (ADR 0077, D4) or a library with no skill; NOT_FOUND for a repository that does not answer."""
         self._director(caller)
         source = parse_source(ref)
         self._need_file()
@@ -401,7 +401,7 @@ class Library:
                 skills=0,
                 commit="",
                 path=ref,
-                problem=f"un dossier n'est plus une bibliothèque : ses skills vont dans {OWN}/ (ADR 0076)",
+                problem=f"un dossier n'est plus une bibliothèque : ses skills vont dans {OWN}/ (ADR 0077)",
             )
         here = self._copy(ref)
         if not here.is_dir():

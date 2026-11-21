@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The skills pulled whose library holds a newer version (ADR 0076, D2): from which to which version and the agents that will have it at
+// The skills pulled whose library holds a newer version (ADR 0077, D2): from which to which version and the agents that will have it at
 // their next assignment; applied one by one or all at once. What changes is read on the skill's page. Presenter: the page acts (useSkills).
 import type { LibrarySkill } from "../../utils/agentSkills";
 

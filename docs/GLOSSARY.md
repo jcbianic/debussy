@@ -321,7 +321,7 @@ it offers. The instance **pulls** the skills it wants: a skill pulled is a line 
 there and its version, downloaded into the runtime; an **update** is a newer version of that folder, which the Director reads and applies.
 A skill **of the instance** lives in its `skills/` folder (committed): written there, or **made its own** from a pulled one, which then
 follows its library no more. The catalogue is the skills pulled and those of the instance. An agent has no access to the skills of the
-repository it works in: it has those **installed** on it (`skills` in its file), taken from the catalogue (ADR 0066, ADR 0076). French:
+repository it works in: it has those **installed** on it (`skills` in its file), taken from the catalogue (ADR 0066, ADR 0077). French:
 *bibliothèque de skills*; *tirer*, *mise à jour*, *faire sien*.
 
 **Agent template**:

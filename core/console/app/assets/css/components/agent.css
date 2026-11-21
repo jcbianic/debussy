@@ -94,7 +94,7 @@
 .agent-documents__question { width: 100%; }
 .agent-documents__list .agent-skill-name { text-align: left; overflow-wrap: anywhere; }
 
-/* The page Skills of the instance and a skill's page (ADR 0076). */
+/* The page Skills of the instance and a skill's page (ADR 0077). */
 .skills-section { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .skills-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .skills-toolbar .agent-costs__head { margin: 0; }

@@ -1,4 +1,4 @@
-"""An agent's skills (ADR 0066, ADR 0076), through `Assignments.skills`: libraries plugged in (Git repositories, played by a local one),
+"""An agent's skills (ADR 0066, ADR 0077), through `Assignments.skills`: libraries plugged in (Git repositories, played by a local one),
 skills pulled at a version and pinned in `skills.toml`, their updates read and applied, skills of the instance written or made its own in
 `skills/`, skills installed and uninstalled in the agent's file, and the session that runs on those alone, the repository's own given back."""
 

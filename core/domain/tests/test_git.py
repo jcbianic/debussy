@@ -398,7 +398,7 @@ def test_outside_a_repository_or_with_no_commit_or_with_no_git_a_tree_is_none_an
     assert tree(clone) is None
 
 
-# ---- a library of skills: a folder at a version (ADR 0076)
+# ---- a library of skills: a folder at a version (ADR 0077)
 
 
 def a_library(tmp_path):

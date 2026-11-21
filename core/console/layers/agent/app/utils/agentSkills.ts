@@ -1,4 +1,4 @@
-// The instance's skills in the console, without Vue or Nuxt (ADR 0066, ADR 0076): the gateway's shapes, the tabs of the page Skills, and
+// The instance's skills in the console, without Vue or Nuxt (ADR 0066, ADR 0077): the gateway's shapes, the tabs of the page Skills, and
 // how a skill's state, its agents, its use and a library are said.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { Tone } from "~/utils/tone";

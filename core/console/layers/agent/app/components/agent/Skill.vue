@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A skill (ADR 0076): what its update changes (or what its library changed since the instance made it its own) and the agents it would
+// A skill (ADR 0077): what its update changes (or what its library changed since the instance made it its own) and the agents it would
 // reach, its SKILL.md (edited here when it is the instance's), its files, and the agents it is installed on, ticked to install or untick
 // to uninstall. Presenter: the page acts (useSkill).
 import type { SkillDetail } from "../../utils/agentSkills";

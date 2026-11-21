@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Writing a skill of the instance from nothing (ADR 0076, D3): its name and what it is for; it is born in skills/<name>/SKILL.md, committed
+// Writing a skill of the instance from nothing (ADR 0077, D3): its name and what it is for; it is born in skills/<name>/SKILL.md, committed
 // with the instance, and filled on its page. Presenter: the page writes it (useSkills).
 
 defineProps<{ busy?: boolean; error?: string }>();

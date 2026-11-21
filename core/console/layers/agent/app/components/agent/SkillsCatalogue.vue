@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The instance's catalogue of skills (ADR 0076): each skill once, the instance's first, with its state (its own, pulled at a version, or
+// The instance's catalogue of skills (ADR 0077): each skill once, the instance's first, with its state (its own, pulled at a version, or
 // offered by a library), its update, where it comes from and the agents that install it, narrowed by a word and by what the instance has.
 // One a library offers is pulled from here; each leads to its page. Presenter: the page acts (useSkills).
 import type { LibrarySkill, SkillsFilter } from "../../utils/agentSkills";

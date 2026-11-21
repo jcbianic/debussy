@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The libraries the instance plugs in (ADR 0076): each with the version its copy is at and how many skills it offers, or what is wrong with
+// The libraries the instance plugs in (ADR 0077): each with the version its copy is at and how many skills it offers, or what is wrong with
 // it (a folder, a copy not made on this machine); unplugged from here. Presenter: the page acts (useSkills).
 import type { SkillSource } from "../../utils/agentSkills";
 

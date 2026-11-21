@@ -1,11 +1,11 @@
 """skills: the words and the rules of an agent's skills (pure; the library reads the files). An agent has no access to the skills of the
-repository it works in: it has its own, installed on it (`skills = [...]` in its file) from the instance's catalogue (ADR 0066, ADR 0076).
+repository it works in: it has its own, installed on it (`skills = [...]` in its file) from the instance's catalogue (ADR 0066, ADR 0077).
 A library is a Git repository (`owner/repo`, or an address); every `SKILL.md` it holds is a skill it offers. The instance pulls the ones
 it wants: a line of its `skills.toml` (committed, like a lockfile) with the library, the skill's folder there and its version. A skill of
 the instance lives in its `skills/` folder: written there, or made its own from a pulled one (its line kept, `own = true`).
 
     Source(ref, where)          a library as written, and the address of its repository
-    parse_source(text)          the library a text says; INVALID when it is no repository (a folder no longer is one: ADR 0076, D4)
+    parse_source(text)          the library a text says; INVALID when it is no repository (a folder no longer is one: ADR 0077, D4)
     is_folder(ref)              whether a source written in `skills.toml` is a folder: said, never read
     slug(source)                the name of the folder a library's copy is kept in
     front_matter(text)          the `name` and the `description` a `SKILL.md` says in its head
@@ -49,7 +49,7 @@ def parse_source(text: str) -> Source:
         raise invalid(
             "NO_FOLDER",
             f"{ref} est un dossier : une bibliothèque est un dépôt Git, qui se télécharge partout où l'instance tourne ; "
-            f"les skills d'un dossier vont dans {OWN}/ du dépôt de l'instance (ADR 0076)",
+            f"les skills d'un dossier vont dans {OWN}/ du dépôt de l'instance (ADR 0077)",
         )
     if ADDRESS.fullmatch(ref):
         return Source(ref, ref)

@@ -1,4 +1,4 @@
-// A skill's page (ADR 0076): its line of the catalogue, its SKILL.md, its files and what its update changes, and the agents it may be
+// A skill's page (ADR 0077): its line of the catalogue, its SKILL.md, its files and what its update changes, and the agents it may be
 // installed on (those with a file). Read when the page is shown (git is read: never polled), again after each act. A refusal stays in `failure`.
 import type { AgentListing } from "../utils/assignments";
 import type { SkillDetail } from "../utils/agentSkills";

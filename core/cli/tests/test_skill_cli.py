@@ -1,4 +1,4 @@
-"""`debussy agent skill …` and `debussy skills …` through typer, on the in-memory bricks (ADR 0066, ADR 0076): a library plugged in
+"""`debussy agent skill …` and `debussy skills …` through typer, on the in-memory bricks (ADR 0066, ADR 0077): a library plugged in
 (a local Git repository plays it), skills pulled, upgraded, made the instance's own, written and dropped, installed and uninstalled, a
 name nobody holds refused with its exit code."""
 

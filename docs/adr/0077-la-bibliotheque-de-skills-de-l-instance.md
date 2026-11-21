@@ -1,4 +1,4 @@
-# ADR 0076 — La bibliothèque de skills de l'instance : tirer un skill à sa version, le faire sien, l'écrire
+# ADR 0077 — La bibliothèque de skills de l'instance : tirer un skill à sa version, le faire sien, l'écrire
 
 **Statut** : accepté (2026-11-20). Le Directeur, sur le prototype de trois écrans : « les skills sont tirés dans l'instance dans un dossier
 qui n'est pas directement lu par les agents », « skills.toml peut être commité et l'instance est capable de télécharger les refs ? donc
