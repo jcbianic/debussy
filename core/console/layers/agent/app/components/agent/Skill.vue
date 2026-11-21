@@ -2,9 +2,9 @@
 // A skill (ADR 0077): what its update changes (or what its library changed since the instance made it its own) and the agents it would
 // reach, its SKILL.md (edited here when it is the instance's), its files, and the agents it is installed on, ticked to install or untick
 // to uninstall. Presenter: the page acts (useSkill).
-import type { SkillDetail } from "../../utils/agentSkills";
+import type { SkillCandidate, SkillDetail } from "../../utils/agentSkills";
 
-const props = defineProps<{ detail: SkillDetail; agents: string[]; busy?: boolean; error?: string }>();
+const props = defineProps<{ detail: SkillDetail; agents: SkillCandidate[]; busy?: boolean; error?: string }>();
 const emit = defineEmits<{ install: [agent: string]; uninstall: [agent: string]; save: [text: string] }>();
 const editing = ref(false);
 const draft = ref("");
@@ -45,8 +45,8 @@ const tick = (agent: string, on: boolean) => (on ? emit("install", agent) : emit
     <section class="skills-section skill-page__agents" data-test="skill-agents">
       <h3 class="agent-costs__head">Agents</h3>
       <ul v-if="agents.length" class="skills-list" role="list">
-        <li v-for="a in agents" :key="a" data-test="skill-agent">
-          <BaseCheck :model-value="detail.skill.agents.includes(a)" :disabled="busy" @update:model-value="tick(a, $event)">{{ a }}</BaseCheck>
+        <li v-for="a in agents" :key="a.id" data-test="skill-agent">
+          <BaseCheck :model-value="detail.skill.agents.includes(a.id)" :disabled="busy" @update:model-value="tick(a.id, $event)">{{ a.name }}<span v-if="a.name !== a.id" class="agent-title">{{ a.id }}</span></BaseCheck>
         </li>
       </ul>
       <BaseEmpty v-else>Aucun agent n'a de fichier dans l'instance.</BaseEmpty>

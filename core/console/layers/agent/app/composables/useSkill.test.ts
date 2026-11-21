@@ -14,7 +14,7 @@ const detail = {
 
 function plays() {
   gateway.on("GET /api/skills/tdd", () => detail);
-  gateway.on("GET /api/agents", () => ({ agents: [{ id: "lead", declared_by: ["instance"] }, { id: "played", declared_by: [] }] }));
+  gateway.on("GET /api/agents", () => ({ agents: [{ id: "lead", name: "Ravel", declared_by: ["instance"] }, { id: "played", name: "", declared_by: [] }] }));
 }
 
 test("a skill's page reads the skill and the agents it may be installed on", async () => {
@@ -22,7 +22,7 @@ test("a skill's page reads the skill and the agents it may be installed on", asy
   const { result, unmount } = await mountComposable(() => useSkill(ref("tdd")));
   await settle();
   assert.equal(result.detail.value?.skill.version, "abc1234");
-  assert.deepEqual(result.agents.value, ["lead"]);
+  assert.deepEqual(result.agents.value, [{ id: "lead", name: "Ravel" }]);
   await unmount();
 });
 

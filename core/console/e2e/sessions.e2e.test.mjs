@@ -4429,8 +4429,9 @@ test("a dag: the Director enters a box, answers, finds the draft after a new dep
 });
 
 test("the page Skills, reached from the sidebar: a skill written in skills/, opened, its SKILL.md edited, ticked on an agent, dropped once off it", async () => {
-  mkdirSync(join(instance, "agents"), { recursive: true });
-  writeFileSync(join(instance, "agents", "scribe.toml"), 'instructions = "Tu écris."\n');
+  const created = debussy("agent", "create", "--name", "Scribe", "--json");   // an agent is born at an id the system emits (ADR 0076)
+  assert.equal(created.status, 0, created.stderr);
+  const scribeFile = join(instance, "agents", `${JSON.parse(created.stdout).id}.toml`);
   assert.equal(debussy("skills", "write", "--skill", "relecture", "--description", "Relire un texte").status, 0);
   await page.goto(`${BASE}/observability/sessions`);
   await page.click("[data-test=nav-skills]");
@@ -4445,16 +4446,16 @@ test("the page Skills, reached from the sidebar: a skill written in skills/, ope
   await page.locator("[data-test=skill-save]").click();
   await page.locator("[data-test=skill-text]", { hasText: "Deux passes." }).waitFor();
   assert.match(readFileSync(join(instance, "skills", "relecture", "SKILL.md"), "utf8"), /Relire deux fois/);   // written in the instance's repository
-  const scribe = page.locator("[data-test=skill-agent]", { hasText: /^scribe$/ }).locator("input");
+  const scribe = page.locator("[data-test=skill-agent]", { hasText: /^Scribe/ }).locator("input");
   await scribe.check();
-  for (let i = 0; i < 50 && !readFileSync(join(instance, "agents", "scribe.toml"), "utf8").includes("relecture"); i++) await new Promise((r) => setTimeout(r, 100));
-  assert.match(readFileSync(join(instance, "agents", "scribe.toml"), "utf8"), /^skills = \["relecture"\]/);
+  for (let i = 0; i < 50 && !readFileSync(scribeFile, "utf8").includes("relecture"); i++) await new Promise((r) => setTimeout(r, 100));
+  assert.match(readFileSync(scribeFile, "utf8"), /^skills = \["relecture"\]/m);
   await page.click("[data-test=skill-drop-open]");
   await page.click("button[type=submit]:has-text('Supprimer son dossier')");
-  await page.getByText("relecture est installé sur scribe").waitFor();   // refused while an agent has it
+  await page.getByText(/relecture est installé sur /).waitFor();   // refused while an agent has it
   await page.keyboard.press("Escape");
   await scribe.uncheck();
-  for (let i = 0; i < 50 && readFileSync(join(instance, "agents", "scribe.toml"), "utf8").includes("relecture"); i++) await new Promise((r) => setTimeout(r, 100));
+  for (let i = 0; i < 50 && readFileSync(scribeFile, "utf8").includes("relecture"); i++) await new Promise((r) => setTimeout(r, 100));
   await page.click("[data-test=skill-drop-open]");
   await page.click("button[type=submit]:has-text('Supprimer son dossier')");
   await page.waitForURL(/\/skills$/);

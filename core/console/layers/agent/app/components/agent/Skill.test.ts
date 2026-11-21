@@ -11,7 +11,7 @@ const detail = (more: Partial<LibrarySkill> = {}, diff: string[] = []) =>
   ({ skill: line(more), text: "---\nname: tdd\n---\n# TDD\n\nTest first.", files: ["notes.md"], diff }) as SkillDetail;
 
 test("a pulled skill shows its SKILL.md without its head and its files, and cannot be edited", async () => {
-  const { find } = await mount(Skill, { detail: detail(), agents: ["lead", "dev"] });
+  const { find } = await mount(Skill, { detail: detail(), agents: [{ id: "lead", name: "lead" }, { id: "dev", name: "dev" }] });
   const text = find("[data-test=skill-text]")!.textContent!;
   assert.match(text, /Test first\./);
   assert.doesNotMatch(text, /name: tdd/);
@@ -43,8 +43,9 @@ test("a skill of the instance is edited and its text saved", async () => {
 });
 
 test("the agents it is on are ticked: ticking installs, unticking uninstalls; a refusal is shown", async () => {
-  const { find, findAll, emitted } = await mount(Skill, { detail: detail(), agents: ["lead", "dev"], error: "tdd est installé sur lead" });
+  const { find, findAll, emitted } = await mount(Skill, { detail: detail(), agents: [{ id: "lead", name: "Ravel" }, { id: "dev", name: "dev" }], error: "tdd est installé sur lead" });
   assert.match(find("[data-test=skill-error]")!.textContent!, /installé sur lead/);
+  assert.deepEqual(findAll("[data-test=skill-agent]").map((a) => a.textContent), ["Ravellead", "dev"]);   // its name, its id beside it
   const [lead, dev] = findAll("[data-test=skill-agent] input") as HTMLInputElement[];
   assert.equal(lead!.checked, true);
   lead!.click();
