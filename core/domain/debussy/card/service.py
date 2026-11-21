@@ -2060,7 +2060,7 @@ class Cards:
         with self._lock:
             c = self._need(key)
         about = f"À propos de la carte {c.id} « {c.title} » : debussy card show --id {c.id}"
-        return self._agents.converse(agent, f"{about}\n\n{text}", caller, conversation=conversation, new=new)
+        return self._agents.converse(agent, text, caller, conversation=conversation, new=new, preface=about)
 
     def timeline(self, key: str) -> Timeline:
         """The card's journal told as time: its lines; the runs of the sessions it owns (its assignments' and those given it by hand),
