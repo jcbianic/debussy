@@ -8,14 +8,16 @@
 // The centre has three rings on the circle, MCP (9 o'clock), Tools (10) and Skills (11); a delegate that is chosen has small ones at its own (MCP at 8). A click
 // unfolds one (`unfold`, one at a time), its pills come in a column on the left (`pill` asks for one); Escape goes by notches: the pill, the ring, the
 // chosen agent, then up. What the rings hold (`instruments`, by party) is read by the page, after the agents are drawn.
+// Artefacts, at 1 o'clock of every mission's bubble (a ring that is no instrument: it reads the relations): each deposit sends a dot from the bubble to its
+// ring, then the number goes up; a click on its pills asks for the type's tab (`artifact`).
 // The replay: given the card as it stood at `at` (ms), the bubbles slide to their place when the arc closes and a newcomer grows from nothing;
 // each run begun between two times sends a spark from who set it off and a wave from its bubble. All of that is brief and stops by itself:
 // the frame loop runs only while something moves. Under `reduced` (the system's, unless asked) nothing slides: a fixed ring marks the run.
-import type { CardInstrumentsRead, CardRelationsRead, CardRingOpen, CardInstrumentKind } from "../../utils/cardRelations";
+import type { CardInstrumentsRead, CardRelationsRead, CardRingOpen, CardRingKind } from "../../utils/cardRelations";
 
 const props = withDefaults(defineProps<{ relations: CardRelationsRead; centre: string; selected: string | null; instruments?: Readonly<Record<string, CardInstrumentsRead>>; open?: CardRingOpen | null; pill?: string | null; at?: number | null; reduced?: boolean }>(), { reduced: undefined, at: null, instruments: undefined, open: null, pill: null });
 const { zone } = useFormat();
-const emit = defineEmits<{ select: [key: string | null]; recentre: [key: string]; up: []; unfold: [ring: CardRingOpen | null]; pill: [id: string | null] }>();
+const emit = defineEmits<{ select: [key: string | null]; recentre: [key: string]; up: []; unfold: [ring: CardRingOpen | null]; pill: [id: string | null]; artifact: [type: string] }>();
 
 const stage = ref<HTMLElement | null>(null);
 const width = ref(0);
@@ -39,7 +41,7 @@ const targets = computed(() => {
   for (const e of layout.value.edges) o[`e:${e.key}`] = { x1: e.x1, y1: e.y1, x2: e.x2, y2: e.y2 };
   return o;
 });
-interface Sign { key: string; from: string; t0: number | null }
+interface Sign { key: string; from: string; t0: number | null; deposit?: boolean }
 const pose = shallowRef<Record<string, Pose>>({});
 const signs = ref<Sign[]>([]);
 const clock = ref(0);
@@ -76,17 +78,47 @@ watch(() => props.at, (now, before) => {
   if (!calm.value) return kick();
   setTimeout(() => { signs.value = signs.value.filter((f) => !made.includes(f)); }, FLASH);
 });
+// Each deposit made is announced: a dot from the bubble to its Artefacts ring, then the ring's number goes up (it waits for the dot). Live: the deposits
+// that appear between two readings (the first reading plays none); replay: those the cursor crosses going forward. Under `reduced`, the ring flashes.
+const announce = (found: { key: string }[]) => {
+  if (!found.length) return;
+  const made = found.slice(-6).map((d): Sign => ({ key: d.key, from: d.key, t0: null, deposit: true }));
+  signs.value = [...signs.value, ...made];
+  if (!calm.value) return kick();
+  setTimeout(() => { signs.value = signs.value.filter((f) => !made.includes(f)); }, FLASH);
+};
+let seen: Set<string> | null = null;   // the deposits of the last live reading
+watch(() => [props.relations, props.at] as const, ([r, at]) => {
+  if (at !== null) { seen = null; return; }
+  const ids = r.messages.filter((m) => m.kind === "deposit").map((m) => m.id), before = seen;
+  seen = new Set(ids);
+  if (before) announce(r.messages.filter((m) => m.kind === "deposit" && !before.has(m.id)).map((m) => ({ key: m.sender })));
+}, { immediate: true });
+watch(() => props.at, (now, before) => {
+  if (now === null || before === null || now <= before) return;
+  announce(cardDeposits(props.relations, before, now));
+});
 onBeforeUnmount(() => { if (frame) cancelAnimationFrame(frame); });
 const nameOf = (key: string) => props.relations.parties.find((p) => p.key === key)?.name ?? "";
-const WORD: Record<CardInstrumentKind, string> = { tools: "Outils", skills: "Skills", mcp: "MCP" };
+const WORD: Record<CardRingKind, string> = { tools: "Outils", skills: "Skills", mcp: "MCP", artifacts: "Artefacts" };
 const ICON: Record<string, string> = {
   tools: "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z",
   skills: "M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z",
   agent: "M12 8V4H8M4 8h16v12H4zM2 14h2M20 14h2M15 13v2M9 13v2",
   mcp: "M12 22v-5M9 8V2M15 8V2M18 8v5a6 6 0 0 1-12 0V8z",
+  artifacts: "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7zM14 2v4a2 2 0 0 0 2 2h4M8 13h8M8 17h5",
 };
-const total = (r: CardInstrumentsRead | undefined, k: CardInstrumentKind) => (r ? k === "mcp" ? r.connectors.reduce((n, x) => n + x.calls, 0) : (k === "tools" ? r.tools : r.skills).reduce((n, x) => n + x.uses, 0) : 0);
+const total = (r: CardInstrumentsRead | undefined, k: "tools" | "skills" | "mcp") => (r ? k === "mcp" ? r.connectors.reduce((n, x) => n + x.calls, 0) : (k === "tools" ? r.tools : r.skills).reduce((n, x) => n + x.uses, 0) : 0);
+/** Deposits whose dot has not landed yet, by party: the ring's number waits for them. */
+const flying = (who: string) => signs.value.filter((f) => f.deposit && f.key === who && !calm.value && (f.t0 === null || clock.value - f.t0 < SPARK)).length;
+const partyOf = (who: string) => props.relations.parties.find((p) => p.key === who);
+const deposited = (who: string) => (partyOf(who)?.artifacts ?? []).reduce((n, a) => n + a.deposits.length, 0);
 const rings = computed(() => layout.value.rings.map((g) => {
+  if (g.kind === "artifacts") {
+    const p = partyOf(g.who), shown = Math.max(0, deposited(g.who) - flying(g.who)), isOpen = props.open?.who === g.who && props.open.kind === "artifacts", title = `Artefacts de ${nameOf(g.who)}`;
+    const summary = p && shown ? cardArtifactsSummary(p, shown) : "aucun";   // the number waits for the dot
+    return { ...g, read: undefined, summary, isOpen, count: shown ? String(shown) : "aucun", title, aria: `${title} : ${summary}. Entrée : ${isOpen ? "replier" : "déplier"}`, empty: !deposited(g.who), unread: false, bad: false };
+  }
   const read = props.instruments?.[g.who], summary = cardInstrumentsSummary(read, g.kind, props.at !== null), isOpen = props.open?.who === g.who && props.open.kind === g.kind;
   const unread = g.kind === "mcp" && read?.mcp === "unreadable", none = g.kind === "mcp" && read?.mcp === "none";
   const count = unread ? "?" : none ? "—" : !total(read, g.kind) ? (read ? "aucun" : "…") : String(total(read, g.kind));   // what a small ring says; not `mini`, which is the ring's own flag
@@ -96,17 +128,19 @@ const rings = computed(() => layout.value.rings.map((g) => {
 }));
 const openRead = computed(() => (props.open ? props.instruments?.[props.open.who] : undefined));
 const tray = computed(() => {
-  const o = props.open ?? null, gap = o ? cardInstrumentsEmpty(openRead.value, o.kind, nameOf(o.who)) : "";
-  const rows = gap ? [{ id: "empty", label: gap, n: 0, frac: 0, sub: false, empty: true }] : o ? cardInstrumentRows(openRead.value, o.kind) : [];
+  const o = props.open ?? null, mine = o?.kind === "artifacts" ? partyOf(o.who) : undefined;
+  const found = mine ? cardArtifactRows(mine) : [];
+  const gap = !o ? "" : o.kind === "artifacts" ? (found.length ? "" : "aucun dépôt pour l'instant") : cardInstrumentsEmpty(openRead.value, o.kind, nameOf(o.who));
+  const rows = gap ? [{ id: "empty", label: gap, n: 0, frac: 0, sub: false, empty: true }] : o ? (o.kind === "artifacts" ? found : cardInstrumentRows(openRead.value, o.kind)) : [];
   return cardRelationsTray(layout.value, o, rows, o ? `${WORD[o.kind]} de ${nameOf(o.who)}`.toUpperCase() : "");
 });
 const viewBox = computed(() => {
   const [x, y, w, h] = layout.value.viewBox;
   return [x, y, w, Math.max(h, tray.value.bottom + 22 - y)].map((v) => v.toFixed(1)).join(" ");
 });
-const unfold = (g: { who: string; kind: CardInstrumentKind; isOpen: boolean }) => emit("unfold", g.isOpen ? null : { who: g.who, kind: g.kind });
-const onRingKey = (e: KeyboardEvent, g: { who: string; kind: CardInstrumentKind; isOpen: boolean }) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); unfold(g); } };
-const askPill = (id: string) => emit("pill", props.pill === id ? null : id);
+const unfold = (g: { who: string; kind: CardRingKind; isOpen: boolean }) => emit("unfold", g.isOpen ? null : { who: g.who, kind: g.kind });
+const onRingKey = (e: KeyboardEvent, g: { who: string; kind: CardRingKind; isOpen: boolean }) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); unfold(g); } };
+const askPill = (id: string) => (id.startsWith("art:") ? emit("artifact", id.slice(4)) : emit("pill", props.pill === id ? null : id));
 const onPillKey = (e: KeyboardEvent, id: string) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); askPill(id); } };
 const parties = computed(() => new Map(props.relations.parties.map((p) => [p.key, p])));
 const hues = computed(() => cardHues(props.relations));   // the card's colours, the same as the Tree's
@@ -126,10 +160,20 @@ const bubbles = computed(() => layout.value.nodes.flatMap((target, i) => {
 const edges = computed(() => layout.value.edges.map((target) => ({ ...target, ...pose.value[`e:${target.key}`] })).map((e) => ({ ...e, hue: cardPartyHue(parties.value.get(e.key), hues.value), dim: props.selected !== null && props.selected !== props.centre && e.key !== props.selected })));
 /** The signs now drawn: the spark on its way, then the waves (or, still, one fixed ring), at the pose of the bubbles. */
 const marks = computed(() => {
-  const at = new Map(bubbles.value.map((b) => [b.key, b])), out: { id: string; cls: string; x: number; y: number; r: number; o?: number; test?: string }[] = [];
+  const at = new Map(bubbles.value.map((b) => [b.key, b])), out: { id: string; cls: string; x: number; y: number; r: number; o?: number; test?: string; hue?: string }[] = [];
   signs.value.forEach((f, i) => {
     const n = at.get(f.key);
     if (!n) return;
+    if (f.deposit) {
+      const g = layout.value.rings.find((x) => x.who === f.key && x.kind === "artifacts");
+      if (!g) return;
+      if (calm.value) return void out.push({ id: `${i}d`, cls: "card-rel__flash", x: g.x, y: g.y, r: g.r + 5, test: "relations-deposit-flash", hue: n.hue });
+      const age = f.t0 === null ? 0 : clock.value - f.t0, ease = (t: number) => 1 - (1 - t) ** 3, q = Math.min(1, age / SPARK);
+      if (age < SPARK) { const x = n.x + (g.x - n.x) * ease(q), y = n.y + (g.y - n.y) * ease(q); out.push({ id: `${i}dt`, cls: "card-rel__dot-trail", x, y, r: 10, hue: n.hue }, { id: `${i}dd`, cls: "card-rel__dot", x, y, r: 5, test: "relations-deposit", hue: n.hue }); }
+      const w = (age - SPARK + 120) / 800;
+      for (const d of [0, 0.28]) if (w - d > 0 && w - d < 1) out.push({ id: `${i}dw${d}`, cls: "card-rel__wave", x: g.x, y: g.y, r: g.r + 3 + 26 * ease(w - d), o: 1 - (w - d), hue: n.hue });
+      return;
+    }
     if (calm.value) return void out.push({ id: `${i}f`, cls: "card-rel__flash", x: n.x, y: n.y, r: n.r + 7, test: "relations-flash" });
     const age = f.t0 === null ? 0 : clock.value - f.t0, src = f.from ? at.get(f.from) : undefined, travel = src ? SPARK : 0, ease = (t: number) => 1 - (1 - t) ** 3;
     if (src && age < travel) {
@@ -197,10 +241,10 @@ const y = (side: string, n: number, i: number, running: boolean) =>
           <g class="card-rel__pop">
             <circle :r="g.r" />
             <path :d="ICON[g.kind]" :transform="`translate(${-g.r * 0.4} ${-g.r * 0.4}) scale(${(g.r * 0.8) / 24})`" />
-            <text v-if="g.mini" class="card-rel__mlbl" text-anchor="end" :x="-g.r - 5" y="4">{{ WORD[g.kind] }}<tspan class="card-rel__l3" dx="4" :data-tone="g.bad ? 'bad' : undefined">{{ g.count }}</tspan> {{ g.isOpen ? "▾" : "▸" }}</text>
+            <text v-if="g.mini" class="card-rel__mlbl" :text-anchor="g.kind === 'artifacts' ? 'start' : 'end'" :x="g.kind === 'artifacts' ? g.r + 5 : -g.r - 5" y="4">{{ WORD[g.kind] }}<tspan class="card-rel__l3" dx="4" :data-tone="g.bad ? 'bad' : undefined">{{ g.count }}</tspan> {{ g.isOpen ? "▾" : "▸" }}</text>
             <template v-else>
-              <text class="card-rel__l1" text-anchor="end" :x="-g.r - 8" y="-3">{{ WORD[g.kind] }} {{ g.isOpen ? "▾" : "▸" }}</text>
-              <text v-if="!layout.compact" class="card-rel__l3" text-anchor="end" :x="-g.r - 8" y="12" :data-tone="g.bad ? 'bad' : undefined">{{ g.summary }}</text>
+              <text class="card-rel__l1" :text-anchor="g.kind === 'artifacts' ? 'start' : 'end'" :x="g.kind === 'artifacts' ? g.r + 8 : -g.r - 8" y="-3">{{ WORD[g.kind] }} {{ g.isOpen ? "▾" : "▸" }}</text>
+              <text v-if="!layout.compact" class="card-rel__l3" :text-anchor="g.kind === 'artifacts' ? 'start' : 'end'" :x="g.kind === 'artifacts' ? g.r + 8 : -g.r - 8" y="12" :data-tone="g.bad ? 'bad' : undefined">{{ g.summary }}</text>
             </template>
           </g>
         </g>
@@ -254,7 +298,7 @@ const y = (side: string, n: number, i: number, running: boolean) =>
           </template>
         </g>
         <g class="card-rel__fx" aria-hidden="true">
-          <circle v-for="m in marks" :key="m.id" :class="m.cls" :cx="m.x.toFixed(1)" :cy="m.y.toFixed(1)" :r="m.r.toFixed(1)" :style="m.o === undefined ? undefined : { opacity: m.o.toFixed(2) }" :data-test="m.test" />
+          <circle v-for="m in marks" :key="m.id" :class="m.cls" :cx="m.x.toFixed(1)" :cy="m.y.toFixed(1)" :r="m.r.toFixed(1)" :style="m.o === undefined ? undefined : { opacity: m.o.toFixed(2) }" :data-hue="m.hue" :data-test="m.test" />
         </g>
       </svg>
       <p v-if="note" class="card-rel__note" data-test="relations-note">{{ note }}</p>
@@ -262,7 +306,7 @@ const y = (side: string, n: number, i: number, running: boolean) =>
     <slot name="frieze" />
     <div class="card-rel__legend" data-test="relations-legend">
       <span v-for="l in legend" :key="l.label" :data-hue="l.hue" data-test="relations-legend-role"><i />{{ l.label }}</span>
-      <span>① ordre d'entrée</span><span>aire = coût</span><span>trait = volume d'échange</span><span>anneau fixe : actif</span><span>estompé + ✓ : fait</span>
+      <span>① ordre d'entrée</span><span>aire = coût</span><span>trait = volume d'échange</span><span><i class="card-rel__lg-sq" />dépôt</span><span>anneau fixe : actif</span><span>estompé + ✓ : fait</span>
     </div>
   </div>
 </template>

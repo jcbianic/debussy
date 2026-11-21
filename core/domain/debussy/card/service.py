@@ -2224,11 +2224,12 @@ class Cards:
         alone: no file, no process, nothing read of a session's trace."""
         with self._lock:
             c = self._need(key)
-            journal = self._journals.of(d.owner(c.id))
+            journal, held = self._journal(c.id)
         reach = self._reach(c.id)
         cycles = self._cycles(c)
         words = self._words([c], {c.board: cycles} if cycles else {}).get((c.board, c.type), Words())
         members, ignored = [], {s.id for s in reach.direct}
+        within: dict[str, str] = {}
         for depth, a, mine in sorted(reach.assigned, key=lambda x: (x[0], x[1].born_at, x[1].id)):
             runs, received = [], []
             for s in mine:
@@ -2237,7 +2238,7 @@ class Cards:
                 received += [
                     rel.Said(m.id, m.at, m.sender, m.sender_name, s.id, m.text, m.preamble, m.run) for m in got.messages if m.id is not None
                 ]
-                ignored |= {x.id for x in self._sessions.tree(s.id).sessions} - {t.id for t in mine}
+                within |= {x.id: s.id for x in self._sessions.tree(s.id).sessions if x.id not in {t.id for t in mine}}
             try:
                 persona = self._agents.persona(a.key)
             except DomainError:
@@ -2259,12 +2260,25 @@ class Cards:
                     received=received,
                 )
             )
+        found = versions(held.values(), j.seals(journal, words))  # what the card's page and its recap count by
+        number = {a.place: n for vs in found.values() for n, v in enumerate(vs, 1) for a in v.artifacts}
         lines = [
             rel.Line(e.id or 0, e.at, e.actor.ref, e.kind, e.text, words.kinds.get(e.kind, ""))
+            if e.kind != "artifact"
+            else rel.Line(
+                e.id or 0,
+                e.at,
+                e.actor.ref,
+                e.kind,
+                e.text,
+                words.artifacts.get(e.data["type"], e.data["type"]),
+                e.data["type"],
+                number.get(e.id or 0, 1),
+            )
             for e in journal
             if e.actor.kind == "session"
         ]
-        return rel.relations(c.id, c.created_at, c.archived_at or self._clock(), c.archived_at is None, members, lines, ignored)
+        return rel.relations(c.id, c.created_at, c.archived_at or self._clock(), c.archived_at is None, members, lines, ignored, within)
 
     def instruments(self, key: str, party: str = "") -> CardInstruments:
         """What a party used on the card (`CardInstruments`): the tools (`Bash` by command), the skills and the connectors of its

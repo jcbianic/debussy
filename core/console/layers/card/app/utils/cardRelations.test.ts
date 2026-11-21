@@ -2,9 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { relationsFixture } from "../../../../test/relations.ts";
 import { roleHue } from "../../../../app/utils/role.ts";
-import { cardInstrumentRows, cardInstrumentsEmpty, cardInstrumentsSummary, cardRelationsTray, cardExchangeView, cardLecture, cardPartyMark, cardPartyPersona, cardPartyState, cardRelationsAround, cardRelationsCentre, cardRelationsLabel, cardRelationsLayout, cardRelationsLegend, cardRelationsNote, cardRelationsStep, cardRelationsTrail, cardRelationsUp, cardActivations, cardExchangeCounts, cardFrieze, cardGlideStep, cardInstrumentsAt, cardRelationsAt, cardHues, cardPairKey, cardPickedOf } from "./cardRelations.ts";
+import { cardInstrumentRows, cardInstrumentsEmpty, cardInstrumentsSummary, cardRelationsTray, cardExchangeView, cardLecture, cardPartyMark, cardPartyPersona, cardPartyState, cardRelationsAround, cardRelationsCentre, cardRelationsLabel, cardRelationsLayout, cardRelationsLegend, cardRelationsNote, cardRelationsStep, cardRelationsTrail, cardRelationsUp, cardActivations, cardExchangeCounts, cardFrieze, cardGlideStep, cardInstrumentsAt, cardRelationsAt, cardHues, cardPairKey, cardPickedOf, cardDeposits, cardArtifactRows, cardArtifactsSummary } from "./cardRelations.ts";
 
-const { T, party, exchange, message, card, instruments, servers, staircase, DIRECTOR } = relationsFixture;
+const { deposit, artifact, T, party, exchange, message, card, instruments, servers, staircase, DIRECTOR } = relationsFixture;
 
 const overlap = (nodes: { x: number; y: number; r: number }[]) => nodes.some((a, i) => nodes.slice(i + 1).some((b) => Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r));
 
@@ -221,8 +221,8 @@ test("on a narrow stage the geometry is the compact one: a smaller circle, bigge
 
 test("the rings of the centre sit on the same circle as the others, MCP at 9 o'clock, Tools at 10 and Skills at 11", () => {
   const l = cardRelationsLayout(card(2), "assignment:1", 900);
-  assert.deepEqual(l.rings.map((g) => [g.who, g.kind, g.mini]), [["assignment:1", "tools", false], ["assignment:1", "skills", false], ["assignment:1", "mcp", false]]);
-  const [tools, skills, mcp] = l.rings as [typeof l.rings[0], typeof l.rings[0], typeof l.rings[0]];
+  assert.deepEqual(l.rings.filter((g) => g.kind !== "artifacts").map((g) => [g.who, g.kind, g.mini]), [["assignment:1", "tools", false], ["assignment:1", "skills", false], ["assignment:1", "mcp", false]]);
+  const [tools, skills, mcp] = l.rings.filter((g) => g.kind !== "artifacts") as [typeof l.rings[0], typeof l.rings[0], typeof l.rings[0]];
   assert.ok(Math.abs(mcp.x + 262) < 0.1 && Math.abs(mcp.y) < 0.1, "9 o'clock: straight left of the centre");
   assert.ok(Math.abs(Math.hypot(tools.x, tools.y) - 262) < 0.1 && Math.abs(tools.x / 262 - Math.cos((-150 * Math.PI) / 180)) < 0.01);
   assert.ok(Math.abs(skills.y / 262 - Math.sin((-120 * Math.PI) / 180)) < 0.01);
@@ -231,13 +231,13 @@ test("the rings of the centre sit on the same circle as the others, MCP at 9 o'c
 
 test("a chosen delegate has its three mini rings, Tools and Skills at its own 10 and 11 o'clock and MCP at 8; the Director and the centre have none", () => {
   const l = cardRelationsLayout(card(3), "assignment:1", 900, "assignment:3");
-  const minis = l.rings.filter((g) => g.mini);
+  const minis = l.rings.filter((g) => g.mini && g.kind !== "artifacts");
   assert.deepEqual(minis.map((g) => [g.who, g.kind]), [["assignment:3", "tools"], ["assignment:3", "skills"], ["assignment:3", "mcp"]]);
   const at = l.nodes.find((n) => n.key === "assignment:3")!;
   assert.ok(minis[2]!.y > at.y, "8 o'clock is below the bubble's middle");
   assert.ok(minis.every((g) => Math.hypot(g.x - at.x, g.y - at.y) > at.r && g.x < at.x), "to its left");
-  assert.equal(cardRelationsLayout(card(3), "assignment:1", 900, "director").rings.filter((g) => g.mini).length, 0);
-  assert.equal(cardRelationsLayout(card(3), "assignment:1", 900, "assignment:1").rings.filter((g) => g.mini).length, 0);
+  assert.equal(cardRelationsLayout(card(3), "assignment:1", 900, "director").rings.filter((g) => g.mini && g.kind !== "artifacts").length, 0);
+  assert.equal(cardRelationsLayout(card(3), "assignment:1", 900, "assignment:1").rings.filter((g) => g.mini && g.kind !== "artifacts").length, 0);
 });
 
 test("a ring says what it holds: how many tools and calls, none, unreadable, or that it is being read", () => {
@@ -424,4 +424,61 @@ test("the exchange chosen is held as a pair, whichever way round its two ends ar
   assert.equal(cardPickedOf(pair, "assignment:2"), "assignment:1", "seen from the other end");
   assert.equal(cardPickedOf(pair, "assignment:3"), null, "a pair that does not touch the centre is not one of its exchanges");
   assert.equal(cardPickedOf(null, "assignment:1"), null);
+});
+
+
+// ---------------------------------------------------------------- deposits
+
+/** The staircase where d1 (assignment:2) deposits a Spec at 10:08 and the handler a Spec v2 at 10:30 and a Code at 10:31, d1 a Spec again at 10:40. */
+function deposits() {
+  const r = staircase();
+  r.messages.push(deposit("j1", "assignment:2", "spec", 1, 8), deposit("j2", "assignment:1", "spec", 2, 30), deposit("j3", "assignment:1", "code", 1, 31), deposit("j4", "assignment:2", "spec", 3, 40));
+  const [, root, d1] = r.parties as unknown as { artifacts: unknown[] }[];
+  d1!.artifacts = [artifact("spec", 3, ["j1", "j4"])];
+  root!.artifacts = [artifact("spec", 2, ["j2"]), artifact("code", 1, ["j3"])];
+  return r;
+}
+
+test("between two times, each deposit made is a sign for its party, in time order; the first time is out, the last is in, and going back is none", () => {
+  const r = deposits();
+  assert.deepEqual(cardDeposits(r, ms(0), ms(59)).map((d) => [d.key, d.type]), [["assignment:2", "spec"], ["assignment:1", "spec"], ["assignment:1", "code"], ["assignment:2", "spec"]]);
+  assert.deepEqual(cardDeposits(r, ms(8), ms(30)).map((d) => d.key), ["assignment:1"], "10:08 is behind the first time, 10:30 is up to the last");
+  assert.deepEqual(cardDeposits(r, ms(59), ms(0)), [], "going back is not a deposit");
+  assert.deepEqual(cardDeposits(staircase(), ms(0), ms(59)), [], "a message is not a deposit");
+});
+
+test("the card at a time cuts the deposits of a party and the version shown is the one of the last deposit left", () => {
+  const r = deposits(), at = (min: number) => cardRelationsAt(r, ms(min));
+  const shown = (min: number, key: string) => at(min).parties.find((p) => p.key === key)!.artifacts.map((a) => [a.type, a.version, a.deposits.length]);
+  assert.deepEqual(shown(9, "assignment:2"), [["spec", 1, 1]]);
+  assert.deepEqual(shown(45, "assignment:2"), [["spec", 3, 2]]);
+  assert.deepEqual(shown(20, "assignment:1"), [], "nothing deposited yet: no type");
+  assert.deepEqual(shown(31, "assignment:1"), [["spec", 2, 1], ["code", 1, 1]]);
+  assert.deepEqual(at(9).messages.filter((m) => m.kind === "deposit").map((m) => m.id), ["j1"]);
+});
+
+test("the frieze draws the deposits apart from the messages: a deposit is no trait", () => {
+  const r = deposits(), z = cardFrieze(r, ms(59));
+  assert.equal(z.marks.length, staircase().messages.length, "the traits are the messages alone");
+  assert.equal(z.deposits.length, 4);
+  assert.ok(z.deposits[0]!.x > 13 && z.deposits[0]!.x < 14, "10:08 on 10:00–10:59");
+  assert.deepEqual(z.deposits.map((d) => d.key), ["assignment:2", "assignment:1", "assignment:1", "assignment:2"]);
+});
+
+test("every mission has an Artefacts ring at 1 o'clock, at the centre and on a delegate; the Director has none; the ring is no instrument", () => {
+  const rings = cardRelationsLayout(card(2), "assignment:1", 900).rings.filter((g) => g.kind === "artifacts");
+  assert.deepEqual(rings.map((g) => [g.who, g.mini]), [["assignment:1", false], ["assignment:2", true], ["assignment:3", true]]);
+  const [centre, mini] = rings as [typeof rings[0], typeof rings[0]];
+  assert.ok(centre.x > 0 && centre.y < 0, "to the right of the middle, above it");
+  const node = cardRelationsLayout(card(2), "assignment:1", 900).nodes.find((n) => n.key === "assignment:2")!;
+  assert.ok(mini.x > node.x && mini.y < node.y, "1 o'clock of its own bubble");
+});
+
+test("the ring says its deposits, and its pills are a label and version per type, in the order of the first deposit", () => {
+  const p = deposits().parties[1]!;
+  assert.equal(cardArtifactsSummary(p), "2 types · 2 dépôts");
+  assert.equal(cardArtifactsSummary(deposits().parties[2]!), "1 type · 2 dépôts");
+  assert.deepEqual(cardArtifactRows(p).map((r) => [r.id, r.label, r.n]), [["art:spec", "Spec v2", 1], ["art:code", "Code v1", 1]]);
+  assert.equal(cardArtifactsSummary(party("x")), "aucun");
+  assert.deepEqual(cardArtifactRows(party("x")), []);
 });

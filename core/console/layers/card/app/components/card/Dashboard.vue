@@ -182,11 +182,11 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
               <p v-if="readingNote" class="card-rel__lecture" data-test="relations-lecture">{{ readingNote }}</p>
               <CardRelations
                 :relations="relationsAtTime!" :centre="centre" :selected="picked" :instruments="seen" :open="unfolded" :pill="pill" :at="at"
-                @select="(k) => (picked = k === centre ? null : k)" @recentre="recentre" @up="up" @unfold="unfold" @pill="(id) => (pill = id)"
+                @select="(k) => (picked = k === centre ? null : k)" @recentre="recentre" @up="up" @unfold="unfold" @pill="(id) => (pill = id)" @artifact="(type) => emit('tab', type)"
               >
                 <template #frieze><CardRelationsReplay v-model:at="at" :relations="relations" :end="end" /></template>
               </CardRelations>
-              <CardRelationsInstruments v-if="unfolded && asked" :name="asked.name" :kind="unfolded.kind" :read="asked.read" :command="command" :tool="tool" :replay="at !== null" @command="(c) => (pill = c ? `cmd:${c}` : null)" />
+              <CardRelationsInstruments v-if="unfolded && unfolded.kind !== 'artifacts' && asked" :name="asked.name" :kind="unfolded.kind" :read="asked.read" :command="command" :tool="tool" :replay="at !== null" @command="(c) => (pill = c ? `cmd:${c}` : null)" />
               <SessionLinkPanel v-else-if="exchange" :view="exchange" :item="null" @step="stepExchange" @close="picked = null">
                 <template #actions>
                   <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-git-fork" label="Voir dans l'arbre" data-test="relations-in-tree" @click="talkView = 'tree'" />

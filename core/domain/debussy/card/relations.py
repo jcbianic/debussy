@@ -5,8 +5,10 @@ the lines of its journal, and returns the brick's view (`CardRelations`).
     parties      the Director; the card's assignments, each with its depth (its handler at 0, a delegation at 1, 2…), one party
                  whatever its number of sessions; and any other sender (the engine, a session of no card), by its key and its name
     messages     what each session of each assignment received, put on the parties of its sender and its receiver; a line of the
-                 journal signed by a session of a party goes from that party to the Director. A message between two sessions of one
-                 assignment (a relief at the context threshold) says nothing between parties and is left out; so are those of the
+                 journal signed by a session of a party goes from that party to the Director (a `deposit` when it deposits an
+                 artifact: its type and version, which the party's `artifacts` group; a sub-session's is its parent session's party's,
+                 `within`). A message between two sessions of one
+                 assignment (a relief at the context threshold) says nothing between parties and is left out; so are the messages of the
                  sub-sessions of a session and of the sessions given to the card by hand (`ignored`: they belong to no party)
     exchanges    one per pair of parties that spoke; `a` is the Director if it is one, else the owner of the other, else the `other`
                  party, else the one that entered first; ranged by first message
@@ -31,6 +33,7 @@ from debussy.card.views import (
     CardTool,
     CardToolCall,
     CardToolCount,
+    RelationArtifact,
     RelationExchange,
     RelationMessage,
     RelationParty,
@@ -101,6 +104,8 @@ class Line:
     kind: str
     text: str
     label: str = ""
+    artifact: str = ""  # the type, on a line that deposits one
+    version: int = 0  # the version of that type it joins or opens (`artifact.versions`, the rule)
 
 
 @dataclass(frozen=True)
@@ -115,6 +120,8 @@ class _Said:
     label: str
     run: str  # the run of `to` that read it, as `Run.id`
     order: tuple[int, int]
+    artifact: str = ""
+    version: int = 0
 
 
 def relations(
@@ -125,9 +132,11 @@ def relations(
     members: Sequence[Member],
     lines: Iterable[Line] = (),
     ignored: Collection[str] = (),
+    within: Mapping[str, str] = {},
 ) -> CardRelations:
     """The card's relations. `members`: its assignments, the card's own first (the oldest is its handler), then the delegations;
-    `lines`: its journal, those written by a session; `ignored`: the sessions that are no party's (sub-sessions, given by hand)."""
+    `lines`: its journal, those written by a session; `ignored`: the sessions that are no party's (given by hand); `within`: each
+    sub-session of a party's session, by the session it hangs from: its deposits are its party's, its messages are none's."""
     of = {s: m for m in members for s in m.sessions}
     names = {DIRECTOR: DIRECTOR_NAME, **{m.key: m.name for m in members}}
     other: dict[str, tuple[str, str]] = {}  # the parties that are none of the above, by key: their name
@@ -138,7 +147,7 @@ def relations(
             return DIRECTOR
         if sender in of:
             return of[sender].key
-        if sender in ignored:
+        if sender in ignored or sender in within:
             return None
         other.setdefault(sender, (sender, name))
         return sender
@@ -149,9 +158,24 @@ def relations(
             if (a := party(x.sender, x.sender_name)) is not None and a != m.key:
                 said.append(_Said(f"m{x.id}", x.at, "message", a, m.key, x.preamble, x.text, "", x.run, (0, x.id)))
     for ln in lines:
-        if ln.session in of:
+        session = ln.session if ln.session in of else within.get(ln.session, "") if ln.artifact else ""
+        if session in of:
+            how = "deposit" if ln.artifact else "journal"
             said.append(
-                _Said(f"j{ln.id}", ln.at, "journal", of[ln.session].key, DIRECTOR, "", ln.text, ln.label or ln.kind, "", (1, ln.id))
+                _Said(
+                    f"j{ln.id}",
+                    ln.at,
+                    how,
+                    of[session].key,
+                    DIRECTOR,
+                    "",
+                    ln.text,
+                    ln.label or ln.kind,
+                    "",
+                    (1, ln.id),
+                    ln.artifact,
+                    ln.version,
+                )
             )
     said.sort(key=lambda s: (s.at, s.order))
     names |= {k: v[1] for k, v in other.items()}
@@ -174,7 +198,9 @@ def relations(
         RelationMessage(
             id=s.id,
             at=s.at,
-            kind="message" if s.kind == "message" else "journal",
+            kind=s.kind,  # type: ignore[arg-type]
+            artifact=s.artifact,
+            version=s.version,
             sender=s.sender,
             sender_name=names[s.sender],
             to=s.to,
@@ -205,6 +231,7 @@ def relations(
                 by,
                 names,
                 _states(m, [c for c in members if c.owner == m.key]),
+                _artifacts(s for s in said if s.kind == "deposit" and s.sender == m.key),
             )
             for m in members_in_order
         ),
@@ -258,8 +285,22 @@ def relations(
     )
 
 
+def _artifacts(deposits: Iterable[_Said]) -> list[RelationArtifact]:
+    """A party's deposits by type, in the order of the first of each, each with the version of its last."""
+    found: dict[str, list[_Said]] = {}
+    for s in deposits:
+        found.setdefault(s.artifact, []).append(s)
+    return [RelationArtifact(type=t, label=d[-1].label, version=d[-1].version, deposits=[s.id for s in d]) for t, d in found.items()]
+
+
 def _party(
-    m: Member, entered: int, first_at: str, by: Mapping[str, str], names: Mapping[str, str], states: list[RelationState]
+    m: Member,
+    entered: int,
+    first_at: str,
+    by: Mapping[str, str],
+    names: Mapping[str, str],
+    states: list[RelationState],
+    artifacts: list[RelationArtifact],
 ) -> RelationParty:
     runs = sorted((r for r in m.runs), key=lambda r: (r.started_at, r.session, r.n))
     return RelationParty(
@@ -290,6 +331,7 @@ def _party(
             for r in runs
         ],
         states=states,
+        artifacts=artifacts,
     )
 
 

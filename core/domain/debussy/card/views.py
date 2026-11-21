@@ -1239,6 +1239,16 @@ class RelationState(View):
     state: Literal["running", "idle", "done", "failed", "archived"]
 
 
+class RelationArtifact(View):
+    """What a party deposited of one type: its `label` (the board's word), the `version` of its last deposit (the one the type's tab
+    shows) and the ids of its `deposit` messages, in time."""
+
+    type: str
+    label: str
+    version: int
+    deposits: list[str]
+
+
 class RelationParty(View):
     """Who took part in a card: the Director, an assignment of the card (its handler at depth 0, a delegation at depth 1, 2…: one
     party whatever its number of sessions), or another (the engine, a session of no card). `key`: `director`, `assignment:<id>`,
@@ -1261,16 +1271,19 @@ class RelationParty(View):
     cost_usd: float = 0.0
     runs: list[RelationRun] = []
     states: list[RelationState] = []
+    artifacts: list[RelationArtifact] = []
 
 
 class RelationMessage(View):
     """What one party said to another: a message (`m<id>`) or a line of the card's journal (`j<place>`) signed by a party's session,
-    which goes to the Director. `preamble` is the brief its start put first, shown apart from `text`; `delivered_at` and `run` say when,
+    which goes to the Director; a line that deposits an artifact is a `deposit` (its `artifact`, the type, and its `version`). `preamble` is the brief its start put first, shown apart from `text`; `delivered_at` and `run` say when,
     and by which run of `to`, it was read."""
 
     id: str
     at: str
-    kind: Literal["message", "journal"]
+    kind: Literal["message", "journal", "deposit"]
+    artifact: str = ""
+    version: int = 0
     sender: str
     sender_name: str
     to: str

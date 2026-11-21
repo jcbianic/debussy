@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import { relationsFixture } from "../../../../../test/relations.ts";
 import RelationsReplay from "./RelationsReplay.vue";
 
-const { staircase, T } = relationsFixture;
+const { staircase, T, deposit } = relationsFixture;
 const start = Date.parse(T(0)), end = Date.parse(T(59));
 const at = (min: number) => Date.parse(T(min));
 
@@ -68,4 +68,17 @@ test("the cursor is a range the keyboard reaches; its end is live", async () => 
   assert.equal(last(emitted), start + (end - start) / 2);
   range.value = "1000"; range.dispatchEvent(new Event("input", { bubbles: true }));
   assert.equal(last(emitted), null);
+});
+
+
+test("a deposit is a small square on the frieze, apart from the traits of the messages and the rings of the entries", async () => {
+  const r = staircase();
+  r.messages.push(deposit("j1", "assignment:2", "spec", 1, 8), deposit("j2", "assignment:1", "spec", 2, 30));
+  const { findAll, set } = await mount(RelationsReplay, { relations: r, at: null, end });
+  assert.equal(findAll("[data-test=replay-msg]").length, staircase().messages.length, "a deposit is no trait");
+  assert.equal(findAll("[data-test=replay-deposit]").length, 2);
+  assert.equal(findAll("[data-test=replay-tick]").length, 3, "and no ring");
+  assert.match(findAll("[data-test=replay-deposit]")[0]!.getAttribute("title")!, /Spec v1/);
+  await set({ at: at(20) });
+  assert.deepEqual(findAll("[data-test=replay-deposit]").map((d) => d.getAttribute("data-future")), [null, "true"], "the one the cursor has not reached is faded");
 });

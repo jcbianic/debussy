@@ -469,6 +469,7 @@ def relations(id: Id = "", as_json: Json = False) -> None:
                         state if p.kind == "assignment" else "",
                         f"{len(p.runs)} run(s)" if p.kind == "assignment" else "",
                         f"${p.cost_usd:.2f}" if p.kind == "assignment" else "",
+                        ", ".join(f"{a.label} v{a.version}" for a in p.artifacts),
                         f"↓{down} ↑{up}" if e else "",
                         p.first_at[11:16] if p.first_at else "",
                     )

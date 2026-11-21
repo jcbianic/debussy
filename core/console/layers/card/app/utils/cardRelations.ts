@@ -97,10 +97,12 @@ export interface CardRelationsNode { key: string; slot: "centre" | "top" | "righ
 export interface CardRelationsEdge { key: string; x1: number; y1: number; x2: number; y2: number; width: number; live: boolean }
 /** What a ring holds: tools, skills or the calls of MCP servers. */
 export type CardInstrumentKind = "tools" | "skills" | "mcp";
+/** The rings of a bubble: the instruments' three, and Artefacts, which is read in the relations and is no instrument. */
+export type CardRingKind = CardInstrumentKind | "artifacts";
 /** A ring (Tools, Skills): at the centre, or a mini one beside the delegate chosen; `who` is the party it speaks of. */
-export interface CardRelationsRing { who: string; kind: CardInstrumentKind; x: number; y: number; r: number; mini: boolean }
+export interface CardRelationsRing { who: string; kind: CardRingKind; x: number; y: number; r: number; mini: boolean }
 /** The ring that is unfolded (one at a time). */
-export interface CardRingOpen { who: string; kind: CardInstrumentKind }
+export interface CardRingOpen { who: string; kind: CardRingKind }
 export interface CardRelationsLayout { nodes: CardRelationsNode[]; edges: CardRelationsEdge[]; rings: CardRelationsRing[]; step: number; compact: boolean; viewBox: [number, number, number, number] }
 
 /** How a label sits: beside the bubble on the right of the circle, under it past 4 o'clock; on as many lines (3 to 0) as the room allows. */
@@ -146,6 +148,12 @@ export function cardRelationsLayout(r: CardRelationsRead, centre: string, width:
   const rings: CardRelationsRing[] = KINDS.map(([kind, a]) => ({ who: centre, kind, ...on(a), r: compact ? 28 : 30, mini: false }));
   const chosen = nodes.find((n) => n.slot !== "centre" && n.key === selected && n.key !== DIRECTOR);
   if (chosen) for (const [kind, a] of [["tools", -150], ["skills", -120], ["mcp", 150]] as [CardInstrumentKind, number][]) rings.push({ who: chosen.key, kind, x: chosen.x + (chosen.r + 24) * Math.cos(rad(a)), y: chosen.y + (chosen.r + 24) * Math.sin(rad(a)), r: 16, mini: true });
+  // Artefacts at 1 o'clock of every mission's bubble, the centre's on a small orbit (the circle's 1 o'clock is the first delegate's).
+  for (const n of nodes) {
+    if (party(r, n.key)?.kind !== "assignment") continue;
+    const d = n.slot === "centre" ? (compact ? 96 : 104) : n.r + 24, a = rad(-60);
+    rings.push({ who: n.key, kind: "artifacts", x: n.x + d * Math.cos(a), y: n.y + d * Math.sin(a), r: n.slot === "centre" ? (compact ? 28 : 30) : 16, mini: n.slot !== "centre" });
+  }
   const [x0, top0, x1, bottom0] = compact ? [-295, -290, 395, 300] : [-515, -340, 590, 345];
   let y0 = top0, y1 = bottom0;
   for (const p of nodes) {
@@ -257,7 +265,18 @@ export function cardInstrumentsEmpty(read: CardInstrumentsRead | undefined, kind
   return kind === "tools" ? "aucun outil appelé" : `aucun skill activé par ${name}`;
 }
 
-export interface CardInstrumentRow { id: string; label: string; n: number; frac: number; sub: boolean; icon?: "tools" | "skills" | "agent" | "mcp"; tone?: "unused" | "bad"; empty?: boolean }
+/** What the Artefacts ring says under its name: « 2 types · 3 dépôts », « aucun » when nothing was deposited. */
+export function cardArtifactsSummary(p: CardRelationParty, shown?: number): string {
+  const n = shown ?? (p.artifacts ?? []).reduce((k, a) => k + a.deposits.length, 0);
+  return n ? `${plural(p.artifacts.length, "type")} · ${plural(n, "dépôt")}` : "aucun";
+}
+/** The pills of the Artefacts ring: « <label> v<version> » per type, in the order of the first deposit; `art:<type>` is what a click asks for. */
+export function cardArtifactRows(p: CardRelationParty): CardInstrumentRow[] {
+  const list = p.artifacts ?? [], most = Math.max(1, ...list.map((a) => a.deposits.length));
+  return list.map((a) => ({ id: `art:${a.type}`, label: `${a.label} v${a.version}`, n: a.deposits.length, frac: a.deposits.length / most, sub: false, icon: "artifacts" as const }));
+}
+
+export interface CardInstrumentRow { id: string; label: string; n: number; frac: number; sub: boolean; icon?: "tools" | "skills" | "agent" | "mcp" | "artifacts"; tone?: "unused" | "bad"; empty?: boolean }
 const COMMANDS_SHOWN = 8;
 
 /** The pills of an open ring, in the order read (most used first): a pill per tool with its share of the busiest, a pill per command
@@ -329,6 +348,10 @@ export function cardRelationsAt(r: CardRelationsRead, t: number, keep = ""): Car
   });
   const parties = r.parties.filter(there).map((p) => ({
     ...p,
+    artifacts: (p.artifacts ?? []).flatMap((a) => {
+      const own = a.deposits.filter((id) => ids.has(id)), last = by.get(own.at(-1) ?? "");
+      return last ? [{ ...a, deposits: own, version: last.version ?? a.version }] : [];
+    }),
     states: p.states.filter((s) => stamp(s.at) <= t),
     runs: p.runs.filter((x) => stamp(x.started_at) <= t).map((x) => (stamp(x.ended_at) > t ? { ...x, status: "running", ended_at: null } : x)),
   }));
@@ -360,8 +383,15 @@ export function cardActivations(r: CardRelationsRead, t0: number, t1: number): {
     .sort((a, b) => a.at - b.at).map(({ key, by }) => ({ key, by }));
 }
 
+/** The deposits made after `t0` and up to `t1`, in time order, each with the party that made it and the type: the sign the star makes of them. Going back: none. */
+export function cardDeposits(r: CardRelationsRead, t0: number, t1: number): { key: string; type: string; id: string }[] {
+  if (t1 <= t0) return [];
+  return r.messages.filter((m) => m.kind === "deposit" && stamp(m.at) > t0 && stamp(m.at) <= t1).map((m) => ({ key: m.sender, type: m.artifact ?? "", id: m.id }));
+}
+
 export interface CardFriezeTick { key: string; n: number; name: string; hue: string; at: number; x: number; row: number }
-export interface CardFrieze { start: number; end: number; marks: number[]; ticks: CardFriezeTick[] }
+export interface CardFriezeDeposit { key: string; hue: string; x: number; at: number; title: string }
+export interface CardFrieze { start: number; end: number; marks: number[]; deposits: CardFriezeDeposit[]; ticks: CardFriezeTick[] }
 const TOUCH = 2.2;   // % of the frieze under which two rings touch
 /** The frieze of a card, from its creation to `end` (ms): the place (in %) of each message, and a ring per entry (one whose first exchange has
  * no date has none), numbered, stacked on a row above when it touches the one before. */
@@ -375,7 +405,8 @@ export function cardFrieze(r: CardRelationsRead, end: number): CardFrieze {
     before = x;
     return { key: p.key, n: p.entered, name: p.name, hue: cardPartyHue(p, hues), at: stamp(p.first_at), x, row };
   });
-  return { start, end, marks: r.messages.map((m) => place(stamp(m.at))), ticks };
+  const deposits = r.messages.filter((m) => m.kind === "deposit").map((m): CardFriezeDeposit => ({ key: m.sender, hue: cardPartyHue(party(r, m.sender), hues), x: place(stamp(m.at)), at: stamp(m.at), title: `${m.sender_name} · ${m.label} v${m.version}` }));
+  return { start, end, marks: r.messages.filter((m) => m.kind !== "deposit").map((m) => place(stamp(m.at))), deposits, ticks };
 }
 
 /** `10:15`, the time of a stamp in ms, in `zone`. */

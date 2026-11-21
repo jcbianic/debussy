@@ -756,7 +756,7 @@ Who worked on a card, with whom, and what they said to each other: its **parties
 One who takes part in a card's relations: the Director, an **assignment** of the card (its handler at depth 0, a delegation at depth 1, 2…) or another (the engine, a session of no card). **An assignment makes one party, whatever its number of sessions**; the sessions given to the card by hand and a session's sub-sessions are none. A party is shown by its key and its name in every view. French: *partie*.
 
 **Exchange**:
-What two parties said to each other, in order, word for word: `a` is the one above (the Director, the owner), `down` counts what went from `a` to `b`, `up` what came back. A line of the card's journal signed by a party's session counts as said by that party to the Director. A message between two sessions of one assignment (a relief) is no exchange. French: *échange*.
+What two parties said to each other, in order, word for word: `a` is the one above (the Director, the owner), `down` counts what went from `a` to `b`, `up` what came back. A line of the card's journal signed by a party's session counts as said by that party to the Director; one that deposits an artifact is said too, and the view tells it apart (`deposit`: its type and the version the type's tab shows). A sub-session's deposit is its session's party's; its other lines and messages are no party's. A message between two sessions of one assignment (a relief) is no exchange. French: *échange*.
 _Avoid_: Link (that is Session's word, for a sub-session and its owner), edge
 
 **Instruments**:

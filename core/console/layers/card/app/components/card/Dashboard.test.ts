@@ -536,3 +536,16 @@ test("the files a card was created with are under its description, each a link t
   assert.equal(findAll("[data-test=card-brief-file] img").length, 1);   // the image only
   assert.ok(find("[data-test=card-brief]"));
 });
+
+// Artifacts: a pill of the ring opens the tab of its type, as the pill of the type in the rail does.
+test("a pill of the Artefacts ring opens the tab of its type; the ring opens no panel of instruments", async () => {
+  const r = relationsFixture.card(2);
+  r.messages.push(relationsFixture.deposit("j1", "assignment:1", "spec", 1, 3));
+  (r.parties[1] as unknown as { artifacts: unknown[] }).artifacts = [relationsFixture.artifact("spec", 1, ["j1"])];
+  const { find, findAll, emitted } = await mount(Dashboard, relating({ relations: r, instruments: used() }));
+  clicked(ringOf(find, "assignment:1", "artifacts"));
+  await nextTick();
+  assert.equal(find("[data-test=relations-instruments]"), null, "it is no instrument");
+  clicked(findAll("[data-test=relations-pill]")[0]!);
+  assert.deepEqual(emitted.tab, [["spec"]]);
+});

@@ -730,6 +730,11 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .card-rel__spark { fill: var(--sk-accent); }
 .card-rel__spark-trail { fill: var(--sk-accent); opacity: .25; }
 .card-rel__wave { fill: none; stroke: var(--sk-accent); stroke-width: 2.5; }
+.card-rel__dot { fill: var(--sk-role, var(--sk-accent)); }
+.card-rel__dot-trail { fill: var(--sk-role, var(--sk-accent)); opacity: .25; }
+.card-rel__dep { position: absolute; bottom: 12px; width: 8px; height: 8px; margin-left: -4px; background: var(--sk-role); border: 1.5px solid var(--sk-raised); border-radius: 1px; }
+.card-rel__track .card-rel__dep[data-future] { opacity: .35; }
+.card-rel__lg-sq { border-radius: 1px !important; width: 8px !important; height: 8px !important; }
 .card-rel__flash { fill: none; stroke: var(--sk-accent); stroke-width: 3; }
 .card-rel__lecture { grid-column: 1 / -1; margin: 0; padding: 6px 10px; border-left: 3px solid var(--sk-accent); background: var(--sk-surface); font-size: 12px; color: var(--sk-ink2); }
 @media (max-width: 640px) {

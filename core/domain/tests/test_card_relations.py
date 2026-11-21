@@ -5,7 +5,7 @@ import pytest
 
 from conftest import touching
 from debussy.agent import AssignmentTell, Birth
-from debussy.card import NewCard
+from debussy.card import Decide, NewCard
 from debussy.card import relations as rel
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -337,3 +337,107 @@ def test_a_message_of_an_ignored_session_belongs_to_no_party():
     boss = member("assignment:1", "card-1", depth=0, owner="card:1", received=[said(1, "t", "sub", "s-assignment:1")])
     got = rel.relations(1, "a", "b", True, [boss], ignored={"sub"})
     assert got.messages == [] and [p.kind for p in got.parties] == ["director", "assignment"]
+
+
+# A deposit: a line of the journal that says what was deposited, and a ring of artifacts on its party.
+
+
+def deposit_line(id, at, session, type, version, label="", name="f.md"):
+    return rel.Line(id, at, session, "artifact", name, label or type.title(), artifact=type, version=version)
+
+
+def test_a_deposit_is_a_message_of_kind_deposit_that_keeps_its_type_version_and_label_and_counts_up_to_the_director():
+    boss = member("assignment:1", "card-1", depth=0, owner="card:1")
+    got = rel.relations(1, "a", "b", True, [boss], [deposit_line(4, "t", "s-assignment:1", "spec", 3, "Spec", "plan.md")])
+    [m] = got.messages
+    assert (m.id, m.kind, m.artifact, m.version, m.label, m.text, m.to) == ("j4", "deposit", "spec", 3, "Spec", "plan.md", "director")
+    assert [(e.down, e.up, e.messages) for e in got.exchanges] == [(0, 1, ["j4"])]
+
+
+def test_a_party_groups_its_deposits_by_type_in_the_order_of_the_first_one_with_the_version_of_the_last():
+    boss = member("assignment:1", "card-1", depth=0, owner="card:1")
+    lines = [
+        deposit_line(1, "t1", "s-assignment:1", "spec", 1, "Spec"),
+        deposit_line(2, "t2", "s-assignment:1", "code", 1, "Code"),
+        deposit_line(3, "t3", "s-assignment:1", "spec", 2, "Spec"),
+    ]
+    got = rel.relations(1, "a", "b", True, [boss], lines)
+    assert [(a.type, a.label, a.version, a.deposits) for a in got.parties[1].artifacts] == [
+        ("spec", "Spec", 2, ["j1", "j3"]),
+        ("code", "Code", 1, ["j2"]),
+    ]
+    assert got.parties[0].artifacts == []
+
+
+def test_a_sub_session_deposit_goes_to_the_party_of_its_parent_session_but_its_messages_stay_out():
+    boss = member("assignment:1", "card-1", depth=0, owner="card:1", received=[said(1, "t", "sub", "s-assignment:1")])
+    lines = [deposit_line(5, "t", "sub", "spec", 1, "Spec"), rel.Line(6, "t", "sub", "progress", "Fait")]
+    got = rel.relations(1, "a", "b", True, [boss], lines, within={"sub": "s-assignment:1"})
+    assert [(m.id, m.kind, m.sender) for m in got.messages] == [("j5", "deposit", "assignment:1")]
+    assert [a.type for a in got.parties[1].artifacts] == ["spec"]
+    assert [p.kind for p in got.parties] == ["director", "assignment"]
+
+
+def test_a_deposit_of_a_session_given_by_hand_stays_ignored():
+    boss = member("assignment:1", "card-1", depth=0, owner="card:1")
+    got = rel.relations(1, "a", "b", True, [boss], [deposit_line(5, "t", "hand", "spec", 1)], ignored={"hand"})
+    assert got.messages == [] and got.parties[1].artifacts == []
+
+
+# Through the service: the version of a deposit is the one the card's tab shows.
+
+DEPOSITS = (
+    BOARD.replace("Relations", "Deposits")
+    .replace(
+        '[[states]]\nid = "framing"',
+        """[[types.artifacts]]
+id = "spec"
+label = "Spec"
+
+[[types.artifacts]]
+id = "code"
+label = "Code"
+
+[[types.decisions]]
+id = "framing"
+label = "Verdict"
+on = ["spec"]
+options = [{ id = "go", label = "Go", green = true }, { id = "revise", label = "Réviser", note = true }]
+
+[[states]]
+id = "framing\"""",
+        1,
+    )
+    .replace('id = "done"\nend = "success"', 'id = "done"\nend = "success"\nfrom = ["framing"]\nwhen = { decision = "framing" }')
+)
+
+
+def deposit(world, card, type, tmp_path, name, who):
+    f = tmp_path / name
+    f.write_text("x")
+    return world.cards.deposit(str(card), type, f, Caller("session", who))
+
+
+def test_a_deposit_carries_the_version_the_tab_shows_a_seal_opens_a_second_one_and_a_sub_session_deposits_for_its_parent(world, tmp_path):
+    world.define("deposits", DEPOSITS)
+    world.at = "2026-11-08T10:00:00Z"
+    card = world.cards.create(NewCard(title="Une carte", board="deposits")).id
+    me = world.sessions.get(f"card-{card}").session.id
+    at(world, "10:01:00")
+    deposit(world, card, "spec", tmp_path, "a.md", me)
+    deposit(world, card, "code", tmp_path, "b.md", me)
+    at(world, "10:02:00")
+    world.cards.decide(str(card), Decide(decision="framing", option="revise", note="Reprends."), Caller("director", ""))
+    at(world, "10:03:00")
+    helper = world.sessions.tell(Tell(name="aide", text="x", start=Start(owner=f"session:{me}", cwd="/w")), Caller("session", me))
+    deposit(world, card, "spec", tmp_path, "c.md", helper.session)
+    world.cards.progress(str(card), "Dit par la sous-session", Caller("session", helper.session))
+    got = world.cards.relations(str(card))
+    [handler] = [p for p in got.parties if p.kind == "assignment"]
+    assert [(a.type, a.label, a.version, len(a.deposits)) for a in handler.artifacts] == [("spec", "Spec", 2, 2), ("code", "Code", 1, 1)]
+    assert [(m.kind, m.artifact, m.version) for m in got.messages if m.kind == "deposit"] == [
+        ("deposit", "spec", 1),
+        ("deposit", "code", 1),
+        ("deposit", "spec", 2),
+    ]
+    assert [m for m in got.messages if m.kind == "journal" and m.sender == handler.key] == []

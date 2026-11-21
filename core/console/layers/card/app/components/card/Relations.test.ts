@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import { relationsFixture } from "../../../../../test/relations.ts";
 import Relations from "./Relations.vue";
 
-const { card, T, instruments, servers } = relationsFixture;
+const { card, T, instruments, servers, deposit, artifact } = relationsFixture;
 const click = (el: Element | null) => el!.dispatchEvent(new Event("click", { bubbles: true }));
 const nodes = (find: (s: string) => Element | null, key: string) => find(`[data-test=relations-node][data-key="${key}"]`);
 
@@ -107,7 +107,7 @@ test("the handler's breadcrumb is itself alone, not a button", async () => {
 test("the legend names the roles present and what the drawing means", async () => {
   const { findAll, find } = await mount(Relations, { relations: card(3), centre: "assignment:1", selected: null });
   assert.deepEqual(findAll("[data-test=relations-legend-role]").map((e) => e.textContent), ["card-handler", "Directeur", "architect", "reviewer"]);
-  assert.match(find("[data-test=relations-legend]")!.textContent!, /ordre d'entrée.*aire = coût.*trait = volume.*actif.*fait/);
+  assert.match(find("[data-test=relations-legend]")!.textContent!, /ordre d'entrée.*aire = coût.*trait = volume.*dépôt.*actif.*fait/);
 });
 
 test("the focus follows the centre when it moves from inside the view, and is not taken from elsewhere", async () => {
@@ -172,7 +172,7 @@ test("the centre has three rings, Tools, Skills and MCP, with what they hold; th
   assert.match(ring(read.find, "assignment:1", "skills")!.textContent!, /Skills.*1 skill · 2 activations/);
   assert.match(ring(read.find, "assignment:1", "mcp")!.textContent!, /MCP.*7 appels · 2 serveurs · 1 en échec/);
   assert.match(ring(find, "assignment:1", "mcp")!.textContent!, /MCP.*se lit…/);
-  assert.equal(read.findAll("[data-test=relations-ring][data-mini]").length, 0, "no mini ring until an agent is chosen");
+  assert.equal(read.findAll("[data-test=relations-ring][data-mini]:not([data-kind=artifacts])").length, 0, "no mini instrument ring until an agent is chosen");
 });
 
 test("the MCP ring is drawn on a delegate only when it is chosen, empty states told apart, and in dashes when unreadable", async () => {
@@ -313,4 +313,80 @@ test("a run begun between two times sends a spark from who set it off, then a wa
   await still.set({ at: Date.parse(T(6)) });
   assert.equal(!!still.find("[data-test=relations-spark]"), false);
   assert.equal(!!still.find("[data-test=relations-flash]"), true, "a fixed ring instead");
+});
+
+
+// ---------------------------------------------------------------- artifacts
+
+/** card(2) where the handler has deposited a Spec (v3, twice) and a Code (v1); d2 (assignment:3) nothing. */
+function deposited() {
+  const r = card(2);
+  r.messages.push(deposit("j1", "assignment:1", "spec", 2, 3), deposit("j2", "assignment:1", "code", 1, 4), deposit("j3", "assignment:1", "spec", 3, 5));
+  (r.parties[1] as unknown as { artifacts: unknown[] }).artifacts = [artifact("spec", 3, ["j1", "j3"]), artifact("code", 1, ["j2"])];
+  return r;
+}
+
+test("every mission bubble has an Artefacts ring, even before anything is deposited, which says none; the Director has none", async () => {
+  const { find, findAll } = await mount(Relations, { relations: card(2), centre: "assignment:1", selected: null, instruments: {} });
+  assert.deepEqual(findAll("[data-test=relations-ring][data-kind=artifacts]").map((e) => e.getAttribute("data-who")), ["assignment:1", "assignment:2", "assignment:3"]);
+  assert.match(ring(find, "assignment:1", "artifacts")!.textContent!, /Artefacts.*aucun/);
+  assert.equal(ring(find, "assignment:1", "artifacts")!.getAttribute("data-empty"), "true");
+});
+
+test("the ring says what is deposited, and unfolded, a pill per type with its version; a click on a pill asks for the type's tab", async () => {
+  const closed = await mount(Relations, { relations: deposited(), centre: "assignment:1", selected: null, instruments: {} });
+  assert.match(ring(closed.find, "assignment:1", "artifacts")!.textContent!, /Artefacts.*2 types · 3 dépôts/);
+  click(ring(closed.find, "assignment:1", "artifacts"));
+  assert.deepEqual(closed.emitted.unfold!.map((a) => a[0]), [{ who: "assignment:1", kind: "artifacts" }]);
+  const { findAll, emitted } = await mount(Relations, { relations: deposited(), centre: "assignment:1", selected: null, instruments: {}, open: { who: "assignment:1", kind: "artifacts" } });
+  assert.deepEqual(findAll("[data-test=relations-pill]").map((p) => [p.getAttribute("data-row"), p.textContent!.replace(/\s+/g, " ").trim()]), [["art:spec", "Spec v32"], ["art:code", "Code v11"]]);
+  click(findAll("[data-test=relations-pill]")[1]!);
+  assert.deepEqual(emitted.artifact!.map((a) => a[0]), ["code"]);
+  assert.equal(emitted.pill, undefined, "it is not a pill of the instruments");
+});
+
+test("a deposit that shows up between two readings sends a dot from the bubble to its ring, then the number goes up; the first reading plays nothing", async () => {
+  const frames: ((t: number) => void)[] = [];
+  globalThis.requestAnimationFrame = ((f: (t: number) => void) => frames.push(f)) as never;
+  globalThis.cancelAnimationFrame = (() => {}) as never;
+  const more = deposited();
+  more.messages.push(deposit("j4", "assignment:1", "spec", 4, 9));
+  (more.parties[1] as unknown as { artifacts: { version: number; deposits: string[] }[] }).artifacts[0]!.version = 4;
+  (more.parties[1] as unknown as { artifacts: { version: number; deposits: string[] }[] }).artifacts[0]!.deposits.push("j4");
+  const { find, set } = await mount(Relations, { relations: deposited(), centre: "assignment:1", selected: null, instruments: {}, reduced: false });
+  assert.equal(!!find("[data-test=relations-deposit]"), false, "the first reading plays nothing");
+  assert.equal(frames.length, 0);
+  await set({ relations: more });
+  const run1 = async (t: number) => { frames.splice(0).forEach((g) => g(t)); await set({}); };
+  await run1(1000);
+  await run1(1300);
+  assert.equal(!!find("[data-test=relations-deposit]"), true, "the dot is on its way");
+  assert.match(ring(find, "assignment:1", "artifacts")!.textContent!, /3 dépôts/, "the number waits for the dot");
+  await run1(1800);
+  await run1(4000);
+  assert.equal(!!find("[data-test=relations-deposit]"), false, "then it is gone");
+  assert.match(ring(find, "assignment:1", "artifacts")!.textContent!, /4 dépôts/);
+  assert.equal(frames.length, 0, "and nothing waits for a frame");
+  await set({ relations: more });
+  assert.equal(!!find("[data-test=relations-deposit]"), false, "the same reading again plays nothing");
+});
+
+test("in a replay the dot plays when the cursor crosses a deposit going forward, not going back; reduced, the ring flashes and no dot moves", async () => {
+  const frames: ((t: number) => void)[] = [];
+  globalThis.requestAnimationFrame = ((f: (t: number) => void) => frames.push(f)) as never;
+  globalThis.cancelAnimationFrame = (() => {}) as never;
+  const r = deposited(), T0 = Date.parse(T(0));
+  const { find, set } = await mount(Relations, { relations: r, centre: "assignment:1", selected: null, at: T0, reduced: false });
+  await set({ at: Date.parse(T(3)) + 1000 });
+  frames.splice(0).forEach((g) => g(1000)); await set({});
+  frames.splice(0).forEach((g) => g(1200)); await set({});
+  assert.equal(!!find("[data-test=relations-deposit]"), true, "10:03 is crossed");
+  await set({ at: T0 });
+  frames.splice(0).forEach((g) => g(5000)); await set({});
+  frames.splice(0).forEach((g) => g(9000)); await set({});
+  assert.equal(!!find("[data-test=relations-deposit]"), false, "going back plays nothing");
+  const still = await mount(Relations, { relations: r, centre: "assignment:1", selected: null, at: T0, reduced: true });
+  await still.set({ at: Date.parse(T(3)) + 1000 });
+  assert.equal(!!still.find("[data-test=relations-deposit]"), false, "no dot");
+  assert.equal(!!still.find("[data-test=relations-deposit-flash]"), true, "the ring flashes");
 });

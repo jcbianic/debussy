@@ -1266,3 +1266,27 @@ def test_stats_tells_each_type_with_a_target_its_medians_beside_them(world, cli)
 def test_stats_of_a_board_without_targets_has_no_type_line(world, cli):
     world.define("auto", AUTO)
     assert "type " not in cli("card", "stats", "--board", "auto").output
+
+
+def test_relations_adds_the_artifacts_a_party_deposited_with_their_version_to_its_line(world, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    handler = {"DEBUSSY_SESSION_ID": world.cards.get("1").handler.id}
+    cli("card", "artifact", "--id", "1", "--type", "pr", "--url", "https://github.com/acme/produit/pull/12", "--title", "PR", env=handler)
+    cli(
+        "card",
+        "artifact",
+        "--id",
+        "1",
+        "--type",
+        "pr",
+        "--url",
+        "https://github.com/acme/produit/pull/13",
+        "--title",
+        "PR bis",
+        env=handler,
+    )
+    line = next(x for x in cli("card", "relations", "--id", "1").output.splitlines() if "card-1" in x.split()[1:2])
+    assert "La PR v2" in line  # two links, two versions: the rule the tab counts by
+    director = next(x for x in cli("card", "relations", "--id", "1").output.splitlines() if x.split()[1:2] == ["Directeur"])
+    assert "La PR" not in director
