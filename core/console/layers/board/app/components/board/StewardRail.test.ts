@@ -7,7 +7,7 @@ import StewardRail from "./StewardRail.vue";
 const NOW = Date.parse("2026-01-01T12:00:00Z");
 const session = (id: string, name: string, status = "done") => ({ id, name, status, pending: 0, role: "", archived: false }) as unknown as BoardSteward;
 const conversation = (name: string, born_at: string, archived = false) =>
-  ({ name, born_at, archived, current: session(`id-${name}`, name, "running") }) as unknown as BoardConversation;
+  ({ name, title: name, born_at, archived, current: session(`id-${name}`, name, "running") }) as unknown as BoardConversation;
 const detail = (steward: BoardSteward | null, conversations: BoardConversation[]) => ({ board: { id: "flux", steward: { function: "board-steward", agents: [] } }, steward, conversations }) as unknown as BoardDetail;
 
 test("the steward leads the rail: its page, its status, then its three most recent conversations that are not archived, each with its age", async () => {
@@ -55,4 +55,16 @@ test("a board without a steward, a post's, has no Steward section to speak in", 
   const { find } = await mount(StewardRail, { detail: { ...d, board: { ...d.board, steward: null } }, now: NOW });
   assert.equal(find("[data-test=board-conversation-new]"), null);
   assert.equal(find(".board-none"), null);
+});
+
+test("each conversation of the rail shows its title first, then its technical name and its age in small", async () => {
+  const titled = { ...conversation("steward-flux.2", "2026-01-01T11:00:00Z"), title: "Steward du board flux" } as BoardConversation;
+  (titled.current as unknown as { title: string }).title = "Les cartes bloquées";
+  const { find } = await mount(StewardRail, { detail: detail(session("m1", "steward-flux"), [titled]), now: NOW });
+  const row = find("[data-test=board-conversation]")!;
+  assert.equal(row.querySelector(".board-conversation__name")!.textContent, "Les cartes bloquées");
+  assert.match(row.querySelector("small")!.textContent!, /steward-flux\.2.*il y a 1 h/);
+  const facts = row.querySelector(".board-conversation__facts")!;   // beneath the title, not beside it
+  assert.ok(facts.querySelector(".board-conversation__name") === null && facts.contains(row.querySelector("small")));
+  assert.match(facts.textContent!, /running/);
 });
