@@ -713,6 +713,18 @@ def test_a_partys_instruments_are_read_apart_and_an_unknown_card_or_party_is_not
     assert client.get("/cards/9/instruments").status_code == 404
 
 
+def test_a_partys_instruments_accept_the_key_of_any_of_its_missions(client, world):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "Le tableau", "board": "auto"})
+    me = world.sessions.get("card-1").session.id
+    key = world.assignments.owned("card:1").assignments[0].key
+    for name in ("dev-1", "dev-2"):
+        world.assignments.tell(AssignmentTell(name=name, text="Fais-le.", birth=Birth(role="developer", owner=key)), Caller("session", me))
+    newer = world.assignments.get("dev-2").assignment.key
+    got = client.get("/cards/1/instruments", params={"party": newer}).json()
+    assert got["party_name"] == "dev-1"
+
+
 DAG = """
 [board]
 name = "Dag"

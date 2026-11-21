@@ -898,20 +898,18 @@ def test_relations_lists_the_director_the_handler_and_each_delegation_with_what_
     cli("card", "create", "--title", "T", "--board", "auto")
     me = world.sessions.get("card-1").session.id
     key = world.assignments.owned("card:1").assignments[0].key
-    for name in ("archi-1", "dev-1"):
-        told = world.assignments.tell(
-            AssignmentTell(name=name, text="Fais-le.", birth=Birth(role="reviewer", owner=key)), Caller("session", me)
-        )
+    for name, role in (("archi-1", "architect"), ("dev-1", "developer")):
+        told = world.assignments.tell(AssignmentTell(name=name, text="Fais-le.", birth=Birth(role=role, owner=key)), Caller("session", me))
         world.sessions.tell(Tell(name="card-1", text="Fait."), Caller("session", told.session))
     out = cli("card", "relations", "--id", "1").output.splitlines()
     assert out[0].startswith("card 1  live  ") and "root card-handler" in out[0]
-    assert [x.split()[1] for x in out[1:]] == ["Directeur", "card-handler", "reviewer", "reviewer"]
+    assert [x.split()[1] for x in out[1:]] == ["Directeur", "card-handler", "architect", "developer"]
     assert "↓1 ↑1" in out[3] and out[3].split()[0] == "1" and out[4].split()[0] == "2"
     got = json.loads(cli("card", "relations", "--id", "1", "--json").output)
     assert (got["card"], got["root_name"], [p["name"] for p in got["parties"]]) == (
         1,
         "card-handler · T",
-        ["Directeur", "card-handler · T", "reviewer · pour card-handler", "reviewer · pour card-handler"],
+        ["Directeur", "card-handler · T", "architect · pour card-handler", "developer · pour card-handler"],
     )
     assert len(got["exchanges"]) == 3
     assert cli("card", "relations", "--id", "9").exit_code == 1
@@ -933,8 +931,36 @@ def test_instruments_tell_a_partys_tools_with_bash_by_command_its_skills_and_tha
     got = json.loads(cli("card", "instruments", "--id", "1", "--party", "dev-1", "--json").output)
     assert (got["party_name"], got["readable"], [t["name"] for t in got["tools"]]) == ("dev-1", True, ["Bash", "Monitor"])
     assert cli("card", "instruments", "--id", "1").output.splitlines()[0] == "card 1  card-1"
+    assert (got["mcp"], got["mcp_timed"], got["connectors"]) == ("unreadable", True, [])
     assert cli("card", "instruments", "--id", "1", "--party", "nobody").exit_code == 1
     assert cli("card", "instruments", "--id", "9").exit_code == 1
+
+
+def test_instruments_tell_the_servers_then_their_tools_indented_and_no_mcp_line_among_the_tools(world, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    me = world.sessions.get("card-1").session.id
+    key = world.assignments.owned("card:1").assignments[0].key
+    told = world.assignments.tell(
+        AssignmentTell(name="dev-1", text="Fais-le.", birth=Birth(role="reviewer", owner=key)), Caller("session", me)
+    )
+    world.agent.init(told.run, servers=(("gmail", "connected"), ("github", "failed")))
+    world.agent.call(told.run, "Read", "/w/a")
+    for tool in ("get_issue", "get_issue", "list_prs"):
+        world.agent.call(told.run, f"mcp__github__{tool}", "")
+    out = cli("card", "instruments", "--id", "1", "--party", "dev-1").output.splitlines()
+    assert out == [
+        "card 1  dev-1",
+        "Read 1",
+        "no skill",
+        "connector github failed 3",
+        "  get_issue 2",
+        "  list_prs 1",
+        "connector gmail connected 0",
+    ]
+    got = json.loads(cli("card", "instruments", "--id", "1", "--party", "dev-1", "--json").output)
+    assert (got["mcp"], got["mcp_timed"], got["connectors"][0]["failing"]) == ("used", False, True)
+    assert [t["name"] for t in got["connectors"][0]["tools"]] == ["get_issue", "list_prs"]
 
 
 FRAMED = """
@@ -1238,3 +1264,59 @@ def test_stats_tells_each_type_with_a_target_its_medians_beside_them(world, cli)
 def test_stats_of_a_board_without_targets_has_no_type_line(world, cli):
     world.define("auto", AUTO)
     assert "type " not in cli("card", "stats", "--board", "auto").output
+
+
+def test_relations_adds_the_artifacts_a_party_deposited_with_their_version_to_its_line(world, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    handler = {"DEBUSSY_SESSION_ID": world.cards.get("1").handler.id}
+    cli("card", "artifact", "--id", "1", "--type", "pr", "--url", "https://github.com/acme/produit/pull/12", "--title", "PR", env=handler)
+    cli(
+        "card",
+        "artifact",
+        "--id",
+        "1",
+        "--type",
+        "pr",
+        "--url",
+        "https://github.com/acme/produit/pull/13",
+        "--title",
+        "PR bis",
+        env=handler,
+    )
+    line = next(x for x in cli("card", "relations", "--id", "1").output.splitlines() if x.split()[1:2] == ["card-handler"])
+    assert "La PR v2" in line  # two links, two versions: the rule the tab counts by
+    director = next(x for x in cli("card", "relations", "--id", "1").output.splitlines() if x.split()[1:2] == ["Directeur"])
+    assert "La PR" not in director
+
+
+def test_relations_counts_the_missions_of_a_party_and_instruments_accepts_the_key_of_any_of_them(world, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    me = world.sessions.get("card-1").session.id
+    key = world.assignments.owned("card:1").assignments[0].key
+    for name in ("dev-1", "dev-2"):
+        world.assignments.tell(AssignmentTell(name=name, text="Fais-le.", birth=Birth(role="developer", owner=key)), Caller("session", me))
+    out = cli("card", "relations", "--id", "1").output.splitlines()
+    assert [x.split()[1] for x in out[1:]] == ["Directeur", "card-handler", "developer"]
+    assert "2 missions" in out[3] and "missions" not in out[2]
+    newer = world.assignments.get("dev-2").assignment.key
+    got = json.loads(cli("card", "instruments", "--id", "1", "--party", newer, "--json").output)
+    assert got["party_name"] == "dev-1"
+
+
+def test_relations_says_off_handler_on_the_line_of_a_party_that_wrote_outside_only_when_it_did(world, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    handler = world.cards.get("1").handler.id
+    before = cli("card", "relations", "--id", "1").output
+    assert "off-handler" not in before
+    world.sessions.tell(Tell(name="steward-x", text="Un steward.", start=Start(cwd="/w")), Caller("director", ""))
+    world.sessions.tell(Tell(name="steward-x", text="Une question."), Caller("session", handler))
+    world.sessions.tell(Tell(name="steward-x", text="Une autre."), Caller("session", handler))
+    out = cli("card", "relations", "--id", "1").output.splitlines()
+    assert "2 off-handler" in next(x for x in out if x.split()[1:2] == ["card-handler"])
+    assert not any("off-handler" in x for x in out if x.split()[1:2] != ["card-handler"])
+    assert [m["lateral"] for m in json.loads(cli("card", "relations", "--id", "1", "--json").output)["messages"] if m["kind"] == "message"][
+        -2:
+    ] == [True, True]

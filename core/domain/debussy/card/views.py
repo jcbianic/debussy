@@ -540,7 +540,8 @@ class CardAgent(View):
     """An agent that intervened on a card (`CardDetail.agents`): its id (its role), who speaks (its persona's name, else its id), whether
     it has a face to fetch (`Assignments.face`), its newest session on the
     card and that session's status, and its interventions: how many of its sessions worked there (handler, delegations, and any
-    agent whose session wrote on the card, a steward or an archivist among them)."""
+    agent whose session wrote on the card, a steward or an archivist among them); `sessions` lists them, the newest first. The
+    sessions of no agent (given by hand) make a last entry with an empty `id`, named "Sans agent"."""
 
     id: str
     name: str
@@ -548,6 +549,7 @@ class CardAgent(View):
     session: str
     status: str
     interventions: int
+    sessions: list[SessionView] = []
 
 
 class SubCardView(View):
@@ -1266,11 +1268,34 @@ class RelationState(View):
     state: Literal["running", "idle", "done", "failed", "archived"]
 
 
+class RelationArtifact(View):
+    """What a party deposited of one type: its `label` (the board's word), the `version` of its last deposit (the one the type's tab
+    shows) and the ids of its `deposit` messages, in time."""
+
+    type: str
+    label: str
+    version: int
+    deposits: list[str]
+
+
+class RelationMission(View):
+    """One assignment of a party (nested in `RelationParty.missions`, not exported): its key and name, the title of its newest session
+    (empty if none), its sessions (ids), when it was born and its own states, the same step function as the party's."""
+
+    key: str
+    name: str
+    title: str = ""
+    sessions: list[str] = []
+    first_at: str = ""
+    states: list[RelationState] = []
+
+
 class RelationParty(View):
-    """Who took part in a card: the Director, an assignment of the card (its handler at depth 0, a delegation at depth 1, 2…: one
-    party whatever its number of sessions), or another (the engine, a session of no card). `key`: `director`, `assignment:<id>`,
-    `engine:…`, or a session's id; `owner`: `card:<n>` for the card's own, `assignment:<id>` for a delegation; `entered`: its rank among
-    the delegations by first exchange (1, 2…; 0 for the others)."""
+    """Who took part in a card: the Director, an agent under one parent (ADR 0082: its missions, the assignments of the card, and their
+    sessions, one party; the handler at depth 0, a delegation at depth 1, 2…), or another (the engine, a session of no card). `key`:
+    `director`, the key of the party's oldest mission (`assignment:<id>`), `engine:…`, or a session's id; `owner`: the key of the
+    parent party, `card:<n>` for the card's own; `entered`: its rank among the delegations by first exchange (1, 2…; 0 for the others);
+    `missions`: its assignments, the oldest first; `also`: the keys of the other parties of the same agent, under other parents."""
 
     key: str
     name: str
@@ -1288,16 +1313,21 @@ class RelationParty(View):
     cost_usd: float = 0.0
     runs: list[RelationRun] = []
     states: list[RelationState] = []
+    artifacts: list[RelationArtifact] = []
+    missions: list[RelationMission] = []
+    also: list[str] = []
 
 
 class RelationMessage(View):
     """What one party said to another: a message (`m<id>`) or a line of the card's journal (`j<place>`) signed by a party's session,
-    which goes to the Director. `preamble` is the brief its start put first, shown apart from `text`; `delivered_at` and `run` say when,
+    which goes to the Director; a line that deposits an artifact is a `deposit` (its `artifact`, the type, and its `version`). `preamble` is the brief its start put first, shown apart from `text`; `delivered_at` and `run` say when,
     and by which run of `to`, it was read."""
 
     id: str
     at: str
-    kind: Literal["message", "journal"]
+    kind: Literal["message", "journal", "deposit"]
+    artifact: str = ""
+    version: int = 0
     sender: str
     sender_name: str
     to: str
@@ -1307,6 +1337,7 @@ class RelationMessage(View):
     label: str = ""
     delivered_at: str | None = None
     run: int | None = None
+    lateral: bool = False  # a message a mission of the card sent beyond its parent party and its delegates (never a line or a deposit)
 
 
 class RelationExchange(View):
@@ -1322,6 +1353,7 @@ class RelationExchange(View):
     up: int
     first_at: str
     last_at: str
+    lateral: int = 0  # how many of its messages are `lateral`
 
 
 class CardRelations(View):
@@ -1375,9 +1407,14 @@ class CardSkill(View):
 
 
 class CardConnector(View):
+    """An MCP server a party had or used on the card: the status its latest `init` gave it (empty: seen only in calls), its calls
+    (a call of a server is no tool's), and its tools with their calls, the most used first. `failing`: failed or needs-auth."""
+
     name: str
     status: str
     calls: int
+    failing: bool = False
+    tools: list[CardTool] = []
 
 
 class CardInstruments(View):
@@ -1391,3 +1428,5 @@ class CardInstruments(View):
     tools: list[CardTool] = []
     skills: list[CardSkill] = []
     connectors: list[CardConnector] = []
+    mcp: Literal["used", "unused", "none", "unreadable"] = "none"  # some call | servers but no call | no server | not known
+    mcp_timed: bool = True  # every MCP call carries its own stamp (true when there is none)

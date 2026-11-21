@@ -95,7 +95,10 @@
       "nothingHeld": "Nothing has been deposited yet.",
       "where": "Where the card stands",
       "step": "step {at}/{of}",
-      "targets": "Targets"
+      "targets": "Targets",
+      "sessionsOf": "{name}'s sessions",
+      "fold": "fold",
+      "olderSessions": "+ {n} older"
     },
     "agents": {
       "talkTo": "Talk to {name} about this card",
@@ -352,7 +355,8 @@
       "centreOn": "Centre on {name}",
       "tellHandler": "Tell the handler",
       "tellPlaceholder": "Where does the card stand?",
-      "noHandler": "No handler: if its board gives one, the first message starts it."
+      "noHandler": "No handler: if its board gives one, the first message starts it.",
+      "mcp": "MCP · {summary}"
     },
     "artifactPage": {
       "version": "version {n}",
@@ -685,7 +689,36 @@
       "noExchange": "No exchange yet.",
       "hint": "A click on a bubble or a line opens the exchange, word for word.",
       "toolsWord": "Tools",
-      "skillsWord": "Skills"
+      "skillsWord": "Skills",
+      "markRunningN": "● {n} running",
+      "missionsN": "{n} mission | {n} missions",
+      "sessionsN": "{n} session | {n} sessions",
+      "also": "also under {parents}",
+      "outside": "outside the card",
+      "outsideContact": "outside contact",
+      "servers": "{n} server | {n} servers",
+      "mcpNone": "no MCP configured",
+      "mcpUnused": "no call",
+      "mcpUnreadable": "MCP unreadable",
+      "mcpFinalTotal": "MCP: final total",
+      "failing": "{n} failing",
+      "failingOne": "failing",
+      "unused": "unused",
+      "mcpReading": "Reading the MCP servers…",
+      "types": "{n} type | {n} types",
+      "deposits": "{n} deposit | {n} deposits",
+      "mcpWord": "MCP",
+      "artifactsWord": "Artifacts",
+      "mcpOf": "{name}'s MCP",
+      "artifactsOf": "{name}'s artifacts",
+      "noDeposit": "no deposit yet",
+      "legendDeposit": "deposit",
+      "legendStacked": "stacked bubble: several missions",
+      "factAlso": "Also",
+      "missions": "Missions ({n})",
+      "offHandler": "Contacts beyond the handler ({n})",
+      "offHandlerTag": "off handler",
+      "serverTools": "The server's tools"
     },
     "targets": {
       "cost": "Cost",

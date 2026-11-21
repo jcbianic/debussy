@@ -95,7 +95,10 @@
       "nothingHeld": "Rien n'a encore été déposé.",
       "where": "Où en est la carte",
       "step": "étape {at}/{of}",
-      "targets": "Cibles"
+      "targets": "Cibles",
+      "sessionsOf": "Sessions de {name}",
+      "fold": "replier",
+      "olderSessions": "+ {n} plus anciennes"
     },
     "agents": {
       "talkTo": "Parler à {name} de cette carte",
@@ -352,7 +355,8 @@
       "centreOn": "Centrer sur {name}",
       "tellHandler": "Dire au handler",
       "tellPlaceholder": "Où en est la carte ?",
-      "noHandler": "Pas de handler : si son board en donne un, le premier message le démarre."
+      "noHandler": "Pas de handler : si son board en donne un, le premier message le démarre.",
+      "mcp": "MCP · {summary}"
     },
     "artifactPage": {
       "version": "version {n}",
@@ -685,7 +689,36 @@
       "noExchange": "Aucun échange pour l'instant.",
       "hint": "Un clic sur une bulle ou sur un trait ouvre l'échange, mot pour mot.",
       "toolsWord": "Outils",
-      "skillsWord": "Skills"
+      "skillsWord": "Skills",
+      "markRunningN": "● {n} en cours",
+      "missionsN": "{n} mission | {n} missions",
+      "sessionsN": "{n} session | {n} sessions",
+      "also": "aussi sous {parents}",
+      "outside": "hors de la carte",
+      "outsideContact": "contact extérieur",
+      "servers": "{n} serveur | {n} serveurs",
+      "mcpNone": "aucun MCP configuré",
+      "mcpUnused": "aucun appel",
+      "mcpUnreadable": "MCP illisibles",
+      "mcpFinalTotal": "MCP : total final",
+      "failing": "{n} en échec",
+      "failingOne": "en échec",
+      "unused": "non utilisé",
+      "mcpReading": "Les MCP se lisent…",
+      "types": "{n} type | {n} types",
+      "deposits": "{n} dépôt | {n} dépôts",
+      "mcpWord": "MCP",
+      "artifactsWord": "Artefacts",
+      "mcpOf": "MCP de {name}",
+      "artifactsOf": "Artefacts de {name}",
+      "noDeposit": "aucun dépôt pour l'instant",
+      "legendDeposit": "dépôt",
+      "legendStacked": "bulle empilée : plusieurs missions",
+      "factAlso": "Aussi",
+      "missions": "Missions ({n})",
+      "offHandler": "Contacts hors handler ({n})",
+      "offHandlerTag": "hors handler",
+      "serverTools": "Outils du serveur"
     },
     "targets": {
       "cost": "Coût",

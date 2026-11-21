@@ -1,11 +1,13 @@
 """What a card's relations tell (`Cards.relations`): who worked on it, with whom, and what they said, from the registry alone. Through
 the interface, on an in-memory ledger; the handler is the session `card-<n>`, its delegations are born of its assignment."""
 
+from dataclasses import replace
+
 import pytest
 
 from conftest import touching
 from debussy.agent import AssignmentTell, Birth
-from debussy.card import NewCard
+from debussy.card import Decide, NewCard
 from debussy.card import relations as rel
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -337,3 +339,271 @@ def test_a_message_of_an_ignored_session_belongs_to_no_party():
     boss = member("assignment:1", "card-1", depth=0, owner="card:1", received=[said(1, "t", "sub", "s-assignment:1")])
     got = rel.relations(1, "a", "b", True, [boss], ignored={"sub"})
     assert got.messages == [] and [p.kind for p in got.parties] == ["director", "assignment"]
+
+
+# A deposit: a line of the journal that says what was deposited, and a ring of artifacts on its party.
+
+
+def deposit_line(id, at, session, type, version, label="", name="f.md"):
+    return rel.Line(id, at, session, "artifact", name, label or type.title(), artifact=type, version=version)
+
+
+def test_a_deposit_is_a_message_of_kind_deposit_that_keeps_its_type_version_and_label_and_counts_up_to_the_director():
+    boss = member("assignment:1", "card-1", depth=0, owner="card:1")
+    got = rel.relations(1, "a", "b", True, [boss], [deposit_line(4, "t", "s-assignment:1", "spec", 3, "Spec", "plan.md")])
+    [m] = got.messages
+    assert (m.id, m.kind, m.artifact, m.version, m.label, m.text, m.to) == ("j4", "deposit", "spec", 3, "Spec", "plan.md", "director")
+    assert [(e.down, e.up, e.messages) for e in got.exchanges] == [(0, 1, ["j4"])]
+
+
+def test_a_party_groups_its_deposits_by_type_in_the_order_of_the_first_one_with_the_version_of_the_last():
+    boss = member("assignment:1", "card-1", depth=0, owner="card:1")
+    lines = [
+        deposit_line(1, "t1", "s-assignment:1", "spec", 1, "Spec"),
+        deposit_line(2, "t2", "s-assignment:1", "code", 1, "Code"),
+        deposit_line(3, "t3", "s-assignment:1", "spec", 2, "Spec"),
+    ]
+    got = rel.relations(1, "a", "b", True, [boss], lines)
+    assert [(a.type, a.label, a.version, a.deposits) for a in got.parties[1].artifacts] == [
+        ("spec", "Spec", 2, ["j1", "j3"]),
+        ("code", "Code", 1, ["j2"]),
+    ]
+    assert got.parties[0].artifacts == []
+
+
+def test_a_sub_session_deposit_goes_to_the_party_of_its_parent_session_but_its_messages_stay_out():
+    boss = member("assignment:1", "card-1", depth=0, owner="card:1", received=[said(1, "t", "sub", "s-assignment:1")])
+    lines = [deposit_line(5, "t", "sub", "spec", 1, "Spec"), rel.Line(6, "t", "sub", "progress", "Fait")]
+    got = rel.relations(1, "a", "b", True, [boss], lines, within={"sub": "s-assignment:1"})
+    assert [(m.id, m.kind, m.sender) for m in got.messages] == [("j5", "deposit", "assignment:1")]
+    assert [a.type for a in got.parties[1].artifacts] == ["spec"]
+    assert [p.kind for p in got.parties] == ["director", "assignment"]
+
+
+def test_a_deposit_of_a_session_given_by_hand_stays_ignored():
+    boss = member("assignment:1", "card-1", depth=0, owner="card:1")
+    got = rel.relations(1, "a", "b", True, [boss], [deposit_line(5, "t", "hand", "spec", 1)], ignored={"hand"})
+    assert got.messages == [] and got.parties[1].artifacts == []
+
+
+# Through the service: the version of a deposit is the one the card's tab shows.
+
+DEPOSITS = (
+    BOARD.replace("Relations", "Deposits")
+    .replace(
+        '[[states]]\nid = "framing"',
+        """[[types.artifacts]]
+id = "spec"
+label = "Spec"
+
+[[types.artifacts]]
+id = "code"
+label = "Code"
+
+[[types.decisions]]
+id = "framing"
+label = "Verdict"
+on = ["spec"]
+options = [{ id = "go", label = "Go", green = true }, { id = "revise", label = "Réviser", note = true }]
+
+[[states]]
+id = "framing\"""",
+        1,
+    )
+    .replace('id = "done"\nend = "success"', 'id = "done"\nend = "success"\nfrom = ["framing"]\nwhen = { decision = "framing" }')
+)
+
+
+def deposit(world, card, type, tmp_path, name, who):
+    f = tmp_path / name
+    f.write_text("x")
+    return world.cards.deposit(str(card), type, f, Caller("session", who))
+
+
+def test_a_deposit_carries_the_version_the_tab_shows_a_seal_opens_a_second_one_and_a_sub_session_deposits_for_its_parent(world, tmp_path):
+    world.define("deposits", DEPOSITS)
+    world.at = "2026-11-08T10:00:00Z"
+    card = world.cards.create(NewCard(title="Une carte", board="deposits")).id
+    me = world.sessions.get(f"card-{card}").session.id
+    at(world, "10:01:00")
+    deposit(world, card, "spec", tmp_path, "a.md", me)
+    deposit(world, card, "code", tmp_path, "b.md", me)
+    at(world, "10:02:00")
+    world.cards.decide(str(card), Decide(decision="framing", option="revise", note="Reprends."), Caller("director", ""))
+    at(world, "10:03:00")
+    helper = world.sessions.tell(Tell(name="aide", text="x", start=Start(owner=f"session:{me}", cwd="/w")), Caller("session", me))
+    deposit(world, card, "spec", tmp_path, "c.md", helper.session)
+    world.cards.progress(str(card), "Dit par la sous-session", Caller("session", helper.session))
+    got = world.cards.relations(str(card))
+    [handler] = [p for p in got.parties if p.kind == "assignment"]
+    assert [(a.type, a.label, a.version, len(a.deposits)) for a in handler.artifacts] == [("spec", "Spec", 2, 2), ("code", "Code", 1, 1)]
+    assert [(m.kind, m.artifact, m.version) for m in got.messages if m.kind == "deposit"] == [
+        ("deposit", "spec", 1),
+        ("deposit", "code", 1),
+        ("deposit", "spec", 2),
+    ]
+    assert [m for m in got.messages if m.kind == "journal" and m.sender == handler.key] == []
+
+
+# A party is an agent under one parent: its missions (assignments) and their sessions make one.
+
+
+def boss():
+    return member("assignment:1", "card-1", depth=0, owner="card:1", agent="card-handler")
+
+
+def test_two_missions_of_one_agent_under_one_parent_are_one_party_under_the_key_of_the_oldest_with_their_sessions_and_cost_added():
+    first = member("assignment:2", "dev-1", agent="developer", sessions=["s2", "s2b"], cost_usd=1.5)
+    second = member("assignment:3", "dev-2", agent="developer", sessions=["s3"], cost_usd=0.5)
+    got = rel.relations(1, "a", "b", True, [boss(), first, second])
+    assert [p.key for p in got.parties] == ["director", "assignment:1", "assignment:2"]
+    [dev] = got.parties[2:]
+    assert (dev.name, dev.owner, dev.sessions, dev.cost_usd) == ("dev-1", "assignment:1", 3, 2.0)
+    assert [(m.key, m.name, m.sessions) for m in dev.missions] == [
+        ("assignment:2", "dev-1", ["s2", "s2b"]),
+        ("assignment:3", "dev-2", ["s3"]),
+    ]
+
+
+def test_a_relieved_handler_is_one_party_with_two_missions():
+    old = member("assignment:1", "card-1", depth=0, owner="card:1", agent="card-handler")
+    new = member("assignment:4", "card-1-bis", depth=0, owner="card:1", agent="card-handler")
+    got = rel.relations(1, "a", "b", True, [old, new])
+    assert [p.key for p in got.parties] == ["director", "assignment:1"] and got.root == "assignment:1"
+    assert [m.key for m in got.parties[1].missions] == ["assignment:1", "assignment:4"]
+
+
+def test_the_same_agent_under_two_parents_is_two_parties_that_name_each_other_in_also():
+    one = member("assignment:2", "archi-1", agent="architect")
+    two = member("assignment:3", "revue-1", agent="reviewer")
+    under_one = member("assignment:5", "dev-a", depth=2, owner="assignment:2", agent="developer")
+    under_two = member("assignment:6", "dev-b", depth=2, owner="assignment:3", agent="developer")
+    got = rel.relations(1, "a", "b", True, [boss(), one, two, under_one, under_two])
+    [a, b] = [p for p in got.parties if p.agent == "developer"]
+    assert (a.key, b.key) == ("assignment:5", "assignment:6")
+    assert (a.also, b.also) == (["assignment:6"], ["assignment:5"])
+    assert [p.also for p in got.parties if p.agent != "developer"] == [[], [], [], []]
+
+
+def test_the_delegates_of_two_missions_of_a_party_group_under_it_and_own_its_key():
+    one = member("assignment:2", "archi-1", agent="architect")
+    two = member("assignment:3", "archi-2", agent="architect")
+    under_one = member("assignment:5", "dev-a", depth=2, owner="assignment:2", agent="developer")
+    under_two = member("assignment:6", "dev-b", depth=2, owner="assignment:3", agent="developer")
+    got = rel.relations(1, "a", "b", True, [boss(), one, two, under_one, under_two])
+    [dev] = [p for p in got.parties if p.agent == "developer"]
+    assert (dev.key, dev.owner, dev.depth, dev.also) == ("assignment:5", "assignment:2", 2, [])
+    assert [m.key for m in dev.missions] == ["assignment:5", "assignment:6"]
+
+
+def test_a_message_between_two_missions_of_a_party_is_no_exchange():
+    one = member("assignment:2", "dev-1", agent="developer", received=[said(1, "t", "s2b", "s2")], sessions=["s2"])
+    two = member("assignment:3", "dev-2", agent="developer", sessions=["s2b"])
+    got = rel.relations(1, "a", "b", True, [boss(), one, two])
+    assert (got.messages, got.exchanges) == ([], [])
+
+
+def test_a_party_runs_when_one_of_its_missions_runs_and_each_mission_keeps_its_own_states():
+    done = member("assignment:2", "dev-1", agent="developer", runs=[rel.Run("r1", "s2", 1, "done", "t1", "t2")])
+    going = member("assignment:3", "dev-2", agent="developer", runs=[rel.Run("r2", "s3", 1, "running", "t3")])
+    got = rel.relations(1, "a", "b", True, [boss(), done, going])
+    [dev] = got.parties[2:]
+    assert [(s.at, s.state) for s in dev.states] == [("t1", "running"), ("t2", "idle"), ("t3", "running")]
+    assert [[(s.at, s.state) for s in m.states] for m in dev.missions] == [[("t1", "running"), ("t2", "done")], [("t3", "running")]]
+
+
+def test_a_party_enters_with_its_first_exchange_and_adds_up_the_artifacts_of_its_missions():
+    one = member("assignment:2", "dev-1", agent="developer", received=[said(2, "t5", "s-assignment:1", "s-assignment:2")])
+    two = member("assignment:3", "dev-2", agent="developer", received=[said(1, "t4", "s-assignment:1", "s-assignment:3")])
+    other = member("assignment:4", "archi", agent="architect", received=[said(3, "t4b", "s-assignment:1", "s-assignment:4")])
+    lines = [deposit_line(7, "t6", "s-assignment:2", "spec", 1), deposit_line(8, "t7", "s-assignment:3", "spec", 2)]
+    got = rel.relations(1, "a", "b", True, [boss(), one, two, other], lines)
+    dev = next(p for p in got.parties if p.agent == "developer")
+    assert dev.entered == 1 and dev.first_at == "t4"
+    assert [(a.type, a.version, a.deposits) for a in dev.artifacts] == [("spec", 2, ["j7", "j8"])]
+    assert next(p for p in got.parties if p.agent == "architect").entered == 2
+
+
+def test_a_mission_says_its_title_and_when_it_was_born():
+    one = member("assignment:2", "dev-1", agent="developer", title="Le plan", born_at="t1")
+    got = rel.relations(1, "a", "b", True, [boss(), one])
+    [m] = got.parties[2].missions
+    assert (m.title, m.first_at) == ("Le plan", "t1")
+
+
+# Off the handler: a message a mission of the card sends to anyone but its parent party and its own delegates.
+
+
+def sent(id, at, to, to_name=None, text="x"):
+    return rel.Sent(id, at, to, to_name or to, text)
+
+
+def talk():
+    """handler (assignment:1) -> a, b (its delegates); a -> c (a's delegate)."""
+    boss = member("assignment:1", "card-1", depth=0, owner="card:1")
+    a = member("assignment:2", "a", owner="assignment:1")
+    b = member("assignment:3", "b", owner="assignment:1")
+    c = member("assignment:4", "c", owner="assignment:2")
+    return boss, a, b, c
+
+
+def lateral(members, lines=(), **kw):
+    return {m.id: m.lateral for m in rel.relations(1, "a", "b", True, members, lines, **kw).messages}
+
+
+def test_a_delegate_answering_its_parent_and_a_parent_writing_to_its_delegate_are_not_off_the_handler():
+    boss, a, b, c = talk()
+    a = replace(a, received=[said(1, "t1", "s-assignment:1", "s-assignment:2")], sent=[sent(2, "t2", "s-assignment:1")])
+    boss = replace(boss, received=[said(2, "t2", "s-assignment:2", "s-assignment:1")])
+    assert lateral([boss, a, b, c]) == {"m1": False, "m2": False}
+
+
+def test_a_delegate_writing_to_its_brother_or_to_the_outside_is_off_the_handler_and_so_is_the_handler_to_a_steward():
+    boss, a, b, c = talk()
+    a = replace(a, sent=[sent(1, "t1", "s-assignment:3"), sent(2, "t2", "s-steward", "steward")])
+    b = replace(b, received=[said(1, "t1", "s-assignment:2", "s-assignment:3")])
+    boss = replace(boss, sent=[sent(3, "t3", "s-other", "other-handler")])
+    got = rel.relations(1, "a", "b", True, [boss, a, b, c])
+    assert {m.id: (m.lateral, m.to_name) for m in got.messages} == {
+        "m1": (True, "b"),
+        "m2": (True, "steward"),
+        "m3": (True, "other-handler"),
+    }
+    assert [p.kind for p in got.parties][-2:] == ["other", "other"]  # the outside gets its party, as a sender from outside does
+    assert {(e.a_name, e.b_name): e.lateral for e in got.exchanges}[("steward", "a")] == 1
+
+
+def test_a_message_from_the_outside_a_line_of_the_journal_and_a_deposit_are_never_off_the_handler():
+    boss, a, b, c = talk()
+    boss = replace(boss, received=[said(1, "t1", "s-steward", "s-assignment:1")])
+    lines = [
+        rel.Line(5, "t2", "s-assignment:2", "progress", "Fait"),
+        rel.Line(6, "t3", "s-assignment:2", "artifact", "Rendu", "Rendu", "plan", 1),
+    ]
+    got = rel.relations(1, "a", "b", True, [boss, a, b, c], lines)
+    assert [(m.kind, m.lateral) for m in got.messages] == [("message", False), ("journal", False), ("deposit", False)]
+    assert [e.lateral for e in got.exchanges] == [0, 0]
+
+
+def test_a_delegate_of_the_second_mission_of_a_grouped_party_writes_to_that_party_freely():
+    boss = member("assignment:1", "card-1", depth=0, owner="card:1")
+    first = member("assignment:2", "dev", owner="assignment:1", agent="dev", received=[said(1, "t1", "s-assignment:4", "s-assignment:2")])
+    second = member("assignment:3", "dev-2", owner="assignment:1", agent="dev")
+    kid = member("assignment:4", "kid", owner="assignment:3")
+    got = rel.relations(1, "a", "b", True, [boss, first, second, kid])
+    assert [(m.sender_name, m.to_name, m.lateral) for m in got.messages] == [("kid", "dev", False)]
+
+
+def test_what_a_session_of_the_card_told_outside_it_is_shown_as_off_the_handler(world, card):
+    at(world, "10:01:00")
+    told = delegate(world, card, "archi-1", "architect")
+    world.sessions.tell(Tell(name="steward-x", text="Un steward.", start=Start(cwd="/w")), Caller("director", ""))
+    at(world, "10:02:00")
+    world.sessions.tell(Tell(name="steward-x", text="Peux-tu m'aider ?"), Caller("session", told.session))
+    got = world.cards.relations(str(card))
+    [out] = [m for m in got.messages if m.text == "Peux-tu m'aider ?"]
+    assert (out.sender_name, out.to_name, out.lateral) == ("architect · pour card-handler", "steward-x", True)
+    assert [p.kind for p in got.parties][-1] == "other"
+    [e] = [x for x in got.exchanges if x.messages == [out.id]]
+    assert e.lateral == 1
+    assert [m.lateral for m in got.messages if m.id != out.id] == [False] * (len(got.messages) - 1)
