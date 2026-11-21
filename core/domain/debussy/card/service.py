@@ -94,7 +94,6 @@ from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
 
-from debussy import git
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, OwnerWork, PostHolder, PostWork
 from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, applicable, versions
 from debussy.board import Boards, IssueGroupView, IssueSource, RoutineView, Rules, checked_id, checked_state, post_of, steward_name
@@ -197,7 +196,7 @@ from debussy.cycle import (
     Works,
 )
 from debussy.cycle import Wait as CycleWait
-from debussy.git import BranchChanges, FilePatch, Gh, Issue, Pull, branch_changes, is_pull, locate
+from debussy.git import Gh, Issue, Pull, is_pull, locate
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Wait
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now, seconds, shifted
@@ -206,6 +205,7 @@ from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, checked_title, clipped_title, opening_title
 from debussy.session import Attachment, Sessions, SessionView, Told, Tree, check_files, with_files
+from debussy.worksite import Changes, Worksites
 
 TEXT_MAX = 4000  # a line written to a journal: a few paragraphs at most
 RECAP_MAX = 50_000  # a recap, a file: a few pages at most
@@ -271,12 +271,12 @@ class Cards:
         its recaps'); `paused`: whether Debussy is paused (what a routine waits for); `quota`: whether the account's quota is at worst the level it is asked (`Accounts.within`, handed by the
         composition root: Card names no Account); `wake`: whom a card entering a state of a board is told to, if anyone (a post, the
         composition root's: Card names no post); `jobs`: the live jobs of the queue (the composition root's: Card names no Queue), read once a read with the lock released; `github`: the issues of a board's group in a repository, read on GitHub by its filters
-        (default: `git.Gh().issues`, the `gh` of this machine); `pulls`: the state of a pull request at an address (default: `Gh().pull`); `folders`: where each card has its own folder, its handler's, and its work folders
-        (`<runtime>/cards`, ADR 0075; None: its handler works in the board's clone, as before)."""
+        (default: `git.Gh().issues`, the `gh` of this machine); `pulls`: the state of a pull request at an address (default: `Gh().pull`); `folders`: where each card has its worksite, its handler's folder and its work folders
+        (`<runtime>/cards`, ADR 0075, 0083; None: its handler works in the board's clone, as before)."""
         self._wake, self._cycle_for, self._jobs_of = wake, cycle_for, jobs
         gh = Gh()
         self._github = github or issues_by(gh)
-        self._pulls = pulls or gh.pull
+        self._worksite = Worksites(folders, pulls or gh.pull)  # where each card works, apart from the others (ADR 0083)
         self._store, self._sessions, self._agents, self._boards, self._clock = CardStore(ledger), sessions, assignments, boards, clock
         self._paused, self._quota = paused, quota
         self._media = Media(media)  # a recap's file (ADR 0055); an artifact's are its module's
@@ -298,7 +298,7 @@ class Cards:
             paused=paused,
             quota=quota,
             media=media,
-            folders=folders,
+            worksite=self._worksite,
         )
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -518,8 +518,9 @@ class Cards:
             self._journals.purge(owners)
             self._artifacts.purge(owners)
             self._store.purge(board)
-        for i in ids:  # the files of the deposits and of the recap, once the rows that name them are gone
+        for i in ids:  # the files of the deposits and of the recap, once the rows that name them are gone; its worksite with them
             self._media.clear(i)
+            self._worksite.clear(str(i))
         return len(ids)
 
     def pause(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> CardView:
@@ -841,7 +842,8 @@ class Cards:
             raise invalid("REVIEW", f"un lot de revue : {d.REVIEW_MAX} commentaires au plus, pas {len(batch)}")
         with self._lock:
             c = self._live(key)
-        branch, files, commit = self._branch(c)
+        changes = self._branch(c)
+        branch, files, commit = changes.branch, changes.files, changes.commit
         if not branch:
             raise invalid("DIFF_FILE", f"carte {c.id} : pas de branche, rien à relire")
         found = []  # each comment with its place in the diff, and where it stands in the batch
@@ -868,22 +870,15 @@ class Cards:
         told, why = self._pass.tell_handler(c, message, caller)
         return Reviewed(count=len(found), told=told, why=why)
 
-    def _branch(self, c: CardEntry) -> tuple[str, list[FilePatch], str]:
-        """The card's branch, its files as it changed them and its last commit, read now from the board's clones (empty: no branch): the
-        default repository's, where its cards work (the instance's repository while it has no clone), then each connected repository's that
-        is cloned, its files named by its id (`api/src/x.py`). The branch and the commit are those of the first clone that has one."""
+    def _branch(self, c: CardEntry) -> Changes:
+        """The card's branch, its files as it changed them and its last commit, read now in its worksite from the board's clones (empty: no
+        branch): the default repository's, where its cards work (the instance's repository while it has no clone), then each connected
+        repository's that is cloned, its files named by its id (`api/src/x.py`)."""
         if not c.board:
-            return "", [], ""
+            return Changes()
         default = Path(self._boards.workdir(c.board))
-        reads = [("", default), *((r.id, Path(r.path)) for r in self._boards.repositories(c.board) if not r.default and r.present)]
-        branch, files, commit = "", [], ""
-        for prefix, repo in reads:
-            changes: BranchChanges | None = branch_changes(repo, d.branch(c.id))
-            if changes is None:
-                continue
-            files += [replace(f, path=f"{prefix}/{f.path}") if prefix else f for f in changes.files]
-            branch, commit = branch or changes.branch, commit or changes.commit
-        return branch, files, commit
+        clones = [("", default), *((r.id, Path(r.path)) for r in self._boards.repositories(c.board) if not r.default and r.present)]
+        return self._worksite.changes(d.branch(c.id), clones)
 
     def links(self, key: str) -> CardLinks:
         """Every link deposited on the card, with whether it is a pull request (the board's rule) and, for the last one of each type, what
@@ -896,7 +891,7 @@ class Cards:
         last = {x.type: n for n, x in deposits}
         links = []
         for n, x in deposits:
-            p = self._pull(x.url) if last[x.type] == n else None
+            p = self._worksite.pull(x.url) if last[x.type] == n else None
             links.append(LinkState(id=n, pull=is_pull(x.url), state=p.state if p else "", title=p.title if p else ""))
         return CardLinks(links=links)
 
@@ -1180,7 +1175,7 @@ class Cards:
         self._own(key, caller)
         with self._lock:
             self._live(key)
-        found = git.tree(root)
+        found = self._worksite.tree(root)
         if found is None:
             raise not_found("TREE", f"{root} : git ne répond pas, rien à mesurer")
         with self._lock, self._store.transaction():
@@ -1403,7 +1398,8 @@ class Cards:
         """What the card's branch changed, and nothing else: no branch, no diff. Read apart from `get`: it asks `git`, with the lock released."""
         with self._lock:
             c = self._need(key)
-        branch, files, _ = self._branch(c)
+        changes = self._branch(c)
+        branch, files = changes.branch, changes.files
         with self._lock:
             journal = self._journals.of(d.owner(c.id))
             reviewed = j.reviews(journal, files, self._names(e.actor for e in journal))
@@ -2856,14 +2852,6 @@ class Cards:
         the module Git, by the group's filters (`github`), with the lock released: refused when GitHub does not answer."""
         source = self._boards.issue_group(board, group)
         return source, self._github(source.repository, source.group)
-
-    def _pull(self, url: str) -> Pull | None:
-        """The state of the pull request at `url`, read on GitHub now (`pulls`): None when it cannot be said, because `url` is not one
-        of GitHub's, `gh` is not there or not logged in, or the pull request is not visible to it. A link is shown without a state then."""
-        try:
-            return self._pulls(url)
-        except DomainError:
-            return None
 
     def _need(self, key: str) -> CardEntry:
         c = self._store.card(d.key(key))
