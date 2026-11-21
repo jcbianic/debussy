@@ -60,7 +60,7 @@ from debussy.artifact import (
 )
 from debussy.card import boxes
 from debussy.card import measure as ms
-from debussy.card.model import CardEntry, Choice, EntryKind, Reply, number, owner
+from debussy.card.model import CardEntry, Choice, EntryKind, Reply, brief_files, number, owner
 from debussy.card.views import (
     ArtifactGroup,
     ArtifactsOfType,
@@ -834,7 +834,9 @@ def _line(e: Entry, c: CardEntry, w: Words, names: Mapping[str, str], row: Artif
         state_ranks=len(states),
         state_end=cast(End, w.ends.get(e.state, "")),
     )
-    if e.kind == "artifact":
+    if e.kind == "created":
+        line = line.model_copy(update={"files": brief_files(c)})
+    elif e.kind == "artifact":
         t = e.data["type"]
         label = w.artifacts.get(t, t)
         line = line.model_copy(update={"label": label, "file": _file(e, label, row)})

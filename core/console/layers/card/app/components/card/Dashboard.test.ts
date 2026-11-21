@@ -515,3 +515,15 @@ test("with a box open, the decisions stay held back, and the foot is gone when n
   assert.equal(!!find("[data-test=card-decisions]"), false);
   assert.equal(!!find(".card-foot"), false);
 });
+
+test("the files a card was created with are under its description, each a link that serves it", async () => {
+  const d = answered();
+  const { find, findAll } = await mount(Dashboard, props({
+    briefOpen: true, detail: { ...d, card: { ...d.card, brief_files: [{ name: "0a1b2c3d4e5f-photo.png", label: "", image: true }, { name: "6f7e8d9c0b1a-notes.txt", label: "", image: false }] } },
+  }));
+  const links = findAll("[data-test=card-brief-file]") as HTMLAnchorElement[];
+  assert.deepEqual(links.map((a) => a.getAttribute("href")), [`/api/cards/${d.card.id}/files/0a1b2c3d4e5f-photo.png`, `/api/cards/${d.card.id}/files/6f7e8d9c0b1a-notes.txt`]);
+  assert.deepEqual(links.map((a) => a.textContent!.trim()), ["photo.png", "notes.txt"]);
+  assert.equal(findAll("[data-test=card-brief-file] img").length, 1);   // the image only
+  assert.ok(find("[data-test=card-brief]"));
+});

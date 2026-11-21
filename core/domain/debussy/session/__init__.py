@@ -52,7 +52,7 @@ from debussy.kernel.sqlite import Ledger
 from debussy.kernel.work import Work
 from debussy.session.fake import FakeAgent
 from debussy.session.model import SESSION_STATUSES as STATUSES
-from debussy.session.model import Effort, env_cap
+from debussy.session.model import Effort, check_files, env_cap, with_files
 from debussy.session.runner import ClaudeLocal
 from debussy.session.service import Rank, Sessions, TermsFor
 from debussy.session.store import (
@@ -164,6 +164,8 @@ __all__ = [
     "TrailLine",
     "Tree",
     "TreeNode",
+    "check_files",
     "rate_windows_of",
     "wire",
+    "with_files",
 ]

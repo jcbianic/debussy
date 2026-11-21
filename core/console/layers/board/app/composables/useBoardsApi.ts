@@ -88,8 +88,8 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   /** Every board's cards not archived, counted by state: one light read of the ledger for the sidebar's bars. */
   counts: () => gateway<Schemas["CardCounts"]>("/api/cards/counts"),
   /** A card put on the board: it is born in its first state. */
-  addCard: (id: string, card: NewBoardCard) =>
-    gateway<Schemas["CardView"]>("/api/cards", { method: "POST", body: toBoardCardRequest(id, card) }),
+  addCard: async (id: string, card: NewBoardCard) =>
+    gateway<Schemas["CardView"]>("/api/cards", { method: "POST", body: { ...toBoardCardRequest(id, card), files: await Promise.all(card.files.map(toUpload)) } }),
   /** A card relaunched: its handler asked where it is, or started when it has none. */
   relaunch: (card: number) => gateway<BoardTold>(`/api/cards/${card}/relaunch`, { method: "POST" }),
   /** One of the board's issue groups set (a new one, or its filters): kept by the ledger, this machine's. */

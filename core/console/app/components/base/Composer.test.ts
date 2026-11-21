@@ -75,7 +75,7 @@ test("Ctrl+Enter and Cmd+Enter send, even on a touch screen", async () => {
   const { area, emitted } = await typed({}, false);
   press(area, { ctrlKey: true });
   press(area, { metaKey: true });
-  assert.equal(emitted.submit?.length, 2);
+  assert.equal((emitted.submit as unknown[]).length, 2);
 });
 
 test("a touch screen keeps Enter for the line break", async () => {
@@ -230,7 +230,7 @@ test("in form mode Enter breaks the line and sends nothing; Ctrl+Enter and Cmd+E
   assert.equal(emitted.submit, undefined);
   assert.equal(press(area, { ctrlKey: true }).defaultPrevented, true);
   press(area, { metaKey: true });
-  assert.equal(emitted.submit?.length, 2);
+  assert.equal(Object.values(emitted.submit ?? {}).length, 2);
 });
 
 test("in form mode a touch screen validates by the chord alone, and a busy or held key validates nothing", async () => {

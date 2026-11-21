@@ -15,7 +15,7 @@ from debussy.board import IssueGroupView, RoutineView
 from debussy.card import stats as st
 from debussy.card import timeline as tl
 from debussy.card.measure import Metric
-from debussy.card.model import CardEntry, Part, issue_ref, issue_url
+from debussy.card.model import CardEntry, Part, brief_files, issue_ref, issue_url
 from debussy.cycle import (
     ActivityWord,
     CardTypeView,
@@ -30,10 +30,10 @@ from debussy.cycle import (
     WaitingView,
 )
 from debussy.git import Issue
-from debussy.journal import Entry
+from debussy.journal import Entry, FileRef
 from debussy.kernel.caller import key, shown
 from debussy.kernel.views import View
-from debussy.session import SessionView
+from debussy.session import Attachment, SessionView
 
 
 class Ask(BaseModel):
@@ -56,6 +56,7 @@ class NewCard(BaseModel):
     state: str = ""  # its first state, a word; on a board, its first state (the default)
     type: str = ""  # its card type, one its board declares; default: the board's first
     ask: Ask | None = None  # what the Director asks for the next step, written right after its birth (the Director alone)
+    files: list[Attachment] = []  # kept with the brief and told to its handler at their paths (ADR 0080); Session's bounds, per text
 
 
 class SubCard(BaseModel):
@@ -101,6 +102,7 @@ class CardView(View):
     issue_url: str = ""  # where that issue is read on GitHub
     routine: str = ""  # the routine of its board it was opened by (ADR 0041); empty: none
     parent: int = 0  # the card whose split it was born of (ADR 0069), fixed at birth; 0: none
+    brief_files: list[FileRef] = []  # the files it was created with (ADR 0080), served by `Cards.attachment`
 
     @classmethod
     def of(cls, c: CardEntry, names: Mapping[str, str], boards: Mapping[str, str] | None = None) -> CardView:
@@ -123,6 +125,7 @@ class CardView(View):
             issue_url=issue_url(c.issue),
             routine=c.routine,
             parent=c.parent,
+            brief_files=brief_files(c),
         )
 
 

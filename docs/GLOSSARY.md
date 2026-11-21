@@ -187,7 +187,7 @@ One execution of a session, which handles a batch of messages; the runs of a ses
 _Avoid_: Job, task, turn (a turn is one exchange inside a run)
 
 **Message**:
-Something told to a session, kept until a run reads it, with the files attached to it, if any (ADR 0043): a run reads them at their path.
+Something told to a session, kept until a run reads it, with the files attached to it, if any (ADR 0043): a run reads them at their path. A text the Director writes keeps its **attachments** where the text is kept (ADR 0080): with the message for a session, with the card for its brief, a decision's note, a reply or a comment. An attachment is no artifact: it carries no type.
 _Avoid_: Prompt, mail
 
 **Owner**:
@@ -666,7 +666,7 @@ replaces nothing: several files of a type are several deposits, and the last one
 a decision closes it, and the card shows the last one (ADR 0025; a line from before, with no deposit token, joins the open version). A type the board
 declares is shown on every card, even with nothing deposited, unless it is **optional**. French: *artefact*, *dépôt* (said of an
 artifact; a board's *dépôt* is a Repository).
-_Avoid_: Attachment, deliverable, proof
+_Avoid_: Attachment (a file the Director sends with a text, ADR 0080: it accompanies his words, has no type and is no deposit), deliverable, proof
 
 **Optional artifact**:
 An artifact type its board declares with `optional = true`: a card may never carry it (screenshots, for a change with no screen). Its

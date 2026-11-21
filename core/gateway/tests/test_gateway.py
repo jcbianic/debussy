@@ -386,3 +386,25 @@ def test_a_message_carries_files_and_each_is_served_by_its_name(client, world):
     assert served.status_code == 200 and served.content == b"\x89PNG\r\n" and served.headers["content-type"] == "image/png"
     assert client.get("/sessions/alpha/files/nothing.png").status_code == 404
     assert client.post("/sessions/alpha/messages", json={"files": [{"name": "x", "data": ""}]}).status_code == 422
+
+
+def test_a_session_started_with_a_file_keeps_its_original_bytes(client):
+    body = {"name": "alpha", "files": [{"name": "photo.png", "data": "iVBORw0K"}], "start": {"cwd": "/w"}}
+    assert client.post("/sessions", json=body).status_code in (200, 201)
+    [f] = client.get("/sessions/alpha").json()["messages"][-1]["files"]
+    assert client.get(f"/sessions/alpha/files/{f['name']}").content == b"\x89PNG\r\n"
+
+
+def test_a_card_created_with_a_file_serves_it_by_its_name_and_no_other(client, world):
+    world.add_board("b", "todo")
+    made = client.post("/cards", json={"title": "Une carte", "board": "b", "files": [{"name": "photo.png", "data": "iVBORw0K"}]})
+    assert made.status_code == 201
+    [f] = made.json()["brief_files"]
+    assert f["image"] is True
+    served = client.get(f"/cards/{made.json()['id']}/files/{f['name']}")
+    assert served.status_code == 200 and served.content == b"\x89PNG\r\n" and "sandbox" in served.headers["content-security-policy"]
+    other = client.post("/cards", json={"title": "Autre", "board": "b"}).json()["id"]
+    assert client.get(f"/cards/{other}/files/{f['name']}").status_code == 404
+    assert client.get(f"/cards/{made.json()['id']}/files/inconnu.png").status_code == 404
+    refused = client.post("/cards", json={"title": "Vide", "board": "b", "files": [{"name": "x", "data": ""}]})
+    assert refused.status_code == 422 and refused.json()["code"] == "FILES"

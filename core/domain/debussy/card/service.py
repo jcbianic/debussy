@@ -189,7 +189,7 @@ from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
 from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, checked_title, clipped_title, opening_title
-from debussy.session import Attachment, Sessions, SessionView, Told, Tree
+from debussy.session import Attachment, Sessions, SessionView, Told, Tree, check_files
 
 TEXT_MAX = 4000  # a line written to a journal: a few paragraphs at most
 RECAP_MAX = 50_000  # a recap, a file: a few pages at most
@@ -267,6 +267,7 @@ class Cards:
             clock=clock,
             paused=paused,
             quota=quota,
+            media=media,
             folders=folders,
         )
 
@@ -281,12 +282,14 @@ class Cards:
         state = checked_state(req.state) if req.state.strip() else ""
         if req.type.strip() and not board:
             raise invalid("TYPE", "une carte sur aucun board n'a pas de type : c'est son board qui déclare ses types de carte")
+        check_files([len(f.data) for f in req.files])  # refused before anything is written
         return self._add(
             CardEntry(title, "", brief=req.brief.strip(), board=board, state=state, requester=caller),
             req.type,
             caller,
             req.ask,
             provisional=derived,
+            files=req.files,
         )
 
     def arm(self, req: Arm, caller: Caller = DIRECTOR) -> CardView:
@@ -1011,6 +1014,14 @@ class Cards:
         if not label and not note:
             raise invalid("ANSWER", "une réponse choisit une option, écrit une note, ou les deux")
         return f"{q.text} : {label or note}", note if label else ""
+
+    def attachment(self, key: str, name: str) -> Path:
+        """Where a file the card carries is, for the gateway to serve (its brief's); not found for any other name, a path among them."""
+        with self._lock:
+            c = self._need(key)
+        if name not in c.brief_files.splitlines():
+            raise not_found("FILE", f"la carte {c.id} ne porte pas de fichier {name!r}")
+        return self._media.path(c.id, name)
 
     def tell(self, key: str, text: str, caller: Caller = DIRECTOR, files: list[Attachment] | None = None) -> Told:
         """A message to the card's handler, an agent the card owns, woken even archived; when it has none, it is born, if its board
@@ -2327,21 +2338,36 @@ class Cards:
         words = self._words([c], {c.board: cycles} if cycles else {}).get((c.board, c.type), Words())
         return Timeline.of(c.id, t, words.states, words.kinds, self._names(e.actor for e in journal))
 
-    def _add(self, c: CardEntry, type: str, caller: Caller, ask: Ask | None = None, provisional: bool = False) -> CardView:
+    def _add(
+        self,
+        c: CardEntry,
+        type: str,
+        caller: Caller,
+        ask: Ask | None = None,
+        provisional: bool = False,
+        files: Sequence[Attachment] = (),
+    ) -> CardView:
         """`c` written as a new card, in one transaction (`_born`); then its handler is started, if its type gives one."""
         with self._lock, self._store.transaction():
-            c, cycles = self._born(c, type, caller, ask, provisional=provisional)
+            c, cycles = self._born(c, type, caller, ask, provisional=provisional, files=files)
         if cycles is not None:
             self._hand(c, self._boards.rules(c.board), cycles, caller)
         return self._card(c, self._names([caller]))
 
     def _born(
-        self, c: CardEntry, type: str, caller: Caller, ask: Ask | None = None, text: str = "", provisional: bool = False
+        self,
+        c: CardEntry,
+        type: str,
+        caller: Caller,
+        ask: Ask | None = None,
+        text: str = "",
+        provisional: bool = False,
+        files: Sequence[Attachment] = (),
     ) -> tuple[CardEntry, Cycles | None]:
         """`c` written as a new card, inside the caller's transaction: on a board, of a type it declares (the one named, else its first),
         born at the state its type is born in (another is refused); armed from an issue, refused if that issue armed a card not archived.
         The journal says who created it (`text`, else its title or its routine) and its first state, then what is asked for its next
-        step (`ask`: refused, no card is born). `provisional`: its title is derived from its brief. Its board's cycles, for the handler the caller starts once the transaction is kept."""
+        step (`ask`: refused, no card is born). `provisional`: its title is derived from its brief. `files`: kept in its media, as Session keeps those of a message, and named on the card (ADR 0080). Its board's cycles, for the handler the caller starts once the transaction is kept."""
         cycles = None
         if c.issue and (other := self._store.armed([c.issue]).get(c.issue)):
             raise refused("ARMED", f"l'issue {c.issue} a déjà sa carte : {other}")
@@ -2353,6 +2379,10 @@ class Cards:
             c = replace(c, state=t.birth, type=t.id)
         at = self._clock()
         c = self._store.add_card(replace(c, created_at=at, updated_at=at, state_at=at if c.state else ""))
+        if files:
+            kept = [self._media.write(c.id, f.name, f.data) for f in files]
+            self._store.keep_files(c.id, kept)
+            c = replace(c, brief_files="\n".join(kept))
         said = text or (f"née de la routine {c.routine}" if c.routine else c.title)
         data = {"provisional": "true"} if provisional else {}  # its title was derived from its brief
         self._journals.write(Entry(d.owner(c.id), at, caller, "created", said, data=data))

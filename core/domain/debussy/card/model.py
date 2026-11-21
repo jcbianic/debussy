@@ -20,6 +20,7 @@ id are the Board brick's words, a title's is the kernel's (`kernel.text`): the s
 
 from __future__ import annotations
 
+import mimetypes
 from collections import Counter
 from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -28,11 +29,12 @@ from typing import Literal, Protocol, get_args
 from debussy.board import Posting, steward_name
 from debussy.cycle import Gap, PostView
 from debussy.git import Issue
-from debussy.journal import Entry
+from debussy.journal import Entry, FileRef
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import seconds, shifted
 from debussy.kernel.errors import invalid, not_found, refused
 from debussy.kernel.text import TITLE_MAX
+from debussy.session import with_files
 
 PROVISIONAL_MAX = 60  # a title derived from the brief is cut here, not at `TITLE_MAX`
 
@@ -96,6 +98,7 @@ class CardEntry:
     issue: str = ""  # the issue it was armed from, `owner/name#12`, fixed at creation; empty: none
     routine: str = ""  # the routine of its board it was opened by (ADR 0041), fixed at creation; empty: none
     parent: int = 0  # the card whose split it was born of (ADR 0069), fixed at birth; 0: none
+    brief_files: str = ""  # the names its media keeps the files of its brief under, one per line (ADR 0080), fixed at birth
 
 
 @dataclass(frozen=True)
@@ -434,11 +437,23 @@ def workplaces_brief(c: CardEntry, places: Sequence[tuple[Cloned, str]]) -> str:
     return "\n".join(lines)
 
 
-def briefed(c: CardEntry, board: str, repositories: str = "", mother: CardEntry | None = None, provisional: bool = False) -> str:
+def brief_files(c: CardEntry) -> list[FileRef]:
+    """The files a card was created with, each a name its media keeps it under, and whether it is an image."""
+    return [FileRef(name=n, image=(mimetypes.guess_type(n)[0] or "").startswith("image/")) for n in c.brief_files.splitlines()]
+
+
+def briefed(
+    c: CardEntry,
+    board: str,
+    repositories: str = "",
+    mother: CardEntry | None = None,
+    provisional: bool = False,
+    files: Sequence[str] = (),
+) -> str:
     """What a card's handler is told first, its opening message (ADR 0032, D7 bis): what its board says (its rules' `handler`),
     the repositories it works in when it has several (`repositories_brief`), then the data of its card and where to read it again, and
     when the card is a sub-card its parent card (`mother`): her number, title and brief, and where to read her (ADR 0069). What to do
-    with it is its agent's instructions, never here (ADR 0017, A12)."""
+    with it is its agent's instructions, never here (ADR 0017, A12). `files`: where the files of its brief are, said under it (ADR 0080)."""
     n = c.id
     return "\n".join(
         [
@@ -447,7 +462,7 @@ def briefed(c: CardEntry, board: str, repositories: str = "", mother: CardEntry 
             "",
             f"## Ta carte : {n} « {c.title} »",
             *(["Son titre est provisoire : la première ligne de la demande."] if provisional else []),
-            c.brief or "(pas de brief : le titre dit ce qui est demandé)",
+            with_files(c.brief or "(pas de brief : le titre dit ce qui est demandé)", files),
             *_armed(c),
             *_mothered(mother),
             "",

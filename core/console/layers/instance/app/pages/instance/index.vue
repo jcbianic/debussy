@@ -79,7 +79,7 @@ async function act(a: AttentionAct) {
             <header class="instance-panel__head"><h2>Journal</h2></header>
             <BaseJournalToday v-if="digest" :digest="digest" :day="journalUtcDay(now)" :now="now" :owner-to="ownerTo" />
             <BaseJournalRhythm v-if="digest" v-model:open="rhythmOpen" :digest="digest" :now="now" @day="goTo" />
-            <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" :scope="'*'" :digest="digest" :line-to="journalLink" :file-to="(l) => cardArtifactUrl(Number(journalOwner(l).ref), l.id)"
+            <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" :scope="'*'" :digest="digest" :line-to="journalLink" :file-to="(l) => cardArtifactUrl(Number(journalOwner(l).ref), l.id)" :attachment-to="(l, f) => cardFileUrl(Number(journalOwner(l).ref), f.name)"
                          empty="Rien n'est encore écrit." @older="older" />
           </section>
         </div>

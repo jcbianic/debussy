@@ -279,13 +279,13 @@ export const canSetBoardLook = (f: BoardLook): boolean => f.name.trim().length >
 export const toBoardLookRequest = (f: BoardLook): Schemas["Describe"] => ({ name: f.name.trim(), description: f.description.trim(), icon: f.icon, color: f.color });
 
 /** The form of a card put on the board: what is asked and a title, one of the two at least (without a title its handler gives it one); it is born in the board's first state. */
-export interface NewBoardCard { title: string; brief: string; type: string; ask: AskForm }
-export const emptyNewBoardCard = (): NewBoardCard => ({ title: "", brief: "", type: "", ask: emptyAsk() });
+export interface NewBoardCard { title: string; brief: string; type: string; files: File[]; ask: AskForm }
+export const emptyNewBoardCard = (): NewBoardCard => ({ title: "", brief: "", type: "", files: [], ask: emptyAsk() });
 
 /** A card may be put on a board with a title or with what is asked, not with neither. */
 export const canCreateBoardCard = (f: Pick<NewBoardCard, "title" | "brief">): boolean => f.title.trim().length > 0 || f.brief.trim().length > 0;
 
-/** What is sent to put a card on a board: its text trimmed, and the demand for its next step when something is asked. */
+/** What is sent to put a card on a board: its text trimmed, and the demand for its next step when something is asked (its files go as uploads, `useBoardsApi`). */
 export function toBoardCardRequest(board: string, card: NewBoardCard): Schemas["NewCard"] {
   const ask = askBody(card.ask);
   return { title: card.title.trim(), brief: card.brief.trim(), board, type: card.type, ...(ask ? { ask } : {}) };

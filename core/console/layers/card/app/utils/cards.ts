@@ -420,6 +420,8 @@ export function cardFileName(path: string): { name: string; dir: string } {
 }
 
 /** Where an artifact's file is served (inline). */
+/** Where a file a card was created with is served, by the name its media keeps it under. */
+export const cardFileUrl = (card: number, name: string) => `/api/cards/${card}/files/${encodeURIComponent(name)}`;
 export const cardArtifactUrl = (card: number, artifact: number) => `/api/cards/${card}/artifacts/${artifact}`;
 
 /** Whether an artifact is shown as text, by its name (its file is read and drawn as it is). */

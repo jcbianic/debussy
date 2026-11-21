@@ -119,12 +119,17 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
 
 <template>
   <div class="card-dash" data-test="card-dashboard">
-    <template v-if="detail.card.brief">
+    <template v-if="detail.card.brief || detail.card.brief_files.length">
       <button type="button" class="card-brief__toggle" :aria-expanded="briefOpen" data-test="card-brief-toggle" @click="briefOpen = !briefOpen">
         <UIcon :name="briefOpen ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" class="icon-s" /><UIcon name="i-lucide-align-left" class="icon-s" /><b>Description</b>
         <span v-if="!briefOpen" class="card-brief__line">{{ briefLine }}</span>
       </button>
-      <div v-if="briefOpen" class="card-brief" data-test="card-brief"><BaseMarkdown :text="detail.card.brief" /></div>
+      <div v-if="briefOpen" class="card-brief" data-test="card-brief">
+        <BaseMarkdown v-if="detail.card.brief" :text="detail.card.brief" />
+        <ul v-if="detail.card.brief_files.length" class="card-brief__files">
+          <li v-for="f in detail.card.brief_files" :key="f.name"><a :href="cardFileUrl(detail.card.id, f.name)" target="_blank" rel="noopener" class="card-link" data-test="card-brief-file"><img v-if="f.image" :src="cardFileUrl(detail.card.id, f.name)" :alt="attachedName(f.name)" loading="lazy">{{ attachedName(f.name) }}</a></li>
+        </ul>
+      </div>
     </template>
     <BaseClamp v-if="recap" data-test="card-recap-clamp"><CardRecapText :recap="recap" /></BaseClamp>
     <CardCourse v-if="detail.course.length" :course="detail.course" :focus="focus" @focus="(s) => emit('focus', s)" />
@@ -239,7 +244,7 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
             </span>
             <small v-else>Un état du parcours filtre le journal.</small>
           </header>
-          <BaseJournal v-model:who="who" :lines="lines" :now="now" :scope="`card:${detail.card.id}`" :owner="false" :file-to="(l) => cardArtifactUrl(detail.card.id, l.id)" :digest="journalDigest" :more="more" :busy="journalBusy" :failure="journalFailure" @older="emit('older')" />
+          <BaseJournal v-model:who="who" :lines="lines" :now="now" :scope="`card:${detail.card.id}`" :owner="false" :file-to="(l) => cardArtifactUrl(detail.card.id, l.id)" :attachment-to="(l, f) => cardFileUrl(detail.card.id, f.name)" :digest="journalDigest" :more="more" :busy="journalBusy" :failure="journalFailure" @older="emit('older')" />
         </template>
       </section>
     </div>

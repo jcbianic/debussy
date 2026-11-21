@@ -24,7 +24,7 @@ function reply(w: CardWaitingLine) { const kind = w.answerable[0]; if (kind && w
       </p>
       <BaseMarkdown :text="w.text" class="card-ticket__text" />
       <div v-if="w.answerable.length" class="card-decision__act">
-        <BaseComposer v-model="texts[w.id]" mode="form" placeholder="Ta réponse" :data-test="`card-reply-${w.id}`" @submit="reply(w)" />
+        <BaseComposer :model-value="texts[w.id] ?? ''" mode="form" placeholder="Ta réponse" :data-test="`card-reply-${w.id}`" @update:model-value="(v) => (texts[w.id] = v)" @submit="reply(w)" />
         <div class="card-options">
           <UButton
             v-for="k in w.answerable" :key="k.id" size="sm" color="primary" :label="w.answerable.length > 1 ? k.label : 'Répondre'" :loading="busy"

@@ -59,7 +59,7 @@ test("a board has its page and its configuration, each board defined its entry i
   const paused = boardNavItems([{ ...BOARD, paused: true }], { boards: { flux: { todo: 2 } }, awaiting: { flux: 1 } })[0]!;   // folded to a line: no hint, no pipeline
   assert.deepEqual([paused.paused, paused.hint, paused.pipeline], [true, "", undefined]);
   assert.equal(boardNavItems([{ ...UNREADABLE, paused: true }])[0]!.paused, undefined);   // an unreadable one says that first
-  assert.deepEqual(emptyNewBoardCard(), { title: "", brief: "", type: "", ask: { to: "", picks: {} } });
+  assert.deepEqual(emptyNewBoardCard(), { title: "", brief: "", type: "", files: [], ask: { to: "", picks: {} } });
 });
 
 test("a board whose cards await the Director wears their number as a warning badge, and none when there is none to wait or to say", () => {
@@ -312,7 +312,7 @@ test("a line of a text is its span, for the editor's cursor", () => {
 });
 
 test("a card is sent with its board, its type and, when something is asked for its next step, the demand", () => {
-  const card = { title: " Le tableau ", brief: " Une page. ", type: "fix", ask: { to: "", picks: {} } };
+  const card = { title: " Le tableau ", brief: " Une page. ", type: "fix", files: [], ask: { to: "", picks: {} } };
   assert.deepEqual(toBoardCardRequest("self", card), { title: "Le tableau", brief: "Une page.", board: "self", type: "fix" });   // nothing asked: no demand
   const asked = { ...card, ask: { to: "", picks: { framing: "required", proto: "optional" } } } as const;
   assert.deepEqual(toBoardCardRequest("self", asked).ask, { to: "", required: ["framing"], optional: ["proto"] });

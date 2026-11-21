@@ -25,7 +25,7 @@ from collections.abc import Callable
 
 from fastapi import APIRouter, Query
 from fastapi.responses import FileResponse
-from pydantic import Base64Bytes, BaseModel
+from pydantic import BaseModel
 
 from debussy.build import Debussy
 from debussy.kernel.caller import DIRECTOR
@@ -46,17 +46,9 @@ from debussy.session import (
 )
 
 
-class Upload(BaseModel):
-    name: str
-    data: Base64Bytes
-
-    def attachment(self) -> Attachment:
-        return Attachment(name=self.name, data=self.data)
-
-
 class Say(BaseModel):
     text: str = ""
-    files: list[Upload] = []
+    files: list[Attachment] = []
 
 
 class Annotate(BaseModel):
@@ -128,7 +120,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("/{key}/messages", response_model=Told)
     def tell_session(key: str, body: Say) -> Told:
-        return bricks().sessions.tell(Tell(name=key, text=body.text, files=[f.attachment() for f in body.files]), DIRECTOR)
+        return bricks().sessions.tell(Tell(name=key, text=body.text, files=body.files), DIRECTOR)
 
     @r.get("/{key}/files/{name}", response_class=FileResponse)
     def session_file(key: str, name: str) -> FileResponse:
