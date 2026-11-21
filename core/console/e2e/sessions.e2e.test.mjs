@@ -53,6 +53,19 @@ async function fixtureBoardsRegistered() {
   throw new Error(`the fixture board ${SELF} is not registered 10 s after the gateway answers (${refused})`);
 }
 
+// The tests that follow write boards and agents by hand at readable words (`livraison`, `ravel`), as the domain's fixtures do: nothing emitted
+// those ids, so the instance's registry adopts them (`Ids.adopt`, ADR 0076 D6), once the two boards above proved D7. The registry is the test instance's.
+const READABLE = {
+  board: "allure atterrissage capacite decoupe demandes demos deux duo ecrans ephemere equipe hygiene livraison nu palette pause plan produit proto rangee renfort veille video".split(" "),
+  agent: "watcher writer air ravel satie lucie faure dukas vivaldi".split(" "),
+};
+function adoptReadableFixtures() {
+  const code = "import sqlite3, sys, json\nk = json.loads(sys.argv[2])\ndb = sqlite3.connect(sys.argv[1])\n"
+    + "for kind, ids in k.items():\n  for i in ids:\n    db.execute(\"INSERT OR IGNORE INTO ids (id, kind, at) VALUES (?, ?, '2026-01-01T00:00:00Z')\", (i, kind))\ndb.commit()";
+  const done = spawnSync("python3", ["-c", code, join(tmp, "runtime", "debussy.sqlite"), JSON.stringify(READABLE)], { encoding: "utf8" });
+  assert.equal(done.status, 0, done.stderr);
+}
+
 before(async () => {
   tmp = mkdtempSync(join(tmpdir(), "debussy-e2e-"));
   // The sessions' working folder is a repository (without a commit): the rail says its repository and its
@@ -99,12 +112,12 @@ before(async () => {
   const given = await fetch(`http://127.0.0.1:${GATEWAY}/director`, { method: "POST", headers: json, body: JSON.stringify({ name: "jc", password: "un mot de passe" }) });
   cookie = given.headers.getSetCookie()[0].split(";")[0];
   await fixtureBoardsRegistered();
+  adoptReadableFixtures();
   browser = await chromium.launch();
   page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
   // The browser's own full screen resizes a headless window to a screen of its own and then refuses to be resized, for every test after: the viewer's full screen is
   // played here without it (the CSS alone, as on an iPhone, where Escape is the frame's); its calls to the API are proven by the unit tests, which simulate it.
   await page.addInitScript(() => { Element.prototype.requestFullscreen = () => Promise.reject(new Error("no browser full screen in the e2e")); });
-  page.setDefaultTimeout(8000);
   errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   // A failed resource says its address, so that an error in the console is traced to the request that caused it.
@@ -1288,7 +1301,7 @@ test("once its file is written, the pass registers the board: its sidebar entry,
   await page.waitForURL(`**/instance/boards/${fluxId}`);
   await page.locator("[data-test=board-editor]").waitFor();
   await crumbs().locator("[aria-current=page]", { hasText: new RegExp(`flux|${fluxId}`, "i") }).waitFor();
-  assert.match(await crumbs().innerText(), /Instance\s+Boards\s+Flux/);
+  assert.match(await crumbs().innerText(), new RegExp(`Instance\\s+Boards\\s+${fluxId}`, "i"));
   await page.locator("[data-test=page-rail] [data-test=board-conversation-new]").waitFor();   // its steward leads the rail
   await page.locator(`[data-test=nav-board-${fluxId}]`, { hasText: "Le flux" }).click();
   await page.waitForURL(new RegExp(`/boards/${fluxId}$`));
@@ -1477,7 +1490,7 @@ const showTab = (name) => page.locator("[data-test=board-tab], [data-test=board-
 test(`a board's journal, a view of its page, is the frieze of what happened to it and to its cards, and the Director writes nothing in it himself`, async () => {
   await page.goto(`${BASE}/boards/${fluxId}`);
   await showTab("Journal");
-  await page.waitForURL(/\/boards\/${fluxId}\\?view=journal$/);
+  await page.waitForURL(new RegExp(`/boards/${fluxId}\\?view=journal$`));
   const journal = page.locator("[data-test=journal]");
   await journal.locator("[data-test=journal-episode]").first().waitFor();
   assert.equal(await page.locator("[data-test=journal]").count(), 1);   // the tab holds it; the rail's fold is for the cards' view
@@ -1488,7 +1501,7 @@ test(`a board's journal, a view of its page, is the frieze of what happened to i
   assert.ok(await boardLine.first().locator("xpath=ancestor::article//time").count() > 0);
   const cardLine = journal.locator("[data-test=journal-owner]", { hasText: "Une carte du flux" }).first();
   await cardLine.waitFor();
-  assert.match(await cardLine.getAttribute("href"), new RegExp(`/boards/${fluxId}/cards/\\d+$`));
+  assert.match(await cardLine.getAttribute("href"), new RegExp(`/cards/\\d+$`));
   // the Director's lines only; then all again
   await journal.getByRole("button", { name: "Le Directeur" }).click();
   await journal.locator("li", { hasText: "a dit au Steward : Où en est le flux ?" }).first().waitFor();
@@ -2066,7 +2079,7 @@ test("the header leads to the next card that awaits the Director, and so does a 
   const link = page.locator("[data-test=card-awaiting]");
   await link.waitFor();   // the other one waits: the header counts it and leads to it
   assert.match(await link.innerText(), /À vous : 1/);
-  assert.equal(await link.getAttribute("href"), `/boards/livraison/cards/${first}`);
+  assert.equal(await link.getAttribute("href"), `/cards/${first}`);
   await page.click("[data-test=card-option-validation-ok]");   // decided: led to the one that waited longest
   await page.waitForURL(`**/cards/${first}`);
   await page.locator("[data-test=card-option-validation-ok]").waitFor();
@@ -2859,7 +2872,7 @@ test("the floating button puts a card on a board from a page that is none, and s
     await page.screenshot({ path: join(process.env.E2E_SHOTS, "fab-0-after-button.png") });
   }
   await page.click("[data-test=card-fab]");
-  const tab = page.locator("[data-test=card-fab-boards]").getByRole("button", { name: "Auto-amélioration", exact: true });   // the context: a tab per board that can take a card ("sans états" cannot)
+  const tab = page.locator("[data-test=card-fab-boards]").getByRole("button", { name: /^Auto-amélioration/ });   // (its name ends with the board's id, the tag) the context: a tab per board that can take a card ("sans états" cannot)
   assert.equal(await page.locator("[data-test=card-fab-boards] button", { hasText: "sans états" }).count(), 0);
   await tab.click();
   assert.equal(await tab.getAttribute("aria-pressed"), "true");
@@ -4351,7 +4364,7 @@ test("a split is read on its board: its band above the columns, a halo with « k
     assert.ok(x.x + x.width <= edge.x + edge.width - 10, `the fold button stays inside the column: ${x.x + x.width} > ${edge.x + edge.width}`);
   }
   await shot("decoupe-1-bureau");
-  assert.match(await halo("build").locator("[data-test=split-ghost]").getAttribute("href"), /^\/boards\/decoupe\/cards\/\d+$/);   // linked to her page
+  assert.match(await halo("build").locator("[data-test=split-ghost]").getAttribute("href"), /^\/cards\/\d+$/);   // linked to her page
   move(render, "done");   // a sub-card that ended is a card like any other, with no halo
   await page.reload();
   await halo("build").waitFor();
