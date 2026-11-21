@@ -4,7 +4,7 @@
 import type { CardRelationsRead } from "../../utils/cardRelations";
 import type { CardAgent } from "../../utils/cards";
 
-const props = defineProps<{ relations: CardRelationsRead; centre: string }>();
+const props = defineProps<{ relations: CardRelationsRead; centre: string; names?: Readonly<Record<string, string>> }>();
 const emit = defineEmits<{ select: [key: string]; contact: [from: string, key: string] }>();
 
 const hues = computed(() => cardHues(props.relations));
@@ -14,7 +14,7 @@ const talks = computed(() => cardRelationsPartners(props.relations, props.centre
   const p = props.relations.parties.find((x) => x.key === key);
   return p ? [{ key, p, hue: cardPartyHue(p, hues.value), live: cardPartyState(p) === "running", ...cardExchangeCounts(props.relations, props.centre, key) }] : [];
 }));
-const missions = computed(() => (me.value?.missions ?? []).length > 1 ? me.value!.missions.map((m) => ({ ...m, state: m.states.at(-1)?.state ?? "", sessions: m.sessions.map((id) => ({ id, name: id }) as unknown as CardAgent["sessions"][number]) })) : []);
+const missions = computed(() => (me.value?.missions ?? []).length > 1 ? me.value!.missions.map((m) => ({ ...m, state: m.states.at(-1)?.state ?? "", sessions: m.sessions.map((id) => ({ id, name: props.names?.[id] ?? id }) as unknown as CardAgent["sessions"][number]) })) : []);
 // The contacts beyond the handler of the centre and of what is under it: the brick's `lateral`, listed. A line opens its exchange: from the centre
 // when it is one of its two ends, else from the one who wrote.
 const offHandler = computed(() => cardOffHandler(props.relations, props.centre).map((c) => ({ ...c, open: c.by === props.centre ? c.to : c.to === props.centre ? c.by : null })));

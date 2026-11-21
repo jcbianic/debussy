@@ -313,7 +313,7 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .rail-steps i[data-status="current"] { background: var(--sk-accent); }
 .rail-summary__cost { display: flex; justify-content: space-between; align-items: baseline; margin: 0; }
 .rail-agents { display: flex; flex-direction: column; gap: 2px; }
-.rail-agent-row { display: flex; align-items: center; gap: 2px; }
+.rail-agent-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }   /* wraps: the unfolded sessions take a line of their own under the agent */
 .rail-agent-row .rail-agent { flex: 1; min-width: 0; }
 .rail-agent { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "face name status" "face role status"; column-gap: 10px; align-items: center; padding: 6px 8px; border: 1px solid transparent; border-radius: var(--sk-radius); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .rail-agent:hover, .rail-agent[aria-pressed="true"] { border-color: var(--sk-line); background: var(--sk-sunk); }
@@ -771,6 +771,6 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .card-rel__mission > div span { font: 11.5px var(--sk-font-mono); color: var(--sk-ink3); white-space: nowrap; }
 .card-rel__mission > div span[data-live] { color: var(--sk-accent); font-weight: 700; }
 .card-rel__sessions { list-style: none; margin: 4px 0 0; padding: 0 0 0 12px; border-left: 1px solid var(--sk-line2); font: 11.5px/1.6 var(--sk-font-mono); color: var(--sk-ink2); }
-.rail-agent-sessions { list-style: none; margin: 2px 0 4px 34px; padding: 0 0 0 10px; border-left: 1px solid var(--sk-line2); font-size: 12.5px; display: flex; flex-direction: column; gap: 2px; }
+.rail-agent-sessions { flex: 1 1 100%; min-width: 0; list-style: none; margin: 2px 0 4px 34px; padding: 0 0 0 10px; border-left: 1px solid var(--sk-line2); font-size: 12.5px; display: flex; flex-direction: column; gap: 2px; }
 .rail-agent-sessions li { display: flex; align-items: center; gap: 6px; }
 .rail-agent-toggle { background: none; border: 0; padding: 0 4px; color: var(--sk-ink2); font-size: 12px; cursor: pointer; }

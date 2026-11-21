@@ -465,11 +465,16 @@ test("the frieze draws the deposits apart from the messages: a deposit is no tra
   assert.deepEqual(z.deposits.map((d) => d.key), ["assignment:2", "assignment:1", "assignment:1", "assignment:2"]);
 });
 
-test("every mission has an Artefacts ring at 1 o'clock, at the centre and on a delegate; the Director has none; the ring is no instrument", () => {
+test("every mission has an Artefacts ring, at 1 o'clock of a delegate and at the lower left of the centre; no ring touches a bubble or another ring; the Director has none; the ring is no instrument", () => {
   const rings = cardRelationsLayout(card(2), "assignment:1", 900).rings.filter((g) => g.kind === "artifacts");
   assert.deepEqual(rings.map((g) => [g.who, g.mini]), [["assignment:1", false], ["assignment:2", true], ["assignment:3", true]]);
   const [centre, mini] = rings as [typeof rings[0], typeof rings[0]];
-  assert.ok(centre.x > 0 && centre.y < 0, "to the right of the middle, above it");
+  assert.ok(centre.x < 0 && centre.y > 0, "the centre's: lower left, where the bubbles of the right arc are not");
+  for (const compact of [false, true]) {
+    const l = cardRelationsLayout(card(5), "assignment:1", compact ? 500 : 900);
+    for (const g of l.rings.filter((x) => x.kind === "artifacts" && !x.mini))
+      for (const n of l.nodes.filter((x) => x.key !== g.who)) assert.ok(Math.hypot(g.x - n.x, g.y - n.y) > g.r + n.r, `the centre's Artefacts ring clear of ${n.key} (compact: ${compact})`);
+  }
   const node = cardRelationsLayout(card(2), "assignment:1", 900).nodes.find((n) => n.key === "assignment:2")!;
   assert.ok(mini.x > node.x && mini.y < node.y, "1 o'clock of its own bubble");
 });

@@ -20,6 +20,7 @@ const props = defineProps<{
   review?: readonly CardReviewComment[]; reviewing?: boolean; reviewFailure?: string;
 }>();
 // The description is folded to a line (the page remembers it for the viewer); its first line stands for it.
+const sessionNames = computed(() => Object.fromEntries(props.detail.agents.flatMap((a) => a.sessions.map((s) => [s.id, s.name]))));   // the sessions of the card, by id, to say them by name
 const briefOpen = defineModel<boolean>("briefOpen", { default: false });
 const who = defineModel<JournalWho>("who", { default: "all" });
 const message = defineModel<string>("message", { default: "" });
@@ -200,7 +201,7 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
                   <UButton v-if="canCentre" size="xs" color="neutral" variant="outline" icon="i-lucide-crosshair" :label="`Centrer sur ${centreParty(picked!)?.name}`" data-test="relations-centre-on" @click="recentre(picked!)" />
                 </template>
               </SessionLinkPanel>
-              <CardRelationsSummary v-else :relations="relationsAtTime!" :centre="centre" @select="(k) => (picked = k)" @contact="(from, k) => { recentre(from); picked = k; }" />
+              <CardRelationsSummary v-else :relations="relationsAtTime!" :centre="centre" :names="sessionNames" @select="(k) => (picked = k)" @contact="(from, k) => { recentre(from); picked = k; }" />
             </div>
             </div>
           </template>
