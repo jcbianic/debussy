@@ -22,7 +22,7 @@ function writeCurtainTemplate() {
   const art = curtainArt(readFileSync(here("app/assets/brand/clair-de-lune.100.txt"), "utf8"));
   const script = `<script>(function(){var d=document.documentElement;${cookieChoice("palette", PALETTES, DEFAULT_PALETTE)}${cookieChoice("style", STYLES, DEFAULT_STYLE)}})()</script>`;
   mkdirSync(dirname(curtainTemplate), { recursive: true });
-  writeFileSync(curtainTemplate, script + curtainHtml(art, "Debussy démarre…"));
+  writeFileSync(curtainTemplate, script + curtainHtml(art, { status: "Debussy démarre…", slow: "C'est plus long que d'habitude…" }));
 }
 
 export default defineNuxtConfig({
