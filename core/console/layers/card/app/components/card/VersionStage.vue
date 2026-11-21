@@ -23,7 +23,7 @@ const decision = computed(() => props.version.decision);
       <span>{{ shortTime(version.deposits[0]?.at) }} · {{ version.deposits[0]?.actor_name }}</span>
       <BasePill v-if="decision" :tone="decision.green ? 'ok' : 'bad'" outline>{{ decision.text }}</BasePill>
       <BasePill v-else-if="cardVersionState(shelf, version) === 'awaited'" tone="warn" outline>décision attendue</BasePill>
-      <UButton v-if="cardArtifactHasPage(shelf) && version.deposits.some((d) => !d.pruned)" :to="cardArtifactPath({ id: card, board: board ?? '' }, shelf.type, version.n)" size="xs" color="neutral" variant="outline" icon="i-lucide-maximize" label="Ouvrir en pleine page" :data-test="`card-version-open-${version.n}`" />
+      <UButton v-if="cardArtifactHasPage(shelf) && version.deposits.some((d) => !d.pruned)" :to="cardArtifactPath({ id: card }, shelf.type, version.n)" size="xs" color="neutral" variant="outline" icon="i-lucide-maximize" label="Ouvrir en pleine page" :data-test="`card-version-open-${version.n}`" />
     </div>
     <blockquote v-if="decision?.note" class="card-line__note">{{ decision.note }}</blockquote>
     <BaseViewer v-if="viewing !== undefined" :count="images.length" :index="viewing" data-test="card-viewer" @step="viewing = viewerStepped(viewing!, $event, images.length)">

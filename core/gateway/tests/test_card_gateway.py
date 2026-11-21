@@ -101,11 +101,28 @@ def test_what_a_board_has_cost_and_delivered_is_served(client, world):
     world.define("auto", AUTO)
     assert client.get("/cards/board/auto/stats").json() == {
         "board": "auto", "cost_24h_usd": 0, "cost_7d_usd": 0, "cost_usd": 0, "budget_per_card_usd": None,
-        "delivery_median_s": None, "failure_rate": None, "delivered": 0, "failed": 0, "running": 0,
+        "delivery_median_s": None, "failure_rate": None, "delivered": 0, "failed": 0, "running": 0, "by_type": [],
     }  # fmt: skip
     client.post("/cards", json={"title": "T", "board": "auto"})
     assert client.get("/cards/board/auto/stats").json()["running"] == 1
     assert client.get("/cards/board/ghost/stats").status_code == 404
+
+
+def test_the_targets_of_a_card_and_the_medians_of_a_type_are_served(client, world):
+    world.define("auto", AUTO + "[targets]\ncost = { work = 2.0 }\n")
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    assert [(g["measure"], g["target"], g["over"]) for g in client.get("/cards/1").json()["targets"]] == [("cost", 2.0, False)]
+    assert client.get("/cards/board/auto/stats").json()["by_type"] == [
+        {
+            "type": "work",
+            "label": "work",
+            "cards": 0,
+            "cost_median_usd": None,
+            "cost_target_usd": 2.0,
+            "lead_median_s": None,
+            "lead_target_s": None,
+        }
+    ]
 
 
 def test_the_trend_of_a_board_is_served_from_the_ledger(client, world):
@@ -593,6 +610,37 @@ def test_the_director_talks_to_an_agent_with_the_card_in_its_context(client, wor
     [talk] = world.assignments.agent("reviewer").conversations
     assert "debussy card show --id 1" in world.sessions.get(talk.current.id).messages[0].body
     assert client.post("/cards/9/agents/reviewer/conversations", json={"text": "x"}).status_code == 404
+
+
+def test_the_cards_of_an_agent_are_read_by_both_routes_and_a_list_without_a_board_refuses(client, world):
+    world.define("ms", '[board]\nname = "ms"\n[[types]]\nid = "work"\norchestrator = "bach"\n[[states]]\nid = "build"\n')
+    n = client.post("/cards", json={"title": "Une", "board": "ms"}).json()["id"]
+    client.post("/cards", json={"title": "Deux", "board": "ms"})
+    own = client.get("/cards", params={"board": "ms", "agent": "bach", "limit": 1}).json()
+    assert own["total"] == 2 and len(own["cards"]) == 1
+    assert client.get("/cards", params={"board": "ms", "agent": "ravel"}).json()["total"] == 0
+    assert client.get("/cards", params={"agent": "bach"}).status_code == 422
+    on = client.get("/cards/board/ms", params={"agent": "bach", "query": "Une"}).json()
+    assert [c["card"]["id"] for c in on["columns"][0]["states"][0]["cards"]] == [n] and on["total"] == 1
+    assert client.get("/cards/board/ms", params={"agent": "ravel"}).json()["total"] == 0
+
+
+def test_a_cards_relations_are_read_apart_from_the_registry_and_an_unknown_card_is_not_found(client, world):
+    world.add_board("self", "todo", "draft")
+    client.post("/cards", json={"title": "Le tableau", "board": "self"})
+    c = client.get("/cards/1/relations")
+    assert c.status_code == 200
+    got = c.json()
+    assert (got["card"], got["live"], [p["kind"] for p in got["parties"]]) == (1, True, ["director"])
+    assert client.get("/cards/9/relations").status_code == 404
+
+
+def test_a_partys_instruments_are_read_apart_and_an_unknown_card_or_party_is_not_found(client, world):
+    world.add_board("self", "todo", "draft")
+    client.post("/cards", json={"title": "Le tableau", "board": "self"})
+    assert client.get("/cards/1/instruments").status_code == 404  # no handler on this board: no party to default to
+    assert client.get("/cards/1/instruments", params={"party": "nobody"}).json()["code"] == "PARTY"
+    assert client.get("/cards/9/instruments").status_code == 404
 
 
 DAG = """

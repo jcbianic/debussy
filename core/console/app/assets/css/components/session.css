@@ -209,9 +209,12 @@
 .linkpanel__close { display: none; font-size: 18px; line-height: 1; }
 .linkpanel__items { list-style: none; margin: 0; padding: 10px 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
 .linkpanel__item { padding: 8px 10px; border: 1px solid var(--sk-line); border-left: 3px solid var(--sk-role); border-radius: var(--sk-radius); background: var(--sk-surface); }
-.linkpanel__item[data-kind="result"] { border-style: dashed; border-left-style: solid; }
+.linkpanel__item[data-kind="result"], .linkpanel__item[data-kind="journal"] { border-style: dashed; border-left-style: solid; }
 .linkpanel__item[data-selected] { background: var(--sk-sunk); border: 1px solid var(--sk-accent); border-left: 3px solid var(--sk-accent); box-shadow: 0 0 0 1px var(--sk-accent); }
 .linkpanel__meta { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-bottom: 4px; font: 11.5px var(--sk-font-mono); color: var(--sk-ink2); }
+.linkpanel__acts { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px 0; }
+.linkpanel__brief { margin: 0 0 6px; padding: 5px 8px; border-radius: var(--sk-radius); background: var(--sk-sunk); color: var(--sk-ink2); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.linkpanel__brief b { display: block; font: 600 10.5px var(--sk-font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--sk-ink3); }
 .linkpanel__wait[data-pending] { color: var(--sk-warn); font-weight: 600; }
 .linkpanel__body { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
 
@@ -249,6 +252,7 @@
 .talk__body { display: flex; flex-direction: column; overflow: hidden; }
 .talk__body .chat { flex: 1; height: auto; min-height: 0; }
 .talk__start { display: flex; flex-direction: column; gap: 14px; }
+.talk__context { margin: 0 0 12px; font-size: 12px; color: var(--sk-ink2); }
 .talk__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
 
 /* A sub-session inspected from the tree: the link panel's frame, its conversation filling it. */
