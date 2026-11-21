@@ -98,6 +98,7 @@ def test_the_director_talks_to_an_agent_told_which_card_it_is_about(card, world)
     [talk] = world.assignments.agent("reviewer").conversations
     body = world.sessions.get(talk.current.id).messages[0].body
     assert f"carte {card}" in body and f"debussy card show --id {card}" in body and body.endswith("Qu'en penses-tu ?")
+    assert talk.title == "Qu'en penses-tu ?"
 
 
 def test_the_context_names_no_order(card, world):

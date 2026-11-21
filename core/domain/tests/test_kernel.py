@@ -16,6 +16,7 @@ from debussy.kernel.errors import DomainError, Kind, invalid, not_found, refused
 from debussy.kernel.media import Media
 from debussy.kernel.settings import checkout
 from debussy.kernel.sqlite import Ledger, _statements
+from debussy.kernel.text import TITLE_MAX, opening_title
 
 
 def test_a_caller_is_the_director_unless_declared():
@@ -291,3 +292,11 @@ def test_a_keys_folder_is_cleared_whole_and_no_other(tmp_path):
     media.clear(12)
     media.clear(99)  # nothing there: nothing to do
     assert not (tmp_path / "media" / "12").exists() and media.path(13, kept).exists()
+
+
+def test_an_opening_title_is_the_first_non_empty_line_folded_and_cut():
+    assert opening_title("\n  \n  Où en est-on ?  \nLe détail suit.") == "Où en est-on ?"
+    assert opening_title("Un   titre\tespacé") == "Un titre espacé"
+    cut = opening_title("x" * 300)
+    assert len(cut) == TITLE_MAX and cut.endswith("x…")
+    assert opening_title("") == opening_title(" \n\t \n") == ""
