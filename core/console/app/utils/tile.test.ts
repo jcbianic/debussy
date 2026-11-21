@@ -2,12 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../test/i18n.ts";
 import type { PlacedActivity, PlacedCard } from "./tile.ts";
-import { tileActivity, tileAwaitedText, tileBand, tileCost, tileMessage, tileSince, tileSpan, tileTime, tileWait } from "./tile.ts";
+import { tileActivity, tileAwaitedText, tileBand, tileCost, tileMessage, tileMiss, tileSince, tileSpan, tileTime, tileWait } from "./tile.ts";
 
-const QUIET: PlacedActivity = { word: "manual", since: "", late: false, stalled: false, orchestrator: "", orchestrator_name: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "" };
+const QUIET: PlacedActivity = { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "", missed: [] };
 const NOW = Date.parse("2026-11-09T12:00:00Z");
 const on = (activity: Partial<PlacedActivity>, awaited: PlacedCard["awaited"] = [], waiting: PlacedCard["waiting"] = []): PlacedCard => ({
-  card: { id: 1, title: "T", brief: "", board: "flux", state: "todo", state_at: "", created_at: "2026-11-09T09:00:00Z", updated_at: "", requester: "director", requester_name: "director", archived_at: null, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
+  card: { id: 1, title: "T", brief: "", board: "flux", board_name: "Flux", state: "todo", state_at: "", created_at: "2026-11-09T09:00:00Z", updated_at: "", requester: "director", requester_name: "director", archived_at: null, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
   activity: { ...QUIET, ...activity }, moves: [], awaited, waiting, outcome: "",
 });
 
@@ -41,9 +41,10 @@ test("a card put aside says so, with its reason when it has one", () => {
 test("each activity has its band's words and the one gesture the tile offers", () => {
   assert.deepEqual(tileActivity("awaits"), { label: "Verdict attendu", icon: "i-lucide-hand", act: "decide" });
   assert.deepEqual(tileActivity("asks"), { label: "Réponse attendue", icon: "i-lucide-message-circle", act: "answer" });
-  assert.deepEqual(["failed", "idle", "unstarted", "running", "queued", "manual", "done"].map((w) => tileActivity(w as PlacedActivity["word"]).act),
-    ["relaunch", "relaunch", "start", "open", "open", "open", "open"]);
+  assert.deepEqual(["failed", "idle", "unstarted", "running", "queued", "handed", "manual", "done"].map((w) => tileActivity(w as PlacedActivity["word"]).act),
+    ["relaunch", "relaunch", "start", "open", "open", "open", "open", "open"]);
   assert.deepEqual(tileActivity("asks"), { label: "Réponse attendue", icon: "i-lucide-message-circle", act: "answer" });
+  assert.deepEqual(tileActivity("handed"), { label: "En charge", icon: "i-lucide-flag", act: "open" });   // the column pill's word and flag
   assert.notEqual(tileActivity("asks").icon, tileActivity("awaits").icon);
   assert.equal(tileActivity("done").label, "");   // a card that is done shows its state's label
   assert.deepEqual(tileActivity("paused"), { label: "En pause", icon: "i-lucide-circle-pause", act: "open" });
@@ -59,7 +60,7 @@ test("a span of time is short; since when, a card that is done says when", () =>
 });
 
 test("what its sessions cost, « — » when it owns none", () => {
-  assert.equal(tileCost({ ...QUIET, orchestrator: "id-1", cost_usd: 0 }), "$0.00");
+  assert.equal(tileCost({ ...QUIET, handler: "id-1", cost_usd: 0 }), "$0.00");
   assert.equal(tileCost({ ...QUIET, cost_usd: 1.5 }), "$1.50");
   assert.equal(tileCost(QUIET), "—");
 });
@@ -80,9 +81,9 @@ test("a tile says one thing under its title, by the card's activity", () => {
   assert.equal(tileMessage(on({ word: "manual" }), NOW), null);
 });
 
-test("an idle card that owes a deposit says what its orchestrator must deposit, before any progress", () => {
-  const owes = { word: "idle" as const, waits_for: "orchestrator", waits_on: "redéposer « Le cadrage » (antérieur aux réponses)" };
-  assert.deepEqual(tileMessage(on(owes), NOW), { kind: "quiet", text: "Son orchestrateur doit redéposer « Le cadrage » (antérieur aux réponses)", when: "" });
+test("an idle card that owes a deposit says what its handler must deposit, before any progress", () => {
+  const owes = { word: "idle" as const, waits_for: "handler", waits_on: "redéposer « Le cadrage » (antérieur aux réponses)" };
+  assert.deepEqual(tileMessage(on(owes), NOW), { kind: "quiet", text: "Son handler doit redéposer « Le cadrage » (antérieur aux réponses)", when: "" });
   assert.equal(tileMessage(on({ ...owes, progress: "Tests verts", progress_at: "2026-11-09T09:00:00Z" }), NOW)?.kind, "quiet");   // the debt comes before the last progress
   assert.equal(tileMessage(on({ word: "idle", progress: "Tests verts", progress_at: "2026-11-09T09:00:00Z" }), NOW)?.kind, "stale");   // idle without a wait: as before
   assert.equal(tileMessage(on({ word: "idle" }), NOW), null);
@@ -95,15 +96,15 @@ test("a card in its board's line says its place in its band and under its title"
   assert.equal(tileBand({ ...QUIET, word: "running" }), "En cours");
   assert.equal(tileBand({ ...QUIET, word: "done" }, "Livrée"), "Livrée");   // a card that is done shows its state's label
   assert.match(tileMessage(on({ word: "queued", turn: 1 }), NOW)!.text, /plein.*n° 1/);
-  assert.match(tileMessage(on({ word: "queued", turn: 2, orchestrator: "card-9" }), NOW)!.text, /état est plein.*n° 2/);
-  assert.match(tileMessage(on({ word: "queued", turn: 1, orchestrator: "card-9", paused: true }), NOW)!.text, /état est en pause.*reprise.*n° 1/);   // in line at a state, already at work
+  assert.match(tileMessage(on({ word: "queued", turn: 2, handler: "card-9" }), NOW)!.text, /état est plein.*n° 2/);
+  assert.match(tileMessage(on({ word: "queued", turn: 1, handler: "card-9", paused: true }), NOW)!.text, /état est en pause.*reprise.*n° 1/);   // in line at a state, already at work
 });
 
 test("in English, the band, the message and the time say it in English", () => {
   const en = tongueOf("en");
   assert.equal(tileActivity("asks", en).label, "Answer expected");
   assert.equal(tileBand(on({ word: "queued", turn: 2 }).activity, "", en), "Queued · no. 2");
-  assert.equal(tileMessage(on({ word: "failed" }), NOW, en)?.text, "Its orchestrator failed:");
+  assert.equal(tileMessage(on({ word: "failed" }), NOW, en)?.text, "Its handler failed:");
   assert.equal(tileSince(on({ word: "running", since: "2026-11-09T11:48:00Z" }).activity, NOW, en), "for 12 min");
   assert.equal(tileSince(on({ word: "done", since: "2026-11-06T12:00:00Z" }).activity, NOW, en), "3 d ago");
 });
@@ -115,7 +116,8 @@ test("a tile says what its card waits for besides the Director, by who the brick
   assert.equal(say(wait("running", "job", "415 « debussy test », en cours depuis 3 min", { progress: "Plan validé", progress_at: "2026-11-09T11:55:00Z" }))!.text, "Job 415 « debussy test », en cours depuis 3 min");   // before the progress
   assert.equal(say(wait("running", "delegation", "rapport de reviewer (session relecture)"))!.text, "Attend le rapport de reviewer (session relecture)");
   assert.equal(say(wait("queued", "queue", "message à card-12, attend une place"))!.text, "Message à card-12, attend une place");
-  assert.equal(say(wait("idle", "orchestrator", "redéposer « Le cadrage » (antérieur aux réponses)"))!.text, "Son orchestrateur doit redéposer « Le cadrage » (antérieur aux réponses)");
+  assert.equal(say(wait("idle", "handler", "redéposer « Le cadrage » (antérieur aux réponses)"))!.text, "Son handler doit redéposer « Le cadrage » (antérieur aux réponses)");
+  assert.equal(tileWait({ ...QUIET, waits_for: "stage", waits_on: "landing" }), "Son stage steward l'a en charge");   // never the state's id
   assert.equal(tileWait({ ...QUIET, waits_for: "director", waits_on: "un verdict" }), "");
   assert.equal(tileWait({ ...QUIET, waits_for: "", waits_on: "" }), "");
   assert.match(say(wait("queued", "job", "415 « x », en file n° 2", { turn: 1 }))!.text, /plein.*n° 1/);   // a place in the board's line still comes first
@@ -127,5 +129,27 @@ test("in English, what a card waits for besides the Director is said in English"
   const wait = (word: PlacedActivity["word"], waits_for: string, waits_on: string) => on({ word, waits_for, waits_on });
   assert.equal(tileMessage(wait("queued", "job", "415 « x », en file n° 2"), NOW, en)?.text, "Job 415 « x », en file n° 2");
   assert.equal(tileMessage(wait("running", "delegation", "reviewer's report"), NOW, en)?.text, "Waiting for the reviewer's report");
-  assert.equal(tileMessage(wait("idle", "orchestrator", "redeposit « X »"), NOW, en)?.text, "Its orchestrator must redeposit « X »");
+  assert.equal(tileMessage(wait("idle", "handler", "redeposit « X »"), NOW, en)?.text, "Its handler must redeposit « X »");
+});
+
+test("a handed card says its stage steward has it, before what it waits for", () => {
+  assert.deepEqual(tileMessage(on({ word: "handed", waits_for: "stage", waits_on: "landing", kept_by: "stage-x" }), NOW), { kind: "kept", text: "Son stage steward l'a en charge :", when: "" });
+});
+
+test("a tile marks the figures the brick judged over their target, each with its words, and marks none when none was", () => {
+  const miss = (missed: PlacedActivity["missed"]) => tileMiss({ ...QUIET, missed });
+  assert.deepEqual(miss([]), { cost: "", lead: "", stay: "" });
+  assert.match(miss(["cost"]).cost, /^Hors cible : le coût de la carte dépasse la cible/);
+  assert.deepEqual([miss(["cost"]).lead, miss(["cost"]).stay], ["", ""]);
+  assert.match(miss(["lead"]).lead, /^Hors cible : le délai/);
+  assert.match(miss(["stay"]).stay, /^Hors cible : le séjour/);
+  const all = miss(["cost", "lead", "stay"]);
+  assert.deepEqual([!!all.cost, !!all.lead, !!all.stay], [true, true, true]);
+});
+
+test("in English, a handed card and the figures over their target are said in English", () => {
+  const en = tongueOf("en");
+  assert.equal(tileMessage(on({ word: "handed", waits_for: "stage", waits_on: "landing", kept_by: "stage-x" }), NOW, en)?.text, "Its stage steward has it:");
+  assert.equal(tileWait({ ...QUIET, waits_for: "stage", waits_on: "landing" }, en), "Its stage steward has it");
+  assert.equal(tileMiss({ ...QUIET, missed: ["lead"] }, en).lead, "Over target: the card's lead time exceeds its board's target");
 });

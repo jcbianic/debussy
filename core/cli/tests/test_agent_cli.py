@@ -73,7 +73,7 @@ def test_an_agent_is_named_or_it_is_an_exit_code(world, monkeypatch):
 
 def test_agent_list_prints_each_declared_agent_with_who_declares_it_and_a_file_that_does_not_read_with_why(world, monkeypatch):
     assert agent(world, monkeypatch, "list", noun="agent").output.strip() == "no agent declared"
-    assignments = Assignments(world.ledger, world.sessions, agents=world.folder.parent / "agents")
+    assignments = Assignments(world.ledger, world.sessions, ids=world.registry, agents=world.folder.parent / "agents")
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     (world.folder.parent / "agents" / "scribe.toml").write_text('modele = "x"\n')
     (world.folder.parent / "agents" / "lead.toml").write_text('model = "opus"\n[persona]\nname = "Ravel"\n')
@@ -113,11 +113,10 @@ def test_agent_show_says_the_posts_it_holds(world, monkeypatch):
     (agents / "poulenc.toml").write_text("")
     world.define(
         "dev",
-        '[board]\nname = "Dév"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = { satie = 3, poulenc = 1 }\n'
-        '[[states]]\nid = "todo"\n',
+        '[board]\nname = "Dév"\n[[types]]\nid = "work"\nlabel = "Travail"\nhandler = { satie = 3, poulenc = 1 }\n[[states]]\nid = "todo"\n',
     )
     out = agent(world, monkeypatch, "show", "--name", "satie", noun="agent").output.splitlines()
-    assert out[5] == "post Orchestrateur des cartes « Travail »  on Dév (board:dev)  weight 3  75 %"
+    assert out[5] == "post Handler des cartes « Travail »  on Dév (board:dev)  weight 3  75 %"
 
 
 def test_agent_show_says_an_agent_nobody_declares_and_its_exit_codes(world, monkeypatch):
@@ -136,7 +135,7 @@ def test_agent_compare_prints_the_agents_of_each_post_it_holds_by_agent_and_by_v
     (agents / "poulenc.toml").write_text("")
     world.define(
         "dev",
-        '[board]\nname = "Dév"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = { satie = 3, poulenc = 1 }\n'
+        '[board]\nname = "Dév"\n[[types]]\nid = "work"\nlabel = "Travail"\nhandler = { satie = 3, poulenc = 1 }\n'
         '[[states]]\nid = "todo"\n[[states]]\nid = "done"\nend = "success"\n',
     )
     world.chance = lambda ids, weights: "satie"
@@ -144,7 +143,7 @@ def test_agent_compare_prints_the_agents_of_each_post_it_holds_by_agent_and_by_v
     world.cards.create(NewCard(title="Une autre", board="dev"))
     world.cards.set_state(str(first), "done")  # by the Director: an intervention
     out = agent(world, monkeypatch, "compare", "--name", "satie", noun="agent").output.splitlines()
-    assert out[0] == "Orchestrateur des cartes « Travail »  on Dév (board:dev)"
+    assert out[0] == "Handler des cartes « Travail »  on Dév (board:dev)"
     assert out[1].startswith("  satie as Satie  weight 3  75 %  2 assignment(s), 1 finished (success 1)  mean $0.00  ")
     assert out[1].endswith("  1 intervention(s)")
     assert out[2].startswith("    v1  2 assignment(s), 1 finished (success 1)")
@@ -342,10 +341,10 @@ def test_agent_documents_lists_what_an_agent_keeps_prints_one_and_says_who_keeps
     assert agent(world, monkeypatch, "documents", noun="agent").exit_code != 0
 
 
-# ---- the Director talks about an agent with the instance's master (card 34)
+# ---- the Director talks about an agent with the instance's steward (card 34)
 
 
-def test_tell_opens_a_thread_with_the_master_about_the_agent_then_speaks_in_it_or_in_a_new_one(world, cli, monkeypatch, tmp_path):
+def test_tell_opens_a_thread_with_the_steward_about_the_agent_then_speaks_in_it_or_in_a_new_one(world, cli, monkeypatch, tmp_path):
     learnt(world)
     monkeypatch.delenv("DEBUSSY_SESSION_ID", raising=False)
     monkeypatch.setattr(
@@ -374,6 +373,21 @@ def test_tell_is_refused_inside_a_session(world, cli, monkeypatch, tmp_path):
     monkeypatch.setenv("DEBUSSY_SESSION_ID", lead)
     r = run.invoke(debussy.app, ["agent", "tell", "--id", "lead", "x"])
     assert r.exit_code == 3 and "seul le Directeur" in r.output
+
+
+def test_create_prints_the_emitted_id_and_the_agent_is_listed_by_its_name(world, monkeypatch):
+    monkeypatch.delenv("DEBUSSY_SESSION_ID", raising=False)  # run from a session, it would declare one the world does not know
+    r = agent(world, monkeypatch, "create", "--name", "Farrenc", noun="agent")
+    assert r.exit_code == 0
+    id = r.output.split()[1]
+    assert len(id) == 6 and r.output.strip() == f"created {id} « Farrenc »"
+    assert (
+        json.loads(agent(world, monkeypatch, "create", "--name", "Farrenc", "--json", noun="agent").output)["id"] != id
+    )  # a second one coexists
+    listed = agent(world, monkeypatch, "list", noun="agent").output
+    assert listed.count("as Farrenc") == 2 and id in listed
+    assert agent(world, monkeypatch, "create", "--name", " ", noun="agent").exit_code == 2
+    assert agent(world, monkeypatch, "create", "--id", "farrenc", "--name", "F", noun="agent").exit_code != 0  # no id is typed
 
 
 def test_session_tell_by_name_launches_a_run_of_an_assignment_that_expects_the_tools_of_its_agent(world, monkeypatch):

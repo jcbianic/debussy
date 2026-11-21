@@ -8,11 +8,11 @@
 // a restart), bound here once for the whole console; the palette (⌘K, ?, the header's button) lists them, the Raccourcis page edits them.
 const { t } = useI18n();
 const boardsNav = useBoardNav();   // a board defined, an entry each
-const operationNav = [useAgentNav(), useObservabilityNav()];   // an entry each
-const sections = computed<NavSection[]>(() => [   // the sidebar's groups, each under a header: the boards, then what the instance runs on (the Master closes it)
+const operationNav = [useAgentNav(), useSkillsNav(), useObservabilityNav()];   // an entry each
+const sections = computed<NavSection[]>(() => [   // the sidebar's groups, each under a header: the boards, then what the instance runs on (the Steward closes it)
   { id: "home", items: [HOME_NAV] },
   { id: "boards", label: t("shell.sidebar.boards"), items: [...boardsNav.value, BOARDS_NAV] },
-  { id: "operation", label: t("shell.sidebar.operation"), items: [...operationNav.map((b) => b.value), INSTANCE_MASTER_NAV] },
+  { id: "operation", label: t("shell.sidebar.operation"), items: [...operationNav.map((b) => b.value), INSTANCE_STEWARD_NAV] },
 ]);
 
 provide(MENTIONS, useMentions());   // what every composer suggests after `@` (agents) and `#` (cards)
@@ -42,10 +42,10 @@ const leave = () => logout().then(() => reloadQuota());   // the header's card: 
 // and whom the console runs for: the brand, the tab's title and its favicon are the instance's (Debussy's when it runs bare).
 const { about, update, check, checking, failure, apply, applying, applyFailure } = useInstance();
 const now = useNow();
-const master = useInstanceMaster();   // the header's master pill: the subjects (the page Instance's read, shared) and the persona on duty
+const steward = useInstanceSteward();   // the header's steward pill: the subjects (the page Instance's read, shared) and the persona on duty
 const awaiting = useCardsAwaiting();   // the Home's, with the readings above and the upkeep's attention: the shell names no brick, so the layout hands them over
 const { boards } = useBoardList();
-provideHome({ cards: computed(() => awaiting.data.value?.cards), cardsError: awaiting.error, boards, upkeep: computed(() => master.upkeep.value ?? null), capacity, capacityError, host, hostError, quota });   // `master.ready` is awaited below: no upkeep after it is a read that failed
+provideHome({ cards: computed(() => awaiting.data.value?.cards), cardsError: awaiting.error, boards, upkeep: computed(() => steward.upkeep.value ?? null), capacity, capacityError, host, hostError, quota });   // `steward.ready` is awaited below: no upkeep after it is a read that failed
 const tag = computed(() => instanceTag(about.value));   // a dev instance: on the brand, and before the tab's title
 const stamp = useInstanceIconStamp();
 const brand = computed(() => instanceBrand(about.value, stamp.value));
@@ -73,7 +73,7 @@ const bound = useKeymap({
   chosen: () => shortcuts.value?.chosen,
 });
 const run = (id: string) => bound.value.find((c) => c.id === id)?.run();
-await master.ready;
+await steward.ready;
 await settledReads();   // what the header and the sidebar draw is read before the server draws it, so that the browser hydrates onto the same text
 </script>
 
@@ -97,9 +97,9 @@ await settledReads();   // what the header and the sidebar draw is read before t
           <SessionCapacityPill :capacity="capacity ?? null" :ceilings="ceilings.ceilings.value ?? null" :busy="ceilings.busy.value" :error="ceilings.failure.value" @set="ceilings.set" @reset="ceilings.reset" />
           <HostCard :host="host ?? null" />
           <AccountQuotaCard :quota="quota" :account="account ?? null" :leaving="leaving" :failure="logoutFailure" @open="readAccount()" @logout="leave" />
-          <InstanceMasterPill v-model="master.draft.value" :sessions="master.sessions.value" :persona="master.persona.value" :busy="master.starting.value"
-                              :failure="master.startFailure.value" :now="now" @start="master.start" />
-          <InstanceUpdatePill :about="about ?? null" :update="update" :now="now" :checking="checking" :check-error="failure" :applying="applying"
+          <InstanceStewardPill v-model="steward.draft.value" :sessions="steward.sessions.value" :persona="steward.persona.value" :busy="steward.starting.value"
+                              :failure="steward.startFailure.value" :now="now" @start="steward.start" />
+          <InstanceUpdatePill :about="about ?? null" :update="update" :upkeep="steward.upkeep.value ?? null" :now="now" :checking="checking" :check-error="failure" :applying="applying"
                               :apply-error="applyFailure" @check="check" @apply="apply" />
         </template>
       </AppHeader>

@@ -286,6 +286,24 @@ def test_start_init_only_stops_after_the_ledger(start_cmd, FakeStack):
     assert "(up to date)" in start_cmd(fake, "--init-only").output
 
 
+def test_start_gives_the_files_their_emitted_ids_once_the_ledger_says_how(tmp_path, start_cmd, FakeStack):
+    from debussy.schema import open_ledger
+
+    ledger = open_ledger(tmp_path / "runtime" / "debussy.sqlite")
+    ledger.db.execute("INSERT INTO ids (id, kind, at) VALUES ('k7m2qx', 'agent', '2026-11-01T00:00:00Z')")
+    ledger.db.execute("INSERT INTO id_rekey (kind, old, new) VALUES ('agent', 'ravel', 'k7m2qx')")
+    (tmp_path / "demo" / "agents").mkdir(parents=True)
+    (tmp_path / "demo" / "agents" / "ravel.toml").write_text('[persona]\nname = "Ravel"\n')
+    ledger.db.close()
+    r = start_cmd(FakeStack(), "--init-only")
+    assert r.exit_code == 0, r.output
+    assert "ids: 0 boards and 1 agents renamed" in r.output and "rekey.md" in r.output
+    assert [p.name for p in (tmp_path / "demo" / "agents").glob("*.toml")] == ["k7m2qx.toml"]
+    assert "- `ravel` → `k7m2qx`" in (tmp_path / "runtime" / "rekey.md").read_text()
+    again = start_cmd(FakeStack(), "--init-only")
+    assert "ids:" not in again.output and [p.name for p in (tmp_path / "demo" / "agents").glob("*.toml")] == ["k7m2qx.toml"]
+
+
 def test_start_no_console_runs_the_gateway_alone_and_prepares_nothing(start_cmd, FakeStack):
     fake = FakeStack()
     r = start_cmd(fake, "--no-console")
@@ -768,6 +786,28 @@ def test_instance_show_gives_the_definition_and_its_json(monkeypatch, tmp_path, 
     )
 
 
+def test_instance_show_says_the_former_forms_of_its_priority_and_its_steward(monkeypatch, tmp_path, cli):
+    head = '[instance]\nid = "acme"\nname = "Acme"\nversion = "0.1.0"\n{steward}\n'
+    monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"XDG_STATE_HOME": "/st"}, cwd=tmp_path))
+    (tmp_path / "debussy.toml").write_text(
+        head.format(steward='steward = "debussy"') + '[priority]\nposts = ["board-steward", "handler"]\n'
+    )
+    assert "to migrate" not in cli("instance", "show").output
+    assert json.loads(cli("instance", "show", "--json").output)["instance"]["former"] == []
+    (tmp_path / "debussy.toml").write_text(
+        head.format(steward='master = "debussy"') + '[priority]\nfunctions = ["board-master", "orchestrator"]\n'
+    )
+    shown = cli("instance", "show").output
+    assert "to migrate: instance.master is now `steward`" in shown and "to migrate: priority.functions is now `posts`" in shown
+    assert "to migrate: priority.functions[0] is now `board-steward`" in shown and "priority.functions[1] is now `handler`" in shown
+    assert [f["place"] for f in json.loads(cli("instance", "show", "--json").output)["instance"]["former"]] == [
+        "instance.master",
+        "priority.functions",
+        "priority.functions[0]",
+        "priority.functions[1]",
+    ]
+
+
 def test_instance_show_says_why_a_declared_extension_is_not_loaded(monkeypatch, tmp_path, cli):
     (tmp_path / "debussy.toml").write_text(
         '[extensions.echo]\n[extensions.quiet]\nenabled = false\n[instance]\nid = "acme"\nname = "A"\nversion = "0.1.0"\n'
@@ -1179,7 +1219,7 @@ def test_an_update_pulls_syncs_and_builds_the_console_aside_while_up_then_switch
     assert (going.state, going.kind, going.asked_at, going.done_at) == ("going", "update", "now", None)
 
 
-def test_once_up_after_an_update_the_master_is_asked_to_check_the_boards(world, monkeypatch, tmp_path, start_cmd, FakeStack):
+def test_once_up_after_an_update_the_steward_is_asked_to_check_the_boards(world, monkeypatch, tmp_path, start_cmd, FakeStack):
     monkeypatch.setattr(wiring, "debussy", lambda s=None: world.debussy_for(s or wiring.settings()))
     cycle = Cycle(tmp_path / "runtime", clock=lambda: "now")
     cycle.ask("update")

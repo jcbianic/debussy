@@ -1,9 +1,11 @@
 """The Agent brick over HTTP: the assignments listed and narrowed, one read with its sessions; an unknown one is 404. The owners are made up
 (`ticket:7`): Agent names no brick above it."""
 
+import subprocess
 from dataclasses import replace
 
-from debussy.agent import Assignments, AssignmentTell, Birth
+from debussy import git
+from debussy.agent import Assignments, AssignmentTell, Birth, Library
 from debussy.card import NewCard
 from debussy.kernel.caller import Caller
 
@@ -31,7 +33,7 @@ def test_errors_map_to_http(world, client):
 
 
 def test_the_declared_roles_are_listed_with_their_agents_and_a_file_that_does_not_read_with_why(world, gateway):
-    assignments = Assignments(world.ledger, world.sessions, agents=world.folder.parent / "agents")
+    assignments = Assignments(world.ledger, world.sessions, ids=world.registry, agents=world.folder.parent / "agents")
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     (world.folder.parent / "agents" / "lead.toml").write_text('model = "haiku"\n')
     (world.folder.parent / "agents" / "scribe.toml").write_text("modele = 1\n")
@@ -92,13 +94,11 @@ def test_the_director_launches_a_learning_and_its_proposal_is_shown_on_the_agent
 def test_an_agents_page_carries_the_comparison_of_each_post_it_holds(world, client):
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     (world.folder.parent / "agents" / "satie.toml").write_text("")
-    world.define(
-        "dev", '[board]\nname = "Dév"\n[[types]]\nid = "work"\nlabel = "Travail"\norchestrator = ["satie"]\n[[states]]\nid = "todo"\n'
-    )
+    world.define("dev", '[board]\nname = "Dév"\n[[types]]\nid = "work"\nlabel = "Travail"\nhandler = ["satie"]\n[[states]]\nid = "todo"\n')
     world.cards.create(NewCard(title="Une carte", board="dev"))
     [post] = client.get("/agents/satie").json()["comparisons"]
     assert (post["post"], post["agents"][0]["agent"], post["agents"][0]["assignments"], post["agents"][0]["finished"]) == (
-        "Orchestrateur des cartes « Travail »",
+        "Handler des cartes « Travail »",
         "satie",
         1,
         0,
@@ -180,24 +180,39 @@ def test_what_a_session_of_an_agent_costs_is_read_in_a_window_and_its_errors_map
 
 
 def test_the_libraries_the_catalogue_and_an_agents_skills_over_http(world, client, tmp_path):
-    lib = tmp_path / "lib" / "tdd"
-    lib.mkdir(parents=True)
-    (lib / "SKILL.md").write_text("---\nname: tdd\ndescription: Test first\n---\nBody\n")
+    root = tmp_path / "remote"
+    subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
+    (root / "tdd").mkdir(parents=True)
+    (root / "tdd" / "SKILL.md").write_text("---\nname: tdd\ndescription: Test first\n---\nBody\n")
+    ident = ["-c", "user.name=t", "-c", "user.email=t@t"]
+    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(root), *ident, "commit", "-q", "-m", "one"], check=True)
+    world.assignments.skills = Library(
+        world.folder.parent / "agents", tmp_path / "rt", fetch=lambda url, here: git.clone(f"file://{root}", here)
+    )
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     (world.folder.parent / "agents" / "lead.toml").write_text('instructions = "x"\n')
-    assert client.post("/skills/sources", json={"source": str(tmp_path / "nowhere")}).status_code == 404
+    assert client.post("/skills/sources", json={"source": str(tmp_path)}).status_code == 422  # a folder is no library
     assert client.post("/skills/sources", json={"source": "nope"}).status_code == 422
-    plugged = client.post("/skills/sources", json={"source": str(tmp_path / "lib")})
-    assert plugged.status_code == 201 and plugged.json()["skills"] == 1
-    assert client.post("/skills/sources", json={"source": str(tmp_path / "lib")}).status_code == 409
-    assert [s["source"] for s in client.get("/skills/sources").json()] == [str(tmp_path / "lib")]
+    plugged = client.post("/skills/sources", json={"source": "acme/skills"})
+    assert plugged.status_code == 201 and plugged.json()["skills"] == 1 and len(plugged.json()["commit"]) == 7
+    assert client.post("/skills/sources", json={"source": "acme/skills"}).status_code == 409
+    assert [s["source"] for s in client.get("/skills/sources").json()] == ["acme/skills"]
     assert client.post("/skills/sources/update", json={"source": ""}).json()[0]["skills"] == 1
     assert client.get("/skills/tdd").json()["text"].endswith("Body\n") and client.get("/skills/ghost").status_code == 404
+    assert client.get("/skills").json()[0]["state"] == "library"
+    assert client.post("/skills/pull", json={"skills": ["ghost"]}).status_code == 404
+    assert client.post("/skills/pull", json={"skills": ["tdd"]}).json() == ["tdd"]
     assert client.post("/agents/lead/skills", json={"skills": ["ghost"]}).status_code == 404
     assert client.post("/agents/lead/skills", json={"skills": ["tdd"]}).json() == {"agent": "lead", "skills": ["tdd"]}
-    assert client.get("/skills", params={"agent": "lead"}).json() == [
-        {"name": "tdd", "description": "Test first", "source": str(tmp_path / "lib"), "installed": True}
-    ]
+    (got,) = client.get("/skills", params={"agent": "lead"}).json()
+    assert {k: got[k] for k in ("name", "state", "installed", "agents", "update")} == {
+        "name": "tdd",
+        "state": "pulled",
+        "installed": True,
+        "agents": ["lead"],
+        "update": "",
+    }
     told = world.assignments.tell(AssignmentTell(name="lead-1", text="x", birth=Birth(role="lead", owner="ticket:1")))
     world.agent.call(told.run, "Skill", "debussy:tdd", skill="debussy:tdd")
     assert client.get("/agents/lead/skills/usage").json()[0] | {"last_used": ""} == {
@@ -208,9 +223,21 @@ def test_the_libraries_the_catalogue_and_an_agents_skills_over_http(world, clien
         "last_used": "",
         "never_used": False,
     }
+    assert client.post("/skills/drop", json={"skills": ["tdd"]}).status_code == 409  # installed
+    assert client.post("/skills/sources/remove", json={"source": "acme/skills"}).status_code == 409
+    assert client.post("/skills/upgrade", json={"skills": []}).json() == []
+    owned = client.post("/skills/tdd/own")
+    assert owned.json()["skill"]["state"] == "own" and owned.json()["skill"]["origin"].startswith("acme/skills@")
+    edited = client.put("/skills/tdd", json={"text": "---\nname: tdd\ndescription: Ours\n---\nOurs\n"})
+    assert edited.json()["skill"]["description"] == "Ours" and edited.json()["text"].endswith("Ours\n")
+    assert client.put("/skills/tdd", json={"text": "---\nname: other\n---\n"}).status_code == 422
+    written = client.post("/skills/write", json={"name": "review", "description": "Check a diff"})
+    assert written.status_code == 201 and written.json()["skill"]["state"] == "own"
+    assert client.post("/skills/write", json={"name": "review"}).status_code == 409
     assert client.post("/agents/lead/skills/remove", json={"skills": ["tdd"]}).json()["skills"] == []
     assert client.post("/agents/lead/skills/remove", json={"skills": ["tdd"]}).status_code == 404
-    assert client.post("/skills/sources/remove", json={"source": str(tmp_path / "lib")}).status_code == 204
+    assert client.post("/skills/drop", json={"skills": ["review", "tdd"]}).json() == ["review", "tdd"]
+    assert client.post("/skills/sources/remove", json={"source": "acme/skills"}).status_code == 204
     assert client.get("/skills/sources").json() == []
 
 
@@ -235,7 +262,7 @@ def test_an_agents_documents_are_listed_read_edited_by_the_director_and_asked_ab
     assert client.post("/agents/architect/conversations", json={"text": "?", "document": "instance:other/x.md"}).status_code == 404
 
 
-def test_the_director_discusses_an_agent_with_the_instances_master_in_threads_shown_on_its_page(world, instance_of):
+def test_the_director_discusses_an_agent_with_the_instances_steward_in_threads_shown_on_its_page(world, instance_of):
     client = instance_of()
     for folder in (world.folder.parent / "agents", world.folder.parent.parent / "demo" / "agents"):
         folder.mkdir(parents=True, exist_ok=True)
@@ -256,5 +283,5 @@ def test_the_director_discusses_an_agent_with_the_instances_master_in_threads_sh
     assert client.post("/agents/air/discuss", json={"text": "x"}).status_code == 409
 
 
-def test_without_an_instance_there_is_no_master_to_discuss_with(client):
+def test_without_an_instance_there_is_no_steward_to_discuss_with(client):
     assert client.post("/agents/air/discuss", json={"text": "x"}).status_code == 404

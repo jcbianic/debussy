@@ -13,6 +13,8 @@
       "requiredTitle": "Obligatoire"
     },
     "time": {
+      "today": "Aujourd'hui",
+      "yesterday": "Hier",
       "now": "à l'instant",
       "agoMinutes": "il y a {n} min",
       "agoHours": "il y a {n} h",
@@ -171,7 +173,7 @@
     "columns": {
       "birth": "naissance",
       "strays": "Hors de leur chemin",
-      "straysText": "Ces cartes sont à un état que leur type ne traverse pas (ou que le board ne déclare plus), ou leur type n'est plus déclaré : le master du board les replace, ou changez leur type depuis leur page.",
+      "straysText": "Ces cartes sont à un état que leur type ne traverse pas (ou que le board ne déclare plus), ou leur type n'est plus déclaré : le Steward du board les replace, ou changez leur type depuis leur page.",
       "noState": "sans état"
     },
     "composer": {
@@ -194,7 +196,9 @@
       "zoomIn": "Zoomer"
     },
     "tile": {
-      "stalledTitle": "Son orchestrateur s'est arrêté sans un mot depuis plus longtemps que la garde du board ne l'admet.",
+      "stalledTitle": "Son handler s'est arrêté sans un mot depuis plus longtemps que la garde du board ne l'admet.",
+      "stalledTold": "Signalée à {keeper} à {hour}, essai {n}/{tries}",
+      "stalledNotYet": "Pas encore signalée",
       "stalled": "sans un mot",
       "late": "en retard",
       "see": "voir {name}",
@@ -221,26 +225,39 @@
         "failed": "En échec",
         "running": "En cours",
         "queued": "En file",
-        "unstarted": "Sans orchestrateur",
+        "unstarted": "Sans handler",
         "idle": "À l'arrêt",
-        "manual": "À la main"
+        "manual": "À la main",
+        "handed": "En charge"
       },
       "say": {
         "pausedWhy": "Mise de côté : {why}",
         "paused": "Mise de côté par le Directeur : rien ne démarre pour elle.",
-        "failed": "Son orchestrateur a échoué :",
+        "failed": "Son handler a échoué :",
         "queuedPaused": "Son état est en pause : elle attend, en file, la reprise (n° {turn}).",
         "queuedFull": "Son état est plein : elle attend, en file, que la carte qui l'occupe en sorte (n° {turn}).",
-        "queuedBoard": "Le board est plein : son orchestrateur part dès qu'une place se libère (n° {turn}).",
-        "unstarted": "Son type lui donne un orchestrateur ; il n'a pas démarré."
+        "queuedBoard": "Le board est plein : son handler part dès qu'une place se libère (n° {turn}).",
+        "unstarted": "Son type lui donne un handler ; il n'a pas démarré.",
+        "handed": "Son stage steward l'a en charge :"
       },
       "wait": {
-        "orchestrator": "Son orchestrateur doit {on}",
+        "handler": "Son handler doit {on}",
         "job": "Job {on}",
-        "delegation": "Attend le {on}"
+        "delegation": "Attend le {on}",
+        "stage": "Son stage steward l'a en charge"
       },
       "keeperTitle": "Arrêtée, dite à {by} : ouvrir son panneau.",
-      "keptBy": "gardée par {by}"
+      "keptBy": "gardée par {by}",
+      "handedTitle": "Ouvrir le panneau de son stage steward.",
+      "handedOpen": "ouvrir sa veille",
+      "handedLabel": "Ouvrir la veille de la carte {id}",
+      "miss": {
+        "cost": "Hors cible : le coût de la carte dépasse la cible de son board",
+        "lead": "Hors cible : le délai de la carte dépasse la cible de son board",
+        "stay": "Hors cible : le séjour de la carte dans cet état dépasse la cible de son board"
+      },
+      "agentTalk": "Parler à {name}",
+      "agentTalkState": "Parler à {name} ({state})"
     },
     "home": {
       "title": "Accueil",
@@ -305,6 +322,126 @@
     "titleIn": "{page} · {section}",
     "crumbs": {
       "instance": "Instance"
+    },
+    "journal": {
+      "line": {
+        "boardCreated": "a enregistré le board « {text} »",
+        "boardDefined": "a adopté une définition : états {text}",
+        "boardDefinedBare": "a adopté une définition, sans changer ses états",
+        "boardTold": "a dit au steward : {text}",
+        "boardHandover": "a passé la main à sa relève : {text}",
+        "boardNoted": "a noté : {text}",
+        "created": "a créé la carte « {text} »",
+        "renamed": "a renommé la carte : « {text} »",
+        "split": "a découpé la carte en sous-cartes : {text}",
+        "archived": "a archivé la carte : {text}",
+        "archivedBare": "a archivé la carte",
+        "unarchived": "a désarchivé la carte : {text}",
+        "unarchivedBare": "a désarchivé la carte",
+        "paused": "a mis la carte en pause : {text}",
+        "pausedBare": "a mis la carte en pause",
+        "resumed": "a repris la carte",
+        "relieved": "a relevé le handler : {text}",
+        "recap": "a écrit le récap : {text}",
+        "pruned": "a élagué les anciennes versions : {text}",
+        "measured": "a mesuré l'arbre : {text}",
+        "artifact": "a déposé « {text} »",
+        "decision": "a décidé : {text}",
+        "reply": "a répondu : {text}",
+        "progress": "a dit où en est la carte : {text}",
+        "state": "a passé la carte à {state}",
+        "type": "a changé le type de la carte : {text}",
+        "closing": "a clos la carte : {text}",
+        "demand": "a demandé : {text}",
+        "comment": "a commenté : {text}",
+        "other": "{kind} : {text}"
+      },
+      "today": "Aujourd'hui",
+      "yesterday": "Hier",
+      "duration": {
+        "under": "moins d'une minute",
+        "daysHours": "{d} j {h} h",
+        "days": "{d} j",
+        "hoursMinutes": "{h} h {m}",
+        "hours": "{h} h",
+        "minutes": "{m} min"
+      },
+      "fold": {
+        "deposits": "{n} dépôt | {n} dépôts",
+        "progress": "{n} « où en est la carte »",
+        "others": "{n} autre trace | {n} autres traces"
+      },
+      "who": {
+        "all": "Tout",
+        "director": "Le Directeur",
+        "label": "Lignes montrées"
+      },
+      "foldAll": "Tout replier",
+      "unfoldAll": "Tout déplier",
+      "emptyDirector": "Le Directeur n'a rien écrit ici.",
+      "empty": "Rien n'est écrit.",
+      "cardOwner": "n° {ref} · {name}",
+      "cardRef": "n° {id}",
+      "since": "dès {hour}",
+      "rest": "et {n} autre | et {n} autres",
+      "waitOpen": "vous attend depuis",
+      "waitPast": "vous a attendu",
+      "versions": "{n} versions",
+      "older": "Lignes plus anciennes",
+      "deposited": "a déposé",
+      "green": "verte",
+      "sentBack": "renvoyée au handler",
+      "facts": {
+        "movedTitle": "Cartes qui ont changé d'état",
+        "moved": "{n} ont bougé",
+        "greenTitle": "Verdicts verts",
+        "sentBackTitle": "Cartes renvoyées",
+        "endedTitle": "Livrées et fermées",
+        "closed": ", {n} fermée | , {n} fermées",
+        "longest": "La plus longue : {duration}",
+        "waits": "{n} attente, max {duration} | {n} attentes, max {duration}"
+      },
+      "delivered": "{n} livrée | {n} livrées",
+      "closed": "{n} fermée | {n} fermées",
+      "rhythm": {
+        "title": "Le rythme",
+        "legend": "Par jour. Chaque case est une heure, plus foncée avec plus de lignes.",
+        "go": "Aller à ce jour",
+        "none": "Aucune ligne ce jour"
+      },
+      "glance": {
+        "lines": "{n} ligne | {n} lignes",
+        "traces": "{n} dépôt ou point d'avancement | {n} dépôts et points d'avancement",
+        "summary": "{lines}, dont {traces}",
+        "moved": "a changé d'état | ont changé d'état",
+        "verdict": "verdict | verdicts",
+        "green": "{n} vert | {n} verts",
+        "sentBack": "{n} renvoyé | {n} renvoyés",
+        "verdicts": "{verdicts} · {green} · {sent}",
+        "ended": "{delivered} · {closed}",
+        "waiting": "vous attend maintenant | vous attendent maintenant",
+        "nobody": "personne ne vous attend",
+        "waitsToday": "· aujourd'hui, {n} attente, la plus longue {duration} | · aujourd'hui, {n} attentes, la plus longue {duration}",
+        "sinceWhen": "depuis {duration}"
+      }
+    },
+    "split": {
+      "mother": "Carte mère {parent}",
+      "motherLabel": "Carte mère",
+      "motherNo": "Carte mère n° {parent}",
+      "number": "n° {n}",
+      "progress": "{n} terminée sur {total} | {n} terminées sur {total}",
+      "waiting": "{n} vous attend | {n} vous attendent",
+      "ended": "{n} terminée | {n} terminées",
+      "ghost": "{who} : {title}, {count}",
+      "groupAria": "Carte mère {parent} : {here} sur {total} dans cette colonne",
+      "here": "{here} sur {total} ici",
+      "subTitle": "n° {id} · {title}",
+      "above": "{n} plus haut, avec sa mère | {n} plus haut, avec leur mère"
+    },
+    "talk": {
+      "with": "Converser avec {name}",
+      "label": "Converser"
     }
   }
 }

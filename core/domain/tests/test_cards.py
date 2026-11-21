@@ -5,7 +5,7 @@ from pydantic import ValidationError
 
 from conftest import touching
 from debussy import card as card_brick
-from debussy.board import BoardFiles, Boards, NewBoard
+from debussy.board import BoardFiles, Boards
 from debussy.card import Cards, NewCard
 from debussy.card.store import CardStore
 from debussy.journal import Journal
@@ -94,11 +94,10 @@ def test_a_title_is_the_same_rule_for_a_card_as_for_a_session(world):
     assert refusal(lambda: card(world, "   ")).why != refusal(lambda: card(world, "x" * 121)).why  # empty is another mistake
 
 
-def test_a_card_names_its_board_in_the_boards_words(world):
-    too_long = "b" * 41  # longer than a board's id may be: no board can ever bear it
-    board_says = refusal(lambda: world.boards.create(NewBoard(id=too_long, name="B")))
+def test_a_card_names_its_board_by_the_form_of_an_id(world):
+    too_long = "b" * 41  # longer than the form of an id allows: no board can ever bear it
     mine = refusal(lambda: card(world, board=too_long))
-    assert (mine.kind, mine.code, mine.why) == (board_says.kind, board_says.code, board_says.why) == (Kind.INVALID, "ID", board_says.why)
+    assert (mine.kind, mine.code) == (Kind.INVALID, "ID")
     assert kind_of(lambda: card(world, board="Mon Board")) == (Kind.INVALID, "ID")
     assert world.cards.list().total == 0  # nothing was written
 
@@ -597,7 +596,7 @@ def test_a_card_at_an_end_state_says_how_it_finished(world):
     assert (placed.card.id, placed.outcome) == (int(c), "failure")
 
 
-def test_a_card_off_its_path_or_its_type_is_a_stray_which_the_master_puts_back(world):
+def test_a_card_off_its_path_or_its_type_is_a_stray_which_the_steward_puts_back(world):
     world.define("flux", TYPED)
     c = card(world, board="flux")
     world.cards.set_state(str(c.id), "doing")
@@ -610,23 +609,23 @@ def test_a_card_off_its_path_or_its_type_is_a_stray_which_the_master_puts_back(w
     assert world.cards.on_board("flux").strays == [] and not world.cards.get(str(c.id)).stray
 
 
-# ---- its orchestrator changes session at its post's threshold (ADR 0042, D5, D6)
+# ---- its handler changes session at its post's threshold (ADR 0042, D5, D6)
 
 
-def test_a_card_s_orchestrator_is_born_with_its_post_s_threshold_and_changes_session_at_it_staying_one_agent(world):
+def test_a_card_s_handler_is_born_with_its_post_s_threshold_and_changes_session_at_it_staying_one_agent(world):
     world.define(
         "self",
         '[board]\nname = "Self"\n[[states]]\nid = "todo"\n[[types]]\nid = "card"\nlabel = "Carte"\n'
-        'orchestrator = { agents = "card-orchestrator", threshold = 50 }\n',
+        'handler = { agents = "card-handler", threshold = 50 }\n',
     )
     c = card(world, board="self")
-    first = world.cards.get(str(c.id)).orchestrator
+    first = world.cards.get(str(c.id)).handler
     world.agent.usage(world.sessions.get(first.id).runs[-1].id, used=110_000, window=200_000)  # 55 %: under 70, past its post's 50
     world.agent.finish(world.sessions.get(first.id).runs[-1].id, result="Cadrage écrit.")
     world.sessions.sweep()
     world.cards.tell(str(c.id), "Et la suite ?")
     d = world.cards.get(str(c.id))
-    assert d.orchestrator.id != first.id and d.orchestrator.name == first.name
+    assert d.handler.id != first.id and d.handler.name == first.name
     assert len(world.assignments.owned(f"card:{c.id}").assignments) == 1  # the card stays one agent's
-    assert world.assignments.terms(d.orchestrator.owner, d.orchestrator.role).at == 0.5
+    assert world.assignments.terms(d.handler.owner, d.handler.role).at == 0.5
     assert "Cadrage écrit." in world.agent.launches[-1][0].prompt

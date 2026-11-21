@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Literal
 
 from debussy.artifact import ArtifactType
@@ -17,6 +17,7 @@ class HolderView(View):
     """An agent at a post, its weight, and its share of the post's assignments in percent (rounded)."""
 
     agent: str
+    agent_name: str = ""  # its name, what a person reads: the brick that knows the agents says it (`PostView.named`); its id until then
     weight: int
     share: int
 
@@ -30,7 +31,13 @@ class PostView(View):
     @classmethod
     def of(cls, p: d.Post) -> PostView:
         shares = p.shares()
-        return cls(function=p.function, agents=[HolderView(agent=a, weight=w, share=shares[a]) for a, w in p.agents])
+        return cls(function=p.function, agents=[HolderView(agent=a, agent_name=a, weight=w, share=shares[a]) for a, w in p.agents])
+
+    def named(self, names: Mapping[str, str]) -> PostView:
+        """Its holders by their names (`names`: by id; an id with none stays its own)."""
+        for h in self.agents:
+            h.agent_name = names.get(h.agent) or h.agent
+        return self
 
 
 class StateView(View):
@@ -41,7 +48,7 @@ class StateView(View):
     when: str = ""  # what it takes to enter, in words; empty: nothing
     end: Literal["", "success", "failure"] = ""  # an end state, a card there is done, and how; empty: none
     fold: bool = False  # the console shows its cards folded to a line by default
-    master: PostView | None = None  # its Stage Master's post (ADR 0040, 0042); None: none
+    steward: PostView | None = None  # its Stage Steward's post (ADR 0040, 0042); None: none
     demandable: list[str] = []  # the artifact types the Director may demand for entering it (ADR 0044, D4); empty: none
 
     @classmethod
@@ -54,7 +61,7 @@ class StateView(View):
             when=" et ".join(x.describe(c) for c in s.when),
             end="success" if s.end == "success" else "failure" if s.end == "failure" else "",
             fold=s.fold,
-            master=PostView.of(s.master) if s.master else None,
+            steward=PostView.of(s.steward) if s.steward else None,
             demandable=list(s.demandable),
         )
 
@@ -181,7 +188,7 @@ class WaitingView(View):
 
 class CardTypeView(View):
     """A card type of the board: what a card of it carries (its types of artifact, its decisions, the kinds of line of its journal), the
-    orchestrator it is given (None: none), and its path: the states its cards go through, in order, where they are born, the `from` it
+    handler it is given (None: none), and its path: the states its cards go through, in order, where they are born, the `from` it
     gives some of them in place of the board's."""
 
     id: str
@@ -192,11 +199,11 @@ class CardTypeView(View):
     artifacts: list[ArtifactTypeView] = []
     decisions: list[DecisionView] = []
     journal: list[JournalKindView] = []
-    orchestrator: PostView | None = None
+    handler: PostView | None = None
 
     @classmethod
     def of(cls, t: d.CardType, x: judge.Cycle) -> CardTypeView:
-        o = t.orchestrator
+        o = t.handler
         return cls(
             id=t.id,
             label=t.label,
@@ -206,7 +213,7 @@ class CardTypeView(View):
             artifacts=[ArtifactTypeView.of(a) for a in x.staged(t)],
             decisions=[DecisionView.of(y) for y in t.decisions],
             journal=[JournalKindView.of(k) for k in t.journal],
-            orchestrator=PostView.of(o) if o else None,
+            handler=PostView.of(o) if o else None,
         )
 
 

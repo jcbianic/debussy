@@ -2,6 +2,7 @@ import contextlib
 import dataclasses
 import itertools
 import json
+import os
 import random
 import re
 import sqlite3
@@ -18,20 +19,26 @@ import pytest
 
 from debussy import account, instance, runtime
 from debussy.agent import Assignments
+from debussy.agent.templates import PACKAGE as TEMPLATES
 from debussy.board import FUNCTIONS, BoardFiles, Boards, IssueGroupView
 from debussy.build import Debussy, card_jobs, waking
 from debussy.card import Cards
 from debussy.git import Issue, Pull
 from debussy.host import Host, Reading
+from debussy.ids import Ids, is_issued
 from debussy.journal import Journal
+from debussy.kernel import director
 from debussy.kernel.errors import DomainError, not_found, refused
 from debussy.kernel.extension import Extensions
 from debussy.kernel.instance import Archive
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.queue import FakeExecutor, Pressure, Queue
-from debussy.schema import open_ledger
+from debussy.schema import MIGRATIONS, open_ledger
 from debussy.session import FakeAgent, Sessions
+
+# The Director's password is hashed 32 times lighter in the tests (about 3 ms, not 100): a hash keeps its cost, which `opens` reads back.
+director.SCRYPT = (2**10, 8, 1)
 
 # The extensions' packages (extensions/<name>/debussy_<name>/) are importable by their tests, which run with the core's.
 for _ext in sorted((Path(__file__).resolve().parents[1] / "extensions").glob("*/debussy_*")):
@@ -41,6 +48,29 @@ for _ext in sorted((Path(__file__).resolve().parents[1] / "extensions").glob("*/
 for _tests in ("cli", "gateway"):
     sys.path.insert(0, str(Path(__file__).resolve().parent / _tests / "tests"))
 pytest_plugins = ["cli_harness", "gateway_harness"]
+
+
+class FixtureIds(Ids):
+    """The registry of the suite's World. A fixture names its boards and agents by readable words (`ravel`, `lead`) that nothing emitted:
+    the first time one is asked about, it is inscribed (`adopt`, ADR 0076) as the kind asked, as `define` does for a board. An id at the
+    form of an emitted one with a digit in it (`k7m2qx`; `keeper` is a word that fits the form) is left as it is, and so is a template's word (`hr`) unless a file of the instance's `agents/` bears it
+    (a fixture's agent of that name); so that what they stand for is still tested. A test of
+    the refusal of a hand-written file asks a plain `Ids` over a ledger of its own."""
+
+    def __init__(self, ledger: Any, agents: Path | None = None):
+        super().__init__(ledger)
+        self._agents = agents
+        self.lenient = True  # a test of the refusal or of the migration of words turns it off
+
+    def known(self, id: str, kind: str) -> bool:
+        with self._lock:
+            if not self.lenient:
+                return super().known(id, kind)
+            word = (TEMPLATES / f"{id}.toml").is_file() and not (self._agents is not None and (self._agents / f"{id}.toml").is_file())
+            if self._store.has(id) is None and not (is_issued(id) and any(c.isdigit() for c in id)) and not word:
+                self.adopt([id], kind)
+            return super().known(id, kind)
+
 
 # The ledger's lock guards its connection (kernel/sqlite.py): production code reads or writes the ledger only with it held, and calls
 # what is slow and outside it (a process, a file, the network) only with it released. The whole suite holds both: every ledger a test
@@ -121,8 +151,11 @@ AUDITED = {"open", "os.listdir", "os.scandir", "glob.glob", "glob.glob/2", "subp
 
 
 def _importing(frame: FrameType | None) -> bool:
+    """Whether `frame` runs for the import system or for coverage, not for the code under test: an import opens its module's file, and
+    coverage reads a file's source when it first measures a branch of it, in whichever test gets there first."""
     while frame is not None:
-        if frame.f_code.co_filename.startswith("<frozen importlib"):
+        name = frame.f_code.co_filename
+        if name.startswith("<frozen importlib") or f"{os.sep}coverage{os.sep}" in name:
             return True
         frame = frame.f_back
     return False
@@ -177,7 +210,40 @@ def _watched_ledgers():
 
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(Ledger, "__init__", watched)
+        patch.setattr(Ledger, "_migrate", _copied)
         yield
+
+
+REPLAYED = Ledger._migrate  # the migrations replayed on a ledger, statement by statement
+MIGRATED: list[bytes] = []  # a `:memory:` ledger at the last version, as bytes, migrated once for the suite
+
+
+def migrated_image() -> bytes:
+    """A ledger at the last version, as bytes: every migration replayed once for the suite (a worker), on a ledger of its own."""
+    if not MIGRATED:
+        ledger = Ledger(":memory:", ())  # held while it is read: a ledger let go closes its connection
+        ledger._migrations = MIGRATIONS
+        REPLAYED(ledger, False)
+        MIGRATED.append(ledger.db.serialize())
+    return MIGRATED[0]
+
+
+def _copied(self: Ledger, asked: bool) -> None:
+    """A new ledger at `MIGRATIONS`, in memory or in a file, is given a copy of the suite's (`migrated_image`): replaying the 82
+    migrations, for each of the 2600 new ledgers the suite opens (fixtures, `build`, `debussy start`), was its largest cost in SQLite.
+    A ledger already at a version, or opened with migrations of a test's own, replays them: what migrating does is pinned there."""
+    if self._migrations is not MIGRATIONS or self.version:
+        return REPLAYED(self, asked)
+    self.migrated_from = 0
+    if self.path == ":memory:":
+        self.db.deserialize(migrated_image())
+        return
+    image = sqlite3.connect(":memory:")
+    try:
+        image.deserialize(migrated_image())
+        image.backup(self.db)  # written through the file's connection: another process opening the file reads it
+    finally:
+        image.close()
 
 
 @pytest.fixture(autouse=True)
@@ -203,20 +269,6 @@ LOGGED_IN = {
 }
 
 
-MIGRATED: list[bytes] = []  # a `:memory:` ledger at the last version, as bytes, migrated once for the suite
-
-
-def migrated_ledger() -> Ledger:
-    """A private ledger at the last version, a copy of one migrated once for the suite: migrating anew took a World 8 ms of its 9
-    (every migration, each statement), a test's setup over and over. What the migrations do is pinned by the tests that run them."""
-    if not MIGRATED:
-        migrated = open_ledger(":memory:")  # held while it is read: a ledger let go closes its connection
-        MIGRATED.append(migrated.db.serialize())
-    ledger = Ledger(":memory:", ())  # opened empty: nothing to migrate, then filled with the copy, its `user_version` with it
-    ledger.db.deserialize(MIGRATED[0])
-    return ledger
-
-
 class World:
     """The bricks on one `:memory:` ledger and a FakeAgent, with a clock and ids a test can read: `world.sessions`, `world.assignments`, `world.boards` (their
     files in `world.folder`, the instance's `boards/`), `world.cards`, `world.host` (the machine it reads is `world.machine`), and `world.debussy` for the CLI and the gateway (`world.debussy_for(settings)` for an instance; `published` and `upstream_down` play
@@ -226,7 +278,7 @@ class World:
     (a line on no session) or a raw read of the ledger; `world.ledger` the one ledger."""
 
     def __init__(self, cap=4, folder=None):
-        self.ledger = ledger = migrated_ledger()
+        self.ledger = ledger = open_ledger(":memory:")  # a copy of the suite's ledger (`_copied`)
         self.agent = FakeAgent()
         for verb in ("launch", "send", "observe", "kill"):
             setattr(self.agent, verb, outside(ledger, f"the runner's {verb}", getattr(self.agent, verb)))
@@ -253,19 +305,32 @@ class World:
             new_id=lambda: f"id-{next(ids):04d}",
         )
         labels = {**FUNCTIONS, **instance.FUNCTIONS}
+        self.registry = FixtureIds(
+            ledger, self.folder.parent / "agents"
+        )  # the registry of emitted ids; a fixture's board is adopted by it (`define`), never emitted
         self.assignments = Assignments(
             ledger,
             self.sessions,
             agents=self.folder.parent / "agents",
+            ids=self.registry,
             labels=labels,
             posts=lambda: self.boards.posts(),
             works=lambda id: self.cards.works(id),
+            reads=("Bash(read *)",),  # made-up: the real ones are the module Git's, handed by build.py
+            places=lambda owners: {o: b.name for b in self.boards.list().boards if (o := f"board:{b.id}") in owners},
+            team=lambda owner: self.team(owner),
             clock=clock,
         )
         self.terms_of: Callable[[str, str], Any] = lambda owner, role: self.assignments.terms(
             owner, role
         )  # what an owner says at each launch
-        self.instance_subjects: list[str] = []  # what the Instance Master was told: the World's instance runs bare, it starts nothing
+        self.team: Callable[[str], Any] = lambda owner: (
+            None
+        )  # the team a root owner bounds a delegation's birth to (None: not bounded), a test may hand a made-up port
+        self.instance_subjects: list[str] = []  # what the Instance Steward was told: the World's instance runs bare, it starts nothing
+        self.missions: Callable[[str], Any] = lambda id: self.cards.served(
+            id
+        )  # what the agents serve on a board: Card's, a test may hand a made-up port
         self.chance = lambda ids, weights: random.Random(0).choices(ids, weights)[0]  # how a post draws: fixed, a test may fix another
         self.remotes = self.folder.parent / "remotes"  # the repositories a board's clone is made from: <remotes>/<owner>/<name>
         self.on_github: dict[str, list[Issue]] = {}  # the issues GitHub gives for a repository, whatever the group asks
@@ -292,7 +357,9 @@ class World:
             groups=lambda: self.groups,
             held=lambda id: self.cards.held(id),
             purge=lambda id: self.cards.purge(id),
+            missions=lambda id: self.missions(id),
             clock=clock,
+            ids=self.registry,
         )
         self.media = self.folder.parent / "runtime" / "media" / "cards"  # where the cards' artifacts are kept
         levels = ("neutral", "ok", "warn", "bad")
@@ -340,8 +407,10 @@ class World:
         self.published: list[str] = []  # the versions of Debussy the fake upstream publishes
         self.upstream_down = False  # the fake upstream does not answer
         self.clock = clock
-        self.instance = self.keeper(Settings(home=None, runtime=Path("/nonexistent/runtime")))  # Debussy runs bare: no instance
+        bare = Settings(home=None, runtime=self.folder.parent / "runtime")  # Debussy runs bare: no instance; its Data in the test's folder
+        self.instance = self.keeper(bare)
         self.ledger = ledger
+        self._made: list[account.Accounts] = []  # the account bricks made on a played Claude Code, a login each may leave under way
         self.accounts = self._accounts(self.folder.parent / "claude")
         self.debussy = Debussy(
             sessions=self.sessions,
@@ -352,9 +421,9 @@ class World:
             host=self.host,
             queue=self.queue,
             instance=self.instance,
-            runtime=self.runtime_for(Settings(home=None, runtime=Path("/nonexistent/runtime"))),
+            runtime=self.runtime_for(bare),
             account=self.accounts,
-            settings=Settings(home=None, runtime=Path("/nonexistent/runtime")),
+            settings=bare,
             extensions=Extensions(),
         )
 
@@ -367,7 +436,15 @@ class World:
         claude.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{FAKE_CLAUDE}" "{self._claude_state}" "$@"\n')
         claude.chmod(0o755)
         settings = Settings(home=None, runtime=at, env={"DEBUSSY_CLAUDE": str(claude)})
-        return account.wire(self.ledger, settings, self.sessions, clock=clock or self.clock)
+        made = account.wire(self.ledger, settings, self.sessions, clock=clock or self.clock)
+        self._made.append(made)
+        return made
+
+    def close(self) -> None:
+        """A login a test left under way stopped: its `claude auth login`, a process, would wait for its code until the worker ends."""
+        for made in self._made:
+            with made._logins:
+                made._drop()
 
     def claude(self, **state):
         """The played Claude Code's state, changed: `account` (what `auth status` says), `next` (who `auth login` logs in), and the
@@ -398,6 +475,7 @@ class World:
             self.assignments,
             self.runtime_for(s),
             boards=self.boards,
+            ids=self.registry,
             queue_held=lambda: self.queue.held(),
             extensions=extensions,
         )
@@ -466,12 +544,28 @@ class World:
         return subprocess.run([*git, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
 
     def define(self, id, text):
-        """The board `id` defined by `text`, as its Board Master would: its file written in the instance's folder, then the pass."""
+        """The board `id` defined by `text`, as its Board Steward would: its file written in the instance's folder, then the pass."""
+        self.folder.mkdir(parents=True, exist_ok=True)
+        (self.folder / f"{id}.toml").write_text(text)
+        self.registry.adopt([id], "board")  # a fixture's id is readable (`ravel`), so the registry adopts it: nothing emitted it
+        self.declare_agents(text)
+        self.boards.sync()
+        return self.boards.get(id).board
+
+    def written(self, id, text):
+        """The file of a board whose id was emitted (`boards.create`), as its Board Steward writes it: at that id, then the pass. Its id is the
+        registry's already, so it is not adopted."""
         self.folder.mkdir(parents=True, exist_ok=True)
         (self.folder / f"{id}.toml").write_text(text)
         self.declare_agents(text)
         self.boards.sync()
         return self.boards.get(id).board
+
+    def post_of(self, board=None):
+        """The id of the board of post that holds the requests of `board`'s Board Steward (None: the Instance Steward's): emitted, so found by its `for`."""
+        to = ("steward", board) if board else ("instance", "")
+        [found] = [b.id for b in self.boards.list().boards if self.boards.addressee(b.id) == to]
+        return found
 
     def declare_agents(self, text):
         """An empty file for each agent the posts of `text` name that the instance does not declare yet (a post takes declared agents)."""
@@ -486,6 +580,9 @@ class World:
                     return
                 agents.mkdir(parents=True, exist_ok=True)
                 (agents / f"{named[1]}.toml").write_text("")
+                self.registry.adopt(
+                    [named[1]], "agent"
+                )  # a fixture's agent is readable (`lead`): the registry adopts it, nothing emitted it
 
     def outdate(self, id, text):
         """The board `id` left on `text`, its file and its active definition, as one adopted under a grammar Debussy no longer reads
@@ -533,4 +630,6 @@ def ask():
 
 @pytest.fixture
 def world(tmp_path):
-    return World(folder=tmp_path / "boards")
+    w = World(folder=tmp_path / "boards")
+    yield w
+    w.close()

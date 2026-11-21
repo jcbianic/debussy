@@ -11,7 +11,7 @@ startEach(import.meta.url);
 const reads = () => gateway.calls.filter((c) => c.path !== "/api/director/persona");
 
 const session = (status: string, id = "s1") => ({ session: { id, name: "talk-air", status }, runs: [], messages: [], steps: [] });
-const talk = (name: string, id: string, archived = false) => ({ name, archived, current: { id, name, status: "done" } });
+const talk = (name: string, id: string, archived = false, owner = "director") => ({ name, owner, archived, current: { id, name, status: "done" } });
 type Detail = Parameters<typeof useAgentConversation>[0];
 const agent = (conversations: ReturnType<typeof talk>[]): Detail =>
   ref({ agent: { id: "air" }, conversations, conversation: conversations.find((c) => !c.archived) ?? null } as never) as Detail;
@@ -140,11 +140,11 @@ test("a question about a document names it, so that the agent is given its text"
 const about = (threads: ReturnType<typeof talk>[]): Detail =>
   ref({ agent: { id: "air" }, conversations: [talk("talk-air", "s9")], conversation: talk("talk-air", "s9"), discussions: threads, discussion: threads.find((t) => !t.archived) ?? null } as never) as Detail;
 
-test("a discussion is about the agent, with the master: its threads, not the agent's conversations, and its own route", async () => {
+test("a discussion is about the agent, with the steward: its threads, not the agent's conversations, and its own route", async () => {
   const detail = about([talk("agent-air.2", "s2"), talk("agent-air", "s1")]);
   gateway.on("GET /api/sessions/s2", session("done", "s2"));
   gateway.on("POST /api/agents/air/discuss", () => ({ outcome: "resumed", session: "s2", name: "agent-air.2" }));
-  const { result, unmount } = await mountComposable(() => useAgentConversation(detail, noop, "master"));
+  const { result, unmount } = await mountComposable(() => useAgentConversation(detail, noop, "steward"));
   result.open.value = true;
   await tick(0);
   assert.deepEqual(result.conversations.value.map((c) => c.name), ["agent-air.2", "agent-air"]);
@@ -161,12 +161,19 @@ test("a new discussion is begun with `new`, and its born name is then the one sh
   const detail = about([]);
   gateway.on("POST /api/agents/air/discuss", () => ({ outcome: "started", session: "s1", name: "agent-air" }));
   gateway.on("GET /api/sessions/s1", session("starting"));
-  const { result, unmount } = await mountComposable(() => useAgentConversation(detail, async () => { detail.value = about([talk("agent-air", "s1")]).value; }, "master"));
+  const { result, unmount } = await mountComposable(() => useAgentConversation(detail, async () => { detail.value = about([talk("agent-air", "s1")]).value; }, "steward"));
   result.open.value = true;
   result.begin();
   result.message.value = "bis";
   await result.tell("air");
   assert.deepEqual(gateway.to("POST /api/agents/air/discuss")[0]?.body, { text: "bis", files: [], new: true });
   assert.equal(result.selected.value, "agent-air");
+  await unmount();
+});
+
+test("the panel holds the Director's own conversations only: a message by name reaches none of those held elsewhere, which the page lists apart", async () => {
+  const detail = agent([talk("talk-b-air", "s9", false, "site:b"), talk("talk-air", "s1")]);
+  const { result, unmount } = await mountComposable(() => useAgentConversation(detail, noop));
+  assert.deepEqual(result.conversations.value.map((c) => c.name), ["talk-air"]);
   await unmount();
 });

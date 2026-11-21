@@ -2,10 +2,10 @@
 
 GET    /boards?q=&limit=&offset=     a page of boards, by id (limit: 50, at most 200), how many match, those being created, and the
                                      files that are no board
-POST   /boards                       {id, name?, brief?, repository?, clone?}  a board initiated (201): its Board Master is born in
+POST   /boards                       {id, name?, brief?, repository?, clone?}  a board initiated (201): its Board Steward is born in
                                      the instance's repository and writes its file; 404 NO_INSTANCE without an instance
 GET    /boards/{id}                  one board: its active definition (its `repositories`, one by default; `migration`, what to write
-                                     when its file says the former `[board] repository`), its clone, its master and the sessions it owns, its
+                                     when its file says the former `[board] repository`), its clone, its steward and the sessions it owns, its
                                      journal (no file: the console polls it); `problem` says why its active definition no longer
                                      reads
 GET    /boards/{id}/removal          what goes with it if it is deleted: its cards, archived ones too (the console reads it when
@@ -19,13 +19,21 @@ GET    /boards/{id}/workflow         its states, whence each is entered, what it
 GET    /boards/{id}/card-type?type=  one card type in words (the first when `type` is empty; 404 TYPE), likewise
 PATCH  /boards/{id}            {name?, description?, icon?, color?}  its name, description, icon or colour changed alone in its file
 PUT    /boards/{id}/definition       {text}  the definition replaced, checked whole; 422 with the mistake's place, nothing changed
-POST   /boards/{id}/master           {text, conversation?, new?}  a message to its master, in the conversation named (archived or
+POST   /boards/{id}/steward          {text, conversation?, new?}  a message to its Board Steward, in the conversation named (archived or
                                      not; 404 CONVERSATION), a new one, or by default the newest not archived; the journal keeps it
+POST   /boards/{id}/recruits/{agent}/conversations   {text, conversation?, new?}  the Director's message to a recruit of the board, in one of
+                                     its conversations about it (read-only, declared; 404 CONVERSATION; 409 NOT_RECRUIT for an agent that is
+                                     none of the team)
+GET    /boards/{id}/recruits/{agent}/conversations   its conversations about the board, newest first, and `read_only` (declared | real)
 PUT    /boards/{id}/pause           {paused, state?}  the board paused or resumed, or the state (ADR 0048, 0037; an unknown or end state 422), the ledger's
-GET    /boards/{id}/masters         what watches it (card 56): its task masters and stage masters (the archivist among them), each with its post read
-                                     without drawing, its assignments, the cards told and to tell, the next due; the ledger alone
-PUT    /boards/{id}/masters/{post}  {on}  the master's post (`watch`, or `stage:<state>`, encoded `stage%3A<state>`) switched on or off on
-                                     this machine (the ledger's, never the file): what watches the board as it is; 404 MASTER
+GET    /boards/{id}/stewards         what watches it (card 56): its task stewards and stage stewards (the archivist among them), each with its post read
+                                     without drawing, its assignments, the cost of each and of each of its stewards (reliefs included), their last words, the cards each keeps
+                                     (the try n of N, since when, whether the Director is asked), the notices a suspended post holds, the cards told and
+                                     to tell, the next due; the ledger alone
+PUT    /boards/{id}/stewards/{post}  {on}  the steward's post (`watch`, or `stage:<state>`, encoded `stage%3A<state>`) switched on or off on
+                                     this machine (the ledger's, never the file): what watches the board as it is; 404 STEWARD
+POST   /boards/{id}/stewards/{post}/relieve  {reason, name?}  the steward of that post relieved now by the Director (card 80): a new one told
+                                     what its former kept; 409 WORKING (at work) or OFF (post switched off), 422 WHY (no reason), 404 STEWARD
 GET    /boards/{id}/routines        its routines, each where it is: its last card, when it is due, what holds it back (ADR 0041); the
                                      quota is read, so the console reads it apart from the board's cards
 POST   /boards/{id}/routines/{routine}/run   the routine's card opened now, whatever holds it back (201); 404 ROUTINE
@@ -34,7 +42,7 @@ PUT    /boards/{id}/capacity        {value}  how many of its cards may work at o
 GET    /boards/{id}/queue-share     how many of its jobs the queue lets run at once (0: none, only the instance's cap holds them), the ledger's
 PUT    /boards/{id}/queue-share     {value}  that share set (0 to 99, else 422; the Director's)
 GET    /boards/{id}/test            the steps `debussy test` runs for its cards (`[[test]]` in its file), in order, from its active definition alone
-POST   /boards/{id}/types            {id, label?, brief?}  a card type asked of its master, who writes it in its file; 409 EXISTS
+POST   /boards/{id}/types            {id, label?, brief?}  a card type asked of its steward, who writes it in its file; 409 EXISTS
 PUT    /boards/{id}/preset          {name}  one of its presets applied at once (ADR 0054; 404 PRESET), the ledger's; answers the board
 PUT    /boards/{id}/clone            {path, repository?}  the path of the clone of its repository (its id; none: the default one) on this
                                      machine, absolute ("": in the runtime); 422 for a repository it does not have
@@ -54,6 +62,7 @@ from pydantic import BaseModel, Field
 
 from debussy.board import (
     ApplyPreset,
+    BoardCreated,
     BoardDetail,
     BoardListing,
     BoardView,
@@ -77,11 +86,12 @@ from debussy.board import (
     SetCapacity,
     SetPause,
     SetQueueShare,
+    Talks,
     TestStepView,
     WorkflowText,
 )
 from debussy.build import Debussy
-from debussy.card import CardView, Masters, Routines, RoutineState
+from debussy.card import CardView, Routines, RoutineState, Stewards
 from debussy.kernel.caller import DIRECTOR
 from debussy.session import Told
 from debussy_gateway.session import Upload
@@ -106,6 +116,11 @@ class Switch(BaseModel):
     on: bool
 
 
+class Relieve(BaseModel):
+    reason: str = ""  # the Director's why: required, the brick says 422 WHY when it is empty
+    name: str = ""  # which task steward, by default the first
+
+
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
     r = APIRouter(prefix="/boards", tags=["boards"])
 
@@ -113,8 +128,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def list_boards(q: str = "", limit: int = Query(50, ge=0, le=200), offset: int = Query(0, ge=0)) -> BoardListing:
         return bricks().boards.list(query=q, limit=limit, offset=offset)
 
-    @r.post("", response_model=Told, status_code=201)
-    def create_board(body: NewBoard) -> Told:
+    @r.post("", response_model=BoardCreated, status_code=201)
+    def create_board(body: NewBoard) -> BoardCreated:
         return bricks().boards.create(body, DIRECTOR)
 
     @r.post("/check", response_model=Checked)
@@ -145,6 +160,20 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def recruit(id: str, body: NewRecruit) -> BoardView:
         return bricks().boards.recruit(id, body, DIRECTOR)
 
+    @r.delete("/{id}/recruits/{agent}", response_model=BoardView)
+    def dismiss(id: str, agent: str) -> BoardView:
+        return bricks().boards.dismiss(id, agent, DIRECTOR)
+
+    @r.post("/{id}/recruits/{agent}/conversations", response_model=Told, status_code=201)
+    def talk_to_recruit(id: str, agent: str, body: Say) -> Told:
+        return bricks().boards.talk(
+            id, agent, body.text, DIRECTOR, conversation=body.conversation, new=body.new, files=[f.attachment() for f in body.files]
+        )
+
+    @r.get("/{id}/recruits/{agent}/conversations", response_model=Talks)
+    def recruit_conversations(id: str, agent: str) -> Talks:
+        return bricks().boards.talks(id, agent)
+
     @r.get("/{id}/file", response_model=FileView)
     def board_file(id: str) -> FileView:
         return bricks().boards.file(id)
@@ -165,19 +194,23 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def describe_board(id: str, body: Describe) -> BoardView:
         return bricks().boards.describe(id, body, DIRECTOR)
 
-    @r.post("/{id}/master", response_model=Told)
-    def tell_master(id: str, body: Say) -> Told:
+    @r.post("/{id}/steward", response_model=Told)
+    def tell_steward(id: str, body: Say) -> Told:
         return bricks().boards.tell(
             id, body.text, DIRECTOR, conversation=body.conversation, new=body.new, files=[f.attachment() for f in body.files]
         )
 
-    @r.get("/{id}/masters", response_model=Masters)
-    def board_masters(id: str) -> Masters:
-        return bricks().cards.masters(id)
+    @r.get("/{id}/stewards", response_model=Stewards)
+    def board_stewards(id: str) -> Stewards:
+        return bricks().cards.stewards(id)
 
-    @r.put("/{id}/masters/{post}", response_model=Masters)
-    def switch_master(id: str, post: str, body: Switch) -> Masters:
-        return bricks().cards.switch_master(id, post, body.on, DIRECTOR)
+    @r.put("/{id}/stewards/{post}", response_model=Stewards)
+    def switch_steward(id: str, post: str, body: Switch) -> Stewards:
+        return bricks().cards.switch_steward(id, post, body.on, DIRECTOR)
+
+    @r.post("/{id}/stewards/{post}/relieve", response_model=Told)
+    def relieve_steward(id: str, post: str, body: Relieve) -> Told:
+        return bricks().cards.relieve_steward(id, post, body.reason, body.name, DIRECTOR)
 
     @r.get("/{id}/routines", response_model=Routines)
     def board_routines(id: str) -> Routines:

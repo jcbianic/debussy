@@ -1,15 +1,17 @@
 """cycle: the module Cycle (ADR 0065, D10; a module, not a brick: it names none, has no table). A board's rules, pure, in the words of a
 board's file: the states of a cycle, in order, the one a card is born in, their columns, its end states and how each ends a card, its
 types and their paths, what a type carries (its types of artifact, its decisions, the kinds of line of its journal, the post of its
-orchestrators), the conditions of a state and their judgement, and how a board weighs a card's activity. The grammar that reads a board's file into it is the Board brick's.
+handlers), the conditions of a state and their judgement, and how a board weighs a card's activity. The grammar that reads a board's file into it is the Board brick's.
 
 Its interface is this package:
 
     from debussy.cycle import Cycle, Cycles, Facts
-    cycles = Cycles.of(cards, columns, activity, watch)    # what a board's file gives: its cycle, its columns; a card reads
+    cycles = Cycles.of(cards, columns, activity, watch, targets)    # what a board's file gives: its cycle, its columns; a card reads
                                                    # its board's through `cycle_for(board)`, which the composition root hands it
     cycles.columns; Cycles.none()                  # its cards' states grouped for the console; the cycles of a card on no board
     rules = cycles.cards                           # (`CycleRules`) a cycle's judgement read once, in views
+    rules.targets.gaps(type, state, cost=, lead_s=, stay_s=)    # a board's targets (ADR 0078), `Targets`: each figure read against its
+                                                   # target; a `Gap` says whether it is `over` and by how much (`delta`)
     rules.start; rules.states; rules.types         # where a card is born, its states (`StateView`, `end`), its types (`CardTypeView`)
     rules.admit(Facts(state="todo"), "doing")      # a card with these facts may enter `doing`, or the refusal says why
     rules.moves(facts); rules.awaited(facts)       # each other state and why it may not enter it now; the decisions it awaits
@@ -19,14 +21,15 @@ Its interface is this package:
     rules.artifact(facts, "diff")                  # a type of artifact the card's type declares, or refused
     rules.allow(facts, "framing", "go", ""); rules.allow_write(facts, "question", "session")
     rules.allow_write(facts, "answer", "director", to=7)    # an answer names the line it answers (`answers`)
+    rules.sort("doing")                            # a state's `Sort` (`Sort()` when it declares none): the order of its cards, `.key(number, entered, word)`
     rules.writable(facts, "director"); rules.waiting(facts); rules.weighed    # the kinds it may write; the lines that wait
     rules.demand(facts, "", ["shots"], ["proto"]); rules.ask_steps(facts); rules.demands(facts)    # a demand, its steps, what was demanded
-    rules.doing(facts, awaited, asked, Works(orchestrator_status="idle", waits=(Wait(...),)), at=stamps, entered=t, now=now)    # what a card is doing
+    rules.doing(facts, awaited, asked, Works(handler_status="idle", waits=(Wait(...),)), at=stamps, entered=t, now=now)    # what a card is doing
                                                    # now (`Doing`: its activity, since when, late, stalled)
     fold(lines)                                    # what a cycle reads of a journal (any brick's lines): the last deposit of each type,
                                                    # the last decision of each, the last demand for each state (`Facts`)
 
-    Cycle, State, CardType, Column, Post, Activity, Watch, the conditions    what a board's grammar builds a cycle of
+    Cycle, State, CardType, Column, Post, Activity, Watch, Sort, Targets, Gap, the conditions    what a board's grammar builds a cycle of
 
 Behind it, its files, all pure: model.py (the words and their rules), judge.py (`Cycle`, its judgement), views.py (what crosses the
 interface), rules.py (`CycleRules`, `Cycles`). Refusals are `kernel.errors.DomainError`s."""
@@ -39,6 +42,7 @@ from debussy.cycle.model import (
     OUTCOMES,
     SESSION_ONLY,
     WATCH_POOL,
+    WATCH_TRIES,
     Activity,
     ActivityWord,
     CardType,
@@ -52,11 +56,14 @@ from debussy.cycle.model import (
     Doing,
     Draw,
     Facts,
+    Gap,
     JournalKind,
     Line,
     Option,
     Post,
+    Sort,
     State,
+    Targets,
     Wait,
     Watch,
     Works,
@@ -86,6 +93,7 @@ __all__ = [
     "OUTCOMES",
     "SESSION_ONLY",
     "WATCH_POOL",
+    "WATCH_TRIES",
     "Activity",
     "ActivityWord",
     "ArtifactTypeView",
@@ -106,6 +114,7 @@ __all__ = [
     "Doing",
     "Draw",
     "Facts",
+    "Gap",
     "JournalKind",
     "JournalKindView",
     "Line",
@@ -114,9 +123,11 @@ __all__ = [
     "Post",
     "PostView",
     "RetypeView",
+    "Sort",
     "State",
     "StateView",
     "StepView",
+    "Targets",
     "Wait",
     "WaitingView",
     "Watch",
