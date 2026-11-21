@@ -450,8 +450,8 @@ assignment's. It works for one owner, given at its birth, and carries nothing fr
 and of card 15 may be the same agent, never the same memory. One of its sessions is its **current session** (the newest not archived),
 the one that hears what is said to it; when that session's context reaches the **threshold**, a handler's assignment starts a new
 session, a steward's is relieved. What it cost is what its sessions cost; it is archived when all its sessions are, and a message wakes
-it. It keeps no journal of its own (ADR 0028, 0042). French: *affectation*.
-_Avoid_: Agent (the identity it plays), session (one of its sessions), job, mission
+it. It keeps no journal of its own (ADR 0028, 0042). French: *affectation*, *mission* in the console (card 89).
+_Avoid_: Agent (the identity it plays), session (one of its sessions), job
 
 **Thread** (of an assignment) (*fil*):
 What its owner gave an assignment to hold, written when it is born (`assignments.thread`): `steward`, `stage:<state>`, `task:<n>`, `talk`

@@ -74,7 +74,7 @@ defineEmits<{ save: []; reset: [] }>();
 [[test]]                      id, run, cwd, heavy = true   (les étapes de `debussy test`, dans l'ordre ; run sans shell ; heavy : par la file)
 
 Un poste prend un agent ("ravel"), une liste (["ravel", "satie"] : à parts égales) ou des poids ({ ravel = 2, satie = 1 }),
-chaque affectation qu'il donne tire son agent au hasard, selon les poids.
+chaque mission qu'il donne tire son agent au hasard, selon les poids.
 Une condition ne concerne que les cartes dont le type déclare ce qu'elle lit. Une carte ne
 passe que par le chemin de son type ; hors de son chemin, elle peut aller n'importe où sur lui.</pre>
     </details>

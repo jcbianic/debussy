@@ -563,3 +563,6 @@ export function boardLineSpan(text: string, line: number): [number, number] | nu
   const start = lines.slice(0, line - 1).reduce((n, l) => n + l.length + 1, 0);
   return [start, start + lines[line - 1]!.length];
 }
+
+/** A board as the owner of a mission: its name (the domain gives it), leading to its page. */
+export const boardOwner = (ref: string, name: string) => ({ icon: "i-lucide-layout-dashboard", label: name || ref, to: boardPath(ref) });

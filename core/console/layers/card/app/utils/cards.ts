@@ -773,3 +773,6 @@ export function cardDecideNothing(card: Pick<Schemas["CardDetail"], "activity" |
 
 /** The button that leaves a card for the next, with how many wait. */
 export const cardDecideNextText = (left: number) => `Carte suivante (${left} restante${left > 1 ? "s" : ""})`;
+
+/** A card as the owner of a mission: « #89 Its title » (the domain names a card's mission's owner by its title), leading to its page. */
+export const cardOwner = (ref: string, name: string) => ({ icon: "i-lucide-square-kanban", label: `#${ref} ${name}`.trim(), to: cardPath({ id: Number(ref) }) });
