@@ -23,12 +23,16 @@ export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
  * each ticket takes its folder off this list, and the last one empties it. It only shrinks. A path under one of them is exempt. */
 export const I18N_PENDING = [
   "app/pages",
-  "e2e/probe/debussy_probe/console",
   "layers/board/app/components/board/Definition.vue",
   "layers/board/app/components/board/Recruits.vue",
   "layers/board/app/pages/instance/boards/[id].vue",
 ];
 
+/** What a template says that is text: its content, and the attributes that carry some. Punctuation, figures and symbols alone are not text. */
+export const RAW_TEXT = {
+  attributes: { "/.+/": ["title", "aria-label", "aria-placeholder", "aria-roledescription", "aria-valuetext", "label", "placeholder", "description", "alt"] },
+  ignorePattern: "^[\\s\\d\\p{P}\\p{S}]*$",
+};
 /** The bricks: a folder per layer in layers/. */
 export const BRICKS = readdirSync(resolve(ROOT, "layers"), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
 const Cap = (s) => s[0].toUpperCase() + s.slice(1);

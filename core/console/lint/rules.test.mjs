@@ -9,6 +9,7 @@ import stylelint from "stylelint";
 import { ROOT } from "./debussy.mjs";
 
 const eslint = new ESLint({ cwd: ROOT });
+const EXTENSIONS = resolve(ROOT, "../../extensions");
 
 /** The rules that complain about `code` placed at `path`. */
 async function eslintRules(path, code) {
@@ -207,6 +208,15 @@ test("the shell's folders are migrated: a text written in a template of app/comp
 
 test("a template of a migrated folder says its text through the catalogue; a symbol or a figure alone is not text", async () => {
   assert.deepEqual(await eslintRules("app/components/fresh/Good.vue", vue("const { t } = useI18n();", '<p :title="t(\'shell.ask.optional\', 1)">{{ $t("shell.ask.required", 2) }} · → 3 (…)</p><img alt="">')), []);   // alt="": a decorative image has no text
+});
+
+test("a text written in a template of an extension's console layer is refused, in the probe's and in an installed extension's", async () => {
+  const installed = new ESLint({ cwd: EXTENSIONS, overrideConfigFile: resolve(ROOT, "eslint.extensions.config.mjs") });   // the layers outside this folder have their own, with the i18n rules alone
+  const rules = async (path, code) => (await installed.lintText(code, { filePath: resolve(EXTENSIONS, path) })).flatMap((r) => r.messages.map((m) => m.ruleId ?? m.message));
+  assert.ok((await eslintRules("e2e/probe/debussy_probe/console/app/components/Bad.vue", vue("", "<p>Bonjour</p>"))).includes(RAW));
+  assert.deepEqual(await rules("some/debussy_some/console/app/components/Bad.vue", vue("", "<p>Bonjour</p>")), [RAW]);
+  assert.deepEqual(await rules("some/debussy_some/console/app/components/Good.vue", vue("const { t } = useI18n();", "<p>{{ t('some.hello') }}</p>")), []);
+  assert.deepEqual(await rules("some/debussy_some/console/app/components/Dynamic.vue", vue("const { t } = useI18n(); const k = 'a';", "<p>{{ t(k) }}</p>")), ["@intlify/vue-i18n/no-dynamic-keys"]);
 });
 
 test("the folders not migrated yet are listed one per line and sorted, each of them a folder that exists", async () => {

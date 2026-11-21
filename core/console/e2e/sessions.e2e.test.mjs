@@ -4306,6 +4306,22 @@ test("an extension's console layer is in the build, attaches to the text fields 
   await page.keyboard.press(`${metaKey()}+k`);
   await page.getByRole("option", { name: /Écrire dans le champ actif \(sonde\)/ }).waitFor();   // in the palette (the page already lists it)
   await page.keyboard.press("Escape");
+  // In English the layer speaks English with no word of it in the core: its button, and its command in the palette and the Raccourcis page.
+  const lang = { name: "debussy-lang-demo", url: BASE };
+  await page.context().addCookies([{ ...lang, value: "en" }]);
+  try {
+    await page.goto(`${BASE}/instance/shortcuts`);
+    await hydrated();
+    await page.locator("[data-test=shortcuts-ask]").focus();
+    await probe.waitFor();
+    assert.equal(await probe.getAttribute("aria-label"), "Write in the field (probe)");
+    assert.match(await page.locator("[data-test=\"shortcut-probe.fill\"]").innerText(), /Write in the active field \(probe\)/);
+    await page.keyboard.press(`${metaKey()}+k`);
+    await page.getByRole("option", { name: /Write in the active field \(probe\)/ }).waitFor();
+    await page.keyboard.press("Escape");
+  } finally {
+    await page.context().addCookies([{ ...lang, value: "fr" }]);
+  }
 });
 
 test("a video deposited on a card is played in the console, in its versions and on its own page", async () => {
