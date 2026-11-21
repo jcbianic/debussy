@@ -28,7 +28,11 @@ const emit = defineEmits<{ relaunch: [card: number]; fold: [card: number, to: bo
 const isFolded = (p: PlacedCard, byState = false) => props.folded[p.card.id] ?? (props.dense || byState);
 /** Whether the state of a halo's card is folded by its board by default, and the state's name when the column has several. */
 const stateOf = (col: CardColumn, p: PlacedCard) => col.states.find((s) => s.state === p.card.state);
-const agentOf = (p: PlacedCard) => props.agents[p.activity.handler_agent] ?? null;
+/** The agent of a card's handler; its presence is the card's: at work only where a session of the card runs. */
+const agentOf = (p: PlacedCard): TileAgent | null => {
+  const a = props.agents[p.activity.handler_agent];
+  return a && a.presence === "working" && !p.activity.active ? { ...a, presence: "quiet", state: "silencieux" } : (a ?? null);
+};
 const cardHandlerTo = (p: PlacedCard) => (p.activity.handler ? props.sessionTo(p.activity.handler) : "");
 </script>
 

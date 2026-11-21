@@ -287,7 +287,7 @@ test("the halos of a column follow the rows of the bands, not the parents' numbe
 
 test("a card shows the agent its activity names, as the page gives it, and a click on it emits the agent", async () => {
   const columns: CardColumn[] = [{ id: "todo", label: "À faire", count: 2, groups: [], states: [{ state: "todo", label: "À faire", start: false, fold: false, grouped: 0, cards: [
-    placed(1, "todo", [], [], { handler: "id-1", handler_name: "card-1", handler_agent: "ravel" }), placed(2, "todo", [], [], { handler: "id-2", handler_name: "card-2", handler_agent: "satie" }),
+    placed(1, "todo", [], [], { handler: "id-1", handler_name: "card-1", handler_agent: "ravel", active: 1 }), placed(2, "todo", [], [], { handler: "id-2", handler_name: "card-2", handler_agent: "satie" }),
   ] }] }];
   const agents = { ravel: { id: "ravel", name: "Ravel", has_face: false, state: "au travail", presence: "working" as const } };
   const { findAll, emitted } = await mount(Columns, props({ columns, agents }));
@@ -296,4 +296,15 @@ test("a card shows the agent its activity names, as the page gives it, and a cli
   assert.equal(two!.querySelector("[data-test=board-card-agent]"), null);   // an agent the page does not know is not drawn
   (one!.querySelector("[data-test=board-card-agent]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.agent, [["ravel"]]);
+});
+
+test("an agent at work is at work on the cards it runs on, and silent on the others", async () => {
+  const columns: CardColumn[] = [{ id: "todo", label: "À faire", count: 2, groups: [], states: [{ state: "todo", label: "À faire", start: false, fold: false, grouped: 0, cards: [
+    placed(1, "todo", [], [], { handler: "id-1", handler_name: "card-1", handler_agent: "ravel", active: 1 }), placed(2, "todo", [], [], { handler: "id-2", handler_name: "card-2", handler_agent: "ravel" }),
+  ] }] }];
+  const agents = { ravel: { id: "ravel", name: "Ravel", has_face: false, state: "au travail", presence: "working" as const } };
+  const { findAll } = await mount(Columns, props({ columns, agents }));
+  const who = findAll("[data-test=board-card-agent]");
+  assert.deepEqual(who.map((w) => w.getAttribute("data-presence")), ["working", "quiet"]);
+  assert.deepEqual(who.map((w) => text(w.querySelector("span:not(.persona__face)"))), ["au travail", "silencieux"]);
 });
