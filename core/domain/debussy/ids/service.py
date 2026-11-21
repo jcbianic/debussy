@@ -1,6 +1,6 @@
 """service: `Ids`, the registry of the ids the system emitted (ADR 0076). `emit` draws one, checks it against the registry and what the
 caller says to avoid, and inscribes it, in one transaction: it is in the registry from its birth. `known` says whether an id was
-inscribed for a kind; `adopt` inscribes the ids a caller says it holds (a fixture, a machine's files, a migration: the paths the ADR
+inscribed for a kind; `seed` adopts the ids of a kind while the registry has none of it (a ledger new on this machine); `adopt` inscribes the ids a caller says it holds (a fixture, a machine's files, a migration: the paths the ADR
 names), whatever their form."""
 
 from __future__ import annotations
@@ -45,6 +45,17 @@ class Ids:
             with self._ledger.transaction():
                 return self._adopt(ids, kind)
 
+    def seed(self, ids: Iterable[str], kind: str) -> None:
+        """These ids adopted, but only while the registry holds none of `kind`: a ledger new on this machine takes the files its
+        repository carries once, and a file written by hand on a registry in service stays refused. The test and the inscription are
+        one transaction (the CLI and the gateway wire at the same time)."""
+        self._kind(kind)
+        with self._lock:
+            if self._ledger.db.in_transaction:
+                return self._seed(ids, kind)
+            with self._ledger.transaction():
+                return self._seed(ids, kind)
+
     def rekeyed(self) -> dict[str, dict[str, str]]:
         """The correspondence old id -> emitted id that the ledger's migration left (`id_rekey`), by kind: empty once settled. It is
         what the step that rewrites the files reads (ADR 0076)."""
@@ -72,6 +83,10 @@ class Ids:
                 self._store.add(id, kind, self._clock())
             elif held != kind:
                 raise ValueError(f"the id {id} is inscribed for {held}, not {kind}")
+
+    def _seed(self, ids: Iterable[str], kind: str) -> None:
+        if not self._store.holds(kind):
+            self._adopt(ids, kind)
 
     @staticmethod
     def _kind(kind: str) -> None:
