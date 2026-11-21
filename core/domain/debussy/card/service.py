@@ -179,7 +179,19 @@ from debussy.card.views import (
     Write,
     Written,
 )
-from debussy.cycle import DIRECTOR_ONLY, DIRECTOR_WORDS, ArtifactTypeView, CardTypeView, Cycles, DecisionView, Facts, Gap, Sort, WaitingView, Works
+from debussy.cycle import (
+    DIRECTOR_ONLY,
+    DIRECTOR_WORDS,
+    ArtifactTypeView,
+    CardTypeView,
+    Cycles,
+    DecisionView,
+    Facts,
+    Gap,
+    Sort,
+    WaitingView,
+    Works,
+)
 from debussy.cycle import Wait as CycleWait
 from debussy.git import BranchChanges, FilePatch, Gh, Issue, Pull, branch_changes, is_pull, locate
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Wait
