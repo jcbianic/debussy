@@ -109,13 +109,13 @@ from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import Relief
 from debussy.kernel.sqlite import Ledger
-from debussy.kernel.text import checked_text, clipped_title
+from debussy.kernel.text import checked_text, clipped_title, opening_title
 from debussy.session import Attachment, Effort, LaunchTerms, Sessions, SessionView, Start, Tell, Told
 
 RETIRE_DEPTH = 8  # how far below an owner its assignments' delegations are followed
 
 TALK_TITLE_BRIEF = (
-    "Cette conversation porte le titre par défaut « {title} », qui n'aide pas le Directeur à s'y retrouver. Après ta première "
+    "Cette conversation porte pour titre la première ligne du message du Directeur, « {title} ». Après ta première "
     "réponse, donne-lui un titre qui dit son sujet, en quelques mots sur une ligne (pour savoir comment : "
     "`debussy session annotate --help`). Ne le fais qu'une fois, et seulement si le titre est encore celui-ci : "
     "n'y reviens pas quand le sujet dérive, et ne remplace jamais un titre que le Directeur a changé."
@@ -373,11 +373,12 @@ class Assignments:
         new: bool = False,
         files: Sequence[Attachment] = (),
         about: str = "",
+        preface: str = "",
     ) -> Told:
         """A message from the Director to the agent `id`, in one of their conversations (ADR 0050, as the steward's: ADR 0039): an
         assignment of its role owned by the Director, named `talk-<id>`, `talk-<id>.2`…, working in the instance's repository, so that
         it acts there with its own tools. The conversation named (woken even archived: NOT_FOUND `CONVERSATION` when unknown); a new
-        one if `new`; by default the newest not archived, else a new one. Files may go with the message, and then the text may be empty. `about`: a document the agent keeps (`owns`), which the question is about: its text, as it is now, goes with the question (ADR 0068). The Director's act alone, refused while Debussy is paused.
+        one if `new`; by default the newest not archived, else a new one. Files may go with the message, and then the text may be empty. `about`: a document the agent keeps (`owns`), which the question is about: its text, as it is now, goes with the question (ADR 0068). `preface`: a datum that opens the message before the Director's words, and that the title is never born of. The Director's act alone, refused while Debussy is paused.
 
         `at`: the conversation is held somewhere other than the instance (a brick above's, ADR 0079). Its owner, its folder, its title,
         its brief and its mark (`Birth.read_only`) are `at`'s, and its name, `talk-<ref>-<id>`, `talk-<ref>-<id>.2`…, says the owner's
@@ -388,8 +389,12 @@ class Assignments:
         d.checked_agent(id)
         if not files:
             checked_text(text)
+        said = text  # the Director's words alone: the title is born of them
         if about:
-            text = f"Question sur le document `{about}`, dont voici le texte à l'instant :\n\n````md\n{self.documents.read(id, about).text}\n````\n\n{text}"
+            pointer = f"Question sur le document `{about}`, dont voici le texte à l'instant :\n\n````md\n{self.documents.read(id, about).text}\n````"
+            preface = f"{preface}\n\n{pointer}" if preface else pointer
+        if preface:
+            text = f"{preface}\n\n{text}"
         mine, error = self._declarations(id)
         owner = at.owner if at is not None else "director"
         ref = d.parse_owner(owner).ref
@@ -406,15 +411,16 @@ class Assignments:
             return self.tell(AssignmentTell(name=held.key, text=text, files=list(files)), caller)
         name = free("talk", place, talks)
         agent = mine or Agent(id)
+        born = opening_title(said) or clipped_title(f"Conversation avec {agent.persona.name or id}")
         birth = (
             at.model_copy(update={"role": id, "thread": "talk"})
             if at is not None
             else Birth(
                 role=id,
                 owner="director",
-                title=clipped_title(f"Conversation avec {agent.persona.name or id}"),
+                title=born,
                 cwd=str(self._agents.parent) if self._agents is not None else "",
-                brief=TALK_TITLE_BRIEF.format(title=clipped_title(f"Conversation avec {agent.persona.name or id}")),
+                brief=TALK_TITLE_BRIEF.format(title=born),
                 thread="talk",
             )
         )
