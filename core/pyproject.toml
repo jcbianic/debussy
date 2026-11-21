@@ -6,7 +6,7 @@
 # `uv sync` here installs the three; `uv run pytest` runs every package's tests, the architecture's and the extensions'.
 [project]
 name = "debussy-core"
-version = "0.2.0.dev6"
+version = "0.2.0.dev7"
 description = "Debussy: the workspace of its domain, CLI and gateway."
 requires-python = ">=3.14"
 dependencies = ["debussy", "debussy-cli", "debussy-gateway"]
@@ -29,12 +29,15 @@ dev = [
     "mypy>=2.4.1",
     "pytest>=8",
     "pytest-cov>=7",
+    "pytest-xdist>=3.8",
     "ruff>=0.17.4",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "domain/tests", "cli/tests", "gateway/tests", "tools/tests", "../extensions/*/tests"]
-addopts = "-p no:cacheprovider --import-mode=importlib"
+addopts = "-p no:cacheprovider --import-mode=importlib --strict-markers"
+# `slow`: a test that waits on real time (a timeout, a kill, a whole pytest run). The fast track (`debussy test --fast`) leaves it out.
+markers = ["slow: waits on real time; left out of the fast track (`-m 'not slow'`)"]
 
 # `uv run pytest --cov` measures every line and branch of the three packages, and fails under the floor below.
 [tool.coverage.run]
