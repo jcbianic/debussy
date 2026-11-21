@@ -25,8 +25,6 @@ const decision = useAgentDecision(id, refresh);
 const talk = useAgentConversation(data, refresh);
 const discuss = useAgentConversation(data, refresh, "steward");
 const skills = useAgentSkills(id, computed(() => tab.value === "skills"), refresh);
-const source = ref("");
-const plug = async (s: string) => { if (await skills.plug(s)) source.value = ""; };
 const documents = useAgentDocuments(id, computed(() => tab.value === "documents"));
 const ask = async (text: string, path: string) => { talk.message.value = text; talk.open.value = true; await talk.tell(id.value, path); };
 const costs = useAgentCosts(id, period, computed(() => tab.value === "costs"));
@@ -69,9 +67,9 @@ useHead({ title: computed(() => data.value?.agent.name || id.value) });
       <BaseEmpty v-else>{{ $t('agent.page.noVersion') }}</BaseEmpty>
     </template>
     <template v-else-if="tab === 'skills'">
-      <AgentSkills v-if="skills.usage.value && skills.catalogue.value && skills.sources.value" v-model:source="source" :usage="skills.usage.value" :catalogue="skills.catalogue.value" :sources="skills.sources.value"
+      <AgentSkills v-if="skills.usage.value && skills.catalogue.value" :usage="skills.usage.value" :catalogue="skills.catalogue.value"
                    :detail="skills.detail.value" :open="skills.open.value" :busy="skills.busy.value" :error="skills.failure.value"
-                   @install="skills.install" @uninstall="skills.uninstall" @explore="skills.explore" @plug="plug" @unplug="skills.unplug" @update="skills.update" />
+                   @install="skills.install" @uninstall="skills.uninstall" @explore="skills.explore" />
     </template>
     <template v-else-if="tab === 'documents'">
       <AgentDocuments v-if="documents.list.value" v-model:draft="documents.draft.value" :list="documents.list.value" :doc="documents.doc.value" :editing="documents.editing.value" :busy="documents.busy.value || talk.telling.busy.value"
