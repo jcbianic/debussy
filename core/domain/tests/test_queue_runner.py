@@ -348,3 +348,32 @@ def test_the_supervisor_keeps_its_priority(tmp_path):
     finally:
         with contextlib.suppress(ProcessLookupError, PermissionError):
             os.killpg(job.pid, signal.SIGKILL)
+
+
+MIB = 1 << 20
+
+
+def test_the_end_of_a_big_output_is_read_alone_with_where_it_starts_and_how_big_the_file_is(tmp_path):
+    jobs = tmp_path / "jobs"
+    jobs.mkdir()
+    (jobs / "1.out").write_bytes(b"a" * MIB + b"b" * MIB + b"c" * MIB)
+    local = Local(jobs, work=Work.of(Settings(home=None, runtime=tmp_path)))
+    data, start, size = local.output(1, None, MIB)
+    assert (data, start, size) == (b"c" * MIB, 2 * MIB, 3 * MIB)
+    assert local.output(1, None, None)[1:] == (0, 3 * MIB)  # no limit from the end: all of it
+
+
+def test_an_output_is_read_from_an_offset_by_at_most_a_limit(tmp_path):
+    jobs = tmp_path / "jobs"
+    jobs.mkdir()
+    (jobs / "1.out").write_bytes(b"0123456789")
+    local = Local(jobs, work=Work.of(Settings(home=None, runtime=tmp_path)))
+    assert local.output(1, 4, 3) == (b"456", 4, 10)
+    assert local.output(1, 4, None) == (b"456789", 4, 10)
+    assert local.output(1, 12, 3) == (b"", 12, 10)  # past the end
+
+
+def test_an_output_that_is_not_there_is_empty(tmp_path):
+    local = Local(tmp_path / "jobs", work=Work.of(Settings(home=None, runtime=tmp_path)))
+    assert local.output(1, None, 10) == (b"", 0, 0)
+    assert local.output(1, 7, 10) == (b"", 7, 0)

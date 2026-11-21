@@ -5,7 +5,7 @@ export const useQueueApi = (gateway = useGateway()) => ({   // with the Director
   /** The jobs that wait or run and the last `history` that ended: the ledger alone, cheap. */
   jobs: (history: number) => gateway<QueueJob[]>("/api/queue/jobs", { query: { history } }),
   /** What a job wrote from byte `offset` on: a read of its file, when the job changed, not on every tick. */
-  output: (id: number, offset: number) => gateway<QueueOutput>(`/api/queue/jobs/${id}/output`, { query: { offset } }),
+  output: (id: number, offset?: number) => gateway<QueueOutput>(`/api/queue/jobs/${id}/output`, { query: offset === undefined ? {} : { offset } }),  // no offset: its end
   /** The instance's ceilings: the ledger alone, cheap; anyone reads, the Director sets (the next pass reads them, no restart). */
   ceilings: () => gateway<QueueCeilings>("/api/queue/ceilings"),
   setCeilings: (body: SetQueueCeilings) => gateway<QueueCeilings>("/api/queue/ceilings", { method: "PUT", body }),

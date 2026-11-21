@@ -6,7 +6,7 @@
   get(id) / list(history)                a job / the jobs that wait or run and the last `history` that ended (None: every one): its state, its place in line and why it waits. `list` reads the ledger alone (the console
                                          polls it) and says the capacity and what the last pass saw of the machine; `get` reads the machine now
   wait(id, timeout)                      the pass, again and again, until the job ends or `timeout` seconds pass; the job's view
-  output(id, offset)                     what the job wrote from `offset` on, read from its file (a verb of its own, not polled)
+  output(id, offset, limit)              a window of what the job wrote, cut on characters, read from its file (a verb of its own, not polled)
   cancel(id, caller)                     a waiting job never starts; a running one has its process group stopped. Its owner's or the Director's:
                                          another session is refused (NOT_YOURS), a guard against a mistake, never a boundary (ADR 0018)
   ceilings() / set_ceilings(req, caller) the cap, the default timeout and the holding level: the ledger's, else the environment's, else the
@@ -148,10 +148,16 @@ class Queue:
                 return job
             self._sleep(self._poll)
 
-    def output(self, id: int, offset: int = 0) -> OutputView:
-        self.get(id)
-        text, next_offset = self._executor.output(id, offset)
-        return OutputView(text=text, offset=next_offset)
+    def output(self, id: int, offset: int | None = 0, limit: int | None = None) -> OutputView:
+        """A window of the job's output, cut on characters: from byte `offset` (None: the last `limit` bytes) by at most `limit` (None:
+        to the end). Reads the file with the lock released, and neither the other jobs nor the machine."""
+        with self._lock:
+            if self._store.get(id) is None:
+                raise not_found("JOB", f"aucun job {id}")
+        data, start, size = self._executor.output(id, offset, limit)
+        data, lost_head, _ = d.utf8_cut(data, start > 0, start + len(data) < size)
+        start += lost_head
+        return OutputView(text=data.decode(errors="replace"), offset=start + len(data), start=start, size=size)
 
     def held(self) -> str:
         """Why the line is held now, in words: the Director's pause (even with nothing waiting, so it is not forgotten), else the machine, from what

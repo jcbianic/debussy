@@ -22,7 +22,7 @@ TOUCHING = {
     "/boards": "the files of the folder that are no board yet (`unloaded`): to become a read of its own, done when its page shows",
     "/sessions/{}/trace": "what its runs did, read from their streams: the console reads it only while a run goes",
     "/host": "the machine read now (ADR 0019): /proc, every 10 s",
-    "/queue/jobs/{}/output": "what a job wrote, read from its file: the console reads it when the job is chosen, when its state changes and while it runs",
+    "/queue/jobs/{}/output": "what a job wrote, read from its file by its end, bounded to 1 MiB: every 2 s while the pane is open on a running job, else when the job is chosen or its state changes",
     "/instance/upkeep": "debussy.toml against the definition Debussy runs with, and the restart's record: two small files",
 }
 

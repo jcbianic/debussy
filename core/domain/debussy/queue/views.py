@@ -47,10 +47,13 @@ class JobView(View):
 
 
 class OutputView(View):
-    """What a job wrote from a byte `offset` on, and the offset to read from next."""
+    """A window of what a job wrote: `text` from byte `start` (more than 0: the beginning is not shown) to byte `offset`, where to read
+    from next; `size` is the file's size when it was read."""
 
     text: str
     offset: int
+    start: int = 0
+    size: int = 0
 
 
 class Swept(View):

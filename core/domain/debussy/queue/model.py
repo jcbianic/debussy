@@ -15,6 +15,7 @@ may start now (ADR 0052).
     size(text)       a size in MiB, from `512M`, `8G`, `1T` or a bare number of MiB
     baseline(env, ram)  the ceilings the code and the environment give (`DEBUSSY_QUEUE_CAP`, `_TIMEOUT`, `_HOLD_AT`, `_MEM`; `ram` in bytes gives the
                      memory default), the ledger's come over them
+    utf8_cut(data, head, tail)  a window of a file's bytes cut on character boundaries, and what it dropped at each end
     START_GRACE      how long a claimed job may wait for its pid before it is lost, in seconds
     admit(facts)     Go, Held (kept, the pass starts it when a place is free and the machine allows; the Director's pause of the line holds
                      it too, `PAUSED`) or Refused (the pause of Debussy, `<runtime>/PAUSE`)"""
@@ -65,6 +66,27 @@ def size(text: str) -> int:
     if not (found := re.fullmatch(r"(\d+)([MGT]?)", text)):
         raise invalid("SIZE", f"taille illisible : « {text} » (512M, 8G, ou un nombre de Mio)")
     return int(found[1]) * {"": 1, "M": 1, "G": 1 << 10, "T": 1 << 20}[found[2]]
+
+
+def utf8_cut(data: bytes, head: bool, tail: bool) -> tuple[bytes, int, int]:
+    """A window of a file's bytes cut on UTF-8 boundaries: `head` when it starts inside the file, `tail` when it stops before its end.
+    Drops at most 3 continuation bytes at the start (the end of a character begun before) and, at the end, a sequence its lead byte
+    announces longer than what is left; bytes that no lead byte explains are kept, they are invalid, not unfinished. Gives the
+    window and how many bytes it dropped at the start and at the end, so that the next read begins on a boundary."""
+    lost_head = 0
+    if head:
+        while lost_head < min(3, len(data)) and data[lost_head] & 0xC0 == 0x80:
+            lost_head += 1
+    lost_tail = 0
+    if tail:
+        for back in range(1, min(3, len(data) - lost_head) + 1):
+            byte = data[-back]
+            if byte & 0xC0 == 0x80:
+                continue
+            need = 4 if byte >= 0xF0 else 3 if byte >= 0xE0 else 2 if byte >= 0xC0 else 1
+            lost_tail = back if need > back else 0
+            break
+    return data[lost_head : len(data) - lost_tail], lost_head, lost_tail
 
 
 def checked_mem(mib: int) -> int:

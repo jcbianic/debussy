@@ -51,8 +51,9 @@ class Executor(Protocol):
         """What the job's supervisor wrote so far: its return code (None until it ends), its peak and its cause."""
         ...
 
-    def output(self, job: int, offset: int) -> tuple[str, int]:
-        """The output from byte `offset` on, and the offset to read from next."""
+    def output(self, job: int, offset: int | None, limit: int | None) -> tuple[bytes, int, int]:
+        """A window of the job's output as `(data, start, size)`: from byte `offset` (None: the last `limit` bytes) by at most `limit`
+        (None: to the end), `start` the byte it begins at and `size` the file's size when read. No file: `(b"", offset or 0, 0)`."""
         ...
 
     def stop(self, pid: int) -> bool:
@@ -117,14 +118,15 @@ class Local:
         except OSError, ValueError, KeyError, TypeError:
             return Ending(rc, None, "")  # no `.mem`: a supervisor of before the peak, or one that has not read yet
 
-    def output(self, job: int, offset: int) -> tuple[str, int]:
+    def output(self, job: int, offset: int | None, limit: int | None) -> tuple[bytes, int, int]:
         try:
             with open(self._jobs / f"{job}.out", "rb") as f:
-                f.seek(offset)
-                data = f.read()
+                size = os.fstat(f.fileno()).st_size
+                start = max(0, size - limit) if offset is None and limit is not None else offset or 0
+                f.seek(start)
+                return f.read() if limit is None else f.read(limit), start, size
         except OSError:
-            return "", offset
-        return data.decode(errors="replace"), offset + len(data)
+            return b"", offset or 0, 0
 
     def stop(self, pid: int) -> bool:
         for sig, within in ((signal.SIGTERM, self._grace + 2.0), (signal.SIGKILL, 2.0)):

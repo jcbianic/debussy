@@ -3,8 +3,10 @@
 GET  /queue/jobs?history=N                the jobs that wait or run and the last N that ended (50 by default, 500 at most), in the order they were
                                           asked, each with its place in line and why it waits (cheap: the console polls it, the ledger alone)
 GET  /queue/jobs/{id}                     one job, its place and, from the machine's load, why it waits (it reads the machine: not for polling); 404 JOB
-GET  /queue/jobs/{id}/output?offset=N     what it wrote from byte N on, and the offset to read from next (a read of its file, the lock released:
-                                          the console reads it when the job changed, not on every tick); 404 JOB
+GET  /queue/jobs/{id}/output?offset=N&limit=L  a window of what it wrote: from byte N by at most L bytes (1 MiB by default and at most, else 422),
+                                          or, with no offset, its end; `start`, `offset` (where to read next) and `size`. A read of its file, the lock
+                                          released, bounded: the console reads it when the job changed, not on every tick; 404 JOB
+GET  /queue/jobs/{id}/output/raw          the whole file as text/plain, in chunks of 64 KiB, no path told: a link, never polled; 404 JOB
 POST /queue/jobs/{id}/cancel              a waiting job never starts, a running one has its process group stopped; 404 JOB, 409 ENDED, 409 SURVIVORS
 GET  /queue/ceilings                      the cap on the jobs running at once, the default timeout, the level that holds the line, each with
                                           where it comes from, and their bounds
@@ -16,13 +18,17 @@ POST /queue/resume                        the line runs again and the pass start
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 
 from fastapi import APIRouter, Query
+from fastapi.responses import StreamingResponse
 
 from debussy.build import Debussy
 from debussy.kernel.caller import DIRECTOR
 from debussy.queue import JobView, OutputView, QueueCeilings, SetQueueCeilings
+
+OUTPUT_WINDOW = 1 << 20  # the most a read of an output gives: 1 MiB
+RAW_CHUNK = 64 << 10
 
 
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
@@ -37,8 +43,27 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().queue.get(id)
 
     @r.get("/jobs/{id}/output", response_model=OutputView)
-    def job_output(id: int, offset: int = Query(0, ge=0)) -> OutputView:
-        return bricks().queue.output(id, offset)
+    def job_output(
+        id: int, offset: int | None = Query(None, ge=0), limit: int = Query(OUTPUT_WINDOW, ge=1, le=OUTPUT_WINDOW)
+    ) -> OutputView:
+        return bricks().queue.output(id, offset, limit)
+
+    @r.get("/jobs/{id}/output/raw")
+    def job_output_raw(id: int) -> StreamingResponse:
+        queue = bricks().queue
+        first = queue.output(id, 0, RAW_CHUNK)  # a job that does not exist is 404 before the answer begins
+
+        def chunks() -> Iterator[bytes]:
+            view = first
+            while True:
+                yield view.text.encode()
+                if view.offset >= view.size or (view.offset == view.start and not view.text):
+                    return
+                view = queue.output(id, view.offset, RAW_CHUNK)
+
+        return StreamingResponse(
+            chunks(), media_type="text/plain; charset=utf-8", headers={"Content-Disposition": f'inline; filename="job-{id}.out"'}
+        )
 
     @r.post("/jobs/{id}/cancel", response_model=JobView)
     def cancel_job(id: int) -> JobView:
