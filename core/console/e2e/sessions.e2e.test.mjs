@@ -2884,7 +2884,7 @@ test("the floating button puts a card on a board from a page that is none, and s
     await page.screenshot({ path: join(process.env.E2E_SHOTS, "fab-0-after-button.png") });
   }
   await page.click("[data-test=card-fab]");
-  const tab = page.locator("[data-test=card-fab-boards]").getByRole("button", { name: /^Auto-amélioration\b/ });   // its name, then its id   // the context: a tab per board that can take a card ("sans états" cannot)
+  const tab = page.locator("[data-test=card-fab-boards]").getByRole("button", { name: /^Auto-amélioration/ });   // its name, then its id   // the context: a tab per board that can take a card ("sans états" cannot)
   assert.equal(await page.locator("[data-test=card-fab-boards] button", { hasText: "sans états" }).count(), 0);
   await tab.click();
   assert.equal(await tab.getAttribute("aria-pressed"), "true");
