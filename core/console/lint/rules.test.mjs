@@ -97,6 +97,15 @@ test("an animation that loops forever is refused, anywhere in the CSS; one that 
   assert.deepEqual(await styleRules("app/assets/css/components/good.css", ".x { animation: pop .2s ease-out 2; }\n"), []);
 });
 
+test("a :has() whose subject's every child or descendant is styled is refused; an attribute on the subject, or a :has() with no universal after it, is not", async () => {
+  for (const css of [".a:has(.b) > * { flex: none; }\n", ".a:has(.b:not([c])) > * { flex: none; }\n", ".a:has(.b) * { flex: none; }\n", ".a:has(.b) ~ * { flex: none; }\n"]) {
+    assert.ok((await styleRules("app/assets/css/components/bad.css", css)).includes("selector-disallowed-list"), css);
+  }
+  for (const css of [".a[data-b] > * { flex: none; }\n", ".a:has(.b) > .c { flex: none; }\n", ".a:has(> *) { gap: 4px; }\n", ".a:has(.b), .c > * { flex: none; }\n"]) {
+    assert.deepEqual(await styleRules("app/assets/css/components/good.css", css), [], css);
+  }
+});
+
 test("a session's page is built by sessionPath alone: a link by its name, in a template or a script, is refused, at the new prefix and at the old", async () => {
   for (const prefix of ["/observability/sessions/", "/sessions/"]) {
     for (const [script, template] of [
