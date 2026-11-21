@@ -2,9 +2,28 @@
 // (/api/** -> CONSOLE_CORE_URL, read at build), with no business rule.
 // app/ is the shell (layout, sidebar, header, base components, theme); each brick is a Nuxt layer in layers/<brick>/,
 // registered on its own (layers/session/ today).
-import { delimiter } from "node:path";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { delimiter, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { DEFAULT_PALETTE, DEFAULT_STYLE, PALETTES, STYLES } from "./app/utils/appearance";
+import { curtainArt, curtainHtml } from "./app/utils/curtain";
 
 const core = process.env.CONSOLE_CORE_URL ?? "http://127.0.0.1:3151";
+
+// Cold start: `/` is drawn in the browser (ssr: false), behind the curtain that the first byte carries. Nuxt takes this template out when the
+// app has drawn the page (`spaLoadingTemplateLocation: "body"`). It has no Vue and no useHead: a script sets <html data-palette data-style>
+// from the cookies, with the defaults of utils/appearance.ts, as color-mode does for the mode. `build:before` writes it into the build folder.
+const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+const curtainTemplate = here(".nuxt/curtain-template.html");
+const cookieChoice = (name: string, ids: readonly { id: string }[], fallback: string) =>
+  `var ${name}=(document.cookie.match(/(?:^|; )debussy-${name}=([^;]*)/)||[])[1];` +
+  `d.dataset.${name}=${JSON.stringify(ids.map((i) => i.id))}.indexOf(${name})<0?${JSON.stringify(fallback)}:${name};`;
+function writeCurtainTemplate() {
+  const art = curtainArt(readFileSync(here("app/assets/brand/clair-de-lune.100.txt"), "utf8"));
+  const script = `<script>(function(){var d=document.documentElement;${cookieChoice("palette", PALETTES, DEFAULT_PALETTE)}${cookieChoice("style", STYLES, DEFAULT_STYLE)}})()</script>`;
+  mkdirSync(dirname(curtainTemplate), { recursive: true });
+  writeFileSync(curtainTemplate, script + curtainHtml(art, { status: "Debussy démarre…", slow: "C'est plus long que d'habitude…" }));
+}
 
 export default defineNuxtConfig({
   // The console layers of the extensions the instance turns on: `debussy start` computes them (core/cli/debussy_cli/stack.py) and hands
@@ -26,7 +45,10 @@ export default defineNuxtConfig({
   css: ["~/assets/css/main.css"],
   // Dark for whoever has chosen nothing (color-mode remembers a choice, « Auto » included, in localStorage, and keeps it).
   colorMode: { preference: "dark", fallback: "dark", classSuffix: "" },
-  routeRules: { "/api/**": { proxy: `${core}/**` } },
+  routeRules: { "/api/**": { proxy: `${core}/**` }, "/": { ssr: false } },
+  spaLoadingTemplate: curtainTemplate,
+  experimental: { spaLoadingTemplateLocation: "body" },
+  hooks: { "build:before": writeCurtainTemplate },
   // Où le build est écrit : .output par défaut ; à côté (.output-next) quand une mise à jour construit la prochaine console pendant que
   // celle-ci sert, puis la met à sa place (core/cli/debussy_cli/stack.py, next_console_steps et switch_console).
   nitro: { output: { dir: process.env.CONSOLE_OUTPUT_DIR || ".output" } },

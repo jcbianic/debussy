@@ -253,6 +253,22 @@
     "stewardPill": {
       "talk": "Parler au Board Steward du board {board} ({name})",
       "start": "Démarrer le Board Steward du board {board}"
+    },
+    "awaiting": {
+      "label": "{n} carte vous attend | {n} cartes vous attendent",
+      "since": "depuis {span}",
+      "late": "en retard",
+      "loading": "Lecture en cours…",
+      "failed": "Ce qui attend sur ce board n'a pas pu être lu : l'absence d'une carte ne dit rien.",
+      "paused": "Board en pause : ce qui vous attend n'y est pas compté.",
+      "none": "Rien ne vous attend.",
+      "held": "Retenues par la machine · {n}",
+      "asks": "Répondre",
+      "awaits": "Trancher"
+    },
+    "nav": {
+      "cards": "{n} carte | {n} cartes",
+      "board": "board {id}"
     }
   }
 }

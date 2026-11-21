@@ -270,6 +270,47 @@ test("in every palette, in both modes, the seven role colours and the Director's
   }
 });
 
+/** What the curtain draws a class of its drawing with: the `color` of its rule in curtain.css, resolved in a palette's tokens (a token, or
+ *  a mix of two in sRGB, as the CSS writes it), over the ground the curtain is laid on. */
+function curtainColour(selector: string, tokens: Record<string, string>) {
+  const rules = css("components/curtain.css").replace(/\/\*[\s\S]*?\*\//g, "").split("}").map((r) => r.split("{") as [string, string | undefined]);
+  const body = rules.find(([sel, b]) => b && sel.split(",").map((x) => x.trim()).includes(selector) && /(?:^|[;\s])color:/.test(b))?.[1] ?? "";
+  const value = /(?:^|[;\s])color:\s*([^;]+)/.exec(body)?.[1]?.trim() ?? "";
+  assert.ok(value, `${selector}: a colour in curtain.css`);
+  const token = (v: string) => tokens[/var\((--sk-[a-z0-9-]+)\)/.exec(v)?.[1] ?? ""] ?? "";
+  const mix = /^color-mix\(in sRGB,\s*(var\([^)]*\))\s+(\d+)%,\s*(var\([^)]*\))\)$/.exec(value);
+  if (!mix) return token(value);
+  const [a, b] = [rgba(token(mix[1] ?? "")), rgba(token(mix[3] ?? ""))], k = Number(mix[2]) / 100;
+  return `rgb(${[0, 1, 2].map((i) => a[i]! * k + b[i]! * (1 - k)).join(" ")} / 1)`;
+}
+
+test("the curtain's colours read on its ground, in every palette and both modes: the word and the status at 4.5:1, the drawing at 3:1", () => {
+  const text = [".curtain__word", ".curtain__status", ".curtain__slow"];
+  const drawing = [".curtain__art--stars", ".curtain__art--moon", ".curtain__art--earth", ".curtain__art--horizon", ".curtain__art--water", ".curtain__art--veil", ".curtain__art--rise"];
+  for (const { id } of PALETTES) {
+    for (const [mode, tokens] of Object.entries(paletteModes(id).both)) {
+      const ground = tokens["--sk-ground"] ?? "";
+      for (const [selectors, least] of [[text, 4.5], [drawing, 3]] as const) {
+        for (const selector of selectors) {
+          const ratio = contrast(curtainColour(selector, tokens), ground, ground);
+          assert.ok(ratio >= least, `${id} (${mode}): ${selector} on the ground is ${ratio.toFixed(2)}, under ${least}`);
+        }
+      }
+    }
+  }
+});
+
+test("the curtain's moon and word are the ink, its stars and reflection the second ink: the tokens, no colour of its own", () => {
+  const written = css("components/curtain.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.doesNotMatch(written, /#[0-9a-f]{3,8}\b|\b(rgba?|hsla?|oklch|oklab)\(/i);
+  const tokens = paletteModes("estampe").both.light;
+  assert.equal(curtainColour(".curtain__art--moon", tokens), tokens["--sk-ink"]);
+  assert.equal(curtainColour(".curtain__word", tokens), tokens["--sk-ink"]);
+  assert.equal(curtainColour(".curtain__art--stars", tokens), tokens["--sk-ink2"]);
+  assert.equal(curtainColour(".curtain__art--rise", tokens), tokens["--sk-ink2"]);
+  assert.equal(curtainColour(".curtain__art--water", tokens), tokens["--sk-ink3"]);
+});
+
 test("the palette Contraste is made for it: its text at 7:1 (WCAG AAA), its marks at 4.5:1, its borders at 3:1", () => {
   assert.ok(isPalette("contraste"));
   assertReads("contraste", TEXT, 7);

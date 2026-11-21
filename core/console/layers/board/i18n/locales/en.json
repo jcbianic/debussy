@@ -253,6 +253,22 @@
     "stewardPill": {
       "talk": "Talk to the board's Board Steward, {board} ({name})",
       "start": "Start the board's Board Steward, {board}"
+    },
+    "awaiting": {
+      "label": "{n} card waits for you | {n} cards wait for you",
+      "since": "for {span}",
+      "late": "late",
+      "loading": "Reading…",
+      "failed": "What waits on this board could not be read: the absence of a card says nothing.",
+      "paused": "Board paused: what waits for you is not counted here.",
+      "none": "Nothing waits for you.",
+      "held": "Held by the machine · {n}",
+      "asks": "Answer",
+      "awaits": "Decide"
+    },
+    "nav": {
+      "cards": "{n} card | {n} cards",
+      "board": "board {id}"
     }
   }
 }

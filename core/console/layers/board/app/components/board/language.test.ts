@@ -2,8 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { inLanguage } from "../../../../../test/i18n.ts";
-import type { BoardDetail } from "../../utils/boards.ts";
+import { inLanguage, tongueOf } from "../../../../../test/i18n.ts";
+import { boardWaitingFold, type BoardDetail } from "../../utils/boards.ts";
 import Capacity from "./Capacity.vue";
 import NewCard from "./NewCard.vue";
 import Remove from "./Remove.vue";
@@ -38,6 +38,7 @@ test("a new card's form says its words in English, the default button and title 
 test("the deletion's confirmation is a sentence in English with the name and what goes, and its cards agree", async () => {
   await inLanguage("en", async () => {
     for (const [cards, said] of [[0, "no card"], [1, "1 card"], [2, "2 cards"]] as const) {
+      document.querySelectorAll("[data-test=board-remove-says]").forEach((e) => e.remove());   // the modal teleports to the body: another file may have left its own
       const { unmount } = await mount(Remove, { board: { id: "flux", name: "Flux" }, removal: { board: "flux", name: "Flux", cards }, busy: false, error: "", open: true, typed: "" });
       const says = document.querySelector("[data-test=board-remove-says]")!.textContent!.replace(/\s+/g, " ").trim();
       assert.match(says, new RegExp(`^Deleting Flux takes away ${said}, with journals, deposits and files`));
@@ -82,7 +83,8 @@ test("the rail says its definition and its delay in English", async () => {
 
 test("what waits on a board is grouped in English, the rank and the date as the page says them", async () => {
   await inLanguage("en", async () => {
-    const { find } = await mount(Line, { board: "flux", cards: [{ card: 7, title: "Une carte", reason: "capacity", rank: 2, since: "2026-11-10T10:00:00Z" }] });
-    assert.match(text(find, "[data-test=board-line]"), /Board full\s*no\. 2\s*Une carte\s*since/);
+    const fold = boardWaitingFold({ paused: false, cards: [{ card: 7, title: "Une carte", reason: "capacity", rank: 2, since: "2026-11-10T10:00:00Z", late: false }] } as never, false, tongueOf("en"));
+    const { find } = await mount(Line, { board: "flux", fold, now: Date.parse("2026-11-10T13:05:00Z") });
+    assert.match(text(find, "[data-test=board-line]"), /Held by the machine · 1\s*Board full\s*no\. 2\s*Une carte\s*for 3 h 05/);
   });
 });

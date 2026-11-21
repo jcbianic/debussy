@@ -1019,7 +1019,7 @@ class Boards:
                     session_name=a.current.name if a.current else a.name,
                     status=a.current.status if a.current else "held",
                 )
-                for a in self._agents.list(role=d.STEWARD_ROLE).assignments
+                for a in self._agents.list(role=d.STEWARD_ROLE, named=False).assignments
                 if a.owner.startswith("board:") and (board := a.owner.removeprefix("board:")) not in known
             ]
             groups = {b.id: self._store.groups(b.id) for b in found}
@@ -1257,7 +1257,7 @@ class Boards:
 
     def _founding(self, id: str) -> builtins.list[AssignmentView]:
         """The conversations of the Board Steward of `id`, not archived: of a board not registered, those writing its file."""
-        return _conversations(self._agents.list(owner=f"board:{id}").assignments, id)
+        return _conversations(self._agents.list(owner=f"board:{id}", named=False).assignments, id)
 
     def _requests_of(self, board: str) -> str:
         """The id of the board of post that holds the requests of `board`'s Board Steward, by its `for`; empty when there is none yet."""
