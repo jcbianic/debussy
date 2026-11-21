@@ -1,9 +1,9 @@
 <script setup lang="ts">
-// The watch mark of a state, in the head of its column, beside its limit: **every** state carries one. A state with a stage steward (the
+// The watch mark of a state, in the head of its column, beside its limit: only a watched state carries one. A state with a stage steward (the
 // archivist's included) has its pill, a button that asks for the steward's panel: the flag, its agent, its delay (`after`) if it has one, the
 // cards in its charge, its status as a dot. The agent is its face and its state (au travail, silencieux), its name in the tooltip: the page hands the face (from the recruits) and
-// the state; an agent that is no recruit keeps its name. A state without a steward has a passive mark, « sans veille »: no button, no focus, no role, no click
-// (nobody is told of the cards that enter it). Presenter: it emits the key asked for.
+// the state; an agent that is no recruit keeps its name. A state without a steward renders nothing (card 91): nobody is told of the cards that enter it,
+// and the Veille of the rail says which states are watched. Presenter: it emits the key asked for.
 import type { BoardStewardState } from "../../utils/boardStewards";
 import type { BoardPresence } from "../../utils/boards";
 
@@ -28,7 +28,4 @@ const title = computed(() => (off.value ? `${props.steward?.archiving ? "Archivi
     <small class="num">{{ steward.in_charge }} en charge</small>
     <span class="steward-dot" :data-status="steward.status" :title="BOARD_STEWARD_STATUS[steward.status]" role="img" :aria-label="BOARD_STEWARD_STATUS[steward.status]" />
   </button>
-  <span v-else class="stage-none" data-test="board-stage-none" title="Personne n'est prévenu des cartes qui entrent dans cet état.">
-    <UIcon name="i-lucide-eye-off" class="icon-s" />sans veille
-  </span>
 </template>
