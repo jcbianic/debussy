@@ -1,6 +1,8 @@
 """What a card's relations tell (`Cards.relations`): who worked on it, with whom, and what they said, from the registry alone. Through
 the interface, on an in-memory ledger; the handler is the session `card-<n>`, its delegations are born of its assignment."""
 
+from dataclasses import replace
+
 import pytest
 
 from conftest import touching
@@ -527,3 +529,81 @@ def test_a_mission_says_its_title_and_when_it_was_born():
     got = rel.relations(1, "a", "b", True, [boss(), one])
     [m] = got.parties[2].missions
     assert (m.title, m.first_at) == ("Le plan", "t1")
+
+
+# Off the handler: a message a mission of the card sends to anyone but its parent party and its own delegates.
+
+
+def sent(id, at, to, to_name=None, text="x"):
+    return rel.Sent(id, at, to, to_name or to, text)
+
+
+def talk():
+    """handler (assignment:1) -> a, b (its delegates); a -> c (a's delegate)."""
+    boss = member("assignment:1", "card-1", depth=0, owner="card:1")
+    a = member("assignment:2", "a", owner="assignment:1")
+    b = member("assignment:3", "b", owner="assignment:1")
+    c = member("assignment:4", "c", owner="assignment:2")
+    return boss, a, b, c
+
+
+def lateral(members, lines=(), **kw):
+    return {m.id: m.lateral for m in rel.relations(1, "a", "b", True, members, lines, **kw).messages}
+
+
+def test_a_delegate_answering_its_parent_and_a_parent_writing_to_its_delegate_are_not_off_the_handler():
+    boss, a, b, c = talk()
+    a = replace(a, received=[said(1, "t1", "s-assignment:1", "s-assignment:2")], sent=[sent(2, "t2", "s-assignment:1")])
+    boss = replace(boss, received=[said(2, "t2", "s-assignment:2", "s-assignment:1")])
+    assert lateral([boss, a, b, c]) == {"m1": False, "m2": False}
+
+
+def test_a_delegate_writing_to_its_brother_or_to_the_outside_is_off_the_handler_and_so_is_the_handler_to_a_steward():
+    boss, a, b, c = talk()
+    a = replace(a, sent=[sent(1, "t1", "s-assignment:3"), sent(2, "t2", "s-steward", "steward")])
+    b = replace(b, received=[said(1, "t1", "s-assignment:2", "s-assignment:3")])
+    boss = replace(boss, sent=[sent(3, "t3", "s-other", "other-handler")])
+    got = rel.relations(1, "a", "b", True, [boss, a, b, c])
+    assert {m.id: (m.lateral, m.to_name) for m in got.messages} == {
+        "m1": (True, "b"),
+        "m2": (True, "steward"),
+        "m3": (True, "other-handler"),
+    }
+    assert [p.kind for p in got.parties][-2:] == ["other", "other"]  # the outside gets its party, as a sender from outside does
+    assert {(e.a_name, e.b_name): e.lateral for e in got.exchanges}[("steward", "a")] == 1
+
+
+def test_a_message_from_the_outside_a_line_of_the_journal_and_a_deposit_are_never_off_the_handler():
+    boss, a, b, c = talk()
+    boss = replace(boss, received=[said(1, "t1", "s-steward", "s-assignment:1")])
+    lines = [
+        rel.Line(5, "t2", "s-assignment:2", "progress", "Fait"),
+        rel.Line(6, "t3", "s-assignment:2", "artifact", "Rendu", "Rendu", "plan", 1),
+    ]
+    got = rel.relations(1, "a", "b", True, [boss, a, b, c], lines)
+    assert [(m.kind, m.lateral) for m in got.messages] == [("message", False), ("journal", False), ("deposit", False)]
+    assert [e.lateral for e in got.exchanges] == [0, 0]
+
+
+def test_a_delegate_of_the_second_mission_of_a_grouped_party_writes_to_that_party_freely():
+    boss = member("assignment:1", "card-1", depth=0, owner="card:1")
+    first = member("assignment:2", "dev", owner="assignment:1", agent="dev", received=[said(1, "t1", "s-assignment:4", "s-assignment:2")])
+    second = member("assignment:3", "dev-2", owner="assignment:1", agent="dev")
+    kid = member("assignment:4", "kid", owner="assignment:3")
+    got = rel.relations(1, "a", "b", True, [boss, first, second, kid])
+    assert [(m.sender_name, m.to_name, m.lateral) for m in got.messages] == [("kid", "dev", False)]
+
+
+def test_what_a_session_of_the_card_told_outside_it_is_shown_as_off_the_handler(world, card):
+    at(world, "10:01:00")
+    told = delegate(world, card, "archi-1", "architect")
+    world.sessions.tell(Tell(name="steward-x", text="Un steward.", start=Start(cwd="/w")), Caller("director", ""))
+    at(world, "10:02:00")
+    world.sessions.tell(Tell(name="steward-x", text="Peux-tu m'aider ?"), Caller("session", told.session))
+    got = world.cards.relations(str(card))
+    [out] = [m for m in got.messages if m.text == "Peux-tu m'aider ?"]
+    assert (out.sender_name, out.to_name, out.lateral) == ("architect · pour card-handler", "steward-x", True)
+    assert [p.kind for p in got.parties][-1] == "other"
+    [e] = [x for x in got.exchanges if x.messages == [out.id]]
+    assert e.lateral == 1
+    assert [m.lateral for m in got.messages if m.id != out.id] == [False] * (len(got.messages) - 1)

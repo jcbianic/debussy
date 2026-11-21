@@ -2230,8 +2230,16 @@ class Cards:
         words = self._words([c], {c.board: cycles} if cycles else {}).get((c.board, c.type), Words())
         members, ignored = [], {s.id for s in reach.direct}
         within: dict[str, str] = {}
+        ours = ignored | {
+            s.id for _, _, mine in reach.assigned for s in mine
+        }  # the sessions of the card: what they sent to each other is received
         for depth, a, mine in sorted(reach.assigned, key=lambda x: (x[0], x[1].born_at, x[1].id)):
             runs, received = [], []
+            told = [
+                rel.Sent(m.id, m.at, m.to, m.to_name, m.text, m.preamble)
+                for m in self._sessions.sent([s.id for s in mine])
+                if m.to not in ours  # outside the card, the others are among what its sessions received
+            ]
             for s in mine:
                 got = self._sessions.get(s.id)
                 runs += [rel.Run(r.id, s.id, r.n, r.status, r.started_at, r.ended_at) for r in got.runs]
@@ -2258,6 +2266,7 @@ class Cards:
                     cost_usd=round(sum(s.tree_cost_usd for s in mine), 6),
                     runs=runs,
                     received=received,
+                    sent=told,
                     title=max(mine, key=lambda s: (s.started_at, s.id)).title if mine else "",
                     born_at=a.born_at,
                 )

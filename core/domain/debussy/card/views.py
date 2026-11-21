@@ -1310,6 +1310,7 @@ class RelationMessage(View):
     label: str = ""
     delivered_at: str | None = None
     run: int | None = None
+    lateral: bool = False  # a message a mission of the card sent beyond its parent party and its delegates (never a line or a deposit)
 
 
 class RelationExchange(View):
@@ -1325,6 +1326,7 @@ class RelationExchange(View):
     up: int
     first_at: str
     last_at: str
+    lateral: int = 0  # how many of its messages are `lateral`
 
 
 class CardRelations(View):

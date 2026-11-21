@@ -75,6 +75,18 @@ class Said:
 
 
 @dataclass(frozen=True)
+class Sent:
+    """A message a session sent: its place (`id`), when, the session it went to (`to`) and its name, and what it says."""
+
+    id: int
+    at: str
+    to: str
+    to_name: str
+    text: str
+    preamble: str = ""
+
+
+@dataclass(frozen=True)
 class Member:
     """An assignment of the card: its key and name, who owns it (`owner`, `owner_name`), its depth, who it is (`agent`, `persona`), its
     sessions (ids), what they cost together, their runs and the messages they received; `title` is its newest session's, `born_at`
@@ -93,6 +105,7 @@ class Member:
     cost_usd: float = 0.0
     runs: Sequence[Run] = ()
     received: Sequence[Said] = ()
+    sent: Sequence[Sent] = ()
     title: str = ""
     born_at: str = ""
 
@@ -144,6 +157,7 @@ def relations(
     assignments = members
     members, missions, also = _group(assignments)
     of = {s: m for m in members for s in m.sessions}
+    owner = {m.key: m.owner for m in members}
     names = {DIRECTOR: DIRECTOR_NAME, **{m.key: m.name for m in members}}
     other: dict[str, tuple[str, str]] = {}  # the parties that are none of the above, by key: their name
 
@@ -163,6 +177,12 @@ def relations(
         for x in m.received:
             if (a := party(x.sender, x.sender_name)) is not None and a != m.key:
                 said.append(_Said(f"m{x.id}", x.at, "message", a, m.key, x.preamble, x.text, "", x.run, (0, x.id)))
+    for m in members:
+        for y in m.sent:
+            if y.to in of or y.to in ignored or y.to in within:  # to a party, it is among what its party received
+                continue
+            other.setdefault(y.to, (y.to, y.to_name))
+            said.append(_Said(f"m{y.id}", y.at, "message", m.key, y.to, y.preamble, y.text, "", "", (0, y.id)))
     for ln in lines:
         session = ln.session if ln.session in of else within.get(ln.session, "") if ln.artifact else ""
         if session in of:
@@ -200,6 +220,11 @@ def relations(
         for x in m.received:  # a message between two sessions of one assignment sets a run off too, in its own name
             if x.run and x.run not in by and (a := party(x.sender, x.sender_name)) is not None:
                 by[x.run] = a
+
+    def lateral(s: _Said) -> bool:
+        """A message a mission of the card sent to anyone but its parent party and its own delegates (the Director too): a signal."""
+        return s.kind == "message" and s.sender in owner and s.to != owner[s.sender] and owner.get(s.to) != s.sender
+
     messages = [
         RelationMessage(
             id=s.id,
@@ -216,6 +241,7 @@ def relations(
             label=s.label,
             delivered_at=runs[s.run][1].started_at if s.run in runs else None,
             run=runs[s.run][1].n if s.run in runs else None,
+            lateral=lateral(s),
         )
         for s in said
     ]
@@ -225,7 +251,6 @@ def relations(
     cards = [m for m in members if m.depth == 0]
     members_in_order = [*cards, *delegations]
     kind: dict[str, str] = {DIRECTOR: "director", **{m.key: "assignment" for m in members}, **dict.fromkeys(other, "other")}
-    owner = {m.key: m.owner for m in members}
 
     parties = [
         RelationParty(key=DIRECTOR, name=DIRECTOR_NAME, kind="director", first_at=first.get(DIRECTOR, "")),
@@ -276,6 +301,7 @@ def relations(
             up=sum(1 for s in talk if s.sender == b),
             first_at=talk[0].at,
             last_at=talk[-1].at,
+            lateral=sum(1 for s in talk if lateral(s)),
         )
         for (a, b), talk in found.items()
     ]
@@ -393,6 +419,7 @@ def _merge(missions: Sequence[Member], party: Mapping[str, str]) -> Member:
         cost_usd=round(sum(m.cost_usd for m in missions), 6),
         runs=[r for m in missions for r in m.runs],
         received=[x for m in missions for x in m.received],
+        sent=[x for m in missions for x in m.sent],
     )
 
 
