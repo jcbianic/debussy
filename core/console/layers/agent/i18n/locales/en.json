@@ -185,7 +185,8 @@
       "requests": "Its requests",
       "onDuty": "on duty",
       "weight": "weight {weight} · {share} %",
-      "empty": "No post takes an agent yet."
+      "empty": "No post takes an agent yet.",
+      "templateTitle": "The post names it by its template's word"
     },
     "documents": {
       "label": "The agent's documents",

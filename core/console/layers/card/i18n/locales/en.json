@@ -286,7 +286,9 @@
       "on": "on",
       "onThese": "on {names}",
       "since": "awaited for {time}",
-      "note": "A note, for the handler"
+      "note": "A note, for the handler",
+      "and": "and",
+      "noteHint": "{options} needs a note for the handler. | {options} need a note for the handler."
     },
     "changes": {
       "reading": "Reading the diff…",
@@ -593,7 +595,7 @@
       "handlerOwes": "Nothing to decide: its handler must {what}",
       "taken": "Already decided: {verdict}, {time}",
       "none": "Nothing to decide on this card.",
-      "next": "Next card ({n} left) | Next card ({n} left)",
+      "next": "Next card ({n} more to decide) | Next card ({n} more to decide)",
       "nothingLeft": "Nothing left to decide on this board.",
       "reading": "Reading the card…",
       "about": "{board} · card {n}",
@@ -728,6 +730,11 @@
     },
     "texts": {
       "unreadable": "(the file cannot be read)"
-    }
+    },
+    "ahead": {
+      "answers": "Decide without waiting for the answers",
+      "deposit": "Decide without waiting for the new deposit"
+    },
+    "awaitingAlone": "Yours: {n}"
   }
 }

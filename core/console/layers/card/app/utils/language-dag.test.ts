@@ -52,8 +52,8 @@ test("the DAG's counts agree at 0, 1 and 2, in French and in English", () => {
   assert.deepEqual(said(fr, "card.dag.count.done"), ["0 traitée", "1 traitée", "2 traitées"]);
   assert.deepEqual(said(en, "card.dag.becameReady", { boxes: "A" }), ["A are now ready.", "A is now ready.", "A are now ready."]);
   assert.deepEqual(said(fr, "card.dag.becameReady", { boxes: "A" }), ["A devient prête.", "A devient prête.", "A deviennent prêtes."]);
-  assert.deepEqual(said(en, "card.decide.next"), ["Next card (0 left)", "Next card (1 left)", "Next card (2 left)"]);
-  assert.deepEqual([0, 1, 2].map((n) => cardDecideNextText(n, fr)), ["Carte suivante (0 restante)", "Carte suivante (1 restante)", "Carte suivante (2 restantes)"]);
+  assert.deepEqual(said(en, "card.decide.next"), ["Next card (0 more to decide)", "Next card (1 more to decide)", "Next card (2 more to decide)"]);
+  assert.deepEqual([0, 1, 2].map((n) => cardDecideNextText(n, fr)), ["Carte suivante (0 autre à trancher)", "Carte suivante (1 autre à trancher)", "Carte suivante (2 autres à trancher)"]);
 });
 
 test("the verdict panel's words and a prototype's proposal are said in English, and in French", () => {

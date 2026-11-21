@@ -287,13 +287,15 @@ class AgentView(View):
 
 class PostBoxHolder(View):
     """An agent at a post: its id, its name (its persona's, else its id), its weight there, its share of the post's assignments (%),
-    and whether it is on duty there (a relief of it not archived)."""
+    whether it is on duty there (a relief of it not archived), and the word of the template the post names it by (ADR 0076, D10),
+    empty when the post names it by its id or that word is already its name."""
 
     id: str
     name: str
     weight: int
     share: int
     on_duty: bool = False
+    template: str = ""
 
 
 class PostBox(View):
@@ -308,8 +310,11 @@ class PostBox(View):
     requests: str = ""  # an opaque ref of what holds the requests made of the post; empty: none
 
     @classmethod
-    def boxes(cls, held: Sequence[AgentPost], names: Mapping[str, str], labels: Mapping[str, str]) -> list[PostBox]:
-        """Each post `held` names, once, in the order the bricks above give them, with its agents in theirs; `names`: each agent's; `labels`: each function's."""
+    def boxes(
+        cls, held: Sequence[AgentPost], named: Mapping[str, str], names: Mapping[str, str], labels: Mapping[str, str]
+    ) -> list[PostBox]:
+        """Each post `held` names, once, in the order the bricks above give them, with its agents in theirs; `named`: the agent each
+        reference names (a reference missing is its own); `names`: each agent's; `labels`: each function's."""
         found: dict[tuple[str, str], PostBox] = {}
         for p in held:
             box = found.setdefault(
@@ -324,8 +329,16 @@ class PostBox(View):
                     requests=p.requests,
                 ),
             )
+            id = named.get(p.agent, p.agent)
             box.agents.append(
-                PostBoxHolder(id=p.agent, name=names.get(p.agent, p.agent), weight=p.weight, share=p.share, on_duty=p.on_duty)
+                PostBoxHolder(
+                    id=id,
+                    name=names.get(id, id),
+                    weight=p.weight,
+                    share=p.share,
+                    on_duty=p.on_duty,
+                    template=p.agent if p.agent not in (id, names.get(id, id)) else "",
+                )
             )
         return list(found.values())
 
@@ -376,7 +389,8 @@ class AgentVersion(View):
 
 
 class AgentPost(View):
-    """A post an agent holds (ADR 0042, D3), as the brick above that gives it says it: who holds it, where (`scope`, an opaque
+    """A post an agent holds (ADR 0042, D3), as the brick above that gives it says it: who holds it (a reference: an agent's id, or the
+    word of a template, which Agent reads as the agent it names, ADR 0076 D10; an agent's page says its id), where (`scope`, an opaque
     `<kind>:<ref>`, and `scope_name`, what a person reads), which post, of which function, its weight there and its share of the post's
     assignments (%); `on_duty`: a relief of it held by this agent is not archived (a steward's post, ADR 0042 D5); `requests`: the opaque ref of what holds
     the requests made of the post (ADR 0051), empty when it has none."""

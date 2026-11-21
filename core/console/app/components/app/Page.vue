@@ -3,7 +3,7 @@
 // the header (the description is out of sight in the compact one, like the meta; `tools`, optional, is a second level under the first, which the compact one drops too); the default slot, the content, across the column's whole width. `rail`, when given: a rail on the right that starts at the
 // very top; its button folds it into a gutter that keeps that button and an icon per section, and unfolds it (the fold holds for every
 // page, the shell remembers it); under 1100 px a panel that slides in from the right, opened by the header's button and closed by its
-// cross, the scrim, Escape or a navigation. `railLabel` names the rail and titles it. The page has nothing to wire: the frame declares its
+// cross, the scrim, Escape or a navigation. `railLabel` names the rail and titles it; `needs`, the width its content needs (a board's columns): with less room beside the rail's column, the rail folds into its gutter for this page, never remembered. The page has nothing to wire: the frame declares its
 // rail to the shell (useAsideClaim), the layout holds its behaviour (useAsideDrawer), AppPageRail draws it, and its sections (BaseFold)
 // declare themselves to it. The rail is there or not from the frame's creation. The header keeps under the shell's bar (52 px) and,
 // once the page has scrolled past where it began, turns compact (`data-compact`: its title on one line, its meta away, its actions
@@ -14,11 +14,23 @@
 // rule and `.page-dock` apply as they are, no sentinel and no observer; `data-head="line"` carries the differences alone (page.css): its meta in
 // view beside the title, its actions never scrolled aside (the page degrades them itself, by a container query on the header), the header
 // against the bar with no margin above it.
-const props = defineProps<{ railLabel?: string; head?: "line" }>();
+const props = defineProps<{ railLabel?: string; head?: "line"; needs?: number }>();
 const { t } = useI18n();
 const railName = computed(() => props.railLabel ?? t("shell.rail.details"));
 const slots = useSlots();
 const aside = slots.rail ? useAsideClaim() : null;
+const root = ref<HTMLElement>();
+let fitter: ResizeObserver | undefined;
+let tight = false;   // the last fit: the fold for room follows a change of room, not every resize
+// `needs`: the width the page's content needs (a board's columns): when the rail's column would leave it less, the rail folds into its gutter
+// for this page (`squeezed`), never remembered; the Director's unfold wins until the room changes.
+const fit = () => {
+  if (!aside || !props.needs || !root.value) return;
+  const style = getComputedStyle(root.value);
+  const squeezed = railSqueezed(root.value.clientWidth, (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0), props.needs);
+  if (squeezed !== tight) { tight = squeezed; aside.squeezed.value = squeezed; }
+};
+watch(() => props.needs, () => { tight = false; fit(); });
 const BAR = 52;  // the shell's bar (`--sk-bar-h`, topbar.css)
 const sentinel = ref<HTMLElement>();
 const header = ref<{ $el: HTMLElement }>();
@@ -35,6 +47,7 @@ const measure = () => {
 };
 watch(compact, () => nextTick(measure));
 onMounted(() => {
+  if (aside && props.needs && typeof ResizeObserver !== "undefined" && root.value) { fitter = new ResizeObserver(fit); fitter.observe(root.value); }
   if (header.value?.$el && typeof ResizeObserver !== "undefined") {
     sizer = new ResizeObserver(measure);
     sizer.observe(header.value.$el);
@@ -49,11 +62,11 @@ onMounted(() => {
   }, { rootMargin: `-${BAR}px 0px 0px 0px` });
   watcher.observe(sentinel.value);
 });
-onBeforeUnmount(() => { watcher?.disconnect(); sizer?.disconnect(); });
+onBeforeUnmount(() => { watcher?.disconnect(); sizer?.disconnect(); fitter?.disconnect(); });
 </script>
 
 <template>
-  <div class="page" :data-rail="aside ? '' : undefined" :data-folded="aside?.folded.value || undefined" :data-compact="compact || undefined" :data-head="head" :style="headBottom ? { '--sk-head-bottom': `${headBottom}px` } : undefined">
+  <div ref="root" class="page" :data-rail="aside ? '' : undefined" :data-folded="(aside && asideFolded(aside)) || undefined" :data-compact="compact || undefined" :data-head="head" :style="headBottom ? { '--sk-head-bottom': `${headBottom}px` } : undefined">
     <div class="page__main" :inert="aside?.open.value || undefined">
       <template v-if="$slots.title">
         <div v-if="!line" ref="sentinel" class="page__sentinel" aria-hidden="true" />

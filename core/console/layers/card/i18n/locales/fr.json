@@ -286,7 +286,9 @@
       "on": "sur",
       "onThese": "sur {names}",
       "since": "attendue depuis {time}",
-      "note": "Une note, pour le handler"
+      "note": "Une note, pour le handler",
+      "and": "et",
+      "noteHint": "{options} demande une note pour le handler. | {options} demandent une note pour le handler."
     },
     "changes": {
       "reading": "Lecture du diff…",
@@ -593,7 +595,7 @@
       "handlerOwes": "Rien à trancher : son handler doit {what}",
       "taken": "Déjà tranchée : {verdict}, {time}",
       "none": "Rien à trancher sur cette carte.",
-      "next": "Carte suivante ({n} restante) | Carte suivante ({n} restantes)",
+      "next": "Carte suivante ({n} autre à trancher) | Carte suivante ({n} autres à trancher)",
       "nothingLeft": "Plus rien à trancher sur ce board.",
       "reading": "La carte se lit…",
       "about": "{board} · n° {n}",
@@ -728,6 +730,11 @@
     },
     "texts": {
       "unreadable": "(le fichier ne se lit pas)"
-    }
+    },
+    "ahead": {
+      "answers": "Trancher sans attendre les réponses",
+      "deposit": "Trancher sans attendre le nouveau dépôt"
+    },
+    "awaitingAlone": "À vous : {n}"
   }
 }

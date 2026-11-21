@@ -185,7 +185,8 @@
       "requests": "Ses requêtes",
       "onDuty": "de garde",
       "weight": "poids {weight} · {share} %",
-      "empty": "Aucun poste ne prend encore d'agent."
+      "empty": "Aucun poste ne prend encore d'agent.",
+      "templateTitle": "Le poste le nomme par le mot de son template"
     },
     "documents": {
       "label": "Documents de l'agent",

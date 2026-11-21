@@ -1,6 +1,6 @@
 // The verdict of a card, taken in a panel the layout holds (any page opens it by putting `?decide=N` in the address: the board's tiles and
 // pill do): its detail is read while the panel is open (under the key of the card's page, so that both share it), its verdict is the card's
-// own (useCardDecide). The next card is the first of the open card's board that awaits a verdict (never one that asks: an answer is given
+// own (useCardDecide); once taken, the pieces it was taken on stay in view. The next card is the first of the open card's board that awaits a verdict (never one that asks: an answer is given
 // on the card's page), the longest wait first, leaving out the one open. After a verdict the board's cards are read again and the panel stays on the card, which offers « Carte suivante » (a button, never
 // by itself); with none left, it closes and says so in a toast.
 export function useCardDecidePanel() {
@@ -21,7 +21,13 @@ export function useCardDecidePanel() {
   const read = usePolledRead(() => `card-${id.value}`, () => (id.value ? api.detail(String(id.value)) : Promise.resolve(null)), { watch: [id], when: () => id.value > 0 });
   const detail = computed(() => read.data.value ?? null);
   const awaited = computed(() => detail.value?.awaited ?? []);
-  const pieces = computed(() => cardDecidePieces(awaited.value));
+  // The pieces stay once the verdict is taken (the card awaits nothing more, so the brick names none): the Director still reads what he decided on.
+  const kept = shallowRef<{ id: number; pieces: Schemas["ArtifactView"][] }>({ id: 0, pieces: [] });
+  const pieces = computed(() => {
+    const now = cardDecidePieces(awaited.value);
+    return now.length || kept.value.id !== id.value ? now : kept.value.pieces;
+  });
+  watch(pieces, (now) => { if (now.length && detail.value?.awaited.length) kept.value = { id: id.value, pieces: now }; });
   const answers = computed(() => cardDecideAnswers(detail.value?.groups ?? []));
   const texts = useCardTexts(() => String(id.value), () => pieces.value);   // read apart from the card, as the card's page reads a deposit
   const awaiting = useCardsAwaiting(() => open.value);

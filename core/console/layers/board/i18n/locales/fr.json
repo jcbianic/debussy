@@ -218,7 +218,9 @@
     },
     "toDecide": {
       "verdicts": "{n} à trancher",
-      "answers": "{n} réponse | {n} réponses"
+      "answers": "{n} réponse | {n} réponses",
+      "total": "À vous : {n}",
+      "tools": "{n} outil manquant | {n} outils manquants"
     },
     "page": {
       "openCards": "{n} carte(s) ouverte(s)",

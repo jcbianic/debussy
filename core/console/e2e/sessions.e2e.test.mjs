@@ -147,8 +147,14 @@ const row = (name) => page.locator("[data-test=session-row]").filter({ has: page
 const choose = (r) => r.click({ position: { x: 4, y: 4 } });
 // A tab of a session's page, in its header: « Conversation » or « Arbre » (its count after it).
 const tab = (label) => page.locator("[data-test=session-tab] button", { hasText: label });
-// A section of a card's rail, opened when it is folded (Réglages, Sessions and Demandes start folded).
-const openFold = async (title) => { const head = page.locator(".fold__head", { hasText: title }).first(); if ((await head.getAttribute("aria-expanded")) === "false") await head.click(); };
+// A section of a card's rail, opened when it is folded (Réglages, Sessions and Demandes start folded); the rail first, when the page folded it
+// for room (a board whose columns need the width, AppPage's `needs`).
+const openFold = async (title) => {
+  const rail = page.locator("[data-test=aside-fold][aria-expanded=false]");
+  if (await rail.count()) await rail.click({ timeout: 2000 }).catch(() => {});   // just after a navigation, the page left may still show its own, folded
+  const head = page.locator(".fold__head", { hasText: title }).first();
+  if ((await head.getAttribute("aria-expanded")) === "false") await head.click();
+};
 
 test("`debussy start` created the ledger in the runtime folder", EACH, () => {
   assert.ok(existsSync(join(tmp, "runtime", "debussy.sqlite")));
@@ -1069,6 +1075,7 @@ test("the keyboard goes everywhere: g and a letter, u a level up, / to the searc
   // « u » goes a level up the crumbs: from a board's configuration to the instance's boards
   await page.goto(`${BASE}/instance/boards/${SELF}`);
   await page.locator("nav[aria-label=\"Fil d'Ariane\"] a", { hasText: "Boards" }).waitFor({ state: "attached" });   // squeezed by a long name, it is there
+  await hydrated();   // the keymap answers once the page is hydrated: a key pressed on the server's drawing is lost
   await keys("u");
   await page.waitForURL(/\/instance\/boards$/);
 });
@@ -2149,13 +2156,14 @@ test("the header leads to the next card that awaits the Director, and so does a 
   const second = await open("Seconde à décider");
   await page.goto(`${BASE}/boards/livraison/cards/${second}`);
   const link = page.locator("[data-test=card-awaiting]");
-  await link.waitFor();   // the other one waits: the header counts it and leads to it
-  assert.match(await link.innerText(), /À vous : 1/);
+  await link.waitFor();   // the other one waits: the header counts the board's figure (both cards) and leads to it
+  assert.match(await link.innerText(), /À vous : 2/);
   assert.equal(await link.getAttribute("href"), `/cards/${first}`);   // a card's one address
   await page.click("[data-test=card-option-validation-ok]");   // decided: led to the one that waited longest
   await page.waitForURL(`**/cards/${first}`);
   await page.locator("[data-test=card-option-validation-ok]").waitFor();
-  assert.equal(await page.locator("[data-test=card-awaiting]").count(), 0);   // none other waits
+  await page.locator("[data-test=card-awaiting]", { hasText: "À vous : 1" }).waitFor();   // it alone waits: counted, leading nowhere
+  assert.equal(await page.locator("[data-test=card-awaiting]").getAttribute("href"), null);
   await page.click("[data-test=card-option-validation-ok]");   // nothing waits: the card stays
   await page.locator("[data-test=journal], [data-test=card-version-meta]", { hasText: /Validation : Validé/ }).first().waitFor();
   assert.ok(page.url().endsWith(`/cards/${first}`));
@@ -2188,7 +2196,7 @@ test("on a desktop board, « Trancher » opens a panel: Go, then « Carte suivan
   const box = await foot.boundingBox();
   assert.ok(box && box.y >= 0 && box.y + box.height <= 900, "the decisions fit in the window");
   await page.waitForURL(`**/boards/livraison?decide=${first}`);
-  await page.locator("[data-test=card-decide-next]", { hasText: "Carte suivante (1 restante)" }).waitFor();
+  await page.locator("[data-test=card-decide-next]", { hasText: "Carte suivante (1 autre à trancher)" }).waitFor();
   await page.keyboard.press("Escape");   // Escape closes the panel
   await panel.waitFor({ state: "detached" });
   assert.ok(!page.url().includes("decide="));

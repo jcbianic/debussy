@@ -21,3 +21,10 @@ export function useRailSection(section: RailSection) {
   sections.push(section);
   onBeforeUnmount(() => { const i = sections.indexOf(section); if (i >= 0) sections.splice(i, 1); });
 }
+
+/** The rail's column and the gap beside it (page.css): what a page with a rail gives it of its width. */
+const RAIL_WIDTH = 320 + 24;
+
+/** Whether a page's content would have less room than it `needs` beside its rail's column, in a page `width` wide less its side `padding`:
+ * then the rail folds for room (AppPage's `needs`, a board's columns). Nothing needed, never. */
+export const railSqueezed = (width: number, padding: number, needs: number): boolean => needs > 0 && width - padding - RAIL_WIDTH < needs;

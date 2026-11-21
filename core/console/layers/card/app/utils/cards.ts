@@ -18,6 +18,8 @@ export type CardCost = Schemas["CardCost"];
 export type CardRecap = Schemas["RecapView"];
 /** A card that waits for the Director (`word`: `asks` an answer or `awaits` a verdict), since when; the brick lists them, those that ask first, the longest wait first in each. */
 export type CardAwaiting = Schemas["AwaitingCard"];
+/** Every card that waits for the Director, and each board's tally of them (`boards`): the one figure the sidebar, a board and a card's page show. */
+export type CardsAwaiting = Schemas["AwaitingCards"];
 /** A file deposited on the card. */
 export type CardArtifact = Schemas["ArtifactView"];
 /** What GitHub says now of a link deposited on the card, by the line of its journal (`state`: open, merged, closed; none: it cannot say). */
@@ -470,6 +472,15 @@ export const cardArtifactIsVideo = (a: Pick<CardArtifact, "name">) => /\.(mp4|we
 /** An option may be chosen once the note it asks for is written. */
 export const cardCanChoose = (o: CardOption, note: string) => !o.note || !!note.trim();
 
+/** What the verdict says under its note while an option waits for it: those that ask for a note, by their labels (« Réviser et Abandonner
+ * demandent une note. »); empty once it is written, or when none asks for one. A disabled button says nothing by itself. */
+export function cardNoteHint(options: readonly CardOption[], note: string, { t }: Tongue): string {
+  const labels = options.filter((o) => o.note).map((o) => o.label);
+  if (!labels.length || note.trim()) return "";
+  const named = labels.length === 1 ? labels[0]! : `${labels.slice(0, -1).join(", ")} ${t("card.decisions.and")} ${labels.at(-1)}`;
+  return t("card.decisions.noteHint", { n: labels.length, options: named });
+}
+
 /** The option drawn as the main button: the green one while no note is written, the first one that asks for a note once it is (a note is feedback, a way back). */
 export const cardPrimary = (options: readonly CardOption[], note: string): string | undefined =>
   (note.trim() ? options.find((o) => o.note) : undefined)?.id ?? options.find((o) => o.green)?.id;
@@ -809,9 +820,12 @@ export function cardDecideNothing(card: Pick<Schemas["CardDetail"], "activity" |
   return t("card.decide.none");
 }
 
-/** The button that leaves a card for the next, with how many wait. */
+/** The button that leaves a card for the next, with how many other verdicts wait on its board (the answers are given on a card's page). */
 export const cardDecideNextText = (left: number, { t }: Tongue) => t("card.decide.next", { n: left });
 
+/** The button that offers a card's verdicts before the Director is asked (the brick's `ahead`): to let the card go or drop it without
+ * waiting for the answers he still owes, or for the pieces its handler must deposit again after them. */
+export const cardAheadText = (answering: boolean, { t }: Tongue) => (answering ? t("card.ahead.answers") : t("card.ahead.deposit"));
 
 /** A card as the owner of a mission: « #89 Its title » (the domain names a card's mission's owner by its title), leading to its page. */
 export const cardOwner = (ref: string, name: string) => ({ icon: "i-lucide-square-kanban", label: `#${ref} ${name}`.trim(), to: cardPath({ id: Number(ref) }) });

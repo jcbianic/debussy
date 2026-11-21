@@ -116,6 +116,7 @@ from debussy.card.views import (
     ArmableIssue,
     ArmableIssues,
     Ask,
+    AwaitingBoard,
     AwaitingCard,
     AwaitingCards,
     BoardStats,
@@ -241,9 +242,9 @@ def _by_wait(word: str, since: str, card: int) -> tuple[int, str, int]:
 
 def _yours(on: CardsOnBoard) -> builtins.list[PlacedCard]:
     """The cards a board shows that wait for the Director (`DIRECTOR_WORDS`), in the order he reads them."""
-    placed = [*(p for col in on.columns for s in col.states for p in s.cards), *on.strays]
     return sorted(
-        (p for p in placed if p.activity.word in DIRECTOR_WORDS), key=lambda p: _by_wait(p.activity.word, p.activity.since, p.card.id)
+        (p for p in _every_placed(on) if p.activity.word in DIRECTOR_WORDS),
+        key=lambda p: _by_wait(p.activity.word, p.activity.since, p.card.id),
     )
 
 
@@ -1242,6 +1243,7 @@ class Cards:
         words, now = self._words([c], {c.board: cycles} if cycles else {}), self._clock()
         w = words.get((c.board, c.type), Words())
         awaited = cycle_rules.awaited(facts) if cycle_rules else []
+        ahead = cycle_rules.ahead(facts) if cycle_rules else []
         asked = cycle_rules.waiting(facts) if cycle_rules else []
         said = [e for e in journal if e.kind == "progress"]
         kinds = ("progress", *(cycles.cards.kinds(facts) if cycles else ()))
@@ -1308,6 +1310,7 @@ class Cards:
             demands=cycle_rules.demands(facts) if cycle_rules else [],
             moves=cycle_rules.moves(facts) if cycle_rules else [],
             awaited=j.awaiting(awaited, journal, held, w, names, now),
+            ahead=j.awaiting(ahead, journal, held, w, names, now),
             waiting=j.waiting(asked, journal, names),
             course=j.course(journal, w, c.state, now),
             since=j.since(journal),
@@ -1836,7 +1839,8 @@ class Cards:
     def stewards(self, board: str) -> Stewards:
         """What watches a board (card 56): each steward it declares, the guard's task stewards (`watch`) then each state's stage steward
         (`stage:<state>`, the archivist's among them), its post read without drawing, its assignments, the cards told and to tell, and
-        the next due. Reading births no assignment and draws no agent. Only a board with a `[watch]` reads its cards' activity."""
+        the next due; the guard's figure besides, each card once: the stops due and not told yet (`unsaid`), and what it has to do with
+        (`stopped`). Reading births no assignment and draws no agent. Only a board with a `[watch]` reads its cards' activity."""
         board = checked_id(board)
         rules, cycles = self._boards.rules(board), self._cycle_for(board)
         declared = rules.cards.stewards()
@@ -1879,6 +1883,8 @@ class Cards:
                 )
             )
         current = {c.id: since for c, since, *_ in candidates}
+        now = self._clock()  # what is due is judged as the pass judges it (`Pass.watch`): its instant passed
+        keeps = {w.id for ws in keeping.values() for w in ws if not w.asks}  # kept, its stop not yet the Director's
         by_id = {c.id: c for c in live}
         known = self._agents.agent_names({h.agent for m in declared for h in m.post.agents})
         out = []
@@ -1923,6 +1929,7 @@ class Cards:
             agents = theirs.get(key, [])
             due = next((x for x in found if not x.told), None)
             suspended = key in off
+            unsaid = [] if m.state else sorted({x.card for x in found if not x.told and x.at <= now and x.card not in asking})
             out.append(
                 StewardState(
                     id=key,
@@ -1942,6 +1949,8 @@ class Cards:
                     held=sum(not x.told for x in found) if suspended else 0,
                     keepers=self._keepers(agents, keeping if not m.state else {}),
                     cards=found,
+                    unsaid=unsaid,
+                    stopped=0 if m.state else len(keeps | set(unsaid)),
                     next_card=due.card if due else 0,
                     next_at=due.at if due else "",
                     handled=handled[:HANDLED],
@@ -2039,34 +2048,38 @@ class Cards:
         boards: dict[str, dict[str, int]] = {}
         for board, state, n in rows:
             boards.setdefault(board, {})[state] = n
-        awaiting: dict[str, int] = {}
-        for a in self.awaiting().cards:
-            awaiting[a.card.board] = awaiting.get(a.card.board, 0) + 1
-        return CardCounts(boards=boards, awaiting=awaiting)
+        return CardCounts(boards=boards, awaiting={b: t.total for b, t in self.awaiting().boards.items()})
 
-    def awaiting(self) -> AwaitingCards:
-        """The cards not archived that wait for the Director, on every board that has some: those that `asks` an answer first, then
-        those that `awaits` a verdict, the longest wait first in each, then the cards whose handler's run was stopped for a tool it
-        lacks (`failed` with its reason: no other failure), on a board that is not paused. Each board's own reading of its
-        cards (`on_board`), so what is listed, and counted by `counts`, is what the boards show as `asks` and `awaits`. Cheap, from the ledger alone: the
+    def awaiting(self, board: str = "") -> AwaitingCards:
+        """The cards not archived that wait for the Director (`d.waits_for_the_director`), on every board that has some, or on `board`
+        alone: those that `asks` an answer first, then those that `awaits` a verdict, the longest wait first in each, then the cards
+        whose handler's run was stopped for a tool it lacks (`failed` with its reason: no other failure), on a board that is not paused;
+        and each board's tally of them (`AwaitingBoard`). Each board's own reading of its cards (`on_board`, a split's sub-cards and the
+        strays among them), so what is listed, and counted by `counts`, is what the boards show. Cheap, from the ledger alone: the
         console polls it. A board gone or no longer read keeps its cards aside, as the pass does (`sweep`)."""
-        with self._lock:
-            boards = self._store.boards()
+        if board:
+            boards = [checked_id(board)]
+        else:
+            with self._lock:
+                boards = self._store.boards()
         waits: builtins.list[AwaitingCard] = []
-        for board in boards:
+        for b in boards:
             try:
-                if self._boards.paused(board):
+                if self._boards.paused(b):
                     continue
-                on = self.on_board(board)
+                on = self.on_board(b)
             except DomainError:
                 continue
-            placed = [*(p for col in on.columns for s in col.states for p in s.cards), *on.strays]
             waits += [
                 AwaitingCard(card=p.card, word=p.activity.word, since=p.activity.since, late=p.activity.late, why=p.activity.failure)
-                for p in placed
-                if p.activity.word in DIRECTOR_WORDS or (p.activity.word == "failed" and p.activity.failure)
+                for p in _every_placed(on)
+                if d.waits_for_the_director(p.activity.word, p.activity.failure)
             ]
-        return AwaitingCards(cards=sorted(waits, key=lambda a: _by_wait(a.word, a.since, a.card.id)))
+        cards = sorted(waits, key=lambda a: _by_wait(a.word, a.since, a.card.id))
+        by_board: dict[str, builtins.list[AwaitingCard]] = {}
+        for a in cards:
+            by_board.setdefault(a.card.board, []).append(a)
+        return AwaitingCards(cards=cards, boards={b: _tally(b, mine) for b, mine in by_board.items()})
 
     def stats(self, board: str) -> BoardStats:
         """What the board has cost and delivered (`BoardStats`): its cards, archived ones too (but those archived before they ended), and
@@ -2133,7 +2146,7 @@ class Cards:
         full = set(on.turns.queue)
         theirs = [] if paused else _yours(on)
         waits: builtins.list[WaitingCard] = []
-        for p in (*(p for col in on.columns for s in col.states for p in s.cards), *on.strays):
+        for p in _every_placed(on):
             a = p.activity
             if a.word not in ("queued", "unstarted"):
                 continue
@@ -2914,6 +2927,23 @@ def _groups(
         if read:
             groups.append(SplitGroup(parent=p, here=len(here), cards=read))
     return groups
+
+
+def _tally(board: str, cards: Sequence[AwaitingCard]) -> AwaitingBoard:
+    """A board's tally of what waits for the Director, from its cards in the order `awaiting` lists them: the first verdict is the longest."""
+    words = Counter(a.word for a in cards)
+    verdict = next((a.card.id for a in cards if a.word == "awaits"), 0)
+    return AwaitingBoard(board=board, total=len(cards), asks=words["asks"], awaits=words["awaits"], failed=words["failed"], verdict=verdict)
+
+
+def _every_placed(on: CardsOnBoard) -> builtins.list[PlacedCard]:
+    """Every card a board's reading shows, once each: those at the states of its columns, those in its splits' groups (a parent card and
+    her sub-cards, never among their state's cards: ADR 0069), then its strays."""
+    return [
+        *(p for col in on.columns for s in col.states for p in s.cards),
+        *(p for col in on.columns for g in col.groups for p in g.cards),
+        *on.strays,
+    ]
 
 
 def _for_the_director(asked: Sequence[WaitingView]) -> list[WaitingView]:
