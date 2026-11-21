@@ -17,6 +17,8 @@ export type PlacedMove = Schemas["MoveView"];
  * work and what they cost, its deposits, its last progress. */
 export type PlacedActivity = Schemas["CardActivity"];
 export type PlacedActivityWord = PlacedActivity["word"];
+/** An agent at work on a card besides its handler (its id, its name and the session a click follows), as the brick computed it. */
+export type TileAtWork = Schemas["AgentAtWork"];
 
 /** The agent that plays a card's handler, as the page draws it (its recruits' face and name, who is at work): what the tile shows of it
  * and says of its state (`presence`: none while the board cannot say). A click opens it, the page's act. */
