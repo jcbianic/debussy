@@ -21,7 +21,7 @@ const tick = (agent: string, on: boolean) => (on ? emit("install", agent) : emit
       <section v-if="detail.diff.length" class="skills-section" data-test="skill-update">
         <h3 class="agent-costs__head">{{ detail.skill.state === "pulled" ? `Mise à jour : ${detail.skill.version} → ${detail.skill.update}` : `Ce que ${detail.skill.origin.split("@")[0]} a changé depuis` }}</h3>
         <BaseNotice v-if="detail.skill.state === 'pulled'" :tone="detail.skill.agents.length ? 'warn' : 'info'" icon="i-lucide-arrow-up-circle">
-          {{ detail.skill.agents.length ? `Installé sur ${detail.skill.agents.join(", ")} : la nouvelle version vaut pour leurs affectations nées après ; celles en cours gardent ${detail.skill.version}.` : "Installé sur aucun agent : la mise à jour ne change aucune session." }}
+          {{ detail.skill.agents.length ? `Installé sur ${detail.skill.agents.join(", ")} : la nouvelle version vaut pour leurs missions nées après ; celles en cours gardent ${detail.skill.version}.` : "Installé sur aucun agent : la mise à jour ne change aucune session." }}
         </BaseNotice>
         <BaseNotice v-else tone="info" icon="i-lucide-info">Rien n'est appliqué : ce skill est celui de l'instance, reprenez à la main ce qui vous sert.</BaseNotice>
         <BaseDiff :lines="detail.diff" />
@@ -50,7 +50,7 @@ const tick = (agent: string, on: boolean) => (on ? emit("install", agent) : emit
         </li>
       </ul>
       <BaseEmpty v-else>Aucun agent n'a de fichier dans l'instance.</BaseEmpty>
-      <p class="agent-title">Cocher écrit skills = […] dans le fichier de l'agent (à committer){{ detail.skill.state === "library" ? ", le skill tiré d'abord" : "" }} ; ses affectations en cours gardent leurs skills.</p>
+      <p class="agent-title">Cocher écrit skills = […] dans le fichier de l'agent (à committer){{ detail.skill.state === "library" ? ", le skill tiré d'abord" : "" }} ; ses missions en cours gardent leurs skills.</p>
     </section>
     </div>
   </div>

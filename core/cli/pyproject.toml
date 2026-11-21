@@ -1,6 +1,6 @@
 [project]
 name = "debussy-cli"
-version = "0.2.0.dev7"
+dynamic = ["version"]
 description = "The `debussy` command: a noun per brick, and `debussy start`, which runs the gateway and the console."
 requires-python = ">=3.14"
 # debussy-gateway: `debussy start` runs it as a process (never imported).
@@ -16,6 +16,15 @@ debussy-gateway = { workspace = true }
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+# The version is the tag's, read at build time (ADR 0015, C2, C3): no file says it, so no tag can say another.
+[tool.hatch.version]
+source = "code"
+path = "../tools/version.py"
+
+[tool.uv]
+# A new tag or commit changes the version (tools/version.py): uv reads the metadata again then, not only when this file changes.
+cache-keys = [{ file = "pyproject.toml" }, { file = "../tools/version.py" }, { git = { commit = true, tags = true } }]
 
 [tool.hatch.build.targets.wheel]
 packages = ["debussy_cli"]

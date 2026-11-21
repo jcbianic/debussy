@@ -118,7 +118,7 @@ const waiting = computed(() => Math.max(0, ...props.detail.awaited.map((x) => x.
 </script>
 
 <template>
-  <div class="card-dash" data-test="card-dashboard">
+  <div class="card-dash" data-test="card-dashboard" :data-talk="tab === CARD_TALK_TAB || undefined" :data-fill="fills || undefined">
     <template v-if="detail.card.brief || detail.card.brief_files.length">
       <button type="button" class="card-brief__toggle" :aria-expanded="briefOpen" data-test="card-brief-toggle" @click="briefOpen = !briefOpen">
         <UIcon :name="briefOpen ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" class="icon-s" /><UIcon name="i-lucide-align-left" class="icon-s" /><b>Description</b>

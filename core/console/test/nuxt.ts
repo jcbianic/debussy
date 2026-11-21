@@ -27,11 +27,23 @@ async function fetcher(path: string, o: { method?: string; query?: Record<string
   await Promise.resolve();
   return structuredClone(out);
 }
-/** ofetch's `create`: the same gateway, which calls `onResponseError` on a failed request before it throws, as ofetch does. */
-fetcher.create = (o: { onResponseError?: (ctx: { response: { status: number } }) => unknown }) =>
+/** ofetch's `create`: the same gateway, which calls the hooks as ofetch does: `onResponse` for any answer, `onResponseError` for an
+ *  error status before it throws, `onRequestError` for a request that got no answer at all (an error without a status). */
+type Hooks = {
+  onResponse?: (ctx: { response: { status: number } }) => unknown;
+  onResponseError?: (ctx: { response: { status: number } }) => unknown;
+  onRequestError?: (ctx: { error: Error }) => unknown;
+};
+fetcher.create = (o: Hooks) =>
   async (path: string, opts?: Parameters<typeof fetcher>[1]) => {
-    try { return await fetcher(path, opts); } catch (e) {
-      await o.onResponseError?.({ response: { status: (e as { statusCode: number }).statusCode } });
+    try {
+      const out = await fetcher(path, opts);
+      await o.onResponse?.({ response: { status: 200 } });
+      return out;
+    } catch (e) {
+      const status = (e as { statusCode?: number }).statusCode;
+      if (status === undefined) await o.onRequestError?.({ error: e as Error });
+      else { await o.onResponse?.({ response: { status } }); await o.onResponseError?.({ response: { status } }); }
       throw e;
     }
   };
@@ -45,11 +57,14 @@ export const nuxt = {
   states: new Map<string, Ref<unknown>>(),
   data: new Map<string, { data: Ref<unknown>; error: Ref<unknown> }>(),
   refreshed: [] as string[][],
+  reloads: 0,
+  /** What `useRuntimeConfig().app` says: the build this page was loaded from. */
+  buildId: "build-1",
 };
 
 export function reset() {
   gateway.routes.clear(); gateway.calls.length = 0;
-  Object.assign(nuxt.route, { path: "/", fullPath: "/", query: {}, hash: "" }); nuxt.navigations.length = 0; nuxt.toasts.length = 0; nuxt.states.clear(); nuxt.data.clear(); nuxt.refreshed.length = 0;
+  Object.assign(nuxt.route, { path: "/", fullPath: "/", query: {}, hash: "" }); nuxt.navigations.length = 0; nuxt.toasts.length = 0; nuxt.states.clear(); nuxt.data.clear(); nuxt.refreshed.length = 0; nuxt.reloads = 0; nuxt.buildId = "build-1";
 }
 
 export const navigateTo = async (to: unknown) => { nuxt.navigations.push(to); };
@@ -62,6 +77,10 @@ export function useState<T>(key: string, init: () => T): Ref<T> {
 }
 /** Nuxt's `refreshNuxtData`: only records the keys asked for. */
 export const refreshNuxtData = async (keys: string[]) => { nuxt.refreshed.push(keys); };
+
+/** Nuxt's `reloadNuxtApp`: only counts the reloads asked for. */
+export const reloadNuxtApp = async () => { nuxt.reloads += 1; };
+export const useRuntimeConfig = () => ({ app: { buildId: nuxt.buildId, baseURL: "/", buildAssetsDir: "/_nuxt/" } });
 
 /** Nuxt's `useAsyncData`: a read under a key, its `data` and `error` shared by whoever reads that key, read again when `watch` or the
  * key changes. It reads at once, as on the server; the result is thenable for the first read, and `refresh` never throws. */

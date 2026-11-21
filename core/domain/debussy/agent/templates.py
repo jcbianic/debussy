@@ -4,7 +4,8 @@ under a first line `template = "<word>"` (ADR 0076): the Director's act, refused
 `init` nor at start; from then on the file is the agent's alone, and the line is only where it comes from (it is not received and makes
 no version).
 
-    Templates(agents, ids, source=)   over the instance's `agents/` folder (None: no instance), the registry of ids and the folder of templates
+    Templates(agents, ids, source=, folder=)   over the instance's `agents/` folder (None: no instance), the registry of ids, the folder of
+                                  templates, and the instance's files as read (`Folder`, shared with the brick's service)
     .list()                       each template and whether the instance has pulled it, with the agent that comes from it (`TemplateView`)
     .pull(word, caller)           the template copied into `agents/<id>.toml`, the id emitted now; not found, refused to a session, to an agent already from it
     .issue()                      a new id for an agent, emitted: never a file's, nor a template's word
@@ -25,6 +26,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from debussy.agent import learning
+from debussy.agent.folder import Folder
 from debussy.agent.identity import AGENTS, cited, template_of
 from debussy.agent.views import AgentPost, Citation, TemplateView, Unfilled
 from debussy.ids import Ids, is_issued
@@ -35,8 +37,10 @@ PACKAGE = Path(__file__).parent / "templates"
 
 
 class Templates:
-    def __init__(self, agents: Path | None, ids: Ids, source: Path | None = None):
+    def __init__(self, agents: Path | None, ids: Ids, source: Path | None = None, folder: Folder | None = None):
         self._agents, self._ids, self._source = agents, ids, source or PACKAGE
+        self._folder = folder or Folder(agents)
+        self._adopted: set[str] = set()  # the ids known emitted: the registry never forgets one, so they are asked once
 
     def issue(self) -> str:
         """A new id for an agent, emitted (ADR 0076) and in the registry from now: drawn again while it is a file of the instance's
@@ -46,8 +50,12 @@ class Templates:
 
     def adopted(self, stem: str) -> bool:
         """Whether the file `stem` is an agent: an id the registry emitted. A word, or an id that nothing emitted, is not: a hand can
-        imitate the form, not the emission."""
-        return self._ids.known(stem, "agent")
+        imitate the form, not the emission. One known is kept: the console asks it of every file at every read."""
+        if stem in self._adopted:
+            return True
+        if known := self._ids.known(stem, "agent"):
+            self._adopted.add(stem)
+        return known
 
     def refusal(self, stem: str) -> str:
         """Why the file `stem` is no agent (empty when it is one)."""
@@ -59,7 +67,8 @@ class Templates:
         )
 
     def list(self) -> builtins.list[TemplateView]:
-        return [self._view(id) for id in self._ids_of_templates()]
+        origins = self._origins()  # the instance's files read once, not once per template
+        return [self._view(id, origins) for id in self._ids_of_templates()]
 
     def pull(self, id: str, caller: Caller) -> TemplateView:
         """The template `id` written as a new agent of the instance, at an id emitted now, not committed, under `template = "<id>"`.
@@ -94,7 +103,7 @@ class Templates:
         """The agent a reference names (ADR 0076): an id the registry emitted is that agent; a template's word is the agent that comes from
         it, or, when none does, itself (the generic agent served under that word). INVALID when two agents come from the word, and for a
         reference that is neither."""
-        if self._ids.known(ref, "agent"):
+        if self.adopted(ref):
             return ref
         if (one := self._one(ref)) is not None:
             return one
@@ -106,11 +115,10 @@ class Templates:
 
     def cited(self) -> builtins.list[Citation]:
         """The commands each file of the instance's agents cites, in the order of its text."""
-        files = self._read()
         return [
-            Citation(agent=f.stem, command="debussy " + " ".join(words), words=words, options=options)
-            for f in files
-            for words, options in cited(f.read_text())
+            Citation(agent=stem, command="debussy " + " ".join(words), words=words, options=options)
+            for stem in self._read()
+            for words, options in self._folder.read(stem, _cited) or []
         ]
 
     def unfilled(self, posts: Sequence[AgentPost]) -> builtins.list[Unfilled]:
@@ -152,10 +160,9 @@ class Templates:
     def _ids_of_templates(self) -> builtins.list[str]:
         return sorted(f.stem for f in self._source.glob("*.toml"))
 
-    def _read(self) -> builtins.list[Path]:
+    def _read(self) -> builtins.list[str]:
         """The files of the instance's `agents/` that are agents (`adopted`), by name."""
-        files = sorted(self._agents.glob("*.toml")) if self._agents is not None and self._agents.is_dir() else []
-        return [f for f in files if self.adopted(f.stem)]
+        return [stem for stem in self._folder.stems() if self.adopted(stem)]
 
     def _text(self, id: str) -> str:
         path = self._source / f"{id}.toml"
@@ -167,26 +174,25 @@ class Templates:
         path = self._agents / f"{id}.toml" if self._agents is not None else None
         return path if path is not None and path.is_file() and self.adopted(id) else None
 
-    def _view(self, id: str) -> TemplateView:
-        made = self._makers(id)
+    def _view(self, id: str, origins: Mapping[str, str | None] | None = None) -> TemplateView:
+        made = self._makers(id, origins)
         return TemplateView(id=id, state="pulled" if made else "to_pull", agent=made[0] if made else "")
 
     def _origins(self) -> dict[str, str | None]:
         """Each agent file of the instance and the template it comes from: its `template` line; None for one that comes
         from none (or that does not read)."""
-        files = self._read()
         found = {}
-        for f in files:
+        for stem in self._read():
             try:
-                word = template_of(tomllib.loads(f.read_text()), f.stem)
+                word = self._folder.read(stem, _origin)
             except DomainError, tomllib.TOMLDecodeError:
                 word = None
-            found[f.stem] = word
+            found[stem] = word
         return found
 
-    def _makers(self, word: str) -> builtins.list[str]:
-        """The agents of the instance that come from the template `word`, by id."""
-        return [id for id, w in self._origins().items() if w == word]
+    def _makers(self, word: str, origins: Mapping[str, str | None] | None = None) -> builtins.list[str]:
+        """The agents of the instance that come from the template `word`, by id (`origins`: the files' as read, else read now)."""
+        return [id for id, w in (self._origins() if origins is None else origins).items() if w == word]
 
     def _one(self, word: str) -> str | None:
         """The agent that comes from the template `word` (None: none does); INVALID when two do, saying to name one by its id."""
@@ -197,6 +203,16 @@ class Templates:
                 f"{len(made)} agents viennent du template {word!r} ({', '.join(made)}) : nommez l'un des deux par son id, pas par le mot du template",
             )
         return made[0] if made else None
+
+
+def _origin(path: Path, text: str) -> str | None:
+    """The template a file says it comes from (`identity.template_of`)."""
+    return template_of(tomllib.loads(text), path.stem)
+
+
+def _cited(path: Path, text: str) -> builtins.list[tuple[builtins.list[str], builtins.list[str]]]:
+    """The commands a file cites (`identity.cited`)."""
+    return cited(text)
 
 
 def _without_template(text: str) -> str:

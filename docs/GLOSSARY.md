@@ -450,8 +450,8 @@ assignment's. It works for one owner, given at its birth, and carries nothing fr
 and of card 15 may be the same agent, never the same memory. One of its sessions is its **current session** (the newest not archived),
 the one that hears what is said to it; when that session's context reaches the **threshold**, a handler's assignment starts a new
 session, a steward's is relieved. What it cost is what its sessions cost; it is archived when all its sessions are, and a message wakes
-it. It keeps no journal of its own (ADR 0028, 0042). French: *affectation*.
-_Avoid_: Agent (the identity it plays), session (one of its sessions), job, mission
+it. It keeps no journal of its own (ADR 0028, 0042). French: *affectation*, *mission* in the console (card 89).
+_Avoid_: Agent (the identity it plays), session (one of its sessions), job
 
 **Thread** (of an assignment) (*fil*):
 What its owner gave an assignment to hold, written when it is born (`assignments.thread`): `steward`, `stage:<state>`, `task:<n>`, `talk`
@@ -706,9 +706,8 @@ and the Director sends several at once, all or none, told in one message. It mov
 _Avoid_: Screenshot set, proof, evidence
 
 **Review comment**:
-A comment on one line of the diff of a card's branch (ADR 0053): a line of the journal of the core's kind `comment`, with the file
-(`path`), the line's number on a `side` (`new`: added or kept; `old`: removed), and an **anchor** (the line's text and the branch's last
-commit) that keeps it readable when the diff moves. A **review** is a batch of them (`Cards.review`): all written or none, told to the
+A comment on a line, or a range of consecutive lines of one side, of the diff of a card's branch (ADR 0053): a line of the journal of the core's kind `comment`, with the file
+(`path`), the line's number on a `side` (`new`: added or kept; `old`: removed), and an **anchor** (the text of its lines and the branch's last commit) that keeps it readable when the diff moves. A **review** is a batch of them (`Cards.review`): all written or none, told to the
 handler in one message grouped by file, and checked against the diff as read now. It is no verdict: no gate, no change of state or
 activity. French: *commentaire de revue*, *revue*, *ancre*, *côté*.
 _Avoid_: Annotation, inline comment, code review (a verdict)

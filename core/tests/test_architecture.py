@@ -9,6 +9,7 @@ from __future__ import annotations
 import ast
 import functools
 import importlib
+import os
 import re
 import tomllib
 import typing
@@ -78,7 +79,7 @@ def test_outside_a_brick_nothing_reaches_its_files():
 # other file of it is pure, under one of the two purity contracts (core/pyproject.toml), so that it stays so.
 ADAPTERS = {
     "session": {"service", "store", "runner", "_supervise", "fake"},
-    "agent": {"service", "store", "templates", "library", "context", "documents"},
+    "agent": {"service", "store", "templates", "folder", "library", "context", "documents"},
     "board": {"service", "store", "files"},
     "card": {"service", "store", "pass_"},
     "host": {"service", "store", "probe"},
@@ -188,11 +189,18 @@ def test_the_party_guard_bites():
 # polls is cheap"), a cost a brick above pays for nothing, on every poll of its own page.
 
 
+@functools.cache
+def walked(source: str) -> tuple[ast.AST, ...]:
+    """Every node of a Python `source`, its module first: parsed and walked once for a worker, since the guards read every file of
+    production, each by its own rule."""
+    return tuple(ast.walk(ast.parse(source)))
+
+
 def pages_read(source: str) -> list[int]:
     """The lines of `source` that call `list` on the Session brick (`self._sessions.list(…)`, `sessions.list(…)`)."""
     return [
         n.lineno
-        for n in ast.walk(ast.parse(source))
+        for n in walked(source)
         if isinstance(n, ast.Call)
         and isinstance(n.func, ast.Attribute)
         and n.func.attr == "list"
@@ -358,7 +366,7 @@ def exported(module: str) -> list[str]:
 def imports_and_reads(source: str) -> tuple[list[ast.ImportFrom], list[tuple[str, str]]]:
     """What `source` imports from a module, and the names it reads on something (`account.wire`: `("account", "wire")`), walked once:
     every module's guard reads every file of production."""
-    nodes = list(ast.walk(ast.parse(source)))
+    nodes = walked(source)
     reads = [(ast.unparse(n.value), n.attr) for n in nodes if isinstance(n, ast.Attribute)]
     return [n for n in nodes if isinstance(n, ast.ImportFrom)], reads
 
@@ -431,9 +439,9 @@ def test_the_interface_guard_bites():
 # when the interface shrinks; raise it only in a commit that says why the interface must grow, which the review weighs.
 INTERFACE = {
     "session": (
-        43,
+        44,
         22,
-    ),  # + check_files, with_files: the bounds and the wording of attached files, which Card applies to the files of a card's brief (card 94, ADR 0080); + SCHEMA_V14: runs.debussy, the Debussy that launched a run (card 77); + SCHEMA_V13: runs.expects and runs.missing, so a run fails for a tool its owner expected and Card says why (card 41)
+    ),  # + check_files, with_files: the bounds and the wording of attached files, which Card applies to the files of a card's brief (card 94, ADR 0080); + SCHEMA_V15: the indexes of the live runs, a period's spend and a session's messages, which scanned tables that only grow; + SCHEMA_V14: runs.debussy, the Debussy that launched a run (card 77); + SCHEMA_V13: runs.expects and runs.missing, so a run fails for a tool its owner expected and Card says why (card 41)
     # + names, last_said, SessionView, Told, Attachment: what Board reads of Session, through Agent (ADR 0065, D5);
     # + Library, SkillUsage, skill_usage, SkillSource, LibrarySkill, SkillDetail, Installed: the libraries of skills an agent installs from,
     # their catalogue, and what it did with them, which the gateway answers (ADR 0066); + retire: the same down the line of an owner's
@@ -457,17 +465,17 @@ INTERFACE = {
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (
         68,
-        46,
-    ),  # + team: the agents a delegation born under a board is bounded to, for Agent's port (card 42, ADR 0079); + Talks, talk, talks: the Director talks to a recruit of a board, read-only (card 42, ADR 0079); - POSTE_INSTANCE: the transition of the posts' composed ids is over (card 58, PR 5c); + rekey (ADR 0076, card 58, PR 5b): the boards' files under the ids the ledger's migration drew, a verb of that one migration, to remove once every instance has passed it; + SCHEMA_V15: the migration that gives the stewards' roles and composed names their new word, steward (ADR 0074), a migration having to be exported; + BoardCreated: the answer to a board asked for carries the id the system emitted (card 58, ADR 0076); + reader: what the module Journal reads its lines with (ADR 0070); + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15); + dismiss: a recruit leaves the team (card 42, ADR 0079); + steward_name, post_of: the names of a steward's assignments, composed and cut by Board alone, so that its pass relieves a task steward as it does a stage steward, Card reading them from Board (card 80, T1); + relieve: a steward relieved now by the Director, whatever its threshold, which Card's relieve_steward asks of Board, the owner of the stewards' assignments (card 80, T4)
+        47,
+    ),  # + named: the names of the boards among the owners of assignments, read from the ledger alone, which Agent's port `places` asks and the console polls through `/assignments` (card 89); + team: the agents a delegation born under a board is bounded to, for Agent's port (card 42, ADR 0079); + Talks, talk, talks: the Director talks to a recruit of a board, read-only (card 42, ADR 0079); - POSTE_INSTANCE: the transition of the posts' composed ids is over (card 58, PR 5c); + rekey (ADR 0076, card 58, PR 5b): the boards' files under the ids the ledger's migration drew, a verb of that one migration, to remove once every instance has passed it; + SCHEMA_V15: the migration that gives the stewards' roles and composed names their new word, steward (ADR 0074), a migration having to be exported; + BoardCreated: the answer to a board asked for carries the id the system emitted (card 58, ADR 0076); + reader: what the module Journal reads its lines with (ADR 0070); + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15); + dismiss: a recruit leaves the team (card 42, ADR 0079); + steward_name, post_of: the names of a steward's assignments, composed and cut by Board alone, so that its pass relieves a task steward as it does a stage steward, Card reading them from Board (card 80, T1); + relieve: a steward relieved now by the Director, whatever its threshold, which Card's relieve_steward asks of Board, the owner of the stewards' assignments (card 80, T4)
     "card": (
         73,
-        60,
-    ),  # + SCHEMA_V21, attachment: the files a card is created with, kept in its media and served by name (card 94, ADR 0080); - BoardWatch, watch: absorbed by stewards, which carries each steward and its keepers (card 80, T2); + served: what each agent serves on a board, which build.py hands to Board (card 42); + instruments, CardInstruments: the tools, skills and connectors a party used, read from its sessions' traces, so a read of its own beside `relations`, which the console polls and which reads none (card 53); + relations, CardRelations: who worked on a card and what they said, one read of the registry for the console's new view and the Tree (card 53); + SCHEMA_V20: the migration that gives the card's role `card-orchestrator` its new word, `card-handler` (ADR 0073); + BoardWatch, watch: a board's task masters and the cards each keeps, the try n of N and since when (card 46, T4a; decision Q1: « visualiser les watchers et leurs rondes »); + Job: a live job of the queue, handed by build.py, attached by Card to its card (card 50); + Deposited, deposited: what a card's deposit holds, read back as it was deposited (card 55); + relieve: the Director's one lever to have a card at work adopt a new version of its orchestrator's agent (card 41, Q1 and Q3); + SCHEMA_V18, SCHEMA_V19, switch_master: a master's post switched off on this machine, in the table card_off that took card_routine_off's place (card 56); - JournalPage, journal for reader: the module Journal reads its lines at any scope (ADR 0070); + Masters, masters: the board's masters, read in one view (card 56); + SCHEMA_V15, SCHEMA_V16: the table card_told and the drop of the three it replaces, which a migration has to export (card 4, tranches 3 and 4); + DENIED: the verb no agent runs, a decision being the Director's; + held, purge: a board deleted (card 15); + SCHEMA_V17, Split, SubCard, split: the card cut into 2 to 5 sub-cards, `parent` fixed at birth (card 37, ADR 0069); + CardSplit: the split read from the parent card or from a sub-card (`CardDetail.split`), which `card show` prints; its sub-card view stays inside it; + measure: the card's tree measured, a line `measured` of its journal that a session writes for its own card alone (card 69, ADR 0070); + trend, QualityTrend: the repository's figures over a board's cards, read from the ledger alone (card 69, ADR 0070); + tree: the card's tree, its delegations' sessions grafted under their owner's current session (card 75)
+        61,
+    ),  # + SCHEMA_V21, attachment: the files a card is created with, kept in its media and served by name (card 94, ADR 0080); + named: the title of each card among the owners it is asked, for Agent's port `places`, which build.py hands (card 89); - BoardWatch, watch: absorbed by stewards, which carries each steward and its keepers (card 80, T2); + served: what each agent serves on a board, which build.py hands to Board (card 42); + instruments, CardInstruments: the tools, skills and connectors a party used, read from its sessions' traces, so a read of its own beside `relations`, which the console polls and which reads none (card 53); + relations, CardRelations: who worked on a card and what they said, one read of the registry for the console's new view and the Tree (card 53); + SCHEMA_V20: the migration that gives the card's role `card-orchestrator` its new word, `card-handler` (ADR 0073); + BoardWatch, watch: a board's task masters and the cards each keeps, the try n of N and since when (card 46, T4a; decision Q1: « visualiser les watchers et leurs rondes »); + Job: a live job of the queue, handed by build.py, attached by Card to its card (card 50); + Deposited, deposited: what a card's deposit holds, read back as it was deposited (card 55); + relieve: the Director's one lever to have a card at work adopt a new version of its orchestrator's agent (card 41, Q1 and Q3); + SCHEMA_V18, SCHEMA_V19, switch_master: a master's post switched off on this machine, in the table card_off that took card_routine_off's place (card 56); - JournalPage, journal for reader: the module Journal reads its lines at any scope (ADR 0070); + Masters, masters: the board's masters, read in one view (card 56); + SCHEMA_V15, SCHEMA_V16: the table card_told and the drop of the three it replaces, which a migration has to export (card 4, tranches 3 and 4); + DENIED: the verb no agent runs, a decision being the Director's; + held, purge: a board deleted (card 15); + SCHEMA_V17, Split, SubCard, split: the card cut into 2 to 5 sub-cards, `parent` fixed at birth (card 37, ADR 0069); + CardSplit: the split read from the parent card or from a sub-card (`CardDetail.split`), which `card show` prints; its sub-card view stays inside it; + measure: the card's tree measured, a line `measured` of its journal that a session writes for its own card alone (card 69, ADR 0070); + trend, QualityTrend: the repository's figures over a board's cards, read from the ledger alone (card 69, ADR 0070); + tree: the card's tree, its delegations' sessions grafted under their owner's current session (card 75)
     "host": (8, 3),
     "queue": (
-        21,
+        22,
         11,
-    ),  # + SCHEMA_V5 : la limite, le pic et la cause d'un job (carte 54) ; + size : `run ceilings --mem 8G` ; + SCHEMA_V6 : le plafond mémoire au grand livre (carte 54) ; + SCHEMA_V7, report: the end of a detached job is told to its owner, once (card 46, T1); + SCHEMA_V8: jobs.label, a nullable column (card 2)
+    ),  # + SCHEMA_V5 : la limite, le pic et la cause d'un job (carte 54) ; + size : `run ceilings --mem 8G` ; + SCHEMA_V6 : le plafond mémoire au grand livre (carte 54) ; + SCHEMA_V7, report: the end of a detached job is told to its owner, once (card 46, T1); + SCHEMA_V8: jobs.label, a nullable column (card 2); + SCHEMA_V9: the jobs by state, so that the line is read without every job that ever ran
     "account": (12, 10),
     "instance": (
         13,
@@ -483,8 +491,8 @@ INTERFACE = {
     ),  # + purge: the rows of an owner that is deleted (card 15); + BACKGROUND_MAX, the bound QUESTIONNAIRE cites (card 61); + CONTEXT_MAX (card 61); + dag_states, NodeState: the state of each box of a dag; + NODES_MAX, NODE_QUESTIONS_MAX: the bounds its grammar tells (card 55)
     "ids": (
         5,
-        5,
-    ),  # + rekeyed, settle: the correspondence the ledger's migration left, read by the step that rewrites the files and emptied by it (card 58, PR 5b); Ids, FORMAT, is_issued, draw, wire, SCHEMA_V1, SCHEMA_V2; a registry of the emitted ids; V2 is the rekey that schema.MIGRATIONS names (card 58, PR 5a)
+        6,
+    ),  # + seed: a kind adopted while the registry holds none of it, which Board and Agent call at their wiring, and what a ledger new on this machine needs (card 86, ADR 0076 D7); + rekeyed, settle: the correspondence the ledger's migration left, read by the step that rewrites the files and emptied by it (card 58, PR 5b); Ids, FORMAT, is_issued, draw, wire, SCHEMA_V1, SCHEMA_V2; a registry of the emitted ids; V2 is the rekey that schema.MIGRATIONS names (card 58, PR 5a)
     "journal": (
         16,
         8,
@@ -494,11 +502,12 @@ INTERFACE = {
         0,
     ),  # + READS: the patterns a read-only agent reads Bash as, handed to Agent by build.py (card 42); + revision, fetch, export, changes: a skill pulled at a version, downloaded, and the diff of its update, which no agent can make in Debussy's place (ADR 0078); + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4); + clone, update: a library of skills kept (ADR 0066); - branch_diff, parse_diff, + BranchChanges, branch_changes: a card's branch read in one verb (card 31); run and PULL stay until the dev mode goes (ADR 0064 D2); + Tree, tree: the commit, the dirty state, the diff against the base and the lines of each tracked file, a read that an agent cannot make in Debussy's place, its figure would only be its claim (card 69, ADR 0070)
     "cycle": (
-        47,
+        48,
         0,
     ),  # + Gap: a figure read against its target, which Card shows in its views (ADR 0078, card 83, T2; Targets came with 45, Gap had no user before); + Targets: a board's indicative figures, which Board's grammar builds and Card will set a card's against (ADR 0078, card 83); + Wait: what moves for a card outside its orchestrator's run (card 50); + WATCH_TRIES (card 46, T2: `[watch] tries`); its words, its rules and its views, out of Board's (ADR 0065, D10); - AllCards, AllLanes (card 12)
     # ADR 0069: + ChildrenEnded, the condition `{ children = "ended" }` that Board's grammar reads and builds
     # card 84: + Sort, a state's sort, which Board's grammar reads and builds
+    # card 49: + DIRECTOR_WORDS, one definition of what waits for the Director, used by Card
 }
 
 
@@ -568,7 +577,7 @@ def test_sources() -> dict[str, str]:
 @functools.cache
 def imports_of(source: str) -> tuple[ast.Import | ast.ImportFrom, ...]:
     """The imports of `source`, parsed once for every module the guard asks about."""
-    return tuple(n for n in ast.walk(ast.parse(source)) if isinstance(n, ast.Import | ast.ImportFrom))
+    return tuple(n for n in walked(source) if isinstance(n, ast.Import | ast.ImportFrom))
 
 
 def reached(module: str, source: str, files: set[str]) -> set[str]:
@@ -857,7 +866,7 @@ def _is_a_name(node: ast.AST) -> bool:
 def names_read_in(source: str) -> list[int]:
     """The lines of a Python `source` that split or prefix-test a `.name`, or compare one with an f-string."""
     found = []
-    for n in ast.walk(ast.parse(source)):
+    for n in walked(source):
         if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in NAME_SPLITTERS and _is_a_name(n.func.value):
             found.append(n.lineno)
         elif isinstance(n, ast.Compare):
@@ -937,15 +946,14 @@ def runs_git(sources: dict[str, str], pattern: re.Pattern[str] = GIT) -> list[st
 
 def git_told_in(source: str) -> set[str]:
     """The git and gh commands the strings of a Python `source` name, but its docstrings (a refusal's words included: they are read)."""
-    tree = ast.parse(source)
     docs = {
         id(n.body[0].value)
-        for n in ast.walk(tree)
+        for n in walked(source)
         if isinstance(n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and n.body and isinstance(n.body[0], ast.Expr)
     }
     return {
         m.group(0)
-        for n in ast.walk(tree)
+        for n in walked(source)
         if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs
         for m in GIT_TOLD.finditer(n.value)
     }
@@ -1177,7 +1185,7 @@ EDGE = "gateway"  # the module of an extension that may speak HTTP: `debussy_<na
 def imported_by(source: str) -> set[str]:
     """The modules `source` imports, whole dotted names."""
     found: set[str] = set()
-    for node in ast.walk(ast.parse(source)):
+    for node in walked(source):
         if isinstance(node, ast.Import):
             found |= {a.name for a in node.names}
         elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
@@ -1245,7 +1253,7 @@ def agents_declared_in(source: str) -> list[int]:
     """The lines of `source` that call `Agent(...)` with anything but its id."""
     return [
         n.lineno
-        for n in ast.walk(ast.parse(source))
+        for n in walked(source)
         if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "Agent" and (n.keywords or len(n.args) > 1)
     ]
 
@@ -1314,10 +1322,10 @@ STILL_SAID = {
 
 def commands_told_in(source: str) -> set[str]:
     """The `debussy <noun> <verb>` the strings of `source` name, but its docstrings and what its refusals say."""
-    tree = ast.parse(source)
+    tree, *_ = nodes = walked(source)
     docs = {
         id(n.body[0].value)
-        for n in ast.walk(tree)
+        for n in nodes
         if isinstance(n, (ast.Module, ast.FunctionDef, ast.ClassDef)) and n.body and isinstance(n.body[0], ast.Expr)
     }
     found: set[str] = set()
@@ -1454,18 +1462,20 @@ def the_master_word_in(path: str, text: str) -> list[str]:
     ]
 
 
-def files_that_say_handler() -> list[Path]:
-    kept = [
-        p
-        for top in (CORE, ROOT / "docs", ROOT / "instance")
-        for p in top.rglob("*")
-        if p.is_file() and p.suffix in SAID_SUFFIXES and not SKIPPED_DIRS & set(p.parts) and not p.name.endswith(".gen.ts")
-    ]
-    return [
+@functools.cache
+def files_that_say_handler() -> tuple[Path, ...]:
+    """The files the words of the core are read in, found once for a worker: the folders of SKIPPED_DIRS are not walked (the
+    console's `node_modules` alone holds some 45 000 entries)."""
+    kept = []
+    for top in (CORE, ROOT / "docs", ROOT / "instance"):
+        for folder, dirs, names in os.walk(top):
+            dirs[:] = [d for d in dirs if d not in SKIPPED_DIRS]
+            kept += [p for n in names if (p := Path(folder, n)).suffix in SAID_SUFFIXES and not n.endswith(".gen.ts") and p.is_file()]
+    return tuple(
         p
         for p in kept
         if p.is_relative_to(CORE) or p.is_relative_to(ROOT / "docs") or (p.name == "README.md" and p.parent.parent.name == "instance")
-    ]
+    )
 
 
 def test_the_core_says_handler():

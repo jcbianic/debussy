@@ -1,3 +1,4 @@
+import atexit
 import contextlib
 import dataclasses
 import itertools
@@ -5,6 +6,7 @@ import json
 import os
 import random
 import re
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -17,7 +19,7 @@ from typing import Any, cast
 
 import pytest
 
-from debussy import account, instance, runtime
+from debussy import account, build, instance, runtime
 from debussy.agent import Assignments
 from debussy.agent.templates import PACKAGE as TEMPLATES
 from debussy.board import FUNCTIONS, BoardFiles, Boards, IssueGroupView
@@ -39,6 +41,18 @@ from debussy.session import FakeAgent, Sessions
 
 # The Director's password is hashed 32 times lighter in the tests (about 3 ms, not 100): a hash keeps its cost, which `opens` reads back.
 director.SCRYPT = (2**10, 8, 1)
+
+# git, as the suite runs it, reads none of the machine's configuration: a person's signing (`commit.gpgsign`, a program for each commit),
+# hooks or templates (`init.templateDir`: some fifteen files copied by each `git init`) would slow it or change what it does. Its own file
+# says who commits, copies no template, and starts no housekeeping (`git maintenance`, after some 200 of the suite's commits and fetches).
+_GIT = Path(tempfile.mkdtemp(prefix="debussy-git-"))
+atexit.register(shutil.rmtree, _GIT, True)
+(_GIT / "templates").mkdir()
+(_GIT / "config").write_text(
+    f"[user]\n\tname = t\n\temail = t@example.org\n[init]\n\ttemplateDir = {_GIT / 'templates'}\n"
+    "[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n"
+)
+os.environ.update(GIT_CONFIG_GLOBAL=str(_GIT / "config"), GIT_CONFIG_NOSYSTEM="1")
 
 # The extensions' packages (extensions/<name>/debussy_<name>/) are importable by their tests, which run with the core's.
 for _ext in sorted((Path(__file__).resolve().parents[1] / "extensions").glob("*/debussy_*")):
@@ -214,6 +228,25 @@ def _watched_ledgers():
         yield
 
 
+@pytest.fixture(autouse=True, scope="session")
+def _an_unloaded_machine():
+    """The queue of a real composition (`build.build`) reads the machine unloaded: the suite's own workers load it, and a job held for
+    that waited out its test's bound (10 s, 15 s) or failed it. How the queue reads Host's strain is tested on a played host
+    (test_queue_host.py, which holds the real `queue_pressure`)."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(build, "queue_pressure", lambda machine: Pressure)
+        yield
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _a_queue_read_often():
+    """A queue's `wait` reads its job again every 20 ms, not every half second: a job of the suite ends in a few milliseconds, and each
+    `wait` on one (`debussy run`, the real executor's tests) slept out the rest of the half second."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setitem(cast(dict[str, Any], Queue.__init__.__kwdefaults__), "poll", 0.02)
+        yield
+
+
 REPLAYED = Ledger._migrate  # the migrations replayed on a ledger, statement by statement
 MIGRATED: list[bytes] = []  # a `:memory:` ledger at the last version, as bytes, migrated once for the suite
 
@@ -269,6 +302,16 @@ LOGGED_IN = {
 }
 
 
+class Later:
+    """What `make` builds, built at the first read of one of its attributes: a brick of the World that most tests never ask for."""
+
+    def __init__(self, make: Callable[[], Any]):
+        self._make = make
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._make(), name)
+
+
 class World:
     """The bricks on one `:memory:` ledger and a FakeAgent, with a clock and ids a test can read: `world.sessions`, `world.assignments`, `world.boards` (their
     files in `world.folder`, the instance's `boards/`), `world.cards`, `world.host` (the machine it reads is `world.machine`), and `world.debussy` for the CLI and the gateway (`world.debussy_for(settings)` for an instance; `published` and `upstream_down` play
@@ -293,7 +336,10 @@ class World:
             t = next(ticks)
             return f"2026-11-08T10:{t // 60:02d}:{t % 60:02d}Z"
 
-        self.folder = folder or Path(tempfile.mkdtemp()) / "boards"
+        if folder is None:  # a world of no test's folder: its own, removed when the worker ends
+            atexit.register(shutil.rmtree, made := tempfile.mkdtemp(prefix="debussy-world-"), True)
+            folder = Path(made) / "boards"
+        self.folder = folder
         self.sessions = Sessions(
             ledger,
             self.agent,
@@ -317,7 +363,7 @@ class World:
             posts=lambda: self.boards.posts(),
             works=lambda id: self.cards.works(id),
             reads=("Bash(read *)",),  # made-up: the real ones are the module Git's, handed by build.py
-            places=lambda owners: {o: b.name for b in self.boards.list().boards if (o := f"board:{b.id}") in owners},
+            places=lambda owners: {**self.boards.named(owners), **self.cards.named(owners)},
             team=lambda owner: self.team(owner),
             clock=clock,
         )
@@ -411,7 +457,8 @@ class World:
         self.instance = self.keeper(bare)
         self.ledger = ledger
         self._made: list[account.Accounts] = []  # the account bricks made on a played Claude Code, a login each may leave under way
-        self.accounts = self._accounts(self.folder.parent / "claude")
+        self._played: account.Accounts | None = None  # `accounts`, once asked
+        self._claude_state: Path | None = None
         self.debussy = Debussy(
             sessions=self.sessions,
             assignments=self.assignments,
@@ -422,16 +469,26 @@ class World:
             queue=self.queue,
             instance=self.instance,
             runtime=self.runtime_for(bare),
-            account=self.accounts,
+            account=cast(account.Accounts, Later(lambda: self.accounts)),
             settings=bare,
             extensions=Extensions(),
         )
 
+    @property
+    def accounts(self):
+        """The account module on the played Claude Code of the test's folder (`_accounts`), made at its first use: the played Claude Code
+        is a folder and two files, which most tests never ask for."""
+        if self._played is None:
+            self._played = self._accounts(self.folder.parent / "claude")
+        return self._played
+
     def _accounts(self, at, clock=None):
-        """The account module on a played Claude Code (FAKE_CLAUDE), its state in `at/state.json`, logged in as LOGGED_IN."""
+        """The account module on a played Claude Code (FAKE_CLAUDE), its state in `at/state.json`, logged in as LOGGED_IN unless a state
+        is there already: a test's own brick on the test's folder, made before `accounts`, keeps the state the test gave it."""
         at.mkdir(parents=True, exist_ok=True)
         self._claude_state = at / "state.json"
-        self._claude_state.write_text(json.dumps({"account": LOGGED_IN, "next": LOGGED_IN}))
+        if not self._claude_state.exists():
+            self._claude_state.write_text(json.dumps({"account": LOGGED_IN, "next": LOGGED_IN}))
         claude = at / "claude"
         claude.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{FAKE_CLAUDE}" "{self._claude_state}" "$@"\n')
         claude.chmod(0o755)
@@ -450,10 +507,18 @@ class World:
         """The played Claude Code's state, changed: `account` (what `auth status` says), `next` (who `auth login` logs in), and the
         keys that break it (`broken`, `no_url`, `by_itself`, `logout_fails`), and what the probe reports (`quota`, `probe_fails`; see
         fake-claude-auth.py)."""
-        self._claude_state.write_text(json.dumps({**json.loads(self._claude_state.read_text()), **state}))
+        file = self._state()
+        file.write_text(json.dumps({**json.loads(file.read_text()), **state}))
 
     def claude_said(self):
-        return json.loads(self._claude_state.read_text())
+        return json.loads(self._state().read_text())
+
+    def _state(self) -> Path:
+        """The played Claude Code's state file: the last made (`_accounts`), else that of `accounts`, made for it."""
+        if self._claude_state is None:
+            _ = self.accounts  # made: its state file is there
+        assert self._claude_state is not None
+        return self._claude_state
 
     def _github(self, repository, group):
         if self.github_down:
@@ -505,7 +570,7 @@ class World:
             queue=self.queue,
             instance=self.keeper(settings, lambda: extensions.report),
             runtime=self.runtime_for(settings),
-            account=self.accounts,
+            account=cast(account.Accounts, Later(lambda: self.accounts)),
             settings=settings,
             extensions=extensions,
         )

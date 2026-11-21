@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import type { AssignmentView } from "../../utils/assignments.ts";
+import type { Owners } from "../../../../../app/utils/owner.ts";
 import type { Schemas } from "~/utils/gateway.gen";
 import Table from "./Table.vue";
 
@@ -11,33 +12,69 @@ const session = (o: Partial<SessionView>): SessionView =>
   ({ id: "id-0001", name: "lead-7", status: "running", started_at: "2026-11-09T10:00:00Z", archived: false, ...o }) as SessionView;
 const assignment = (o: Partial<AssignmentView>): AssignmentView =>
   ({
-    id: 1, key: "assignment:1", name: "lead-7", role: "lead", owner: "ticket:7", owner_name: "ticket:7", requester: "director",
+    id: 1, key: "assignment:1", name: "lead-7", role: "lead", role_name: "Léa", owner: "ticket:7", owner_name: "Le ticket 7", requester: "director",
     requester_name: "director", title: "Mène le ticket 7", model: "", effort: "", cwd: "", born_at: "2026-11-09T10:00:00Z",
-    current: session({}), sessions: 1, cost_usd: 0.5, archived: false, ...o,
+    current: session({}), sessions: 1, cost_usd: 0.5, archived: false, due: false, ...o,
   }) as AssignmentView;
+const owners: Owners = { ticket: (ref, name) => ({ icon: "i-lucide-ticket", label: `#${ref} ${name}`, to: `/tickets/${ref}` }) };
 
-test("each assignment shows its role, whom it works for, its current session leading to its page with its status, and what it cost", async () => {
-  const assignments = [assignment({}), assignment({ id: 2, key: "assignment:2", name: "keeper", role: "instance-steward", owner_name: "instance:demo", title: "", current: null, cost_usd: 0 })];
+test("the columns are Mission, Agent, Pour, Session and Coût, the Session's header explaining itself", async () => {
+  const { findAll } = await mount(Table, { assignments: [assignment({})] });
+  assert.deepEqual(findAll("th").map((th) => th.textContent), ["Mission", "Agent", "Pour", "Session", "Coût"]);
+  assert.match(findAll("th")[3]!.getAttribute("title")!, /session Claude Code[\s\S]*seuil[\s\S]*neuve/);
+});
+
+test("a mission reads by its title, else by its name, with its name, its age and, when it is, « archivée » under it", async () => {
+  const assignments = [assignment({}), assignment({ id: 2, key: "assignment:2", name: "lead-8", title: "", archived: true })];
   const { findAll } = await mount(Table, { assignments });
-  const [lead, keeper] = findAll("[data-test=assignment-row]");
-  assert.match(lead!.textContent!, /lead-7[\s\S]*Mène le ticket 7[\s\S]*lead[\s\S]*ticket:7[\s\S]*running[\s\S]*\$0\.50/);
-  assert.equal(lead!.querySelector("a")!.getAttribute("href"), "/observability/sessions/id-0001");   // by its id, never its name
-  assert.equal(lead!.querySelector(".pill")!.getAttribute("data-tone"), "active");
-  assert.match(keeper!.textContent!, /keeper[\s\S]*instance-steward[\s\S]*instance:demo[\s\S]*aucune encore[\s\S]*\$0\.00/);
-  assert.equal(keeper!.querySelector("a"), null);
+  const [titled, named] = findAll("[data-test=assignment-row]");
+  assert.equal(titled!.querySelector("[data-test=assignment-what]")!.textContent, "Mène le ticket 7");
+  assert.match(titled!.querySelector("[data-test=assignment-detail]")!.textContent!, /lead-7[\s\S]*il y a \d+ j/);
+  assert.doesNotMatch(titled!.textContent!, /archivée/);
+  assert.equal(named!.querySelector("[data-test=assignment-what]")!.textContent, "lead-8");
+  assert.match(named!.querySelector("[data-test=assignment-detail]")!.textContent!, /archivée/);
 });
 
-test("on an agent's page, each assignment shows the version it was born of in place of its role, and an archived one says so", async () => {
-  const assignments = [{ ...assignment({}), version: 2 }, { ...assignment({ id: 2, key: "assignment:2", name: "lead-6", archived: true }), version: 1 }];
-  const { findAll } = await mount(Table, { assignments, version: true });
-  assert.deepEqual(findAll("th").map((th) => th.textContent), ["Affectation", "Version", "Pour", "Session courante", "Coût"]);
-  const [now, then] = findAll("[data-test=assignment-row]");
-  assert.match(now!.textContent!, /lead-7[\s\S]*v2[\s\S]*ticket:7/);
-  assert.doesNotMatch(now!.textContent!, /archivée/);
-  assert.match(then!.textContent!, /lead-6[\s\S]*archivée[\s\S]*v1/);
+test("the agent is its name, a link to its page, and its role id is not shown", async () => {
+  const { find } = await mount(Table, { assignments: [assignment({ role: "lead-id", role_name: "Léa" })] });
+  const link = find("[data-test=assignment-agent]")!;
+  assert.equal(link.textContent, "Léa");
+  assert.equal(link.getAttribute("href"), "/organisation/lead-id");
+  assert.doesNotMatch(find("[data-test=assignment-row]")!.textContent!, /lead-id/);
 });
 
-test("an assignment that changed session at its threshold says which of its sessions is the current one", async () => {
+test("« Pour » is what the owners shown say, a link when they give one", async () => {
+  const assignments = [assignment({ owner: "ticket:89", owner_name: "Repenser l'onglet" }), assignment({ id: 2, key: "assignment:2", owner: "director", owner_name: "director" }), assignment({ id: 3, key: "assignment:3", owner: "assignment:1", owner_name: "lead-1" })];
+  const { findAll } = await mount(Table, { assignments, owners });
+  const [ticket, director, mission] = findAll("[data-test=assignment-owner]");
+  assert.equal(ticket!.textContent!.trim(), "#89 Repenser l'onglet");
+  assert.equal(ticket!.querySelector("a")!.getAttribute("href"), "/tickets/89");
+  assert.equal(director!.textContent!.trim(), "Directeur");
+  assert.equal(director!.querySelector("a"), null);
+  assert.equal(mission!.textContent!.trim(), "lead-1");
+});
+
+test("the session is its status and a link to it; none yet says so, and a mission due says it starts a new one", async () => {
+  const assignments = [assignment({}), assignment({ id: 2, key: "assignment:2", current: null, cost_usd: 0 }), assignment({ id: 3, key: "assignment:3", due: true })];
+  const { findAll } = await mount(Table, { assignments });
+  const [live, none, due] = findAll("[data-test=assignment-row]");
+  assert.equal(live!.querySelector("a[href='/observability/sessions/id-0001']")!.textContent, "lead-7");   // by its id, never its name
+  assert.equal(live!.querySelector(".pill")!.getAttribute("data-tone"), "active");
+  assert.match(live!.textContent!, /\$0\.50/);
+  assert.doesNotMatch(live!.textContent!, /nouvelle session/);
+  assert.match(none!.textContent!, /aucune encore[\s\S]*\$0\.00/);
+  assert.match(due!.textContent!, /nouvelle session au prochain tour/);
+});
+
+test("on an agent's page the second column is the version it was born of, and the agent is not repeated", async () => {
+  const assignments = [{ ...assignment({}), version: 2 }];
+  const { findAll, find } = await mount(Table, { assignments, version: true });
+  assert.deepEqual(findAll("th").map((th) => th.textContent), ["Mission", "Version", "Pour", "Session", "Coût"]);
+  assert.match(find("[data-test=assignment-row]")!.textContent!, /v2/);
+  assert.equal(find("[data-test=assignment-agent]"), null);
+});
+
+test("a mission that changed session at its threshold says which of its sessions is the current one", async () => {
   const assignments = [assignment({ sessions: 3 }), assignment({ id: 2, key: "assignment:2", name: "lead-8" })];
   const { findAll } = await mount(Table, { assignments });
   const [renewed, once] = findAll("[data-test=assignment-row]");

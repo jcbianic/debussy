@@ -53,7 +53,7 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   const awaiting = computed(() => boardAwaiting(cards.data.value));
   const toDecide = computed(() => boardToDecide(cards.data.value));
   const longest = computed(() => boardLongestAwaiting(cards.data.value));
-  const waiting = computed<BoardWaiting[]>(() => waited.data.value?.cards ?? []);
+  const waiting = computed(() => boardWaitingFold(waited.data.value, !!waited.error.value));
   const capacitating = useAct();
   /** The board's capacity set to `value` (0: no limit), a card more or less: the cards read again; a refusal is in `capacitating.failure`. */
   const setCapacity = (value: number) => capacitating.run(async () => { await api.capacity(id.value, value); await refresh(); });

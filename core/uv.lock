@@ -215,7 +215,6 @@ wheels = [
 
 [[package]]
 name = "debussy"
-version = "0.2.0.dev7"
 source = { editable = "domain" }
 dependencies = [
     { name = "pydantic" },
@@ -226,7 +225,6 @@ requires-dist = [{ name = "pydantic", specifier = ">=2.9" }]
 
 [[package]]
 name = "debussy-cli"
-version = "0.2.0.dev7"
 source = { editable = "cli" }
 dependencies = [
     { name = "debussy" },
@@ -243,7 +241,6 @@ requires-dist = [
 
 [[package]]
 name = "debussy-core"
-version = "0.2.0.dev7"
 source = { virtual = "." }
 dependencies = [
     { name = "debussy" },
@@ -282,7 +279,6 @@ dev = [
 
 [[package]]
 name = "debussy-gateway"
-version = "0.2.0.dev7"
 source = { editable = "gateway" }
 dependencies = [
     { name = "debussy" },

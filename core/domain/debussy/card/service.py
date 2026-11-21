@@ -180,7 +180,19 @@ from debussy.card.views import (
     Write,
     Written,
 )
-from debussy.cycle import DIRECTOR_ONLY, ArtifactTypeView, CardTypeView, Cycles, DecisionView, Facts, Gap, Sort, WaitingView, Works
+from debussy.cycle import (
+    DIRECTOR_ONLY,
+    DIRECTOR_WORDS,
+    ArtifactTypeView,
+    CardTypeView,
+    Cycles,
+    DecisionView,
+    Facts,
+    Gap,
+    Sort,
+    WaitingView,
+    Works,
+)
 from debussy.cycle import Wait as CycleWait
 from debussy.git import BranchChanges, FilePatch, Gh, Issue, Pull, branch_changes, is_pull, locate
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Wait
@@ -216,6 +228,20 @@ Awake = Callable[
 def _busy(session: SessionView | None) -> bool:
     """Whether a session runs, or has a sub-session that does or a message waiting: an agent is at work through it."""
     return session is not None and bool(session.status in ("held", "starting", "running") or session.tree_active or session.tree_pending)
+
+
+def _by_wait(word: str, since: str, card: int) -> tuple[int, str, int]:
+    """How what waits for the Director is read, for the Accueil, the badge and the board's line alike: an answer before a verdict, the
+    longest wait first."""
+    return (DIRECTOR_WORDS.index(word) if word in DIRECTOR_WORDS else len(DIRECTOR_WORDS), since, card)
+
+
+def _yours(on: CardsOnBoard) -> builtins.list[PlacedCard]:
+    """The cards a board shows that wait for the Director (`DIRECTOR_WORDS`), in the order he reads them."""
+    placed = [*(p for col in on.columns for s in col.states for p in s.cards), *on.strays]
+    return sorted(
+        (p for p in placed if p.activity.word in DIRECTOR_WORDS), key=lambda p: _by_wait(p.activity.word, p.activity.since, p.card.id)
+    )
 
 
 class Cards:
@@ -460,6 +486,14 @@ class Cards:
         links = [(card[o], a.role, _busy(a.current)) for o in owners for a in owned[o].assignments]
         links += [(card[o], a.role, any(_busy(s) for s in mine)) for o in owners for _, a, mine in below[o]]
         return d.served(links)
+
+    def named(self, owners: Sequence[str]) -> dict[str, str]:
+        """The title of each card among these owners (`card:<n>`), read at once; any other owner, or a card there is none of, is left out.
+        What Agent shows of the owner of an assignment (card 89)."""
+        numbers = {o: int(ref) for o in owners if o.startswith("card:") and (ref := o.partition(":")[2]).isdigit()}
+        with self._lock:
+            found = self._store.cards(numbers.values()) if numbers else {}
+        return {o: found[n].title for o, n in numbers.items() if n in found}
 
     def held(self, board: str) -> int:
         """How many cards the board has, archived ones too: what goes with it when it is deleted."""
@@ -814,9 +848,11 @@ class Cards:
                 raise invalid("TEXT", f"commentaire {n} : un texte de 1 à {d.TEXT_MAX} caractères")
             if x.path not in {f.path for f in files}:
                 raise invalid("DIFF_FILE", f"commentaire {n} : {x.path} n'est pas dans le diff de la branche {branch}")
-            if (at := locate(files, x.path, x.side, x.line)) is None:
-                raise invalid("DIFF_LINE", f"commentaire {n} : {x.path} n'a pas de ligne {x.line} ({x.side}) dans le diff de la branche")
-            found.append((at, j.Spot(x.path, x.line, x.side, at[1].text[: d.TEXT_MAX], commit), text, x.files))
+            end = x.end_line or x.line
+            if (at := locate(files, x.path, x.side, x.line, end)) is None:
+                what = f"de ligne {x.line}" if end == x.line else f"les lignes {x.line} à {end}"
+                raise invalid("DIFF_LINE", f"commentaire {n} : {x.path} n'a pas {what} ({x.side}) dans le diff de la branche")
+            found.append((at, j.Spot(x.path, x.line, x.side, j.anchor(r.text for r in at[1]), commit, end), text, x.files))
         spoken: list[tuple[tuple[int, int], j.Spot, str]] = []  # each comment with its files' paths, in the diff's order
         with self._lock, self._store.transaction(), self._keeping() as keep:
             c = self._live(key)
@@ -1998,10 +2034,9 @@ class Cards:
             waits += [
                 AwaitingCard(card=p.card, word=p.activity.word, since=p.activity.since, late=p.activity.late, why=p.activity.failure)
                 for p in placed
-                if p.activity.word in ("asks", "awaits") or (p.activity.word == "failed" and p.activity.failure)
+                if p.activity.word in DIRECTOR_WORDS or (p.activity.word == "failed" and p.activity.failure)
             ]
-        order = {"asks": 0, "awaits": 1}
-        return AwaitingCards(cards=sorted(waits, key=lambda a: (order.get(a.word, 2), a.since, a.card.id)))
+        return AwaitingCards(cards=sorted(waits, key=lambda a: _by_wait(a.word, a.since, a.card.id)))
 
     def stats(self, board: str) -> BoardStats:
         """What the board has cost and delivered (`BoardStats`): its cards, archived ones too (but those archived before they ended), and
@@ -2058,12 +2093,15 @@ class Cards:
         return rows
 
     def waiting(self, board: str) -> WaitingCards:
-        """What waits on the board, every card not archived (the 500 newest) whose activity is `queued` or `unstarted`, each with its
-        reason: the board's queue (`capacity`, or `paused` when the board is), a full or paused state's line, a gate of Session on its
-        handler, or a start the next pass gives it. Read by `on_board` without a search, so the board page's search never narrows
-        it; from the ledger alone, the console polls it."""
+        """What waits on the board, every card not archived (the 500 newest): what waits for the Director first (`asks`, then `awaits`,
+        the longest wait first, as `awaiting` lists them; none on a paused board, `paused` says so), then what the machine holds, a card
+        whose activity is `queued` or `unstarted`, each with its reason: the board's queue (`capacity`, or `paused` when the board is),
+        a full or paused state's line, a gate of Session on its handler, or a start the next pass gives it. Read by `on_board`
+        without a search, so the board page's search never narrows it; from the ledger alone, the console polls it."""
         on = self.on_board(board)
+        paused = self._boards.paused(board)
         full = set(on.turns.queue)
+        theirs = [] if paused else _yours(on)
         waits: builtins.list[WaitingCard] = []
         for p in (*(p for col in on.columns for s in col.states for p in s.cards), *on.strays):
             a = p.activity
@@ -2079,9 +2117,12 @@ class Cards:
             else:
                 reason = "start" if a.word == "unstarted" else "gate"
             waits.append(WaitingCard(card=p.card.id, title=p.card.title, reason=reason, rank=a.turn, since=a.since))
-        return WaitingCards(
-            board=board, cards=sorted(waits, key=lambda w: (w.card not in full, w.rank if w.card in full else 0, w.since, w.card))
-        )
+        held = sorted(waits, key=lambda w: (w.card not in full, w.rank if w.card in full else 0, w.since, w.card))
+        director = [
+            WaitingCard(card=p.card.id, title=p.card.title, reason=p.activity.word, since=p.activity.since, late=p.activity.late)  # type: ignore[arg-type]
+            for p in theirs
+        ]
+        return WaitingCards(board=board, cards=[*director, *held], paused=paused)
 
     def reader(self) -> Reader:
         """What the module Journal reads this brick's lines with (ADR 0070): the owners `card:<n>` a scope reaches, and their lines as a
@@ -2115,7 +2156,7 @@ class Cards:
         while owner not in seen:  # a session owner is its bare id; an assignment's owner is read from it; any other owner ends the climb
             seen.add(owner)
             if owner.startswith("assignment:"):
-                a = self._agents.get(owner).assignment
+                a = self._agents.get(owner, named=False).assignment
                 talk = talk or d.is_board_talk(a.name, a.owner)
                 owner = a.owner
             elif ":" in owner or owner in ("director", "external"):
@@ -2463,7 +2504,9 @@ class Cards:
     def _hand(self, c: CardEntry, rules: Rules, cycles: Cycles, caller: Caller) -> None:
         """The handler of a new card born, an agent the card owns, if its board's rules give one, and its first session started on
         its brief; with the lock released, once the card is written. A refusal (the pause) leaves it without a session: the first
-        message told to it starts it (`tell`)."""
+        message told to it starts it (`tell`). A type that gives no handler asks for no line."""
+        if cycles.cards.type_of(Facts(type=c.type)).handler is None:  # read, not drawn: `start` draws its agent
+            return
         turns, _ = self._pass.line(c.board, cycles)
         if c.id in turns.starts:
             self._pass.start(c, rules, caller)

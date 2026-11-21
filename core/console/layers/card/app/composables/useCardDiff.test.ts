@@ -179,3 +179,25 @@ test("a queued comment keeps its files in the page and not in the storage; rewor
   assert.deepEqual(gateway.to("POST /api/cards/42/review").at(-1)!.body, [{ ...C1, text: "un bis", files: [upload] }, { ...C2, text: "deux bis", files: [upload] }]);
   await unmount();
 });
+
+test("a range in the queue is kept, reloaded and sent as it was, with its end_line; a queue from before ranges still reads", async () => {
+  store.clear();
+  keep();
+  read(CHANGES);
+  gateway.on("POST /api/cards/42/review", { count: 2, told: "ok", why: "" });
+  const R = { path: "core/tri.py", line: 4, end_line: 6, side: "new" as const, text: "plage" };
+  const { result, unmount } = await mountComposable(() => useCardDiff(() => "42", () => true, () => 0));
+  await tick(0);
+  result.enqueue(R);
+  result.enqueue(C1);
+  await tick(0);
+  assert.deepEqual(queued()[0], R);
+  assert.equal("end_line" in queued()[1], false, "a single line keeps no end_line");
+  await unmount();
+  const again = await mountComposable(() => useCardDiff(() => "42", () => true, () => 0));
+  await tick(0);
+  assert.deepEqual(again.result.queue.value, [R, C1]);
+  assert.equal(await again.result.send(), true);
+  assert.deepEqual(gateway.to("POST /api/cards/42/review").map((c) => c.body), [[R, C1]]);
+  await again.unmount();
+});

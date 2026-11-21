@@ -163,7 +163,7 @@ def wire(
     """The brick on the ledger, its sessions run by Session, the agents the instance declares read from its `agents/`; `labels`: what a person reads for each kind of post they give (a word with none shows as itself);
     `posts`: every post they give and the agents who hold it, as they say them; `works`: the work of those posts, as they say it (ADR
     0042, D9); `denied`: the tools no agent ever has, which they give (ADR 0065, D6). The brick names none of them: `build.py` hands
-    them down; `reads`: what Bash is read as when a birth is marked read-only (ADR 0079), which they give too; `places`: what the owners of a conversation held elsewhere are called, which they name; `team`: the agents a root owner bounds a new delegation to (ADR 0079), none for one that bounds nothing."""
+    them down; `reads`: what Bash is read as when a birth is marked read-only (ADR 0079), which they give too; `places`: what the owners an assignment is held for are called (the owner's key to its name, none for one it does not know), which they name; `list`, `get` and an agent's page show an owner by it, one ask per page; `team`: the agents a root owner bounds a new delegation to (ADR 0079), none for one that bounds nothing."""
     folder = settings.instance.folder / AGENTS if settings.instance else None
     relief = settings.instance.relief if settings.instance else Relief()
     library = Library(folder, settings.runtime, claude=settings.claude_dir) if settings.instance else None
@@ -182,7 +182,6 @@ def wire(
         skills=library,
         runtime=settings.runtime,
         repo=repo,
-        adopt=ledger.migrated_from == 0,  # a ledger new on this machine: the agents its repository carries are adopted (ADR 0076, D7)
     )
 
 

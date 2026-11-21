@@ -30,6 +30,12 @@ export default {
     "declaration-property-value-disallowed-list": [{ "/^animation(-iteration-count)?$/": ["/\\binfinite\\b/"] }, {
       message: "no animation that loops forever: a state that lasts (a run, a card at work) is shown still, it would draw every frame",
     }],
+    // No `:has()` whose subject's every child or descendant is styled (`.a:has(.b) > *`): with it, Chrome restyles the whole page on any
+    // text the console changes (a tile's « depuis 12 min »), 4 000 elements and 20 ms every second on a board of 80 cards. Put an
+    // attribute on the subject instead (`.a[data-b] > *`).
+    "selector-disallowed-list": [["/:has\\(.*\\)[^,]*[\\s>+~]\\*/"], {
+      message: "no `:has(…) > *`: Chrome restyles the whole page on every change of text; put an attribute on the subject (`.a[data-b] > *`)",
+    }],
   },
   overrides: [
     {
