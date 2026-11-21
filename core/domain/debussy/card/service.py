@@ -2377,7 +2377,9 @@ class Cards:
     def _hand(self, c: CardEntry, rules: Rules, cycles: Cycles, caller: Caller) -> None:
         """The handler of a new card born, an agent the card owns, if its board's rules give one, and its first session started on
         its brief; with the lock released, once the card is written. A refusal (the pause) leaves it without a session: the first
-        message told to it starts it (`tell`)."""
+        message told to it starts it (`tell`). A type that gives no handler asks for no line."""
+        if cycles.cards.type_of(Facts(type=c.type)).handler is None:  # read, not drawn: `start` draws its agent
+            return
         turns, _ = self._pass.line(c.board, cycles)
         if c.id in turns.starts:
             self._pass.start(c, rules, caller)
