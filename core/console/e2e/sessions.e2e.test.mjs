@@ -280,6 +280,7 @@ for (const group of [...new Set(ENGLISH_PAGES.map((p) => p.group))]) {
         await walk.goto(`${BASE}${p.path}`);
         await walk.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
         await walk.locator("main, [role=main], body").first().waitFor();
+        await walk.waitForFunction(() => document.documentElement.lang === "en", null, { timeout: 5000 }).catch(() => {});   // `/` is drawn in the browser (no server render): the tag follows the language a moment after hydration
         assert.equal(await walk.locator("html").getAttribute("lang"), "en", p.path);
         const text = await walk.locator("body").innerText();
         assert.match(text, p.says, `${p.path} says what it shows in English`);
