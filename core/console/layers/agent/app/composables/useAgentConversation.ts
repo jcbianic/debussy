@@ -15,7 +15,8 @@ export function useAgentConversation(detail: Ref<AgentDetail | null | undefined>
   const fresh = ref(false);   // a new conversation being begun
   const telling = useAct();
 
-  const conversations = computed(() => (about === "steward" ? detail.value?.discussions : detail.value?.conversations) ?? []);
+  // The agent's page lists every conversation, with its place; the panel holds the Director's own (ADR 0050), the only ones a message by name reaches here.
+  const conversations = computed(() => (about === "steward" ? detail.value?.discussions : detail.value?.conversations.filter((c) => c.owner === "director")) ?? []);
   const byDefault = computed(() => (about === "steward" ? detail.value?.discussion : detail.value?.conversation) ?? null);
   const session = computed(() => (fresh.value ? null : picked.value ? conversations.value.find((c) => c.name === picked.value)?.current ?? null : byDefault.value?.current ?? null));
   /** The name of the conversation shown ("": a new one, or none yet). */

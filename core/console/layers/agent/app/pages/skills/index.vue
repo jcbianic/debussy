@@ -6,7 +6,7 @@
 // (the brick reads git): useSkills alone reads and acts; the agent/ components only show.
 import type { SkillsTab } from "../../utils/agentSkills";
 
-definePageMeta({ crumbs: [{ label: "Skills" }] });
+definePageMeta({ crumbs: [{ label: tk("agent.skills") }] });
 const route = useRoute();
 const router = useRouter();
 const tab = computed(() => skillsTab(route.query));
@@ -31,7 +31,8 @@ const write = async (name: string, description: string) => {
   const made = await skills.write(name, description);
   if (made) { writing.value = false; await navigateTo(skillPath(made.skill.name)); }
 };
-useHead({ title: "Skills" });
+const { t: say } = useI18n();
+useHead({ title: () => say("agent.skills") });
 </script>
 
 <template>

@@ -64,24 +64,24 @@ test("the results of a link are counted at 0, 1 and 2, in both languages", () =>
 
 test("a message's wait is said in the reader's language", () => {
   const pending = tree.messages[1]!;
-  assert.equal(waitText(pending, undefined, fr), "en attente");
-  assert.equal(waitText(pending, Date.parse(at(5)), fr), "en attente · 3 min");
-  assert.equal(waitText(pending, Date.parse(at(5)), en), "waiting · 3 min");
-  assert.equal(waitText(tree.messages[2]!, undefined, en), "read by r1");
+  assert.equal(waitText(pending, "UTC", undefined, fr), "en attente");
+  assert.equal(waitText(pending, "UTC", Date.parse(at(5)), fr), "en attente · 3 min");
+  assert.equal(waitText(pending, "UTC", Date.parse(at(5)), en), "waiting · 3 min");
+  assert.equal(waitText(tree.messages[2]!, "UTC", undefined, en), "read by r1");
 });
 
 test("the parties of a tree and the panel of a link are said in English", () => {
   const parties = partiesOf(tree, en);
   assert.deepEqual([parties.get("director")?.name, parties.get("director")?.title, parties.get("x1")?.title], ["Director", "console", "outside the tree"]);
   assert.match(parties.get("lead")!.cost!, /sub-tree/);
-  const view = pairView(tree, buildPairs(tree), 0, Date.parse(at(5)), en)!;
+  const view = pairView(tree, buildPairs(tree), 0, "UTC", Date.parse(at(5)), en)!;
   assert.equal(view.what, "owner → sub-session link · « Partie A »");
   assert.equal(view.items[0]!.wait, "waiting for 3 min");
-  assert.equal(pairView(tree, buildPairs(tree), 1, undefined, en)!.what, "the Director's messages");
+  assert.equal(pairView(tree, buildPairs(tree), 1, "UTC", undefined, en)!.what, "the Director's messages");
 });
 
 test("the diagram's columns and arrows are said in the reader's language", () => {
-  const layout = sequence(tree, buildPairs(tree), Date.parse(at(5)), undefined, en);
+  const layout = sequence(tree, buildPairs(tree), "UTC", Date.parse(at(5)), undefined, en);
   assert.equal(layout.columns[0]!.name, "Director");
   assert.equal(layout.arrows.find((a) => a.id === "m2")!.sub, "waiting · 3 min");
 });

@@ -4,7 +4,7 @@
 // while an agent installs it); its update or what its library did since, its SKILL.md (edited when it is the instance's), its files, and
 // the agents it is installed on. Read when shown (the brick reads git): useSkill alone reads and acts; the agent/ component only shows.
 
-definePageMeta({ crumbs: [{ label: "Skills", to: "/skills" }, { param: "name" }] });
+definePageMeta({ crumbs: [{ label: tk("agent.skills"), to: "/skills" }, { param: "name" }] });
 const route = useRoute();
 const name = computed(() => String(route.params.name));
 const skill = useSkill(name);
