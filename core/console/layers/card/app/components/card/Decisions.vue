@@ -45,11 +45,14 @@ function choose(decision: string, option: string) {
     </div>
     <article v-for="x in decisions" :key="x.id" class="card-decision" :data-decision="x.id">
       <div class="card-decision__act">
-        <UTextarea v-model="notes[x.id]" class="field-wide" :rows="3" autoresize :maxrows="8" placeholder="Une note, pour le handler" :data-test="`card-note-${x.id}`" />
+        <div class="card-decision__note">
+          <UTextarea v-model="notes[x.id]" class="field-wide" :rows="3" autoresize :maxrows="8" placeholder="Une note, pour le handler" :data-test="`card-note-${x.id}`" />
+          <small v-if="cardNoteHint(x.options, notes[x.id] ?? '')" class="card-decision__hint" :data-test="`card-note-hint-${x.id}`">{{ cardNoteHint(x.options, notes[x.id] ?? "") }}</small>
+        </div>
         <div class="card-options">
           <UButton
             v-for="o in x.options" :key="o.id" size="xl" class="card-options__btn" :color="o.id === cardPrimary(x.options, notes[x.id] ?? '') ? 'primary' : 'neutral'" :variant="o.id === cardPrimary(x.options, notes[x.id] ?? '') ? 'solid' : 'outline'"
-            :label="o.label" :loading="busy" :disabled="!cardCanChoose(o, notes[x.id] ?? '')" :data-test="`card-option-${x.id}-${o.id}`"
+            :label="o.label" :loading="busy" :disabled="!cardCanChoose(o, notes[x.id] ?? '')" :data-note="o.note || undefined" :data-test="`card-option-${x.id}-${o.id}`"
             @click="choose(x.id, o.id)"
           />
         </div>

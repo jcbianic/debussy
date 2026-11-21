@@ -443,6 +443,15 @@ export const cardArtifactIsVideo = (a: Pick<CardArtifact, "name">) => /\.(mp4|we
 /** An option may be chosen once the note it asks for is written. */
 export const cardCanChoose = (o: CardOption, note: string) => !o.note || !!note.trim();
 
+/** What the verdict says under its note while an option waits for it: those that ask for a note, by their labels (« Réviser et Abandonner
+ * demandent une note. »); empty once it is written, or when none asks for one. A disabled button says nothing by itself. */
+export function cardNoteHint(options: readonly CardOption[], note: string): string {
+  const labels = options.filter((o) => o.note).map((o) => o.label);
+  if (!labels.length || note.trim()) return "";
+  const named = labels.length === 1 ? labels[0] : `${labels.slice(0, -1).join(", ")} et ${labels.at(-1)}`;
+  return `${named} ${labels.length === 1 ? "demande" : "demandent"} une note pour le handler.`;
+}
+
 /** The option drawn as the main button: the green one while no note is written, the first one that asks for a note once it is (a note is feedback, a way back). */
 export const cardPrimary = (options: readonly CardOption[], note: string): string | undefined =>
   (note.trim() ? options.find((o) => o.note) : undefined)?.id ?? options.find((o) => o.green)?.id;
