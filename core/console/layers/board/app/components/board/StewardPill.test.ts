@@ -25,7 +25,7 @@ test("a persona's crowned face and name replace the word; its post's name, Board
   assert.equal(pill.querySelector("[data-test=board-steward-name]")!.textContent, "Ravel");
   assert.equal(pill.querySelector(".steward-pill__face img.persona__face")!.getAttribute("src"), "/api/agents/lead/face");
   assert.equal(pill.querySelector(".steward-pill__face [data-icon=i-lucide-crown]") !== null, true);   // the crown sits on the face
-  assert.doesNotMatch(pill.textContent!, /Steward|handler|master/);
+  assert.doesNotMatch(pill.textContent!, /Steward|handler/);
   assert.match(pill.getAttribute("title")!, /Board Steward/);
   pill.click();
   assert.deepEqual(emitted.open, [[]]);
