@@ -68,7 +68,7 @@ test("send carries every answer and the trimmed closing word, with no artifact",
   assert.deepEqual(emitted.send, [[[
     { question: "mobile", option: "keep", note: "Trop large." },
     { question: "tri", option: "a", note: "" },
-  ], "Merci."]]);
+  ], "Merci.", []]]);
 });
 
 test("send gives an empty closing when none is typed", async () => {
@@ -185,4 +185,21 @@ test("`list`: the reason of the advice reads under the options, « Conseillée :
   const why = find("[data-test=card-question-mobile] .card-question__why")!;
   assert.equal(why.textContent, "Conseillée : Elle sert à trier.");
   assert.equal(why.querySelector("b")?.textContent, "Conseillée :");
+});
+const photo = new File(["x"], "photo.png", { type: "image/png" });
+const drop = async (el: Element | null) => {
+  const e = new Event("drop", { bubbles: true, cancelable: true });
+  Object.defineProperty(e, "dataTransfer", { value: { files: [photo] } });
+  el?.dispatchEvent(e);
+  await new Promise((r) => setTimeout(r, 0));
+};
+
+test("the files of a send go up with the closing word, one list, from the closing composer alone", async () => {
+  const { find, emitted } = await mount(QuestionSteps, base);
+  await click(find("[data-test=card-answer-mobile-keep]"));
+  await click(find("[data-test=card-answer-tri-a]"));
+  assert.equal(document.querySelectorAll("[data-test=composer]").length, 1, "the recap has the one composer with a clip");
+  await drop(find("[data-test=composer]"));
+  await click(find("[data-test=card-send]"));
+  assert.deepEqual(emitted.send![0]!.slice(1), ["", [photo]]);
 });

@@ -70,10 +70,10 @@ const status = computed(() => {
 });
 const sends = computed(() => props.nodes.filter((n) => n.progress).sort((a, b) => (cardDagSentAt(b, zone.value) > cardDagSentAt(a, zone.value) ? 1 : -1)).slice(0, 3));
 
-function send(answers: { question: string; option: string; note: string }[], closing: string) {
+function send(answers: { question: string; option: string; note: string }[], closing: string, files: File[]) {
   pending.value = box.value;
   const all = answers.map((a) => ({ artifact: props.deposit.id, ...a }));
-  emit("answer", closing ? { answers: all, closing } : { answers: all });
+  emit("answer", { answers: all, ...(closing ? { closing } : {}), ...(files.length ? { files } : {}) });
 }
 </script>
 
@@ -83,7 +83,7 @@ function send(answers: { question: string; option: string; note: string }[], clo
       <CardDagTrail :boxes="boxes" :current="open.id" :before="cardDagReady(nodes, open.id, -1)" :after="cardDagReady(nodes, open.id, 1)" @open="enter" @back="box = ''" />
       <CardDagBox
         :key="open.id" v-model:contexts="contexts" :drafts="draftsOf(open.id)" :node="open" :nodes="nodes" :deposit="deposit" :shortcut="shortcut" :busy="busy" :failure="failure"
-        :commenting="commenting" :comment-failure="commentFailure" @update:drafts="keep" @send="send" @comment="(text) => emit('comment', { artifact: deposit.id, box: open!.id, text })"
+        :commenting="commenting" :comment-failure="commentFailure" @update:drafts="keep" @send="send" @comment="(text, files) => emit('comment', { artifact: deposit.id, box: open!.id, text, ...(files.length ? { files } : {}) })"
       />
     </template>
     <template v-else>

@@ -29,10 +29,10 @@ export type CardDecided = Schemas["Decided"];
 /** A kind of line the card's journal takes, as its type declares it. */
 export type CardJournalKind = Schemas["JournalKindView"];
 /** A line the Director writes to the journal; an answer names the line it answers (`to`: its place in the journal). */
-export type CardWrite = { kind: string; text: string; to?: number };
+export type CardWrite = { kind: string; text: string; to?: number; files?: File[] };
 export const emptyCardWrite = (): CardWrite => ({ kind: "", text: "" });
 /** What the Director chose on an awaited decision. */
-export type CardChoice = { decision: string; option: string; note: string; ask?: Schemas["Ask"] };
+export type CardChoice = { decision: string; option: string; note: string; ask?: Schemas["Ask"]; files?: File[] };
 
 /** An artifact type the Director asked for, a step of the card, as its board reads it now (required, deposited, missing). */
 export type CardDemand = Schemas["DemandedView"];
@@ -55,7 +55,7 @@ export type CardAwaited = Schemas["AwaitedView"];
  *  answer it with. Not a questionnaire's question: that one is `CardQuestion`, settled by `card answer`. */
 export type CardWaitingLine = Schemas["WaitingLine"];
 /** What the Director writes to answer a waiting line: the kind of his answer, the line it answers (its place), what it says. */
-export type CardReply = { kind: string; to: number; text: string };
+export type CardReply = { kind: string; to: number; text: string; files?: File[] };
 /** A state of the card's board on its course: its visits, the time spent there, current, visited or never. */
 export type CardStep = Schemas["CourseStep"];
 /** A big step of the course, a column of its board: its states as steps, the time spent in all of them. */
@@ -69,11 +69,11 @@ export type CardQuestion = Schemas["QuestionView"];
 /** What the Director answers to a question of a questionnaire: an option, a note, or both (no option and a note: a free answer). */
 export type CardAnswer = { artifact: number; question: string; option: string; note: string };
 /** The answers of a questionnaire sent at once, with the Director's closing word for the handler (absent when there is none). */
-export type CardAnswers = Schemas["Answers"];
+export type CardAnswers = Omit<Schemas["Answers"], "files"> & { files?: File[] };   // its files go as uploads (`useCardsApi`)
 
 export type CardProof = Schemas["ProofView"];
 /** A piece of the Director's feedback on a capture (its line in the journal): a text, a verdict (`validated`), or both. */
-export type CardComment = { artifact: number; text: string; validated?: boolean; line?: number; box?: string };
+export type CardComment = { artifact: number; text: string; validated?: boolean; line?: number; box?: string; files?: File[] };
 
 /** A key of a proof plan, with the configs the plan asks it in (each a proof, with its two sides). */
 export type CardCaptureKey = { key: string; label: string; expect: string; proofs: readonly CardProof[] };

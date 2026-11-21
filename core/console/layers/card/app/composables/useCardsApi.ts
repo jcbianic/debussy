@@ -4,6 +4,9 @@ import type { Schemas } from "~/utils/gateway.gen";
 import type { CardInstrumentsRead, CardRelationsRead } from "../utils/cardRelations";
 import type { CardCost, CardRecap, CardAnswer, CardAnswers, CardAwaiting, CardChoice, CardComment, CardDecided, CardDetail, CardDiff, CardListing, CardReviewComment, CardTimelineView, CardView, CardWrite, SessionHome } from "../utils/cards";
 
+/** A body whose `files` (what the Director chose) go as the gateway takes them, in base64 (ADR 0080); none, none sent. */
+const uploaded = async <T extends { files?: File[] }>({ files, ...rest }: T) => (files?.length ? { ...rest, files: await Promise.all(files.map(toUpload)) } : rest);
+
 const at = (id: string | number) => `/api/cards/${encodeURIComponent(String(id))}`;
 
 export const useCardsApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
@@ -39,15 +42,15 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
   /** Back at work: its handler is told, in one message, what was kept for it. */
   resume: (id: string) => gateway<CardView>(`${at(id)}/resume`, { method: "POST" }),
   /** A decision its board declares, told to its handler. */
-  decide: (id: string, body: CardChoice) => gateway<CardDecided>(`${at(id)}/decisions`, { method: "POST", body }),
+  decide: async (id: string, body: CardChoice) => gateway<CardDecided>(`${at(id)}/decisions`, { method: "POST", body: await uploaded(body) }),
   /** What the Director asks for a step ahead of it: artifacts, each required or optional; told to its handler. */
   demand: (id: string, body: Schemas["Ask"]) => gateway<Schemas["Written"]>(`${at(id)}/demand`, { method: "POST", body }),
   /** A line of a kind its type declares, written to its journal and told to its handler. */
-  write: (id: string, body: CardWrite) => gateway<Schemas["Written"]>(`${at(id)}/journal`, { method: "POST", body }),
+  write: async (id: string, body: CardWrite) => gateway<Schemas["Written"]>(`${at(id)}/journal`, { method: "POST", body: await uploaded(body) }),
   /** The answer, the answers in a list or with a closing word (one send, one message), to the questions of a questionnaire deposited on it, told to its handler; it moves nothing. */
-  answer: (id: string, body: CardAnswer | CardAnswer[] | CardAnswers) => gateway<Schemas["Answered"]>(`${at(id)}/answers`, { method: "POST", body }),
+  answer: async (id: string, body: CardAnswer | CardAnswer[] | CardAnswers) => gateway<Schemas["Answered"]>(`${at(id)}/answers`, { method: "POST", body: "answers" in body ? await uploaded(body) : body }),
   /** Comments and verdicts on captures deposited on it, one or a batch, told once to its handler; it moves nothing. */
-  comment: (id: string, body: CardComment | CardComment[]) => gateway<Schemas["Commented"]>(`${at(id)}/comments`, { method: "POST", body }),
+  comment: async (id: string, body: CardComment | CardComment[]) => gateway<Schemas["Commented"]>(`${at(id)}/comments`, { method: "POST", body: Array.isArray(body) ? await Promise.all(body.map(uploaded)) : await uploaded(body) }),
   /** Comments on lines of the diff, sent in one batch: a journal line each, one message to its handler; it moves nothing. */
   review: (id: string, body: CardReviewComment[]) => gateway<Schemas["Reviewed"]>(`${at(id)}/review`, { method: "POST", body }),
 

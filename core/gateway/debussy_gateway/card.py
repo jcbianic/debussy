@@ -274,7 +274,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/{id}/answers", response_model=Answered)
     def answer_card(id: str, body: Answer | list[Answer] | Answers) -> Answered:
         if isinstance(body, Answers):
-            return bricks().cards.answer(id, body.answers, DIRECTOR, body.closing)
+            return bricks().cards.answer(id, body.answers, DIRECTOR, body.closing, body.files)
         return bricks().cards.answer(id, body, DIRECTOR)
 
     @r.post("/{id}/comments", response_model=Commented)

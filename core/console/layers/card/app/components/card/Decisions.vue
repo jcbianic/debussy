@@ -13,11 +13,13 @@ const props = withDefaults(
 );
 const emit = defineEmits<{ decide: [choice: CardChoice]; open: [type: string] }>();
 const notes = ref<Record<string, string>>({});
+const files = ref<Record<string, File[]>>({});   // what goes with each note
 const ask = ref(emptyAsk());
 function choose(decision: string, option: string) {
   const asked = askBody(ask.value);
-  emit("decide", { decision, option, note: (notes.value[decision] ?? "").trim(), ...(asked ? { ask: asked } : {}) });
+  emit("decide", { decision, option, note: (notes.value[decision] ?? "").trim(), ...((files.value[decision] ?? []).length ? { files: files.value[decision] } : {}), ...(asked ? { ask: asked } : {}) });
   notes.value = { ...notes.value, [decision]: "" };
+  files.value = { ...files.value, [decision]: [] };
   ask.value = emptyAsk();
 }
 /** Ctrl/Cmd+Enter in a note takes the option the button highlights, when it may be chosen. */
@@ -50,7 +52,7 @@ function primary(x: CardAwaited) {
     </div>
     <article v-for="x in decisions" :key="x.id" class="card-decision" :data-decision="x.id">
       <div class="card-decision__act">
-        <BaseComposer surface="decision-note" :about="`card:${card.id}`" :model-value="notes[x.id] ?? ''" mode="form" placeholder="Une note, pour le handler" :data-test="`card-note-${x.id}`" @update:model-value="(v) => (notes[x.id] = v)" @submit="primary(x)" />
+        <BaseComposer surface="decision-note" :about="`card:${card.id}`" :model-value="notes[x.id] ?? ''" mode="form" placeholder="Une note, pour le handler" :data-test="`card-note-${x.id}`" :files="files[x.id] ?? []" @update:model-value="(v) => (notes[x.id] = v)" @update:files="(f) => (files[x.id] = f ?? [])" @submit="primary(x)" />
         <div class="card-options">
           <UButton
             v-for="o in x.options" :key="o.id" size="xl" class="card-options__btn" :color="o.id === cardPrimary(x.options, notes[x.id] ?? '') ? 'primary' : 'neutral'" :variant="o.id === cardPrimary(x.options, notes[x.id] ?? '') ? 'solid' : 'outline'"

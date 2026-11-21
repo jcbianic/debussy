@@ -84,7 +84,7 @@ test("any box can be commented: the comment goes up alone, empty it cannot, and 
     area.dispatchEvent(new Event("input"));
     await tick();
     await click(find("[data-test=card-dag-comment-send]"));
-    assert.deepEqual(emitted.comment, [["Pensez au bruit."]]);
+    assert.deepEqual(emitted.comment, [["Pensez au bruit.", []]]);
     assert.equal(emitted.send, undefined);
   }
 });
@@ -135,5 +135,25 @@ test("Ctrl+Enter sends the comment, once", async () => {
   area.dispatchEvent(new Event("input"));
   await tick();
   chord();
-  assert.deepEqual(emitted.comment, [["Un mot."]]);
+  assert.deepEqual(emitted.comment, [["Un mot.", []]]);
+});
+const photo = new File(["x"], "photo.png", { type: "image/png" });
+const drop = async (el: Element | null) => {
+  const e = new Event("drop", { bubbles: true, cancelable: true });
+  Object.defineProperty(e, "dataTransfer", { value: { files: [photo] } });
+  el?.dispatchEvent(e);
+  await new Promise((r) => setTimeout(r, 0));
+};
+
+test("a comment goes up with its files and clears them once sent", async () => {
+  const { find, emitted, set } = await mount(DagBox, base("canal", { commenting: false, commentFailure: "" }));
+  const area = find("[data-test=card-dag-comment] textarea") as HTMLTextAreaElement;
+  area.value = "Voir la capture.";
+  area.dispatchEvent(new Event("input"));
+  await drop(find("[data-test=card-dag-comment] [data-test=composer]"));
+  await click(find("[data-test=card-dag-comment-send]"));
+  assert.deepEqual(emitted.comment, [["Voir la capture.", [photo]]]);
+  await set({ commenting: true });
+  await set({ commenting: false });
+  assert.equal(find("[data-test=card-dag-comment] [data-test=chip]"), null);
 });

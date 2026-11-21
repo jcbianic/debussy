@@ -114,3 +114,19 @@ test("a pick taken back asks nothing: the decision goes up without a demand", as
   (find("[data-test=card-option-validation-ok]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.decide?.at(-1), [{ decision: "validation", option: "ok", note: "" }]);
 });
+const photo = new File(["x"], "photo.png", { type: "image/png" });
+const drop = async (el: Element | null) => {
+  const e = new Event("drop", { bubbles: true, cancelable: true });
+  Object.defineProperty(e, "dataTransfer", { value: { files: [photo] } });
+  el?.dispatchEvent(e);
+  await new Promise((r) => setTimeout(r, 0));
+};
+
+test("a file dropped on a note goes up with the decision, and the note and its files are empty again", async () => {
+  const { find, emitted } = await mount(Decisions, { ...BASE });
+  await drop(find("[data-test=composer]"));
+  assert.equal(find("[data-test=chip]")!.textContent!.includes("photo.png"), true);
+  (find("[data-test=card-option-validation-ok]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.decide?.at(-1), [{ decision: "validation", option: "ok", note: "", files: [photo] }]);
+  assert.equal(find("[data-test=chip]"), null);
+});

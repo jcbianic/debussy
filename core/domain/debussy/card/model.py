@@ -437,9 +437,14 @@ def workplaces_brief(c: CardEntry, places: Sequence[tuple[Cloned, str]]) -> str:
     return "\n".join(lines)
 
 
+def file_refs(names: str) -> list[FileRef]:
+    """The files named in `names`, one per line, as the media keeps them (a card's brief, a line's `attached`): each with whether it is an image."""
+    return [FileRef(name=n, image=(mimetypes.guess_type(n)[0] or "").startswith("image/")) for n in names.splitlines()]
+
+
 def brief_files(c: CardEntry) -> list[FileRef]:
     """The files a card was created with, each a name its media keeps it under, and whether it is an image."""
-    return [FileRef(name=n, image=(mimetypes.guess_type(n)[0] or "").startswith("image/")) for n in c.brief_files.splitlines()]
+    return file_refs(c.brief_files)
 
 
 def briefed(

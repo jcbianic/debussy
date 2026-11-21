@@ -66,3 +66,18 @@ test("Ctrl+Enter in a reply sends it as the first kind, and an empty reply sends
   chord();
   assert.deepEqual(emitted.reply, [[{ kind: "answer", to: 14, text: "Une seule." }]]);
 });
+const photo = new File(["x"], "photo.png", { type: "image/png" });
+const drop = async (el: Element | null) => {
+  const e = new Event("drop", { bubbles: true, cancelable: true });
+  Object.defineProperty(e, "dataTransfer", { value: { files: [photo] } });
+  el?.dispatchEvent(e);
+  await new Promise((r) => setTimeout(r, 0));
+};
+
+test("a file dropped on a reply goes up with it", async () => {
+  const { find, emitted } = await mount(Waiting, props());
+  await write(find, "card-reply-14", "Voir ceci.");
+  await drop(find("[data-test=composer]"));
+  (find("[data-test=card-reply-14-answer]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.reply, [[{ kind: "answer", to: 14, text: "Voir ceci.", files: [photo] }]]);
+});

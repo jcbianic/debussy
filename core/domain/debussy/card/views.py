@@ -223,6 +223,7 @@ class Write(BaseModel):
     kind: str = Field(min_length=1)
     text: str = Field(min_length=1)
     to: int = Field(default=0, ge=0)
+    files: list[Attachment] = []  # kept by the card, named by the line and told with its text (ADR 0080)
 
 
 class Written(View):
@@ -243,6 +244,7 @@ class Comment(BaseModel):
     validated: bool = False
     line: int = Field(default=0, ge=0)
     box: str = ""
+    files: list[Attachment] = []  # kept by the card, named by the comment's line and told under it (ADR 0080)
 
 
 class Commented(View):
@@ -280,6 +282,7 @@ class Decide(BaseModel):
     option: str = Field(min_length=1)
     note: str = ""
     ask: Ask | None = None  # what the Director asks for the next step, written with the decision, or neither (the Director alone)
+    files: list[Attachment] = []  # kept by the card, named by the decision's line and told with its note (ADR 0080)
 
 
 class Pruned(View):
@@ -405,6 +408,7 @@ class Answers(BaseModel):
 
     answers: list[Answer]
     closing: str = ""
+    files: list[Attachment] = []  # one list for the whole send, carried by the closing line (ADR 0080)
 
 
 class DepositedFile(View):

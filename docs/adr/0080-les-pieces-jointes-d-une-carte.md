@@ -11,7 +11,8 @@ l'ADR 0062 (le journal).
 consigne à un steward, une première session) garde l'ADR 0043 tel quel : des `Attachment` transmis à Session, relus dans la
 conversation. Un texte que la *carte* garde garde aussi ses fichiers : le brief vit sur la ligne `cards`, donc ses fichiers aussi
 (`cards.brief_files`, les noms gardés séparés par un retour à la ligne, comme `messages.files`) ; une note de décision, une réponse, un
-commentaire vivent dans le journal, donc leurs fichiers vont dans les données de leur ligne (`data.files`, sans migration). Les octets
+commentaire vivent dans le journal, donc leurs fichiers vont dans les données de leur ligne (`data.attached`, sans migration : la clé `files`
+est celle de la ligne `measured`). Les octets
 sont dans les médias de la carte (`<runtime>/media/cards/<n>/`, `kernel.media`), à côté de ses artefacts : `purge` les efface avec la
 carte, `prune` n'y touche pas.
 
@@ -32,6 +33,12 @@ d'origine.
 **D5. La carte sert ses fichiers.** `GET /cards/{id}/files/{name}`, sur le modèle de `/sessions/{key}/files/{name}` : seul est servi un
 nom que la carte porte (verbe `Cards.attachment`), avec les en-têtes isolés d'un dépôt. `CardView.brief_files` et `Line.files` du
 journal disent les noms ; la console tire le lien de l'adresse que sa page donne.
+
+**D5 bis. Les verdicts et les réponses.** `Decide`, `Write` et `Comment` portent `files`, et `Answers` en porte une seule liste pour tout
+l'envoi, que porte la ligne `closing` (un envoi avec fichiers l'écrit même sans mot ; le commentaire d'une boîte de dag porte les siens).
+Une seule couture privée de `Cards` les garde : elle applique `check_files`, écrit dans les médias à l'intérieur de la transaction de
+l'envoi et, si quelque chose lève ensuite, efface ce qu'elle a écrit : un envoi refusé ne laisse ni ligne ni fichier. Le message au
+handler passe par `with_files` ; `Cards.attachment` sert aussi les noms d'une ligne.
 
 **D6. La création de carte avec fichiers passe par la console seule.** Pas de `--file` sur `debussy card create` : on attend une
 seconde utilisation (`card tell` n'en a pas non plus).

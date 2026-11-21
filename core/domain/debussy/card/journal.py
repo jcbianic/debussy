@@ -60,7 +60,7 @@ from debussy.artifact import (
 )
 from debussy.card import boxes
 from debussy.card import measure as ms
-from debussy.card.model import CardEntry, Choice, EntryKind, Reply, brief_files, number, owner
+from debussy.card.model import CardEntry, Choice, EntryKind, Reply, brief_files, file_refs, number, owner
 from debussy.card.views import (
     ArtifactGroup,
     ArtifactsOfType,
@@ -165,9 +165,14 @@ def deposit(card: int, at: str, actor: Caller, name: str, type: str, state: str)
     return Entry(owner(card), at, actor, "artifact", name, data={"type": type}, state=state)
 
 
-def decision(card: int, at: str, actor: Caller, text: str, c: Choice, state: str) -> Entry:
+def attached(files: Sequence[str]) -> dict[str, str]:
+    """What a line adds to its data when files went with its text: their names in the card's media, one per line (ADR 0080)."""
+    return {"attached": "\n".join(files)} if files else {}
+
+
+def decision(card: int, at: str, actor: Caller, text: str, c: Choice, state: str, files: Sequence[str] = ()) -> Entry:
     """The line of a decision taken on a card: `text`, the decision and its option in words, as the board names them now."""
-    data = {"decision": c.decision, "option": c.option, "note": c.note, "green": "1" if c.green else ""}
+    data = {"decision": c.decision, "option": c.option, "note": c.note, "green": "1" if c.green else "", **attached(files)}
     return Entry(owner(card), at, actor, "decision", text, data=data, state=state)
 
 
@@ -184,15 +189,17 @@ def answer(card: int, at: str, actor: Caller, text: str, r: Reply, state: str) -
     return Entry(owner(card), at, actor, "reply", text, data=data, state=state)
 
 
-def closing(card: int, at: str, actor: Caller, text: str, state: str) -> Entry:
-    """The line of the closing word that comes with a batch of answers (its kind: `closing`): `text`, the word."""
-    return Entry(owner(card), at, actor, "closing", text, state=state)
+def closing(card: int, at: str, actor: Caller, text: str, state: str, files: Sequence[str] = ()) -> Entry:
+    """The line of the closing word that comes with a batch of answers (its kind: `closing`): `text`, the word, and the files of the send."""
+    return Entry(owner(card), at, actor, "closing", text, data=attached(files), state=state)
 
 
-def written(card: int, at: str, actor: Caller, kind: str, text: str, to: int, state: str, data: Mapping[str, str] = {}) -> Entry:
+def written(
+    card: int, at: str, actor: Caller, kind: str, text: str, to: int, state: str, data: Mapping[str, str] = {}, files: Sequence[str] = ()
+) -> Entry:
     """The line of a kind its card's type declares: `text`; `to`, the place of the line it answers (0: none); `data`, what the core
     adds to a line of its own (a `watch` line's keeper, try and stop)."""
-    return Entry(owner(card), at, actor, kind, text, data={**({"to": str(to)} if to else {}), **data}, state=state)
+    return Entry(owner(card), at, actor, kind, text, data={**({"to": str(to)} if to else {}), **data, **attached(files)}, state=state)
 
 
 def signalled(e: Entry) -> tuple[str, int, str]:
@@ -230,7 +237,17 @@ class Spot:
 
 
 def commented(
-    card: int, at: str, actor: Caller, text: str, artifact: int, validated: bool, state: str, line: int = 0, anchor: str = "", box: str = ""
+    card: int,
+    at: str,
+    actor: Caller,
+    text: str,
+    artifact: int,
+    validated: bool,
+    state: str,
+    line: int = 0,
+    anchor: str = "",
+    box: str = "",
+    files: Sequence[str] = (),
 ) -> Entry:
     """The line of a comment on an artifact (its kind: `comment`): `text` (empty on a bare verdict), `validated` its verdict;
     `artifact`, its line; `line`, the line of its file the comment is made on (0: the artifact as a whole) and `anchor` that line's
@@ -240,6 +257,7 @@ def commented(
         **({"box": box} if box else {}),
         **({"validated": "1"} if validated else {}),
         **({"line": str(line), "anchor": anchor} if line else {}),
+        **attached(files),
     }
     return Entry(owner(card), at, actor, "comment", text, data=data, state=state)
 
@@ -836,7 +854,9 @@ def _line(e: Entry, c: CardEntry, w: Words, names: Mapping[str, str], row: Artif
     )
     if e.kind == "created":
         line = line.model_copy(update={"files": brief_files(c)})
-    elif e.kind == "artifact":
+    elif "attached" in e.data:
+        line = line.model_copy(update={"files": file_refs(e.data["attached"])})
+    if e.kind == "artifact":
         t = e.data["type"]
         label = w.artifacts.get(t, t)
         line = line.model_copy(update={"label": label, "file": _file(e, label, row)})
