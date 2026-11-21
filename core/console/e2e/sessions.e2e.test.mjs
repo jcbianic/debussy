@@ -3684,18 +3684,21 @@ test("the task steward's post is suspended from its panel, struck on the band wi
 
 test("a handler refused a delegation outside its board's team asks the Director on its card instead of looping or going around", async () => {
   mkdirSync(join(instance, "agents"), { recursive: true });
-  for (const a of ["writer", "stranger"]) writeFileSync(join(instance, "agents", `${a}.toml`), 'instructions = "Tu écris."\n');
-  writeFileSync(join(instance, "boards", "borne.toml"), LIVRAISON.replace('name = "Livraison"\n', 'name = "Borne"\nrecruits = ["writer"]\n').replace('id = "answer"', 'id = "answer"\nanswers = "question"').replace(
+  const emitted = (name) => JSON.parse(debussy("agent", "create", "--name", name, "--json").stdout).id;   // the system emits each agent's id (ADR 0076)
+  const writer = emitted("Écrivain"), stranger = emitted("Étranger");
+  // the board is asked for by its name: the system emits its id (ADR 0076), and the file that carries its definition is that id's
+  const borne = (await (await gateway("/boards", { method: "POST", headers: json, body: JSON.stringify({ name: "Borne", brief: "Une équipe bornée." }) })).json()).board;
+  writeFileSync(join(instance, "boards", `${borne}.toml`), LIVRAISON.replace('name = "Livraison"\n', `name = "Borne"\nrecruits = ["${writer}"]\n`).replace('id = "answer"', 'id = "answer"\nanswers = "question"').replace(
     "[[types.journal]]", '[[types.journal]]\nid = "question"\nlabel = "Question"\nby = "session"\n\n[[types.journal]]'));
-  for (let i = 0; i < 100 && (await gateway(`/boards/borne`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
-  const brief = "Livre.\nASSIGN_OR_ASK to=stranger name=refusee ask=Puis-je confier ceci à stranger, qui n'est pas de l'équipe ?";
-  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une délégation hors équipe", board: "borne", brief }) })).json();
+  for (let i = 0; i < 100 && (await gateway(`/boards/${borne}`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const brief = `Livre.\nASSIGN_OR_ASK to=${stranger} name=refusee ask=Puis-je confier ceci à l'Étranger, qui n'est pas de l'équipe ?`;
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une délégation hors équipe", board: borne, brief }) })).json();
   let journal = [];
   for (let i = 0; i < 300 && !journal.some((l) => l.kind === "question"); i++) {
     journal = (await (await gateway(`/cards/${id}`)).json().catch(() => ({}))).journal ?? [];
     if (!journal.some((l) => l.kind === "question")) await new Promise((r) => setTimeout(r, 200));
   }
-  assert.match(journal.find((l) => l.kind === "question")?.text ?? "", /Puis-je confier ceci à stranger/);   // the question to the Director
+  assert.match(journal.find((l) => l.kind === "question")?.text ?? "", /Puis-je confier ceci à l'Étranger/);   // the question to the Director
   const born = JSON.parse(debussy("session", "list", "--json").stdout).sessions.map((x) => x.name);
   assert.ok(!born.some((n) => n.includes("refusee")), `nothing was born of the refused delegation: ${born}`);
 });
