@@ -265,6 +265,31 @@ def test_a_sub_agent_is_owned_by_an_agent_named_by_its_key_or_its_name_and_shown
     assert kind_of(lambda: tell(world, "", "x", Birth(role="subject", owner="assignment:99"))) == (Kind.NOT_FOUND, "OWNER")
 
 
+def test_an_owner_a_brick_above_names_is_shown_by_that_name_asked_once_for_the_page_and_an_unknown_one_by_its_key(tmp_path):
+    asked: list[list[str]] = []
+
+    def places(owners):
+        asked.append(list(owners))
+        return {"ticket:7": "Le ticket sept"}
+
+    ledger = open_ledger(":memory:")
+    sessions = Sessions(ledger, FakeAgent(), media=tmp_path, clock=lambda: "2026-11-08T10:00:00Z")
+    ids.Ids(ledger).adopt(["lead"], "agent")
+    assignments = Assignments(ledger, sessions, places=places)
+    for name, owner in (("a", "ticket:7"), ("b", "ticket:7"), ("c", "ticket:9")):
+        assignments.tell(AssignmentTell(name=name, text="x", birth=Birth(role="lead", owner=owner)), DIRECTOR)
+    listed = assignments.list().assignments
+    assert sorted((a.name, a.owner, a.owner_name) for a in listed) == [
+        ("a", "ticket:7", "Le ticket sept"),
+        ("b", "ticket:7", "Le ticket sept"),
+        ("c", "ticket:9", "ticket:9"),
+    ]
+    assert len(asked) == 1 and sorted(asked[0]) == ["ticket:7", "ticket:9"]
+    assert assignments.get("a").assignment.owner_name == "Le ticket sept"
+    assert assignments.agent("lead").assignments[0].owner_name in {"Le ticket sept", "ticket:9"}
+    assert assignments.owned("ticket:7").assignments[0].owner_name == "ticket:7"  # `owned` is for the bricks above: it asks nothing
+
+
 # ---- archived when its sessions are, woken by a message
 
 

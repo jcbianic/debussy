@@ -38,6 +38,7 @@ from debussy.cycle.judge import Cycle
 from debussy.cycle.model import (
     AWAITS,
     DIRECTOR_ONLY,
+    DIRECTOR_WORDS,
     FAILED,
     OUTCOMES,
     SESSION_ONLY,
@@ -89,6 +90,7 @@ from debussy.cycle.views import (
 __all__ = [
     "AWAITS",
     "DIRECTOR_ONLY",
+    "DIRECTOR_WORDS",
     "FAILED",
     "OUTCOMES",
     "SESSION_ONLY",

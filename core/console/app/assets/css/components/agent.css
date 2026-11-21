@@ -5,6 +5,9 @@
 .agent-name { color: var(--sk-ink); font-weight: 600; }
 .agent-title { display: block; color: var(--sk-ink2); font-size: 12px; }
 .agent-brief { max-width: 44ch; overflow: hidden; text-overflow: ellipsis; }  /* the first line of an agent's instructions in the list: cut, so that its columns stay in view */
+.agent-what { display: block; max-width: 44ch; overflow: hidden; color: var(--sk-ink); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }  /* what the mission was given: cut, so that its columns stay in view */
+.agent-mono { font-family: var(--sk-font-mono); }
+.agent-owner { display: inline-flex; align-items: center; gap: 6px; }
 .agent-session { display: inline-flex; align-items: center; gap: 8px; }
 .agent-link { color: var(--sk-ink); text-decoration: none; }
 .agent-link:hover { text-decoration: underline; text-underline-offset: 3px; }
