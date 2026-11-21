@@ -4,7 +4,7 @@
 import type { Schemas } from "~/utils/gateway.gen";
 import type { BoardQuality } from "../utils/boardQuality";
 import type { BoardStewards } from "../utils/boardStewards";
-import type { BoardRecruit, BoardRecruitable, BoardTalks, BoardRecruitTalk, BoardTalk, BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardWaiting, BoardStats, BoardClone, BoardRoutine, BoardDetail, BoardFile, BoardListing, BoardRemoval, BoardTold, BoardView, BoardChecked, NewBoardCard } from "../utils/boards";
+import type { BoardRecruit, BoardRecruitable, BoardTalks, BoardRecruitTalk, BoardTalk, BoardArmable, BoardArming, BoardGroupForm, BoardCards, BoardStats, BoardClone, BoardRoutine, BoardDetail, BoardFile, BoardListing, BoardRemoval, BoardTold, BoardView, BoardChecked, NewBoardCard } from "../utils/boards";
 const at = (id: string) => `/api/boards/${encodeURIComponent(id)}`;
 
 export const useBoardsApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
@@ -63,7 +63,7 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   /** One of the board's presets applied at once (ADR 0053): its capacities and its states' pauses set together; answers the board. */
   applyPreset: (id: string, name: string) => gateway<BoardView>(`${at(id)}/preset`, { method: "PUT", body: { name } }),
   /** What waits on the board, by reason, whatever its search: the ledger alone, read again and again. */
-  waiting: (id: string) => gateway<{ board: string; cards: BoardWaiting[] }>(`/api/cards/board/${encodeURIComponent(id)}/waiting`),
+  waiting: (id: string) => gateway<Schemas["WaitingCards"]>(`/api/cards/board/${encodeURIComponent(id)}/waiting`),
   /** What the board has cost and delivered: the ledger alone, read when its fold is shown and on a slow tick, never with the cards. */
   /** The repository's quality over the board's cards (ADR 0070): read from the ledger, when its section opens. */
   quality: (id: string) => gateway<BoardQuality>(`/api/cards/board/${encodeURIComponent(id)}/quality`),

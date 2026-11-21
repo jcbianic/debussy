@@ -1,11 +1,11 @@
 {
   "agent": {
     "organisation": "Organisation",
-    "assignments": "Affectations",
+    "assignments": "Missions",
     "one": "Agent",
     "skills": "Skills",
     "commands": {
-      "assignments": "Affectations",
+      "assignments": "Missions",
       "delegations": "Délégations",
       "versions": "Versions",
       "skills": "Skills",
@@ -18,7 +18,7 @@
       "comparison": "Comparaison",
       "instructions": "Instructions",
       "learning": "Apprentissage",
-      "learn": "Apprendre de ses affectations",
+      "learn": "Apprendre de ses missions",
       "posts": "Postes",
       "departments": "Départements",
       "list": "Liste"
