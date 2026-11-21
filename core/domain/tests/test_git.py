@@ -384,7 +384,8 @@ def test_what_a_tree_changed_against_its_base_counts_the_commits_and_the_working
     (clone / "b.py").write_text("x\n")  # not committed: removes a line
     (clone / "logo.png").write_bytes(b"\x89PNG\0\0\0")  # binary: no count
     t = tree(clone)
-    assert t is not None and t.dirty and t.base != t.commit
+    assert t is not None and t.dirty and (t.commit, t.base) == (g("rev-parse", "--short", "HEAD"), g("rev-parse", "--short", "origin/main"))
+    assert t.base != t.commit
     assert [(c.path, c.added, c.removed) for c in t.changes] == [("a.py", 2, 0), ("b.py", 0, 1)]
     assert t.lines == {"a.py": 5, "b.py": 1}
 

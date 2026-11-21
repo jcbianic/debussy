@@ -1,11 +1,12 @@
 <script setup lang="ts">
-// Orchestrator: the Observabilité page's tab Affectations: every assignment not archived, newest first, a role held for an owner and played by
+// Orchestrator: the Observabilité page's tab Missions: every assignment not archived, newest first, a role held for an owner and played by
 // sessions (ADR 0028), each leading to its current session. It alone speaks to the brick's composables; the agent/ components only show.
 definePageMeta({ crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("agent.assignments") }], observability: { label: tk("agent.assignments"), order: 30 } });
 const { t } = useI18n();
 useHead({ title: () => t("shell.titleIn", { page: t("agent.assignments"), section: t("shell.observability.label") }) });
 const tabs = useObservabilityTabs();
 const counts = useObservabilityCounts();
+const owners = useOwners();   // how the shell shows whom a mission works for
 
 const { ready, data, assignments, error } = useAssignmentList();
 await ready;
@@ -20,7 +21,7 @@ await ready;
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">{{ $t('agent.page.gateway') }}</BaseNotice>
     <template v-else-if="data">
       <BaseEmpty v-if="!assignments.length">{{ $t('agent.page.noAssignment') }}</BaseEmpty>
-      <AgentTable v-else :assignments="assignments" />
+      <AgentTable v-else :assignments="assignments" :owners="owners" />
     </template>
   </AppPage>
 </template>

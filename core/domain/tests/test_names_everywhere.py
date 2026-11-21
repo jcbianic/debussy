@@ -58,11 +58,30 @@ def test_every_view_a_listing_of_boards_or_agents_shows_carries_the_name_beside_
     from debussy.board import BoardView, Recruit, Recruitable
     from debussy.card import CardView
 
-    shown: dict[type[BaseModel], tuple[str, str]] = {
-        CardView: ("board", "board_name"),
-        AssignmentView: ("role", "role_name"),
-        Recruit: ("agent", "agent_name"),
-        Recruitable: ("agent", "agent_name"),
-        BoardView: ("id", "name"),
+    shown: dict[type[BaseModel], list[tuple[str, str]]] = {
+        CardView: [("board", "board_name")],
+        AssignmentView: [("role", "role_name"), ("owner", "owner_name")],
+        Recruit: [("agent", "agent_name")],
+        Recruitable: [("agent", "agent_name")],
+        BoardView: [("id", "name")],
     }
-    assert [m.__name__ for m, fields in shown.items() if not set(fields) <= set(m.model_fields)] == []
+    assert [m.__name__ for m, pairs in shown.items() if any(not set(f) <= set(m.model_fields) for f in pairs)] == []
+
+
+def test_a_card_and_a_board_name_their_assignments_in_list_get_and_the_agents_page_and_renaming_changes_the_name_alone(world):
+    persona(world, "lead", "Lena")
+    world.define("b", TWO + '[[types]]\nid = "carte"\n')
+    world.cards.create(NewCard(title="Première", board="b"))
+    world.assignments.tell(AssignmentTell(name="on-card", text="x", birth=Birth(role="lead", owner="card:1")))
+    world.assignments.tell(AssignmentTell(name="on-board", text="x", birth=Birth(role="lead", owner="board:b")))
+
+    def seen():
+        listed = {a.name: (a.owner, a.owner_name) for a in world.assignments.list().assignments}
+        got = {n: world.assignments.get(n).assignment for n in listed}
+        page = {a.name: (a.owner, a.owner_name) for a in world.assignments.agent("lead").assignments}
+        assert listed == {n: (a.owner, a.owner_name) for n, a in got.items()} == page
+        return listed
+
+    assert seen() == {"on-card": ("card:1", "Première"), "on-board": ("board:b", "Deux")}
+    world.cards.rename("1", "Seconde")
+    assert seen() == {"on-card": ("card:1", "Seconde"), "on-board": ("board:b", "Deux")}
