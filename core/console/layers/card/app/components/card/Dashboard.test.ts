@@ -137,6 +137,7 @@ test("the talk tab of a card with no handler says the first message starts it; w
 test("the talk tab switches between the conversation and the tree of the card, drawn from its relations; its tabs stay in their column, as on every tab", async () => {
   const { find, findAll } = await mount(Dashboard, props({ tab: "echange", detail: detail({ handler: CARD_HANDLER }), chat: { runs: [], queue: [] }, relations: relationsFixture.card(2) as never }));
   assert.equal(find(".card-split")!.getAttribute("data-talk"), "true", "the talk is the one panel the page does not scroll (card.css)");
+  assert.equal(find(".card-dash")!.getAttribute("data-talk"), "true", "the dashboard says it too, for card.css");
   assert.ok(find("[data-test=thread]"));
   assert.equal(find("[data-test=tree]"), null);
   (findAll("[data-test=card-talk-view] button").find((b) => b.textContent === "Arbre") as HTMLButtonElement).click();
@@ -162,10 +163,18 @@ test("an handler alone in its tree says so; with no relations read yet, the tree
   assert.match(find("[data-test=card-panel]")!.textContent!, /L'arbre se lit/);
   const other = await mount(Dashboard, props({ tab: "journal" }));
   assert.equal(other.find(".card-split")!.getAttribute("data-talk"), null);
+  assert.equal(other.find(".card-dash")!.getAttribute("data-talk"), null);
 });
 
 test("the panel fills the window's height (data-fill) on the talk and on a type the stage shows; nowhere else", async () => {
-  const fill = async (more: object) => (await mount(Dashboard, props(more))).find(".card-split")!.getAttribute("data-fill");
+  // The dashboard carries it too: card.css reads it there rather than through `.card-dash:has(.card-split[data-fill]) > *`, which made
+  // Chrome restyle the whole page on every text the console changed.
+  const fill = async (more: object) => {
+    const { find } = await mount(Dashboard, props(more));
+    const split = find(".card-split")!.getAttribute("data-fill");
+    assert.equal(find(".card-dash")!.getAttribute("data-fill"), split, "the dashboard says what its panel says");
+    return split;
+  };
   assert.equal(await fill({ tab: "demo" }), "true", "a file type is shown by the stage");
   const proto = { ...DEMO, form: "prototype" as const };
   assert.equal(await fill({ tab: "demo", detail: answered({ groups: [{ ...GROUPS[0]!, types: [proto] }] }) }), "true");

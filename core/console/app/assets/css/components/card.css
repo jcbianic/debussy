@@ -126,11 +126,11 @@ html:has(.card-dash) { --sk-card-course-h: 40px; --sk-card-tabs-row-h: 0px; scro
   .page:has(.card-split[data-fill]) { box-sizing: border-box; height: calc(100dvh - var(--sk-bar-h)); grid-template-rows: minmax(0, 1fr); padding-bottom: 16px; }
   .page:has(.card-split[data-fill]) .page__main { display: flex; flex-direction: column; align-self: stretch; min-height: 0; }
   .page:has(.card-split[data-fill]) .page-head { flex: none; }
-  .page__main > .card-dash:has(.card-split[data-fill]) { flex: 1; min-height: 0; }
-  .card-dash:has(.card-split[data-fill]) > * { flex: none; }
-  .card-dash:has(.card-split[data-fill]) > .card-brief { max-height: 20dvh; overflow-y: auto; }
-  .card-dash:has(.card-split[data-fill]) > .card-totals { flex-wrap: nowrap; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .card-dash:has(.card-split[data-fill]) > .card-pieces { flex-wrap: nowrap; overflow-x: auto; }
+  .page__main > .card-dash[data-fill] { flex: 1; min-height: 0; }
+  .card-dash[data-fill] > * { flex: none; }
+  .card-dash[data-fill] > .card-brief { max-height: 20dvh; overflow-y: auto; }
+  .card-dash[data-fill] > .card-totals { flex-wrap: nowrap; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card-dash[data-fill] > .card-pieces { flex-wrap: nowrap; overflow-x: auto; }
   .card-dash > .card-split[data-fill] { flex: 1; min-height: 0; align-items: stretch; grid-template-rows: minmax(0, 1fr); }
   .card-split[data-fill] .card-tabs { position: static; max-height: none; min-height: 0; }
   .card-split[data-fill] .card-panel { min-height: 0; overflow-y: auto; }
@@ -139,9 +139,9 @@ html:has(.card-dash) { --sk-card-course-h: 40px; --sk-card-tabs-row-h: 0px; scro
   @media (max-width: 900px) {
     .card-dash > .card-split[data-talk] { grid-template-rows: auto minmax(0, 1fr); }
     .page:has(.card-split[data-fill]:not([data-talk])) { height: auto; grid-template-rows: none; padding-bottom: 12px; }
-    .card-dash:has(.card-split[data-fill]:not([data-talk])) > .card-brief { max-height: none; overflow-y: visible; }
-    .card-dash:has(.card-split[data-fill]:not([data-talk])) > .card-totals { flex-wrap: wrap; overflow: visible; white-space: normal; }
-    .card-dash:has(.card-split[data-fill]:not([data-talk])) > .card-pieces { flex-wrap: wrap; overflow-x: visible; }
+    .card-dash[data-fill]:not([data-talk]) > .card-brief { max-height: none; overflow-y: visible; }
+    .card-dash[data-fill]:not([data-talk]) > .card-totals { flex-wrap: wrap; overflow: visible; white-space: normal; }
+    .card-dash[data-fill]:not([data-talk]) > .card-pieces { flex-wrap: wrap; overflow-x: visible; }
     .card-dash > .card-split[data-fill]:not([data-talk]) { flex: none; align-items: start; grid-template-rows: none; }
     .card-split[data-fill]:not([data-talk]) .card-tabs { position: sticky; }
     .card-split[data-fill]:not([data-talk]) .card-panel { overflow-y: visible; }
