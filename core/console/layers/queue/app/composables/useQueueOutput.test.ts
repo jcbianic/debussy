@@ -93,3 +93,47 @@ test("a big output is read by its end and says so while its beginning is not sho
   assert.deepEqual(gateway.to("GET /api/queue/jobs/1/output").map((c) => c.query?.offset), [undefined, 3_000_005]);
   await unmount();
 });
+
+test("the window keeps the end: what is added past its bound pushes the head out on a line and says so", async () => {
+  let said = "aaaa\n";
+  gateway.on("GET /api/queue/jobs/1/output", (c: { query?: Record<string, unknown> }) => ({ text: said.slice(Number(c.query?.offset ?? 0)), offset: said.length, start: Number(c.query?.offset ?? 0), size: said.length }));
+  const chosen = ref<QueueJob | undefined>(job());
+  const { result, unmount } = await mountComposable(() => useQueueOutput(chosen, 12));
+  await tick(0);
+  assert.equal(result.truncated.value, false);
+  said = "aaaa\nbbbb\ncccc\n";
+  await tick(2_000);
+  assert.equal(result.text.value, "bbbb\ncccc\n");
+  assert.equal(result.truncated.value, true);
+  said += "d\n";
+  await tick(2_000);
+  assert.equal(result.truncated.value, true);  // once cut, cut
+  await unmount();
+});
+
+test("a read that shows the reader far behind reads the end again rather than catching up chunk by chunk", async () => {
+  let calls = 0;
+  gateway.on("GET /api/queue/jobs/1/output", (c: { query?: Record<string, unknown> }) => {
+    calls += 1;
+    if (calls === 1) return { text: "one\n", offset: 4, start: 0, size: 4 };
+    if (c.query?.offset !== undefined) return { text: "chunk\n", offset: 10, start: 4, size: 5_000_000 };  // 5 MB were written: more than a window behind
+    return { text: "the end\n", offset: 5_000_000, start: 4_999_992, size: 5_000_000 };
+  });
+  const chosen = ref<QueueJob | undefined>(job());
+  const { result, unmount } = await mountComposable(() => useQueueOutput(chosen));
+  await tick(0);
+  await tick(2_000);
+  assert.equal(result.text.value, "the end\n");  // the chunk was dropped for the end
+  assert.equal(result.start.value, 4_999_992);
+  assert.equal(result.truncated.value, true);
+  assert.deepEqual(gateway.to("GET /api/queue/jobs/1/output").map((c) => c.query?.offset), [undefined, 4, undefined]);
+  await unmount();
+});
+
+test("with no job chosen, nothing is read on a tick", async () => {
+  const chosen = ref<QueueJob | undefined>(undefined);
+  const { unmount } = await mountComposable(() => useQueueOutput(chosen));
+  await tick(10_000);
+  assert.equal(gateway.to("GET /api/queue/jobs/1/output").length, 0);
+  await unmount();
+});

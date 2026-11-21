@@ -100,3 +100,22 @@ export function queuePlacePath(key: string): string | null {
   const page = PLACE_PAGES[kind];
   return page && rest.length ? `${page}/${encodeURIComponent(rest.join(":"))}` : null;
 }
+
+/** The most of an output the console keeps in memory, in characters: a window over its end (the gateway reads 1 MiB at most at a time). */
+export const QUEUE_WINDOW = 1 << 20;
+
+/**
+ * What is shown once `added` follows `text`: all of it under `max`, else its end, the head cut on a line boundary (a single line longer than
+ * the window keeps its last `max` characters). `cut` says the beginning is gone, and once said (`was`) stays said.
+ */
+export function queueWindow(text: string, added: string, max: number, was = false): { text: string; cut: boolean } {
+  const whole = text + added;
+  if (whole.length <= max) return { text: whole, cut: was };
+  const from = whole.length - max;
+  if (whole[from - 1] === "\n") return { text: whole.slice(from), cut: true };
+  const line = whole.indexOf("\n", from);
+  return { text: line < 0 || line === whole.length - 1 ? whole.slice(from) : whole.slice(line + 1), cut: true };
+}
+
+/** The whole file a job wrote, by chunks, from the gateway: a link for a new tab, never a path. */
+export const queueRawUrl = (id: number): string => `/api/queue/jobs/${id}/output/raw`;

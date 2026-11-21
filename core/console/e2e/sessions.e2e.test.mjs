@@ -3703,7 +3703,7 @@ test("the File tab shows the line of jobs: one runs, one waits and says why, and
     await waiting.locator("[data-test=queue-waited]").waitFor();   // « Attente » on the waiting row, its « Exécution » empty
     assert.equal(await waiting.locator("[data-test=queue-ran]").innerText(), "");
     await page.getByRole("columnheader", { name: "Attente" }).first().waitFor();
-    await waiting.click();   // its output: it has not begun
+    await waiting.click();   // its panel: it has not begun
     await page.locator("[data-test=queue-output-empty]").getByText("Il n'a pas commencé.").waitFor();
     await waiting.locator("[data-test=queue-cancel]").click();   // confirmed in a second step
     await waiting.locator("[data-test=queue-cancel-confirm]").click();
@@ -3716,6 +3716,37 @@ test("the File tab shows the line of jobs: one runs, one waits and says why, and
     assert.deepEqual((await (await gateway("/queue/jobs")).json()).map((j) => j.state), ["cancelled", "cancelled"]);
   } finally {   // whatever the test left, a job that still runs is stopped
     for (const id of [1, 2]) await gateway(`/queue/jobs/${id}/cancel`, { method: "POST", headers: json, body: "{}" }).catch(() => {});
+  }
+});
+
+test("the File tab's panel follows a job: « un » is there, « deux » arrives with no reload, a failure says its code, and ?job= reopens the panel", async () => {
+  const run = (...args) => spawnSync("uv", ["run", "debussy", "run", "--detach", "--", ...args], { cwd: core, env, encoding: "utf8" });
+  try {
+    assert.equal(run("sh", "-c", "echo un; sleep 3; echo deux; sleep 60").status, 0);
+    await page.goto(`${BASE}/observability/queue`);
+    await page.locator("[data-test=queue-working] [data-test=queue-job-1]").click();
+    const text = page.locator("[data-test=queue-output-text]");
+    await text.getByText("un").waitFor();
+    assert.equal(await page.locator("[data-test=queue-follow]").isChecked(), true);   // it runs: the end is followed
+    await text.getByText("deux").waitFor();   // read while the job runs, the page not reloaded
+    assert.match(page.url(), /[?&]job=1\b/);
+    await page.reload();   // the job is in the address
+    await page.locator("[data-test=queue-result]").waitFor();
+    await page.locator("[data-test=queue-output-text]").getByText("un").waitFor();
+    await page.locator("[data-test=queue-result-close]").click();
+    await page.locator("[data-test=queue-result]").waitFor({ state: "detached" });
+    assert.doesNotMatch(page.url(), /job=/);
+    await gateway("/queue/jobs/1/cancel", { method: "POST", headers: json, body: "{}" });
+    assert.equal(run("sh", "-c", "echo Error; exit 3").status, 0);
+    await page.goto(`${BASE}/observability/queue?job=2`);
+    await page.locator("[data-test=queue-result] [data-test=queue-ended]").getByText("code 3").waitFor();
+    await page.locator("[data-test=queue-output-text]").getByText("Error").waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator("[data-test=queue-result]").waitFor({ state: "detached" });
+  } finally {
+    for (const j of await (await gateway("/queue/jobs")).json().catch(() => [])) {
+      if (j.state === "queued" || j.state === "running") await gateway(`/queue/jobs/${j.id}/cancel`, { method: "POST", headers: json, body: "{}" }).catch(() => {});
+    }
   }
 });
 

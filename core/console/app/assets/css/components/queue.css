@@ -1,6 +1,6 @@
 /* What belongs to the Queue brick alone (layers/queue/app/components/queue/); the tables, pills and notices come from the base components. */
 
-/* QueueJobs, QueueHistory, QueueOutput: a section each, its title and the count beside it. */
+/* QueueJobs, QueueHistory: a section each, its title and the count beside it. */
 .queue-section { display: grid; gap: 10px; margin-top: 24px; min-width: 0; }
 .queue-section:first-of-type { margin-top: 8px; }
 .queue-section h2 { display: flex; align-items: baseline; gap: 8px; margin: 0; color: var(--sk-ink2); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
@@ -11,8 +11,20 @@ tr[data-chosen] { background: var(--sk-raised); }
 /* QueueCancel: its two buttons side by side. */
 .queue-cancel { display: inline-flex; gap: 6px; }
 
-/* QueueOutput: what the job wrote, as it is. */
-.queue-output { margin: 0; padding: 12px 14px; max-height: 420px; overflow: auto; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink); font: 12.5px/1.5 var(--sk-font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* The page: the lists, and the chosen job's panel beside them (a bottom sheet on a narrow screen, as the Session layer's link panel). */
+.queue-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.queue-layout[data-open] { grid-template-columns: minmax(0, 1fr) minmax(340px, 480px); }
+.queue-layout__list { min-width: 0; }
+
+/* QueueResult: a job's facts and what it wrote, as it is. */
+.queue-result { position: sticky; top: 64px; display: flex; flex-direction: column; gap: 10px; min-width: 0; max-height: calc(100dvh - 80px); padding: 12px; overflow-y: auto; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
+.queue-result__head { display: flex; align-items: center; gap: 8px; }
+.queue-result__head h2 { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; margin: 0; font-size: 14px; letter-spacing: 0; text-transform: none; color: var(--sk-ink); flex-wrap: wrap; }
+.queue-result__close { flex: none; width: 30px; height: 30px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-surface); color: var(--sk-ink); font: inherit; font-size: 18px; line-height: 1; cursor: pointer; }
+.queue-result__close:hover { background: var(--sk-sunk); }
+.queue-result__bar { display: flex; align-items: center; gap: 12px; }
+.queue-result__bar h3 { flex: 1; margin: 0; color: var(--sk-ink2); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.queue-output { margin: 0; padding: 12px 14px; max-height: 420px; min-height: 80px; overflow: auto; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink); font: 12.5px/1.5 var(--sk-font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* QueueRail: a setting of the line each, its label, its control, where it comes from. */
 .queue-set { display: grid; gap: 6px; padding: 8px 0; }
@@ -21,3 +33,8 @@ tr[data-chosen] { background: var(--sk-raised); }
 .queue-set__value { min-width: 2ch; text-align: center; font-weight: 600; }
 .queue-set__minutes { width: 96px; }
 .queue-set__source { margin: 0; color: var(--sk-ink3); font-size: 12px; }
+
+@media (max-width: 1099px) {
+  .queue-layout[data-open] { grid-template-columns: minmax(0, 1fr); }
+  .queue-result { position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; max-height: 62dvh; border-radius: var(--sk-panel-radius) var(--sk-panel-radius) 0 0; box-shadow: 0 -12px 40px -12px var(--sk-drawer-shadow); }
+}

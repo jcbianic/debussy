@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { queueBusy, queueEnded, queueGio, queuePauseLabel, queuePausedSince, queueMinutes, queuePeak, queuePlacePath, queueRecent, queueRan, queueRemaining, queueWaited, queueSourceWords, queueStateWords, queueTone, queueWaiting, queueWorking, type QueueJob } from "./queue.ts";
+import { queueBusy, queueEnded, queueGio, queuePauseLabel, queuePausedSince, queueMinutes, queuePeak, queuePlacePath, queueRecent, queueRan, queueRemaining, queueWaited, queueWindow, queueRawUrl, queueSourceWords, queueStateWords, queueTone, queueWaiting, queueWorking, type QueueJob } from "./queue.ts";
 
 const job = (over: Partial<QueueJob> = {}): QueueJob => ({
   id: 1, owner: "director", owner_name: "director", owner_where: [], command: "pnpm e2e", cwd: "/w", state: "queued", requested_at: "2026-11-11T10:00:00Z", started_at: null, ended_at: null,
@@ -116,4 +116,27 @@ test("queuePlacePath leads a place of a job to its page by the kind of its key, 
   assert.equal(queuePlacePath("agent:a b"), "/organisation/a%20b");
   assert.equal(queuePlacePath("ticket:7"), null);
   assert.equal(queuePlacePath("director"), null);
+});
+
+test("a window under its bound cuts nothing, and what is added follows what was there", () => {
+  assert.deepEqual(queueWindow("one\n", "two\n", 100), { text: "one\ntwo\n", cut: false });
+});
+
+test("a window over its bound drops its head, on a line", () => {
+  assert.deepEqual(queueWindow("aaaa\nbbbb\n", "cccc\n", 12), { text: "bbbb\ncccc\n", cut: true });
+  assert.deepEqual(queueWindow("aaaa\nbbbb\n", "cccc\n", 8), { text: "cccc\n", cut: true });  // the cut falls inside a line: the line goes whole
+  assert.deepEqual(queueWindow("aaaa\n", "bbbb\n", 5), { text: "bbbb\n", cut: true });  // the cut falls on a line's start: it stays
+});
+
+test("a single line longer than the window is kept by its end, since no line boundary is left", () => {
+  assert.deepEqual(queueWindow("", "x".repeat(50), 10), { text: "x".repeat(10), cut: true });
+});
+
+test("a window once cut stays said to be cut, however little is added after", () => {
+  assert.equal(queueWindow("a", "b", 100, true).cut, true);
+  assert.equal(queueWindow("a", "b", 100).cut, false);
+});
+
+test("the raw file of a job is a link of the gateway, never a path", () => {
+  assert.equal(queueRawUrl(7), "/api/queue/jobs/7/output/raw");
 });
