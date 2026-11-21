@@ -449,14 +449,14 @@ INTERFACE = {
     # ADR 0076 (card 58, PR 6b): + agent_names: the name of each agent by id (its persona's, else its id), which Board and Card ask for to show
     # the agents of a post beside their ids; the file is read, and the CLI and the console read the name from the view
     # ADR 0076 (card 58, PR 5b): + rekey: the agents' files under the ids the ledger's migration drew; a verb of that one migration, to remove once every instance has passed it
-    # + SCHEMA_V10: assignments.read_only, the mark of a read-only birth kept so that each launch is worked out under it (card 42, ADR 0077)
+    # + SCHEMA_V10: assignments.read_only, the mark of a read-only birth kept so that each launch is worked out under it (card 42, ADR 0079)
     "agent": (52, 31),
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (
         66,
         45,
-    ),  # + team: the agents a delegation born under a board is bounded to, for Agent's port (card 42, ADR 0077); + Talks, talk, talks: the Director talks to a recruit of a board, read-only (card 42, ADR 0077); - POSTE_INSTANCE: the transition of the posts' composed ids is over (card 58, PR 5c); + rekey (ADR 0076, card 58, PR 5b): the boards' files under the ids the ledger's migration drew, a verb of that one migration, to remove once every instance has passed it; + SCHEMA_V15: the migration that gives the stewards' roles and composed names their new word, steward (ADR 0074), a migration having to be exported; + BoardCreated: the answer to a board asked for carries the id the system emitted (card 58, ADR 0076); + reader: what the module Journal reads its lines with (ADR 0070); + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15); + dismiss: a recruit leaves the team (card 42, ADR 0077)
+    ),  # + team: the agents a delegation born under a board is bounded to, for Agent's port (card 42, ADR 0079); + Talks, talk, talks: the Director talks to a recruit of a board, read-only (card 42, ADR 0079); - POSTE_INSTANCE: the transition of the posts' composed ids is over (card 58, PR 5c); + rekey (ADR 0076, card 58, PR 5b): the boards' files under the ids the ledger's migration drew, a verb of that one migration, to remove once every instance has passed it; + SCHEMA_V15: the migration that gives the stewards' roles and composed names their new word, steward (ADR 0074), a migration having to be exported; + BoardCreated: the answer to a board asked for carries the id the system emitted (card 58, ADR 0076); + reader: what the module Journal reads its lines with (ADR 0070); + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15); + dismiss: a recruit leaves the team (card 42, ADR 0079)
     "card": (
         73,
         59,
@@ -488,14 +488,15 @@ INTERFACE = {
         8,
     ),  # + digest, Digest, Wait: what a scope did by UTC day, from its lines and the waits its readers say, one definition of the Director's wait that Card gives (ADR 0070, card 45 T3a); + purge, SCHEMA_V2: the journal of an owner that is deleted goes with it (card 15); + page, Reader, Every, ALL, Line, Page, FileRef, Role, Weight, Tone, End: it reads at any scope, through the readers its owners give (ADR 0070)
     "git": (
-        21,
+        25,
         0,
-    ),  # + READS: the patterns a read-only agent reads Bash as, handed to Agent by build.py (card 42); + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4); + clone, update: a library of skills kept (ADR 0066); - branch_diff, parse_diff, + BranchChanges, branch_changes: a card's branch read in one verb (card 31); run and PULL stay until the dev mode goes (ADR 0064 D2); + Tree, tree: the commit, the dirty state, the diff against the base and the lines of each tracked file, a read that an agent cannot make in Debussy's place, its figure would only be its claim (card 69, ADR 0070)
+    ),  # + READS: the patterns a read-only agent reads Bash as, handed to Agent by build.py (card 42); + revision, fetch, export, changes: a skill pulled at a version, downloaded, and the diff of its update, which no agent can make in Debussy's place (ADR 0078); + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4); + clone, update: a library of skills kept (ADR 0066); - branch_diff, parse_diff, + BranchChanges, branch_changes: a card's branch read in one verb (card 31); run and PULL stay until the dev mode goes (ADR 0064 D2); + Tree, tree: the commit, the dirty state, the diff against the base and the lines of each tracked file, a read that an agent cannot make in Debussy's place, its figure would only be its claim (card 69, ADR 0070)
     "cycle": (
-        44,
+        47,
         0,
-    ),  # + Wait: what moves for a card outside its orchestrator's run (card 50); + WATCH_TRIES (card 46, T2: `[watch] tries`); its words, its rules and its views, out of Board's (ADR 0065, D10); - AllCards, AllLanes (card 12)
+    ),  # + Gap: a figure read against its target, which Card shows in its views (ADR 0078, card 83, T2; Targets came with 45, Gap had no user before); + Targets: a board's indicative figures, which Board's grammar builds and Card will set a card's against (ADR 0078, card 83); + Wait: what moves for a card outside its orchestrator's run (card 50); + WATCH_TRIES (card 46, T2: `[watch] tries`); its words, its rules and its views, out of Board's (ADR 0065, D10); - AllCards, AllLanes (card 12)
     # ADR 0069: + ChildrenEnded, the condition `{ children = "ended" }` that Board's grammar reads and builds
+    # card 84: + Sort, a state's sort, which Board's grammar reads and builds
 }
 
 
@@ -562,10 +563,16 @@ def test_sources() -> dict[str, str]:
     return {str(p.relative_to(CORE.parent)): p.read_text(encoding="utf-8") for p in files if "node_modules" not in p.parts}
 
 
+@functools.cache
+def imports_of(source: str) -> tuple[ast.Import | ast.ImportFrom, ...]:
+    """The imports of `source`, parsed once for every module the guard asks about."""
+    return tuple(n for n in ast.walk(ast.parse(source)) if isinstance(n, ast.Import | ast.ImportFrom))
+
+
 def reached(module: str, source: str, files: set[str]) -> set[str]:
     """The files of `module` (among `files`) that `source` imports past its package."""
     found = set()
-    for n in ast.walk(ast.parse(source)):
+    for n in imports_of(source):
         if isinstance(n, ast.ImportFrom) and n.module and n.module.startswith(f"debussy.{module}."):
             found.add(n.module.split(".")[2])
         elif isinstance(n, ast.ImportFrom) and n.module == f"debussy.{module}":

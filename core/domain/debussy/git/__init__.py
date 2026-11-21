@@ -14,6 +14,9 @@ rest, an agent does: it clones, branches, commits, pushes and opens its pull req
                                              (ADR 0064 D2, a debt), a git command in its checkout and the command that pulls it
     clone(url, folder); update(folder)        a shallow copy of a repository, and that copy brought up to date (a library of skills)
     READS                                     the Bash patterns a read-only agent may run (declared, not proven), which build.py hands to Agent
+    revision(repo, ref); fetch(repo, commit)  the full id of a commit or of a folder at a commit, and an older commit had in a shallow copy
+    export(repo, commit, path, folder)        a folder of a copy as it is at a commit, written elsewhere (a skill pulled, ADR 0077)
+    changes(repo, old, new, path)             the diff of a folder between two commits, line by line (a skill's update)
     root(folder)                              the root of the tree a folder is in: where `debussy test` runs
     tree(root)                                what `debussy test` measures of that tree (`Tree`): its commit, whether it is dirty, its base, what
                                               it changed against it and the lines of each tracked file; None when git says nothing
@@ -43,11 +46,15 @@ __all__ = [
     "Pull",
     "Tree",
     "branch_changes",
+    "changes",
     "clone",
+    "export",
+    "fetch",
     "head",
     "is_pull",
     "locate",
     "publish_pin",
+    "revision",
     "root",
     "run",
     "tags",

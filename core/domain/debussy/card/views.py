@@ -21,6 +21,7 @@ from debussy.cycle import (
     CardTypeView,
     DecisionView,
     DemandedView,
+    Gap,
     JournalKindView,
     MoveView,
     PostView,
@@ -494,10 +495,8 @@ class CardActivity(View):
     since: str = ""
     late: bool = False
     stalled: bool = False  # its handler stopped without a word for longer than its board's watch allows (ADR 0046)
-    kept_by: str = (
-        ""  # the task steward its stop under way was told to (its assignment's name); empty: not stalled, or not told yet (card 56)
-    )
-    waits_for: str = ""  # who it waits for (`director`, `handler`, `queue`), and what (`waits_on`), read from its states, decisions, artifacts and journal; empty: nothing is identified
+    kept_by: str = ""  # the steward that holds the card now (its assignment's name): the stage steward of `handed`, or the task steward its stop under way was told to (card 56); empty: none
+    waits_for: str = ""  # who it waits for (`director`, `handler`, `queue`, `stage`), and what (`waits_on`), read from its states, decisions, artifacts and journal; empty: nothing is identified
     waits_on: str = ""
     handler: str = ""
     handler_name: str = ""
@@ -511,6 +510,9 @@ class CardActivity(View):
     paused_since: str = ""  # the Director put it aside at this stamp (word `paused`, ADR 0059); empty: it is not
     paused_reason: str = ""  # why, in his words (empty: none given, or it is not)
     failure: str = ""  # word `failed`: why the engine stopped its handler's run, a tool missing at launch; empty for any other failure
+    missed: list[
+        Literal["cost", "lead", "stay"]
+    ] = []  # the figures the pass judged over their target (ADR 0078), read from what it kept, never recomputed
 
 
 class CardAgent(View):
@@ -602,6 +604,25 @@ class QualityTrend(View):
     time_median_s: float | None = None
 
 
+class GapView(View):
+    """A card's figure beside the target its board sets it (ADR 0078): the `measure` (`cost`, `lead` or `stay`), the `state` it is read
+    in (`stay` alone, with its `state_label`), its `value` and its `target`, in dollars for a cost and in seconds for the others; `over`:
+    above its target, `delta` by how much (negative: under). The lead and the stay of a card under way are the time elapsed when it was
+    read, frozen there. Indicative: nothing is refused or moved for it."""
+
+    measure: Literal["cost", "lead", "stay"]
+    state: str = ""
+    state_label: str = ""
+    value: float
+    target: float
+    over: bool
+    delta: float
+
+    @classmethod
+    def of(cls, g: Gap, label: str = "") -> GapView:
+        return cls(measure=g.measure, state=g.state, state_label=label, value=g.value, target=g.target, over=g.over, delta=g.delta)  # type: ignore[arg-type]
+
+
 class CardDetail(View):
     """A card, its journal (oldest first), its assignments' sessions (newest first, archived ones too, with those it owns directly) and its
     handler's current session among them, its artifacts and the decisions taken on it (oldest first), and on a board each other
@@ -637,6 +658,7 @@ class CardDetail(View):
     recapped_at: str = ""  # when its last recap was written; "": none (the text is `Cards.recap_of`'s: a file, read apart)
     split: CardSplit | None = None  # its split, as the parent card or as a sub-card (ADR 0069); None: it is in none
     measure: list[MeasureRow] = []  # its last measure's seven metrics, always all there (ADR 0070); every reading None before a first one
+    targets: list[GapView] = []  # each target of its board that applies to it, read now (ADR 0078); empty: none applies
 
 
 class DiffRow(View):
@@ -757,12 +779,26 @@ class WaitingCards(View):
     cards: list[WaitingCard]
 
 
+class TypeStats(View):
+    """A card type that has a cost or a lead target (ADR 0078), its medians beside them: `cards` that ended within 30 days, the median
+    cost of those (`cost_median_usd`) and the median lead of those that succeeded (`lead_median_s`), None where nothing draws it, and the
+    `cost_target_usd` and `lead_target_s` its board sets (None: none)."""
+
+    type: str
+    label: str
+    cards: int
+    cost_median_usd: float | None = None
+    cost_target_usd: float | None = None
+    lead_median_s: int | None = None
+    lead_target_s: int | None = None
+
+
 class BoardStats(View):
     """What a board has cost and delivered, from its cards' sessions' runs and its journal's stamps: `cost_24h_usd`, `cost_7d_usd`,
     `cost_usd` (for ever) the cost of the runs started within each window; `budget_per_card_usd` the mean cost of a card that ended;
     `delivery_median_s` the median seconds from a card's birth to its success, the Director's wait included, and `failure_rate` the
     share of cards that ended in failure, both over the last 30 days; `delivered`, `failed`, `running` the cards by outcome. None:
-    nothing to draw it from."""
+    nothing to draw it from. `by_type`: its types that have a target, each with its medians (empty: the board sets none)."""
 
     board: str
     cost_24h_usd: float
@@ -774,9 +810,10 @@ class BoardStats(View):
     delivered: int
     failed: int
     running: int
+    by_type: list[TypeStats] = []
 
     @classmethod
-    def of(cls, board: str, t: st.Tally) -> BoardStats:
+    def of(cls, board: str, t: st.Tally, by_type: list[TypeStats] | None = None) -> BoardStats:
         return cls(
             board=board,
             cost_24h_usd=t.cost_24h,
@@ -788,6 +825,7 @@ class BoardStats(View):
             delivered=t.delivered,
             failed=t.failed,
             running=t.running,
+            by_type=by_type or [],
         )
 
 
@@ -800,7 +838,7 @@ class CardCounts(View):
 
 
 class CardsAtState(View):
-    """A state of the board, in its column, and the cards at it, newest first."""
+    """A state of the board, in its column, and the cards at it, in its state's sort (newest first when it declares none)."""
 
     state: str
     label: str

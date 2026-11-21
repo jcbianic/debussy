@@ -123,7 +123,7 @@ SCHEMA_V9 = """
         OR (instr(name, '.') > 7 AND substr(name, instr(name, '.') + 1) != '' AND substr(name, instr(name, '.') + 1) NOT GLOB '*[^0-9]*'));
 """
 
-# 10. Whether an assignment is read-only (ADR 0077): the mark of its birth, kept, so that each launch (which works its arguments and the
+# 10. Whether an assignment is read-only (ADR 0079): the mark of its birth, kept, so that each launch (which works its arguments and the
 # tools it expects out from the agent it keeps) goes on without the tools that write; 0 for every assignment born before.
 SCHEMA_V10 = """
     ALTER TABLE assignments ADD COLUMN read_only INTEGER NOT NULL DEFAULT 0;

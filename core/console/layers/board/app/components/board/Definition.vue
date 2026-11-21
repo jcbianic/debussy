@@ -63,6 +63,8 @@ defineEmits<{ save: []; reset: [] }>();
 [activity]                    first = "awaits" ou "failed", late = 60   (qui passe d'abord ; l'attente du Directeur en retard, en minutes)
 [watch]                       steward = "…", stalled = "30m" (1m à 7d), silent = "45m" (facultatif), pool = 5 (1 à 20)   (les task stewards : prévenus d'une carte dont le handler
                               s'est arrêté sans un mot, depuis plus de stalled, ou qui travaille sans écrire au journal depuis plus de silent ; chacun garde pool cartes au plus ; steward : le poste de Task Steward)
+[targets]                     cost = { m = 8 }, lead = { m = "2d" }, stay = { landing = "15m" }   (des cibles indicatives, rien n'est refusé : le coût en dollars et le délai de livraison
+                              (1m à 90d) par type de carte, le séjour dans un état (1m à 7d, jamais un état de fin) par état ; la carte qui les dépasse est signalée au steward du board)
 [[routines]]                  id, label, every = "30m" (1m à 7d), type, title, brief   (une carte que le board ouvre de lui-même, à intervalle régulier)
 [routines.when]               quota = "ok" ou "warn" (le quota au pire), places = 1   (conditions, toutes requises ; sans : toujours)
 [[presets]]                   id, label, capacity   (un réglage nommé du rythme du board, appliqué d'un coup)

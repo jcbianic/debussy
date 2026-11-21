@@ -379,7 +379,7 @@ class Assignments:
         it acts there with its own tools. The conversation named (woken even archived: NOT_FOUND `CONVERSATION` when unknown); a new
         one if `new`; by default the newest not archived, else a new one. Files may go with the message, and then the text may be empty. `about`: a document the agent keeps (`owns`), which the question is about: its text, as it is now, goes with the question (ADR 0068). The Director's act alone, refused while Debussy is paused.
 
-        `at`: the conversation is held somewhere other than the instance (a brick above's, ADR 0077). Its owner, its folder, its title,
+        `at`: the conversation is held somewhere other than the instance (a brick above's, ADR 0079). Its owner, its folder, its title,
         its brief and its mark (`Birth.read_only`) are `at`'s, and its name, `talk-<ref>-<id>`, `talk-<ref>-<id>.2`…, says the owner's
         opaque ref: the conversations of the agent at that owner, and those alone, are the ones a message finds. The brick reads no
         more of the owner (ADR 0016); the Director's conversations (`at` None) are as ever."""
@@ -667,7 +667,7 @@ class Assignments:
             started = {r.n: r.started_at for r in self._sessions.get(s.id).runs}
             calls += [(k.name, k.count, max((started.get(n, "") for n in k.runs), default="")) for k in self._sessions.trace(s.id).skills]
         installed = self.skills.installed(id) if self._file(id) else []
-        known = {x.name for x in self.skills.catalogue()}
+        known = self.skills.installable()
         return [
             SkillUsage(name=n, installed=n in installed, in_catalogue=n in known, calls=c, last_used=at, never_used=c == 0)
             for n, c, at in words.tally(installed, calls)

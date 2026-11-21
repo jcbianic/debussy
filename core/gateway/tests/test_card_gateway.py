@@ -101,11 +101,28 @@ def test_what_a_board_has_cost_and_delivered_is_served(client, world):
     world.define("auto", AUTO)
     assert client.get("/cards/board/auto/stats").json() == {
         "board": "auto", "cost_24h_usd": 0, "cost_7d_usd": 0, "cost_usd": 0, "budget_per_card_usd": None,
-        "delivery_median_s": None, "failure_rate": None, "delivered": 0, "failed": 0, "running": 0,
+        "delivery_median_s": None, "failure_rate": None, "delivered": 0, "failed": 0, "running": 0, "by_type": [],
     }  # fmt: skip
     client.post("/cards", json={"title": "T", "board": "auto"})
     assert client.get("/cards/board/auto/stats").json()["running"] == 1
     assert client.get("/cards/board/ghost/stats").status_code == 404
+
+
+def test_the_targets_of_a_card_and_the_medians_of_a_type_are_served(client, world):
+    world.define("auto", AUTO + "[targets]\ncost = { work = 2.0 }\n")
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    assert [(g["measure"], g["target"], g["over"]) for g in client.get("/cards/1").json()["targets"]] == [("cost", 2.0, False)]
+    assert client.get("/cards/board/auto/stats").json()["by_type"] == [
+        {
+            "type": "work",
+            "label": "work",
+            "cards": 0,
+            "cost_median_usd": None,
+            "cost_target_usd": 2.0,
+            "lead_median_s": None,
+            "lead_target_s": None,
+        }
+    ]
 
 
 def test_the_trend_of_a_board_is_served_from_the_ledger(client, world):

@@ -1,6 +1,6 @@
-# ADR 0077 — La recrue d'un board : l'équipe se déclare, se lit, et borne ce que le board délègue
+# ADR 0079 — La recrue d'un board : l'équipe se déclare, se lit, et borne ce que le board délègue
 
-**Statut** : proposé (2026-11-19, numéroté 0077 à la troisième mise à jour de la pile sur `next`, le 2026-11-21 : 0068, 0075 puis 0076 y étaient pris), carte 42 de l'instance medicis,
+**Statut** : proposé (2026-11-19, numéroté 0079 (après 0077 et 0078, pris sur `next`), d'abord 0077 à la troisième mise à jour de la pile sur `next`, le 2026-11-21 : 0068, 0075 puis 0076 y étaient pris), carte 42 de l'instance medicis,
 « Recrutement des Agents ». Amende l'ADR 0039 (les recrues d'un board, lues dans ses postes seuls), l'ADR 0050 (les conversations d'un
 agent), l'ADR 0067 (le recrutement propose tous les postes du board) et l'ADR 0071 (D2 : un troisième refus de délégation, voir D6).
 Le premier ticket (B1) livre la lecture de l'équipe ; les autres (recruter et renvoyer, les missions, le filtre, la conversation de

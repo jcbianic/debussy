@@ -266,7 +266,7 @@ def test_moving_a_card_out_of_a_full_state_still_tells_the_next_one_in_line_its_
     assert "À toi" in world.sessions.get(f"card-{b}").messages[-1].body
 
 
-# ---- a conversation of a board is read-only (ADR 0077, D7): it writes on no card, the board's steward keeps its rights
+# ---- a conversation of a board is read-only (ADR 0079, D7): it writes on no card, the board's steward keeps its rights
 
 
 def refused_as_read_only(w, card, caller, verb):

@@ -153,7 +153,7 @@ def test_a_conversation_is_found_by_its_thread_and_a_directors_assignment_named_
     assert [c.name for c in world.assignments.agent("air").conversations] == ["renamed"]  # the same one, still the live one
 
 
-# ---- a conversation held somewhere other than the instance (ADR 0077): `at` gives its owner, its folder, its brief and its mark
+# ---- a conversation held somewhere other than the instance (ADR 0079): `at` gives its owner, its folder, its brief and its mark
 
 
 def at_place(place="b", **extra):

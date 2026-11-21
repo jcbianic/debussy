@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 
 from debussy.board import poste
 from debussy.board.model import DEFAULT_ICON, STEWARD_POST
-from debussy.cycle import Activity, Column, Cycle, Post, Watch
+from debussy.cycle import Activity, Column, Cycle, Post, Targets, Watch
 from debussy.kernel.views import Former
 
 
@@ -108,8 +108,9 @@ class Definition:
         ""  # a post's board: whose requests it holds, `for` ("instance" or "steward:<board>", card 58); empty: it says nothing
     )
     recruits: tuple[str, ...] | None = (
-        None  # its team's agents beside its posts' holders (`[board] recruits`, ADR 0077); None: the key is absent
+        None  # its team's agents beside its posts' holders (`[board] recruits`, ADR 0079); None: the key is absent
     )
+    targets: Targets = field(default_factory=Targets)  # its indicative figures, by type and by state (`[targets]`, ADR 0078); none: none
 
     @property
     def addressee(self) -> tuple[str, str] | None:
@@ -138,7 +139,7 @@ class Definition:
         return found
 
     def team(self) -> tuple[str, ...]:
-        """The board's team (ADR 0077): the agents that hold its posts, each once, in the order of the file, then those `[board] recruits`
+        """The board's team (ADR 0079): the agents that hold its posts, each once, in the order of the file, then those `[board] recruits`
         lists that hold none. A file without the key has the holders alone."""
         held = dict.fromkeys(id for _, p in self.posts() for id, _ in p.agents)
         return tuple(dict.fromkeys([*held, *(self.recruits or ())]))

@@ -63,7 +63,7 @@ export type BoardConversation = Schemas["AssignmentView"];
 export const boardRecentConversations = (conversations: readonly BoardConversation[], room = 3): BoardConversation[] =>
   conversations.filter((c) => !c.archived).slice(0, room);
 
-/** An agent of the board's team (`GET /boards/{id}/recruits`, card 55, ADR 0077): the posts it holds, or its department when it holds none,
+/** An agent of the board's team (`GET /boards/{id}/recruits`, card 55, ADR 0079): the posts it holds, or its department when it holds none,
  * whether it is at work and how many cards it serves. The Board Steward's holder is the first, the head;
  * the brick's order is the console's, never sorted. */
 export type BoardRecruit = Schemas["Recruit"];
@@ -436,6 +436,18 @@ export function boardStatsFacts(s: BoardStats) {
     { label: "Échouées", value: s.failed },
     { label: "En cours", value: s.running },
   ];
+}
+
+/** A board's types that have a target as the rail's « Par type » rows (ADR 0078): each measure's median beside its target (« $1.80 / $2.00 »), « — » when
+ * no card ended, the target « — » (titled « sans cible ») when the board sets none; `miss`: the median is above its target, the one comparison here: the aggregate
+ * warns no one. */
+export function boardTargetRows(types: readonly BoardStats["by_type"][number][]) {
+  const cell = (median: number | null, target: number | null, say: (n: number) => string) => ({
+    text: median === null ? "—" : `${say(median)} / ${target === null ? "—" : say(target)}`,
+    miss: median !== null && target !== null && median > target,
+    title: median !== null && target === null ? "sans cible" : "",
+  });
+  return types.map((t) => ({ type: t.type, label: t.label, cost: cell(t.cost_median_usd, t.cost_target_usd, usd), lead: cell(t.lead_median_s, t.lead_target_s, lasting) }));
 }
 
 const BOARD_WAIT_REASONS: [BoardWaiting["reason"], string][] = [

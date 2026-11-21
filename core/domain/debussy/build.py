@@ -148,7 +148,7 @@ def queue_terms(cards: card.Cards, boards: board.Boards) -> Callable[[str], Term
 
 
 def delegation_team(cards: card.Cards, boards: board.Boards) -> Callable[[str], list[str] | None]:
-    """The team a delegation's birth is bounded to (ADR 0077), for Agent (which names no board): the root owner of its chain says the board,
+    """The team a delegation's birth is bounded to (ADR 0079), for Agent (which names no board): the root owner of its chain says the board,
     a card (`card:<n>`) through the board it is on, a board (`board:<id>`) itself, and that board's team is Board's. The Director, the
     instance, `hr`, a conversation of the ADR 0050 and a card that does not exist: no bound."""
 
