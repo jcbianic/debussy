@@ -42,7 +42,7 @@ another brick, an extension):
     cards.relaunch("12", caller)                   # its handler asked where the card is (started if it has none)
     cards.sweep()                                  # the engine's pass: the cards in line started, the oldest first, while a place is left
     cards.stewards("self")                          # what watches a board: its task stewards and stage stewards, each with its post, its cards told and to tell, the next due (card 56)
-    cards.watch("self")                            # a board's task stewards and the cards each keeps: the try n of N, since when, the Director asked (ADR 0046, D6)
+    cards.stewards("self")                         # what watches a board: each steward, its cost, its keepers and the cards each keeps, the try n of N (ADR 0046, D6; card 80)
     cards.routines("self")                         # a board's routines, each where it is: its last card, when it is due, what holds it back (ADR 0041)
     cards.run_routine("self", "hygiene", caller); cards.switch("self", "hygiene", False)    # a routine's card opened now; a routine switched off
     cards.progress("12", "Plan validé, deux sous-sessions construisent", caller)    # where it is, a line of the core's kind `progress`
@@ -105,7 +105,6 @@ from debussy.card.views import (
     Ask,
     AwaitingCards,
     BoardStats,
-    BoardWatch,
     CardActivity,
     CardCost,
     CardCounts,
@@ -222,7 +221,6 @@ __all__ = [
     "Ask",
     "AwaitingCards",
     "BoardStats",
-    "BoardWatch",
     "CardActivity",
     "CardCost",
     "CardCounts",

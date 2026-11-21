@@ -32,8 +32,8 @@
     debussy card instruments --id N [--party NAME] [--json]
         what a party used on the card, over its sessions: its tools most used first (Bash with its commands), its skills, its connectors;
         the party is the name or key of an assignment of the card (default: its handler). Read from their traces: dearer than the others
-    debussy card list [--board B] [--state S] [-q TEXT] [-a] [--limit N] [--offset N] [--json]
-        the cards not archived, newest first (-a: the archived ones too)
+    debussy card list [--board B [--agent A]] [--state S] [-q TEXT] [-a] [--limit N] [--offset N] [--json]
+        the cards not archived, newest first (-a: the archived ones too; --agent: those A serves on the board, as its count in `board show`)
     debussy card state --id N --to S [--json]
         the card's state becomes S, a word the core does not interpret; the journal says who and when
     debussy card type --id N --to T [--json]
@@ -206,6 +206,31 @@ def measure_lines(d: CardDetail) -> list[str]:
     return ["measure:", *(f"  {r.metric:<13} card: {reading(r.card)}{named(r.files)}  repo: {reading(r.repo)}" for r in d.measure)]
 
 
+def target_line(d: CardDetail) -> str:
+    """A card's figures beside their targets in one line (`over` where a figure is above its target); empty when none applies."""
+    parts = []
+    for g in d.targets:
+        if g.measure == "cost":
+            figure = f"cost ${g.value:.2f} / ${g.target:.2f}"
+        else:
+            where = f" {g.state_label or g.state}" if g.measure == "stay" else ""
+            figure = f"{g.measure}{where} {duration(round(g.value))} / {duration(round(g.target))}"
+        parts.append(figure + (" over" if g.over else ""))
+    return "targets  " + "  ".join(parts) if parts else ""
+
+
+def type_lines(s: BoardStats) -> list[str]:
+    """Each type of a board with a target: its medians beside its targets, `-` where there is none."""
+    rows = []
+    for t in s.by_type:
+        cost = "-" if t.cost_median_usd is None else f"${t.cost_median_usd:.2f}"
+        cost_target = "-" if t.cost_target_usd is None else f"${t.cost_target_usd:.2f}"
+        lead = "-" if t.lead_median_s is None else duration(t.lead_median_s)
+        lead_target = "-" if t.lead_target_s is None else duration(t.lead_target_s)
+        rows.append(f"type {t.type}  {t.cards} card(s)  cost {cost} (target {cost_target})  lead {lead} (target {lead_target})")
+    return rows
+
+
 def activity_lines(a: CardActivity) -> list[str]:
     """What the card is doing now: its activity since when, late or stalled or not, its sessions at work and what they cost; its last progress."""
     working = f"  {a.active} session(s) at work" if a.active else ""
@@ -301,6 +326,8 @@ def show(id: Id = "", as_json: Json = False) -> None:
             lines.append(f"armed from {c.issue}  {c.issue_url}")
         if c.archived_at:
             lines.append(f"archived {c.archived_at}")
+        if d.targets:
+            lines.append(target_line(d))
         if d.split:
             lines += split_lines(d.split, c.id)
         if d.outcome:
@@ -488,6 +515,7 @@ def row_text(r: TimelineRow) -> str:
 def list_(
     board: Annotated[str, typer.Option(help="Only this board.")] = "",
     state: Annotated[str, typer.Option(help="Only this state.")] = "",
+    agent: Annotated[str, typer.Option(help="With --board: only the cards this agent serves there.")] = "",
     query: Annotated[str, typer.Option("--query", "-q", help="Only the cards whose title or brief contains this text.")] = "",
     every: Annotated[bool, typer.Option("-a", "--all", help="Archived cards too.")] = False,
     limit: Annotated[int, typer.Option(min=0, help="At most N cards (0: all).")] = 0,
@@ -501,7 +529,7 @@ def list_(
         return "\n".join([*rows, f"-- {len(listing.cards)} of {listing.total} card(s)"])
 
     listing = wiring.debussy().cards.list(
-        board=board, state=state, query=query, archived=None if every else False, limit=limit, offset=offset
+        board=board, state=state, query=query, agent=agent, archived=None if every else False, limit=limit, offset=offset
     )
     output(listing, as_json, text)
 
@@ -524,7 +552,7 @@ def awaiting(as_json: Json = False) -> None:
 @app.command()
 @guarded
 def stats(board: Board = "", as_json: Json = False) -> None:
-    """What a board has cost and delivered: the cost of its runs over 24 h, 7 d and for ever, the mean cost of a finished card, the median delivery and the failure rate over 30 d, the cards delivered, failed and under way (`-` where there is nothing to draw it from)."""
+    """What a board has cost and delivered: the cost of its runs over 24 h, 7 d and for ever, the mean cost of a finished card, the median delivery and the failure rate over 30 d, the cards delivered, failed and under way, and each type that has a target, its medians beside it (`-` where there is nothing to draw it from)."""
     if not board:
         raise invalid("BOARD", "give --board")
 
@@ -539,6 +567,7 @@ def stats(board: Board = "", as_json: Json = False) -> None:
                 f"delivery   {delivery} (median, 30 d)",
                 f"failures   {failure} (30 d)",
                 f"cards      {s.delivered} delivered, {s.failed} failed, {s.running} under way",
+                *type_lines(s),
             ]
         )
 

@@ -1,4 +1,4 @@
-# ADR 0073 — La console localisée : des catalogues par couche, la langue choisie par le lecteur
+# ADR 0080 — La console localisée : des catalogues par couche, la langue choisie par le lecteur
 
 **Statut** : proposé (2026-11-19), carte 40 « Console localisée » de l'instance medicis. La demande du Directeur : « J'aurai besoin que
 la console soit localisée, plutôt que les chaînes soient écrites en dur dans le code. » Amende la règle « One language per surface » de
