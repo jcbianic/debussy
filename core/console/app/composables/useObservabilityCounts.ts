@@ -4,7 +4,10 @@
 import type { InjectionKey } from "vue";
 import { countsByLabel } from "../utils/observability";
 
-type Counts = Readonly<Record<string, MaybeRefOrGetter<number | null | undefined>>>;
+/** What a tab wears: a number, `null` (not read yet), nothing, or a mark (an icon named by `mark`, even with no `count`). */
+export type TabMark = { count?: number; mark: string };
+export type TabCount = number | TabMark | null | undefined;
+type Counts = Readonly<Record<string, MaybeRefOrGetter<TabCount>>>;
 const COUNTS: InjectionKey<Counts> = Symbol("observability-counts");
 
 /** The layout's: the count each tab wears, by the message key of its label, to the pages below it. */
@@ -13,7 +16,7 @@ export function provideObservabilityCounts(counts: Counts): void {
 }
 
 /** The counts to give a page's `BaseTabs`. */
-export function useObservabilityCounts(): ComputedRef<Record<string, number | null | undefined>> {
+export function useObservabilityCounts(): ComputedRef<Record<string, TabCount>> {
   const counts = inject(COUNTS, {});
   const tongue = useTongue();
   return computed(() => countsByLabel(Object.fromEntries(Object.entries(counts).map(([key, n]) => [key, toValue(n)])), tongue.value));

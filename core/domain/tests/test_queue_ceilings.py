@@ -196,3 +196,72 @@ def test_an_old_ledger_is_migrated_to_the_label_and_keeps_its_jobs(tmp_path):
     ledger = open_ledger(path, migrate=True)
     db = ledger.db
     assert [tuple(r) for r in db.execute("SELECT owner, command, label FROM jobs")] == [("ticket:1", "make", None)]
+
+
+# --- the pause of the line: what is asked waits, nothing stops, and only the Director lifts it
+
+
+def test_a_paused_line_accepts_a_job_and_keeps_it_queued_with_the_reason(world):
+    world.queue.pause(DIRECTOR)
+    job = world.queue.submit(["x"], "/w", DIRECTOR)
+    assert (job.state, job.held_by) == ("queued", "file en pause")
+    assert world.executor.started == []
+    assert world.queue.sweep().started == 0
+
+
+def test_resume_starts_the_waiting_job_in_its_own_pass(world):
+    world.queue.pause(DIRECTOR)
+    world.queue.submit(["x"], "/w", DIRECTOR)
+    assert world.queue.resume(DIRECTOR).paused_at is None
+    assert [j.state for j in world.queue.list()] == ["running"]
+
+
+def test_the_pause_stops_no_running_job(world):
+    world.executor.stay = True
+    world.queue.submit(["x"], "/w", DIRECTOR)
+    assert world.queue.pause(DIRECTOR).paused_at is not None
+    assert [j.state for j in world.queue.list()] == ["running"] and not world.executor.stopped
+
+
+def test_pausing_twice_keeps_the_first_stamp_and_resuming_with_no_pause_does_nothing(world):
+    assert world.queue.resume(DIRECTOR).paused_at is None
+    first = world.queue.pause(DIRECTOR).paused_at
+    assert world.queue.pause(DIRECTOR).paused_at == first
+    assert world.queue.ceilings().paused_at == first
+
+
+@pytest.mark.parametrize("verb", ["pause", "resume"])
+def test_only_the_director_pauses_and_resumes(world, verb):
+    with pytest.raises(DomainError) as e:
+        getattr(world.queue, verb)(Caller("session", "ab12"))
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "DIRECTOR_ONLY")
+
+
+def test_the_pause_survives_a_new_queue_on_the_same_ledger(world):
+    world.queue.pause(DIRECTOR)
+    again = queue(world)
+    assert again.ceilings().paused_at is not None
+    assert again.submit(["x"], "/w", DIRECTOR).held_by == "file en pause"
+
+
+def test_the_pause_is_not_a_ceiling_and_reset_leaves_it(world):
+    world.queue.pause(DIRECTOR)
+    world.queue.set_ceilings(SetQueueCeilings(cap=2), DIRECTOR)
+    world.queue.set_ceilings(SetQueueCeilings(reset=["cap", "timeout", "hold_at", "mem"]), DIRECTOR)
+    assert world.queue.ceilings().paused_at is not None
+
+
+def test_under_the_global_pause_a_submit_is_still_refused(world):
+    paused = Queue(world.ledger, world.executor, clock=world.clock, paused=lambda: True)
+    with pytest.raises(DomainError) as e:
+        paused.submit(["x"], "/w", DIRECTOR)
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "PAUSE")
+
+
+def test_a_paused_line_is_held_with_or_without_a_job_waiting_and_the_machines_reason_comes_back_with_the_lift(world):
+    world.queue.pause(DIRECTOR)
+    assert world.queue.held() == "file en pause"  # nothing waits: the Director is still told
+    world.queue.submit(["x"], "/w", DIRECTOR)
+    assert world.queue.held() == "file en pause"
+    world.queue.resume(DIRECTOR)
+    assert world.queue.held() == ""

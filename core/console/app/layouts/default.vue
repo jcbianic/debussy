@@ -39,7 +39,7 @@ const aside = useAsideDrawer();
 // What the shell reads for one page alone is polled while that page is shown (read once, then again when it comes back): the Home's, the Observabilité tabs' badges.
 const onHome = () => route.path === "/";
 const onObservability = () => route.path.startsWith("/observability");
-provideObservabilityCounts({ [tk("session.title")]: useSessionRunning(), [tk("card.title")]: useCardCount(onObservability), [tk("agent.assignments")]: useAssignmentCount(onObservability) });   // the badges of the Observabilité tabs, whichever tab is shown
+provideObservabilityCounts({ [tk("session.title")]: useSessionRunning(), [tk("card.title")]: useCardCount(onObservability), [tk("agent.assignments")]: useAssignmentCount(onObservability), [tk("queue.title")]: useQueueRunning(onObservability) });   // the badges of the Observabilité tabs, whichever tab is shown
 provideOwners({ card: cardOwner, board: boardOwner });   // how a mission shows whom it works for: the agent layer names no brick, the layout gives it theirs
 const { host, error: hostError } = useHost();   // the header's card: the machine at a glance, its measures in a popover
 const { capacity, error: capacityError } = useSessionCapacity();   // the header's card: the runs going over the cap, and its setting in a popover

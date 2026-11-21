@@ -12,6 +12,13 @@ from debussy.queue import model as d
 from debussy.queue.model import State
 
 
+class JobPlace(View):
+    """A place to show beside who a job is for: the opaque `key` of what it is (`agent:<id>`, `card:<n>`, `board:<id>`) and its `name`."""
+
+    key: str
+    name: str
+
+
 class JobView(View):
     """A job: the command a party asked to run, when it was asked, started and ended, how it ended. `owner` is the party's key,
     `owner_name` what a person reads: the queue names no brick, so both are the key it was given until a brick above names it."""
@@ -19,6 +26,7 @@ class JobView(View):
     id: int
     owner: str
     owner_name: str
+    owner_where: list[JobPlace]  # the places to show beside it, as they were named when it was deposited (the agent first)
     command: str
     cwd: str
     state: State
@@ -39,10 +47,13 @@ class JobView(View):
 
 
 class OutputView(View):
-    """What a job wrote from a byte `offset` on, and the offset to read from next."""
+    """A window of what a job wrote: `text` from byte `start` (more than 0: the beginning is not shown) to byte `offset`, where to read
+    from next; `size` is the file's size when it was read."""
 
     text: str
     offset: int
+    start: int = 0
+    size: int = 0
 
 
 class Swept(View):
@@ -73,6 +84,7 @@ class QueueCeilings(View):
     mem_source: d.Source
     mem_min_mib: int = d.MEM_MIN_MIB
     mem_max_mib: int = d.MEM_MAX_MIB
+    paused_at: str | None = None  # since when the Director holds the line (what is asked waits, what runs goes on); None: it runs
 
 
 class SetQueueCeilings(BaseModel):

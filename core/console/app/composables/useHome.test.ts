@@ -74,7 +74,10 @@ test("a failed read of the instance's attention is not « nothing waits » eithe
 });
 
 test("the light is the worst of capacity, machine, quota and the line: a line held is a warning, a machine saturated is bad", async () => {
-  assert.equal((await openLevel(reads({ upkeep: ref({ attention: [attention("queue_held")] }) }))), "warn");
+  assert.equal((await openLevel(reads({ upkeep: ref({ attention: [{ ...attention("queue_held"), why: "machine saturée" }] }) }))), "warn");
+  const { result, unmount } = await open(reads({ upkeep: ref({ attention: [{ ...attention("queue_held"), why: "file en pause" }] }) }));
+  assert.equal(result.health.value.parts.find((p) => p.id === "queue")?.said, "file en pause");   // the attention's why: the pause, or the machine's reason
+  await unmount();
   assert.equal((await openLevel(reads({ host: ref({ level: "bad" }) }))), "bad");
 });
 

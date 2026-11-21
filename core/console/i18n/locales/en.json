@@ -307,7 +307,6 @@
       "quotaOk": "quota held",
       "quotaWarn": "quota to watch",
       "quotaBad": "quota reached",
-      "queueHeld": "queue held by the machine",
       "queueFree": "queue free"
     },
     "keys": {

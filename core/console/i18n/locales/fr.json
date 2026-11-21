@@ -307,7 +307,6 @@
       "quotaOk": "quota tenu",
       "quotaWarn": "quota à surveiller",
       "quotaBad": "quota atteint",
-      "queueHeld": "file retenue par la machine",
       "queueFree": "file libre"
     },
     "keys": {

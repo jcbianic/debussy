@@ -31,13 +31,12 @@
       "ended": "Outcome",
       "command": "Command",
       "owner": "For",
-      "asked": "Asked",
-      "lasted": "Duration",
       "peak": "Peak",
-      "since": "Since",
       "left": "Time left",
       "place": "Rank",
-      "why": "It waits because"
+      "why": "It waits because",
+      "waited": "Wait",
+      "ran": "Run"
     },
     "recent": "Recently finished",
     "noneDone": "No job has finished yet.",
@@ -46,7 +45,6 @@
     "waiting": "Waiting",
     "nothingWaits": "Nothing is waiting.",
     "output": "Output",
-    "chooseJob": "Choose a job to read what it wrote.",
     "outputFailed": "This job's output cannot be read (is its file gone?).",
     "notStarted": "It has not started.",
     "nothingWritten": "Nothing written yet.",
@@ -69,6 +67,28 @@
     "holdLevel": "Level of the machine that holds the queue",
     "meta": "The queue of long commands: what runs, what waits and what has finished.",
     "gatewayDown": "The gateway is not answering.",
-    "outputOfJob": "Output of job {id} {command}"
+    "sizeMio": "{n} MiB",
+    "copied": "Output copied",
+    "copyFailed": "Copy failed",
+    "jobMissing": "Job {id} does not exist.",
+    "pausing": {
+      "pause": "Pause the line",
+      "resume": "Start the line again",
+      "since": "Line paused since {time}: no job starts",
+      "command": "Pause the line, or start it again"
+    },
+    "result": {
+      "chosen": "The chosen job",
+      "job": "Job {id}",
+      "close": "Close",
+      "cwd": "Directory",
+      "search": "Search the output",
+      "matches": "{n} match | {n} matches",
+      "follow": "Follow the end",
+      "copy": "Copy",
+      "copyEnd": "Copy (end only)",
+      "raw": "Raw file",
+      "cut": "Beginning cut: only the end of the output is shown. The raw file gives it whole."
+    }
   }
 }

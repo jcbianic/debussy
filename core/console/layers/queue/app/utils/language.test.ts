@@ -8,7 +8,7 @@ const fr = tongueOf("fr");
 const en = tongueOf("en");
 const job = (over: Partial<QueueJob> = {}): QueueJob => ({
   id: 1, owner: "ab12", owner_name: "handler", command: "pnpm e2e", cwd: "/w", state: "done", requested_at: "2026-11-11T10:00:00Z", started_at: "2026-11-11T10:00:00Z", ended_at: "2026-11-11T10:01:00Z",
-  pid: 4000, returncode: 0, timeout_s: 1800, group_key: "", group_share: 0, place: null, held_by: "", lost: false, mem_limit_mib: 0, peak_mib: null, stopped_by: "", ...over,
+  pid: 4000, returncode: 0, timeout_s: 1800, group_key: "", group_share: 0, place: null, held_by: "", lost: false, mem_limit_mib: 0, peak_mib: null, stopped_by: "", owner_where: [], ...over,
 });
 
 test("a job's state, how it ended and where a ceiling comes from are said in English, and in French", () => {

@@ -3,7 +3,7 @@
 import pytest
 
 from debussy.kernel.errors import DomainError
-from debussy.queue.model import Facts, Go, Held, Pressure, Refused, admit, baseline, checked_mem, duration, mem_default, size
+from debussy.queue.model import Facts, Go, Held, Pressure, Refused, admit, baseline, checked_mem, duration, mem_default, size, utf8_cut
 
 GIB = 1 << 30
 
@@ -95,3 +95,45 @@ def test_the_memory_ceiling_is_zero_or_from_64_mib_to_1_tib():
 
 def test_the_memory_default_is_a_quarter_of_the_ram_in_mebibytes():
     assert mem_default(16 * GIB) == 4096
+
+
+def test_the_queues_pause_holds_with_its_reason():
+    assert admit(Facts(queue_paused=True)) == Held("PAUSED", "file en pause")
+
+
+def test_the_global_pause_refuses_before_the_queues_pause_holds():
+    assert admit(Facts(paused=True, queue_paused=True)) == Refused("PAUSE", "Debussy est en pause (<runtime>/PAUSE)")
+
+
+def test_the_queues_pause_comes_before_the_capacity_the_group_and_the_machine():
+    bad = Pressure("bad", "cpu 99 %")
+    facts = Facts(queue_paused=True, running=5, cap=1, machine=bad, group="g", group_running=3, group_share=1)
+    assert admit(facts) == Held("PAUSED", "file en pause")
+
+
+def test_an_ascii_window_is_cut_nowhere():
+    assert utf8_cut(b"plain", head=True, tail=True) == (b"plain", 0, 0)
+
+
+@pytest.mark.parametrize("char", ["é", "€", "😀"], ids=["2 bytes", "3 bytes", "4 bytes"])
+def test_a_window_cut_inside_a_character_loses_the_broken_part_at_the_end_and_at_the_start(char):
+    raw = ("a" + char + "b").encode()
+    n = len(char.encode())
+    for kept in range(1, n):  # the window stops after `kept` bytes of the character
+        window = raw[: 1 + kept]
+        assert utf8_cut(window, head=False, tail=True) == (b"a", 0, kept)
+        assert utf8_cut(window, head=False, tail=False) == (window, 0, 0)  # reads to the end: nothing to wait for
+    for lost in range(1, n):  # the window starts `lost` bytes into the character
+        window = raw[1 + lost :]
+        assert utf8_cut(window, head=True, tail=False) == (b"b", n - lost, 0)
+        assert utf8_cut(window, head=False, tail=False) == (window, 0, 0)  # from the start of the file: kept as it is
+
+
+def test_a_whole_character_at_either_end_is_kept():
+    assert utf8_cut("é€".encode(), head=True, tail=True) == ("é€".encode(), 0, 0)
+
+
+def test_a_window_of_continuation_bytes_alone_drops_at_most_three_at_the_start_and_nothing_at_the_end():
+    assert utf8_cut(b"\x80\x80\x80\x80\x80", head=True, tail=True) == (b"\x80\x80", 3, 0)
+    assert utf8_cut(b"\x80\x80", head=False, tail=True) == (b"\x80\x80", 0, 0)  # no lead byte: the bytes are invalid, not unfinished
+    assert utf8_cut(b"", head=True, tail=True) == (b"", 0, 0)

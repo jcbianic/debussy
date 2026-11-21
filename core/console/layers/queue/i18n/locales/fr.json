@@ -31,13 +31,12 @@
       "ended": "Issue",
       "command": "Commande",
       "owner": "Pour",
-      "asked": "Demandé",
-      "lasted": "Durée",
       "peak": "Pic",
-      "since": "Depuis",
       "left": "Délai",
       "place": "Rang",
-      "why": "Il attend parce que"
+      "why": "Il attend parce que",
+      "waited": "Attente",
+      "ran": "Exécution"
     },
     "recent": "Terminés récemment",
     "noneDone": "Aucun job terminé pour l'instant.",
@@ -46,7 +45,6 @@
     "waiting": "En attente",
     "nothingWaits": "Rien n'attend.",
     "output": "Sortie",
-    "chooseJob": "Choisissez un job pour lire ce qu'il a écrit.",
     "outputFailed": "La sortie de ce job ne se lit pas (son fichier n'est plus là ?).",
     "notStarted": "Il n'a pas commencé.",
     "nothingWritten": "Rien d'écrit pour l'instant.",
@@ -69,6 +67,28 @@
     "holdLevel": "Niveau de la machine qui retient la file",
     "meta": "La file des commandes longues : ce qui tourne, ce qui attend et ce qui s'est terminé.",
     "gatewayDown": "La passerelle ne répond pas.",
-    "outputOfJob": "Sortie du job {id} {command}"
+    "sizeMio": "{n} Mio",
+    "copied": "Sortie copiée",
+    "copyFailed": "Copie impossible",
+    "jobMissing": "Le job {id} n'existe pas.",
+    "pausing": {
+      "pause": "Mettre la file en pause",
+      "resume": "Relancer la file",
+      "since": "File en pause depuis {time} : aucun job ne démarre",
+      "command": "Mettre la file en pause, ou la relancer"
+    },
+    "result": {
+      "chosen": "Le job choisi",
+      "job": "Job {id}",
+      "close": "Fermer",
+      "cwd": "Répertoire",
+      "search": "Chercher dans la sortie",
+      "matches": "{n} occurrence | {n} occurrences",
+      "follow": "Suivre la fin",
+      "copy": "Copier",
+      "copyEnd": "Copier (fin seulement)",
+      "raw": "Fichier brut",
+      "cut": "Début tronqué : seule la fin de la sortie est montrée. Le fichier brut la donne en entier."
+    }
   }
 }

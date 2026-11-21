@@ -11,5 +11,8 @@ export function useQueueCeilings() {
   const set = (body: SetQueueCeilings) => run(async () => { data.value = await api.setCeilings(body); });
   /** Hands ceilings back to the environment's (else the default), by name: cap, timeout, hold_at. */
   const reset = (names: string[]) => set({ reset: names });
-  return { ready, ceilings: data, error, busy, failure, set, reset, refresh };
+  /** The Director's pause of the line, and its lifting: what the gateway answers replaces the ceilings, as `set` does. */
+  const pause = () => run(async () => { data.value = await api.pause(); });
+  const resume = () => run(async () => { data.value = await api.resume(); });
+  return { ready, ceilings: data, error, busy, failure, set, reset, pause, resume, refresh };
 }

@@ -25,12 +25,15 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
   const calm = computed(() => cards.value === "ok" && attention.value === "ok" && total.value === 0);
   const health = computed(() => homeHealth({
     capacity: reads.capacityError.value ? null : reads.capacity.value, host: reads.hostError.value ? null : reads.host.value, quota: reads.quota.value,
-    held: reads.upkeep.value ? items.value.some((a) => a.kind === "queue_held") : null,
+    held: reads.upkeep.value ? heldWhy(items.value.find((a) => a.kind === "queue_held")) : null,
   }, tongue.value));
   /** The board to go back to when nothing waits: the last one opened, else the first the list gives; none when there is no board. */
   const resume = computed(() => reads.boards.value.find((b) => b.id === last.value) ?? reads.boards.value[0] ?? null);
   return { cards, attention, items, groups, total, calm, health, resume };
 }
+
+/** Why the line is held, as the attention says it (its `why`); « » when it is not held. */
+const heldWhy = (a: { why?: string } | undefined): string => a?.why ?? "";
 
 /** The board a path opens, kept as the last one visited (the Home's « reprendre »): called by the route middleware. */
 export function rememberBoard(path: string): void {

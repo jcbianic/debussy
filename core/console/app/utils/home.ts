@@ -80,15 +80,15 @@ function quotaPart(q: Quota | null | undefined, { t, label }: Tongue): HomePart 
   return { ...base, level: q.level, said: label(QUOTA_WORDS[q.level]) };
 }
 
-/** `held`: the line of long commands is held by the machine (the instance's attention says it); null: that read failed. */
-function queuePart(held: boolean | null, { t }: Tongue): HomePart {
+/** `held`: why the line of long commands is held, the Director's pause or the machine (the `why` of the instance's attention; « » when it is not); null: that read failed. */
+function queuePart(held: string | null, { t }: Tongue): HomePart {
   const base = { id: "queue", label: t("shell.home.parts.queue"), to: "/observability/queue" } as const;
   if (held === null) return { ...base, level: "unknown", said: t("shell.home.unreadable") };
-  return held ? { ...base, level: "warn", said: t("shell.home.queueHeld") } : { ...base, level: "ok", said: t("shell.home.queueFree") };
+  return held ? { ...base, level: "warn", said: held } : { ...base, level: "ok", said: t("shell.home.queueFree") };
 }
 
 /** The one level and its reason: the worst of the parts that judged (bad, warn, unknown, then ok); ok only when every part read and said ok. */
-export function homeHealth(i: { capacity: Capacity | null | undefined; host: Host | null | undefined; quota: Quota | null | undefined; held: boolean | null }, tongue: Tongue): HomeHealth {
+export function homeHealth(i: { capacity: Capacity | null | undefined; host: Host | null | undefined; quota: Quota | null | undefined; held: string | null }, tongue: Tongue): HomeHealth {
   const { t } = tongue;
   const parts = [capacityPart(i.capacity, tongue), hostPart(i.host, tongue), quotaPart(i.quota, tongue), queuePart(i.held, tongue)];
   const judged = parts.filter((p): p is HomePart & { level: HomeLevel } => p.level !== "none");

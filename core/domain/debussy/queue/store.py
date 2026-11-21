@@ -6,6 +6,7 @@ its own table, `jobs`.
     store.running()     the jobs that run; store.queued() those that wait, in the order they were asked
     store.get(id)       a job, or None
     store.claim(id, at) a queued job made running (False: another pass took it); store.set_pid(id, pid) (False: it is no longer running)
+    store.pause(at)     the line held since `at` (the first stamp stays); store.resume() lets it run
     store.ceilings()    the ceilings the Director set (a row of `queue_ceilings`, or None); store.set_ceiling(name, value|None)
     store.untold()      the detached jobs that ended and were not told to their owner; store.told(id, at) marks one told (False: it was)
     store.end(id, state, at, rc, was=, peak_mib=, stopped_by=)   a job that was `running` (or `queued`) ended, once: False when it was not"""
@@ -78,6 +79,18 @@ SCHEMA_V9 = """
     CREATE INDEX jobs_untold ON jobs(id) WHERE detached = 1 AND told_at IS NULL;
 """
 
+# The pause of the line (ADR 0052, amended): since when the Director holds it, null when it runs. Not a ceiling: `reset` never touches it.
+SCHEMA_V10 = """
+    ALTER TABLE queue_ceilings ADD COLUMN paused_at TEXT;
+"""
+
+# Who a job is for, as a person reads it, copied when it was queued (ADR 0052, card 88): the owner's name, and the places to show beside
+# it as JSON, a list of `[key, name]`. Empty: a job from before, shown by its key.
+SCHEMA_V11 = """
+    ALTER TABLE jobs ADD COLUMN owner_name TEXT NOT NULL DEFAULT '';
+    ALTER TABLE jobs ADD COLUMN owner_where TEXT NOT NULL DEFAULT '[]';
+"""
+
 _CEILING_COLUMNS = {
     "cap": "cap",
     "timeout": "timeout_s",
@@ -107,11 +120,13 @@ class QueueStore:
         env: str = "{}",
         mem_limit_mib: int = 0,
         detached: bool = False,
+        owner_name: str = "",
+        owner_where: str = "[]",
     ) -> int:
         cursor = self._db.execute(
-            "INSERT INTO jobs (owner, command, cwd, state, requested_at, timeout_s, group_key, group_share, env, mem_limit_mib, detached)"
-            " VALUES (?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?)",
-            (owner, command, cwd, requested_at, timeout_s, group, share, env, mem_limit_mib, int(detached)),
+            "INSERT INTO jobs (owner, command, cwd, state, requested_at, timeout_s, group_key, group_share, env, mem_limit_mib, detached, owner_name, owner_where)"
+            " VALUES (?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (owner, command, cwd, requested_at, timeout_s, group, share, env, mem_limit_mib, int(detached), owner_name, owner_where),
         )
         assert cursor.lastrowid is not None
         return cursor.lastrowid
@@ -125,6 +140,16 @@ class QueueStore:
         self._db.execute(
             f"INSERT INTO queue_ceilings (id, {column}) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET {column} = excluded.{column}", (value,)
         )
+
+    def pause(self, at: str) -> None:
+        """Hold the line since `at`; already held, the first stamp stays."""
+        self._db.execute(
+            "INSERT INTO queue_ceilings (id, paused_at) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET paused_at = COALESCE(paused_at, excluded.paused_at)",
+            (at,),
+        )
+
+    def resume(self) -> None:
+        self._db.execute("UPDATE queue_ceilings SET paused_at = NULL WHERE id = 1")
 
     def get(self, id: int) -> sqlite3.Row | None:
         row: sqlite3.Row | None = self._db.execute("SELECT * FROM jobs WHERE id = ?", (id,)).fetchone()

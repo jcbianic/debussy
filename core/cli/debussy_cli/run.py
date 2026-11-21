@@ -107,8 +107,15 @@ def _code(j: JobView) -> int:
 def follow(queue: Queue, job: JobView) -> int:
     """Wait for `job` here, its output as it comes, and give the code a command run here would: its own, 124 when it expired, 130 when it was
     cancelled, 1 when it was lost. What `debussy run` and the heavy steps of `debussy test` do with a job."""
-    offset = 0
+    offset, said_paused = 0, False
     while job.state not in ("done", "cancelled", "expired"):
+        if job.state == "queued" and not said_paused and queue.ceilings().paused_at:
+            said_paused = True
+            typer.echo(
+                f"job {job.id}: the queue is paused by the Director; this waits until it resumes."
+                f" To go on meanwhile: --detach, then debussy run wait --id {job.id}",
+                err=True,
+            )
         job = queue.wait(job.id, 1)
         said = queue.output(job.id, offset)
         typer.echo(said.text, nl=False)
@@ -195,6 +202,7 @@ def ceilings_text(c: QueueCeilings) -> str:
         f"cap {c.cap} ({c.cap_source}), from {c.cap_min} to {c.cap_max}; timeout {words(c.timeout_s)} ({c.timeout_source});"
         f" hold at {c.hold_at} ({c.hold_at_source});"
         f" memory {'no limit' if c.mem_mib == 0 else _size(c.mem_mib) + ' a job'} ({c.mem_source})"
+        + (f"; paused since {c.paused_at}" if c.paused_at else "")
     )
 
 
