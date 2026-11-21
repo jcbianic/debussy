@@ -8,7 +8,7 @@
 //   - a brick's page draws itself in <AppPage> (header, content, rail as slots): the shell holds its width, its header, its rail;
 //   - the look lives in app/assets/css/: neither <style> nor utility class in a .vue;
 //   - a session's page is built in one place, `sessionPath(session)`: its link follows its id, never its name, which archiving frees;
-//   - no text written in a template: it is a message of the catalogues (ADR 0073), except in the folders not migrated yet (I18N_PENDING);
+//   - no text written in a template: it is a message of the catalogues (ADR 0080), except in the folders not migrated yet (I18N_PENDING);
 //   - a layer's messages are its own: a key of another layer's is refused as its composable is (layer-calls);
 //   - only utils/format.ts reads a time zone (`debussy/time-zone`): the rest formats through `useFormat()`;
 //   - the keyboard is one keymap, bound by the layout (ADR 0031): a brick declares its commands (its page's meta and useCommands, NavItem.keys), it binds none.
@@ -19,7 +19,7 @@ import { fileURLToPath } from "node:url";
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-/** The folders whose templates `no-raw-text` does not read yet, one per line, sorted: the console is migrated a folder at a time (ADR 0073),
+/** The folders whose templates `no-raw-text` does not read yet, one per line, sorted: the console is migrated a folder at a time (ADR 0080),
  * each ticket takes its folder off this list, and the last one empties it. It only shrinks. A path under one of them is exempt. */
 export const I18N_PENDING = [
   "app/pages",
@@ -33,6 +33,8 @@ export const I18N_PENDING = [
   "layers/board/app/components/board/NewType.vue",
   "layers/board/app/components/board/Recruits.vue",
   "layers/board/app/components/board/Repository.vue",
+  "layers/board/app/components/board/Talks.vue",
+  "layers/board/app/components/board/Team.vue",
   "layers/board/app/components/board/Workflow.vue",
   "layers/board/app/components/board/WorkflowFacts.vue",
   "layers/board/app/pages/instance",

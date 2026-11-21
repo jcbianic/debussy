@@ -280,6 +280,14 @@ class CardStore:
         """The numbers of the cards born of `parent`'s split, archived ones too, in order."""
         return [int(r[0]) for r in self._db.execute("SELECT id FROM cards WHERE parent=? ORDER BY id", (parent,))]
 
+    def children(self, parents: Iterable[int]) -> dict[int, list[int]]:
+        """Of each of `parents`, the numbers of the cards born of its split, archived ones too, in order (a card with none is left out)."""
+        sql = "SELECT parent, id FROM cards WHERE parent IN (SELECT value FROM json_each(?)) ORDER BY id"
+        found: dict[int, list[int]] = {}
+        for r in self._db.execute(sql, (json.dumps(list(parents)),)):
+            found.setdefault(int(r[0]), []).append(int(r[1]))
+        return found
+
     def sub_cards_of(self, board: str) -> list[CardEntry]:
         """The cards of the board not archived that are sub-cards, in order."""
         sql = "SELECT * FROM cards WHERE board=? AND parent<>0 AND archived_at IS NULL ORDER BY id"
