@@ -128,5 +128,6 @@ test("a file dropped on a note goes up with the decision, and the note and its f
   assert.equal(find("[data-test=chip]")!.textContent!.includes("photo.png"), true);
   (find("[data-test=card-option-validation-ok]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.decide?.at(-1), [{ decision: "validation", option: "ok", note: "", files: [photo] }]);
+  await new Promise((r) => setTimeout(r, 0));   // drawn again: the files are the note's, empty once chosen
   assert.equal(find("[data-test=chip]"), null);
 });

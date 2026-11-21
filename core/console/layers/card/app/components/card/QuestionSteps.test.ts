@@ -195,10 +195,10 @@ const drop = async (el: Element | null) => {
 };
 
 test("the files of a send go up with the closing word, one list, from the closing composer alone", async () => {
-  const { find, emitted } = await mount(QuestionSteps, base);
+  const { find, findAll, emitted } = await mount(QuestionSteps, base);
   await click(find("[data-test=card-answer-mobile-keep]"));
   await click(find("[data-test=card-answer-tri-a]"));
-  assert.equal(document.querySelectorAll("[data-test=composer]").length, 1, "the recap has the one composer with a clip");
+  assert.equal(findAll("[data-test=composer]").length, 1, "the recap has the one composer with a clip");
   await drop(find("[data-test=composer]"));
   await click(find("[data-test=card-send]"));
   assert.deepEqual(emitted.send![0]!.slice(1), ["", [photo]]);
