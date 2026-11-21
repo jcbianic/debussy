@@ -161,7 +161,7 @@ def wire(
     them down; `reads`: what Bash is read as when a birth is marked read-only (ADR 0079), which they give too; `places`: what the owners of a conversation held elsewhere are called, which they name; `team`: the agents a root owner bounds a new delegation to (ADR 0079), none for one that bounds nothing."""
     folder = settings.instance.folder / AGENTS if settings.instance else None
     relief = settings.instance.relief if settings.instance else Relief()
-    library = Library(folder, settings.runtime) if settings.instance else None
+    library = Library(folder, settings.runtime, claude=settings.claude_dir) if settings.instance else None
     return Assignments(
         ledger,
         sessions,
