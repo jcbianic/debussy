@@ -116,12 +116,13 @@
 .bubble:hover > .bubble__copy, .bubble__copy:focus-visible { opacity: 1; }
 .bubble__copy:hover { color: var(--sk-ink); }
 .bubble__typing { display: inline-flex; gap: 4px; }
-/* Only the dots move, on opacity and transform, and the bubble loses its glass: a blur behind a moving thing is redone each frame. */
+/* Only the dots move, on opacity and transform, and the bubble loses its glass: a blur behind a moving thing is redone each frame.
+   They wave a few times, then stay still, three dots of rising ink: a run lasts minutes, and a loop inside the panels of glass that
+   hold the bubble (the style « orbite ») had the browser blur them again every frame, the macOS WindowServer at 40 % for a page left open. */
 .bubble:has(> .bubble__typing) { backdrop-filter: none; }
 .bubble__typing i {
   width: 7px; height: 7px; border-radius: 50%; background: var(--sk-ink3); opacity: .35;
-  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- a loop: an agent at work, which ends with its answer */
-  animation: bubble-wave 1.2s ease-in-out infinite backwards;
+  animation: bubble-wave 1.2s ease-in-out 3 backwards;
 }
 .bubble__typing i:nth-child(2) { opacity: .65; animation-delay: .15s; }
 .bubble__typing i:nth-child(3) { opacity: 1; animation-delay: .3s; }
