@@ -76,6 +76,13 @@ SCHEMA_V9 = """
     ALTER TABLE queue_ceilings ADD COLUMN paused_at TEXT;
 """
 
+# Who a job is for, as a person reads it, copied when it was queued (ADR 0052, card 88): the owner's name, and the places to show beside
+# it as JSON, a list of `[key, name]`. Empty: a job from before, shown by its key.
+SCHEMA_V10 = """
+    ALTER TABLE jobs ADD COLUMN owner_name TEXT NOT NULL DEFAULT '';
+    ALTER TABLE jobs ADD COLUMN owner_where TEXT NOT NULL DEFAULT '[]';
+"""
+
 _CEILING_COLUMNS = {
     "cap": "cap",
     "timeout": "timeout_s",
@@ -105,11 +112,13 @@ class QueueStore:
         env: str = "{}",
         mem_limit_mib: int = 0,
         detached: bool = False,
+        owner_name: str = "",
+        owner_where: str = "[]",
     ) -> int:
         cursor = self._db.execute(
-            "INSERT INTO jobs (owner, command, cwd, state, requested_at, timeout_s, group_key, group_share, env, mem_limit_mib, detached)"
-            " VALUES (?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?)",
-            (owner, command, cwd, requested_at, timeout_s, group, share, env, mem_limit_mib, int(detached)),
+            "INSERT INTO jobs (owner, command, cwd, state, requested_at, timeout_s, group_key, group_share, env, mem_limit_mib, detached, owner_name, owner_where)"
+            " VALUES (?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (owner, command, cwd, requested_at, timeout_s, group, share, env, mem_limit_mib, int(detached), owner_name, owner_where),
         )
         assert cursor.lastrowid is not None
         return cursor.lastrowid

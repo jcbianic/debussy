@@ -92,3 +92,11 @@ export const queuePausedSince = (pausedAt: string | null, zone: string): string 
 export const QUEUE_COMMANDS: PageCommands = { page: "File", list: [
   { id: "queue.pause", label: "Mettre la file en pause, ou la relancer", icon: "i-lucide-circle-pause", keys: ["shift+p"] },
 ] };
+
+const PLACE_PAGES: Record<string, string> = { agent: "/organisation", card: "/cards", board: "/boards" };
+/** The page a place of a job leads to (`owner_where`'s opaque key: `agent:<id>`, `card:<n>`, `board:<id>`), none for a kind that has no page. */
+export function queuePlacePath(key: string): string | null {
+  const [kind = "", ...rest] = key.split(":");
+  const page = PLACE_PAGES[kind];
+  return page && rest.length ? `${page}/${encodeURIComponent(rest.join(":"))}` : null;
+}

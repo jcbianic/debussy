@@ -8,6 +8,7 @@ may start now (ADR 0052).
                      `timeout_s` is what it was born with)
     HOLD_AT          the level of the machine from which the line holds: `warn` or `bad` (`bad` by default)
     JOB_ENV          the variable the supervisor sets in a job's environment (its id): `inside_a_job(env)` tells a command that it runs under one
+    Named            who the owner is (a name, the places to show): read once, at the deposit
     Terms            what the owner's group asks of its jobs, as the composition root reads it: a group (a board's id) and its share
     Pressure         how loaded the machine is, as the composition root reads it for the queue: a level and, in words, what is loaded
     MEM_*            the memory a job's whole tree may weigh, in MiB: 0 (no limit) or 64 MiB to 1 TiB; a quarter of the RAM by default (ADR 0052, D9)
@@ -159,6 +160,15 @@ class Terms:
 
     group: str = ""
     share: int = 0
+
+
+@dataclass(frozen=True)
+class Named:
+    """Who an owner is, as a person reads it, from the composition root: its `name` and `where`, the places to show beside it, each an
+    opaque `(key, name)` pair, the agent first when there is one. Copied on each job when it is queued."""
+
+    name: str
+    where: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)

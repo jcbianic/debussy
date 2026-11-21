@@ -6,7 +6,7 @@ import type { QueueJob } from "../../utils/queue.ts";
 import Jobs from "./Jobs.vue";
 
 const job = (over: Partial<QueueJob> = {}): QueueJob => ({
-  id: 1, owner: "ab12", owner_name: "handler", command: "pnpm e2e", cwd: "/w", state: "running", requested_at: "2026-11-11T10:00:00Z", started_at: "2026-11-11T10:00:00Z", ended_at: null,
+  id: 1, owner: "ab12", owner_name: "handler", owner_where: [], command: "pnpm e2e", cwd: "/w", state: "running", requested_at: "2026-11-11T10:00:00Z", started_at: "2026-11-11T10:00:00Z", ended_at: null,
   pid: 4000, returncode: null, timeout_s: 1800, group_key: "", group_share: 0, place: null, held_by: "", lost: false, mem_limit_mib: 0, peak_mib: null, stopped_by: "", ...over,
 });
 const waiting = (id: number, place: number) => job({ id, state: "queued", started_at: null, place, held_by: "1 job en cours sur 1 : en attente d'une place", command: `make ${id}` });
@@ -67,4 +67,13 @@ test("the three tables say Attente and Exécution, Délai only for what runs, an
   const row = find("[data-test=queue-waiting] [data-test=queue-job-2]")!;
   assert.equal(row.querySelector("[data-test=queue-waited]")!.textContent, "5 min 00 s");
   assert.equal(row.querySelector("[data-test=queue-ran]")!.textContent, "");
+});
+
+test("the owner of a job is drawn by its name and its places, links that do not choose the row", async () => {
+  const j = job({ owner_name: "Ravel", owner_where: [{ key: "agent:ravel", name: "Ravel" }, { key: "card:3", name: "carte #3" }] });
+  const { find, emitted } = await mount(Jobs, { ...base, working: [j] });
+  const a = find("[data-test=queue-job-1] a[href='/cards/3']") as HTMLElement;
+  assert.equal(a.textContent, "carte #3");
+  a.click();
+  assert.equal(emitted.choose, undefined);
 });

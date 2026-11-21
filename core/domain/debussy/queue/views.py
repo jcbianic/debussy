@@ -12,6 +12,13 @@ from debussy.queue import model as d
 from debussy.queue.model import State
 
 
+class JobPlace(View):
+    """A place to show beside who a job is for: the opaque `key` of what it is (`agent:<id>`, `card:<n>`, `board:<id>`) and its `name`."""
+
+    key: str
+    name: str
+
+
 class JobView(View):
     """A job: the command a party asked to run, when it was asked, started and ended, how it ended. `owner` is the party's key,
     `owner_name` what a person reads: the queue names no brick, so both are the key it was given until a brick above names it."""
@@ -19,6 +26,7 @@ class JobView(View):
     id: int
     owner: str
     owner_name: str
+    owner_where: list[JobPlace]  # the places to show beside it, as they were named when it was deposited (the agent first)
     command: str
     cwd: str
     state: State

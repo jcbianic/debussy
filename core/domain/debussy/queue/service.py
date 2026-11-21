@@ -60,6 +60,7 @@ class Queue:
         paused: Callable[[], bool] = lambda: False,
         pressure: Callable[[], d.Pressure] = d.Pressure,
         terms_for: Callable[[str], d.Terms] = lambda owner: d.Terms(),
+        named_for: Callable[[str], d.Named] = lambda owner: d.Named(owner),
         clock: Callable[[], str] = now,
         sleep: Callable[[float], None] = time.sleep,
         poll: float = 0.5,
@@ -71,10 +72,11 @@ class Queue:
             executor,
             d.baseline(env or {}, os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") if ram is None else ram),
         )
-        self._paused, self._pressure, self._terms_for, self._clock, self._sleep, self._poll = (
+        self._paused, self._pressure, self._terms_for, self._named_for, self._clock, self._sleep, self._poll = (
             paused,
             pressure,
             terms_for,
+            named_for,
             clock,
             sleep,
             poll,
@@ -96,6 +98,7 @@ class Queue:
             raise invalid("TIMEOUT", "le délai est d'au moins une seconde")
         paused, owner = self._paused(), who.key(caller)
         terms = self._terms_for(owner)  # what the owner's group asks, read outside the ledger's lock, kept on the job
+        named = self._named_for(owner)  # who it is, read once too and kept on the job
         with self._lock, self._store.transaction():
             now_ = self._now()
             verdict = d.admit(d.Facts(paused, len(self._store.running()), now_.cap))
@@ -112,6 +115,8 @@ class Queue:
                 json.dumps(dict(env or {})),
                 now_.mem_mib,
                 detached,
+                named.name,
+                json.dumps(named.where),
             )
         self.sweep()
         return self.get(id)
@@ -307,7 +312,8 @@ class Queue:
             JobView.model_validate(
                 {
                     **dict(r),
-                    "owner_name": r["owner"],
+                    "owner_name": r["owner_name"] or r["owner"],
+                    "owner_where": [{"key": k, "name": n} for k, n in json.loads(r["owner_where"])],
                     "place": waiting.index(r["id"]) + 1 if r["state"] == "queued" else None,
                     "held_by": why(r) if r["state"] == "queued" else "",
                     "lost": r["state"] == "done" and r["returncode"] is None,

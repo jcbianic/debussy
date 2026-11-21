@@ -173,6 +173,7 @@ MIGRATIONS: tuple[str, ...] = (
     agent.SCHEMA_V10,  # 83. assignments.read_only: an assignment born read-only stays so at every launch (ADR 0079)
     queue.SCHEMA_V8,  # 84. jobs.label: a few words that say what a job is for, null for the jobs born before
     queue.SCHEMA_V9,  # 85. queue_ceilings.paused_at: since when the Director holds the line (ADR 0052, amended)
+    queue.SCHEMA_V10,  # 86. jobs.owner_name, owner_where: who a job is for, as a person reads it, copied at its deposit (ADR 0052, card 88)
 )
 
 

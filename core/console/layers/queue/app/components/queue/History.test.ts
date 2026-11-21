@@ -6,7 +6,7 @@ import History from "./History.vue";
 
 const now = Date.parse("2026-11-11T12:00:00Z");
 const ended = (over: Partial<QueueJob>): QueueJob => ({
-  id: 1, owner: "director", owner_name: "director", command: "pnpm e2e", cwd: "/w", state: "done", requested_at: "2026-11-11T10:00:00Z", started_at: "2026-11-11T10:00:10Z", ended_at: "2026-11-11T10:03:10Z",
+  id: 1, owner: "director", owner_name: "director", owner_where: [], command: "pnpm e2e", cwd: "/w", state: "done", requested_at: "2026-11-11T10:00:00Z", started_at: "2026-11-11T10:00:10Z", ended_at: "2026-11-11T10:03:10Z",
   pid: 4000, returncode: 0, timeout_s: 1800, group_key: "", group_share: 0, place: null, held_by: "", lost: false, mem_limit_mib: 0, peak_mib: null, stopped_by: "", ...over,
 });
 

@@ -13,7 +13,7 @@ Debussy builds a brick.
 
 `queue_pressure(host)`: how loaded the machine is, as the queue reads it (Host's strain). `queue_terms(cards, boards)`: what
 an owner's board asks of its jobs (its id, its share of the queue). `card_jobs(line)`: the live jobs of the queue, as Card is handed them
-(each a wait of the card its session belongs to).
+(each a wait of the card its session belongs to). `queue_named(sessions, assignments, cards)`: who an owner is, its agent, card and board.
 
 Adding a brick: its field on `Debussy`, its `wire(ledger, settings)` call in `build`, its pass in `sweep`, its migrations in `schema`."""
 
@@ -34,7 +34,7 @@ from debussy.kernel.extension import Extensions
 from debussy.kernel.instance import Priority
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
-from debussy.queue import JobView, Pressure, Queue, Swept, Terms  # by name: on `Debussy`, `queue` is the field
+from debussy.queue import JobView, Named, Pressure, Queue, Swept, Terms  # by name: on `Debussy`, `queue` is the field
 from debussy.schema import open_ledger
 from debussy.session import Tell
 
@@ -148,6 +148,33 @@ def queue_terms(cards: card.Cards, boards: board.Boards) -> Callable[[str], Term
     return terms
 
 
+def queue_named(sessions: session.Sessions, assignments: agent.Assignments, cards: card.Cards) -> Callable[[str], Named]:
+    """Who an owner is, for the queue (which names no brick), read once when its job is deposited: the Director is « Directeur », a party
+    that is no session is its key. A session is its agent first when an assignment plays it (`persona`), then its card and its board, through
+    Card's home; with no agent it is its own name. A sub-session is not climbed up to its agent: it shows its session's name. Any refusal
+    leaves the key."""
+
+    def named(owner: str) -> Named:
+        if owner == "director":
+            return Named("Directeur")
+        if ":" in owner or owner == "external":
+            return Named(owner)
+        try:
+            view = sessions.get(owner).session
+            persona = assignments.persona(view.owner)
+            home = cards.home(owner)
+        except DomainError:
+            return Named(owner)
+        where = [(f"agent:{persona.id}", persona.name)] if persona else []
+        if home.card:
+            where.append((f"card:{home.card}", f"carte #{home.card}"))
+        if home.board:
+            where.append((f"board:{home.board}", home.board_name))
+        return Named(persona.name if persona else sessions.names([owner]).get(owner, owner), tuple(where))
+
+    return named
+
+
 def delegation_team(cards: card.Cards, boards: board.Boards) -> Callable[[str], list[str] | None]:
     """The team a delegation's birth is bounded to (ADR 0079), for Agent (which names no board): the root owner of its chain says the board,
     a card (`card:<n>`) through the board it is on, a board (`board:<id>`) itself, and that board's team is Board's. The Director, the
@@ -253,8 +280,12 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
     journal = Journal(ledger, readers=(cards.reader(), boards.reader()))  # what each owner's lines say is its reader's
     machine = host.wire(ledger, s)
     line = queue.wire(
-        ledger, s, pressure=queue_pressure(machine), terms_for=queue_terms(cards, boards)
-    )  # the root reads the machine and the boards for it
+        ledger,
+        s,
+        pressure=queue_pressure(machine),
+        terms_for=queue_terms(cards, boards),
+        named_for=queue_named(sessions, assignments, cards),
+    )  # the root reads the machine, the boards and the agents for it
     return Debussy(
         sessions=sessions,
         assignments=assignments,

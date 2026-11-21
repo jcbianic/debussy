@@ -18,7 +18,7 @@ const COLUMNS: TableColumn[] = [
                :row-attrs="(j) => ({ 'data-test': `queue-job-${j.id}`, 'data-chosen': chosen === j.id || undefined })" @select="(j) => emit('choose', j.id)">
       <template #cell-ended="{ row }"><BasePill :tone="queueTone(row)" data-test="queue-ended">{{ queueEnded(row) }}</BasePill></template>
       <template #cell-command="{ row }"><code class="queue-command">{{ row.command }}</code></template>
-      <template #cell-owner="{ row }">{{ row.owner_name }}</template>
+      <template #cell-owner="{ row }"><QueueWho :job="row" /></template>
       <template #cell-asked="{ row }">{{ shortTime(row.requested_at) }}</template>
       <template #cell-waited="{ row }"><span class="num" data-test="queue-waited">{{ queueWaited(row, now) }}</span></template>
       <template #cell-ran="{ row }"><span class="num" data-test="queue-ran">{{ queueRan(row, now) }}</span></template>

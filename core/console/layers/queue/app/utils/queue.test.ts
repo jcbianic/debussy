@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { queueBusy, queueEnded, queueGio, queuePauseLabel, queuePausedSince, queueMinutes, queuePeak, queueRecent, queueRan, queueRemaining, queueWaited, queueSourceWords, queueStateWords, queueTone, queueWaiting, queueWorking, type QueueJob } from "./queue.ts";
+import { queueBusy, queueEnded, queueGio, queuePauseLabel, queuePausedSince, queueMinutes, queuePeak, queuePlacePath, queueRecent, queueRan, queueRemaining, queueWaited, queueSourceWords, queueStateWords, queueTone, queueWaiting, queueWorking, type QueueJob } from "./queue.ts";
 
 const job = (over: Partial<QueueJob> = {}): QueueJob => ({
-  id: 1, owner: "director", owner_name: "director", command: "pnpm e2e", cwd: "/w", state: "queued", requested_at: "2026-11-11T10:00:00Z", started_at: null, ended_at: null,
+  id: 1, owner: "director", owner_name: "director", owner_where: [], command: "pnpm e2e", cwd: "/w", state: "queued", requested_at: "2026-11-11T10:00:00Z", started_at: null, ended_at: null,
   pid: null, returncode: null, timeout_s: 1800, group_key: "", group_share: 0, place: 1, held_by: "", lost: false, mem_limit_mib: 0, peak_mib: null, stopped_by: "", ...over,
 });
 const at = (iso: string) => Date.parse(iso);
@@ -107,4 +107,13 @@ test("a job cancelled while it waited waited until its cancelling and never ran"
 test("an unreadable stamp gives a dash", () => {
   assert.equal(queueWaited(job({ requested_at: "nope" }), at("2026-11-11T10:00:00Z")), "—");
   assert.equal(queueRan(job({ state: "running", started_at: "nope" }), at("2026-11-11T10:00:00Z")), "—");
+});
+
+test("queuePlacePath leads a place of a job to its page by the kind of its key, and none to a kind it does not know", () => {
+  assert.equal(queuePlacePath("agent:ravel"), "/organisation/ravel");
+  assert.equal(queuePlacePath("card:12"), "/cards/12");
+  assert.equal(queuePlacePath("board:alpha"), "/boards/alpha");
+  assert.equal(queuePlacePath("agent:a b"), "/organisation/a%20b");
+  assert.equal(queuePlacePath("ticket:7"), null);
+  assert.equal(queuePlacePath("director"), null);
 });
