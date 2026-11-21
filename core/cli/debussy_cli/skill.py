@@ -13,8 +13,10 @@ options, calls `Assignments.skills`, prints.
     debussy skills own --skill NAME                      a skill pulled made the instance's own: copied into skills/, to edit
     debussy skills write --skill NAME [--description T]  a skill of the instance written from nothing, in skills/
     debussy skills drop --skill NAME…                    skills out of the catalogue; refused (3) while an agent installs one
-    debussy skills source add --source REF               plug a library in: `owner/repo` or the address of a Git repository; a
-                                                         folder, or a library with no skill, is refused (2)
+    debussy skills source add --source REF               plug a library in: `owner/repo` or the address of a Git repository, or
+                                                         one folder of it (`owner/repo/<folder>`, or GitHub's `…/tree/<branch>/
+                                                         <folder>` on its default branch); a folder of this machine, or a library
+                                                         with no skill, is refused (2)
     debussy skills source list|remove|update [--source REF]    the libraries, one unplugged, their copies read again
 
 All but reading are the Director's (3 from a session). A session born afterwards has the new skills."""
@@ -31,12 +33,17 @@ from debussy_cli.common import Json, caller_of, guarded, output
 
 agent_skill = typer.Typer(help="The skills of an agent: those the instance's libraries hold, installed on it or not.", no_args_is_help=True)
 skills = typer.Typer(help="The instance's skills: pulled from its libraries, or its own in skills/.", no_args_is_help=True)
-source = typer.Typer(help="Plug in, list, check and unplug a library: a Git repository (owner/repo).", no_args_is_help=True)
+source = typer.Typer(
+    help="Plug in, list, check and unplug a library: a Git repository (owner/repo), or one folder of it (owner/repo/folder).",
+    no_args_is_help=True,
+)
 skills.add_typer(source, name="source")
 
 Id = Annotated[str, typer.Option("--id", help="An agent's id.")]
 Names = Annotated[list[str], typer.Option("--skill", help="A skill's name; repeat it for several.")]
-Source = Annotated[str, typer.Option("--source", help="A library: owner/repo, or the address of a Git repository.")]
+Source = Annotated[
+    str, typer.Option("--source", help="A library: owner/repo, the address of a Git repository, or a folder of it (owner/repo/folder).")
+]
 
 
 @agent_skill.command("list")

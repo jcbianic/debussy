@@ -114,6 +114,37 @@ def test_a_library_is_refused_when_a_folder_empty_plugged_already_or_asked_by_a_
     assert not (tmp_path / "rt2" / "skills" / "sources" / "acme--empty").exists()
 
 
+def test_a_library_limited_to_a_folder_offers_the_skills_under_it_alone(world, library, remote):
+    remote.skill("lint", "Lint the code", folder="other/lint")
+    remote.commit()
+    s = library.add("https://github.com/acme/skills/tree/main/skills/", DIRECTOR)  # GitHub's address of a folder, as a browser shows it
+    assert (s.source, s.skills, s.problem) == ("acme/skills/skills", 2, "")
+    assert world.fetched == ["https://github.com/acme/skills"] and toml(world)["source"] == [{"source": "acme/skills/skills"}]
+    assert {x.name: x.path for x in library.catalogue()} == {"pr": "skills/pr", "tdd": "skills/tdd"}
+    assert library.pull(["tdd"], DIRECTOR) == ["tdd"]
+    (pin,) = toml(world)["skill"]
+    assert (pin["source"], pin["path"]) == ("acme/skills/skills", "skills/tdd")  # a pin's path is the repository's
+    assert "Body of tdd" in library.show("tdd").text
+    assert refusal(lambda: library.add("acme/skills/skills", DIRECTOR)) == (Kind.REFUSED, "EXISTS")  # the same folder, written short
+    assert library.add("https://github.com/acme/skills/tree/main", DIRECTOR).source == "acme/skills"  # the whole repository
+    assert by_name(library)["lint"].source == "acme/skills"
+
+
+def test_a_folder_of_a_library_is_refused_off_its_default_branch_or_outside_its_repository(world, library, remote, tmp_path):
+    kept = tmp_path / "rt" / "skills" / "sources"
+    assert refusal(lambda: library.add("https://github.com/acme/skills/tree/v2/skills", DIRECTOR)) == (Kind.INVALID, "BRANCH")
+    assert refusal(lambda: library.add("acme/skills/nowhere", DIRECTOR)) == (Kind.INVALID, "NO_SUCH_FOLDER")
+    assert not kept.exists() or list(kept.iterdir()) == []
+    for bad in ("acme/skills/../x", "acme/skills/.hidden", "https://github.com/acme/skills/tree/main/a//b"):
+        assert refusal(lambda bad=bad: library.add(bad, DIRECTOR)) == (Kind.INVALID, "BAD_SOURCE"), bad
+    library.add("acme/skills/skills", DIRECTOR)
+    shutil.rmtree(remote.root / "skills")
+    (remote.root / "README.md").write_text("moved")
+    remote.commit()
+    (shown,) = library.update("", DIRECTOR)
+    assert shown.skills == 0 and "skills" in shown.problem and library.catalogue() == []
+
+
 def test_a_folder_left_in_skills_toml_is_said_and_unplugged(world, library, tmp_path):
     (world.folder.parent / "skills.toml").write_text(f'[[source]]\nsource = "{tmp_path}"\n')
     (shown,) = library.sources()

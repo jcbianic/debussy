@@ -1,11 +1,14 @@
 """skills: the words and the rules of an agent's skills (pure; the library reads the files). An agent has no access to the skills of the
 repository it works in: it has its own, installed on it (`skills = [...]` in its file) from the instance's catalogue (ADR 0066, ADR 0077).
-A library is a Git repository (`owner/repo`, or an address); every `SKILL.md` it holds is a skill it offers. The instance pulls the ones
+A library is a Git repository (`owner/repo`, or an address), or one folder of a GitHub repository (`owner/repo/<folder>`, or GitHub's
+address of that folder, `…/tree/<branch>/<folder>`, on its default branch); every `SKILL.md` it holds is a skill it offers. The instance pulls the ones
 it wants: a line of its `skills.toml` (committed, like a lockfile) with the library, the skill's folder there and its version. A skill of
 the instance lives in its `skills/` folder: written there, or made its own from a pulled one (its line kept, `own = true`).
 
-    Source(ref, where)          a library as written, and the address of its repository
-    parse_source(text)          the library a text says; INVALID when it is no repository (a folder no longer is one: ADR 0077, D4)
+    Source(ref, where, folder, branch)    a library as written (GitHub's address of a folder as `owner/repo/<folder>`), the address of
+                                its repository, the folder it is limited to (empty: the whole repository) and the branch an address said
+    parse_source(text)          the library a text says; INVALID when it is no repository (a folder of this machine no longer is one:
+                                ADR 0077, D4)
     is_folder(ref)              whether a source written in `skills.toml` is a folder: said, never read
     slug(source)                the name of the folder a library's copy is kept in
     front_matter(text)          the `name` and the `description` a `SKILL.md` says in its head
@@ -27,14 +30,19 @@ FILE = "skills.toml"  # in the instance's repository: `[[source]]` tables (`sour
 OWN = "skills"  # the instance's own skills, beside `agents/`: a folder Claude Code never reads (it is no `.claude/skills`)
 SKILL = "SKILL.md"
 NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,59}")
-REPOSITORY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*")  # owner/repo, GitHub's
+PART = r"[A-Za-z0-9][A-Za-z0-9._-]*"  # a name GitHub takes for an owner or a repository
+REPOSITORY = re.compile(rf"(?P<repo>{PART}/{PART})(?P<folder>(/[^/\s]+)*)/?")  # owner/repo, GitHub's, and a folder in it
+TREE = re.compile(rf"https://github\.com/(?P<repo>{PART}/{PART})/tree/(?P<branch>[^/\s]+)(?P<folder>(/[^/\s]*)*)")  # a folder's page
 ADDRESS = re.compile(r"(https://|ssh://|git@)[^\s]+")
+FOLDER = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9._-]*")  # a folder's name: none hidden, no `.` nor `..`
 
 
 @dataclass(frozen=True)
 class Source:
-    ref: str  # as written by the Director
+    ref: str  # as written by the Director, GitHub's address of a folder written short
     where: str  # its repository's address
+    folder: str = ""  # the folder of the repository it is limited to; empty: the whole repository
+    branch: str = ""  # the branch GitHub's address of a folder said; only the default one is followed
 
 
 def is_folder(ref: str) -> bool:
@@ -51,11 +59,23 @@ def parse_source(text: str) -> Source:
             f"{ref} est un dossier : une bibliothèque est un dépôt Git, qui se télécharge partout où l'instance tourne ; "
             f"les skills d'un dossier vont dans {OWN}/ du dépôt de l'instance (ADR 0077)",
         )
+    if tree := TREE.fullmatch(ref.rstrip("/")):
+        folder = _folder(ref, tree["folder"])
+        return Source("/".join(filter(None, [tree["repo"], folder])), f"https://github.com/{tree['repo']}", folder, tree["branch"])
     if ADDRESS.fullmatch(ref):
         return Source(ref, ref)
-    if REPOSITORY.fullmatch(ref):
-        return Source(ref, f"https://github.com/{ref}")
-    raise invalid("BAD_SOURCE", f"{ref!r} n'est ni « owner/repo », ni l'adresse d'un dépôt Git")
+    if short := REPOSITORY.fullmatch(ref):
+        folder = _folder(ref, short["folder"])
+        return Source("/".join(filter(None, [short["repo"], folder])), f"https://github.com/{short['repo']}", folder)
+    raise invalid("BAD_SOURCE", f"{ref!r} n'est ni « owner/repo » (suivi d'un dossier ou non), ni l'adresse d'un dépôt Git")
+
+
+def _folder(ref: str, path: str) -> str:
+    """The folder `path` (`/a/b`) says in a repository, as `a/b`; INVALID for an empty, hidden, `.` or `..` part."""
+    parts = path.split("/")[1:]
+    if not all(FOLDER.fullmatch(p) for p in parts):
+        raise invalid("BAD_SOURCE", f"{ref!r} : un dossier de la bibliothèque se nomme a/b, sans partie vide, cachée, « . » ni « .. »")
+    return "/".join(parts)
 
 
 def slug(source: Source) -> str:
