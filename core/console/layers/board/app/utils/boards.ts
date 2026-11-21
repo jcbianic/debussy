@@ -66,6 +66,9 @@ export function boardWatchByCard(watch: BoardWatch | null | undefined): Record<n
 /** One of the conversations with a board's steward (`BoardDetail.conversations`, newest first, archived ones too): an assignment. */
 export type BoardConversation = Schemas["AssignmentView"];
 
+/** How a conversation is shown, in the rail and in the panel's column: its current session's title (the steward's, or the Director's), else its own. */
+export const boardConversationTitle = (c: Pick<BoardConversation, "title" | "current">): string => c.current?.title || c.title;
+
 /** The conversations the rail lists: the most recent not archived, as many as it has room for (the brick gives them newest first). */
 export const boardRecentConversations = (conversations: readonly BoardConversation[], room = 3): BoardConversation[] =>
   conversations.filter((c) => !c.archived).slice(0, room);
