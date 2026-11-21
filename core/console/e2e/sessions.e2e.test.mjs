@@ -4314,6 +4314,7 @@ test("an extension's console layer is in the build, attaches to the text fields 
     await hydrated();
     await page.locator("[data-test=shortcuts-ask]").focus();
     await probe.waitFor();
+    assert.doesNotMatch(await page.locator("[data-test=shortcuts]").innerText(), /Aller à/);   // the table's section titles too
     assert.equal(await probe.getAttribute("aria-label"), "Write in the field (probe)");
     assert.match(await page.locator("[data-test=\"shortcut-probe.fill\"]").innerText(), /Write in the active field \(probe\)/);
     await page.keyboard.press(`${metaKey()}+k`);

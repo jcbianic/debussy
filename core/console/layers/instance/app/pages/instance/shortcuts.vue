@@ -19,7 +19,7 @@ const chosen = computed(() => shortcuts.value?.chosen ?? {});
 const draft = ref(instanceShortcutDraft(chosen.value));
 watch(chosen, (c) => { draft.value = instanceShortcutDraft(c); });
 const changed = computed(() => instanceShortcutsChanged(draft.value, chosen.value));
-const sections = computed(() => catalogueSections(catalogue.value));
+const sections = computed(() => catalogueSections(catalogue.value, tongue.value));
 const save = () => s.save(instanceShortcutChoice(draft.value));
 const reset = () => { draft.value = instanceShortcutDraft(chosen.value); };
 useCommands(() => ({ "shortcuts.save": changed.value ? save : undefined }));
