@@ -604,6 +604,11 @@ def announced(
     return out
 
 
+def stage_told(key: Sequence[str] | None, c: CardEntry) -> bool:
+    """Whether the stage steward of the state `c` is in was told this entry (`key`: what `card_told` kept for it, the state and its `state_at`)."""
+    return key == (c.state, c.state_at)
+
+
 def staged(
     board: str,
     live: Sequence[CardEntry],
@@ -619,7 +624,7 @@ def staged(
     out: list[Summons] = []
     for c in sorted(live, key=lambda c: (c.state_at, c.id)):
         o = stage(c.state)
-        if o is None or told.get(c.id) == (c.state, c.state_at) or (o.after and shifted(c.state_at, o.after * 60) > now):
+        if o is None or stage_told(told.get(c.id), c) or (o.after and shifted(c.state_at, o.after * 60) > now):
             continue
         if o.archiving:
             text = archiving(c, outcome(c.state), o.pruning)

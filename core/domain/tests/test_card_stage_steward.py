@@ -198,3 +198,94 @@ def test_a_stage_steward_keeps_its_thread_and_its_relief_is_found_by_it_whatever
         ("renamed", "stage:staging", False),
         ("renamed", "stage:staging", True),
     ]
+
+
+# ---- a card the stage steward has in hand (card 82): `handed`, neither idle nor stalled
+
+HANDED = """
+[board]
+name = "Flux"
+
+[[types]]
+id = "idea"
+handler = "card-handler"
+
+[watch]
+steward = "gardien"
+stalled = "1m"
+
+[[states]]
+id = "build"
+
+[[states]]
+id = "landing"
+steward = "lander"
+
+[[states]]
+id = "done"
+end = "success"
+"""
+
+
+def hand(w, text=HANDED):
+    """A card of the board `flux` whose handler has ended its run and rests, in `build`."""
+    w.define("flux", text)
+    c = str(w.cards.create(NewCard(title="Une carte", board="flux")).id)
+    w.agent.finish(w.sessions.get(f"card-{c}").runs[-1].id)
+    w.sessions.sweep()
+    return c
+
+
+def seen(w, c):
+    """The card's activity from its page and from its board's, which say the same."""
+    on = w.cards.on_board("flux")
+    page = next(p for col in on.columns for s in col.states for p in s.cards if str(p.card.id) == c)
+    assert page.activity == w.cards.get(c).activity
+    return page.activity
+
+
+def minutes(w, n):
+    for _ in range(n * 60):
+        w.clock()
+
+
+def test_a_card_told_to_its_stage_steward_is_handed_and_says_who_has_it(world):
+    c = hand(world)
+    assert seen(world, c).word == "idle"
+    world.cards.set_state(c, "landing")
+    a = seen(world, c)
+    assert (a.word, a.kept_by, a.waits_for) == ("handed", "stage-flux-landing", "stage")
+    assert "landing" in a.waits_on
+
+
+def test_a_handed_card_is_not_stalled_nor_unsaid_and_wakes_no_task_steward(world):
+    c = hand(world)
+    world.cards.set_state(c, "landing")
+    minutes(world, 5)
+    assert not seen(world, c).stalled
+    assert world.cards.watch("flux").unsaid == []
+    world.cards.sweep()
+    assert not [x for x in world.assignments.list(owner="board:flux").assignments if x.name.startswith("task-")]
+
+
+def test_a_card_is_idle_until_the_stage_steward_is_told(world):
+    c = hand(world, HANDED.replace('steward = "lander"', 'steward = "lander"\nsteward_after = "7d"'))
+    world.cards.set_state(c, "landing")
+    a = seen(world, c)
+    assert (a.word, a.kept_by) == ("idle", "")  # the delay has not passed: nothing was said
+
+
+def test_a_stage_steward_switched_off_after_it_was_told_no_longer_has_the_card(world):
+    c = hand(world)
+    world.cards.set_state(c, "landing")
+    world.cards.switch_steward("flux", "stage:landing", False)
+    a = seen(world, c)
+    assert (a.word, a.kept_by) == ("idle", "")
+
+
+def test_a_card_that_changes_state_is_not_handed_until_the_new_steward_is_told(world):
+    c = hand(world, HANDED.replace('id = "done"', 'id = "review"\nsteward = "reviewer"\nsteward_after = "7d"\n\n[[states]]\nid = "done"'))
+    world.cards.set_state(c, "landing")
+    assert seen(world, c).word == "handed"
+    world.cards.set_state(c, "review")
+    assert seen(world, c).word == "idle"

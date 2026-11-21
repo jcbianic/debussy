@@ -51,6 +51,11 @@ whose grammar is this module's:
     id = "done"
     end = "success"                     # optional: an end state, a card there is done whatever its sessions do: "success" or "failure"
     fold = true                         # optional: the console shows the cards there folded to a line by default (the reader may unfold one)
+    sort = { by = "entered" }           # optional: the order of the cards of this state on the board's page (default: `{}`, the highest number first).
+                                        # `activity`: the words of what a card is doing that come first, each a group of its own in this order, the
+                                        # others after in one (asks, awaits, running, idle, queued, failed, ...: `Sort.WORDS`); `by`, within a group:
+                                        # "newest" (the highest number first, the default) or "entered" (the last entry into the state first, which
+                                        # in a delivered state is the latest delivery); e.g. sort = { activity = ["asks", "awaits", "running", "idle"] }
     steward = "promoter"                # optional: its Stage Steward's post, an agent the board owns, told each card that enters (ADR 0040)
     steward_after = "7d"                # optional, with steward: told a card only once it has stayed that long (1m to 7d), not on entry
 
@@ -208,7 +213,7 @@ import shlex
 import tomllib
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import replace
-from typing import Any
+from typing import Any, cast
 
 from debussy.artifact import AXES_MAX, AXIS_VALUES_MAX, FORMS, INTERACTIVES, ArtifactType
 from debussy.board import poste
@@ -261,6 +266,7 @@ from debussy.cycle import (
     WATCH_POOL,
     WATCH_TRIES,
     Activity,
+    ActivityWord,
     CardType,
     ChildrenEnded,
     Column,
@@ -273,10 +279,11 @@ from debussy.cycle import (
     JournalKind,
     Option,
     Post,
+    Sort,
     State,
     Watch,
 )
-from debussy.kernel.errors import invalid
+from debussy.kernel.errors import DomainError, invalid
 from debussy.kernel.tomlids import Place, retranslate
 from debussy.kernel.views import Former
 
@@ -893,6 +900,7 @@ class _Reader:
                 FORMER_MASTER,
                 FORMER_MASTER_AFTER,
                 "demandable",
+                "sort",
             },
         )
         key = self.former_key(s, at, STEWARD, FORMER_MASTER)
@@ -912,9 +920,40 @@ class _Reader:
         after = self.minutes(s[delay], f"{at}.{delay}") if delay in s else 0
         if after and not steward:
             raise self.bad(f"{at}.{delay}", "un délai n'a de sens qu'avec un stage steward : ajoutez steward = \"<agent>\"")
+        sort = self.sort(s["sort"], f"{at}.sort", id) if "sort" in s else Sort()
         return State(
-            id, self.label(s.get("label"), id, f"{at}.label"), sources, when, str(end), self.flag(s, "fold", at), steward, after, demandable
+            id,
+            self.label(s.get("label"), id, f"{at}.label"),
+            sources,
+            when,
+            str(end),
+            self.flag(s, "fold", at),
+            steward,
+            after,
+            demandable,
+            sort,
         )
+
+    def sort(self, value: Any, at: str, state_id: str) -> Sort:
+        """A state's `sort` (card 84): the words of activity that come first, each once and in order, and what breaks a tie in a group.
+        A refusal names the state with the place."""
+        try:
+            return self._sort(value, at)
+        except DomainError as e:
+            raise invalid("DEFINITION", f"{e.why} (état {state_id})") from e
+
+    def _sort(self, value: Any, at: str) -> Sort:
+        t = self.table(value, at)
+        self.keys(t, at, {"activity", "by"})
+        words = [self.word(w, f"{at}.activity[{i}]") for i, w in enumerate(self.items(t.get("activity", []), f"{at}.activity"))]
+        if unknown := next((w for w in words if w not in Sort.WORDS), None):
+            raise self.bad(f"{at}.activity", f"{unknown!r} n'est pas un mot d'activité (connus : {', '.join(Sort.WORDS)})")
+        if twice := sorted({w for w in words if words.count(w) > 1}):
+            raise self.bad(f"{at}.activity", f"{twice[0]} est cité deux fois")
+        by = t.get("by", "newest")
+        if by not in Sort.BY:
+            raise self.bad(f"{at}.by", f"{by!r} n'est pas un départage (newest ou entered)")
+        return Sort(cast(tuple[ActivityWord, ...], tuple(words)), by)
 
     def demandable(self, value: Any, at: str) -> tuple[str, ...]:
         """The artifact types a state may be demanded: each one declared by a card type, once; a state with none is asked nothing."""
