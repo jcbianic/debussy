@@ -17,7 +17,7 @@ from typing import Any, cast
 
 import pytest
 
-from debussy import account, instance, runtime
+from debussy import account, build, instance, runtime
 from debussy.agent import Assignments
 from debussy.agent.templates import PACKAGE as TEMPLATES
 from debussy.board import FUNCTIONS, BoardFiles, Boards, IssueGroupView
@@ -211,6 +211,16 @@ def _watched_ledgers():
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(Ledger, "__init__", watched)
         patch.setattr(Ledger, "_migrate", _copied)
+        yield
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _an_unloaded_machine():
+    """The queue of a real composition (`build.build`) reads the machine unloaded: the suite's own workers load it, and a job held for
+    that waited out its test's bound (10 s, 15 s) or failed it. How the queue reads Host's strain is tested on a played host
+    (test_queue_host.py, which holds the real `queue_pressure`)."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(build, "queue_pressure", lambda machine: Pressure)
         yield
 
 

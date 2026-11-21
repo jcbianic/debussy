@@ -205,7 +205,8 @@ owner.
 _Avoid_: Owner, author
 
 **Title**:
-What a session is for, in a few words, for a human to recognise it; it can change, unlike the role.
+What a session is for, in a few words, for a human to recognise it; it can change, unlike the role. A conversation the Director opens is
+born with the first non-empty line of their message as its opening title (the fallback, composed, only when they said no words).
 _Avoid_: Label, description, name (the name is the handle callers use)
 
 **Sub-session**:
@@ -560,7 +561,7 @@ _Avoid_: Gauge (what draws it), health
 ### Cards
 
 **Card**:
-A piece of work that will be delivered, as the core holds it: what is asked (a title, which the Director or its handler may change, and a brief), the **board** it sits on and its
+A piece of work that will be delivered, as the core holds it: what is asked (a title and a brief, one of the two at least; a card made of a brief alone is titled with its first line, cut to 60 characters, and its title is **provisional** until its handler gives it one; a title the Director gave is only theirs to change), the **board** it sits on and its
 **type** on that board (the board fixed when it is created, the type changed by framing), its **state**, its **journal**, its typed artifacts (appended, never rewritten), at most one **parent card** (fixed at its birth, one level: see *Split*), its **origin**, if any (fixed): a link it shows and the core never reads, which the agents know what to do with (the issue it was armed from), and the assignments whose owner it is, its handler (nothing about them is stored on the card). The core keeps its shape and refuses
 what is malformed; what the card means is the board's, declared by the instance. A card touches the repositories of its board where its branch
 `card-<n>` exists (in the clone of each, ADR 0056): the core links it to none, its handler makes its branches and its diff reads them all. A card is addressed by its number (`card:12`).

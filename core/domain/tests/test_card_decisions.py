@@ -546,7 +546,7 @@ def test_files_alone_go_to_the_handler_and_the_text_is_not_asked(auto):
 
 
 def test_the_handler_is_told_of_a_rename_unless_it_made_it_and_keeps_its_name_and_sessions(auto):
-    c = new(auto)
+    c = str(auto.cards.create(NewCard(title="", brief="Une page.", board="auto")).id)  # titled by no one yet: its own to rename
     before = auto.cards.get(c).handler
     assert before is not None
     auto.cards.rename(c, "Un tableau précis", Caller("session", before.id))  # by itself: not told

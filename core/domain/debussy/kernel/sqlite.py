@@ -6,7 +6,9 @@ its own transaction, only when its opener asks (`migrate=True`: `debussy start` 
 refused otherwise, as a file newer than the code always is: a code that is not the instance's (a branch's, run where the instance's
 ledger is) cannot migrate it under the Debussy that runs, which would then read it no more. A migration runs with the foreign keys off, as SQLite asks of one that rebuilds a table (create
 the new one, copy, drop the old, rename), and is kept only if no row then points nowhere (`PRAGMA foreign_key_check`). WAL mode and
-a busy timeout let several processes share the file (the gateway, the CLI); one connection is shared by the threads of a process and
+a busy timeout let several processes share the file (the gateway, the CLI); with `synchronous=NORMAL`, as SQLite advises in WAL, a commit
+writes the log without waiting on the disk: the file is never corrupted, and only the last commits before a power cut (not a crash
+of the process) may be lost; one connection is shared by the threads of a process and
 by every brick wired on it, so they serialise their use on `ledger.lock` (one transaction at a time on the connection). `:memory:` is
 a private database, for a test.
 
@@ -41,6 +43,7 @@ class Ledger:
         self.db = sqlite3.connect(self._path, isolation_level=None, check_same_thread=False)
         if self._path != ":memory:":
             self.db.execute("PRAGMA journal_mode=WAL")
+            self.db.execute("PRAGMA synchronous=NORMAL")  # in WAL, a commit is not synced: the checkpoint is (see the docstring)
         self.db.execute("PRAGMA busy_timeout=5000")
         self.db.execute("PRAGMA foreign_keys=ON")
         self.db.row_factory = sqlite3.Row

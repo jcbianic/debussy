@@ -21,14 +21,21 @@ watch(full, (now) => {
   } else if (document.fullscreenElement) document.exitFullscreen?.()?.catch(() => {});
 }, { flush: "sync" });
 function onScreen() { if (full.value && !document.fullscreenElement) full.value = false; }
-onMounted(() => document.addEventListener("fullscreenchange", onScreen));
+// Full, the frame covers the window: Escape leaves it wherever the focus went (a button redrawn under it, a click on the page's body). In
+// the browser's full screen, the browser takes Escape itself.
+function onEscape(e: KeyboardEvent) {
+  if (e.key !== "Escape" || !full.value || document.fullscreenElement || e.defaultPrevented) return;
+  full.value = false;
+  e.preventDefault();
+}
+onMounted(() => { document.addEventListener("fullscreenchange", onScreen); document.addEventListener("keydown", onEscape); });
 onBeforeUnmount(() => {
   document.removeEventListener("fullscreenchange", onScreen);
+  document.removeEventListener("keydown", onEscape);
   if (document.fullscreenElement) document.exitFullscreen?.()?.catch(() => {});
 });
 function onKey(e: KeyboardEvent) {
   if ((e.target as HTMLElement).closest("textarea,input")) return;
-  if (e.key === "Escape" && full.value && !document.fullscreenElement) { full.value = false; e.preventDefault(); return; }   // in the browser's full screen, it takes Escape itself
   if (e.key === "ArrowRight") emit("step", 1);
   else if (e.key === "ArrowLeft") emit("step", -1);
   else if (e.key === "+" || e.key === "=") zoom.value = viewerZoomed(zoom.value, 1);

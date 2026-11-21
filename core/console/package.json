@@ -7,11 +7,11 @@
     "dev": "nuxt dev --port 3150",
     "build": "nuxt build",
     "typecheck": "node scripts/gateway-types.mjs && nuxt typecheck",
-    "lint": "eslint --max-warnings 0 . && stylelint \"app/assets/css/**/*.css\" \"e2e/probe/**/*.css\" \"../../extensions/*/debussy_*/console/**/*.css\" --allow-empty-input",
+    "lint": "eslint --max-warnings 0 --cache --cache-strategy content --cache-location node_modules/.cache/eslint/ . && stylelint \"app/assets/css/**/*.css\" \"e2e/probe/**/*.css\" \"../../extensions/*/debussy_*/console/**/*.css\" --allow-empty-input",
     "lint:fix": "eslint --fix . && stylelint --fix \"app/assets/css/**/*.css\"",
-    "test": "TZ=Europe/Paris node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=node_modules/.junit-test.xml --experimental-test-isolation=none --test-force-exit --experimental-strip-types --disable-warning=ExperimentalWarning --import ./test/register.mjs \"app/**/*.test.ts\" \"layers/**/*.test.ts\" \"../../extensions/*/debussy_*/console/**/*.test.ts\" \"lint/*.test.mjs\" \"e2e/*.unit.test.mjs\"",
+    "test": "node scripts/test.mjs",
     "postinstall": "nuxt prepare",
-    "e2e": "node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=node_modules/.junit-e2e.xml --test-concurrency=1 --test-timeout=900000 \"e2e/*.e2e.test.mjs\" \"../../extensions/*/e2e/*.e2e.test.mjs\"",
+    "e2e": "node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=node_modules/.junit-e2e.xml --test-concurrency=1 --test-timeout=120000 \"e2e/*.e2e.test.mjs\" \"../../extensions/*/e2e/*.e2e.test.mjs\"",
     "gen:gateway": "node scripts/gateway-types.mjs"
   },
   "dependencies": {

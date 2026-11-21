@@ -226,6 +226,8 @@ class Sessions:
             text = d.SEPARATOR.join(x for x in (req.text.strip(), *waited) if x)
             self._store.deliver([m.id for m in pending if m.id is not None], "", at)
             told, launching = self._tell(req.model_copy(update={"text": text}), caller, paused, terms)
+            if told.session != s.id:
+                self._carry_title(s, self._need(told.session), at)
         if launching is not None and not self._launch(launching):
             return Told(outcome="held", session=told.session, name=told.name, why="le lancement a échoué : repris par la passe")
         return told
@@ -235,11 +237,14 @@ class Sessions:
         no run or message is touched, nothing is woken, and an archived session can be retitled. The first verb to enforce rights."""
         with self._acting():
             s, at, title = self._need(key), self._clock(), title.strip()
-            if not d.may_annotate(s, caller):
-                raise _Refusal(
-                    refused("NOT_YOURS", f"{s.name} : seuls le Directeur, son propriétaire et elle-même peuvent la retitrer"),
-                    Event(at, caller, "annotate", s.id, outcome="refused", detail="NOT_YOURS"),
+            directors = d.directors_title(self._store.events(s.id))
+            if not d.may_annotate(s, caller, directors):
+                code, why = (
+                    ("DIRECTOR_TITLE", f"{s.name} : le Directeur a donné ce titre, lui seul le change")
+                    if directors and caller.kind == "session" and d.may_annotate(s, caller)
+                    else ("NOT_YOURS", f"{s.name} : seuls le Directeur, son propriétaire et elle-même peuvent la retitrer")
                 )
+                raise _Refusal(refused(code, why), Event(at, caller, "annotate", s.id, outcome="refused", detail=code))
             self._store.save_session(replace(s, title=checked_title(title)))
             self._act("annotate", caller, s.id, detail=title, at=at)
         with self._lock:
@@ -643,6 +648,12 @@ class Sessions:
         name = req.name if req.name and not self._store.name_taken(req.name) else self._free_name()
         return None, name, start.model_copy(update={"owner": req.owner, "role": req.role})
 
+    def _carry_title(self, old: SessionEntry, new: SessionEntry, at: str) -> None:
+        """Inside a transaction: when the title of `old` is the Director's and `new` takes it over (the same title), `new` is written an
+        `annotate` line of the Director's, so that his title stays his on the session that follows: the rule stays one fold of the trail."""
+        if new.title == old.title and d.directors_title(self._store.events(old.id)):
+            self._act("annotate", DIRECTOR, new.id, detail=f"repris de {old.name}", at=at)
+
     def _succeed(self, s: SessionEntry, r: LaunchTerms, caller: Caller, at: str) -> SessionEntry:
         """Inside a transaction: `s` archived, and a new session of its owner and role, with its name and options, in its place; told
         first `r.instructions` and where `s` stopped (`model.succession_note`), then what waited for `s`, its files read where `s` keeps
@@ -666,6 +677,7 @@ class Sessions:
         )
         self._store.save_session(n)
         self._act("create", caller, n.id, detail=f"prend la suite de {s.id}", at=at)
+        self._carry_title(s, n, at)
         first = d.SEPARATOR.join(x for x in (r.instructions.strip(), d.succession_note(s, runs[-1] if runs else None)) if x)
         self._store.add_message(Message(n.id, at, first, by=caller))
         for m in pending:
