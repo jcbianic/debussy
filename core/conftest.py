@@ -2,6 +2,7 @@ import contextlib
 import dataclasses
 import itertools
 import json
+import os
 import random
 import re
 import sqlite3
@@ -150,8 +151,11 @@ AUDITED = {"open", "os.listdir", "os.scandir", "glob.glob", "glob.glob/2", "subp
 
 
 def _importing(frame: FrameType | None) -> bool:
+    """Whether `frame` runs for the import system or for coverage, not for the code under test: an import opens its module's file, and
+    coverage reads a file's source when it first measures a branch of it, in whichever test gets there first."""
     while frame is not None:
-        if frame.f_code.co_filename.startswith("<frozen importlib"):
+        name = frame.f_code.co_filename
+        if name.startswith("<frozen importlib") or f"{os.sep}coverage{os.sep}" in name:
             return True
         frame = frame.f_back
     return False
@@ -312,12 +316,21 @@ class World:
             labels=labels,
             posts=lambda: self.boards.posts(),
             works=lambda id: self.cards.works(id),
+            reads=("Bash(read *)",),  # made-up: the real ones are the module Git's, handed by build.py
+            places=lambda owners: {o: b.name for b in self.boards.list().boards if (o := f"board:{b.id}") in owners},
+            team=lambda owner: self.team(owner),
             clock=clock,
         )
         self.terms_of: Callable[[str, str], Any] = lambda owner, role: self.assignments.terms(
             owner, role
         )  # what an owner says at each launch
+        self.team: Callable[[str], Any] = lambda owner: (
+            None
+        )  # the team a root owner bounds a delegation's birth to (None: not bounded), a test may hand a made-up port
         self.instance_subjects: list[str] = []  # what the Instance Steward was told: the World's instance runs bare, it starts nothing
+        self.missions: Callable[[str], Any] = lambda id: self.cards.served(
+            id
+        )  # what the agents serve on a board: Card's, a test may hand a made-up port
         self.chance = lambda ids, weights: random.Random(0).choices(ids, weights)[0]  # how a post draws: fixed, a test may fix another
         self.remotes = self.folder.parent / "remotes"  # the repositories a board's clone is made from: <remotes>/<owner>/<name>
         self.on_github: dict[str, list[Issue]] = {}  # the issues GitHub gives for a repository, whatever the group asks
@@ -344,6 +357,7 @@ class World:
             groups=lambda: self.groups,
             held=lambda id: self.cards.held(id),
             purge=lambda id: self.cards.purge(id),
+            missions=lambda id: self.missions(id),
             clock=clock,
             ids=self.registry,
         )

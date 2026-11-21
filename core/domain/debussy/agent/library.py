@@ -5,7 +5,8 @@ in its `skills/` folder, committed: written there, or made its own from a pulled
 pulled; an agent has those installed on it (`skills = [...]` in its file, the Director's act) and no other: its session runs with a plugin
 of them alone, assembled here, never the skills of the repository it works in.
 
-    Library(agents, runtime)        over the instance's `agents/` folder (None: no instance) and the runtime, where copies are kept
+    Library(agents, runtime, claude=)  over the instance's `agents/` folder (None: no instance), the runtime, where copies are kept,
+                                    and the instance's Claude folder, whose settings give the hooks a session runs
     .sources()                      the libraries plugged in, each with its skills' number and the version its copy is at (`SkillSource`)
     .add(ref, caller)               a library plugged in: the Director's; refused when it holds no skill, or is plugged already
     .remove(ref, caller)            a library unplugged, its pins with it; refused while an agent installs one of its skills pulled
@@ -22,8 +23,9 @@ of them alone, assembled here, never the skills of the repository it works in.
     .installed(id)                  the skills an agent's file installs
     .install(id, names, caller)     skills installed on an agent, written in its file (the Director's), a library's skill pulled first;
                                     refused, saying so, for a name no library holds; `.uninstall(id, names, caller)` the other way
-    .isolation(role, cwd)           Claude Code's arguments for a session of `role`: no setting source, a plugin of its installed skills
-                                    and the instructions of `cwd`'s repository given back"""
+    .isolation(role, cwd)           Claude Code's arguments for a session of `role`: no setting source, the instance's hooks (`--settings`,
+                                    nothing else of its settings), a plugin of its installed skills and the instructions of `cwd`'s
+                                    repository given back"""
 
 from __future__ import annotations
 
@@ -107,7 +109,9 @@ class Library:
         *,
         fetch: Callable[[str, Path], None] = git.clone,
         refresh: Callable[[Path], None] = git.update,
+        claude: Path | None = None,
     ):
+        self._claude = claude
         self._agents, self._fetch, self._refresh = agents, fetch, refresh
         self._file = agents.parent / FILE if agents is not None else None
         self._own = agents.parent / OWN if agents is not None else None
@@ -354,6 +358,8 @@ class Library:
         Read at every launch, so it writes a file only when its content is new (a plugin and a context file are named by their content);
         a skill pulled and not on this machine yet is downloaded, and left out when it cannot be."""
         args = ["--setting-sources", ""]
+        if hooks := self._hooks():
+            args += ["--settings", json.dumps({"hooks": hooks})]
         pins = self._read()[1]
         own = self._own_skills()
         pinned = {p.name: p for p in pins if not p.own}
@@ -375,6 +381,17 @@ class Library:
         return args
 
     # ------------------------------------------------------------------------------------------------------------------ internal
+
+    def _hooks(self) -> dict[str, object]:
+        """The `hooks` of the instance's Claude settings, and nothing else of that file; empty when it is absent, unreadable or has none."""
+        if self._claude is None:
+            return {}
+        try:
+            data = json.loads((self._claude / "settings.json").read_text())
+        except OSError, ValueError:
+            return {}
+        hooks = data.get("hooks") if isinstance(data, dict) else None
+        return hooks if isinstance(hooks, dict) else {}
 
     def _director(self, caller: Caller) -> None:
         if caller.kind != "director":

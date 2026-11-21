@@ -15,10 +15,10 @@ from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth
 from debussy.board import Boards, Posting, RoutineView, Rules
 from debussy.card import journal as j
 from debussy.card import model as d
-from debussy.card.model import CardEntry, Proof, Summons, Wake, announced, reunited, staged, watched, woken
+from debussy.card.model import TARGET_PROOF, CardEntry, Proof, Summons, Wake, announced, reunited, staged, targeted, watched, woken
 from debussy.card.store import CardStore
 from debussy.card.views import CardView, Released, RoutineState
-from debussy.cycle import Cycles, Facts
+from debussy.cycle import Cycles, Facts, Gap
 from debussy.journal import Journal
 from debussy.kernel.caller import Caller, engine
 from debussy.kernel.errors import DomainError
@@ -42,6 +42,7 @@ class Pass:
         cycle_for: Callable[[str], Cycles],
         wake: Callable[[str, str], Wake | None],
         stalled: Callable[[str, Cycles], builtins.list[tuple[CardEntry, str, str, bool, str, str]]],
+        gaps: Callable[[Sequence[CardEntry], Cycles], builtins.list[tuple[CardEntry, tuple[Gap, ...]]]],
         open: Callable[[str, RoutineView, Caller], CardView],
         clock: Callable[[], str],
         paused: Callable[[], bool],
@@ -51,9 +52,9 @@ class Pass:
         """`open`: the card a routine opens, born as any card of its board (`Cards`', the verb that writes it); `wake`: whom a card
         entering a state of a board is told to, if anyone (the composition root's); `stalled`: the cards of a board a task steward may be
         told of, each with the stamp its signal is keyed by, the instant it is due and whether it is silent, not stalled (`Cards`', who
-        reads their activity)."""
+        reads their activity); `gaps`: the figures of live cards read against their board's targets (`Cards`', who computes them)."""
         self._store, self._lock, self._agents, self._boards = store, lock, agents, boards
-        self._journals, self._cycle_for, self._wake, self._stalled = journals, cycle_for, wake, stalled
+        self._journals, self._cycle_for, self._wake, self._stalled, self._gaps = journals, cycle_for, wake, stalled, gaps
         self._open, self._clock, self._paused, self._quota = open, clock, paused, quota
         self._folders = folders  # where each card has its folder (`<runtime>/cards/<n>`, ADR 0075); None: its handler works in the clone
 
@@ -243,7 +244,7 @@ class Pass:
         """The engine's pass: on each board with cards or routines, in the order of their names, the oldest cards that wait are started
         where the board has a place, each as the handler its rules give it (a refusal, the pause, leaves the card in line for the
         next pass); then each routine that is due opens its card (ADR 0041); then what is owed is told (`announce`, `stage`, `wakes`,
-        `reunions`, `watch`). `archivable`: what the archivist may be told in this pass, across the boards. A board gone or unreadable is passed
+        `reunions`, `watch`, `targets`). `archivable`: what the archivist may be told in this pass, across the boards. A board gone or unreadable is passed
         over: its cards wait for it. Idempotent."""
         started: builtins.list[int] = []
         opened: builtins.list[int] = []
@@ -262,6 +263,7 @@ class Pass:
             self.wakes(board, engine("sweep"))
             self.reunions(board, engine("sweep"))
             self.watch(board, engine("sweep"))
+            self.targets(board, engine("sweep"))
         return Released(started=started, opened=opened)
 
     def announce(self, board: str, caller: Caller) -> None:
@@ -313,7 +315,9 @@ class Pass:
                     kind, text = s.ask
                     self._journals.write(j.written(s.card.id, self._clock(), caller, kind, text, 0, s.card.state))
                 if s.line:  # the round made visible (ADR 0046, D6): a line of the core's, which says nothing of why the card stopped
-                    self._journals.write(j.written(s.card.id, self._clock(), caller, "watch", s.line, 0, s.card.state))
+                    k = s.proof.key or ()
+                    data = {"keeper": s.proof.keeper, "try": k[1], "since": k[2]} if len(k) == 3 else {}
+                    self._journals.write(j.written(s.card.id, self._clock(), caller, "watch", s.line, 0, s.card.state, data))
                 self._proved(s.card.id, s.proof)
             spent += s.archiving
         return spent
@@ -379,6 +383,32 @@ class Pass:
         kept = {id: w for id, w in kept.items() if id not in ending}
         kinds = {c.id: q for c, *_ in stalled if (q := cycles.cards.question(Facts(type=c.type)))}
         self.deliver(watched(board, stalled, told, kept, o, now, kinds), caller)
+
+    def targets(self, board: str, caller: Caller) -> None:
+        """Each live card over a target of its board (ADR 0078) is told to the Board Steward once per figure and entry: the data and where
+        to read it. Nothing is read on a board without targets, and a card put aside is judged by a later pass, once it resumes. A board
+        with no steward keeps the proof and tells no one. A message, never a barrier; one that could not be told (the pause) is told by a later pass."""
+        try:
+            rules, cycles = self._boards.rules(board), self._cycle_for(board)
+        except DomainError:
+            return
+        if not cycles.cards.targets:
+            return
+        ends = [s.id for s in cycles.cards.states if s.end]
+        with self._lock:
+            live = self._store.listed(board=board, outside=ends)
+            aside = self._store.paused(c.id for c in live)
+            told = {kind: self._store.told(kind, (c.id for c in live)) for kind in TARGET_PROOF.values()}
+        found = self._gaps([c for c in live if c.id not in aside], cycles)
+
+        def wake(text: str, caller: Caller) -> bool:
+            try:
+                self._boards.tell(board, text, caller)
+            except DomainError:
+                return False
+            return True
+
+        self.deliver(targeted(board, found, told, wake if rules.steward else None), caller)
 
     def tell_agent(self, board: str, name: str, title: str, text: str, o: Posting, caller: Caller, thread: str = "") -> bool:
         """`text` told to the agent `name` the board owns, born at its first message as `o` says (its role, its brief, its threshold),

@@ -188,6 +188,6 @@ def test_a_stewards_sessions_are_its_assignments_by_the_one_name_rule(world):
 
 
 def test_a_steward_holds_its_post_by_the_thread_it_was_born_with_never_by_its_name():
-    from debussy.card import model as d
+    from debussy.board import post_of
 
-    assert (d.post_of("task:2"), d.post_of("stage:review"), d.post_of("steward"), d.post_of("")) == ("watch", "stage:review", None, None)
+    assert (post_of("task:2"), post_of("stage:review"), post_of("steward"), post_of("")) == ("watch", "stage:review", None, None)
