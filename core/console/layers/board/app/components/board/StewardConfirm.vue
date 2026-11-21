@@ -8,16 +8,18 @@ const props = defineProps<{ kind: "" | "relieve" | "suspend" | "resume"; entry: 
 const reason = defineModel<string>("reason", { required: true });
 const keeperName = defineModel<string>("keeper", { required: true });
 const emit = defineEmits<{ close: []; confirm: [] }>();
+const { t } = useI18n();
+const tongue = useTongue();
 const open = computed({ get: () => !!props.kind, set: (v: boolean) => { if (!v) emit("close"); } });
 const keeper = computed<BoardKeeper | undefined>(() => props.entry.keepers.find((k) => k.name === keeperName.value) ?? props.entry.keepers[0]);
-const kept = computed(() => (keeper.value ? boardKeptText(keeper.value) : ""));
+const kept = computed(() => (keeper.value ? boardKeptText(keeper.value, tongue.value) : ""));
 const held = computed(() => boardHeldCards(props.entry));
 const due = computed(() => boardDueSoon(props.entry, props.now));
 const former = computed(() => props.entry.agents.find((a) => a.name === keeper.value?.name)?.current?.name ?? "");
 const title = computed(() => {
-  if (props.kind === "relieve") return `Relever ${props.entry.kind === "task" ? keeper.value?.name ?? "" : props.entry.post.agents[0]?.agent ?? ""} ?`;
-  if (props.kind === "suspend") return props.entry.kind === "task" ? "Suspendre le task steward ?" : `Suspendre le stage steward de ${props.stateLabel} ?`;
-  return "Reprendre la veille ?";
+  if (props.kind === "relieve") return t("board.confirm.relieveTitle", { who: props.entry.kind === "task" ? keeper.value?.name ?? "" : props.entry.post.agents[0]?.agent ?? "" });
+  if (props.kind === "suspend") return props.entry.kind === "task" ? t("board.confirm.suspendTask") : t("board.confirm.suspendStage", { state: props.stateLabel });
+  return t("board.confirm.resumeTitle");
 });
 const ready = computed(() => props.kind !== "relieve" || !!reason.value.trim());
 const submit = () => { if (ready.value) emit("confirm"); };
@@ -29,31 +31,31 @@ const submit = () => { if (ready.value) emit("confirm"); };
       <form class="form-stack steward-confirm" :data-kind="kind" data-test="steward-confirm" @submit.prevent="submit">
         <template v-if="kind === 'relieve'">
           <ul>
-            <li>Une session neuve du même agent prend le poste<template v-if="former"> ; <b>{{ former }}</b> est archivée</template>.</li>
-            <li data-test="steward-confirm-kept">{{ kept ? `Elle reçoit, en données, les cartes qu'il garde : ${kept}.` : "Il ne garde aucune carte." }}</li>
-            <li>Le fichier du board et les cartes ne changent pas.</li>
+            <li>{{ t('board.confirm.newSession') }}<template v-if="former"> ; <i18n-t keypath="board.confirm.archived" tag="span"><template #name><b>{{ former }}</b></template></i18n-t></template>.</li>
+            <li data-test="steward-confirm-kept">{{ kept ? t('board.confirm.receives', { kept }) : t('board.confirm.keepsNone') }}</li>
+            <li>{{ t('board.confirm.unchanged') }}</li>
           </ul>
           <fieldset v-if="entry.keepers.length > 1" class="steward-confirm__who" data-test="steward-confirm-keepers">
-            <legend>Le gardien à relever</legend>
+            <legend>{{ t('board.confirm.who') }}</legend>
             <label v-for="k in entry.keepers" :key="k.name"><input v-model="keeperName" type="radio" name="keeper" :value="k.name" :data-test="`steward-confirm-keeper-${k.name}`">{{ k.name }}</label>
           </fieldset>
-          <UFormField label="Motif (obligatoire, dit à la relève)">
-            <UInput v-model="reason" class="field-wide" placeholder="Ex. : son contexte est plein, il tourne en rond sur la n° 57." autofocus data-test="steward-confirm-reason" />
+          <UFormField :label="t('board.confirm.reason')">
+            <UInput v-model="reason" class="field-wide" :placeholder="t('board.confirm.reasonExample')" autofocus data-test="steward-confirm-reason" />
           </UFormField>
         </template>
         <template v-else-if="kind === 'suspend'">
-          <p data-test="steward-confirm-says">Tant qu'il est suspendu, rien ne lui est dit. Les avis qui arrivent sont <b>retenus</b><template v-if="due.length"> : {{ due.length > 1 ? `${due.length} sont dus` : "1 est dû" }} dans l'heure ({{ due.map((c) => `n° ${c.card}`).join(", ") }})</template> ; ils partiront d'un coup à la reprise.</p>
-          <p>Une session déjà au travail continue : rien n'est arrêté.<template v-if="entry.kind === 'task'"> Vaut pour tout le poste : ses {{ entry.keepers.length > 1 ? `${entry.keepers.length} gardiens` : "gardiens" }}.</template></p>
-          <p>Sur cette machine seulement ; le fichier du board ne change pas.</p>
+          <p data-test="steward-confirm-says"><i18n-t keypath="board.confirm.suspendSays" tag="span"><template #held><b>{{ t('board.confirm.held') }}</b></template></i18n-t><template v-if="due.length"> : {{ t('board.confirm.due', { n: due.length }, due.length) }} ({{ due.map((c) => t('board.stewards.cardNo', { n: c.card })).join(", ") }})</template> ; {{ t('board.confirm.leaveAtOnce') }}</p>
+          <p>{{ t('board.confirm.working') }}<template v-if="entry.kind === 'task'"> {{ t('board.confirm.wholePost', { n: entry.keepers.length }, entry.keepers.length) }}</template></p>
+          <p>{{ t('board.confirm.machineOnly') }}</p>
         </template>
         <template v-else>
-          <p data-test="steward-confirm-says"><b>{{ entry.held > 1 ? `${entry.held} avis retenus partent` : `${entry.held} avis retenu part` }} maintenant, d'un coup</b><template v-if="held.length"> : {{ held.map((c) => `n° ${c.card} « ${c.title} »`).join(", ") }}</template>.</p>
-          <p v-if="entry.kind === 'task'" data-test="steward-confirm-born">De nouveaux task stewards peuvent naître, un par tranche de {{ entry.pool }} cartes.</p>
+          <p data-test="steward-confirm-says"><b>{{ t('board.confirm.resumeSays', { n: entry.held }, entry.held) }}</b><template v-if="held.length"> : {{ held.map((c) => `${t('board.stewards.cardNo', { n: c.card })} « ${c.title} »`).join(", ") }}</template>.</p>
+          <p v-if="entry.kind === 'task'" data-test="steward-confirm-born">{{ t('board.confirm.born', { n: entry.pool }, entry.pool) }}</p>
         </template>
         <UAlert v-if="failure" color="error" variant="subtle" :title="failure" />
         <div class="steward-confirm__acts">
-          <UButton label="Annuler" color="neutral" variant="outline" data-test="steward-confirm-cancel" @click="$emit('close')" />
-          <UButton type="submit" :label="kind === 'relieve' ? 'Relever' : kind === 'suspend' ? 'Suspendre' : 'Reprendre'" :color="kind === 'resume' ? 'primary' : 'error'" :loading="busy" :disabled="!ready" data-test="steward-confirm-ok" />
+          <UButton :label="t('board.confirm.cancel')" color="neutral" variant="outline" data-test="steward-confirm-cancel" @click="$emit('close')" />
+          <UButton type="submit" :label="kind === 'relieve' ? t('board.confirm.relieve') : kind === 'suspend' ? t('board.confirm.suspend') : t('board.confirm.resume')" :color="kind === 'resume' ? 'primary' : 'error'" :loading="busy" :disabled="!ready" data-test="steward-confirm-ok" />
         </div>
       </form>
     </template>

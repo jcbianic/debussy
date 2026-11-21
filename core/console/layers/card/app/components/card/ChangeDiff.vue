@@ -9,6 +9,7 @@
 // (`outdated`, or a range no longer whole), and the queued ones with no rows, close the file.
 import type { CardChange, CardReviewComment } from "../../utils/cards";
 const { shortTime } = useFormat();
+const { t } = useI18n();
 
 type Spot = { line: number; side: "new" | "old" };
 type Range = { line: number; end_line: number; side: "new" | "old" };
@@ -42,7 +43,7 @@ const rows = computed(() => props.file.rows.map((r, i) => {
 const lost = computed(() => mine.value.filter((c) => !whole(c)));
 const old = computed(() => props.file.comments.filter((c) => c.outdated || !whole(c)));
 const label = computed(() => (range.value ? `${props.file.path}:${cardSpanText(range.value, "-")}` : props.file.path));
-const lines = (c: { line: number; end_line?: number | null }) => (many(c) ? `lignes ${cardSpanText(c)}` : `ligne ${c.line}`);
+const lines = (c: { line: number; end_line?: number | null }) => (many(c) ? t("card.diff.manyLines", { span: cardSpanText(c) }) : t("card.diff.oneLine", { line: c.line }));
 function single(spot: Spot): Range { return { ...spot, end_line: spot.line }; }
 function close() { range.value = null; start.value = null; draft.value = ""; }
 /** A click on a « + »: the field opens under that line, or closes if it was open on it alone; with shift, the range from the last « + » when it is whole. */
@@ -106,28 +107,28 @@ watch(() => props.file.path, () => { close(); dragging.value = false; before = n
       <template v-for="(x, i) in rows" :key="i">
         <div :data-kind="x.r.kind" :data-row="x.i" :data-range="x.marked || undefined" :data-noted="x.noted || undefined" data-test="card-row">
           <span class="diff__gut">
-            <button v-if="x.spot" type="button" class="card-diff__add" :aria-label="`Commenter la ligne ${x.spot.line}`" title="Commenter cette ligne" data-test="card-comment-add" @pointerdown="down(x.spot, $event)" @click="ask(x.spot, $event)">+</button>
+            <button v-if="x.spot" type="button" class="card-diff__add" :aria-label="t('card.diff.commentLine', { line: x.spot.line })" :title="t('card.diff.comment')" data-test="card-comment-add" @pointerdown="down(x.spot, $event)" @click="ask(x.spot, $event)">+</button>
           </span>
           <i class="diff__n" data-side="old">{{ x.r.old ?? "" }}</i><i class="diff__n" data-side="new">{{ x.r.new ?? "" }}</i><code>{{ x.r.text || " " }}</code>
         </div>
         <div v-if="x.sent.length || x.queued.length || (x.last && range && !dragging)" class="card-notes" data-test="card-notes">
-          <p v-for="(c, j) in x.sent" :key="`s${j}`" class="card-note" data-test="card-note-sent"><small>Envoyé · {{ c.actor_name }} · {{ shortTime(c.at) }}<template v-if="many(c)"> · {{ lines(c) }}</template></small>{{ c.text }}</p>
-          <p v-for="(c, j) in x.queued" :key="`q${j}`" class="card-note" data-queued data-test="card-note-queued"><small>En file, pas encore envoyé<template v-if="many(c)"> · {{ lines(c) }}</template></small>{{ c.text }}<small v-if="c.files?.length" data-test="card-note-files"> · {{ c.files.map((f) => f.name).join(", ") }}</small></p>
+          <p v-for="(c, j) in x.sent" :key="`s${j}`" class="card-note" data-test="card-note-sent"><small>{{ t("card.diff.sent", { who: c.actor_name, at: shortTime(c.at) }) }}<template v-if="many(c)"> · {{ lines(c) }}</template></small>{{ c.text }}</p>
+          <p v-for="(c, j) in x.queued" :key="`q${j}`" class="card-note" data-queued data-test="card-note-queued"><small>{{ t("card.diff.queued") }}<template v-if="many(c)"> · {{ lines(c) }}</template></small>{{ c.text }}<small v-if="c.files?.length" data-test="card-note-files"> · {{ c.files.map((f) => f.name).join(", ") }}</small></p>
           <form v-if="x.last && range && !dragging" class="card-composer" data-test="card-composer" @submit.prevent="add">
-            <BaseComposer v-model="draft" v-model:files="attached" surface="review-line" mode="form" :aria-label="`Votre commentaire sur ${label}`" :placeholder="range.end_line > range.line ? 'Commentaire sur ces lignes…' : 'Commentaire sur cette ligne…'" autofocus @keydown.esc="close" @submit="add" />
+            <BaseComposer v-model="draft" v-model:files="attached" surface="review-line" mode="form" :aria-label="t('card.diff.yourCommentOn', { label })" :placeholder="range.end_line > range.line ? t('card.diff.placeholderRange') : t('card.diff.placeholder')" autofocus @keydown.esc="close" @submit="add" />
             <div class="card-composer__row">
-              <button type="submit" class="card-composer__go" :disabled="!draft.trim()" data-test="card-comment-queue">Mettre en file</button>
-              <button type="button" @click="close">Annuler</button>
-              <small>Ctrl+Entrée met en file ; rien n'est envoyé.</small>
+              <button type="submit" class="card-composer__go" :disabled="!draft.trim()" data-test="card-comment-queue">{{ t("card.diff.enqueue") }}</button>
+              <button type="button" @click="close">{{ t("card.cancel") }}</button>
+              <small>{{ t("card.diff.hint") }}</small>
             </div>
           </form>
         </div>
       </template>
       <div v-if="old.length || lost.length" class="card-notes" data-test="card-notes-old">
-        <p v-for="(c, j) in old" :key="`o${j}`" class="card-note" data-test="card-note-old"><small>Envoyé sur une ancienne version · {{ lines(c) }} : <code class="card-note__anchor">{{ c.anchor }}</code></small>{{ c.text }}</p>
-        <p v-for="(c, j) in lost" :key="`l${j}`" class="card-note" data-queued data-test="card-note-lost"><small>En file · {{ lines(c) }}, {{ many(c) ? "absentes" : "absente" }} du diff lu</small>{{ c.text }}</p>
+        <p v-for="(c, j) in old" :key="`o${j}`" class="card-note" data-test="card-note-old"><small><i18n-t keypath="card.diff.old" tag="span"><template #lines>{{ lines(c) }}</template><template #anchor><code class="card-note__anchor">{{ c.anchor }}</code></template></i18n-t></small>{{ c.text }}</p>
+        <p v-for="(c, j) in lost" :key="`l${j}`" class="card-note" data-queued data-test="card-note-lost"><small>{{ t("card.diff.lost", { lines: lines(c) }, many(c) ? 2 : 1) }}</small>{{ c.text }}</p>
       </div>
     </div>
-    <p v-if="file.truncated" class="card-diff__cut" data-test="card-diff-cut">Diff tronqué : seules les premières lignes sont montrées.</p>
+    <p v-if="file.truncated" class="card-diff__cut" data-test="card-diff-cut">{{ t("card.diff.cut") }}</p>
   </section>
 </template>

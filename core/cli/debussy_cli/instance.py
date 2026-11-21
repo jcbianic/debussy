@@ -1,7 +1,7 @@
 """instance: the instance Debussy runs for (ADR 0015; `debussy.instance`). Not a brick.
 
 debussy instance show [--json]   which Debussy runs (its version; from a checkout, its commit), the instance (its id, name,
-                                 version, `dev` when it runs here as a dev instance, Product, folder, icon, the console's
+                                 version, `dev` when it runs here as a dev instance, Product, folder, icon, language, the console's
                                  shortcuts it chooses, read now, or why they do not read), where its state is, and the Claude Code folder it runs
                                  its sessions under (its own account, ADR 0020)
 debussy instance dev [--checkout C] [--off]
@@ -10,8 +10,8 @@ debussy instance dev [--checkout C] [--off]
     debussy.toml, so that the same instance, pinned to a tag for everyone, runs in dev here and in production elsewhere. In dev,
     every `debussy` command for it runs Debussy from C (`relay.py`), and its updates are C's commits. The Director's alone (3 from
     a session), applied at once
-debussy instance init [--name N] [--product OWNER/NAME] [--folder D] [--dev]
-    a new instance in D (default: here): its debussy.toml, a pyproject.toml that pins this Debussy (unless one is there): its
+debussy instance init [--name N] [--product OWNER/NAME] [--folder D] [--language fr|en] [--dev]
+    a new instance in D (default: here): its debussy.toml (`language`, the console's for a browser that chose none: fr by default, 2 for another), a pyproject.toml that pins this Debussy (unless one is there): its
     published version, or with --dev (asked on a terminal when Debussy runs from a checkout) the checkout itself, a dev instance
     that `git pull` there updates, and whose updates are the commits of the checkout's branch (marked so in its ledger, on this
     machine, as `instance dev` does). It writes files only: making D a git repository is yours. What is missing is asked on a
@@ -26,7 +26,7 @@ debussy instance reload [--json]
     what needs no restart, done now and said: the boards' folder synced (registered, adopted, as `debussy board sync` and the engine's
     pass every few seconds do), the agents' files read again (each valid, invalid with why, new or changed against the version
     Debussy has: the next assignment takes the file as it is), the boards that do not read (their file invalid: the board stays on
-    its active definition, an invalid definition never replaces it), the `[instance]` fields `name`, `version` and `icon` of
+    its active definition, an invalid definition never replaces it), the `[instance]` fields `name`, `version`, `icon` and `language` of
     `debussy.toml` applied at once (said, running and defined), and, last, what it says that only `debussy
     instance restart` applies (`id`, `product`, `channel`, `[ports]`, `steward`: the fields, running and defined; the definition
     itself unreadable is said). Breaks nothing, asks nothing of a running Debussy; 0 even when something is invalid, which it reports
@@ -68,6 +68,7 @@ def show(as_json: Json = False) -> None:
             f"product {i.product or '-'}",
             f"folder {i.folder}",
             f"icon {i.icon or '-'}",
+            f"language {i.language}",
             _shortcuts(chosen_shortcuts(i)),
             *[f"to migrate: {f.text}" for f in i.former],
         ]
@@ -112,18 +113,19 @@ def init(
     name: Annotated[str, typer.Option(help="Its name, as the console shows it (default on a terminal: the folder's name).")] = "",
     product: Annotated[str, typer.Option(help="The Product: the repository it moves forward, owner/name.")] = "",
     folder: Annotated[Path, typer.Option(help="Where (default: here).")] = Path("."),
+    language: Annotated[str, typer.Option(help="The console's language for a browser that chose none: fr or en.")] = "fr",
     dev: Annotated[
         bool, typer.Option("--dev", help="A dev instance: run Debussy from this checkout (no tag; `debussy update apply` pulls it).")
     ] = False,
 ) -> None:
     """Create an instance: its debussy.toml and a pyproject.toml that pins this Debussy."""
-    made = create(folder.resolve(), name, product, dev=dev or None)
+    made = create(folder.resolve(), name, product, dev=dev or None, language=language)
     said(made)
     # to the end: Claude Code reachable, the Director's login set (asked for on a terminal); else the instance is made, and says what is left
     preflight.ensure(Settings.from_env({**wiring.settings().env, "DEBUSSY_INSTANCE": str(made.instance.folder)}))
 
 
-def create(folder: Path, name: str = "", product: str = "", *, dev: bool | None = None) -> Created:
+def create(folder: Path, name: str = "", product: str = "", *, dev: bool | None = None, language: str = "fr") -> Created:
     """A new instance in `folder`, what is missing asked on a terminal (its name, its Product, the checkout to run from); the rules are the instance module's.
     `dev`: pin the checkout Debussy runs from rather than its published version (None: asked on a terminal, from a checkout only)."""
     s = wiring.settings()
@@ -134,7 +136,7 @@ def create(folder: Path, name: str = "", product: str = "", *, dev: bool | None 
             dev = typer.confirm(
                 f"Run Debussy from this checkout ({s.home})? A dev instance: `debussy update apply` pulls it, no tag", default=False
             )
-    made = define(folder, name, product, s, dev=bool(dev))
+    made = define(folder, name, product, s, dev=bool(dev), language=language)
     if dev:  # a dev instance on this machine: said to its ledger, where `debussy start` will find it
         wiring.debussy(Settings.from_env({**s.env, "DEBUSSY_INSTANCE": str(made.instance.folder)})).runtime.set_dev(True)
     return made

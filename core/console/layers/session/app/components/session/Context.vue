@@ -8,6 +8,6 @@ defineProps<{ context: ContextView }>();
 <template>
   <div class="sess-context" data-test="context">
     <BaseGauge :value="context.share" :tone="contextTone(context.level)" :label="`${Math.round(context.share * 100)} %`" :caption="`${tokens(context.used)} / ${tokens(context.window)}`" />
-    <p class="sess-context__left num">Reste <b>{{ tokens(Math.max(0, context.window - context.used)) }}</b></p>
+    <p class="sess-context__left num">{{ $t('session.context.left') }} <b>{{ tokens(Math.max(0, context.window - context.used)) }}</b></p>
   </div>
 </template>

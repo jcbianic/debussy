@@ -9,6 +9,8 @@
 import type { CardAnswerDraft, CardAnswers, CardBoxDrafts, CardComment } from "../../utils/cards";
 import type { CardDagFreshness, CardDagNode } from "../../utils/dag";
 
+const { t } = useI18n();
+const tongue = useTongue();
 const { zone, hour } = useFormat();
 const props = defineProps<{
   nodes: readonly CardDagNode[]; tally: Readonly<Record<string, number>>; deposit: { id: number }; type: string; version: { n: number; at: string }; label: string;
@@ -36,11 +38,11 @@ const keyOf = (id: string) => cardDagBoxKey(props.type, id);
 const draftsOf = (id: string) => drafts.value[keyOf(id)]?.drafts ?? {};
 const boxes = computed(() => props.nodes.map((n) => ({
   id: n.id, label: n.label, state: n.state, level: n.level, needs: n.needs, unblocks: n.unblocks, live: n.progress === "sent" || n.progress === "working",
-  sub: cardDagSub(n, props.nodes, cardDagDrafted(draftsOf(n.id)), zone.value), bar: cardDagBar(n, draftsOf(n.id)), comments: n.comments.length, fresh: props.fresh?.[n.id],
+  sub: cardDagSub(n, props.nodes, cardDagDrafted(draftsOf(n.id)), zone.value, tongue.value), bar: cardDagBar(n, draftsOf(n.id)), comments: n.comments.length, fresh: props.fresh?.[n.id],
 })));
-const counts = computed(() => cardDagCounts(props.tally));
+const counts = computed(() => cardDagCounts(props.tally, tongue.value));
 const next = computed(() => cardDagReady(props.nodes, last.value, 1));
-const nextLabel = computed(() => (next.value ? "Prochaine prête →" : props.nodes.every((n) => n.state === "done") ? "Tout est traité" : "Rien de prêt pour l'instant"));
+const nextLabel = computed(() => (next.value ? t("card.dag.nextReadyGo") : props.nodes.every((n) => n.state === "done") ? t("card.dag.allDone") : t("card.dag.nothingReady")));
 
 // The drafts of a box follow its questions: read again, the dag loses those of a question that was rewritten.
 watch(() => props.nodes, () => {
@@ -65,8 +67,8 @@ watch(() => [props.nodes, props.version.n] as const, ([after, n], [before, was])
 watch(() => props.failure, (f) => { if (f) pending.value = ""; });
 const status = computed(() => {
   const sent = props.nodes.find((n) => n.id === pending.value);
-  if (event.value === "sent" && sent) return cardDagStatus({ sent: { label: sent.label, at: cardDagSentAt(sent, zone.value) }, ready: ready.value }, zone.value);
-  return event.value === "version" ? cardDagStatus({ version: props.version, ready: ready.value }, zone.value) : "";
+  if (event.value === "sent" && sent) return cardDagStatus({ sent: { label: sent.label, at: cardDagSentAt(sent, zone.value) }, ready: ready.value }, zone.value, tongue.value);
+  return event.value === "version" ? cardDagStatus({ version: props.version, ready: ready.value }, zone.value, tongue.value) : "";
 });
 const sends = computed(() => props.nodes.filter((n) => n.progress).sort((a, b) => (cardDagSentAt(b, zone.value) > cardDagSentAt(a, zone.value) ? 1 : -1)).slice(0, 3));
 
@@ -89,15 +91,15 @@ function send(answers: { question: string; option: string; note: string }[], clo
     <template v-else>
       <header class="card-dag__head" data-test="card-dag-head">
         <span class="card-dag__tab">{{ label }}</span>
-        <span class="card-dag__ver num">v{{ version.n }} · {{ hour(version.at) }}</span>
-        <ul class="card-dag__count" :aria-label="cardDagCount(tally)">
+        <span class="card-dag__ver num">{{ t("card.dag.version", { n: version.n }) }} · {{ hour(version.at) }}</span>
+        <ul class="card-dag__count" :aria-label="cardDagCount(tally, tongue)">
           <li v-for="c in counts" :key="c.state"><i :data-state="c.state" aria-hidden="true" />{{ c.text }}</li>
         </ul>
-        <span v-if="working" class="card-dag__working" data-test="card-dag-working">L'agent travaille</span>
+        <span v-if="working" class="card-dag__working" data-test="card-dag-working">{{ t("card.dag.agentWorking") }}</span>
         <UButton class="card-dag__next" size="sm" color="neutral" variant="outline" :label="nextLabel" :disabled="!next" data-test="card-dag-next-ready" @click="enter(next!)" />
       </header>
-      <ol v-if="sends.length" class="card-dag__tracks" aria-label="Suivi des envois" data-test="card-dag-tracks">
-        <li v-for="n in sends" :key="n.id"><b>{{ n.label }}</b><span v-for="s in cardDagTrack(n, zone)" :key="s.text" :data-on="s.on">{{ s.text }}</span></li>
+      <ol v-if="sends.length" class="card-dag__tracks" :aria-label="t('card.dag.tracks')" data-test="card-dag-tracks">
+        <li v-for="n in sends" :key="n.id"><b>{{ n.label }}</b><span v-for="s in cardDagTrack(n, zone, tongue)" :key="s.text" :data-on="s.on">{{ s.text }}</span></li>
       </ol>
       <CardDagMap :boxes="boxes" :last="last" @open="enter" @focus="(id) => (last = id)" />
       <CardDagList :boxes="boxes" :last="last" @open="enter" />

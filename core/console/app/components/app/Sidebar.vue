@@ -4,6 +4,7 @@
 // or it does not load) and `tag`, a word set on the brand (a dev instance: « dev »); it only emits `toggle` (fold, unfold) and `close`
 // (close the drawer: the fold button, and any link chosen while it is open, the current page's too, which no route change would close). `foldKeys`: the shortcut that folds it, as the keymap binds it (app/utils/keys.ts).
 const props = defineProps<{ sections: NavSection[]; brand: Brand; path: string; collapsed: boolean; narrow: boolean; open: boolean; tag?: string; foldKeys?: string[] }>();
+const { t } = useI18n();
 const broken = ref(false);
 watch(() => props.brand.logo, () => { broken.value = false; });
 const emit = defineEmits<{ toggle: []; close: []; resume: [id: string] }>();
@@ -13,24 +14,24 @@ const choose = (e: MouseEvent) => {   // a plain click on a link, in the drawer:
 </script>
 
 <template>
-  <aside id="rail" class="rail" :data-collapsed="collapsed || undefined" :data-drawer="open || undefined" :role="narrow ? 'dialog' : undefined" :aria-modal="narrow && open ? 'true' : undefined" aria-label="Navigation" @click="choose">
+  <aside id="rail" class="rail" :data-collapsed="collapsed || undefined" :data-drawer="open || undefined" :role="narrow ? 'dialog' : undefined" :aria-modal="narrow && open ? 'true' : undefined" :aria-label="t('shell.sidebar.navigation')" @click="choose">
     <div class="rail__brand">
-      <NuxtLink to="/" class="rail__id" :aria-label="`${brand.name}, accueil`" data-test="brand">
+      <NuxtLink to="/" class="rail__id" :aria-label="t('shell.sidebar.home', { name: brand.name })" data-test="brand">
         <span class="rail__logo">
           <img :src="brand.logo && !broken ? brand.logo : '/debussy.svg'" alt="" width="42" height="42" data-test="brand-logo" @error="broken = true">
           <span v-if="tag" class="rail__tag" data-test="brand-tag">{{ tag }}</span>
         </span>
         <span v-if="!collapsed" class="rail__who"><b data-test="brand-name">{{ brand.name }}</b><small>{{ brand.by }}</small></span>
       </NuxtLink>
-      <button v-if="narrow" type="button" class="rail__fold" aria-label="Fermer la navigation" @click="$emit('close')"><UIcon name="i-lucide-x" class="icon-l" /></button>
-      <UTooltip v-else :text="collapsed ? 'Déplier la barre' : 'Replier la barre'" :content="{ side: 'right' }" :kbds="foldKeys">
-        <button type="button" class="rail__fold" :aria-label="collapsed ? 'Déplier la barre' : 'Replier la barre'" :aria-expanded="!collapsed" @click="$emit('toggle')">
+      <button v-if="narrow" type="button" class="rail__fold" :aria-label="t('shell.sidebar.closeNavigation')" @click="$emit('close')"><UIcon name="i-lucide-x" class="icon-l" /></button>
+      <UTooltip v-else :text="collapsed ? t('shell.sidebar.unfold') : t('shell.sidebar.fold')" :content="{ side: 'right' }" :kbds="foldKeys">
+        <button type="button" class="rail__fold" :aria-label="collapsed ? t('shell.sidebar.unfold') : t('shell.sidebar.fold')" :aria-expanded="!collapsed" @click="$emit('toggle')">
           <UIcon :name="collapsed ? 'i-lucide-panel-left-open' : 'i-lucide-panel-left-close'" class="icon-l" />
         </button>
       </UTooltip>
     </div>
 
-    <nav class="rail__nav" aria-label="Navigation">
+    <nav class="rail__nav" :aria-label="t('shell.sidebar.navigation')">
       <section v-for="section in sections" :key="section.id" class="rail__group">
         <h2 v-if="section.label" class="rail__section" :data-test="`nav-section-${section.id}`">{{ section.label }}</h2>
         <template v-for="item in section.items" :key="item.id">

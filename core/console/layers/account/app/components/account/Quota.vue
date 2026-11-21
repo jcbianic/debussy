@@ -5,25 +5,27 @@ import type { AccountQuota } from "../../utils/account";
 
 defineProps<{ quota: AccountQuota | null; busy: boolean; failure: string }>();
 defineEmits<{ measure: [] }>();
+const { t } = useI18n();
+const tongue = useTongue();
 const { zone } = useFormat();
 </script>
 
 <template>
   <section class="account-quota" data-test="account-quota">
-    <h2>Quota</h2>
+    <h2>{{ t("account.quota") }}</h2>
     <ul v-if="quota?.reading?.windows.length" class="account-quota__windows">
       <li v-for="w in quota.reading.windows" :key="w.kind" class="account-quota__window" :data-test="`quota-${w.kind}`">
-        <BaseGauge :value="w.reset ? 0 : w.used" :tone="accountTone(w.level)" :mark="w.reset ? null : w.target" :label="quotaPct(w)" :caption="quotaLabel(w)" />
-        <p class="account-quota__resets">{{ quotaResets(w, Date.now(), zone) }}</p>
-        <p v-if="quotaPace(w)" class="account-quota__pace" :data-pace="w.pace" :data-test="`quota-pace-${w.kind}`">{{ quotaPace(w) }}</p>
+        <BaseGauge :value="w.reset ? 0 : w.used" :tone="accountTone(w.level)" :mark="w.reset ? null : w.target" :label="quotaPct(w)" :caption="quotaLabel(w, tongue)" />
+        <p class="account-quota__resets">{{ quotaResets(w, Date.now(), zone, tongue) }}</p>
+        <p v-if="quotaPace(w, tongue)" class="account-quota__pace" :data-pace="w.pace" :data-test="`quota-pace-${w.kind}`">{{ quotaPace(w, tongue) }}</p>
       </li>
     </ul>
-    <p class="account-hint" data-test="quota-seen">{{ quota ? quotaSeen(quota) : "Le quota ne se lit pas : la passerelle ne répond pas." }}</p>
-    <BaseNotice v-if="quota?.problem" tone="bad" icon="i-lucide-circle-alert">La sonde a échoué : {{ quota.problem }}</BaseNotice>
+    <p class="account-hint" data-test="quota-seen">{{ quota ? quotaSeen(quota, undefined, tongue) : t("account.quotaUnread") }}</p>
+    <BaseNotice v-if="quota?.problem" tone="bad" icon="i-lucide-circle-alert">{{ t("account.probeFailed", { problem: quota.problem }) }}</BaseNotice>
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
     <div>
-      <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-refresh-cw" label="Mesurer maintenant" :loading="busy"
-               title="Un tout petit appel de Claude Code (haiku) : il dépense un peu du quota" data-test="quota-measure" @click="$emit('measure')" />
+      <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-refresh-cw" :label="t('account.measure')" :loading="busy"
+               :title="t('account.measureHint')" data-test="quota-measure" @click="$emit('measure')" />
     </div>
   </section>
 </template>

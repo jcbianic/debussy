@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { nextTick } from "vue";
+import { inLanguage } from "../../../test/i18n.ts";
 import { mount } from "../../../test/mount.ts";
 import Ask from "./Ask.vue";
 
@@ -18,6 +19,21 @@ test("it is folded by default, a line saying what is asked", async () => {
   assert.equal(find("[data-test=ask-step]"), null);
   await set({ form: { to: "build", picks: { shots: "required", proto: "optional" } } });
   assert.equal(find("[data-test=ask-summary]")!.textContent, "1 facultatif, 1 obligatoire");
+});
+
+test("the summary counts in the singular or the plural of the language, at 0, 1 and 2", async () => {
+  const wide = [...types, { id: "extra", label: "Un autre" }];
+  const steps2 = [{ state: "build", label: "Construction", demandable: ["shots", "proto", "extra"] }];
+  const summary = async (picks: Record<string, string>) => (await mount(Ask, { types: wide, steps: steps2, form: { to: "build", picks } })).find("[data-test=ask-summary]")!.textContent;
+  assert.equal(await summary({}), "rien");
+  assert.equal(await summary({ shots: "optional" }), "1 facultatif");
+  assert.equal(await summary({ shots: "optional", proto: "optional", extra: "required" }), "2 facultatifs, 1 obligatoire");
+  assert.equal(await summary({ shots: "required", proto: "required" }), "2 obligatoires");
+  await inLanguage("en", async () => {
+    assert.equal(await summary({ shots: "optional" }), "1 optional");
+    assert.equal(await summary({ shots: "optional", proto: "optional", extra: "required" }), "2 optional, 1 required");
+    assert.equal(await summary({ shots: "required", proto: "required" }), "2 required");
+  });
 });
 
 test("unfolded, each type the step makes demandable is a chip that says its state, none until it is picked", async () => {

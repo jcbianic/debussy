@@ -6,7 +6,9 @@
 // (the brick reads git): useSkills alone reads and acts; the agent/ components only show.
 import type { SkillsTab } from "../../utils/agentSkills";
 
-definePageMeta({ crumbs: [{ label: "Skills" }] });
+const { t } = useI18n();
+const tongue = useTongue();
+definePageMeta({ crumbs: [{ label: tk("agent.skillsPage.title") }] });
 const route = useRoute();
 const router = useRouter();
 const tab = computed(() => skillsTab(route.query));
@@ -14,7 +16,7 @@ const showTab = (t: SkillsTab) => router.replace({ query: skillsTabQuery(t) });
 const skills = useSkills();
 const catalogue = computed(() => skills.catalogue.value ?? []);
 const sources = computed(() => skills.sources.value ?? []);
-const tabs = computed(() => skillsTabs(catalogue.value, sources.value));
+const tabs = computed(() => skillsTabs(catalogue.value, sources.value, tongue.value));
 
 const plugging = ref(false);
 const source = ref("");
@@ -31,18 +33,18 @@ const write = async (name: string, description: string) => {
   const made = await skills.write(name, description);
   if (made) { writing.value = false; await navigateTo(skillPath(made.skill.name)); }
 };
-useHead({ title: "Skills" });
+useHead({ title: () => t("agent.skillsPage.title") });
 </script>
 
 <template>
   <AppPage>
-    <template #title>Skills</template>
+    <template #title>{{ t("agent.skillsPage.title") }}</template>
     <template #meta>
-      <BaseMeta class="meta--fixed"><span>{{ sources.length }} bibliothèque(s)</span><span>{{ skillsHeld(catalogue).length }} skill(s) de l'instance ou tirés</span></BaseMeta>
+      <BaseMeta class="meta--fixed"><span>{{ t("agent.skillsPage.metaLibraries", { n: sources.length }) }}</span><span>{{ t("agent.skillsPage.metaSkills", { n: skillsHeld(catalogue).length }) }}</span></BaseMeta>
     </template>
     <template #actions>
-      <BaseSegmented :model-value="tab" :options="tabs" label="Vue des skills" data-test="skills-tab" @update:model-value="showTab" />
-      <UButton color="neutral" variant="outline" icon="i-lucide-refresh-cw" label="Vérifier" :loading="skills.busy.value" data-test="skills-check" title="Relire les bibliothèques : leurs mises à jour" @click="skills.check" />
+      <BaseSegmented :model-value="tab" :options="tabs" :label="t('agent.skillsPage.view')" data-test="skills-tab" @update:model-value="showTab" />
+      <UButton color="neutral" variant="outline" icon="i-lucide-refresh-cw" :label="t('agent.skillsPage.check')" :loading="skills.busy.value" data-test="skills-check" :title="t('agent.skillsPage.checkHint')" @click="skills.check" />
       <AgentSkillWrite v-model:open="writing" :busy="skills.busy.value" :error="writing ? skills.failure.value : ''" @write="write" />
       <AgentSkillPlug v-model:open="plugging" v-model:source="source" :plugged="plugged" :offered="skillsOffered(catalogue, plugged)"
                       :busy="skills.busy.value" :error="plugging ? skills.failure.value : ''" @plug="plug" @pull="pullOffered" />
@@ -53,6 +55,6 @@ useHead({ title: "Skills" });
       <AgentSkillsLibraries v-else-if="tab === 'libraries'" :sources="sources" :busy="skills.busy.value" @unplug="skills.unplug" />
       <AgentSkillsUpdates v-else :updates="skillUpdates(catalogue)" :busy="skills.busy.value" @upgrade="skills.upgrade" />
     </template>
-    <BaseEmpty v-else>Lecture des bibliothèques…</BaseEmpty>
+    <BaseEmpty v-else>{{ t("agent.skillsPage.reading") }}</BaseEmpty>
   </AppPage>
 </template>

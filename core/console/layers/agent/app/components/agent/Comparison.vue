@@ -6,11 +6,14 @@
 import type { ComparedRow, PostComparison } from "../../utils/assignments";
 
 defineProps<{ comparisons: PostComparison[]; agent: string }>();
-const COLUMNS: TableColumn[] = [
-  { id: "label", label: "Agent" }, { id: "share", label: "Part", class: "num" }, { id: "assignments", label: "Missions", class: "num" },
-  { id: "outcomes", label: "Issue" }, { id: "cost", label: "Coût moyen", class: "num" }, { id: "work", label: "Durée moyenne", class: "num" },
-  { id: "interventions", label: "Interventions du Directeur", class: "num" },
-];
+const { t } = useI18n();
+const tongue = useTongue();
+const { lasting } = useFormat();
+const COLUMNS = computed<TableColumn[]>(() => [
+  { id: "label", label: t("agent.col.agent") }, { id: "share", label: t("agent.col.share"), class: "num" }, { id: "assignments", label: t("agent.col.assignments"), class: "num" },
+  { id: "outcomes", label: t("agent.col.outcome") }, { id: "cost", label: t("agent.col.meanCost"), class: "num" }, { id: "work", label: t("agent.col.meanDuration"), class: "num" },
+  { id: "interventions", label: t("agent.col.interventions"), class: "num" },
+]);
 const rowAttrs = (r: ComparedRow) => ({ "data-test": "agent-compared", "data-version": r.version || undefined });
 </script>
 
@@ -20,21 +23,21 @@ const rowAttrs = (r: ComparedRow) => ({ "data-test": "agent-compared", "data-ver
     <BaseTable :rows="comparedRows(p)" :columns="COLUMNS" :row-key="(r) => r.key" :row-attrs="rowAttrs">
       <template #cell-label="{ row }">
         <span :class="row.version ? 'agent-version' : 'agent-name'">{{ row.label }}</span>
-        <BasePill v-if="!row.version && row.agent === agent" tone="active">cet agent</BasePill>
+        <BasePill v-if="!row.version && row.agent === agent" tone="active">{{ $t('agent.comparison.thisAgent') }}</BasePill>
       </template>
       <template #cell-share="{ row }">{{ row.version ? "" : `${row.share} %` }}</template>
-      <template #cell-assignments="{ row }">{{ row.assignments }} <span class="agent-count">dont {{ row.finished }} finie(s)</span></template>
-      <template #cell-outcomes="{ row }">{{ comparedOutcomes(row.outcomes) }}</template>
+      <template #cell-assignments="{ row }">{{ row.assignments }} <span class="agent-count">{{ $t('agent.comparison.finished', { n: row.finished }) }}</span></template>
+      <template #cell-outcomes="{ row }">{{ comparedOutcomes(row.outcomes, tongue) }}</template>
       <template #cell-cost="{ row }">
-        <template v-if="row.finished">{{ usd(row.cost_usd) }} <span class="agent-count">sur {{ row.finished }}</span></template>
+        <template v-if="row.finished">{{ usd(row.cost_usd) }} <span class="agent-count">{{ $t('agent.comparison.over', { n: row.finished }) }}</span></template>
         <span v-else class="agent-none">—</span>
       </template>
       <template #cell-work="{ row }">
-        <template v-if="row.finished">{{ lasting(row.work_s) }} <span class="agent-count">sur {{ row.finished }}</span></template>
+        <template v-if="row.finished">{{ lasting(row.work_s) }} <span class="agent-count">{{ $t('agent.comparison.over', { n: row.finished }) }}</span></template>
         <span v-else class="agent-none">—</span>
       </template>
       <template #cell-interventions="{ row }">
-        <template v-if="row.finished">{{ row.interventions }} <span class="agent-count">sur {{ row.finished }}</span></template>
+        <template v-if="row.finished">{{ row.interventions }} <span class="agent-count">{{ $t('agent.comparison.over', { n: row.finished }) }}</span></template>
         <span v-else class="agent-none">—</span>
       </template>
     </BaseTable>

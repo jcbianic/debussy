@@ -7,6 +7,8 @@
 import type { CardCost, CardDetail, CardLinkState, CardTimelineView, CardWrite } from "../../utils/cards";
 import type { AskBody } from "../../../../../app/utils/ask";
 const { shortTime } = useFormat();
+const { t } = useI18n();
+const tongue = useTongue();
 
 const props = withDefaults(
   defineProps<{
@@ -29,72 +31,72 @@ const askable = computed(() => !!card.value.board && !card.value.archived_at && 
 function submitAsk() { if (asked.value) emit("demand", asked.value); }
 watch(() => props.asking, (now, was) => { if (was && !now && !props.askFailure) ask.value = emptyAsk(); });   // done: empty again; refused: kept, to be corrected
 const card = computed(() => props.detail.card);
-const targets = computed(() => cardRailTargets(props.detail.targets));
+const targets = computed(() => cardRailTargets(props.detail.targets, tongue.value));
 const facts = computed(() => [
-  ...(card.value.board ? [{ label: "Type", value: props.detail.type?.label || card.value.type || "aucun" }] : []),
-  ...(card.value.board ? [{ label: "Issue", value: cardOutcomeText(props.detail.outcome) }] : []),
-  { label: "Créée par", value: card.value.requester_name },
-  { label: "Créée", value: shortTime(card.value.created_at) },
-  { label: "Modifiée", value: shortTime(card.value.updated_at) },
-  ...(card.value.archived_at ? [{ label: "Archivée", value: shortTime(card.value.archived_at) }] : []),
+  ...(card.value.board ? [{ label: t("card.rail.factType"), value: props.detail.type?.label || card.value.type || t("card.rail.noType") }] : []),
+  ...(card.value.board ? [{ label: t("card.rail.factIssue"), value: cardOutcomeText(props.detail.outcome, tongue.value) }] : []),
+  { label: t("card.rail.factBy"), value: card.value.requester_name },
+  { label: t("card.rail.factCreated"), value: shortTime(card.value.created_at) },
+  { label: t("card.rail.factUpdated"), value: shortTime(card.value.updated_at) },
+  ...(card.value.archived_at ? [{ label: t("card.rail.factArchived"), value: shortTime(card.value.archived_at) }] : []),
 ]);
 function submitType() { if (retype.value) { emit("type", retype.value); retype.value = ""; } }
 </script>
 
 <template>
-  <BaseFold title="En cours" icon="i-lucide-gauge"><CardRailSummary :detail="detail" :links="links" :now="now" @open="(tab) => emit('open', tab)" /></BaseFold>
-  <BaseFold v-if="card.board" title="Agents" icon="i-lucide-users" :count="detail.agents.length">
+  <BaseFold :title="t('card.rail.summary')" icon="i-lucide-gauge"><CardRailSummary :detail="detail" :links="links" :now="now" @open="(tab) => emit('open', tab)" /></BaseFold>
+  <BaseFold v-if="card.board" :title="t('card.rail.agents')" icon="i-lucide-users" :count="detail.agents.length">
     <CardRailAgents :agents="detail.agents" :card="detail.card.id" :busy="talking" :failure="talkFailure" :told="talked" @talk="(say) => emit('talk', say)" />
     <CardRelieve v-if="detail.handler && !card.archived_at" :busy="relieving" :failure="relieveFailure" @relieve="(reason) => emit('relieve', reason)" />
   </BaseFold>
-  <BaseFold title="Artefacts" icon="i-lucide-package"><CardRailArtifacts :groups="detail.groups" :links="links" @open="(tab) => emit('open', tab)" /></BaseFold>
-  <BaseFold title="Coût" icon="i-lucide-circle-dollar-sign"><CardRailCost :cost="cost" @open="emit('open', CARD_TIMELINE_TAB)" /></BaseFold>
-  <BaseFold v-if="detail.targets.length" :open="targets.over > 0" title="Cibles" icon="i-lucide-target" :count="targets.over"><CardRailTargets :targets="detail.targets" /></BaseFold>
-  <BaseFold v-model:open="metricsOpen" title="Métriques" icon="i-lucide-chart-no-axes-column"><CardRailMetrics :timeline="timeline" /></BaseFold>
-  <BaseFold :open="false" title="Qualité" icon="i-lucide-gauge"><CardRailQuality :rows="detail.measure" /></BaseFold>
-  <BaseFold v-if="askable || detail.demands.length" :open="false" title="Demandes" icon="i-lucide-hand-helping" :count="detail.demands.length">
+  <BaseFold :title="t('card.rail.artifacts')" icon="i-lucide-package"><CardRailArtifacts :groups="detail.groups" :links="links" @open="(tab) => emit('open', tab)" /></BaseFold>
+  <BaseFold :title="t('card.rail.cost')" icon="i-lucide-circle-dollar-sign"><CardRailCost :cost="cost" @open="emit('open', CARD_TIMELINE_TAB)" /></BaseFold>
+  <BaseFold v-if="detail.targets.length" :open="targets.over > 0" :title="t('card.rail.targets')" icon="i-lucide-target" :count="targets.over"><CardRailTargets :targets="detail.targets" /></BaseFold>
+  <BaseFold v-model:open="metricsOpen" :title="t('card.rail.metrics')" icon="i-lucide-chart-no-axes-column"><CardRailMetrics :timeline="timeline" /></BaseFold>
+  <BaseFold :open="false" :title="t('card.rail.quality')" icon="i-lucide-gauge"><CardRailQuality :rows="detail.measure" /></BaseFold>
+  <BaseFold v-if="askable || detail.demands.length" :open="false" :title="t('card.rail.demands')" icon="i-lucide-hand-helping" :count="detail.demands.length">
     <ul v-if="detail.demands.length" class="card-demands" data-test="card-demands">
-      <li v-for="(d, i) in detail.demands" :key="i" :data-missing="d.missing || undefined">{{ cardDemandText(d) }}</li>
+      <li v-for="(d, i) in detail.demands" :key="i" :data-missing="d.missing || undefined">{{ cardDemandText(d, tongue) }}</li>
     </ul>
     <form v-if="askable" class="form-stack" @submit.prevent="submitAsk">
-      <BaseAsk v-model:form="ask" :types="detail.type!.artifacts" :steps="detail.ask_steps" title="Demander des artefacts" />
-      <UButton type="submit" size="sm" color="neutral" variant="outline" label="Demander" :loading="asking" :disabled="!asked" data-test="card-demand-submit" />
+      <BaseAsk v-model:form="ask" :types="detail.type!.artifacts" :steps="detail.ask_steps" :title="t('card.rail.askTitle')" />
+      <UButton type="submit" size="sm" color="neutral" variant="outline" :label="t('card.rail.ask')" :loading="asking" :disabled="!asked" data-test="card-demand-submit" />
       <BaseNotice v-if="askFailure" tone="bad" icon="i-lucide-circle-alert" data-test="card-demand-failure">{{ askFailure }}</BaseNotice>
     </form>
   </BaseFold>
-  <BaseFold :open="false" title="Sessions" icon="i-lucide-radar" :count="detail.sessions.length">
+  <BaseFold :open="false" :title="t('card.rail.sessions')" icon="i-lucide-radar" :count="detail.sessions.length">
     <ul v-if="detail.sessions.length" class="card-sessions" data-test="card-sessions">
       <li v-for="s in detail.sessions" :key="s.id">
         <SessionLink :session="s" />
         <BasePill>{{ s.status }}</BasePill>
       </li>
     </ul>
-    <p v-else class="rail-note">Aucune session : ses missions n'en ont pas encore.</p>
+    <p v-else class="rail-note">{{ t("card.rail.noSession") }}</p>
   </BaseFold>
-  <BaseFold :open="false" title="Réglages" icon="i-lucide-settings-2">
+  <BaseFold :open="false" :title="t('card.rail.settings')" icon="i-lucide-settings-2">
     <div class="rail-settings">
       <BaseFacts :facts="facts" data-test="card-facts" />
       <template v-if="card.board && !card.archived_at && (detail.retypes.length || detail.stray)">
-        <h4 class="rail-settings__head">Changer de type</h4>
-        <p v-if="detail.stray" class="rail-note" data-test="card-stray">Égarée : hors du chemin de son type. Le steward du board la replace.</p>
+        <h4 class="rail-settings__head">{{ t("card.rail.retypeHead") }}</h4>
+        <p v-if="detail.stray" class="rail-note" data-test="card-stray">{{ t("card.rail.stray") }}</p>
         <form v-if="detail.retypes.length" class="inline-form" @submit.prevent="submitType">
-          <select v-model="retype" class="select" aria-label="Nouveau type" data-test="card-retype">
-            <option value="">changer de type…</option>
-            <option v-for="t in detail.retypes" :key="t.type" :value="t.type" :disabled="!!t.refused">{{ cardRetypeText(t) }}</option>
+          <select v-model="retype" class="select" :aria-label="t('card.rail.retypeLabel')" data-test="card-retype">
+            <option value="">{{ t("card.rail.retypePlaceholder") }}</option>
+            <option v-for="r in detail.retypes" :key="r.type" :value="r.type" :disabled="!!r.refused">{{ cardRetypeText(r) }}</option>
           </select>
-          <UButton type="submit" size="sm" color="neutral" variant="outline" label="Changer" :loading="busy" :disabled="!retype" data-test="card-retype-submit" />
+          <UButton type="submit" size="sm" color="neutral" variant="outline" :label="t('card.rail.retype')" :loading="busy" :disabled="!retype" data-test="card-retype-submit" />
         </form>
       </template>
       <template v-if="detail.writable.length && !card.archived_at">
-        <h4 class="rail-settings__head">Journal</h4>
-        <select v-if="detail.writable.length > 1" :value="line.kind || detail.writable[0]!.id" class="select" aria-label="Genre de la ligne" data-test="card-line-kind" @change="pickKind">
+        <h4 class="rail-settings__head">{{ t("card.rail.journalHead") }}</h4>
+        <select v-if="detail.writable.length > 1" :value="line.kind || detail.writable[0]!.id" class="select" :aria-label="t('card.rail.lineKind')" data-test="card-line-kind" @change="pickKind">
           <option v-for="k in detail.writable" :key="k.id" :value="k.id">{{ k.label }}</option>
         </select>
-        <BaseComposer v-model="lineText" v-model:files="lineFiles" surface="card-journal" :about="`card:${detail.card.id}`" :busy="writing" :failure="wrote" :label="detail.writable.length > 1 ? 'Écrire au journal' : `Écrire : ${detail.writable[0]!.label}`"
-          placeholder="Pour le handler, et pour la suite" data-test="card-line" @submit="emit('write')" />
+        <BaseComposer v-model="lineText" v-model:files="lineFiles" surface="card-journal" :about="`card:${detail.card.id}`" :busy="writing" :failure="wrote" :label="detail.writable.length > 1 ? t('card.rail.writeJournal') : t('card.rail.write', { kind: detail.writable[0]!.label })"
+          :placeholder="t('card.rail.linePlaceholder')" data-test="card-line" @submit="emit('write')" />
       </template>
       <div v-if="card.archived_at" class="archive">
-        <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-archive-restore" label="Désarchiver" :loading="busy" data-test="card-unarchive" @click="emit('unarchive')" />
+        <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-archive-restore" :label="t('card.rail.unarchive')" :loading="busy" data-test="card-unarchive" @click="emit('unarchive')" />
       </div>
       <BaseArchive v-else :busy="busy" @archive="emit('archive')" />
     </div>

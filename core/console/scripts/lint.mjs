@@ -6,13 +6,18 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const bin = (name) => resolve(ROOT, "node_modules/.bin", name);
+const EXTENSIONS = resolve(ROOT, "../../extensions");
+// [command, ...args], or { cwd, run: [command, ...args] } for one that runs elsewhere: the extensions' console layers have their own ESLint
+// config (the i18n rules alone: they sit outside this folder), read from the extensions folder.
 const LINTERS = [
   [bin("eslint"), "--max-warnings", "0", "--cache", "--cache-strategy", "content", "--cache-location", "node_modules/.cache/eslint/", "."],
+  { cwd: EXTENSIONS, run: [bin("eslint"), "-c", resolve(ROOT, "eslint.extensions.config.mjs"), "--max-warnings", "0", "--no-error-on-unmatched-pattern", "*/debussy_*/console/**/*.{vue,ts}"] },
   [bin("stylelint"), "app/assets/css/**/*.css", "e2e/probe/**/*.css", "../../extensions/*/debussy_*/console/**/*.css", "--allow-empty-input"],
 ];
 
-const run = ([command, ...args]) => new Promise((done) => {
-  const child = spawn(command, args, { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"] });
+const run = (linter) => new Promise((done) => {
+  const [command, ...args] = Array.isArray(linter) ? linter : linter.run;
+  const child = spawn(command, args, { cwd: Array.isArray(linter) ? ROOT : linter.cwd, stdio: ["ignore", "pipe", "pipe"] });
   const out = [];
   child.stdout.on("data", (d) => out.push(d));
   child.stderr.on("data", (d) => out.push(d));

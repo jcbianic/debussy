@@ -3,6 +3,8 @@
 // Tested by `pnpm test`. The utilities shared by every brick are in app/utils/ (format, gateway, tone).
 import type { Schemas } from "~/utils/gateway.gen";
 import type { PageCommands } from "~/utils/keys";
+import type { Tongue } from "../../../../app/utils/format.ts";
+import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import type { Tone } from "~/utils/tone";
 
 export type RunStatus = Schemas["RunStatus"];
@@ -29,8 +31,11 @@ export type Ceilings = Schemas["Ceilings"];
 export type SetCeilings = Schemas["SetCeilings"];
 export type Period = Ceilings["period"];
 /** The sliding windows of a budget as a person reads them: display only, the domain holds the rule (`session.model.PERIODS`, the ids `Period`). */
-export const PERIODS: readonly { id: Period; label: string }[] = [{ id: "day", label: "24 h" }, { id: "week", label: "7 j" }, { id: "month", label: "30 j" }];
-export const periodLabel = (period: Period) => PERIODS.find((p) => p.id === period)?.label ?? period;
+export const PERIODS: readonly { id: Period; label: MessageKey }[] = [{ id: "day", label: tk("session.period.day") }, { id: "week", label: tk("session.period.week") }, { id: "month", label: tk("session.period.month") }];
+export const periodLabel = (period: Period, { label }: Tongue) => { const key = PERIODS.find((p) => p.id === period)?.label; return key ? label(key) : period; };
+/** Where the cap on the runs at once comes from, as a person reads it: a table of keys, said by `label()`. */
+export const CAP_SOURCES = { ledger: tk("session.source.ledger"), env: tk("session.source.env"), default: tk("session.source.default") } as const;
+
 /** The state of every session, whatever the page: how many (not archived) in each status, what the runs cost. */
 export type Summary = Schemas["Summary"];
 export type Listing = Schemas["Listing"];
@@ -39,6 +44,12 @@ export type Told = Schemas["Told"];
 export interface NewSession { name: string; text: string; cwd: string; model: string; effort: Schemas["Effort"]; role: string; thread: string; files: File[] }
 /** What the gateway receives to create it (POST /sessions): the name, the first message, the start options. */
 export type NewSessionRequest = Schemas["Tell"];
+
+/** The word each status shows (the ledger's own words, in both languages today): a table of keys, said by `label()`. */
+export const STATUS_LABELS: Record<SessionStatus, MessageKey> = {
+  running: tk("session.status.running"), starting: tk("session.status.starting"), held: tk("session.status.held"), failed: tk("session.status.failed"),
+  lost: tk("session.status.lost"), stopped: tk("session.status.stopped"), done: tk("session.status.done"),
+};
 
 /** A session that runs or waits to run: the « En cours » filter. */
 export const ONGOING: readonly SessionStatus[] = ["held", "starting", "running"];
@@ -122,18 +133,18 @@ export const sessionTab = (query: RouteQuery): SessionTab => (first(query.view) 
 export const sessionTabQuery = (tab: SessionTab): Record<string, string> => (tab === "tree" ? { view: "tree" } : {});
 
 /** The tabs of a session's page; the tree's counts its sessions once there are sub-sessions. */
-export const sessionTabs = (sessions: number): { id: SessionTab; label: string; hint: string }[] => [
-  { id: "chat", label: "Conversation", hint: "ce que la session a dit et fait, run par run" },
-  { id: "tree", label: sessions > 1 ? `Arbre · ${sessions}` : "Arbre", hint: "la session, ses sous-sessions et ce qu'elles se sont dit" },
+export const sessionTabs = (sessions: number, { t }: Tongue): { id: SessionTab; label: string; hint: string }[] => [
+  { id: "chat", label: t("session.tabs.chat"), hint: t("session.tabs.chatHint") },
+  { id: "tree", label: sessions > 1 ? t("session.tabs.treeCount", { n: sessions }) : t("session.tabs.tree"), hint: t("session.tabs.treeHint") },
 ];
 
 /** A session page's commands (ADR 0031): a tab each (c, the conversation; a, the tree) and, in the tree, the next and the previous link
  * (j, k). The page declares them in its meta and gives them their acts (`sessionActs`). */
-export const SESSION_COMMANDS: PageCommands = { page: "Session", list: [
-  { id: "session.chat", label: "Conversation", icon: "i-lucide-messages-square", keys: ["c"] },
-  { id: "session.tree", label: "Arbre", icon: "i-lucide-network", keys: ["a"] },
-  { id: "session.link.next", label: "Lien suivant, dans l'arbre", icon: "i-lucide-chevron-down", keys: ["j"] },
-  { id: "session.link.previous", label: "Lien précédent, dans l'arbre", icon: "i-lucide-chevron-up", keys: ["k"] },
+export const SESSION_COMMANDS: PageCommands = { page: tk("session.one"), list: [
+  { id: "session.chat", label: tk("session.commands.chat"), icon: "i-lucide-messages-square", keys: ["c"] },
+  { id: "session.tree", label: tk("session.commands.tree"), icon: "i-lucide-network", keys: ["a"] },
+  { id: "session.link.next", label: tk("session.commands.linkNext"), icon: "i-lucide-chevron-down", keys: ["j"] },
+  { id: "session.link.previous", label: tk("session.commands.linkPrevious"), icon: "i-lucide-chevron-up", keys: ["k"] },
 ] };
 
 /** Their acts: a tab each, and the links' steps when there is one to take (`step`, given in the tree with two links or more). */
@@ -143,10 +154,10 @@ export const sessionActs = (show: (t: SessionTab) => void, step?: (by: number) =
 });
 
 /** The sessions' table's commands: the next page (n) and the previous one (p), and the ceilings, which the rail shows. */
-export const SESSIONS_COMMANDS: PageCommands = { page: "Sessions", list: [
-  { id: "sessions.page.next", label: "Page suivante", icon: "i-lucide-chevron-right", keys: ["n"] },
-  { id: "sessions.page.previous", label: "Page précédente", icon: "i-lucide-chevron-left", keys: ["p"] },
-  { id: "session.ceilings", label: "Plafonds de sessions", icon: "i-lucide-gauge" },   // no key of its own: the instance may choose one (ADR 0031)
+export const SESSIONS_COMMANDS: PageCommands = { page: tk("session.title"), list: [
+  { id: "sessions.page.next", label: tk("session.commands.pageNext"), icon: "i-lucide-chevron-right", keys: ["n"] },
+  { id: "sessions.page.previous", label: tk("session.commands.pagePrevious"), icon: "i-lucide-chevron-left", keys: ["p"] },
+  { id: "session.ceilings", label: tk("session.commands.ceilings"), icon: "i-lucide-gauge" },   // no key of its own: the instance may choose one (ADR 0031)
 ] };
 
 /** Their acts, when there is such a page (the page gives `session.ceilings` its own: it opens the rail's section). */

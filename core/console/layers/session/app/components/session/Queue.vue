@@ -7,19 +7,20 @@ import type { MessageView } from "../../utils/sessions";
 const { shortTime } = useFormat();
 
 defineProps<{ queue: MessageView[]; session: string; who?: Who; waiting?: boolean; persona?: Persona | null }>();
+const { t } = useI18n();
 </script>
 
 <template>
-  <section v-if="queue.length" class="chat__run" data-state="next" aria-label="En attente">
+  <section v-if="queue.length" class="chat__run" data-state="next" :aria-label="t('session.queue.label')">
     <div class="chat__label">
-      <b>prochain run</b>
-      <span>{{ queue.length }} message{{ queue.length > 1 ? "s" : "" }} en attente</span>
+      <b>{{ t('session.queue.next') }}</b>
+      <span>{{ t('session.queue.waiting', { n: queue.length }) }}</span>
     </div>
     <div v-for="m in queue" :key="m.id ?? m.at" class="chat__said" data-state="waiting" :data-side="senderSpeaker(m, who).side" :data-sender="m.sender">
       <BasePersona :voice="senderSpeaker(m, who).voice" :side="senderSpeaker(m, who).side">
         <BaseBubble :side="senderSpeaker(m, who).bubble" wait :copy="m.body" data-test="bubble">{{ m.body }}<SessionFiles :session="session" :files="m.files" /></BaseBubble>
       </BasePersona>
-      <small class="chat__seen"><UIcon name="i-lucide-clock" class="icon-s" />{{ m.sender_name }} · {{ shortTime(m.at) }} · pas encore lu, le prochain run le lira</small>
+      <small class="chat__seen"><UIcon name="i-lucide-clock" class="icon-s" />{{ m.sender_name }} · {{ shortTime(m.at) }} · {{ t('session.queue.unread') }}</small>
     </div>
     <BasePersona v-if="waiting" class="chat__agent" :persona="persona ?? null">
       <BaseBubble side="in" typing data-test="bubble-coming" />

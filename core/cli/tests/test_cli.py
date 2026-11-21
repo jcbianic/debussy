@@ -779,6 +779,7 @@ def test_instance_show_gives_the_definition_and_its_json(monkeypatch, tmp_path, 
     monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"XDG_STATE_HOME": "/st"}, cwd=tmp_path))
     r = cli("instance", "show")
     assert r.exit_code == 0 and "instance acme (Acme) 0.1.0" in r.output and "icon logo.svg" in r.output
+    assert "language fr" in r.output  # the console's, as the definition says it (fr when it says none)
     assert "state /st/debussy/acme" in r.output and "shortcuts - (the console's own)" in r.output
     j = json.loads(cli("instance", "show", "--json").output)
     assert j["debussy"] == debussy_version() and j["instance"]["id"] == "acme"
@@ -1037,6 +1038,15 @@ def test_instance_init_writes_the_definition_and_the_pin(tmp_path, bare):
         in r.output
     )
     assert f'tag = "v{released(debussy_version())}"' in (folder / "pyproject.toml").read_text() and not (folder / ".git").exists()
+
+
+def test_instance_init_takes_the_console_s_language_fr_by_default_and_refuses_another(tmp_path, bare):
+    bare("instance", "init", "--name", "Acme", "--product", "acme/shop", "--folder", "fr")
+    bare("instance", "init", "--name", "Acme", "--product", "acme/shop", "--folder", "en", "--language", "en")
+    assert 'language = "fr"' in (tmp_path / "work" / "fr" / "debussy.toml").read_text()
+    assert 'language = "en"' in (tmp_path / "work" / "en" / "debussy.toml").read_text()
+    r = bare("instance", "init", "--name", "Acme", "--product", "acme/shop", "--folder", "de", "--language", "de")
+    assert r.exit_code == 2 and not (tmp_path / "work" / "de" / "debussy.toml").exists()
 
 
 def test_debussy_init_is_short_for_instance_init(tmp_path, bare):

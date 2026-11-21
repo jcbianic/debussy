@@ -3,42 +3,45 @@
 // effort, its skills, the tools it has, those it never has), its function with the posts it holds, each where it is, with its share
 // of their assignments. Its department sits with its persona, leading to the departments (ADR 0071). `face`: where its image is served, null when it names none; an image that does not load is not drawn.
 import type { AgentPost, AgentView } from "../../utils/assignments";
+import { tk, type MessageKey } from "../../../../../app/utils/i18n.ts";
 
 const props = defineProps<{ agent: AgentView; face: string | null; posts: AgentPost[] }>();
 defineEmits<{ copy: [id: string] }>();
 const broken = ref(false);
-const BY: Record<string, string> = { core: "le core", instance: "l'instance" };
+const { t } = useI18n();
+const BY: Record<string, MessageKey> = { core: tk("agent.rail.core"), instance: tk("agent.rail.instance") };
+const label = useLabel();
 const facts = computed(() => [
-  { label: "Déclaré par", value: props.agent.declared_by.map((w) => BY[w] ?? w).join(" + ") || "personne" },
-  { label: "Modèle", value: props.agent.model }, { label: "Effort", value: props.agent.effort },
-  { label: "Skills", value: props.agent.skills.join(", ") },
-  { label: "Outils", value: props.agent.allowed_tools.join(", ") || "tous", mono: true },
-  { label: "Jamais", value: props.agent.disallowed_tools.join(", ") || "aucun", mono: true },
+  { label: t("agent.rail.declaredBy"), value: props.agent.declared_by.map((w) => (BY[w] ? label(BY[w]) : w)).join(" + ") || t("agent.rail.nobody") },
+  { label: t("agent.rail.model"), value: props.agent.model }, { label: t("agent.rail.effort"), value: props.agent.effort },
+  { label: t("agent.rail.skills"), value: props.agent.skills.join(", ") },
+  { label: t("agent.rail.tools"), value: props.agent.allowed_tools.join(", ") || t("agent.rail.all"), mono: true },
+  { label: t("agent.rail.never"), value: props.agent.disallowed_tools.join(", ") || t("agent.rail.none"), mono: true },
 ]);
-const held = computed(() => props.posts.map((p) => ({ label: p.post, value: `${p.scope_name} · poids ${p.weight} · ${p.share} %` })));
+const held = computed(() => props.posts.map((p) => ({ label: p.post, value: t("agent.rail.heldPost", { scope: p.scope_name, weight: p.weight, share: p.share }) })));
 </script>
 
 <template>
-  <BaseFold title="Persona" icon="i-lucide-user-round">
+  <BaseFold :title="$t('agent.rail.persona')" icon="i-lucide-user-round">
     <div class="agent-persona" data-test="agent-persona">
-      <img v-if="face && !broken" class="agent-face" :src="face" :alt="`Le visage de ${agent.shown}`" data-test="agent-face" @error="broken = true">
+      <img v-if="face && !broken" class="agent-face" :src="face" :alt="$t('agent.rail.faceOf', { name: agent.shown })" data-test="agent-face" @error="broken = true">
       <template v-if="agent.name || agent.personality">
         <b v-if="agent.name">{{ agent.shown }}</b>
         <p v-if="agent.personality">{{ agent.personality }}</p>
       </template>
-      <BaseEmpty v-else>Aucun persona : l'agent ne se présente pas.</BaseEmpty>
-      <p data-test="agent-id">Identifiant · <BaseCopyId :id="agent.id" @copy="(id) => $emit('copy', id)" /></p>
-      <p v-if="agent.department" data-test="agent-department">Département · <NuxtLink to="/organisation?view=departments" class="agent-link">{{ agent.department }}</NuxtLink></p>
+      <BaseEmpty v-else>{{ $t('agent.rail.noPersona') }}</BaseEmpty>
+      <p data-test="agent-id">{{ $t('agent.rail.id') }} · <BaseCopyId :id="agent.id" @copy="(id) => $emit('copy', id)" /></p>
+      <p v-if="agent.department" data-test="agent-department">{{ $t('agent.rail.department') }} · <NuxtLink to="/organisation?view=departments" class="agent-link">{{ agent.department }}</NuxtLink></p>
     </div>
   </BaseFold>
-  <BaseFold title="Permissions" icon="i-lucide-shield">
+  <BaseFold :title="$t('agent.rail.permissions')" icon="i-lucide-shield">
     <BaseFacts :facts="facts" data-test="agent-permissions" />
   </BaseFold>
-  <BaseFold title="Postes" icon="i-lucide-network">
+  <BaseFold :title="$t('agent.rail.posts')" icon="i-lucide-network">
     <div data-test="agent-posts">
       <BaseFacts :facts="held" />
-      <p v-for="p in posts.filter((x) => x.requests)" :key="`${p.scope} ${p.post}`"><NuxtLink :to="boardPath(p.requests)" class="agent-link" data-test="agent-post-requests">Requêtes · {{ p.post }}, {{ p.scope_name }}</NuxtLink></p>
-      <BaseEmpty v-if="!posts.length">Aucun poste : il ne reçoit que des délégations.</BaseEmpty>
+      <p v-for="p in posts.filter((x) => x.requests)" :key="`${p.scope} ${p.post}`"><NuxtLink :to="boardPath(p.requests)" class="agent-link" data-test="agent-post-requests">{{ $t('agent.rail.requests', { post: p.post, scope: p.scope_name }) }}</NuxtLink></p>
+      <BaseEmpty v-if="!posts.length">{{ $t('agent.rail.noPost') }}</BaseEmpty>
     </div>
   </BaseFold>
 </template>

@@ -5,15 +5,17 @@
 import type { TraceStep } from "../../utils/sessions";
 
 const props = defineProps<{ steps: TraceStep[]; live: boolean }>();
+const { t } = useI18n();
+const tongue = useTongue();
 const open = ref(false);
-const work = computed(() => runWork(props.steps));
+const work = computed(() => runWork(props.steps, tongue.value));
 </script>
 
 <template>
   <div v-if="steps.length" class="work" data-test="work">
     <button type="button" class="work__line" :aria-expanded="open" @click="open = !open">
       <UIcon :name="open ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" class="icon-s" />
-      <b>{{ live ? "Travaille…" : "Travail" }}</b>
+      <b>{{ live ? t('session.work.live') : t('session.work.done') }}</b>
       <span>{{ work.count }}</span>
       <span v-if="!open" class="work__hint">{{ live ? work.latest : work.tools }}</span>
     </button>

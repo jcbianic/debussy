@@ -1,0 +1,99 @@
+{
+  "account": {
+    "title": "Account",
+    "quota": "Quota",
+    "page": "Claude Code account",
+    "verdict": {
+      "out": "Not connected",
+      "differs": "Connected: {email}, expected: {expected}",
+      "in": "Connected: {email}",
+      "connected": "Connected"
+    },
+    "expectedSaid": "Claude Code is connected to {seen}, but this instance expects {email}: the sessions use up {seen}'s quota.",
+    "fact": {
+      "email": "Email",
+      "organization": "Organization",
+      "plan": "Plan",
+      "provider": "Provider",
+      "method": "Method",
+      "expires": "Expires"
+    },
+    "windowShort": {
+      "five_hour": "5 h",
+      "seven_day": "7 d",
+      "seven_day_opus": "7 d Opus",
+      "seven_day_sonnet": "7 d Sonnet"
+    },
+    "window": {
+      "five_hour": "5 hours",
+      "seven_day": "7 days",
+      "seven_day_opus": "7 days, Opus",
+      "seven_day_sonnet": "7 days, Sonnet"
+    },
+    "pace": {
+      "on": "on target (target {target} %)",
+      "above": "above target (target {target} %)",
+      "below": "below target (target {target} %)"
+    },
+    "seen": {
+      "never": "never read: no session has run, and the probe has said nothing",
+      "bySession": "by session {name}",
+      "byProbe": "by the probe",
+      "stale": " (stale)",
+      "read": "read {ago} {by}{stale}"
+    },
+    "resets": {
+      "done": "has started again",
+      "on": "starts again on {when}",
+      "inMin": "starts again in {n} min",
+      "inHour": "starts again in {n} h"
+    },
+    "period": {
+      "day": "24 h",
+      "week": "7 d",
+      "month": "30 d"
+    },
+    "noHistory": "No reading yet: each running session reads the quota, and the probe does when it is looked at.",
+    "everyMin": "every {n} min",
+    "everyHour": "every hour",
+    "historyStatus": "At most one point {step}, since {since}.",
+    "instance": "The instance's account",
+    "reconnect": "Reconnect Claude Code to {email} (log out, then log in), or expect this account instead.",
+    "expectEmail": "Expect {email}",
+    "expectsThis": "This instance expects this account: Debussy warns you if Claude Code logs in to another.",
+    "expectNone": "Stop expecting an account",
+    "expectsNothing": "This instance expects no account: nothing warns you if Claude Code logs in to another.",
+    "expectThis": "Expect this account for this instance",
+    "connect": "Connect Claude Code",
+    "connectHint": "Sessions run under the Claude Code account on this machine: Debussy asks Claude Code to log in there, and keeps nothing.",
+    "logIn": "Log in",
+    "openPage": "Open the login page and log in:",
+    "openPageLink": "open the login page",
+    "pasteCode": "Paste the code it shows here (if this machine's browser finished the login by itself, confirm without a code).",
+    "code": "Login code",
+    "validate": "Confirm",
+    "again": "Start over",
+    "logOut": "Log out",
+    "logOutConfirm": "Confirm the logout",
+    "cancel": "Cancel",
+    "quotaUnread": "The quota cannot be read: the gateway is not answering.",
+    "probeFailed": "The probe failed: {problem}",
+    "measure": "Measure now",
+    "measureHint": "A tiny Claude Code call (haiku): it spends a little of the quota",
+    "quotaOf": "Account quota: {seen}",
+    "otherAccount": "other account",
+    "noAccount": "No account",
+    "accountUnread": "Account not read",
+    "loggedOut": "logged out",
+    "seeUsage": "See the usage",
+    "seeAccount": "See the account",
+    "usage": "Usage",
+    "usagePeriod": "Usage period",
+    "unit": "from 0 to 100 % used",
+    "chartLabel": "Quota usage: the share used of each window, as a percentage",
+    "retry": "Try again",
+    "notConnected": "Claude Code is not connected: no session can run.{expects}",
+    "expectsEmail": " This instance expects {email}.",
+    "meta": "The Claude Code account's quota: what is left of it and how it is used."
+  }
+}

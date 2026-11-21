@@ -2,6 +2,9 @@
 // runs against. Not Nuxt: only what the composables ask of it, kept as near its contract as a test needs. `reset()` between tests.
 import { reactive, ref, shallowRef, toValue, watch, type MaybeRefOrGetter, type Ref, type WatchSource } from "vue";
 
+/** What @nuxtjs/i18n auto-imports: the real one, which mountComposable (test/composable.ts) has installed (test/i18n.ts). */
+export { useI18n } from "vue-i18n";
+
 export interface Call { method: string; path: string; query?: Record<string, unknown>; body?: unknown }
 type Answer = unknown | ((call: Call) => unknown);
 

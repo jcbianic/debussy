@@ -19,13 +19,13 @@ async function go(section: RailSection) {
          :aria-modal="aside.narrow.value && aside.open.value ? 'true' : undefined" :aria-label="label" data-test="page-rail">
     <div class="page__rail-head">
       <b>{{ label }}</b>
-      <button v-if="aside.narrow.value" type="button" class="page__close" aria-label="Fermer le panneau" @click="aside.open.value = false"><UIcon name="i-lucide-x" class="icon-l" /></button>
-      <button v-else type="button" class="page__close" :aria-label="aside.folded.value ? 'Déplier le panneau' : 'Replier le panneau'" aria-controls="page-rail"
+      <button v-if="aside.narrow.value" type="button" class="page__close" :aria-label="$t('shell.rail.closePanel')" @click="aside.open.value = false"><UIcon name="i-lucide-x" class="icon-l" /></button>
+      <button v-else type="button" class="page__close" :aria-label="aside.folded.value ? $t('shell.rail.unfoldPanel') : $t('shell.rail.foldPanel')" aria-controls="page-rail"
               :aria-expanded="!aside.folded.value" data-test="aside-fold" @click="aside.folded.value = !aside.folded.value">
         <UIcon :name="aside.folded.value ? 'i-lucide-panel-right-open' : 'i-lucide-panel-right-close'" class="icon-l" />
       </button>
     </div>
-    <nav v-if="!aside.narrow.value" class="page__gutter" :aria-label="`Sections : ${label}`" data-test="rail-gutter">
+    <nav v-if="!aside.narrow.value" class="page__gutter" :aria-label="$t('shell.rail.sections', { label })" data-test="rail-gutter">
       <button v-for="s in sections" :key="s.title" type="button" class="page__close" :aria-label="s.title" @click="go(s)"><UIcon :name="s.icon" class="icon-l" /></button>
     </nav>
     <slot />

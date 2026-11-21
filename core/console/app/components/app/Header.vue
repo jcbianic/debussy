@@ -8,8 +8,8 @@ defineEmits<{ open: []; aside: []; palette: [] }>();
 
 <template>
   <header class="topbar">
-    <button v-if="narrow" id="nav-menu" type="button" class="topbar__menu" aria-label="Ouvrir la navigation" aria-controls="rail" :aria-expanded="open" @click="$emit('open')"><UIcon name="i-lucide-menu" class="icon-xl" /></button>
-    <nav aria-label="Fil d'Ariane" class="crumbs">
+    <button v-if="narrow" id="nav-menu" type="button" class="topbar__menu" :aria-label="$t('shell.header.openNavigation')" aria-controls="rail" :aria-expanded="open" @click="$emit('open')"><UIcon name="i-lucide-menu" class="icon-xl" /></button>
+    <nav :aria-label="$t('shell.header.breadcrumbs')" class="crumbs">
       <template v-for="(c, i) in crumbs" :key="i">
         <UIcon v-if="i" name="i-lucide-chevron-right" class="icon-s crumbs__sep" />
         <NuxtLink v-if="c.home && c.to" :to="c.to" :title="c.label" :aria-label="c.label" class="crumbs__home" data-test="crumb-home"><UIcon name="i-lucide-house" class="icon-m" /></NuxtLink>
@@ -18,11 +18,11 @@ defineEmits<{ open: []; aside: []; palette: [] }>();
       </template>
     </nav>
     <div class="topbar__tools">
-      <button type="button" class="topbar__keys" aria-label="Commandes et raccourcis clavier" title="Commandes et raccourcis clavier" data-test="palette-open" @click="$emit('palette')">
+      <button type="button" class="topbar__keys" :aria-label="$t('shell.header.commands')" :title="$t('shell.header.commands')" data-test="palette-open" @click="$emit('palette')">
         <UIcon name="i-lucide-command" class="icon-m" /><span v-if="paletteKeys?.length" class="topbar__kbds"><UKbd v-for="(k, i) in paletteKeys" :key="i" :value="k" /></span>
       </button>
       <slot name="tools" />
     </div>
-    <button v-if="aside" id="aside-menu" type="button" class="topbar__menu topbar__menu--end" aria-label="Ouvrir le panneau" aria-controls="page-rail" :aria-expanded="asideOpen" data-test="aside-open" @click="$emit('aside')"><UIcon name="i-lucide-panel-right-open" class="icon-xl" /></button>
+    <button v-if="aside" id="aside-menu" type="button" class="topbar__menu topbar__menu--end" :aria-label="$t('shell.header.openPanel')" aria-controls="page-rail" :aria-expanded="asideOpen" data-test="aside-open" @click="$emit('aside')"><UIcon name="i-lucide-panel-right-open" class="icon-xl" /></button>
   </header>
 </template>

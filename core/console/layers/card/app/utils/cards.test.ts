@@ -4,6 +4,8 @@ import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeC
 import { parentPath } from "../../../../app/utils/nav.ts";
 import { DAG, QUESTIONS, QUESTIONS_WIDE } from "../../test/fixtures.ts";
 import type { CardDetail, CardDiffRow, CardGroup, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
+import { tongueOf } from "../../../../test/i18n.ts";
+const FR_TONGUE = tongueOf("fr");
 
 test("a card's address is /cards/<n>, with a board or none; its home is where the board shows it", () => {
   assert.equal(cardPath({ id: 3 }), "/cards/3");
@@ -48,9 +50,9 @@ test("the list shows the cards not archived, or the archived ones alone, as the 
 });
 
 test("a time spent is said short", () => {
-  assert.equal(cardStepText({ visits: [], seconds: 0 }), "—");
-  assert.equal(cardStepText({ visits: [{ entered: "", left: null }, { entered: "", left: "" }], seconds: 3600 }), "2 passages · 1 h 00");
-  assert.equal(cardStepText({ visits: [{ entered: "", left: null }], seconds: 60 }), "1 passage · 1 min");
+  assert.equal(cardStepText({ visits: [], seconds: 0 }, FR_TONGUE), "—");
+  assert.equal(cardStepText({ visits: [{ entered: "", left: null }, { entered: "", left: "" }], seconds: 3600 }, FR_TONGUE), "2 passages · 1 h 00");
+  assert.equal(cardStepText({ visits: [{ entered: "", left: null }], seconds: 60 }, FR_TONGUE), "1 passage · 1 min");
 });
 
 const shelf = (type: string, ids: number[], more: Partial<CardShelf> = {}): CardShelf => ({
@@ -117,7 +119,7 @@ test("a Mermaid source is text and no image; an SVG is an image and no text", ()
 test("a type the board refuses says why, and where a card stands is said in words", () => {
   assert.equal(cardRetypeText({ type: "vite", label: "Vite", refused: "" }), "Vite");
   assert.equal(cardRetypeText({ type: "vite", label: "Vite", refused: "pas par doing" }), "Vite — pas par doing");
-  assert.deepEqual(["success", "failure", ""].map(cardOutcomeText), ["finie, réussie", "finie, échouée", "en cours"]);
+  assert.deepEqual(["success", "failure", ""].map((o) => cardOutcomeText(o, FR_TONGUE)), ["finie, réussie", "finie, échouée", "en cours"]);
 });
 
 test("a version's proofs are grouped by key in the plan's order, a config is read as words, and the zoom steps stop at its ends", () => {
@@ -126,8 +128,8 @@ test("a version's proofs are grouped by key in the plan's order, a config is rea
   const keys = cardCaptureKeys(proofs);
   assert.deepEqual(keys.map((k) => [k.key, k.proofs.length]), [["a", 2], ["b", 1]]);
   assert.equal(cardProofsPaired(proofs), 1);
-  assert.equal(cardConfigText("device=mobile,theme=dark"), "mobile · dark");
-  assert.equal(cardConfigText(""), "sans axe");
+  assert.equal(cardConfigText("device=mobile,theme=dark", FR_TONGUE), "mobile · dark");
+  assert.equal(cardConfigText("", FR_TONGUE), "sans axe");
 });
 
 test("the curtain is placed as a rounded per cent of the frame, kept between 0 and 100, and 50 when the frame has no width", () => {
@@ -140,9 +142,9 @@ test("the curtain is placed as a rounded per cent of the frame, kept between 0 a
 });
 
 test("a pull request's state is said and tinted; a state GitHub did not give is not", () => {
-  assert.deepEqual(["open", "merged", "closed"].map((s) => cardLinkState(s)), [{ label: "Ouverte", tone: "ok" }, { label: "Fusionnée", tone: "active" }, { label: "Fermée", tone: "bad" }]);
-  assert.equal(cardLinkState(""), null);
-  assert.equal(cardLinkState("toString"), null);
+  assert.deepEqual(["open", "merged", "closed"].map((s) => cardLinkState(s, FR_TONGUE)), [{ label: "Ouverte", tone: "ok" }, { label: "Fusionnée", tone: "active" }, { label: "Fermée", tone: "bad" }]);
+  assert.equal(cardLinkState("", FR_TONGUE), null);
+  assert.equal(cardLinkState("toString", FR_TONGUE), null);
 });
 
 test("the states of the links are told by their line of the journal, and a link's address is shown short", () => {
@@ -181,51 +183,51 @@ test("a phase's bar reads in time, never under 2 % so as to be seen", () => {
 });
 
 test("the first sentence says how long, what it cost, and how long the Director has been awaited", () => {
-  const said = (t: CardTimelineView, outcome = "") => cardTimelineSummary(t, outcome).map((p) => (p.bold ? `*${p.text}*` : p.text)).join("");
+  const said = (t: CardTimelineView, outcome = "") => cardTimelineSummary(t, outcome, FR_TONGUE).map((p) => (p.bold ? `*${p.text}*` : p.text)).join("");
   assert.equal(said(timeline({})), "En cours depuis *1 h 00*, *$1.70*.");
   assert.equal(said(timeline({ waiting_s: 720, cost_usd: 0 })), "En cours depuis *1 h 00*. Elle t'attend depuis *12 min*.");
   assert.equal(said(timeline({ live: false, split: { work_s: 0, wait_s: 0, system_s: 0 } })), "Archivée après *1 h 00*, *$1.70*.");
 });
 
 test("a card that is over says how it ended and how its time was shared, leaving out the parts at zero", () => {
-  const said = (t: CardTimelineView, outcome = "") => cardTimelineSummary(t, outcome).map((p) => (p.bold ? `*${p.text}*` : p.text)).join("");
+  const said = (t: CardTimelineView, outcome = "") => cardTimelineSummary(t, outcome, FR_TONGUE).map((p) => (p.bold ? `*${p.text}*` : p.text)).join("");
   assert.equal(said(timeline({}), "success"), "Livrée en *1 h 00*, *$1.70*. Elle a attendu ta réponse *30 min* (50 %), travaillé *25 min* (42 %) et attendu le système *5 min* (8 %).");
   assert.equal(said(timeline({ split: { work_s: 600, wait_s: 0, system_s: 600 } }), "failure"), "Fermée après *1 h 00*, *$1.70*. Elle a travaillé *10 min* (50 %) et attendu le système *10 min* (50 %).");
   assert.equal(said(timeline({ live: false })).startsWith("Archivée après"), true);
 });
 
 test("the Director's wait hint counts the waits of the rows and names the longest; none when he was never awaited", () => {
-  assert.equal(cardWaitHint(timeline({})), "");
+  assert.equal(cardWaitHint(timeline({}), FR_TONGUE), "");
   const waits = [phase({ rows: [row({ kind: "wait", seconds: 1800 }), row({ kind: "wait", seconds: 120 })] }), phase({ rows: [row({ kind: "run", seconds: 9000 })] })];
-  assert.equal(cardWaitHint(timeline({ phases: waits })), "2 attentes, la plus longue 30 min");
-  assert.equal(cardWaitHint(timeline({ phases: [phase({ rows: [row({ kind: "wait", seconds: 60 })] })] })), "1 attente, la plus longue 1 min");
+  assert.equal(cardWaitHint(timeline({ phases: waits }), FR_TONGUE), "2 attentes, la plus longue 30 min");
+  assert.equal(cardWaitHint(timeline({ phases: [phase({ rows: [row({ kind: "wait", seconds: 60 })] })] }), FR_TONGUE), "1 attente, la plus longue 1 min");
 });
 
 test("friction is a chip per kind, toned and counted", () => {
-  const chips = cardFrictionChips(timeline({ friction: [{ kind: "failed", count: 2 }, { kind: "long_wait", count: 1 }, { kind: "not_green", count: 3 }] }));
+  const chips = cardFrictionChips(timeline({ friction: [{ kind: "failed", count: 2 }, { kind: "long_wait", count: 1 }, { kind: "not_green", count: 3 }] }), FR_TONGUE);
   assert.deepEqual(chips.map((c) => [c.text, c.tone]), [["2 runs en échec", "bad"], ["Attente du Directeur > 20 min", "warn"], ["3 décisions pas vertes", "warn"]]);
 });
 
 test("a phase says its state, its window, and unfolds when it is the card's last or it met friction", () => {
-  assert.equal(cardPhaseLabel(phase({})), "Construction");
-  assert.equal(cardPhaseLabel(phase({ state: "", label: "" })), "Avant son premier état");
-  assert.equal(cardPhaseWindow(phase({}), "UTC"), "09/11 10:00 → 10:41");
-  assert.equal(cardPhaseWindow(phase({ end: "2026-11-10T09:00:00Z" }), "UTC"), "09/11 10:00 → 10/11 09:00");
-  assert.equal(cardPhaseWindow(phase({ open: true }), "UTC"), "09/11 10:00 → maintenant");
-  assert.equal(cardPhaseWindow(phase({}), "Europe/Paris"), "09/11 11:00 → 11:41", "the zone passed is the one used");
-  assert.equal(cardPhaseWindow(phase({ start: "2026-11-09T22:30:00Z", end: "2026-11-09T23:30:00Z" }), "Europe/Paris"), "09/11 23:30 → 10/11 00:30", "the day is the zone's, not the stamp's");
+  assert.equal(cardPhaseLabel(phase({}), FR_TONGUE), "Construction");
+  assert.equal(cardPhaseLabel(phase({ state: "", label: "" }), FR_TONGUE), "Avant son premier état");
+  assert.equal(cardPhaseWindow(phase({}), "UTC", FR_TONGUE), "09/11 10:00 → 10:41");
+  assert.equal(cardPhaseWindow(phase({ end: "2026-11-10T09:00:00Z" }), "UTC", FR_TONGUE), "09/11 10:00 → 10/11 09:00");
+  assert.equal(cardPhaseWindow(phase({ open: true }), "UTC", FR_TONGUE), "09/11 10:00 → maintenant");
+  assert.equal(cardPhaseWindow(phase({}), "Europe/Paris", FR_TONGUE), "09/11 11:00 → 11:41", "the zone passed is the one used");
+  assert.equal(cardPhaseWindow(phase({ start: "2026-11-09T22:30:00Z", end: "2026-11-09T23:30:00Z" }), "Europe/Paris", FR_TONGUE), "09/11 23:30 → 10/11 00:30", "the day is the zone's, not the stamp's");
   assert.equal(cardPhaseUnfolded(phase({}), false), false);
   assert.equal(cardPhaseUnfolded(phase({}), true), true);
   assert.equal(cardPhaseUnfolded(phase({ rows: [row({ friction: true })] }), false), true);
 });
 
 test("a row says a line after who signed it, a run of a session, or a Director's wait, with its icon", () => {
-  assert.equal(cardRowText(row({ kind: "decision", actor_name: "director", text: "Verdict : Go" })), "director a décidé : Verdict : Go");
-  assert.equal(cardRowText(row({ kind: "question", label: "Question", actor_name: "card-1", text: "Quel tri ?" })), "card-1 Question : Quel tri ?");
-  assert.equal(cardRowText(row({ kind: "run", session_name: "card-1", run: 2, status: "running" })), "card-1 · run 2 en cours");
-  assert.equal(cardRowText(row({ kind: "run", session_name: "sub", run: 1, status: "odd" })), "sub · run 1 odd");
-  assert.equal(cardRowText(row({ kind: "wait", text: "Validation", open: true })), "Attente du Directeur : Validation (en cours)");
-  assert.equal(cardRowText(row({ kind: "wait", text: "Validation" })), "Attente du Directeur : Validation");
+  assert.equal(cardRowText(row({ kind: "decision", actor_name: "director", text: "Verdict : Go" }), FR_TONGUE), "director a décidé : Verdict : Go");
+  assert.equal(cardRowText(row({ kind: "question", label: "Question", actor_name: "card-1", text: "Quel tri ?" }), FR_TONGUE), "card-1 Question : Quel tri ?");
+  assert.equal(cardRowText(row({ kind: "run", session_name: "card-1", run: 2, status: "running" }), FR_TONGUE), "card-1 · run 2 en cours");
+  assert.equal(cardRowText(row({ kind: "run", session_name: "sub", run: 1, status: "odd" }), FR_TONGUE), "sub · run 1 odd");
+  assert.equal(cardRowText(row({ kind: "wait", text: "Validation", open: true }), FR_TONGUE), "Attente du Directeur : Validation (en cours)");
+  assert.equal(cardRowText(row({ kind: "wait", text: "Validation" }), FR_TONGUE), "Attente du Directeur : Validation");
   assert.deepEqual(
     [row({ kind: "run" }), row({ kind: "run", friction: true }), row({ kind: "wait" }), row({ kind: "decision" }), row({ kind: "question" })].map(cardRowIcon),
     ["i-lucide-terminal", "i-lucide-circle-x", "i-lucide-hourglass", "i-lucide-gavel", "i-lucide-dot"],   // a kind its type declares has the journal's dot
@@ -243,14 +245,14 @@ test("the main option is the green one, or the first that asks for a note once a
 test("a card's trail is its board by its name, itself by its title, and the tab open", () => {
   const card = { id: 3, title: "Le flux", board: "le flux" };
   const groups = [{ label: "Revue", types: [{ type: "demo", label: "La démo" }] }] as unknown as CardGroup[];
-  assert.deepEqual(cardCrumbs(card, "Le Flux", "diff", groups), [
+  assert.deepEqual(cardCrumbs(card, "Le Flux", "diff", groups, FR_TONGUE), [
     { label: "Le Flux", to: "/boards/le%20flux" },
     { label: "Le flux", to: "/cards/3" },
     { label: "Diff" },
   ]);
-  assert.equal(cardCrumbs(card, "", "demo", groups)[0]?.label, "le flux");
-  assert.equal(cardCrumbs(card, "x", "demo", groups)[2]?.label, "La démo");
-  assert.deepEqual(["journal", "timeline", "echange", "inconnu"].map((t) => cardCrumbs(card, "x", t, [])[2]?.label), ["Journal", "Chronologie", "Échange", "inconnu"]);
+  assert.equal(cardCrumbs(card, "", "demo", groups, FR_TONGUE)[0]?.label, "le flux");
+  assert.equal(cardCrumbs(card, "x", "demo", groups, FR_TONGUE)[2]?.label, "La démo");
+  assert.deepEqual(["journal", "timeline", "echange", "inconnu"].map((t) => cardCrumbs(card, "x", t, [], FR_TONGUE)[2]?.label), ["Journal", "Chronologie", "Échange", "inconnu"]);
 });
 
 test("a session of a card is drawn under its card, under its board; a board's steward under its board; a free one by its page's crumbs", () => {
@@ -269,20 +271,20 @@ const demand = (type: string, more = {}) => ({ state: "validation", state_label:
 
 test("a type of artifact asked for says how, and whether it is deposited, on its tab; a type nobody asked for says nothing", () => {
   const demands = [demand("shots"), demand("proto", { required: false, missing: false }), demand("plan", { deposited: true, missing: false })];
-  assert.equal(cardDemandMark(demands, "shots"), "demandé · obligatoire · manquant");
-  assert.equal(cardDemandMark(demands, "proto"), "demandé · facultatif · manquant");
-  assert.equal(cardDemandMark(demands, "plan"), "demandé · obligatoire · déposé");
-  assert.equal(cardDemandMark(demands, "demo"), "");
+  assert.equal(cardDemandMark(demands, "shots", FR_TONGUE), "demandé · obligatoire · manquant");
+  assert.equal(cardDemandMark(demands, "proto", FR_TONGUE), "demandé · facultatif · manquant");
+  assert.equal(cardDemandMark(demands, "plan", FR_TONGUE), "demandé · obligatoire · déposé");
+  assert.equal(cardDemandMark(demands, "demo", FR_TONGUE), "");
 });
 
 test("when a type is asked for several steps, the one still missing is the one said", () => {
   const demands = [demand("shots", { deposited: true, missing: false }), demand("shots", { state: "landing" })];
-  assert.equal(cardDemandMark(demands, "shots"), "demandé · obligatoire · manquant");
+  assert.equal(cardDemandMark(demands, "shots", FR_TONGUE), "demandé · obligatoire · manquant");
 });
 
 test("a demand is told with its step, and that the board asks for the type too (a deposit after the demand is still needed)", () => {
-  assert.equal(cardDemandText(demand("shots", { type_label: "Les captures" })), "Les captures · obligatoire · manquant · pour À valider");
-  assert.equal(cardDemandText(demand("shots", { type_label: "Le cadrage", deposited: true, missing: false, always: true })), "Le cadrage · obligatoire · déposé · pour À valider · dépôt après la demande exigé aussi par le board");
+  assert.equal(cardDemandText(demand("shots", { type_label: "Les captures" }), FR_TONGUE), "Les captures · obligatoire · manquant · pour À valider");
+  assert.equal(cardDemandText(demand("shots", { type_label: "Le cadrage", deposited: true, missing: false, always: true }), FR_TONGUE), "Le cadrage · obligatoire · déposé · pour À valider · dépôt après la demande exigé aussi par le board");
 });
 
 test("a board's icon is drawn as Lucide's", () => {
@@ -305,10 +307,10 @@ test("a prototype says a choice (with a note, or not) or a note, and nothing els
 test("a proposal of a prototype is said with the questionnaire's own words, by the ids when it is not found, and a note as a note", () => {
   const shelf = { versions: [{ deposits: [{ id: 12, questions: [{ id: "tri", text: "Quel tri ?", options: [{ id: "a", label: "Activité" }, { id: "c", label: "Création" }] }] }] }] };
   const groups = [{ label: "Cadrage", types: [shelf] }] as unknown as CardGroup[];
-  assert.equal(cardPrototypeProposal({ type: "choice", artifact: 12, question: "tri", option: "c" }, groups), "Le prototype propose : réponse « Création » à « Quel tri ? »");
-  assert.equal(cardPrototypeProposal({ type: "choice", artifact: 12, question: "tri", option: "a", note: "Plus clair" }, groups), "Le prototype propose : réponse « Activité » à « Quel tri ? », avec la note « Plus clair »");
-  assert.equal(cardPrototypeProposal({ type: "choice", artifact: 99, question: "tri", option: "c" }, groups), "Le prototype propose : réponse « c » à « tri »");
-  assert.equal(cardPrototypeProposal({ type: "note", text: "Trop dense" }, groups), "Le prototype propose d'écrire cette note au journal : « Trop dense »");
+  assert.equal(cardPrototypeProposal({ type: "choice", artifact: 12, question: "tri", option: "c" }, groups, FR_TONGUE), "Le prototype propose : réponse « Création » à « Quel tri ? »");
+  assert.equal(cardPrototypeProposal({ type: "choice", artifact: 12, question: "tri", option: "a", note: "Plus clair" }, groups, FR_TONGUE), "Le prototype propose : réponse « Activité » à « Quel tri ? », avec la note « Plus clair »");
+  assert.equal(cardPrototypeProposal({ type: "choice", artifact: 99, question: "tri", option: "c" }, groups, FR_TONGUE), "Le prototype propose : réponse « c » à « tri »");
+  assert.equal(cardPrototypeProposal({ type: "note", text: "Trop dense" }, groups, FR_TONGUE), "Le prototype propose d'écrire cette note au journal : « Trop dense »");
 });
 
 test("a message of the handler not read opens the talk, unless an answer or a verdict awaits, which come first; a `?vue=` is always obeyed", () => {
@@ -340,7 +342,7 @@ test("cardArtifactPath builds the address under /cards/<n>", () => {
 
 test("cardArtifactCrumbs ends on the card with the tab, so that up keeps ?vue=", () => {
   const card = { id: 3, title: "Le flux", board: "le flux" };
-  const crumbs = cardArtifactCrumbs(card, "Le Flux", "framing", "Le cadrage", 2);
+  const crumbs = cardArtifactCrumbs(card, "Le Flux", "framing", "Le cadrage", 2, FR_TONGUE);
   assert.deepEqual(crumbs, [
     { label: "Le Flux", to: "/boards/le%20flux" },
     { label: "Le flux", to: "/cards/3" },
@@ -348,7 +350,7 @@ test("cardArtifactCrumbs ends on the card with the tab, so that up keeps ?vue=",
     { label: "version 2" },
   ]);
   assert.equal(parentPath(crumbs), "/cards/3?vue=framing");
-  const free = cardArtifactCrumbs({ ...card, board: "" }, "", "framing", "Le cadrage", 1);
+  const free = cardArtifactCrumbs({ ...card, board: "" }, "", "framing", "Le cadrage", 1, FR_TONGUE);
   assert.deepEqual(free.map((c) => c.label), ["Observabilité", "Cartes", "Le flux", "Le cadrage", "version 1"]);
   assert.equal(parentPath(free), "/cards/3?vue=framing");
 });
@@ -371,7 +373,7 @@ test("drafts are read back whole or not at all: what is not sound is left out", 
 });
 
 test("author message cites type, version and name", () => {
-  assert.equal(cardAuthorMessage({ id: 77 }, "framing", 2, "cadrage.md"), "À propos de ton artefact « cadrage.md » (framing, version 2, carte 77) : ");
+  assert.equal(cardAuthorMessage({ id: 77 }, "framing", 2, "cadrage.md", FR_TONGUE), "À propos de ton artefact « cadrage.md » (framing, version 2, carte 77) : ");
 });
 
 test("a line comment key tells line from line, and artifact from artifact", () => {
@@ -405,14 +407,14 @@ test("a pull request is a link the board says is one, with its title from GitHub
 test("the rail offers the gesture that is waited for: answer, decide, else open the pull request; none for an archived card", () => {
   const open = { 7: { id: 7, pull: true, state: "open", title: "" } };
   const card = (word: string, archived_at: string | null = null) => ({ card: { archived_at }, activity: { word }, awaited: [], groups: railGroups }) as Record<string, unknown> as never;
-  assert.equal(cardRailAction(card("running"), {}), null);
-  assert.deepEqual(cardRailAction(card("running"), open), { label: "Ouvrir la PR", href: "https://x/pull/7" });
-  assert.equal(cardRailAction(card("running", "2026-11-14T10:00:00Z"), open), null);
+  assert.equal(cardRailAction(card("running"), {}, FR_TONGUE), null);
+  assert.deepEqual(cardRailAction(card("running"), open, FR_TONGUE), { label: "Ouvrir la PR", href: "https://x/pull/7" });
+  assert.equal(cardRailAction(card("running", "2026-11-14T10:00:00Z"), open, FR_TONGUE), null);
   const asked = [{ label: "", types: [{ ...fileType, open: 2 }] }] as unknown as CardGroup[];
-  assert.deepEqual(cardRailAction({ ...(card("asks") as Record<string, unknown>), groups: asked } as never, open), { label: "Répondre", tab: "framing" });
-  assert.equal(cardRailAction(card("asks"), open), null);   // nothing to open: no gesture
+  assert.deepEqual(cardRailAction({ ...(card("asks") as Record<string, unknown>), groups: asked } as never, open, FR_TONGUE), { label: "Répondre", tab: "framing" });
+  assert.equal(cardRailAction(card("asks"), open, FR_TONGUE), null);   // nothing to open: no gesture
   const verdict = { ...(card("awaits") as Record<string, unknown>), awaited: [{ deposits: [{ type: "framing" }] }] };
-  assert.deepEqual(cardRailAction(verdict as never, open), { label: "Décider", tab: "framing" });
+  assert.deepEqual(cardRailAction(verdict as never, open, FR_TONGUE), { label: "Décider", tab: "framing" });
 });
 
 test("the course says where the card is among its states", () => {
@@ -428,20 +430,20 @@ test("what it holds is each type's last version and when; the links are the pull
 test("the cost splits in a bar by part, the models in a line", () => {
   const cost = { total_usd: 10, parts: [{ part: "handler", agent: "o", count: 1, cost_usd: 6 }, { part: "delegation", agent: "a", count: 1, cost_usd: 1 }, { part: "delegation", agent: "b", count: 1, cost_usd: 3 }],
     families: [{ family: "sonnet", cost_usd: 8, estimated: false }, { family: "opus", cost_usd: 2, estimated: true }] } as unknown as Parameters<typeof cardRailCost>[0];
-  const r = cardRailCost(cost);
+  const r = cardRailCost(cost, FR_TONGUE);
   assert.deepEqual(r.parts.map((p) => [p.part, p.cost_usd, p.pct]), [["handler", 6, 60], ["delegation", 4, 40]]);
   assert.equal(r.models, "Sonnet 80 % · Opus (estimé) 20 %");
-  assert.deepEqual(cardRailCost({ total_usd: 0, parts: [], families: [] } as never), { parts: [], models: "" });
+  assert.deepEqual(cardRailCost({ total_usd: 0, parts: [], families: [] } as never, FR_TONGUE), { parts: [], models: "" });
 });
 
 test("a parent card's sub-cards are a part of its cost, in the bar and in the split by who worked", () => {
   const cost = { total_usd: 10, parts: [{ part: "handler", agent: "o", count: 1, cost_usd: 6 }, { part: "sub-cards", agent: "", count: 2, cost_usd: 4 }], families: [] } as unknown as Parameters<typeof cardRailCost>[0];
-  assert.deepEqual(cardRailCost(cost).parts.map((p) => [p.part, p.label, p.pct]), [["handler", "Handler", 60], ["sub-cards", "Sous-cartes", 40]]);
-  assert.equal(cardCostPartLabel(cost.parts[1]!), "Sous-cartes · ×2");
+  assert.deepEqual(cardRailCost(cost, FR_TONGUE).parts.map((p) => [p.part, p.label, p.pct]), [["handler", "Handler", 60], ["sub-cards", "Sous-cartes", 40]]);
+  assert.equal(cardCostPartLabel(cost.parts[1]!, FR_TONGUE), "Sous-cartes · ×2");
 });
 
 test("the metrics are the timeline's figures", () => {
-  const m = cardRailMetrics({ split: { work_s: 3600, wait_s: 120, system_s: 0 }, runs: 9, sessions: 3, interventions: 4 } as never);
+  const m = cardRailMetrics({ split: { work_s: 3600, wait_s: 120, system_s: 0 }, runs: 9, sessions: 3, interventions: 4 } as never, FR_TONGUE);
   assert.deepEqual(m.map((x) => x.label), ["Temps de travail", "Attente du Directeur", "Runs", "Sessions", "Interventions du Directeur"]);
   assert.deepEqual(m.slice(2).map((x) => x.value), ["9", "3", "4"]);
 });
@@ -514,16 +516,16 @@ test("the answers the panel shows are those given to the questionnaire's last de
 
 test("what the panel says of a card with no verdict to take: its handler owes a deposit, else the verdict already taken, else nothing", () => {
   const card = (waits_for: string, waits_on: string, ...decisions: unknown[]) => ({ activity: { waits_for, waits_on }, decisions }) as never;
-  assert.equal(cardDecideNothing(card("handler", "redéposer « Le cadrage »")), "Rien à trancher : son handler doit redéposer « Le cadrage »");
+  assert.equal(cardDecideNothing(card("handler", "redéposer « Le cadrage »"), FR_TONGUE), "Rien à trancher : son handler doit redéposer « Le cadrage »");
   const taken = { text: "Verdict de cadrage : Go", at: "2026-11-19T12:50:31Z" };
-  assert.equal(cardDecideNothing(card("", "", { text: "Autre : Non", at: "2026-11-19T11:00:00Z" }, taken)), "Déjà tranchée : Go, 12:50");
-  assert.equal(cardDecideNothing(card("handler", "déposer « La PR »", taken)), "Rien à trancher : son handler doit déposer « La PR »");   // owed after a verdict: the owed deposit is what matters
-  assert.equal(cardDecideNothing(card("", "")), "Rien à trancher sur cette carte.");
+  assert.equal(cardDecideNothing(card("", "", { text: "Autre : Non", at: "2026-11-19T11:00:00Z" }, taken), FR_TONGUE), "Déjà tranchée : Go, 12:50");
+  assert.equal(cardDecideNothing(card("handler", "déposer « La PR »", taken), FR_TONGUE), "Rien à trancher : son handler doit déposer « La PR »");   // owed after a verdict: the owed deposit is what matters
+  assert.equal(cardDecideNothing(card("", ""), FR_TONGUE), "Rien à trancher sur cette carte.");
 });
 
 test("« Carte suivante » says how many are left, in the plural", () => {
-  assert.equal(cardDecideNextText(1), "Carte suivante (1 restante)");
-  assert.equal(cardDecideNextText(3), "Carte suivante (3 restantes)");
+  assert.equal(cardDecideNextText(1, FR_TONGUE), "Carte suivante (1 restante)");
+  assert.equal(cardDecideNextText(3, FR_TONGUE), "Carte suivante (3 restantes)");
 });
 
 test("the quality rows say a delta against the reference with its sign, and the hot spots a card touches", () => {
@@ -532,7 +534,7 @@ test("the quality rows say a delta against the reference with its sign, and the 
     { metric: "coverage", card: [{ name: "total_delta", value: 0.2 }], repo: [{ name: "total", value: 98.4 }], files: [] },
     { metric: "complexity", card: [{ name: "python_delta", value: -1 }, { name: "console_delta", value: 0 }], repo: [{ name: "python", value: 22 }], files: [] },
     { metric: "tests", card: [{ name: "time.total_delta", value: 20 }], repo: [{ name: "time.total", value: 150 }], files: [] },
-  ]);
+  ], FR_TONGUE);
   assert.equal(r[0]!.card, "points chauds touchés 2 (core/a.py, core/c.py)");
   assert.equal(r[0]!.repo, "part des 5 premiers 93 %");
   assert.equal(r[1]!.card, "Δ globale +0,2 pt");
@@ -548,7 +550,7 @@ test("the quality rows say each reading in words, an absent one « absente », n
     { metric: "complexity", card: null, repo: [{ name: "python", value: 22 }, { name: "console", value: 15 }], files: [] },
     { metric: "debts", card: null, repo: [{ name: "lists", value: 92 }, { name: "escapes", value: 30 }], files: [] },
     { metric: "tests", card: null, repo: [{ name: "pytest", value: 2985 }, { name: "slow", value: 12 }, { name: "time.total", value: 412.5 }, { name: "time.e2e", value: 323 }], files: [] },
-  ]);
+  ], FR_TONGUE);
   assert.deepEqual(r[0], { metric: "lines", label: "Lignes", card: "source +120 · source −0 · test +80", repo: "source 49010 · ratio 1,15" });
   assert.deepEqual(r[1], {
     metric: "concentration",
@@ -600,7 +602,7 @@ test("the current deposit is the last one of the last version, of a questionnair
 test("card.question.context is on the card and on the artifact page, given only with an act", () => {
   assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.question.context")?.keys, ["c"]);
   assert.deepEqual(CARD_ARTIFACT_COMMANDS.list.map((c) => c.id).slice(0, 3), ["card.question.context", "card.dag.back", "card.dag.next"]);
-  assert.equal(CARD_ARTIFACT_COMMANDS.page, "Artefact");
+  assert.equal(CARD_ARTIFACT_COMMANDS.page, "card.artifact");
   assert.equal(cardActs()["card.question.context"], undefined);   // no act: `c` stays « Nouvelle carte »
   const toggle = () => {};
   assert.equal(cardActs(undefined, undefined, undefined, toggle)["card.question.context"], toggle);
@@ -634,16 +636,16 @@ test("« Revenir au DAG » is Échap and « Prochaine prête » has no key of it
 
 test("the panel's tabs: a piece each, in order, then « Réponses » when there are answers", () => {
   const a = { id: 5, name: "cadrage.md" }, b = { id: 6, name: "plan.md" };
-  assert.deepEqual(cardDecideTabs([a], []), [{ id: "piece:5", label: "cadrage.md" }]);
-  assert.deepEqual(cardDecideTabs([a], [1]).map((t) => t.label), ["cadrage.md", "Réponses"]);
-  assert.deepEqual(cardDecideTabs([a, b], []).map((t) => t.id), ["piece:5", "piece:6"]);
-  assert.deepEqual(cardDecideTabs([], [1]), [{ id: "answers", label: "Réponses" }]);
-  assert.deepEqual(cardDecideTabs([], []), []);
+  assert.deepEqual(cardDecideTabs([a], [], FR_TONGUE), [{ id: "piece:5", label: "cadrage.md" }]);
+  assert.deepEqual(cardDecideTabs([a], [1], FR_TONGUE).map((t) => t.label), ["cadrage.md", "Réponses"]);
+  assert.deepEqual(cardDecideTabs([a, b], [], FR_TONGUE).map((t) => t.id), ["piece:5", "piece:6"]);
+  assert.deepEqual(cardDecideTabs([], [1], FR_TONGUE), [{ id: "answers", label: "Réponses" }]);
+  assert.deepEqual(cardDecideTabs([], [], FR_TONGUE), []);
 });
 
 test("« Plein écran » is f on the artifact page only: the card's page keeps f for « Ouvrir l'artefact en pleine page »", () => {
   const full = CARD_ARTIFACT_COMMANDS.list.find((c) => c.id === "card.viewer.full");
-  assert.deepEqual([full?.label, full?.keys], ["Plein écran", ["f"]]);
+  assert.deepEqual([full?.label, full?.keys], ["card.commands.viewerFull", ["f"]]);
   assert.equal(CARD_COMMANDS.list.some((c) => c.id === "card.viewer.full"), false);
   assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.artifact.open")?.keys, ["f"]);
   const keys = CARD_ARTIFACT_COMMANDS.list.flatMap((c) => c.keys);
@@ -662,12 +664,12 @@ test("a viewer is drawn for captures, and for an image that is not pruned and of
 
 test("the rail's targets are worded one row each: its value, its target, its signed gap or « dans la cible »", () => {
   const gap = (g: Partial<CardDetail["targets"][number]>): CardDetail["targets"][number] => ({ measure: "cost", state: "", state_label: "", value: 1, target: 2, over: false, delta: -1, ...g });
-  assert.deepEqual(cardRailTargets([]), { rows: [], over: 0 });
+  assert.deepEqual(cardRailTargets([], FR_TONGUE), { rows: [], over: 0 });
   const t = cardRailTargets([
     gap({ measure: "cost", value: 3.2, target: 2, over: true, delta: 1.2 }),
     gap({ measure: "lead", value: 3600, target: 3000, over: true, delta: 600 }),
     gap({ measure: "stay", state: "landing", state_label: "Atterrissage", value: 600, target: 900, over: false, delta: -300 }),
-  ]);
+  ], FR_TONGUE);
   assert.equal(t.over, 2);
   assert.deepEqual(t.rows.map((r) => [r.label, r.value, r.target, r.gap, r.over]), [
     ["Coût", "$3.20", "$2.00", "+$1.20", true],
@@ -677,7 +679,7 @@ test("the rail's targets are worded one row each: its value, its target, its sig
 });
 
 test("a gap of exactly nothing over is in its target, and a measure read at zero is worded, never hidden", () => {
-  const t = cardRailTargets([{ measure: "cost", state: "", state_label: "", value: 0, target: 2, over: false, delta: -2 }]);
+  const t = cardRailTargets([{ measure: "cost", state: "", state_label: "", value: 0, target: 2, over: false, delta: -2 }], FR_TONGUE);
   assert.deepEqual([t.rows[0]!.value, t.rows[0]!.gap, t.over], ["$0.00", "dans la cible", 0]);
 });
 

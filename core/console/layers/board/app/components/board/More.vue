@@ -4,6 +4,7 @@
 // and so does leaving it (Tab, a click elsewhere). Presenter.
 defineProps<{ configurable: boolean; removable?: boolean; to: string }>();
 const emit = defineEmits<{ edit: []; remove: [] }>();
+const { t } = useI18n();
 const open = ref(false);
 const root = ref<HTMLElement>();
 const items = () => [...(root.value?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])];
@@ -36,11 +37,11 @@ const remove = () => { hide(true); emit("remove"); };
 
 <template>
   <span ref="root" class="board-more" @focusout="leave">
-    <UButton icon="i-lucide-ellipsis" color="neutral" variant="outline" aria-label="Plus d'actions du board" title="Plus d'actions" aria-haspopup="menu" :aria-expanded="open" data-test="board-more" @click="toggle" @keydown="onTrigger" />
-    <div v-if="open" class="board-more__menu" role="menu" aria-label="Actions du board" data-test="board-more-menu" @keydown="onMenu">
-      <button type="button" role="menuitem" tabindex="-1" data-test="board-edit-open" @click="edit"><UIcon name="i-lucide-pencil" class="icon-m" />Modifier</button>
-      <NuxtLink v-if="configurable" :to="to" role="menuitem" tabindex="-1" data-test="board-configure" @click="hide()"><UIcon name="i-lucide-settings-2" class="icon-m" />Configurer</NuxtLink>
-      <button v-if="removable" type="button" role="menuitem" tabindex="-1" data-danger data-test="board-remove-open" @click="remove"><UIcon name="i-lucide-trash-2" class="icon-m" />Supprimer</button>
+    <UButton icon="i-lucide-ellipsis" color="neutral" variant="outline" :aria-label="t('board.more.label')" :title="t('board.more.title')" aria-haspopup="menu" :aria-expanded="open" data-test="board-more" @click="toggle" @keydown="onTrigger" />
+    <div v-if="open" class="board-more__menu" role="menu" :aria-label="t('board.more.menu')" data-test="board-more-menu" @keydown="onMenu">
+      <button type="button" role="menuitem" tabindex="-1" data-test="board-edit-open" @click="edit"><UIcon name="i-lucide-pencil" class="icon-m" />{{ t('board.more.edit') }}</button>
+      <NuxtLink v-if="configurable" :to="to" role="menuitem" tabindex="-1" data-test="board-configure" @click="hide()"><UIcon name="i-lucide-settings-2" class="icon-m" />{{ t('board.more.configure') }}</NuxtLink>
+      <button v-if="removable" type="button" role="menuitem" tabindex="-1" data-danger data-test="board-remove-open" @click="remove"><UIcon name="i-lucide-trash-2" class="icon-m" />{{ t('board.more.remove') }}</button>
     </div>
   </span>
 </template>

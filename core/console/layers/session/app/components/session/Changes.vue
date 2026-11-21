@@ -12,7 +12,7 @@ defineProps<{ changes: ChangeView[] }>();
         <template #label>
           <span class="sess-changes__name"><b>{{ splitPath(c.path).name }}</b><small class="mono">{{ splitPath(c.path).dir }}</small></span>
           <span class="sess-changes__n num"><i class="sess-add">+{{ c.added }}</i> <i class="sess-del">−{{ c.removed }}</i></span>
-          <span class="sess-changes__run">run {{ c.run }}</span>
+          <span class="sess-changes__run">{{ $t('session.run', { n: c.run }) }}</span>
         </template>
         <BaseDiff :lines="c.diff" />
       </BaseDisclosure>

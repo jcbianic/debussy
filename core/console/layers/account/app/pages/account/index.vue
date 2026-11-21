@@ -5,34 +5,36 @@
 // of another account than the expected one, reads the quota again. To change account: log out, then log in.
 import { accountFacts, accountVerdict } from "../../utils/account";
 
-definePageMeta({ crumbs: [{ label: "Compte" }] });
+definePageMeta({ crumbs: [{ label: tk("account.title") }] });
+const { t } = useI18n();
+const tongue = useTongue();
 const { ready, account, unreadable, reload, login, starting, send, sending, loginFailure, logout, leaving, logoutFailure, expect, expecting,
   expectFailure } = useAccount();
 const { quota, reload: reloadQuota, measure, measuring, measureFailure } = useAccountQuota({ look: true });
 watch(() => account.value?.expected, () => reloadQuota());
 await ready;
-useHead({ title: "Compte" });
+useHead({ title: () => t("account.title") });
 </script>
 
 <template>
   <AppPage>
-    <template #title>Compte Claude Code</template>
+    <template #title>{{ t("account.page") }}</template>
     <template v-if="account" #meta>
-      <BaseMeta><BasePill :tone="accountVerdict(account).tone" data-test="account-verdict">{{ accountVerdict(account).text }}</BasePill></BaseMeta>
+      <BaseMeta><BasePill :tone="accountVerdict(account, tongue).tone" data-test="account-verdict">{{ accountVerdict(account, tongue).text }}</BasePill></BaseMeta>
     </template>
     <template v-if="account?.logged_in" #actions>
       <AccountLogout :busy="leaving" @logout="logout" />
     </template>
     <template v-if="unreadable">
       <BaseNotice tone="bad" icon="i-lucide-unplug">{{ unreadable }}</BaseNotice>
-      <div><UButton color="neutral" variant="outline" icon="i-lucide-refresh-cw" label="Réessayer" @click="reload()" /></div>
+      <div><UButton color="neutral" variant="outline" icon="i-lucide-refresh-cw" :label="t('account.retry')" @click="reload()" /></div>
     </template>
     <template v-else-if="account">
       <BaseNotice v-if="logoutFailure" tone="bad" icon="i-lucide-circle-alert">{{ logoutFailure }}</BaseNotice>
       <BaseNotice v-if="!account.logged_in" tone="info" icon="i-lucide-info">
-        Claude Code n'est pas connecté : aucune session ne peut tourner.{{ account.expected.email ? ` Cette instance attend ${account.expected.email}.` : "" }}
+        {{ t("account.notConnected", { expects: account.expected.email ? t("account.expectsEmail", { email: account.expected.email }) : "" }) }}
       </BaseNotice>
-      <BaseFacts v-else :facts="accountFacts(account)" data-test="account-facts" />
+      <BaseFacts v-else :facts="accountFacts(account, tongue)" data-test="account-facts" />
       <AccountExpected v-if="account.logged_in" :email="account.email" :expected="account.expected" :busy="expecting" :failure="expectFailure"
                        @expect="expect" />
       <AccountQuota v-if="account.logged_in" :quota="quota" :busy="measuring" :failure="measureFailure" @measure="measure" />

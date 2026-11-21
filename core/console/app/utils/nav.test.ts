@@ -2,27 +2,34 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { goId } from "./keys.ts";
 import { HOME_NAV, isCurrent, navItems, navPath, parentPath, resolveCrumbs, shapeCrumbs, type NavSection } from "./nav.ts";
+import { tk } from "./i18n.ts";
+import { tongueOf } from "../../test/i18n.ts";
+const FR_TONGUE = tongueOf("fr");
 
-test("crumbs keep their fixed labels and take a param's value from the route", () => {
-  const specs = [{ label: "Sessions", to: "/sessions" }, { param: "name" }];
-  assert.deepEqual(resolveCrumbs(specs, { name: "demo" }), [{ label: "Sessions", to: "/sessions" }, { label: "demo" }]);
+const OBSERVABILITY = tk("shell.observability.label");
+const french = tongueOf("fr");
+
+test("a crumb's label is a key, said in the reader's language, and a param's crumb takes its value from the route", () => {
+  const specs = [{ label: OBSERVABILITY, to: "/observability" }, { param: "name" }];
+  assert.deepEqual(resolveCrumbs(specs, { name: "demo" }, {}, french), [{ label: "Observabilité", to: "/observability" }, { label: "demo" }]);
+  assert.deepEqual(resolveCrumbs(specs, { name: "demo" }, {}, tongueOf("en")), [{ label: "Observability", to: "/observability" }, { label: "demo" }]);
 });
 
 test("a param's crumb says the name its page gives the value, when it gives one (a session's page: its id, its name)", () => {
-  const specs = [{ label: "Sessions", to: "/sessions" }, { param: "key" }];
-  assert.deepEqual(resolveCrumbs(specs, { key: "0b6a" }, { "0b6a": "demo" }), [{ label: "Sessions", to: "/sessions" }, { label: "demo" }]);
-  assert.deepEqual(resolveCrumbs(specs, { key: "1c7f" }, { "0b6a": "demo" })[1], { label: "1c7f" });
+  const specs = [{ label: OBSERVABILITY, to: "/sessions" }, { param: "key" }];
+  assert.deepEqual(resolveCrumbs(specs, { key: "0b6a" }, { "0b6a": "demo" }, french), [{ label: "Observabilité", to: "/sessions" }, { label: "demo" }]);
+  assert.deepEqual(resolveCrumbs(specs, { key: "1c7f" }, { "0b6a": "demo" }, french)[1], { label: "1c7f" });
 });
 
 test("a crumb's link takes the route's params named in brackets", () => {
   const specs = [{ param: "board", to: "/boards/[board]" }, { param: "id" }];
-  assert.deepEqual(resolveCrumbs(specs, { board: "le flux", id: "3" }), [{ label: "le flux", to: "/boards/le%20flux" }, { label: "3" }]);
+  assert.deepEqual(resolveCrumbs(specs, { board: "le flux", id: "3" }, {}, french), [{ label: "le flux", to: "/boards/le%20flux" }, { label: "3" }]);
 });
 
 test("a missing param reads empty, a repeated one is joined, no spec gives no crumb", () => {
-  assert.deepEqual(resolveCrumbs([{ param: "x" }], {}), [{ label: "" }]);
-  assert.deepEqual(resolveCrumbs([{ param: "p" }], { p: ["a", "b"] }), [{ label: "a/b" }]);
-  assert.deepEqual(resolveCrumbs(undefined, {}), []);
+  assert.deepEqual(resolveCrumbs([{ param: "x" }], {}, {}, french), [{ label: "" }]);
+  assert.deepEqual(resolveCrumbs([{ param: "p" }], { p: ["a", "b"] }, {}, french), [{ label: "a/b" }]);
+  assert.deepEqual(resolveCrumbs(undefined, {}, {}, french), []);
 });
 
 test("an entry is current on its path and below it, not on a mere prefix", () => {
@@ -69,11 +76,17 @@ test("the sections' entries make one flat list, in the order of the sidebar: wha
 });
 
 test("the header's trail starts from the home, and each step starts with a capital", () => {
-  assert.deepEqual(shapeCrumbs([{ label: "debussy", to: "/boards/debussy" }, { label: "19" }]), [{ label: "Accueil", to: "/", home: true }, { label: "Debussy", to: "/boards/debussy" }, { label: "19" }]);
-  assert.deepEqual(shapeCrumbs([{ label: "Accueil" }]), [{ label: "Accueil" }]);
-  assert.deepEqual(shapeCrumbs([]), []);
+  assert.deepEqual(shapeCrumbs([{ label: "debussy", to: "/boards/debussy" }, { label: "19" }], FR_TONGUE), [{ label: "Accueil", to: "/", home: true }, { label: "Debussy", to: "/boards/debussy" }, { label: "19" }]);
+  assert.deepEqual(shapeCrumbs([{ label: "Accueil" }], FR_TONGUE), [{ label: "Accueil" }]);
+  assert.deepEqual(shapeCrumbs([], FR_TONGUE), []);
+});
+
+test("the home is said in the reader's language, and a trail that is only the home is not given it twice", () => {
+  const english = tongueOf("en");
+  assert.deepEqual(shapeCrumbs([{ label: "debussy", to: "/boards/debussy" }], english), [{ label: "Home", to: "/", home: true }, { label: "Debussy", to: "/boards/debussy" }]);
+  assert.deepEqual(shapeCrumbs([{ label: "Home" }], english), [{ label: "Home" }]);
 });
 
 test("up from a first-level page leads to the home", () => {
-  assert.equal(parentPath(shapeCrumbs([{ label: "Observabilité" }])), "/");
+  assert.equal(parentPath(shapeCrumbs([{ label: "Observabilité" }], FR_TONGUE)), "/");
 });

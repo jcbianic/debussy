@@ -8,6 +8,7 @@
 import type { JournalDigest, JournalPage, JournalScope, JournalWho } from "~/utils/journal";
 
 export function useJournal(scope: () => JournalScope, o: { state?: () => string | undefined; changed?: () => unknown; poll?: boolean } = {}) {
+  const tongue = useTongue();
   const gateway = useGateway();   // with the Director's session (ADR 0027)
   const who = ref<JournalWho>("all");
   const state = () => o.state?.() ?? "";
@@ -34,7 +35,7 @@ export function useJournal(scope: () => JournalScope, o: { state?: () => string 
 
   const lines = computed(() => journalMerge([...olders.value, ...(read.data.value ? [read.data.value] : []), ...newers.value]));
   const more = computed(() => olderMore.value ?? read.data.value?.more ?? false);
-  const failure = computed(() => failed.value || (read.error.value ? errorText(read.error.value) : ""));
+  const failure = computed(() => failed.value || (read.error.value ? errorText(read.error.value, tongue.value) : ""));
   const busy = computed(() => asking.value);
 
   /** Runs `ask` for the journal as it is now, and keeps its answer unless the scope, the state or whose lines changed meanwhile. */
@@ -44,7 +45,7 @@ export function useJournal(scope: () => JournalScope, o: { state?: () => string 
       const page = await ask();
       if (key() === at) keep(page);
     } catch (e) {
-      if (key() === at) failed.value = errorText(e);
+      if (key() === at) failed.value = errorText(e, tongue.value);
     }
   }
 

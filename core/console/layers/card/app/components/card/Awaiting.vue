@@ -3,11 +3,12 @@
 // none waits.
 import type { CardAwaiting } from "../../utils/cards";
 
+const { t } = useI18n();
 defineProps<{ others: CardAwaiting[] }>();
 </script>
 
 <template>
   <NuxtLink v-if="others.length" :to="cardPath(others[0]!.card)" class="card-awaiting" :title="others[0]!.card.title" data-test="card-awaiting">
-    <BasePill tone="warn">À vous : {{ others.length }} · suivante →</BasePill>
+    <BasePill tone="warn">{{ t("card.awaiting", { n: others.length }) }}</BasePill>
   </NuxtLink>
 </template>

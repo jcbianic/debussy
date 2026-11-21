@@ -4,6 +4,8 @@ import { mount } from "../../../test/mount.ts";
 import type { PlacedActivity, PlacedCard } from "../../utils/tile.ts";
 import { tileMiss } from "../../utils/tile.ts";
 import CardTile from "./CardTile.vue";
+import { tongueOf } from "../../../test/i18n.ts";
+const FR_TONGUE = tongueOf("fr");
 
 const NOW = Date.parse("2026-11-09T12:00:00Z");
 const quiet: PlacedActivity = {
@@ -334,7 +336,7 @@ test("folded, the over-target cost carries the mark, and a lead over its target 
   const signals = find("[data-test=board-card-signals]")!;
   assert.equal(signals.querySelector(".num[data-miss]")!.textContent, "$3.20");
   const icon = findAll("[data-test=board-card-signals] [data-icon=i-lucide-target]");
-  assert.deepEqual(icon.map((i) => i.getAttribute("aria-label")), [tileMiss({ missed: ["lead"] }).lead]);
+  assert.deepEqual(icon.map((i) => i.getAttribute("aria-label")), [tileMiss({ missed: ["lead"] }, FR_TONGUE).lead]);
   const calm = await mount(CardTile, props(placed({ word: "running", handler: "id-12", handler_name: "card-12", cost_usd: 3.2, active: 1, missed: ["cost"] }), { folded: true }));
   assert.equal(calm.find("[data-test=board-card-signals] [data-icon=i-lucide-target]"), null);
 });

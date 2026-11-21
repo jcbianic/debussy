@@ -7,6 +7,7 @@ const { zone } = useFormat();
 
 const props = defineProps<{ tree: Tree; now: number; inline?: boolean; inspected?: string | null }>();
 const emit = defineEmits<{ enter: [session: string]; leave: [] }>();
+const tongue = useTongue();
 const el = ref<HTMLElement | null>(null);
 const width = ref(0);
 let sizer: ResizeObserver | undefined;
@@ -19,14 +20,14 @@ watch(el, (e) => {
 onBeforeUnmount(() => sizer?.disconnect());
 
 const pairs = computed(() => buildPairs(props.tree));
-const layout = computed(() => sequence(props.tree, pairs.value, zone.value, props.now, sequenceWidth(width.value) || undefined));
+const layout = computed(() => sequence(props.tree, pairs.value, zone.value, props.now, sequenceWidth(width.value) || undefined, tongue.value));
 const shown = computed(() => props.tree.sessions.length > 1);
 const narrow = computed(() => width.value < BESIDE_MIN);
 /** The link chosen, by its index among `pairs` (null: none): the page may hold it (`v-model:pair`), else it is the first one, as ever. */
 const pair = defineModel<number | null>("pair", { default: 0 });
 const item = ref<string | null>(null);
 const sheet = ref(false);
-const panel = computed(() => (pair.value === null ? null : pairView(props.tree, pairs.value, pair.value, zone.value, props.now)));
+const panel = computed(() => (pair.value === null ? null : pairView(props.tree, pairs.value, pair.value, zone.value, props.now, tongue.value)));
 const select = (p: number, id: string) => { pair.value = p; item.value = id; sheet.value = true; if (props.inspected) emit("leave"); };
 const close = () => { sheet.value = false; emit("leave"); };
 const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
@@ -43,5 +44,5 @@ defineExpose({ pairs, step });
     <slot v-if="inspected" name="inspector" />
     <SessionLinkPanel v-else-if="panel" :view="panel" :item="item" @step="step" @close="close" />
   </div>
-  <BaseEmpty v-if="!shown" data-test="tree-empty">Cette session n'a lancé aucune sous-session : l'arbre s'étoffera dès qu'elle en lancera une.</BaseEmpty>
+  <BaseEmpty v-if="!shown" data-test="tree-empty">{{ $t('session.tree.empty') }}</BaseEmpty>
 </template>

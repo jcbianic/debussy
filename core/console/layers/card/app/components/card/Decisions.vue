@@ -11,6 +11,8 @@ const props = withDefaults(
   defineProps<{ decisions: readonly CardAwaited[]; busy: boolean; failure: string; types?: readonly { id: string; label: string }[]; steps?: readonly { state: string; label: string; demandable: readonly string[] }[]; card: Pick<CardView, "id" | "title" | "state">; boardIcon?: string; boardName?: string }>(),
   { types: () => [], steps: () => [], boardIcon: "", boardName: "" },
 );
+const { t } = useI18n();
+const { lasting } = useFormat();
 const emit = defineEmits<{ decide: [choice: CardChoice]; open: [type: string] }>();
 const notes = ref<Record<string, string>>({});
 const files = ref<Record<string, File[]>>({});   // what goes with each note
@@ -30,21 +32,21 @@ function primary(x: CardAwaited) {
 </script>
 
 <template>
-  <section class="card-ask" aria-label="Ce qu'elle attend" data-test="card-decisions">
+  <section class="card-ask" :aria-label="t('card.decisions.label')" data-test="card-decisions">
     <div class="card-ask__head" data-test="card-decisions-card">
       <div class="card-ask__pills">
         <span v-if="boardName || boardIcon" class="card-ask__pill" data-test="card-decisions-board"><UIcon v-if="boardIcon" :name="cardBoardIcon(boardIcon)" />{{ boardName }}</span>
-        <span class="card-ask__pill num" data-test="card-decisions-id">n° {{ card.id }}</span>
+        <span class="card-ask__pill num" data-test="card-decisions-id">{{ t("card.page.number", { id: card.id }) }}</span>
         <span v-if="card.state" class="card-ask__pill card-ask__pill--state" data-test="card-decisions-state">{{ card.state }}</span>
         <template v-for="x in decisions" :key="x.id">
           <span class="card-decision-title" :data-decision-label="x.id">
             <UIcon name="i-lucide-gavel" />
             <b>{{ x.label }}</b>
-            <small v-if="x.deposits.length">sur
+            <small v-if="x.deposits.length">{{ t("card.decisions.on") }}
               <button v-for="d in x.deposits" :key="d.id" type="button" class="card-link card-decision__on" @click="emit('open', d.type)">{{ d.name }}</button>
             </small>
-            <small v-else-if="x.on.length">sur {{ x.on.join(", ") }}</small>
-            <small v-if="x.since" class="num" data-test="card-decision-since">· attendue depuis {{ lasting(x.waiting) }}</small>
+            <small v-else-if="x.on.length">{{ t("card.decisions.onThese", { names: x.on.join(", ") }) }}</small>
+            <small v-if="x.since" class="num" data-test="card-decision-since">· {{ t("card.decisions.since", { time: lasting(x.waiting) }) }}</small>
           </span>
         </template>
       </div>
@@ -52,7 +54,7 @@ function primary(x: CardAwaited) {
     </div>
     <article v-for="x in decisions" :key="x.id" class="card-decision" :data-decision="x.id">
       <div class="card-decision__act">
-        <BaseComposer surface="decision-note" :about="`card:${card.id}`" :model-value="notes[x.id] ?? ''" mode="form" placeholder="Une note, pour le handler" :data-test="`card-note-${x.id}`" :files="files[x.id] ?? []" @update:model-value="(v) => (notes[x.id] = v)" @update:files="(f) => (files[x.id] = f ?? [])" @submit="primary(x)" />
+        <BaseComposer surface="decision-note" :about="`card:${card.id}`" :model-value="notes[x.id] ?? ''" mode="form" :placeholder="t('card.decisions.note')" :data-test="`card-note-${x.id}`" :files="files[x.id] ?? []" @update:model-value="(v) => (notes[x.id] = v)" @update:files="(f) => (files[x.id] = f ?? [])" @submit="primary(x)" />
         <div class="card-options">
           <UButton
             v-for="o in x.options" :key="o.id" size="xl" class="card-options__btn" :color="o.id === cardPrimary(x.options, notes[x.id] ?? '') ? 'primary' : 'neutral'" :variant="o.id === cardPrimary(x.options, notes[x.id] ?? '') ? 'solid' : 'outline'"

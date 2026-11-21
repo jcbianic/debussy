@@ -2,8 +2,10 @@
 browser presents a session of a day, a cookie set here when the door is opened, which carries its end signed with the key (so the
 gateway, not the browser, holds when it ends), and which the console relays with every request it makes to the gateway.
 
-GET  /director         {director, asks}: whether the request presents a session (the console asks before it draws a page), and what
-                       opens the door: the Director's login once it is set, else the key
+GET  /director         {director, asks, instance, language}: whether the request presents a session (the console asks before it draws a page),
+                       what opens the door (the Director's login once it is set, else the key), and the instance's id and language, read at
+                       each ask in the instance held (a reload applies the language) and told to anyone: the id is no secret, and the console
+                       needs both before the door to name the reader's cookie and draw the page (ADR 0082). No instance held: "" and "fr"
 POST /director {name, password} | {key}
                        the door opened: by the login once it is set (typed on the console's /login), else by the key (the link
                        `debussy start` prints): a session's cookie is set (204); wrong, 401, after a pause (`PAUSE`)
@@ -23,6 +25,7 @@ import asyncio
 import hashlib
 import hmac
 import time
+from collections.abc import Callable
 from typing import Literal
 
 from fastapi import APIRouter, Request, Response
@@ -32,6 +35,7 @@ from pydantic import BaseModel
 from debussy.kernel.director import Credentials
 from debussy.kernel.errors import not_found
 from debussy.kernel.errors import refused as refusal
+from debussy.kernel.instance import Instance, Language
 from debussy.kernel.views import View
 
 OPEN = ("/health", "/director")  # what answers without the key: whether the gateway is up, and where the key is given
@@ -46,6 +50,8 @@ ANONYMOUS = "Directeur"  # how the Director is named while they have set no logi
 class Director(BaseModel):
     director: bool
     asks: Literal["key", "login"]
+    instance: str  # the instance's id ("" when none is held): the console names the reader's language cookie after it
+    language: Language  # the instance's language, for a browser with no cookie
 
 
 IMAGE_BODY = {"requestBody": {"required": True, "content": {"image/*": {"schema": {"type": "string", "format": "binary"}}}}}
@@ -100,14 +106,21 @@ def refused(code: str, why: str) -> JSONResponse:
     return JSONResponse({"detail": why, "code": code}, status_code=401)
 
 
-def router(credentials: Credentials | None) -> APIRouter:
-    """The door's routes. No credentials (the tests that speak to the gateway): it is open, and asks for the key."""
+def router(credentials: Credentials | None, held: Callable[[], Instance | None] = lambda: None) -> APIRouter:
+    """The door's routes. No credentials (the tests that speak to the gateway): it is open, and asks for the key. `held`: the instance the
+    bricks hold, asked at each `GET /director`."""
     r = APIRouter(tags=["director"])
     key = credentials.key() if credentials else None
 
     @r.get("/director", response_model=Director)
     def director(request: Request) -> Director:
-        return Director(director=presents(request, key), asks="login" if credentials and credentials.login() else "key")
+        i = held()
+        return Director(
+            director=presents(request, key),
+            asks="login" if credentials and credentials.login() else "key",
+            instance=i.id if i else "",
+            language=i.language if i else "fr",
+        )
 
     @r.post("/director", status_code=204, response_class=Response, responses={401: {}})
     async def open_door(body: Opening) -> Response:

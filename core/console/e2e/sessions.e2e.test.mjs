@@ -190,6 +190,121 @@ test("the door asks the Director's login, and the key no more", EACH, async () =
   errors.splice(before).forEach((e) => assert.match(e, /401/));   // the wrong password, which the browser said
 });
 
+test("the instance's language is the page's for a browser with no cookie, a cookie keeps its own, and a reload changes it without a restart", EACH, async () => {
+  const file = join(instance, "debussy.toml");
+  const written = readFileSync(file, "utf8");
+  const open = () => fetch(`http://127.0.0.1:${GATEWAY}/director`).then((r) => r.json());   // the open route: no session, no cookie
+  const reload = async () => (await (await gateway("/instance/reload", { method: "POST" })).json()).applied.map((c) => c.field);
+  const context = await browser.newContext();
+  const door = await context.newPage();
+  const seen = [];
+  door.on("pageerror", (e) => seen.push(e.message));
+  door.on("console", (m) => m.type() === "error" && seen.push(m.text()));
+  // The door is there as soon as the server has drawn it: the language is read once the browser has hydrated it (and a next visit does not interrupt it).
+  const lang = async () => { await door.goto(`${BASE}/login`); await door.locator("[data-test=director-door]").waitFor(); await door.waitForFunction(() => window.useNuxtApp?.().isHydrating === false); return door.locator("html").getAttribute("lang"); };
+  try {
+    assert.deepEqual(await open(), { director: false, asks: "login", instance: "demo", language: "fr" });
+    assert.equal(await lang(), "fr");
+    writeFileSync(file, written.replace('version = "0.3.0"', 'version = "0.3.0"\nlanguage = "en"'));
+    assert.deepEqual(await reload(), ["language"]);   // applied at once, nothing waits for a restart
+    assert.equal((await open()).language, "en");
+    assert.equal(await lang(), "en");
+    await context.addCookies([{ name: "debussy-lang-demo", value: "fr", url: BASE }]);   // a reader's own choice beats the instance's
+    assert.equal(await lang(), "fr");
+  } finally {
+    writeFileSync(file, written);
+    await reload();
+  }
+  await context.clearCookies();
+  assert.equal(await lang(), "fr");   // back in French, for every browser with no cookie
+  assert.deepEqual(seen.filter((e) => !/401/.test(e)), [], "no hydration error");
+  await context.close();
+});
+
+test("a cookie written while the browser still waits for its catalogue does not change the language the server drew: no hydration mismatch", EACH, async () => {
+  const file = join(instance, "debussy.toml");
+  const written = readFileSync(file, "utf8");
+  const reload = async () => (await (await gateway("/instance/reload", { method: "POST" })).json()).applied.map((c) => c.field);
+  const context = await browser.newContext();
+  const door = await context.newPage();
+  const seen = [];
+  door.on("pageerror", (e) => seen.push(e.message));
+  door.on("console", (m) => m.type() === "error" && seen.push(m.text()));
+  let delayed = 0;
+  // The catalogue is slow (500 ms): the browser's script waits for it, and the reader's choice (French) is written meanwhile, as another tab does.
+  await door.route("**/_i18n/**", async (route) => {
+    delayed++;
+    await context.addCookies([{ name: "debussy-lang-demo", value: "fr", url: BASE }]);
+    await new Promise((r) => setTimeout(r, 500));
+    await route.continue();
+  });
+  try {
+    writeFileSync(file, written.replace('version = "0.3.0"', 'version = "0.3.0"\nlanguage = "en"'));
+    assert.deepEqual(await reload(), ["language"]);
+    await door.goto(`${BASE}/login`);
+    await door.locator("[data-test=director-door]").waitFor();
+    await door.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+    assert.ok(delayed > 0, "the catalogue was not asked for through /_i18n/: the route does not delay it");
+    assert.equal(await door.locator("html").getAttribute("lang"), "en");   // the server's language, kept: the cookie came after it drew the page
+    assert.deepEqual(seen.filter((e) => !/401/.test(e)), [], "no hydration error");
+  } finally {
+    writeFileSync(file, written);
+    await reload();
+    await context.close();
+  }
+});
+
+// The console in English, page by page, as a reader whose browser says « en »: each page names what it shows in English (`says`) and carries no
+// word of French from its list (`never`, sentinels of what the page said in French before). Small groups, no board: the pages of a bare instance.
+const ENGLISH_PAGES = [
+  { group: "home, the palette", path: "/", says: /Home/, never: /Accueil|À traiter|Rien à traiter|Aujourd'hui/ },
+  { group: "the instance", path: "/instance", says: /Definition|Director/, never: /Définition|Directeur de|Redémarrer|Mettre à jour/ },
+  { group: "the instance", path: "/instance/shortcuts", says: /Shortcuts|Go to/, never: /Raccourcis|Aller à/ },
+  { group: "the instance", path: "/extensions", says: /Extensions/, never: /Aucune extension|Activer/ },
+  { group: "the account", path: "/account", says: /Account|Claude Code/, never: /Compte|Connexion|déconnecter/ },
+  { group: "the machine and the queue", path: "/observability/host", says: /Machine|Load|Processor/i, never: /Charge de|Processeur|Mémoire vive|Aucun/ },
+  { group: "the machine and the queue", path: "/observability/queue", says: /Queue|Jobs/i, never: /File d'attente|Travaux en|Aucun travail/ },
+  { group: "the agents", path: "/organisation", says: /Organization/, never: /Organisation|Aucun agent|Affectations|Départements/ },
+  { group: "the sessions", path: "/observability/sessions", says: /Sessions/, never: /Aucune session|Archivées|Statut/ },
+];
+
+for (const group of [...new Set(ENGLISH_PAGES.map((p) => p.group))]) {
+  test(`the console is in English on ${group}: what it says is English, and no sentinel of French is left`, EACH, async () => {
+    const context = await browser.newContext();
+    await context.addCookies([
+      { name: cookie.split("=")[0], value: cookie.slice(cookie.indexOf("=") + 1), url: BASE, httpOnly: true },
+      { name: "debussy-lang-demo", value: "en", url: BASE },
+    ]);
+    const walk = await context.newPage();
+    const seen = [];
+    walk.on("pageerror", (e) => seen.push(e.message));
+    walk.on("console", (m) => m.type() === "error" && seen.push(m.text()));
+    try {
+      for (const p of ENGLISH_PAGES.filter((x) => x.group === group)) {
+        await walk.goto(`${BASE}${p.path}`);
+        await walk.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+        await walk.locator("main, [role=main], body").first().waitFor();
+        await walk.waitForFunction(() => document.documentElement.lang === "en", null, { timeout: 5000 }).catch(() => {});   // `/` is drawn in the browser (no server render): the tag follows the language a moment after hydration
+        assert.equal(await walk.locator("html").getAttribute("lang"), "en", p.path);
+        const text = await walk.locator("body").innerText();
+        assert.match(text, p.says, `${p.path} says what it shows in English`);
+        assert.doesNotMatch(text, p.never, `${p.path} has no French left`);
+      }
+      if (group === "home, the palette") {
+        await walk.goto(BASE);
+        await walk.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+        await walk.keyboard.press(`${metaKey()}+k`);
+        await walk.getByRole("option", { name: /Go to the instance|Open the Instance page|Instance/ }).first().waitFor();
+        assert.doesNotMatch(await walk.locator("[role=dialog]").innerText(), /Aller à|Ouvrir|Recherche/);
+        await walk.keyboard.press("Escape");
+      }
+      assert.deepEqual(seen.filter((e) => !/401/.test(e)), [], "no page error");
+    } finally {
+      await context.close();
+    }
+  });
+}
+
 test("the old address of the sessions redirects, its query with it, and so does the return of the login", EACH, async () => {
   const before = errors.length;
   await page.context().clearCookies({ name: (await page.context().cookies()).find((c) => c.httpOnly).name });
@@ -495,6 +610,7 @@ test("the rail folds as a whole and section by section", EACH, async () => {
 
 test("a page opened while a run is live hydrates without error and shows the run going", EACH, async () => {
   await page.goto(`${BASE}/observability/sessions/demo`);
+  await hydrated();   // a text typed before the page is hydrated is lost: the form starts from empty
   await page.fill("[data-test=message]", "un run un peu long [lent]");
   await page.click("button[type=submit][aria-label='Envoyer']");
   await page.locator(".bubble__typing").waitFor();
@@ -528,6 +644,7 @@ test("a page opened while a run is live hydrates without error and shows the run
 
 test("stopping interrupts the run and keeps the session; archiving takes it off the index", EACH, async () => {
   await page.goto(`${BASE}/observability/sessions/demo`);
+  await hydrated();
   await page.fill("[data-test=message]", "encore un [lent]");
   await page.click("button[type=submit][aria-label='Envoyer']");
   await page.click("button:has-text('Arrêter')");
@@ -2263,6 +2380,7 @@ test("the instance's subjects, a sub-agent each, start from its page and are hel
   const first = await atSession("instance-1");
   await said("Réponse à : L'instance « Démo », c'est son dépôt").waitFor({ timeout: 20000 });
   await page.goto(`${BASE}/instance`);
+  await hydrated();   // a text typed before the page is hydrated is lost: the form starts from empty
   assert.equal(await page.locator("[data-test=attention-no_session]").count(), 0);
   await page.locator("[data-test=instance-session-new]").fill("Écris le README.");
   await page.getByRole("button", { name: "Nouvelle session" }).click();   // a second subject, a second sub-agent
@@ -4133,11 +4251,13 @@ test("on a 560 px window the send button of the session page and of the board st
   await page.goto(`${BASE}/sessions/demo`);
   const message = page.locator("[data-test=message]");
   await message.waitFor();
+  await hydrated();   // the layout's quota probe is a POST of its mount: it must not fall in the count below
   await converse(message, page.locator("[data-test=chat]"), "Page");
   await failing(message, "Page");
   // The board's steward, in its panel.
   await page.goto(`${BASE}/boards/${fluxId}`);
   await page.locator("[data-test=board-steward-pill] [data-test=board-steward-presence]").waitFor();
+  await hydrated();
   await page.locator("[data-test=board-steward-pill]").click();
   const panel = page.locator("[role=dialog]");
   const talk = panel.locator("[data-test=board-talk]");
@@ -4247,6 +4367,23 @@ test("an extension's console layer is in the build, attaches to the text fields 
   await page.keyboard.press(`${metaKey()}+k`);
   await page.getByRole("option", { name: /Écrire dans le champ actif \(sonde\)/ }).waitFor();   // in the palette (the page already lists it)
   await page.keyboard.press("Escape");
+  // In English the layer speaks English with no word of it in the core: its button, and its command in the palette and the Raccourcis page.
+  const lang = { name: "debussy-lang-demo", url: BASE };
+  await page.context().addCookies([{ ...lang, value: "en" }]);
+  try {
+    await page.goto(`${BASE}/instance/shortcuts`);
+    await hydrated();
+    await page.locator("[data-test=shortcuts-ask]").focus();
+    await probe.waitFor();
+    assert.doesNotMatch(await page.locator("[data-test=shortcuts]").innerText(), /Aller à/);   // the table's section titles too
+    assert.equal(await probe.getAttribute("aria-label"), "Write in the field (probe)");
+    assert.match(await page.locator("[data-test=\"shortcut-probe.fill\"]").innerText(), /Write in the active field \(probe\)/);
+    await page.keyboard.press(`${metaKey()}+k`);
+    await page.getByRole("option", { name: /Write in the active field \(probe\)/ }).waitFor();
+    await page.keyboard.press("Escape");
+  } finally {
+    await page.context().addCookies([{ ...lang, value: "fr" }]);
+  }
 });
 
 test("a video deposited on a card is played in the console, in its versions and on its own page", EACH, async () => {
@@ -4418,6 +4555,51 @@ test("a dag: the Director enters a box, answers, finds the draft after a new dep
   await page.locator("[data-test=card-dag-box-a]", { hasText: "Prise en compte (v3)" }).waitFor();
   await page.locator("[data-test=card-dag-tracks]", { hasText: "Prise en compte (v3)" }).waitFor();
   await page.setViewportSize({ width: 1200, height: 800 });
+});
+
+test("the reader chooses their language in Apparence: no reload, it survives a reload and a new context, another instance's cookie is ignored", EACH, async () => {
+  const [name, value] = [cookie.split("=")[0], cookie.slice(cookie.indexOf("=") + 1)];
+  const session = { name, value, url: BASE, httpOnly: true };
+  const seen = [];
+  const watch = (p) => { p.on("pageerror", (e) => seen.push(e.message)); p.on("console", (m) => ["error", "warning"].includes(m.type()) && seen.push(m.text())); };
+  const open = async (context) => {
+    const p = await context.newPage();
+    watch(p);
+    await p.goto(`${BASE}/observability/sessions`);
+    await p.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+    return p;
+  };
+  const lang = (p) => p.locator("html").getAttribute("lang");
+  const choose = async (p, language) => { await p.click("[data-test=appearance]"); await p.locator("[data-test=appearance-language] button", { hasText: language }).click(); await p.keyboard.press("Escape"); };
+  const mine = await browser.newContext();
+  await mine.addCookies([session]);
+  const p = await open(mine);
+  assert.equal(await lang(p), "fr");
+  await p.evaluate(() => { window.__same = true; });   // a reload would lose it: no `load` event
+  await choose(p, "English");
+  await p.locator("[data-test=tab-Cards]").waitFor();   // the tabs, the palette's text and the title follow, at once
+  assert.equal(await lang(p), "en");
+  assert.equal(await p.evaluate(() => window.__same), true, "the page was not reloaded");
+  assert.match(await p.title(), /^Sessions · Observability · Démo/);   // an earlier test renames the instance « Démo II »: the title's language is what is checked
+  assert.ok((await mine.cookies()).some((c) => c.name === "debussy-lang-demo" && c.value === "en"));
+  await p.reload();
+  await p.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+  assert.equal(await lang(p), "en");   // the server drew it in English: kept across the reload
+  const other = await browser.newContext();   // a new context carrying the same cookies, and one with none
+  await other.addCookies([session, ...(await mine.cookies()).filter((c) => c.name === "debussy-lang-demo").map((c) => ({ name: c.name, value: c.value, url: BASE }))]);
+  const bare = await browser.newContext();
+  await bare.addCookies([session]);
+  const [a, b] = [await open(other), await open(bare)];
+  assert.deepEqual([await lang(a), await lang(b)], ["en", "fr"], "two contexts, each its own language");
+  await a.context().close();
+  const foreign = await browser.newContext();   // the cookie of an instance with another id counts for nothing
+  await foreign.addCookies([session, { name: "debussy-lang-elsewhere", value: "en", url: BASE }]);
+  assert.equal(await lang(await open(foreign)), "fr");
+  await choose(p, "Français");
+  await p.locator("[data-test=tab-Cartes]").waitFor();
+  assert.equal(await lang(p), "fr");   // and back
+  assert.deepEqual(seen.filter((e) => !/401/.test(e)), [], "no hydration warning");
+  for (const c of [mine, bare, foreign]) await c.close();
 });
 
 test("the page Skills, reached from the sidebar: a skill written in skills/, opened, its SKILL.md edited, ticked on an agent, dropped once off it", EACH, async () => {

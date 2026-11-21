@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { relationsFixture } from "../../../../test/relations.ts";
 import { roleHue } from "../../../../app/utils/role.ts";
 import { cardInstrumentRows, cardInstrumentsEmpty, cardInstrumentsSummary, cardRelationsTray, cardExchangeView, cardLecture, cardPartyMark, cardPartyPersona, cardPartyState, cardRelationsAround, cardRelationsCentre, cardRelationsLabel, cardRelationsLayout, cardRelationsLegend, cardRelationsNote, cardRelationsStep, cardRelationsTrail, cardRelationsUp, cardActivations, cardExchangeCounts, cardFrieze, cardGlideStep, cardInstrumentsAt, cardRelationsAt, cardHues, cardPairKey, cardPickedOf } from "./cardRelations.ts";
+import { tongueOf } from "../../../../test/i18n.ts";
+const FR_TONGUE = tongueOf("fr");
 
 const { T, party, exchange, message, card, instruments, staircase, DIRECTOR } = relationsFixture;
 
@@ -82,8 +84,8 @@ test("a label tells the name, the role and persona, then the span of its runs, i
   const r = card(1);
   const d = r.parties[2]!;
   Object.assign(d, { persona: "Farrenc", runs: [{ session: "s", n: 1, status: "done", started_at: T(3), ended_at: T(9) }] });
-  assert.deepEqual(cardRelationsLabel(r, "assignment:1", d.key, "UTC"), ["d1", "Farrenc", "10:03–10:09 · ↓1 ↑0 · $1.00"]);
-  assert.deepEqual([{ state: "running" }, { state: "idle" }, { state: "done" }].map((s) => cardPartyMark({ ...d, states: [s] } as never)), ["● actif", "en pause", ""]);
+  assert.deepEqual(cardRelationsLabel(r, "assignment:1", d.key, "UTC", FR_TONGUE), ["d1", "Farrenc", "10:03–10:09 · ↓1 ↑0 · $1.00"]);
+  assert.deepEqual([{ state: "running" }, { state: "idle" }, { state: "done" }].map((s) => cardPartyMark({ ...d, states: [s] } as never, FR_TONGUE)), ["● actif", "en pause", ""]);
 });
 
 test("a label that already begins with its agent does not say the persona again", () => {
@@ -91,7 +93,7 @@ test("a label that already begins with its agent does not say the persona again"
   const d = r.parties[2]!;
   Object.assign(d, { name: "Farrenc · carte 1 · Titre", persona: "Farrenc" });
   assert.equal(cardPartyPersona(d), "");
-  assert.deepEqual(cardRelationsLabel(r, d.key, d.key, "UTC").slice(0, 1), ["Farrenc · carte 1 · Titre"]);
+  assert.deepEqual(cardRelationsLabel(r, d.key, d.key, "UTC", FR_TONGUE).slice(0, 1), ["Farrenc · carte 1 · Titre"]);
   assert.equal(cardPartyPersona({ ...d, name: "d1" }), "Farrenc", "a name that does not say it keeps the persona beside it");
 });
 
@@ -99,7 +101,7 @@ test("the exchange of the centre with a delegation, word for word: ↓ the order
   const r = card(1);
   r.messages.push(message("m5", "assignment:2", "assignment:1", { at: T(8), text: "done", run: 2, delivered_at: null }) as never, message("m6", "assignment:1", "assignment:2", { preamble: "You are d1", text: "do it" }) as never);
   r.exchanges[1] = exchange("assignment:1", "assignment:2", ["m6", "m5"], 1, 1) as never;
-  const view = cardExchangeView(r, "assignment:1", "assignment:2", "UTC")!;
+  const view = cardExchangeView(r, "assignment:1", "assignment:2", "UTC", undefined, FR_TONGUE)!;
   assert.equal(view.title, "card-42 ⇄ d1");
   assert.deepEqual([view.index, view.total], [1, 2], "the second of the centre's exchanges: the Director's, then this one");
   assert.deepEqual(view.items.map((i) => [i.dir, i.body]), [["↓", "do it"], ["↑", "done"]]);
@@ -113,15 +115,15 @@ test("the Director's exchange: his messages down, the card's journal lines up, t
   const r = card(1);
   r.messages.push(message("j3", "assignment:1", "director", { kind: "journal", label: "Rapport", text: "built" }) as never);
   r.exchanges[0] = exchange("director", "assignment:1", ["m0", "j3"], 1, 1) as never;
-  const view = cardExchangeView(r, "assignment:1", "director", "UTC")!;
+  const view = cardExchangeView(r, "assignment:1", "director", "UTC", undefined, FR_TONGUE)!;
   assert.deepEqual(view.items.map((i) => [i.dir, i.kind, i.hue]), [["↓", "msg", "director"], ["↑", "journal", roleHue("card-handler")]]);
   assert.match(view.items[1]!.route, /journal · Rapport/);
   assert.equal(view.kind, "director");
 });
 
 test("no exchange, no view", () => {
-  assert.equal(cardExchangeView(card(1), "assignment:1", "assignment:1", "UTC"), null);
-  assert.equal(cardExchangeView(card(1), "assignment:1", "nobody", "UTC"), null);
+  assert.equal(cardExchangeView(card(1), "assignment:1", "assignment:1", "UTC", undefined, FR_TONGUE), null);
+  assert.equal(cardExchangeView(card(1), "assignment:1", "nobody", "UTC", undefined, FR_TONGUE), null);
 });
 
 test("◀ ▶ go round the centre's exchanges: the one on top, then those on the right", () => {
@@ -184,25 +186,25 @@ test("a delegation at the centre has on top the one who set it off, and on the r
 
 test("on top, a delegation says it set the centre off, and when", () => {
   const r = nested();
-  const label = cardRelationsLabel(r, "assignment:3", "assignment:2", "UTC");
+  const label = cardRelationsLabel(r, "assignment:3", "assignment:2", "UTC", FR_TONGUE);
   assert.match(label[0]!, /^d1/);
   assert.equal(label[1], "l'a déclenché · 10:01");
-  assert.equal(cardRelationsLabel(r, "assignment:1", "director", "UTC")[1]?.startsWith("crée la carte"), true, "the Director still creates the card");
+  assert.equal(cardRelationsLabel(r, "assignment:1", "director", "UTC", FR_TONGUE)[1]?.startsWith("crée la carte"), true, "the Director still creates the card");
 });
 
 test("the note of a delegation at the centre names who it spoke to and says there is no sub-delegation", () => {
-  assert.match(cardRelationsNote(card(3), "assignment:3"), /^d2 n'a parlé qu'à card-42 : aucune sous-délégation sur cette carte\.$/);
-  assert.equal(cardRelationsNote(card(0), "assignment:1"), "card-42 n'a encore sollicité personne : les relations apparaîtront à sa première délégation.");
-  assert.equal(cardRelationsNote(card(2), "assignment:1"), "");
-  assert.equal(cardRelationsNote(nested(), "assignment:3"), "");
+  assert.match(cardRelationsNote(card(3), "assignment:3", FR_TONGUE), /^d2 n'a parlé qu'à card-42 : aucune sous-délégation sur cette carte\.$/);
+  assert.equal(cardRelationsNote(card(0), "assignment:1", FR_TONGUE), "card-42 n'a encore sollicité personne : les relations apparaîtront à sa première délégation.");
+  assert.equal(cardRelationsNote(card(2), "assignment:1", FR_TONGUE), "");
+  assert.equal(cardRelationsNote(nested(), "assignment:3", FR_TONGUE), "");
 });
 
 test("the legend names the roles present around the centre, once each, with the colour slot of each", () => {
-  const legend = cardRelationsLegend(card(3), "assignment:1");
+  const legend = cardRelationsLegend(card(3), "assignment:1", FR_TONGUE);
   assert.deepEqual(legend.map((l) => l.label), ["card-handler", "Directeur", "architect", "reviewer"]);
   assert.equal(legend[1]!.hue, "director");
   assert.equal(legend[2]!.hue, roleHue("architect"));
-  assert.deepEqual(cardRelationsLegend(card(3), "assignment:3").map((l) => l.label), ["reviewer", "card-handler"], "the centre's role first, then its owner's");
+  assert.deepEqual(cardRelationsLegend(card(3), "assignment:3", FR_TONGUE).map((l) => l.label), ["reviewer", "card-handler"], "the centre's role first, then its owner's");
 });
 
 test("on a narrow stage the geometry is the compact one: a smaller circle, bigger bubbles at least, one line of label on the arc", () => {
@@ -239,26 +241,26 @@ test("a chosen delegate has its two mini rings at its own 10 and 11 o'clock; the
 });
 
 test("a ring says what it holds: how many tools and calls, none, unreadable, or that it is being read", () => {
-  assert.equal(cardInstrumentsSummary(instruments({ tools: [instruments().tools[0]!] }), "tools"), "1 outil · 5 appels");
-  assert.equal(cardInstrumentsSummary(instruments(), "tools"), "2 outils · 7 appels");
-  assert.equal(cardInstrumentsSummary(instruments(), "skills"), "1 skill · 2 activations");
-  assert.equal(cardInstrumentsSummary(instruments({ skills: [] }), "skills"), "aucun");
-  assert.equal(cardInstrumentsSummary(instruments({ readable: false, tools: [] }), "tools"), "illisibles");
-  assert.equal(cardInstrumentsSummary(undefined, "tools"), "se lit…");
+  assert.equal(cardInstrumentsSummary(instruments({ tools: [instruments().tools[0]!] }), "tools", FR_TONGUE), "1 outil · 5 appels");
+  assert.equal(cardInstrumentsSummary(instruments(), "tools", FR_TONGUE), "2 outils · 7 appels");
+  assert.equal(cardInstrumentsSummary(instruments(), "skills", FR_TONGUE), "1 skill · 2 activations");
+  assert.equal(cardInstrumentsSummary(instruments({ skills: [] }), "skills", FR_TONGUE), "aucun");
+  assert.equal(cardInstrumentsSummary(instruments({ readable: false, tools: [] }), "tools", FR_TONGUE), "illisibles");
+  assert.equal(cardInstrumentsSummary(undefined, "tools", FR_TONGUE), "se lit…");
 });
 
 test("the states of an open ring: reading, unreadable, no tool called, no skill activated", () => {
-  assert.equal(cardInstrumentsEmpty(undefined, "tools", "t3"), "Les outils se lisent…");
-  assert.equal(cardInstrumentsEmpty(undefined, "skills", "t3"), "Les skills se lisent…");
-  assert.equal(cardInstrumentsEmpty(instruments({ readable: false, tools: [] }), "tools", "t3"), "outils illisibles")
-  assert.equal(cardInstrumentsEmpty(instruments({ readable: false }), "tools", "t3"), "", "what was read is given all the same");
-  assert.equal(cardInstrumentsEmpty(instruments({ tools: [] }), "tools", "t3"), "aucun outil appelé");
-  assert.equal(cardInstrumentsEmpty(instruments({ skills: [] }), "skills", "t3"), "aucun skill activé par t3");
-  assert.equal(cardInstrumentsEmpty(instruments(), "tools", "t3"), "");
+  assert.equal(cardInstrumentsEmpty(undefined, "tools", "t3", FR_TONGUE), "Les outils se lisent…");
+  assert.equal(cardInstrumentsEmpty(undefined, "skills", "t3", FR_TONGUE), "Les skills se lisent…");
+  assert.equal(cardInstrumentsEmpty(instruments({ readable: false, tools: [] }), "tools", "t3", FR_TONGUE), "outils illisibles")
+  assert.equal(cardInstrumentsEmpty(instruments({ readable: false }), "tools", "t3", FR_TONGUE), "", "what was read is given all the same");
+  assert.equal(cardInstrumentsEmpty(instruments({ tools: [] }), "tools", "t3", FR_TONGUE), "aucun outil appelé");
+  assert.equal(cardInstrumentsEmpty(instruments({ skills: [] }), "skills", "t3", FR_TONGUE), "aucun skill activé par t3");
+  assert.equal(cardInstrumentsEmpty(instruments(), "tools", "t3", FR_TONGUE), "");
 });
 
 test("the rows of the tools: a pill per tool with its share of the busiest, Bash split into its commands, the Agent tool with its icon", () => {
-  const rows = cardInstrumentRows(instruments({ tools: [...instruments().tools, { name: "Agent", uses: 1, commands: [], calls: [] }] }), "tools");
+  const rows = cardInstrumentRows(instruments({ tools: [...instruments().tools, { name: "Agent", uses: 1, commands: [], calls: [] }] }), "tools", FR_TONGUE);
   assert.deepEqual(rows.map((r) => [r.id, r.n, r.sub, r.icon]), [
     ["tool:Bash", 5, false, "tools"], ["cmd:sed", 3, true, undefined], ["cmd:grep", 2, true, undefined], ["tool:Read", 2, false, "tools"], ["tool:Agent", 1, false, "agent"],
   ]);
@@ -269,21 +271,21 @@ test("the rows of the tools: a pill per tool with its share of the busiest, Bash
 test("Bash shows 8 commands at most, then « + n autres » for the rest", () => {
   const commands = Array.from({ length: 11 }, (_, i) => ({ name: `c${i}`, uses: 11 - i }));
   const bash = { name: "Bash", uses: 66, commands, calls: [] };
-  const rows = cardInstrumentRows(instruments({ tools: [bash] }), "tools");
+  const rows = cardInstrumentRows(instruments({ tools: [bash] }), "tools", FR_TONGUE);
   assert.equal(rows.filter((r) => r.sub).length, 9);
   const rest = rows.at(-1)!;
   assert.deepEqual([rest.label, rest.n, rest.id], ["+ 3 autres", 3 + 2 + 1, "tool:Bash"]);
-  assert.equal(cardInstrumentRows(instruments({ tools: [{ ...bash, commands: commands.slice(0, 8) }] }), "tools").filter((r) => r.label.startsWith("+")).length, 0);
+  assert.equal(cardInstrumentRows(instruments({ tools: [{ ...bash, commands: commands.slice(0, 8) }] }), "tools", FR_TONGUE).filter((r) => r.label.startsWith("+")).length, 0);
 });
 
 test("the rows of the skills: a pill per skill with its activations", () => {
-  assert.deepEqual(cardInstrumentRows(instruments(), "skills").map((r) => [r.id, r.label, r.n]), [["skill:tdd", "tdd", 2]]);
-  assert.deepEqual(cardInstrumentRows(undefined, "tools"), []);
+  assert.deepEqual(cardInstrumentRows(instruments(), "skills", FR_TONGUE).map((r) => [r.id, r.label, r.n]), [["skill:tdd", "tdd", 2]]);
+  assert.deepEqual(cardInstrumentRows(undefined, "tools", FR_TONGUE), []);
 });
 
 test("an open ring lays its pills in a column on the left, under the head, the commands of Bash indented; one ring is open at a time", () => {
   const l = cardRelationsLayout(card(2), "assignment:1", 900);
-  const tray = cardRelationsTray(l, { who: "assignment:1", kind: "tools" }, cardInstrumentRows(instruments(), "tools"), "Outils de card-42");
+  const tray = cardRelationsTray(l, { who: "assignment:1", kind: "tools" }, cardInstrumentRows(instruments(), "tools", FR_TONGUE), "Outils de card-42");
   assert.equal(tray.head.label, "Outils de card-42");
   assert.ok(tray.rows.every((r, i) => i === 0 || r.y > tray.rows[i - 1]!.y), "top to bottom");
   assert.ok(tray.rows.every((r) => r.x < l.rings[0]!.x), "on the left of the ring");

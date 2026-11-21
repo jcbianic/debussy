@@ -7,10 +7,12 @@ import type { CardInstrumentKind, CardInstrumentsRead } from "../../utils/cardRe
 const props = defineProps<{ name: string; kind: CardInstrumentKind; read?: CardInstrumentsRead; command: string | null; tool: string | null }>();
 const emit = defineEmits<{ command: [name: string | null] }>();
 
+const { t } = useI18n();
+const tongue = useTongue();
 const { hour } = useFormat();
-const title = computed(() => `${props.kind === "tools" ? "Outils" : "Skills"} de ${props.name}`);
-const gap = computed(() => cardInstrumentsEmpty(props.read, props.kind, props.name));
-const summary = computed(() => cardInstrumentsSummary(props.read, props.kind));
+const title = computed(() => (props.kind === "tools" ? t("card.relations.toolsOf", { name: props.name }) : t("card.relations.skillsOf", { name: props.name })));
+const gap = computed(() => cardInstrumentsEmpty(props.read, props.kind, props.name, tongue.value));
+const summary = computed(() => cardInstrumentsSummary(props.read, props.kind, tongue.value));
 const tools = computed(() => (props.read?.tools ?? []).map((t) => ({
   ...t,
   // Open: the one chosen on the graph (a command is Bash's), else all of them when there are few.
@@ -24,18 +26,18 @@ const toggle = (name: string) => emit("command", props.command === name ? null :
   <aside class="card-rel__used" data-test="relations-instruments" :aria-label="title">
     <header class="card-rel__sumhead">
       <b data-test="instruments-head">{{ title }}</b>
-      <span>{{ summary }}<template v-if="command"> · filtre : {{ command }}</template></span>
+      <span>{{ summary }}<template v-if="command"> · {{ t("card.relations.filter", { command }) }}</template></span>
     </header>
     <p v-if="gap" class="card-rel__none" data-test="instruments-empty">{{ gap }}</p>
     <ul v-else-if="kind === 'tools'" class="card-rel__tools">
-      <li v-for="t in tools" :key="t.name">
-        <details :open="t.open" data-test="instruments-tool" :data-tool="t.name">
-          <summary><b>{{ t.name }}</b><span>{{ t.uses }} appel{{ t.uses > 1 ? "s" : "" }}</span></summary>
-          <div v-if="t.commands?.length" class="card-rel__cmds" role="group" aria-label="Bash par commande">
-            <button v-for="c in t.commands" :key="c.name" type="button" :aria-pressed="command === c.name" data-test="instruments-command" :data-command="c.name" @click="toggle(c.name)">{{ c.name }} ×{{ c.uses }}</button>
+      <li v-for="entry in tools" :key="entry.name">
+        <details :open="entry.open" data-test="instruments-tool" :data-tool="entry.name">
+          <summary><b>{{ entry.name }}</b><span>{{ tongue.label("card.relations.calls", { n: entry.uses }) }}</span></summary>
+          <div v-if="entry.commands?.length" class="card-rel__cmds" role="group" :aria-label="t('card.relations.bashByCommand')">
+            <button v-for="c in entry.commands" :key="c.name" type="button" :aria-pressed="command === c.name" data-test="instruments-command" :data-command="c.name" @click="toggle(c.name)">{{ c.name }} ×{{ c.uses }}</button>
           </div>
           <ol class="card-rel__calls">
-            <li v-for="(c, i) in t.shown" :key="i" :data-failed="!c.ok || undefined" data-test="instruments-call"><span>run {{ c.run }}</span><code>{{ c.arg || "—" }}</code></li>
+            <li v-for="(c, i) in entry.shown" :key="i" :data-failed="!c.ok || undefined" data-test="instruments-call"><span>{{ t("card.relations.run", { n: c.run }) }}</span><code>{{ c.arg || "—" }}</code></li>
           </ol>
         </details>
       </li>
@@ -43,8 +45,8 @@ const toggle = (name: string) => emit("command", props.command === name ? null :
     <ul v-else class="card-rel__tools">
       <li v-for="s in read?.skills" :key="s.name">
         <details open data-test="instruments-skill">
-          <summary><b>{{ s.name }}</b><span>{{ s.uses }} activation{{ s.uses > 1 ? "s" : "" }}</span></summary>
-          <p class="card-rel__none">à {{ s.at.map((t) => hour(t)).join(", ") }}</p>
+          <summary><b>{{ s.name }}</b><span>{{ tongue.label("card.relations.activations", { n: s.uses }) }}</span></summary>
+          <p class="card-rel__none">{{ t("card.relations.at", { times: s.at.map((x) => hour(x)).join(", ") }) }}</p>
         </details>
       </li>
     </ul>

@@ -9,6 +9,7 @@ owns it, and its definition is a versioned file of its repository, not a table o
     channel = "nightly"         # optional: the tags of Debussy it takes, "stable" (default: its published versions) or "nightly"
                                 # (its nightlies too); what `update check` counts (ADR 0015, C1)
     icon = "imagery/logo.svg"   # optional: a file of the repository, by a relative path
+    language = "fr"             # optional: the console's language for a browser that chose none, "fr" (default) or "en" (ADR 0069)
     product = "acme/shop"       # the Product: the repository (owner/name) the instance moves forward
     steward = { ravel = 2, satie = 1 }  # optional: its Instance Steward's post, in the grammar of a board's (an agent, a list, weights;
                                 # ADR 0042): agents of the post instance-steward; without it, the core's agent, instance-steward
@@ -88,6 +89,7 @@ ID = re.compile(r"[a-z0-9][a-z0-9-]*")
 VERSION = re.compile(r"\d+\.\d+\.\d+")
 PRODUCT = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 Channel = Literal["stable", "nightly"]  # the tags of Debussy an instance takes (ADR 0015, C1)
+Language = Literal["fr", "en"]  # the languages of the console (ADR 0069): the instance's is the one a browser that chose none gets
 
 
 class Priority(View):
@@ -166,6 +168,7 @@ class Instance(View):
     name: str
     version: str
     icon: str | None = None
+    language: Language = "fr"
     product: str | None = None
     ports: Ports = Ports()
     channel: Channel = Field(default="stable", exclude=True)  # the console reads it in an update check, which it acts on
@@ -250,6 +253,9 @@ def read(folder: Path) -> Instance:
     channel = section.get("channel", "stable")
     if channel not in get_args(Channel):
         raise bad("channel : stable ou nightly est attendu")
+    language = section.get("language", "fr")
+    if language not in get_args(Language):
+        raise bad("language : fr ou en est attendu")
     ports = _ports(data.get("ports", {}), bad)
     priority, former = _priority(data.get("priority", {}), bad)
     if "steward" in section and "master" in section:
@@ -262,6 +268,7 @@ def read(folder: Path) -> Instance:
         name=fields["name"],
         version=fields["version"],
         icon=icon,
+        language=language,
         product=product,
         channel=channel,
         ports=ports,

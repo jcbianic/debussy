@@ -1297,7 +1297,6 @@ IN_RUN = {
     "card/model.py": {"debussy card show"},
     "card/pass_.py": {"debussy card show"},  # the pointer tell_handler adds to what it tells, moved from service.py
     "card/service.py": {"debussy card show"},
-    "instance/attention.py": {"debussy instance agents"},  # what waits for the Director: the template to pull
     "session/model.py": {"debussy session show"},
 }
 # A permission is not a message: the verbs no agent runs, handed to Claude Code as tools its agent never has, and never told to it.
@@ -1383,7 +1382,8 @@ READ_FOR_A_VERSION: dict[str, str] = {
     "core/domain/debussy/board/definition.py": "the comment of `former`: the places a file still says a former form",
     "core/domain/debussy/kernel/instance.py": '`[priority] functions = ["orchestrator"]` still reads as `handler`',
     "core/domain/debussy/kernel/views.py": "the docstring of `Former`: its example is the former key",
-    "core/console/layers/board/app/components/board/Definition.vue": "tells the Director that the former key is read for one more version",
+    "core/console/layers/board/i18n/locales/en.json": "its grammar hint tells the Director that the former key is read for one more version",
+    "core/console/layers/board/i18n/locales/fr.json": "its grammar hint tells the Director that the former key is read for one more version",
     # the migration rewrites the role the core composed, and the schema lists it
     "core/domain/debussy/card/store.py": "SCHEMA_V20: `card-orchestrator` becomes `card-handler`",
     "core/domain/debussy/schema.py": "the line of SCHEMA_V20 in MIGRATIONS",
@@ -1429,7 +1429,8 @@ READ_MASTER_FOR_A_VERSION: dict[str, str] = {
     "core/domain/debussy/board/model.py": "FORMER_MASTER, FORMER_MASTER_AFTER: the former keys, read for a version",
     "core/domain/debussy/kernel/instance.py": "reads `[instance] master` and the former words `*-master` of `[priority]` as the steward's",
     "core/domain/debussy/instance/upkeep.py": "tells the former key `instance.master` from the new one when it reads the steward's post",
-    "core/console/layers/board/app/components/board/Definition.vue": "tells the Director that the former key is read for one more version",
+    "core/console/layers/board/i18n/locales/en.json": "its grammar hint tells the Director that the former key is read for one more version",
+    "core/console/layers/board/i18n/locales/fr.json": "its grammar hint tells the Director that the former key is read for one more version",
     # the migration and the stored id
     "core/domain/debussy/instance/rekey.py": "translates the ids a `debussy.toml` cites at the former key `[instance] master` too",
     "core/domain/debussy/board/store.py": "SCHEMA_V15 renames the roles and the names the core composed: the old ones are its subject",

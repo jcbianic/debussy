@@ -10,7 +10,9 @@
 // kept, the look is the CSS's): a sentinel above it, watched by an observer, so that nothing listens to the scroll. Compact makes the
 // header, so the document, shorter: where the scroll the page has left, less the header's height, would bring the sentinel back into view,
 // the browser would clamp the scroll, the header flip again and so for ever; such a page stays as it is.
-withDefaults(defineProps<{ railLabel?: string }>(), { railLabel: "Détails" });
+const props = defineProps<{ railLabel?: string }>();
+const { t } = useI18n();
+const railName = computed(() => props.railLabel ?? t("shell.rail.details"));
 const slots = useSlots();
 const aside = slots.rail ? useAsideClaim() : null;
 const BAR = 52;  // the shell's bar (`--sk-bar-h`, topbar.css)
@@ -62,7 +64,7 @@ onBeforeUnmount(() => { watcher?.disconnect(); sizer?.disconnect(); });
     </div>
     <template v-if="aside">
       <div v-if="aside.open.value" class="page__scrim" aria-hidden="true" @click="aside.open.value = false" />
-      <AppPageRail :label="railLabel"><slot name="rail" /></AppPageRail>
+      <AppPageRail :label="railName"><slot name="rail" /></AppPageRail>
     </template>
   </div>
 </template>

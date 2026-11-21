@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import type { Instance } from "../../utils/instance.ts";
 import DefinitionPanel from "./DefinitionPanel.vue";
 
-const running: Instance = { folder: "/d", id: "demo", name: "Démo", version: "0.3.0", icon: null, product: "acme/demo", ports: { gateway: 3151, console: 3150 }, former: [] };
+const running: Instance = { folder: "/d", id: "demo", name: "Démo", version: "0.3.0", icon: null, language: "fr", product: "acme/demo", ports: { gateway: 3151, console: 3150 }, former: [] };
 const props = (o: Record<string, unknown> = {}) => ({ running, defined: running, changes: [], problem: "", busy: false, restarting: false, sending: false, ...o });
 const changedValues = (findAll: (s: string) => Element[]) => findAll("dd[data-changed]").map((d) => d.textContent);
 

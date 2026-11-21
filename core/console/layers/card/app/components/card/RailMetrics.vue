@@ -3,11 +3,13 @@
 // timeline is read by the page once the section is open.
 import type { CardTimelineView } from "../../utils/cards";
 
+const tongue = useTongue();
+const { t } = useI18n();
 const props = defineProps<{ timeline: CardTimelineView | null }>();
-const facts = computed(() => (props.timeline ? cardRailMetrics(props.timeline) : []));
+const facts = computed(() => (props.timeline ? cardRailMetrics(props.timeline, tongue.value) : []));
 </script>
 
 <template>
   <BaseFacts v-if="timeline" :facts="facts" data-test="rail-metrics" />
-  <p v-else class="rail-note" data-test="rail-metrics-wait">Lecture de la chronologie…</p>
+  <p v-else class="rail-note" data-test="rail-metrics-wait">{{ t("card.metrics.reading") }}</p>
 </template>

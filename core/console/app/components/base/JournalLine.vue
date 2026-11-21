@@ -5,6 +5,8 @@
 import type { JournalAttachment, JournalLine } from "~/utils/journal";
 
 defineProps<{ line: JournalLine; fileTo?: (line: JournalLine) => string; attachmentTo?: (line: JournalLine, file: JournalAttachment) => string }>();
+const { t } = useI18n();
+const tongue = useTongue();
 </script>
 
 <template>
@@ -12,7 +14,7 @@ defineProps<{ line: JournalLine; fileTo?: (line: JournalLine) => string; attachm
     <span class="journal-line__icon"><UIcon :name="journalLineIcon(line)" /></span>
     <div class="journal-line__what">
       <!-- one line: Vue drops a blank that holds a line break between two elements -->
-      <p><b>{{ line.actor_name }}</b> <template v-if="line.role === 'attaches' && line.file">a déposé <a :href="fileTo?.(line)" target="_blank" rel="noopener" class="card-link">{{ line.text }}</a> <small>{{ line.file.label }}</small></template><template v-else>{{ journalLineText(line) }}</template> <BasePill v-if="line.role === 'judges'" :tone="line.tone === 'green' ? 'ok' : 'bad'" outline>{{ line.tone === "green" ? "verte" : "renvoyée au handler" }}</BasePill></p>
+      <p><b>{{ line.actor_name }}</b> <template v-if="line.role === 'attaches' && line.file">{{ t('shell.journal.deposited') }} <a :href="fileTo?.(line)" target="_blank" rel="noopener" class="card-link">{{ line.text }}</a> <small>{{ line.file.label }}</small></template><template v-else>{{ journalLineText(line, tongue) }}</template> <BasePill v-if="line.role === 'judges'" :tone="line.tone === 'green' ? 'ok' : 'bad'" outline>{{ line.tone === "green" ? t('shell.journal.green') : t('shell.journal.sentBack') }}</BasePill></p>
       <blockquote v-if="line.note" class="journal-line__note">{{ line.note }}</blockquote>
       <ul v-if="line.files.length" class="journal-line__files">
         <li v-for="f in line.files" :key="f.name">

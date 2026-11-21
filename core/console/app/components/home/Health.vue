@@ -8,7 +8,7 @@ defineProps<{ health: HomeHealth }>();
 </script>
 
 <template>
-  <section class="home-health" :data-level="health.level" aria-label="Ça tourne ?" data-test="home-health">
+  <section class="home-health" :data-level="health.level" :aria-label="$t('shell.home.health')" data-test="home-health">
     <p class="home-health__said" role="status"><span class="home-health__dot" aria-hidden="true" /><b data-test="home-health-said">{{ health.headline }}</b></p>
     <ul class="home-health__parts">
       <li v-for="p in health.parts" :key="p.id">

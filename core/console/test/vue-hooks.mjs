@@ -15,9 +15,9 @@ function generated(file) {
   catch { throw new Error(`.nuxt/${file} is missing: run pnpm install (nuxt prepare writes it)`); }
 }
 
-/** The composables a presenter may call: they have no effect, they bind what a presenter reads (the reader's zone). A presenter's test
+/** The composables a presenter may call: they have no effect (they only read the locale and bind the reader's zone and language). A presenter's test
  * gets them as Nuxt would auto-import them, from the composables' maps. */
-export const PURE_COMPOSABLES = new Set(["useFormat"]);
+export const PURE_COMPOSABLES = new Set(["useLabel", "useTongue", "useFormat"]);
 
 let maps;
 /** What a .vue may name without importing it: the values of Vue and of the utils, and the components of the console; and Vue's
@@ -29,7 +29,10 @@ async function autoImports() {
   for (const [, names, src] of generated("imports.d.ts").matchAll(/^export \{ (.+) \} from '(.+)';$/gm)) {
     if (/^\.\.\/(app|layers\/\w+\/app)\/composables\//.test(src)) {
       // A composable is not imported here (loading it would ask for these very maps): its names are taken as they stand.
-      for (const name of names.split(", ")) composables.set(name, pathToFileURL(resolvePath(NUXT, `${src}.ts`)).href);
+      for (const name of names.split(", ")) {
+        composables.set(name, pathToFileURL(resolvePath(NUXT, `${src}.ts`)).href);
+        if (PURE_COMPOSABLES.has(name)) values.set(name, composables.get(name));   // a presenter may bind them: they read the locale, nothing else
+      }
       continue;
     }
     const from = src === "vue" ? "vue" : /^\.\.\/(app|layers\/\w+\/app)\/utils\//.test(src) ? pathToFileURL(resolvePath(NUXT, `${src}.ts`)).href : null;
@@ -37,6 +40,7 @@ async function autoImports() {
     const runtime = await import(from);
     for (const name of names.split(", ")) if (name in runtime) values.set(name, from);
   }
+  values.set("useI18n", "vue-i18n");   // @nuxtjs/i18n's auto-import: the package itself (a composable gets it from test/nuxt.ts)
   const components = new Map();
   for (const [, name, path] of generated("components.d.ts").matchAll(/^export const (\w+): typeof import\("(\.\.\/(?:app|layers)\/[^"]+\.vue)"\)\['default'\]$/gm))
     components.set(name, pathToFileURL(resolvePath(NUXT, path)).href);

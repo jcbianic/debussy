@@ -3,10 +3,11 @@
 import type { AgentCosts } from "../../utils/assignments";
 
 const props = defineProps<{ costs: AgentCosts }>();
-const bars = computed(() => costBars(props.costs));
+const tongue = useTongue();
+const bars = computed(() => costBars(props.costs, tongue.value));
 const histogram = computed(() => props.costs.sessions.histogram);
 </script>
 
 <template>
-  <BaseBars :bars="bars" :from="usd(histogram[0]?.low ?? 0)" :to="usd(histogram.at(-1)?.high ?? 0)" label="Répartition du coût des sessions" values data-test="agent-cost-histogram" />
+  <BaseBars :bars="bars" :from="usd(histogram[0]?.low ?? 0)" :to="usd(histogram.at(-1)?.high ?? 0)" :label="$t('agent.costs.histogram')" values data-test="agent-cost-histogram" />
 </template>

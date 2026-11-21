@@ -3,22 +3,24 @@
 // the system's) is @nuxtjs/color-mode's. Adding a palette = its CSS file, its @import in main.css, its entry here; the same for a style.
 // A palette defines `--sk-docked` in both modes, and it is opaque (no alpha, even where its panels are glass): what is docked at a page's
 // foot (a card's decisions) hides what scrolls under it. appearance.test.ts holds it.
+import { tk } from "./i18n.ts";
+
 export const PALETTES = [
-  { id: "strip", label: "Strip", hint: "vert-de-gris sobre, vif la nuit" },
-  { id: "partition", label: "Partition", hint: "violet doux sur gris bleuté" },
-  { id: "orbite", label: "Orbite", hint: "cyan, violet et rose sur nuit profonde" },
-  { id: "estampe", label: "Estampe", hint: "papier crème, encre bleue, rose fluo" },
-  { id: "contraste", label: "Contraste", hint: "noir, blanc et jaune, contraste fort (AAA)" },
-  { id: "clavier", label: "Clavier", hint: "couleurs franches : crème, anthracite, une touche orange" },
+  { id: "strip", label: "Strip", hint: tk("shell.appearance.palettes.strip.hint") },
+  { id: "partition", label: "Partition", hint: tk("shell.appearance.palettes.partition.hint") },
+  { id: "orbite", label: "Orbite", hint: tk("shell.appearance.palettes.orbite.hint") },
+  { id: "estampe", label: "Estampe", hint: tk("shell.appearance.palettes.estampe.hint") },
+  { id: "contraste", label: "Contraste", hint: tk("shell.appearance.palettes.contraste.hint") },
+  { id: "clavier", label: "Clavier", hint: tk("shell.appearance.palettes.clavier.hint") },
 ] as const;
 
 export const STYLES = [
-  { id: "strip", label: "Strip", hint: "bandes de progression, dense" },
-  { id: "partition", label: "Partition", hint: "éditorial, calme" },
-  { id: "orbite", label: "Orbite", hint: "futuriste : verre, lueurs, grille" },
-  { id: "estampe", label: "Estampe", hint: "affiche sérigraphiée : angles droits, grain, ombre décalée" },
-  { id: "contraste", label: "Contraste", hint: "néo-brutaliste : traits épais, ombre dure, pois" },
-  { id: "clavier", label: "Clavier", hint: "des touches pour boutons, des sous-verres épais pour cartes" },
+  { id: "strip", label: "Strip", hint: tk("shell.appearance.styles.strip.hint") },
+  { id: "partition", label: "Partition", hint: tk("shell.appearance.styles.partition.hint") },
+  { id: "orbite", label: "Orbite", hint: tk("shell.appearance.styles.orbite.hint") },
+  { id: "estampe", label: "Estampe", hint: tk("shell.appearance.styles.estampe.hint") },
+  { id: "contraste", label: "Contraste", hint: tk("shell.appearance.styles.contraste.hint") },
+  { id: "clavier", label: "Clavier", hint: tk("shell.appearance.styles.clavier.hint") },
 ] as const;
 
 export type PaletteId = (typeof PALETTES)[number]["id"];
@@ -49,9 +51,9 @@ export function appearanceFrom(cookies: { skin?: unknown; palette?: unknown; sty
 // The mode, independent of both: each palette carries the tokens of both modes; « Auto » follows the system (@nuxtjs/color-mode). The
 // console opens dark for whoever has chosen nothing (nuxt.config.ts), not by `modeOr`, which reads a remembered value only.
 export const MODES = [
-  { id: "system", label: "Auto", hint: "celui du système" },
-  { id: "light", label: "Clair" },
-  { id: "dark", label: "Sombre" },
+  { id: "system", label: tk("shell.appearance.modes.system.label"), hint: tk("shell.appearance.modes.system.hint") },
+  { id: "light", label: tk("shell.appearance.modes.light.label") },
+  { id: "dark", label: tk("shell.appearance.modes.dark.label") },
 ] as const;
 
 export type ModeId = (typeof MODES)[number]["id"];

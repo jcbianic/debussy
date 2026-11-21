@@ -1,5 +1,6 @@
 // Mounts a presenter in the test DOM: its props in; what it draws, and the events it emits, out. Its props stay reactive (`set`).
 import { createApp, h, nextTick, reactive, type Component, type InjectionKey } from "vue";
+import { assertNoMissingKey, forgetMissingKeys, i18n } from "./i18n.ts";
 
 export async function mount(component: Component, props: Record<string, unknown> = {}, slots?: Record<string, () => unknown>, provided: [InjectionKey<never> | symbol, unknown][] = []) {
   const emitted: Record<string, unknown[][]> = {};
@@ -9,9 +10,12 @@ export async function mount(component: Component, props: Record<string, unknown>
   const el = document.createElement("div");
   document.body.append(el);
   const app = createApp({ render: () => h(component, { ...listeners, ...state }, slots as never) });
+  forgetMissingKeys();
+  app.use(i18n);   // $t, useI18n and <i18n-t>, in French
   for (const [key, value] of provided) app.provide(key as symbol, value);
   app.mount(el);
   await nextTick();
+  assertNoMissingKey();
   // Vue drops an event fired in the same millisecond its listener was attached (a stamp guard): a test that presses a key at once would lose it now and then.
   await new Promise((r) => setTimeout(r, 2));
   return {

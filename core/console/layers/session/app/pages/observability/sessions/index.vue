@@ -6,11 +6,12 @@
 import { SESSIONS_COMMANDS } from "../../../utils/sessions";
 
 definePageMeta({
-  crumbs: [{ label: "Observabilité", to: "/observability" }, { label: "Sessions" }],
+  crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("session.title") }],
   commands: SESSIONS_COMMANDS,
-  observability: { label: "Sessions", order: 0, command: "go.sessions", keys: ["g s"] },   // `go.sessions`, `g s`: what the instance's [shortcuts] already name
+  observability: { label: tk("session.title"), order: 0, command: "go.sessions", keys: ["g s"] },   // `go.sessions`, `g s`: what the instance's [shortcuts] already name
 });
-useHead({ title: "Sessions · Observabilité" });
+const { t } = useI18n();
+useHead({ title: () => t("shell.titleIn", { page: t("session.title"), section: t("shell.observability.label") }) });
 const tabs = useObservabilityTabs();
 const counts = useObservabilityCounts();
 
@@ -36,17 +37,17 @@ async function create() {
 </script>
 
 <template>
-  <AppPage :rail-label="selected ? 'Aperçu de la session' : 'État des sessions'">
-    <template #title>Observabilité</template>
+  <AppPage :rail-label="selected ? t('session.page.previewRail') : t('session.page.stateRail')">
+    <template #title>{{ t('shell.observability.label') }}</template>
     <template #actions>
       <SessionNew v-model:open="creation.open.value" v-model:form="creation.form.value" :busy="creation.busy.value" :error="creation.failure.value" :ready="creation.ready.value" @submit="create" />
     </template>
 
-    <BaseTabs :tabs="tabs" label="Observabilité" :counts="counts" />
-    <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">La passerelle ne répond pas.</BaseNotice>
+    <BaseTabs :tabs="tabs" :label="t('shell.observability.label')" :counts="counts" />
+    <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">{{ t('session.page.gateway') }}</BaseNotice>
     <template v-else-if="listing">
       <SessionFilters v-model:query="text" :status="state.status" :archived="state.archived" @update:status="table.setStatus" @update:archived="table.setArchived" />
-      <BaseEmpty v-if="!rows.length">{{ isFiltered(state) ? "Aucune session ne correspond." : "Aucune session." }}</BaseEmpty>
+      <BaseEmpty v-if="!rows.length">{{ isFiltered(state) ? t('session.page.noMatch') : t('session.page.none') }}</BaseEmpty>
       <template v-else>
         <SessionTable :rows="rows" :now="now" :sort="{ key: state.sort, asc: state.asc }" :tree="tree" :selected="selected?.id"
                       @sort="table.setSort" @toggle="table.toggle" @select="table.select" />
@@ -56,7 +57,7 @@ async function create() {
     </template>
 
     <template #rail>
-      <BaseFold v-if="ceilings.ceilings.value" v-model:open="ceilingsOpen" title="Plafonds" icon="i-lucide-gauge">
+      <BaseFold v-if="ceilings.ceilings.value" v-model:open="ceilingsOpen" :title="t('session.page.ceilings')" icon="i-lucide-gauge">
         <SessionCeilings :ceilings="ceilings.ceilings.value" :busy="ceilings.busy.value" :error="ceilings.failure.value" @set="ceilings.set" @reset="ceilings.reset" @budget="ceilings.setBudget" @no-budget="ceilings.clearBudget" />
       </BaseFold>
       <SessionPeek v-if="selected" :session="selected" :sub-sessions="open.has(selected.id) ? (subs[selected.id] ?? []) : undefined" :now="now"
