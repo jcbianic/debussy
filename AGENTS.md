@@ -1,9 +1,10 @@
 # Working on Debussy
 
 **Pull requests target `next`.** Debussy moves on `next`; `main` holds the published versions only, each a tag `vX.Y.Z`, and a
-nightly is a tag `vX.Y.Z-nightly.N` on `next` (ADR 0015, amended 2026-11-14). `legacy` holds the previous engine, frozen. This file is
-the code's contract, what any contribution must respect; how the instance that develops Debussy works (branches, stacks, tests, tags)
-is its own (ADR 0061).
+nightly is a tag `vX.Y.Z-nightly.N` on `next` (ADR 0015, amended 2026-11-14). `legacy` holds the previous engine, frozen. A change
+reaches `next` as one squash commit, from a branch rebased on it (see *From a branch to `next`*). This file is the code's contract,
+what any contribution must respect; how the instance that develops Debussy works (naming and stacking branches, tests, tags) is its
+own (ADR 0061).
 
 **The core does not know git** (ADR 0063). The work being built is the agents': they know git and GitHub, and they clone, branch,
 commit, push, open their pull requests and read their issues. Debussy runs none of it and tells an agent no git command: what an
@@ -197,6 +198,23 @@ Each rule names what holds it: a test, a lint rule or a contract. A new rule com
 - **A docstring says what the code cannot.** A module's docstring says what the module is and names its interface; a function's says
   what it is for, or the rule it holds, in a line or two. The code says how. (No guard: the review holds it.)
 
+## From a branch to `next`
+
+`next`'s history is linear: one commit per pull request, a squash. A change lives on its own branch until then.
+
+1. Cut the branch from the latest `next`: `git fetch origin next && git switch -c <branch> origin/next`.
+2. Commit on it, push it, open its pull request against `next`.
+3. To take what `next` gained meanwhile, rebase: `git fetch origin next && git rebase origin/next`, then
+   `git push --force-with-lease`. A working branch only ever rebases on `next`, never merges it: a merge of `next` into the branch
+   tangles its history and the review's diff.
+4. Before merging, rebase on the latest `next` once more and run the check below on that tree: two pull requests that each pass alone
+   can fail together (#226 and #231 did).
+5. Squash-merge it; the commit's subject is the pull request's title, read as any commit (*A commit a person can read*).
+6. A branch stacked on the one just merged is rebased onto `next`, `git rebase --onto origin/next <old base>`: the squash gave the
+   commits below it new ids.
+
+(No guard: the review holds it.)
+
 ## Check before you push
 
 ```bash
@@ -218,7 +236,7 @@ its sources or the gateway's address changed since its last build) with a fake
 holds none), which runs the checkout's code with no tag: `mkdir ../debussy-dev && cd ../debussy-dev && uv run --project ../debussy/core
 debussy instance init --dev`, then `uv sync && uv run debussy start` there, and `uv run debussy stop` from another terminal in the same folder. To stop a test run, kill its PID; never `pkill -f` on a pattern other runs share.
 
-Before merging, run it on the pull request merged with the latest `next`: two pull requests that each pass alone can fail together (#226 and #231 did). A check that fails now and then is a bug to root-cause, never a reason to re-run until it passes. Heavy runs share the machine: `debussy test` queues its heavy steps, and any other heavy command goes through `debussy run -- <command>`.
+A check that fails now and then is a bug to root-cause, never a reason to re-run until it passes. Heavy runs share the machine: `debussy test` queues its heavy steps, and any other heavy command goes through `debussy run -- <command>`.
 
 ## Where the design is
 
