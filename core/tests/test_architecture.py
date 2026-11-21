@@ -481,8 +481,8 @@ INTERFACE = {
     ),  # + purge: the rows of an owner that is deleted (card 15); + BACKGROUND_MAX, the bound QUESTIONNAIRE cites (card 61); + CONTEXT_MAX (card 61); + dag_states, NodeState: the state of each box of a dag; + NODES_MAX, NODE_QUESTIONS_MAX: the bounds its grammar tells (card 55)
     "ids": (
         5,
-        5,
-    ),  # + rekeyed, settle: the correspondence the ledger's migration left, read by the step that rewrites the files and emptied by it (card 58, PR 5b); Ids, FORMAT, is_issued, draw, wire, SCHEMA_V1, SCHEMA_V2; a registry of the emitted ids; V2 is the rekey that schema.MIGRATIONS names (card 58, PR 5a)
+        6,
+    ),  # + seed: a kind adopted while the registry holds none of it, which Board and Agent call at their wiring, and what a ledger new on this machine needs (card 86, ADR 0076 D7); + rekeyed, settle: the correspondence the ledger's migration left, read by the step that rewrites the files and emptied by it (card 58, PR 5b); Ids, FORMAT, is_issued, draw, wire, SCHEMA_V1, SCHEMA_V2; a registry of the emitted ids; V2 is the rekey that schema.MIGRATIONS names (card 58, PR 5a)
     "journal": (
         16,
         8,
