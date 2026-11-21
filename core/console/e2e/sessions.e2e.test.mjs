@@ -4146,6 +4146,36 @@ test("the page Skills, reached from the sidebar: a skill written in skills/, ope
 });
 
 // Every test before has run its pages: none left an error in the browser's console (the stop below closes them).
+test("reword a draft: frozen then proposed beside the original, accepted (Ctrl/Cmd+Z puts it back), or rejected; nothing is sent, and the session is the Observabilité's", async () => {
+  await page.locator(`#rail nav a[data-test=nav-board-${SELF}]`).click();
+  await page.waitForURL(new RegExp(`/boards/${SELF}$`));
+  await page.click("[data-test=board-new-card]");
+  const brief = page.locator("[data-test=board-new-card-brief]");
+  const reword = page.locator("[data-test=reword]");
+  assert.equal(await reword.isDisabled(), true, "nothing to reword in an empty draft");
+  await brief.fill("une page qui liste les cartes");
+  await reword.click();
+  await page.locator("[data-test=reword-proposal]").waitFor({ timeout: 30000 });
+  assert.match(await page.locator("[data-test=reword-proposal]").innerText(), /Réponse à :/);
+  assert.equal(await brief.inputValue(), "une page qui liste les cartes", "the original stays while the proposal is shown");
+  await page.keyboard.press("Escape");   // rejects: the dialog stays, the text is intact
+  await page.locator("[data-test=reword-proposal]").waitFor({ state: "detached" });
+  assert.equal(await brief.inputValue(), "une page qui liste les cartes");
+  await reword.click();
+  await page.locator("[data-test=reword-accept]").click({ timeout: 30000 });
+  assert.match(await brief.inputValue(), /^Réponse à :/);
+  await brief.focus();
+  await page.keyboard.press(`${metaKey()}+z`);
+  assert.equal(await brief.inputValue(), "une page qui liste les cartes", "Ctrl/Cmd+Z puts the original back");
+  assert.equal(await page.locator("[data-test=board-card]", { hasText: "Réponse à" }).count(), 0, "nothing was sent");
+  const made = (await (await gateway("/assignments?owner=reword:card-brief&all=true")).json()).assignments;   // archived once their run ended
+  assert.equal(made.length >= 2, true, "one assignment each, owned by the surface");
+  const session = (await (await gateway(`/sessions/${made[0].name}`)).json()).session;
+  assert.equal(session.owner, made[0].key, "its session is the assignment's");
+  await page.goto(`${BASE}/observability/sessions/${session.id}`);
+  assert.match(await page.locator("[data-test=meta]").innerText(), /owner/);
+});
+
 test("no error reached the browser's console", () => assert.deepEqual(errors, []));
 
 test("`debussy stop` stops the gateway and the console, and `debussy start` with them", async () => {

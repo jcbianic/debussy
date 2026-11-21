@@ -421,6 +421,13 @@ html.dark .viewer img[data-svg] { filter: invert(1) hue-rotate(180deg); }
 .composer__send:not(:disabled) { background: var(--sk-accent); color: var(--sk-on-accent); }
 .composer__send:disabled { background: var(--sk-sunk); color: var(--sk-ink3); opacity: 1; }
 .composer__hint { padding: 0 4px; color: var(--sk-ink3); font-size: 11.5px; }
+.composer__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.composer__foot .composer__hint { flex: 1; }
+.composer__reword { margin-left: auto; }
+.composer__proposal { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; padding: 8px; border-top: var(--sk-stroke) dashed var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-sunk); }
+.composer__proposed { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: max(10rem, 30dvh); overflow-y: auto; }   /* the text proposed, read as it would be sent */
+.composer__verdict { display: flex; gap: 6px; }
+.composer[data-mode="form"] .composer__area textarea[readonly], .composer__area textarea[readonly] { color: var(--sk-ink3); }   /* frozen: it waits for the Director's choice */
 .composer__files { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; padding: 2px 0 6px; overflow-x: auto; }   /* one line, scrolling */
 .composer__files > * { flex: none; max-width: 16rem; }
 .composer__mentions { position: absolute; z-index: 30; left: 8px; bottom: calc(100% + 4px); width: max-content; min-width: 12rem; max-width: min(22rem, calc(100% - 16px)); max-height: 14rem; overflow-y: auto; margin: 0; padding: 4px; list-style: none; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-docked); box-shadow: var(--sk-elevation); font-size: 13px; }   /* a dropdown that opens upward, over the thread */

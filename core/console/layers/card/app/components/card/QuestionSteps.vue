@@ -136,7 +136,7 @@ function send() {
         />
       </div>
       <p v-if="shown.recommend && shown.why" class="card-question__why"><b>Conseillée :</b> {{ shown.why }}</p>
-      <BaseComposer
+      <BaseComposer surface="answers"
         :model-value="draftOf(shown.id).note" mode="form"
         :placeholder="draftOf(shown.id).other ? 'Votre réponse' : 'Une note, pour l\'handler (facultative)'" :disabled="locked" :data-test="`card-answer-note-${shown.id}`"
         @update:model-value="(v: string) => type(shown!.id, v)" @submit="draftOf(shown!.id).other && answered(shown!.id) && advance()"
@@ -152,7 +152,7 @@ function send() {
           <UButton size="xs" color="neutral" variant="ghost" label="Modifier" @click="edit(i)" />
         </li>
       </ol>
-      <BaseComposer v-if="!locked" v-model="closing" mode="form" placeholder="Un mot de clôture, pour le handler (facultatif)" data-test="card-closing" @submit="!busy && send()" />
+      <BaseComposer v-if="!locked" v-model="closing" surface="answers" mode="form" placeholder="Un mot de clôture, pour le handler (facultatif)" data-test="card-closing" @submit="!busy && send()" />
     </article>
     <div class="card-steps">
       <UButton size="sm" color="neutral" variant="outline" 

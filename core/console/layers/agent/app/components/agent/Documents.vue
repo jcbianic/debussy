@@ -61,7 +61,7 @@ const { zone } = useFormat();
     </div>
     <div v-if="canAsk" class="agent-documents__ask" data-test="agent-documents-ask">
       <label class="agent-costs__head" for="agent-documents-question">{{ askLabel(doc) }}</label>
-      <BaseComposer id="agent-documents-question" v-model="question" label="Demander" icon="i-lucide-message-square" :busy="busy" class="agent-documents__question" :placeholder="doc ? 'Sa réponse arrive dans la conversation avec l\'agent, qui a le document sous les yeux…' : 'Sa réponse arrive dans la conversation avec l\'agent…'" data-test="agent-documents-question" @submit="ask" />
+      <BaseComposer id="agent-documents-question" v-model="question" surface="agent-document" label="Demander" icon="i-lucide-message-square" :busy="busy" class="agent-documents__question" :placeholder="doc ? 'Sa réponse arrive dans la conversation avec l\'agent, qui a le document sous les yeux…' : 'Sa réponse arrive dans la conversation avec l\'agent…'" data-test="agent-documents-question" @submit="ask" />
     </div>
     <BaseNotice v-else tone="info" icon="i-lucide-info">Le fichier de cet agent n'écrit pas <code>conversation = true</code> : on ne peut pas lui poser de question d'ici.</BaseNotice>
   </div>

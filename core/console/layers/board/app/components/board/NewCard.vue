@@ -25,7 +25,7 @@ defineEmits<{ submit: [] }>();
 <template>
   <BaseFormDialog v-model:open="open" :title="title" :trigger="trigger" submit="Poser" :busy="busy" :error="error" :ready="canCreateBoardCard(form)" data-test="board-new-card" @submit="$emit('submit')">
     <slot name="top" />
-    <UFormField label="Ce qui est demandé"><BaseComposer mode="form" :model-value="form.brief" :files="form.files" autofocus data-test="board-new-card-brief" @update:model-value="(v) => set('brief', v)" @update:files="(files) => (form = { ...form, files: files ?? [] })" @submit="canCreateBoardCard(form) && $emit('submit')" /></UFormField>
+    <UFormField label="Ce qui est demandé"><BaseComposer surface="card-brief" mode="form" :model-value="form.brief" :files="form.files" autofocus data-test="board-new-card-brief" @update:model-value="(v) => set('brief', v)" @update:files="(files) => (form = { ...form, files: files ?? [] })" @submit="canCreateBoardCard(form) && $emit('submit')" /></UFormField>
     <UFormField label="Titre" :help="`laisser vide : le handler le posera ; elle naît ${where}`"><UInput :model-value="form.title" class="field-wide" data-test="board-new-card-title" @update:model-value="(v) => set('title', v)" /></UFormField>
     <UFormField v-if="types.length > 1" label="Type">
       <select :value="form.type" class="board-move" data-test="board-new-card-type" @change="(e) => set('type', (e.target as HTMLSelectElement).value)">

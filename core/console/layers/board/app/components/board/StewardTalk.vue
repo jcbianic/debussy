@@ -16,12 +16,12 @@ defineEmits<{ choose: [name: string]; tell: [] }>();
     <p v-else-if="session" class="steward-talk__to" data-test="steward-talk-to">Avec <b>{{ session.name }}</b></p>
     <SessionChat v-if="session && chat" :chat="chat" :session="session.name" :now="now">
       <template #footer>
-        <BaseComposer v-model="message" :busy="busy" :failure="failure" label="Dire au steward" placeholder="Écrire au steward…" data-test="steward-talk-composer" @submit="$emit('tell')" />
+        <BaseComposer v-model="message" surface="steward" :busy="busy" :failure="failure" label="Dire au steward" placeholder="Écrire au steward…" data-test="steward-talk-composer" @submit="$emit('tell')" />
       </template>
     </SessionChat>
     <div v-else class="steward-talk__start">
       <BaseEmpty>{{ session ? "La conversation se lit…" : "Personne à qui parler : il n'est pas encore né." }}</BaseEmpty>
-      <BaseComposer v-if="session" v-model="message" :busy="busy" :failure="failure" label="Dire au steward" placeholder="Écrire au steward…" data-test="steward-talk-composer" @submit="$emit('tell')" />
+      <BaseComposer v-if="session" v-model="message" surface="steward" :busy="busy" :failure="failure" label="Dire au steward" placeholder="Écrire au steward…" data-test="steward-talk-composer" @submit="$emit('tell')" />
     </div>
   </div>
 </template>

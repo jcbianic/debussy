@@ -61,7 +61,7 @@ watch(() => props.commenting, (now, was) => { if (was && !now && !props.commentF
       <p v-else class="card-dag__empty" data-test="card-dag-thread-empty">Aucun échange sur cette boîte.</p>
       <div class="card-dag__composer" data-test="card-dag-comment">
         <p class="card-dag__ask" data-test="card-dag-comment-label">{{ asking }}</p>
-        <BaseComposer v-model="said" mode="form" :aria-label="asking" @submit="comment" />
+        <BaseComposer v-model="said" surface="dag-box" mode="form" :aria-label="asking" @submit="comment" />
         <BaseNotice v-if="commentFailure" tone="bad" icon="i-lucide-circle-alert" data-test="card-dag-comment-failure">{{ commentFailure }}</BaseNotice>
         <UButton size="sm" color="neutral" variant="outline" label="Envoyer le commentaire" :disabled="!said.trim()" :loading="commenting" data-test="card-dag-comment-send" @click="comment" />
       </div>

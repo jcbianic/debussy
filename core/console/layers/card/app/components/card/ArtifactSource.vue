@@ -44,7 +44,7 @@ watch(() => props.deposit.id, () => { open.value = null; draft.value = ""; });
         <p v-for="(c, j) in x.sent" :key="`s${j}`" class="card-note" data-test="source-note-sent"><small>Envoyé · {{ c.actor_name }} · {{ shortTime(c.at) }}</small>{{ c.text }}</p>
         <p v-for="(c, j) in x.queued" :key="`q${j}`" class="card-note" data-queued data-test="source-note-queued"><small>En file, pas encore envoyé</small>{{ c.text }}</p>
         <form v-if="open === x.line" class="card-composer" data-test="source-composer" @submit.prevent="add(x.line)">
-          <BaseComposer v-model="draft" mode="form" :aria-label="`Votre commentaire sur ${deposit.name}:${x.line}`" placeholder="Commentaire sur cette ligne…" autofocus @keydown.esc="ask(x.line)" @submit="add(x.line)" />
+          <BaseComposer v-model="draft" surface="file-line" mode="form" :aria-label="`Votre commentaire sur ${deposit.name}:${x.line}`" placeholder="Commentaire sur cette ligne…" autofocus @keydown.esc="ask(x.line)" @submit="add(x.line)" />
           <div class="card-composer__row">
             <button type="submit" class="card-composer__go" :disabled="!draft.trim()" data-test="source-queue">Mettre en file</button>
             <button type="button" @click="ask(x.line)">Annuler</button>

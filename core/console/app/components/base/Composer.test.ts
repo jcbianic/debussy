@@ -2,7 +2,9 @@ import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../test/mount.ts";
 import Composer from "./Composer.vue";
+import { reactive } from "vue";
 import { MENTIONS, type MentionSource } from "../../utils/mentions.ts";
+import { REWORD, type RewordAsk, type RewordService, type Reworded } from "../../utils/reword.ts";
 
 const photo = new File(["x"], "photo.png", { type: "image/png" });
 const props = (files?: File[]) => ({ modelValue: "", files });
@@ -262,4 +264,162 @@ test("in form mode files and mentions work as in a conversation", async () => {
   area.dispatchEvent(new Event("input", { bubbles: true }));
   await flush();
   assert.equal(m.findAll("[data-test=mention]").length, 1);
+});
+
+// Reformuler: an agent proposes, the Director decides; nothing is sent meanwhile.
+const service = () => {
+  const seen = reactive<Record<string, Reworded>>({});
+  const calls = { ask: [] as RewordAsk[], cancel: [] as string[], forget: [] as string[] };
+  const fake: RewordService & { calls: typeof calls; refuse?: string } = {
+    seen, calls,
+    ask: async (r) => { if (fake.refuse) throw new Error(fake.refuse); calls.ask.push(r); seen.s1 = { state: "working", text: "", why: "" }; return "s1"; },
+    cancel: async (s) => { calls.cancel.push(s); Reflect.deleteProperty(seen, s); },
+    forget: (s) => { calls.forget.push(s); Reflect.deleteProperty(seen, s); },
+  };
+  return fake;
+};
+const rewording = async (more: Record<string, unknown> = {}, svc = service()) => {
+  pointer(true);
+  const m = await mount(Composer, { modelValue: "bonjour a tous", surface: "card-brief", about: "board:b1", ...more }, undefined, [[REWORD, svc]]);
+  return { ...m, svc, area: m.find("textarea") as HTMLTextAreaElement, button: () => m.find("[data-test=reword]") as HTMLButtonElement | null };
+};
+const click = async (el: Element | null) => { (el as HTMLElement).click(); await flush(); await flush(); };
+
+test("without a provider there is no Reformuler", async () => {
+  const { find } = await typed({ surface: "card-brief" });
+  assert.equal(find("[data-test=reword]"), null);
+});
+
+test("Reformuler is inactive on an empty draft, active on text", async () => {
+  assert.equal((await rewording({ modelValue: "  " })).button()?.hasAttribute("disabled"), true);
+  assert.equal((await rewording()).button()?.hasAttribute("disabled"), false);
+});
+
+test("asking sends the draft, the word of the surface and what it points at; the field is frozen and can be cancelled", async () => {
+  const r = await rewording();
+  await click(r.button());
+  assert.deepEqual(r.svc.calls.ask, [{ draft: "bonjour a tous", surface: "card-brief", about: "board:b1" }]);
+  assert.equal(r.area.hasAttribute("readonly"), true);
+  assert.ok(r.find("[data-test=reword-cancel]"));
+  assert.equal(r.find("[data-test=reword]"), null, "no second request while one goes");
+});
+
+test("nothing is sent while the field is frozen or a proposal is shown: Enter, the chord and the button", async () => {
+  const r = await rewording({ mode: "form" });
+  await click(r.button());
+  press(r.area, { ctrlKey: true });
+  assert.equal(r.emitted.submit, undefined, "frozen");
+  r.svc.seen.s1 = { state: "done", text: "Bonjour à tous.", why: "" };
+  await flush();
+  press(r.area, { ctrlKey: true });
+  assert.equal(r.emitted.submit, undefined, "proposal shown");
+  const conversation = await rewording();
+  await click(conversation.button());
+  conversation.find("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  assert.equal(conversation.emitted.submit, undefined);
+  assert.equal(conversation.find("button[type=submit]")?.hasAttribute("disabled"), true);
+});
+
+test("a held request says why, and the field stays frozen", async () => {
+  const r = await rewording();
+  await click(r.button());
+  r.svc.seen.s1 = { state: "held", text: "", why: "le budget est atteint" };
+  await flush();
+  assert.match(r.find("[data-test=reword-why]")?.textContent ?? "", /le budget est atteint/);
+  assert.equal(r.area.hasAttribute("readonly"), true);
+});
+
+test("cancelling stops the session and gives the field back with its text", async () => {
+  const r = await rewording();
+  await click(r.button());
+  await click(r.find("[data-test=reword-cancel]"));
+  assert.deepEqual(r.svc.calls.cancel, ["s1"]);
+  assert.equal(r.area.hasAttribute("readonly"), false);
+  assert.equal(r.emitted["update:modelValue"], undefined, "the text did not move");
+});
+
+test("a proposal is shown beside the original, which stays in the field", async () => {
+  const r = await rewording();
+  await click(r.button());
+  r.svc.seen.s1 = { state: "done", text: "Bonjour à tous.", why: "" };
+  await flush();
+  assert.equal(r.find("[data-test=reword-proposal]")?.textContent?.includes("Bonjour à tous."), true);
+  assert.equal(r.area.hasAttribute("readonly"), true);
+  assert.ok(r.find("[data-test=reword-accept]") && r.find("[data-test=reword-reject]"));
+});
+
+const proposed = async (more: Record<string, unknown> = {}) => {
+  const r = await rewording(more);
+  await click(r.button());
+  r.svc.seen.s1 = { state: "done", text: "Bonjour à tous.", why: "" };
+  await flush();
+  return r;
+};
+
+test("rejecting leaves the text intact and forgets the proposal; so does Escape", async () => {
+  const r = await proposed();
+  await click(r.find("[data-test=reword-reject]"));
+  assert.equal(r.emitted["update:modelValue"], undefined);
+  assert.deepEqual(r.svc.calls.forget, ["s1"]);
+  assert.equal(r.find("[data-test=reword-proposal]"), null);
+  assert.equal(r.area.hasAttribute("readonly"), false);
+  const e = await proposed();
+  const esc = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+  e.area.dispatchEvent(esc);
+  await flush();
+  assert.equal(e.find("[data-test=reword-proposal]"), null);
+  assert.equal(e.emitted["update:modelValue"], undefined);
+  assert.equal(esc.defaultPrevented, true);
+});
+
+test("accepting replaces the text; Ctrl/Cmd+Z puts the original back once, and only while the text is as accepted", async () => {
+  const r = await proposed();
+  await click(r.find("[data-test=reword-accept]"));
+  assert.deepEqual(r.emitted["update:modelValue"]?.[0], ["Bonjour à tous."]);
+  await r.set({ modelValue: "Bonjour à tous." });
+  const undo = (init: KeyboardEventInit) => r.area.dispatchEvent(new KeyboardEvent("keydown", { key: "z", bubbles: true, cancelable: true, ...init }));
+  undo({ metaKey: true });
+  await flush();
+  assert.deepEqual(r.emitted["update:modelValue"]?.[1], ["bonjour a tous"]);
+  await r.set({ modelValue: "bonjour a tous" });
+  const again = new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true });
+  r.area.dispatchEvent(again);
+  assert.equal(again.defaultPrevented, false, "native undo is left alone once the original is back");
+  assert.equal(r.emitted["update:modelValue"]?.length, 2);
+});
+
+test("after a typed change, Ctrl+Z is the browser's own", async () => {
+  const r = await proposed();
+  await click(r.find("[data-test=reword-accept]"));
+  await r.set({ modelValue: "Bonjour à tous. Merci" });
+  const e = new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true });
+  r.area.dispatchEvent(e);
+  assert.equal(e.defaultPrevented, false);
+  assert.equal(r.emitted["update:modelValue"]?.length, 1);
+});
+
+test("a failure says its reason and leaves the draft intact and editable", async () => {
+  const r = await rewording();
+  await click(r.button());
+  r.svc.seen.s1 = { state: "failed", text: "", why: "la reformulation est vide" };
+  await flush();
+  assert.match(r.find("[data-test=reword-why]")?.textContent ?? "", /la reformulation est vide/);
+  assert.equal(r.area.hasAttribute("readonly"), false);
+  assert.equal(r.emitted["update:modelValue"], undefined);
+  assert.equal(r.button()?.hasAttribute("disabled"), false, "it can be asked again");
+});
+
+test("a refused request says why and leaves the draft intact", async () => {
+  const svc = service(); svc.refuse = "Debussy est en pause";
+  const r = await rewording({}, svc);
+  await click(r.button());
+  assert.match(r.find("[data-test=reword-why]")?.textContent ?? "", /Debussy est en pause/);
+  assert.equal(r.area.hasAttribute("readonly"), false);
+});
+
+test("the files joined do not move while the text is reworded", async () => {
+  const r = await rewording({ files: [photo] });
+  await click(r.button());
+  assert.equal(r.findAll("[data-test=chip]").length, 1);
+  assert.equal(r.emitted["update:files"], undefined);
 });

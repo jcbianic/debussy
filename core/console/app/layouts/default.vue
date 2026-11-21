@@ -15,6 +15,7 @@ const sections = computed<NavSection[]>(() => [   // the sidebar's groups: the h
 ]);
 
 provide(MENTIONS, useMentions());   // what every composer suggests after `@` (agents) and `#` (cards)
+provide(REWORD, useReword());   // what every composer asks to have a draft reworded (ADR 0081)
 const resumeBoard = useBoardResume();   // a paused board offers to resume from the sidebar
 const instanceLink = useInstanceNav();   // the instance's link, at the very bottom of the sidebar
 const route = useRoute();

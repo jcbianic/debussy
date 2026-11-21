@@ -50,7 +50,7 @@ function primary(x: CardAwaited) {
     </div>
     <article v-for="x in decisions" :key="x.id" class="card-decision" :data-decision="x.id">
       <div class="card-decision__act">
-        <BaseComposer :model-value="notes[x.id] ?? ''" mode="form" placeholder="Une note, pour le handler" :data-test="`card-note-${x.id}`" @update:model-value="(v) => (notes[x.id] = v)" @submit="primary(x)" />
+        <BaseComposer surface="decision-note" :about="`card:${card.id}`" :model-value="notes[x.id] ?? ''" mode="form" placeholder="Une note, pour le handler" :data-test="`card-note-${x.id}`" @update:model-value="(v) => (notes[x.id] = v)" @submit="primary(x)" />
         <div class="card-options">
           <UButton
             v-for="o in x.options" :key="o.id" size="xl" class="card-options__btn" :color="o.id === cardPrimary(x.options, notes[x.id] ?? '') ? 'primary' : 'neutral'" :variant="o.id === cardPrimary(x.options, notes[x.id] ?? '') ? 'solid' : 'outline'"
