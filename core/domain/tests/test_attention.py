@@ -110,7 +110,7 @@ def test_a_paused_line_is_told_to_the_director_even_with_nothing_waiting(world, 
     k.start("")
     world.queue.pause(DIRECTOR)
     [a] = [a for a in k.state().attention if a.kind == "queue_held"]
-    assert (a.tone, a.act, a.text, a.detail) == ("warn", "", "La file des commandes longues est retenue", "file en pause")
+    assert (a.tone, a.act, a.why) == ("warn", "", "file en pause")
     world.queue.resume(DIRECTOR)
     assert "queue_held" not in kinds(k)
 
