@@ -117,7 +117,8 @@ class Queue:
     def get(self, id: int) -> JobView:
         machine = self._pressure()  # the machine is read outside the ledger's lock
         with self._lock:
-            job = next((j for j in self._views(machine) if j.id == id), None)
+            row = self._store.get(id)
+            job = self._views([row], machine)[0] if row is not None else None
         if job is None:
             raise not_found("JOB", f"aucun job {id}")
         return job
@@ -125,12 +126,8 @@ class Queue:
     def list(self, history: int | None = None) -> builtins.list[JobView]:
         """The jobs that wait or run, and the last `history` that ended, in the order they were asked (`history` None: every one)."""
         with self._lock:
-            views = self._views(self._seen)
-        if history is None:
-            return views
-        ended = [j for j in views if j.state in d.ENDED]
-        old = {j.id for j in ended[: max(0, len(ended) - history)]}
-        return [j for j in views if j.id not in old]
+            rows = sorted([*self._store.live(), *self._store.ended(history)], key=lambda r: int(r["id"]))
+            return self._views(rows, self._seen)
 
     def wait(self, id: int, timeout: float | None = None) -> JobView:
         deadline = None if timeout is None else time.monotonic() + timeout
@@ -150,7 +147,7 @@ class Queue:
         """Why the machine holds the line now, from what the last pass saw of it, in words; empty when no job waits or the machine lets one start.
         The ledger and memory alone: the instance's page, which says it, is polled."""
         with self._lock:
-            if not any(r["state"] == "queued" for r in self._store.jobs()):
+            if not self._store.queued():
                 return ""
             now_ = self._now()
         verdict = d.admit(d.Facts(False, 0, now_.cap, self._seen, now_.hold_at))
@@ -215,14 +212,13 @@ class Queue:
         handed to `tell`, which says whether it reached its owner (False: the pause, or no one to tell yet); it is marked told then only,
         so that a later pass says it again. The ledger is released while `tell` runs. How many were told; a second pass tells none."""
         with self._lock:
-            ids = [r["id"] for r in self._store.untold()]
-            views = {j.id: j for j in self._views()}
+            untold = self._views(self._store.untold())
         told = 0
-        for id in ids:
-            if not tell(views[id]):
+        for job in untold:
+            if not tell(job):
                 continue
             with self._lock, self._store.transaction():
-                told += self._store.told(id, self._clock())
+                told += self._store.told(job.id, self._clock())
         return told
 
     # --------------------------------------------------------------- internal
@@ -254,13 +250,14 @@ class Queue:
             }
         )  # fmt: skip
 
-    def _views(self, machine: d.Pressure | None = None) -> builtins.list[JobView]:
-        """Every job as its view, the lock held: a waiting job knows its place and, from the cap and the `machine` it is given, why it waits."""
-        rows = self._store.jobs()
-        running = [r for r in rows if r["state"] == "running"]
+    def _views(self, rows: Sequence[sqlite3.Row], machine: d.Pressure | None = None) -> builtins.list[JobView]:
+        """These jobs as their views, the lock held: a waiting job knows its place in the line and, from the cap and the `machine` it is
+        given, why it waits. The line alone is read for it, never the jobs that ended."""
+        line = self._store.live()
+        running = [r for r in line if r["state"] == "running"]
         by_group = Counter(r["group_key"] for r in running if r["group_key"])
         now_ = self._now()
-        waiting = [r["id"] for r in rows if r["state"] == "queued"]
+        waiting = {id: place for place, id in enumerate((r["id"] for r in line if r["state"] == "queued"), 1)}
 
         def why(r: sqlite3.Row) -> str:
             facts = d.Facts(
@@ -282,7 +279,7 @@ class Queue:
                 {
                     **dict(r),
                     "owner_name": r["owner"],
-                    "place": waiting.index(r["id"]) + 1 if r["state"] == "queued" else None,
+                    "place": waiting.get(r["id"]) if r["state"] == "queued" else None,
                     "held_by": why(r) if r["state"] == "queued" else "",
                     "lost": r["state"] == "done" and r["returncode"] is None,
                 }
