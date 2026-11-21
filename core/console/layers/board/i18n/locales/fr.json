@@ -86,7 +86,7 @@
     "newCard": {
       "submit": "Poser",
       "title": "Titre",
-      "titleHelp": "ce qui est à faire, en quelques mots ; elle naît {where}",
+      "titleHelp": "laisser vide : le handler le posera ; elle naît {where}",
       "bornIn": "dans l'état « {state} »",
       "bornInDefault": "dans l'état de naissance du board",
       "type": "Type",
