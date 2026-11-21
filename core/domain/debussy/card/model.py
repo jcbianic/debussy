@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from typing import Literal, Protocol, get_args
 
 from debussy.board import Posting
-from debussy.cycle import PostView
+from debussy.cycle import Gap, PostView
 from debussy.git import Issue
 from debussy.journal import Entry
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -464,7 +464,7 @@ def interventions(journal: Sequence[Entry]) -> int:
     return sum(1 for e in journal if e.actor == DIRECTOR and e.kind not in LIFE and e.id != birth)
 
 
-type Part = Literal["handler", "delegation", "direct"]
+type Part = Literal["handler", "delegation", "direct", "sub-cards"]
 PARTS: tuple[Part, ...] = get_args(Part.__value__)
 
 
@@ -491,16 +491,20 @@ class Intervener:
 
 def part_of(depth: int | None) -> Part:
     """The part a spend plays on a card: its handler (the assignments it owns), a delegation (those below them, at any depth: the
-    stewards of its board and its states are no part of it, they belong to the board), or a session given to it by hand."""
+    stewards of its board and its states are no part of it, they belong to the board), or a session given to it by hand (the part
+    `sub-cards` is not a spend: `interveners` adds it)."""
     return "direct" if depth is None else "handler" if depth == 0 else "delegation"
 
 
-def interveners(spends: Iterable[Spend]) -> list[Intervener]:
+def interveners(spends: Iterable[Spend], sub_cards: Sequence[float] = ()) -> list[Intervener]:
     """The spends by part then by agent (a delegation to each agent delegated to has a line of its own), the handler's first, then
-    the delegations', then the hand's; the dearest first within a part. Their costs add up to the spends'."""
+    the delegations', then the hand's; the dearest first within a part. A parent card adds one last part, its `sub_cards` (what each
+    cost, one level: ADR 0069), none for a card with none. Their costs add up to the spends' and the sub-cards'."""
     by: dict[tuple[Part, str], list[float]] = {}
     for s in spends:
         by.setdefault((part_of(s.depth), s.agent), []).append(s.cost)
+    if sub_cards:
+        by[("sub-cards", "")] = list(sub_cards)
     rows = [Intervener(part, agent, len(c), round(sum(c), 6)) for (part, agent), c in by.items()]
     return sorted(rows, key=lambda i: (PARTS.index(i.part), -i.cost, i.agent))
 
@@ -545,13 +549,18 @@ class Steward:
     thread: str = ""  # what the board gives it to hold, as it is born with it: `stage:<state>`, `task:<n>` (ADR 0076, H6)
 
 
+TargetKind = Literal["target-cost", "target-lead", "target-stay"]
+TARGET_PROOF: dict[str, TargetKind] = {"cost": "target-cost", "lead": "target-lead", "stay": "target-stay"}  # a measure's proof (ADR 0078)
+
+
 @dataclass(frozen=True)
 class Proof:
     """What says a summons was told, once it was: the entry told (`key`: a state and its `state_at`, or a stop's stamp; None: a card
-    told it waits is told its turn, no more told it waits) under its `kind`: `line`, `stage`, `wake`, `watch` or `children` (the stamp
-    at which its last sub-card ended). `keeper`: the task steward that keeps the card, for a `watch`."""
+    told it waits is told its turn, no more told it waits) under its `kind`: `line`, `stage`, `wake`, `watch`, `children` (the stamp
+    at which its last sub-card ended) or `target-cost`, `target-lead`, `target-stay` (a figure over its target, ADR 0078: the card's type,
+    or its state and `state_at`). `keeper`: the task steward that keeps the card, for a `watch`."""
 
-    kind: Literal["line", "stage", "wake", "watch", "children"]
+    kind: Literal["line", "stage", "wake", "watch", "children"] | TargetKind
     key: tuple[str, ...] | None
     keeper: str = ""
 
@@ -760,6 +769,55 @@ def watched(
         )
         keepers[name] += c.id not in kept
     return out
+
+
+def target_key(measure: str, c: CardEntry) -> tuple[str, ...]:
+    """What a figure over its target is told by (ADR 0078): the card's type for its cost and its lead, which the type that changes
+    rearms; its state and `state_at` for its stay, which each entry in a state rearms."""
+    return (c.state, c.state_at) if measure == "stay" else (c.type,)
+
+
+def targeted(
+    board: str,
+    found: Sequence[tuple[CardEntry, Sequence[Gap]]],
+    told: Mapping[TargetKind, Mapping[int, tuple[str, ...]]],
+    wake: Wake | None,
+) -> list[Summons]:
+    """What each card over a target is told to the Board Steward (`wake`), once per figure and per key (`target_key`): the data and
+    where to read it, no verdict. `found`: each live card with its gaps, `told`: the keys kept by proof kind. `wake` None: the board has
+    no steward, so nobody is told and the proof is kept all the same, or the pass would judge it again at each turn."""
+    out: list[Summons] = []
+    for c, gaps in found:
+        for g in gaps:
+            kind, key = TARGET_PROOF[g.measure], target_key(g.measure, c)
+            if not g.over or told.get(kind, {}).get(c.id) == key:
+                continue
+            text = f"La carte {c.id} « {c.title} » (type {c.type}) est hors cible : {_gap_said(g)}. Relis-la : `debussy card show --id {c.id}`."
+            out.append(Summons(c, text, Proof(kind, key), wake=wake, tell=wake is not None))
+    return out
+
+
+def missed(c: CardEntry, told: Mapping[str, tuple[str, ...]]) -> list[str]:
+    """The measures (`cost`, `lead`, `stay`) the pass judged `c` over their target and whose proof still holds (`told`: its keys, by proof
+    kind): a type changed or a state entered again is no more the entry judged."""
+    return [m for m, kind in TARGET_PROOF.items() if told.get(kind) == target_key(m, c)]
+
+
+def _gap_said(g: Gap) -> str:
+    """A figure beside its target, in words: dollars for a cost, a span for the others."""
+    if g.measure == "cost":
+        return f"coût {g.value:.2f} $ pour {g.target:g} $ visés".replace(".", ",")
+    what = f"délai {_span(g.value)}" if g.measure == "lead" else f"séjour de {_span(g.value)} à l'état `{g.state}`"
+    return f"{what} pour une cible de {_span(g.target)}"
+
+
+def _span(seconds: float) -> str:
+    """A span in the words a person reads, to the minute: `20 min`, `2 h`, `1 h 5 min`, `3 j 4 h`."""
+    minutes = round(seconds / 60)
+    hours, minutes = divmod(minutes, 60)
+    days, hours = divmod(hours, 24)
+    parts = [f"{n} {unit}" for n, unit in ((days, "j"), (hours, "h"), (minutes, "min")) if n]
+    return " ".join(parts[:2]) or "0 min"
 
 
 def _stopped(c: CardEntry, since: str, now: str, silent: bool = False) -> str:

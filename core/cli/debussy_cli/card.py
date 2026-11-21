@@ -206,6 +206,31 @@ def measure_lines(d: CardDetail) -> list[str]:
     return ["measure:", *(f"  {r.metric:<13} card: {reading(r.card)}{named(r.files)}  repo: {reading(r.repo)}" for r in d.measure)]
 
 
+def target_line(d: CardDetail) -> str:
+    """A card's figures beside their targets in one line (`over` where a figure is above its target); empty when none applies."""
+    parts = []
+    for g in d.targets:
+        if g.measure == "cost":
+            figure = f"cost ${g.value:.2f} / ${g.target:.2f}"
+        else:
+            where = f" {g.state_label or g.state}" if g.measure == "stay" else ""
+            figure = f"{g.measure}{where} {duration(round(g.value))} / {duration(round(g.target))}"
+        parts.append(figure + (" over" if g.over else ""))
+    return "targets  " + "  ".join(parts) if parts else ""
+
+
+def type_lines(s: BoardStats) -> list[str]:
+    """Each type of a board with a target: its medians beside its targets, `-` where there is none."""
+    rows = []
+    for t in s.by_type:
+        cost = "-" if t.cost_median_usd is None else f"${t.cost_median_usd:.2f}"
+        cost_target = "-" if t.cost_target_usd is None else f"${t.cost_target_usd:.2f}"
+        lead = "-" if t.lead_median_s is None else duration(t.lead_median_s)
+        lead_target = "-" if t.lead_target_s is None else duration(t.lead_target_s)
+        rows.append(f"type {t.type}  {t.cards} card(s)  cost {cost} (target {cost_target})  lead {lead} (target {lead_target})")
+    return rows
+
+
 def activity_lines(a: CardActivity) -> list[str]:
     """What the card is doing now: its activity since when, late or stalled or not, its sessions at work and what they cost; its last progress."""
     working = f"  {a.active} session(s) at work" if a.active else ""
@@ -301,6 +326,8 @@ def show(id: Id = "", as_json: Json = False) -> None:
             lines.append(f"armed from {c.issue}  {c.issue_url}")
         if c.archived_at:
             lines.append(f"archived {c.archived_at}")
+        if d.targets:
+            lines.append(target_line(d))
         if d.split:
             lines += split_lines(d.split, c.id)
         if d.outcome:
@@ -524,7 +551,7 @@ def awaiting(as_json: Json = False) -> None:
 @app.command()
 @guarded
 def stats(board: Board = "", as_json: Json = False) -> None:
-    """What a board has cost and delivered: the cost of its runs over 24 h, 7 d and for ever, the mean cost of a finished card, the median delivery and the failure rate over 30 d, the cards delivered, failed and under way (`-` where there is nothing to draw it from)."""
+    """What a board has cost and delivered: the cost of its runs over 24 h, 7 d and for ever, the mean cost of a finished card, the median delivery and the failure rate over 30 d, the cards delivered, failed and under way, and each type that has a target, its medians beside it (`-` where there is nothing to draw it from)."""
     if not board:
         raise invalid("BOARD", "give --board")
 
@@ -539,6 +566,7 @@ def stats(board: Board = "", as_json: Json = False) -> None:
                 f"delivery   {delivery} (median, 30 d)",
                 f"failures   {failure} (30 d)",
                 f"cards      {s.delivered} delivered, {s.failed} failed, {s.running} under way",
+                *type_lines(s),
             ]
         )
 

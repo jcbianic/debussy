@@ -65,7 +65,8 @@ def check() -> None:
     cited = wiring.debussy().assignments.templates.cited()
     from debussy_cli.app import app as root  # imported here: the root imports this noun
 
-    wrong = [(c, why) for c in cited if (why := _wrong(get_command(root), c))]
+    tree = get_command(root)  # built once: typer reads every command's signature to build it, 0.2 s
+    wrong = [(c, why) for c in cited if (why := _wrong(tree, c))]
     for c, why in wrong:
         typer.echo(f"agents/{c.agent}.toml: {c.command}: {why}")
     if wrong:
