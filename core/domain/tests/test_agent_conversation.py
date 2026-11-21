@@ -135,11 +135,30 @@ def test_a_new_conversation_is_briefed_to_title_itself_once_from_its_subject(wor
     declare(world)
     world.assignments.converse("air", "Crée un agent", DIRECTOR)
     [talk] = world.assignments.agent("air").conversations
-    assert talk.title == "Conversation avec air"
+    assert talk.title == "Crée un agent"
     assert talk.current is not None
     first = world.sessions.get(talk.current.id).messages[0].body
     assert first.endswith("Crée un agent")
     assert "session annotate --help" in first and "qu'une fois" in first and "dérive" in first
+    assert "titre par défaut" not in first
+
+
+def test_a_conversation_about_a_document_is_titled_by_the_directors_line_not_by_the_preface(world):
+    declare(world)
+    world.assignments.converse("air", "Relis-le\navec soin", DIRECTOR, preface="Contexte : un pointeur")
+    [talk] = world.assignments.agent("air").conversations
+    assert talk.title == "Relis-le"
+    first = world.sessions.get(talk.current.id).messages[0].body
+    assert first.endswith("Contexte : un pointeur\n\nRelis-le\navec soin")
+
+
+def test_a_conversation_of_only_files_keeps_the_fallback_title(world):
+    from debussy.session import Attachment
+
+    declare(world)
+    world.assignments.converse("air", "", DIRECTOR, files=[Attachment(name="n.txt", data=b"notes")])
+    [talk] = world.assignments.agent("air").conversations
+    assert talk.title == "Conversation avec air"
 
 
 def test_a_conversation_is_found_by_its_thread_and_a_directors_assignment_named_like_one_is_not(world):
