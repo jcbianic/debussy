@@ -11,7 +11,7 @@ startEach(import.meta.url);
 const reads = () => gateway.calls.filter((c) => c.path !== "/api/director/persona");
 
 const session = (status: string, id = "s1") => ({ session: { id, name: "talk-air", status }, runs: [], messages: [], steps: [] });
-const talk = (name: string, id: string, archived = false) => ({ name, archived, current: { id, name, status: "done" } });
+const talk = (name: string, id: string, archived = false, owner = "director") => ({ name, owner, archived, current: { id, name, status: "done" } });
 type Detail = Parameters<typeof useAgentConversation>[0];
 const agent = (conversations: ReturnType<typeof talk>[]): Detail =>
   ref({ agent: { id: "air" }, conversations, conversation: conversations.find((c) => !c.archived) ?? null } as never) as Detail;
@@ -168,5 +168,12 @@ test("a new discussion is begun with `new`, and its born name is then the one sh
   await result.tell("air");
   assert.deepEqual(gateway.to("POST /api/agents/air/discuss")[0]?.body, { text: "bis", files: [], new: true });
   assert.equal(result.selected.value, "agent-air");
+  await unmount();
+});
+
+test("the panel holds the Director's own conversations only: a message by name reaches none of those held elsewhere, which the page lists apart", async () => {
+  const detail = agent([talk("talk-b-air", "s9", false, "site:b"), talk("talk-air", "s1")]);
+  const { result, unmount } = await mountComposable(() => useAgentConversation(detail, noop));
+  assert.deepEqual(result.conversations.value.map((c) => c.name), ["talk-air"]);
   await unmount();
 });

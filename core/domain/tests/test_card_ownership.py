@@ -264,3 +264,30 @@ def test_moving_a_card_out_of_a_full_state_still_tells_the_next_one_in_line_its_
     world.cards.set_state(str(a), "done", session_of(world, a))  # a's own handler frees the place
     world.cards.sweep()
     assert "À toi" in world.sessions.get(f"card-{b}").messages[-1].body
+
+
+# ---- a conversation of a board is read-only (ADR 0079, D7): it writes on no card, the board's steward keeps its rights
+
+
+def refused_as_read_only(w, card, caller, verb):
+    try:
+        WRITES[verb](w, card, caller)
+    except DomainError as e:
+        return (e.kind, e.code) == (Kind.REFUSED, "READ_ONLY")
+    return False
+
+
+@pytest.mark.parametrize("verb", WRITES)
+def test_a_conversation_of_a_board_writes_on_no_card_not_even_one_of_its_board(two, verb):
+    talk = Caller("session", two.boards.talk("auto", "card-handler", "Où en est-on ?", DIRECTOR).session)
+    before = two.journal.page("card:1").model_dump()
+    assert two.cards.home(talk.ref).board == "auto" and two.cards.home(talk.ref).card == 0  # what it reads of its home is as ever
+    for card in ("1", "2"):
+        assert refused_as_read_only(two, card, talk, verb)
+    assert two.journal.page("card:1").model_dump() == before
+
+
+@pytest.mark.parametrize("verb", WRITES)
+def test_the_steward_of_a_board_is_not_held_read_only(two, verb):
+    steward = Caller("session", two.boards.tell("auto", "Bonjour").session)
+    assert not refused_as_read_only(two, "2", steward, verb)

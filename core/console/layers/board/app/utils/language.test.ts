@@ -8,7 +8,7 @@ import {
   boardStatsFacts, boardStewardText, boardTabs, boardUnreadableText, boardUntilText, boardWaitingGroups, type BoardRoutine, type BoardStats, type BoardWaiting,
 } from "./boards.ts";
 import { boardQualityHot, boardQualitySeries, type BoardQuality } from "./boardQuality.ts";
-import { boardMinutesText, boardOffBanner, boardOffText, boardStewardDoes, boardStewardNext, boardStewardStatus, type BoardStewardState } from "./boardStewards.ts";
+import { boardMinutesText, boardOffText, boardStewardDoes, boardStewardNext, boardStewardStatus, type BoardStewardState } from "./boardStewards.ts";
 
 const fr = tongueOf("fr");
 const en = tongueOf("en");
@@ -114,12 +114,11 @@ test("a steward's next card, its status, its pause and its durations are said in
   assert.deepEqual([{ next_card: 57, next_at: "2026-11-19T10:04:00Z" }, { next_card: 57, next_at: "2026-11-19T09:59:00Z" }, { next_card: 0 }].map((m) => boardStewardNext(steward(m), NOW, en)), ["no. 57 in 4 min", "no. 57 · due", "at the next entry"]);
   assert.deepEqual(["running", "idle", "unborn", "failed", "off", "inconnu"].map((s) => boardStewardStatus(s, en)), ["running", "at rest", "not born yet", "failed", "suspended", "inconnu"]);
   assert.equal(boardOffText(steward(), en), "suspended since 09:05");
-  assert.match(boardOffBanner(steward({ pool: 5 }), en), /^Suspended on this machine since 09:05: nothing is told to it\. A session already at work goes on\. On resuming, everything due goes at once, and new task stewards may be born, one per slice of 5 cards\.$/);
   assert.deepEqual([5, 60, 90, 240].map((m) => boardMinutesText(m, en)), ["5 min", "1 h", "1 h 30", "4 h"]);
 });
 
 test("a click on the steward's pill says what it does, in both languages", () => {
-  assert.equal(boardStewardText({ name: "Flux" }, { name: "steward-flux" }, en), "Talk to the Steward of the board Flux (steward-flux)");
-  assert.equal(boardStewardText({ name: "Flux" }, null, en), "Start the Steward of the board Flux");
-  assert.equal(boardStewardText({ name: "Flux" }, null, fr), "Démarrer le Steward du board Flux");
+  assert.equal(boardStewardText({ name: "Flux" }, { name: "steward-flux" }, undefined, en), "Talk to the board's Board Steward, Flux (steward-flux)");
+  assert.equal(boardStewardText({ name: "Flux" }, null, undefined, en), "Start the board's Board Steward, Flux");
+  assert.equal(boardStewardText({ name: "Flux" }, null, "working", fr), "Démarrer le Board Steward du board Flux · au travail");
 });

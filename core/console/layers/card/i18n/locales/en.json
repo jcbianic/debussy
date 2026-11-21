@@ -94,7 +94,8 @@
       "openPull": "Open the PR",
       "nothingHeld": "Nothing has been deposited yet.",
       "where": "Where the card stands",
-      "step": "step {at}/{of}"
+      "step": "step {at}/{of}",
+      "targets": "Targets"
     },
     "agents": {
       "talkTo": "Talk to {name} about this card",
@@ -113,7 +114,23 @@
       "byModel": "By model",
       "byPhase": "By phase",
       "beforeFirst": "Before the first state",
-      "title": "Where the money went"
+      "title": "Where the money went",
+      "part": {
+        "handler": "Handler",
+        "delegation": "Delegation",
+        "direct": "Given by hand",
+        "subCards": "Sub-cards"
+      },
+      "family": {
+        "other": "Other"
+      },
+      "estimated": " (estimated)",
+      "rail": {
+        "handler": "Handler",
+        "delegation": "Delegations",
+        "direct": "By hand",
+        "subCards": "Sub-cards"
+      }
     },
     "metrics": {
       "reading": "Reading the timeline…",
@@ -670,6 +687,15 @@
       "hint": "A click on a bubble or a line opens the exchange, word for word.",
       "toolsWord": "Tools",
       "skillsWord": "Skills"
+    },
+    "targets": {
+      "cost": "Cost",
+      "lead": "Lead time",
+      "stay": "Stay · {state}",
+      "within": "within target"
+    },
+    "texts": {
+      "unreadable": "(the file cannot be read)"
     }
   }
 }
