@@ -1272,6 +1272,7 @@ class Assignments:
             title=e.title,
             model=e.model,
             effort=cast(Effort, e.effort),
+            harness=(Agent.from_kept(e.agent).harness or "") if e.agent else "",
             cwd=e.cwd,
             instructions=e.brief,
             kit=Kit.model_validate_json(e.kit) if e.kit else None,

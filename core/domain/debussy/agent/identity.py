@@ -47,6 +47,7 @@ from debussy.session import Kit
 AGENTS = "agents"  # the instance's folder of agents, in its repository: one file each, `<id>.toml`
 FORMER = "roles"  # where an agent was declared before ADR 0042: refused, saying where to write
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
+HARNESSES = ("claude", "vibe")  # the harnesses Session knows (ADR 0083, D1); it refuses any other at a start
 LISTS = ("skills", "allowed_tools", "disallowed_tools")
 LINE = ("department",)  # where an agent sits in the organisation
 FORMER_KEYS = {  # what a file of an earlier version wrote: refused, saying what replaced it (ADR 0067)
@@ -104,6 +105,7 @@ class Agent:
     disallowed_tools: tuple[str, ...] | None = None
     model: str | None = None
     effort: str | None = None
+    harness: str | None = None  # the CLI of agent its sessions run on (`HARNESSES`); None: Claude Code (ADR 0083, D5). Makes no version
     department: str | None = None
     owns: tuple[Kept, ...] | None = None  # the documents it keeps, alone to write them (ADR 0068)
     brief: str | None = None  # what its session is told first, before the data of its birth
@@ -249,7 +251,7 @@ def parse(id: str, table: Any, where: str) -> Agent:
     if former := next((k for k in FORMER_KEYS if k in table), None):
         raise bad(f".{former}", FORMER_KEYS[former])
     template_of(table, where)  # a bad word is refused here too
-    known = {"instructions", "brief", "model", "effort", "owns", "persona", "template", *LISTS, *LINE}
+    known = {"instructions", "brief", "model", "effort", "harness", "owns", "persona", "template", *LISTS, *LINE}
     if unknown := sorted(set(table) - known):
         raise bad(f".{unknown[0]}", f"clé inconnue ; un agent connaît {', '.join(sorted(known))}")
 
@@ -267,6 +269,9 @@ def parse(id: str, table: Any, where: str) -> Agent:
     effort = table.get("effort")
     if effort is not None and effort not in EFFORTS:
         raise bad(".effort", f"parmi {', '.join(EFFORTS)}, pas {effort!r}")
+    harness = table.get("harness")
+    if harness is not None and harness not in HARNESSES:
+        raise bad(".harness", f"parmi {', '.join(HARNESSES)}, pas {harness!r}")
     department = text("department", table["department"], line=True) if "department" in table else None
     if department is not None and len(department) > NAME_MAX:
         raise bad(".department", f"un texte d'une ligne est attendu ({NAME_MAX} caractères au plus)")
@@ -279,6 +284,7 @@ def parse(id: str, table: Any, where: str) -> Agent:
         disallowed_tools=strings("disallowed_tools", table["disallowed_tools"]) if "disallowed_tools" in table else None,
         model=text("model", table["model"], line=True) if "model" in table else None,
         effort=effort,
+        harness=harness,
         department=department,
         owns=owns,
         persona=_persona(table.get("persona", {}), bad),

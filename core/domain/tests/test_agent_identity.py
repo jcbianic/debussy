@@ -177,3 +177,25 @@ def test_what_a_kept_path_cannot_be_is_refused():
         [{"path": "x", "also": 1}],
     ):
         assert why({"owns": bad}).startswith("agents/lead.toml.owns")
+
+
+def test_a_role_declares_the_harness_it_runs_on_claude_or_vibe():
+    assert parse_agent("lead", {"harness": "vibe"}, "x").harness == "vibe"
+    assert parse_agent("lead", {"harness": "claude"}, "x").harness == "claude"
+    assert parse_agent("lead", {}, "x").harness is None  # unwritten: Claude Code
+    assert why({"harness": "gemini"}).startswith("agents/lead.toml.harness : parmi claude, vibe")
+    assert why({"harness": 3}).startswith("agents/lead.toml.harness : parmi claude, vibe")
+
+
+def test_the_harness_makes_no_version_of_an_agent():
+    from debussy.agent.model import fingerprint
+
+    base = parse_agent("lead", {"instructions": "Tu mènes."}, "x")
+    other = parse_agent("lead", {"instructions": "Tu mènes.", "harness": "vibe"}, "x")
+    assert fingerprint(base.kept()) == fingerprint(other.kept())
+
+
+def test_an_agent_kept_before_the_harness_reads_back_with_none():
+    kept = json.loads(parse_agent("lead", {"instructions": "x"}, "x").kept())
+    del kept["harness"]
+    assert Agent.from_kept(json.dumps(kept)).harness is None

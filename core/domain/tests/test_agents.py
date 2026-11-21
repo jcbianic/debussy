@@ -557,6 +557,7 @@ def test_an_assignment_keeps_the_agent_it_was_born_of_whole(world):
         "disallowed_tools": None,
         "model": "opus",
         "effort": None,
+        "harness": None,
         "department": None,
         "brief": None,
         "owns": None,
@@ -969,3 +970,16 @@ def test_kept_paths_conflict_by_folder_not_by_letters_and_the_same_path_conflict
     declare(world, "c", 'owns = ["docs/x/"]\n')
     errors = {x.id: x.error for x in world.assignments.agents().agents}
     assert errors["b"] == "" and errors["a"] == errors["c"] and "a garde repo:docs" in errors["a"] and "c garde repo:docs/x" in errors["a"]
+
+
+def test_the_harness_an_agent_declares_is_the_one_its_session_is_started_on(world):
+    declare(world, "lead", 'harness = "vibe"\nmodel = "mistral-medium-3.5"\n')
+    tell(world, "lead-7", "Commence.", LEAD)
+    assert world.sessions.get("lead-7").session.harness == "vibe"
+    assert world.agent.launches[-1][0].harness == "vibe"
+
+
+def test_an_agent_that_declares_no_harness_runs_on_claude_code(world):
+    declare(world, "lead", 'model = "opus"\n')
+    tell(world, "lead-8", "Commence.", LEAD)
+    assert world.sessions.get("lead-8").session.harness == "claude"
