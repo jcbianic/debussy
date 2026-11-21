@@ -1303,3 +1303,20 @@ def test_relations_counts_the_missions_of_a_party_and_instruments_accepts_the_ke
     newer = world.assignments.get("dev-2").assignment.key
     got = json.loads(cli("card", "instruments", "--id", "1", "--party", newer, "--json").output)
     assert got["party_name"] == "dev-1"
+
+
+def test_relations_says_off_handler_on_the_line_of_a_party_that_wrote_outside_only_when_it_did(world, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    handler = world.cards.get("1").handler.id
+    before = cli("card", "relations", "--id", "1").output
+    assert "off-handler" not in before
+    world.sessions.tell(Tell(name="steward-x", text="Un steward.", start=Start(cwd="/w")), Caller("director", ""))
+    world.sessions.tell(Tell(name="steward-x", text="Une question."), Caller("session", handler))
+    world.sessions.tell(Tell(name="steward-x", text="Une autre."), Caller("session", handler))
+    out = cli("card", "relations", "--id", "1").output.splitlines()
+    assert "2 off-handler" in next(x for x in out if x.split()[1:2] == ["card-handler"])
+    assert not any("off-handler" in x for x in out if x.split()[1:2] != ["card-handler"])
+    assert [m["lateral"] for m in json.loads(cli("card", "relations", "--id", "1", "--json").output)["messages"] if m["kind"] == "message"][
+        -2:
+    ] == [True, True]

@@ -459,6 +459,7 @@ def relations(id: Id = "", as_json: Json = False) -> None:
             down, up = (e.down, e.up) if e and e.b == p.key else (e.up, e.down) if e else (0, 0)
             who = " · ".join(x for x in (p.persona, p.agent) if x)
             state = p.states[-1].state if p.states else "-"
+            off = sum(1 for m in r.messages if m.lateral and m.sender == p.key)
             lines.append(
                 "  ".join(
                     x
@@ -472,6 +473,7 @@ def relations(id: Id = "", as_json: Json = False) -> None:
                         f"${p.cost_usd:.2f}" if p.kind == "assignment" else "",
                         ", ".join(f"{a.label} v{a.version}" for a in p.artifacts),
                         f"↓{down} ↑{up}" if e else "",
+                        f"{off} off-handler" if off else "",
                         p.first_at[11:16] if p.first_at else "",
                     )
                     if x
