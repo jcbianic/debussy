@@ -31,13 +31,14 @@ another brick, an extension):
     rate_windows_of(lines)     # the windows a stream of Claude Code reports (its last `rate_limit_event`), for a run Debussy did not start
     SessionLimits()            # the most a caller may type where the console asks it: a title's length
 
-    wire(ledger, settings)    the brick on its real adapters (Claude on this machine), its variables read from `settings.env`
+    wire(ledger, settings)    the brick on its real adapters (Claude Code and Mistral Vibe on this machine, routed by `Harnesses`), its variables read from `settings.env`
     FakeAgent                 the runner that runs nothing, for tests (it writes the stream-json a run would; the same parse reads it): Sessions(open_ledger(":memory:"), FakeAgent(), media=tmp_path)
     SCHEMA_V1…SCHEMA_V18     its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py and gates.py (the words and the rules, pure), store.py (its tables), runner.py (the seam
 to a harness: `AgentRunner`, `Launch`, in the words of no harness) and claude.py (`ClaudeLocal`: Claude Code, where the Kit is translated
-into its command line) with _supervise.py (the process that waits for the CLI), stream.py (what a stream-json
+into its command line), vibe.py (`VibeLocal`: Mistral Vibe, the Kit in its flags and its profile; its stream is read by vibe_stream.py, pure) and
+harnesses.py (`Harnesses`, the router: a run goes to the adapter of its session's harness) with _supervise.py (the process that waits for the CLI), stream.py (what a stream-json
 says of a run: one parse for both adapters, pure), fake.py (it writes stream-json too), service.py
 (`Sessions`), views.py (what crosses the interface), tree.py (a session's family and its links, pure), trace.py (what runs did, pure).
 Refusals are `kernel.errors.DomainError`s.
@@ -46,7 +47,11 @@ DEBUSSY_CLAUDE            the `claude` executable (default: claude)
 DEBUSSY_MODEL             the model of a session started without one (default: sonnet)
 DEBUSSY_CAP               the most runs live at once (default: 4)
 DEBUSSY_PERMISSION_MODE   Claude Code's `--permission-mode` (default: bypassPermissions, as the sessions are autonomous)
-DEBUSSY_CLAUDE_DIR        Claude Code's folder of the instance, its login and its transcripts (`Settings.claude_dir`: `.claude-instance/` of the instance)"""
+DEBUSSY_CLAUDE_DIR        Claude Code's folder of the instance, its login and its transcripts (`Settings.claude_dir`: `.claude-instance/` of the instance)
+DEBUSSY_VIBE              the `vibe` executable (default: vibe)
+DEBUSSY_VIBE_DIR          Mistral Vibe's folder of the instance, its key in `.env`, its profiles and its session logs, given to its runs as VIBE_HOME
+                          (`Settings.vibe_dir`: `.vibe-instance/` of the instance; never `~/.vibe`). Until the account page (ADR 0083, D9) the key is
+                          put there by hand: `MISTRAL_API_KEY=...` in `<vibe_dir>/.env`"""
 
 from __future__ import annotations
 
@@ -56,6 +61,8 @@ from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.work import Work
 from debussy.session.claude import ClaudeLocal
+from debussy.session.harnesses import Harnesses
+from debussy.session.vibe import VibeLocal
 from debussy.session.fake import FakeAgent
 from debussy.session.model import SESSION_STATUSES as STATUSES
 from debussy.session.model import Effort, check_files, env_cap, with_files
@@ -121,17 +128,19 @@ def wire(
 ) -> Sessions:
     """The brick on the ledger and on Claude Code on this machine, as the environment says."""
     env = settings.env
-    runner = ClaudeLocal(
+    work = Work.of(settings)
+    claude = ClaudeLocal(
         settings.logs,
-        work=Work.of(settings),
+        work=work,
         claude=env.get("DEBUSSY_CLAUDE", "claude"),
         claude_dir=settings.claude_dir,
         permission_mode=env.get("DEBUSSY_PERMISSION_MODE", "bypassPermissions"),
         plugins=settings.runtime / "skills" / "plugins",
     )
+    vibe = VibeLocal(settings.logs, work=work, vibe=env.get("DEBUSSY_VIBE", "vibe"), vibe_dir=settings.vibe_dir)
     return Sessions(
         ledger,
-        runner,
+        Harnesses({"claude": claude, "vibe": vibe}),
         media=settings.runtime / "media" / "sessions",
         model=env.get("DEBUSSY_MODEL", "sonnet"),
         cap=env_cap(env.get("DEBUSSY_CAP", "4")),
