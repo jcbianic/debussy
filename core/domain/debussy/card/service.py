@@ -110,6 +110,7 @@ from debussy.card.model import HANDLED, CardEntry, Choice, Job, Reply, stage_out
 from debussy.card.pass_ import ARCHIVED_PER_PASS, ASIDE, Pass
 from debussy.card.store import CardStore
 from debussy.card.views import (
+    AgentAtWork,
     Answer,
     Answered,
     Arm,
@@ -1239,6 +1240,7 @@ class Cards:
         handler = owned.current()  # the agent it owns, of the role its type named at its birth
         facts, cycles = self._facts(c, journal, held, kids=kids), self._cycle_for(c.board) if c.board else None  # read once
         jobs = self._jobs({s.id: c.id for s in [*sessions, *below]}).get(c.id, [])  # the queue, read with the lock released
+        agent_names = self._agents.agent_names({s.role for s in [*sessions, *below] if s.role})  # once, the lock released
         t = cycles.cards.type_of(facts) if cycles else None
         cycle_rules = cycles.cards if cycles and c.archived_at is None else None  # its board's, while it is on it (not archived)
         names = self._names([c.requester, *(e.actor for e in journal)])
@@ -1289,6 +1291,7 @@ class Cards:
             cost,
             missed,
             _agent_of(owned.assignment()),
+            agent_names,
         )
         return CardDetail(
             card=self._card(c, names),
@@ -1707,8 +1710,9 @@ class Cards:
             o: sorted([*(s for s in direct if s.owner == o), *assignments[o].sessions], key=lambda s: s.started_at, reverse=True)
             for o in owners
         }
-        at_work = {s.id: int(o.removeprefix("card:")) for o in owners for s in [*owned[o], *delegated[o]]}
-        jobs = self._jobs(at_work)  # the queue, read with the lock released
+        known = {s.id: int(o.removeprefix("card:")) for o in owners for s in [*owned[o], *delegated[o]]}
+        jobs = self._jobs(known)  # the queue, read with the lock released
+        agent_names = self._agents.agent_names({s.role for o in owners for s in [*owned[o], *delegated[o]] if s.role})  # once for the page
         costs = self._costs(found, {c.id: self._own_cost(owned[d.owner(c.id)], delegated[d.owner(c.id)]) for c in found})
         turns = self._pass.turns(capacity, halted, cycles, found, assignments, aside, delegated)
         lines = self._pass.lines(self._boards.state_capacity(board), self._boards.state_pause(board), found)
@@ -1750,6 +1754,7 @@ class Cards:
                     costs[c.id],
                     missed.get(c.id, ()),
                     _agent_of(assignments[f"card:{c.id}"].assignment()),
+                    agent_names,
                 ),
                 moves=cycles.cards.moves(facts[c.id]),
                 awaited=awaited[c.id],
@@ -2610,6 +2615,7 @@ class Cards:
         cost: float = 0.0,
         missed: Sequence[str] = (),
         agent: str = "",
+        agent_names: Mapping[str, str] = {},
     ) -> CardActivity:
         """What the card is doing now (ADR 0023): what is its own (its type's handler, its assignments' sessions and their trees, its
         journal's stamps, its progress) given to its board's cycles, which weigh it (`cycles.cards.doing`: its end states, what it awaits
@@ -2619,10 +2625,10 @@ class Cards:
         assignments and in no session's tree: they count as work. `cost`: what the card costs, its one figure (`_costs`). `kept`, `told`: the task
         steward `card_watch` keeps it with, and the key of what it was last told for the watch (`stop_told`): `kept_by` says who keeps the
         stop under way, once told. `stage`: the stage steward that has it in hand (`_handed`), empty when none does. `missed`: the figures the pass judged over their
-        target (`_missed`)."""
-        at_work = [*owned, *below]
-        active = sum(s.status in ("starting", "running") for s in at_work) + sum(s.tree_active for s in at_work)
-        sub_waiting = sum(s.tree_pending for s in at_work) + sum(s.pending > 0 for s in below)  # sub-sessions with a message waiting
+        target (`_missed`). `agent_names`: what a person reads of each agent at work (`Assignments.agent_names`, read once for the page)."""
+        played = [*owned, *below]
+        active = sum(s.status in ("starting", "running") for s in played) + sum(s.tree_active for s in played)
+        sub_waiting = sum(s.tree_pending for s in played) + sum(s.pending > 0 for s in below)  # sub-sessions with a message waiting
         counts = Counter(e.data["type"] for e in journal if e.kind == "artifact")
         entered = c.state_at or c.created_at
         waiting = handler is not None and handler.status not in ("starting", "running") and handler.pending > 0
@@ -2680,6 +2686,7 @@ class Cards:
             handler_name=handler.label if handler is not None else "",
             handler_agent=agent if handler is not None else "",
             active=active,
+            at_work=[AgentAtWork(agent=a, agent_name=agent_names.get(a, a), session=i) for a, i in d.agents_at_work(played, agent)],
             cost_usd=round(cost, 6),
             deposited=[DepositCount(id=a.id, label=a.label, count=counts[a.id]) for a in (type.artifacts if type else [])],
             progress=said.text if said is not None else "",

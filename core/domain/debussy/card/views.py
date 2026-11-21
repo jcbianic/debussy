@@ -494,11 +494,21 @@ class DepositCount(View):
     count: int = 0
 
 
+class AgentAtWork(View):
+    """An agent at work on a card besides its handler: its id, its name and its newest session at work (its id, what a click follows)."""
+
+    agent: str
+    agent_name: str
+    session: str
+
+
 class CardActivity(View):
     """What a card is doing now (ADR 0023), computed by the brick, never kept: its activity (`word`), since when (`since`, a stamp),
     whether it has awaited the Director longer than its board allows (`late`), whether it is stalled (`stalled`, ADR 0046), whether the Director put it aside (`paused_since`, ADR 0059), its handler (its session's id, what a link
     follows, its name and the agent that plays it; empty: none), how many of its sessions and of their trees are in a run (`active`) and what they cost, the
-    types of artifact its type declares and how many of each were deposited, and its last progress and when it was said."""
+    types of artifact its type declares and how many of each were deposited, and its last progress and when it was said. `at_work` names the agents that work on
+    the card now besides its handler: those whose sessions, or their delegations', start or run, or whose tree works; each once, the first to come first. Stewards are not among
+    them (`kept_by`), and their number may differ from `active`."""
 
     word: ActivityWord
     since: str = ""
@@ -511,6 +521,7 @@ class CardActivity(View):
     handler_name: str = ""
     handler_agent: str = ""  # the agent that plays it (its id, as the board's team says it); empty: none
     active: int = 0
+    at_work: list[AgentAtWork] = []  # the agents at work on it now besides its handler, the first to come first; empty: none
     cost_usd: float = 0.0
     deposited: list[DepositCount] = []
     progress: str = ""

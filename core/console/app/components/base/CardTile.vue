@@ -4,17 +4,17 @@
 // its page, one message says what matters, a fixed skeleton gives its number, its time, what its sessions cost and how many are at
 // work, its type's artifacts say what was deposited, and its foot offers the one useful gesture (decide, relaunch, start or open).
 // Folded: one line. It decides nothing: the activity arrives computed, its words come from utils/tile.ts; the card's page (`to`) and its
-// handler's (`cardHandlerTo`, empty when it has none: it is then not linked) are named by the page, which knows its routes; the agent that plays the handler (`agent`: face, name, and its state) is drawn above the foot, in place of the sessions' count, and a click emits it (`agent`); it
+// handler's (`cardHandlerTo`, empty when it has none: it is then not linked) are named by the page, which knows its routes; its faces (`faces`: the handler first, then the agents at work, three at most and « +N ») are drawn above the foot, and a click emits the agent (`agent`); the sessions' count shows only when that row is empty; a pill that has a deposit leads to its type's tab (`depositTo`, named by the page); it
 // emits a relaunch, a fold, a decide (« Trancher »: the page opens the verdict where the card is; the title stays the link to its page), and, on a card a steward holds (`kept_by`, the brick's: the tile counts nothing; a task steward's when it is stalled, a badge in the band; a stage steward's when it is handed, a link in the message, a flag once folded), the keeper. A stray (at a state its board does not declare) shows its state, which no column names, and so does a card
 // that is `labelled`, in a halo that holds several states. A parent card at home (`meta`: her split, ADR 0069) is a compact meta tile: no
 // activity of her own, her sub-cards' bar and what ended; the brick computes the counts. A figure over its board's target (`missed`, the brick's, ADR 0078)
 // takes a mark, `data-miss`, the target for its icon and its words in `title` and `aria-label`: the cost, the time, or, for the stay, the band's time since; folded, the cost, and a target for a late time.
-import type { PlacedCard, TileAgent, TileWatch } from "../../utils/tile";
+import type { PlacedCard, TileAgent, TileFaces, TileWatch } from "../../utils/tile";
 import type { CardSplit } from "../../utils/split";
 
 const props = withDefaults(defineProps<{
-  placed: PlacedCard; state: string; now: number; busy: boolean; folded: boolean; to: string; cardHandlerTo: string; stray?: boolean; labelled?: boolean; meta?: CardSplit; watch?: TileWatch | null; agent?: TileAgent | null;
-}>(), { stray: false, labelled: false, meta: undefined, watch: null, agent: null });
+  placed: PlacedCard; state: string; now: number; busy: boolean; folded: boolean; to: string; cardHandlerTo: string; stray?: boolean; labelled?: boolean; meta?: CardSplit; watch?: TileWatch | null; faces?: TileFaces; depositTo?: (type: string) => string;
+}>(), { stray: false, labelled: false, meta: undefined, watch: null, faces: () => ({ handler: null, others: [], more: [] }), depositTo: undefined });
 const emit = defineEmits<{ relaunch: [card: number]; fold: [card: number]; decide: [card: number]; keeper: [card: number, by: string]; agent: [id: string] }>();
 const card = computed(() => props.placed.card);
 const a = computed(() => props.placed.activity);
@@ -25,6 +25,10 @@ const label = computed(() => tileBand(a.value, props.state, tongue.value));
 const message = computed(() => tileMessage(props.placed, props.now, tongue.value));
 const stalledTip = computed(() => tileStalledTip(props.watch, tongue.value));
 const miss = computed(() => tileMiss(a.value, tongue.value));
+const crowded = computed(() => !!props.faces.handler || props.faces.others.length > 0 || props.faces.more.length > 0);
+const names = computed(() => props.faces.more.map((x) => x.name).join(", "));
+/** What a face says to a screen reader: who it opens, and its state, or that it is off the team. */
+const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: x.name }) : x.state ? t("shell.tile.agentTalkState", { name: x.name, state: x.state }) : t("shell.tile.agentTalk", { name: x.name }));
 </script>
 
 <template>
@@ -82,16 +86,42 @@ const miss = computed(() => tileMiss(a.value, tongue.value));
         <span v-if="stray || labelled" class="num" data-test="board-card-state">{{ state }}</span>
         <span class="num" :title="miss.lead || t('shell.tile.timeTitle')" :aria-label="miss.lead || undefined" :data-miss="miss.lead ? '' : undefined"><UIcon :name="miss.lead ? 'i-lucide-target' : 'i-lucide-hourglass'" class="icon-s" />{{ tileTime(placed, now, tongue) }}</span>
         <span class="num" :title="miss.cost || t('shell.tile.costTitle')" :aria-label="miss.cost || undefined" :data-miss="miss.cost ? '' : undefined"><UIcon :name="miss.cost ? 'i-lucide-target' : 'i-lucide-coins'" class="icon-s" />{{ tileCost(a) }}</span>
-        <span v-if="!agent" class="num" :title="t('shell.tile.sessionsTitle')"><UIcon name="i-lucide-users" class="icon-s" />{{ a.active || "—" }}</span>
+        <span v-if="!crowded" class="num" :title="t('shell.tile.sessionsTitle')"><UIcon name="i-lucide-users" class="icon-s" />{{ a.active || "—" }}</span>
       </p>
       <p v-if="a.deposited.length" class="cardtile__deposits" data-test="board-card-deposits">
-        <span v-for="x in a.deposited" :key="x.id" class="cardtile__deposit" :data-none="!x.count || undefined">
-          <UIcon name="i-lucide-paperclip" class="icon-s" />{{ x.label }}{{ x.count > 1 ? ` · ${x.count}` : x.count ? "" : " —" }}
-        </span>
+        <template v-for="x in a.deposited" :key="x.id">
+          <NuxtLink v-if="x.count && depositTo" :to="depositTo(x.id)" class="cardtile__deposit" :aria-label="t('shell.tile.depositOpen', { label: x.label, n: x.count }, x.count)">
+            <UIcon name="i-lucide-paperclip" class="icon-s" />{{ x.label }}{{ x.count > 1 ? ` · ${x.count}` : "" }}
+          </NuxtLink>
+          <span v-else class="cardtile__deposit" :data-none="!x.count || undefined" :role="x.count ? undefined : 'img'" :aria-label="x.count ? undefined : t('shell.tile.depositNone', { label: x.label })">
+            <UIcon name="i-lucide-paperclip" class="icon-s" />{{ x.label }}{{ x.count > 1 ? ` · ${x.count}` : x.count ? "" : " —" }}
+          </span>
+        </template>
       </p>
-      <button v-if="agent" type="button" class="cardtile__who" :data-presence="agent.presence" :aria-label="agent.state ? t('shell.tile.agentTalkState', { name: agent.name, state: agent.state }) : t('shell.tile.agentTalk', { name: agent.name })" data-test="board-card-agent" @click="emit('agent', agent.id)">
-        <BasePersonaFace :persona="{ id: agent.id, name: agent.name, has_face: agent.has_face }" small /><b>{{ agent.name }}</b><span v-if="agent.state">{{ agent.state }}</span>
-      </button>
+      <TransitionGroup v-if="crowded" tag="div" name="cardtile-face" class="cardtile__faces" role="group" :aria-label="t('shell.tile.agentsAtWork')">
+        <button v-if="faces.handler" key="handler" type="button" class="cardtile__who" :data-presence="faces.handler.presence" :aria-label="faceLabel(faces.handler)" data-test="board-card-agent" @click="emit('agent', faces.handler.id)">
+          <BasePersonaFace :persona="{ id: faces.handler.id, name: faces.handler.name, has_face: faces.handler.has_face }" small /><b>{{ faces.handler.name }}</b><span v-if="faces.handler.state">{{ faces.handler.state }}</span>
+        </button>
+        <template v-for="x in faces.others" :key="x.id">
+          <NuxtLink v-if="x.to" :to="x.to" class="cardtile__face" :title="x.name" :aria-label="faceLabel(x)" data-test="board-card-face">
+            <BasePersonaFace :persona="{ id: x.id, name: x.name, has_face: x.has_face }" small />
+          </NuxtLink>
+          <button v-else type="button" class="cardtile__face" :data-presence="x.presence" :title="x.name" :aria-label="faceLabel(x)" data-test="board-card-face" @click="emit('agent', x.id)">
+            <BasePersonaFace :persona="{ id: x.id, name: x.name, has_face: x.has_face }" small />
+          </button>
+        </template>
+        <UPopover v-if="faces.more.length" key="more">
+          <button type="button" class="cardtile__more num" :title="t('shell.tile.moreTitle', { names })" :aria-label="t('shell.tile.moreTitle', { names })" data-test="board-card-more">{{ t('shell.tile.more', { n: faces.more.length }) }}</button>
+          <template #content>
+            <div class="cardtile__roster">
+              <template v-for="x in faces.more" :key="x.id">
+                <NuxtLink v-if="x.to" :to="x.to" :aria-label="faceLabel(x)" data-test="board-card-more-item">{{ x.name }}</NuxtLink>
+                <button v-else type="button" :aria-label="faceLabel(x)" data-test="board-card-more-item" @click="emit('agent', x.id)">{{ x.name }}</button>
+              </template>
+            </div>
+          </template>
+        </UPopover>
+      </TransitionGroup>
       <div class="cardtile__foot">
         <button v-if="look.act === 'relaunch' || look.act === 'start'" type="button" class="cardtile__cell" data-kind="relaunch" :disabled="busy" data-test="board-relaunch" @click="emit('relaunch', card.id)">
           <UIcon :name="look.act === 'start' ? 'i-lucide-play' : 'i-lucide-rotate-ccw'" class="icon-s" />{{ look.act === 'start' ? t('shell.tile.start') : t('shell.tile.relaunch') }}

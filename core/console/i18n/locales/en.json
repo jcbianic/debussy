@@ -266,7 +266,13 @@
         "stay": "Over target: the card's stay in this state exceeds its board's target"
       },
       "agentTalk": "Talk to {name}",
-      "agentTalkState": "Talk to {name} ({state})"
+      "agentTalkState": "Talk to {name} ({state})",
+      "agentsAtWork": "Agents at work",
+      "more": "+{n}",
+      "moreTitle": "Also at work: {names}",
+      "depositOpen": "Open {label}, {n} file | Open {label}, {n} files",
+      "depositNone": "{label}: nothing deposited",
+      "outsideTeam": "Open {name}'s session (outside the team)"
     },
     "home": {
       "title": "Home",
