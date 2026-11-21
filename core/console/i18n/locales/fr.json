@@ -221,7 +221,8 @@
         "queued": "En file",
         "unstarted": "Sans handler",
         "idle": "À l'arrêt",
-        "manual": "À la main"
+        "manual": "À la main",
+        "handed": "En charge"
       },
       "say": {
         "pausedWhy": "Mise de côté : {why}",
@@ -230,15 +231,24 @@
         "queuedPaused": "Son état est en pause : elle attend, en file, la reprise (n° {turn}).",
         "queuedFull": "Son état est plein : elle attend, en file, que la carte qui l'occupe en sorte (n° {turn}).",
         "queuedBoard": "Le board est plein : son handler part dès qu'une place se libère (n° {turn}).",
-        "unstarted": "Son type lui donne un handler ; il n'a pas démarré."
+        "unstarted": "Son type lui donne un handler ; il n'a pas démarré.",
+        "handed": "Son stage steward l'a en charge :"
       },
       "wait": {
         "handler": "Son handler doit {on}",
         "job": "Job {on}",
-        "delegation": "Attend le {on}"
+        "delegation": "Attend le {on}",
+        "stage": "Son stage steward l'a en charge"
       },
       "keeperTitle": "Arrêtée, dite à {by} : ouvrir son panneau.",
-      "keptBy": "gardée par {by}"
+      "keptBy": "gardée par {by}",
+      "miss": {
+        "cost": "Hors cible : le coût de la carte dépasse la cible de son board",
+        "lead": "Hors cible : le délai de la carte dépasse la cible de son board",
+        "stay": "Hors cible : le séjour de la carte dans cet état dépasse la cible de son board"
+      },
+      "stewardTitle": "Ouvrir le panneau de son stage steward.",
+      "stewardOpen": "ouvrir sa veille"
     },
     "home": {
       "title": "Accueil",

@@ -23,11 +23,10 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from itertools import count
 from typing import Literal, Protocol, get_args
 
-from debussy.board import Posting
-from debussy.cycle import PostView
+from debussy.board import Posting, steward_name
+from debussy.cycle import Gap, PostView
 from debussy.git import Issue
 from debussy.journal import Entry
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -142,6 +141,14 @@ def own_card(home: int, card: int) -> None:
             f"cette session est celle de la carte {home} : elle n'écrit que sur sa carte, pas sur la carte {card} "
             "(le Directeur, ou le steward du board, peut le faire)",
         )
+
+
+def is_board_talk(name: str, owner: str) -> bool:
+    """Whether an assignment named `name`, owned by `owner`, is a conversation of the Director with a recruit of a board
+    (`talk-<board>-<agent>`, owned by `board:<board>`): read-only, it writes on no card (ADR 0079, D7). The steward's relief, owned by the
+    same board, is named otherwise and keeps its rights."""
+    kind, _, ref = owner.partition(":")
+    return kind == "board" and bool(ref) and name.startswith(f"talk-{ref}-")
 
 
 def issue_ref(repository: str, number: int) -> str:
@@ -311,7 +318,10 @@ class Played(Protocol):
 
 
 class Seat(Protocol):
-    """An assignment of a steward (`Assignments.owned`), as `steward_status` reads it."""
+    """An assignment of a steward (`Assignments.owned`), as `steward_status` and `at_work` read it."""
+
+    @property
+    def role(self) -> str: ...
 
     @property
     def current(self) -> Played | None: ...
@@ -327,21 +337,7 @@ class Declared(Protocol):
     archiving: bool
     stalled: int
     pool: int
-
-
-def steward_name(board: str, state: str = "", n: int = 1) -> str:
-    """The name of the assignment a steward has on `board`, the one rule of the names: `stage-<board>-<state>` for a stage steward (`state`),
-    `task-<board>-<n>` for the n-th task steward. Nothing else composes one."""
-    return f"stage-{board}-{state}" if state else f"task-{board}-{n}"
-
-
-def steward_of(board: str, name: str) -> str | None:
-    """The post whose assignment is called `name` on `board`, the inverse of `steward_name`: `watch` or `stage:<state>`; None for the Board
-    Steward's or a recruit's. Nothing else cuts a name."""
-    if (n := name.removeprefix(f"task-{board}-")) != name and n.isdigit():
-        return "watch"
-    state = name.removeprefix(f"stage-{board}-")
-    return f"stage:{state}" if state and state != name else None
+    tries: int
 
 
 def stop_told(key: tuple[str, ...] | None, since: str) -> bool:
@@ -350,12 +346,41 @@ def stop_told(key: tuple[str, ...] | None, since: str) -> bool:
     return key is not None and key[-1:] == (since,)
 
 
+def _working(a: Seat) -> bool:
+    """Whether an assignment is at work: its current session is held, starting or running, or has a tree at work."""
+    return bool(a.current and (a.current.status in ("held", "starting", "running") or a.current.tree_active))
+
+
+def at_work(seats: Sequence[Seat]) -> list[str]:
+    """The agents (by id, once each, in the order of `seats`) with an assignment at work, by the rule `steward_status` calls `running`."""
+    return list(dict.fromkeys(a.role for a in seats if _working(a)))
+
+
+HANDLED = 20  # how many cards a steward's list of those it handled keeps
+
+
+def task_outcome(said: str, current: str | None, asked: bool) -> Literal["lifted", "raised", "ongoing"]:
+    """How a task steward's notice stands: `raised` when the Director was asked (a card that asks no more stands still: its stop is
+    his now); else `lifted` when the stop it said (`said`, empty for a line that did not carry it) is no more the card's (`current`: the
+    stamp of the stop the card is at now, None when it is at none); else `ongoing`."""
+    if asked:
+        return "raised"
+    return "lifted" if current is None or (said and said != current) else "ongoing"
+
+
+def stage_outcome(state: str, entered: str, moves: Sequence[tuple[str, str]]) -> tuple[Literal["left", "still"], str]:
+    """Whether a card told to the steward of `state` at its entry (`entered`) left it, and to which state: read from the card's moves,
+    each (when, state entered), in order. The first move after that entry is the way out; none: still there."""
+    after = [m for m in moves if m[0] > entered or (m[0] == entered and m[1] != state)]
+    return ("left", after[0][1]) if after else ("still", "")
+
+
 def steward_status(agents: Sequence[Seat]) -> Literal["unborn", "idle", "running", "failed"]:
     """Where a steward is, from its assignments, the newest first: `unborn` with none; `running` when a current session is held, starting
     or running, or has a tree at work; else `failed` when the newest one's session failed or was lost; else `idle`."""
     if not agents:
         return "unborn"
-    if any(a.current and (a.current.status in ("held", "starting", "running") or a.current.tree_active) for a in agents):
+    if any(_working(a) for a in agents):
         return "running"
     last = agents[0].current
     return "failed" if last and last.status in ("failed", "lost") else "idle"
@@ -455,7 +480,7 @@ def interventions(journal: Sequence[Entry]) -> int:
     return sum(1 for e in journal if e.actor == DIRECTOR and e.kind not in LIFE and e.id != birth)
 
 
-type Part = Literal["handler", "delegation", "direct"]
+type Part = Literal["handler", "delegation", "direct", "sub-cards"]
 PARTS: tuple[Part, ...] = get_args(Part.__value__)
 
 
@@ -482,16 +507,20 @@ class Intervener:
 
 def part_of(depth: int | None) -> Part:
     """The part a spend plays on a card: its handler (the assignments it owns), a delegation (those below them, at any depth: the
-    stewards of its board and its states are no part of it, they belong to the board), or a session given to it by hand."""
+    stewards of its board and its states are no part of it, they belong to the board), or a session given to it by hand (the part
+    `sub-cards` is not a spend: `interveners` adds it)."""
     return "direct" if depth is None else "handler" if depth == 0 else "delegation"
 
 
-def interveners(spends: Iterable[Spend]) -> list[Intervener]:
+def interveners(spends: Iterable[Spend], sub_cards: Sequence[float] = ()) -> list[Intervener]:
     """The spends by part then by agent (a delegation to each agent delegated to has a line of its own), the handler's first, then
-    the delegations', then the hand's; the dearest first within a part. Their costs add up to the spends'."""
+    the delegations', then the hand's; the dearest first within a part. A parent card adds one last part, its `sub_cards` (what each
+    cost, one level: ADR 0069), none for a card with none. Their costs add up to the spends' and the sub-cards'."""
     by: dict[tuple[Part, str], list[float]] = {}
     for s in spends:
         by.setdefault((part_of(s.depth), s.agent), []).append(s.cost)
+    if sub_cards:
+        by[("sub-cards", "")] = list(sub_cards)
     rows = [Intervener(part, agent, len(c), round(sum(c), 6)) for (part, agent), c in by.items()]
     return sorted(rows, key=lambda i: (PARTS.index(i.part), -i.cost, i.agent))
 
@@ -525,6 +554,18 @@ def workers(served: Iterable[Served]) -> list[Worker]:
     return [Worker(agent, mine[-1].session, mine[-1].status, len(mine)) for agent, mine in by.items()]
 
 
+def served(links: Iterable[tuple[int, str, bool]]) -> dict[str, tuple[list[int], bool]]:
+    """What each agent serves, from the links `(card, agent, working)` of live cards: its cards, each once and in order, and whether any
+    of its links works (a session of it runs). An agent that serves nothing is not there."""
+    cards: dict[str, set[int]] = {}
+    at_work: set[str] = set()
+    for card, agent, working in links:
+        cards.setdefault(agent, set()).add(card)
+        if working:
+            at_work.add(agent)
+    return {agent: (sorted(found), agent in at_work) for agent, found in cards.items()}
+
+
 @dataclass(frozen=True)
 class Steward:
     """A board's agent a card is told to (a stage steward, the archivist, a task steward): its name, its title, and the post's `o`."""
@@ -533,15 +574,21 @@ class Steward:
     name: str
     title: str
     o: Posting
+    thread: str = ""  # what the board gives it to hold, as it is born with it: `stage:<state>`, `task:<n>` (ADR 0076, H6)
+
+
+TargetKind = Literal["target-cost", "target-lead", "target-stay"]
+TARGET_PROOF: dict[str, TargetKind] = {"cost": "target-cost", "lead": "target-lead", "stay": "target-stay"}  # a measure's proof (ADR 0078)
 
 
 @dataclass(frozen=True)
 class Proof:
     """What says a summons was told, once it was: the entry told (`key`: a state and its `state_at`, or a stop's stamp; None: a card
-    told it waits is told its turn, no more told it waits) under its `kind`: `line`, `stage`, `wake`, `watch` or `children` (the stamp
-    at which its last sub-card ended). `keeper`: the task steward that keeps the card, for a `watch`."""
+    told it waits is told its turn, no more told it waits) under its `kind`: `line`, `stage`, `wake`, `watch`, `children` (the stamp
+    at which its last sub-card ended) or `target-cost`, `target-lead`, `target-stay` (a figure over its target, ADR 0078: the card's type,
+    or its state and `state_at`). `keeper`: the task steward that keeps the card, for a `watch`."""
 
-    kind: Literal["line", "stage", "wake", "watch", "children"]
+    kind: Literal["line", "stage", "wake", "watch", "children"] | TargetKind
     key: tuple[str, ...] | None
     keeper: str = ""
 
@@ -595,6 +642,11 @@ def announced(
     return out
 
 
+def stage_told(key: Sequence[str] | None, c: CardEntry) -> bool:
+    """Whether the stage steward of the state `c` is in was told this entry (`key`: what `card_told` kept for it, the state and its `state_at`)."""
+    return key == (c.state, c.state_at)
+
+
 def staged(
     board: str,
     live: Sequence[CardEntry],
@@ -610,7 +662,7 @@ def staged(
     out: list[Summons] = []
     for c in sorted(live, key=lambda c: (c.state_at, c.id)):
         o = stage(c.state)
-        if o is None or told.get(c.id) == (c.state, c.state_at) or (o.after and shifted(c.state_at, o.after * 60) > now):
+        if o is None or stage_told(told.get(c.id), c) or (o.after and shifted(c.state_at, o.after * 60) > now):
             continue
         if o.archiving:
             text = archiving(c, outcome(c.state), o.pruning)
@@ -624,7 +676,7 @@ def staged(
             )
             text += f"\nRelis-la : `debussy card show --id {c.id}`."
         title = f"{'Archiviste' if o.archiving else 'Stage Steward'} de l'état {c.state} du board {board}"
-        steward = Steward(board, steward_name(board, c.state), title, o)
+        steward = Steward(board, steward_name(board, c.state), title, o, f"stage:{c.state}")
         out.append(Summons(c, text, Proof("stage", (c.state, c.state_at)), steward, o.archiving))
     return out
 
@@ -648,6 +700,20 @@ def woken(
             text = f"La requête {c.id} « {c.title} » t'attend sur le board {board}. Relis-la : `debussy card show --id {c.id}`."
             out.append(Summons(c, text, Proof("wake", (c.state, c.state_at)), wake=tell))
     return out
+
+
+def relief_text(board: str, name: str, kept: Sequence[tuple[int, str, str, str, int, int]]) -> str:
+    """What the relief of the steward `name` is told of what its former one kept: for each card (`kept`: its number, title, state, since
+    when it stands still or entered its state, the try it is at and the tries, 0 for none), the data and where to read it, no order.
+    Empty when it keeps none."""
+    if not kept:
+        return f"{name} ne garde aucune carte du board {board}."
+    lines = []
+    for id, title, state, since, n, tries in kept:
+        at = f"depuis {since}" if since else "à ce jour"
+        try_ = f", essai {n}/{tries}" if n and tries else ""
+        lines.append(f"- La carte {id} « {title} » est dans l'état `{state}` {at}{try_}. Relis-la : `debussy card show --id {id}`.")
+    return f"{name} gardait ces cartes du board {board} :\n" + "\n".join(lines)
 
 
 def reunited(
@@ -703,6 +769,9 @@ def watched(
     asks the Director, a line of the kind `questions` gives for the card (the kind his answer answers; none: no question, and the
     message says it is the last try); past it (the Director answered, the card stopped again) the question alone is written."""
     keepers = Counter(kept.values())
+    numbered = {
+        i: steward_name(board, n=i) for i in range(1, len(kept) + len(stalled) + 2)
+    }  # the number a keeper's name was given: kept, never read back
     out: list[Summons] = []
     for c, since, silent, waits_for, waits_on in sorted(stalled, key=lambda x: x[0].id):
         before = told.get(c.id, ())
@@ -715,7 +784,12 @@ def watched(
         if n > o.tries:
             out.append(Summons(c, "", Proof("watch", key, kept.get(c.id, "")), ask=ask, tell=False))
             continue
-        name = kept.get(c.id) or next(k for k in (steward_name(board, n=i) for i in range(1, len(keepers) + 2)) if keepers[k] < o.pool)
+        if c.id in kept:
+            name = kept[c.id]
+            number = next((i for i, n in numbered.items() if n == name), 0)  # 0: a name this pass did not number, its thread born with it
+        else:
+            number = next(i for i in range(1, len(keepers) + 2) if keepers[numbered[i]] < o.pool)
+            name = numbered[number]
         ago = round(seconds(since, now) / 60)
         what = "travaille sans un mot" if silent else "est arrêtée"
         why = "" if silent else ", sans explication"
@@ -724,8 +798,7 @@ def watched(
         text += "" if silent else f" Elle attend : {waits}."  # a silent card works: it waits for nothing
         last = " Dernier essai : " + ("le Directeur est interrogé." if ask else "aucune question ne lui est posée.") if n == o.tries else ""
         text = f"{text} Essai {n}/{o.tries}.{last}"
-        num = next(i for i in count(1) if steward_name(board, n=i) == name)
-        steward = Steward(board, name, f"Task Steward {num} du board {board}", o)
+        steward = Steward(board, name, f"Task Steward {number or name} du board {board}", o, f"task:{number}" if number else "")
         out.append(
             Summons(
                 c,
@@ -738,6 +811,55 @@ def watched(
         )
         keepers[name] += c.id not in kept
     return out
+
+
+def target_key(measure: str, c: CardEntry) -> tuple[str, ...]:
+    """What a figure over its target is told by (ADR 0078): the card's type for its cost and its lead, which the type that changes
+    rearms; its state and `state_at` for its stay, which each entry in a state rearms."""
+    return (c.state, c.state_at) if measure == "stay" else (c.type,)
+
+
+def targeted(
+    board: str,
+    found: Sequence[tuple[CardEntry, Sequence[Gap]]],
+    told: Mapping[TargetKind, Mapping[int, tuple[str, ...]]],
+    wake: Wake | None,
+) -> list[Summons]:
+    """What each card over a target is told to the Board Steward (`wake`), once per figure and per key (`target_key`): the data and
+    where to read it, no verdict. `found`: each live card with its gaps, `told`: the keys kept by proof kind. `wake` None: the board has
+    no steward, so nobody is told and the proof is kept all the same, or the pass would judge it again at each turn."""
+    out: list[Summons] = []
+    for c, gaps in found:
+        for g in gaps:
+            kind, key = TARGET_PROOF[g.measure], target_key(g.measure, c)
+            if not g.over or told.get(kind, {}).get(c.id) == key:
+                continue
+            text = f"La carte {c.id} « {c.title} » (type {c.type}) est hors cible : {_gap_said(g)}. Relis-la : `debussy card show --id {c.id}`."
+            out.append(Summons(c, text, Proof(kind, key), wake=wake, tell=wake is not None))
+    return out
+
+
+def missed(c: CardEntry, told: Mapping[str, tuple[str, ...]]) -> list[str]:
+    """The measures (`cost`, `lead`, `stay`) the pass judged `c` over their target and whose proof still holds (`told`: its keys, by proof
+    kind): a type changed or a state entered again is no more the entry judged."""
+    return [m for m, kind in TARGET_PROOF.items() if told.get(kind) == target_key(m, c)]
+
+
+def _gap_said(g: Gap) -> str:
+    """A figure beside its target, in words: dollars for a cost, a span for the others."""
+    if g.measure == "cost":
+        return f"coût {g.value:.2f} $ pour {g.target:g} $ visés".replace(".", ",")
+    what = f"délai {_span(g.value)}" if g.measure == "lead" else f"séjour de {_span(g.value)} à l'état `{g.state}`"
+    return f"{what} pour une cible de {_span(g.target)}"
+
+
+def _span(seconds: float) -> str:
+    """A span in the words a person reads, to the minute: `20 min`, `2 h`, `1 h 5 min`, `3 j 4 h`."""
+    minutes = round(seconds / 60)
+    hours, minutes = divmod(minutes, 60)
+    days, hours = divmod(hours, 24)
+    parts = [f"{n} {unit}" for n, unit in ((days, "j"), (hours, "h"), (minutes, "min")) if n]
+    return " ".join(parts[:2]) or "0 min"
 
 
 def _stopped(c: CardEntry, since: str, now: str, silent: bool = False) -> str:

@@ -4,6 +4,7 @@ ledger (a FakeAgent runs nothing)."""
 
 import pytest
 
+from debussy.agent import AssignmentTell, Birth
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError
 
@@ -139,3 +140,63 @@ def test_a_new_conversation_is_briefed_to_title_itself_once_from_its_subject(wor
     first = world.sessions.get(talk.current.id).messages[0].body
     assert first.endswith("Crée un agent")
     assert "session annotate --help" in first and "qu'une fois" in first and "dérive" in first
+
+
+def test_a_conversation_is_found_by_its_thread_and_a_directors_assignment_named_like_one_is_not(world):
+    declare(world)
+    world.assignments.converse("air", "un", DIRECTOR)
+    world.assignments.tell(AssignmentTell(name="talk-air.7", text="x", birth=Birth(role="air")), DIRECTOR)  # the Director's, no thread
+    assert [(c.name, c.thread) for c in world.assignments.agent("air").conversations] == [("talk-air", "talk")]
+    world.ledger.db.execute("UPDATE assignments SET name = 'renamed' WHERE name = 'talk-air'")
+    assert [c.name for c in world.assignments.agent("air").conversations] == ["renamed"]
+    world.assignments.converse("air", "deux", DIRECTOR)
+    assert [c.name for c in world.assignments.agent("air").conversations] == ["renamed"]  # the same one, still the live one
+
+
+# ---- a conversation held somewhere other than the instance (ADR 0079): `at` gives its owner, its folder, its brief and its mark
+
+
+def at_place(place="b", **extra):
+    from debussy.agent import Birth
+
+    return Birth(role="air", owner=f"ticket:{place}", title="Air · b", cwd="/work/b", brief="Tu parles du lieu b.", read_only=True, **extra)
+
+
+def test_a_conversation_at_a_place_takes_its_owner_folder_brief_and_mark_from_it_and_is_named_by_its_ref(world):
+    declare(world)
+    told = world.assignments.converse("air", "Où en est-on ?", DIRECTOR, at=at_place())
+    assert told.outcome == "started"
+    [talk] = world.assignments.owned("ticket:b").assignments
+    assert (talk.name, talk.role, talk.owner, talk.cwd, talk.title) == ("talk-b-air", "air", "ticket:b", "/work/b", "Air · b")
+    assert talk.current is not None
+    first = world.sessions.get(talk.current.id).messages[0]
+    assert first.body.endswith("Où en est-on ?")
+    assert "Tu parles du lieu b." in first.body
+    assert world.agent.launches[-1][0].cwd == "/work/b"
+
+
+def test_the_conversations_at_a_place_are_found_by_owner_and_follow_the_same_rules_as_the_directors(world):
+    declare(world)
+    world.assignments.converse("air", "un", DIRECTOR, at=at_place())
+    world.assignments.converse("air", "deux", DIRECTOR, at=at_place())  # the newest, not archived
+    world.assignments.converse("air", "trois", DIRECTOR, at=at_place(), new=True)
+    world.assignments.converse("air", "ailleurs", DIRECTOR, at=at_place("c"))
+    assert [c.name for c in world.assignments.owned("ticket:b").assignments] == ["talk-b-air.2", "talk-b-air"]
+    first = world.assignments.owned("ticket:b").assignment(name="talk-b-air")
+    assert first is not None and first.current is not None
+    assert [m.body.rsplit("\n", 1)[-1] for m in world.sessions.get(first.current.id).messages] == ["un", "deux"]
+    assert refusal(lambda: world.assignments.converse("air", "x", DIRECTOR, at=at_place(), conversation="talk-b-air.9")) == (
+        "not_found",
+        "CONVERSATION",
+    )
+
+
+def test_a_conversation_at_a_place_leaves_the_directors_untouched(world):
+    declare(world)
+    world.assignments.converse("air", "ici", DIRECTOR)
+    world.assignments.converse("air", "là", DIRECTOR, at=at_place())
+    detail = world.assignments.agent("air")
+    assert sorted(c.name for c in detail.conversations) == ["talk-air", "talk-b-air"]  # the page lists both, each at its owner
+    assert detail.conversation is not None and detail.conversation.name == "talk-air"  # the one to converse in is the instance's
+    [talk] = world.assignments.owned("director").assignments
+    assert (talk.name, talk.cwd) == ("talk-air", str(world.folder.parent))

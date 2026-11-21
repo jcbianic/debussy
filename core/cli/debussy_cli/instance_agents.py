@@ -1,10 +1,11 @@
 """instance_agents: the agent templates Debussy carries, which the instance pulls (ADR 0032, D6 bis; `debussy instance agents`).
 
-debussy instance agents list [--json]   each template and whether the instance has pulled it: to_pull (no file) or pulled
-debussy instance agents pull --id ID    copy the template ID into agents/ID.toml of the instance (not committed).
-                                        The Director's alone (3 from a session), refused when the file exists (3), 1 for an unknown
+debussy instance agents list [--json]   each template and whether the instance has pulled it: to_pull (no agent) or pulled (and the agent's id)
+debussy instance agents pull --template T  copy the template T into a new agent of the instance, `agents/<id>.toml`, under
+                                        `template = "T"` (not committed); the system emits the id and prints it. The Director's alone (3
+                                        from a session), refused when an agent already comes from T (3, naming it), 1 for an unknown
                                         template. Nothing else writes it: not `init`, not `start`
-debussy instance agents diff --id ID    the instance's file against the template, line by line (1 when there is no file)
+debussy instance agents diff --template T  the file of the agent that comes from T against the template, line by line (1 when none does)
 debussy instance agents check           re-read the `debussy …` commands the instance's agent files cite, and say which no longer exist
                                         or no longer take an option (2 when one is wrong): commands age with the CLI"""
 
@@ -23,7 +24,7 @@ from debussy_cli.common import Json, caller_of, guarded, output
 
 app = typer.Typer(help="The agent templates Debussy carries, which the instance pulls into its agents/.", no_args_is_help=True)
 
-Id = Annotated[str, typer.Option("--id", help="The template's id (hr, board-steward…).")]
+Template = Annotated[str, typer.Option("--template", help="The template's word (hr, board-steward…).")]
 
 
 @app.command("list")
@@ -34,23 +35,27 @@ def list_(as_json: Json = False) -> None:
     if as_json:
         typer.echo("[" + ",".join(t.model_dump_json() for t in shown) + "]")
     else:
-        typer.echo("\n".join(f"{t.id:<20} {t.state}" for t in shown))
+        typer.echo("\n".join(f"{t.id:<20} {t.state}" + (f" {t.agent}" if t.agent else "") for t in shown))
 
 
 @app.command()
 @guarded
-def pull(id: Id, as_json: Json = False) -> None:
+def pull(template: Template, as_json: Json = False) -> None:
     """Copy a template into the instance's agents/. Refused when the file exists."""
     d = wiring.debussy()
-    output(d.assignments.templates.pull(id, caller_of(d)), as_json, lambda t: f"pulled {t.id} into agents/{t.id}.toml (not committed)")
+    output(
+        d.assignments.templates.pull(template, caller_of(d)),
+        as_json,
+        lambda t: f"pulled {t.id} as {t.agent} (agents/{t.agent}.toml, not committed)",
+    )
 
 
 @app.command()
 @guarded
-def diff(id: Id) -> None:
+def diff(template: Template) -> None:
     """The instance's file against the template, line by line."""
-    lines = wiring.debussy().assignments.templates.diff(id)
-    typer.echo("\n".join(lines) if lines else f"agents/{id}.toml is the template")
+    lines = wiring.debussy().assignments.templates.diff(template)
+    typer.echo("\n".join(lines) if lines else f"the agent from {template} is the template")
 
 
 @app.command()
@@ -60,7 +65,8 @@ def check() -> None:
     cited = wiring.debussy().assignments.templates.cited()
     from debussy_cli.app import app as root  # imported here: the root imports this noun
 
-    wrong = [(c, why) for c in cited if (why := _wrong(get_command(root), c))]
+    tree = get_command(root)  # built once: typer reads every command's signature to build it, 0.2 s
+    wrong = [(c, why) for c in cited if (why := _wrong(tree, c))]
     for c, why in wrong:
         typer.echo(f"agents/{c.agent}.toml: {c.command}: {why}")
     if wrong:

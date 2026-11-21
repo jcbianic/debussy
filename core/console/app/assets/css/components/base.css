@@ -16,6 +16,7 @@
 /* BaseSegmented: one choice among a few options, as joined buttons. */
 .segmented { display: inline-flex; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-radius); overflow: hidden; }
 .segmented button { padding: 5px 12px; border: 0; background: var(--sk-raised); color: var(--sk-ink2); font: inherit; font-size: 13px; cursor: pointer; }
+.segmented__tag { margin-left: 6px; font-size: 11px; opacity: .7; }
 .segmented button + button { border-left: var(--sk-stroke) solid var(--sk-line2); }
 .segmented button[aria-pressed="true"] { background: var(--sk-ink); color: var(--sk-ground); font-weight: 600; }
 
@@ -54,6 +55,11 @@
 
 /* BaseShortId: a shortened identifier. */
 .short-id { color: var(--sk-ink2); font-size: 12px; }
+/* BaseCopyId: an id in monospace on a button that copies it; it shows the copy icon on hover and focus. */
+.copy-id { display: inline-flex; align-items: center; gap: 4px; padding: 0 4px; border: 0; border-radius: 4px; background: none; color: var(--sk-ink2); font-size: 12px; cursor: pointer; }
+.copy-id:hover, .copy-id:focus-visible { background: var(--sk-sunk); color: var(--sk-ink); }
+.copy-id__icon { opacity: 0; }
+.copy-id:hover .copy-id__icon, .copy-id:focus-visible .copy-id__icon { opacity: 1; }
 
 /* BaseToolbar, BaseSearch, BaseCheck: the row of tools above a list. */
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 14px; }
@@ -304,18 +310,24 @@
 .cardtile__since { margin-left: auto; font-size: 11.5px; white-space: nowrap; opacity: .85; }
 .cardtile__late { padding: 1px 6px; border-radius: var(--sk-round); background: var(--sk-human-on); color: var(--sk-human); font: 700 10px var(--sk-font-mono); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
 .cardtile__stalled { padding: 0 6px; border: 1px solid currentColor; border-radius: var(--sk-round); color: var(--sk-warn); font: 700 10px var(--sk-font-mono); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
-/* The keeper names an agent: longer than the tile's band lets it be, it takes a line of its own below the band's others and is cut there
-   (its title says all), never drawn past the tile, where it could not be clicked. */
+/* The keeper of a stalled card names an assignment: longer than the tile's band lets it be, it takes a line of its own below the band's others and is cut there
+   (its title says all), never drawn past the tile, where it could not be clicked. A handed card's keeper is no badge: a link in its message, a flag once folded. */
 .cardtile__keeper { min-width: 0; max-width: 100%; overflow: hidden; background: none; cursor: pointer; text-overflow: ellipsis; }
 .cardtile__band:has(.cardtile__keeper) { flex-wrap: wrap; }
 .cardtile__band .cardtile__keeper { order: 1; }
 .cardtile__keeper:hover, .cardtile__keeper:focus-visible { background: color-mix(in sRGB, currentColor 12%, transparent); }
 .cardtile[data-late] { box-shadow: inset 3px 0 0 var(--sk-warn); }
 .cardtile[data-late] .cardtile__since { font-weight: 700; opacity: 1; }
+/* A figure over its board's target (ADR 0078): bold and `--sk-warn`, with the target icon the markup gives it; indicative, so never `--sk-bad`, and still: no animation. The band's
+   time keeps the band's colour where the band is solid (asks, awaits, failed): bold alone, its own colour is on that colour. */
+.cardtile [data-miss] { color: var(--sk-warn); font-weight: 700; opacity: 1; }
+.cardtile:is([data-activity="asks"], [data-activity="awaits"], [data-activity="failed"]) .cardtile__since[data-miss] { color: inherit; }
 .cardtile:is([data-activity="asks"], [data-activity="awaits"]) .cardtile__band { border-bottom-color: transparent; background: var(--sk-human); color: var(--sk-human-on); }
 .cardtile[data-activity="failed"] .cardtile__band { border-bottom-color: transparent; background: var(--sk-bad-solid); color: var(--sk-bad-on); }
 .cardtile[data-activity="running"] { box-shadow: 0 0 0 1px var(--sk-ok); }
 .cardtile[data-activity="running"] .cardtile__band { border-bottom-color: color-mix(in oklab, var(--sk-ok) 35%, transparent); background: color-mix(in oklab, var(--sk-ok) 15%, transparent); color: var(--sk-ok); }
+.cardtile[data-activity="handed"] .cardtile__band { border-bottom-color: color-mix(in oklab, var(--sk-accent) 30%, transparent); background: color-mix(in oklab, var(--sk-accent) 10%, transparent); color: var(--sk-accent); }
+.cardtile[data-activity="handed"] .cardtile__signals .iconify { color: var(--sk-accent); }
 .cardtile[data-activity="queued"] .cardtile__band, .cardtile[data-activity="unstarted"] .cardtile__band, .cardtile[data-activity="paused"] .cardtile__band { border-bottom: 1px dashed var(--sk-line2); }
 .cardtile[data-activity="idle"], .cardtile[data-activity="paused"] { opacity: .86; }
 .cardtile[data-activity="idle"] .cardtile__band { background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in oklab, var(--sk-ink) 7%, transparent) 6px 12px); }
@@ -331,12 +343,21 @@
 .cardtile__message:is([data-kind="asks"], [data-kind="awaits"]) { border-left-color: var(--sk-human); background: color-mix(in oklab, var(--sk-human) 14%, transparent); font-weight: 600; }
 .cardtile__message[data-kind="failed"] { border-left-color: var(--sk-bad); background: color-mix(in oklab, var(--sk-bad) 11%, transparent); }
 .cardtile__message[data-kind="progress"] { border-left-color: var(--sk-ok); background: color-mix(in oklab, var(--sk-ok) 9%, transparent); }
+.cardtile__message[data-kind="kept"] { border-left-color: var(--sk-accent); background: color-mix(in oklab, var(--sk-accent) 8%, transparent); color: var(--sk-ink2); }
+button.cardtile__link { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; cursor: pointer; }
+.cardtile__message[data-kind="kept"] .cardtile__link { color: var(--sk-accent); }
 .cardtile__message[data-kind="stale"], .cardtile__message[data-kind="quiet"] { border-left-style: dashed; color: var(--sk-ink2); }
 .cardtile__skeleton { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; margin: 0; color: var(--sk-ink3); font-size: 11px; }
 .cardtile__skeleton span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .cardtile__deposits { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 0; }
 .cardtile__deposit { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px 1px 6px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); color: var(--sk-ink2); font-size: 11px; }
 .cardtile__deposit[data-none] { border-style: dashed; border-color: var(--sk-line); color: var(--sk-ink3); }
+.cardtile__who { display: inline-flex; align-items: center; align-self: flex-start; gap: 6px; max-width: 100%; padding: 0; border: 0; background: none; color: var(--sk-ink2); font: 500 12px var(--sk-font-ui); white-space: nowrap; cursor: pointer; }
+.cardtile__who b { overflow: hidden; color: var(--sk-ink); font-weight: 600; text-overflow: ellipsis; }
+.cardtile__who:hover b, .cardtile__who:focus-visible b { text-decoration: underline; }
+.cardtile__who .persona__face { width: 22px; height: 22px; font-size: 11px; }
+.cardtile__who[data-presence="working"] .persona__face { border-color: var(--sk-accent); box-shadow: 0 0 0 2px color-mix(in sRGB, var(--sk-accent) 35%, transparent); }
+.cardtile__who[data-presence="working"] span { color: var(--sk-ink); }
 .cardtile__foot { display: flex; margin: 3px -12px -10px; border-top: 1px solid var(--sk-line); background: var(--sk-surface); }
 .cardtile__cell { display: inline-flex; flex: 1 1 0; align-items: center; justify-content: center; gap: 5px; min-width: 0; min-height: 38px; padding: 4px 8px; border: 0; border-left: 1px solid var(--sk-line); border-radius: 0; background: transparent; color: var(--sk-ink2); font: 600 12px var(--sk-font-ui); text-align: center; text-decoration: none; white-space: nowrap; cursor: pointer; }
 .cardtile__cell:first-child { border-left: 0; }
@@ -361,6 +382,11 @@
 .viewer:focus-visible { outline: 2px solid var(--sk-human); outline-offset: 4px; border-radius: var(--sk-radius); }
 .viewer__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .viewer__zoom { display: inline-flex; align-items: center; margin-left: auto; }
+/* Full screen: the frame covers the window, over the topbar (20) and the floating button (40), under the rails' backdrops (49-50) and Nuxt UI's panels,
+   so the palette and the discussion stay visible. Its bar and what follows the stage keep their height; the stage takes the rest and scrolls. */
+.viewer[data-full] { position: fixed; inset: 0; z-index: 45; box-sizing: border-box; padding: 12px 16px; overflow: auto; background: var(--sk-ground); }
+.viewer[data-full] > .card-file { display: flex; flex: 1; flex-direction: column; min-height: 0; margin: 0; }
+.viewer[data-full] .viewer__stage { flex: 1; max-height: none; min-height: 0; }
 .viewer__level { min-width: 52px; padding: 2px 6px; border: 0; background: none; color: var(--sk-ink2); font-size: 12.5px; cursor: pointer; }
 .viewer__stage { max-height: 70vh; overflow: auto; padding: 8px; background: var(--sk-surface); }
 html.dark .viewer img[data-svg] { filter: invert(1) hue-rotate(180deg); }
