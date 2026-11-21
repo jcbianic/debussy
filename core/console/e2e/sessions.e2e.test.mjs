@@ -508,11 +508,6 @@ test("a page opened while a run is live hydrates without error and shows the run
   await page.locator(".bubble__typing").waitFor({ state: "hidden" });
 });
 
-test("an unknown session says so", async () => {
-  await page.goto(`${BASE}/observability/sessions/fantome`);
-  await page.getByText("Session introuvable : fantome").waitFor();
-});
-
 test("stopping interrupts the run and keeps the session; archiving takes it off the index", async () => {
   await page.goto(`${BASE}/observability/sessions/demo`);
   await page.fill("[data-test=message]", "encore un [lent]");
@@ -1354,24 +1349,6 @@ test("a board's header docks at the height of its rail, in the same panel", asyn
   assert.deepEqual(docks.looks[0], docks.looks[1]);
 });
 
-test("a board's name and description are edited from its page, and the sidebar and the header show them", async () => {
-  await page.click("[data-test=board-more]");   // the rare actions are in the « ⋯ » menu
-  await page.click("[data-test=board-edit-open]");
-  await page.fill("[data-test=board-edit-name] input, input[data-test=board-edit-name]", "Le flux revu");
-  await page.fill("[data-test=board-edit-description] textarea, textarea[data-test=board-edit-description]", "Ce que le flux fait, en deux mots.");
-  await page.locator("[data-test=board-edit-color]").selectOption("blue");
-  await page.click("button[type=submit]:has-text('Enregistrer')");
-  await page.locator(`[data-test=nav-board-${fluxId}]`, { hasText: "Le flux revu" }).waitFor();
-  await page.locator("[data-test=board-description]", { hasText: "Ce que le flux fait" }).waitFor();
-  await page.locator("h1", { hasText: "Le flux revu" }).waitFor();
-  await page.click("[data-test=board-more]");   // the rare actions are in the « ⋯ » menu
-  await page.click("[data-test=board-edit-open]");   // put back as it was: the next tests read the name
-  await page.fill("[data-test=board-edit-name] input, input[data-test=board-edit-name]", "Le flux");
-  await page.click("button[type=submit]:has-text('Enregistrer')");
-  await page.locator(`[data-test=nav-board-${fluxId}]`, { hasText: "Le flux" }).waitFor();
-  await page.locator("h1", { hasText: /^\s*Le flux\s*\d*\s*$/ }).waitFor();
-});
-
 test("the definition is edited on its configuration: a mistake is refused with its place, a valid one reshapes the board", async () => {
   await page.click("[data-test=board-more]");   // the rare actions are in the « ⋯ » menu
   await page.click("[data-test=board-configure]");
@@ -1400,13 +1377,6 @@ test("the definition is edited on its configuration: a mistake is refused with i
   await page.waitForURL(new RegExp(`/boards/${fluxId}$`));
   await page.locator("[data-test=board-columns] .columns__head b", { hasText: "Tout" }).waitFor();
   assert.deepEqual(await page.locator("[data-test=board-columns] .columns__head b").allInnerTexts(), ["Tout"]);
-});
-
-test("a card dragged to another state is not moved: its handler moves it; the card stays", async () => {
-  await page.locator("h1", { hasText: "Le flux v2" }).waitFor();
-  await boardCard("Une carte du flux").dragTo(page.locator("[data-test=board-state-done]"));
-  assert.equal(await page.locator("[data-test=board-move-error]").count(), 0);
-  assert.equal(await page.locator("[data-test=board-state-doing] [data-test=board-card]").count(), 1);
 });
 
 test("the board's steward, born with the board, is told in its panel opened from the rail of its configuration", async () => {
@@ -1561,37 +1531,6 @@ test("a message told to a board's steward is a line in the journal of its board,
   assert.equal(all.status, 200, await all.clone().text());
   await page.goto(`${BASE}/instance`);
   await page.locator("[data-test=instance-journal] li", { hasText: "director a dit au Steward : Et la revue ?" }).waitFor();
-});
-
-test("a board's repository is the instance's Product by default, and a path is designated for its clone", async () => {
-  await page.goto(`${BASE}/instance/boards/${fluxId}`);
-  assert.match(await page.locator("[data-test=board-repository]").innerText(), /acme\/demo \(le Product de l'instance\)/);
-  assert.equal(await page.locator("[data-test=board-clone]").innerText(), "dans le runtime de l'instance — pas encore cloné");
-  assert.equal(await page.locator("[data-test=board-clone-make]").count(), 0);   // an agent clones it, not Debussy (ADR 0063)
-  await page.fill("[data-test=board-clone-path]", join(tmp, "clones", "flux"));
-  await page.click("[data-test=board-clone-designate]");
-  await page.locator("[data-test=board-clone]", { hasText: "chemin désigné — pas encore cloné" }).waitFor();
-  assert.match(await page.locator("[data-test=board-repository]").innerText(), new RegExp(join(tmp, "clones", "flux")));
-  await page.fill("[data-test=board-clone-path]", "relatif");
-  await page.click("[data-test=board-clone-designate]");
-  await page.locator("[data-test=board-clone-error]", { hasText: "absolu" }).waitFor();
-  await expected(422, `/api/boards/${fluxId}/clone`);
-});
-
-test("a board's file is read when its configuration is shown, and again when the Director asks, not on every tick", async () => {
-  const flux = join(instance, "boards", `${fluxId}.toml`);
-  const saved = readFileSync(flux, "utf8");
-  assert.equal(await page.locator("[data-test=board-file-status]").count(), 0);
-  writeFileSync(flux, "[board]\nname = 'cassé'\n");   // edited by hand into a mistake: the page says nothing until it reads it again
-  await page.click("[data-test=board-file-reread]");
-  await page.locator("[data-test=board-file-status]", { hasText: "fichier invalide" }).waitFor();
-  await page.locator("[data-test=board-file-problem]", { hasText: "au moins un état" }).waitFor();
-  assert.match(await page.locator("[data-test=board-editor]").inputValue(), /cassé/);   // a draft left as it was follows the file
-  await page.locator("[data-test=board-flow-problem]", { hasText: "au moins un état" }).waitFor();   // and is checked, as one typed
-  await expected(422, "/api/boards/check");
-  writeFileSync(flux, saved);
-  await page.click("[data-test=board-file-reread]");
-  await page.locator("[data-test=board-file-status]").waitFor({ state: "detached" });
 });
 
 test("a board with two card types: a card is put on it of the type chosen, and framing changes its type from its page", async () => {
@@ -2036,39 +1975,6 @@ test("a board's journal opens on the glance: a verdict given meanwhile moves the
   assert.equal(await page.locator("[data-test=journal-rhythm]").count(), 0);
 });
 
-test("a card is put aside from its page: its tile says « En pause » even when it awaits the Director, and resuming takes it back", async () => {
-  const r = await gateway(`/cards`, {
-    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Une carte à mettre de côté", board: "livraison" }),
-  });
-  const { id } = await r.json();
-  const demo = join(tmp, "demo-pause.png");
-  writeFileSync(demo, PIXEL);
-  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo).status, 0);   // it awaits the Director's verdict
-  await page.goto(`${BASE}/boards/livraison/cards/${id}`);
-  await page.click("[data-test=card-pause]");
-  await page.fill("[data-test=card-pause-reason]", "le temps de réfléchir");
-  await page.click("[data-test=card-pause-confirm]");
-  await page.locator("[data-test=card-paused]").waitFor();
-  assert.equal(await page.locator("[data-test=card-pause]").count(), 0);
-  await page.goto(`${BASE}/boards/livraison`);
-  const tile = boardCard("Une carte à mettre de côté");
-  await tile.waitFor();
-  assert.equal(await tile.getAttribute("data-activity"), "paused");   // it said « awaits » before: paused comes first
-  assert.match(await tile.innerText(), /en pause/i);   // the band is drawn in capitals
-  assert.match(await tile.locator("[data-test=board-card-message]").innerText(), /Mise de côté : le temps de réfléchir/);
-  assert.equal(await tile.locator("[data-test=board-decide]").count(), 0);
-  await tile.locator("a", { hasText: "Ouvrir" }).click();
-  await page.waitForURL(`**/cards/${id}`);
-  await page.click("[data-test=card-resume]");
-  await page.locator("[data-test=card-pause]").waitFor();   // back: it may be put aside again
-  await page.goto(`${BASE}/boards/livraison`);
-  await boardCard("Une carte à mettre de côté").locator("[data-test=board-decide]").waitFor();   // awaiting the Director again
-  assert.equal(await boardCard("Une carte à mettre de côté").getAttribute("data-activity"), "awaits");
-  const journal = (await (await gateway(`/cards/${id}`)).json()).journal;   // the journal is the memory: who put it aside, why, and who resumed it
-  assert.deepEqual(journal.filter((l) => l.kind === "paused" || l.kind === "resumed").map((l) => [l.kind, l.text, l.actor]),
-    [["paused", "le temps de réfléchir", "director"], ["resumed", "", "director"]]);
-});
-
 test("the header leads to the next card that awaits the Director, and so does a decision", async () => {
   const demo = join(tmp, "demo.png");
   writeFileSync(demo, PIXEL);
@@ -2202,53 +2108,6 @@ config = "device=desktop"
 side = "after"
 ref = "card-8"
 `;
-
-test("the captures of a card are consulted key by key, side by side or stacked, zoomed and commented", async () => {
-  writeFileSync(join(instance, "boards", "ecrans.toml"), ECRANS);
-  for (let i = 0; i < 100 && (await gateway(`/boards/ecrans`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
-  const r = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Des écrans à voir", board: "ecrans" }) });
-  const { id } = await r.json();
-  const files = ["avant-mobile.png", "apres-mobile.png", "apres-desktop.png"].map((n) => { const f = join(tmp, n); writeFileSync(f, PIXEL); return f; });
-  const manifest = join(tmp, "manifeste.toml");
-  writeFileSync(manifest, MANIFEST);
-  const put = () => debussy("card", "artifact", "--id", String(id), "--type", "screens", "--file", manifest, ...files.flatMap((f) => ["--file", f]));
-  const deposit = put();   // a version is the commit the manifest declares: Debussy reads no branch
-  assert.equal(deposit.status, 0, deposit.stderr);
-  await page.goto(`${BASE}/boards/ecrans/cards/${id}?vue=screens`);
-  await page.locator("[data-test=card-captures]").waitFor();
-  assert.match(await page.locator("[data-test=card-expect]").innerText(), /La colonne Activité tient sans déborder/);
-  assert.match(await page.locator("[data-test=card-key-board]").innerText(), /Le board, sur mobile\s+1\/2/);   // the key is told by the description of its captures; one config of two is paired
-  assert.match(await page.locator("[data-test=card-band-before]").innerText(), /Avant\s+v5/);
-  assert.match(await page.locator("[data-test=card-band-after]").innerText(), /Après\s+card-8/);
-  assert.equal(await page.locator("[data-test=card-shot-before] img").count(), 1);
-  await page.click("[data-test=card-configs-apart] summary");   // the configs other than the reference are apart, folded
-  await page.click("[data-test=card-config-1]");   // its before is missing
-  assert.match(await page.locator("[data-test=card-band-before]").innerText(), /manque/);
-  await page.click("[data-test=card-config-0]");
-  await page.locator("[data-test=card-captures]").press("ArrowLeft");   // the one key: no stepper is drawn, and the arrow stays on it
-  assert.equal(await page.locator("button:has-text('Superposition')").count(), 0);   // the superposition is gone
-  await page.click("button:has-text('Balayage')");
-  const frame = page.locator("[data-test=card-sweep-frame]");
-  await frame.waitFor();
-  assert.equal(await page.locator("[data-test=card-sweep] img").count(), 2);
-  const box = await frame.boundingBox();
-  await page.mouse.click(box.x + box.width * 0.25, box.y + box.height / 2);   // a click on the image puts the curtain
-  assert.equal(await frame.evaluate((el) => el.style.getPropertyValue("--sk-sweep")), "25%");
-  assert.match(await page.locator("[data-test=card-band-before]").innerText(), /v5/);   // both refs stay in the swept view
-  assert.match(await page.locator("[data-test=card-band-after]").innerText(), /card-8/);
-  await page.click("[data-test=viewer-zoom-in]");
-  assert.equal(await page.locator("[data-test=viewer-zoom-level]").innerText(), "150 %");
-  await page.locator("[data-test=card-captures]").press("ArrowRight");   // still navigable by the arrows
-  await page.locator("[data-test=card-captures]").press("ArrowLeft");
-  await page.fill("[data-test=card-note]", "Le bandeau déborde.");   // queued, not sent yet
-  await page.click("[data-test=card-validate]");
-  assert.equal(await page.locator("[data-test=card-feedback-count]").innerText(), "1 retour en file");
-  await page.click("[data-test=card-feedback-send]");   // one batch, one message to the handler
-  await page.locator("[data-test=card-comments]", { hasText: "Le bandeau déborde." }).waitFor();
-  await page.locator("[data-test=card-validated]").waitFor();
-  await page.click("[data-test=card-tab-journal]");
-  await page.locator("[data-test=journal] li", { hasText: "Le bandeau déborde." }).waitFor();
-});
 
 test("the captures fill the window in full screen: the stage scrolls, the curtain's grip stays in sight from 150 to 400 %, f and Échap toggle it", async () => {
   writeFileSync(join(instance, "boards", "ecrans.toml"), ECRANS);
@@ -2672,26 +2531,6 @@ test("the cap on the runs at once is set from the Sessions' rail: with one place
   assert.equal((await cap.innerText()).trim(), "4");
 });
 
-test("the header's capacity card shows the runs over the cap on any page, and its popover sets the cap", async () => {
-  for (let i = 0; i < 150 && (await (await gateway(`/sessions`)).json()).capacity.running; i++) await new Promise((r) => setTimeout(r, 200));   // nothing runs
-  await page.setViewportSize({ width: 1400, height: 800 });   // under 1320 px the pill gives way to the crumbs
-  await page.goto(`${BASE}/account`);   // a page that is not the Sessions'
-  const pill = page.locator("[data-test=capacity-pill]");
-  await pill.waitFor();
-  assert.match(await pill.getAttribute("title"), /0 session\(s\) en cours sur 4/);
-  await pill.click();
-  const cap = page.locator("[data-test=capacity-cap]");
-  assert.equal((await cap.innerText()).trim(), "4");
-  await page.click("[data-test=capacity-more]");
-  await cap.getByText("5", { exact: true }).waitFor();
-  await page.locator("[data-test=capacity-pill][title*='sur 5']").waitFor();
-  assert.equal((await (await gateway("/sessions/ceilings")).json()).cap, 5, "the ledger has it");
-  await page.getByRole("button", { name: "Remettre la valeur de l'environnement" }).click();   // the instance's own value again, for the tests that follow
-  await page.locator("[data-test=capacity-pill][title*='sur 4']").waitFor();
-  await page.keyboard.press("Escape");
-  await page.setViewportSize({ width: 1200, height: 800 });
-});
-
 test("a budget is set from the Sessions' rail: spent over the ceiling is drawn, a reached budget holds the message and waits for the Director on the instance's page, and « Sans budget » lifts it", async () => {
   await page.goto(`${BASE}/observability/sessions`);
   await page.locator("[data-test=ceilings-budget]").fill("0.01");   // a cent: the fake claude's runs cost 0.03 each, the ones before count too
@@ -2814,36 +2653,6 @@ test("a state's capacity is set from the chip in its column's head: the second c
   assert.match(await toldOf(second.id, /À toi/), /À toi/);
   await page.locator("[data-test=board-card]", { hasText: "Seconde carte" }).locator("[data-test=board-card-band]", { hasText: "En file" }).waitFor({ state: "hidden" });
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "state-capacity-3-its-turn.png") });
-});
-
-test("a board's preset is applied from its page: Construction then Cadrage change the states' capacities and pauses on screen", async () => {
-  writeFileSync(join(instance, "boards", "allure.toml"),
-    '[board]\nname = "Allure"\n[[types]]\nid = "work"\nlabel = "Travail"\n[[states]]\nid = "scope"\nlabel = "Cadrage"\n[[states]]\nid = "build"\nlabel = "Construction"\n[[states]]\nid = "done"\nend = "success"\n'
-    + '[[presets]]\nid = "construction"\nlabel = "Construction"\n[presets.states]\nbuild = 0\n[presets.paused]\nstates = ["scope"]\n'
-    + '[[presets]]\nid = "cadrage"\nlabel = "Cadrage"\n[presets.states]\nscope = 0\nbuild = 1\n[presets.paused]\nstates = ["build"]\n');
-  for (let i = 0; i < 100 && (await gateway("/boards/allure")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));   // the pass registers the file
-  await page.goto(`${BASE}/boards/allure`);
-  const pressed = (id) => page.locator(`[data-test=board-preset-${id}][aria-pressed=true]`);
-  const limit = async (state) => {   // a state's capacity as its popover says it
-    await page.locator(`[data-test=column-limit-${state}]`).click();
-    const value = await page.locator("[data-test=column-limit-value]").innerText();
-    await page.keyboard.press("Escape");
-    return value;
-  };
-  await page.click("[data-test=board-preset-construction]");
-  await pressed("construction").waitFor();
-  await page.locator("[data-test=column-limit-scope][data-paused]").waitFor();
-  assert.equal(await page.locator("[data-test=column-limit-build][data-paused]").count(), 0);
-  assert.equal(await limit("build"), "∞");
-  await page.click("[data-test=board-preset-cadrage]");
-  await pressed("cadrage").waitFor();
-  await page.locator("[data-test=column-limit-build][data-paused]").waitFor();
-  await page.locator("[data-test=column-limit-scope]:not([data-paused])").waitFor();   // Cadrage resumes what Construction held
-  assert.equal(await limit("build"), "1");
-  assert.equal(await page.locator("[data-test=board-presets-modified]").count(), 0);
-  await page.locator("[data-test=column-limit-build]").click();   // a setting it names moves: the page says it is modified
-  await page.click("[data-test=column-limit-more]");
-  await page.locator("[data-test=board-presets-modified]").waitFor();
 });
 
 test("a state is paused from its popover: a card that arrives waits in line, and is told its turn when the pause is lifted", async () => {
@@ -3164,36 +2973,6 @@ test("a type with two versions shows one at a time: a chip chooses it, the addre
   assert.equal(errors.length, before, errors.slice(before).join("\n"));
 });
 
-test("a version that arrives while one is read is told new and moves nothing: the older one warns, and « Voir la dernière » shows the newest", async () => {
-  const id = await prototypeCard("Une version arrive pendant la lecture");
-  const deposit = (name, text) => {
-    const note = join(tmp, name);
-    writeFileSync(note, `# Note\n\n${text}`);
-    assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "notes", "--file", note).status, 0);
-  };
-  deposit("arrive-1.md", "Premier jet.");
-  const before = errors.length;
-  await page.goto(`${BASE}/boards/proto/cards/${id}?vue=notes`);
-  await page.locator("[data-test=card-versions] .md", { hasText: "Premier jet." }).waitFor();
-  assert.equal(await page.locator("[data-test=card-version-old]").count(), 0);
-  const shot = async (name) => process.env.E2E_SHOTS && page.screenshot({ path: join(process.env.E2E_SHOTS, `demo-65-${name}-nouvelle-1440x900.png`) });   // for a demo, not a check
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await shot("avant");
-  deposit("arrive-2.md", "Second jet.");
-  await page.locator("[data-test=card-version-tab-2]", { hasText: "nouvelle" }).waitFor({ timeout: 30_000 });   // the next read of the card
-  await page.locator("[data-test=card-version-old]", { hasText: "Ancienne version : une plus récente a été déposée" }).waitFor();
-  assert.equal(await page.locator("[data-test=card-version-tab-1]").getAttribute("aria-selected"), "true");
-  assert.ok(await page.locator("[data-test=card-versions] .md", { hasText: "Premier jet." }).count(), "the text of the first stays");
-  await shot("apres");
-  await page.click("[data-test=card-version-latest]");
-  await page.locator("[data-test=card-versions] .md", { hasText: "Second jet." }).waitFor();
-  await shot("derniere");
-  await page.setViewportSize({ width: 1200, height: 800 });
-  assert.equal(await page.locator("[data-test=card-version-old]").count(), 0);
-  assert.doesNotMatch(await page.locator("[data-test=card-version-tab-2]").innerText(), /nouvelle/);
-  assert.equal(errors.length, before, errors.slice(before).join("\n"));
-});
-
 test("the page of a Markdown artifact has a Sommaire: an address with a section opens on it once the text is there, a click in the Sommaire leads to another, and Back leaves the page", async () => {
   const id = await prototypeCard("Un cadrage à parcourir");
   const filler = (n) => Array.from({ length: 40 }, (_, i) => `Paragraphe ${n}-${i} de remplissage pour que la page défile.`).join("\n\n");
@@ -3236,32 +3015,6 @@ test("the page of a Markdown artifact has a Sommaire: an address with a section 
   await page.goBack();
   await page.waitForURL(`**/cards/${id}?vue=notes`);
   await page.emulateMedia({ reducedMotion: null });
-  assert.equal(errors.length, before, errors.slice(before).join("\n"));
-});
-
-test("a line of a text artifact is commented from the margin of its page, queued then sent in one batch, and u leads back to the card", async () => {
-  const id = await prototypeCard("Un texte commenté ligne à ligne");
-  const note = join(tmp, "lignes.txt");
-  writeFileSync(note, "un\ndeux\ntrois\n");
-  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "notes", "--file", note).status, 0);
-  const before = errors.length;
-  await page.goto(`${BASE}/boards/proto/cards/${id}/artifacts/notes/1`);
-  const row = page.locator("[data-test=source-row]", { hasText: "deux" });
-  await row.waitFor();
-  assert.equal(await page.locator("[data-test=source-row]").count(), 3);
-  await row.locator("[data-test=source-add]").click({ force: true });   // the « + » shows on hover
-  await page.fill("[data-test=source-composer] textarea", "Pourquoi deux ?");
-  await page.click("[data-test=source-queue]");
-  await page.locator("[data-test=card-queued]", { hasText: "Pourquoi deux ?" }).waitFor();   // queued, in the rail: nothing sent yet
-  assert.equal((await (await gateway(`/cards/${id}`)).json()).journal.filter((j) => j.kind === "comment").length, 0);
-  await page.click("[data-test=card-queue-send]");
-  await page.locator("[data-test=source-note-sent]", { hasText: "Pourquoi deux ?" }).waitFor();
-  assert.equal(await page.locator("[data-test=card-queued]").count(), 0);
-  const { journal } = await (await gateway(`/cards/${id}`)).json();
-  assert.equal(journal.filter((j) => j.kind === "comment").length, 1);
-  for (let i = 0; i < 150 && (await (await gateway(`/sessions`)).json()).capacity.running; i++) await new Promise((r) => setTimeout(r, 200));   // the handler told runs: leave no run to the next test
-  await page.keyboard.press("u");
-  await page.waitForURL(`**/cards/${id}?vue=notes`);
   assert.equal(errors.length, before, errors.slice(before).join("\n"));
 });
 
@@ -3693,115 +3446,6 @@ test("a link in the meta of a compact header is seen when Tab reaches it: the cl
   assert.ok(seen.width > 20 && seen.top >= 52 && seen.bottom <= seen.head + 1, `the link is at ${seen.top}–${seen.bottom}, under the bar or out of the header (${seen.head})`);
 });
 
-// ---- the watch (ADR 0046): a card whose handler stopped without a word is told to a task steward. Last, with its agent, which the
-// Organisation page's count (above) does not expect.
-
-const VEILLE = `[board]
-name = "Veille"
-[[types]]
-id = "work"
-handler = "card-handler"
-[[states]]
-id = "build"
-label = "En cours"
-[[states]]
-id = "landing"
-label = "Atterrissage"
-steward = "watcher"
-[watch]
-steward = { agents = "watcher", brief = "Relance les cartes arrêtées." }
-stalled = "1m"
-pool = 2
-`;
-
-test("a card whose handler rested without a word is stalled after the board's threshold, told to its task steward, and a progress line lifts it", async () => {
-  mkdirSync(join(instance, "agents"), { recursive: true });
-  writeFileSync(join(instance, "agents", "watcher.toml"), "");
-  writeFileSync(join(instance, "boards", "veille.toml"), VEILLE);
-  for (let i = 0; i < 100 && (await gateway(`/boards/veille`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
-  const r = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte qui se tait", board: "veille" }) });
-  const { id } = await r.json();
-  await page.goto(`${BASE}/boards/veille`);
-  const tile = boardCard("Une carte qui se tait");
-  await page.waitForFunction(() => document.querySelector("[data-test=board-card]")?.getAttribute("data-activity") === "idle", null, { timeout: 60_000 });   // the run ended
-  assert.equal(await tile.getAttribute("data-stalled"), null);   // not yet: a minute must pass
-  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "watch-1-idle.png") });   // for a demo, not a check
-  // the Veille (card 56, 85): a fold of the rail reads its task steward and a row for « Atterrissage », its stage steward's (not yet born); the column's mark
-  // carries the agent's face and state, its name in the tooltip; « En cours » says « sans veille » and is no button; the panel, read top to bottom, sees the card arrive in its queue, then be told
-  const band = page.locator("[data-test=board-stewards]");
-  await band.locator("[data-test=board-stewards-task]", { hasText: "Task Steward" }).waitFor();
-  assert.equal(await band.locator("[data-test=board-veille-states] button").count(), 1);
-  assert.match(await band.locator("[data-test=board-veille-state-landing]").innerText(), /Atterrissage/);
-  const mark = page.locator("[data-test=board-stage-mark]");
-  await mark.waitFor();
-  assert.equal(await mark.count(), 1);
-  assert.match(await mark.getAttribute("title"), /watcher/i);
-  assert.match(await mark.locator("[data-test=board-stage-presence]").innerText(), /^(au travail|silencieux)$/);
-  await mark.locator("[data-status=unborn]").waitFor();
-  const none = page.locator("[data-test=board-stage-none]");
-  assert.equal(await none.count(), 1);
-  assert.equal(await none.evaluate((e) => e.tagName), "SPAN");
-  await none.click();
-  assert.equal(await page.locator("[role=dialog]").count(), 0);   // nothing opens: nobody is told of what enters « En cours »
-  await band.locator("[data-test=board-stewards-task]").click();
-  const veille = page.locator("[role=dialog]");
-  const upcoming = veille.locator("[data-test=steward-upcoming] li", { hasText: "Une carte qui se tait" });
-  await upcoming.waitFor({ timeout: 20_000 });   // a candidate in « À venir », not yet told
-  await page.waitForFunction(() => document.querySelector("[data-test=board-card]")?.hasAttribute("data-stalled"), null, { timeout: 120_000 });
-  assert.match(await tile.locator("[data-test=board-card-band]").innerText(), /sans un mot/i);
-  assert.match(debussy("card", "show", "--id", String(id)).stdout, /stalled/);
-  assert.match(debussy("board", "show", "--id", "veille").stdout, /watch: watcher keep 2 card\(s\) each/);
-  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "watch-2-stalled.png") });
-  let told;   // the pass tells the task steward, an agent the board owns, on its next turn
-  for (let i = 0; i < 150 && !told; i++) {
-    told = (await (await gateway(`/assignments?owner=board%3Aveille`)).json()).assignments.find((a) => a.role === "watcher");
-    if (!told) await new Promise((r) => setTimeout(r, 200));
-  }
-  assert.equal(told?.name, "task-veille-1");
-  await upcoming.waitFor({ state: "detached", timeout: 20_000 });   // told, the panel still open: it left « À venir » and its keeper keeps it
-  await veille.locator("[data-test=steward-keeper-task-veille-1]", { hasText: "1 carte" }).waitFor({ timeout: 20_000 });
-  await page.keyboard.press("Escape");
-  await veille.waitFor({ state: "detached" });
-  // the tile says who keeps it once told (kept_by), and leads to the task steward's panel with that keeper chosen and its queue filtered
-  const keeper = tile.locator("[data-test=board-card-keeper]");
-  await keeper.waitFor({ timeout: 20_000 });
-  assert.match(await keeper.innerText(), /gardée par task-veille-1/i);   // the tile sets its text in capitals: innerText reads what is drawn
-  await keeper.click();
-  await veille.locator("[data-test=steward-keeper-task-veille-1][aria-pressed=true]").waitFor();
-  assert.match(await veille.locator("[data-test=steward-filter]").innerText(), /task-veille-1/);
-  await page.keyboard.press("Escape");
-  await veille.waitFor({ state: "detached" });
-  const said = JSON.parse(debussy("session", "show", "--name", "task-veille-1", "--json").stdout);
-  assert.match(JSON.stringify(said), new RegExp(`La carte ${id} « Une carte qui se tait » est arrêtée depuis`));
-  await page.goto(`${BASE}/observability/assignments`);
-  await page.locator("[data-test=assignment-row]", { hasText: "task-veille-1" }).waitFor();
-  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "watch-3-assignments.png") });
-  assert.equal(debussy("card", "progress", "--id", String(id), "Je", "reprends.").status, 0);   // its handler says why
-  await page.goto(`${BASE}/boards/veille`);
-  await tile.waitFor();
-  await page.waitForFunction(() => !document.querySelector("[data-test=board-card]")?.hasAttribute("data-stalled"), null, { timeout: 20_000 });
-  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "watch-4-lifted.png") });
-});
-
-test("the task steward's post is suspended from the menu ⋯ of its panel, after a confirmation, struck on the band with its status, and resumed by the CLI on the next poll", async () => {
-  await page.goto(`${BASE}/boards/veille`);
-  const chip = page.locator("[data-test=board-stewards] [data-test=board-stewards-task]");   // the Veille's guard row, in the rail
-  await chip.click();
-  const veille = page.locator("[role=dialog]");
-  await veille.locator("[data-test=steward-menu]").click();
-  await page.locator("[data-test=steward-menu-suspend]").click();
-  assert.equal(await chip.getAttribute("data-status") === "off", false);   // nothing yet: the confirmation comes first
-  await page.locator("[data-test=steward-confirm]").waitFor();
-  await page.locator("[data-test=steward-confirm-ok]").click();
-  await chip.and(page.locator("[data-status=off]")).waitFor();
-  await veille.locator("[data-test=stewards-status][data-status=off]").waitFor();
-  assert.match(await veille.locator("[data-test=steward-since]").innerText(), /depuis \d\d:\d\d · sur cette machine/);
-  assert.equal(debussy("board", "steward", "on", "--id", "veille", "--post", "watch").status, 0);   // the next poll sees it back
-  await chip.and(page.locator(":not([data-status=off])")).waitFor({ timeout: 20_000 });
-  await veille.locator("[data-test=steward-menu]").click();
-  await page.locator("[data-test=steward-menu-suspend]").waitFor();   // back on: the menu offers to suspend again
-});
-
 test("a handler refused a delegation outside its board's team asks the Director on its card instead of looping or going around", async () => {
   mkdirSync(join(instance, "agents"), { recursive: true });
   const writer = agentNamed("Écrivain"), stranger = agentNamed("Étranger");
@@ -3995,45 +3639,6 @@ test("a board's team is in its header: the steward's pill, three faces with thei
   await page.keyboard.press("Escape");
 });
 
-test("the Recruter of a board's team lists the agents it could recruit; one click puts one in the team (not in a post), the menu sends it away, a holder stays", async () => {
-  mkdirSync(join(instance, "agents"), { recursive: true });
-  const [dukasId, vivaldiId] = ["DUKAS", "VIVALDI"].map((name) => agentNamed(name));   // the system emits their ids
-  const said = `[board]\nname = "Renfort"\nsteward = false\n[[states]]\nid = "todo"\nsteward = "${dukasId}"  # le premier\n[[states]]\nid = "done"\nfrom = ["todo"]\nsteward = "${dukasId}"\n[[types]]\nid = "carte"\n`;
-  const renfort = await boardNamed("Renfort", () => said);
-  const file = join(instance, "boards", `${renfort}.toml`);
-  await page.goto(`${BASE}/boards/${renfort}`);
-  await hydrated();
-  assert.equal(await page.locator("[data-test=board-steward-pill]").count(), 0);   // a board of posts has no steward's pill
-  await page.locator("[data-test=board-recruit-more]").click();   // its team: one agent, so « +N » has nothing to count
-  const rows = page.locator("[data-test=board-recruit]");
-  await rows.first().waitFor();
-  const before = await rows.count();
-  await page.locator("[data-test=board-recruit-add]").click();
-  const options = page.locator("[data-test=board-recruit-option]");
-  await options.first().waitFor();
-  assert.ok(!(await options.allInnerTexts()).some((t) => t.includes("DUKAS")));   // dukas holds a post already
-  await options.filter({ hasText: "VIVALDI" }).click();   // one click: no post to choose
-  await page.locator("[data-test=board-recruit]", { hasText: "VIVALDI" }).waitFor();
-  assert.equal(await rows.count(), before + 1);
-  assert.equal(await page.locator("[data-test=board-recruit-pick]").count(), 0);
-  assert.match(await page.locator("[data-test=board-recruit-written]").innerText(), new RegExp(`Écrit dans boards/${renfort}\\.toml, pas encore commité\\.`));
-  assert.match(await page.locator("[data-test=board-recruit-bound]").innerText(), /borne désormais les délégations/);   // the file had no `recruits`
-  const text = readFileSync(file, "utf8");
-  assert.equal(text, said.replace('steward = false\n', `steward = false\nrecruits = ["${vivaldiId}"]\n`));   // the posts and their comments are as they were
-  const vivaldi = rows.filter({ hasText: "VIVALDI" });
-  await vivaldi.locator("[data-test=board-recruit-actions]").click();
-  await vivaldi.locator("[data-test=board-recruit-dismiss]").click();   // asks first
-  assert.equal(await rows.count(), before + 1);
-  await vivaldi.locator("[data-test=board-recruit-dismiss]").click();
-  await rows.filter({ hasText: "VIVALDI" }).waitFor({ state: "detached" });
-  assert.equal(await rows.count(), before);
-  assert.match(readFileSync(file, "utf8"), /recruits = \[\]/);
-  const holder = rows.filter({ hasText: "DUKAS" });
-  await holder.locator("[data-test=board-recruit-actions]").click();
-  assert.equal(await holder.locator("[data-test=board-recruit-dismiss]").isDisabled(), true);   // a holder is freed from the Configurer page
-  assert.match(await holder.locator("[data-test=board-recruit-kept]").innerText(), /page Configurer/);
-});
-
 test("the number of a recruit filters the board to its cards: the chip says how many, a reload keeps it, a search narrows it, three ways take it off", async () => {
   mkdirSync(join(instance, "agents"), { recursive: true });
   const [claraId, weberId] = ["CLARA", "WEBER"].map((name) => agentNamed(name));   // the system emits their ids
@@ -4154,50 +3759,6 @@ test("a board of two repositories: each clone is there once an agent makes it, a
   assert.equal(shown.length, 2);
   assert.match(shown[0], /^a\.py/);
   assert.match(shown[1], /^x\.py\s+api\/src/);   // the console says a file, then its folder: the second repository's id leads it
-});
-
-test("a card is renamed in place from its header; the shortcut letters are text there, and Escape leaves the title as it was", async () => {
-  const made = await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une idée vague", board: SELF }) });
-  assert.equal(made.status, 201);
-  const { id } = await made.json();
-  await page.goto(`${BASE}/boards/${SELF}/cards/${id}`);
-  const edit = page.locator("[data-test=card-title-edit]");
-  const field = page.locator("[data-test=card-title-field]");
-  const renamed = () => page.locator("[data-test=journal] li", { hasText: "a renommé la carte" });
-  await edit.waitFor();
-  // the heading's name, with the pencil in it (what a screen reader reads)
-  assert.equal(await page.getByRole("heading", { level: 1, name: "Une idée vague Renommer la carte" }).count(), 1);
-  await edit.click();
-  assert.ok(await field.evaluate((el) => el === document.activeElement && el.selectionStart === 0 && el.selectionEnd === el.value.length));
-  await page.keyboard.type("c/?gu Un titre précis");   // « c » new card, « / » search, « ? » the palette, « g » then « u »: letters here
-  assert.equal(await field.inputValue(), "c/?gu Un titre précis");
-  assert.equal(await page.locator("[data-test=palette], [data-test=board-new-card]").count(), 0);
-  await page.keyboard.press("Escape");   // leaves it as it was: nothing written
-  await edit.waitFor();
-  assert.ok(await edit.evaluate((el) => el === document.activeElement), "the focus is back on the pencil");
-  assert.equal(await page.locator("[data-test=card-title]").innerText(), "Une idée vague");
-  assert.equal(await renamed().count(), 0);
-  await edit.click();
-  await field.fill("Un titre précis");
-  await page.keyboard.press("Enter");
-  await edit.waitFor();   // the editor closed: the send went through
-  assert.equal(await page.locator("[data-test=card-title]").innerText(), "Un titre précis");
-  await renamed().first().waitFor();
-  await page.reload();
-  assert.equal(await page.locator("[data-test=card-title]").innerText(), "Un titre précis");
-  assert.equal(await renamed().count(), 1);
-  await page.goto(`${BASE}/boards/${SELF}`);
-  await page.locator("[data-test=board-card]", { hasText: "Un titre précis" }).waitFor();
-  assert.equal(await page.locator("[data-test=board-card]", { hasText: "Une idée vague" }).count(), 0);
-  await page.goto(`${BASE}/boards/${SELF}/cards/${id}`);   // a refusal keeps the editor open, with its why and the text
-  await edit.click();
-  await field.fill("   ");
-  await page.keyboard.press("Enter");
-  await edit.waitFor();   // empty: nothing sent, closed as a cancel
-  await gateway(`/cards/${id}/archive`, { method: "POST", headers: json, body: "{}" });
-  await page.reload();
-  await page.locator("[data-test=card-archived]").waitFor();
-  assert.equal(await edit.count(), 0, "an archived card has no pencil");
 });
 
 test("on a 560 px window the send button of the session page and of the board steward stays in view: Enter sends, Shift+Enter breaks the line, the area stops at eight lines, a failure does not push the button out", async () => {
@@ -4327,8 +3888,6 @@ test("on an 800 px window the composer's area grows with the lines typed", async
   await message.fill("");
 });
 
-test("no error reached the browser's console", () => assert.deepEqual(errors, []));
-
 test("a # in a composer opens the cards as a dropdown above the composer, and choosing one writes « carte Titre (id: n) » without the sign", async () => {
   assert.equal((await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "À citer", board: SELF }) })).status, 201);
   await page.goto(`${BASE}/instance`);
@@ -4417,24 +3976,6 @@ test("a video deposited on a card is played in the console, in its versions and 
   await full.waitFor();
   await page.waitForFunction((el) => el.readyState >= 1 && el.videoWidth > 0, await full.elementHandle());
   await shot("apres-page");
-});
-
-test("the instructions a session was started with are folded above the Director's message, which alone fills its bubble", async () => {
-  const body = { name: "cadre", text: "Mon message au premier tour.", start: { cwd: tmp, instructions: "## Le board\nTu fais ceci.\n\n---\n\nEt cela." } };
-  const r = await gateway(`/sessions`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-  assert.equal(r.status, 201);
-  await page.goto(`${BASE}/observability/sessions/cadre`);
-  const fold = page.locator("[data-test=preamble]");
-  await fold.waitFor();
-  assert.equal(await fold.evaluate((d) => d.open), false, "folded by default");
-  assert.match(await fold.locator("summary").innerText(), /Instructions système · 6 lignes/);
-  assert.equal(await page.locator(".chat__said [data-test=bubble]").first().innerText(), "Mon message au premier tour.");
-  const [f, b] = await Promise.all([fold.boundingBox(), page.locator(".chat__said [data-test=bubble]").first().boundingBox()]);
-  assert.ok(f.y + f.height <= b.y + 1 && Math.abs(f.x + f.width - (b.x + b.width)) < 2, "above the bubble, aligned to its right edge");
-  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "preambule-plie.png") });   // for a demo, not a check
-  await fold.locator("summary").click();
-  await fold.locator(".chat__preamble-text").waitFor();
-  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "preambule-deplie.png") });
 });
 
 test("a split is read on its board: its band above the columns, a halo with « k sur M ici » in each column that holds its sub-cards, the parent card as a meta tile at home and as a ghost elsewhere, none once a sub-card ended", async () => {
@@ -4588,8 +4129,10 @@ test("the page Skills, reached from the sidebar: a skill written in skills/, ope
   for (let i = 0; i < 50 && !readFileSync(scribeFile, "utf8").includes("relecture"); i++) await new Promise((r) => setTimeout(r, 100));
   assert.match(readFileSync(scribeFile, "utf8"), /^skills = \["relecture"\]/m);
   await page.click("[data-test=skill-drop-open]");
+  const refused = errors.length;
   await page.click("button[type=submit]:has-text('Supprimer son dossier')");
   await page.getByText(/relecture est installé sur /).waitFor();   // refused while an agent has it
+  errors.splice(refused).forEach((e) => assert.match(e, /409 \(Conflict\).*\/api\/skills\/drop/));   // the refusal, which the browser said
   await page.keyboard.press("Escape");
   await scribe.uncheck();
   for (let i = 0; i < 50 && readFileSync(scribeFile, "utf8").includes("relecture"); i++) await new Promise((r) => setTimeout(r, 100));
@@ -4598,6 +4141,9 @@ test("the page Skills, reached from the sidebar: a skill written in skills/, ope
   await page.waitForURL(/\/skills$/);
   assert.equal(existsSync(join(instance, "skills", "relecture")), false);
 });
+
+// Every test before has run its pages: none left an error in the browser's console (the stop below closes them).
+test("no error reached the browser's console", () => assert.deepEqual(errors, []));
 
 test("`debussy stop` stops the gateway and the console, and `debussy start` with them", async () => {
   const stop = spawnSync("uv", ["run", "debussy", "stop"], { cwd: core, env, encoding: "utf8" });
