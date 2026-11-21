@@ -4,12 +4,13 @@
 import type { CardCost } from "../../utils/cards";
 
 const { t } = useI18n();
+const tongue = useTongue();
 const props = defineProps<{ cost: CardCost }>();
 const splits = computed(() => {
   const c = props.cost;
   return [
-    { key: "parts", title: t("card.cost.byWho"), rows: c.parts.map((p) => ({ label: cardCostPartLabel(p), cost_usd: p.cost_usd })) },
-    { key: "models", title: t("card.cost.byModel"), rows: c.families.map((f) => ({ label: cardCostFamilyLabel(f), cost_usd: f.cost_usd })) },
+    { key: "parts", title: t("card.cost.byWho"), rows: c.parts.map((p) => ({ label: cardCostPartLabel(p, tongue.value), cost_usd: p.cost_usd })) },
+    { key: "models", title: t("card.cost.byModel"), rows: c.families.map((f) => ({ label: cardCostFamilyLabel(f, tongue.value), cost_usd: f.cost_usd })) },
     { key: "phases", title: t("card.cost.byPhase"), rows: c.phases.map((p) => ({ label: p.label || t("card.cost.beforeFirst"), cost_usd: p.cost_usd })) },
   ];
 });
