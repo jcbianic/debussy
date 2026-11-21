@@ -79,7 +79,7 @@ def test_outside_a_brick_nothing_reaches_its_files():
 # other file of it is pure, under one of the two purity contracts (core/pyproject.toml), so that it stays so.
 ADAPTERS = {
     "session": {"service", "store", "runner", "_supervise", "fake"},
-    "agent": {"service", "store", "templates", "folder", "library", "context", "documents"},
+    "agent": {"service", "store", "templates", "folder", "library", "upstream", "context", "documents"},
     "board": {"service", "store", "files"},
     "card": {"service", "store", "pass_"},
     "host": {"service", "store", "probe"},
@@ -142,6 +142,25 @@ def test_the_purity_guard_bites():
     ]
     assert unguarded(files, adapters, pure, set()) == ["debussy.host.probe: an adapter a pure file may import"]
     assert unguarded(files, {}, pure, forbidden) == ["host: its adapters are not declared (ADAPTERS)"]
+
+
+def _imports(path: Path) -> set[str]:
+    """The modules a file imports, as written (`from debussy import git` gives `debussy.git`)."""
+    found: set[str] = set()
+    for node in ast.walk(ast.parse(path.read_text())):
+        if isinstance(node, ast.Import):
+            found |= {a.name for a in node.names}
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            found |= {node.module, *(f"{node.module}.{a.name}" for a in node.names)}
+    return found
+
+
+def test_the_library_leaves_git_and_the_copies_to_the_upstream():
+    # ADR 0083: what is pulled from a repository (git, the copies in the runtime, the lockfile) is the upstream's; the library only
+    # reads skills from what it hands back.
+    imported = _imports(DOMAIN / "agent" / "library.py")
+    assert not {m for m in imported if m == "debussy.git" or m.startswith("debussy.git.")}
+    assert "debussy.agent.upstream" in imported
 
 
 # A party (an owner, a requester, a message's sender, a journal line's actor) crosses every view the same way (AGENTS.md, "One rendering
