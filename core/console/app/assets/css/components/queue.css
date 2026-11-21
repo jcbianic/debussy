@@ -6,8 +6,8 @@
 .queue-section h2 { display: flex; align-items: baseline; gap: 8px; margin: 0; color: var(--sk-ink2); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
 .queue-count { color: var(--sk-ink3); font-weight: 500; }
 .queue-command { font: 500 12.5px/1.4 var(--sk-font-mono); color: var(--sk-ink); overflow-wrap: anywhere; }
-.queue-command--cut { display: block; max-width: 26ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }   /* the history's command is cut: its full text is the title and the panel's */
-.queue-section td:has(.queue-owner) { white-space: normal; min-width: 16ch; }
+.queue-command--cut { display: block; max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }   /* the history's command is cut: its full text is the title and the panel's */
+.queue-section td:has(.queue-owner) { white-space: normal; min-width: 12ch; max-width: 22ch; }
 tr[data-chosen] { background: var(--sk-raised); }
 
 /* QueueCancel: its two buttons side by side. */
@@ -17,9 +17,10 @@ tr[data-chosen] { background: var(--sk-raised); }
 .queue-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 .queue-layout[data-open] { grid-template-columns: minmax(0, 1fr) minmax(340px, 480px); }
 .queue-layout__list { min-width: 0; overflow-x: auto; }   /* a wide table scrolls in its column, never under the panel */
+.queue-layout__list .table th, .queue-layout__list .table td { padding-inline: 10px; }   /* compact columns: the six of the history fit beside the rail */
 
 /* QueueResult: a job's facts and what it wrote, as it is. */
-.queue-result { position: sticky; top: calc(var(--sk-dock-compact) + 8px); display: flex; flex-direction: column; gap: 10px; min-width: 0; max-height: calc(100dvh - var(--sk-dock-compact) - 24px); padding: 12px; overflow-y: auto; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
+.queue-result { position: sticky; top: calc(var(--sk-head-bottom, var(--sk-dock-compact)) + 8px); display: flex; flex-direction: column; gap: 10px; min-width: 0; max-height: calc(100dvh - var(--sk-head-bottom, var(--sk-dock-compact)) - 24px); padding: 12px; overflow-y: auto; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
 .queue-result__head { display: flex; align-items: center; gap: 8px; }
 .queue-result__head h2 { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; margin: 0; font-size: 14px; letter-spacing: 0; text-transform: none; color: var(--sk-ink); flex-wrap: wrap; }
 .queue-result__close { flex: none; width: 30px; height: 30px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-surface); color: var(--sk-ink); font: inherit; font-size: 18px; line-height: 1; cursor: pointer; }

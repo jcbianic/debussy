@@ -18,7 +18,21 @@ const sentinel = ref<HTMLElement>();
 const head = ref<{ $el: HTMLElement }>();
 const compact = ref(false);
 let watcher: IntersectionObserver | undefined;
+// Where the header's foot is while it sticks (its docking height, then its own, which changes when it turns compact or its content wraps): what a panel
+// that sticks beside the content docks under, `--sk-head-bottom`, whatever state the header is in.
+const headBottom = ref(0);
+let sizer: ResizeObserver | undefined;
+const measure = () => {
+  const el = head.value?.$el;
+  if (el) headBottom.value = Math.ceil((parseFloat(getComputedStyle(el).top) || 0) + el.offsetHeight);
+};
+watch(compact, () => nextTick(measure));
 onMounted(() => {
+  if (head.value?.$el && typeof ResizeObserver !== "undefined") {
+    sizer = new ResizeObserver(measure);
+    sizer.observe(head.value.$el);
+  }
+  measure();
   if (!sentinel.value || typeof IntersectionObserver === "undefined") return;
   // The sentinel stays out of view if the scroll the document keeps once shorter (the header's whole height off, at most) is past where it leaves.
   const room = () => document.documentElement.scrollHeight - (head.value?.$el.offsetHeight ?? 0) - window.innerHeight > sentinel.value!.getBoundingClientRect().bottom + window.scrollY - BAR;
@@ -28,11 +42,11 @@ onMounted(() => {
   }, { rootMargin: `-${BAR}px 0px 0px 0px` });
   watcher.observe(sentinel.value);
 });
-onBeforeUnmount(() => watcher?.disconnect());
+onBeforeUnmount(() => { watcher?.disconnect(); sizer?.disconnect(); });
 </script>
 
 <template>
-  <div class="page" :data-rail="aside ? '' : undefined" :data-folded="aside?.folded.value || undefined" :data-compact="compact || undefined">
+  <div class="page" :data-rail="aside ? '' : undefined" :data-folded="aside?.folded.value || undefined" :data-compact="compact || undefined" :style="headBottom ? { '--sk-head-bottom': `${headBottom}px` } : undefined">
     <div class="page__main" :inert="aside?.open.value || undefined">
       <template v-if="$slots.title">
         <div ref="sentinel" class="page__sentinel" aria-hidden="true" />
