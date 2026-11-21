@@ -88,6 +88,8 @@
 .table tbody tr:hover { background: var(--sk-surface); }
 .table tr[data-dim] { opacity: .62; }
 .table [data-align="end"] { text-align: right; }
+.table [data-miss] { color: var(--sk-warn); font-weight: 700; }
+.table [data-miss] .iconify { margin-right: 4px; vertical-align: -2px; }
 /* A header that sorts, a clickable row (`data-selectable`), the chosen row (`data-selected`). */
 .table__sort { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
 .table__sort:hover, .table th[aria-sort="ascending"], .table th[aria-sort="descending"] { color: var(--sk-ink); }
@@ -318,6 +320,10 @@
 .cardtile__keeper:hover, .cardtile__keeper:focus-visible { background: color-mix(in sRGB, currentColor 12%, transparent); }
 .cardtile[data-late] { box-shadow: inset 3px 0 0 var(--sk-warn); }
 .cardtile[data-late] .cardtile__since { font-weight: 700; opacity: 1; }
+/* A figure over its board's target (ADR 0077): bold and `--sk-warn`, with the target icon the markup gives it; indicative, so never `--sk-bad`, and still: no animation. The band's
+   time keeps the band's colour where the band is solid (asks, awaits, failed): bold alone, its own colour is on that colour. */
+.cardtile [data-miss] { color: var(--sk-warn); font-weight: 700; opacity: 1; }
+.cardtile:is([data-activity="asks"], [data-activity="awaits"], [data-activity="failed"]) .cardtile__since[data-miss] { color: inherit; }
 .cardtile:is([data-activity="asks"], [data-activity="awaits"]) .cardtile__band { border-bottom-color: transparent; background: var(--sk-human); color: var(--sk-human-on); }
 .cardtile[data-activity="failed"] .cardtile__band { border-bottom-color: transparent; background: var(--sk-bad-solid); color: var(--sk-bad-on); }
 .cardtile[data-activity="running"] { box-shadow: 0 0 0 1px var(--sk-ok); }

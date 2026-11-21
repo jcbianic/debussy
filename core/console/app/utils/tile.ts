@@ -65,6 +65,14 @@ export const tileTime = (p: PlacedCard, now: number) => tileSpan(p.card.created_
 /** What its sessions cost; « — » when it owns none (never « $0.00 » in place of nothing). */
 export const tileCost = (a: PlacedActivity) => (a.handler || a.cost_usd ? usd(a.cost_usd) : "—");
 
+/** The words of a figure over its board's target (ADR 0077): the brick judged it (`missed`: `cost`, `lead`, `stay`), the tile only says it, in the
+ * figure's `title` and `aria-label`; empty: not over. The tile carries no value nor target, so the words name none. */
+export const tileMiss = (a: Pick<PlacedActivity, "missed">): Record<"cost" | "lead" | "stay", string> => ({
+  cost: a.missed.includes("cost") ? "Hors cible : le coût de la carte dépasse la cible de son board" : "",
+  lead: a.missed.includes("lead") ? "Hors cible : le délai de la carte dépasse la cible de son board" : "",
+  stay: a.missed.includes("stay") ? "Hors cible : le séjour de la carte dans cet état dépasse la cible de son board" : "",
+});
+
 /** What a card waits for that is not the Director, as a sentence (empty: nothing, or the Director): the brick says who (`waits_for`)
  * and what (`waits_on`); the tile only adds the prefix of who. */
 export function tileWait(a: PlacedActivity): string {

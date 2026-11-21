@@ -655,6 +655,18 @@ export function cardRailCost(c: CardCost): { parts: { part: CardCost["parts"][nu
   return { parts, models };
 }
 
+/** The rail's targets (ADR 0077): a row per target that applies, the brick's `GapView` worded (a lead and a stay are the time elapsed when the card was
+ * read); `gap` is signed (« +$1.20 ») or « dans la cible »; `over`: how many rows are over their target. */
+export function cardRailTargets(targets: readonly CardDetail["targets"][number][]): { rows: { key: string; label: string; value: string; target: string; gap: string; over: boolean }[]; over: number } {
+  const say = (g: CardDetail["targets"][number], n: number) => (g.measure === "cost" ? usd(n) : lasting(n));
+  const label = (g: CardDetail["targets"][number]) => (g.measure === "cost" ? "Coût" : g.measure === "lead" ? "Délai" : `Séjour · ${g.state_label || g.state}`);
+  const rows = targets.map((g) => ({
+    key: `${g.measure}:${g.state}`, label: label(g), value: say(g, g.value), target: say(g, g.target),
+    gap: g.over ? `+${say(g, g.delta)}` : "dans la cible", over: g.over,
+  }));
+  return { rows, over: rows.filter((r) => r.over).length };
+}
+
 export type CardMeasureRow = Schemas["MeasureRow"];
 
 const QUALITY_LABELS = { lines: "Lignes", concentration: "Concentration", hotspots: "Points chauds", coverage: "Couverture", tests: "Tests", complexity: "Complexité", debts: "Dettes" } as const;

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A card's rail, from « where is it? » to the settings: what it is doing or awaits, where it is on its course and what it cost
 // (RailSummary), the agents that intervened, each one a click from a conversation with the card in its context (RailAgents), what it
-// holds (RailArtifacts), what it cost and to whom (RailCost), its figures (RailMetrics, read when opened), its measure (RailQuality), what the Director asked for
+// holds (RailArtifacts), what it cost and to whom (RailCost), its board's targets and where it stands to them, open when one is over (RailTargets, ADR 0077), its figures (RailMetrics, read when opened), its measure (RailQuality), what the Director asked for
 // (Demandes), its sessions, and, folded, its settings: its facts (no move: its handler moves it, ADR 0065), its type (a stray says so, its board's steward puts it back), a line to its journal, and archiving it
 // (BaseArchive, in two steps; it is kept with its journal, but its state no longer changes), or, archived, unarchiving it (one step).
 import type { CardCost, CardDetail, CardLinkState, CardTimelineView, CardWrite } from "../../utils/cards";
@@ -28,6 +28,7 @@ const askable = computed(() => !!card.value.board && !card.value.archived_at && 
 function submitAsk() { if (asked.value) emit("demand", asked.value); }
 watch(() => props.asking, (now, was) => { if (was && !now && !props.askFailure) ask.value = emptyAsk(); });   // done: empty again; refused: kept, to be corrected
 const card = computed(() => props.detail.card);
+const targets = computed(() => cardRailTargets(props.detail.targets));
 const facts = computed(() => [
   ...(card.value.board ? [{ label: "Type", value: props.detail.type?.label || card.value.type || "aucun" }] : []),
   ...(card.value.board ? [{ label: "Issue", value: cardOutcomeText(props.detail.outcome) }] : []),
@@ -47,6 +48,7 @@ function submitType() { if (retype.value) { emit("type", retype.value); retype.v
   </BaseFold>
   <BaseFold title="Artefacts" icon="i-lucide-package"><CardRailArtifacts :groups="detail.groups" :links="links" @open="(tab) => emit('open', tab)" /></BaseFold>
   <BaseFold title="Coût" icon="i-lucide-circle-dollar-sign"><CardRailCost :cost="cost" @open="emit('open', CARD_TIMELINE_TAB)" /></BaseFold>
+  <BaseFold v-if="detail.targets.length" :open="targets.over > 0" title="Cibles" icon="i-lucide-target" :count="targets.over"><CardRailTargets :targets="detail.targets" /></BaseFold>
   <BaseFold v-model:open="metricsOpen" title="Métriques" icon="i-lucide-chart-no-axes-column"><CardRailMetrics :timeline="timeline" /></BaseFold>
   <BaseFold :open="false" title="Qualité" icon="i-lucide-gauge"><CardRailQuality :rows="detail.measure" /></BaseFold>
   <BaseFold v-if="askable || detail.demands.length" :open="false" title="Demandes" icon="i-lucide-hand-helping" :count="detail.demands.length">

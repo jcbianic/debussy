@@ -80,7 +80,7 @@ export const detail = (more: Partial<CardDetail> = {}): CardDetail => ({
     { stage: "frame", label: "Cadrage", status: "visited", seconds: 60, steps: [{ state: "framing", label: "Cadrage", status: "visited", visits: [{ entered: "a", left: "b" }], seconds: 60 }] },
     { stage: "ship", label: "Atterrissage", status: "current", seconds: 60, steps: [{ state: "validation", label: "À valider", status: "current", visits: [{ entered: "b", left: null }], seconds: 60 }] },
   ],
-  since: "2026-11-09T09:06:00Z", groups: GROUPS, waited: 14_940, demands: [], ask_steps: [], agents: [], recapped_at: "", split: null, measure: [],
+  since: "2026-11-09T09:06:00Z", groups: GROUPS, waited: 14_940, demands: [], ask_steps: [], agents: [], recapped_at: "", split: null, measure: [], targets: [],
   ...more,
 });
 
