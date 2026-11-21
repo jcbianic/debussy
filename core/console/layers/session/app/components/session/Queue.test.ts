@@ -32,3 +32,15 @@ test("each waiting message has a button that copies its text", async () => {
   const written = await stubClipboard(() => (findAll("[data-test=bubble-copy]")[1] as HTMLElement).click());
   assert.deepEqual(written, ["Et les docs."]);
 });
+
+test("while it waits, the agent's dots come under the messages, in its name; otherwise none", async () => {
+  const persona = { id: "lead", name: "Ravel", has_face: false, function: "" };
+  const { find, findAll, set } = await mount(Queue, { session: "s", queue: [waiting("Et les docs.")], waiting: true, persona });
+  const dots = find("[data-test=bubble-coming]");
+  assert.equal(dots?.getAttribute("data-side"), "in");
+  assert.ok(dots?.querySelector(".bubble__typing"));
+  assert.equal(dots?.closest(".persona")?.querySelector(".persona__head b")?.textContent, "Ravel");
+  assert.ok(findAll("[data-test=bubble]")[0]!.compareDocumentPosition(dots!) & Node.DOCUMENT_POSITION_FOLLOWING);
+  await set({ waiting: false });
+  assert.equal(find("[data-test=bubble-coming]"), null);
+});

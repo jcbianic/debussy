@@ -93,11 +93,11 @@ class Local:
         (self.gates / ref.run).write_text(result)
 
     def until_ended(self, ref: Ref) -> Events:
-        for _ in range(200):
+        for _ in range(1000):
             ev = self.runner.observe(ref, steps=5)
             if not ev.alive and ev.exit_code is not None:
                 return ev
-            time.sleep(0.05)
+            time.sleep(0.01)
         raise AssertionError("the run did not end")
 
 
