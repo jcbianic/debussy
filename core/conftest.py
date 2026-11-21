@@ -206,7 +206,40 @@ def _watched_ledgers():
 
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(Ledger, "__init__", watched)
+        patch.setattr(Ledger, "_migrate", _copied)
         yield
+
+
+REPLAYED = Ledger._migrate  # the migrations replayed on a ledger, statement by statement
+MIGRATED: list[bytes] = []  # a `:memory:` ledger at the last version, as bytes, migrated once for the suite
+
+
+def migrated_image() -> bytes:
+    """A ledger at the last version, as bytes: every migration replayed once for the suite (a worker), on a ledger of its own."""
+    if not MIGRATED:
+        ledger = Ledger(":memory:", ())  # held while it is read: a ledger let go closes its connection
+        ledger._migrations = MIGRATIONS
+        REPLAYED(ledger, False)
+        MIGRATED.append(ledger.db.serialize())
+    return MIGRATED[0]
+
+
+def _copied(self: Ledger, asked: bool) -> None:
+    """A new ledger at `MIGRATIONS`, in memory or in a file, is given a copy of the suite's (`migrated_image`): replaying the 82
+    migrations, for each of the 2600 new ledgers the suite opens (fixtures, `build`, `debussy start`), was its largest cost in SQLite.
+    A ledger already at a version, or opened with migrations of a test's own, replays them: what migrating does is pinned there."""
+    if self._migrations is not MIGRATIONS or self.version:
+        return REPLAYED(self, asked)
+    self.migrated_from = 0
+    if self.path == ":memory:":
+        self.db.deserialize(migrated_image())
+        return
+    image = sqlite3.connect(":memory:")
+    try:
+        image.deserialize(migrated_image())
+        image.backup(self.db)  # written through the file's connection: another process opening the file reads it
+    finally:
+        image.close()
 
 
 @pytest.fixture(autouse=True)
@@ -232,21 +265,6 @@ LOGGED_IN = {
 }
 
 
-MIGRATED: list[bytes] = []  # a `:memory:` ledger at the last version, as bytes, migrated once for the suite
-
-
-def migrated_ledger() -> Ledger:
-    """A private ledger at the last version, a copy of one migrated once for the suite: migrating anew took a World 8 ms of its 9
-    (every migration, each statement), a test's setup over and over. What the migrations do is pinned by the tests that run them."""
-    if not MIGRATED:
-        migrated = open_ledger(":memory:")  # held while it is read: a ledger let go closes its connection
-        MIGRATED.append(migrated.db.serialize())
-    ledger = Ledger(":memory:", ())  # opened empty: nothing to migrate, then filled with the copy, its `user_version` with it
-    ledger.db.deserialize(MIGRATED[0])
-    ledger._migrations = MIGRATIONS  # it was opened with none: its code reads up to the last version, as the file is at (`Ledger.latest`)
-    return ledger
-
-
 class World:
     """The bricks on one `:memory:` ledger and a FakeAgent, with a clock and ids a test can read: `world.sessions`, `world.assignments`, `world.boards` (their
     files in `world.folder`, the instance's `boards/`), `world.cards`, `world.host` (the machine it reads is `world.machine`), and `world.debussy` for the CLI and the gateway (`world.debussy_for(settings)` for an instance; `published` and `upstream_down` play
@@ -256,7 +274,7 @@ class World:
     (a line on no session) or a raw read of the ledger; `world.ledger` the one ledger."""
 
     def __init__(self, cap=4, folder=None):
-        self.ledger = ledger = migrated_ledger()
+        self.ledger = ledger = open_ledger(":memory:")  # a copy of the suite's ledger (`_copied`)
         self.agent = FakeAgent()
         for verb in ("launch", "send", "observe", "kill"):
             setattr(self.agent, verb, outside(ledger, f"the runner's {verb}", getattr(self.agent, verb)))
@@ -378,6 +396,7 @@ class World:
         bare = Settings(home=None, runtime=self.folder.parent / "runtime")  # Debussy runs bare: no instance; its Data in the test's folder
         self.instance = self.keeper(bare)
         self.ledger = ledger
+        self._made: list[account.Accounts] = []  # the account bricks made on a played Claude Code, a login each may leave under way
         self.accounts = self._accounts(self.folder.parent / "claude")
         self.debussy = Debussy(
             sessions=self.sessions,
@@ -403,7 +422,15 @@ class World:
         claude.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{FAKE_CLAUDE}" "{self._claude_state}" "$@"\n')
         claude.chmod(0o755)
         settings = Settings(home=None, runtime=at, env={"DEBUSSY_CLAUDE": str(claude)})
-        return account.wire(self.ledger, settings, self.sessions, clock=clock or self.clock)
+        made = account.wire(self.ledger, settings, self.sessions, clock=clock or self.clock)
+        self._made.append(made)
+        return made
+
+    def close(self) -> None:
+        """A login a test left under way stopped: its `claude auth login`, a process, would wait for its code until the worker ends."""
+        for made in self._made:
+            with made._logins:
+                made._drop()
 
     def claude(self, **state):
         """The played Claude Code's state, changed: `account` (what `auth status` says), `next` (who `auth login` logs in), and the
@@ -589,4 +616,6 @@ def ask():
 
 @pytest.fixture
 def world(tmp_path):
-    return World(folder=tmp_path / "boards")
+    w = World(folder=tmp_path / "boards")
+    yield w
+    w.close()
