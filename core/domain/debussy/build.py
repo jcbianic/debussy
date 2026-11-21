@@ -80,7 +80,7 @@ class Debussy:
 
         def place(owner: str) -> tuple[str, str]:
             if owner not in places:
-                holder = self.assignments.get(owner).assignment.owner if owner.startswith("assignment:") else owner
+                holder = self.assignments.get(owner, named=False).assignment.owner if owner.startswith("assignment:") else owner
                 kind, _, ref = holder.partition(":")
                 if kind == "card":
                     card_ = self.cards.get(ref).card
@@ -211,7 +211,7 @@ def build(settings: Settings | None = None) -> Debussy:
         works=lambda id: cards.works(id),
         denied=card.DENIED,
         reads=git.READS,
-        places=lambda owners: {k: b.name for b in boards.list().boards if (k := f"board:{b.id}") in owners},
+        places=lambda owners: {**{k: b.name for b in boards.list().boards if (k := f"board:{b.id}") in owners}, **cards.named(owners)},
         team=lambda owner: delegation_team(cards, boards)(owner),
         repo=lambda: product_clone(boards, s),
     )  # the agents the bricks above declare, the posts they give and who holds them (the instance's first), their work, what none runs

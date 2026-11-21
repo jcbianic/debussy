@@ -240,7 +240,7 @@ class Upkeep:
             if (said := rekey.translated(text, boards, files)) != text:
                 path.write_text(said, encoding="utf-8")
                 restart = True
-        held = [a.key for a in self._agents.list(archived=False).assignments if a.thread]
+        held = [a.key for a in self._agents.list(archived=False, named=False).assignments if a.thread]
         archived = self._agents.retire(held, reason="ids émis (ADR 0076) : cette session garde un ancien id en mémoire") if held else 0
         moves = rekey.moved(self._folder, files)
         listed = rekey.mentions(self._instance.folder, boards, agents) if self._instance is not None else []
@@ -301,7 +301,9 @@ class Upkeep:
         if self._paused():
             raise refused("PAUSED", "Debussy est en pause : la discussion reprendra avec lui")
         steward = self._steward(i, caller)
-        threads = [a for a in self._agents.list(owner=steward, role=ROLE, archived=None).assignments if a.thread == f"about:{agent}"]
+        threads = [
+            a for a in self._agents.list(owner=steward, role=ROLE, archived=None, named=False).assignments if a.thread == f"about:{agent}"
+        ]
         if (held := pick_conversation(threads, conversation, new, f"le steward à propos de l'agent {agent!r}")) is not None:
             return self._agents.tell(AssignmentTell(name=held.key, text=text, files=list(files)), caller)
         told = "\n\n---\n\n".join((brief(i, self._folder), DISCUSSION.format(id=agent), agent_fiche(detail)))

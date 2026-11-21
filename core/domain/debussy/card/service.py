@@ -448,6 +448,14 @@ class Cards:
         links += [(card[o], a.role, any(_busy(s) for s in mine)) for o in owners for _, a, mine in below[o]]
         return d.served(links)
 
+    def named(self, owners: Sequence[str]) -> dict[str, str]:
+        """The title of each card among these owners (`card:<n>`), read at once; any other owner, or a card there is none of, is left out.
+        What Agent shows of the owner of an assignment (card 89)."""
+        numbers = {o: int(ref) for o in owners if o.startswith("card:") and (ref := o.partition(":")[2]).isdigit()}
+        with self._lock:
+            found = self._store.cards(numbers.values()) if numbers else {}
+        return {o: found[n].title for o, n in numbers.items() if n in found}
+
     def held(self, board: str) -> int:
         """How many cards the board has, archived ones too: what goes with it when it is deleted."""
         with self._lock:
@@ -2044,7 +2052,7 @@ class Cards:
         while owner not in seen:  # a session owner is its bare id; an assignment's owner is read from it; any other owner ends the climb
             seen.add(owner)
             if owner.startswith("assignment:"):
-                a = self._agents.get(owner).assignment
+                a = self._agents.get(owner, named=False).assignment
                 talk = talk or d.is_board_talk(a.name, a.owner)
                 owner = a.owner
             elif ":" in owner or owner in ("director", "external"):
