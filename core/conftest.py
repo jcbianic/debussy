@@ -2,6 +2,7 @@ import contextlib
 import dataclasses
 import itertools
 import json
+import os
 import random
 import re
 import sqlite3
@@ -150,8 +151,11 @@ AUDITED = {"open", "os.listdir", "os.scandir", "glob.glob", "glob.glob/2", "subp
 
 
 def _importing(frame: FrameType | None) -> bool:
+    """Whether `frame` runs for the import system or for coverage, not for the code under test: an import opens its module's file, and
+    coverage reads a file's source when it first measures a branch of it, in whichever test gets there first."""
     while frame is not None:
-        if frame.f_code.co_filename.startswith("<frozen importlib"):
+        name = frame.f_code.co_filename
+        if name.startswith("<frozen importlib") or f"{os.sep}coverage{os.sep}" in name:
             return True
         frame = frame.f_back
     return False
