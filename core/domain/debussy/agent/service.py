@@ -142,15 +142,14 @@ class Assignments:
         repo: Callable[[], Path | None] = lambda: None,
         clock: Callable[[], str] = now,
         ids: Ids | None = None,
-        adopt: bool = False,
     ):
         """`agents`: the instance's `agents/` folder, where it declares its agents (None: Debussy runs bare, no instance declares any);
         `labels`: what a person reads for each kind of post the bricks above give (a word with none is read as itself); `posts`: every post they give and the agents who hold
         it, read by the bricks above (a read of their ledger: this brick names none of them); `works`: the work of the posts an agent
         holds that a brick above can compare (ADR 0042, D9), as it says it; `places`: what the owners of a conversation held elsewhere are called (an owner's key
         to its name, none for one it does not know), by the brick above that names them; `relief`: the instance's thresholds (none: the default one's);
-        `ids`: the registry that emits an agent's id (ADR 0076; default: the ledger's own); `adopt`: the ledger is new on this machine, so the
-        files of `agents/` at the form of an emitted id are adopted by the registry now (ADR 0076, D7; default: no)."""
+        `ids`: the registry that emits an agent's id (ADR 0076; default: the ledger's own).
+        The files of `agents/` at the form of an emitted id are seeded into a registry that holds no agent yet (ADR 0076, D7)."""
         self._store, self._sessions, self._agents, self._clock = AssignmentStore(ledger), sessions, agents, clock
         self._posts, self._relief = posts, relief or Relief()
         self._works, self._labels, self._denied = works, dict(labels or {}), tuple(denied)
@@ -167,8 +166,8 @@ class Assignments:
             agents, runtime or (agents.parent / "runtime" if agents is not None else Path("runtime")), self._owned, repo, clock
         )  # the documents an agent keeps, read and edited from its page (ADR 0068); `repo`: where the Product's clone is
         self._ids = ids or Ids(ledger)
-        if adopt and agents is not None and agents.is_dir():
-            self._ids.adopt([f.stem for f in agents.glob("*.toml") if is_issued(f.stem)], "agent")
+        if agents is not None and agents.is_dir():
+            self._ids.seed([f.stem for f in agents.glob("*.toml") if is_issued(f.stem)], "agent")
         self.templates = Templates(agents, self._ids)  # the templates the package carries: list, pull, diff, cited (ADR 0032, D6 bis)
         self._lock = ledger.lock
 
@@ -266,7 +265,8 @@ class Assignments:
         delegation's session (the end of its run is its last word). Its first pass reads from then on. An owner that has no session is
         told nothing: it never spoke (the Instance Steward, whose subjects the Director opens and reads). The cursor moves before the
         telling: a pass that dies in between loses a word rather than says it twice. While Debussy is paused it reads nothing (a tell
-        would be refused): what ended waits for its resumption. How many were told."""
+        would be refused): what ended waits for its resumption. A run whose delegation is not at rest is skipped, its cursor moved all
+        the same (see `_at_rest`): the delegation's end is told when its last word comes (ADR 0028, D2, amended 2026-11-21). How many were told."""
         if self._sessions.capacity().paused:
             return 0
         with self._lock, self._store.transaction():
@@ -275,7 +275,7 @@ class Assignments:
             pairs = [(r, pair) for r in ended.runs if (pair := self._delegation(r.owner, r.role)) is not None]
         told = 0
         for r, (owner, agent) in pairs:
-            if self._sessions.held(_own(owner), owner.entry.role) is None:
+            if self._sessions.held(_own(owner), owner.entry.role) is None or not self._at_rest(r.owner, r.role):
                 continue
             try:
                 self._speak(owner, d.reported(r.name, agent, r.n, r.status, r.result), Caller("session", r.session))
@@ -311,6 +311,15 @@ class Assignments:
             at = found[0]
             seen.add(at.entry.id)
             chain.append(at.entry.role)
+
+    def _at_rest(self, owner: str, role: str) -> bool:
+        """Whether the delegation `owner` (`assignment:<id>`) holds in `role` waits on nothing: its current session has no message
+        pending and is not `starting` or `running` again, and none of the delegations it owns has a session `starting` or `running`.
+        A session `held` by a gate is no run going: a consultation blocked by a gate reports all the same."""
+        current = self._sessions.held(owner, role)
+        if current is not None and (current.pending > 0 or current.status in _GOING):
+            return False
+        return not any(s.status in _GOING for s in self.owned_by([owner])[owner].sessions)
 
     def _delegation(self, owner: str, role: str) -> tuple[Listed, str] | None:
         """Inside the lock: the owner of the delegation whose sessions `owner` holds in `role` (`assignment:<id>`), and the
@@ -1133,6 +1142,9 @@ class _Organisation:
         """The agent `id` as declared, with the assignments that play it (`held`) and what they cost."""
         mine, error = self.declared[id]
         return AgentView.of(id, mine, error, len(held), sum(x.cost_usd for x in held))
+
+
+_GOING = ("starting", "running")
 
 
 def _own(a: Listed) -> str:

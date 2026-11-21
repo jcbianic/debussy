@@ -95,7 +95,8 @@ def create_app(
         for task in tasks:
             task.cancel()
 
-    app = FastAPI(title="debussy gateway", lifespan=lifespan)
+    # no OpenAPI served (`/openapi.json`, `/docs`, `/redoc`): nothing reads it; the contract is `debussy_gateway.openapi`, for the console's types
+    app = FastAPI(title="debussy gateway", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
 
     @app.middleware("http")
     async def door(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
