@@ -26,7 +26,7 @@ async function fetcher(path: string, o: { method?: string; query?: Record<string
   const route = `${call.method} ${path}`;
   if (!gateway.routes.has(route)) throw gateway.failure(404, `no route ${route}`);
   const answer = gateway.routes.get(route);
-  const out = typeof answer === "function" ? (answer as (c: Call) => unknown)(call) : answer;
+  const out = await (typeof answer === "function" ? (answer as (c: Call) => unknown)(call) : answer);   // an answer may be a promise: one held back, to answer late
   await Promise.resolve();
   return structuredClone(out);
 }

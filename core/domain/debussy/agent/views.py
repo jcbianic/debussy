@@ -220,11 +220,6 @@ class AgentPersona(AgentLink):
 
     has_face: bool
 
-    @classmethod
-    def of(cls, id: str, instance: Agent | None, name: str) -> AgentPersona:
-        """The agent `id` as the instance declares it (None: not there), shown by `name` (`Assignments.agent_names`)."""
-        return cls(id=id, name=name, has_face=bool((instance or Agent(id)).persona.face))
-
 
 class AgentOwn(View):
     """A path an agent keeps (`owns`, ADR 0068): its scope and path, and the mode the others stand to it by."""

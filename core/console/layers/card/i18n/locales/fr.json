@@ -95,7 +95,10 @@
       "nothingHeld": "Rien n'a encore été déposé.",
       "where": "Où en est la carte",
       "step": "étape {at}/{of}",
-      "targets": "Cibles"
+      "targets": "Cibles",
+      "sessionsOf": "Sessions de {name}",
+      "fold": "replier",
+      "olderSessions": "+ {n} plus anciennes"
     },
     "agents": {
       "talkTo": "Parler à {name} de cette carte",
@@ -144,6 +147,7 @@
       "paused": "En pause",
       "resume": "Reprendre",
       "put": "Mettre en pause",
+      "short": "Pause",
       "why": "Pourquoi ? (facultatif)",
       "reason": "Raison de la pause",
       "confirm": "Confirmer la pause"
@@ -184,10 +188,7 @@
     },
     "page": {
       "number": "n° {id}",
-      "board": "board {board}",
-      "noBoard": "sans board",
       "issue": "issue {issue}",
-      "createdBy": "créée par {who}",
       "archived": "archivée",
       "since": "depuis {time}",
       "notFound": "Carte introuvable : {id}"
@@ -336,7 +337,6 @@
     },
     "talk": {
       "reading": "La conversation se lit…",
-      "title": "La conversation avec le handler de la carte.",
       "view": "Vue de l'échange",
       "chat": "Conversation",
       "tree": "Arbre",
@@ -355,13 +355,13 @@
       "centreOn": "Centrer sur {name}",
       "tellHandler": "Dire au handler",
       "tellPlaceholder": "Où en est la carte ?",
-      "noHandler": "Pas de handler : si son board en donne un, le premier message le démarre."
+      "noHandler": "Pas de handler : si son board en donne un, le premier message le démarre.",
+      "mcp": "MCP · {summary}"
     },
     "artifactPage": {
       "version": "version {n}",
       "missing": "Cette version n'existe pas.",
       "noLink": "Un lien n'a pas de page : il s'ouvre depuis l'onglet de la carte.",
-      "older": "Une ancienne version : une plus récente a été déposée depuis.",
       "files": "Fichiers de la version",
       "pruned": "{name} · fichier retiré par l'élagage",
       "reload": "Le prototype se recharge à chaque retour sur cette page : ce qu'il montrait est perdu, une proposition en attente est gardée.",
@@ -435,8 +435,10 @@
       "version": "Version {n}",
       "links": "{n} lien | {n} liens",
       "awaited": "décision attendue",
-      "old": "Ancienne version : une plus récente a été déposée",
       "latest": "Voir la dernière",
+      "olderShort": "ancienne",
+      "by": "par {who}",
+      "view": "Affichage des fichiers",
       "row": "Versions",
       "newer": "Versions plus récentes",
       "older": "Versions plus anciennes",
@@ -485,10 +487,6 @@
     },
     "dash": {
       "description": "Description",
-      "time": "Temps",
-      "directorWait": "Attente du Directeur",
-      "ongoing": " + {time} en cours",
-      "sessions": "Sessions",
       "versions": "{n} version | {n} versions",
       "refresh": "Actualiser"
     },
@@ -691,7 +689,36 @@
       "noExchange": "Aucun échange pour l'instant.",
       "hint": "Un clic sur une bulle ou sur un trait ouvre l'échange, mot pour mot.",
       "toolsWord": "Outils",
-      "skillsWord": "Skills"
+      "skillsWord": "Skills",
+      "markRunningN": "● {n} en cours",
+      "missionsN": "{n} mission | {n} missions",
+      "sessionsN": "{n} session | {n} sessions",
+      "also": "aussi sous {parents}",
+      "outside": "hors de la carte",
+      "outsideContact": "contact extérieur",
+      "servers": "{n} serveur | {n} serveurs",
+      "mcpNone": "aucun MCP configuré",
+      "mcpUnused": "aucun appel",
+      "mcpUnreadable": "MCP illisibles",
+      "mcpFinalTotal": "MCP : total final",
+      "failing": "{n} en échec",
+      "failingOne": "en échec",
+      "unused": "non utilisé",
+      "mcpReading": "Les MCP se lisent…",
+      "types": "{n} type | {n} types",
+      "deposits": "{n} dépôt | {n} dépôts",
+      "mcpWord": "MCP",
+      "artifactsWord": "Artefacts",
+      "mcpOf": "MCP de {name}",
+      "artifactsOf": "Artefacts de {name}",
+      "noDeposit": "aucun dépôt pour l'instant",
+      "legendDeposit": "dépôt",
+      "legendStacked": "bulle empilée : plusieurs missions",
+      "factAlso": "Aussi",
+      "missions": "Missions ({n})",
+      "offHandler": "Contacts hors handler ({n})",
+      "offHandlerTag": "hors handler",
+      "serverTools": "Outils du serveur"
     },
     "targets": {
       "cost": "Coût",

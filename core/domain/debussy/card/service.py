@@ -94,7 +94,6 @@ from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
 
-from debussy import git
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, OwnerWork, PostHolder, PostWork
 from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, applicable, versions
 from debussy.board import Boards, IssueGroupView, IssueSource, RoutineView, Rules, checked_id, checked_state, post_of, steward_name
@@ -110,6 +109,7 @@ from debussy.card.model import HANDLED, CardEntry, Choice, Job, Reply, stage_out
 from debussy.card.pass_ import ARCHIVED_PER_PASS, ASIDE, Pass
 from debussy.card.store import CardStore
 from debussy.card.views import (
+    AgentAtWork,
     Answer,
     Answered,
     Arm,
@@ -146,6 +146,8 @@ from debussy.card.views import (
     DepositCount,
     Deposited,
     DepositedFile,
+    FoundCard,
+    FoundCards,
     GapView,
     Handled,
     IssueView,
@@ -194,7 +196,7 @@ from debussy.cycle import (
     Works,
 )
 from debussy.cycle import Wait as CycleWait
-from debussy.git import BranchChanges, FilePatch, Gh, Issue, Pull, branch_changes, is_pull, locate
+from debussy.git import Gh, Issue, Pull, is_pull, locate
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Wait
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now, seconds, shifted
@@ -203,6 +205,7 @@ from debussy.kernel.media import Media
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, checked_title, clipped_title, opening_title
 from debussy.session import Attachment, Sessions, SessionView, Told, Tree, check_files, with_files
+from debussy.worksite import Changes, Worksites
 
 TEXT_MAX = 4000  # a line written to a journal: a few paragraphs at most
 RECAP_MAX = 50_000  # a recap, a file: a few pages at most
@@ -268,12 +271,12 @@ class Cards:
         its recaps'); `paused`: whether Debussy is paused (what a routine waits for); `quota`: whether the account's quota is at worst the level it is asked (`Accounts.within`, handed by the
         composition root: Card names no Account); `wake`: whom a card entering a state of a board is told to, if anyone (a post, the
         composition root's: Card names no post); `jobs`: the live jobs of the queue (the composition root's: Card names no Queue), read once a read with the lock released; `github`: the issues of a board's group in a repository, read on GitHub by its filters
-        (default: `git.Gh().issues`, the `gh` of this machine); `pulls`: the state of a pull request at an address (default: `Gh().pull`); `folders`: where each card has its own folder, its handler's, and its work folders
-        (`<runtime>/cards`, ADR 0075; None: its handler works in the board's clone, as before)."""
+        (default: `git.Gh().issues`, the `gh` of this machine); `pulls`: the state of a pull request at an address (default: `Gh().pull`); `folders`: where each card has its worksite, its handler's folder and its work folders
+        (`<runtime>/cards`, ADR 0075, 0083; None: its handler works in the board's clone, as before)."""
         self._wake, self._cycle_for, self._jobs_of = wake, cycle_for, jobs
         gh = Gh()
         self._github = github or issues_by(gh)
-        self._pulls = pulls or gh.pull
+        self._worksite = Worksites(folders, pulls or gh.pull)  # where each card works, apart from the others (ADR 0083)
         self._store, self._sessions, self._agents, self._boards, self._clock = CardStore(ledger), sessions, assignments, boards, clock
         self._paused, self._quota = paused, quota
         self._media = Media(media)  # a recap's file (ADR 0055); an artifact's are its module's
@@ -295,7 +298,7 @@ class Cards:
             paused=paused,
             quota=quota,
             media=media,
-            folders=folders,
+            worksite=self._worksite,
         )
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -515,8 +518,9 @@ class Cards:
             self._journals.purge(owners)
             self._artifacts.purge(owners)
             self._store.purge(board)
-        for i in ids:  # the files of the deposits and of the recap, once the rows that name them are gone
+        for i in ids:  # the files of the deposits and of the recap, once the rows that name them are gone; its worksite with them
             self._media.clear(i)
+            self._worksite.clear(str(i))
         return len(ids)
 
     def pause(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> CardView:
@@ -838,7 +842,8 @@ class Cards:
             raise invalid("REVIEW", f"un lot de revue : {d.REVIEW_MAX} commentaires au plus, pas {len(batch)}")
         with self._lock:
             c = self._live(key)
-        branch, files, commit = self._branch(c)
+        changes = self._branch(c)
+        branch, files, commit = changes.branch, changes.files, changes.commit
         if not branch:
             raise invalid("DIFF_FILE", f"carte {c.id} : pas de branche, rien à relire")
         found = []  # each comment with its place in the diff, and where it stands in the batch
@@ -865,22 +870,15 @@ class Cards:
         told, why = self._pass.tell_handler(c, message, caller)
         return Reviewed(count=len(found), told=told, why=why)
 
-    def _branch(self, c: CardEntry) -> tuple[str, list[FilePatch], str]:
-        """The card's branch, its files as it changed them and its last commit, read now from the board's clones (empty: no branch): the
-        default repository's, where its cards work (the instance's repository while it has no clone), then each connected repository's that
-        is cloned, its files named by its id (`api/src/x.py`). The branch and the commit are those of the first clone that has one."""
+    def _branch(self, c: CardEntry) -> Changes:
+        """The card's branch, its files as it changed them and its last commit, read now in its worksite from the board's clones (empty: no
+        branch): the default repository's, where its cards work (the instance's repository while it has no clone), then each connected
+        repository's that is cloned, its files named by its id (`api/src/x.py`)."""
         if not c.board:
-            return "", [], ""
+            return Changes()
         default = Path(self._boards.workdir(c.board))
-        reads = [("", default), *((r.id, Path(r.path)) for r in self._boards.repositories(c.board) if not r.default and r.present)]
-        branch, files, commit = "", [], ""
-        for prefix, repo in reads:
-            changes: BranchChanges | None = branch_changes(repo, d.branch(c.id))
-            if changes is None:
-                continue
-            files += [replace(f, path=f"{prefix}/{f.path}") if prefix else f for f in changes.files]
-            branch, commit = branch or changes.branch, commit or changes.commit
-        return branch, files, commit
+        clones = [("", default), *((r.id, Path(r.path)) for r in self._boards.repositories(c.board) if not r.default and r.present)]
+        return self._worksite.changes(d.branch(c.id), clones)
 
     def links(self, key: str) -> CardLinks:
         """Every link deposited on the card, with whether it is a pull request (the board's rule) and, for the last one of each type, what
@@ -893,7 +891,7 @@ class Cards:
         last = {x.type: n for n, x in deposits}
         links = []
         for n, x in deposits:
-            p = self._pull(x.url) if last[x.type] == n else None
+            p = self._worksite.pull(x.url) if last[x.type] == n else None
             links.append(LinkState(id=n, pull=is_pull(x.url), state=p.state if p else "", title=p.title if p else ""))
         return CardLinks(links=links)
 
@@ -1177,7 +1175,7 @@ class Cards:
         self._own(key, caller)
         with self._lock:
             self._live(key)
-        found = git.tree(root)
+        found = self._worksite.tree(root)
         if found is None:
             raise not_found("TREE", f"{root} : git ne répond pas, rien à mesurer")
         with self._lock, self._store.transaction():
@@ -1237,6 +1235,7 @@ class Cards:
         handler = owned.current()  # the agent it owns, of the role its type named at its birth
         facts, cycles = self._facts(c, journal, held, kids=kids), self._cycle_for(c.board) if c.board else None  # read once
         jobs = self._jobs({s.id: c.id for s in [*sessions, *below]}).get(c.id, [])  # the queue, read with the lock released
+        agent_names = self._agents.agent_names({s.role for s in [*sessions, *below] if s.role})  # once, the lock released
         t = cycles.cards.type_of(facts) if cycles else None
         cycle_rules = cycles.cards if cycles and c.archived_at is None else None  # its board's, while it is on it (not archived)
         names = self._names([c.requester, *(e.actor for e in journal)])
@@ -1287,6 +1286,7 @@ class Cards:
             cost,
             missed,
             _agent_of(owned.assignment()),
+            agent_names,
         )
         return CardDetail(
             card=self._card(c, names),
@@ -1398,7 +1398,8 @@ class Cards:
         """What the card's branch changed, and nothing else: no branch, no diff. Read apart from `get`: it asks `git`, with the lock released."""
         with self._lock:
             c = self._need(key)
-        branch, files, _ = self._branch(c)
+        changes = self._branch(c)
+        branch, files = changes.branch, changes.files
         with self._lock:
             journal = self._journals.of(d.owner(c.id))
             reviewed = j.reviews(journal, files, self._names(e.actor for e in journal))
@@ -1509,6 +1510,31 @@ class Cards:
         if activity:
             shown.activity = self._activities(found)
         return shown
+
+    def search(self, text: str, limit: int = 8) -> FoundCards:
+        """The cards that match `text` (a number, `99` or `#99`, words of the title or the brief; case and accents ignored), every
+        board, the archived ones last, `limit` of them (1 to 50; the best first: `CardStore.search`). No text: the latest cards not
+        archived. The ledger alone, one query: no activity, no count, no journal."""
+        if not 1 <= limit <= 50:
+            raise invalid("PAGE", f"une recherche rend de 1 à 50 cartes, pas {limit}")
+        with self._lock:
+            found = self._store.search(text, limit)
+            boards = self._board_names(c.board for c in found)
+            words = self._words(found)
+        return FoundCards(
+            cards=[
+                FoundCard(
+                    id=c.id,
+                    title=c.title,
+                    board=c.board,
+                    board_name=boards.get(c.board) or c.board,
+                    state=c.state,
+                    state_label=words.get((c.board, c.type), Words()).states.get(c.state, c.state),
+                    archived=c.archived_at is not None,
+                )
+                for c in found
+            ]
+        )
 
     def _activities(self, found: Sequence[CardEntry]) -> dict[int, CardActivity]:
         """What each of `found` is doing, by number: the board's reading of its cards, one per board."""
@@ -1680,8 +1706,9 @@ class Cards:
             o: sorted([*(s for s in direct if s.owner == o), *assignments[o].sessions], key=lambda s: s.started_at, reverse=True)
             for o in owners
         }
-        at_work = {s.id: int(o.removeprefix("card:")) for o in owners for s in [*owned[o], *delegated[o]]}
-        jobs = self._jobs(at_work)  # the queue, read with the lock released
+        known = {s.id: int(o.removeprefix("card:")) for o in owners for s in [*owned[o], *delegated[o]]}
+        jobs = self._jobs(known)  # the queue, read with the lock released
+        agent_names = self._agents.agent_names({s.role for o in owners for s in [*owned[o], *delegated[o]] if s.role})  # once for the page
         costs = self._costs(found, {c.id: self._own_cost(owned[d.owner(c.id)], delegated[d.owner(c.id)]) for c in found})
         turns = self._pass.turns(capacity, halted, cycles, found, assignments, aside, delegated)
         lines = self._pass.lines(self._boards.state_capacity(board), self._boards.state_pause(board), found)
@@ -1723,6 +1750,7 @@ class Cards:
                     costs[c.id],
                     missed.get(c.id, ()),
                     _agent_of(assignments[f"card:{c.id}"].assignment()),
+                    agent_names,
                 ),
                 moves=cycles.cards.moves(facts[c.id]),
                 awaited=awaited[c.id],
@@ -2224,20 +2252,29 @@ class Cards:
         alone: no file, no process, nothing read of a session's trace."""
         with self._lock:
             c = self._need(key)
-            journal = self._journals.of(d.owner(c.id))
+            journal, held = self._journal(c.id)
         reach = self._reach(c.id)
         cycles = self._cycles(c)
         words = self._words([c], {c.board: cycles} if cycles else {}).get((c.board, c.type), Words())
         members, ignored = [], {s.id for s in reach.direct}
+        within: dict[str, str] = {}
+        ours = ignored | {
+            s.id for _, _, mine in reach.assigned for s in mine
+        }  # the sessions of the card: what they sent to each other is received
         for depth, a, mine in sorted(reach.assigned, key=lambda x: (x[0], x[1].born_at, x[1].id)):
             runs, received = [], []
+            told = [
+                rel.Sent(m.id, m.at, m.to, m.to_name, m.text, m.preamble)
+                for m in self._sessions.sent([s.id for s in mine])
+                if m.to not in ours  # outside the card, the others are among what its sessions received
+            ]
             for s in mine:
                 got = self._sessions.get(s.id)
                 runs += [rel.Run(r.id, s.id, r.n, r.status, r.started_at, r.ended_at) for r in got.runs]
                 received += [
                     rel.Said(m.id, m.at, m.sender, m.sender_name, s.id, m.text, m.preamble, m.run) for m in got.messages if m.id is not None
                 ]
-                ignored |= {x.id for x in self._sessions.tree(s.id).sessions} - {t.id for t in mine}
+                within |= {x.id: s.id for x in self._sessions.tree(s.id).sessions if x.id not in {t.id for t in mine}}
             try:
                 persona = self._agents.persona(a.key)
             except DomainError:
@@ -2257,18 +2294,35 @@ class Cards:
                     cost_usd=round(sum(s.tree_cost_usd for s in mine), 6),
                     runs=runs,
                     received=received,
+                    sent=told,
+                    title=max(mine, key=lambda s: (s.started_at, s.id)).title if mine else "",
+                    born_at=a.born_at,
                 )
             )
+        found = versions(held.values(), j.seals(journal, words))  # what the card's page and its recap count by
+        number = {a.place: n for vs in found.values() for n, v in enumerate(vs, 1) for a in v.artifacts}
         lines = [
             rel.Line(e.id or 0, e.at, e.actor.ref, e.kind, e.text, words.kinds.get(e.kind, ""))
+            if e.kind != "artifact"
+            else rel.Line(
+                e.id or 0,
+                e.at,
+                e.actor.ref,
+                e.kind,
+                e.text,
+                words.artifacts.get(e.data["type"], e.data["type"]),
+                e.data["type"],
+                number.get(e.id or 0, 1),
+            )
             for e in journal
             if e.actor.kind == "session"
         ]
-        return rel.relations(c.id, c.created_at, c.archived_at or self._clock(), c.archived_at is None, members, lines, ignored)
+        return rel.relations(c.id, c.created_at, c.archived_at or self._clock(), c.archived_at is None, members, lines, ignored, within)
 
     def instruments(self, key: str, party: str = "") -> CardInstruments:
         """What a party used on the card (`CardInstruments`): the tools (`Bash` by command), the skills and the connectors of its
-        sessions, added up. `party` is the key of an assignment of the card (`assignment:<id>`) or its name; empty, its handler.
+        sessions, added up. `party` is the key of an assignment of the card (`assignment:<id>`) or its name, that of any mission of the
+        party it belongs to (ADR 0082), which answers under the key and the name of its oldest; empty, its handler's party.
         Another is NOT_FOUND `PARTY`. Dearer than `relations` (it reads the trace of each session, with the lock released): the console
         asks it on demand, never in a loop. A trace that does not read leaves `readable` false and the rest is given."""
         with self._lock:
@@ -2278,7 +2332,9 @@ class Cards:
         mine = next((x for x in found if (party and party in (x[1].key, x[1].name)) or (not party and x[0] == 0)), None)
         if mine is None:
             raise not_found("PARTY", f"carte {c.id} : pas d'affectation {party!r}" if party else f"carte {c.id} : pas de handler")
-        _, a, sessions = mine
+        who = rel.party_of([rel.Member(x[1].key, x[1].name, x[1].owner, x[1].owner_name, x[0], agent=x[1].role) for x in found])
+        theirs = [x for x in found if who[x[1].key] == who[mine[1].key]]
+        a, sessions = theirs[0][1], [s for x in theirs for s in x[2]]
         used = []
         for s in sessions:
             starts = {r.n: r.started_at for r in self._sessions.get(s.id).runs}
@@ -2291,13 +2347,25 @@ class Cards:
                 rel.Used(
                     s.id,
                     calls=[
-                        rel.Call(starts.get(r.n, ""), s.id, r.n, step.tool.name, step.tool.arg, step.tool.ok)
+                        rel.Call(
+                            step.tool.at or starts.get(r.n, ""),
+                            s.id,
+                            r.n,
+                            step.tool.name,
+                            step.tool.arg,
+                            step.tool.ok,
+                            step.tool.server,
+                            step.tool.server_tool,
+                            bool(step.tool.at),
+                        )
                         for r in t.runs
                         for step in r.steps
                         if step.tool
                     ],
                     skills=[(k.name, k.count, [starts[n] for n in k.runs if n in starts]) for k in t.skills],
-                    connectors=[(x.name, x.status, x.calls) for x in t.connectors],
+                    servers=[(x.name, x.status) for x in t.connectors],
+                    servers_read=t.servers_read,
+                    at=max(starts.values(), default=""),
                 )
             )
         return rel.instruments(c.id, a.key, a.name, used)
@@ -2388,7 +2456,8 @@ class Cards:
 
     def _intervened(self, card: int, journal: Sequence[Entry]) -> builtins.list[CardAgent]:
         """The agents that intervened on a card (`model.workers`): those that work for it (its handler's assignments, the delegations
-        below them) and those whose session wrote a line of its journal (a steward, an archivist). A session of no agent is none."""
+        below them) and those whose session wrote a line of its journal (a steward, an archivist), each with its sessions there, the newest
+        first. The sessions of no agent make a last entry, "Sans agent" (its id is empty)."""
         seen = {s.id: s for s in self._reach(card).sessions}
         for ref in dict.fromkeys(e.actor.ref for e in journal if e.actor.kind == "session" and e.actor.ref not in seen):
             try:
@@ -2396,6 +2465,8 @@ class Cards:
             except DomainError:
                 continue  # a session the ledger no longer knows
         served, persona = [], {}
+        mine: dict[str, builtins.list[SessionView]] = {}
+        loose: builtins.list[SessionView] = []
         for s in seen.values():
             if s.owner not in persona:
                 try:
@@ -2404,8 +2475,15 @@ class Cards:
                     persona[s.owner] = None
             if (p := persona[s.owner]) is not None:
                 served.append(d.Served(p.id, s.id, s.status, s.started_at))
+                mine.setdefault(p.id, []).append(s)
+            else:
+                loose.append(s)
         by = {p.id: p for p in persona.values() if p is not None}
-        return [
+
+        def newest(sessions: Sequence[SessionView]) -> builtins.list[SessionView]:
+            return sorted(sessions, key=lambda s: (s.started_at, s.id), reverse=True)
+
+        agents = [
             CardAgent(
                 id=w.agent,
                 name=by[w.agent].name,
@@ -2413,9 +2491,24 @@ class Cards:
                 session=w.session,
                 status=w.status,
                 interventions=w.interventions,
+                sessions=newest(mine[w.agent]),
             )
             for w in d.workers(served)
         ]
+        if loose:
+            last = newest(loose)
+            agents.append(
+                CardAgent(
+                    id="",
+                    name="Sans agent",
+                    has_face=False,
+                    session=last[0].id,
+                    status=last[0].status,
+                    interventions=len(loose),
+                    sessions=last,
+                )
+            )
+        return agents
 
     def _told(self, c: CardEntry, owned: Sequence[SessionView]) -> Timeline:
         """The card's timeline, told from the sessions that work for it."""
@@ -2583,6 +2676,7 @@ class Cards:
         cost: float = 0.0,
         missed: Sequence[str] = (),
         agent: str = "",
+        agent_names: Mapping[str, str] = {},
     ) -> CardActivity:
         """What the card is doing now (ADR 0023): what is its own (its type's handler, its assignments' sessions and their trees, its
         journal's stamps, its progress) given to its board's cycles, which weigh it (`cycles.cards.doing`: its end states, what it awaits
@@ -2592,10 +2686,10 @@ class Cards:
         assignments and in no session's tree: they count as work. `cost`: what the card costs, its one figure (`_costs`). `kept`, `told`: the task
         steward `card_watch` keeps it with, and the key of what it was last told for the watch (`stop_told`): `kept_by` says who keeps the
         stop under way, once told. `stage`: the stage steward that has it in hand (`_handed`), empty when none does. `missed`: the figures the pass judged over their
-        target (`_missed`)."""
-        at_work = [*owned, *below]
-        active = sum(s.status in ("starting", "running") for s in at_work) + sum(s.tree_active for s in at_work)
-        sub_waiting = sum(s.tree_pending for s in at_work) + sum(s.pending > 0 for s in below)  # sub-sessions with a message waiting
+        target (`_missed`). `agent_names`: what a person reads of each agent at work (`Assignments.agent_names`, read once for the page)."""
+        played = [*owned, *below]
+        active = sum(s.status in ("starting", "running") for s in played) + sum(s.tree_active for s in played)
+        sub_waiting = sum(s.tree_pending for s in played) + sum(s.pending > 0 for s in below)  # sub-sessions with a message waiting
         counts = Counter(e.data["type"] for e in journal if e.kind == "artifact")
         entered = c.state_at or c.created_at
         waiting = handler is not None and handler.status not in ("starting", "running") and handler.pending > 0
@@ -2653,6 +2747,7 @@ class Cards:
             handler_name=handler.label if handler is not None else "",
             handler_agent=agent if handler is not None else "",
             active=active,
+            at_work=[AgentAtWork(agent=a, agent_name=agent_names.get(a, a), session=i) for a, i in d.agents_at_work(played, agent)],
             cost_usd=round(cost, 6),
             deposited=[DepositCount(id=a.id, label=a.label, count=counts[a.id]) for a in (type.artifacts if type else [])],
             progress=said.text if said is not None else "",
@@ -2757,14 +2852,6 @@ class Cards:
         the module Git, by the group's filters (`github`), with the lock released: refused when GitHub does not answer."""
         source = self._boards.issue_group(board, group)
         return source, self._github(source.repository, source.group)
-
-    def _pull(self, url: str) -> Pull | None:
-        """The state of the pull request at `url`, read on GitHub now (`pulls`): None when it cannot be said, because `url` is not one
-        of GitHub's, `gh` is not there or not logged in, or the pull request is not visible to it. A link is shown without a state then."""
-        try:
-            return self._pulls(url)
-        except DomainError:
-            return None
 
     def _need(self, key: str) -> CardEntry:
         c = self._store.card(d.key(key))

@@ -95,7 +95,10 @@
       "nothingHeld": "Nothing has been deposited yet.",
       "where": "Where the card stands",
       "step": "step {at}/{of}",
-      "targets": "Targets"
+      "targets": "Targets",
+      "sessionsOf": "{name}'s sessions",
+      "fold": "fold",
+      "olderSessions": "+ {n} older"
     },
     "agents": {
       "talkTo": "Talk to {name} about this card",
@@ -144,6 +147,7 @@
       "paused": "Paused",
       "resume": "Resume",
       "put": "Pause",
+      "short": "Pause",
       "why": "Why? (optional)",
       "reason": "Reason for the pause",
       "confirm": "Confirm the pause"
@@ -184,10 +188,7 @@
     },
     "page": {
       "number": "No. {id}",
-      "board": "board {board}",
-      "noBoard": "no board",
       "issue": "issue {issue}",
-      "createdBy": "created by {who}",
       "archived": "archived",
       "since": "for {time}",
       "notFound": "Card not found: {id}"
@@ -336,7 +337,6 @@
     },
     "talk": {
       "reading": "Reading the conversation…",
-      "title": "The conversation with the card's handler.",
       "view": "Exchange view",
       "chat": "Conversation",
       "tree": "Tree",
@@ -355,13 +355,13 @@
       "centreOn": "Centre on {name}",
       "tellHandler": "Tell the handler",
       "tellPlaceholder": "Where does the card stand?",
-      "noHandler": "No handler: if its board gives one, the first message starts it."
+      "noHandler": "No handler: if its board gives one, the first message starts it.",
+      "mcp": "MCP · {summary}"
     },
     "artifactPage": {
       "version": "version {n}",
       "missing": "This version does not exist.",
       "noLink": "A link has no page: it opens from the card's tab.",
-      "older": "An older version: a newer one has been deposited since.",
       "files": "Files of the version",
       "pruned": "{name} · file removed by pruning",
       "reload": "The prototype reloads each time you come back to this page: what it showed is lost, a pending proposal is kept.",
@@ -435,8 +435,10 @@
       "version": "Version {n}",
       "links": "{n} link | {n} links",
       "awaited": "decision awaited",
-      "old": "Older version: a newer one has been deposited",
       "latest": "See the latest",
+      "olderShort": "older",
+      "by": "by {who}",
+      "view": "File display",
       "row": "Versions",
       "newer": "Newer versions",
       "older": "Older versions",
@@ -485,10 +487,6 @@
     },
     "dash": {
       "description": "Description",
-      "time": "Time",
-      "directorWait": "Director's wait",
-      "ongoing": " + {time} ongoing",
-      "sessions": "Sessions",
       "versions": "{n} version | {n} versions",
       "refresh": "Refresh"
     },
@@ -691,7 +689,36 @@
       "noExchange": "No exchange yet.",
       "hint": "A click on a bubble or a line opens the exchange, word for word.",
       "toolsWord": "Tools",
-      "skillsWord": "Skills"
+      "skillsWord": "Skills",
+      "markRunningN": "● {n} running",
+      "missionsN": "{n} mission | {n} missions",
+      "sessionsN": "{n} session | {n} sessions",
+      "also": "also under {parents}",
+      "outside": "outside the card",
+      "outsideContact": "outside contact",
+      "servers": "{n} server | {n} servers",
+      "mcpNone": "no MCP configured",
+      "mcpUnused": "no call",
+      "mcpUnreadable": "MCP unreadable",
+      "mcpFinalTotal": "MCP: final total",
+      "failing": "{n} failing",
+      "failingOne": "failing",
+      "unused": "unused",
+      "mcpReading": "Reading the MCP servers…",
+      "types": "{n} type | {n} types",
+      "deposits": "{n} deposit | {n} deposits",
+      "mcpWord": "MCP",
+      "artifactsWord": "Artifacts",
+      "mcpOf": "{name}'s MCP",
+      "artifactsOf": "{name}'s artifacts",
+      "noDeposit": "no deposit yet",
+      "legendDeposit": "deposit",
+      "legendStacked": "stacked bubble: several missions",
+      "factAlso": "Also",
+      "missions": "Missions ({n})",
+      "offHandler": "Contacts beyond the handler ({n})",
+      "offHandlerTag": "off handler",
+      "serverTools": "The server's tools"
     },
     "targets": {
       "cost": "Cost",

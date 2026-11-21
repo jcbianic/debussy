@@ -16,7 +16,7 @@ from contextlib import AbstractContextManager
 from dataclasses import replace
 from typing import Any
 
-from debussy.card.model import CardEntry
+from debussy.card.model import CardEntry, fold
 from debussy.kernel.caller import Caller
 from debussy.kernel.sqlite import Ledger
 
@@ -228,8 +228,8 @@ def _where(
         terms.append(f"state NOT IN ({', '.join('?' * len(outside))})")
         args += outside
     if query:
-        matches = [f"instr(lower({c}), lower(?)) > 0" for c in _SEARCHED]
-        args += [query] * len(_SEARCHED)
+        matches = [f"instr(card_fold({c}), ?) > 0" for c in _SEARCHED]
+        args += [fold(query)] * len(_SEARCHED)
         number = query.removeprefix("#")
         if number.isascii() and number.isdigit():  # a card is also found by its number, `31` or `#31`
             matches.append("id=?")
@@ -242,6 +242,8 @@ class CardStore:
     def __init__(self, ledger: Ledger):
         self._ledger = ledger
         self._db = ledger.db
+        # on this connection alone: the kernel's Ledger knows nothing of it
+        self._db.create_function("card_fold", 1, fold, deterministic=True)
 
     def transaction(self) -> AbstractContextManager[None]:
         """One write transaction on the ledger (BEGIN IMMEDIATE): what is read inside is not changed by another process before the
@@ -337,6 +339,21 @@ class CardStore:
         page = " LIMIT ? OFFSET ?" if limit or offset else ""
         args += [limit or -1, offset] if page else []
         return [_card(r) for r in self._db.execute(f"SELECT * FROM cards{where} ORDER BY id DESC{page}", args)]
+
+    def search(self, text: str, limit: int) -> list[CardEntry]:
+        """The cards that match `text` (its number, its title, its brief), the archived ones too, in one query: the exact number first,
+        then the cards not archived before the archived, the title that starts with the text before the title that has it inside before
+        the brief, then the latest modified. No text: the cards not archived, the latest modified."""
+        where, args = _where("", "", text, None if text else False)
+        number = text.removeprefix("#")
+        exact = int(number) if number.isascii() and number.isdigit() else 0
+        folded = fold(text)
+        order = (
+            "(id=?) DESC, archived_at IS NOT NULL, instr(card_fold(title), ?) = 1 DESC, instr(card_fold(title), ?) > 0 DESC,"
+            " updated_at DESC, id DESC"
+        )
+        sql = f"SELECT * FROM cards{where} ORDER BY {order} LIMIT ?"
+        return [_card(r) for r in self._db.execute(sql, [*args, exact, folded, folded, limit])]
 
     def boards(self) -> list[str]:
         """The boards that have cards not archived, by id."""

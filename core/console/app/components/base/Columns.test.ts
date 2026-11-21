@@ -9,7 +9,7 @@ import Columns from "./Columns.vue";
 const LABELS: Record<string, string> = { todo: "À faire", doing: "En cours", review: "En revue" };
 /** A move to `state`, refused with `why` (empty: admitted), as the brick judged it. */
 const move = (state: string, why = ""): PlacedMove => ({ state, label: LABELS[state] ?? state, refused: why });
-const quiet: PlacedActivity = { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "", missed: [] };
+const quiet: PlacedActivity = { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, at_work: [], cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "", missed: [] };
 const placed = (id: number, at: string, moves: PlacedMove[], awaited: PlacedCard["awaited"] = [], activity: Partial<PlacedActivity> = {}): PlacedCard => ({
   card: { id, title: `Carte ${id}`, state: at, state_at: "", board: "flux", board_name: "Flux", brief: "", brief_files: [], requester: "director", requester_name: "director", created_at: "", updated_at: "", archived_at: null, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
   activity: { ...quiet, ...activity }, moves, awaited, waiting: [], outcome: "", title_provisional: false,
@@ -303,8 +303,26 @@ test("an agent at work is at work on the cards it runs on, and silent on the oth
     placed(1, "todo", [], [], { handler: "id-1", handler_name: "card-1", handler_agent: "ravel", active: 1 }), placed(2, "todo", [], [], { handler: "id-2", handler_name: "card-2", handler_agent: "ravel" }),
   ] }] }];
   const agents = { ravel: { id: "ravel", name: "Ravel", has_face: false, state: "au travail", presence: "working" as const } };
-  const { findAll } = await mount(Columns, props({ columns, agents }));
+  const { findAll } = await mount(Columns, props({ columns, agents, presence: { working: "au travail", quiet: "silencieux" } }));
   const who = findAll("[data-test=board-card-agent]");
   assert.deepEqual(who.map((w) => w.getAttribute("data-presence")), ["working", "quiet"]);
   assert.deepEqual(who.map((w) => text(w.querySelector("span:not(.persona__face)"))), ["au travail", "silencieux"]);
+});
+
+test("the agents at work on a card are faces after its handler, those off the team link to their session, and a deposit's pill leads to its tab", async () => {
+  const columns: CardColumn[] = [{ id: "todo", label: "À faire", count: 1, groups: [], states: [{ state: "todo", label: "À faire", start: false, fold: false, grouped: 0, cards: [
+    placed(1, "todo", [], [], { handler: "id-1", handler_name: "card-1", handler_agent: "ravel", active: 3, deposited: [{ id: "plan", label: "Plan", count: 2 }],
+      at_work: [{ agent: "satie", agent_name: "satie", session: "s-satie" }, { agent: "zz", agent_name: "Zoé", session: "s-zz" }] }),
+  ] }] }];
+  const agents = {
+    ravel: { id: "ravel", name: "Ravel", has_face: false, state: "au travail", presence: "working" as const },
+    satie: { id: "satie", name: "Satie", has_face: false, state: "silencieux", presence: "quiet" as const },
+  };
+  const { findAll, find, emitted } = await mount(Columns, props({ columns, agents, presence: { working: "au travail", quiet: "silencieux" }, depositTo: (c: { id: number }, type: string) => `/cards/${c.id}?vue=${type}` }));
+  const faces = findAll("[data-test=board-card-face]");
+  assert.deepEqual(faces.map((f) => f.getAttribute("aria-label")), ["Parler à Satie (au travail)", "Ouvrir la session de Zoé (hors équipe)"]);
+  assert.equal(faces[1]!.getAttribute("href"), "/sessions/s-zz");
+  (faces[0] as HTMLButtonElement).click();
+  assert.deepEqual(emitted.agent, [["satie"]]);
+  assert.equal(find(".cardtile__deposit")!.getAttribute("href"), "/cards/1?vue=plan");
 });

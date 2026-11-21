@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { h } from "vue";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import { DEMO, FRAMING } from "../../../test/fixtures.ts";
@@ -160,4 +161,14 @@ test("the version shown is brought into view when the row opens, and when it cha
     assert.equal(l.into[1]!.el, at(12));
     assert.deepEqual(l.into[1]!.arg, { inline: "nearest", block: "nearest" });
   } finally { l.undo(); }
+});
+
+test("what is said of the version is drawn to the right of the chips, out of the strip that scrolls, and the arrows still answer", async () => {
+  const { find, findAll, emitted } = await mount(VersionRow, { shelf: three, shown: 2 }, { aside: () => h("span", { "data-test": "aside" }, "à droite") });
+  const aside = find("[data-test=aside]")!;
+  assert.ok(aside.closest("[data-test=card-version-row]") === null, "not in the strip that scrolls");
+  assert.ok(aside.closest(".card-version-line")!.contains(find("[data-test=card-version-row]")), "but on the same line");
+  key(findAll("[data-test=card-version-tab-2]")[0]!, "ArrowRight");
+  assert.deepEqual(emitted.show, [[1]]);
+  assert.ok((await mount(VersionRow, { shelf: three, shown: 2 })).find(".card-version-aside") === null, "no slot, no group");
 });

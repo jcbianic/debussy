@@ -114,9 +114,23 @@ test("a page with no title has no header to keep, so no sentinel nor observer", 
   assert.equal(observers.length, 0);
 });
 
+test("with head=line the page is compact and its header a line from the mount, with no observer; without it nothing changes", async () => {
+  install();
+  const line = await mount(Page, { head: "line" }, slots);
+  assert.equal(line.find(".page")!.hasAttribute("data-compact"), true);
+  assert.equal(line.find(".page")!.getAttribute("data-head"), "line");
+  assert.equal(observers.length, 0);
+  assert.equal(line.find(".page__sentinel"), null);
+  line.unmount();
+  const plain = await mount(Page, {}, slots);
+  assert.equal(plain.find(".page")!.hasAttribute("data-compact"), false);
+  assert.equal(plain.find(".page")!.hasAttribute("data-head"), false);
+  assert.equal(observers.length, 1);
+});
+
 // What CSS decides, read from the sheets: a component test cannot lay a page out, but it can hold that the compact header docks to the bar by variables alone.
 const sheet = (name: string) => readFileSync(new URL(`../../assets/css/components/${name}`, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-const rule = (css: string, selector: string) => css.match(new RegExp(`^${selector.replace(/[.[\]]/g, "\\$&")}\\s*\\{([^}]*)\\}`, "m"))?.[1] ?? "";
+const rule = (css: string, selector: string) => css.match(new RegExp(`^${selector.replace(/[.[\]()$^*+?|]/g, "\\$&")}\\s*\\{([^}]*)\\}`, "m"))?.[1] ?? "";
 
 test("the compact header docks to the bar, square and full width, and what sticks under it reads one variable", () => {
   const page = sheet("page.css");
@@ -146,4 +160,15 @@ test("the page tells what is docked beside its content where the header's foot i
   } finally {
     define(window, "getComputedStyle", { value: realComputed });
   }
+});
+
+test("the line header keeps its meta in view, its actions unscrolled, touches the bar and is the container its children degrade by", () => {
+  const page = sheet("page.css");
+  assert.match(rule(page, ".page[data-head=\"line\"] .page-head"), /container-type:\s*inline-size/);
+  assert.match(rule(page, ".page[data-head=\"line\"], .page[data-head=\"line\"][data-rail]"), /padding-top:\s*0/, "a page with a rail too");
+  assert.match(rule(page, ".page[data-head=\"line\"] .page-head__actions"), /overflow-x:\s*visible/);
+  assert.doesNotMatch(rule(page, ".page[data-head=\"line\"] .page-head__actions"), /overflow-x:\s*auto/);
+  const meta = rule(page, ".page[data-head=\"line\"] .page-head__main > :not(.page-title, :focus-within)");
+  assert.match(meta, /position:\s*static/);
+  assert.match(meta, /clip-path:\s*none/);
 });

@@ -93,6 +93,7 @@ from debussy.session.views import (
     RunEnded,
     RunModelView,
     RunView,
+    SentView,
     SessionView,
     SetCeilings,
     Start,
@@ -538,6 +539,12 @@ class Sessions:
         with self._lock:
             named = self._store.names(ids)
         return self._read(named)
+
+    def sent(self, ids: Iterable[str]) -> builtins.list[SentView]:
+        """The messages these sessions told, in the ledger's order, each with the session it went to and its name: a read of the ledger,
+        by an index, that writes nothing. No session, nothing."""
+        with self._lock:
+            return [SentView.of(m, name) for m, name in self._store.sent(ids)]
 
     def _read(self, named: Mapping[str, tuple[str, str]]) -> dict[str, str]:
         """`named` (id to name and owner's key) as a person reads it: the owner's label when it gives one, else the name. Lock released."""

@@ -52,6 +52,11 @@ groupées (cette page, aller à, la console), cherchables par leur libellé, cha
 clavier, et l'aide du clavier. Une infobulle montre le raccourci lié, jamais un raccourci écrit en dur : celle du bouton qui replie la
 barre latérale, et celle de chaque entrée de la barre, repliée ou non. La page Raccourcis (D7) les montre tous.
 
+*Amendement (carte 99).* La palette liste aussi les cartes qui correspondent à la saisie, dans un dernier groupe « Cartes » sous les
+commandes : numéro (`99`, `#99`), titre ou brief, sur tous les boards, les archivées en dernier et marquées, huit au plus (`GET
+/cards/search`, `useCardSearch`). Elles ne sont pas refiltrées par la recherche de la palette ; Entrée ouvre la carte. Les commandes
+restent en tête, et sans saisie la palette est celle d'avant.
+
 **D5. L'instance choisit ses touches dans `debussy.toml`**, des tables `[shortcuts]` : par id de commande, une chaîne, une liste, ou
 `false` pour aucune. Une table imbriquée vaut un id pointé :
 
@@ -119,5 +124,5 @@ AZERTY) :
 - Lire les tables dans la définition, appliquées au redémarrage (la première version de cet ADR) : une page qui édite des raccourcis qui
   n'agissent qu'après un redémarrage ne sert pas ; et une faute dans un raccourci ne doit pas empêcher Debussy de démarrer.
 - Saisir un raccourci en le pressant dans son champ : le texte suffit aujourd'hui, et le domaine dit ce qui ne se lit pas.
-- Les sessions et les cartes dans la palette (chercher par la passerelle), et se déplacer de ligne en ligne dans une liste (`j`, `k`
+- Les sessions dans la palette (chercher par la passerelle ; les cartes y sont depuis la carte 99), et se déplacer de ligne en ligne dans une liste (`j`, `k`
   sur le tableau des sessions, sur les colonnes d'un board) : chacune quand une page le demande, par sa méta et `useCommands`.

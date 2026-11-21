@@ -138,8 +138,17 @@ export const commandKbds = (bound: readonly BoundCommand[], id: string): string[
 
 /** The palette's groups, in this order, without the empty ones; each command with its first shortcut. */
 export const PALETTE_GROUPS: Record<CommandGroup, MessageKey> = { page: tk("shell.palette.groups.page"), go: tk("shell.palette.groups.go"), console: tk("shell.palette.groups.console") };
-export interface PaletteItem { id: string; label: string; icon?: string; kbds: string[] }
-export const paletteGroups = (bound: readonly BoundCommand[], { label }: Tongue): { id: CommandGroup; label: string; items: PaletteItem[] }[] =>
-  (Object.keys(PALETTE_GROUPS) as CommandGroup[])
+/** A card the gateway's search found (`FoundCard` of the domain): what a palette row shows, no brief. */
+export interface FoundCard { id: number; title: string; board: string; board_name: string; state: string; state_label: string; archived: boolean }
+export interface PaletteItem { id: string; label: string; icon?: string; kbds: string[]; card?: number; prefix?: string; suffix?: string }
+export interface PaletteGroup { id: CommandGroup | "cards"; label: string; items: PaletteItem[]; ignoreFilter?: true }
+/** The commands, then (when a search found some) a last group of cards: `ignoreFilter`, so that the palette's fuzzy search does not filter again what
+ * the domain matched (a card found by its brief stays); each a row `#number`, title, `board · state` (and « archived »). Without cards, the commands alone. */
+export const paletteGroups = (bound: readonly BoundCommand[], { label }: Tongue, cards: readonly FoundCard[] = []): PaletteGroup[] => {
+  const groups: PaletteGroup[] = (Object.keys(PALETTE_GROUPS) as CommandGroup[])
     .map((g) => ({ id: g, label: label(PALETTE_GROUPS[g]), items: bound.filter((c) => c.group === g).map((c) => ({ id: c.id, label: c.label, icon: c.icon, kbds: kbds(c.keys[0]) })) }))
     .filter((g) => g.items.length);
+  if (!cards.length) return groups;
+  const found = cards.map((c) => ({ id: `card:${c.id}`, card: c.id, prefix: `#${c.id}`, label: c.title, kbds: [], suffix: [c.board_name, c.state_label, ...(c.archived ? [label(tk("shell.palette.archived"))] : [])].join(" · ") }));
+  return [...groups, { id: "cards", label: label(tk("shell.palette.groups.cards")), items: found, ignoreFilter: true }];
+};

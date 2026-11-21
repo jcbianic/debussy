@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const { shortTime } = useFormat();
-// Handler: one version of an artifact type of a card, on a page of its own, under its card's address. Under its header (the type, the version, who
-// deposited it, when, the commit), the file; in the rail, the way back to the card, on the tab of the type. It alone reads
+// Handler: one version of an artifact type of a card, on a page of its own, under its card's address. Its header is one line (`head="line"`): the meta, who
+// deposited it, when, the commit; the title (the type, the version) stays in the h1 for the page's name, out of sight. Under it, the file; in the rail, the way back to the card, on the tab of the type. It alone reads
 // (useCardArtifactPage); ArtifactPage presents.
 definePageMeta({ crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("card.title"), to: "/observability/cards" }, { param: "id" }], commands: CARD_ARTIFACT_COMMANDS });
 const route = useRoute();
@@ -20,7 +20,7 @@ useHead({ title: () => t("card.artifactTitle", { label: shelf.value?.label ?? ty
 </script>
 
 <template>
-  <AppPage v-if="data" :rail-label="t('card.artifactPage.railLabel')">
+  <AppPage v-if="data" head="line" :rail-label="t('card.artifactPage.railLabel')">
     <template #title>{{ t("card.artifactTitle", { label: shelf?.label ?? type, n }) }}</template>
     <template #meta>
       <BaseMeta v-if="deposit" class="num" data-test="artifact-meta">
@@ -33,7 +33,7 @@ useHead({ title: () => t("card.artifactTitle", { label: shelf.value?.label ?? ty
       v-model:source="source" v-model:full="full" v-model:answer-drafts="answerDrafts" v-model:capture-drafts="captureDrafts" v-model:contexts="contexts" v-model:box="box" v-model:dag-last="dagLast" v-model:box-drafts="boxDrafts" :dag-fresh="dagFresh" :shelf="shelf!" :version="version" :latest="latest" :deposit="deposit" :card="data.card.id" :texts="texts"
       :answering="answering.busy.value" :answer-failure="answering.failure.value" :commenting="commenting.busy.value" :comment-failure="commenting.failure.value"
       :proposal="proposal" :prototyping="prototyping.busy.value" :prototype-failure="prototyping.failure.value" :lines="review.lines.value" :line-queue="review.queue.value"
-      @file="select" @answer="answer" @comment="comment" @line-comment="review.enqueue" @frame="frame" @send-prototype="sendPrototype" @drop-prototype="dropPrototype"
+      @file="select" @latest="navigateTo(cardArtifactPath(data.card, shelf!.type, shelf!.versions.at(-1)!.n))" @answer="answer" @comment="comment" @line-comment="review.enqueue" @frame="frame" @send-prototype="sendPrototype" @drop-prototype="dropPrototype"
     />
     <CardArtifactTalk
       v-if="deposit?.actor_kind === 'session'" v-model:open="talking" v-model:message="talk.message.value" v-model:files="talk.files.value"
