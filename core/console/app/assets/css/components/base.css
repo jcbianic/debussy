@@ -318,7 +318,7 @@
 .cardtile__keeper:hover, .cardtile__keeper:focus-visible { background: color-mix(in sRGB, currentColor 12%, transparent); }
 .cardtile[data-late] { box-shadow: inset 3px 0 0 var(--sk-warn); }
 .cardtile[data-late] .cardtile__since { font-weight: 700; opacity: 1; }
-/* A figure over its board's target (ADR 0077): bold and `--sk-warn`, with the target icon the markup gives it; indicative, so never `--sk-bad`, and still: no animation. The band's
+/* A figure over its board's target (ADR 0078): bold and `--sk-warn`, with the target icon the markup gives it; indicative, so never `--sk-bad`, and still: no animation. The band's
    time keeps the band's colour where the band is solid (asks, awaits, failed): bold alone, its own colour is on that colour. */
 .cardtile [data-miss] { color: var(--sk-warn); font-weight: 700; opacity: 1; }
 .cardtile:is([data-activity="asks"], [data-activity="awaits"], [data-activity="failed"]) .cardtile__since[data-miss] { color: inherit; }

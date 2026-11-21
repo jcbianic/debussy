@@ -420,7 +420,7 @@ export function boardStatsFacts(s: BoardStats) {
   ];
 }
 
-/** A board's types that have a target as the rail's « Par type » rows (ADR 0077): each measure's median beside its target (« $1.80 / $2.00 »), « — » when
+/** A board's types that have a target as the rail's « Par type » rows (ADR 0078): each measure's median beside its target (« $1.80 / $2.00 »), « — » when
  * no card ended, the target « — » (titled « sans cible ») when the board sets none; `miss`: the median is above its target, the one comparison here: the aggregate
  * warns no one. */
 export function boardTargetRows(types: readonly BoardStats["by_type"][number][]) {

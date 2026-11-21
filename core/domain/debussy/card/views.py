@@ -512,7 +512,7 @@ class CardActivity(View):
     failure: str = ""  # word `failed`: why the engine stopped its handler's run, a tool missing at launch; empty for any other failure
     missed: list[
         Literal["cost", "lead", "stay"]
-    ] = []  # the figures the pass judged over their target (ADR 0077), read from what it kept, never recomputed
+    ] = []  # the figures the pass judged over their target (ADR 0078), read from what it kept, never recomputed
 
 
 class CardAgent(View):
@@ -605,7 +605,7 @@ class QualityTrend(View):
 
 
 class GapView(View):
-    """A card's figure beside the target its board sets it (ADR 0077): the `measure` (`cost`, `lead` or `stay`), the `state` it is read
+    """A card's figure beside the target its board sets it (ADR 0078): the `measure` (`cost`, `lead` or `stay`), the `state` it is read
     in (`stay` alone, with its `state_label`), its `value` and its `target`, in dollars for a cost and in seconds for the others; `over`:
     above its target, `delta` by how much (negative: under). The lead and the stay of a card under way are the time elapsed when it was
     read, frozen there. Indicative: nothing is refused or moved for it."""
@@ -658,7 +658,7 @@ class CardDetail(View):
     recapped_at: str = ""  # when its last recap was written; "": none (the text is `Cards.recap_of`'s: a file, read apart)
     split: CardSplit | None = None  # its split, as the parent card or as a sub-card (ADR 0069); None: it is in none
     measure: list[MeasureRow] = []  # its last measure's seven metrics, always all there (ADR 0070); every reading None before a first one
-    targets: list[GapView] = []  # each target of its board that applies to it, read now (ADR 0077); empty: none applies
+    targets: list[GapView] = []  # each target of its board that applies to it, read now (ADR 0078); empty: none applies
 
 
 class DiffRow(View):
@@ -780,7 +780,7 @@ class WaitingCards(View):
 
 
 class TypeStats(View):
-    """A card type that has a cost or a lead target (ADR 0077), its medians beside them: `cards` that ended within 30 days, the median
+    """A card type that has a cost or a lead target (ADR 0078), its medians beside them: `cards` that ended within 30 days, the median
     cost of those (`cost_median_usd`) and the median lead of those that succeeded (`lead_median_s`), None where nothing draws it, and the
     `cost_target_usd` and `lead_target_s` its board sets (None: none)."""
 
@@ -838,7 +838,7 @@ class CardCounts(View):
 
 
 class CardsAtState(View):
-    """A state of the board, in its column, and the cards at it, newest first."""
+    """A state of the board, in its column, and the cards at it, in its state's sort (newest first when it declares none)."""
 
     state: str
     label: str

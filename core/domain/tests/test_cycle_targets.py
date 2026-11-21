@@ -1,4 +1,4 @@
-"""A board's targets (ADR 0077): what the module Cycle says of a figure against its target, pure; and `Cycles` carrying them."""
+"""A board's targets (ADR 0078): what the module Cycle says of a figure against its target, pure; and `Cycles` carrying them."""
 
 from debussy.cycle import Cycle, Cycles, State, Targets
 from debussy.cycle import model as c

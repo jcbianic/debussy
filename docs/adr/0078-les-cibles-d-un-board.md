@@ -1,4 +1,4 @@
-# ADR 0077 — Les cibles d'un board : des chiffres indicatifs dans son fichier, jugés par Cycle
+# ADR 0078 — Les cibles d'un board : des chiffres indicatifs dans son fichier, jugés par Cycle
 
 **Statut** : proposé (2026-11-20), carte 83 « Objectif », cadrage validé (Go) par le Directeur. Les décisions D1 à D7 sont celles du
 cadrage ; D8 à D10 viennent de la lecture de `next` par l'architecte. Cet ADR arrive avec la première tranche (T1) : la forme de

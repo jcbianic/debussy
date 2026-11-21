@@ -655,7 +655,7 @@ export function cardRailCost(c: CardCost): { parts: { part: CardCost["parts"][nu
   return { parts, models };
 }
 
-/** The rail's targets (ADR 0077): a row per target that applies, the brick's `GapView` worded (a lead and a stay are the time elapsed when the card was
+/** The rail's targets (ADR 0078): a row per target that applies, the brick's `GapView` worded (a lead and a stay are the time elapsed when the card was
  * read); `gap` is signed (« +$1.20 ») or « dans la cible »; `over`: how many rows are over their target. */
 export function cardRailTargets(targets: readonly CardDetail["targets"][number][]): { rows: { key: string; label: string; value: string; target: string; gap: string; over: boolean }[]; over: number } {
   const say = (g: CardDetail["targets"][number], n: number) => (g.measure === "cost" ? usd(n) : lasting(n));

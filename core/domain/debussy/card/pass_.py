@@ -383,7 +383,7 @@ class Pass:
         self.deliver(watched(board, stalled, told, kept, o, now, kinds), caller)
 
     def targets(self, board: str, caller: Caller) -> None:
-        """Each live card over a target of its board (ADR 0077) is told to the Board Steward once per figure and entry: the data and where
+        """Each live card over a target of its board (ADR 0078) is told to the Board Steward once per figure and entry: the data and where
         to read it. Nothing is read on a board without targets, and a card put aside is judged by a later pass, once it resumes. A board
         with no steward keeps the proof and tells no one. A message, never a barrier; one that could not be told (the pause) is told by a later pass."""
         try:

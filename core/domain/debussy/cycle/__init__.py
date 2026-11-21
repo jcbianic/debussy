@@ -10,7 +10,7 @@ Its interface is this package:
                                                    # its board's through `cycle_for(board)`, which the composition root hands it
     cycles.columns; Cycles.none()                  # its cards' states grouped for the console; the cycles of a card on no board
     rules = cycles.cards                           # (`CycleRules`) a cycle's judgement read once, in views
-    rules.targets.gaps(type, state, cost=, lead_s=, stay_s=)    # a board's targets (ADR 0077), `Targets`: each figure read against its
+    rules.targets.gaps(type, state, cost=, lead_s=, stay_s=)    # a board's targets (ADR 0078), `Targets`: each figure read against its
                                                    # target; a `Gap` says whether it is `over` and by how much (`delta`)
     rules.start; rules.states; rules.types         # where a card is born, its states (`StateView`, `end`), its types (`CardTypeView`)
     rules.admit(Facts(state="todo"), "doing")      # a card with these facts may enter `doing`, or the refusal says why
@@ -21,6 +21,7 @@ Its interface is this package:
     rules.artifact(facts, "diff")                  # a type of artifact the card's type declares, or refused
     rules.allow(facts, "framing", "go", ""); rules.allow_write(facts, "question", "session")
     rules.allow_write(facts, "answer", "director", to=7)    # an answer names the line it answers (`answers`)
+    rules.sort("doing")                            # a state's `Sort` (`Sort()` when it declares none): the order of its cards, `.key(number, entered, word)`
     rules.writable(facts, "director"); rules.waiting(facts); rules.weighed    # the kinds it may write; the lines that wait
     rules.demand(facts, "", ["shots"], ["proto"]); rules.ask_steps(facts); rules.demands(facts)    # a demand, its steps, what was demanded
     rules.doing(facts, awaited, asked, Works(handler_status="idle", waits=(Wait(...),)), at=stamps, entered=t, now=now)    # what a card is doing
@@ -28,7 +29,7 @@ Its interface is this package:
     fold(lines)                                    # what a cycle reads of a journal (any brick's lines): the last deposit of each type,
                                                    # the last decision of each, the last demand for each state (`Facts`)
 
-    Cycle, State, CardType, Column, Post, Activity, Watch, Targets, Gap, the conditions    what a board's grammar builds a cycle of
+    Cycle, State, CardType, Column, Post, Activity, Watch, Sort, Targets, Gap, the conditions    what a board's grammar builds a cycle of
 
 Behind it, its files, all pure: model.py (the words and their rules), judge.py (`Cycle`, its judgement), views.py (what crosses the
 interface), rules.py (`CycleRules`, `Cycles`). Refusals are `kernel.errors.DomainError`s."""
@@ -60,6 +61,7 @@ from debussy.cycle.model import (
     Line,
     Option,
     Post,
+    Sort,
     State,
     Targets,
     Wait,
@@ -121,6 +123,7 @@ __all__ = [
     "Post",
     "PostView",
     "RetypeView",
+    "Sort",
     "State",
     "StateView",
     "StepView",

@@ -57,7 +57,7 @@ fold = true
 [activity]
 late = 60
 
-[targets]  # indicatif (ADR 0077) : rien n'est refusé ; une carte qui dépasse est signalée au steward du board
+[targets]  # indicatif (ADR 0078) : rien n'est refusé ; une carte qui dépasse est signalée au steward du board
 cost = { s = 2, m = 8, l = 20 }  # en dollars, par taille
 lead = { s = "2h", m = "2d", l = "10d" }  # de la naissance à la livraison, par taille
 stay = { landing = "15m" }  # une fois prise en charge, par état : l'attente du Directeur et la pause ne comptent pas

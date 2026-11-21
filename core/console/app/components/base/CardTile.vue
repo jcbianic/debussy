@@ -7,7 +7,7 @@
 // handler's (`cardHandlerTo`, empty when it has none: it is then not linked) are named by the page, which knows its routes; it
 // emits a relaunch, a fold, a decide (« Trancher »: the page opens the verdict where the card is; the title stays the link to its page), and, on a card a steward holds (`kept_by`, the brick's: the tile counts nothing; a task steward's when it is stalled, a badge in the band; a stage steward's when it is handed, a link in the message, a flag once folded), the keeper. A stray (at a state its board does not declare) shows its state, which no column names, and so does a card
 // that is `labelled`, in a halo that holds several states. A parent card at home (`meta`: her split, ADR 0069) is a compact meta tile: no
-// activity of her own, her sub-cards' bar and what ended; the brick computes the counts. A figure over its board's target (`missed`, the brick's, ADR 0077)
+// activity of her own, her sub-cards' bar and what ended; the brick computes the counts. A figure over its board's target (`missed`, the brick's, ADR 0078)
 // takes a mark, `data-miss`, the target for its icon and its words in `title` and `aria-label`: the cost, the time, or, for the stay, the band's time since; folded, the cost, and a target for a late time.
 import type { PlacedCard, TileWatch } from "../../utils/tile";
 import type { CardSplit } from "../../utils/split";

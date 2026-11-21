@@ -1,4 +1,4 @@
-"""A card read against its board's targets (ADR 0077), `Cards.get` and `Cards.stats`: the cost, the lead and the stay of a card beside
+"""A card read against its board's targets (ADR 0078), `Cards.get` and `Cards.stats`: the cost, the lead and the stay of a card beside
 the target each has, the gap of those that have one; and, by type, a board's medians beside its targets. Through the interface, on
 an in-memory ledger, the clock held still by the test. The lead and the stay of a card under way are read at the moment of the read."""
 

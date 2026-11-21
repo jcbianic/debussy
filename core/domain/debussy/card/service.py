@@ -179,7 +179,7 @@ from debussy.card.views import (
     Write,
     Written,
 )
-from debussy.cycle import DIRECTOR_ONLY, ArtifactTypeView, CardTypeView, Cycles, DecisionView, Facts, Gap, WaitingView, Works
+from debussy.cycle import DIRECTOR_ONLY, ArtifactTypeView, CardTypeView, Cycles, DecisionView, Facts, Gap, Sort, WaitingView, Works
 from debussy.cycle import Wait as CycleWait
 from debussy.git import BranchChanges, FilePatch, Gh, Issue, Pull, branch_changes, is_pull, locate
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Wait
@@ -1204,7 +1204,7 @@ class Cards:
     def _figures(
         self, c: CardEntry, cycles: Cycles | None, cost: float, now: str, owned: Callable[[], Sequence[SessionView]]
     ) -> tuple[Gap, ...]:
-        """The targets of `c`'s board that apply to it, read at `now` (ADR 0077): the one definition of its three figures. Its cost is
+        """The targets of `c`'s board that apply to it, read at `now` (ADR 0078): the one definition of its three figures. Its cost is
         `cost`; its lead runs from its birth to now while it is under way, to its success when it has succeeded, and none when it failed;
         its stay, under way alone, is the time in its state, and, when that is above the target, the time the card was not held aside nor
         awaiting the Director (the open phase of its timeline, `owned` its sessions, read only then): waiting for a place counts. Nothing
@@ -1410,7 +1410,7 @@ class Cards:
         )
 
     def on_board(self, board: str, query: str = "", only: Sequence[int] | None = None) -> CardsOnBoard:
-        """A board's cards not archived (the 500 newest; `only` names the cards wanted, those of the board among them, no cap), placed in its columns at their state, each with the states it may be moved to
+        """A board's cards not archived (the 500 newest, cut by number before the sort of each state, card 84; `only` names the cards wanted, those of the board among them, no cap), placed in its columns at their state, each with the states it may be moved to
         and why its board refuses the others (`moves`, asked for each card on what its journal holds) and the decisions it awaits
         (`awaited`); those off their type's path (a state it does not go through, or the board does not declare) or off their type
         are `strays`, which the board's steward puts back. Its board's cycles are asked once (`cycle_for`), from
@@ -1428,6 +1428,8 @@ class Cards:
         for c in found:
             if cycles.cards.on_path(facts[c.id]) and c.id not in together and c.id not in mothers:
                 at.setdefault(c.state, []).append(placed[c.id])
+        for state, cards in at.items():  # each state's own order (card 84); none declared: the highest number first
+            cards.sort(key=partial(_ranked, cycles.cards.sort(state)))
         grouped_at = Counter(state for state, _ in together.values())
         parents = sorted({p for _, p in together.values()} | set(mothers))
         read = {c.id for c in found}
@@ -1868,7 +1870,7 @@ class Cards:
 
     @staticmethod
     def _by_type(cycles: Cycles, seen: Sequence[st.Seen], at: str) -> builtins.list[TypeStats]:
-        """The types of a board that have a cost or a lead target (ADR 0077), each with its medians beside them; none without targets."""
+        """The types of a board that have a cost or a lead target (ADR 0078), each with its medians beside them; none without targets."""
         targets = cycles.cards.targets
         cost, lead, found = dict(targets.cost), dict(targets.lead), st.by_type(seen, at)
         rows = []
@@ -2533,6 +2535,11 @@ def _text(file: Path) -> str:
         raise not_found("FILE", f"pas de fichier {file}") from None
     except (OSError, UnicodeDecodeError) as e:
         raise invalid("FILE", f"{file} : {e}") from None
+
+
+def _ranked(sort: Sort, p: PlacedCard) -> tuple[int, bool, float, int]:
+    """Where a card ranks at its state under `sort`: its number, its entry into the state and what it is doing."""
+    return sort.key(p.card.id, p.card.state_at, p.activity.word)
 
 
 def _groups(

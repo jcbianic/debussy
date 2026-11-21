@@ -1,4 +1,4 @@
-"""The Board Steward told of a card over a target (ADR 0077, card 83): the pure producer `targeted` (once per proof, what rearms it, nobody
+"""The Board Steward told of a card over a target (ADR 0078, card 83): the pure producer `targeted` (once per proof, what rearms it, nobody
 told when the board has no steward) and the pass that delivers it (a message, a `told` line of the board's journal signed `engine`, nothing
 for a card put aside, nothing read on a board without targets). Through the interface, on an in-memory ledger."""
 

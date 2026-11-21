@@ -1,4 +1,4 @@
-"""A board's targets (ADR 0077): `[targets]` in its file, checked whole when it is read. Pure grammar."""
+"""A board's targets (ADR 0078): `[targets]` in its file, checked whole when it is read. Pure grammar."""
 
 import pytest
 
