@@ -30,6 +30,8 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   tell: (id: string, text: string, talk: BoardTalk = {}, files: { name: string; data: string }[] = []) => gateway<BoardTold>(`${at(id)}/steward`, { method: "POST", body: { text, files, ...talk } }),
   /** A conversation with the steward archived, by its session's id (the Session brick's route): its name is free. */
   archiveSteward: (session: string) => gateway<Schemas["Archived"]>(`/api/sessions/${encodeURIComponent(session)}/archive`, { method: "POST", body: {} }),
+  /** A conversation with the steward retitled, by its session's id (the Session brick's route): nothing is woken, nothing is sent. */
+  annotateSteward: (session: string, title: string) => gateway<Schemas["SessionView"]>(`/api/sessions/${encodeURIComponent(session)}/annotate`, { method: "POST", body: { title } }),
   /** A card type asked of the board: its steward is told to write it in the board's file. */
   askType: (id: string, body: Schemas["NewType"]) => gateway<BoardTold>(`${at(id)}/types`, { method: "POST", body }),
   /** The board's steward, by its session's id: its runs and its messages (light, read again while its panel is open). */

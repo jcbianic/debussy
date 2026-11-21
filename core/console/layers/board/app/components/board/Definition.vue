@@ -45,7 +45,7 @@ defineEmits<{ save: []; reset: [] }>();
                               when = { artifact = "…" } ou { decision = "…" }   (une liste : toutes)
                               end = "success" ou "failure"   (un état de fin : une carte y a fini, et comment)
                               fold = true   (ses cartes s'affichent repliées sur une ligne par défaut)
-                              sort = { by = "entered" } ou { activity = ["asks", …] }   (l'ordre de ses cartes : par défaut, le plus grand numéro d'abord)
+                              sort = { by = "entered" } ou { activity = ["asks", "awaits", "running", "idle"] }   (l'ordre de ses cartes ; sans : la plus haute d'abord)
                               demandable = ["…"]   (les types d'artefact que le Directeur peut demander pour y entrer)
                               steward = "…"   (le poste de Stage Steward, prévenu de chaque carte qui y entre ; l'ancienne clé master se lit encore une version)
                               steward_after = "7d"   (avec steward : prévenu seulement après ce séjour, 1m à 7d)

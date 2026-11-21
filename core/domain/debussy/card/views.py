@@ -50,7 +50,7 @@ class NewCard(BaseModel):
     """What a card is created with. Its board and its type there are fixed then, and a card on a board is born in its first state; on
     no board, its state may be given (a word), or left for later, and it has no type."""
 
-    title: str = Field(min_length=1)
+    title: str = ""  # empty: the card is titled with the first line of its brief, provisionally (a title or a brief is required)
     brief: str = ""  # what is asked, in free text
     board: str = ""  # the board it sits on, by id: it must exist
     state: str = ""  # its first state, a word; on a board, its first state (the default)
@@ -633,6 +633,7 @@ class CardDetail(View):
     long the Director took over the decisions taken (`waited`, seconds); and what it is doing now (its activity)."""
 
     card: CardView
+    title_provisional: bool = False  # its title is the first line of its brief, until the first `renamed` line
     board_name: str = ""  # its board's name, what a person reads (empty on no board)
     board_icon: str = ""  # its board's icon, a name of Lucide's (empty on no board)
     activity: CardActivity
@@ -733,6 +734,7 @@ class PlacedCard(View):
     opening the card)."""
 
     card: CardView
+    title_provisional: bool = False  # its title is the first line of its brief, until the first `renamed` line
     activity: CardActivity
     moves: list[MoveView]
     awaited: list[DecisionView] = []
