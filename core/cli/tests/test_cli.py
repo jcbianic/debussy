@@ -9,7 +9,7 @@ import typer
 from debussy.instance import Reloaded
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
-from debussy.kernel.instance import debussy_version, read
+from debussy.kernel.instance import debussy_version, read, released
 from debussy.kernel.settings import Settings
 from debussy.runtime import Cycle, UpdateCheck
 from debussy.session import Start, Tell
@@ -1037,7 +1037,7 @@ def test_instance_init_writes_the_definition_and_the_pin(tmp_path, bare):
         f"instance acme (Acme) created in {folder}: debussy.toml, boards/meta.toml, pyproject.toml, .gitignore; product acme/shop"
         in r.output
     )
-    assert f'tag = "v{debussy_version()}"' in (folder / "pyproject.toml").read_text() and not (folder / ".git").exists()
+    assert f'tag = "v{released(debussy_version())}"' in (folder / "pyproject.toml").read_text() and not (folder / ".git").exists()
 
 
 def test_instance_init_takes_the_console_s_language_fr_by_default_and_refuses_another(tmp_path, bare):
@@ -1172,7 +1172,7 @@ def test_a_dev_instance_runs_debussy_from_the_checkout_on_a_yes_or_with_dev(tmp_
         "Run Debussy from this checkout" in r.output and "editable = true" in (tmp_path / "work" / "other" / "pyproject.toml").read_text()
     )
     r = bare("instance", "init", "--folder", "third", tty=True, input="Third\nacme/app\n\n" + LOGIN)  # no: the tag
-    assert f'tag = "v{debussy_version()}"' in (tmp_path / "work" / "third" / "pyproject.toml").read_text()
+    assert f'tag = "v{released(debussy_version())}"' in (tmp_path / "work" / "third" / "pyproject.toml").read_text()
     assert not (tmp_path / "state" / "debussy" / "third" / "debussy.sqlite").exists()  # in production: nothing to say to its ledger yet
 
 

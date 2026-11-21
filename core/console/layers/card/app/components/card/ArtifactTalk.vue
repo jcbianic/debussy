@@ -16,7 +16,7 @@ defineEmits<{ tell: [] }>();
       <BaseNotice v-if="archived" icon="i-lucide-moon" data-test="artifact-talk-archived">{{ t("card.author.archived") }}</BaseNotice>
       <SessionChat v-if="chat" :chat="chat" :session="name" :now="now">
         <template #footer>
-          <BaseComposer v-model="message" v-model:files="files" :busy="busy" :failure="failure" :label="t('card.author.tell')" data-test="artifact-talk-tell" @submit="$emit('tell')" />
+          <BaseComposer v-model="message" v-model:files="files" surface="card-author" :busy="busy" :failure="failure" :label="t('card.author.tell')" data-test="artifact-talk-tell" @submit="$emit('tell')" />
         </template>
       </SessionChat>
       <BaseEmpty v-else data-test="artifact-talk-reading">{{ t("card.talk.reading") }}</BaseEmpty>

@@ -267,11 +267,13 @@ class Sessions:
         if rank is not None and len(waiting) > 1:
             ranks = {s.id: rank(party_key(s.owner), s.role) for s in waiting}
             waiting.sort(key=lambda s: ranks[s.id])  # stable: the store's order (oldest first) holds among equals
-        words = {s.id: self._word(party_key(s.owner), s.role) for s in waiting}
         for s in waiting:
+            with self._lock:  # the gates read no session: once closed (the cap reached), no word is worth reading for those after
+                if not isinstance(gates.admit(self._facts(paused, budget)), gates.Go):
+                    continue
+            r = self._word(party_key(s.owner), s.role)  # the lock released: the owner may read files
             with self._acting():
                 go = isinstance(gates.admit(self._facts(paused, budget)), gates.Go)
-                r = words.get(s.id)
                 if go and r is not None and d.renews((s := self._need(s.id)).context, r.at) and self._store.pending(s.id):
                     if r.hold:  # it waits for its relief, a brick above's act (`hand_over`)
                         continue

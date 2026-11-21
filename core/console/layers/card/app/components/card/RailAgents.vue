@@ -5,16 +5,17 @@
 import type { CardAgent } from "../../utils/cards";
 
 const { t } = useI18n();
-const props = defineProps<{ agents: readonly CardAgent[]; busy: boolean; failure: string; told: string }>();
-const emit = defineEmits<{ talk: [say: { agent: string; text: string }] }>();
+const props = defineProps<{ agents: readonly CardAgent[]; busy: boolean; failure: string; told: string; card?: number }>();
+const emit = defineEmits<{ talk: [say: { agent: string; text: string; files?: File[] }] }>();
 const chosen = ref("");
 const text = ref("");
+const files = ref<File[]>([]);
 const agent = computed(() => props.agents.find((a) => a.id === chosen.value) ?? null);
 const persona = (a: CardAgent) => ({ id: a.id, name: a.name, has_face: a.has_face });
 function talk(id: string) { chosen.value = id; }
 function pick(id: string) { chosen.value = chosen.value === id ? "" : id; }
-function send() { if (agent.value && text.value.trim()) emit("talk", { agent: agent.value.id, text: text.value.trim() }); }
-watch(() => props.busy, (now, was) => { if (was && !now && !props.failure) text.value = ""; });   // sent: empty again; refused: kept
+function send() { if (agent.value && (text.value.trim() || files.value.length)) emit("talk", { agent: agent.value.id, text: text.value.trim(), ...(files.value.length ? { files: files.value } : {}) }); }
+watch(() => props.busy, (now, was) => { if (was && !now && !props.failure) text.value = ""; files.value = []; });   // sent: empty again; refused: kept
 </script>
 
 <template>
@@ -30,13 +31,12 @@ watch(() => props.busy, (now, was) => { if (was && !now && !props.failure) text.
     </div>
   </div>
   <p v-else class="rail-note" data-test="rail-no-agent">{{ t("card.agents.none") }}</p>
-  <form v-if="agent" class="rail-talk" data-test="rail-talk" @submit.prevent="send">
+  <div v-if="agent" class="rail-talk" data-test="rail-talk">
     <i18n-t keypath="card.agents.conversation" tag="p" class="rail-note"><template #name><b>{{ agent.name }}</b></template></i18n-t>
-    <UTextarea v-model="text" :rows="2" :placeholder="t('card.agents.placeholder', { name: agent.name })" :aria-label="t('card.agents.message', { name: agent.name })" data-test="rail-talk-text" />
-    <div class="rail-talk__foot">
-      <UButton type="submit" size="sm" color="neutral" variant="outline" :label="t('card.agents.start')" :loading="busy" :disabled="!text.trim()" data-test="rail-talk-send" />
-      <NuxtLink v-if="told === agent.id" :to="agentPath(agent.id)" data-test="rail-talk-open">{{ t("card.agents.open") }}</NuxtLink>
+    <BaseComposer v-model="text" v-model:files="files" surface="card-agent" :about="card ? `card:${card}` : ''" :label="t('card.agents.start')" :busy="busy" :placeholder="t('card.agents.placeholder', { name: agent.name })" :aria-label="t('card.agents.message', { name: agent.name })" data-test="rail-talk-text" @submit="send" />
+    <div v-if="told === agent.id" class="rail-talk__foot">
+      <NuxtLink :to="agentPath(agent.id)" data-test="rail-talk-open">{{ t("card.agents.open") }}</NuxtLink>
     </div>
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="rail-talk-failure">{{ failure }}</BaseNotice>
-  </form>
+  </div>
 </template>

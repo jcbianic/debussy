@@ -13,13 +13,13 @@ const label = useLabel();
 const choices = (list: readonly Choice[]) => list.map((c) => ({ id: c.id, label: label(c.label), ...(c.hint ? { hint: label(c.hint) } : {}) }));
 const models = computed(() => choices(MODELS));
 const efforts = computed(() => choices(EFFORTS));
-function set(field: keyof NewSession, v: string | number) { form.value = { ...form.value, [field]: String(v) }; }
+function set(field: Exclude<keyof NewSession, "files">, v: string | number) { form.value = { ...form.value, [field]: String(v) }; }
 defineEmits<{ submit: [] }>();
 </script>
 
 <template>
   <BaseFormDialog v-model:open="open" :title="t('session.new.title')" :trigger="t('session.new.title')" :submit="t('session.new.start')" :busy="busy" :error="error" :ready="ready" data-test="new-session" @submit="$emit('submit')">
-    <UFormField :label="t('session.new.text')" required><UTextarea :model-value="form.text" class="field-wide" :rows="5" autofocus @update:model-value="(v) => set('text', v)" /></UFormField>
+    <UFormField :label="t('session.new.text')" required><BaseComposer surface="session-first" mode="form" :model-value="form.text" :files="form.files" autofocus data-test="new-session-text" @update:model-value="(v) => set('text', v)" @update:files="(files) => (form = { ...form, files: files ?? [] })" @submit="ready && $emit('submit')" /></UFormField>
     <UFormField :label="t('session.new.model')"><BaseSegmented :model-value="form.model" :options="models" :label="t('session.new.model')" data-test="model" @update:model-value="(v) => set('model', v)" /></UFormField>
     <UFormField :label="t('session.new.effort')" :help="t('session.new.effortHelp')"><BaseSegmented :model-value="form.effort" :options="efforts" :label="t('session.new.effort')" data-test="effort" @update:model-value="(v) => set('effort', v)" /></UFormField>
     <details class="form-more">

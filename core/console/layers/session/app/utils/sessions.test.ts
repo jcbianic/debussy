@@ -24,7 +24,7 @@ test("a session's page follows its id, never its name, which archiving frees", (
 
 test("a new-session form starts empty, and each call gives a fresh one", () => {
   const a = emptyNewSession();
-  assert.deepEqual(a, { name: "", text: "", cwd: "", model: "", effort: "", role: "", thread: "" });
+  assert.deepEqual(a, { name: "", text: "", cwd: "", model: "", effort: "", role: "", thread: "", files: [] });
   a.name = "x";
   assert.equal(emptyNewSession().name, "");
 });

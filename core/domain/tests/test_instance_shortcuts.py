@@ -187,3 +187,17 @@ def test_the_session_is_told_when_the_tables_do_not_read(world, demo, tmp_path):
     (demo / FILE).write_text(TOML + '[shortcuts]\npalette = "cmd+k"\n')
     keeper(world, demo, tmp_path).start_shortcuts("", [ConsoleCommand(id="palette", label="Palette", keys=["meta+k"])])
     assert "Les tables ne se lisent pas aujourd'hui : debussy.toml : shortcuts.palette" in world.agent.launches[0][0].prompt
+
+
+def test_a_subject_of_the_instance_takes_files_from_each_of_its_doors(world, demo, tmp_path):
+    from debussy.session import Attachment
+
+    k = keeper(world, demo, tmp_path)
+    shown = [ConsoleCommand(id="up", label="Remonter")]
+    for told in (
+        k.start("", files=[Attachment(name="a.png", data=b"\x89PNG")]),
+        k.start_shortcuts("", shown, files=[Attachment(name="b.png", data=b"\x89PNG")]),
+        k.start_extensions("", files=[Attachment(name="c.png", data=b"\x89PNG")]),
+    ):
+        [view] = world.sessions.get(told.session).messages[-1].files
+        assert world.sessions.attachment(told.session, view.name).read_bytes() == b"\x89PNG"

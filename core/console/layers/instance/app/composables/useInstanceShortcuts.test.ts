@@ -45,3 +45,14 @@ test("a session of the instance on its shortcuts is told the console's commands,
   assert.deepEqual(nuxt.navigations, ["/observability/sessions/s%209"]);
   await unmount();
 });
+
+test("the files of a session on the shortcuts go with the text and the commands, and are forgotten", async () => {
+  gateway.on("GET /api/instance/shortcuts", chosen({}));
+  gateway.on("POST /api/instance/shortcuts/sessions", { session: "s 9" });
+  const { result, unmount } = await mountComposable(() => useInstanceShortcuts());
+  result.files.value = [new File(["bonjour"], "n.txt")];
+  assert.equal(await result.ask([]), true);
+  assert.deepEqual(gateway.to("POST /api/instance/shortcuts/sessions")[0]!.body, { text: "", commands: [], files: [{ name: "n.txt", data: "Ym9uam91cg==" }] });
+  assert.deepEqual(result.files.value, []);
+  await unmount();
+});

@@ -73,7 +73,7 @@ async function act(a: AttentionAct) {
           <InstanceDebussyPanel :update="update" :checking="checking" :check-error="failure" :phase="upkeep?.phase ?? null" :now="now"
                                 :updatable="about.updatable" :applying="applying" :updating="instanceBusy(upkeep, 'update')" :apply-error="applyFailure"
                                 :versions="instanceVersions(about, update)" @check="check" @apply="apply" />
-          <InstanceSessions v-if="about.instance" v-model="draft" :sessions="upkeep?.sessions ?? []" :busy="starting" :failure="startFailure" :now="now"
+          <InstanceSessions v-if="about.instance" v-model="draft" v-model:files="upkept.files.value" :sessions="upkeep?.sessions ?? []" :busy="starting" :failure="startFailure" :now="now"
                             @start="upkept.start" />
           <InstanceBoards v-if="about.instance" />
           <InstanceShortcutsPanel v-if="about.instance" :shortcuts="keys.shortcuts.value ?? null" />
@@ -81,7 +81,7 @@ async function act(a: AttentionAct) {
             <header class="instance-panel__head"><h2>{{ t("instance.journal") }}</h2></header>
             <BaseJournalToday v-if="digest" :digest="digest" :day="journalUtcDay(now)" :now="now" :owner-to="ownerTo" />
             <BaseJournalRhythm v-if="digest" v-model:open="rhythmOpen" :digest="digest" :now="now" @day="goTo" />
-            <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" :scope="'*'" :digest="digest" :line-to="journalLink" :file-to="(l) => cardArtifactUrl(Number(journalOwner(l).ref), l.id)"
+            <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" :scope="'*'" :digest="digest" :line-to="journalLink" :file-to="(l) => cardArtifactUrl(Number(journalOwner(l).ref), l.id)" :attachment-to="(l, f) => cardFileUrl(Number(journalOwner(l).ref), f.name)"
                          :empty="t('instance.empty')" @older="older" />
           </section>
         </div>

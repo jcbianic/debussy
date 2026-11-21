@@ -16,7 +16,7 @@ const assignment = (o: Partial<AssignmentView>): AssignmentView =>
     requester_name: "director", title: "Mène le ticket 7", model: "", effort: "", cwd: "", born_at: "2026-11-09T10:00:00Z",
     current: session({}), sessions: 1, cost_usd: 0.5, archived: false, due: false, ...o,
   }) as AssignmentView;
-const owners: Owners = { card: (ref, name) => ({ icon: "i-lucide-square-kanban", label: `#${ref} ${name}`, to: `/cards/${ref}` }) };
+const owners: Owners = { ticket: (ref, name) => ({ icon: "i-lucide-ticket", label: `#${ref} ${name}`, to: `/tickets/${ref}` }) };
 
 test("the columns are Mission, Agent, Pour, Session and Coût, the Session's header explaining itself", async () => {
   const { findAll } = await mount(Table, { assignments: [assignment({})] });
@@ -44,11 +44,11 @@ test("the agent is its name, a link to its page, and its role id is not shown", 
 });
 
 test("« Pour » is what the owners shown say, a link when they give one", async () => {
-  const assignments = [assignment({ owner: "card:89", owner_name: "Repenser l'onglet" }), assignment({ id: 2, key: "assignment:2", owner: "director", owner_name: "director" }), assignment({ id: 3, key: "assignment:3", owner: "assignment:1", owner_name: "lead-1" })];
+  const assignments = [assignment({ owner: "ticket:89", owner_name: "Repenser l'onglet" }), assignment({ id: 2, key: "assignment:2", owner: "director", owner_name: "director" }), assignment({ id: 3, key: "assignment:3", owner: "assignment:1", owner_name: "lead-1" })];
   const { findAll } = await mount(Table, { assignments, owners });
-  const [card, director, mission] = findAll("[data-test=assignment-owner]");
-  assert.equal(card!.textContent!.trim(), "#89 Repenser l'onglet");
-  assert.equal(card!.querySelector("a")!.getAttribute("href"), "/cards/89");
+  const [ticket, director, mission] = findAll("[data-test=assignment-owner]");
+  assert.equal(ticket!.textContent!.trim(), "#89 Repenser l'onglet");
+  assert.equal(ticket!.querySelector("a")!.getAttribute("href"), "/tickets/89");
   assert.equal(director!.textContent!.trim(), "Directeur");
   assert.equal(director!.querySelector("a"), null);
   assert.equal(mission!.textContent!.trim(), "lead-1");

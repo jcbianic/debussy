@@ -38,7 +38,7 @@ useCommands(() => ({ "shortcuts.save": changed.value ? save : undefined }));
     <BaseNotice v-if="saveFailure" tone="bad" icon="i-lucide-circle-alert" data-test="shortcuts-error">{{ saveFailure }}</BaseNotice>
     <InstanceShortcutTable v-model:draft="draft" :sections="sections" :busy="saving" />
     <template #rail>
-      <InstanceShortcutsRail v-model="ask" :busy="asking" :failure="askFailure" @ask="s.ask(instanceShortcutCommands(catalogue))" />
+      <InstanceShortcutsRail v-model="ask" v-model:files="s.files.value" :busy="asking" :failure="askFailure" @ask="s.ask(instanceShortcutCommands(catalogue))" />
     </template>
   </AppPage>
 </template>

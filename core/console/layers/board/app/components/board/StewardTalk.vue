@@ -6,6 +6,7 @@ import type { BoardStewardState } from "../../utils/boardStewards";
 defineProps<{ entry: BoardStewardState; target: string; session: { id: string; name: string } | null; chat: Chat | null; busy: boolean; failure: string; now: number }>();
 const { t } = useI18n();
 const message = defineModel<string>("message", { required: true });
+const files = defineModel<File[]>("files", { required: true });
 defineEmits<{ choose: [name: string]; tell: [] }>();
 </script>
 
@@ -17,12 +18,12 @@ defineEmits<{ choose: [name: string]; tell: [] }>();
     <p v-else-if="session" class="steward-talk__to" data-test="steward-talk-to">{{ t('board.talkWith.with') }} <b>{{ session.name }}</b></p>
     <SessionChat v-if="session && chat" :chat="chat" :session="session.name" :now="now">
       <template #footer>
-        <BaseComposer v-model="message" :busy="busy" :failure="failure" :label="t('board.talkWith.say')" :placeholder="t('board.talkWith.write')" data-test="steward-talk-composer" @submit="$emit('tell')" />
+        <BaseComposer v-model="message" v-model:files="files" surface="steward" :busy="busy" :failure="failure" :label="t('board.talkWith.say')" :placeholder="t('board.talkWith.write')" data-test="steward-talk-composer" @submit="$emit('tell')" />
       </template>
     </SessionChat>
     <div v-else class="steward-talk__start">
       <BaseEmpty>{{ session ? t('board.talkWith.reading') : t('board.talkWith.nobody') }}</BaseEmpty>
-      <BaseComposer v-if="session" v-model="message" :busy="busy" :failure="failure" :label="t('board.talkWith.say')" :placeholder="t('board.talkWith.write')" data-test="steward-talk-composer" @submit="$emit('tell')" />
+      <BaseComposer v-if="session" v-model="message" v-model:files="files" surface="steward" :busy="busy" :failure="failure" :label="t('board.talkWith.say')" :placeholder="t('board.talkWith.write')" data-test="steward-talk-composer" @submit="$emit('tell')" />
     </div>
   </div>
 </template>

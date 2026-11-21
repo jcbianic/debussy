@@ -1,7 +1,7 @@
 // The review of a file of text deposited on a card, line by line: the file as the brick numbers it (read once, when it has a margin),
 // and the Director's comments on its lines, queued here, kept in `sessionStorage` per card and per artifact (as `useCardDiff` keeps the diff's),
 // and nothing is asked of the gateway until `send` puts them all in one batch (all or none: a refusal keeps the queue). Sent, the card is read again.
-import { cardLineQueue, cardLineStore, type CardLineComment } from "../utils/cards";
+import { cardKept, cardLineQueue, cardLineStore, type CardLineComment } from "../utils/cards";
 
 export function useCardLineReview(card: () => string, artifact: () => number, active: () => boolean, refresh: () => Promise<unknown>) {
   const tongue = useTongue();
@@ -14,12 +14,12 @@ export function useCardLineReview(card: () => string, artifact: () => number, ac
   const load = () => { try { queue.value = cardLineQueue(globalThis.sessionStorage?.getItem(store()) ?? null); } catch { queue.value = []; } };
   const keep = () => {
     try {
-      if (queue.value.length) globalThis.sessionStorage?.setItem(store(), JSON.stringify(queue.value));
+      if (queue.value.length) globalThis.sessionStorage?.setItem(store(), cardKept(queue.value));
       else globalThis.sessionStorage?.removeItem(store());
     } catch { /* a browser that keeps nothing: the queue lives as long as the page */ }
   };
   const enqueue = (c: CardLineComment) => { queue.value = [...queue.value, c]; };
-  const amend = (i: number, text: string) => { queue.value = queue.value.map((c, j) => (j === i ? { ...c, text } : c)); };
+  const amend = (i: number, text: string, files?: File[]) => { queue.value = queue.value.map((c, j) => (j === i ? { ...c, text, ...(files ? { files } : {}) } : c)); };
   const discard = (i: number) => { queue.value = queue.value.filter((_, j) => j !== i); };
   /** The whole queue in one request; sent, it is emptied and the card read again (the comments come back under their lines), else it is kept and `sendFailure` says why. */
   const send = async () => {

@@ -1,5 +1,5 @@
 // The one place that turns a key carried by data (`tk("…")`: a page's meta, a navigation entry, a table of enums) into its text
-// (ADR 0080). The key is dynamic here and nowhere else: the lint's `no-dynamic-keys` makes this file its only exception.
+// (ADR 0082). The key is dynamic here and nowhere else: the lint's `no-dynamic-keys` makes this file its only exception.
 import type { MessageKey } from "../utils/i18n";
 import type { Tongue } from "../utils/format";
 

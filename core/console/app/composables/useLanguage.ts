@@ -1,4 +1,4 @@
-// The reader's language, chosen in the panel Apparence (ADR 0080): the cookie `debussy-lang-<id>` remembers it for a year, as usePref does
+// The reader's language, chosen in the panel Apparence (ADR 0082): the cookie `debussy-lang-<id>` remembers it for a year, as usePref does
 // (named after the instance, which the language plugin learned from GET /director), and `setLocale` changes the page without reloading it.
 import type { Schemas } from "~/utils/gateway.gen";
 import { tk } from "../utils/i18n";

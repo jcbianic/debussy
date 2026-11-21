@@ -3,6 +3,7 @@
 // its keys, then what the Director writes; its page opens), and how a shortcut is written, to write one by hand.
 defineProps<{ busy: boolean; failure: string }>();
 const draft = defineModel<string>({ required: true });
+const files = defineModel<File[]>("files", { required: true });
 defineEmits<{ ask: [] }>();
 const { t } = useI18n();
 </script>
@@ -10,7 +11,7 @@ const { t } = useI18n();
 <template>
   <BaseFold :title="t('instance.shortcut.askTitle')" icon="i-lucide-bot">
     <i18n-t keypath="instance.shortcut.askText" tag="p" class="instance-panel__text"><template #file><code>{{ INSTANCE_FILE }}</code></template></i18n-t>
-    <BaseComposer v-model="draft" :busy="busy" :failure="failure" icon="i-lucide-message-square-plus" :label="t('instance.shortcut.open')"
+    <BaseComposer v-model="draft" v-model:files="files" surface="instance-steward" :busy="busy" :failure="failure" icon="i-lucide-message-square-plus" :label="t('instance.shortcut.open')"
                   :placeholder="t('instance.shortcut.placeholder')"
                   :aria-label="t('instance.shortcut.askAria')" optional data-test="shortcuts-ask" @submit="$emit('ask')" />
   </BaseFold>

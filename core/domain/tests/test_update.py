@@ -8,7 +8,7 @@ import pytest
 
 from debussy import instance, runtime
 from debussy.kernel.errors import DomainError, Kind, not_found
-from debussy.kernel.instance import FILE, debussy_version, read, tagged
+from debussy.kernel.instance import FILE, debussy_version, read, released, tagged
 from debussy.kernel.settings import Settings
 from debussy.runtime import update
 from debussy.runtime.update import Updates, commits, releases
@@ -71,6 +71,14 @@ def test_a_nightly_instance_counts_the_nightlies_and_the_versions_running_as_its
 
 def test_a_package_version_as_its_tag_says_it():
     assert (tagged("0.2.0.dev3"), tagged("0.2.0")) == ("0.2.0-nightly.3", "0.2.0")
+    assert (tagged("0.2.0.dev3+2.g0fed43a"), tagged("0.2.0+1.gabc1234")) == ("0.2.0-nightly.3+2.g0fed43a", "0.2.0+1.gabc1234")
+
+
+def test_a_checkout_above_its_tag_counts_as_that_tag():
+    look = releases("u", running="0.2.0.dev1+3.g0fed43a", channel="nightly", tags=lambda url: NIGHTLIES)
+    c = Updates(look).check()
+    assert (released(c.running), released("0.2.0")) == ("0.2.0-nightly.1", "0.2.0")  # the tag it stands on, what `instance init` pins
+    assert c.running == "0.2.0-nightly.1+3.g0fed43a" and c.behind == ["0.2.0-nightly.2", "0.2.0-nightly.10", "0.2.0", "0.3.0-nightly.1"]
 
 
 def test_remote_tags_are_the_versions_among_the_tags_git_names(monkeypatch):

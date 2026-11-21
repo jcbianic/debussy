@@ -41,13 +41,13 @@ const choose = (name: string) => (name ? emit("pick", name) : emit("begin"));
       </div>
       <SessionChat v-if="session && chat" :chat="chat" :session="session.name" :now="now">
         <template #footer>
-          <BaseComposer v-model="message" v-model:files="files" :busy="busy" :failure="failure" :label="speechText" :placeholder="placeholderText" data-test="talk" @submit="$emit('tell')" />
+          <BaseComposer v-model="message" v-model:files="files" surface="agent-talk" :busy="busy" :failure="failure" :label="speechText" :placeholder="placeholderText" data-test="talk" @submit="$emit('tell')" />
         </template>
       </SessionChat>
       <div v-else class="talk__start" data-test="talk-start">
         <BaseEmpty v-if="session">{{ t('session.talk.reading') }}</BaseEmpty>
         <BaseEmpty v-else>{{ startText }}</BaseEmpty>
-        <BaseComposer v-model="message" v-model:files="files" :busy="busy" :failure="failure" :label="speechText" :placeholder="placeholderText" data-test="talk" @submit="$emit('tell')" />
+        <BaseComposer v-model="message" v-model:files="files" surface="agent-talk" :busy="busy" :failure="failure" :label="speechText" :placeholder="placeholderText" data-test="talk" @submit="$emit('tell')" />
       </div>
     </template>
   </USlideover>

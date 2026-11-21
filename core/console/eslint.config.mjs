@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import vueI18n from "@intlify/eslint-plugin-vue-i18n";
 import withNuxt from "./.nuxt/eslint.config.mjs";
-import { BRICKS, RAW_TEXT, SESSION_PATH_HOME, TIME_ZONE_HOME, UTILITY_CLASSES, keymapSyntax, pageSyntax, plugin, presenterSyntax, shellSyntax } from "./lint/debussy.mjs";
+import { BRICKS, COMPOSER_HOME, RAW_TEXT, SESSION_PATH_HOME, TIME_ZONE_HOME, UTILITY_CLASSES, keymapSyntax, pageSyntax, plugin, presenterSyntax, shellSyntax } from "./lint/debussy.mjs";
 
 const CATALOGUES = ["i18n/locales/*.json", "layers/*/i18n/locales/*.json", "e2e/probe/*/console/i18n/locales/*.json"];
 
@@ -61,6 +61,13 @@ export default withNuxt(
     ignores: [TIME_ZONE_HOME],
     plugins: { debussy: plugin },
     rules: { "debussy/time-zone": "error" },
+  },
+  {
+    name: "debussy/one-composer",
+    files: ["**/*.vue"],
+    ignores: [COMPOSER_HOME],
+    plugins: { debussy: plugin },
+    rules: { "debussy/one-composer": "error" },
   },
   {
     name: "debussy/shell-names-no-brick",

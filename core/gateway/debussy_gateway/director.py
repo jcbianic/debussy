@@ -5,7 +5,7 @@ gateway, not the browser, holds when it ends), and which the console relays with
 GET  /director         {director, asks, instance, language}: whether the request presents a session (the console asks before it draws a page),
                        what opens the door (the Director's login once it is set, else the key), and the instance's id and language, read at
                        each ask in the instance held (a reload applies the language) and told to anyone: the id is no secret, and the console
-                       needs both before the door to name the reader's cookie and draw the page (ADR 0080). No instance held: "" and "fr"
+                       needs both before the door to name the reader's cookie and draw the page (ADR 0082). No instance held: "" and "fr"
 POST /director {name, password} | {key}
                        the door opened: by the login once it is set (typed on the console's /login), else by the key (the link
                        `debussy start` prints): a session's cookie is set (204); wrong, 401, after a pause (`PAUSE`)

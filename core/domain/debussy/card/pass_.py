@@ -22,6 +22,7 @@ from debussy.cycle import Cycles, Facts, Gap
 from debussy.journal import Journal
 from debussy.kernel.caller import Caller, engine
 from debussy.kernel.errors import DomainError
+from debussy.kernel.media import Media
 from debussy.kernel.text import clipped_title
 from debussy.session import SessionView
 
@@ -47,6 +48,7 @@ class Pass:
         clock: Callable[[], str],
         paused: Callable[[], bool],
         quota: Callable[[str], bool],
+        media: Path,
         folders: Path | None = None,
     ):
         """`open`: the card a routine opens, born as any card of its board (`Cards`', the verb that writes it); `wake`: whom a card
@@ -56,6 +58,7 @@ class Pass:
         self._store, self._lock, self._agents, self._boards = store, lock, agents, boards
         self._journals, self._cycle_for, self._wake, self._stalled, self._gaps = journals, cycle_for, wake, stalled, gaps
         self._open, self._clock, self._paused, self._quota = open, clock, paused, quota
+        self._media = Media(media)  # where the files of a card's brief are (ADR 0080)
         self._folders = folders  # where each card has its folder (`<runtime>/cards/<n>`, ADR 0075); None: its handler works in the clone
 
     def open_due(self, board: str, rules: Rules, cycles: Cycles) -> builtins.list[int]:
@@ -225,8 +228,8 @@ class Pass:
         with self._lock:
             return self._store.card(c.parent)
 
-    @staticmethod
     def address(
+        self,
         c: CardEntry,
         o: Posting,
         cwd: str,
@@ -242,10 +245,14 @@ class Pass:
             owner=f"card:{c.id}",
             title=f"Handler de la carte {c.id}",
             cwd=cwd,
-            brief=d.briefed(c, o.brief, repositories, mother, provisional),
+            brief=d.briefed(c, o.brief, repositories, mother, provisional, self._files(c)),
             threshold=o.threshold,
         )
         return AssignmentTell(name=d.handler(c.id), text=text, birth=birth)
+
+    def _files(self, c: CardEntry) -> builtins.list[str]:
+        """Where the files of the card's brief are, for its handler to read at their paths (ADR 0080)."""
+        return [str(self._media.path(c.id, n)) for n in c.brief_files.splitlines()]
 
     def handler(self, card: int) -> AssignmentView | None:
         """The card's handler: the agent it owns, whatever its role, the one not archived first (ADR 0032, D3)."""

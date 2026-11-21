@@ -8,13 +8,15 @@ startEach(import.meta.url);
 const ceilings = (cap: number, cap_source = "ledger") => ({ cap, cap_source, cap_min: 1, cap_max: 99, budget_usd: null, period: "day", spent: 0, budget_min: 0.01 });
 const open = () => mountComposable(() => useSessionCeilings());
 
-test("the ceilings are read, and a poll that answers the same leaves them as they are", async () => {
+test("the ceilings are read, polled every 30 s, and a poll that answers the same leaves them as they are", async () => {
   gateway.on("GET /api/sessions/ceilings", ceilings(4, "default"));
   const { result, unmount } = await open();
   const first = result.ceilings.value;
   assert.equal(first?.cap, 4);
-  await tick(5000);
-  assert.ok(gateway.to("GET /api/sessions/ceilings").length > 1, "it is polled");
+  await tick(29_000);
+  assert.equal(gateway.to("GET /api/sessions/ceilings").length, 1, "settings: not read again every 2 s");
+  await tick(1000);
+  assert.equal(gateway.to("GET /api/sessions/ceilings").length, 2, "it is polled");
   assert.equal(result.ceilings.value, first, "same answer, same object: nothing drawn again");
   await unmount();
 });

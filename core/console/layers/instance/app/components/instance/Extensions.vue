@@ -7,6 +7,7 @@ import type { InstanceExtension } from "../../utils/instance";
 
 defineProps<{ extensions: readonly InstanceExtension[]; talking: string | null | undefined; busy: boolean; failure: string }>();
 const draft = defineModel<string>({ required: true });
+const files = defineModel<File[]>("files", { required: true });
 defineEmits<{ open: [name: string | null]; close: []; ask: [] }>();
 const { t } = useI18n();
 const tongue = useTongue();
@@ -26,7 +27,7 @@ const tongue = useTongue();
           <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-message-square" :label="t('instance.extension.talk')" :data-test="`extension-${e.name}-talk`" @click="$emit('open', e.name)" />
         </div>
         <div v-if="talking === e.name" class="instance-extension__ask">
-          <BaseComposer v-model="draft" :busy="busy" :failure="failure" icon="i-lucide-message-square-plus" :label="t('instance.extension.open')" optional
+          <BaseComposer v-model="draft" v-model:files="files" surface="instance-steward" :busy="busy" :failure="failure" icon="i-lucide-message-square-plus" :label="t('instance.extension.open')" optional
                         :placeholder="t('instance.extension.placeholder')" :aria-label="t('instance.extension.aria', { name: e.name })" data-test="extension-ask" @submit="$emit('ask')" />
           <div class="instance-extension__sugg">
             <UButton v-for="s in extensionSuggestions(e, tongue)" :key="s" size="xs" color="neutral" variant="soft" :label="s" data-test="extension-suggestion" @click="draft = s" />
@@ -38,7 +39,7 @@ const tongue = useTongue();
     <div class="instance-extension instance-extension--general" :data-current="talking === null || undefined" data-test="extensions-general">
       <UButton v-if="talking !== null" color="neutral" variant="outline" icon="i-lucide-plus" :label="t('instance.extension.general')" data-test="extensions-general-talk" @click="$emit('open', null)" />
       <div v-else class="instance-extension__ask">
-        <BaseComposer v-model="draft" :busy="busy" :failure="failure" icon="i-lucide-message-square-plus" :label="t('instance.extension.open')" optional
+        <BaseComposer v-model="draft" v-model:files="files" surface="instance-steward" :busy="busy" :failure="failure" icon="i-lucide-message-square-plus" :label="t('instance.extension.open')" optional
                       :placeholder="t('instance.extension.generalPlaceholder')" :aria-label="t('instance.extension.generalAria')" data-test="extension-ask" @submit="$emit('ask')" />
         <div class="instance-extension__sugg">
           <UButton v-for="s in extensionSuggestions(null, tongue)" :key="s" size="xs" color="neutral" variant="soft" :label="s" data-test="extension-suggestion" @click="draft = s" />

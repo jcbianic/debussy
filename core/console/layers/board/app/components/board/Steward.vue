@@ -33,7 +33,7 @@ const { t } = useI18n();
           <SessionTitle v-if="steward && chat && !fresh" class="board-talk__title" :title="steward.title" :busy="busy" :failure="failure" @save="$emit('retitle', $event)" />
           <SessionChat v-if="steward && chat" :chat="chat" :session="steward.name" :now="now">
             <template #footer>
-              <BaseComposer v-model="message" v-model:files="files" :busy="busy" :failure="failure" :label="t('board.steward.say')"
+              <BaseComposer v-model="message" v-model:files="files" surface="board-steward" :about="`board:${board.id}`" :busy="busy" :failure="failure" :label="t('board.steward.say')"
                             :placeholder="board.problem ? t('board.steward.repair') : t('board.steward.where')" data-test="board-talk" @submit="$emit('tell')" />
             </template>
           </SessionChat>
@@ -41,7 +41,7 @@ const { t } = useI18n();
             <BaseEmpty v-if="steward">{{ t('board.steward.reading') }}</BaseEmpty>
             <BaseEmpty v-else-if="fresh">{{ t('board.steward.freshStart') }}</BaseEmpty>
             <BaseEmpty v-else>{{ t('board.steward.noSteward') }}</BaseEmpty>
-            <BaseComposer v-model="message" v-model:files="files" :busy="busy" :failure="failure" :label="t('board.steward.say')"
+            <BaseComposer v-model="message" v-model:files="files" surface="board-steward" :about="`board:${board.id}`" :busy="busy" :failure="failure" :label="t('board.steward.say')"
                           :placeholder="board.problem ? t('board.steward.repair') : t('board.steward.where')" data-test="board-talk" @submit="$emit('tell')" />
           </div>
         </div>

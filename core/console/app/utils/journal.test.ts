@@ -7,7 +7,7 @@ const FR_TONGUE = tongueOf("fr");
 
 const line = (id: number, at: string, more: Partial<JournalLine> = {}): JournalLine => ({
   id, at, actor: "director", actor_name: "director", owner: "card:1", owner_name: "T", parent: "board:b", kind: "state", text: "x", note: "", to: 0,
-  label: "", weight: "fact", role: "moves", tone: "", state: "x", state_label: "x", state_rank: 0, state_ranks: 1, state_end: "", file: null, ...more,
+  label: "", weight: "fact", role: "moves", tone: "", state: "x", state_label: "x", state_rank: 0, state_ranks: 1, state_end: "", file: null, files: [], ...more,
 });
 
 test("a card's line says what happened to the card", () => {

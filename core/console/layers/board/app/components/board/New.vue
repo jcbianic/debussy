@@ -9,14 +9,14 @@ defineProps<{ busy: boolean; error: string; ready: boolean }>();
 const open = defineModel<boolean>("open", { required: true });
 const form = defineModel<NewBoard>("form", { required: true });
 const { t } = useI18n();
-function set(field: keyof NewBoard, v: string | number) { form.value = { ...form.value, [field]: String(v) }; }
+function set(field: "name" | "brief" | "repository" | "clone", v: string | number) { form.value = { ...form.value, [field]: String(v) }; }
 defineEmits<{ submit: [] }>();
 </script>
 
 <template>
   <BaseFormDialog v-model:open="open" :title="t('board.new.title')" :trigger="t('board.new.title')" :submit="t('board.new.submit')" :busy="busy" :error="error" :ready="ready" data-test="new-board" @submit="$emit('submit')">
     <UFormField :label="t('board.new.name')" required :help="t('board.new.nameHelp')"><UInput :model-value="form.name" class="field-wide" autofocus data-test="new-board-name" @update:model-value="(v) => set('name', v)" /></UFormField>
-    <UFormField :label="t('board.new.brief')" :help="t('board.new.briefHelp')"><UTextarea :model-value="form.brief" class="field-wide" :rows="6" data-test="new-board-brief" @update:model-value="(v) => set('brief', v)" /></UFormField>
+    <UFormField :label="t('board.new.brief')" :help="t('board.new.briefHelp')"><BaseComposer surface="board-brief" mode="form" :model-value="form.brief" :files="form.files" data-test="new-board-brief" @update:model-value="(v) => set('brief', v)" @update:files="(files) => (form = { ...form, files: files ?? [] })" @submit="ready && $emit('submit')" /></UFormField>
     <details class="form-more">
       <summary>{{ t('board.new.more') }}</summary>
       <div class="form-stack">

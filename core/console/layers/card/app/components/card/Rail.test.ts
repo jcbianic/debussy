@@ -5,7 +5,7 @@ import type { CardDetail } from "../../utils/cards.ts";
 import Rail from "./Rail.vue";
 
 const detail = (archived_at: string | null, board = ""): CardDetail => ({
-  card: { id: 1, title: "T", brief: "", state: "todo", state_at: "", board, board_name: board, requester: "director", requester_name: "director", created_at: "", updated_at: "", archived_at, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
+  card: { id: 1, title: "T", brief: "", brief_files: [], state: "todo", state_at: "", board, board_name: board, requester: "director", requester_name: "director", created_at: "", updated_at: "", archived_at, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
   board_name: "",
   board_icon: "",
   activity: { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "", missed: [] },
@@ -60,7 +60,7 @@ test("what the sections ask is passed on: a tab to open, a conversation to begin
   text.value = "Alors ?";
   text.dispatchEvent(new Event("input"));
   await set({});
-  find("[data-test=rail-talk]")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  find("[data-test=rail-talk] [data-test=composer]")!.dispatchEvent(new Event("submit", { cancelable: true }));
   assert.deepEqual(emitted.talk, [[{ agent: "reviewer", text: "Alors ?" }]]);
 });
 
@@ -201,4 +201,16 @@ test("with a target that applies, « Cibles » sits under « Coût », open when
 test("with every target met, « Cibles » is there, folded, and counts none", async () => {
   const { findAll } = await mount(Rail, { detail: { ...detail(null, "flux"), targets: [target({ over: false, delta: -1 })] }, busy: false, failure: "" });
   assert.deepEqual(folds(findAll).find((f) => f.title === "Cibles"), { title: "Cibles", open: null, count: "0" });
+});
+
+test("a file dropped on the journal line goes up with the line, as its files", async () => {
+  const photo = new File(["x"], "photo.png", { type: "image/png" });
+  const lines: unknown[] = [];
+  const kinds = [{ id: "note", label: "Réponse", by: "director", answers: "" }];
+  const { find } = await mount(Rail, { detail: { ...detail(null, "flux"), writable: kinds }, busy: false, failure: "", line: { kind: "", text: "Voir." }, "onUpdate:line": (l: unknown) => lines.push(l) });
+  const e = new Event("drop", { bubbles: true, cancelable: true });
+  Object.defineProperty(e, "dataTransfer", { value: { files: [photo] } });
+  find("[data-test=card-line]")!.closest("[data-test=composer]")!.dispatchEvent(e);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(lines.at(-1), { kind: "", text: "Voir.", files: [photo] });
 });

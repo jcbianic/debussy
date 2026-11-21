@@ -98,6 +98,15 @@ test("an animation that loops forever is refused, anywhere in the CSS; one that 
   assert.deepEqual(await styleRules("app/assets/css/components/good.css", ".x { animation: pop .2s ease-out 2; }\n"), []);
 });
 
+test("a :has() whose subject's every child or descendant is styled is refused; an attribute on the subject, or a :has() with no universal after it, is not", async () => {
+  for (const css of [".a:has(.b) > * { flex: none; }\n", ".a:has(.b:not([c])) > * { flex: none; }\n", ".a:has(.b) * { flex: none; }\n", ".a:has(.b) ~ * { flex: none; }\n"]) {
+    assert.ok((await styleRules("app/assets/css/components/bad.css", css)).includes("selector-disallowed-list"), css);
+  }
+  for (const css of [".a[data-b] > * { flex: none; }\n", ".a:has(.b) > .c { flex: none; }\n", ".a:has(> *) { gap: 4px; }\n", ".a:has(.b), .c > * { flex: none; }\n"]) {
+    assert.deepEqual(await styleRules("app/assets/css/components/good.css", css), [], css);
+  }
+});
+
 test("a session's page is built by sessionPath alone: a link by its name, in a template or a script, is refused, at the new prefix and at the old", async () => {
   for (const prefix of ["/observability/sessions/", "/sessions/"]) {
     for (const [script, template] of [
@@ -240,6 +249,16 @@ test("a layer uses no message of another layer: its own, or the shell's", async 
   assert.ok((await eslintRules("layers/agent/app/components/agent/Bad.vue", vue("", '<i18n-t keypath="session.title" />'))).includes("debussy/layer-calls"));
   const own = await reports("layers/agent/app/components/agent/Good.vue", vue("const { t } = useI18n();\nconst a = t('agent.title');\nconst b = t('shell.ask.optional', 1);"));
   assert.ok(!own.some((r) => r.rule === "debussy/layer-calls"));
+});
+
+test("a text is written in <BaseComposer>: a bare <textarea> or <UTextarea> is refused, the common field and a marked editor are not", async () => {
+  for (const [path, tag] of [["layers/card/app/components/card/Bad.vue", "<textarea v-model=\"t\" />"], ["layers/board/app/components/board/Bad.vue", "<UTextarea v-model=\"t\" />"], ["app/components/base/Bad.vue", "<u-textarea v-model=\"t\" />"], ["e2e/probe/debussy_probe/console/app/components/Bad.vue", "<textarea v-model=\"t\" />"]]) {
+    assert.ok((await eslintRules(path, vue("const t = ref('');", tag))).includes("debussy/one-composer"), `${path} ${tag}`);
+  }
+  assert.deepEqual(await eslintRules("layers/card/app/components/card/Good.vue", vue("const t = ref('');", '<BaseComposer v-model="t" mode="form" />')), []);
+  assert.deepEqual(await eslintRules("layers/agent/app/components/agent/Good.vue", vue("const t = ref('');", '<UTextarea v-model="t" data-editor :rows="20" />')), []);
+  assert.deepEqual(await eslintRules("layers/agent/app/components/agent/Good.vue", vue("const t = ref('');", '<textarea v-model="t" data-editor />')), []);
+  assert.deepEqual(await eslintRules("app/components/base/Composer.vue", vue("const t = ref('');", '<UTextarea v-model="t" />')), []);   // the common field is the one that draws it
 });
 
 test("only utils/format.ts reads a time zone: Intl, timeZone, toLocale*String and the local accessors of Date are refused elsewhere", async () => {

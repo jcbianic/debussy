@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The language of the console follows vue-i18n's (ADR 0080): Nuxt UI's own texts (close, the empty lists, the accessibility labels) and <html lang>.
+// The language of the console follows vue-i18n's (ADR 0082): Nuxt UI's own texts (close, the empty lists, the accessibility labels) and <html lang>.
 import { en, fr } from "@nuxt/ui/locale";
 import type { Language } from "./utils/locale";
 

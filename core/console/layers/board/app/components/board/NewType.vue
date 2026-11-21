@@ -8,7 +8,7 @@ defineProps<{ busy: boolean; error: string }>();
 const open = defineModel<boolean>("open", { required: true });
 const form = defineModel<NewBoardType>("form", { required: true });
 const { t } = useI18n();
-function set(field: keyof NewBoardType, v: string | number) { form.value = { ...form.value, [field]: String(v) }; }
+function set(field: "id" | "label" | "brief", v: string | number) { form.value = { ...form.value, [field]: String(v) }; }
 defineEmits<{ submit: [] }>();
 </script>
 
@@ -17,7 +17,7 @@ defineEmits<{ submit: [] }>();
     <UFormField :label="t('board.newType.id')" required :help="t('board.newType.idHelp')"><UInput :model-value="form.id" class="field-wide" autofocus data-test="board-new-type-id" @update:model-value="(v) => set('id', v)" /></UFormField>
     <UFormField :label="t('board.newType.label')"><UInput :model-value="form.label" class="field-wide" data-test="board-new-type-label" @update:model-value="(v) => set('label', v)" /></UFormField>
     <UFormField :label="t('board.newType.brief')" :help="t('board.newType.briefHelp')">
-      <UTextarea :model-value="form.brief" class="field-wide" :rows="6" data-test="board-new-type-brief" @update:model-value="(v) => set('brief', v)" />
+      <BaseComposer surface="card-type" mode="form" :model-value="form.brief" :files="form.files" data-test="board-new-type-brief" @update:model-value="(v) => set('brief', v)" @update:files="(files) => (form = { ...form, files: files ?? [] })" @submit="canAskBoardType(form) && $emit('submit')" />
     </UFormField>
   </BaseFormDialog>
 </template>

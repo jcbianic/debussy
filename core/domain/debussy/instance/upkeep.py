@@ -262,9 +262,9 @@ class Upkeep:
         restart = [c for c in state.changes if c.field not in HOT]
         return done.model_copy(update={"agents": self._reread(), "problem": state.problem, "applied": applied, "restart": restart})
 
-    def start(self, text: str, caller: Caller = DIRECTOR, *, subject: str = "", topic: str = "") -> Told:
+    def start(self, text: str, caller: Caller = DIRECTOR, *, subject: str = "", topic: str = "", files: Sequence[Attachment] = ()) -> Told:
         """A new subject of the instance; `subject`: what it is about, told after the brief and before the text (the shortcuts'), and
-        `topic`, its title when the text says none."""
+        `topic`, its title when the text says none; `files`: attached to the first message (ADR 0043)."""
         i, text = self._need(), text.strip()
         owner = self._steward(i, caller)
         told = "\n\n---\n\n".join(part for part in (brief(i, self._folder), subject) if part)
@@ -275,7 +275,7 @@ class Upkeep:
             cwd=str(i.folder),
             brief=told,
         )
-        return self._agents.tell(AssignmentTell(text=text, birth=born), caller)
+        return self._agents.tell(AssignmentTell(text=text, birth=born, files=list(files)), caller)
 
     def discuss(
         self,

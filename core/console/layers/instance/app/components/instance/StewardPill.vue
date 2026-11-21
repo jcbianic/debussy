@@ -7,6 +7,7 @@ import type { InstanceSession } from "../../utils/instance";
 
 const props = defineProps<{ sessions: readonly InstanceSession[]; persona: Persona | null; busy: boolean; failure: string; now: number }>();
 const draft = defineModel<string>({ required: true });
+const files = defineModel<File[]>("files", { required: true });
 const emit = defineEmits<{ start: [] }>();
 const { t } = useI18n();
 const tongue = useTongue();
@@ -24,7 +25,7 @@ function start() { open.value = false; emit("start"); }
       <small class="instance-steward__text" data-test="steward-text">{{ text }}</small>
     </button>
     <template #content>
-      <InstanceStewardPanel v-model="draft" :sessions="sessions" :busy="busy" :failure="failure" :now="now" @start="start" @close="open = false" />
+      <InstanceStewardPanel v-model="draft" v-model:files="files" :sessions="sessions" :busy="busy" :failure="failure" :now="now" @start="start" @close="open = false" />
     </template>
   </UPopover>
 </template>

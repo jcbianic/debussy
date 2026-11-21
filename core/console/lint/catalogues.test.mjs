@@ -1,4 +1,4 @@
-// The catalogues hold (ADR 0080): the real ones are sound, and each fault is reported, in a sentence that says what to do. The faults
+// The catalogues hold (ADR 0082): the real ones are sound, and each fault is reported, in a sentence that says what to do. The faults
 // are given in memory: `problems(catalogues, files)` takes the messages of each layer and the sources that use them.
 import { test } from "node:test";
 import assert from "node:assert/strict";

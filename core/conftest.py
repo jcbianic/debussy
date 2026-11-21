@@ -363,10 +363,7 @@ class World:
             posts=lambda: self.boards.posts(),
             works=lambda id: self.cards.works(id),
             reads=("Bash(read *)",),  # made-up: the real ones are the module Git's, handed by build.py
-            places=lambda owners: {
-                **{o: b.name for b in self.boards.list().boards if (o := f"board:{b.id}") in owners},
-                **self.cards.named(owners),
-            },
+            places=lambda owners: {**self.boards.named(owners), **self.cards.named(owners)},
             team=lambda owner: self.team(owner),
             clock=clock,
         )

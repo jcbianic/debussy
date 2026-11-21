@@ -266,12 +266,20 @@ mode de dev d'une machine ; le paquet, lui, n'a que les mots de PEP 440. Un tag 
 (ignoré, comme aujourd'hui). Les instances `stable` ne voient pas les nightlies : rien ne change pour elles.
 
 **C3. Debussy avance sur une branche longue, `next` ; `main` ne porte que les versions publiées.** Toute pull request vise `next`,
-squashée comme aujourd'hui. Le Directeur décide d'une nightly : un commit qui porte la version (`X.Y.Z.devN` dans les quatre paquets),
-puis le tag `vX.Y.Z-nightly.N` sur ce commit. Une version publiée : le commit qui porte `X.Y.Z` sur `next`, `main` avancée jusqu'à lui en
-avance rapide (`--ff-only`), puis le tag `vX.Y.Z` ; `next` repart en `X.Y+1.0.dev0`. `main` reste un ancêtre de `next`, l'avance
-rapide est toujours possible. Un correctif part du tag publié, entre dans `main` par une pull request, devient `vX.Y.Z+1`, et `main`
+squashée comme aujourd'hui. Le Directeur décide d'une nightly : le tag `vX.Y.Z-nightly.N` sur un commit de `next`, rien d'autre. Une
+version publiée : `main` avancée en avance rapide (`--ff-only`) jusqu'au commit choisi sur `next`, puis le tag `vX.Y.Z`. `main` reste
+un ancêtre de `next`, l'avance rapide est toujours possible. Un correctif part du tag publié, entre dans `main` par une pull request, devient `vX.Y.Z+1`, et `main`
 est fusionnée dans `next`. `next` est la branche par défaut du dépôt : une pull request la vise d'office ; installer lit les tags, la
 branche par défaut n'y change rien.
+
+*Amendé le 2026-11-21 (le Directeur : « the tag should be the source of truth. The unique one. otherwise it will be out of sync on a
+regular basis ») :* le tag est la seule source de la version. Aucun `pyproject.toml` ne l'écrit : les quatre la déclarent `dynamic`, et
+Hatchling la lit au build dans `core/tools/version.py`, qui la tire de `git describe` (`v0.2.0-nightly.8` donne `0.2.0.dev8`, C2). Le
+commit qui portait la version avant le tag disparaît : il pouvait manquer, et `v0.2.0-nightly.8` a été posé sur un commit qui disait
+encore `0.2.0.dev7` ; l'instance qui l'épinglait se croyait en nightly.7, se voyait toujours en retard et ne publiait pas son épingle.
+Un checkout au-dessus d'un tag dit de combien et à quel commit (`0.2.0.dev8+3.g0fed43a`), compte comme ce tag pour ses mises à jour, et
+`instance init` y épingle ce tag ; un arbre sans tag joignable (pas de git, un clone sans ses tags) dit `0.0.0+untagged`. uv relit la
+version à chaque commit ou tag (`cache-keys`).
 
 **C4. Un tag publié, version ou nightly, ne bouge ni ne disparaît.** Une instance l'épingle : le déplacer changerait le code d'une
 épingle sans changer l'épingle, le supprimer casserait son `uv sync`. Supprimer une branche ne supprime pas ses tags, qui gardent leurs

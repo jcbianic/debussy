@@ -6,6 +6,7 @@ import { dayLabel, dayOf, type Tongue } from "./format.ts";
 
 /** A line of a journal, as a person reads it: its owner (a card, a board), the state it was at, who wrote it, its data. */
 export type JournalLine = Schemas["Line"];
+export type JournalAttachment = Schemas["FileRef"];
 /** A journal read at a scope: a page of its lines, oldest first, and whether older ones remain. */
 export type JournalPage = Schemas["Page"];
 /** Whose lines a journal shows: everyone's, or the Director's alone (the gateway keeps them: `actor=director`). */

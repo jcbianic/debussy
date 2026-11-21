@@ -5,12 +5,12 @@
 // the files with their versions, a thumbnail of each image loaded only then. It names an episode's owner once (a card's number and title, a
 // board's name) when that is not the scope the page reads (`scope`), unless the page hides it (`owner`, a card's page). The links are the
 // page's (props in, nothing read, nothing navigated here): `lineTo`, where an owner leads (empty: nowhere, the name alone); `fileTo`, the
-// file a deposit holds. Whose lines it shows (`who`) is the caller's, read by the gateway; the page puts its own filters in the slot
+// file a deposit holds; `attachmentTo`, the file a line was written with. Whose lines it shows (`who`) is the caller's, read by the gateway; the page puts its own filters in the slot
 // `filters`; older lines are asked for (`older`) while `more`. Nothing here writes.
-import type { JournalDigest, JournalEpisode, JournalLine, JournalWho } from "~/utils/journal";
+import type { JournalDigest, JournalEpisode, JournalAttachment, JournalLine, JournalWho } from "~/utils/journal";
 
-const props = withDefaults(defineProps<{ lines: readonly JournalLine[]; now: number; scope: string; owner?: boolean; digest?: JournalDigest; lineTo?: (line: JournalLine) => string; fileTo?: (line: JournalLine) => string; more?: boolean; busy?: boolean; failure?: string; empty?: string }>(), {
-  owner: true, digest: undefined, lineTo: undefined, fileTo: undefined, more: false, busy: false, failure: "", empty: undefined,
+const props = withDefaults(defineProps<{ lines: readonly JournalLine[]; now: number; scope: string; owner?: boolean; digest?: JournalDigest; lineTo?: (line: JournalLine) => string; fileTo?: (line: JournalLine) => string; attachmentTo?: (line: JournalLine, file: JournalAttachment) => string; more?: boolean; busy?: boolean; failure?: string; empty?: string }>(), {
+  owner: true, digest: undefined, lineTo: undefined, fileTo: undefined, attachmentTo: undefined, more: false, busy: false, failure: "", empty: undefined,
 });
 const { t } = useI18n();
 const tongue = useTongue();
@@ -57,9 +57,9 @@ const named = (e: JournalEpisode) => props.owner && e.owner !== props.scope;
           </template>
           <ol v-if="fold.items.length">
             <template v-for="(item, i) in fold.items" :key="i">
-              <BaseJournalLine v-if="item.type === 'line'" :line="item.line" :file-to="fileTo" />
+              <BaseJournalLine v-if="item.type === 'line'" :line="item.line" :file-to="fileTo" :attachment-to="attachmentTo" />
               <template v-else>
-                <BaseJournalLine v-for="r in repliesOpen.has(e.id) ? [...item.shown, ...item.more] : item.shown" :key="r.id" :line="r" :file-to="fileTo" />
+                <BaseJournalLine v-for="r in repliesOpen.has(e.id) ? [...item.shown, ...item.more] : item.shown" :key="r.id" :line="r" :file-to="fileTo" :attachment-to="attachmentTo" />
                 <li v-if="item.rest && !repliesOpen.has(e.id)" class="journal-line__rest"><button type="button" @click="repliesOpen.add(e.id)">{{ t('shell.journal.rest', { n: item.rest }) }}</button></li>
               </template>
             </template>
@@ -79,7 +79,7 @@ const named = (e: JournalEpisode) => props.owner && e.owner !== props.scope;
                 </li>
               </ul>
               <ol v-if="fold.progress.length || fold.others.length">
-                <BaseJournalLine v-for="l in [...fold.progress, ...fold.others]" :key="l.id" :line="l" :file-to="fileTo" />
+                <BaseJournalLine v-for="l in [...fold.progress, ...fold.others]" :key="l.id" :line="l" :file-to="fileTo" :attachment-to="attachmentTo" />
               </ol>
             </div>
           </div>

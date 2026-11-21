@@ -41,7 +41,7 @@ export type Summary = Schemas["Summary"];
 export type Listing = Schemas["Listing"];
 export type Told = Schemas["Told"];
 /** The form to create a session from the console. */
-export interface NewSession { name: string; text: string; cwd: string; model: string; effort: Schemas["Effort"]; role: string; thread: string }
+export interface NewSession { name: string; text: string; cwd: string; model: string; effort: Schemas["Effort"]; role: string; thread: string; files: File[] }
 /** What the gateway receives to create it (POST /sessions): the name, the first message, the start options. */
 export type NewSessionRequest = Schemas["Tell"];
 
@@ -68,7 +68,7 @@ export const SORT_KEYS: readonly SortKey[] = ["started", "cost", "status", "name
 export const sessionPath = (s: Pick<SessionView, "id">): string => `/observability/sessions/${encodeURIComponent(s.id)}`;
 
 /** An empty creation form. */
-export const emptyNewSession = (): NewSession => ({ name: "", text: "", cwd: "", model: "", effort: "", role: "", thread: "" });
+export const emptyNewSession = (): NewSession => ({ name: "", text: "", cwd: "", model: "", effort: "", role: "", thread: "", files: [] });
 
 /** The tint of a session's status: what runs, what went through, what waits, what failed. */
 export function statusTone(status: SessionStatus): Tone {

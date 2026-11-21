@@ -13,6 +13,7 @@ const emit = defineEmits<{ comment: [c: CardLineComment] }>();
 const margin = computed(() => cardLineCommentable(props.form));
 const open = ref<number | null>(null);   // the line whose field is open
 const draft = ref("");
+const attached = ref<File[]>([]);   // what goes with the comment being written
 const mine = computed(() => (props.queued ?? []).filter((c) => c.artifact === props.deposit.id));
 const kind = (text: string) => (!props.diff ? undefined : text.startsWith("@@") ? "hunk" : text.startsWith("+") ? "add" : text.startsWith("-") ? "del" : undefined);
 const rows = computed(() => props.lines.map((text, i) => {
@@ -21,15 +22,16 @@ const rows = computed(() => props.lines.map((text, i) => {
 }));
 /** The sent comments whose line is no longer there as it was (another text under that number, or none): they close the file. */
 const old = computed(() => props.deposit.comments.filter((c) => c.line > 0 && props.lines[c.line - 1] !== c.anchor));
-function ask(line: number) { open.value = open.value === line ? null : line; draft.value = ""; }
+function ask(line: number) { open.value = open.value === line ? null : line; draft.value = ""; attached.value = []; }
 function add(line: number) {
   const text = draft.value.trim();
   if (!text) return;
-  emit("comment", { artifact: props.deposit.id, line, text });
+  emit("comment", { artifact: props.deposit.id, line, text, ...(attached.value.length ? { files: attached.value } : {}) });
   open.value = null;
   draft.value = "";
+  attached.value = [];
 }
-watch(() => props.deposit.id, () => { open.value = null; draft.value = ""; });
+watch(() => props.deposit.id, () => { open.value = null; draft.value = ""; attached.value = []; });
 </script>
 
 <template>
@@ -43,9 +45,9 @@ watch(() => props.deposit.id, () => { open.value = null; draft.value = ""; });
       </div>
       <div v-if="x.sent.length || x.queued.length || open === x.line" class="card-notes" data-test="source-notes">
         <p v-for="(c, j) in x.sent" :key="`s${j}`" class="card-note" data-test="source-note-sent"><small>{{ t("card.diff.sent", { who: c.actor_name, at: shortTime(c.at) }) }}</small>{{ c.text }}</p>
-        <p v-for="(c, j) in x.queued" :key="`q${j}`" class="card-note" data-queued data-test="source-note-queued"><small>{{ t("card.diff.queued") }}</small>{{ c.text }}</p>
+        <p v-for="(c, j) in x.queued" :key="`q${j}`" class="card-note" data-queued data-test="source-note-queued"><small>{{ t("card.diff.queued") }}</small>{{ c.text }}<small v-if="c.files?.length" data-test="source-note-files"> · {{ c.files.map((f) => f.name).join(", ") }}</small></p>
         <form v-if="open === x.line" class="card-composer" data-test="source-composer" @submit.prevent="add(x.line)">
-          <textarea v-model="draft" class="card-composer__text" :aria-label="t('card.diff.yourComment', { path: deposit.name, line: x.line })" :placeholder="t('card.diff.placeholder')" autofocus @keydown.ctrl.enter.prevent="add(x.line)" @keydown.meta.enter.prevent="add(x.line)" @keydown.esc="ask(x.line)" />
+          <BaseComposer v-model="draft" v-model:files="attached" surface="file-line" mode="form" :aria-label="t('card.diff.yourComment', { path: deposit.name, line: x.line })" :placeholder="t('card.diff.placeholder')" autofocus @keydown.esc="ask(x.line)" @submit="add(x.line)" />
           <div class="card-composer__row">
             <button type="submit" class="card-composer__go" :disabled="!draft.trim()" data-test="source-queue">{{ t("card.diff.enqueue") }}</button>
             <button type="button" @click="ask(x.line)">{{ t("card.cancel") }}</button>

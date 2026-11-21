@@ -3,14 +3,15 @@
 // button that sends them all as one batch (`send`). What the gateway refused is said under it, the queue kept. Nothing is sent by itself.
 
 const { t } = useI18n();
-defineProps<{ queue: readonly { path: string; line: number; end_line?: number | null; text: string }[]; sending?: boolean; failure?: string }>();
-const emit = defineEmits<{ send: []; discard: [index: number]; amend: [index: number, text: string] }>();
+defineProps<{ queue: readonly { path: string; line: number; end_line?: number | null; text: string; files?: File[] }[]; sending?: boolean; failure?: string }>();
+const emit = defineEmits<{ send: []; discard: [index: number]; amend: [index: number, text: string, files: File[]] }>();
 const editing = ref<number | null>(null);
 const draft = ref("");
-function edit(i: number, text: string) { editing.value = i; draft.value = text; }
+const attached = ref<File[]>([]);   // the files of the comment being reworded
+function edit(i: number, text: string, files: File[] = []) { editing.value = i; draft.value = text; attached.value = files; }
 function save(i: number) {
   const text = draft.value.trim();
-  if (text) emit("amend", i, text);
+  if (text) emit("amend", i, text, attached.value);
   editing.value = null;
 }
 </script>
@@ -23,13 +24,13 @@ function save(i: number) {
       <li v-for="(c, i) in queue" :key="i" data-test="card-queued">
         <code class="mono">{{ c.path }}:{{ cardSpanText(c, "-") }}</code>
         <template v-if="editing === i">
-          <textarea v-model="draft" class="card-composer__text" :aria-label="t('card.queue.edit')" @keydown.esc="editing = null" />
+          <BaseComposer v-model="draft" v-model:files="attached" surface="review-line" mode="form" :aria-label="t('card.queue.edit')" @keydown.esc="editing = null" @submit="save(i)" />
           <span class="card-review-queue__acts"><button type="button" data-test="card-queued-save" @click="save(i)">{{ t("card.queue.save") }}</button><button type="button" @click="editing = null">{{ t("card.cancel") }}</button></span>
         </template>
         <template v-else>
-          <span>{{ c.text }}</span>
+          <span>{{ c.text }}<small v-if="c.files?.length" data-test="card-queued-files"> · {{ c.files.map((f) => f.name).join(", ") }}</small></span>
           <span class="card-review-queue__acts">
-            <button type="button" data-test="card-queued-edit" @click="edit(i, c.text)">{{ t("card.queue.modify") }}</button>
+            <button type="button" data-test="card-queued-edit" @click="edit(i, c.text, c.files)">{{ t("card.queue.modify") }}</button>
             <button type="button" :aria-label="t('card.queue.discardLabel')" data-test="card-queued-discard" @click="emit('discard', i)">{{ t("card.queue.discard") }}</button>
           </span>
         </template>

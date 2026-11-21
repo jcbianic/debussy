@@ -180,7 +180,13 @@
       "send": "Envoyer",
       "attach": "Joindre un fichier",
       "hint": "Entrée envoie · Maj+Entrée : nouvelle ligne",
-      "remove": "Retirer {name}"
+      "remove": "Retirer {name}",
+      "formHint": "⌘/Ctrl+Entrée valide · Entrée : nouvelle ligne",
+      "proposal": "Proposition de reformulation",
+      "accept": "Accepter",
+      "reject": "Rejeter",
+      "cancel": "Annuler",
+      "reword": "Reformuler"
     },
     "moves": {
       "label": "Nouvel état",

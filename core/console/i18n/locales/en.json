@@ -180,7 +180,13 @@
       "send": "Send",
       "attach": "Attach a file",
       "hint": "Enter sends · Shift+Enter: new line",
-      "remove": "Remove {name}"
+      "remove": "Remove {name}",
+      "formHint": "⌘/Ctrl+Enter confirms · Enter: new line",
+      "proposal": "Rewording proposal",
+      "accept": "Accept",
+      "reject": "Reject",
+      "cancel": "Cancel",
+      "reword": "Reword"
     },
     "moves": {
       "label": "New state",

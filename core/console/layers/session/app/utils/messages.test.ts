@@ -1,4 +1,4 @@
-// The shell's `tk` knows a brick's keys (ADR 0080), from one `nuxt prepare` (modules/message-keys.ts): `pnpm typecheck` runs this file's lines.
+// The shell's `tk` knows a brick's keys (ADR 0082), from one `nuxt prepare` (modules/message-keys.ts): `pnpm typecheck` runs this file's lines.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tk } from "../../../../app/utils/i18n.ts";

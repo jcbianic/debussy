@@ -47,3 +47,18 @@ test("in general, no extension is named; a refusal is said and keeps the compose
   assert.equal(result.draft.value, "Installer");
   await unmount();
 });
+
+test("the files of a conversation on the extensions go with the text, and are forgotten, also when the composer is opened again", async () => {
+  gateway.on("GET /api/instance/extensions", declared);
+  gateway.on("POST /api/instance/extensions/sessions", { session: "s 7" });
+  const { result, unmount } = await mountComposable(() => useInstanceExtensions());
+  result.open(null);
+  result.files.value = [new File(["bonjour"], "n.txt")];
+  result.open("demo-ext");
+  assert.deepEqual(result.files.value, []);
+  result.files.value = [new File(["bonjour"], "n.txt")];
+  assert.equal(await result.ask(), true);
+  assert.deepEqual(gateway.to("POST /api/instance/extensions/sessions")[0]!.body, { text: "", extension: "demo-ext", files: [{ name: "n.txt", data: "Ym9uam91cg==" }] });
+  assert.deepEqual(result.files.value, []);
+  await unmount();
+});

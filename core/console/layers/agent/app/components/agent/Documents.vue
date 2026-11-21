@@ -12,9 +12,10 @@ const question = ref("");
 const tongue = useTongue();
 const OWNS = "owns";   // the words of the agent's file, said as they are written there
 const CONVERSATION = "conversation = true";
-const emit = defineEmits<{ open: [path: string]; edit: [on: boolean]; save: []; ask: [text: string, path: string] }>();
+const files = ref<File[]>([]);
+const emit = defineEmits<{ open: [path: string]; edit: [on: boolean]; save: []; ask: [text: string, path: string, files: File[]] }>();
 const groups = computed(() => documentGroups(props.list));
-const ask = () => { if (question.value.trim()) { emit("ask", question.value.trim(), props.doc?.path ?? ""); question.value = ""; } };
+const ask = () => { if (question.value.trim() || files.value.length) { emit("ask", question.value.trim(), props.doc?.path ?? "", files.value); question.value = ""; files.value = []; } };
 const { zone } = useFormat();
 </script>
 
@@ -56,17 +57,16 @@ const { zone } = useFormat();
               </template>
             </span>
           </header>
-          <UTextarea v-if="editing" v-model="draft" :rows="18" class="agent-documents__editor" :aria-label="$t('agent.documents.text')" data-test="agent-document-draft" />
+          <UTextarea v-if="editing" v-model="draft" data-editor :rows="18" class="agent-documents__editor" :aria-label="$t('agent.documents.text')" data-test="agent-document-draft" />
           <BaseMarkdown v-else :text="doc.text" class="agent-instructions" data-test="agent-document-text" />
         </template>
         <BaseEmpty v-else data-test="agent-documents-pick">{{ $t('agent.documents.pick') }}</BaseEmpty>
       </section>
     </div>
-    <form v-if="canAsk" class="agent-documents__ask" data-test="agent-documents-ask" @submit.prevent="ask">
+    <div v-if="canAsk" class="agent-documents__ask" data-test="agent-documents-ask">
       <label class="agent-costs__head" for="agent-documents-question">{{ askLabel(doc, tongue) }}</label>
-      <UTextarea id="agent-documents-question" v-model="question" :rows="2" class="agent-documents__question" :placeholder="doc ? $t('agent.documents.answerAbout') : $t('agent.documents.answer')" data-test="agent-documents-question" />
-      <UButton type="submit" icon="i-lucide-message-square" :label="$t('agent.documents.send')" :disabled="busy || !question.trim()" data-test="agent-documents-send" />
-    </form>
+      <BaseComposer id="agent-documents-question" v-model="question" v-model:files="files" surface="agent-document" :label="$t('agent.documents.send')" icon="i-lucide-message-square" :busy="busy" class="agent-documents__question" :placeholder="doc ? $t('agent.documents.answerAbout') : $t('agent.documents.answer')" data-test="agent-documents-question" @submit="ask" />
+    </div>
     <BaseNotice v-else tone="info" icon="i-lucide-info"><i18n-t keypath="agent.documents.noConversation" tag="span"><template #line><code>{{ CONVERSATION }}</code></template></i18n-t></BaseNotice>
   </div>
 </template>
