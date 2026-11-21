@@ -26,32 +26,32 @@ const configure = (id: string) => navigateTo(boardConfigPath(id));
 
 <template>
   <AppPage>
-    <template #title>Boards</template>
-    <template v-if="data" #meta><BaseMeta><span data-test="board-count">{{ own.length }} board(s)</span></BaseMeta></template>
+    <template #title>{{ t('board.list.title') }}</template>
+    <template v-if="data" #meta><BaseMeta><span data-test="board-count">{{ t('board.list.count', { n: own.length }) }}</span></BaseMeta></template>
     <template #actions>
       <BoardNew v-model:open="creation.open.value" v-model:form="creation.form.value" :busy="creation.busy.value" :error="creation.failure.value" :ready="creation.ready.value" @submit="create" />
     </template>
 
-    <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">La passerelle ne répond pas.</BaseNotice>
+    <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">{{ t('board.list.gateway') }}</BaseNotice>
     <template v-else-if="data">
-      <BaseToolbar><BaseSearch v-model="query" label="Chercher un board" placeholder="id ou nom" data-test="board-search" /></BaseToolbar>
-      <BaseEmpty v-if="!own.length">{{ query.trim() ? "Aucun board ne correspond." : "Aucun board." }}</BaseEmpty>
+      <BaseToolbar><BaseSearch v-model="query" :label="t('board.list.searchLabel')" :placeholder="t('board.list.searchPlaceholder')" data-test="board-search" /></BaseToolbar>
+      <BaseEmpty v-if="!own.length">{{ query.trim() ? t('board.list.noMatch') : t('board.list.none') }}</BaseEmpty>
       <BoardTable v-else :boards="own" @select="configure" @remove="removal.ask" @copy="copy" />
       <BoardRemove v-if="doomed" v-model:open="removal.open.value" v-model:typed="removal.typed.value" :board="doomed" :removal="removal.removal.value" :busy="removal.removing.busy.value" :error="removal.removing.failure.value || removal.reading.failure.value" @confirm="removal.remove" />
       <section v-if="ofPosts.length" class="board-unloaded" data-test="board-of-posts">
-        <h2>Boards de poste</h2>
-        <p class="board-none">Ceux du modèle de Debussy, un par poste : leur définition n'est pas à modifier. On les ouvre depuis leur poste, dans l'Organisation.</p>
+        <h2>{{ t('board.list.posts') }}</h2>
+        <p class="board-none">{{ t('board.list.postsHint') }}</p>
         <ul class="board-sessions"><li v-for="b in ofPosts" :key="b.id"><NuxtLink :to="boardPath(b.id)" class="board-link">{{ b.name }}</NuxtLink> <code>{{ b.id }}</code></li></ul>
       </section>
       <section v-if="pending.length" class="board-unloaded" data-test="board-pending">
-        <h2>En création</h2>
+        <h2>{{ t('board.list.creating') }}</h2>
         <BaseNotice v-for="p in pending" :key="p.id" tone="info" icon="i-lucide-loader">
-          <code>{{ p.id }}</code> — son Steward <NuxtLink :to="sessionPath({ id: p.session })" class="board-link">{{ p.session_name }}</NuxtLink> écrit son fichier ({{ p.status }})
+          <i18n-t keypath="board.list.creatingLine"><template #id><code>{{ p.id }}</code></template><template #steward><NuxtLink :to="sessionPath({ id: p.session })" class="board-link">{{ p.session_name }}</NuxtLink></template><template #status>{{ p.status }}</template></i18n-t>
         </BaseNotice>
       </section>
       <section v-if="unloaded.length" class="board-unloaded" data-test="board-unloaded">
-        <h2>Fichiers qui ne sont pas des boards</h2>
-        <BaseNotice v-for="u in unloaded" :key="u.id" tone="info" icon="i-lucide-file-warning"><code>{{ u.path }}</code> — {{ u.problem }}</BaseNotice>
+        <h2>{{ t('board.list.unloaded') }}</h2>
+        <BaseNotice v-for="u in unloaded" :key="u.id" tone="info" icon="i-lucide-file-warning"><i18n-t keypath="board.list.unloadedLine"><template #path><code>{{ u.path }}</code></template><template #problem>{{ u.problem }}</template></i18n-t></BaseNotice>
       </section>
     </template>
   </AppPage>

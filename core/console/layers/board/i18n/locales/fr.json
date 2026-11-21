@@ -347,6 +347,188 @@
       "resume": "Reprendre",
       "suspend": "Suspendre",
       "switchNote": "Suspendre vaut pour tout le poste (tous ses task stewards), sur cette machine ; le fichier du board ne change pas."
+    },
+    "new": {
+      "title": "Nouveau board",
+      "submit": "Demander",
+      "name": "Nom",
+      "nameHelp": "ce que la console montre ; son id est émis par Debussy, deux boards peuvent porter le même nom",
+      "brief": "Ce qu'il doit faire",
+      "briefHelp": "ses états, ce qu'il faut pour entrer dans chacun… ; son Steward naît et écrit son fichier dans le dépôt de l'instance",
+      "more": "Dépôt et clone",
+      "repository": "Dépôt",
+      "repositoryHelp": "owner/name : le dépôt que ses cartes font avancer",
+      "repositoryPlaceholder": "le Product de l'instance",
+      "clone": "Clone",
+      "cloneHelp": "un chemin absolu de cette machine, où son dépôt est cloné",
+      "clonePlaceholder": "celui de Debussy, dans le runtime de l'instance"
+    },
+    "editLook": {
+      "title": "Modifier le board",
+      "submit": "Enregistrer",
+      "name": "Nom",
+      "description": "Description",
+      "descriptionHelp": "ce à quoi sert le board ; elle se replie sur deux lignes dans son en-tête",
+      "icon": "Icône",
+      "color": "Couleur",
+      "none": "aucune"
+    },
+    "newType": {
+      "title": "Nouveau type de carte",
+      "trigger": "Créer un type de carte",
+      "submit": "Demander au Steward",
+      "id": "Id",
+      "idHelp": "un mot : minuscules, chiffres, _ -",
+      "label": "Libellé",
+      "brief": "Ce qu'il est",
+      "briefHelp": "son chemin parmi les états du board, quand le choisir ; le Steward du board l'écrit dans son fichier"
+    },
+    "repository": {
+      "title": "Dépôt",
+      "cloneOf": "Clone {repository}",
+      "clone": "Clone",
+      "migration": "Son fichier dit encore {key} dans {table} : à migrer. Écrivez à la place :",
+      "designate": "Désigner un chemin",
+      "designateHelp": "absolu ; vide : dans le runtime de l'instance",
+      "pathPlaceholder": "/chemin/du/clone",
+      "designateButton": "Désigner"
+    },
+    "repositoryFacts": {
+      "label": "Dépôt",
+      "labelOf": "Dépôt {id}",
+      "none": "aucun : ni son fichier ni l'instance n'en nomme",
+      "product": " (le Product de l'instance)",
+      "default": " (par défaut)"
+    },
+    "clonePath": {
+      "nowhere": "nulle part : désignez un chemin",
+      "designated": "chemin désigné",
+      "runtime": "dans le runtime de l'instance",
+      "made": "cloné",
+      "notMade": "pas encore cloné",
+      "state": "{where} — {made}"
+    },
+    "groups": {
+      "title": "Groupes d'issues",
+      "hintSeveral": "Les issues du dépôt choisi pour chaque groupe d'où le board arme ses cartes · réglés sur cette machine, pas dans le fichier.",
+      "hintOne": "Les issues de {repository} d'où le board arme ses cartes · réglés sur cette machine, pas dans le fichier.",
+      "col": {
+        "group": "Groupe",
+        "repository": "Dépôt",
+        "state": "Statuts",
+        "assignee": "Assigné",
+        "milestone": "Milestone",
+        "status": "Statut du projet"
+      },
+      "anyone": "n'importe qui",
+      "any": "n'importe lequel",
+      "edit": "Modifier",
+      "remove": "Retirer",
+      "none": "Aucun groupe : le board n'arme pas encore de carte depuis une issue.",
+      "newGroup": "Nouveau groupe",
+      "groupLabel": "Libellé du groupe",
+      "idPlaceholder": "id (un mot)",
+      "groupId": "Id du groupe",
+      "repositoryLabel": "Dépôt",
+      "statesLabel": "Statuts",
+      "assigneeLabel": "Assigné",
+      "milestoneLabel": "Milestone",
+      "statusPlaceholder": "statut : Todo, In progress…",
+      "statusLabel": "Statut sur le projet",
+      "set": "Poser"
+    },
+    "issue": {
+      "states": {
+        "open": "ouvertes",
+        "closed": "fermées",
+        "all": "ouvertes ou fermées"
+      },
+      "closed": "fermée",
+      "milestone": "milestone {name}"
+    },
+    "arm": {
+      "title": "Armer une carte depuis une issue",
+      "trigger": "Armer depuis une issue",
+      "groupLabel": "Groupe d'issues",
+      "reread": "Relire",
+      "searchLabel": "Chercher une issue",
+      "searchPlaceholder": "Chercher (numéro, titre, texte, étiquette)",
+      "statusLabel": "Statut sur le projet",
+      "allStatuses": "Tous les statuts",
+      "reading": "Lecture des issues sur GitHub…",
+      "none": "Aucune issue ne répond à ces filtres.",
+      "noMatch": "Aucune issue ne répond à cette recherche.",
+      "noMatchStatus": "Aucune issue ne répond à cette recherche avec le statut « {status} ».",
+      "card": "carte {id}",
+      "noFacts": "ni étiquette, ni assigné, ni milestone",
+      "statusIs": "Statut : {status}",
+      "noText": "(pas de texte : le titre dit ce qui est demandé)",
+      "seeOnGithub": "voir sur GitHub",
+      "submit": "Armer #{n}",
+      "hint": "Choisissez une issue : elle deviendra une carte du board, une à la fois."
+    },
+    "flow": {
+      "problem": "Le brouillon ne se lit pas, le dessin est celui d'avant : {problem}",
+      "typeLabel": "Chemin d'un type de carte",
+      "all": "Tout le board",
+      "none": "Rien à dessiner : le brouillon ne se lit pas encore.",
+      "label": "Le workflow du board",
+      "unfold": "Déplier {name}",
+      "fold": "Replier {name}",
+      "steps": "{n} étape | {n} étapes",
+      "link": "{source} vers {target}",
+      "anywhere": " · de partout"
+    },
+    "flowFacts": {
+      "none": "Cliquez un état ou un lien du dessin pour lire ce qu'il exige.",
+      "reveal": "Le montrer dans le texte",
+      "born": "Une carte y naît.",
+      "endSuccess": "Une carte y a fini, réussie.",
+      "endFailure": "Une carte y a fini, échouée.",
+      "anywhere": "On y vient de partout.",
+      "from": "On y vient de : {from}.",
+      "noState": "aucun état",
+      "needs": "Il faut {needs}.",
+      "and": " et ",
+      "nothing": "Rien n'est exigé pour y entrer.",
+      "types": "Types de carte qui y passent : {types}.",
+      "back": "Un retour en arrière.",
+      "edgeTypes": "Types de carte qui la prennent : {types}.",
+      "edgeNoType": "Aucun type ne la prend.",
+      "enter": "Pour entrer en {state} : {needs}."
+    },
+    "sources": {
+      "any": "depuis tout état",
+      "none": "depuis aucun état",
+      "from": "depuis {states}"
+    },
+    "file": {
+      "same": "à jour : la définition active est celle du fichier",
+      "sameProblem": "la définition active, qui ne se lit plus : à réparer",
+      "changed": "modifié à la main : la prochaine passe du moteur l'adopte",
+      "invalid": "invalide : le board reste sur sa dernière définition valide",
+      "missing": "absent : le board garde sa dernière définition"
+    },
+    "nav": {
+      "manage": "Gérer les boards",
+      "hint": "board {id}",
+      "cards": "{n} carte(s)",
+      "awaiting": "{n} carte vous attend | {n} cartes vous attendent"
+    },
+    "list": {
+      "title": "Boards",
+      "count": "{n} board(s)",
+      "gateway": "La passerelle ne répond pas.",
+      "searchLabel": "Chercher un board",
+      "searchPlaceholder": "id ou nom",
+      "noMatch": "Aucun board ne correspond.",
+      "none": "Aucun board.",
+      "posts": "Boards de poste",
+      "postsHint": "Ceux du modèle de Debussy, un par poste : leur définition n'est pas à modifier. On les ouvre depuis leur poste, dans l'Organisation.",
+      "creating": "En création",
+      "creatingLine": "{id} — son Steward {steward} écrit son fichier ({status})",
+      "unloaded": "Fichiers qui ne sont pas des boards",
+      "unloadedLine": "{path} — {problem}"
     }
   }
 }

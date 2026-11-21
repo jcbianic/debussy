@@ -11,7 +11,7 @@ const boardsNav = useBoardNav();   // a board defined, an entry each
 const operationNav = [useAgentNav(), useObservabilityNav()];   // an entry each
 const sections = computed<NavSection[]>(() => [   // the sidebar's groups, each under a header: the boards, then what the instance runs on (the Steward closes it)
   { id: "home", items: [{ ...HOME_NAV, label: t("shell.home.title") }] },
-  { id: "boards", label: t("shell.sidebar.boards"), items: [...boardsNav.value, BOARDS_NAV] },
+  { id: "boards", label: t("shell.sidebar.boards"), items: [...boardsNav.value, { ...BOARDS_NAV, label: t("board.nav.manage") }] },
   { id: "operation", label: t("shell.sidebar.operation"), items: [...operationNav.map((b) => b.value), INSTANCE_STEWARD_NAV] },
 ]);
 

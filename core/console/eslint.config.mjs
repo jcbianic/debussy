@@ -16,7 +16,7 @@ export default withNuxt(
   {
     name: "debussy/i18n-no-raw-text",
     files: ["**/*.vue"],
-    ignores: I18N_PENDING.flatMap((path) => [path, `${path}/**`]),   // a folder, or a file of a folder half migrated
+    ignores: I18N_PENDING.map((path) => path.replace(/[[\]]/g, "\\$&")).flatMap((path) => [path, `${path}/**`]),   // a folder, or a file of a folder half migrated
     rules: { "@intlify/vue-i18n/no-raw-text": ["error", RAW_TEXT] },
   },
   {

@@ -347,6 +347,188 @@
       "resume": "Resume",
       "suspend": "Suspend",
       "switchNote": "Suspending applies to the whole post (all its task stewards), on this machine; the board's file does not change."
+    },
+    "new": {
+      "title": "New board",
+      "submit": "Ask",
+      "name": "Name",
+      "nameHelp": "what the console shows; Debussy issues its id, two boards may have the same name",
+      "brief": "What it must do",
+      "briefHelp": "its states, what it takes to enter each one…; its Steward is born and writes its file in the instance's repository",
+      "more": "Repository and clone",
+      "repository": "Repository",
+      "repositoryHelp": "owner/name: the repository its cards move forward",
+      "repositoryPlaceholder": "the instance's Product",
+      "clone": "Clone",
+      "cloneHelp": "an absolute path on this machine, where its repository is cloned",
+      "clonePlaceholder": "Debussy's own, in the instance's runtime"
+    },
+    "editLook": {
+      "title": "Edit the board",
+      "submit": "Save",
+      "name": "Name",
+      "description": "Description",
+      "descriptionHelp": "what the board is for; it folds to two lines in its header",
+      "icon": "Icon",
+      "color": "Color",
+      "none": "none"
+    },
+    "newType": {
+      "title": "New card type",
+      "trigger": "Create a card type",
+      "submit": "Ask the Steward",
+      "id": "ID",
+      "idHelp": "one word: lowercase letters, digits, _ -",
+      "label": "Label",
+      "brief": "What it is",
+      "briefHelp": "its path among the board's states, when to choose it; the board's Steward writes it in its file"
+    },
+    "repository": {
+      "title": "Repository",
+      "cloneOf": "Clone {repository}",
+      "clone": "Clone",
+      "migration": "Its file still says {key} in {table}: to migrate. Write this instead:",
+      "designate": "Designate a path",
+      "designateHelp": "absolute; empty: in the instance's runtime",
+      "pathPlaceholder": "/path/to/the/clone",
+      "designateButton": "Designate"
+    },
+    "repositoryFacts": {
+      "label": "Repository",
+      "labelOf": "Repository {id}",
+      "none": "none: neither its file nor the instance names one",
+      "product": " (the instance's Product)",
+      "default": " (default)"
+    },
+    "clonePath": {
+      "nowhere": "nowhere: designate a path",
+      "designated": "path designated",
+      "runtime": "in the instance's runtime",
+      "made": "cloned",
+      "notMade": "not cloned yet",
+      "state": "{where} — {made}"
+    },
+    "groups": {
+      "title": "Issue groups",
+      "hintSeveral": "The issues of the repository chosen for each group, from which the board arms its cards · set on this machine, not in the file.",
+      "hintOne": "The issues of {repository}, from which the board arms its cards · set on this machine, not in the file.",
+      "col": {
+        "group": "Group",
+        "repository": "Repository",
+        "state": "States",
+        "assignee": "Assignee",
+        "milestone": "Milestone",
+        "status": "Project status"
+      },
+      "anyone": "anyone",
+      "any": "any",
+      "edit": "Edit",
+      "remove": "Remove",
+      "none": "No group: the board does not arm a card from an issue yet.",
+      "newGroup": "New group",
+      "groupLabel": "Group label",
+      "idPlaceholder": "id (one word)",
+      "groupId": "Group ID",
+      "repositoryLabel": "Repository",
+      "statesLabel": "States",
+      "assigneeLabel": "Assignee",
+      "milestoneLabel": "Milestone",
+      "statusPlaceholder": "status: Todo, In progress…",
+      "statusLabel": "Status on the project",
+      "set": "Set"
+    },
+    "issue": {
+      "states": {
+        "open": "open",
+        "closed": "closed",
+        "all": "open or closed"
+      },
+      "closed": "closed",
+      "milestone": "milestone {name}"
+    },
+    "arm": {
+      "title": "Arm a card from an issue",
+      "trigger": "Arm from an issue",
+      "groupLabel": "Issue group",
+      "reread": "Reread",
+      "searchLabel": "Search an issue",
+      "searchPlaceholder": "Search (number, title, text, label)",
+      "statusLabel": "Status on the project",
+      "allStatuses": "All statuses",
+      "reading": "Reading the issues on GitHub…",
+      "none": "No issue matches these filters.",
+      "noMatch": "No issue matches this search.",
+      "noMatchStatus": "No issue matches this search with the status “{status}”.",
+      "card": "card {id}",
+      "noFacts": "no label, no assignee, no milestone",
+      "statusIs": "Status: {status}",
+      "noText": "(no text: the title says what is asked)",
+      "seeOnGithub": "see on GitHub",
+      "submit": "Arm #{n}",
+      "hint": "Choose an issue: it will become a card of the board, one at a time."
+    },
+    "flow": {
+      "problem": "The draft cannot be read, the drawing is the previous one: {problem}",
+      "typeLabel": "Path of a card type",
+      "all": "The whole board",
+      "none": "Nothing to draw: the draft cannot be read yet.",
+      "label": "The board's workflow",
+      "unfold": "Unfold {name}",
+      "fold": "Fold {name}",
+      "steps": "{n} step | {n} steps",
+      "link": "{source} to {target}",
+      "anywhere": " · from anywhere"
+    },
+    "flowFacts": {
+      "none": "Click a state or a link of the drawing to read what it requires.",
+      "reveal": "Show it in the text",
+      "born": "A card is born there.",
+      "endSuccess": "A card ended there, successfully.",
+      "endFailure": "A card ended there, failed.",
+      "anywhere": "It is entered from anywhere.",
+      "from": "It is entered from: {from}.",
+      "noState": "no state",
+      "needs": "It requires {needs}.",
+      "and": " and ",
+      "nothing": "Nothing is required to enter it.",
+      "types": "Card types that go through it: {types}.",
+      "back": "A step back.",
+      "edgeTypes": "Card types that take it: {types}.",
+      "edgeNoType": "No type takes it.",
+      "enter": "To enter {state}: {needs}."
+    },
+    "sources": {
+      "any": "from any state",
+      "none": "from no state",
+      "from": "from {states}"
+    },
+    "file": {
+      "same": "up to date: the active definition is the file's",
+      "sameProblem": "the active definition, which no longer reads: to repair",
+      "changed": "edited by hand: the engine's next pass adopts it",
+      "invalid": "invalid: the board stays on its last valid definition",
+      "missing": "missing: the board keeps its last definition"
+    },
+    "nav": {
+      "manage": "Manage boards",
+      "hint": "board {id}",
+      "cards": "{n} card | {n} cards",
+      "awaiting": "{n} card awaits you | {n} cards await you"
+    },
+    "list": {
+      "title": "Boards",
+      "count": "{n} boards | {n} board | {n} boards",
+      "gateway": "The gateway is not responding.",
+      "searchLabel": "Search a board",
+      "searchPlaceholder": "id or name",
+      "noMatch": "No board matches.",
+      "none": "No board.",
+      "posts": "Post boards",
+      "postsHint": "The ones of Debussy's model, one per post: their definition is not to be edited. They are opened from their post, in the Organization.",
+      "creating": "Being created",
+      "creatingLine": "{id} — its Steward {steward} is writing its file ({status})",
+      "unloaded": "Files that are not boards",
+      "unloadedLine": "{path} — {problem}"
     }
   }
 }

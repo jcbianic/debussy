@@ -149,7 +149,7 @@ test("an issue group's form starts on open issues assigned to @me, is filled fro
   const g = { id: "bugs", label: "Bugs", state: "all", assignee: "", milestone: "v5", status: "Todo", criteria: "ouvertes ou fermées · milestone « v5 »", repository: "app", connected: false };
   assert.deepEqual(boardGroupForm(g), { id: "bugs", label: "Bugs", state: "all", assignee: "", milestone: "v5", status: "Todo", repository: "" });
   assert.equal(boardGroupForm({ ...g, repository: "api", connected: true }).repository, "api");
-  assert.deepEqual(["open", "closed", "all", "odd"].map(boardIssueStateText), ["ouvertes", "fermées", "ouvertes ou fermées", "odd"]);
+  assert.deepEqual(["open", "closed", "all", "odd"].map((s) => boardIssueStateText(s)), ["ouvertes", "fermées", "ouvertes ou fermées", "odd"]);
 });
 
 test("a type asked of the board needs an id and is sent trimmed", () => {

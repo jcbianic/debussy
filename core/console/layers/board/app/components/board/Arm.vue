@@ -20,54 +20,56 @@ function setForm(change: Partial<BoardArming>) { form.value = { ...form.value, .
 const tabs = computed(() => props.groups.map((g) => ({ id: g.id, label: g.connected ? `${g.label} · ${g.repository}` : g.label })));
 /** Another group: the issue chosen in the one before is dropped. */
 const tab = computed({ get: () => group.value?.id ?? "", set: (g: string) => { form.value = { ...form.value, group: g, issue: 0, status: null }; } });
+const { t } = useI18n();
+const tongue = useTongue();
 function choose(issue: number) { form.value = { ...form.value, issue }; }
 </script>
 
 <template>
-  <UModal v-model:open="open" title="Armer une carte depuis une issue" :ui="{ content: 'board-arm-dialog' }">
-    <UButton icon="i-lucide-git-pull-request-arrow" label="Armer depuis une issue" color="neutral" variant="outline" data-test="board-arm" />
+  <UModal v-model:open="open" :title="t('board.arm.title')" :ui="{ content: 'board-arm-dialog' }">
+    <UButton icon="i-lucide-git-pull-request-arrow" :label="t('board.arm.trigger')" color="neutral" variant="outline" data-test="board-arm" />
     <template #body>
       <form class="board-arm" @submit.prevent="$emit('submit')">
         <div class="board-arm__list">
-          <BaseSegmented v-if="groups.length > 1" v-model="tab" :options="tabs" label="Groupe d'issues" data-test="board-arm-group" />
+          <BaseSegmented v-if="groups.length > 1" v-model="tab" :options="tabs" :label="t('board.arm.groupLabel')" data-test="board-arm-group" />
           <div class="board-arm__head">
             <p class="board-arm__criteria" data-test="board-arm-criteria">
               <b v-if="groups.length === 1">{{ group?.label }} : </b>{{ group?.criteria }}<span v-if="armable"> — {{ armable.repository }}</span>
             </p>
-            <UButton icon="i-lucide-refresh-cw" label="Relire" color="neutral" variant="ghost" size="xs" :loading="reading" data-test="board-arm-read" @click="$emit('read')" />
+            <UButton icon="i-lucide-refresh-cw" :label="t('board.arm.reread')" color="neutral" variant="ghost" size="xs" :loading="reading" data-test="board-arm-read" @click="$emit('read')" />
           </div>
           <div class="board-arm__filters">
-            <BaseSearch :model-value="form.query" label="Chercher une issue" placeholder="Chercher (numéro, titre, texte, étiquette)" data-test="board-arm-search" @update:model-value="(q: string) => setForm({ query: q })" />
-            <select v-if="statuses.length" :value="status" class="board-move" aria-label="Statut sur le projet" data-test="board-arm-status" @change="(e) => setForm({ status: (e.target as HTMLSelectElement).value })">
-              <option value="">Tous les statuts</option>
+            <BaseSearch :model-value="form.query" :label="t('board.arm.searchLabel')" :placeholder="t('board.arm.searchPlaceholder')" data-test="board-arm-search" @update:model-value="(q: string) => setForm({ query: q })" />
+            <select v-if="statuses.length" :value="status" class="board-move" :aria-label="t('board.arm.statusLabel')" data-test="board-arm-status" @change="(e) => setForm({ status: (e.target as HTMLSelectElement).value })">
+              <option value="">{{ t('board.arm.allStatuses') }}</option>
               <option v-for="s in statuses" :key="s" :value="s">{{ s }}</option>
             </select>
           </div>
           <UAlert v-if="readFailure" color="error" variant="subtle" :title="readFailure" data-test="board-arm-read-failure" />
-          <p v-else-if="!armable" class="board-arm__empty">Lecture des issues sur GitHub…</p>
-          <p v-else-if="!armable.issues.length" class="board-arm__empty" data-test="board-arm-none">Aucune issue ne répond à ces filtres.</p>
-          <p v-else-if="!shown.length" class="board-arm__empty" data-test="board-arm-nomatch">Aucune issue ne répond à cette recherche{{ status ? ` avec le statut « ${status} »` : "" }}.</p>
+          <p v-else-if="!armable" class="board-arm__empty">{{ t('board.arm.reading') }}</p>
+          <p v-else-if="!armable.issues.length" class="board-arm__empty" data-test="board-arm-none">{{ t('board.arm.none') }}</p>
+          <p v-else-if="!shown.length" class="board-arm__empty" data-test="board-arm-nomatch">{{ status ? t('board.arm.noMatchStatus', { status }) : t('board.arm.noMatch') }}</p>
           <ul v-else class="board-arm__issues" data-test="board-arm-issues">
             <li v-for="x in shown" :key="x.issue.number" :data-armed="x.card ? true : undefined" :data-chosen="form.issue === x.issue.number || undefined">
               <button type="button" class="board-arm__issue" :disabled="!!x.card" :aria-pressed="form.issue === x.issue.number" data-test="board-arm-issue" @click="choose(x.issue.number)">
                 <span class="num">#{{ x.issue.number }}</span><span class="board-arm__title">{{ x.issue.title }}</span>
                 <BasePill v-if="boardIssueStatus(x.issue)" outline data-test="board-arm-issue-status">{{ boardIssueStatus(x.issue) }}</BasePill>
               </button>
-              <NuxtLink v-if="x.card" :to="cardPath({ id: x.card })" class="board-arm__card" data-test="board-arm-card">carte {{ x.card }}</NuxtLink>
+              <NuxtLink v-if="x.card" :to="cardPath({ id: x.card })" class="board-arm__card" data-test="board-arm-card">{{ t('board.arm.card', { id: x.card }) }}</NuxtLink>
             </li>
           </ul>
         </div>
         <aside class="board-arm__preview" data-test="board-arm-preview">
           <template v-if="chosen">
             <h3><span class="num">#{{ chosen.number }}</span> {{ chosen.title }}</h3>
-            <p class="board-arm__facts">{{ boardIssueFacts(chosen) || "ni étiquette, ni assigné, ni milestone" }}</p>
-            <p v-if="boardIssueStatus(chosen)" class="board-arm__facts" data-test="board-arm-chosen-status">Statut : {{ boardIssueStatus(chosen) }}</p>
-            <div class="board-arm__body" data-test="board-arm-body">{{ chosen.body || "(pas de texte : le titre dit ce qui est demandé)" }}</div>
-            <a v-if="chosen.url" :href="chosen.url" target="_blank" rel="noopener" class="board-arm__link">voir sur GitHub</a>
+            <p class="board-arm__facts">{{ boardIssueFacts(chosen, tongue) || t('board.arm.noFacts') }}</p>
+            <p v-if="boardIssueStatus(chosen)" class="board-arm__facts" data-test="board-arm-chosen-status">{{ t('board.arm.statusIs', { status: boardIssueStatus(chosen) }) }}</p>
+            <div class="board-arm__body" data-test="board-arm-body">{{ chosen.body || t('board.arm.noText') }}</div>
+            <a v-if="chosen.url" :href="chosen.url" target="_blank" rel="noopener" class="board-arm__link">{{ t('board.arm.seeOnGithub') }}</a>
             <UAlert v-if="error" color="error" variant="subtle" :title="error" data-test="board-arm-error" />
-            <UButton type="submit" icon="i-lucide-git-pull-request-arrow" :label="`Armer #${chosen.number}`" :loading="busy" block data-test="board-arm-submit" />
+            <UButton type="submit" icon="i-lucide-git-pull-request-arrow" :label="t('board.arm.submit', { n: chosen.number })" :loading="busy" block data-test="board-arm-submit" />
           </template>
-          <p v-else class="board-arm__empty board-arm__hint">Choisissez une issue : elle deviendra une carte du board, une à la fois.</p>
+          <p v-else class="board-arm__empty board-arm__hint">{{ t('board.arm.hint') }}</p>
         </aside>
       </form>
     </template>

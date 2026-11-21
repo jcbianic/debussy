@@ -129,12 +129,12 @@ export const toBoardRequest = (f: NewBoard): Schemas["NewBoard"] => ({
 });
 
 /** The board's repositories as facts: one is « Dépôt »; several, each « Dépôt <id> », the default one marked, with its role; the Product said. */
-export function boardRepositoryFacts(b: BoardView): { label: string; value: string; mono: boolean }[] {
+export function boardRepositoryFacts(b: BoardView, { t }: Tongue = FRENCH): { label: string; value: string; mono: boolean }[] {
   const all = b.repositories;
-  if (!all.length) return [{ label: "Dépôt", value: "aucun : ni son fichier ni l'instance n'en nomme", mono: false }];
+  if (!all.length) return [{ label: t("board.repositoryFacts.label"), value: t("board.repositoryFacts.none"), mono: false }];
   return all.map((r) => ({
-    label: all.length > 1 ? `Dépôt ${r.id}` : "Dépôt",
-    value: r.repository + (r.product ? " (le Product de l'instance)" : "") + (all.length > 1 && r.default ? " (par défaut)" : "") + (r.role ? ` — ${r.role}` : ""),
+    label: all.length > 1 ? t("board.repositoryFacts.labelOf", { id: r.id }) : t("board.repositoryFacts.label"),
+    value: r.repository + (r.product ? t("board.repositoryFacts.product") : "") + (all.length > 1 && r.default ? t("board.repositoryFacts.default") : "") + (r.role ? ` — ${r.role}` : ""),
     mono: true,
   }));
 }
@@ -143,9 +143,9 @@ export function boardRepositoryFacts(b: BoardView): { label: string; value: stri
 export const boardDefaultRepository = (b: BoardView): string => b.repositories.find((r) => r.default)?.repository ?? "";
 
 /** The board's clone in words: who put it where it is, and whether it is made. */
-export function boardCloneText(c: BoardClone): string {
-  if (!c.path) return "nulle part : désignez un chemin";
-  return `${c.designated ? "chemin désigné" : "dans le runtime de l'instance"} — ${c.present ? "cloné" : "pas encore cloné"}`;
+export function boardCloneText(c: BoardClone, { t }: Tongue = FRENCH): string {
+  if (!c.path) return t("board.clonePath.nowhere");
+  return t("board.clonePath.state", { where: c.designated ? t("board.clonePath.designated") : t("board.clonePath.runtime"), made: c.present ? t("board.clonePath.made") : t("board.clonePath.notMade") });
 }
 
 /** A board's icon as the console draws it: the board names one of Lucide's (among those its brick knows, `model.ICONS`). With its
@@ -204,17 +204,17 @@ export const BOARD_POST_MODEL_TEXT = "Ce board est celui d'un poste : sa défini
  * look (its icon, on a tile of its colour when it has one). Once its cards are counted (`counts`, by board id; null: not yet), a board
  * shows how many and how they are spread, and how many await the Director (a warning badge); the groups the instance sets (`[[groups]]`) are marked by a heading for a named group, a divider
  * between unnamed ones; the instance's own board (`is_self`) wears a `self` tag; a paused one, dimmed on one line with no hint (its tooltip says it), offers to resume; one whose definition no longer reads says so. The first is reached by « g b ». */
-export const boardNavItems = (boards: readonly BoardView[], counts: Readonly<BoardCounts> | null = null): NavItem[] =>
+export const boardNavItems = (boards: readonly BoardView[], counts: Readonly<BoardCounts> | null = null, { t }: Tongue = FRENCH): NavItem[] =>
   boardsOwn(boards).map((b, n, own) => {
     const by = counts && !b.problem ? (counts.boards[b.id] ?? {}) : null;
     const waiting = counts && !b.problem && !b.paused ? (counts.awaiting[b.id] ?? 0) : 0;   // the brick leaves a paused board out: so does the console, until it is read again
     const total = by ? Object.values(by).reduce((sum, k) => sum + k, 0) : 0;
     const paused = b.paused && !b.problem;   // folded to one line: « en pause », no pipeline
-    const hint = b.problem ? "définition illisible" : paused ? "" : by ? `${total} carte(s)` : `board ${b.id}`;
+    const hint = b.problem ? t("board.unreadableShort") : paused ? "" : by ? t("board.nav.cards", { n: total }) : t("board.nav.hint", { id: b.id });
     const opens = n === 0 ? b.group !== "" : b.group_rank !== own[n - 1]!.group_rank;   // a group begins here (the brick says which: `group_rank`)
     return { id: `board-${b.id}`, to: boardPath(b.id), match: boardPath(b.id), label: b.name, icon: boardIcon(b), ...(b.color && { tint: b.color }), hint,
       ...(opens && b.group && { heading: b.group }), ...(opens && !b.group && n > 0 && { divider: true }), ...(b.is_self && { tag: boardSelfTag }),
-      ...(paused && { paused }), ...(waiting > 0 && { badge: waiting, badgeTone: "warn" as const, badgeLabel: waiting === 1 ? "1 carte vous attend" : `${waiting} cartes vous attendent` }), ...(by && !paused && { pipeline: boardPipeline(b, by) }), ...(n === 0 && { keys: ["g b"] }) };
+      ...(paused && { paused }), ...(waiting > 0 && { badge: waiting, badgeTone: "warn" as const, badgeLabel: t("board.nav.awaiting", { n: waiting }) }), ...(by && !paused && { pipeline: boardPipeline(b, by) }), ...(n === 0 && { keys: ["g b"] }) };
   });
 
 /** The word on the instance's own board (its file says `self = true`), in the sidebar and in the table of the instance's boards. */
@@ -271,8 +271,8 @@ export interface BoardGroupForm { id: string; label: string; state: string; assi
 export type BoardRepository = Schemas["RepositoryView"];
 export const emptyBoardGroup = (): BoardGroupForm => ({ id: "", label: "", state: "open", assignee: "@me", milestone: "", status: "", repository: "" });
 /** The states a group may filter on, in words. */
-export const BOARD_ISSUE_STATES = [{ value: "open", label: "ouvertes" }, { value: "closed", label: "fermées" }, { value: "all", label: "ouvertes ou fermées" }];
-export const boardIssueStateText = (state: string): string => BOARD_ISSUE_STATES.find((s) => s.value === state)?.label ?? state;
+export const BOARD_ISSUE_STATES: { value: string; label: MessageKey }[] = [{ value: "open", label: tk("board.issue.states.open") }, { value: "closed", label: tk("board.issue.states.closed") }, { value: "all", label: tk("board.issue.states.all") }];
+export const boardIssueStateText = (state: string, { label }: Tongue = FRENCH): string => { const s = BOARD_ISSUE_STATES.find((x) => x.value === state); return s ? label(s.label) : state; };
 /** A group's form filled from the group, to change its label or filters. */
 export const boardGroupForm = (g: BoardIssueGroup): BoardGroupForm => ({ id: g.id, label: g.label, state: g.state, assignee: g.assignee, milestone: g.milestone, status: g.status, repository: g.connected ? g.repository : "" });
 /** The issues of one of the board's groups, read on GitHub now, each with the card armed from it (GET /cards/board/{id}/issues). */
@@ -306,24 +306,24 @@ export function boardArmableIssues(armable: BoardArmable, f: BoardArming, status
   });
 }
 /** What an issue says besides its title, in a line: its labels, whom it is assigned to, its milestone, and whether it is closed. */
-export function boardIssueFacts(i: BoardIssue): string {
-  return [i.state === "closed" ? "fermée" : "", i.labels.join(", "), i.assignees.map((a) => `@${a}`).join(" "), i.milestone && `milestone ${i.milestone}`]
+export function boardIssueFacts(i: BoardIssue, { t }: Tongue = FRENCH): string {
+  return [i.state === "closed" ? t("board.issue.closed") : "", i.labels.join(", "), i.assignees.map((a) => `@${a}`).join(" "), i.milestone && t("board.issue.milestone", { name: i.milestone })]
     .filter(Boolean).join(" · ");
 }
 
 /** Whence a state is entered, in words. */
-export function boardSources(s: BoardState): string {
-  if (s.sources === null) return "depuis tout état";
-  return s.sources.length ? `depuis ${s.sources.join(", ")}` : "depuis aucun état";
+export function boardSources(s: BoardState, { t }: Tongue = FRENCH): string {
+  if (s.sources === null) return t("board.sources.any");
+  return s.sources.length ? t("board.sources.from", { states: s.sources.join(", ") }) : t("board.sources.none");
 }
 
 /** The board's file beside its active definition, in words. */
-export function boardFileText(f: BoardFile): string {
+export function boardFileText(f: BoardFile, { t }: Tongue = FRENCH): string {
   switch (f.status) {
-    case "same": return f.problem ? "la définition active, qui ne se lit plus : à réparer" : "à jour : la définition active est celle du fichier";
-    case "changed": return "modifié à la main : la prochaine passe du moteur l'adopte";
-    case "invalid": return "invalide : le board reste sur sa dernière définition valide";
-    case "missing": return "absent : le board garde sa dernière définition";
+    case "same": return f.problem ? t("board.file.sameProblem") : t("board.file.same");
+    case "changed": return t("board.file.changed");
+    case "invalid": return t("board.file.invalid");
+    case "missing": return t("board.file.missing");
   }
 }
 

@@ -3,6 +3,7 @@
 // is flat: a box per state in the column of its rank, a curve per `from`. Otherwise a zone per column, left to right: unfolded, its
 // states stacked, with their links and their returns; folded, one box, and the links in or out of it become one per pair of zones.
 // Without Vue or Nuxt: tested by `pnpm test`.
+import { FRENCH, type Tongue } from "../../../../app/utils/format.ts";
 import type { BoardFlow, WorkflowEdge, WorkflowStage, WorkflowState } from "./boards";
 
 export const FLOW_BOX = { w: 156, h: 48, gapX: 64, gapY: 28, pad: 16 };
@@ -118,18 +119,19 @@ function zonedLayout(flow: BoardFlow, type: string, folded: readonly string[]): 
 }
 
 /** What a selected state or link says, for the rail: a line per fact, in words. */
-export function flowFacts(flow: BoardFlow, selected: string): { title: string; lines: string[]; line: number } | null {
+export function flowFacts(flow: BoardFlow, selected: string, { t }: Tongue = FRENCH): { title: string; lines: string[]; line: number } | null {
+  const and = t("board.flowFacts.and");
   const s = flow.states.find((x) => x.id === selected);
   if (s) {
     const from = flow.edges.filter((e) => e.target === s.id).map((e) => e.source);
     return {
       title: s.label, line: s.line,
       lines: [
-        ...(s.start ? ["Une carte y naît."] : []),
-        ...(s.end ? [s.end === "success" ? "Une carte y a fini, réussie." : "Une carte y a fini, échouée."] : []),
-        s.anywhere ? "On y vient de partout." : `On y vient de : ${from.join(", ") || "aucun état"}.`,
-        ...(s.needs.length ? [`Il faut ${s.needs.join(" et ")}.`] : ["Rien n'est exigé pour y entrer."]),
-        ...(s.types.length ? [`Types de carte qui y passent : ${s.types.join(", ")}.`] : []),
+        ...(s.start ? [t("board.flowFacts.born")] : []),
+        ...(s.end ? [s.end === "success" ? t("board.flowFacts.endSuccess") : t("board.flowFacts.endFailure")] : []),
+        s.anywhere ? t("board.flowFacts.anywhere") : t("board.flowFacts.from", { from: from.join(", ") || t("board.flowFacts.noState") }),
+        ...(s.needs.length ? [t("board.flowFacts.needs", { needs: s.needs.join(and) })] : [t("board.flowFacts.nothing")]),
+        ...(s.types.length ? [t("board.flowFacts.types", { types: s.types.join(", ") })] : []),
       ],
     };
   }
@@ -139,9 +141,9 @@ export function flowFacts(flow: BoardFlow, selected: string): { title: string; l
   return {
     title: `${e.source} → ${e.target}`, line: to?.line ?? 0,
     lines: [
-      ...(e.back ? ["Un retour en arrière."] : []),
-      e.types.length ? `Types de carte qui la prennent : ${e.types.join(", ")}.` : "Aucun type ne la prend.",
-      ...(to?.needs.length ? [`Pour entrer en ${to.label} : ${to.needs.join(" et ")}.`] : []),
+      ...(e.back ? [t("board.flowFacts.back")] : []),
+      e.types.length ? t("board.flowFacts.edgeTypes", { types: e.types.join(", ") }) : t("board.flowFacts.edgeNoType"),
+      ...(to?.needs.length ? [t("board.flowFacts.enter", { state: to.label, needs: to.needs.join(and) })] : []),
     ],
   };
 }
