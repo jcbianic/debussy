@@ -33,6 +33,7 @@ class Launch:
     cwd: str
     model: str
     effort: str = ""
+    harness: str = "claude"  # the harness the session runs on, fixed at its birth: which adapter takes the run (`Harnesses`)
     kit: Kit | None = None  # what the session is given to run on, in no harness's words (ADR 0083): the adapter translates it
     args: tuple[str, ...] = ()  # of a row before the kit: what its starter added to each run's command line, passed as it gave it
 
@@ -46,6 +47,8 @@ class Ref:
     pid: int | None = None
     session: str = ""
     transcript: str | None = None
+    harness: str = "claude"
+    native: str = ""  # the id the harness gave the session, when the ledger knows it: where a harness that chooses its own id keeps it
 
 
 @dataclass(frozen=True)
@@ -56,6 +59,7 @@ class Events:
     steps: tuple[Step, ...] = ()
     transcript: str | None = None
     trace: RunTrace = field(default_factory=RunTrace)
+    native: str = ""  # the id the harness gave the session, as soon as the run says it ("": not yet, or a harness that takes ours)
 
 
 class LaunchError(Exception):

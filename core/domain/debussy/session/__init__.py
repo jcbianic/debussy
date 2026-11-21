@@ -33,7 +33,7 @@ another brick, an extension):
 
     wire(ledger, settings)    the brick on its real adapters (Claude on this machine), its variables read from `settings.env`
     FakeAgent                 the runner that runs nothing, for tests (it writes the stream-json a run would; the same parse reads it): Sessions(open_ledger(":memory:"), FakeAgent(), media=tmp_path)
-    SCHEMA_V1…SCHEMA_V17     its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V18     its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py and gates.py (the words and the rules, pure), store.py (its tables), runner.py (the seam
 to a harness: `AgentRunner`, `Launch`, in the words of no harness) and claude.py (`ClaudeLocal`: Claude Code, where the Kit is translated
@@ -78,6 +78,7 @@ from debussy.session.store import (
     SCHEMA_V15,
     SCHEMA_V16,
     SCHEMA_V17,
+    SCHEMA_V18,
 )
 from debussy.session.stream import parse_stream
 from debussy.session.views import (
@@ -160,6 +161,7 @@ __all__ = [
     "SCHEMA_V15",
     "SCHEMA_V16",
     "SCHEMA_V17",
+    "SCHEMA_V18",
     "STATUSES",
     "Archived",
     "Attachment",

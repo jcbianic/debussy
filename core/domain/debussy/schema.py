@@ -182,6 +182,7 @@ MIGRATIONS: tuple[str, ...] = (
     account.SCHEMA_V4,  # 92. quota_pace: the pace the Director asks of the quota, a mode on a window (card 109)
     session.SCHEMA_V17,  # 93. sessions.kit: what a session is given to run on, in no harness's words; `args` no longer written (ADR 0083)
     agent.SCHEMA_V11,  # 94. assignments.kit: what an assignment was given at its birth, in no harness's words; `args` no longer written (ADR 0083)
+    session.SCHEMA_V18,  # 95. sessions.harness and native: the harness a session runs on, fixed at its birth, and the id it gave the session (ADR 0085)
 )
 
 

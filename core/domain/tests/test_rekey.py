@@ -319,7 +319,7 @@ WITHOUT_ID = {
     "runs": "status started_at ended_at stop_reason by_kind rate_limits rate_limits_at expects missing debussy",  # expects, missing: tool names; debussy: version@commit
     "session_ceilings": "budget_period recomputed_at",
     "session_model_base": "model",
-    "sessions": "started_at owner_kind requester_kind status model effort thread ended_at archived_at context_model",
+    "sessions": "started_at owner_kind requester_kind status model effort thread ended_at archived_at context_model harness native",
     "id_rekey": "kind old new",  # the correspondence itself, kept for the files' step
 }
 

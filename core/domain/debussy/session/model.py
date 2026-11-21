@@ -237,6 +237,22 @@ def rate_limits_json(windows: Sequence[RateWindow]) -> str:
     return json.dumps([w.__dict__ for w in windows], separators=(",", ":")) if windows else ""
 
 
+HARNESSES = ("claude", "vibe")  # the CLIs of agent a session may run on (ADR 0083, D1): Claude Code, Mistral Vibe
+
+
+def checked_harness(harness: str) -> str:
+    """The harness a start names (empty: Claude Code), or INVALID `HARNESS` for one that is not known."""
+    if harness and harness not in HARNESSES:
+        raise invalid("HARNESS", f"harnais inconnu {harness!r} : {' | '.join(HARNESSES)}")
+    return harness or "claude"
+
+
+def resumes(harness: str, native: str, has_runs: bool) -> bool:
+    """Whether a run is a resume: the session has run before and its harness can find it again. A harness that gives its own id (Vibe)
+    resumes by it, so a session that never learned it opens a new session of the harness (ADR 0083, D6)."""
+    return has_runs and (harness == "claude" or bool(native))
+
+
 @dataclass(frozen=True)
 class SessionEntry:
     """A session as the ledger holds it. `status`, `ended_at` and `cost_usd` are the roll-up of its runs (`rollup`); `archived_at`
@@ -262,6 +278,8 @@ class SessionEntry:
         ""  # of before the kit: its runs' launch arguments as its starter gave them, a JSON list ("" for none): read, no longer written
     )
     kit: str = ""  # what it is given to run on (`Kit`), as JSON ("" for none): given to each run, translated by the harness's adapter
+    harness: str = "claude"  # the CLI of agent it runs on, fixed at its birth (`HARNESSES`, ADR 0083, D5)
+    native: str = ""  # the id its harness gave it, when the harness does not let it choose (Vibe): what a resume goes by (D6)
     context_used: int = 0  # how full its context was at the end of its last run that said so (`filled`), kept for a cheap read
     context_window: int = 0
     context_model: str = ""
