@@ -68,3 +68,10 @@ test("the hint gives both forms of a condition", async () => {
   const states = (await hint()).get("[[states]]")!;
   for (const c of conditions) assert.ok(states.includes(`{ ${c} =`), c);
 });
+
+test("the file is shown by its folder: the board's id, which names the file, is not read", async () => {
+  const { find } = await mount(Definition, props());
+  const code = find(".board-definition__file code")!;
+  assert.equal(code.textContent, "/i/boards/");
+  assert.equal(code.getAttribute("title"), "/i/boards/b.toml");
+});

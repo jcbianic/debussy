@@ -256,7 +256,7 @@ test("creating a session lands on its page and the answer comes", EACH, async ()
   assert.match(await page.locator("nav.crumbs").innerText(), /Observabilité[\s\S]*Sessions[\s\S]*Demo/);   // reached by its id, shown by its name
   assert.equal(await page.title(), "demo · Démo");
   assert.match(await page.locator("[data-test=status]").innerText(), /done/);
-  assert.match(await page.locator("[data-test=id]").innerText(), /^[0-9a-f-]{36}$/);
+  assert.match(await page.locator("[data-test=meta] [data-test=copy-id]").getAttribute("title"), /[0-9a-f-]{36}$/);   // the uuid is copied, no longer read (card 87)
   const head = await page.locator("[data-test=meta]").innerText();
   assert.match(head, /owner director/);
   assert.match(head, /fil fil-1/);
@@ -345,7 +345,7 @@ test("the index shows the session's characteristics: thread, folder, model, cost
   assert.match(await page.locator("[data-test=state]").innerText(), /done\s+1/);   // no session chosen: the state of the sessions
   await choose(r);
   const peek = page.locator("[data-test=peek]");
-  assert.match(await peek.innerText(), /ID\s+[0-9a-f-]{36}/);
+  assert.match(await peek.locator("[data-test=copy-id]").getAttribute("title"), /[0-9a-f-]{36}$/);   // the uuid is copied, no longer read (card 87)
   assert.match(await peek.innerText(), /Owner\s+director/);
   assert.match(await peek.innerText(), /Demandée par\s+director/);
   await page.click("[data-test=peek-close]");
@@ -4385,6 +4385,37 @@ test("the page Skills, reached from the sidebar: a skill written in skills/, ope
 
 // Every test before has run its pages: none left an error in the browser's console (the stop below closes them).
 test("no error reached the browser's console", EACH, () => assert.deepEqual(errors, []));
+
+test("the console shows no emitted id: no page of the Director's reads one of the registry's, but where a session is drawn (87b lifts that)", EACH, async () => {
+  // A board, a card and two agents of one name, all asked for by their names: the system emits their ids (ADR 0076).
+  const [verdi, autreVerdi] = [agentNamed("Verdi"), agentNamed("Verdi")];
+  const garde = await boardNamed("Garde", () => LIVRAISON.replace('name = "Livraison"\n', `name = "Garde"\nrecruits = ["${verdi}"]\n`));
+  const made = await (await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte sous garde", board: garde, brief: "Livre." }) })).json();
+  // The ids as the CLI lists them: the boards and the agents of the instance, those of a word (a file of the former ids) apart.
+  const emitted = /^[a-hjkmnp-tv-z][0-9a-hjkmnp-tv-z]{5}$/;
+  const boards = JSON.parse(debussy("board", "list", "--json").stdout).boards.map((b) => b.id);
+  const agents = JSON.parse(debussy("agent", "list", "--json").stdout).agents.map((a) => a.id);
+  const ids = [...new Set([...boards, ...agents])].filter((id) => emitted.test(id));
+  for (const id of [garde, verdi, autreVerdi]) assert.ok(ids.includes(id), `the CLI lists ${id}`);
+  const pages = ["/", `/boards/${garde}`, `/boards/${garde}/cards/${made.id}`, "/organisation", `/organisation/${verdi}`, `/organisation/${autreVerdi}`,
+    "/observability/sessions", "/observability/assignments", "/observability/host", "/observability/queue", "/observability/quota", "/instance", `/instance/boards/${garde}`];
+  for (const path of pages) {
+    await page.goto(`${BASE}${path}`);
+    await hydrated();
+    await page.waitForLoadState("networkidle");
+    // The text a person reads, less what a session's components draw: a session link, a row, its conversation, an assignment's name (composed by the core: 87b-2), a mark (87b gives them a label, and this exclusion goes).
+    const seen = await page.evaluate(() => {
+      const body = document.body.cloneNode(true);
+      body.querySelectorAll("[data-session], [data-test=chat], .assignment-name, a[href*='/observability/sessions/'], [data-test=session-row]").forEach((e) => e.remove());
+      body.querySelectorAll("script, style").forEach((e) => e.remove());   // the page's payload is data, not text
+      return body.textContent;
+    });
+    for (const id of ids) {
+      const at = new RegExp(`(^|[^0-9a-z])${id}([^0-9a-z]|$)`).exec(seen);
+      assert.ok(!at, `${path} shows the id ${id}: « ${at && seen.slice(Math.max(0, at.index - 60), at.index + 60).replace(/\s+/g, " ")} »`);
+    }
+  }
+});
 
 test("`debussy stop` stops the gateway and the console, and `debussy start` with them", EACH, async () => {
   const stop = spawnSync("uv", ["run", "debussy", "stop"], { cwd: core, env, encoding: "utf8" });

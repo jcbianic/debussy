@@ -2,7 +2,7 @@
 // The board's definition, to edit: the TOML text of its file, which the gateway checks whole when it is saved. A mistake is refused with
 // its place (« states[2].from : … ») and changes nothing: the board stays on its active definition. Why the file does not read, unless
 // it is the active definition (then it is the board's own problem, which the page says). Presenter: the page holds the draft (v-model)
-// and saves it. Its hint sums up the grammar of core/domain/debussy/board/model.py in French; Definition.test.ts holds it to it.
+// and saves it. Its file is shown by its folder: the name of the file is the board's id, which is not read (card 87), the whole path is in the tooltip. Its hint sums up the grammar of core/domain/debussy/board/model.py in French; Definition.test.ts holds it to it.
 import type { BoardFile } from "../../utils/boards";
 
 const props = defineProps<{ file: BoardFile; busy: boolean; failure: string; dirty: boolean; cursor?: { line: number; at: number } | null }>();
@@ -22,7 +22,7 @@ defineEmits<{ save: []; reset: [] }>();
 
 <template>
   <section ref="root" class="board-definition" data-test="board-definition">
-    <p class="board-definition__file"><code>{{ file.path }}</code> — {{ boardFileText(file) }}</p>
+    <p class="board-definition__file"><code :title="file.path">{{ file.path.replace(/[^/]+$/, "") }}</code> — {{ boardFileText(file) }}</p>
     <BaseNotice v-if="file.problem && file.status !== 'same'" tone="bad" icon="i-lucide-file-warning" data-test="board-file-problem">{{ file.problem }}</BaseNotice>
     <form class="form-stack form-stack--start" @submit.prevent="$emit('save')">
       <UTextarea v-model="draft" data-no-extension class="field-wide board-editor" :rows="24" spellcheck="false" aria-label="Définition du board (TOML)" data-test="board-editor" />
