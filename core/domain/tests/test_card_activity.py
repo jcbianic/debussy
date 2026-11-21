@@ -12,6 +12,7 @@ from conftest import card_branch, touching
 from debussy.agent import AssignmentTell, Birth
 from debussy.board import SetPause
 from debussy.card import Decide, NewCard, ReviewComment
+from debussy.journal import Journal
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.session import LaunchTerms, SetCeilings, Start, Tell
@@ -624,8 +625,8 @@ def reviewed(world):
     return world, c
 
 
-def rc(path="a.py", line=2, text="Pourquoi ?", side="new"):
-    return ReviewComment(path=path, line=line, text=text, side=side)
+def rc(path="a.py", line=2, text="Pourquoi ?", side="new", end=None):
+    return ReviewComment(path=path, line=line, text=text, side=side, end_line=end)
 
 
 def comments(w, c):
@@ -669,6 +670,26 @@ def test_a_comment_whose_line_moved_with_the_branch_is_shown_outdated(reviewed):
     assert x.outdated
 
 
+def long_line(w, c, size):
+    (w.repo / "long.py").write_text("x" * size + "\n")
+    _git(w.repo, "add", "-A"), _git(w.repo, "commit", "-qm", "long")
+    w.cards.review(c, rc("long.py", 1), DIRECTOR)
+    [x] = next(f for f in w.cards.diff(c).files if f.path == "long.py").comments
+    return x
+
+
+def test_a_comment_on_a_line_of_500_characters_is_not_outdated_when_the_diff_is_read_again(reviewed):
+    w, c = reviewed
+    x = long_line(w, c, 500)
+    assert (x.anchor, x.outdated) == ("x" * 500, False)
+
+
+def test_a_comment_on_a_line_of_2500_characters_keeps_an_anchor_of_2000_and_is_not_outdated(reviewed):
+    w, c = reviewed
+    x = long_line(w, c, 2500)
+    assert (x.anchor, x.outdated) == ("x" * 2000, False)
+
+
 def test_a_review_is_refused_whole_for_a_file_or_a_line_outside_the_diff(reviewed):
     w, c = reviewed
     assert kinded(lambda: w.cards.review(c, [rc(), rc("zz.py")], DIRECTOR)) == (Kind.INVALID, "DIFF_FILE")
@@ -676,6 +697,92 @@ def test_a_review_is_refused_whole_for_a_file_or_a_line_outside_the_diff(reviewe
     assert kinded(lambda: w.cards.review(c, [rc(), rc(line=1, side="old")], DIRECTOR)) == (Kind.INVALID, "DIFF_LINE")  # kept, not removed
     assert comments(w, c) == []  # the valid one of each refused batch was not written either
     assert w.cards.review(c, rc(line=2, side="old"), DIRECTOR).count == 1  # `two`, removed: a line of the old side
+
+
+@pytest.fixture
+def ranged(reviewed):
+    """`reviewed`, and `c.py`: twelve lines on the base, its lines 2 to 4 replaced and its line 12 too, so that the diff shows its lines 1 to
+    7 and 9 to 12 on the new side (line 8 is not in it), and 2 to 4 and 12 on the old."""
+    w, c = reviewed
+    repo = w.repo
+    _git(repo, "checkout", "-q", "main")
+    (repo / "c.py").write_text("".join(f"l{n}\n" for n in range(1, 13)))
+    _git(repo, "add", "."), _git(repo, "commit", "-qm", "c")
+    _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    _git(repo, "checkout", "-q", f"card-{c}-sujet")
+    _git(repo, "rebase", "-q", "main")
+    new = [f"n{n}" if n in (2, 3, 4, 12) else f"l{n}" for n in range(1, 13)]
+    (repo / "c.py").write_text("".join(f"{t}\n" for t in new))
+    _git(repo, "commit", "-qam", "edit c")
+    return w, c
+
+
+def test_a_range_is_one_line_of_the_journal_with_its_end_and_an_anchor_of_its_lines(ranged):
+    w, c = ranged
+    r = w.cards.review(c, rc("c.py", 2, "Ces trois-là", end=4), DIRECTOR)
+    assert r.count == 1
+    [e] = comments(w, c)
+    assert e.text == "c.py:2-4 : Ces trois-là"
+    [x] = next(f for f in w.cards.diff(c).files if f.path == "c.py").comments
+    assert (x.line, x.end_line, x.side, x.anchor, x.outdated) == (2, 4, "new", "n2\nn3\nn4", False)
+
+
+def test_a_comment_on_one_line_is_written_as_before_and_read_with_its_end_equal_to_its_line(ranged):
+    w, c = ranged
+    w.cards.review(c, [rc("c.py", 2), rc("c.py", 3, end=3)], DIRECTOR)
+    one, same = [e for e in Journal(w.ledger).of(f"card:{c}") if e.kind == "comment"]
+    assert one.text == "c.py:2 : Pourquoi ?" and same.text == "c.py:3 : Pourquoi ?"
+    assert all("end_line" not in e.data for e in (one, same))  # the line is written as it was before ranges
+    assert [(x.line, x.end_line) for x in next(f for f in w.cards.diff(c).files if f.path == "c.py").comments] == [(2, 2), (3, 3)]
+
+
+def test_a_range_is_refused_whole_for_a_gap_the_other_side_a_far_end_or_a_backward_range(ranged):
+    w, c = ranged
+    bad = [
+        rc("c.py", 7, end=9),  # line 8 is not in the diff
+        rc("c.py", 2, end=5, side="old"),  # 5 is kept, not removed
+        rc("c.py", 11, end=13),  # past the diff's end
+        rc("c.py", 4, end=2),  # backward
+    ]
+    for x in bad:
+        assert kinded(lambda x=x: w.cards.review(c, [rc("c.py", 2), x], DIRECTOR)) == (Kind.INVALID, "DIFF_LINE")
+    assert comments(w, c) == []  # a faulty batch writes nothing
+    with pytest.raises(DomainError) as e:
+        w.cards.review(c, rc("c.py", 7, end=9), DIRECTOR)
+    assert "n'a pas les lignes 7 à 9 (new)" in e.value.why
+    with pytest.raises(DomainError) as e:
+        w.cards.review(c, rc("c.py", 99), DIRECTOR)
+    assert "n'a pas de ligne 99 (new)" in e.value.why
+    assert w.cards.review(c, rc("c.py", 2, end=4, side="old"), DIRECTOR).count == 1  # removed lines 2 to 4 are whole
+
+
+def test_a_range_is_outdated_when_one_of_its_lines_changes_or_it_is_no_longer_whole(ranged):
+    w, c = ranged
+    w.cards.review(c, [rc("c.py", 2, end=4), rc("c.py", 5, end=7)], DIRECTOR)
+    repo = w.repo
+    (repo / "c.py").write_text((repo / "c.py").read_text().replace("n3", "N3"))
+    _git(repo, "commit", "-qam", "move")
+    first, second = next(f for f in w.cards.diff(c).files if f.path == "c.py").comments
+    assert (first.outdated, second.outdated) == (True, False)
+    (repo / "c.py").write_text((repo / "c.py").read_text().replace("l6\n", "l6\nl6b\n"))  # still whole, but the text moved
+    _git(repo, "commit", "-qam", "more")
+    assert next(f for f in w.cards.diff(c).files if f.path == "c.py").comments[1].outdated is True
+    (repo / "c.py").write_text("n2\n")  # the range's lines are gone
+    _git(repo, "commit", "-qam", "gone")
+    assert all(x.outdated for x in next(f for f in w.cards.diff(c).files if f.path == "c.py").comments)
+
+
+def test_a_batch_with_ranges_is_one_message_sorted_by_the_first_line_and_says_removed_lines(ranged):
+    w, c = ranged
+    w.cards.review(
+        c, [rc("c.py", 9, end=11, text="B"), rc("c.py", 2, end=4, text="A"), rc("c.py", 2, end=3, side="old", text="C")], DIRECTOR
+    )
+    [m] = [m for m in w.sessions.get("card-1").messages if m.body.startswith("Revue de ta carte")]
+    assert m.body.split("\n")[1:4] == [
+        "- `c.py:2-3` (lignes supprimées) : C",
+        "- `c.py:2-4` : A",
+        "- `c.py:9-11` : B",
+    ]
 
 
 def test_a_batch_has_a_ceiling_a_text_limit_and_is_not_empty(reviewed):
@@ -687,6 +794,8 @@ def test_a_batch_has_a_ceiling_a_text_limit_and_is_not_empty(reviewed):
     assert w.cards.review(c, [rc()] * 100, DIRECTOR).count == 100
     with pytest.raises(ValidationError):
         ReviewComment(path="a.py", line=0, text="x")
+    with pytest.raises(ValidationError):
+        ReviewComment(path="a.py", line=1, end_line=0, text="x")
 
 
 def test_a_card_without_a_branch_is_refused_and_an_archived_one_too(act):
