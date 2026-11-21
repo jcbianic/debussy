@@ -24,7 +24,7 @@ test("what waits for the Director comes first, under its verbs, then a rule and 
 test("a card that waits for him is a whole link to its card, with how long, and a late one says so", async () => {
   const { find } = await mount(Line, props(fold([wait(2, "Une question", "asks", 0, true), wait(3, "Un verdict", "awaits")])));
   const late = find("[data-test=board-awaiting-card-2]")!;
-  assert.equal(late.getAttribute("href"), "/boards/flux/cards/2");
+  assert.equal(late.getAttribute("href"), "/cards/2");
   assert.ok(late.hasAttribute("data-late"));
   assert.match(late.textContent!, /Une question/);
   assert.match(late.textContent!, /#2 · depuis 3 h 05/);
