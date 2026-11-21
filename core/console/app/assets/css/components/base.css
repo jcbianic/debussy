@@ -88,8 +88,6 @@
 .table tbody tr:hover { background: var(--sk-surface); }
 .table tr[data-dim] { opacity: .62; }
 .table [data-align="end"] { text-align: right; }
-.table [data-miss] { color: var(--sk-warn); font-weight: 700; }
-.table [data-miss] .iconify { margin-right: 4px; vertical-align: -2px; }
 /* A header that sorts, a clickable row (`data-selectable`), the chosen row (`data-selected`). */
 .table__sort { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
 .table__sort:hover, .table th[aria-sort="ascending"], .table th[aria-sort="descending"] { color: var(--sk-ink); }

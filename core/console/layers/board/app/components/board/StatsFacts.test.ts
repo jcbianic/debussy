@@ -37,9 +37,9 @@ const by_type = [
 test("a board that sets targets shows « Par type » under its facts: each median beside its target, over it marked, no target titled", async () => {
   const { find, findAll } = await mount(StatsFacts, { stats: { ...stats, by_type } });
   assert.equal(findAll("dl dt").length, 9);
-  const rows = findAll("[data-test=board-stats-types] tbody tr").map((r) => [...r.querySelectorAll("td")].map((c) => c.textContent));
-  assert.deepEqual(rows, [["Moyenne", "$1.80 / $2.00", "2 h 00 / 1 h 00"], ["Petite", "—", "—"]]);
-  assert.deepEqual(findAll("[data-test=board-stats-types] th").map((h) => h.textContent), ["Type", "Coût médian", "Délai médian"]);
+  assert.equal(find("table"), null);   // each type is a block, its cost and its lead stacked: nothing to cut at the rail's width
+  const rows = findAll("[data-test=board-stats-types] > li").map((li) => [li.querySelector("b")!.textContent, ...[...li.querySelectorAll(".board-types__row")].map((r) => r.textContent!.replace(/\s+/g, " ").trim())]);
+  assert.deepEqual(rows, [["Moyenne", "Coût$1.80 / $2.00", "Délai2 h 00 / 1 h 00"], ["Petite", "Coût—", "Délai—"]]);
   const marked = findAll("[data-test=board-stats-types] [data-miss]");
   assert.deepEqual(marked.map((c) => c.textContent), ["2 h 00 / 1 h 00"]);   // the cost is under its target
   assert.ok(find("[data-test=board-stats-types]"));
@@ -47,8 +47,8 @@ test("a board that sets targets shows « Par type » under its facts: each media
 
 test("a median with no target shows its target « — », titled", async () => {
   const { find } = await mount(StatsFacts, { stats: { ...stats, by_type: [{ ...by_type[0]!, cost_target_usd: null }] } });
-  const cell = find("[data-test=board-stats-types] tbody td:nth-child(2)")!;
-  assert.deepEqual([cell.textContent, (cell.querySelector("[title]") ?? cell).getAttribute("title")], ["$1.80 / —", "sans cible"]);
+  const cell = find("[data-test=board-stats-types] .board-types__row span")!;
+  assert.deepEqual([cell.textContent, cell.getAttribute("title")], ["$1.80 / —", "sans cible"]);
 });
 
 test("a board with no targets draws its facts and nothing more", async () => {
