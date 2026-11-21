@@ -4,9 +4,10 @@
 import type { CardCost } from "../../utils/cards";
 
 const { t } = useI18n();
+const tongue = useTongue();
 const props = defineProps<{ cost: CardCost | null }>();
 const emit = defineEmits<{ open: [] }>();
-const split = computed(() => (props.cost ? cardRailCost(props.cost) : null));
+const split = computed(() => (props.cost ? cardRailCost(props.cost, tongue.value) : null));
 </script>
 
 <template>

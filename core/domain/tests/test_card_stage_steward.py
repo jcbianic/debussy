@@ -263,7 +263,8 @@ def test_a_handed_card_is_not_stalled_nor_unsaid_and_wakes_no_task_steward(world
     world.cards.set_state(c, "landing")
     minutes(world, 5)
     assert not seen(world, c).stalled
-    assert world.cards.watch("flux").unsaid == []
+    guard = next(m for m in world.cards.stewards("flux").stewards if m.id == "watch")  # the guard's cards not told yet: none
+    assert [x.card for x in guard.cards if not x.told] == []
     world.cards.sweep()
     assert not [x for x in world.assignments.list(owner="board:flux").assignments if x.name.startswith("task-")]
 
