@@ -21,7 +21,6 @@ test("a watched state shows its stage steward as a button: its agent, how many c
   assert.match(mark.textContent!, /2 en charge/);
   assert.doesNotMatch(mark.textContent!, /après/);
   assert.equal(find("[data-test=board-stage-mark] [data-status]")!.getAttribute("data-status"), "unborn");
-  assert.equal(find("[data-test=board-stage-none]"), null);
   mark.click();
   assert.deepEqual(emitted.open, [["stage:landing"]]);
 });
@@ -37,17 +36,12 @@ test("the archivist is marked as such", async () => {
   assert.equal(find("[data-test=board-stage-mark]")!.getAttribute("data-archiving"), "true");
 });
 
-test("a state without a stage steward says « sans veille », and is neither a button, nor focusable, nor listens to a click", async () => {
+test("a state without a stage steward renders nothing: no mark, no button", async () => {
   const { find, emitted } = await mount(StageMark, { state: STATE, steward: undefined });
-  const none = find("[data-test=board-stage-none]") as HTMLElement;
-  assert.equal(none.tagName, "SPAN");
-  assert.match(none.textContent!, /sans veille/);
-  assert.equal(none.getAttribute("title"), "Personne n'est prévenu des cartes qui entrent dans cet état.");
-  assert.equal(none.getAttribute("tabindex"), null);
-  assert.equal(none.getAttribute("role"), null);
   assert.equal(find("[data-test=board-stage-mark]"), null);
+  assert.equal(find("[data-test=board-stage-none]"), null);
   assert.equal(find("button"), null);
-  none.click();
+  assert.equal(find("span"), null);
   assert.deepEqual(emitted, {});
 });
 
@@ -65,13 +59,13 @@ test("the mark shows the agent's face and its state in place of its name, the na
   assert.equal(find("[data-test=board-stage-presence]"), null);
 });
 
-test("an agent that is no recruit has no face to show: its name stays, and « sans veille » is unchanged", async () => {
+test("an agent that is no recruit has no face to show: its name stays", async () => {
   const { find } = await mount(StageMark, { state: STATE, steward: stage(), presence: "quiet" });
   assert.equal(find("[data-test=board-stage-mark] .persona__face"), null);
   assert.equal(text(find, "[data-test=board-stage-mark] b"), "lander");
 });
 
-test("in the board's columns, every state carries a mark, the folded and the final ones too: seven states of a board with no stage steward are seven « sans veille »", async () => {
+test("in the board's columns, a board with no stage steward shows no mark, the folded and the final states too: seven states, none", async () => {
   const { h } = await import("vue");
   const { default: Columns } = await import("../../../../../app/components/base/Columns.vue");
   const ids = ["framing", "go", "build", "validation", "landing", "delivered", "closed"];
@@ -84,7 +78,8 @@ test("in the board's columns, every state carries a mark, the folded and the fin
   const stewards = [] as BoardStewardState[];
   const slots = { limit: ({ state: id }: { state: string }) => h(StageMark, { state: { id, label: id }, steward: boardStewardFor(stewards, id) }) };
   const { findAll } = await mount(Columns, { columns, strays: [], busy: false, cardTo: () => "", sessionTo: () => "" }, slots as unknown as Record<string, () => unknown>);
-  assert.equal(findAll("[data-test=board-stage-none]").length, ids.length);
+  assert.equal(ids.length, 7);
+  assert.equal(findAll("[data-test=board-stage-none]").length, 0);
   assert.equal(findAll("[data-test=board-stage-mark]").length, 0);
 });
 
