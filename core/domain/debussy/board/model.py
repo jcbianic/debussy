@@ -20,6 +20,7 @@ LOGIN = re.compile(r"@me|[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})")  # an issue group's
 EVERY = re.compile(r"(\d{1,4})([mhd])")  # a routine's interval: a number, then m (minutes), h (hours) or d (days)
 EVERY_UNIT = {"m": 1, "h": 60, "d": 24 * 60}  # in minutes
 EVERY_MAX = 7 * 24 * 60  # a routine's interval, in minutes: a week at most (a minute at least)
+LEAD_MAX = 90 * 24 * 60  # a lead target (`[targets]`, ADR 0078), in minutes: 90 days at most (a minute at least)
 ROUTINE_QUOTAS = ("ok", "warn")  # the levels of the account's quota a routine may ask at worst (`bad` would ask for nothing)
 TEST_STEPS_MAX = 30  # the most test steps a board declares (`[[test]]`, ADR 0052)
 SHELL_OPERATORS = frozenset(

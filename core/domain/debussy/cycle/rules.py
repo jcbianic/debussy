@@ -1,6 +1,6 @@
 """rules: a cycle's judgement read once, in the views that cross the module's interface (`CycleRules`): it judges a card on
 its facts (`model.Facts`) by its cycle (`judge.Cycle`: its states, its end states among them, its types) and weighs its activity by its
-board's `[activity]` and `[watch]` (the board's, not the cycle's). `Cycles` is what a board's file gives: the cycle of its
+board's `[activity]` and `[watch]` (the board's, not the cycle's), and holds its `[targets]` (ADR 0078). `Cycles` is what a board's file gives: the cycle of its
 cards and the columns of its cards' states. A card asks for them once, then judges as often as it
 needs on what was read."""
 
@@ -34,10 +34,22 @@ class CycleRules:
     """The rules of a board's cycle of cards, judging a card on its facts (`judge.Cycle`), in the interface's
     views. Its states and its types are drawn once, however many it judges."""
 
-    def __init__(self, cycle: judge.Cycle, activity: d.Activity | None = None, watch: d.Watch | None = None):
+    def __init__(
+        self,
+        cycle: judge.Cycle,
+        activity: d.Activity | None = None,
+        watch: d.Watch | None = None,
+        targets: d.Targets | None = None,
+    ):
         """`cycle`: the cycle judged; `activity`: how its board weighs a card's activity (`[activity]`, the board's, not the cycle's;
-        None: the default weighing); `watch`: its board's watch (ADR 0046; None: none)."""
+        None: the default weighing); `watch`: its board's watch (ADR 0046; None: none); `targets`: its board's (ADR 0078; None: none)."""
         self._cycle, self._activity, self._watch = cycle, activity or d.Activity(), watch
+        self._targets = targets or d.Targets()
+
+    @property
+    def targets(self) -> d.Targets:
+        """The board's targets (ADR 0078), which a card sets its figures against: the rule is the value's (`Targets.gaps`)."""
+        return self._targets
 
     @property
     def start(self) -> str:
@@ -301,11 +313,12 @@ class Cycles:
         columns: Sequence[d.Column] = (),
         activity: d.Activity | None = None,
         watch: d.Watch | None = None,
+        targets: d.Targets | None = None,
     ) -> Cycles:
-        """The cycle of a board's cards, its `activity` and its `watch` weighing them."""
+        """The cycle of a board's cards, its `activity` and its `watch` weighing them, its `targets` setting their figures."""
         return cls(
             columns=[ColumnView.of(c) for c in columns],
-            cards=CycleRules(cards, activity, watch),
+            cards=CycleRules(cards, activity, watch, targets),
         )
 
     @classmethod
