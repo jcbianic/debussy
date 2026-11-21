@@ -16,7 +16,7 @@ from contextlib import AbstractContextManager
 from dataclasses import replace
 from typing import Any
 
-from debussy.card.model import CardEntry
+from debussy.card.model import CardEntry, fold
 from debussy.kernel.caller import Caller
 from debussy.kernel.sqlite import Ledger
 
@@ -228,8 +228,8 @@ def _where(
         terms.append(f"state NOT IN ({', '.join('?' * len(outside))})")
         args += outside
     if query:
-        matches = [f"instr(lower({c}), lower(?)) > 0" for c in _SEARCHED]
-        args += [query] * len(_SEARCHED)
+        matches = [f"instr(card_fold({c}), ?) > 0" for c in _SEARCHED]
+        args += [fold(query)] * len(_SEARCHED)
         number = query.removeprefix("#")
         if number.isascii() and number.isdigit():  # a card is also found by its number, `31` or `#31`
             matches.append("id=?")
@@ -242,6 +242,8 @@ class CardStore:
     def __init__(self, ledger: Ledger):
         self._ledger = ledger
         self._db = ledger.db
+        # on this connection alone: the kernel's Ledger knows nothing of it
+        self._db.create_function("card_fold", 1, fold, deterministic=True)
 
     def transaction(self) -> AbstractContextManager[None]:
         """One write transaction on the ledger (BEGIN IMMEDIATE): what is read inside is not changed by another process before the
