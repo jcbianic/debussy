@@ -175,3 +175,34 @@ test("in English, the palette's groups and the catalogue's sections are named in
   assert.equal(paletteGroups(keymap([command("session.tree", ["a"], "page")]), en)[0]!.label, "This page");
   assert.deepEqual(catalogueSections([{ id: "a", label: "A", group: "go", page: "", own: [], keys: [], chosen: false }, { id: "b", label: "B", group: "page", page: "Card", own: [], keys: [], chosen: false }], en).map((s) => s.title), ["Go to", "Card page"]);
 });
+
+const FOUND = [
+  { id: 99, title: "La palette cherche", board: "self", board_name: "Self", state: "draft", state_label: "Brouillon", archived: false },
+  { id: 12, title: "Vieille carte", board: "old", board_name: "Ancien", state: "done", state_label: "Fini", archived: true },
+];
+
+test("without cards, the palette's groups are what they were", () => {
+  const bound = keymap([command("palette", ["meta+k"]), command("go.sessions", ["g s"], "go")]);
+  assert.deepEqual(paletteGroups(bound, FR_TONGUE, []), paletteGroups(bound, FR_TONGUE));
+  assert.ok(!paletteGroups(bound, FR_TONGUE).some((g) => g.id === "cards"));
+});
+
+test("with cards, a last group lists them, unfiltered by the palette's fuzzy search: #number, title, board · state, the archived marked", () => {
+  const bound = keymap([command("palette", ["meta+k"])]);
+  const groups = paletteGroups(bound, FR_TONGUE, FOUND);
+  const last = groups.at(-1)!;
+  assert.equal(last.id, "cards");
+  assert.equal(last.label, "Cartes");
+  assert.equal(last.ignoreFilter, true);
+  assert.deepEqual(last.items.map((i) => [i.card, i.prefix, i.label, i.suffix]), [
+    [99, "#99", "La palette cherche", "Self · Brouillon"],
+    [12, "#12", "Vieille carte", "Ancien · Fini · archivée"],
+  ]);
+  assert.equal(groups[0]!.id, "console");
+});
+
+test("in English, the cards' group is « Cards » and the archived mark is English", () => {
+  const last = paletteGroups(keymap([]), tongueOf("en"), FOUND).at(-1)!;
+  assert.equal(last.label, "Cards");
+  assert.equal(last.items[1]!.suffix, "Ancien · Fini · archived");
+});

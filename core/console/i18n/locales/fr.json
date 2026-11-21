@@ -115,13 +115,16 @@
     },
     "palette": {
       "title": "Commandes",
-      "description": "Aller à une page, agir sur celle-ci, et les raccourcis de chaque commande.",
+      "description": "Aller à une page, agir sur celle-ci, ouvrir une carte, et les raccourcis de chaque commande.",
       "placeholder": "Aller à, faire…",
       "empty": "Aucune commande de ce nom.",
+      "emptyCards": "Aucune commande ni carte de ce nom.",
+      "archived": "archivée",
       "groups": {
         "page": "Cette page",
         "go": "Aller à",
-        "console": "Console"
+        "console": "Console",
+        "cards": "Cartes"
       }
     },
     "sidebar": {

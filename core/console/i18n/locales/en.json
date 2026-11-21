@@ -115,13 +115,16 @@
     },
     "palette": {
       "title": "Commands",
-      "description": "Go to a page, act on this one, and each command's shortcut.",
+      "description": "Go to a page, act on this one, open a card, and each command's shortcut.",
       "placeholder": "Go to, do…",
       "empty": "No command by that name.",
+      "emptyCards": "No command or card by that name.",
+      "archived": "archived",
       "groups": {
         "page": "This page",
         "go": "Go to",
-        "console": "Console"
+        "console": "Console",
+        "cards": "Cards"
       }
     },
     "sidebar": {
