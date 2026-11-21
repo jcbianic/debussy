@@ -526,8 +526,8 @@ test("what the panel says of a card with no verdict to take: its handler owes a 
 });
 
 test("« Carte suivante » says how many are left, in the plural", () => {
-  assert.equal(cardDecideNextText(1), "Carte suivante (1 restante)");
-  assert.equal(cardDecideNextText(3), "Carte suivante (3 restantes)");
+  assert.equal(cardDecideNextText(1), "Carte suivante (1 autre à trancher)");
+  assert.equal(cardDecideNextText(3), "Carte suivante (3 autres à trancher)");
 });
 
 test("the quality rows say a delta against the reference with its sign, and the hot spots a card touches", () => {

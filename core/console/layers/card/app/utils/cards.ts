@@ -780,5 +780,5 @@ export function cardDecideNothing(card: Pick<Schemas["CardDetail"], "activity" |
   return "Rien à trancher sur cette carte.";
 }
 
-/** The button that leaves a card for the next, with how many wait. */
-export const cardDecideNextText = (left: number) => `Carte suivante (${left} restante${left > 1 ? "s" : ""})`;
+/** The button that leaves a card for the next, with how many other verdicts wait on its board (the answers are given on a card's page). */
+export const cardDecideNextText = (left: number) => `Carte suivante (${left} autre${left > 1 ? "s" : ""} à trancher)`;
