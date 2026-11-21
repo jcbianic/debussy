@@ -65,6 +65,7 @@ from debussy.agent import skills as words
 from debussy.agent.conversation import free, live
 from debussy.agent.conversation import pick as chosen
 from debussy.agent.documents import Documents
+from debussy.agent.folder import Folder
 from debussy.agent.identity import AGENTS, FORMER, Agent
 from debussy.agent.library import Library
 from debussy.agent.model import AssignmentEntry, Listed, ProposalEntry
@@ -169,7 +170,10 @@ class Assignments:
         self._ids = ids or Ids(ledger)
         if agents is not None and agents.is_dir():
             self._ids.seed([f.stem for f in agents.glob("*.toml") if is_issued(f.stem)], "agent")
-        self.templates = Templates(agents, self._ids)  # the templates the package carries: list, pull, diff, cited (ADR 0032, D6 bis)
+        self._folder = Folder(agents)  # the instance's files, read again only when they change
+        self.templates = Templates(
+            agents, self._ids, folder=self._folder
+        )  # the templates the package carries: list, pull, diff, cited (ADR 0032, D6 bis)
         self._lock = ledger.lock
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -528,7 +532,7 @@ class Assignments:
 
     def _files(self) -> list[str]:
         """The agents the instance declares, a file each in its `agents/`."""
-        return sorted(p.stem for p in self._agents.glob("*.toml")) if self._agents is not None else []
+        return self._folder.stems()
 
     def create(self, req: NewAgent, caller: Caller = DIRECTOR) -> AgentCreated:
         """An agent born by its name (ADR 0076): its id is emitted now and its file, `agents/<id>.toml`, written with its persona's name
@@ -942,11 +946,16 @@ class Assignments:
             )
         return PostComparison(scope=work.scope, scope_name=work.scope_name, post=work.post, function=work.function, agents=agents)
 
-    def _declarations(self, id: str) -> tuple[Agent | None, str]:
-        """The agent `id` as the instance declares it (None: not there), and why the instance's file does not read."""
+    def _declarations(self, id: str, keepers: Mapping[str, Agent] | None = None) -> tuple[Agent | None, str]:
+        """The agent `id` as the instance declares it (None: not there), and why the instance's file does not read. `keepers`: the
+        instance's, read once by a caller that asks it of every agent (else read now, when the agent keeps documents)."""
         try:
             mine = self._read(id)
-            if mine is not None and mine.owns and (clash := identity.conflict({**self._keepers(), id: mine}, of=id)):
+            if (
+                mine is not None
+                and mine.owns
+                and (clash := identity.conflict({**(self._keepers() if keepers is None else keepers), id: mine}, of=id))
+            ):
                 return None, f"owns : {clash}"
             return mine, ""
         except DomainError as e:
@@ -954,16 +963,17 @@ class Assignments:
 
     def _organisation(self, played: set[str]) -> _Organisation:
         """Every agent the instance declares, or an assignment plays (`played`), as declared (a read of every file)."""
-        ids = sorted({*self._files(), *played})
-        return _Organisation({id: self._declarations(id) for id in ids})
+        ids, keepers = sorted({*self._files(), *played}), self._keepers()
+        return _Organisation({id: self._declarations(id, keepers) for id in ids})
 
     def agent_names(self, ids: Iterable[str]) -> dict[str, str]:
         """The name of each of these agents, by id: its persona's in its file today, else its id. Files are read, once each; the lock is not held."""
-        return {id: self._persona_name(id) for id in set(ids)}
+        keepers = self._keepers()
+        return {id: self._persona_name(id, keepers) for id in set(ids)}
 
-    def _persona_name(self, id: str) -> str:
+    def _persona_name(self, id: str, keepers: Mapping[str, Agent] | None = None) -> str:
         """What a person reads of the agent `id`: its persona's name in its file today, else its id (a file that does not read: its id)."""
-        mine, _ = self._declarations(id)
+        mine, _ = self._declarations(id, keepers)
         return (mine.persona.name if mine else None) or id
 
     def _declared(self, birth: Birth | None) -> Agent | None:
@@ -989,7 +999,10 @@ class Assignments:
             if (self._agents / f"{id}.toml").is_file():
                 raise invalid("NOT_EMITTED", why)
             return None
-        return _declared_by(self._agents, id)
+        d.checked_role(id)
+        if (self._agents.parent / FORMER / f"{id}.toml").is_file():
+            raise invalid("BAD_AGENT", f"{FORMER}/{id}.toml ne se lit plus : l'agent s'écrit {AGENTS}/{id}.toml")
+        return self._folder.read(id, _declared_by)
 
     def _keepers(self) -> dict[str, Agent]:
         """The agents of the instance that keep documents (`owns`), each as its file declares it; a file that does not read keeps none
@@ -1173,17 +1186,10 @@ def _own(a: Listed) -> str:
     return f"assignment:{a.entry.id}"
 
 
-def _declared_by(folder: Path, id: str) -> Agent | None:
-    """The agent `<folder>/<id>.toml` declares (the instance's `agents/`), None when there is no such file; INVALID when it does not
-    read, or when the former `roles/<id>.toml` is still there (ADR 0042)."""
-    d.checked_role(id)
-    if (folder.parent / FORMER / f"{id}.toml").is_file():
-        raise invalid("BAD_AGENT", f"{FORMER}/{id}.toml ne se lit plus : l'agent s'écrit {AGENTS}/{id}.toml")
-    path = folder / f"{id}.toml"
-    if not path.is_file():
-        return None
+def _declared_by(path: Path, text: str) -> Agent:
+    """The agent the file `path` declares (`agents/<id>.toml`) in its `text`; INVALID when it does not read."""
     try:
-        data = tomllib.loads(path.read_text())
+        data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as e:
         raise invalid("BAD_AGENT", f"{path} : {e}") from None
-    return identity.parse(id, data, str(path))
+    return identity.parse(path.stem, data, str(path))
