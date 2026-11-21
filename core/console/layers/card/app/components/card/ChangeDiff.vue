@@ -1,34 +1,98 @@
 <script setup lang="ts">
 // The diff of the open file, alone: its path and its lines added and removed above, then its numbered rows, tinted (the numbers on
 // each side are the brick's: nothing is counted here). A file cut short says so. The margin's « + » of a row opens a field under it;
-// the comment is emitted (`comment`), the queue is the handler's. Under a row: the comments already sent, then those queued.
-// The sent comments whose line is no longer in the diff (`outdated`), and the queued ones with no row, close the file.
+// the comment is emitted (`comment`), the queue is the handler's. A comment is on a line or on a range of lines of one side: a
+// shift-click on a second « + » of the same side, or a drag that starts on a « + » (and on nothing else: pressing on the code or the
+// numbers starts nothing, so selecting and copying text stay as they are) and goes over the rows. `cardSpotRange` says which ranges
+// are whole; a drag that crosses a hole keeps its last whole one; leaving the diff cancels it. Every listener is on the list: none on `window`.
+// Under the last row of a comment: those already sent, then those queued. The sent comments whose lines are no longer as they were
+// (`outdated`, or a range no longer whole), and the queued ones with no rows, close the file.
 import type { CardChange, CardReviewComment } from "../../utils/cards";
 const { shortTime } = useFormat();
 const { t } = useI18n();
 
+type Spot = { line: number; side: "new" | "old" };
+type Range = { line: number; end_line: number; side: "new" | "old" };
 const props = defineProps<{ file: CardChange; queued?: readonly CardReviewComment[] }>();
 const emit = defineEmits<{ comment: [c: CardReviewComment] }>();
-const open = ref<string | null>(null);   // the spot of the row whose field is open
+const start = ref<Spot | null>(null);   // the last « + » pressed: where a shift-click or a drag starts
+const range = ref<Range | null>(null);   // the lines marked: the field is open under the last one, or the drag is on its way
+const dragging = ref(false);
 const draft = ref("");
+let before: Range | null = null;   // what was marked when the drag began, put back if it ends on one line or is cancelled
+const spotOf = (r: { old: number | null; new: number | null }): Spot | null => cardRowSpot(r as never);
+const covers = (c: { line: number; end_line?: number | null; side: string }) => (s: Spot | null) => !!s && s.side === c.side && s.line >= c.line && s.line <= (c.end_line ?? c.line);
+const endOf = (c: { line: number; end_line?: number | null; side: string }): Spot => ({ line: c.end_line ?? c.line, side: c.side as "new" | "old" });
+const whole = (c: { line: number; end_line?: number | null; side: string }) => !!cardSpotRange(props.file.rows, c, endOf(c));
+const many = (c: { line: number; end_line?: number | null }) => !!c.end_line && c.end_line > c.line;
 const mine = computed(() => (props.queued ?? []).filter((c) => c.path === props.file.path));
-const rows = computed(() => props.file.rows.map((r) => {
-  const spot = cardRowSpot(r);
-  const here = (c: { line: number; side: string }) => !!spot && cardSpotKey(c) === cardSpotKey(spot);
-  return { r, spot, key: spot ? cardSpotKey(spot) : "", sent: props.file.comments.filter((c) => !c.outdated && here(c)), queued: mine.value.filter(here) };
+const rows = computed(() => props.file.rows.map((r, i) => {
+  const spot = spotOf(r);
+  const ends = (c: { line: number; end_line?: number | null; side: string }) => !!spot && cardSpotKey(endOf(c)) === cardSpotKey(spot);
+  const sent = props.file.comments.filter((c) => !c.outdated && whole(c));
+  const queued = mine.value.filter(whole);
+  return {
+    r, i, spot,
+    marked: !!range.value && covers(range.value)(spot),
+    noted: [...sent, ...queued].some((c) => many(c) && covers(c)(spot)),
+    last: !!range.value && !!spot && cardSpotKey(endOf(range.value)) === cardSpotKey(spot),
+    sent: sent.filter(ends), queued: queued.filter(ends),
+  };
 }));
-const spots = computed(() => new Set(rows.value.flatMap((x) => (x.spot ? [x.key] : []))));
-const lost = computed(() => mine.value.filter((c) => !spots.value.has(cardSpotKey(c))));
-const old = computed(() => props.file.comments.filter((c) => c.outdated));
-function ask(key: string) { open.value = open.value === key ? null : key; draft.value = ""; }
-function add(spot: { line: number; side: "new" | "old" }) {
-  const text = draft.value.trim();
-  if (!text) return;
-  emit("comment", { path: props.file.path, line: spot.line, side: spot.side, text });
-  open.value = null;
+const lost = computed(() => mine.value.filter((c) => !whole(c)));
+const old = computed(() => props.file.comments.filter((c) => c.outdated || !whole(c)));
+const label = computed(() => (range.value ? `${props.file.path}:${cardSpanText(range.value, "-")}` : props.file.path));
+const lines = (c: { line: number; end_line?: number | null }) => (many(c) ? t("card.diff.manyLines", { span: cardSpanText(c) }) : t("card.diff.oneLine", { line: c.line }));
+function single(spot: Spot): Range { return { ...spot, end_line: spot.line }; }
+function close() { range.value = null; start.value = null; draft.value = ""; }
+/** A click on a « + »: the field opens under that line, or closes if it was open on it alone; with shift, the range from the last « + » when it is whole. */
+function ask(spot: Spot, e: MouseEvent) {
+  const more = e.shiftKey && start.value ? cardSpotRange(props.file.rows, start.value, spot) : null;
+  if (more) { range.value = more; return; }
+  const open = range.value && range.value.line === spot.line && range.value.end_line === spot.line && range.value.side === spot.side;
+  start.value = spot;
+  range.value = open ? null : single(spot);
   draft.value = "";
 }
-watch(() => props.file.path, () => { open.value = null; draft.value = ""; });
+/** A press on a « + » (main button, no shift): a drag begins there. */
+function down(spot: Spot, e: PointerEvent) {
+  if (e.button !== 0 || e.shiftKey) return;
+  e.preventDefault();
+  before = range.value;
+  start.value = spot;
+  range.value = single(spot);
+  dragging.value = true;
+}
+/** The pointer over a row: the range goes to it, if it is whole; else it stays as it was. */
+function over(e: Event) {
+  if (!dragging.value || !start.value) return;
+  const el = (e.target as Element | null)?.closest("[data-row]");
+  const spot = el ? spotOf(props.file.rows[Number(el.getAttribute("data-row"))] ?? { old: null, new: null }) : null;
+  const next = spot && cardSpotRange(props.file.rows, start.value, spot);
+  if (next) range.value = next;
+}
+/** The button up in the diff: a range of several lines stays and opens its field; one line is the click's, which comes next. */
+function up() {
+  if (!dragging.value) return;
+  dragging.value = false;
+  if (range.value && range.value.end_line === range.value.line) range.value = before;
+  before = null;
+}
+/** The pointer out of the diff, or the press cancelled: what was marked before is put back. */
+function leave() {
+  if (!dragging.value) return;
+  dragging.value = false;
+  range.value = before;
+  before = null;
+}
+function add() {
+  const text = draft.value.trim();
+  const r = range.value;
+  if (!text || !r) return;
+  emit("comment", { path: props.file.path, line: r.line, ...(r.end_line > r.line ? { end_line: r.end_line } : {}), side: r.side, text });
+  close();
+}
+watch(() => props.file.path, () => { close(); dragging.value = false; before = null; });
 </script>
 
 <template>
@@ -37,30 +101,30 @@ watch(() => props.file.path, () => { open.value = null; draft.value = ""; });
       <b class="mono">{{ file.path }}</b>
       <span class="num"><i class="card-add">+{{ file.added }}</i> <i class="card-del">−{{ file.removed }}</i></span>
     </header>
-    <div class="diff diff--rows mono">
+    <div class="diff diff--rows mono" :data-dragging="dragging || undefined" @pointerover="over" @pointerup="up" @pointerleave="leave" @pointercancel="leave">
       <template v-for="(x, i) in rows" :key="i">
-        <div :data-kind="x.r.kind" :data-open="open === x.key && x.spot ? '' : undefined" data-test="card-row">
+        <div :data-kind="x.r.kind" :data-row="x.i" :data-range="x.marked || undefined" :data-noted="x.noted || undefined" data-test="card-row">
           <span class="diff__gut">
-            <button v-if="x.spot" type="button" class="card-diff__add" :aria-label="t('card.diff.commentLine', { line: x.spot.line })" :title="t('card.diff.comment')" data-test="card-comment-add" @click="ask(x.key)">+</button>
+            <button v-if="x.spot" type="button" class="card-diff__add" :aria-label="t('card.diff.commentLine', { line: x.spot.line })" :title="t('card.diff.comment')" data-test="card-comment-add" @pointerdown="down(x.spot, $event)" @click="ask(x.spot, $event)">+</button>
           </span>
           <i class="diff__n" data-side="old">{{ x.r.old ?? "" }}</i><i class="diff__n" data-side="new">{{ x.r.new ?? "" }}</i><code>{{ x.r.text || " " }}</code>
         </div>
-        <div v-if="x.sent.length || x.queued.length || (x.spot && open === x.key)" class="card-notes" data-test="card-notes">
-          <p v-for="(c, j) in x.sent" :key="`s${j}`" class="card-note" data-test="card-note-sent"><small>{{ t("card.diff.sent", { who: c.actor_name, at: shortTime(c.at) }) }}</small>{{ c.text }}</p>
-          <p v-for="(c, j) in x.queued" :key="`q${j}`" class="card-note" data-queued data-test="card-note-queued"><small>{{ t("card.diff.queued") }}</small>{{ c.text }}</p>
-          <form v-if="x.spot && open === x.key" class="card-composer" data-test="card-composer" @submit.prevent="add(x.spot)">
-            <textarea v-model="draft" class="card-composer__text" :aria-label="t('card.diff.yourComment', { path: file.path, line: x.spot.line })" :placeholder="t('card.diff.placeholder')" autofocus @keydown.ctrl.enter.prevent="add(x.spot)" @keydown.meta.enter.prevent="add(x.spot)" @keydown.esc="ask(x.key)" />
+        <div v-if="x.sent.length || x.queued.length || (x.last && range && !dragging)" class="card-notes" data-test="card-notes">
+          <p v-for="(c, j) in x.sent" :key="`s${j}`" class="card-note" data-test="card-note-sent"><small>{{ t("card.diff.sent", { who: c.actor_name, at: shortTime(c.at) }) }}<template v-if="many(c)"> · {{ lines(c) }}</template></small>{{ c.text }}</p>
+          <p v-for="(c, j) in x.queued" :key="`q${j}`" class="card-note" data-queued data-test="card-note-queued"><small>{{ t("card.diff.queued") }}<template v-if="many(c)"> · {{ lines(c) }}</template></small>{{ c.text }}</p>
+          <form v-if="x.last && range && !dragging" class="card-composer" data-test="card-composer" @submit.prevent="add">
+            <textarea v-model="draft" class="card-composer__text" :aria-label="t('card.diff.yourCommentOn', { label })" :placeholder="range.end_line > range.line ? t('card.diff.placeholderRange') : t('card.diff.placeholder')" autofocus @keydown.ctrl.enter.prevent="add" @keydown.meta.enter.prevent="add" @keydown.esc="close" />
             <div class="card-composer__row">
               <button type="submit" class="card-composer__go" :disabled="!draft.trim()" data-test="card-comment-queue">{{ t("card.diff.enqueue") }}</button>
-              <button type="button" @click="ask(x.key)">{{ t("card.cancel") }}</button>
+              <button type="button" @click="close">{{ t("card.cancel") }}</button>
               <small>{{ t("card.diff.hint") }}</small>
             </div>
           </form>
         </div>
       </template>
       <div v-if="old.length || lost.length" class="card-notes" data-test="card-notes-old">
-        <p v-for="(c, j) in old" :key="`o${j}`" class="card-note" data-test="card-note-old"><small>{{ t("card.diff.old", { line: c.line, anchor: c.anchor }) }}</small>{{ c.text }}</p>
-        <p v-for="(c, j) in lost" :key="`l${j}`" class="card-note" data-queued data-test="card-note-lost"><small>{{ t("card.diff.lost", { line: c.line }) }}</small>{{ c.text }}</p>
+        <p v-for="(c, j) in old" :key="`o${j}`" class="card-note" data-test="card-note-old"><small><i18n-t keypath="card.diff.old" tag="span"><template #lines>{{ lines(c) }}</template><template #anchor><code class="card-note__anchor">{{ c.anchor }}</code></template></i18n-t></small>{{ c.text }}</p>
+        <p v-for="(c, j) in lost" :key="`l${j}`" class="card-note" data-queued data-test="card-note-lost"><small>{{ t("card.diff.lost", { lines: lines(c) }, many(c) ? 2 : 1) }}</small>{{ c.text }}</p>
       </div>
     </div>
     <p v-if="file.truncated" class="card-diff__cut" data-test="card-diff-cut">{{ t("card.diff.cut") }}</p>

@@ -488,17 +488,43 @@ export function boardTargetRows(types: readonly BoardStats["by_type"][number][],
   return types.map((r) => ({ type: r.type, label: r.label, cost: cell(r.cost_median_usd, r.cost_target_usd, usd), lead: cell(r.lead_median_s, r.lead_target_s, (n) => lasting(n, tongue)) }));
 }
 
-const BOARD_WAIT_REASONS: [BoardWaiting["reason"], MessageKey][] = [
-  ["capacity", tk("board.line.reasons.capacity")],
-  ["start", tk("board.line.reasons.start")],
-  ["state", tk("board.line.reasons.state")],
-  ["paused", tk("board.line.reasons.paused")],
-  ["gate", tk("board.line.reasons.gate")],
-];
+/** How many cards wait for the Director, as the sidebar's badge and the board's fold say it. */
+export const boardAwaitingLabel = (n: number, { t }: Tongue = FRENCH) => t("board.awaiting.label", { n });
 
-/** What waits, grouped by reason in the order the Director reads them; the brick's order is kept in each group, and a reason with no card is left out. */
-export const boardWaitingGroups = (cards: BoardWaiting[], { label }: Tongue = FRENCH) =>
-  BOARD_WAIT_REASONS.map(([reason, key]) => ({ reason, label: label(key), cards: cards.filter((c) => c.reason === reason) })).filter((g) => g.cards.length);
+/** « depuis 3 h 05 »: since when a card waits, a duration like the Accueil's (not an hour); nothing when the brick gave no stamp. */
+export const boardWaitSince = (since: string, now: number, tongue: Tongue = FRENCH) => {
+  const { t } = tongue;
+  return since ? t("board.awaiting.since", { span: lasting((now - Date.parse(since)) / 1000, tongue) }) : "";
+};
+
+// The reasons a card waits for, in the order the Director reads them: what waits for him first (`yours`), then what the machine holds.
+const BOARD_WAIT_REASONS = {
+  asks: { label: tk("board.awaiting.asks"), icon: "i-lucide-message-circle-reply", yours: true },
+  awaits: { label: tk("board.awaiting.awaits"), icon: "i-lucide-gavel", yours: true },
+  capacity: { label: tk("board.line.reasons.capacity") },
+  start: { label: tk("board.line.reasons.start") },
+  state: { label: tk("board.line.reasons.state") },
+  paused: { label: tk("board.line.reasons.paused") },
+  gate: { label: tk("board.line.reasons.gate") },
+} satisfies Record<BoardWaiting["reason"], { label: MessageKey; icon?: string; yours?: true }>;
+
+export type BoardWaitingGroup = { reason: BoardWaiting["reason"]; label: string; icon?: string; cards: BoardWaiting[] };
+export type BoardWaitingFold = { read: "loading" | "failed" | "ok"; paused: boolean; yours: BoardWaitingGroup[]; held: BoardWaitingGroup[]; count: number; heldCount: number };
+
+/** What waits on a board as its fold draws it: the cards that wait for the Director by gesture (`yours`), then those the machine holds by reason (`held`), the
+ * brick's order kept in each group and a group with none left out; `count` is what waits for him and nothing else. `read`: still read, failed to be (the last list
+ * stays, it never says nothing waits), or read; `paused` is the brick's word that the board is paused. */
+export function boardWaitingFold(read: Schemas["WaitingCards"] | null | undefined, failed: boolean, { label }: Tongue = FRENCH): BoardWaitingFold {
+  const cards = read?.cards ?? [];
+  const groups = (yours: boolean) =>
+    (Object.entries(BOARD_WAIT_REASONS) as [BoardWaiting["reason"], (typeof BOARD_WAIT_REASONS)[BoardWaiting["reason"]]][])
+      .filter(([, r]) => ("yours" in r) === yours)
+      .map(([reason, r]) => ({ reason, label: label(r.label), ...("icon" in r && { icon: r.icon }), cards: cards.filter((c) => c.reason === reason) }))
+      .filter((g) => g.cards.length);
+  const [yours, held] = [groups(true), groups(false)];
+  const total = (gs: BoardWaitingGroup[]) => gs.reduce((n, g) => n + g.cards.length, 0);
+  return { read: failed ? "failed" : read ? "ok" : "loading", paused: !!read?.paused, yours, held, count: total(yours), heldCount: total(held) };
+}
 
 /** The views of a board's page, chosen in its header: its cards in their columns, or its own journal. It lives in the URL (`?view=journal`). */
 export type BoardTab = "cards" | "journal";
@@ -577,3 +603,6 @@ export function boardLineSpan(text: string, line: number): [number, number] | nu
   const start = lines.slice(0, line - 1).reduce((n, l) => n + l.length + 1, 0);
   return [start, start + lines[line - 1]!.length];
 }
+
+/** A board as the owner of a mission: its name (the domain gives it), leading to its page. */
+export const boardOwner = (ref: string, name: string) => ({ icon: "i-lucide-layout-dashboard", label: name || ref, to: boardPath(ref) });

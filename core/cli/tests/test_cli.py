@@ -4,6 +4,7 @@ import subprocess
 import sys
 
 import pytest
+import typer
 
 from debussy.instance import Reloaded
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -12,7 +13,7 @@ from debussy.kernel.instance import debussy_version, read
 from debussy.kernel.settings import Settings
 from debussy.runtime import Cycle, UpdateCheck
 from debussy.session import Start, Tell
-from debussy_cli import common, stack, wiring
+from debussy_cli import brand, common, stack, wiring
 from debussy_cli.checkout import said
 from debussy_cli.instance import reloaded
 
@@ -1080,10 +1081,9 @@ def test_start_without_an_instance_offers_one_then_starts_for_it(tmp_path, bare)
     assert (tmp_path / "state" / "debussy" / "demo" / "debussy.sqlite").exists()  # its ledger, out of its folder
 
 
-def test_start_shows_the_brand_on_a_terminal_only(bare, start_cmd, FakeStack):
-    assert "_ __" not in bare("start").output  # no instance, nobody to ask: no drawing for a script
-    r = bare("start", tty=True, input="n\n")
-    assert r.output.lstrip().startswith("_      _") or "__| |" in r.output
+def test_start_opens_on_the_brand(monkeypatch, bare, start_cmd, FakeStack):
+    monkeypatch.setattr(brand, "banner", lambda: typer.echo("THE MOON"))
+    assert bare("start").output.startswith("THE MOON\n")  # the drawing itself, and when it shows, are brand's (test_brand.py)
 
 
 def test_an_installed_debussy_says_its_version_alone_in_the_block(monkeypatch, tmp_path, installed_verb, FakeStack):

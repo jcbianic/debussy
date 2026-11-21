@@ -486,7 +486,11 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .diff__gut { display: flex; align-items: center; justify-content: center; }
 .card-diff__add { visibility: hidden; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px; background: var(--sk-accent); color: var(--sk-on-accent); font: inherit; line-height: 1; cursor: pointer; }
 .diff--rows [data-kind]:hover .card-diff__add, .card-diff__add:focus-visible { visibility: visible; }
-.diff--rows [data-open] { outline: 1px solid var(--sk-accent); }
+.diff--rows [data-range] { background: color-mix(in sRGB, var(--sk-accent) 14%, transparent); outline: 1px solid var(--sk-accent); }
+.diff--rows [data-noted] { box-shadow: inset 3px 0 0 var(--sk-accent); }
+.diff--rows .diff__gut { user-select: none; }
+.diff--rows[data-dragging], .diff--rows[data-dragging] * { user-select: none; cursor: row-resize; }
+.card-note__anchor { display: block; white-space: pre-wrap; font-size: 11.5px; }
 .card-notes { display: flex; flex-direction: column; gap: 4px; padding: 6px 10px 8px 3ch; background: var(--sk-surface); border-block: 1px solid var(--sk-line); white-space: normal; }
 .card-note { margin: 0; padding: 6px 8px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); font-size: 12.5px; color: var(--sk-ink); }
 .card-note[data-queued] { border-style: dashed; }

@@ -2,9 +2,9 @@
 
 import json
 
-from conftest import card_branch
+from conftest import card_branch, git
 from debussy.agent import AssignmentTell, Birth
-from debussy.board import GroupIssues
+from debussy.board import GroupIssues, SetPause
 from debussy.card import TimelineRow
 from debussy.git import Issue, Pull
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -392,6 +392,31 @@ def test_waiting_lists_the_cards_of_a_board_that_wait_with_their_reason(world, c
     assert [(w["card"], w["reason"]) for w in waits] == [(1, "start")]
 
 
+def test_waiting_lists_what_waits_for_the_director_first_and_says_when_it_is_late_or_the_board_is_paused(world, tmp_path, cli):
+    world.define("auto", AUTO.replace('by = "director"', 'by = "director"\nanswers = "question"') + "\n[activity]\nlate = 1\n")
+    cli("card", "create", "--title", "Le verdict", "--board", "auto")
+    cli("card", "create", "--title", "La question", "--board", "auto")
+    f = tmp_path / "demo.gif"
+    f.write_bytes(b"GIF89a")
+    handler = lambda c: {"DEBUSSY_SESSION_ID": world.cards.get(c).handler.id}  # noqa: E731
+    cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(f), env=handler("1"))
+    cli("card", "write", "--id", "2", "--kind", "question", "Une", "page", "?", env=handler("2"))
+    assert "late" not in cli("card", "waiting", "--board", "auto").output
+    for _ in range(61):
+        world.clock()
+    out = cli("card", "waiting", "--board", "auto").output
+    rows = out.splitlines()
+    assert "asks" in rows[0] and "La question" in rows[0] and rows[0].endswith("  late")
+    assert "awaits" in rows[1] and "late" in rows[1] and "Le verdict" in rows[1]
+    assert out.rstrip().endswith("-- 2 card(s) wait on auto, 2 for the Director")
+    waits = json.loads(cli("card", "waiting", "--board", "auto", "--json").output)
+    assert [(w["card"], w["reason"], w["late"]) for w in waits["cards"]] == [(2, "asks", True), (1, "awaits", True)] and not waits["paused"]
+    world.boards.set_pause("auto", SetPause(paused=True))
+    paused = cli("card", "waiting", "--board", "auto").output
+    assert paused.splitlines() == ["board paused: what waits for the Director is not listed", "-- 0 card(s) wait on auto"]
+    assert json.loads(cli("card", "waiting", "--board", "auto", "--json").output)["paused"] is True
+
+
 def test_stats_tells_what_a_board_has_cost_and_delivered(world, cli):
     world.define("auto", AUTO)
     assert cli("card", "stats").exit_code == 2
@@ -765,6 +790,23 @@ def test_a_review_comments_lines_of_the_diff_alone_or_in_a_batch_and_the_handler
     assert cli("card", "review", "--id", "1", "--batch", str(tmp_path / "absent.json")).exit_code == 1
     assert cli("card", "review", "--id", "1", "--path", "a.py", "--line", "2").exit_code == 2  # no text
     assert cli("card", "review", "--id", "7", "--path", "a.py", "--line", "2", "x").exit_code == 1
+
+
+def test_a_review_comments_a_range_with_end_line_and_a_batch_may_carry_it_but_not_the_option(world, tmp_path, cli):
+    world.define("ask", ASK)
+    cli("card", "create", "--title", "T", "--board", "ask")
+    repo = card_branch(world, "1")
+    (repo / "a.py").write_text("one\ndeux\ntrois\nquatre\n")
+    git(repo, "commit", "-qam", "more")
+    r = cli("card", "review", "--id", "1", "--path", "a.py", "--line", "2", "--end-line", "4", "Ces", "trois")
+    assert r.exit_code == 0 and r.output.startswith("reviewed 1")
+    assert "a.py:2-4 : Ces trois" in cli("card", "show", "--id", "1").output
+    batch = tmp_path / "r.json"
+    batch.write_text(json.dumps([{"path": "a.py", "line": 2, "end_line": 3, "text": "Deux"}]))
+    assert cli("card", "review", "--id", "1", "--batch", str(batch)).exit_code == 0
+    assert cli("card", "review", "--id", "1", "--batch", str(batch), "--end-line", "3").exit_code == 2
+    assert cli("card", "review", "--id", "1", "--path", "a.py", "--line", "2", "--end-line", "9", "x").exit_code == 2  # not in the diff
+    assert cli("card", "review", "--id", "1", "--path", "a.py", "--line", "3", "--end-line", "2", "x").exit_code == 2  # backward
 
 
 def test_the_handler_of_another_card_cannot_review(world, cli):
