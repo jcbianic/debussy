@@ -2162,7 +2162,7 @@ test("the header leads to the next card that awaits the Director, and so does a 
   assert.deepEqual(awaiting(), []);
 });
 
-test("on a desktop board, « Trancher » opens a panel: Go, then « Carte suivante », then nothing is left to decide", EACH, async () => {
+test("on a desktop board, « Trancher » opens a panel: Go chains to the next card, then nothing is left to decide", EACH, async () => {
   const demo = join(tmp, "demo.png");
   writeFileSync(demo, PIXEL);
   const awaiting = () => JSON.parse(debussy("card", "awaiting", "--json").stdout).cards;
@@ -2195,10 +2195,11 @@ test("on a desktop board, « Trancher » opens a panel: Go, then « Carte suivan
   await page.locator("[data-test=board-to-decide]").click();   // the header's pill opens it on the card that has waited longest
   await panel.waitFor();
   await page.waitForURL(`**/boards/livraison?decide=${first}`);
-  await page.click("[data-test=card-option-validation-ok]");   // Go: the panel stays on the card, which says so, and offers the next
-  await page.locator("[data-test=card-decide-nothing]", { hasText: "Déjà tranchée" }).waitFor();
-  await page.click("[data-test=card-decide-next]");
+  await page.click("[data-test=card-option-validation-ok]");   // Go: the panel goes on to the next card by itself, and a toast tells the verdict
   await page.waitForURL(`**/boards/livraison?decide=${second}`);
+  await page.locator("[data-slot=title]", { hasText: `sur #${first}` }).waitFor();
+  assert.equal(await page.locator("[data-test=card-decide-nothing]").count(), 0, "never « Déjà tranchée » on the way");
+  await page.locator("[data-test=card-option-validation-ok]").waitFor();
   await page.click("[data-test=card-option-validation-ok]");   // the last one: nothing is left
   await page.locator("[data-slot=title]", { hasText: "Plus rien à trancher sur ce board." }).waitFor();   // said in a toast (its title: the live region repeats the text, and the page holds both for a moment)
   await panel.waitFor({ state: "detached" });

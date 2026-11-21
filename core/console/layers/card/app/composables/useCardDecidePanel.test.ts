@@ -31,7 +31,7 @@ test("the card asked for in the address is the one shown, with the verdict it aw
 });
 
 test("the next card is the first of the open card's board that awaits a verdict, the longest wait first, the open one left out", async () => {
-  gateway.on("GET /api/cards/3", detail());
+  gateway.on("GET /api/cards/3", detail({ card: { ...detail().card, id: 3 } }));
   lists(waiting(9, "awaits", "autre"), waiting(5, "asks"), waiting(3), waiting(7), waiting(8));
   nuxt.route.query = { decide: "3" };
   const { result, unmount } = await mountComposable(() => useCardDecidePanel());
@@ -40,37 +40,72 @@ test("the next card is the first of the open card's board that awaits a verdict,
   await unmount();
 });
 
-test("a verdict is sent and the card read again; the panel stays on it, and offers the next card as a button", async () => {
-  gateway.on("GET /api/cards/1", detail());
-  gateway.on("GET /api/cards/2", detail({ card: { ...detail().card, id: 2, title: "Carte 2" } }));
-  gateway.on("POST /api/cards/1/decisions", { taken: {}, told: "" });
+/** The card 1 as the gateway tells it: awaiting a verdict until the verdict is posted, then nothing. */
+const decidable = (afterwards: Partial<ReturnType<typeof detail>> = { awaited: [] }) => {
+  let decided = false;
+  gateway.on("GET /api/cards/1", () => (decided ? detail(afterwards) : detail()));
+  gateway.on("POST /api/cards/1/decisions", () => { decided = true; return { taken: {}, told: "" }; });
+};
+
+test("a verdict accepted on a card that awaits nothing more leads to the next card of the board, read before the address changes", async () => {
+  decidable();
+  const addressWhenRead: (string | string[] | undefined)[] = [];
+  gateway.on("GET /api/cards/2", () => { addressWhenRead.push(nuxt.route.query.decide); return detail({ card: { ...detail().card, id: 2, title: "Carte 2" } }); });
+  lists(waiting(1), waiting(2));
+  nuxt.route.query = { decide: "1" };
+  const { result, unmount } = await mountComposable(() => useCardDecidePanel());
+  await settle();
+  await result.decide(OK);
+  assert.equal(addressWhenRead[0], "1");   // read ahead: the address had not changed yet
+  assert.equal(nuxt.route.query.decide, "2");
+  assert.equal(result.detail.value?.card.id, 2);   // never the old card under the new number, never « reading »
+  assert.deepEqual(nuxt.toasts.map((t) => [t.id, t.title, t.actions?.map((a) => a.to)]), [["card-decide-verdict", "Validé sur #1", ["/cards/1"]]]);
+  await unmount();
+});
+
+test("the card read again still awaits a decision: the panel stays on it, and the verdict is told", async () => {
+  decidable({});   // awaits the same verdict again
+  gateway.on("GET /api/cards/2", detail({ card: { ...detail().card, id: 2 } }));
   lists(waiting(1), waiting(2));
   nuxt.route.query = { decide: "1" };
   const { result, unmount } = await mountComposable(() => useCardDecidePanel());
   await result.decide(OK);
   await settle();
-  assert.deepEqual(gateway.to("POST /api/cards/1/decisions").map((c) => c.body), [OK]);
-  assert.equal(nuxt.route.query.decide, "1");   // it does not jump by itself
-  assert.equal(result.next.value?.card.id, 2);
-  assert.deepEqual(nuxt.toasts, []);
-  result.skip();
-  await settle();
-  assert.equal(nuxt.route.query.decide, "2");   // the button does
+  assert.equal(nuxt.route.query.decide, "1");
+  assert.deepEqual(nuxt.toasts.map((t) => t.title), ["Validé sur #1"]);
   await unmount();
 });
 
-test("with no card left, the panel closes and a toast says nothing is left to decide on the board", async () => {
-  gateway.on("GET /api/cards/1", detail());
-  gateway.on("POST /api/cards/1/decisions", { taken: {}, told: "" });
-  lists(waiting(1));
+test("the busy flag holds from the verdict to the next card's reading", async () => {
+  decidable();
+  let release = () => {};
+  gateway.on("GET /api/cards/2", () => new Promise((r) => { release = () => r(detail({ card: { ...detail().card, id: 2 } })); }));
+  lists(waiting(1), waiting(2));
   nuxt.route.query = { decide: "1" };
+  const { result, unmount } = await mountComposable(() => useCardDecidePanel());
+  await settle();
+  assert.equal(result.busy.value, false);
+  const done = result.decide(OK);
+  assert.equal(result.busy.value, true);   // sending
+  await settle();
+  assert.equal(result.busy.value, true);   // reading the next card
+  release();
+  await done;
+  assert.equal(result.busy.value, false);
+  await unmount();
+});
+
+test("with no card left, the panel closes (the rest of the address kept) and a toast says nothing is left to decide, with the verdict", async () => {
+  decidable();
+  lists(waiting(1));
+  nuxt.route.query = { decide: "1", q: "tri" };
   const { result, unmount } = await mountComposable(() => useCardDecidePanel());
   lists();   // once decided, it no longer awaits
   await result.decide(OK);
   await settle();
   assert.equal(result.open.value, false);
-  assert.equal(nuxt.route.query.decide, undefined);
-  assert.deepEqual(nuxt.toasts.map((t) => t.title), ["Plus rien à trancher sur ce board."]);
+  assert.deepEqual({ ...nuxt.route.query }, { q: "tri" });
+  assert.deepEqual(nuxt.toasts.map((t) => [t.title, t.description]), [["Plus rien à trancher sur ce board.", "Validé sur #1"]]);
   await unmount();
 });
 
@@ -84,6 +119,8 @@ test("a verdict the core refuses stays on the card, and says why", async () => {
   await settle();
   assert.equal(result.deciding.failure.value, "le verdict est déjà pris");
   assert.equal(nuxt.route.query.decide, "1");
+  assert.deepEqual(nuxt.toasts, []);
+  assert.equal(gateway.to("GET /api/cards/2").length, 0);
   await unmount();
 });
 

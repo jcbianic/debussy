@@ -1,8 +1,9 @@
 // The verdict of a card, taken in a panel the layout holds (any page opens it by putting `?decide=N` in the address: the board's tiles and
 // pill do): its detail is read while the panel is open (under the key of the card's page, so that both share it), its verdict is the card's
 // own (useCardDecide). The next card is the first of the open card's board that awaits a verdict (never one that asks: an answer is given
-// on the card's page), the longest wait first, leaving out the one open. After a verdict the board's cards are read again and the panel stays on the card, which offers « Carte suivante » (a button, never
-// by itself); with none left, it closes and says so in a toast.
+// on the card's page), the longest wait first, leaving out the one open. The panel chains: after a verdict the board's cards are read
+// again; the card left awaiting nothing, the panel moves on to the next one (read before it goes, so that it never shows « reading » nor
+// the old card under the new number), and with none left it closes. A toast tells the verdict. « Carte suivante » goes the same way.
 export function useCardDecidePanel() {
   const { t } = useI18n();
   const api = useCardsApi();
@@ -10,6 +11,7 @@ export function useCardDecidePanel() {
   const router = useRouter();
   const id = computed(() => { const n = Number(route.query.decide); return Number.isInteger(n) && n > 0 ? n : 0; });
   const toast = useToast();
+  const tongue = useTongue();
   const go = (n: number) => {
     const { decide: _, ...rest } = route.query;
     return router.replace({ query: n ? { ...rest, decide: String(n) } : rest });
@@ -19,7 +21,13 @@ export function useCardDecidePanel() {
   const open = computed({ get: () => id.value > 0, set: (to: boolean) => { if (!to) void go(0); } });
 
   const read = usePolledRead(() => `card-${id.value}`, () => (id.value ? api.detail(String(id.value)) : Promise.resolve(null)), { watch: [id], when: () => id.value > 0 });
-  const detail = computed(() => read.data.value ?? null);
+  const ahead = shallowRef<CardDetail | null>(null);   // the card the panel is going to, read before the address changes
+  const advancing = ref(false);
+  const detail = computed(() => {
+    const d = read.data.value;
+    if (d && d.card.id === id.value) return d;
+    return ahead.value && ahead.value.card.id === id.value ? ahead.value : null;
+  });
   const awaited = computed(() => detail.value?.awaited ?? []);
   const pieces = computed(() => cardDecidePieces(awaited.value));
   const answers = computed(() => cardDecideAnswers(detail.value?.groups ?? []));
@@ -30,14 +38,29 @@ export function useCardDecidePanel() {
   const remaining = computed(() => others.value.length);
 
   const { deciding, decide: send } = useCardDecide(() => String(id.value), async () => { await Promise.all([read.refresh(), awaiting.refresh()]); });
-  /** After a verdict the panel stays on the card (it says the verdict is taken) and offers the next one as a button; with none left it
-   *  closes, saying nothing is left to decide. */
+  /** The one way to change card: the card `n` is read first (a failure does not stop the move: the normal reading takes over), then shown. */
+  const advance = async (n: number) => {
+    advancing.value = true;
+    try {
+      ahead.value = await api.detail(String(n)).catch(() => null);
+      await go(n);
+    } finally { advancing.value = false; }
+  };
+  /** After a verdict the toast tells it; the card read again awaiting nothing, the panel moves on to the next card, or closes when none is left. */
   const decide = async (choice: CardChoice) => {
-    if (!(await send(choice)) || next.value) return;
-    toast.add({ title: t("card.decide.nothingLeft") });
+    const said = cardDecidedText(awaited.value, choice, id.value, tongue.value);   // before the card is read again: its decisions change
+    const decided = detail.value?.card;
+    if (!(await send(choice))) return;
+    if (awaited.value.length || next.value) {
+      toast.add({ id: "card-decide-verdict", title: said, duration: 3000, actions: decided ? [{ label: t("card.decide.seeCard"), to: cardPath(decided) }] : [] });
+      if (!awaited.value.length && next.value) await advance(next.value.card.id);
+      return;
+    }
+    toast.add({ id: "card-decide-verdict", title: t("card.decide.nothingLeft"), description: said, duration: 3000 });
     await go(0);
   };
-  /** Leaves this card for the next one, undecided. */
-  const skip = () => { if (next.value) void show(next.value.card.id); };
-  return { open, id, detail, awaited, pieces, answers, texts, deciding, decide, next, remaining, skip, show, error: read.error };
+  /** Leaves this card for the next, undecided. */
+  const skip = async () => { if (next.value) await advance(next.value.card.id); };
+  const busy = computed(() => deciding.busy.value || advancing.value);
+  return { open, id, detail, awaited, pieces, answers, texts, deciding, busy, decide, next, remaining, skip, show, error: read.error };
 }

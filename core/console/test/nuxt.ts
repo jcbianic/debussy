@@ -28,7 +28,7 @@ async function fetcher(path: string, o: { method?: string; query?: Record<string
   const answer = gateway.routes.get(route);
   const out = typeof answer === "function" ? (answer as (c: Call) => unknown)(call) : answer;
   await Promise.resolve();
-  return structuredClone(out);
+  return structuredClone(await out);
 }
 /** ofetch's `create`: the same gateway, which calls the hooks as ofetch does: `onResponse` for any answer, `onResponseError` for an
  *  error status before it throws, `onRequestError` for a request that got no answer at all (an error without a status). */
@@ -56,7 +56,7 @@ fetcher.create = (o: Hooks) =>
 export const nuxt = {
   route: reactive({ path: "/", fullPath: "/", query: {} as Record<string, string | string[]>, hash: "" }),
   navigations: [] as unknown[],
-  toasts: [] as { title: string }[],
+  toasts: [] as { id?: string; title: string; description?: string; duration?: number; actions?: { label: string; to?: string }[] }[],
   states: new Map<string, Ref<unknown>>(),
   data: new Map<string, { data: Ref<unknown>; error: Ref<unknown> }>(),
   refreshed: [] as string[][],
@@ -71,7 +71,7 @@ export function reset() {
 }
 
 export const navigateTo = async (to: unknown) => { nuxt.navigations.push(to); };
-export const useToast = () => ({ add: (t: { title: string }) => { nuxt.toasts.push(t); } });
+export const useToast = () => ({ add: (t: (typeof nuxt.toasts)[number]) => { nuxt.toasts.push(t); } });
 export const useRoute = () => nuxt.route;
 export const useRouter = () => ({ replace: async (to: { query: Record<string, string | string[]> }) => { nuxt.route.query = to.query; } });
 export function useState<T>(key: string, init: () => T): Ref<T> {

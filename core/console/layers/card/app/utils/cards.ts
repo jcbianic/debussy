@@ -807,6 +807,13 @@ export function cardDecideNothing(card: Pick<Schemas["CardDetail"], "activity" |
   return t("card.decide.none");
 }
 
+/** What the toast says of a verdict just given: « Validé sur #12 », the label of the option chosen (read on the decisions awaited, before the
+ *  card is read again: they change after it). An option not found says its id. */
+export function cardDecidedText(awaited: readonly { id: string; options: readonly { id: string; label: string }[] }[], choice: CardChoice, n: number, { t }: Tongue): string {
+  const verdict = awaited.find((x) => x.id === choice.decision)?.options.find((o) => o.id === choice.option)?.label ?? choice.option;
+  return t("card.decide.decided", { verdict, n });
+}
+
 /** The button that leaves a card for the next, with how many wait. */
 export const cardDecideNextText = (left: number, { t }: Tongue) => t("card.decide.next", { n: left });
 

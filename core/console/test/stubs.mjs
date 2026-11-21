@@ -1,6 +1,7 @@
 // The components from outside the console (Nuxt, Nuxt UI), reduced to the element they draw: a presenter's test checks the presenter,
 // not them. A presenter that uses one missing here fails to import, naming it: add it.
 import { defineComponent, h } from "vue";
+export { Transition } from "vue";   // the real one: a presenter's test sees its hooks (before-enter, after-enter) as the browser runs them
 
 const element = (name, tag, props, attrs) => defineComponent({
   name, props, emits: ["update:modelValue"],
@@ -46,5 +47,5 @@ export const UCommandPalette = defineComponent({
 /** A panel drawn open: its trigger (default slot), its description, its actions, its body, then its footer. */
 export const USlideover = defineComponent({
   name: "USlideover", props: ["open", "title", "description", "ui"],
-  setup: (p, { slots }) => () => h("div", { "data-slideover": p.title }, [slots.default?.(), h("p", { "data-description": "" }, p.description), slots.actions?.(), slots.body?.(), slots.footer?.()]),
+  setup: (p, { slots }) => () => h("div", { "data-slideover": p.title }, [slots.default?.(), slots.title ? h("div", { "data-title": "" }, slots.title()) : null, h("p", { "data-description": "" }, slots.description ? slots.description() : p.description), slots.actions?.(), slots.body?.(), slots.footer?.()]),
 });
