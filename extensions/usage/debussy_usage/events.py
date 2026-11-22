@@ -1,0 +1,54 @@
+"""events: the closed vocabulary of what the console's layer may tell (pure). Each event is a JSON line with no timestamp (the day
+is its file's name); a key, a type, a format or a duration outside what is written here refuses the whole batch."""
+
+from __future__ import annotations
+
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+MAX_EVENTS = 200
+MAX_MS = 86_400_000
+Word = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{0,63}$")]
+Ms = Annotated[int, Field(ge=0, le=MAX_MS)]
+CommandId = Annotated[str, Field(max_length=64, pattern=r"^[a-z][a-zA-Z0-9]*(\.[a-z][a-zA-Z0-9-]*)*$")]
+
+
+class _Event(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class Click(_Event):
+    type: Literal["click"]
+    page: Word
+    el: Annotated[str, Field(max_length=200)] | None  # whatever the layer found; the service keeps it only if the catalogue has it
+    role: Literal["button", "link", "tab", "checkbox", "radio", "switch", "menuitem", "option", "field", "other"]
+
+
+class Visit(_Event):
+    type: Literal["visit"]
+    page: Word
+    active_ms: Ms
+    width: Literal["narrow", "medium", "wide"]
+    rail: Literal["none", "open", "folded"]
+    lang: Annotated[str, Field(pattern=r"^[a-z]{2}$")]
+
+
+class Command(_Event):
+    type: Literal["command"]
+    page: Word
+    id: CommandId
+    via: Literal["key", "palette"]
+
+
+class Capped(_Event):
+    """Written by the extension alone, never accepted from the client."""
+
+    type: Literal["capped"]
+
+
+Event = Annotated[Click | Visit | Command, Field(discriminator="type")]
+
+
+class Batch(_Event):
+    events: list[Event] = Field(max_length=MAX_EVENTS)

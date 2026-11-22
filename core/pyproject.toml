@@ -84,7 +84,7 @@ ignore = ["E501", "PT018", "PT012"]
 extend-immutable-calls = ["fastapi.Query", "fastapi.Body", "typer.Option", "typer.Argument"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["debussy", "debussy_cli", "debussy_gateway", "debussy_template"]
+known-first-party = ["debussy", "debussy_cli", "debussy_gateway", "debussy_template", "debussy_usage"]
 
 # The architecture's import rules, checked by `uv run lint-imports` (ADR 0014). A new brick adds its name where a contract lists the
 # bricks (`debussy.session`) and its files where a contract lists them; a brick that uses another (a Card telling a Session) sits

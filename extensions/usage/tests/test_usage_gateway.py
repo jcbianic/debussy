@@ -1,0 +1,54 @@
+"""The route: served while the extension is loaded, behind the Director's door, bounded, and writing nothing when it is not."""
+
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+import debussy_usage.gateway as edge
+from debussy_gateway.app import create_app
+
+CLICK = {"type": "click", "page": "cards-id", "el": None, "role": "field"}
+
+
+@pytest.fixture
+def served(make, tmp_path):
+    def _served(toml: str = "[extensions.usage]\n") -> TestClient:
+        return TestClient(create_app(make(toml), sweep_every=0, update_every=0, found=lambda: {"usage": lambda: edge}))
+
+    return _served
+
+
+def written(tmp_path):
+    return list((tmp_path / "state" / "usage").glob("*.jsonl")) if (tmp_path / "state" / "usage").exists() else []
+
+
+@pytest.mark.parametrize("toml", ["", "[extensions.usage]\nenabled = false\n"], ids=["not declared", "off"])
+def test_off_the_route_answers_404_and_nothing_is_written(served, tmp_path, toml):
+    client = served(toml)
+    assert client.post("/usage/events", json={"events": [CLICK]}).status_code == 404
+    assert written(tmp_path) == [] and "usage" not in client.get("/limits").json()["extensions"]
+
+
+def test_a_batch_over_the_limits_is_refused(served, tmp_path):
+    client = served()
+    assert client.post("/usage/events", json={"events": [CLICK] * 201}).status_code == 422
+    big = json.dumps({"events": [{**CLICK, "el": "a" * 100}] * 100}).encode()
+    assert len(big) < 65536 and client.post("/usage/events", content=big).status_code == 204
+    over = b" " * 65537
+    assert client.post("/usage/events", content=over).status_code == 422
+    assert len(written(tmp_path)[0].read_text().splitlines()) == 100
+
+
+def test_the_limits_are_served_while_loaded(served):
+    assert served().get("/limits").json()["extensions"]["usage"] == {"batch_events": 200, "batch_bytes": 65536}
+
+
+def test_a_valid_batch_is_stored(served, tmp_path):
+    client = served()
+    r = client.post("/usage/events", json={"events": [CLICK, {"type": "command", "page": "index", "id": "card.pause", "via": "palette"}]})
+    assert r.status_code == 204 and r.content == b""
+    (file,) = written(tmp_path)
+    assert [json.loads(line)["type"] for line in file.read_text().splitlines()] == ["click", "command"]
+    assert client.post("/usage/events", json={"events": [{"type": "capped"}]}).status_code == 422
+    assert len(file.read_text().splitlines()) == 2
