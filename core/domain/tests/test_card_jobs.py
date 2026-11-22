@@ -108,7 +108,15 @@ def test_a_live_job_is_on_the_card_s_activity_even_while_its_handler_runs(jobs):
     a = seen(jobs, c)
     assert a.word == "running"
     assert a.jobs == [
-        CardJob(id=asked.id, command="debussy test", running=False, place=1, requested_at=asked.requested_at, started_at="", long_at=shifted(asked.requested_at, 20 * 60))
+        CardJob(
+            id=asked.id,
+            command="debussy test",
+            running=False,
+            place=1,
+            requested_at=asked.requested_at,
+            started_at="",
+            long_at=shifted(asked.requested_at, 20 * 60),
+        )
     ]
     assert ahead.id != asked.id
 
@@ -135,7 +143,12 @@ def test_the_live_jobs_are_ordered_running_first_then_by_place(jobs):
     second = jobs.queue.submit(["b"], "/w", me)
     third = jobs.queue.submit(["c"], "/w", me)
     fourth = jobs.queue.submit(["d"], "/w", me)
-    assert [(j.id, j.running, j.place) for j in seen(jobs, c).jobs] == [(first.id, True, 0), (second.id, True, 0), (third.id, False, 1), (fourth.id, False, 2)]
+    assert [(j.id, j.running, j.place) for j in seen(jobs, c).jobs] == [
+        (first.id, True, 0),
+        (second.id, True, 0),
+        (third.id, False, 1),
+        (fourth.id, False, 2),
+    ]
     jobs.executor.finish(first.id, 0)
     jobs.queue.sweep()  # the third goes: running first, the oldest asked first
     assert [(j.id, j.running, j.place) for j in seen(jobs, c).jobs] == [(second.id, True, 0), (third.id, True, 0), (fourth.id, False, 1)]

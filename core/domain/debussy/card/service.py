@@ -109,7 +109,6 @@ from debussy.card.model import HANDLED, CardEntry, Choice, Job, Reply, clipped, 
 from debussy.card.pass_ import ARCHIVED_PER_PASS, ASIDE, Pass
 from debussy.card.store import CardStore
 from debussy.card.views import (
-    CardJob,
     AgentAtWork,
     Answer,
     Answered,
@@ -130,6 +129,7 @@ from debussy.card.views import (
     CardDetail,
     CardDiff,
     CardInstruments,
+    CardJob,
     CardLinks,
     CardListing,
     CardRelations,
@@ -2895,8 +2895,6 @@ class Cards:
 def _last_measured(journal: Sequence[Entry]) -> Entry | None:
     """The last line of a journal that keeps a measure."""
     return next((e for e in reversed(journal) if e.kind == "measured"), None)
-
-
 
 
 def _last_recap(journal: Sequence[Entry]) -> Entry | None:

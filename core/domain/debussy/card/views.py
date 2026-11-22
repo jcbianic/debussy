@@ -548,7 +548,9 @@ class CardActivity(View):
     missed: list[
         Literal["cost", "lead", "stay"]
     ] = []  # the figures the pass judged over their target (ADR 0078), read from what it kept, never recomputed
-    jobs: list[CardJob] = []  # its live jobs, whatever its handler does: those that run (the oldest asked first), then those in line, by place
+    jobs: list[
+        CardJob
+    ] = []  # its live jobs, whatever its handler does: those that run (the oldest asked first), then those in line, by place
 
 
 class CardAgent(View):
