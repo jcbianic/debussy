@@ -67,7 +67,11 @@ const ACTIVITIES: Record<PlacedActivityWord, { label: MessageKey | ""; icon: str
   idle: { label: tk("shell.tile.activities.idle"), icon: "i-lucide-pause", act: "relaunch" },
   manual: { label: tk("shell.tile.activities.manual"), icon: "i-lucide-user", act: "open" },
 };
-export const tileActivity = (word: PlacedActivityWord, { label }: Tongue) => ({ ...ACTIVITIES[word], label: ACTIVITIES[word].label ? label(ACTIVITIES[word].label) : "" });
+/** A card that is done and failed (its board's end state says "failure") is crossed, not checked: an abandoned card is no delivery. */
+export const tileActivity = (word: PlacedActivityWord, { label }: Tongue, outcome = "") => {
+  const look = { ...ACTIVITIES[word], label: ACTIVITIES[word].label ? label(ACTIVITIES[word].label) : "" };
+  return word === "done" && outcome === "failure" ? { ...look, icon: "i-lucide-circle-x" } : look;
+};
 
 /** The band's words: the activity's, and for a card in its board's line its place in it (« En file · n° 2 »). */
 export const tileBand = (a: PlacedActivity, fallback = "", tongue: Tongue): string => {
@@ -151,3 +155,7 @@ export function tileStalledTip(watch: TileWatch | null | undefined, { t }: Tongu
   const hour = /T(\d{2}:\d{2})/.exec(watch?.told_at ?? "")?.[1];
   return `${t("shell.tile.stalledTitle")} ${watch && hour ? t("shell.tile.stalledTold", { keeper: watch.keeper, hour, n: watch.n, tries: watch.tries }) : t("shell.tile.stalledNotYet")}`;
 }
+
+/** The width a board's columns need side by side (BaseColumns: each at least 220 px, 14 px apart, base.css): what its page asks of the
+ * room beside its rail (AppPage's `needs`). No column, no need. */
+export const columnsNeed = (columns: number): number => (columns > 0 ? columns * 220 + (columns - 1) * 14 : 0);

@@ -41,7 +41,7 @@ _Avoid_: Module (a module of the domain is not a brick, below), feature, plugin,
 A part of the domain that is not a brick: it has its words and rules, sometimes a table of the ledger, but the Director does not
 address it as a thing of its own, so it has no command, route or console layer of its own, and the bricks reach it through its
 interface alone. The **instance** is one (its mode on this machine), **Artefact** another (the artifacts' table, ADR 0060),
-**Journal** a third (the journals' lines, ADR 0062), **Cycle** a fourth (a board's rules, ADR 0065), **Ids** a fifth (the registry of emitted ids, ADR 0076). A table belongs to one brick or one module, whose store alone writes it. French:
+**Journal** a third (the journals' lines, ADR 0062), **Cycle** a fourth (a board's rules, ADR 0065), **Ids** a fifth (the registry of emitted ids, ADR 0076), **Chantier** a sixth (the **worksite**, ADR 0083). A table belongs to one brick or one module, whose store alone writes it. French:
 *module*.
 _Avoid_: Brick, library, helper
 
@@ -572,6 +572,12 @@ One of the host's four vital signs (CPU, memory, swap, disk) as a share used, hi
 limits. The host's level is its worst measure's.
 _Avoid_: Gauge (what draws it), health
 
+**Thermal**:
+The host's temperatures, a family apart from its measures: **sensors** (a CPU's, an NVMe's) in degrees, never a share, each judged ok,
+warn or bad against its own limits, worst first. On macOS, only the system's thermal pressure. It counts in the host's level but
+not in its strain, so a hot machine holds no job in the queue. Its limits are inherited, to recalibrate.
+_Avoid_: Temperature measure, heat
+
 ### Cards
 
 **Card**:
@@ -693,7 +699,8 @@ _Avoid_: Facultative artifact, hidden artifact
 An artifact whose type's form is `link`: an https address (a pull request, a ticket), deposited with `--url` where a file takes
 `--file`, with a title for its journal line (by default the address). What GitHub says now of a pull request (open, merged,
 closed) is read on demand and never kept: it would go stale. A link GitHub cannot say anything of is shown without a state.
-French: *lien*.
+For a link, a "version" is an address (a vocabulary debt, card 110): each distinct address deposited is its own item, listed with its
+state, and depositing the same address again adds nothing; a card delivered in several pull requests declares each of them. French: *lien*.
 _Avoid_: PR (a pull request is one kind of link, not a form of its own)
 
 **Prototype**:
@@ -763,17 +770,20 @@ visit. French: *chronologie*.
 _Avoid_: Log, history, activity
 
 **Relations of a card**:
-Who worked on a card, with whom, and what they said to each other: its **parties**, their runs and states, and the **exchanges** between them, word for word. A read of Card on the registry alone (no file, no process): the card's journal and the messages its assignments' sessions received, never their traces. `debussy card relations`; `GET /cards/{id}/relations`. French: *relations d'une carte*.
+Who worked on a card, with whom, and what they said to each other: its **parties**, their runs and states, and the **exchanges** between them, word for word. A read of Card on the registry alone (no file, no process): the card's journal and the messages its assignments' sessions received, and those they sent outside the card, never their traces. `debussy card relations`; `GET /cards/{id}/relations`. French: *relations d'une carte*.
 
 **Party**:
-One who takes part in a card's relations: the Director, an **assignment** of the card (its handler at depth 0, a delegation at depth 1, 2…) or another (the engine, a session of no card). **An assignment makes one party, whatever its number of sessions**; the sessions given to the card by hand and a session's sub-sessions are none. A party is shown by its key and its name in every view. French: *partie*.
+One who takes part in a card's relations: the Director, an agent under one parent (its **missions**, the assignments of the card, and their sessions; the handler at depth 0, a delegation at depth 1, 2…) or another (the engine, a session of no card). **An agent under one parent makes one party, whatever its number of missions and sessions**; the parent of a handler is the card, and the same agent under two parents makes two parties, which name each other (`also`). Its key is its oldest mission's (`assignment:<id>`), and any mission's key or name designates it. The sessions given to the card by hand and a session's sub-sessions are none. A party is shown by its key and its name in every view (ADR 0082). French: *partie*.
+
+**Off-handler contact**:
+A message a mission of the card sends to anyone but its parent party and its own delegates: another card's handler, a steward, a brother delegate, even the Director (`lateral`, on the message, and counted on its exchange). A message received from outside is none, nor a line of the journal, nor a deposit. A signal that a contact short-circuits the delegation, not a fault: it shows in the star, the summary and the frieze in `warn`, and nowhere in what needs attention. French: *contact hors handler*.
 
 **Exchange**:
-What two parties said to each other, in order, word for word: `a` is the one above (the Director, the owner), `down` counts what went from `a` to `b`, `up` what came back. A line of the card's journal signed by a party's session counts as said by that party to the Director. A message between two sessions of one assignment (a relief) is no exchange. French: *échange*.
+What two parties said to each other, in order, word for word: `a` is the one above (the Director, the owner), `down` counts what went from `a` to `b`, `up` what came back. A line of the card's journal signed by a party's session counts as said by that party to the Director; one that deposits an artifact is said too, and the view tells it apart (`deposit`: its type and the version the type's tab shows). A sub-session's deposit is its session's party's; its other lines and messages are no party's. A message between two sessions of one party (a relief, or two missions of it) is no exchange. French: *échange*.
 _Avoid_: Link (that is Session's word, for a sub-session and its owner), edge
 
 **Instruments**:
-The tools, skills and connectors a **party** used on a card, added up over its sessions, with `Bash` told by command (the first simple command of its line: `git`, `debussy run`). A read of Card of its own, from the sessions' traces and on demand, never polled: it is dearer than the **relations of a card**, which it completes. A trace that does not read leaves `readable` false and the rest is given.
+The tools, skills and connectors a **party** used on a card, added up over its sessions, with `Bash` told by command (the first simple command of its line: `git`, `debussy run`). A read of Card of its own, from the sessions' traces and on demand, never polled: it is dearer than the **relations of a card**, which it completes. A trace that does not read leaves `readable` false and the rest is given. The connectors are the MCP servers: those the `init` of the party's sessions declare (the status is the latest run's) and those only seen in calls. **A connector carries its tools, and an MCP call is no tool**: it is in its connector's tools, never in `tools`. A call has its own time when its stream gave one (`mcp_timed`), else the start of its run.
 
 **Decision**:
 What the Director chooses about a card, among the **options** its card type declares for it, and the Director alone: an agent asks
@@ -827,6 +837,12 @@ What moves for a card outside its handler's run, which the card tells its cycle 
 job of the queue one of its sessions asked for (running, or in line), or a message that waits a place for one of its sessions. It makes the card *running* or *queued*, never *idle*, and so never *stalled*; it
 says who is awaited (`waits_for`), what (`waits_on`) and since when. It does not outrank *failed*. French: *attente*.
 _Avoid_: Pending (a message's state), blocked
+
+**Referral**:
+What an agent asks the Director to settle, for an owner (a card): one or several questions, each with its options or none (a free
+question, answered by a note), the one it recommends and why; open until he has answered each question asked, then closed for good, a
+new one opened if more is needed. What he chooses is a **decision**. A module of the domain (ADR 0084, proposed). French: *saisine*.
+_Avoid_: Verdict request, ask, pending decision
 
 **Due decision**:
 A decision asked by the board and not taken whose pieces the Director cannot judge yet: they are absent, or were deposited before his last
@@ -940,6 +956,12 @@ path of that machine, kept in the ledger by repository, not in the board's file)
 it there; Debussy says where it is and whether its folder is there, and clones nothing (ADR 0063).
 French: *clone*.
 _Avoid_: Checkout, workspace (a session's), worktree
+
+**Worksite**:
+Where a card works, apart from every other: its own folder, a work folder for each of its board's repositories, what its branch
+changed, what git says of its tree, the state of its pull requests. A card has one, shared with no other card; its delegations work in
+it. It holds no git of its own: the worktree in a work folder is its agent's. A module of the domain (ADR 0083). French: *chantier*.
+_Avoid_: Workspace, workplace, sandbox, worktree
 
 **Repository**:
 A git repository a board's cards move forward, declared in its file (`[[repositories]]`, ADR 0056): an **id** (a word, unique in the board),

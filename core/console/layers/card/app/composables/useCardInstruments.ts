@@ -8,7 +8,7 @@ export function useCardInstruments(id: () => string, wanted: () => { party: stri
   const api = useCardsApi();
   const reads = ref<Record<string, CardInstrumentsRead>>({});
   const asked = new Map<string, string>();   // party → what it was asked for last (card and signature)
-  const unreadable = (party: string): CardInstrumentsRead => ({ card: Number(id()), party, party_name: "", readable: false, tools: [], skills: [], connectors: [] });
+  const unreadable = (party: string): CardInstrumentsRead => ({ card: Number(id()), party, party_name: "", readable: false, tools: [], skills: [], connectors: [], mcp: "unreadable", mcp_timed: true });
   async function read(party: string, stamp: string) {
     asked.set(party, stamp);
     let got: CardInstrumentsRead;

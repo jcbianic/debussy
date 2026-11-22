@@ -20,7 +20,7 @@ const card = computed(() => props.placed.card);
 const a = computed(() => props.placed.activity);
 const { t } = useI18n();
 const tongue = useTongue();
-const look = computed(() => tileActivity(a.value.word, tongue.value));
+const look = computed(() => tileActivity(a.value.word, tongue.value, props.placed.outcome));
 const label = computed(() => tileBand(a.value, props.state, tongue.value));
 const message = computed(() => tileMessage(props.placed, props.now, tongue.value));
 const stalledTip = computed(() => tileStalledTip(props.watch, tongue.value));

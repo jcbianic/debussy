@@ -3,7 +3,7 @@ runs is touched, and at `warn` (the line holding at `bad`) one job starts per pa
 
 from conftest import held
 from debussy.build import queue_pressure
-from debussy.host import Reading
+from debussy.host import Reading, Sensor
 from debussy.kernel.caller import DIRECTOR
 from debussy.queue import Pressure, Queue
 
@@ -158,3 +158,9 @@ def test_a_line_that_holds_at_warn_is_held_at_warn(world):
     q = queue(world, machine, DEBUSSY_QUEUE_HOLD_AT="warn")
     q.submit(["a"], "/w", DIRECTOR)
     assert q.held() == "machine saturée : cpu 60 % : en attente"
+
+
+def test_a_machine_hot_but_not_strained_holds_nothing(world):
+    world.machine = Reading(at="", cores=4, load=0.4, sensors=(Sensor("cpu", "Tdie", 97.0),))
+    assert world.host.now().level == "bad"
+    assert queue_pressure(world.host)() == Pressure("ok", "")  # the temperature never touches the queue

@@ -20,7 +20,7 @@ another brick, an extension):
     cards.works("satie")                           # the work of each handler post it holds: each card of the type, its outcome, the Director's interventions
     cards.waiting("self")                         # what waits on a board: the Director's first (asks, awaits), then by reason (capacity, start, state, paused, gate), whatever its search
     cards.stats("self")                           # what a board has cost and delivered: cost by window, the mean per card, the median delivery, the failure rate
-    cards.awaiting()                               # the cards that await the Director, every board, the longest wait first
+    cards.awaiting(board="")                       # the cards that await the Director, every board or one, the longest wait first, and each board's tally
     cards.counts()                                 # every board's cards not archived, by state (the sidebar's bars)
     cards.set_state("12", "building", caller)      # a word its board admits (any, on no board); the journal says who and when
     cards.split("12", Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu")]), caller)   # 2 to 5 sub-cards born together on its board, once, while it is at its birth state (ADR 0069)

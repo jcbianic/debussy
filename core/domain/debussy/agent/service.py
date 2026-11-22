@@ -56,7 +56,7 @@ import json
 import threading
 import tomllib
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import asdict, replace
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import cast
 
@@ -163,7 +163,7 @@ class Assignments:
         self._places = places
         self._busy = threading.local()  # whether this thread is working out labels (`labels`)
         self._threads = {**(threads or {}), **d.OWN_THREADS}  # what each kind of thread says: the owners' and Agent's own
-        self._worked: tuple[_Stamp, dict[str, str]] = ((), {})  # the names worked out, and the stamp of the files they come from
+        self._worked: tuple[_Stamp, _Personas] = ((), _Personas())  # the personas worked out, and the stamp of the files they come from
         self._team = team  # the team a root owner bounds a delegation's birth to (None: not bounded), given by the bricks above
         self._isolated = (
             skills is not None
@@ -569,7 +569,7 @@ class Assignments:
     def unfilled(self) -> list[Unfilled]:
         """The agents that hold posts and have no file in the instance, each with the template to pull (a read of files and of the bricks
         above's posts: the instance's upkeep, never a page that polls)."""
-        return self.templates.unfilled(list(self._posts()))
+        return self.templates.unfilled(self._held())
 
     def declared(self) -> list[str]:
         """The agents a post may name: those the instance declares, a file each (one that nothing emitted is none: ADR 0076), and those
@@ -581,9 +581,20 @@ class Assignments:
         """The kind of post each agent holds, by id, the first the bricks above give it: what the instance's `[priority]` orders sessions
         by. An agent holding no post has none."""
         found: dict[str, str] = {}
-        for p in self._posts():
+        for p in self._held():
             found.setdefault(p.agent, p.function)
         return found
+
+    def _held(self) -> list[AgentPost]:
+        """Every post the bricks above give, each held by the agent its reference names (ADR 0076, D10: a post may name it by the word
+        of the template it comes from): what an agent's page, its kind and the posts no file fills are read on."""
+        posts = list(self._posts())
+        named = self._referents(posts)
+        return [p.model_copy(update={"agent": named[p.agent]}) for p in posts]
+
+    def _referents(self, posts: Sequence[AgentPost]) -> dict[str, str]:
+        """The agent each reference of `posts` names, each read once (the files are read): an ambiguous one is left as written."""
+        return {ref: self._seen(ref) for ref in dict.fromkeys(p.agent for p in posts)}
 
     def _files(self) -> list[str]:
         """The agents the instance declares, a file each in its `agents/`."""
@@ -609,11 +620,12 @@ class Assignments:
         with self._lock:
             held = self._store.listed(archived=None)
         posts = list(self._posts())
-        known = self._organisation({*(x.entry.role for x in held), *(p.agent for p in posts)})
+        named = self._referents(posts)
+        known = self._organisation({*(x.entry.role for x in held), *named.values()})
         return AgentListing(
             agents=[known.view(id, [x for x in held if x.entry.role == id]) for id in known.declared],
             departments=[DepartmentView(department=name, agents=ids) for name, ids in d.departments(known.department, known.names)],
-            posts=PostBox.boxes(posts, known.names, self._labels),
+            posts=PostBox.boxes(posts, named, known.names, self._labels),
         )
 
     def agent(self, id: str) -> AgentDetail:
@@ -633,7 +645,7 @@ class Assignments:
             played = set(self._store.roles())
         known = self._organisation({*played, id})
         mine, error = known.declared[id]
-        posts = [p for p in self._posts() if p.agent == id]
+        posts = [p for p in self._held() if p.agent == id]
         self._known(id, known, held, posts)
         of: dict[str, list[SessionView]] = {}
         for s in (*sessions, *theirs):
@@ -703,7 +715,7 @@ class Assignments:
             held = self._store.listed(role=id, archived=None)
             played = set(self._store.roles())
         known = self._organisation({*played, id})
-        self._known(id, known, held, [p for p in self._posts() if p.agent == id])
+        self._known(id, known, held, [p for p in self._held() if p.agent == id])
         if version is not None:
             number = {a.entry.id: v.number for v in d.versions(held) for a in v.assignments}
             held = [a for a in held if number[a.entry.id] == version]
@@ -816,13 +828,13 @@ class Assignments:
         """The persona of the agent that owns a session (`owner`: the session view's `owner`, `assignment:<id>`; not an assignment's
         name, which `get` also takes), read from its file today: what a conversation
         shows of who speaks. None when no agent does (the Director, a session, a brick above's own); NOT_FOUND when it names an
-        assignment there is none of. A file that does not read gives a bare one."""
+        assignment there is none of. A file that does not read gives a bare one. Worked out with the names (`agent_names`): once the
+        files are read, a `stat` each, nothing opened, so a page the console polls can show it."""
         if not owner.startswith("assignment:"):
             return None
         with self._lock:
             role = self._need(owner).entry.role
-        mine, _ = self._declarations(role)
-        return AgentPersona.of(role, mine, self._persona_name(role))
+        return AgentPersona(id=role, name=self._persona_name(role), has_face=role in self._personas().faced)
 
     def get(self, key: str, *, named: bool = True) -> AssignmentDetail:
         """One assignment and its sessions. `named`: its owner is shown by the name the brick above gives it (one ask of the port); a brick
@@ -1073,7 +1085,7 @@ class Assignments:
     def agent_names(self, ids: Iterable[str]) -> dict[str, str]:
         """The name of each of these agents, by id, as a person reads it (`identity.shown_names`): worked out once for the instance, from
         its files, and again only when `agents/` or one of its files changed (a `stat`, nothing opened); the lock is not held."""
-        shown = self._shown_names()
+        shown = self._personas().names
         return {id: shown[id] if id in shown else self._unfiled(id) for id in set(ids)}
 
     def _persona_name(self, id: str) -> str:
@@ -1084,12 +1096,13 @@ class Assignments:
         """The name of an agent with no file: its id when that is a word (vocabulary), never an id the registry emitted (a word, even one at the form of an id, is vocabulary)."""
         return identity.UNNAMED if is_issued(id) and self.templates.adopted(id) else id
 
-    def _shown_names(self) -> dict[str, str]:
+    def _personas(self) -> _Personas:
+        """The instance's agents as a person reads them, worked out from their files and again only when one changed (`_stamp`)."""
         if self._agents is None:
-            return {}
-        stamp, shown = self._worked
+            return _Personas()
+        stamp, worked = self._worked
         if stamp and self._stamp([n for n, _ in stamp[1:]]) == stamp:
-            return shown
+            return worked
         files = self._files()
         stamp = self._stamp(files)  # taken before the files are read: a change during the read is seen at the next call
         agents: dict[str, Agent] = {}
@@ -1101,8 +1114,9 @@ class Assignments:
             except DomainError, tomllib.TOMLDecodeError:
                 agents[id] = Agent(id)
         shown = {id: self._unfiled(id) if n == identity.UNNAMED else n for id, n in identity.shown_names(agents, words).items()}
-        self._worked = (stamp, shown)
-        return shown
+        worked = _Personas(shown, frozenset(id for id, a in agents.items() if a.persona.face))
+        self._worked = (stamp, worked)
+        return worked
 
     def _stamp(self, files: Sequence[str]) -> _Stamp:
         """When `agents/` and each of these files last changed: a `stat` each, nothing opened."""
@@ -1335,6 +1349,14 @@ def _own(a: Listed) -> str:
 
 
 _Stamp = tuple[tuple[str, tuple[int, int] | None], ...]  # `agents/` then each file: its modification time and size, None if absent
+
+
+@dataclass(frozen=True)
+class _Personas:
+    """What a person reads of the instance's agents, by id: their names (`identity.shown_names`) and those with a face to fetch."""
+
+    names: dict[str, str] = field(default_factory=dict)
+    faced: frozenset[str] = frozenset()
 
 
 def _stat(path: Path) -> tuple[int, int] | None:

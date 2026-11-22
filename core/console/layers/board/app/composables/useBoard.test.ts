@@ -8,11 +8,13 @@ startEach(import.meta.url);
 
 const cards = (capacity: number, paused = false) => ({ board: "b1", columns: [], strays: [], splits: [{ parent: 7, title: "Mère", cards: [], done: 0, total: 2, waiting: 0, columns: [] }], total: 0, open: 0, turns: { capacity, active: [1], queue: [2], paused } });
 const wait = (card: number, reason = "start") => ({ card, title: "T", reason, rank: 0, since: "", late: false });
+const owes = (id: number, word: string) => ({ card: { id, board: "b1", title: `Carte ${id}` }, word, since: "2026-11-19T10:00:00Z", late: false, why: "" });
 const open = async (capacity = 1) => {
   gateway.on("GET /api/boards/b1", { board: { id: "b1" }, definition: "" });
   gateway.on("GET /api/boards", { boards: [], total: 0, unloaded: [], pending: [] });
   gateway.on("GET /api/cards/board/b1", cards(capacity));
   gateway.on("GET /api/cards/board/b1/waiting", { board: "b1", cards: [] as ReturnType<typeof wait>[], paused: false });
+  gateway.on("GET /api/cards/awaiting", { cards: [] as ReturnType<typeof owes>[], boards: {} });
   gateway.on("GET /api/cards/board/b1/stats", { board: "b1", running: 0 });
   return mountComposable(() => useBoard(ref("b1")));
 };
@@ -197,6 +199,20 @@ test("a read of what waits that fails says so: it is never what nothing waits", 
   await result.refresh().catch(() => undefined);
   await settle();
   assert.equal(result.waiting.value.read, "failed");
+  await unmount();
+});
+
+test("what waits for the Director is the brick's for the board, whatever is searched or filtered: its tally, the cards ringed, the longest verdict", async () => {
+  const { result, unmount } = await open();
+  assert.equal(result.toDecide.value?.total, undefined);   // nothing waits: no tally
+  assert.equal(result.longest.value?.id, undefined);
+  const tally = { board: "b1", total: 3, asks: 1, awaits: 2, failed: 0, verdict: 5 };
+  gateway.on("GET /api/cards/awaiting", { cards: [owes(9, "asks"), owes(5, "awaits"), owes(6, "awaits")], boards: { b1: tally } });
+  await result.refresh();
+  assert.deepEqual(result.toDecide.value, tally);
+  assert.deepEqual(result.awaiting.value, [9, 5, 6]);
+  assert.equal(result.longest.value?.id, 5);   // the card the brick names, not the first listed
+  assert.deepEqual(gateway.to("GET /api/cards/awaiting").at(-1)?.query, { board: "b1" });   // the board alone, no search, no agent
   await unmount();
 });
 

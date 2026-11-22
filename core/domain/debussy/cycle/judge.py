@@ -299,6 +299,11 @@ class Cycle:
         t = self.type_of(f)
         if f.unresolved:
             return []
+        return [(x, all(a in f.deposits and f.deposits[a] >= f.interactive_at for a in pieces(t, x, f))) for x in self._asked(t, f)]
+
+    def _asked(self, t: CardType, f: Facts) -> list[Decision]:
+        """The decisions of its type asked by a condition of a state the card may come to (by `from`) and none taken since the last
+        deposit of their pieces, in the order its type declares them."""
         asked = {
             c.decision
             for s in self.states
@@ -306,15 +311,19 @@ class Cycle:
             for c in s.when
             if isinstance(c, Decided)
         }
-        return [
-            (x, all(a in f.deposits and f.deposits[a] >= f.interactive_at for a in pieces(t, x, f)))
-            for x in t.decisions
-            if x.id in asked and not self._taken(t, x.id, f)
-        ]
+        return [x for x in t.decisions if x.id in asked and not self._taken(t, x.id, f)]
 
     def awaited(self, f: Facts) -> tuple[Decision, ...]:
         """The decisions a card awaits: those of `_verdicts` that are the Director's, in the order its type declares them."""
         return tuple(x for x, mine in self._verdicts(f) if mine)
+
+    def ahead(self, f: Facts) -> tuple[Decision, ...]:
+        """The decisions the Director may take before he is asked: asked and not taken, their pieces deposited, but not awaited because
+        an interactive deposit still waits for its answer or the pieces are older than the answers. The board would wait for them
+        again; he may decide without them, to let the card go or drop it (what he decides is his, ADR 0065)."""
+        t = self.type_of(f)
+        awaited = {x.id for x in self.awaited(f)}
+        return tuple(x for x in self._asked(t, f) if x.id not in awaited and all(a in f.deposits for a in pieces(t, x, f)))
 
     def due(self, f: Facts) -> tuple[Decision, ...]:
         """The decisions a card is due: asked, not taken, and whose pieces are absent or deposited before the last answer, so

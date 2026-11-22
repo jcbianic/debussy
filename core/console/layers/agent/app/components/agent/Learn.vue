@@ -15,7 +15,7 @@ defineEmits<{ submit: [] }>();
 </script>
 
 <template>
-  <BaseFormDialog v-model:open="open" :title="$t('agent.learn.title')" :trigger="$t('agent.learn.trigger')" trigger-icon="i-lucide-sparkles" :submit="$t('agent.learn.submit')" :busy="busy" :error="error" data-test="agent-learn" @submit="$emit('submit')">
+  <BaseFormDialog v-model:open="open" :title="$t('agent.learn.title')" :submit="$t('agent.learn.submit')" :busy="busy" :error="error" data-test="agent-learn" @submit="$emit('submit')">
     <p class="agent-learn-help">{{ $t('agent.learn.help') }}</p>
     <UFormField :label="$t('agent.learn.among')">
       <BaseSegmented :model-value="form.among" :options="choices" :label="$t('agent.learn.among')" data-test="agent-learn-among" @update:model-value="among" />

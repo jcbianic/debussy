@@ -5,6 +5,14 @@
 .host-measure { display: grid; justify-items: center; gap: 6px; }
 .host-measure__detail { margin: 0; max-width: 18ch; color: var(--sk-ink2); font-size: 12.5px; text-align: center; }
 
+/* HostThermal: a row per component, its °C and its level in words, never a gauge. */
+.host-thermal { display: grid; gap: 6px; margin: 20px 0 0; padding: 0; list-style: none; max-width: 420px; }
+.host-thermal__row { display: flex; align-items: center; gap: 12px; color: var(--sk-ink2); font-size: 13px; }
+.host-thermal__name { flex: 1; }
+.host-thermal__value { color: var(--sk-ink); }
+.host-thermal__row[data-tone="warn"] .host-thermal__value { color: var(--sk-warn); }
+.host-thermal__row[data-tone="bad"] .host-thermal__value { color: var(--sk-bad); }
+
 /* HostChart: the history (BaseLineChart), a line per measure in a role's hue. */
 .host-history { display: grid; gap: 10px; margin-top: 28px; min-width: 0; }
 .host-history__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
@@ -14,9 +22,12 @@
 [data-series="mem"] { --sk-series: var(--sk-role-2); }
 [data-series="swap"] { --sk-series: var(--sk-role-3); }
 [data-series="disk"] { --sk-series: var(--sk-role-4); }
+[data-series="cpu_c"], [data-series="pressure"] { --sk-series: var(--sk-role-1); }
+[data-series="nvme_c"] { --sk-series: var(--sk-role-2); }
 
-/* HostCard: in the header, the machine at a glance; on a narrow screen, only its icon and the dot of its level: under 1320 px its figures give way
-   to the crumbs, which need the room (at 1200 px the header's tools took all of it and the crumbs' links were 0 px wide). */
+/* HostCard: in the header, the machine at a glance; on a narrow header, only its icon and the dot of its level: under 1360 px of header (the sidebar's width
+   aside, which a media query would not see) its figures give way to the crumbs, which need the room (at 1440 px with the sidebar open
+   the header's tools took all of it and the crumbs' links were 0 px wide). */
 .host-card { display: inline-flex; align-items: center; gap: 8px; padding: 3px 10px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink2); font: 600 11.5px/18px var(--sk-font-mono); cursor: pointer; }
 .host-card:hover, .host-card[aria-expanded="true"] { border-color: var(--sk-ink3); color: var(--sk-ink); }
 .host-card__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--sk-ok); }
@@ -26,13 +37,13 @@
 .host-card__value small { color: var(--sk-ink3); font-size: 10.5px; font-weight: 500; }
 .host-card__value[data-tone="warn"] { color: var(--sk-warn); }
 .host-card__value[data-tone="bad"] { color: var(--sk-bad); }
-@media (width < 1320px) { .host-card__value { display: none; } }
+@container topbar (width < 1360px) { .host-card__value { display: none; } }
 
 /* The card's popover (outside the header: Nuxt UI mounts it at the root): a row per measure, its bar tinted by its level. */
-.host-pop { display: grid; gap: 12px; width: min(320px, calc(100vw - 32px)); padding: 14px; }
+.host-pop { display: grid; gap: 12px; width: min(344px, calc(100vw - 32px)); padding: 14px; }
 .host-pop__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin: 0; color: var(--sk-ink3); font-size: 12px; }
 .host-pop__list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.host-pop__row { display: grid; grid-template-columns: 64px 1fr 40px; align-items: center; gap: 2px 10px; font-size: 13px; }
+.host-pop__row { display: grid; grid-template-columns: 88px 1fr 40px; align-items: center; gap: 2px 10px; font-size: 13px; }
 .host-pop__label { color: var(--sk-ink); font-weight: 600; }
 .host-pop__bar { width: 100%; height: 6px; }
 .host-pop__track { fill: var(--sk-sunk); }
@@ -40,6 +51,11 @@
 .host-pop__bar[data-tone="warn"] .host-pop__fill { fill: var(--sk-warn); }
 .host-pop__bar[data-tone="bad"] .host-pop__fill { fill: var(--sk-bad); }
 .host-pop__pct { text-align: right; }
+.host-pop__row--thermal { grid-template-columns: 88px 1fr; }
+.host-pop__reading { font-weight: 600; }
+.host-pop__row--thermal[data-tone="ok"] .host-pop__reading { color: var(--sk-ok); }
+.host-pop__row--thermal[data-tone="warn"] .host-pop__reading { color: var(--sk-warn); }
+.host-pop__row--thermal[data-tone="bad"] .host-pop__reading { color: var(--sk-bad); }
 .host-pop__detail { grid-column: 2 / -1; color: var(--sk-ink3); font-size: 11.5px; }
 .host-pop__link { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-ink); font-size: 13px; font-weight: 600; text-decoration: none; }
 .host-pop__link:hover { text-decoration: underline; text-underline-offset: 3px; }

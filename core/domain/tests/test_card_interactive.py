@@ -90,6 +90,10 @@ def awaited(w):
     return [x.id for x in w.cards.get("1").awaited]
 
 
+def ahead(w):
+    return [x.id for x in w.cards.get("1").ahead]
+
+
 def answer(w, artifact, question):
     w.cards.answer("1", Answer(artifact=artifact, question=question, option="keep" if question == "mobile" else "activity"), DIRECTOR)
 
@@ -300,3 +304,24 @@ def test_a_plan_deposited_before_the_questionnaire_must_be_deposited_again_to_be
     assert awaited(world) == []  # the notes predate the questionnaire: the verdict waits for them again
     put(world, "notes", tmp_path, "notes-v2.md")
     assert awaited(world) == ["framing"]
+
+
+def test_while_the_verdict_is_suspended_the_director_may_take_it_ahead_once_its_pieces_are_there(card, tmp_path):
+    put(card, "questions", tmp_path, "q.toml", QUESTIONS)
+    assert ahead(card) == []  # no framing deposited: nothing to decide on
+    put(card, "framing", tmp_path, "cadrage.md")
+    q = put(card, "questions", tmp_path, "q2.toml", QUESTIONS)
+    assert (awaited(card), ahead(card)) == ([], ["framing"])  # the questionnaire waits; the Director may still decide
+    answer(card, q.id, "mobile")
+    answer(card, q.id, "sort")
+    assert (awaited(card), ahead(card)) == ([], ["framing"])  # answered, the framing older than the answers: still his to take ahead
+    put(card, "framing", tmp_path, "cadrage-v2.md")
+    assert (awaited(card), ahead(card)) == (["framing"], [])  # awaited now: nothing ahead
+
+
+def test_a_verdict_taken_ahead_opens_the_state_it_guards(card, tmp_path):
+    put(card, "framing", tmp_path, "cadrage.md")
+    put(card, "questions", tmp_path, "q.toml", QUESTIONS)
+    card.cards.decide("1", Decide(decision="framing", option="go"), DIRECTOR)
+    assert ahead(card) == []  # taken: not asked any more
+    assert {m.state: m.refused for m in card.cards.get("1").moves}.get("build") == ""  # the green verdict, fresh, admits it

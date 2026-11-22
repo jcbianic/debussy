@@ -147,8 +147,14 @@ const row = (name) => page.locator("[data-test=session-row]").filter({ has: page
 const choose = (r) => r.click({ position: { x: 4, y: 4 } });
 // A tab of a session's page, in its header: « Conversation » or « Arbre » (its count after it).
 const tab = (label) => page.locator("[data-test=session-tab] button", { hasText: label });
-// A section of a card's rail, opened when it is folded (Réglages, Sessions and Demandes start folded).
-const openFold = async (title) => { const head = page.locator(".fold__head", { hasText: title }).first(); if ((await head.getAttribute("aria-expanded")) === "false") await head.click(); };
+// A section of a card's rail, opened when it is folded (Réglages, Sessions and Demandes start folded); the rail first, when the page folded it
+// for room (a board whose columns need the width, AppPage's `needs`).
+const openFold = async (title) => {
+  const rail = page.locator("[data-test=aside-fold][aria-expanded=false]");
+  if (await rail.count()) await rail.click({ timeout: 2000 }).catch(() => {});   // just after a navigation, the page left may still show its own, folded
+  const head = page.locator(".fold__head", { hasText: title }).first();
+  if ((await head.getAttribute("aria-expanded")) === "false") await head.click();
+};
 
 test("`debussy start` created the ledger in the runtime folder", EACH, () => {
   assert.ok(existsSync(join(tmp, "runtime", "debussy.sqlite")));
@@ -1069,6 +1075,7 @@ test("the keyboard goes everywhere: g and a letter, u a level up, / to the searc
   // « u » goes a level up the crumbs: from a board's configuration to the instance's boards
   await page.goto(`${BASE}/instance/boards/${SELF}`);
   await page.locator("nav[aria-label=\"Fil d'Ariane\"] a", { hasText: "Boards" }).waitFor({ state: "attached" });   // squeezed by a long name, it is there
+  await hydrated();   // the keymap answers once the page is hydrated: a key pressed on the server's drawing is lost
   await keys("u");
   await page.waitForURL(/\/instance\/boards$/);
 });
@@ -2149,20 +2156,21 @@ test("the header leads to the next card that awaits the Director, and so does a 
   const second = await open("Seconde à décider");
   await page.goto(`${BASE}/boards/livraison/cards/${second}`);
   const link = page.locator("[data-test=card-awaiting]");
-  await link.waitFor();   // the other one waits: the header counts it and leads to it
-  assert.match(await link.innerText(), /À vous : 1/);
+  await link.waitFor();   // the other one waits: the header counts the board's figure (both cards) and leads to it
+  assert.match(await link.innerText(), /À vous : 2/);
   assert.equal(await link.getAttribute("href"), `/cards/${first}`);   // a card's one address
   await page.click("[data-test=card-option-validation-ok]");   // decided: led to the one that waited longest
   await page.waitForURL(`**/cards/${first}`);
   await page.locator("[data-test=card-option-validation-ok]").waitFor();
-  assert.equal(await page.locator("[data-test=card-awaiting]").count(), 0);   // none other waits
+  await page.locator("[data-test=card-awaiting]", { hasText: "À vous : 1" }).waitFor();   // it alone waits: counted, leading nowhere
+  assert.equal(await page.locator("[data-test=card-awaiting]").getAttribute("href"), null);
   await page.click("[data-test=card-option-validation-ok]");   // nothing waits: the card stays
   await page.locator("[data-test=journal], [data-test=card-version-meta]", { hasText: /Validation : Validé/ }).first().waitFor();
   assert.ok(page.url().endsWith(`/cards/${first}`));
   assert.deepEqual(awaiting(), []);
 });
 
-test("on a desktop board, « Trancher » opens a panel: Go, then « Carte suivante », then nothing is left to decide", EACH, async () => {
+test("on a desktop board, « Trancher » opens a panel: Go chains to the next card, then nothing is left to decide", EACH, async () => {
   const demo = join(tmp, "demo.png");
   writeFileSync(demo, PIXEL);
   const awaiting = () => JSON.parse(debussy("card", "awaiting", "--json").stdout).cards;
@@ -2188,17 +2196,30 @@ test("on a desktop board, « Trancher » opens a panel: Go, then « Carte suivan
   const box = await foot.boundingBox();
   assert.ok(box && box.y >= 0 && box.y + box.height <= 900, "the decisions fit in the window");
   await page.waitForURL(`**/boards/livraison?decide=${first}`);
-  await page.locator("[data-test=card-decide-next]", { hasText: "Carte suivante (1 restante)" }).waitFor();
-  await page.keyboard.press("Escape");   // Escape closes the panel
+  await page.locator("[data-test=card-decide-next]", { hasText: "Carte suivante (1 autre à trancher)" }).waitFor();
+  const sheet = page.locator(".card-decide");
+  const width = async () => (await sheet.boundingBox())?.width ?? 0;
+  await page.click("[data-test=card-decide-widen]");   // « Agrandir »: the panel is the whole window (the real slideover honours onEscapeKeyDown, which the stub cannot prove)
+  await page.waitForFunction(() => document.querySelector(".card-decide")?.getBoundingClientRect().width === window.innerWidth);
+  assert.equal(await width(), 1400);
+  const at = await page.locator("[data-test=card-decide-widen]").boundingBox();   // the pointer rests on the button: its tooltip is a layer above the panel and would take the Escape
+  await page.mouse.move(at.x + 3, at.y + 3); await page.mouse.move(at.x + 8, at.y + 8);
+  await page.locator("[role=tooltip]").first().waitFor();
+  await page.keyboard.press("Escape");   // a first Escape narrows it, the panel stays (and the series with it)
+  await page.waitForFunction(() => (document.querySelector(".card-decide")?.getBoundingClientRect().width ?? 0) < window.innerWidth);
+  assert.ok(await width() < 1400);
+  assert.ok(page.url().includes(`decide=${first}`));
+  await page.keyboard.press("Escape");   // a second one closes the panel
   await panel.waitFor({ state: "detached" });
   assert.ok(!page.url().includes("decide="));
   await page.locator("[data-test=board-to-decide]").click();   // the header's pill opens it on the card that has waited longest
   await panel.waitFor();
   await page.waitForURL(`**/boards/livraison?decide=${first}`);
-  await page.click("[data-test=card-option-validation-ok]");   // Go: the panel stays on the card, which says so, and offers the next
-  await page.locator("[data-test=card-decide-nothing]", { hasText: "Déjà tranchée" }).waitFor();
-  await page.click("[data-test=card-decide-next]");
+  await page.click("[data-test=card-option-validation-ok]");   // Go: the panel goes on to the next card by itself, and a toast tells the verdict
   await page.waitForURL(`**/boards/livraison?decide=${second}`);
+  await page.locator("[data-slot=title]", { hasText: `sur #${first}` }).waitFor();
+  assert.equal(await page.locator("[data-test=card-decide-nothing]").count(), 0, "never « Déjà tranchée » on the way");
+  await page.locator("[data-test=card-option-validation-ok]").waitFor();
   await page.click("[data-test=card-option-validation-ok]");   // the last one: nothing is left
   await page.locator("[data-slot=title]", { hasText: "Plus rien à trancher sur ce board." }).waitFor();   // said in a toast (its title: the live region repeats the text, and the page holds both for a moment)
   await panel.waitFor({ state: "detached" });
@@ -4111,6 +4132,57 @@ test("the Director converses with an agent from its page: a message and its answ
   await page.keyboard.press("Escape");
 });
 
+test("an agent's page names whom each action talks to: « Converser » and « Faire évoluer ▾ », their helps shown, their panels titled by the interlocutor", EACH, async () => {
+  await page.goto(`${BASE}/organisation/air`);
+  await hydrated();
+  const actions = page.locator(".page-head");
+  await actions.locator("[data-test=talk-open]").waitFor();
+  await actions.locator("[data-test=agent-evolve]").waitFor();
+  assert.equal(await actions.getByText("Discuter").count(), 0);
+  const panel = page.locator("[role=dialog][data-side=right]");   // the side panel: the menu's own content is a dialog too
+  await page.locator("[data-test=agent-evolve]").click();
+  const items = page.locator("[data-test=agent-evolve-items]");
+  await items.getByText("Rien n'est modifié ; une décision devient une demande suivie à part.").waitFor();
+  await items.getByText("L'agent RH relit ses missions et propose un changement.").waitFor();
+  await items.getByRole("menuitem", { name: /En discuter avec le steward/ }).click();
+  await panel.getByText("Avec le steward · à propos de AIR").waitFor();
+  await page.keyboard.press("Escape");
+  await panel.waitFor({ state: "detached" });
+  await page.locator("[data-test=talk-open]").click();
+  await panel.getByText("Conversation avec AIR").waitFor();
+  await page.keyboard.press("Escape");
+  await panel.waitFor({ state: "detached" });
+  await page.locator("[data-test=agent-evolve]").click();
+  await page.locator("[data-test=agent-evolve-items]").getByRole("menuitem", { name: /Apprendre de ses missions/ }).click();
+  await page.locator("[data-test=agent-learn-among]").waitFor();
+  await page.keyboard.press("Escape");
+});
+
+test("the discussions with the steward are listed on the agent's page: one is begun from « Faire évoluer », and reopened from its row after a reload", EACH, async () => {
+  await page.goto(`${BASE}/organisation/air`);
+  await hydrated();
+  await page.locator("[data-test=agent-evolve]").click();
+  await page.locator("[data-test=agent-evolve-items]").getByRole("menuitem", { name: /En discuter avec le steward/ }).click();
+  const panel = page.locator("[role=dialog][data-side=right]");
+  await panel.locator("[data-test=talk]").fill("Que penses-tu d'AIR ?");
+  const posted = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/api/agents/air/discuss"));   // the proof that the steward is the one spoken to
+  await panel.getByRole("button", { name: "Dire au steward" }).click();
+  await posted;
+  await panel.locator("[data-test=chat] [data-test=bubble]").getByText("Que penses-tu d'AIR ?", { exact: true }).waitFor();
+  await page.keyboard.press("Escape");
+  await panel.waitFor({ state: "detached" });
+  await page.reload();
+  await hydrated();
+  const rows = page.locator("[data-test=agent-discussions] [data-test=discussion-row]");
+  await rows.first().waitFor();
+  assert.equal(await rows.count(), 1);
+  assert.match(await rows.first().innerText(), /agent-air/);
+  await rows.first().locator("[data-test=discussion-open]").click();
+  await panel.getByText("Avec le steward · à propos de AIR").waitFor();
+  await panel.locator("[data-test=chat] [data-test=bubble]").getByText("Que penses-tu d'AIR ?", { exact: true }).waitFor();   // the Director's message, on that thread
+  await page.keyboard.press("Escape");
+});
+
 test("« Converser » on an agent's badge of the Organisation page opens its conversation in a panel on the spot: a first message and its answer; every agent has it", EACH, async () => {
   // air.toml was written by the test above; instance-steward's file says nothing about conversing: it does all the same
   await page.goto(`${BASE}/organisation?view=departments`);
@@ -4132,7 +4204,7 @@ test("« Converser » on an agent's badge of the Organisation page opens its con
   await row("air").locator("[data-test=talk-button]").click();
   const panel = page.locator("[role=dialog]");
   await panel.locator("[data-test=talk]").first().waitFor();
-  await panel.getByText("Conversation · AIR").waitFor();   // its title, once the agent is read
+  await panel.getByText("Conversation avec AIR").waitFor();   // its title, once the agent is read
   assert.match(page.url(), /\/organisation\?view=departments/);   // on the spot: no navigation
   await panel.locator("[data-test=talk]").fill("Bonjour depuis l'arbre");
   await panel.getByRole("button", { name: "Dire à l'agent" }).click();

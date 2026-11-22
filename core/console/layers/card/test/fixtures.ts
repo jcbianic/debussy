@@ -57,7 +57,10 @@ export const BRANCHING_DONE: CardShelf = {
 export const PR_URL = "https://github.com/acme/produit/pull/12";
 export const PR: CardShelf = {
   type: "pr", label: "La PR", form: "link", description: "", count: 2, awaited: false, open: 0, questions: 0, answered: 0,
-  versions: [{ n: 1, validated: 0, proofs: [], commit: "", commit_at: "", deposits: [deposit(14, "pr", "Le tableau", { url: PR_URL }), deposit(15, "pr", "Le tableau, corrigé", { url: `${PR_URL}0` })], decision: null }],
+  versions: [
+    { n: 1, validated: 0, proofs: [], commit: "", commit_at: "", deposits: [deposit(14, "pr", "Le tableau", { url: PR_URL })], decision: null },
+    { n: 2, validated: 0, proofs: [], commit: "", commit_at: "", deposits: [deposit(15, "pr", "Le tableau, corrigé", { url: `${PR_URL}0` })], decision: null },
+  ],
 };
 export const GROUPS: CardGroup[] = [{ label: "Cadrage", types: [FRAMING, QUESTIONS] }, { label: "Revue", types: [DEMO] }];
 export const AWAITED: CardAwaited = {
@@ -75,7 +78,7 @@ export const detail = (more: Partial<CardDetail> = {}): CardDetail => ({
   board_name: "Self",
   board_icon: "rocket",
   activity: { word: "awaits", since: "2026-11-09T09:05:00Z", late: false, stalled: false, handler: "id-1", handler_name: "card-42", handler_agent: "", active: 0, at_work: [], cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "", missed: [] },
-  title_provisional: false, journal: [], sessions: [], moves: [], handler: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [AWAITED], waiting: [],
+  title_provisional: false, journal: [], sessions: [], moves: [], handler: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [AWAITED], ahead: [], waiting: [],
   course: [
     { stage: "frame", label: "Cadrage", status: "visited", seconds: 60, steps: [{ state: "framing", label: "Cadrage", status: "visited", visits: [{ entered: "a", left: "b" }], seconds: 60 }] },
     { stage: "ship", label: "Atterrissage", status: "current", seconds: 60, steps: [{ state: "validation", label: "À valider", status: "current", visits: [{ entered: "b", left: null }], seconds: 60 }] },

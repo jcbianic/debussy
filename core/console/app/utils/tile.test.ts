@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../test/i18n.ts";
 import type { PlacedActivity, PlacedCard, TileAgent } from "./tile.ts";
-import { tileActivity, tileAwaitedText, tileBand, tileCost, tileMessage, tileMiss, tileFaces, tileSince, tileSpan, tileTime, tileWait } from "./tile.ts";
+import { columnsNeed, tileActivity, tileAwaitedText, tileBand, tileCost, tileMessage, tileMiss, tileFaces, tileSince, tileSpan, tileTime, tileWait } from "./tile.ts";
 const FR_TONGUE = tongueOf("fr");
 
 const QUIET: PlacedActivity = { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, at_work: [], cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "", missed: [] };
@@ -48,6 +48,8 @@ test("each activity has its band's words and the one gesture the tile offers", (
   assert.deepEqual(tileActivity("handed", FR_TONGUE), { label: "En charge", icon: "i-lucide-flag", act: "open" });   // the column pill's word and flag
   assert.notEqual(tileActivity("asks", FR_TONGUE).icon, tileActivity("awaits", FR_TONGUE).icon);
   assert.equal(tileActivity("done", FR_TONGUE).label, "");   // a card that is done shows its state's label
+  assert.equal(tileActivity("done", FR_TONGUE, "success").icon, "i-lucide-circle-check");
+  assert.equal(tileActivity("done", FR_TONGUE, "failure").icon, "i-lucide-circle-x");   // abandoned: crossed, not checked like a delivery
   assert.deepEqual(tileActivity("paused", FR_TONGUE), { label: "En pause", icon: "i-lucide-circle-pause", act: "open" });
 });
 
@@ -146,6 +148,12 @@ test("a tile marks the figures the brick judged over their target, each with its
   assert.match(miss(["stay"]).stay, /^Hors cible : le séjour/);
   const all = miss(["cost", "lead", "stay"]);
   assert.deepEqual([!!all.cost, !!all.lead, !!all.stay], [true, true, true]);
+});
+
+test("a board's columns need their minimum width each and the gaps between them, which the page asks beside its rail", () => {
+  assert.equal(columnsNeed(4), 922);   // at 1440 px with the sidebar and the rail open, the room was 736 px: the last column was cut
+  assert.equal(columnsNeed(1), 220);
+  assert.equal(columnsNeed(0), 0);
 });
 
 test("in English, a handed card and the figures over their target are said in English", () => {

@@ -18,6 +18,8 @@ export type CardCost = Schemas["CardCost"];
 export type CardRecap = Schemas["RecapView"];
 /** A card that waits for the Director (`word`: `asks` an answer or `awaits` a verdict), since when; the brick lists them, those that ask first, the longest wait first in each. */
 export type CardAwaiting = Schemas["AwaitingCard"];
+/** Every card that waits for the Director, and each board's tally of them (`boards`): the one figure the sidebar, a board and a card's page show. */
+export type CardsAwaiting = Schemas["AwaitingCards"];
 /** A file deposited on the card. */
 export type CardArtifact = Schemas["ArtifactView"];
 /** What GitHub says now of a link deposited on the card, by the line of its journal (`state`: open, merged, closed; none: it cannot say). */
@@ -470,6 +472,15 @@ export const cardArtifactIsVideo = (a: Pick<CardArtifact, "name">) => /\.(mp4|we
 /** An option may be chosen once the note it asks for is written. */
 export const cardCanChoose = (o: CardOption, note: string) => !o.note || !!note.trim();
 
+/** What the verdict says under its note while an option waits for it: those that ask for a note, by their labels (« Réviser et Abandonner
+ * demandent une note. »); empty once it is written, or when none asks for one. A disabled button says nothing by itself. */
+export function cardNoteHint(options: readonly CardOption[], note: string, { t }: Tongue): string {
+  const labels = options.filter((o) => o.note).map((o) => o.label);
+  if (!labels.length || note.trim()) return "";
+  const named = labels.length === 1 ? labels[0]! : `${labels.slice(0, -1).join(", ")} ${t("card.decisions.and")} ${labels.at(-1)}`;
+  return t("card.decisions.noteHint", { n: labels.length, options: named });
+}
+
 /** The option drawn as the main button: the green one while no note is written, the first one that asks for a note once it is (a note is feedback, a way back). */
 export const cardPrimary = (options: readonly CardOption[], note: string): string | undefined =>
   (note.trim() ? options.find((o) => o.note) : undefined)?.id ?? options.find((o) => o.green)?.id;
@@ -646,9 +657,14 @@ export type CardAgent = CardDetail["agents"][number];
  * request; none when nothing waits for them, or the card is archived. What waits is the brick's (`activity.word`, `awaited`, groups). */
 export type CardRailAction = { label: string; tab?: string; href?: string };
 
+/** The links of a link type, the newest first: a version is one address, shown by its last deposit. */
+export function cardLinkItems(shelf: Pick<CardShelf, "versions">): CardShelf["versions"][number]["deposits"] {
+  return shelf.versions.flatMap((v) => v.deposits.at(-1) ?? []).reverse();
+}
+
 /** The pull requests deposited on a card, the board's rule saying which links are (`LinkState.pull`), with what GitHub said of them. */
 export function cardPulls(groups: readonly CardGroup[], links: Readonly<Record<number, CardLinkState>>): { id: number; title: string; url: string; state: string }[] {
-  return groups.flatMap((g) => g.types).filter((t) => t.form === "link").flatMap((t) => t.versions).flatMap((v) => v.deposits)
+  return groups.flatMap((g) => g.types).filter((t) => t.form === "link").flatMap((t) => t.versions).flatMap((v) => v.deposits.at(-1) ?? [])
     .filter((d) => links[d.id]?.pull)
     .map((d) => ({ id: d.id, title: links[d.id]!.title || d.name, url: d.url, state: links[d.id]!.state }));
 }
@@ -782,16 +798,32 @@ export function cardVersionState(shelf: { awaited: boolean; versions: readonly {
 }
 
 
-/** The pieces a verdict is taken on, as the panel shows them: the last deposit of each type its decisions are taken on, in the order they come. */
-export function cardDecidePieces(awaited: readonly { deposits: readonly Schemas["ArtifactView"][] }[]): Schemas["ArtifactView"][] {
-  const last = new Map<string, Schemas["ArtifactView"]>();
-  for (const d of awaited.flatMap((x) => x.deposits)) if (d.id > (last.get(d.type)?.id ?? 0)) last.set(d.type, d);
-  return [...last.values()];
+/** A piece of the panel's reading zone: the deposit shown, the version it is of, whether the verdict is taken on it, and how it is drawn
+ *  (`markdown`, `text` as a `<pre>`, or `link` to its page: what the panel cannot draw). */
+export type CardDecidePiece = { deposit: CardArtifact; version: number; aimed: boolean; shows: "markdown" | "text" | "link" };
+
+/** The pieces the panel shows, in order: those the verdict is taken on (the last deposit of each type its decisions are taken on), then the last deposit of
+ *  the last version of each other type, in the board's order (the groups'). A type with no version has none, nor has a questionnaire (its answers are
+ *  read apart). How one is drawn comes from its form first (only a `file` is read), then its name. */
+export function cardDecidePieces(card: Pick<CardDetail, "awaited" | "groups">): CardDecidePiece[] {
+  const shelves = card.groups.flatMap((g) => g.types);
+  const last = new Map<string, CardArtifact>();
+  for (const d of card.awaited.flatMap((x) => x.deposits)) if (d.id > (last.get(d.type)?.id ?? 0)) last.set(d.type, d);
+  const piece = (deposit: CardArtifact, aimed: boolean): CardDecidePiece => {
+    const shelf = shelves.find((s) => s.type === deposit.type);
+    const version = shelf?.versions.find((v) => v.deposits.some((d) => d.id === deposit.id))?.n ?? shelf?.versions.at(-1)?.n ?? 1;
+    const shows = shelf?.form !== "file" ? "link" : cardArtifactIsMarkdown(deposit) ? "markdown" : cardArtifactIsText(deposit) ? "text" : "link";
+    return { deposit, version, aimed, shows };
+  };
+  const others = shelves.filter((s) => s.form !== "questionnaire" && !last.has(s.type))
+    .flatMap((s) => { const d = s.versions.at(-1)?.deposits.at(-1); return d ? [piece(d, false)] : []; });
+  return [...[...last.values()].map((d) => piece(d, true)), ...others];
 }
 
-/** The tabs of the panel's reading zone: one per piece (its name), then « Réponses » when the Director answered something. The ids are `piece:<id>` and `answers`. */
-export function cardDecideTabs(pieces: readonly { id: number; name: string }[], answers: readonly unknown[], { t }: Tongue): { id: string; label: string }[] {
-  const tabs = pieces.map((p) => ({ id: `piece:${p.id}`, label: p.name }));
+/** The tabs of the panel's reading zone: one per piece (its name; the gavel, said « Objet du verdict », on a piece the verdict is taken on), then « Réponses »
+ *  when the Director answered something. The ids are `piece:<id>` and `answers`. */
+export function cardDecideTabs(pieces: readonly CardDecidePiece[], answers: readonly unknown[], { t }: Tongue): { id: string; label: string; icon?: string; iconLabel?: string }[] {
+  const tabs = pieces.map((p) => ({ id: `piece:${p.deposit.id}`, label: p.deposit.name, ...(p.aimed ? { icon: "i-lucide-gavel", iconLabel: t("card.decide.aimed") } : {}) }));
   return answers.length ? [...tabs, { id: "answers", label: t("card.decide.answers") }] : tabs;
 }
 
@@ -809,9 +841,19 @@ export function cardDecideNothing(card: Pick<Schemas["CardDetail"], "activity" |
   return t("card.decide.none");
 }
 
-/** The button that leaves a card for the next, with how many wait. */
+/** What the toast says of a verdict just given: « Validé sur #12 », the label of the option chosen (read on the decisions awaited, before the
+ *  card is read again: they change after it). An option not found says its id. */
+export function cardDecidedText(awaited: readonly { id: string; options: readonly { id: string; label: string }[] }[], choice: CardChoice, n: number, { t }: Tongue): string {
+  const verdict = awaited.find((x) => x.id === choice.decision)?.options.find((o) => o.id === choice.option)?.label ?? choice.option;
+  return t("card.decide.decided", { verdict, n });
+}
+
+/** The button that leaves a card for the next, with how many other verdicts wait on its board (the answers are given on a card's page). */
 export const cardDecideNextText = (left: number, { t }: Tongue) => t("card.decide.next", { n: left });
 
+/** The button that offers a card's verdicts before the Director is asked (the brick's `ahead`): to let the card go or drop it without
+ * waiting for the answers he still owes, or for the pieces its handler must deposit again after them. */
+export const cardAheadText = (answering: boolean, { t }: Tongue) => (answering ? t("card.ahead.answers") : t("card.ahead.deposit"));
 
 /** A card as the owner of a mission: « #89 Its title » (the domain names a card's mission's owner by its title), leading to its page. */
 export const cardOwner = (ref: string, name: string) => ({ icon: "i-lucide-square-kanban", label: `#${ref} ${name}`.trim(), to: cardPath({ id: Number(ref) }) });

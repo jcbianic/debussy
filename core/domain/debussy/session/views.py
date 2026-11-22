@@ -93,6 +93,9 @@ class ToolView(View):
     arg: str = ""
     output: str = ""
     ok: bool = True
+    at: str = ""  # when the call was made (its event's stamp); empty when the stream did not say
+    server: str = ""  # the MCP server it belongs to; empty for a tool of none
+    server_tool: str = ""  # its name within that server
 
 
 class RunModelView(View):
@@ -202,6 +205,30 @@ class MessageView(View):
             state=m.state,
             run=m.run,
             files=[AttachmentView.of(n) for n in m.names],
+        )
+
+
+class SentView(View):
+    """A message a session told, word for word, with the session it went to (`to`, its id, and `to_name`)."""
+
+    id: int
+    at: str
+    to: str
+    to_name: str
+    body: str
+    preamble: str = ""
+    text: str = ""
+
+    @classmethod
+    def of(cls, m: Message, to_name: str) -> SentView:
+        return cls(
+            id=m.id or 0,
+            at=m.at,
+            to=m.session,
+            to_name=to_name,
+            body=m.body,
+            preamble=m.body[: m.lead],
+            text=m.body[m.lead + len(d.SEPARATOR) :] if m.lead else m.body,
         )
 
 
@@ -386,6 +413,7 @@ class Trace(View):
     changes: list[ChangeView] = []
     skills: list[SkillView] = []
     connectors: list[ConnectorView] = []
+    servers_read: bool = False  # the `init` of one of its runs was read: the servers it lists (none, maybe) are known
     access: AccessView | None = None
     context: ContextView | None = None
 

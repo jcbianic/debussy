@@ -161,7 +161,7 @@ def test_the_trend_of_a_board_is_served_from_the_ledger(client, world):
 def test_the_cards_awaiting_the_director_are_listed_across_boards(client, world, tmp_path):
     world.define("auto", AUTO.replace('on = ["demo"]\n', 'on = ["demo"]\nby = "director"\n'))
     client.post("/cards", json={"title": "T", "board": "auto"})
-    assert client.get("/cards/awaiting").json() == {"cards": []}
+    assert client.get("/cards/awaiting").json() == {"cards": [], "boards": {}}
     f = tmp_path / "demo.gif"
     f.write_bytes(b"GIF89a")
     world.cards.deposit("1", "demo", f)
@@ -169,6 +169,10 @@ def test_the_cards_awaiting_the_director_are_listed_across_boards(client, world,
     assert [(a["card"]["id"], a["card"]["board"], a["word"], a["late"]) for a in waits] == [(1, "auto", "awaits", False)] and waits[0][
         "since"
     ]
+    tally = {"board": "auto", "total": 1, "asks": 0, "awaits": 1, "failed": 0, "verdict": 1}
+    assert client.get("/cards/awaiting").json()["boards"] == {"auto": tally}
+    assert client.get("/cards/awaiting", params={"board": "auto"}).json()["boards"] == {"auto": tally}  # one board's, the same figure
+    assert client.get("/cards/awaiting", params={"board": "ailleurs"}).json() == {"cards": [], "boards": {}}
 
 
 def test_the_cards_of_every_board_are_counted_by_state(client, world):
@@ -711,6 +715,18 @@ def test_a_partys_instruments_are_read_apart_and_an_unknown_card_or_party_is_not
     assert client.get("/cards/1/instruments").status_code == 404  # no handler on this board: no party to default to
     assert client.get("/cards/1/instruments", params={"party": "nobody"}).json()["code"] == "PARTY"
     assert client.get("/cards/9/instruments").status_code == 404
+
+
+def test_a_partys_instruments_accept_the_key_of_any_of_its_missions(client, world):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "Le tableau", "board": "auto"})
+    me = world.sessions.get("card-1").session.id
+    key = world.assignments.owned("card:1").assignments[0].key
+    for name in ("dev-1", "dev-2"):
+        world.assignments.tell(AssignmentTell(name=name, text="Fais-le.", birth=Birth(role="developer", owner=key)), Caller("session", me))
+    newer = world.assignments.get("dev-2").assignment.key
+    got = client.get("/cards/1/instruments", params={"party": newer}).json()
+    assert got["party_name"] == "dev-1"
 
 
 DAG = """

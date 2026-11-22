@@ -4,7 +4,7 @@
    Its cost: where content grows above what the reader looks at (a thread that lengthens upward, a list that reloads), the view no longer
    holds still by itself; a page that needs it holds it itself. It is on the whole page: the content that moves is the whole page's, and
    there is no node to spare that the browser would not pick as its anchor instead. */
-.page { --sk-bleed-l: 28px; --sk-bleed-r: 28px; padding: 24px 28px 48px; overflow-anchor: none; }  /* the side padding, which a compact header and a `.page-dock` bleed over */
+.page { --sk-bleed-l: 28px; --sk-bleed-r: 28px; padding: 24px 28px var(--sk-fab-clear); overflow-anchor: none; }  /* the side padding, which a compact header and a `.page-dock` bleed over */
 
 /* The title keeps at least 240 px: where the actions would squeeze it (a phone), they go under it. */
 .page-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
@@ -58,10 +58,10 @@ html { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 
 /* A page that has a rail: it moves up, and its rail goes right with the title; folded, it becomes a gutter that keeps only its button
    and an icon per section (AppPageRail), and gives its width back to the content; under 1100 px, a panel that slides in from the right. */
-.page[data-rail] { --sk-bleed-r: 0px; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; padding-top: 16px; padding-bottom: 24px; }
+.page[data-rail] { --sk-bleed-r: 0px; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; padding-top: 16px; padding-bottom: var(--sk-fab-clear); }
 .page__main { min-width: 0; }
-.page__rail { position: sticky; top: var(--sk-dock); max-height: calc(100dvh - var(--sk-dock) - 16px); overflow-y: auto; padding: 8px 14px 14px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-surface); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
-.page__rail-head { position: sticky; top: -8px; z-index: 1; display: flex; align-items: center; justify-content: space-between; margin: -8px -14px 8px; padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--sk-line); background: var(--sk-surface); backdrop-filter: var(--sk-glass); font: 600 10.5px/1 var(--sk-font-label); letter-spacing: var(--sk-label-tracking); text-transform: uppercase; color: var(--sk-ink2); }
+.page__rail { position: sticky; top: var(--sk-dock); max-height: calc(100dvh - var(--sk-dock) - 16px); overflow-y: auto; padding: 8px 14px var(--sk-fab-clear); border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-surface); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
+.page__rail-head { position: sticky; top: -8px; z-index: 1; display: flex; align-items: center; justify-content: space-between; margin: -8px -14px 8px; padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--sk-line); background: var(--sk-docked); font: 600 10.5px/1 var(--sk-font-label); letter-spacing: var(--sk-label-tracking); text-transform: uppercase; color: var(--sk-ink2); }
 .page__close { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink); cursor: pointer; }
 .page__close:hover { background: var(--sk-sunk); }
 .page__gutter { display: none; }
