@@ -55,10 +55,13 @@ def list_(as_json: Json = False) -> None:
 def pull(template: Template, source: Source = "", yes: Yes = False, as_json: Json = False) -> None:
     """Copy a template into the instance's agents/. Refused when the file exists. From a source: the screen first, then the pull."""
     d = wiring.debussy()
+    shown = ""
     if source:
-        _screen(d.assignments.templates.preview(template, source), yes)
+        preview = d.assignments.templates.preview(template, source)
+        _screen(preview, yes)
+        shown = preview.version  # what is written is what was shown: a source that moved since refuses
     output(
-        d.assignments.templates.pull(template, caller_of(d), source=source),
+        d.assignments.templates.pull(template, caller_of(d), source=source, version=shown),
         as_json,
         lambda t: f"pulled {t.id} as {t.agent} (agents/{t.agent}.toml, not committed)",
     )

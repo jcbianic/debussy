@@ -328,3 +328,16 @@ def test_a_source_that_offers_only_agents_is_plugged(world, tmp_path):
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     lib = Library(world.folder.parent / "agents", tmp_path / "rt", fetch=lambda url, here: git.clone(f"file://{root}", here))
     assert lib.add("acme/only", DIRECTOR).agents == 1
+
+
+def test_a_pull_at_the_version_shown_is_refused_when_the_source_moved_since(instance, remote):
+    t = instance.assignments.templates
+    shown = t.preview("ravel", "acme/templates")
+    (remote / "agents" / "ravel.toml").write_text(RAVEL + "# changed\n")
+    commit_all(remote)
+    instance.assignments.skills.update("", DIRECTOR)
+    assert refusal(lambda: t.pull("ravel", DIRECTOR, source="acme/templates", version=shown.version)) == (Kind.REFUSED, "MOVED")
+    assert not list(agents_of(instance).glob("*.toml"))  # nothing written: what was shown is not what the source holds
+    again = t.preview("ravel", "acme/templates")
+    id = t.pull("ravel", DIRECTOR, source="acme/templates", version=again.version).agent
+    assert (agents_of(instance) / f"{id}.toml").read_text() == again.text

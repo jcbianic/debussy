@@ -10,9 +10,10 @@ no version).
                                   a library offers (`faces`)
     .list()                       each template and whether the instance has pulled it, with the agent that comes from it (`TemplateView`), the
                                   package's, then each plugged source's (`source` set)
-    .pull(word, caller, source=)  the template copied into `agents/<id>.toml`, the id emitted now; not found, refused to a session, to an agent already from it.
+    .pull(word, caller, source=, version=)  the template copied into `agents/<id>.toml`, the id emitted now; not found, refused to a session, to an agent already from it.
                                   With a `source` (a library plugged in), the file of its `agents/<word>.toml` at the version its copy holds, as it is
-                                  (no `template` line: its line `[[agent]]` of `library.toml` says where it comes from, ADR 0083, D7)
+                                  (no `template` line: its line `[[agent]]` of `library.toml` says where it comes from, ADR 0083, D7). Given the
+                                  `version` the preview showed, REFUSED (MOVED) when the source holds another since: what is written is what was shown
     .preview(word, source)        what that pull would write and what it grants, read and checked, written nowhere (`AgentPreview`): INVALID
                                   (BAD_AGENT) for a file that is no TOML, that the grammar refuses (`[[test]]`, a routine) or that carries a
                                   `template` line; REFUSED (EXISTS) for a template already pulled from that source
@@ -38,7 +39,7 @@ from debussy.agent.folder import Folder
 from debussy.agent.identity import AGENTS, Agent, cited, parse, template_of
 from debussy.agent.lockfile import FILE, Line
 from debussy.agent.model import KIND, checked_role
-from debussy.agent.upstream import Upstream
+from debussy.agent.upstream import SHORT, Upstream
 from debussy.agent.views import AgentPost, AgentPreview, Citation, TemplateView, Unfilled
 from debussy.ids import Ids, is_issued
 from debussy.kernel.caller import Caller
@@ -136,14 +137,14 @@ class Templates:
             face_offer=name if missing and face.startswith("avatars/") and name in self._faces() else "",
         )
 
-    def pull(self, id: str, caller: Caller, source: str = "") -> TemplateView:
+    def pull(self, id: str, caller: Caller, source: str = "", version: str = "") -> TemplateView:
         """The template `id` written as a new agent of the instance, at an id emitted now, not committed, under `template = "<id>"`.
         Refused to a session (the Director's act), when no instance runs and when an agent already comes from it (it is named, and `diff`
         shows the gap); NOT_FOUND for no such template."""
         if caller.kind != "director":
             raise refused("DIRECTOR", "seul le Directeur tire un template d'agent (ADR 0032, D6 bis)")
         if source:
-            return self._pull_from(id, source)
+            return self._pull_from(id, source, version)
         text = self._text(id)
         if self._agents is None:
             raise refused("NO_INSTANCE", "Debussy tourne sans instance : aucun dépôt où écrire l'agent")
@@ -225,10 +226,15 @@ class Templates:
             moved[old] = new
         return moved
 
-    def _pull_from(self, word: str, source: str) -> TemplateView:
+    def _pull_from(self, word: str, source: str, shown: str) -> TemplateView:
         """`word` of `source` written as a new agent, the file as the preview shows it, and its line `[[agent]]` written."""
         self._up.writable()
         version, text, _, path = self._load(word, source)
+        if shown and not version.startswith(shown):
+            raise refused(
+                "MOVED",
+                f"{source} est passée de {shown} à {version[:SHORT]} depuis l'écran : ce qui a été montré n'est plus ce que la source tient, rien n'est tiré",
+            )
         if made := self._from(source, path):
             raise self._exists(made)
         assert self._agents is not None
