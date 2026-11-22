@@ -165,20 +165,24 @@ def source_add(source: Source, as_json: Json = False) -> None:
     output(
         d.assignments.skills.add(source, caller_of(d)),
         as_json,
-        lambda s: f"plugged {s.source}: {s.skills} skill(s) offered; pull the ones the instance wants",
+        lambda s: f"plugged {s.source}: {s.available} skill(s) offered; pull the ones the instance wants",
     )
 
 
 @source.command("list")
 @guarded
 def source_list(as_json: Json = False) -> None:
-    """The libraries plugged in, with how many skills each holds."""
+    """The libraries plugged in: the skills each offers, those pulled from it, those installed on an agent."""
     found = wiring.debussy().assignments.skills.sources()
     if as_json:
         typer.echo("[" + ",".join(s.model_dump_json() for s in found) + "]")
     else:
         typer.echo(
-            "\n".join(f"{s.source:<40} {s.commit or '-':<8} {s.skills} skill(s)" + (f"  {s.problem}" if s.problem else "") for s in found)
+            "\n".join(
+                f"{s.source:<40} {s.commit or '-':<8} available {'-' if s.available is None else s.available}"
+                f"  pulled {s.pulled}  adopted {s.adopted}" + (f"  {s.problem}" if s.problem else "")
+                for s in found
+            )
             or "no library plugged in"
         )
 
@@ -198,5 +202,8 @@ def source_update(source: Annotated[str, typer.Option("--source", help="One libr
     """Read the libraries' copies again: what the updates of the skills pulled are read against."""
     d = wiring.debussy()
     typer.echo(
-        "\n".join(f"{s.source}: {s.skills} skill(s)" for s in d.assignments.skills.update(source, caller_of(d))) or "no library plugged in"
+        "\n".join(
+            f"{s.source}: {'-' if s.available is None else s.available} skill(s)" for s in d.assignments.skills.update(source, caller_of(d))
+        )
+        or "no library plugged in"
     )

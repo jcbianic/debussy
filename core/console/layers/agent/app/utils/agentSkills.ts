@@ -24,9 +24,9 @@ export const installable = (catalogue: readonly LibrarySkill[]): LibrarySkill[] 
 /** A source as the Director wrote it, trimmed; empty when there is nothing to plug. */
 export const toSourceRequest = (text: string): string => text.trim();
 
-/** A library in a line: its source, the version its copy is at, how many skills it offers; or what is wrong with it. */
-export const sourceLine = (s: Pick<SkillSource, "source" | "commit" | "skills" | "problem">, { t }: Tongue): string =>
-  s.problem ? `${s.source} · ${s.problem}` : t("agent.skill.library", { source: s.source, commit: s.commit, n: s.skills });
+/** A library in a line: its source and the version its copy is at; or what is wrong with it. Its figures are beside it. */
+export const sourceLine = (s: Pick<SkillSource, "source" | "commit" | "problem">, { t }: Tongue): string =>
+  s.problem ? `${s.source} · ${s.problem}` : t("agent.skill.library", { source: s.source, commit: s.commit });
 
 /** A skill's state as a pill: the instance's own (made its own from a library, or written), pulled at its version, or to pull. */
 export function skillState(s: Pick<LibrarySkill, "state" | "version" | "origin">, { t }: Tongue): { label: string; tone: Tone } {

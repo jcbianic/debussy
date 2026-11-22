@@ -26,9 +26,8 @@ test("an installed skill neither pulled nor the instance's is a problem; the oth
 test("only the skills not installed yet may be installed, and a source is trimmed and said in a line, or its problem", () => {
   assert.deepEqual(installable([skill("a", "pulled", { installed: true }), skill("b", "library")]).map((s) => s.name), ["b"]);
   assert.equal(toSourceRequest("  acme/skills \n"), "acme/skills");
-  assert.equal(sourceLine({ source: "acme/skills", commit: "abc1234", skills: 2, problem: "" }, FR_TONGUE), "acme/skills · @abc1234 · 2 skills");
-  assert.equal(sourceLine({ source: "acme/one", commit: "abc1234", skills: 1, problem: "" }, FR_TONGUE), "acme/one · @abc1234 · 1 skill");
-  assert.equal(sourceLine({ source: "/lib", commit: "", skills: 0, problem: "un dossier" }, FR_TONGUE), "/lib · un dossier");
+  assert.equal(sourceLine({ source: "acme/skills", commit: "abc1234", problem: "" }, FR_TONGUE), "acme/skills · @abc1234");
+  assert.equal(sourceLine({ source: "/lib", commit: "", problem: "un dossier" }, FR_TONGUE), "/lib · un dossier");
 });
 
 test("a skill's state, its update and its agents are said", () => {

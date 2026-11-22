@@ -195,16 +195,22 @@ def test_the_libraries_the_catalogue_and_an_agents_skills_over_http(world, clien
     assert client.post("/skills/sources", json={"source": str(tmp_path)}).status_code == 422  # a folder is no library
     assert client.post("/skills/sources", json={"source": "nope"}).status_code == 422
     plugged = client.post("/skills/sources", json={"source": "acme/skills"})
-    assert plugged.status_code == 201 and plugged.json()["skills"] == 1 and len(plugged.json()["commit"]) == 7
+    assert (
+        plugged.status_code == 201
+        and (plugged.json()["available"], plugged.json()["pulled"], plugged.json()["adopted"]) == (1, 0, 0)
+        and len(plugged.json()["commit"]) == 7
+    )
     assert client.post("/skills/sources", json={"source": "acme/skills"}).status_code == 409
     assert [s["source"] for s in client.get("/skills/sources").json()] == ["acme/skills"]
-    assert client.post("/skills/sources/update", json={"source": ""}).json()[0]["skills"] == 1
+    assert client.post("/skills/sources/update", json={"source": ""}).json()[0]["available"] == 1
     assert client.get("/skills/tdd").json()["text"].endswith("Body\n") and client.get("/skills/ghost").status_code == 404
     assert client.get("/skills").json()[0]["state"] == "library"
     assert client.post("/skills/pull", json={"skills": ["ghost"]}).status_code == 404
     assert client.post("/skills/pull", json={"skills": ["tdd"]}).json() == ["tdd"]
     assert client.post("/agents/lead/skills", json={"skills": ["ghost"]}).status_code == 404
     assert client.post("/agents/lead/skills", json={"skills": ["tdd"]}).json() == {"agent": "lead", "skills": ["tdd"]}
+    (funnel,) = client.get("/skills/sources").json()
+    assert (funnel["available"], funnel["pulled"], funnel["adopted"]) == (1, 1, 1)
     (got,) = client.get("/skills", params={"agent": "lead"}).json()
     assert {k: got[k] for k in ("name", "state", "installed", "agents", "update")} == {
         "name": "tdd",

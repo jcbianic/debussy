@@ -22,6 +22,7 @@ from __future__ import annotations
 import json
 import re
 import tomllib
+from collections.abc import Collection
 from dataclasses import dataclass
 
 from debussy.kernel.errors import invalid
@@ -181,6 +182,13 @@ def skills_of(text: str) -> list[str]:
     """The skills an agent's file installs (empty when it writes none)."""
     value = tomllib.loads(text).get("skills", [])
     return [v for v in value if isinstance(v, str)] if isinstance(value, list) else []
+
+
+def funnel(ref: str, pins: list[Pin], held: Collection[str]) -> tuple[int, int]:
+    """What a library gave: the skills pulled from it (those made the instance's own too), and, of them, those installed on at least
+    one agent (`held`: the names installed anywhere), each counted once whatever the number of agents."""
+    names = {p.name for p in pins if p.source == ref}
+    return len(names), len(names & set(held))
 
 
 def bare(name: str) -> str:

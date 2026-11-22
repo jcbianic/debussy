@@ -7,7 +7,7 @@ of them alone, assembled here, never the skills of the repository it works in.
 
     Library(agents, runtime, claude=)  over the instance's `agents/` folder (None: no instance), the runtime, where copies are kept,
                                     and the instance's Claude folder, whose settings give the hooks a session runs
-    .sources()                      the libraries plugged in, each with its skills' number and the version its copy is at (`SkillSource`)
+    .sources()                      the libraries plugged in, each with its funnel (offered, pulled, installed) and the version its copy is at (`SkillSource`)
     .add(ref, caller)               a library plugged in, a whole repository or one of its folders: the Director's; refused when it
                                     holds no skill, is plugged already, or names a folder off its default branch or not in it
     .remove(ref, caller)            a library unplugged, its pins with it; refused while an agent installs one of its skills pulled
@@ -34,7 +34,7 @@ import builtins
 import hashlib
 import json
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -49,6 +49,7 @@ from debussy.agent.skills import (
     Source,
     checked_skill,
     front_matter,
+    funnel,
     is_folder,
     new_skill,
     parse_source,
@@ -127,7 +128,9 @@ class Library:
     # ------------------------------------------------------------------------------------------------------------------ libraries
 
     def sources(self) -> builtins.list[SkillSource]:
-        return [self._shown(r) for r in self._read()[0]]
+        refs, pins = self._read()
+        held = self._holders()
+        return [self._shown(r, pins, held) for r in refs]
 
     def add(self, ref: str, caller: Caller) -> SkillSource:
         """The library `ref` plugged in (written in `skills.toml`), a whole repository or one of its folders. Refused to a session, without
@@ -148,7 +151,7 @@ class Library:
             shutil.rmtree(here, ignore_errors=True)
             raise problem
         self._write([*refs, source.ref], pins)
-        return self._shown(source.ref)
+        return self._shown(source.ref, pins, self._holders())
 
     def remove(self, ref: str, caller: Caller) -> None:
         """The library `ref` unplugged: its pins go with it, and its copy. Refused while an agent installs one of the skills pulled from
@@ -416,27 +419,22 @@ class Library:
     def _copy(self, ref: str) -> Path:
         return self._kept / slug(parse_source(ref))
 
-    def _shown(self, ref: str) -> SkillSource:
+    def _shown(self, ref: str, pins: builtins.list[Pin], held: Collection[str]) -> SkillSource:
+        pulled, adopted = funnel(ref, pins, held)
+
+        def shown(available: int | None, commit: str, path: str, problem: str = "") -> SkillSource:
+            return SkillSource(source=ref, available=available, pulled=pulled, adopted=adopted, commit=commit, path=path, problem=problem)
+
         if is_folder(ref):
-            return SkillSource(
-                source=ref,
-                skills=0,
-                commit="",
-                path=ref,
-                problem=f"un dossier n'est plus une bibliothèque : ses skills vont dans {OWN}/ (ADR 0077)",
-            )
+            return shown(None, "", ref, f"un dossier n'est plus une bibliothèque : ses skills vont dans {OWN}/ (ADR 0077)")
         here = self._copy(ref)
         if not here.is_dir():
-            return SkillSource(
-                source=ref, skills=0, commit="", path=str(here), problem="pas encore copiée sur cette machine : « Vérifier » la copie"
-            )
+            return shown(None, "", str(here), "pas encore copiée sur cette machine : « Vérifier » la copie")
         root = here / parse_source(ref).folder
         commit = (git.revision(here) or "")[:SHORT]
         if not root.is_dir():
-            return SkillSource(
-                source=ref, skills=0, commit=commit, path=str(root), problem=f"{parse_source(ref).folder} n'est plus un dossier du dépôt"
-            )
-        return SkillSource(source=ref, skills=len(_scan(root)), commit=commit, path=str(root))
+            return shown(None, commit, str(root), f"{parse_source(ref).folder} n'est plus un dossier du dépôt")
+        return shown(len(_scan(root)), commit, str(root))
 
     def _unfit(self, source: Source, here: Path) -> DomainError | None:
         """Why the copy `here` just made of `source` is no library, None when it is one."""

@@ -7,7 +7,7 @@ import { useSkills } from "./useSkills.ts";
 startEach(import.meta.url);
 
 const catalogue = [{ name: "tdd", description: "", source: "acme/s", path: "tdd", state: "library", version: "", update: "", origin: "", agents: [], installed: false }] as LibrarySkill[];
-const sources = [{ source: "acme/s", commit: "abc1234", skills: 1, path: "/rt", problem: "" }] as SkillSource[];
+const sources = [{ source: "acme/s", commit: "abc1234", available: 1, pulled: 0, adopted: 0, path: "/rt", problem: "" }] as SkillSource[];
 
 function plays() {
   gateway.on("GET /api/skills", () => catalogue);
