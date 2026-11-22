@@ -1,4 +1,4 @@
-"""harnesses: the router of the runners, one adapter per harness (ADR 0086, D2).
+"""harnesses: the router of the runners, one adapter per harness (ADR 0090, D2).
 
 `Harnesses` is itself an `AgentRunner`, so `Sessions` knows nothing of it: a run goes to the adapter of its session's harness, by the
 `Launch` for `launch` and `send`, by the `Ref` for `observe` and `kill`. A harness with no adapter wired fails the launch naming it

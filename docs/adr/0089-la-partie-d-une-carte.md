@@ -1,4 +1,4 @@
-# ADR 0082 — La partie d'une carte : un agent sous un même parent
+# ADR 0089 — La partie d'une carte : un agent sous un même parent
 
 **Statut** : proposé (2026-11-21), en attente de la confirmation du Directeur. Vient de la carte 97 (« Relations d'une carte ») : un
 agent délégué 16 fois donne 16 bulles, alors que le Directeur lit d'abord *qui* travaille, puis *combien de fois*. Change la clé d'une

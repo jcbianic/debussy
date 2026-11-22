@@ -1,4 +1,4 @@
-"""A session runs on one harness, fixed at its birth (ADR 0086, D5): Claude Code unless it says `vibe`. Vibe does not let a session choose
+"""A session runs on one harness, fixed at its birth (ADR 0090, D5): Claude Code unless it says `vibe`. Vibe does not let a session choose
 its id, so Session keeps the one the harness gives (D6), resumes by it, and counts a run's cost as the run's own (D7). Through `Sessions`,
 on a FakeAgent."""
 

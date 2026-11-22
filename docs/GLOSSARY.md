@@ -170,14 +170,14 @@ _Avoid_: Pace (that is a window's state), throttle, quota
 **Harness**:
 The agent CLI a session runs on: `claude` (Claude Code) or `vibe` (Mistral Vibe). It is fixed at the session's birth, from the `harness` key
 of its agent's file (absent: `claude`), like its owner and its role, and a relief keeps it. Each harness has one adapter in the Session
-brick, which translates the **Kit** into its command line (ADR 0086). French: *harnais*.
+brick, which translates the **Kit** into its command line (ADR 0090). French: *harnais*.
 _Avoid_: Runtime (a Debussy running on a host, ADR 0064), provider, engine
 
 **Kit**:
 What a session is given to run on, in the words of no harness: its agent's instructions, the file of the repository's context, the tools
 it has and those it never has (whole or by pattern), its skills (names, or the folders of those installed when it is isolated), and the
 model and effort its agent declares. The Agent brick works it out at each launch and composes no option; each harness's adapter translates
-it (ADR 0086). It takes the place of `Launch.args`. French: *kit*.
+it (ADR 0090). It takes the place of `Launch.args`. French: *kit*.
 _Avoid_: Profile, args
 
 **Expected account**:
@@ -812,7 +812,7 @@ _Avoid_: Log, history, activity
 Who worked on a card, with whom, and what they said to each other: its **parties**, their runs and states, and the **exchanges** between them, word for word. A read of Card on the registry alone (no file, no process): the card's journal and the messages its assignments' sessions received, and those they sent outside the card, never their traces. `debussy card relations`; `GET /cards/{id}/relations`. French: *relations d'une carte*.
 
 **Party**:
-One who takes part in a card's relations: the Director, an agent under one parent (its **missions**, the assignments of the card, and their sessions; the handler at depth 0, a delegation at depth 1, 2…) or another (the engine, a session of no card). **An agent under one parent makes one party, whatever its number of missions and sessions**; the parent of a handler is the card, and the same agent under two parents makes two parties, which name each other (`also`). Its key is its oldest mission's (`assignment:<id>`), and any mission's key or name designates it. The sessions given to the card by hand and a session's sub-sessions are none. A party is shown by its key and its name in every view (ADR 0082). French: *partie*.
+One who takes part in a card's relations: the Director, an agent under one parent (its **missions**, the assignments of the card, and their sessions; the handler at depth 0, a delegation at depth 1, 2…) or another (the engine, a session of no card). **An agent under one parent makes one party, whatever its number of missions and sessions**; the parent of a handler is the card, and the same agent under two parents makes two parties, which name each other (`also`). Its key is its oldest mission's (`assignment:<id>`), and any mission's key or name designates it. The sessions given to the card by hand and a session's sub-sessions are none. A party is shown by its key and its name in every view (ADR 0089). French: *partie*.
 
 **Off-handler contact**:
 A message a mission of the card sends to anyone but its parent party and its own delegates: another card's handler, a steward, a brother delegate, even the Director (`lateral`, on the message, and counted on its exchange). A message received from outside is none, nor a line of the journal, nor a deposit. A signal that a contact short-circuits the delegation, not a fault: it shows in the star, the summary and the frieze in `warn`, and nowhere in what needs attention. French: *contact hors handler*.

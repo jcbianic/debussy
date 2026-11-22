@@ -118,7 +118,7 @@ de Libon, Conservatorium sous le compte personnel). D1 en est amendé : « un pa
 - **La reconnexion** : une instance déjà en marche perd sa connexion à la première mise à jour (le dossier neuf est vide) ; il faut se
   reconnecter **une fois par instance**, par la page Compte ou `CLAUDE_CONFIG_DIR=<dossier> claude auth login`. Rien n'est migré.
 
-**D12. Le compte d'un harnais** (amendement, 2026-11-22, carte 101 ; ADR 0086 D9). Les sessions tournent sur plus d'un CLI d'agent : le
+**D12. Le compte d'un harnais** (amendement, 2026-11-22, carte 101 ; ADR 0090 D9). Les sessions tournent sur plus d'un CLI d'agent : le
 compte est celui du CLI d'un harnais, et la brique le dit une fois, par un second port, `Provider` (`account/provider.py`), dont chaque
 harnais a un adaptateur. D1 en est amendé : « le compte Claude Code » devient « le compte du CLI de chaque harnais ».
 
@@ -128,7 +128,7 @@ harnais a un adaptateur. D1 en est amendé : « le compte Claude Code » devient
   quota lit les lignes de sa sonde.
 - **Mistral Vibe, par clé API seule** (`account/vibe.py`). Vibe n'a aucune commande non interactive d'état, de connexion ni de déconnexion
   (`docs/research/vibe-harnais.md`, Q4) : l'état est la **clé présente** dans `<vibe_dir>/.env` (`MISTRAL_API_KEY`, le dossier de
-  l'instance, D8 de l'ADR 0086), montrée par ses **quatre derniers caractères** ; l'identité, le plan et l'échéance ne sont pas dits, et
+  l'instance, D8 de l'ADR 0090), montrée par ses **quatre derniers caractères** ; l'identité, le plan et l'échéance ne sont pas dits, et
   la page ne les invente pas. La connexion par navigateur de Vibe, expérimentale, est hors périmètre.
 - **Se connecter** montre l'adresse constante `https://console.mistral.ai/api-keys` et attend la clé ; elle est écrite de façon atomique,
   en mode 0600, sans toucher aux autres lignes du `.env`, puis essayée par la sonde. Une clé que Vibe refuse est retirée (`KEY_REFUSED`).

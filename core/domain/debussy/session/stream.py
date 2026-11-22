@@ -37,7 +37,7 @@ class Summary:
     result: str = ""
     rate_limits: tuple[RateWindow, ...] = ()  # the last ones the run reported; () none yet
     models: tuple[ModelUsage, ...] = ()  # what each model served, from the `result`'s `modelUsage`; () it did not say
-    per_run: bool = False  # `cost` and `models` are the run's own (Vibe), not cumulative over the session (Claude Code); ADR 0086, D7
+    per_run: bool = False  # `cost` and `models` are the run's own (Vibe), not cumulative over the session (Claude Code); ADR 0090, D7
 
 
 def parse_stream(lines: Sequence[str]) -> tuple[Summary, list[Step], RunTrace]:

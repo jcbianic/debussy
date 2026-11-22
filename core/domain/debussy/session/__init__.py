@@ -51,7 +51,7 @@ DEBUSSY_PERMISSION_MODE   Claude Code's `--permission-mode` (default: bypassPerm
 DEBUSSY_CLAUDE_DIR        Claude Code's folder of the instance, its login and its transcripts (`Settings.claude_dir`: `.claude-instance/` of the instance)
 DEBUSSY_VIBE              the `vibe` executable (default: vibe)
 DEBUSSY_VIBE_DIR          Mistral Vibe's folder of the instance, its key in `.env`, its profiles and its session logs, given to its runs as VIBE_HOME
-                          (`Settings.vibe_dir`: `.vibe-instance/` of the instance; never `~/.vibe`). Until the account page (ADR 0086, D9) the key is
+                          (`Settings.vibe_dir`: `.vibe-instance/` of the instance; never `~/.vibe`). Until the account page (ADR 0090, D9) the key is
                           put there by hand: `MISTRAL_API_KEY=...` in `<vibe_dir>/.env`"""
 
 from __future__ import annotations

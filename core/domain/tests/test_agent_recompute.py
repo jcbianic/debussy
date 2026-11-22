@@ -1,5 +1,5 @@
 """What a run of an assignment is launched with: the agent the assignment keeps, as a kit, worked out again at every launch (ADR 0042,
-D9; ADR 0086), never what it was born with. Through `Assignments`, the ledger's world and a FakeAgent."""
+D9; ADR 0090), never what it was born with. Through `Assignments`, the ledger's world and a FakeAgent."""
 
 import json
 
