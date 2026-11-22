@@ -365,7 +365,7 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
   // the Accueil alone first, with no header, then two sections, Boards then Opération; a board defined has its own entry too, once the engine's pass has registered it, before « Gérer les boards »
   assert.deepEqual(await page.locator("#rail nav h2").evaluateAll((h) => h.map((e) => e.dataset.test)), ["nav-section-boards", "nav-section-operation"]);
   assert.deepEqual(await page.locator("#rail nav h2").allInnerTexts(), ["BOARDS", "OPÉRATION"]);   // innerText follows the header's uppercase
-  assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Accueil", "Gérer les boards", "Agents", "Skills", "Observabilité", "Instance Steward"]);
+  assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Accueil", "Gérer les boards", "Agents", "Bibliothèque", "Observabilité", "Instance Steward"]);
   assert.equal(await page.locator("#rail nav a").first().getAttribute("data-test"), "nav-home");   // above « Boards »
   assert.equal(await page.locator("[data-test=nav-home]").getAttribute("aria-current"), null);   // not the page: no path below the root is the home
   assert.equal(await page.locator("[data-test=tab-count-Sessions]").count(), 0);   // the tab Sessions has a badge only while a run goes
