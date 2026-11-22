@@ -4140,6 +4140,7 @@ test("a link in the meta of a compact header is seen when Tab reaches it: the cl
   await page.setViewportSize({ width: 1200, height: 800 });
   await page.goto(`${BASE}/instance`);
   await page.locator("[data-test=product]").waitFor();
+  await hydrated();   // a node added before the page is hydrated is a mismatch, which Vue drops: the page would not scroll
   await page.evaluate(() => { const wedge = document.createElement("div"); wedge.style.height = "2000px"; document.querySelector(".page__main").append(wedge); });
   await page.evaluate(() => scrollTo(0, 400));
   await page.waitForFunction(() => document.querySelector(".page").hasAttribute("data-compact"));
