@@ -379,6 +379,16 @@ def test_show_prints_how_full_the_context_was_at_the_last_run_s_end(world, cli, 
     assert json.loads(cli("session", "show", "--name", "alpha", "--json").output)["session"]["context"]["share"] == 0.75
 
 
+def test_show_says_unknown_when_the_window_of_the_model_is_not_known(world, cli, spawn):
+    t = spawn(cwd="/w")
+    world.agent.init(t.run, model="claude-foo-9")
+    world.agent.usage(t.run, used=150_000)
+    world.agent.finish(t.run)
+    world.sessions.sweep()
+    result = cli("session", "show", "--name", "alpha")
+    assert result.exit_code == 0 and "context 150000/- unknown" in result.output
+
+
 def test_trace_prints_where_it_works_what_it_changed_and_the_context(world, cli, spawn):
     t = spawn(cwd="/w")
     world.agent.init(t.run, mode="bypassPermissions", servers=(("github", "connected"),))
