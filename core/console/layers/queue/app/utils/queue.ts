@@ -64,22 +64,28 @@ export function queuePeak(j: QueueJob, tongue: Tongue): string {
   return j.peak_mib > 0 && j.peak_mib < 102.4 ? t("queue.sizeMio", { n: Math.round(j.peak_mib) }) : queueGio(j.peak_mib, tongue);
 }
 
-/** How a job ended, in words. */
+/** How a job ended, in words: the domain's `ending` is the one definition (the card's timeline reads it too). */
 export function queueEnded(j: QueueJob, tongue: Tongue): string {
   const { t } = tongue;
-  if (j.stopped_by === "memory") return j.peak_mib === null ? t("queue.ended.memory", { limit: queueGio(j.mem_limit_mib, tongue) }) : t("queue.ended.memoryPeak", { peak: queueGio(j.peak_mib, tongue), limit: queueGio(j.mem_limit_mib, tongue) });
-  if (j.lost) return t("queue.ended.lost");
-  if (j.state === "done") return j.returncode === 0 ? t("queue.ended.done") : t("queue.ended.failed", { code: j.returncode });
-  return j.state === "expired" ? t("queue.ended.expired") : t("queue.ended.cancelled");
+  switch (j.ending) {
+    case "memory": return j.peak_mib === null ? t("queue.ended.memory", { limit: queueGio(j.mem_limit_mib, tongue) }) : t("queue.ended.memoryPeak", { peak: queueGio(j.peak_mib, tongue), limit: queueGio(j.mem_limit_mib, tongue) });
+    case "lost": return t("queue.ended.lost");
+    case "ok": return t("queue.ended.done");
+    case "failed": return t("queue.ended.failed", { code: j.returncode });
+    case "expired": return t("queue.ended.expired");
+    default: return t("queue.ended.cancelled");
+  }
 }
 
 /** The tone a job wears: running is active, waiting neutral, a success ok, a failure, a lost one or one the queue killed for its memory bad, past its timeout warn. */
 export function queueTone(j: QueueJob): Tone {
-  if (j.stopped_by === "memory") return "bad";
-  if (j.state === "running") return "active";
-  if (j.state === "queued" || j.state === "cancelled") return "neutral";
-  if (j.state === "expired") return "warn";
-  return j.returncode === 0 ? "ok" : "bad";
+  switch (j.ending) {
+    case "memory": case "lost": case "failed": return "bad";
+    case "ok": return "ok";
+    case "expired": return "warn";
+    case "cancelled": return "neutral";
+    default: return j.state === "running" ? "active" : "neutral";
+  }
 }
 
 const SOURCE_WORDS = { ledger: tk("queue.source.ledger"), env: tk("queue.source.env"), default: tk("queue.source.default") } as const;

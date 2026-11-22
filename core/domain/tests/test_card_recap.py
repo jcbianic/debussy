@@ -42,7 +42,19 @@ end = "success"
 
 
 def figures(**over):
-    return Figures(**{"cost_usd": 1.5, "total_s": 5400, "work_s": 3600, "wait_s": 1200, "system_s": 600, "runs": 3, **over})
+    return Figures(
+        **{
+            "cost_usd": 1.5,
+            "total_s": 5400,
+            "work_s": 3600,
+            "job_run_s": 300,
+            "job_queued_s": 120,
+            "wait_s": 1200,
+            "system_s": 180,
+            "runs": 3,
+            **over,
+        }
+    )
 
 
 # ---- the rule: the words, then the figures
@@ -56,11 +68,29 @@ def test_the_recap_is_the_archivists_words_then_a_block_of_figures_debussy_compu
         "",
         "- coût : 1,50 $",
         "- durée : 1h30",
-        "- en travail : 1h00 ; en attente du Directeur : 20m ; système : 10m",
+        "- en travail : 1h00 ; exécution des jobs : 5m ; file des jobs : 2m ; en attente du Directeur : 20m ; système : 3m",
         "- runs : 3",
         "- artefacts déposés : demo (1), framing (2)",
         "- aucune mesure",
     ]
+
+
+def test_a_new_recap_gives_five_parts(world, done):
+    t = world.cards.timeline(done)
+    text = world.cards.recap(done, "Le récap.").text
+    assert t.split.work_s + t.split.job_run_s + t.split.job_queued_s + t.split.wait_s + t.split.system_s == t.total_s
+    line = next(x for x in text.splitlines() if x.startswith("- en travail"))
+    assert [p.split(" : ")[0] for p in line[2:].split(" ; ")] == [
+        "en travail", "exécution des jobs", "file des jobs", "en attente du Directeur", "système"
+    ]  # fmt: skip
+
+
+def test_an_old_recap_is_read_as_it_was_written(world, done):
+    world.cards.recap(done, "Le récap.")
+    (kept,) = (world.media / done).glob("*-recap.md")
+    old = "Le récap.\n\n## Chiffres\n\n- coût : 1,50 $\n- durée : 1h30\n- en travail : 1h00 ; en attente du Directeur : 20m ; système : 10m\n- runs : 3\n"
+    kept.write_bytes(old.encode("utf-8"))  # a file of the three-part days: nothing renders it again
+    assert world.cards.recap_of(done).text.encode("utf-8") == old.encode("utf-8")
 
 
 def test_a_card_that_deposited_nothing_says_none():

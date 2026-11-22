@@ -9,7 +9,7 @@ startEach(import.meta.url);
 
 const job = (id: number, over: Partial<QueueJob> = {}): QueueJob => ({
   id, owner: "director", owner_name: "Directeur", owner_where: [], command: `make ${id}`, cwd: "/w", state: "done", requested_at: "2026-11-11T10:00:00Z", started_at: "2026-11-11T10:00:01Z", ended_at: "2026-11-11T10:00:09Z",
-  pid: null, returncode: 0, timeout_s: 1800, group_key: "", group_share: 0, place: null, held_by: "", lost: false, mem_limit_mib: 0, peak_mib: null, stopped_by: "", ...over,
+  pid: null, returncode: 0, timeout_s: 1800, group_key: "", group_share: 0, place: null, held_by: "", lost: false, mem_limit_mib: 0, peak_mib: null, stopped_by: "", ending: "", detached: false, ...over,
 });
 
 test("nothing is chosen until the address says so, and the job of the address is the one the list holds", async () => {

@@ -14,7 +14,7 @@
 // which wait for it to be repaired, and its steward to help. Its configuration is a page of the instance. It alone reads and acts; the
 // components present. In the browser it is drawn at once, before its reads answer: its name and its mark from the sidebar's list, then
 // what each read brings as it comes (the server waits for them all, so the first page arrives whole).
-import { BOARD_COMMANDS, type BoardTab } from "../../utils/boards";
+import { BOARD_COMMANDS, type BoardTab } from "../../../utils/boards";
 import type { JournalAttachment, JournalLine } from "~/utils/journal";
 
 definePageMeta({ crumbs: [{ param: "id" }], commands: BOARD_COMMANDS });
@@ -183,6 +183,7 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
       </BaseFold>
       <BaseFold v-if="!data.board.problem" name="board-page-stats" :title="$t('board.page.stats')" icon="i-lucide-chart-column">
         <BoardStatsFacts :stats="stats" />
+        <p v-if="stats" class="board-fold-foot"><NuxtLink :to="`/boards/${data.board.id}/stats`" data-test="board-stats-stays">{{ $t('board.stays.link') }}</NuxtLink></p>
       </BaseFold>
       <BaseFold v-if="!data.board.problem" v-model:open="qualityOpen" name="board-page-quality" :title="$t('board.page.quality')" icon="i-lucide-trending-up">
         <BoardQuality :trend="quality.trend.value" />

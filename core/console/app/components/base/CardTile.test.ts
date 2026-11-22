@@ -10,7 +10,7 @@ const FR_TONGUE = tongueOf("fr");
 const NOW = Date.parse("2026-11-09T12:00:00Z");
 const quiet: PlacedActivity = {
   word: "manual", since: "2026-11-09T11:48:00Z", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, at_work: [], cost_usd: 0,
-  deposited: [{ id: "framing", label: "Le cadrage", count: 0 }, { id: "demo", label: "La démo", count: 0 }], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "", missed: [],
+  deposited: [{ id: "framing", label: "Le cadrage", count: 0 }, { id: "demo", label: "La démo", count: 0 }], jobs: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "", missed: [],
 };
 const FRAMING = { id: "framing", label: "Verdict de cadrage", on: ["framing"], by: "director", options: [{ id: "go", label: "Go", green: true, note: false }] };
 /** A card on the board `self`, created at 09:00, doing what `activity` says (the rest as a quiet card's). */
@@ -264,13 +264,53 @@ test("a tile may name its state, for a halo that holds several of a column's sta
   assert.equal(text(find("[data-test=board-card-state]")), "Cadrage");
 });
 
-test("a card whose job is in line says « En file » and the job's place, and offers to open it, not to relaunch", async () => {
-  const { find } = await mount(CardTile, props(placed({ word: "queued", handler: "id-12", handler_name: "card-12", waits_for: "job", waits_on: "415 « debussy test », en file n° 2" })));
+const JOB = { id: 12, command: "debussy test --detach", running: false, place: 1, requested_at: "2026-11-09T11:57:00Z", started_at: "", long_at: "2026-11-09T12:17:00Z" };
+const GOING = { ...JOB, running: true, place: 0, started_at: "2026-11-09T11:58:00Z" };
+
+test("a card whose job is in line says « En file », and its job's mark says how long, and opens the job in the queue", async () => {
+  const { find } = await mount(CardTile, props(placed({ word: "queued", handler: "id-12", handler_name: "card-12", waits_for: "job", waits_on: "12 « debussy test --detach », en file n° 1", jobs: [JOB] })));
   assert.deepEqual(parts(find("[data-test=board-card-band]")).slice(0, 1), ["En file"]);
-  const message = find("[data-test=board-card-message]")!;
-  assert.deepEqual([message.getAttribute("data-kind"), text(message)], ["quiet", "Job 415 « debussy test », en file n° 2"]);
+  const mark = find("[data-test=board-card-job]")!;
+  assert.deepEqual(parts(mark), ["Job 12", "en file 3 min"]);
+  assert.equal(mark.querySelector("a")!.getAttribute("href"), "/observability/queue?job=12");
+  assert.equal(find("[data-test=board-card-message]"), null);   // the mark says the wait, the message shows the progress
   assert.equal(text(find(".cardtile__cell")), "Ouvrir");
   assert.equal(find("[data-test=board-relaunch]"), null);
+});
+
+test("the mark is drawn while the handler runs, with the two durations of a job that went, never their sum", async () => {
+  const { find } = await mount(CardTile, props(placed({ word: "running", active: 1, handler: "id-12", handler_name: "card-12", jobs: [GOING] })));
+  assert.equal(find("[data-test=board-card]")!.getAttribute("data-activity"), "running");
+  assert.deepEqual(parts(find("[data-test=board-card-job]")), ["Job 12", "1 min en file · en cours 2 min"]);
+  assert.equal(find("[data-test=board-card-job] a")!.getAttribute("href"), "/observability/queue?job=12");
+});
+
+test("with several jobs the mark says the first and counts the others", async () => {
+  const { find } = await mount(CardTile, props(placed({ word: "running", active: 1, jobs: [GOING, { ...JOB, id: 13 }, { ...JOB, id: 14, place: 2 }] })));
+  assert.deepEqual(parts(find("[data-test=board-card-job]")), ["Job 12", "+2", "1 min en file · en cours 2 min"]);
+});
+
+test("the wait in line turns warn once it is long, and says so with data-long", async () => {
+  const wait = { ...JOB, requested_at: "2026-11-09T11:35:00Z", long_at: "2026-11-09T11:55:00Z" };   // asked 25 min ago
+  const { find } = await mount(CardTile, props(placed({ word: "queued", jobs: [wait] })));
+  assert.equal(find("[data-test=board-card-job]")!.hasAttribute("data-long"), true);
+  const calm = await mount(CardTile, props(placed({ word: "queued", jobs: [JOB] })));
+  assert.equal(calm.find("[data-test=board-card-job]")!.hasAttribute("data-long"), false);
+});
+
+test("folded, a card with a job shows a pip with the length of the phase it is in, and says the rest in its title", async () => {
+  const { find } = await mount(CardTile, props(placed({ word: "running", active: 1, jobs: [GOING] }), { folded: true }));
+  const pip = find(".cardtile__jobpip")!;
+  assert.equal(text(pip), "2 min");
+  assert.equal(pip.getAttribute("title"), "Job 12 : 1 min en file · en cours 2 min");
+  assert.equal(pip.getAttribute("aria-label"), "Job 12 : 1 min en file · en cours 2 min");
+  const waiting = await mount(CardTile, props(placed({ word: "queued", jobs: [JOB] }), { folded: true }));
+  assert.equal(text(waiting.find(".cardtile__jobpip")), "3 min");
+});
+
+test("a card with no job has no mark, folded or not", async () => {
+  assert.equal((await mount(CardTile, props(placed({ word: "running", active: 1 })))).find("[data-test=board-card-job]"), null);
+  assert.equal((await mount(CardTile, props(placed({ word: "running", active: 1 }), { folded: true }))).find(".cardtile__jobpip"), null);
 });
 
 test("an idle card that owes a deposit says what its handler must deposit, and still offers to relaunch", async () => {

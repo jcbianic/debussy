@@ -8,12 +8,14 @@ its own table, `jobs`.
     store.claim(id, at) a queued job made running (False: another pass took it); store.set_pid(id, pid) (False: it is no longer running)
     store.pause(at)     the line held since `at` (the first stamp stays); store.resume() lets it run
     store.ceilings()    the ceilings the Director set (a row of `queue_ceilings`, or None); store.set_ceiling(name, value|None)
+    store.of(owners)    every job these owners asked, by the owner index
     store.untold()      the detached jobs that ended and were not told to their owner; store.told(id, at) marks one told (False: it was)
     store.end(id, state, at, rc, was=, peak_mib=, stopped_by=)   a job that was `running` (or `queued`) ended, once: False when it was not"""
 
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Sequence
 from contextlib import AbstractContextManager
 
 from debussy.kernel.sqlite import Ledger
@@ -89,6 +91,12 @@ SCHEMA_V10 = """
 SCHEMA_V11 = """
     ALTER TABLE jobs ADD COLUMN owner_name TEXT NOT NULL DEFAULT '';
     ALTER TABLE jobs ADD COLUMN owner_where TEXT NOT NULL DEFAULT '[]';
+"""
+
+# The jobs of an owner, in the order they were asked: a card's timeline reads those of its sessions every few seconds, and a table that is
+# never purged is not read whole for it (`of` names the index, as `untold` does).
+SCHEMA_V12 = """
+    CREATE INDEX jobs_owner ON jobs(owner, id);
 """
 
 _CEILING_COLUMNS = {
@@ -169,6 +177,11 @@ class QueueStore:
 
     def queued(self) -> list[sqlite3.Row]:
         return self._db.execute("SELECT * FROM jobs WHERE state = 'queued' ORDER BY id").fetchall()
+
+    def of(self, owners: Sequence[str]) -> list[sqlite3.Row]:
+        """Every job these owners asked, live or ended, in the order they were asked, by the owner index."""
+        marks = ", ".join("?" * len(owners))
+        return self._db.execute(f"SELECT * FROM jobs INDEXED BY jobs_owner WHERE owner IN ({marks}) ORDER BY id", tuple(owners)).fetchall()
 
     def untold(self) -> list[sqlite3.Row]:
         """The detached jobs that ended (and were not cancelled) and were not told to their owner yet, in the order they were asked."""

@@ -425,6 +425,8 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .timeline { display: flex; flex-direction: column; gap: 22px; }
 .timeline [data-part="work_s"] { background: var(--sk-accent); }
 .timeline [data-part="wait_s"] { background: repeating-linear-gradient(135deg, var(--sk-human) 0 2.5px, var(--sk-human-bg) 2.5px 5px); }
+.timeline [data-part="job_run_s"] { background: var(--sk-info); }
+.timeline [data-part="job_queued_s"] { background: repeating-linear-gradient(90deg, var(--sk-info) 0 2px, transparent 2px 4.5px), var(--sk-surface); box-shadow: inset 0 0 0 1px var(--sk-info); }
 .timeline [data-part="system_s"] { background: radial-gradient(circle, var(--sk-ink3) 1.1px, transparent 1.4px) 0 0 / 4.5px 4.5px, var(--sk-surface); box-shadow: inset 0 0 0 1px var(--sk-line2); }
 .timeline__title { margin: 0 0 8px; color: var(--sk-ink3); font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
 .timeline__quick { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 14px 16px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
@@ -434,7 +436,7 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .timeline__bar { display: flex; gap: 1px; min-width: 0; max-width: 100%; height: 10px; overflow: hidden; border-radius: 2px; }
 .timeline__bar--tall { height: 16px; }
 .timeline__bar i { display: block; min-width: 2px; }
-.timeline__split { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 16px; }
+.timeline__split { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px 16px; }
 .timeline__split div { display: flex; flex-direction: column; gap: 1px; min-width: 0; color: var(--sk-ink2); font-size: 12.5px; }
 .timeline__split b { color: var(--sk-ink); font-size: 19px; font-weight: 600; }
 .timeline__split small { font-size: 11.5px; }
@@ -460,6 +462,13 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .timeline__rows li[data-friction] .timeline__text { color: var(--sk-bad); }
 .timeline__rows li[data-kind="wait"] { color: var(--sk-human); }
 .timeline__rows time, .timeline__rows .num { color: var(--sk-ink3); font-size: 12px; }
+.timeline__rows li[data-kind="job"] { grid-template-columns: 44px 18px minmax(0, 1fr) 64px 64px; }
+.timeline__rows li[data-kind="job"] .num { text-align: right; }
+.timeline__rows li[data-kind="job"] [data-long] { color: var(--sk-warn); font-weight: 600; }
+.timeline__job { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.timeline__job a { color: inherit; font-weight: 600; text-decoration: none; }
+.timeline__job a:hover { text-decoration: underline; }
+.timeline__job code { color: var(--sk-ink2); font-size: 12.5px; }
 .timeline__text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .timeline__chip { padding: 0 6px; border-radius: 99px; text-align: right; }
 .timeline__chip:empty { padding: 0; }
@@ -833,3 +842,11 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 @container (max-width: 800px) { .cardpause .card-head__label { display: none; } }
 @container (max-width: 720px) { .card-head__type { max-width: 8ch; } }
 .page[data-head="line"] .card-dash > :first-child:not(.page-dock, .card-brief) { margin-top: 12px; }
+
+/* A card's live jobs in its rail (card 108): one link per job, its two durations never added; the wait in line turns warn when it is long. */
+.rail-jobs { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.rail-jobs a { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: 12px; color: var(--sk-ink2); text-decoration: none; }
+.rail-jobs a b { color: var(--sk-ink); }
+.rail-jobs a:hover b { text-decoration: underline; }
+.rail-jobs code { flex-basis: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sk-ink3); font-size: 11px; }
+.rail-jobs a[data-long] .rail-jobs__times { color: var(--sk-warn); font-weight: 600; }

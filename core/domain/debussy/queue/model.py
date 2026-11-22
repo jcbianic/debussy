@@ -1,6 +1,7 @@
 """model: the Queue brick's words and rules, pure: the states a job goes through, the bounds of the instance's cap, and whether a job
 may start now (ADR 0052).
 
+    ending(...)      how a job ended, in one word: ok, failed, expired, memory, lost, cancelled ("" while it lives)
     STATES           queued → running → done, or cancelled (by a party) or expired (past its timeout); a job that `done` with no
                      return code is a lost one: its supervisor vanished without writing it, or its start never ended (START_GRACE)
     CAP_*            how many jobs run at once, instance-wide: 1 by default, 1 to 8
@@ -34,6 +35,7 @@ type State = Literal["queued", "running", "done", "cancelled", "expired"]
 
 STATES: tuple[State, ...] = ("queued", "running", "done", "cancelled", "expired")
 ENDED: tuple[State, ...] = ("done", "cancelled", "expired")
+type Ending = Literal["", "ok", "failed", "expired", "memory", "lost", "cancelled"]
 type Source = Literal["ledger", "env", "default"]
 type Level = Literal["ok", "warn", "bad"]
 LEVELS: tuple[Level, ...] = ("ok", "warn", "bad")
@@ -47,6 +49,20 @@ MEM_MIN_MIB, MEM_MAX_MIB = 64, 1 << 20
 PAUSED_WHY = "file en pause"  # why a job waits while the Director holds the line, and what the instance's attention says of it
 START_GRACE = 60
 JOB_ENV = "DEBUSSY_JOB_ID"
+
+
+def ending(state: State, returncode: int | None, lost: bool, stopped_by: str) -> Ending:
+    """How a job ended, the one rule: the memory the queue killed it for, then lost, then its code (0 `ok`, else `failed`), then
+    `expired`, then `cancelled`; `""` while it lives."""
+    if stopped_by == "memory":
+        return "memory"
+    if lost:
+        return "lost"
+    if state == "done":
+        return "ok" if returncode == 0 else "failed"
+    if state == "expired":
+        return "expired"
+    return "cancelled" if state == "cancelled" else ""
 
 
 def inside_a_job(env: Mapping[str, str]) -> bool:

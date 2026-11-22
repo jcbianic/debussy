@@ -1,10 +1,11 @@
 """A card's timeline: its journal told as time. The rule (`card.timeline`) on lines, runs and waits written out, to the second; then
 `Cards.timeline` through the interface, on an in-memory ledger shared with `Sessions` and `Boards`, its handler played."""
 
-from debussy.card import Decide, NewCard
+from debussy.card import Decide, Job, NewCard
 from debussy.card.timeline import Run, Split, timeline
 from debussy.journal import Entry
 from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.clock import instant
 from debussy.session import Start, Tell
 
 HANDLER = Caller("session", "id-0001")  # the first session of the world: the handler of the first card
@@ -214,3 +215,146 @@ def test_a_card_still_put_aside_counts_to_now_and_a_run_inside_it_stays_the_wait
     runs = [Run("id-1", "card-1", 1, "done", at("10:00"), at("10:20"))]
     t = timeline(journal, runs, [()] * 3, end=at("11:00"), live=True)
     assert t.split == Split(work=600, wait=3000, system=0)  # its run finishes inside the pause: that part is still the wait's
+
+
+def job(id, asked, started="", ended="", ending="", code=None, owner="id-1", detached=False):
+    """A job of a card's session, its three stamps as hours and minutes (seconds allowed as `10:20:30`)."""
+
+    def stamp_of(hm):
+        return "" if not hm else f"2026-11-09T{hm if hm.count(':') == 2 else hm + ':00'}Z"
+
+    return Job(id, owner, f"pytest -k {id}", stamp_of(asked), stamp_of(started), 0, stamp_of(ended), ending, code, detached)
+
+
+def jobs_of(phase):
+    return [r for r in phase.rows if r.job]
+
+
+def test_a_job_is_a_row_of_the_phase_it_was_asked_in_with_its_wait_its_run_and_its_ending():
+    failed = job(12, "10:20", "10:25", "10:30", "failed", 1)
+    framing, build = timeline(FRAMED, RUNS, AWAITED, jobs=[failed], end=at("11:00"), live=True).phases
+    assert jobs_of(build) == []
+    (row,) = jobs_of(framing)
+    assert (row.at, row.job, row.queued, row.seconds, row.friction, row.long_queue) == (at("10:20"), failed, 300, 300, True, False)
+    done = job(13, "10:42", "10:42:30", "10:50", "ok", 0)
+    (row,) = jobs_of(timeline(FRAMED, RUNS, AWAITED, jobs=[done], end=at("11:00"), live=True).phases[1])
+    assert (row.queued, row.seconds, row.friction) == (30, 450, False)
+    cancelled = job(14, "10:45", "", "10:48", "cancelled")  # asked, then cancelled in line: no run
+    (row,) = jobs_of(timeline(FRAMED, RUNS, AWAITED, jobs=[cancelled], end=at("11:00"), live=True).phases[1])
+    assert (row.queued, row.seconds, row.friction) == (180, 0, False)
+
+
+def test_a_job_asked_in_one_phase_and_run_in_the_next_stays_in_the_first():
+    straddling = job(15, "10:38", "10:45", "10:55", "ok", 0)  # the build state began at 10:41
+    framing, build = timeline(FRAMED, RUNS, AWAITED, jobs=[straddling], end=at("11:00"), live=True).phases
+    assert [r.job.id for r in jobs_of(framing)] == [15] and jobs_of(build) == []
+    assert (jobs_of(framing)[0].queued, jobs_of(framing)[0].seconds) == (420, 600)
+
+
+def test_a_failed_expired_memory_or_lost_job_is_friction_and_a_cancelled_one_is_not():
+    ends = {"failed": 1, "expired": None, "memory": -9, "lost": None, "ok": 0, "cancelled": None}
+    jobs = [job(n, "10:20", "10:21", "10:22", ending, code) for n, (ending, code) in enumerate(ends.items(), 1)]
+    t = timeline(FRAMED, RUNS, AWAITED, jobs=jobs, end=at("11:00"), live=True)
+    assert {r.job.ending: r.friction for r in jobs_of(t.phases[0])} == {
+        "failed": True,
+        "expired": True,
+        "memory": True,
+        "lost": True,
+        "ok": False,
+        "cancelled": False,
+    }
+    assert t.friction["job_failed"] == 4
+
+
+def test_over_twenty_minutes_in_line_is_a_long_queue():
+    just_under = job(1, "10:00", "10:19:59", "10:25", "ok", 0)
+    just_over = job(2, "10:00", "10:20:01", "10:25", "ok", 0)
+    t = timeline(FRAMED, RUNS, AWAITED, jobs=[just_under, just_over], end=at("11:00"), live=True)
+    assert {r.job.id: r.long_queue for r in jobs_of(t.phases[0])} == {1: False, 2: True}
+    assert t.friction["long_queue"] == 1
+    assert not any(r.friction for r in jobs_of(t.phases[0]))  # a long queue is its own flag: the row's friction is the job's failure
+
+
+def test_a_live_job_lasts_to_the_end_of_the_timeline():
+    running = job(1, "10:44", "10:50")  # runs
+    queued = job(2, "10:45")  # still in line
+    t = timeline(FRAMED, RUNS, AWAITED, jobs=[running, queued], end=at("11:00"), live=True)
+    by = {r.job.id: r for r in jobs_of(t.phases[1])}
+    assert (by[1].queued, by[1].seconds) == (360, 600)
+    assert (by[2].queued, by[2].seconds) == (900, 0)
+    assert by[2].long_queue is False
+    assert not by[1].friction and not by[2].friction
+
+
+BUILD = [line(1, "10:00", "created", "Un tableau"), line(2, "10:00", "state", "build")]  # a card in one state from 10:00
+
+
+def five(t):
+    """A split as (work, job_run, job_queued, wait, system), in minutes."""
+    x = t.split if hasattr(t, "split") else t
+    return tuple(v // 60 for v in (x.work, x.job_run, x.job_queued, x.wait, x.system))
+
+
+def run(session, start, end=None):
+    return Run(session, f"card-{session}", 1, "running" if end is None else "done", at(start), at(end) if end else None)
+
+
+def test_the_five_parts_add_up_to_the_whole_and_to_each_phase():
+    scenarios: list[tuple[list[Entry], list[Run], list[tuple[str, ...]], list[Job]]] = [
+        (FRAMED, RUNS, AWAITED, [job(1, "10:00", "10:20", "10:50", "failed", 1), job(2, "10:30", "", "10:35", "cancelled")]),
+        (FRAMED, RUNS, AWAITED, [job(1, "10:05", "10:30", "", detached=True), job(2, "10:44", "10:46", "10:52", "ok", 0)]),
+        (FRAMED, RUNS, AWAITED, [job(1, "10:00", "10:15", "10:55", "ok", 0, owner="id-9"), job(2, "10:00", "10:41", "", detached=True)]),
+        (BUILD, [run("id-1", "10:00"), run("id-2", "10:10", "10:30")], [(), ()], [job(1, "10:05", "10:20", "10:50", "ok", 0)]),
+        (BUILD, [], [(), ()], [job(1, "10:00", "10:40", "", detached=True), job(2, "10:20", "10:30", "10:35", "ok", 0, detached=True)]),
+    ]
+    for journal, runs, awaited, jobs in scenarios:
+        t = timeline(journal, runs, awaited, jobs=jobs, end=at("11:00"), live=True)
+        assert t.split.total == 3600
+        assert [p.split.total for p in t.phases] == [(_s(p.end) - _s(p.start)) for p in t.phases]
+        assert sum(p.split.total for p in t.phases) == t.split.total
+        assert all(v >= 0 for v in (t.split.work, t.split.job_run, t.split.job_queued, t.split.wait, t.split.system))
+
+
+def _s(x):
+    return int(instant(x).timestamp())
+
+
+def test_a_handler_blocked_on_its_foreground_job_is_job_time_not_work():
+    t = timeline(BUILD, [run("id-1", "10:00")], [(), ()], jobs=[job(1, "10:10", "10:25", "10:40", "ok", 0)], end=at("11:00"), live=True)
+    assert five(t) == (30, 15, 15, 0, 0)  # 10 min of work, 15 in line, 15 running, 20 of work again: the handler's run never stopped
+
+
+def test_a_delegation_working_during_a_detached_job_is_still_work():
+    runs = [run("id-1", "10:00", "10:10"), run("id-2", "10:00")]
+    t = timeline(BUILD, runs, [(), ()], jobs=[job(1, "10:20", "10:25", "10:50", "ok", 0, detached=True)], end=at("11:00"), live=True)
+    assert five(t) == (60, 0, 0, 0, 0)
+
+
+def test_a_foreground_job_blocks_only_the_session_that_asked_it():
+    runs = [run("id-1", "10:00"), run("id-2", "10:10", "10:30")]  # the delegation works while the handler waits on its job
+    t = timeline(BUILD, runs, [(), ()], jobs=[job(1, "10:00", "10:00", "10:30", "ok", 0)], end=at("11:00"), live=True)
+    assert five(t) == (50, 10, 0, 0, 0)
+
+
+def test_the_director_s_wait_comes_first():
+    journal = [*BUILD, line(3, "10:10", "paused"), line(4, "10:40", "resumed")]
+    jobs = [job(1, "10:00", "10:20", "10:50", "ok", 0)]
+    t = timeline(journal, [run("id-1", "10:00")], [()] * 4, jobs=jobs, end=at("11:00"), live=True)
+    assert five(t) == (
+        10,
+        10,
+        10,
+        30,
+        0,
+    )  # the pause first; then 10:00-10:10 in line, 10:40-10:50 running, and work only once the job ended
+
+
+def test_a_detached_job_while_nothing_runs_is_job_time():
+    jobs = [job(1, "10:10", "10:20", "10:40", "ok", 0, detached=True), job(2, "10:15", "", "", detached=True)]
+    t = timeline(BUILD, [], [(), ()], jobs=jobs, end=at("11:00"), live=True)
+    assert five(t) == (0, 20, 30, 0, 10)  # the second waits in line, to now, while the first does not run; before 10:10, nothing
+
+
+def test_a_card_waiting_for_a_place_on_its_board_stays_system():
+    t = timeline(BUILD, [run("id-1", "10:00", "10:10")], [(), ()], end=at("11:00"), live=True)
+    assert five(t) == (10, 0, 0, 0, 50)  # nothing runs, no job waits: the board's capacity is `system`, never `job_queued`

@@ -5,7 +5,7 @@ import type { PlacedActivity, PlacedCard, TileAgent } from "./tile.ts";
 import { columnsNeed, tileActivity, tileAwaitedText, tileBand, tileCost, tileMessage, tileMiss, tileFaces, tileSince, tileSpan, tileTime, tileWait } from "./tile.ts";
 const FR_TONGUE = tongueOf("fr");
 
-const QUIET: PlacedActivity = { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, at_work: [], cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "", missed: [] };
+const QUIET: PlacedActivity = { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, at_work: [], cost_usd: 0, deposited: [], jobs: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "", missed: [] };
 const NOW = Date.parse("2026-11-09T12:00:00Z");
 const on = (activity: Partial<PlacedActivity>, awaited: PlacedCard["awaited"] = [], waiting: PlacedCard["waiting"] = []): PlacedCard => ({
   card: { id: 1, title: "T", brief: "", brief_files: [], board: "flux", board_name: "Flux", state: "todo", state_at: "", created_at: "2026-11-09T09:00:00Z", updated_at: "", requester: "director", requester_name: "director", archived_at: null, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
@@ -115,22 +115,22 @@ test("in English, the band, the message and the time say it in English", () => {
 test("a tile says what its card waits for besides the Director, by who the brick names", () => {
   const wait = (word: PlacedActivity["word"], waits_for: string, waits_on: string, more: Partial<PlacedActivity> = {}) => on({ word, waits_for, waits_on, ...more });
   const say = (p: PlacedCard) => tileMessage(p, NOW, FR_TONGUE);
-  assert.deepEqual(say(wait("queued", "job", "415 « debussy test », en file n° 2")), { kind: "quiet", text: "Job 415 « debussy test », en file n° 2", when: "" });
-  assert.equal(say(wait("running", "job", "415 « debussy test », en cours depuis 3 min", { progress: "Plan validé", progress_at: "2026-11-09T11:55:00Z" }))!.text, "Job 415 « debussy test », en cours depuis 3 min");   // before the progress
+  assert.equal(say(wait("queued", "job", "415 « debussy test », en file n° 2")), null);   // the job's mark says it, not the message
+  assert.deepEqual(say(wait("running", "job", "415 « debussy test », en cours", { progress: "Plan validé", progress_at: "2026-11-09T11:55:00Z" })), { kind: "progress", text: "Plan validé", when: "avancement · il y a 5 min" });   // the message shows the progress
+  assert.equal(tileWait({ ...QUIET, waits_for: "job", waits_on: "415 « x », en cours" }, FR_TONGUE), "");   // the job's mark and the rail's list say it, no sentence does
   assert.equal(say(wait("running", "delegation", "rapport de reviewer (session relecture)"))!.text, "Attend le rapport de reviewer (session relecture)");
   assert.equal(say(wait("queued", "queue", "message à card-12, attend une place"))!.text, "Message à card-12, attend une place");
   assert.equal(say(wait("idle", "handler", "redéposer « Le cadrage » (antérieur aux réponses)"))!.text, "Son handler doit redéposer « Le cadrage » (antérieur aux réponses)");
   assert.equal(tileWait({ ...QUIET, waits_for: "stage", waits_on: "landing" }, FR_TONGUE), "Son stage steward l'a en charge");   // never the state's id
   assert.equal(tileWait({ ...QUIET, waits_for: "director", waits_on: "un verdict" }, FR_TONGUE), "");
   assert.equal(tileWait({ ...QUIET, waits_for: "", waits_on: "" }, FR_TONGUE), "");
-  assert.match(say(wait("queued", "job", "415 « x », en file n° 2", { turn: 1 }))!.text, /plein.*n° 1/);   // a place in the board's line still comes first
+  assert.match(say(wait("queued", "job", "415 « x », en file n° 2", { turn: 1, handler: "id-1" }))!.text, /plein.*n° 1/);   // a place in the board's line still comes first
   assert.equal(tileBand({ ...QUIET, word: "queued", waits_for: "job", waits_on: "415 « x », en file n° 2" }, undefined, FR_TONGUE), "En file");   // the job's rank is in the message, not the band
 });
 
 test("in English, what a card waits for besides the Director is said in English", () => {
   const en = tongueOf("en");
   const wait = (word: PlacedActivity["word"], waits_for: string, waits_on: string) => on({ word, waits_for, waits_on });
-  assert.equal(tileMessage(wait("queued", "job", "415 « x », en file n° 2"), NOW, en)?.text, "Job 415 « x », en file n° 2");
   assert.equal(tileMessage(wait("running", "delegation", "reviewer's report"), NOW, en)?.text, "Waiting for the reviewer's report");
   assert.equal(tileMessage(wait("idle", "handler", "redeposit « X »"), NOW, en)?.text, "Its handler must redeposit « X »");
 });
