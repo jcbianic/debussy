@@ -38,11 +38,16 @@ Off (the default: the instance turns it on in `debussy.toml`): no code in the bu
 file under `<runtime>/usage/`. Removed: the folder `<runtime>/usage/` may stay, the Director deletes it; Debussy is whole, since the
 core only offers a hook that nobody hears.
 
+## Decided
+- The board that receives the analysis is configured once (`[extensions.usage] board = "…"`, its id): without it, or if it does not exist, « Analyser » is refused, and the page says why before the click.
+- « Effacer » (confirmed) deletes the whole trace; files older than `days` go when the digest is read.
+- The digest is read on demand and written in French; « Analyser » sends the exact text of the preview, joined to a new card's brief.
+
 ## Not yet decided
-- The board that receives the analysis: the product board of Debussy, configured once (`board = "…"`); without it « Analyser » is refused.
 - Whether the digest should ever be read by an agent on its own initiative: no, today (out of this card).
 - Whether other instances' digests could be pooled: no, today (out of this card).
 
 ## The code skeleton
-None yet: an extension holds code only once its intent is settled, and this folder holds the intent alone until card 104's second
-ticket.
+`debussy_usage/`: `events` (the vocabulary), `catalogue` (the words of the sources), `store` (the day files, retention), `digest`
+(pure: aggregates and Markdown), `service` (`Usage`), `views`, `gateway` (the routes); `console/` is its Nuxt layer (plugin, page `/usage`,
+command `usage.open`, catalogues `usage.`).

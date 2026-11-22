@@ -295,7 +295,7 @@ class Boards:
     def get(self, key):
         if key not in self.known:
             raise not_found("BOARD", "pas de board")
-        return SimpleNamespace(id=key, name="Produit")
+        return SimpleNamespace(board=SimpleNamespace(id=key, name="Produit"))  # a BoardDetail
 
 
 class Cards:

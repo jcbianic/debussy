@@ -4,7 +4,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
@@ -166,4 +166,84 @@ test("the Director's gestures leave a trace of words of the code: no text they w
   assert.ok(Object.keys(visit.blocks).every((b) => /^[a-z][a-z0-9-]*$/.test(b)));
   // Everything the page asked for went to its own origin.
   assert.ok(requests.filter((u) => /^https?:/.test(u)).every((u) => u.startsWith(BASE)), "a request left the console's origin");
+});
+
+// T4: the page, « Effacer », « Analyser ».
+const posted = () => requests.filter((u) => u.includes("/api/usage/analyses"));
+const files = () => (existsSync(usageDir()) ? readdirSync(usageDir()).filter((f) => f.endsWith(".jsonl")) : []);
+
+test("usage.open, from the palette, shows the digest, which says the page of the card by its route name", EACH, async () => {
+  await page.goto(`${BASE}/`);
+  await hydrated();
+  await page.keyboard.press(`${metaKey()}+k`);
+  await page.keyboard.type("usage");
+  await page.getByRole("option", { name: /Ouvrir l'usage de la console/ }).click();
+  await page.waitForURL(`${BASE}/usage`);
+  await hydrated();
+  const digest = page.locator("[data-test=usage-digest]");
+  await digest.waitFor();
+  assert.match(await digest.innerText(), /cards-id/);
+  assert.match(await page.locator("[data-test=usage-meta]").innerText(), /30 jours.*depuis le \d{4}-\d{2}-\d{2}/);
+  assert.equal(await page.locator("[data-test=usage-analyse]").isDisabled(), false, "a board is configured");
+  assert.match(await page.locator("[data-test=usage-board]").innerText(), /Produit/);
+  assert.ok(!(await page.content()).includes(BOARD), "the board is shown by its name, not its id");
+});
+
+test("« Effacer » asks first, then empties the folder", EACH, async () => {
+  assert.ok(files().length > 0, "there is a trace to clear");
+  await page.locator("[data-test=usage-clear]").click();
+  assert.ok(files().length > 0, "nothing is deleted before the confirmation");
+  await page.locator("[data-test=usage-clear-keep]").click();
+  assert.ok(files().length > 0);
+  await page.locator("[data-test=usage-clear]").click();
+  const done = page.waitForResponse((r) => r.url().includes("/api/usage/events") && r.request().method() === "DELETE");
+  await page.locator("[data-test=usage-clear-confirm]").click();
+  assert.equal((await done).status(), 204);
+  assert.deepEqual(files(), []);
+});
+
+test("« Analyser » previews the digest, sends nothing before the confirmation, then the card's file is that digest byte for byte", EACH, async () => {
+  await page.goto(`${BASE}/boards/${BOARD}`);   // some use, which the page ends by sending
+  await hydrated();
+  await page.locator("[data-test=board-card]", { hasText: WITNESS }).locator("a").first().click();
+  await page.waitForURL(`${BASE}/cards/${card}`);
+  await hydrated();
+  await page.waitForTimeout(1500);
+  await page.goto("about:blank");
+  for (let i = 0; i < 100 && !files().length; i++) await new Promise((r) => setTimeout(r, 200));
+  let shown = null;
+  page.on("response", async (r) => { if (r.url().includes("/api/usage/digest")) shown = (await r.json()).markdown; });
+  await page.goto(`${BASE}/usage`);
+  await hydrated();
+  await page.locator("[data-test=usage-digest]").waitFor();
+  await page.locator("[data-test=usage-analyse]").click();
+  const preview = page.locator("[data-test=usage-preview]");
+  await preview.waitFor();
+  assert.match(await preview.innerText(), /cards-id/);
+  assert.equal(posted().length, 0, "nothing is sent before the confirmation");
+  assert.ok(shown?.includes("cards-id"), "the digest read for the preview");
+  const sent = page.waitForResponse((r) => r.url().includes("/api/usage/analyses"));
+  await page.locator("[data-test=usage-send]").click();
+  const made = await (await sent).json();
+  await page.waitForURL(`${BASE}/cards/${made.card}`);
+  const detail = await (await gateway(`/cards/${made.card}`)).json();
+  assert.equal(detail.board, BOARD);
+  assert.match(detail.title, /Analyse de l'usage de la console \(7 jours\)/);
+  const [file] = detail.brief_files;
+  const body = await (await gateway(`/cards/${made.card}/files/${file.name}`)).text();
+  assert.equal(body, shown, "the card's file is the markdown of the digest that served the preview, byte for byte");
+  assert.ok(!body.includes(WITNESS), "the witness is not in the digest");
+});
+
+test("without a board, « Analyser » is disabled and the page says why before the click", EACH, async () => {
+  await page.route("**/api/usage/digest*", async (route) => {
+    const real = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...real, board: "", why: 'aucun board configuré : `[extensions.usage] board = "…"`' } });
+  });
+  await page.goto(`${BASE}/usage`);
+  await hydrated();
+  await page.locator("[data-test=usage-digest]").waitFor();
+  assert.equal(await page.locator("[data-test=usage-analyse]").isDisabled(), true);
+  assert.match(await page.locator("[data-test=usage-why]").innerText(), /aucun board configuré/);
+  await page.unroute("**/api/usage/digest*");
 });

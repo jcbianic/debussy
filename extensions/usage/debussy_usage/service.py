@@ -64,7 +64,7 @@ class Usage:
         if not self.board:
             return "", 'aucun board configuré : `[extensions.usage] board = "…"`'
         try:
-            return self.debussy.boards.get(self.board).name, ""
+            return self.debussy.boards.get(self.board).board.name, ""
         except DomainError:
             return "", f"le board configuré ({self.board}) n'existe pas"
 
