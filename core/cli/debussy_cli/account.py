@@ -31,7 +31,7 @@ from typing import Annotated
 
 import typer
 
-from debussy.account import PERIODS, Account, Checked, Expected, KeyAccount, Pacing, Quota, QuotaHistory
+from debussy.account import PERIODS, Account, AccountCheck, Expected, KeyAccount, Pacing, Quota, QuotaHistory
 from debussy.kernel.errors import invalid
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
@@ -171,7 +171,7 @@ def pacing_said(p: Pacing) -> str:
     return f"pacing {p.mode} {p.kind}"
 
 
-def checked_said(c: Checked) -> str:
+def checked_said(c: AccountCheck) -> str:
     return "\n".join([said(c.account), "ok" if c.ok else f"not ok: {c.why}"])
 
 
