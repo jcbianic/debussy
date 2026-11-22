@@ -502,6 +502,20 @@ class AgentAtWork(View):
     session: str
 
 
+class CardJob(View):
+    """A live job of the queue a card's sessions asked for, in `CardActivity.jobs`: its two stamps, never added up (the wait in line
+    runs from `requested_at` to `started_at`, or to now while it waits; the run from `started_at` to now), its `place` in line (0: it
+    runs) and `long_at`, when its wait in line turns long (the domain's threshold, for a console that moves the clock on)."""
+
+    id: int
+    command: str  # cut by the domain
+    running: bool
+    place: int = 0
+    requested_at: str
+    started_at: str = ""  # empty while it waits its place
+    long_at: str
+
+
 class CardActivity(View):
     """What a card is doing now (ADR 0023), computed by the brick, never kept: its activity (`word`), since when (`since`, a stamp),
     whether it has awaited the Director longer than its board allows (`late`), whether it is stalled (`stalled`, ADR 0046), whether the Director put it aside (`paused_since`, ADR 0059), its handler (its session's id, what a link
@@ -534,6 +548,7 @@ class CardActivity(View):
     missed: list[
         Literal["cost", "lead", "stay"]
     ] = []  # the figures the pass judged over their target (ADR 0078), read from what it kept, never recomputed
+    jobs: list[CardJob] = []  # its live jobs, whatever its handler does: those that run (the oldest asked first), then those in line, by place
 
 
 class CardAgent(View):

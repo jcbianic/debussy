@@ -105,10 +105,11 @@ from debussy.card import relations as rel
 from debussy.card import stats as st
 from debussy.card import timeline as tl
 from debussy.card.journal import Words, declared_type
-from debussy.card.model import HANDLED, CardEntry, Choice, Job, Reply, stage_outcome, task_outcome
+from debussy.card.model import HANDLED, CardEntry, Choice, Job, Reply, clipped, in_order, stage_outcome, task_outcome
 from debussy.card.pass_ import ARCHIVED_PER_PASS, ASIDE, Pass
 from debussy.card.store import CardStore
 from debussy.card.views import (
+    CardJob,
     AgentAtWork,
     Answer,
     Answered,
@@ -2721,9 +2722,9 @@ class Cards:
             if s.status in ("starting", "running") or s.tree_active or s.pending or s.status == "held"
         ]
         waits += [
-            CycleWait("job", f"{x.id} « {_clipped(x.command)} », en cours", x.since, going=True)
+            CycleWait("job", f"{x.id} « {clipped(x.command)} », en cours", x.since, going=True)
             if x.running
-            else CycleWait("job", f"{x.id} « {_clipped(x.command)} », en file n° {x.place}", x.since)
+            else CycleWait("job", f"{x.id} « {clipped(x.command)} », en file n° {x.place}", x.since)
             for x in jobs
         ]
         if handler is not None and handler.pending and handler.status not in ("starting", "running"):
@@ -2777,6 +2778,18 @@ class Cards:
             paused_reason=pause[1] if pause else "",
             failure=handler.failure if handler is not None and doing.word == "failed" else "",
             missed=list(missed),  # type: ignore[arg-type]
+            jobs=[
+                CardJob(
+                    id=x.id,
+                    command=clipped(x.command),
+                    running=x.running,
+                    place=x.place,
+                    requested_at=x.requested,
+                    started_at=x.started,
+                    long_at=shifted(x.requested, tl.LONG_WAIT_S),
+                )
+                for x in in_order(jobs)
+            ],
         )
 
     def _cycles(self, c: CardEntry) -> Cycles | None:
@@ -2884,11 +2897,6 @@ def _last_measured(journal: Sequence[Entry]) -> Entry | None:
     return next((e for e in reversed(journal) if e.kind == "measured"), None)
 
 
-JOB_WORDS = 60  # a job's command in its wait, cut here
-
-
-def _clipped(command: str) -> str:
-    return command if len(command) <= JOB_WORDS else command[: JOB_WORDS - 1] + "…"
 
 
 def _last_recap(journal: Sequence[Entry]) -> Entry | None:

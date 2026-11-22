@@ -226,15 +226,39 @@ def due_at(last: str, every: int) -> str:
 @dataclass(frozen=True)
 class Job:
     """A live job of the queue, as Card is handed it (`build.py`: Card names no Queue): `owner`, the bare id of the session that asked
-    for it; `running`, whether it goes (else it waits its place, `place`, 1 the next to start); `since`, when it was asked if it waits,
-    when it started if it runs. Card attaches it to the card its session belongs to."""
+    for it; `requested` and `started`, its two stamps (`started` is empty while it waits its place, `place`, 1 the next to start). It
+    runs when it has started (`running`); `since` is when it started if it runs, else when it was asked. Card attaches it to the card
+    its session belongs to."""
 
     id: int
     owner: str
     command: str
-    running: bool
-    since: str
+    requested: str
+    started: str = ""
     place: int = 0
+
+    @property
+    def running(self) -> bool:
+        return bool(self.started)
+
+    @property
+    def since(self) -> str:
+        return self.started if self.running else self.requested
+
+
+JOB_WORDS = 60  # a job's command, cut here
+
+
+def clipped(command: str) -> str:
+    return command if len(command) <= JOB_WORDS else command[: JOB_WORDS - 1] + "…"
+
+
+def in_order(jobs: Iterable[Job]) -> list[Job]:
+    """A card's live jobs as it says them: those that run first, the oldest asked first, then those in line, by place."""
+    live = list(jobs)
+    return sorted((j for j in live if j.running), key=lambda j: (j.requested, j.id)) + sorted(
+        (j for j in live if not j.running), key=lambda j: (j.place, j.id)
+    )
 
 
 @dataclass(frozen=True)

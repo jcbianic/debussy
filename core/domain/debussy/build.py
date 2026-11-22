@@ -215,8 +215,8 @@ def card_jobs(line: queue.Queue) -> Callable[[], list[card.Job]]:
                 j.id,
                 j.owner,
                 j.command,
-                j.state == "running",
-                (j.started_at if j.state == "running" else j.requested_at) or "",
+                j.requested_at,
+                (j.started_at if j.state == "running" else "") or "",
                 j.place or 0,
             )
             for j in line.list(history=0)
