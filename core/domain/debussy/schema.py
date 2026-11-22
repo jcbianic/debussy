@@ -179,6 +179,7 @@ MIGRATIONS: tuple[str, ...] = (
     queue.SCHEMA_V11,  # 89. jobs.owner_name, owner_where: who a job is for, as a person reads it, copied at its deposit (ADR 0052, card 88)
     session.SCHEMA_V16,  # 90. messages_sender: the messages a session sent read by an index (card 97)
     host.SCHEMA_V2,  # 91. host_samples.cpu_c, nvme_c, pressure: the hottest CPU and NVMe and the thermal pressure of a sample (card 107)
+    account.SCHEMA_V4,  # 92. quota_pace: the pace the Director asks of the quota, a mode on a window (card 109)
 )
 
 

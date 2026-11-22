@@ -1,7 +1,7 @@
 """store: the account's tables in Debussy's one ledger (`runtime/debussy.sqlite`, see `debussy.schema`): the quota's samples, a row per
 window of a reading kept, in and out as `model.Sample`, and one row, the probe's last reading and how it went (`QuotaStore`); and one
 row, the account the instance expects and the one Claude Code was last seen logged in to (`AccountStore`). It writes only its own
-tables, `quota_samples`, `quota_probe` and `account`.
+tables, `quota_samples`, `quota_probe`, `account` and `quota_pace`.
 
     store.last()               the newest reading kept: its instant, or None
     store.since(at)            the samples from `at` on, oldest first
@@ -11,14 +11,16 @@ tables, `quota_samples`, `quota_probe` and `account`.
 
     store.expected()           model.Expected, whether they differ computed
     store.expect(email)        the account to expect ("" none)
-    store.saw(email, at)       who Claude Code was logged in to when it was asked ("" nobody)"""
+    store.saw(email, at)       who Claude Code was logged in to when it was asked ("" nobody)
+    store.pacing()             model.Pacing, burn on the seven-day window when none was set
+    store.pace(mode, kind, at) the pace asked of the quota"""
 
 from __future__ import annotations
 
 from collections.abc import Iterable
 from contextlib import AbstractContextManager
 
-from debussy.account.model import Expected, Sample, expected_of
+from debussy.account.model import Expected, Pacing, Sample, expected_of
 from debussy.kernel.sqlite import Ledger
 
 # The account's part of the ledger's history: each constant is one entry of `debussy.schema.MIGRATIONS`. A change of this table is a
@@ -35,6 +37,12 @@ SCHEMA_V2 = """
 SCHEMA_V3 = """
     CREATE TABLE quota_probe (
       id INTEGER PRIMARY KEY CHECK (id = 1), reading TEXT, probed_at TEXT NOT NULL, problem TEXT NOT NULL DEFAULT '');
+"""
+# The pace the Director asks of the quota: one row, none until set (burn on the seven-day window).
+SCHEMA_V4 = """
+    CREATE TABLE quota_pace (
+      id INTEGER PRIMARY KEY CHECK (id = 1), mode TEXT NOT NULL CHECK (mode IN ('burn', 'target')),
+      kind TEXT NOT NULL CHECK (kind IN ('five_hour', 'seven_day')), set_at TEXT NOT NULL);
 """
 
 
@@ -95,4 +103,15 @@ class AccountStore:
             "INSERT INTO account (id, seen, seen_at) VALUES (1, ?, ?) "
             "ON CONFLICT (id) DO UPDATE SET seen = excluded.seen, seen_at = excluded.seen_at",
             (email, at),
+        )
+
+    def pacing(self) -> Pacing:
+        r = self._db.execute("SELECT mode, kind, set_at FROM quota_pace WHERE id = 1").fetchone()
+        return Pacing(mode=r["mode"], kind=r["kind"], set_at=r["set_at"]) if r else Pacing()
+
+    def pace(self, mode: str, kind: str, at: str) -> None:
+        self._db.execute(
+            "INSERT INTO quota_pace (id, mode, kind, set_at) VALUES (1, ?, ?, ?) "
+            "ON CONFLICT (id) DO UPDATE SET mode = excluded.mode, kind = excluded.kind, set_at = excluded.set_at",
+            (mode, kind, at),
         )

@@ -13,6 +13,9 @@ debussy account expect --email E | --none
 debussy account quota [--fresh] [--json]
     the quota as Debussy last read it, a run's reading or the probe's, and its age; a stale one (30 min) is read again first by the
     probe, a tiny run of Claude Code, at most once per 30 min; `--fresh`: the probe reads it now
+debussy account pace [--mode burn|target] [--kind five_hour|seven_day]
+    the pace asked of the quota (kept in the ledger): without option, the setting; with one, it is set (the window stays when --kind is
+    missing). 2 for a value out of the list, 3 from a session
 debussy account quota-history [--period 24h|7d|30d] [--json]
     the quota over the period, as the engine's pass kept it: a line per point of each window (`…` where it started again)"""
 
@@ -22,7 +25,7 @@ from typing import Annotated
 
 import typer
 
-from debussy.account import PERIODS, Account, Expected, Quota, QuotaHistory
+from debussy.account import PERIODS, Account, Expected, Pacing, Quota, QuotaHistory
 from debussy.kernel.errors import invalid
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
@@ -85,6 +88,22 @@ def quota(
     output(wiring.debussy().account.probe(force=fresh), as_json, quota_said)
 
 
+@app.command()
+@guarded
+def pace(
+    mode: Annotated[str | None, typer.Option(help="The mode: burn or target.")] = None,
+    kind: Annotated[str | None, typer.Option(help="The window it follows: five_hour or seven_day (kept when omitted).")] = None,
+) -> None:
+    """Show the pace asked of the quota; with an option, set it (the window stays when --kind is missing)."""
+    d = wiring.debussy()
+    if mode is None and kind is None:
+        typer.echo(pacing_said(d.account.quota().pacing))
+        return
+    caller = caller_of(d)
+    now = d.account.quota().pacing
+    typer.echo(pacing_said(d.account.set_pace(mode or now.mode, kind or now.kind, caller).pacing))
+
+
 @app.command("quota-history")
 @guarded
 def quota_history(
@@ -122,7 +141,11 @@ def quota_said(q: Quota) -> str:
         lines.append(f"level {q.level}")
         lines.append(f"read {r.seen_at} by {by}" + ("" if q.fresh else " (stale)"))
     lines += [f"probe failed {q.probed_at}: {q.problem}"] if q.problem else []
-    return "\n".join([*lines, *expected_said(q.expected)])
+    return "\n".join([*lines, pacing_said(q.pacing), *expected_said(q.expected)])
+
+
+def pacing_said(p: Pacing) -> str:
+    return f"pacing {p.mode} {p.kind}"
 
 
 def said(a: Account) -> str:

@@ -15,7 +15,7 @@ from debussy.session.model import PERIODS
 @dataclass(frozen=True)
 class Facts:
     """What the machine says: PAUSE is set, how many runs are live, the cap on live runs, and the budget (none: no gate) with what the
-    runs of its sliding `period` cost so far."""
+    runs of its sliding `period` cost so far; `pace`, what the quota's pace holds back ("" nothing), said by a brick above."""
 
     paused: bool = False
     running: int = 0
@@ -23,6 +23,7 @@ class Facts:
     budget: float | None = None
     period: str = "day"
     spent: float = 0.0
+    pace: str = ""
 
 
 @dataclass(frozen=True)
@@ -69,8 +70,12 @@ def _budget(f: Facts) -> Held | None:
     )
 
 
+def _pace(f: Facts) -> Held | None:
+    return Held("PACE", f.pace) if f.pace else None
+
+
 HARD: tuple[Callable[[Facts], Refused | None], ...] = (_paused,)
-SOFT: tuple[Callable[[Facts], Held | None], ...] = (_capacity, _budget)
+SOFT: tuple[Callable[[Facts], Held | None], ...] = (_capacity, _budget, _pace)
 
 
 def admit(f: Facts) -> Verdict:

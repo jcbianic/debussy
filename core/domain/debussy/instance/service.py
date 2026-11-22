@@ -135,6 +135,7 @@ class Keeper:
             paused=st.paused,
             budget_held=st.budget_held,
             budget_recomputed=st.budget_recomputed,
+            pace_held=st.pace_held,
             queue_held=st.queue_held,
             update=self._runtime.last(),
             unfilled=self._upkeep.unfilled(),

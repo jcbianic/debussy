@@ -8,7 +8,7 @@ from pydantic import ValidationError
 from debussy.agent import Reworded, Rewording
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError
-from debussy.session import SetCeilings
+from debussy.session import RateWindowView, SetCeilings, Start, Tell
 
 DRAFT = "il faudrai que le bouton soi plus gros"
 
@@ -129,6 +129,20 @@ def test_a_gate_that_holds_the_run_is_held_with_its_reason(world):
     assert held.outcome == "held"
     r = world.assignments.reworded(held.session)
     assert r.state == "held" and "budget" in r.why
+
+
+def test_a_run_held_for_the_quota_s_pace_says_the_pace(world):
+    world.accounts.set_pace("target", "seven_day")
+    run = world.sessions.tell(Tell(name="a", text="x", start=Start(cwd="/w", model="sonnet"))).run  # started under burn... then it reports
+    world.agent.rate_limits(run, RateWindowView(kind="seven_day", used=0.9, resets_at="2026-11-09T15:00:00Z", status="allowed"))
+    world.at = "2026-11-05T15:00:00Z"
+    world.sessions.sweep()
+    held = ask(world)
+    assert held.outcome == "held"
+    assert (
+        world.assignments.reworded(held.session).why
+        == "le rythme du quota est dépassé : la reformulation partira quand la cible rattrapera"
+    )
 
 
 def test_the_pass_archives_a_session_once_its_run_ended_and_not_before(world):

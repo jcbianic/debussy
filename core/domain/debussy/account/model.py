@@ -163,6 +163,20 @@ class Reading(View):
     session_name: str = ""
 
 
+MODES = ("burn", "target")
+PACE_KINDS = ("five_hour", "seven_day")
+
+
+class Pacing(View):
+    """The pace the Director asks of the quota (`Pace` is a window's state): the mode, the window it follows, when it was set (None:
+    never, so burn on the seven-day window), and what it holds back (`held`, "" nothing: filled by the gate)."""
+
+    mode: str = "burn"
+    kind: str = "seven_day"
+    set_at: str | None = None
+    held: str = ""
+
+
 class Quota(View):
     """The account's quota as Debussy last read it: the newest reading of a run or of the probe (none: never read), whether it is
     fresh (read less than STALE_S ago), and how the probe last went."""
@@ -173,6 +187,20 @@ class Quota(View):
     probed_at: str | None = None  # when the probe last tried
     problem: str = ""  # why it failed then; "" it read the quota
     expected: Expected = Expected()  # the account the instance expects, against the one Claude Code was last seen logged in to
+    pacing: Pacing = Pacing()  # the pace the Director asked of the quota
+
+
+def pacing_holds(p: Pacing, q: Quota) -> str:
+    """What the pace holds back, the reason a run waits ("" nothing): in `target` mode, a fresh reading whose window the pace follows
+    (the exact kind: a reading with only seven_day_opus says nothing), not started again since, and `above` its target (the pace
+    `quota_of` judged with `window_pace`). A quota not read or stale lets it pass: a share only grows in a window, and the target
+    catches up with time (card 109)."""
+    if p.mode != "target" or q.reading is None or not q.fresh:
+        return ""
+    w = next((w for w in q.reading.windows if w.kind == p.kind), None)
+    if w is None or w.reset or w.pace != "above" or w.target is None:
+        return ""
+    return f"rythme dépassé : {'5 h' if w.kind == 'five_hour' else '7 j'} à {round(w.used * 100)} % pour une cible de {round(w.target * 100)} % : en attente"
 
 
 def quota_of(readings: list[Reading | None], probed_at: str | None, problem: str, now: str) -> Quota:

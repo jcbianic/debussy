@@ -487,6 +487,9 @@
         "title": "Budget reached: nothing new starts",
         "detail": "spent = finished runs; raise or lift the budget in the Sessions rail"
       },
+      "pace": {
+        "title": "Pace exceeded: nothing new starts"
+      },
       "budget_recomputed": {
         "title": "Spend recomputed: the runs' costs are now counted without the session's running total",
         "detail": "the budget's spend dropped at once, its amount did not move; to review in the Sessions rail"

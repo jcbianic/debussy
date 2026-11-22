@@ -80,3 +80,39 @@ test("logged out, or not read yet, there is nothing to log out of; another accou
   assert.equal(find("[data-test=quota-pop-account]")!.getAttribute("href"), "/account");
   assert.match(find("[data-test=quota-pop-other]")!.textContent!, /marie@example\.org/);
 });
+
+const PACING = (over: object = {}) => ({ mode: "burn", kind: "seven_day", set_at: null, held: "", ...over });
+const withPacing = (pacing: object, extra: object = {}) => mounted({ account: ACCOUNT, quota: { reading: reading([win("five_hour", 0.2), win("seven_day", 0.62)]), level: "ok", fresh: true, probed_at: null, problem: "", expected: NONE, pacing, ...extra } });
+
+test("its popover asks for the pace: the mode, and in target mode the window followed", async () => {
+  const { find, emitted, set } = await withPacing(PACING());
+  assert.equal(find("[data-test=quota-pace-window]"), null);  // burn: no window to choose
+  (find("[data-test=quota-pace-target]") as HTMLElement).click();
+  assert.deepEqual(emitted.pace, [["target", "seven_day"]]);  // the window kept
+  await set({ quota: { reading: reading([win("seven_day", 0.62)]), level: "ok", fresh: true, probed_at: null, problem: "", expected: NONE, pacing: PACING({ mode: "target" }) } });
+  (find("[data-test=quota-pace-kind-five_hour]") as HTMLElement).click();
+  assert.deepEqual(emitted.pace.at(-1), ["target", "five_hour"]);
+  (find("[data-test=quota-pace-kind-seven_day]") as HTMLElement).click();
+  assert.deepEqual(emitted.pace.at(-1), ["target", "seven_day"]);
+  (find("[data-test=quota-pace-burn]") as HTMLElement).click();
+  assert.deepEqual(emitted.pace.at(-1), ["burn", "seven_day"]);
+});
+
+test("its popover says what the pace holds, or that it is within the target, and that use outside Debussy counts", async () => {
+  const { find, set } = await withPacing(PACING({ mode: "target", held: "rythme dépassé : 7 j à 62 % pour une cible de 48 % : en attente" }));
+  assert.match(find("[data-test=quota-pace-state]")!.textContent!, /rythme dépassé : 7 j à 62 %/);
+  assert.match(find("[data-test=quota-pace-outside]")!.textContent!, /terminal.*claude\.ai/);
+  await set({ quota: { reading: reading([win("seven_day", 0.4)]), level: "ok", fresh: true, probed_at: null, problem: "", expected: NONE, pacing: PACING({ mode: "target" }) } });
+  assert.match(find("[data-test=quota-pace-state]")!.textContent!, /dans la cible/);
+  await set({ quota: { reading: reading([win("seven_day", 0.4)]), level: "ok", fresh: true, probed_at: null, problem: "", expected: NONE, pacing: PACING() } });
+  assert.equal(find("[data-test=quota-pace-state]"), null);  // burn holds nothing to say
+});
+
+test("in target mode the card stays reachable without a reading; in burn it has nothing to show", async () => {
+  const none = { reading: null, level: "neutral", fresh: false, probed_at: null, problem: "", expected: NONE };
+  const { find, set } = await mount(QuotaCard, { ...base, quota: { ...none, pacing: PACING({ mode: "target" }) } });
+  assert.notEqual(find("[data-test=quota-card]"), null);
+  assert.notEqual(find("[data-test=quota-pace-burn]"), null);
+  await set({ quota: { ...none, pacing: PACING() } });
+  assert.equal(find("[data-test=quota-card]"), null);
+});

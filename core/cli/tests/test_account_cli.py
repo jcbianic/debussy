@@ -100,6 +100,7 @@ def test_quota_history_prints_each_window_s_points(world, cli):
     assert cli("account", "quota-history").output == "24h: no reading kept yet\n"
     run = world.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd="."))).run
     world.agent.rate_limits(run, RateWindowView(kind="five_hour", used=0.5, resets_at="2026-11-08T12:00:00Z", status="allowed"))
+    world.debussy.sweep()  # Session reads the run in this pass, the account's, which comes first, keeps its reading in the next
     world.debussy.sweep()
     r = cli("account", "quota-history", "--period", "7d")
     lines = r.output.splitlines()
@@ -131,4 +132,25 @@ def test_expect_needs_one_option_and_an_email(cli):
 def test_expect_from_a_session_is_3(world, cli):
     sid = world.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd="."))).session
     r = cli("account", "expect", "--none", env={"DEBUSSY_SESSION_ID": sid})
+    assert r.exit_code == 3 and "DIRECTOR_ONLY" in r.output
+
+
+def test_pace_shows_the_setting_then_sets_it(cli):
+    r = cli("account", "pace")
+    assert r.exit_code == 0 and r.output.splitlines() == ["pacing burn seven_day"]
+    r = cli("account", "pace", "--mode", "target", "--kind", "five_hour")
+    assert r.exit_code == 0 and r.output.splitlines() == ["pacing target five_hour"]
+    r = cli("account", "pace", "--mode", "burn")  # the window stays
+    assert r.exit_code == 0 and r.output.splitlines() == ["pacing burn five_hour"]
+    assert "pacing burn five_hour" in cli("account", "quota").output.splitlines()
+
+
+def test_pace_with_an_unknown_value_is_2(cli):
+    r = cli("account", "pace", "--mode", "sprint")
+    assert r.exit_code == 2 and "PACING" in r.output
+
+
+def test_pace_from_a_session_is_3(world, cli):
+    sid = world.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd="."))).session
+    r = cli("account", "pace", "--mode", "target", env={"DEBUSSY_SESSION_ID": sid})
     assert r.exit_code == 3 and "DIRECTOR_ONLY" in r.output

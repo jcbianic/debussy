@@ -71,6 +71,34 @@ export function quotaPace(w: AccountQuotaWindow, { t }: Tongue): string {
   return w.pace === "on" ? t("account.pace.on", { target }) : w.pace === "above" ? t("account.pace.above", { target }) : t("account.pace.below", { target });
 }
 
+/** The pace asked of the quota: the mode (burn, target) on the window followed. */
+export type AccountPacing = Schemas["Pacing"];
+export type AccountPaceMode = "burn" | "target";
+export type AccountPaceKind = "five_hour" | "seven_day";
+/** The windows the pace may follow, each with its short label. */
+export const PACE_KINDS: readonly { id: AccountPaceKind; label: MessageKey }[] = [
+  { id: "five_hour", label: tk("account.windowShort.five_hour") },
+  { id: "seven_day", label: tk("account.windowShort.seven_day") },
+];
+
+/** What the pace says now, in words: the reason it holds what would start, or that the window is within its target; "" in burn mode
+ * (nothing to say) or when the quota says nothing of the pacing. */
+export function pacingState(q: AccountQuota, { t }: Tongue): string {
+  const p = q.pacing;
+  if (!p || p.mode !== "target") return "";
+  return p.held || t("account.pacing.within");
+}
+
+/** The window the pace follows, with its target (« 7 jours, cible 50 % »); the window alone when it has no target yet. */
+export function pacingFollowed(q: AccountQuota, tongue: Tongue): string {
+  const { t } = tongue;
+  const p = q.pacing;
+  if (!p) return "";
+  const label = windowWord(WINDOW_LABELS, p.kind, tongue);
+  const w = q.reading?.windows.find((x) => x.kind === p.kind);
+  return w?.target == null || w.reset ? label : t("account.pacing.followed", { window: label, target: Math.round(w.target * 100) });
+}
+
 /** A level of the quota (a window's, or the quota's: the brick judges them) as a tone. */
 export const accountTone = (level: AccountQuota["level"]): Tone => level;
 

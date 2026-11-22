@@ -20,7 +20,7 @@ another brick, an extension):
     sessions.trail("demo", limit=20)   # its trail, newest first: every act on it, who declared it, how it went (a refusal too)
     sessions.tree("demo")      # the family of a session: its root, every sub-session below, the messages between them, its links
     sessions.find(owner="ticket:12", role="lead")    # the sessions a brick above asks for, no more (no count, no capacity)
-    sessions.capacity()        # the runs going, the cap, what waits, the pause, the budget and what it holds
+    sessions.capacity()        # the runs going, the cap, what waits, the pause, the budget and what it holds, why the pace holds
     sessions.ceilings()        # the cap on the runs and where it comes from, the budget (`set_ceilings`, the Director's: ADR 0049)
     sessions.ended(cursor)     # the runs that ended (done, failed, lost) after a cursor a brick above keeps, and the next one
     sessions.names(ids)        # session ids to names: how a brick above shows a session among its parties (`kernel.caller.shown`)
@@ -48,6 +48,8 @@ DEBUSSY_PERMISSION_MODE   Claude Code's `--permission-mode` (default: bypassPerm
 DEBUSSY_CLAUDE_DIR        Claude Code's folder of the instance, its login and its transcripts (`Settings.claude_dir`: `.claude-instance/` of the instance)"""
 
 from __future__ import annotations
+
+from collections.abc import Callable
 
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
@@ -106,7 +108,13 @@ def rate_windows_of(lines: list[str]) -> list[RateWindowView]:
     return [RateWindowView(**w.__dict__) for w in summary.rate_limits]
 
 
-def wire(ledger: Ledger, settings: Settings, terms: TermsFor | None = None, labels: LabelsFor | None = None) -> Sessions:
+def wire(
+    ledger: Ledger,
+    settings: Settings,
+    terms: TermsFor | None = None,
+    labels: LabelsFor | None = None,
+    pace: Callable[[], str] = lambda: "",
+) -> Sessions:
     """The brick on the ledger and on Claude Code on this machine, as the environment says."""
     env = settings.env
     runner = ClaudeLocal(
@@ -126,6 +134,7 @@ def wire(ledger: Ledger, settings: Settings, terms: TermsFor | None = None, labe
         paused=settings.paused,
         terms=terms,
         labels=labels,
+        pace=pace,
     )
 
 

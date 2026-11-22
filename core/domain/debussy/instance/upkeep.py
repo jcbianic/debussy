@@ -89,6 +89,7 @@ class UpkeepState(View):
     paused: bool = False  # <runtime>/PAUSE: nothing new starts
     budget_held: bool = False  # the sessions' budget is reached: what would start waits (`Sessions.capacity`)
     budget_recomputed: bool = False  # the budget still counts what a migration recomputed (`Sessions.capacity`)
+    pace_held: str = ""  # why the quota's pace holds what would start, in words (`Sessions.capacity`); empty: it holds nothing
     queue_held: str = (
         ""  # why the machine holds the line of long commands, in words (`Queue.held`, handed by `build.py`); empty: it holds none
     )
@@ -210,6 +211,7 @@ class Upkeep:
             paused=self._paused(),
             budget_held=(capacity := self._sessions.capacity()).budget_held,
             budget_recomputed=capacity.budget_recomputed,
+            pace_held=capacity.pace_held,
             queue_held=self._queue_held(),
         )
         if self._instance is None:

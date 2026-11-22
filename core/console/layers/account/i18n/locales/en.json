@@ -94,6 +94,15 @@
     "retry": "Try again",
     "notConnected": "Claude Code is not connected: no session can run.{expects}",
     "expectsEmail": " This instance expects {email}.",
-    "meta": "The Claude Code account's quota: what is left of it and how it is used."
+    "meta": "The Claude Code account's quota: what is left of it and how it is used.",
+    "pacing": {
+      "burn": "Burn it all",
+      "target": "Follow the target",
+      "window": "Window followed",
+      "mode": "Consumption mode",
+      "within": "within the target: nothing is held",
+      "followed": "{window}, target {target}%",
+      "outside": "Use outside Debussy (terminal, claude.ai) counts in the same window."
+    }
   }
 }

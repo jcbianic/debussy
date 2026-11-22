@@ -348,6 +348,9 @@ class World:
             media=self.folder.parent / "runtime" / "media" / "sessions",
             cap=cap,
             paused=lambda: self.paused,
+            pace=lambda: (
+                self._made[-1].holds() if self._made else ""
+            ),  # the Account on this ledger, if a test made one: it reads the ledger alone
             clock=clock,
             new_id=lambda: f"id-{next(ids):04d}",
         )

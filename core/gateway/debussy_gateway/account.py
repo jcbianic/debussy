@@ -21,6 +21,9 @@ GET  /account/quota        {reading: {seen_at, windows: [{kind, used, resets_at,
 POST /account/quota/probe {force}
                            a person looks: a stale quota is read again by the probe (a tiny run of Claude Code, a few seconds) at most
                            once per 30 min; `force`: now
+PUT  /account/pace {mode, kind}
+                           the quota, with the pace now asked of it (`pacing`): mode burn|target, on the window five_hour|seven_day;
+                           422 for any other value
 GET  /account/quota/history?period=24h
                            {period, step, start, end, since, series: [{kind, points: [{at, used, restarted}]}]}: the quota over the
                            period (24h, 7d, 30d), as the engine's pass kept it; 422 for another period"""
@@ -42,6 +45,11 @@ class Code(BaseModel):
 
 class Expect(BaseModel):
     email: str = ""
+
+
+class Pace(BaseModel):
+    mode: str
+    kind: str
 
 
 class Probe(BaseModel):
@@ -78,6 +86,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/quota/probe", response_model=Quota)
     def probe(body: Probe) -> Quota:
         return bricks().account.probe(body.force)
+
+    @r.put("/pace", response_model=Quota)
+    def pace(body: Pace) -> Quota:
+        return bricks().account.set_pace(body.mode, body.kind)
 
     @r.get("/quota/history", response_model=QuotaHistory)
     def quota_history(period: str = "24h") -> QuotaHistory:
