@@ -1241,14 +1241,6 @@ test("the sessions a card owns are in its rail", EACH, async () => {
   await page.waitForURL("**/cards/1");
 });
 
-test("a mission a card owns shows « #<id> <title> » in the Missions table and leads to the card", EACH, async () => {
-  await page.goto(`${BASE}/observability/assignments`);
-  const owner = page.locator("[data-test=assignment-owner] a", { hasText: "#1 Le tableau des cartes" }).first();
-  await owner.waitFor();
-  await owner.click();
-  await page.waitForURL("**/cards/1");
-});
-
 test("the list shows the cards, each opening in its board; a card is archived in two steps, leaves its board and keeps its page", EACH, async () => {
   await page.goto(`${BASE}/observability/cards`);
   await cardRow("Le tableau des cartes").waitFor();
@@ -2075,6 +2067,16 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   assert.equal(await page.locator("[data-test=card-send]").count(), 0);
   assert.equal(await page.locator("[data-test=card-tab-questions] .card-tab__dot").count(), 0);
   await page.locator("[data-test=card-tab-count-questions]", { hasText: "1/1" }).waitFor();
+});
+
+test("a mission a card owns shows « #<id> <title> » in the Missions table and leads to the card", EACH, async () => {
+  // the card above's handler: a mission born for the card (a session given by hand to a card is no mission)
+  await page.goto(`${BASE}/observability/assignments`);
+  const owner = page.locator("[data-test=assignment-owner] a", { hasText: /^#\d+ Une démo à valider$/ }).first();
+  await owner.waitFor();
+  const id = (await owner.innerText()).match(/^#(\d+)/)[1];
+  await owner.click();
+  await page.waitForURL(`**/cards/${id}`);
 });
 
 test("a question's wider context is folded, unfolds by a click or `c` on the card and on the artifact's page, and `c` is « Nouvelle carte » where there is none", EACH, async () => {
