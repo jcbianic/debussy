@@ -3,9 +3,10 @@
 // which version, the agents that will have it at their next assignment; applied one by one or all at once; what changes is read on the
 // skill's page), and the avatars whose image changed there (the two images side by side, replaced or kept). Presenter: the page acts (useLibrary).
 import type { LibrarySkill } from "../../utils/agentSkills";
+import type { AgentListing } from "../../utils/assignments";
 import type { AvatarView } from "../../utils/library";
 
-defineProps<{ skills: LibrarySkill[]; avatars: AvatarView[]; busy?: boolean }>();
+const props = defineProps<{ skills: LibrarySkill[]; avatars: AvatarView[]; agents?: AgentListing | null; busy?: boolean }>();
 defineEmits<{ upgrade: [names: string[]]; replace: [name: string]; keep: [name: string] }>();
 const { t } = useI18n();
 const tongue = useTongue();
@@ -22,7 +23,7 @@ const tongue = useTongue();
         <li v-for="s in skills" :key="s.name" class="skills-row" data-test="skills-pending">
           <div class="skills-row__main">
             <NuxtLink :to="skillPath(s.name)" class="agent-skill-name">{{ s.name }}</NuxtLink>
-            <span class="agent-title">{{ s.source }} · {{ skillUpdate(s, tongue) }} · {{ skillAgents(s, tongue) }}</span>
+            <span class="agent-title">{{ s.source }} · {{ skillUpdate(s, tongue) }} · {{ skillAgents(s, props.agents, tongue) }}</span>
           </div>
           <span class="skills-row__acts">
             <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-file-diff" :label="t('agent.libraryPage.seeChange')" :to="skillPath(s.name)" />

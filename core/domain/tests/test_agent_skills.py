@@ -98,6 +98,39 @@ def test_a_library_is_plugged_in_and_offers_its_skills_without_giving_them(world
     assert "Body of tdd" in detail.text and detail.files == ["notes.md"] and detail.diff == []
 
 
+def test_a_skill_says_the_folder_that_holds_it_in_its_library_in_skills_and_once_unplugged(world, library, remote, tmp_path):
+    remote.skill("root", "At the root", folder=".")  # a skill at the root of the repository
+    remote.skill("deep", "Nested", folder="skills/engineering/backend/deep")
+    remote.skill("lint", "Lint the code", folder="other/lint")
+    remote.commit()
+    library.add("acme/skills", DIRECTOR)
+    assert {n: s.folder for n, s in by_name(library).items()} == {
+        "root": "",
+        "pr": "skills",
+        "tdd": "skills",
+        "deep": "skills/engineering/backend",
+        "lint": "other",
+    }
+    library.remove("acme/skills", DIRECTOR)
+    library.add("https://github.com/acme/skills/tree/main/skills", DIRECTOR)  # limited to a folder (ADR 0077, D6): relative to it
+    assert {n: s.folder for n, s in by_name(library).items()} == {"pr": "", "tdd": "", "deep": "engineering/backend"}
+    library.pull(["tdd", "deep"], DIRECTOR)
+    assert {n: s.folder for n, s in by_name(library).items() if s.state == "pulled"} == {"tdd": "", "deep": "engineering/backend"}
+    path = world.folder.parent / "library.toml"  # unplugged: the source left, the pins stay, and say where the skills were
+    path.write_text(path.read_text().replace('[[source]]\nsource = "acme/skills/skills"\n', ""))
+    assert library.sources() == []
+    assert {n: (s.state, s.folder) for n, s in by_name(library).items()} == {
+        "tdd": ("pulled", ""),
+        "deep": ("pulled", "engineering/backend"),
+    }
+    own = world.folder.parent / "skills"
+    (own / "mine").mkdir(parents=True)
+    (own / "mine" / "SKILL.md").write_text("---\nname: mine\ndescription: x\n---\n")
+    (own / "group" / "nested").mkdir(parents=True)
+    (own / "group" / "nested" / "SKILL.md").write_text("---\nname: nested\ndescription: y\n---\n")
+    assert {n: s.folder for n, s in by_name(library).items() if s.state == "own"} == {"mine": "", "nested": "group"}
+
+
 # ---- the funnel of a library: offered, pulled, installed
 
 

@@ -723,12 +723,15 @@ class LibrarySkill(View):
     """A skill of the instance's catalogue (ADR 0077): `own`, in its `skills/` folder (written there, or made its own: `origin` says from
     where); `pulled`, pinned in `library.toml` at `version`; or `library`, offered by a library it has not pulled. `source` is the library
     (`skills/` for one of the instance's own), `path` its folder there; `update`, the short id of a newer version of that folder in the
-    library's copy (for one made its own: the library moved since); `agents`, those that install it."""
+    library's copy (for one made its own: the library moved since); `folder`, the folder that holds it, relative to the root of its library
+    (`skills/` for an own one; a library limited to a folder, ADR 0077 D6, from that folder), in posix, `""` at the root; `agents`, those
+    that install it."""
 
     name: str
     description: str
     source: str
     path: str = ""
+    folder: str = ""
     state: Literal["own", "pulled", "library"] = "library"
     version: str = ""
     update: str = ""

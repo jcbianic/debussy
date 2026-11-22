@@ -35,8 +35,8 @@ test("a skill's state, its update, its agents are said in English, and in French
   assert.equal(skillState({ state: "library", version: "", origin: "" }, en).label, "to pull");
   assert.equal(skillUpdate({ state: "pulled", version: "v1", update: "v2" }, en), "v1 → v2");
   assert.equal(skillUpdate({ state: "own", version: "", update: "v2" }, en), "its library has moved: v2");
-  assert.equal(skillAgents({ agents: ["a", "b"] }, en), "on a, b");
-  assert.equal(skillAgents({ agents: [] }, fr), "sur aucun agent");
+  assert.equal(skillAgents({ agents: ["a", "b"] }, null, en), "on a, b");
+  assert.equal(skillAgents({ agents: [] }, null, fr), "sur aucun agent");
 });
 
 test("the tabs of the page Library are said in English, and in French", () => {

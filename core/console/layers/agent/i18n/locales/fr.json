@@ -95,7 +95,10 @@
       "toPull": "à tirer",
       "libraryMoved": "sa bibliothèque a bougé : {update}",
       "onAgents": "sur {agents}",
-      "onNone": "sur aucun agent"
+      "onNone": "sur aucun agent",
+      "holders": "installé sur {n} agent | installé sur {n} agents",
+      "holdersNone": "aucun agent",
+      "manage": "Gérer"
     },
     "doc": {
       "strict": "strict",
@@ -310,6 +313,12 @@
       "pull": "Tirer",
       "noMatch": "Aucun skill ne correspond.",
       "noSkill": "Aucun skill : branchez une source, ou écrivez-en un.",
+      "ownSection": "{n} skill | {n} skills",
+      "noOwn": "Aucun skill de l'instance : ils naissent dans skills/ du dépôt.",
+      "unplugged": "{source} · débranchée",
+      "sectionPulled": "{n} tiré | {n} tirés",
+      "sectionOffered": "{n} à tirer",
+      "elsewhere": "{n} homonyme rangé ailleurs | {n} homonymes rangés ailleurs",
       "sourcesNote": "Brancher une source ne donne rien aux agents : on en tire les skills voulus, inscrits à leur version dans library.toml (à committer), puis on les installe sur un agent. « Vérifier » relit les sources et dit leurs mises à jour.",
       "updatesNote": "Rien ne s'applique seul : une mission en cours garde sa version, les suivantes ont la nouvelle.",
       "upgradeAll": "Mettre à jour le skill | Mettre à jour les {n} skills",

@@ -36,6 +36,13 @@ test("a count has a tone and a label of its own when given, and none is drawn wi
   assert.equal(none.find(".fold__head .num"), null);
 });
 
+test("its meta slot is drawn in the head's bar, and a section without it draws none", async () => {
+  const withMeta = await mount(Fold, { title: "skills/", icon: "i-lucide-folder" }, { meta: () => "2 tirés · 1 à tirer" });
+  assert.equal(withMeta.find(".fold__head .fold__meta")!.textContent, "2 tirés · 1 à tirer");
+  const plain = await mount(Fold, { title: "Stats", icon: "i-lucide-chart-column", count: 3 });
+  assert.equal(plain.find(".fold__meta"), null);
+});
+
 // A rail of three sections, the middle one drawn only when `middle` is set.
 let sections: ComputedRef<RailSection[]>;
 const Rail = defineComponent({

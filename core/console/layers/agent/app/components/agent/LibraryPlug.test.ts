@@ -7,8 +7,8 @@ import type { AvatarView, TemplateView } from "../../utils/library.ts";
 import LibraryPlug from "./LibraryPlug.vue";
 
 const offered = [
-  { name: "pdf", description: "Read PDFs", source: "acme/s", path: "pdf", state: "library", version: "", update: "", origin: "", agents: [], installed: false },
-  { name: "xlsx", description: "Sheets", source: "acme/s", path: "xlsx", state: "library", version: "", update: "", origin: "", agents: [], installed: false },
+  { name: "pdf", description: "Read PDFs", source: "acme/s", path: "pdf", state: "library", version: "", update: "", origin: "", agents: [], folder: "", installed: false },
+  { name: "xlsx", description: "Sheets", source: "acme/s", path: "xlsx", state: "library", version: "", update: "", origin: "", agents: [], folder: "", installed: false },
 ] as LibrarySkill[];
 
 test("first the source the Director wrote is plugged, trimmed; with nothing written there is nothing to send", async () => {

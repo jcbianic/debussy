@@ -2,6 +2,7 @@
 // agents and its use are said. The page Library's own (its tabs, its sources, its old addresses) is utils/library.ts.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { Tone } from "~/utils/tone";
+import type { AgentListing } from "./assignments.ts";
 import { dayOf, type Tongue } from "../../../../app/utils/format.ts";
 
 export type SkillUsage = Schemas["SkillUsage"];
@@ -37,8 +38,22 @@ export function skillState(s: Pick<LibrarySkill, "state" | "version" | "origin">
 export const skillUpdate = (s: Pick<LibrarySkill, "state" | "version" | "update">, { t }: Tongue): string =>
   !s.update ? "" : s.state === "pulled" ? `${s.version} → ${s.update}` : t("agent.skill.libraryMoved", { update: s.update });
 
-/** The agents a skill is installed on, in a few words. */
-export const skillAgents = (s: Pick<LibrarySkill, "agents">, { t }: Tongue): string => (s.agents.length ? t("agent.skill.onAgents", { agents: s.agents.join(", ") }) : t("agent.skill.onNone"));
+export type SkillHolder = { id: string; name: string; department: string; persona: { id: string; name: string; has_face: boolean }; known: boolean };
+
+/** The agents holding a skill, as the listing knows them: by name, sorted, with their department and face; an id with no agent comes last, as its id. */
+export function skillHolders(ids: readonly string[], listing: AgentListing | null | undefined): SkillHolder[] {
+  const holders = ids.map((id): SkillHolder => {
+    const a = listing?.agents.find((x) => x.id === id);
+    return a
+      ? { id, name: a.name, department: a.department, persona: { id, name: a.name, has_face: !!a.face }, known: true }
+      : { id, name: id, department: "", persona: { id, name: id, has_face: false }, known: false };
+  });
+  return [...holders.filter((h) => h.known).sort((a, b) => a.name.localeCompare(b.name)), ...holders.filter((h) => !h.known)];
+}
+
+/** The agents a skill is installed on, in a few words: their names. */
+export const skillAgents = (s: Pick<LibrarySkill, "agents">, listing: AgentListing | null | undefined, { t }: Tongue): string =>
+  (s.agents.length ? t("agent.skill.onAgents", { agents: skillHolders(s.agents, listing).map((h) => h.name).join(", ") }) : t("agent.skill.onNone"));
 
 /** The skills pulled with an update to apply: the tab Mises à jour. */
 export const skillUpdates = (catalogue: readonly LibrarySkill[]): LibrarySkill[] => catalogue.filter((s) => s.state === "pulled" && !!s.update);
@@ -57,6 +72,85 @@ export const skillsFiltered = (catalogue: readonly LibrarySkill[], text: string,
   return catalogue.filter((s) => (filter === "all" || (filter === "library") === (s.state === "library"))
     && (!word || `${s.name} ${s.description}`.toLowerCase().includes(word)));
 };
+
+/** The skills of a folder of a section; `label` is empty for the root, or when the library has but one folder. */
+export interface SkillsFolder {
+  label: string;
+  skills: LibrarySkill[];
+}
+
+/** A part of the catalogue: skills/, a plugged library, or a library no longer plugged whose skills are still pulled. */
+export interface SkillsSection {
+  source: string;
+  kind: "instance" | "library" | "unplugged";
+  library: SkillSource | null;
+  /** What the search and the filter leave, by name. */
+  skills: LibrarySkill[];
+  /** `skills` by folder: the root's first (no label), then the folders by name, their skills by name; a folder left empty is left out. A label is
+   *  only said when the whole library holds two folders or more (the root counting for one), and without the prefix all its folders share. */
+  folders: SkillsFolder[];
+  /** The counts of `skills`: pulled, offered by the library, the instance's own. */
+  pulled: number;
+  offered: number;
+  own: number;
+  /** The library's skills the catalogue shows under another source (a name taken, or one made the instance's own); 0 for a library with a problem. */
+  elsewhere: number;
+}
+
+const byName = (a: LibrarySkill, b: LibrarySkill) => a.name.localeCompare(b.name);
+const OWN_SOURCE = "skills/";
+
+/** The segments every folder of a library shares, from the start: never a part of a segment, never a whole folder (it would have no label left). */
+const sharedPrefix = (folders: readonly string[]): number => {
+  const parts = folders.filter(Boolean).map((f) => f.split("/"));
+  const first = parts[0] ?? [];
+  const room = Math.min(...parts.map((p) => p.length - 1), first.length);
+  let n = 0;
+  while (n < room && parts.every((p) => p[n] === first[n])) n++;
+  return n;
+};
+
+/** A section's skills by folder: the labels are decided on `whole`, the library unfiltered, so they do not move while the Director types. */
+function foldersOf(whole: readonly LibrarySkill[], shown: readonly LibrarySkill[]): SkillsFolder[] {
+  const distinct = [...new Set(whole.map((s) => s.folder))];
+  const named = distinct.length > 1;
+  const cut = named ? sharedPrefix(distinct) : 0;
+  const groups = new Map<string, LibrarySkill[]>();
+  for (const s of shown) groups.set(s.folder, [...(groups.get(s.folder) ?? []), s]);
+  return [...groups.entries()].sort(([a], [b]) => (a === "" ? -1 : b === "" ? 1 : a.localeCompare(b)))
+    .map(([folder, skills]) => ({ label: named ? folder.split("/").slice(cut).join("/") : "", skills: skills.sort(byName) }));
+}
+
+/**
+ * The catalogue in sections (it takes it whole: the homonyms are counted on it, unfiltered): skills/ first, then each plugged library in the
+ * order of `sources`, then one section per source no longer plugged. A skill is in one section, the first of its source. The search and the
+ * filter apply first; a section left empty is hidden, but skills/ stays, empty, when the instance has none of its own, with no filter and no word.
+ */
+export function skillsGrouped(catalogue: readonly LibrarySkill[], sources: readonly SkillSource[], text: string, filter: SkillsFilter): SkillsSection[] {
+  const shown = skillsFiltered(catalogue, text, filter);
+  const plugged = new Set(sources.map((s) => s.source));
+  const gone = [...new Set(catalogue.filter((s) => s.state !== "own" && !plugged.has(s.source)).map((s) => s.source))].sort();
+  // Which skills each section takes, in order, of a list: the same rule for the whole catalogue (the folders' labels) and for the result.
+  const parts: { source: string; kind: SkillsSection["kind"]; library: SkillSource | null; of: (s: LibrarySkill) => boolean }[] = [
+    { source: OWN_SOURCE, kind: "instance", library: null, of: (s) => s.state === "own" },
+    ...sources.map((l) => ({ source: l.source, kind: "library" as const, library: l, of: (s: LibrarySkill) => s.state !== "own" && s.source === l.source })),
+    ...gone.map((source) => ({ source, kind: "unplugged" as const, library: null, of: (s: LibrarySkill) => s.state !== "own" && s.source === source })),
+  ];
+  const split = (list: readonly LibrarySkill[]) => {
+    const taken = new Set<string>();
+    return parts.map((p) => list.filter((s) => !taken.has(s.name) && p.of(s) && taken.add(s.name)));
+  };
+  const wholes = split(catalogue);
+  const mine = split(shown);
+  const bare = !catalogue.some((s) => s.state === "own") && filter === "all" && !text.trim();
+  return parts.map((p, i): SkillsSection => {
+    const skills = [...mine[i]!].sort(byName);
+    const count = (state: LibrarySkill["state"]) => skills.filter((s) => s.state === state).length;
+    const held = p.library && !p.library.problem ? catalogue.filter((s) => s.source === p.library!.source).length : 0;
+    return { source: p.source, kind: p.kind, library: p.library, skills, folders: foldersOf(wholes[i]!, skills), pulled: count("pulled"), offered: count("library"), own: count("own"),
+      elsewhere: p.library && !p.library.problem ? Math.max(0, (p.library.available ?? 0) - held) : 0 };
+  }).filter((s) => s.skills.length || (s.kind === "instance" && bare));
+}
 
 /** A skill's page, by its name. */
 export const skillPath = (name: string) => `/library/skills/${encodeURIComponent(name)}`;

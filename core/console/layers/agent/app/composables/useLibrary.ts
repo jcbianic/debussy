@@ -2,6 +2,7 @@
 // and again after each act. The sources' usage (« Utilisés »: it reads the sessions' streams) is read on demand, `readUsage`, by the tab that
 // shows it, and again after each act once it has been. A refusal of the brick stays in `failure`.
 import type { AgentPreview, AvatarView, TemplateView } from "../utils/library";
+import type { AgentListing } from "../utils/assignments";
 import type { LibrarySkill, SkillDetail, SkillSource } from "../utils/agentSkills";
 
 export function useLibrary() {
@@ -9,6 +10,9 @@ export function useLibrary() {
   const { busy, failure, run } = useAct();
   const catalogue = useAsyncData<LibrarySkill[]>("skills-catalogue", () => api.catalogue(""), { server: false, lazy: true });
   const sources = useAsyncData<SkillSource[]>("skills-sources", () => api.sources(), { server: false, lazy: true });
+
+  // The names of the agents the skills are installed on: read once, apart (a list that fails to read leaves their ids, not an empty page).
+  const agents = useAsyncData<AgentListing>("skills-agents", () => api.agents(), { server: false, lazy: true });
 
   const usage = useAsyncData<SkillSource[]>("skills-usage", () => api.sourcesUsage(), { server: false, lazy: true, immediate: false });
   let asked = false;
@@ -41,7 +45,7 @@ export function useLibrary() {
   }
 
   return {
-    catalogue: catalogue.data, sources: sources.data, usage: usage.data, reading, readUsage, avatars: avatars.data, templates: templates.data, preview,
+    catalogue: catalogue.data, sources: sources.data, agents: agents.data, usage: usage.data, reading, readUsage, avatars: avatars.data, templates: templates.data, preview,
     pullAgent: (word: string, source: string, version: string) => act(() => api.pullTemplate(word, source, version)), busy, failure, write,
     plug: (source: string) => act(() => api.plug(source)),
     unplug: (source: string) => act(() => api.unplug(source)),

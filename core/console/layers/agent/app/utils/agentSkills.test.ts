@@ -1,14 +1,33 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  installable, skillAgents, skillBody, skillCandidates, skillPath, skillProblem, skillState, skillUpdate, skillUpdates, skillUse, skillsFiltered,
-  skillsHeld, skillsLibraryRows, skillsOffered, toNewSkill, type LibrarySkill, type SkillSource,
+  installable, skillAgents, skillBody, skillCandidates, skillHolders, skillPath, skillProblem, skillState, skillUpdate, skillUpdates, skillUse, skillsFiltered,
+  skillsGrouped, skillsHeld, skillsLibraryRows, skillsOffered, toNewSkill, type LibrarySkill, type SkillSource,
 } from "./agentSkills.ts";
+import type { AgentListing } from "./assignments.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
 const skill = (name: string, state: LibrarySkill["state"], more: Partial<LibrarySkill> = {}) =>
-  ({ name, description: `${name} skill`, source: "acme/s", path: name, state, version: "", update: "", origin: "", agents: [], installed: false, ...more }) as LibrarySkill;
+  ({ name, description: `${name} skill`, source: "acme/s", path: name, folder: "", state, version: "", update: "", origin: "", agents: [], installed: false, ...more }) as LibrarySkill;
+
+const LISTING = { agents: [
+  { id: "lead", name: "Lea", department: "Direction", face: "lead.png" }, { id: "dev", name: "Dora", department: "Atelier", face: "" },
+] } as unknown as AgentListing;
+
+test("the holders of a skill are the agents by name, sorted, with their department and face; an unknown id comes last", () => {
+  assert.deepEqual(skillHolders(["lead", "ghost", "dev"], LISTING), [
+    { id: "dev", name: "Dora", department: "Atelier", persona: { id: "dev", name: "Dora", has_face: false }, known: true },
+    { id: "lead", name: "Lea", department: "Direction", persona: { id: "lead", name: "Lea", has_face: true }, known: true },
+    { id: "ghost", name: "ghost", department: "", persona: { id: "ghost", name: "ghost", has_face: false }, known: false },
+  ]);
+});
+
+test("while the agents are not read, every id is unknown, in the order given", () => {
+  assert.deepEqual(skillHolders(["b", "a"], null).map((h) => [h.id, h.known]), [["b", false], ["a", false]]);
+  assert.deepEqual(skillHolders(["a"], undefined).map((h) => h.known), [false]);
+  assert.deepEqual(skillHolders([], LISTING), []);
+});
 
 test("a skill's use says never used, or its calls and the day of the last one", () => {
   assert.equal(skillUse({ calls: 0, never_used: true, last_used: "" }, "UTC", FR_TONGUE), "jamais utilisé");
@@ -35,8 +54,9 @@ test("a skill's state, its update and its agents are said", () => {
   assert.equal(skillUpdate(skill("a", "pulled", { version: "abc1234", update: "def5678" }), FR_TONGUE), "abc1234 → def5678");
   assert.equal(skillUpdate(skill("a", "own", { update: "def5678" }), FR_TONGUE), "sa bibliothèque a bougé : def5678");
   assert.equal(skillUpdate(skill("a", "pulled"), FR_TONGUE), "");
-  assert.equal(skillAgents(skill("a", "pulled", { agents: ["lead", "dev"] }), FR_TONGUE), "sur lead, dev");
-  assert.equal(skillAgents(skill("a", "pulled"), FR_TONGUE), "sur aucun agent");
+  assert.equal(skillAgents(skill("a", "pulled", { agents: ["lead", "dev"] }), LISTING, FR_TONGUE), "sur Dora, Lea");
+  assert.equal(skillAgents(skill("a", "pulled", { agents: ["ghost"] }), null, FR_TONGUE), "sur ghost");
+  assert.equal(skillAgents(skill("a", "pulled"), LISTING, FR_TONGUE), "sur aucun agent");
 });
 
 test("the catalogue is narrowed by a word and by what the instance has; its updates and what a library offers are picked", () => {
@@ -60,6 +80,103 @@ test("a skill's page, its body without its head, the agents it may go on and a n
   assert.deepEqual(skillCandidates(listing), [{ id: "k7m2qx", name: "Ravel" }, { id: "lead", name: "lead" }]);
   assert.deepEqual(skillCandidates(null), []);
   assert.deepEqual(toNewSkill("  review ", " Check a diff "), { name: "review", description: "Check a diff" });
+});
+
+const lib = (source: string, more: Partial<SkillSource> = {}) => ({ source, commit: "abc1234", path: "", available: 0, problem: "", ...more }) as SkillSource;
+const from = (source: string, name: string, state: LibrarySkill["state"] = "library", more: Partial<LibrarySkill> = {}) => skill(name, state, { source, ...more });
+const view = (sections: ReturnType<typeof skillsGrouped>) => sections.map((s) => [s.source, s.kind, s.skills.map((k) => k.name)]);
+
+test("the sections are skills/ first, then the libraries as plugged, then the unplugged ones by source", () => {
+  const all = [from("b/lib", "b1"), from("a/lib", "a1"), from("z/gone", "z1", "pulled"), from("m/gone", "m1", "pulled"), from("skills/", "mine", "own"), from("a/lib", "a0")];
+  const sections = skillsGrouped(all, [lib("b/lib", { available: 1 }), lib("a/lib", { available: 2 })], "", "all");
+  assert.deepEqual(view(sections), [
+    ["skills/", "instance", ["mine"]], ["b/lib", "library", ["b1"]], ["a/lib", "library", ["a0", "a1"]],   // each sorted by name
+    ["m/gone", "unplugged", ["m1"]], ["z/gone", "unplugged", ["z1"]],
+  ]);
+  assert.deepEqual([sections[0]!.library, sections[1]!.library?.source, sections[3]!.library], [null, "b/lib", null]);
+});
+
+test("a skill made its own sits under skills/, and a name taken stays in the first section of its source", () => {
+  const all = [from("skills/", "tdd", "own", { origin: "a/lib" }), from("a/lib", "pr")];
+  const [mine, a] = skillsGrouped(all, [lib("a/lib", { available: 2 })], "", "all");
+  assert.deepEqual([mine!.skills[0]!.origin, a!.skills.map((k) => k.name)], ["a/lib", ["pr"]]);
+  const twice = skillsGrouped([from("a/lib", "pr")], [lib("a/lib", { available: 1 }), lib("a/lib", { available: 1 })], "", "all");
+  assert.deepEqual(view(twice), [["skills/", "instance", []], ["a/lib", "library", ["pr"]]]);   // the second would show nothing: hidden
+});
+
+test("a section counts what it shows: pulled, to pull, its own", () => {
+  const all = [from("a/lib", "p", "pulled"), from("a/lib", "q", "pulled"), from("a/lib", "o"), from("skills/", "m", "own")];
+  const [mine, a] = skillsGrouped(all, [lib("a/lib", { available: 3 })], "", "all");
+  assert.deepEqual([mine!.own, mine!.pulled, a!.pulled, a!.offered, a!.own], [1, 0, 2, 1, 0]);
+  const [narrowed] = skillsGrouped(all, [lib("a/lib", { available: 3 })], "", "library");
+  assert.deepEqual([narrowed!.pulled, narrowed!.offered], [0, 1]);   // the result's, not the library's
+});
+
+test("the homonyms stored elsewhere are the library's skills the catalogue does not show under it", () => {
+  const all = [from("skills/", "tdd", "own", { origin: "a/lib" }), from("a/lib", "pr"), from("c/lib", "x"), from("b/lib", "k")];
+  const sources = [lib("a/lib", { available: 3 }), lib("b/lib", { available: 5, problem: "unreachable" }), lib("c/lib", { available: 1 })];
+  const elsewhere = (text: string) => Object.fromEntries(skillsGrouped(all, sources, text, "all").map((s) => [s.source, s.elsewhere]));
+  assert.deepEqual(elsewhere(""), { "skills/": 0, "a/lib": 2, "b/lib": 0, "c/lib": 0 });   // none for a library with a problem, none below zero
+  assert.equal(elsewhere("pr")["a/lib"], 2);   // counted on the whole catalogue, not on the result
+});
+
+test("the search and the filter apply before the grouping: a section left empty is hidden", () => {
+  const all = [from("a/lib", "tdd", "pulled"), from("b/lib", "review"), from("skills/", "mine", "own")];
+  const sources = [lib("a/lib", { available: 1 }), lib("b/lib", { available: 1 })];
+  assert.deepEqual(view(skillsGrouped(all, sources, "rev", "all")), [["b/lib", "library", ["review"]]]);
+  assert.deepEqual(view(skillsGrouped(all, sources, "", "library")), [["b/lib", "library", ["review"]]]);
+  assert.deepEqual(view(skillsGrouped(all, sources, "nothing", "all")), []);
+});
+
+test("skills/ stays, empty, only when the instance has no skill of its own, with no filter and no word", () => {
+  const all = [from("a/lib", "tdd", "pulled")];
+  const sources = [lib("a/lib", { available: 1 })];
+  assert.deepEqual(view(skillsGrouped(all, sources, "", "all")), [["skills/", "instance", []], ["a/lib", "library", ["tdd"]]]);
+  assert.deepEqual(view(skillsGrouped(all, sources, "", "library")), []);
+  assert.deepEqual(view(skillsGrouped(all, sources, "", "mine")), [["a/lib", "library", ["tdd"]]]);
+  assert.deepEqual(view(skillsGrouped(all, sources, "td", "all")), [["a/lib", "library", ["tdd"]]]);
+  assert.deepEqual(view(skillsGrouped([...all, from("skills/", "mine", "own")], sources, "zzz", "all")), []);   // it has skills: the rule of empty sections
+  assert.deepEqual(view(skillsGrouped([], [], "", "all")), [["skills/", "instance", []]]);
+});
+
+const folders = (sections: ReturnType<typeof skillsGrouped>, source = "a/lib") =>
+  sections.find((s) => s.source === source)!.folders.map((f) => [f.label, f.skills.map((k) => k.name)]);
+const at = (folder: string, name: string, more: Partial<LibrarySkill> = {}) => from("a/lib", name, "library", { folder, ...more });
+const A = [lib("a/lib", { available: 9 })];
+
+test("the folders of a section are the root first, without a label, then the folders by name, their skills by name", () => {
+  const all = [at("zed", "z1"), at("", "root-b"), at("alpha", "b"), at("alpha", "a"), at("", "root-a")];
+  assert.deepEqual(folders(skillsGrouped(all, A, "", "all")), [["", ["root-a", "root-b"]], ["alpha", ["a", "b"]], ["zed", ["z1"]]]);
+});
+
+test("the prefix every folder shares is cut by segment, never by character", () => {
+  const cut = (...of: string[]) => folders(skillsGrouped(of.map((f, i) => at(f, `s${i}`)), A, "", "all")).map(([label]) => label);
+  assert.deepEqual(cut("skills/engineering", "skills/productivity", "skills/misc", "skills/in-progress"), ["engineering", "in-progress", "misc", "productivity"]);
+  assert.deepEqual(cut("eng", "engineering"), ["eng", "engineering"]);   // « eng » is no segment of « engineering »
+  assert.deepEqual(cut("skills", "skills/engineering"), ["skills", "skills/engineering"]);   // a folder is never cut to nothing
+  assert.deepEqual(cut("", "skills/a", "skills/b"), ["", "a", "b"]);   // the root is not a label, and shares nothing
+});
+
+test("a library with a single folder, the root or not, says no folder", () => {
+  assert.deepEqual(folders(skillsGrouped([at("", "x"), at("", "y")], A, "", "all")), [["", ["x", "y"]]]);
+  assert.deepEqual(folders(skillsGrouped([at("skills/a", "x"), at("skills/a", "y")], A, "", "all")), [["", ["x", "y"]]]);
+});
+
+test("a nested folder is one label", () => {
+  assert.deepEqual(folders(skillsGrouped([at("engineering/backend", "x"), at("misc", "y")], A, "", "all")), [["engineering/backend", ["x"]], ["misc", ["y"]]]);
+});
+
+test("the labels are decided on the whole library: a search hides a folder but moves no label, nor counts what it hid", () => {
+  const all = [at("skills/engineering", "tdd"), at("skills/misc", "pr"), at("skills/misc", "lint")];
+  assert.deepEqual(folders(skillsGrouped(all, A, "", "all")), [["engineering", ["tdd"]], ["misc", ["lint", "pr"]]]);
+  assert.deepEqual(folders(skillsGrouped(all, A, "tdd", "all")), [["engineering", ["tdd"]]]);   // « misc » left empty: hidden; the label stays « engineering »
+  assert.deepEqual(folders(skillsGrouped(all, A, "li", "all")), [["misc", ["lint"]]]);   // not « skills/misc »: nor an empty label for one folder
+});
+
+test("the folders of skills/ and of an unplugged library follow the same rule", () => {
+  const all = [from("skills/", "m1", "own", { folder: "g" }), from("skills/", "m2", "own"), from("gone/x", "p1", "pulled", { folder: "d/a" }), from("gone/x", "p2", "pulled", { folder: "d/b" })];
+  const sections = skillsGrouped(all, [], "", "all");
+  assert.deepEqual([folders(sections, "skills/"), folders(sections, "gone/x")], [[["", ["m2"]], ["g", ["m1"]]], [["a", ["p1"]], ["b", ["p2"]]]]);
 });
 
 test("the rows of the libraries are those of the usage when it is fresh, else the plain ones, with « Utilisés » left unread", () => {

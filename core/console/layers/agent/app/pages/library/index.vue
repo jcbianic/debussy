@@ -66,12 +66,12 @@ useHead({ title: () => t("agent.libraryPage.title") });
     <template v-if="skills.catalogue.value && skills.sources.value && skills.avatars.value && skills.templates.value">
       <template v-if="tab === 'catalogue'">
         <BaseSegmented :model-value="kind" :options="libraryKinds(catalogue, avatars, templates, tongue)" :label="t('agent.libraryPage.kind')" data-test="library-kind" @update:model-value="showKind" />
-        <AgentSkillsCatalogue v-if="kind === 'skills'" :catalogue="catalogue" :busy="skills.busy.value" @pull="(name) => skills.pull([name])" />
+        <AgentSkillsCatalogue v-if="kind === 'skills'" :catalogue="catalogue" :sources="sources" :agents="skills.agents.value" :busy="skills.busy.value" @pull="(name) => skills.pull([name])" @write="writing = true" />
         <AgentLibraryAvatars v-else-if="kind === 'avatars'" :avatars="avatars" :busy="skills.busy.value" @pull="(name) => skills.pullAvatars([name])" />
         <AgentLibraryAgents v-else :templates="templates" :busy="skills.busy.value" @open="see" />
       </template>
       <AgentLibrarySources v-else-if="tab === 'sources'" :sources="sourceRows" :reading="skills.reading.value" :busy="skills.busy.value" @unplug="skills.unplug" />
-      <AgentLibraryUpdates v-else :skills="skillUpdates(catalogue)" :avatars="avatarUpdates(avatars)" :busy="skills.busy.value" @upgrade="skills.upgrade" @replace="skills.replace" @keep="skills.keep" />
+      <AgentLibraryUpdates v-else :skills="skillUpdates(catalogue)" :avatars="avatarUpdates(avatars)" :agents="skills.agents.value" :busy="skills.busy.value" @upgrade="skills.upgrade" @replace="skills.replace" @keep="skills.keep" />
     </template>
     <BaseEmpty v-else>{{ t("agent.libraryPage.reading") }}</BaseEmpty>
     <AgentTemplateScreen v-model:open="screening" :screen="screen" :busy="skills.busy.value" :error="screening ? skills.failure.value : ''" @pull="pullAgent" @avatar="pullFace" />

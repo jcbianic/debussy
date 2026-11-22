@@ -3,19 +3,21 @@ import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import type { LibrarySkill } from "../../utils/agentSkills.ts";
 import type { AvatarView } from "../../utils/library.ts";
+import type { AgentListing } from "../../utils/assignments.ts";
 import LibraryUpdates from "./LibraryUpdates.vue";
 
 const skills = [
   { name: "tdd", description: "", source: "acme/s", path: "tdd", state: "pulled", version: "abc1234", update: "def5678", origin: "", agents: ["lead"], installed: false },
 ] as LibrarySkill[];
+const agents = { agents: [{ id: "lead", name: "Ravel", department: "", face: "" }] } as unknown as AgentListing;
 const avatars = [
   { name: "bach.png", source: "acme/s", state: "pulled", version: "aaaaaaa", update: "bbbbbbb" },
   { name: "liszt.jpg", source: "acme/s", state: "pulled", version: "aaaaaaa", update: "ccccccc" },
 ] as AvatarView[];
 
 test("each skill update says from which to which version and its agents; one or all are applied", async () => {
-  const { find, emitted } = await mount(LibraryUpdates, { skills, avatars: [] });
-  assert.match(find("[data-test=skills-pending]")!.textContent!, /tdd[\s\S]*acme\/s · abc1234 → def5678 · sur lead/);
+  const { find, emitted } = await mount(LibraryUpdates, { skills, avatars: [], agents });
+  assert.match(find("[data-test=skills-pending]")!.textContent!, /tdd[\s\S]*acme\/s · abc1234 → def5678 · sur Ravel/);
   (find("[data-test=skills-upgrade]") as HTMLButtonElement).click();
   (find("[data-test=skills-upgrade-all]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.upgrade, [[["tdd"]], [[]]]);

@@ -35,7 +35,7 @@ import hashlib
 import shutil
 from collections.abc import Callable, Collection
 from dataclasses import dataclass, replace
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from debussy.agent import context
 from debussy.agent.avatars import offers
@@ -57,6 +57,15 @@ def _described(folder: Path | None) -> str:
     """What a skill's `SKILL.md` says it is for (its head's `description`); empty when there is none to read."""
     text = (folder / SKILL).read_text(errors="replace") if folder is not None and (folder / SKILL).is_file() else ""
     return front_matter(text).get("description", "")
+
+
+def _parent(path: Path | PurePosixPath | str, root: Path | PurePosixPath | str = "") -> str:
+    """The folder that holds the skill at `path`, relative to `root` (posix, `""` at the root); the whole parent when `path` is not under it."""
+    here = PurePosixPath(Path(path).as_posix())
+    base = PurePosixPath(Path(root).as_posix())
+    if here.is_relative_to(base):
+        here = here.relative_to(base)
+    return "" if (parent := here.parent.as_posix()) == "." else parent
 
 
 def _hidden(rel: Path) -> bool:
@@ -419,6 +428,7 @@ class Library:
                 state="own",
                 origin=f"{pin.source}@{pin.version[:SHORT]}" if pin else "",
                 update=self._up.moved(pin) if pin else "",
+                folder=_parent(folder.relative_to(self._own)) if self._own is not None else "",
                 agents=held.get(name, []),
             )
             found[name] = _Found(view, folder, pin)
@@ -431,6 +441,7 @@ class Library:
                 description=_described(shown),
                 source=pin.source,
                 path=pin.path,
+                folder=_parent(pin.path, parse_source(pin.source).folder),
                 state="pulled",
                 version=pin.version[:SHORT],
                 update=self._up.moved(pin),
@@ -446,7 +457,12 @@ class Library:
                     continue
                 rel = offered.relative_to(copy).as_posix()
                 view = LibrarySkill(
-                    name=name, description=_described(offered), source=ref, path="" if rel == "." else rel, agents=held.get(name, [])
+                    name=name,
+                    description=_described(offered),
+                    source=ref,
+                    path="" if rel == "." else rel,
+                    folder=_parent(offered.relative_to(root)),
+                    agents=held.get(name, []),
                 )
                 found[name] = _Found(view, offered, None)
         return dict(sorted(found.items(), key=lambda kv: (kv[1].view.state != "own", kv[0])))

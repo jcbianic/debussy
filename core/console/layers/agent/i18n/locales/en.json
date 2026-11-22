@@ -95,7 +95,10 @@
       "toPull": "to pull",
       "libraryMoved": "its library has moved: {update}",
       "onAgents": "on {agents}",
-      "onNone": "on no agent"
+      "onNone": "on no agent",
+      "holders": "installed on {n} agent | installed on {n} agents",
+      "holdersNone": "no agent",
+      "manage": "Manage"
     },
     "doc": {
       "strict": "strict",
@@ -310,6 +313,12 @@
       "pull": "Pull",
       "noMatch": "No skill matches.",
       "noSkill": "No skill: plug in a source, or write one.",
+      "ownSection": "{n} skill | {n} skills",
+      "noOwn": "No skill of the instance: they are born in skills/ of its repository.",
+      "unplugged": "{source} · unplugged",
+      "sectionPulled": "{n} pulled | {n} pulled",
+      "sectionOffered": "{n} to pull",
+      "elsewhere": "{n} namesake kept elsewhere | {n} namesakes kept elsewhere",
       "sourcesNote": "Plugging in a source gives agents nothing: the skills wanted are pulled from it, pinned to their version in library.toml (to commit), then installed on an agent. “Check” reads the sources again and tells their updates.",
       "updatesNote": "Nothing applies by itself: an mission under way keeps its version, the next ones get the new one.",
       "upgradeAll": "Update the skill | Update all {n} skills",
