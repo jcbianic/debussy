@@ -13,7 +13,7 @@
 // actions beside « Configurer » and as a command of the palette, asks for the board's name before it deletes it with its cards. A board whose definition no longer reads is still opened: why, in place of its cards,
 // which wait for it to be repaired, and its steward to help. Its configuration is a page of the instance. It alone reads and acts; the
 // components present.
-import { BOARD_COMMANDS, type BoardTab } from "../../utils/boards";
+import { BOARD_COMMANDS, type BoardTab } from "../../../utils/boards";
 import type { JournalAttachment, JournalLine } from "~/utils/journal";
 
 definePageMeta({ crumbs: [{ param: "id" }], commands: BOARD_COMMANDS });
@@ -178,6 +178,7 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
       </BaseFold>
       <BaseFold v-if="!data.board.problem" name="board-page-stats" :title="$t('board.page.stats')" icon="i-lucide-chart-column">
         <BoardStatsFacts :stats="stats" />
+        <p v-if="stats" class="board-fold-foot"><NuxtLink :to="`/boards/${data.board.id}/stats`" data-test="board-stats-stays">{{ $t('board.stays.link') }}</NuxtLink></p>
       </BaseFold>
       <BaseFold v-if="!data.board.problem" v-model:open="qualityOpen" name="board-page-quality" :title="$t('board.page.quality')" icon="i-lucide-trending-up">
         <BoardQuality :trend="quality.trend.value" />

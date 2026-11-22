@@ -1532,6 +1532,18 @@ test("the definition is edited on its configuration: a mistake is refused with i
   assert.deepEqual(await page.locator("[data-test=board-columns] .columns__head b").allInnerTexts(), ["Tout"]);
 });
 
+test("the stats fold of a board leads to its stays by state: the table, one row per state in the board's order, and the board's name in the crumb", EACH, async () => {
+  await page.goto(`${BASE}/boards/${fluxId}`);
+  await hydrated();
+  await page.click("[data-test=board-stats-stays]");
+  await page.waitForURL(`**/boards/${fluxId}/stats`);
+  await page.locator("[data-test=stays-table]").waitFor();
+  const states = (await (await gateway(`/boards/${fluxId}`)).json()).board.states.filter((x) => !x.end).map((x) => x.label);
+  assert.deepEqual(await page.locator("[data-test=stays-table] tbody tr td:first-child").allInnerTexts(), states);
+  assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /Le flux[\s\S]*Séjours par état/);
+  assert.equal(await page.locator("[data-test=stays-table] tbody tr").first().locator("td.stays__none").innerText(), "sans cible");
+});
+
 test("the board's steward, born with the board, is told in its panel opened from the rail of its configuration", EACH, async () => {
   await page.click("[data-test=board-more]");   // the rare actions are in the « ⋯ » menu
   await page.click("[data-test=board-configure]");
@@ -5042,7 +5054,7 @@ test("the console shows no emitted id: no page of the Director's reads one of th
   const agents = JSON.parse(debussy("agent", "list", "--json").stdout).agents.map((a) => a.id);
   const ids = [...new Set([...boards, ...agents])].filter((id) => emitted.test(id));
   for (const id of [garde, verdi, autreVerdi, quai, lucie, verdiQuai, ravel]) assert.ok(ids.includes(id), `the CLI lists ${id}`);
-  const pages = ["/", `/boards/${garde}`, `/boards/${garde}/cards/${made.id}`, `/cards/${quaiCard.id}`,
+  const pages = ["/", `/boards/${garde}`, `/boards/${garde}/stats`, `/boards/${garde}/cards/${made.id}`, `/cards/${quaiCard.id}`,
     `/cards/${quaiCard.id}?vue=echange&lecture=relations`, `/observability/sessions/${stage.id}`, "/organisation", `/organisation/${verdi}`, `/organisation/${autreVerdi}`,
     "/observability/sessions", "/observability/assignments", "/observability/host", "/observability/queue", "/observability/quota", "/instance", `/instance/boards/${garde}`];
   for (const path of pages) {
