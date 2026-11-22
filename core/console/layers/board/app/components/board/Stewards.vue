@@ -27,7 +27,7 @@ const stopped = computed(() => props.watch?.stopped ?? 0);
 </script>
 
 <template>
-  <BaseFold v-if="!board.problem" :title="t('board.stewards.label')" icon="i-lucide-eye" :count="stopped" :count-title="t('board.stewards.stoppedCount')" :aria-label="t('board.stewards.band')" data-test="board-stewards">
+  <BaseFold v-if="!board.problem" name="board-stewards" :title="t('board.stewards.label')" icon="i-lucide-eye" :count="stopped" :count-title="t('board.stewards.stoppedCount')" :aria-label="t('board.stewards.band')">
     <section class="veille__part" data-test="board-veille-guard">
       <button v-if="task" type="button" class="veille__row" :data-status="task.status" :title="t('board.stewards.taskTitle', { status: boardStewardStatus(task.status, tongue) })" aria-haspopup="dialog" data-test="board-stewards-task" @click="$emit('open', task.id)">
         <UIcon name="i-lucide-shield" class="icon-s" />

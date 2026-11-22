@@ -57,7 +57,7 @@ async function create() {
     </template>
 
     <template #rail>
-      <BaseFold v-if="ceilings.ceilings.value" v-model:open="ceilingsOpen" :title="t('session.page.ceilings')" icon="i-lucide-gauge">
+      <BaseFold v-if="ceilings.ceilings.value" v-model:open="ceilingsOpen" name="session-page-ceilings" :title="t('session.page.ceilings')" icon="i-lucide-gauge">
         <SessionCeilings :ceilings="ceilings.ceilings.value" :busy="ceilings.busy.value" :error="ceilings.failure.value" @set="ceilings.set" @reset="ceilings.reset" @budget="ceilings.setBudget" @no-budget="ceilings.clearBudget" />
       </BaseFold>
       <SessionPeek v-if="selected" :session="selected" :sub-sessions="open.has(selected.id) ? (subs[selected.id] ?? []) : undefined" :now="now"

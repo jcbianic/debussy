@@ -20,6 +20,11 @@ from debussy.schema import MIGRATIONS, open_ledger
 from debussy.session import FakeAgent, Kit, Sessions, Start, Tell
 
 
+def test_the_console_s_sources_are_the_checkout_s_or_the_runtime_s():
+    assert settings.console_dir(Path("/h"), Path("/r")) == Path("/h/core/console")
+    assert settings.console_dir(None, Path("/r")) == Path("/r/console")
+
+
 def test_defaults_derive_from_the_home():
     s = Settings.from_env({"DEBUSSY_HOME": "/h"})
     assert (s.home, s.runtime, s.ledger, s.logs) == (

@@ -53,6 +53,16 @@ test("a brick's page draws itself in <AppPage>, never in its own frame", async (
   assert.deepEqual(await eslintRules("layers/session/app/pages/observability/sessions/good.vue", vue("", '<AppPage v-if="a" rail-label="X"><template #title>{{ a }}</template><p>{{ a }}</p><template #rail><p>{{ a }}</p></template></AppPage>\n  <AppPage v-else />')), []);
 });
 
+test("a fold's name is a literal: a bound `name` is refused, so that the names the console is built of can be read from its sources", async () => {
+  for (const attr of [':name="x"', 'v-bind:name="`a-${x}`"']) {
+    for (const path of ["app/components/base/Bad.vue", "layers/card/app/components/card/Bad.vue", "layers/card/app/pages/cards/bad.vue"]) {
+      assert.ok((await eslintRules(path, vue("const x = 'a';", `<BaseFold ${attr} :title="x" icon="i-x"><p>{{ x }}</p></BaseFold>`))).includes("vue/no-restricted-syntax"), `${attr} at ${path}`);
+    }
+  }
+  assert.deepEqual(await eslintRules("layers/card/app/components/card/Good.vue", vue("const x = 'a';", '<BaseFold name="card-rail-good" :title="x" icon="i-x"><p>{{ x }}</p></BaseFold>')), []);
+  assert.deepEqual(await eslintRules("layers/card/app/components/card/Good.vue", vue("const x = 'a';", '<p :name="x">{{ x }}</p>')), [], "only a fold's name is held");
+});
+
 test("a brick binds no key of its own: it declares its commands, the layout binds the one keymap", async () => {
   const binds = "defineShortcuts({ c: () => undefined });";
   for (const path of ["layers/session/app/pages/observability/sessions/bad.vue", "layers/session/app/components/session/Bad.vue", "app/components/app/Bad.vue"]) {

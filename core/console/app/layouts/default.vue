@@ -72,7 +72,7 @@ const { shortcuts } = useInstanceShortcuts({ follow: true });
 const observabilityTabs = useObservabilityTabs();
 const observability = computed(() => observabilityTabs.value.map((tab) => ({ ...tab, label: t("shell.observabilityTab", { tab: tab.label }), icon: OBSERVABILITY_NAV.icon })));
 const parent = computed(() => parentPath(crumbs.value));
-const bound = useKeymap({
+const { bound, run } = useKeymap({
   destinations: () => [...navItems(sections.value), ...observability.value, instanceLink.value, extensionsNav.value, shortcutsPage.value, accountPage.value],
   acts: () => ({
     palette: () => (palette.value = !palette.value),   // ⌘K closes it too (in its field, ? is a letter)
@@ -85,7 +85,6 @@ const bound = useKeymap({
   chosen: () => shortcuts.value?.chosen,
 });
 const reach = useReachable();   // the curtain: the server out of reach (a restart, an update), until it answers
-const run = (id: string) => bound.value.find((c) => c.id === id)?.run();
 await steward.ready;
 await settledReads();   // what the header and the sidebar draw is read before the server draws it, so that the browser hydrates onto the same text
 </script>

@@ -37,7 +37,7 @@ const facts = computed(() => {
     <p class="sess-peek__status"><SessionStatus :status="session.status" :pending="session.pending" /><small v-if="session.archived" class="sess-tag">{{ t('session.archived') }}</small><BaseCopyId :id="session.id" @copy="(id) => emit('copy', id)" /></p>
     <BaseFacts :facts="facts" />
   </div>
-  <BaseFold v-if="session.sub_sessions" :title="t('session.peek.subSessions')" icon="i-lucide-git-fork" :count="session.sub_sessions">
+  <BaseFold v-if="session.sub_sessions" name="session-peek-subsessions" :title="t('session.peek.subSessions')" icon="i-lucide-git-fork" :count="session.sub_sessions">
     <ul v-if="subSessions" class="sess-subs" data-test="sub-sessions">
       <li v-for="c in subSessions" :key="c.id">
         <button type="button" @click="emit('select', c.id)"><SessionStatus :status="c.status" /><span class="sess-subs__name" :title="c.label || c.name">{{ c.label || c.name }}</span></button>

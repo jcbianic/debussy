@@ -105,6 +105,11 @@ class Settings:
         return Credentials(self.runtime)
 
 
+def console_dir(home: Path | None, runtime: Path) -> Path:
+    """Where the console's sources are: the checkout's `core/console`, or, Debussy installed, the instance's `<runtime>/console`."""
+    return home / "core" / "console" if home else runtime / "console"
+
+
 def default_runtime(home: Path | None, inst: Instance | None, env: Mapping[str, str], here: Path) -> Path:
     if inst is None:
         if home is None:
