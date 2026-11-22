@@ -5,6 +5,8 @@ import { skillUpdates, type LibrarySkill, type SkillSource } from "./agentSkills
 import type { Schemas } from "../../../../app/utils/gateway.gen.ts";
 
 export type AvatarView = Schemas["AvatarView"];
+export type TemplateView = Schemas["TemplateView"];
+export type AgentPreview = Schemas["AgentPreview"];
 
 /** A source as the Director wrote it, trimmed; empty when there is nothing to plug. */
 export const toSourceRequest = (text: string): string => text.trim();
@@ -47,15 +49,16 @@ export function libraryRedirect<Q extends Record<string, unknown>>(params: { nam
   };
 }
 
-export type LibraryKind = "skills" | "avatars";
-const KINDS: readonly LibraryKind[] = ["skills", "avatars"];
+export type LibraryKind = "skills" | "avatars" | "agents";
+const KINDS: readonly LibraryKind[] = ["skills", "avatars", "agents"];
 /** The kind of the catalogue its address shows (the skills by default), and the address of a kind. */
 export const libraryKind = (query: Record<string, unknown>): LibraryKind => KINDS.find((k) => k === query.kind) ?? "skills";
 export const libraryKindQuery = (kind: LibraryKind): Record<string, string> => (kind === "skills" ? {} : { kind });
 /** The kinds of the selector, with their counts. */
-export const libraryKinds = (catalogue: readonly LibrarySkill[], avatars: readonly AvatarView[], { t }: Tongue) => [
+export const libraryKinds = (catalogue: readonly LibrarySkill[], avatars: readonly AvatarView[], templates: readonly TemplateView[], { t }: Tongue) => [
   { id: "skills" as const, label: t("agent.libraryPage.kindSkills", { n: catalogue.length }) },
   { id: "avatars" as const, label: t("agent.libraryPage.kindAvatars", { n: avatars.length }) },
+  { id: "agents" as const, label: t("agent.libraryPage.kindAgents", { n: agentsOffered(templates).length }) },
 ];
 
 /** Where an avatar's image is served: the instance's once pulled, its source's while offered (the gateway reads it in the source's copy). */
@@ -64,3 +67,10 @@ export const avatarImage = (a: Pick<AvatarView, "name" | "state">): string =>
 /** The avatars `source` offers and the instance has not pulled: what the box « Brancher une source » proposes. */
 export const avatarsOffered = (avatars: readonly AvatarView[], source: string): AvatarView[] =>
   avatars.filter((a) => a.state === "offered" && a.source === source);
+
+/** The agent templates the sources offer (the package's, whose `source` is empty, are not the Library's), those of `source` alone when it is given:
+ * the catalogue's, and what the box « Brancher une source » lists. */
+export const agentsOffered = (templates: readonly TemplateView[], source?: string): TemplateView[] =>
+  templates.filter((t) => t.source !== "" && (source === undefined || t.source === source));
+/** Whether the screen forbids the pull: a command the file cites that the CLI lacks. The brick refuses it as well (422). */
+export const screenBlocked = (screen: Pick<AgentPreview, "commands">): boolean => screen.commands.some((c) => !!c.wrong);

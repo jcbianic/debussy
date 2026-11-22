@@ -34,6 +34,13 @@ GET  /avatars                                               every avatar a sourc
 GET  /avatars/{w}                                           the instance's image `avatars/<w>`; GET /avatars/{w}/upstream the library's, at the version it
                                                             holds, to show beside it, or before it is pulled (404 for a name no library offers; both are
                                                             files read, the console reads them when they are shown)
+GET  /templates                                             every agent template the package carries and each plugged source offers (`TemplateView`: `source`
+                                                            set for a source's, `update` the version its file moved to there, a pill, nothing to choose)
+GET  /templates/{word}/preview?source=                      what pulling it would write and grant (`AgentPreview`: the file whole, the commands cited each
+                                                            with `wrong`, the face and the avatar that offers it); written nowhere (404 no such source or
+                                                            template, 422 a file no agent, 409 already pulled)
+POST /templates/{word}/pull                                 `{source, version}` pulls exactly what the preview of that `version` showed (409 MOVED when the
+                                                            source holds another since, or already pulled; 422 a command the CLI lacks): the template as it is now
 POST /avatars/{w}/replace, /avatars/{w}/keep                the Director chooses (ADR 0083): the library's image written over the instance's and the version
                                                             moved, or only the version moved (204; 409 when the library holds no other image)
 GET  /agents/{id}/documents                                 the paths it keeps (`owns`, ADR 0068) and the Markdown documents under them: files are read, so the
@@ -71,6 +78,7 @@ from debussy.agent import (
     AgentDetail,
     AgentListing,
     AgentPersona,
+    AgentPreview,
     AgentProposal,
     AssignmentDetail,
     AssignmentListing,
@@ -85,6 +93,7 @@ from debussy.agent import (
     SkillDetail,
     SkillSource,
     SkillUsage,
+    TemplateView,
 )
 from debussy.build import Debussy
 from debussy.kernel.caller import DIRECTOR
@@ -111,6 +120,11 @@ class Names(BaseModel):
 
 class AvatarNames(BaseModel):
     avatars: list[str]
+
+
+class TemplatePull(BaseModel):
+    source: str
+    version: str = ""
 
 
 class SourceRef(BaseModel):
@@ -281,6 +295,18 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     def shown(data: bytes, name: str) -> Response:
         return Response(data, media_type=mimetypes.guess_type(name)[0] or "application/octet-stream", headers=SHOWN)
+
+    @r.get("/templates", response_model=list[TemplateView])
+    def list_templates() -> list[TemplateView]:
+        return bricks().assignments.templates.list()
+
+    @r.get("/templates/{word}/preview", response_model=AgentPreview)
+    def preview_template(word: str, source: str) -> AgentPreview:
+        return bricks().assignments.templates.preview(word, source)
+
+    @r.post("/templates/{word}/pull", response_model=TemplateView)
+    def pull_template(word: str, body: TemplatePull) -> TemplateView:
+        return bricks().assignments.templates.pull(word, DIRECTOR, source=body.source, version=body.version)
 
     @r.get("/avatars", response_model=list[AvatarView])
     def list_avatars() -> list[AvatarView]:

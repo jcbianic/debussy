@@ -9,7 +9,7 @@ no version).
                                   brick's service), the runtime that keeps the sources' copies, what the catalogue holds (`skills`) and the avatars
                                   a library offers (`faces`)
     .list()                       each template and whether the instance has pulled it, with the agent that comes from it (`TemplateView`), the
-                                  package's, then each plugged source's (`source` set)
+                                  package's, then each plugged source's (`source` set; `update`: the version its file moved to there, when it did)
     .pull(word, caller, source=, version=)  the template copied into `agents/<id>.toml`, the id emitted now; not found, refused to a session, to an agent already from it.
                                   With a `source` (a library plugged in), the file of its `agents/<word>.toml` at the version its copy holds, as it is
                                   (no `template` line: its line `[[agent]]` of `library.toml` says where it comes from, ADR 0083, D7). Given the
@@ -309,7 +309,15 @@ class Templates:
             if (root := self._up.root(ref)) is not None:
                 for word, file in offers(root).items():
                     made = self._from(ref, file.relative_to(self._up.copy(ref)).as_posix())
-                    found.append(TemplateView(id=word, state="pulled" if made else "to_pull", agent=made.name if made else "", source=ref))
+                    found.append(
+                        TemplateView(
+                            id=word,
+                            state="pulled" if made else "to_pull",
+                            agent=made.name if made else "",
+                            source=ref,
+                            update=self._up.moved(made) if made else "",
+                        )
+                    )
         return found
 
     def _has(self, face: str) -> bool:

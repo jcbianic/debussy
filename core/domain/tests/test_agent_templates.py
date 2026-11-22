@@ -384,3 +384,18 @@ def test_without_the_list_every_command_cited_is_unverified_and_a_pull_from_a_so
     assert "relancez debussy start" in c.wrong
     assert refusal(lambda: t.pull("ravel", DIRECTOR, source="acme/templates")) == (Kind.INVALID, "BAD_COMMAND")
     assert not list(agents_of(instance).glob("*.toml"))
+
+
+def test_an_agent_pulled_from_a_source_says_when_its_file_moved_there_and_is_not_otherwise_touched(instance, remote):
+    t = instance.assignments.templates
+    id = t.pull("ravel", DIRECTOR, source="acme/templates").agent
+    (remote / "avatars" / "ravel.png").write_bytes(b"other")  # another file moved: not this one
+    commit_all(remote)
+    instance.assignments.skills.update("", DIRECTOR)
+    assert [v.update for v in t.list() if v.source] == [""]
+    (remote / "agents" / "ravel.toml").write_text(RAVEL + "# changed\n")
+    commit_all(remote)
+    instance.assignments.skills.update("", DIRECTOR)
+    [view] = [v for v in t.list() if v.source]
+    assert view.update  # the short id of the version the source holds
+    assert (agents_of(instance) / f"{id}.toml").read_text() == RAVEL  # information only: nothing is written

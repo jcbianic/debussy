@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { avatarImage, avatarsOffered, avatarUpdates, libraryKind, libraryKindQuery, libraryKinds, libraryRedirect, libraryTab, libraryTabQuery, libraryTabs, sourceLine, toSourceRequest, type AvatarView } from "./library.ts";
+import { agentsOffered, avatarImage, avatarsOffered, avatarUpdates, libraryKind, libraryKindQuery, libraryKinds, libraryRedirect, libraryTab, libraryTabQuery, libraryTabs, screenBlocked, sourceLine, toSourceRequest, type AgentPreview, type AvatarView, type TemplateView } from "./library.ts";
 import type { LibrarySkill, SkillSource } from "./agentSkills.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
@@ -47,7 +47,10 @@ test("the kind of the catalogue is read from the URL, skills by default, and wri
   assert.deepEqual(libraryKindQuery("skills"), {});
   assert.deepEqual(libraryKindQuery("avatars"), { kind: "avatars" });
   const skill = (state: LibrarySkill["state"]) => ({ state }) as LibrarySkill;
-  assert.deepEqual(libraryKinds([skill("pulled"), skill("library")], [avatar({})], FR_TONGUE).map((k) => [k.id, k.label]), [["skills", "Skills (2)"], ["avatars", "Avatars (1)"]]);
+  assert.equal(libraryKind({ kind: "agents" }), "agents");
+  assert.deepEqual(libraryKindQuery("agents"), { kind: "agents" });
+  const template = (source: string) => ({ source }) as TemplateView;
+  assert.deepEqual(libraryKinds([skill("pulled"), skill("library")], [avatar({})], [template("a/b"), template("")], FR_TONGUE).map((k) => [k.id, k.label]), [["skills", "Skills (2)"], ["avatars", "Avatars (1)"], ["agents", "Agents (1)"]]);
 });
 
 test("an avatar's image is the instance's once pulled, the source's while offered; the box lists what the plugged source offers", () => {
@@ -55,4 +58,19 @@ test("an avatar's image is the instance's once pulled, the source's while offere
   assert.equal(avatarImage(avatar({ name: "a b.png" })), "/api/avatars/a%20b.png/upstream");
   const all = [avatar({ name: "a.png" }), avatar({ name: "b.png", source: "other/s" }), avatar({ name: "c.png", state: "pulled" })];
   assert.deepEqual(avatarsOffered(all, "acme/s").map((a) => a.name), ["a.png"]);
+});
+
+const template = (more: Partial<TemplateView>) => ({ id: "ravel", state: "to_pull", agent: "", source: "acme/s", update: "", ...more }) as TemplateView;
+
+test("the catalogue of agents holds the templates of the sources, not the package's; the box lists what the plugged source offers", () => {
+  const all = [template({}), template({ id: "hr", source: "" }), template({ id: "liszt", source: "other/s" })];
+  assert.deepEqual(agentsOffered(all).map((t) => t.id), ["ravel", "liszt"]);
+  assert.deepEqual(agentsOffered(all, "acme/s").map((t) => t.id), ["ravel"]);
+});
+
+test("a screen with a command the CLI lacks blocks the pull; one whose commands all exist does not", () => {
+  const screen = (...wrong: string[]) => ({ commands: wrong.map((w) => ({ wrong: w })) }) as AgentPreview;
+  assert.equal(screenBlocked(screen("", "")), false);
+  assert.equal(screenBlocked(screen("", "no command `debussy x`")), true);
+  assert.equal(screenBlocked(screen()), false);
 });

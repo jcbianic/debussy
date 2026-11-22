@@ -308,6 +308,7 @@
       "upToDate": "Everything is up to date. “Check” reads the sources again.",
       "kindSkills": "Skills ({n})",
       "kindAvatars": "Avatars ({n})",
+      "kindAgents": "Agents ({n})",
       "kind": "Which kind"
     },
     "library": {
@@ -385,6 +386,34 @@
       "moved": "changed in its source",
       "none": "No avatar: plug a source that offers some."
     },
+    "libraryAgents": {
+      "pulled": "Pulled",
+      "offered": "To pull",
+      "moved": "the source moved",
+      "open": "See and pull",
+      "none": "No agent: plug a source that offers some."
+    },
+    "templateScreen": {
+      "title": "Pull the agent {word}",
+      "from": "{word} · {source} · version {version}",
+      "model": "Model",
+      "effort": "Effort",
+      "allowed": "Tools allowed",
+      "denied": "Tools refused",
+      "owns": "Paths it keeps",
+      "skills": "Skills",
+      "missingSkill": "{name}: not in the catalogue",
+      "commands": "Commands cited",
+      "wrong": "wrong: {why}",
+      "face": "Face",
+      "faceMissing": "{face}: the instance has no such image",
+      "pullAvatar": "Pull the avatar {name}",
+      "noOffer": "No source offers it.",
+      "file": "The whole file: this is what will be written",
+      "none": "none",
+      "blocked": "A command cited does not exist in this CLI: nothing can be pulled.",
+      "pull": "Pull the agent"
+    },
     "libraryPlug": {
       "read": "Read the source",
       "pull": "Pull {what}",
@@ -394,7 +423,8 @@
       "placeholder": "owner/repo, owner/repo/folder, or https://…",
       "library": "The source",
       "pulledHelp": "Pulling a skill or an avatar pins it to its version in library.toml; you can pull others later.",
-      "nothing": "It offers nothing the instance does not already have."
+      "nothing": "It offers nothing the instance does not already have.",
+      "agents": "The agents it offers are seen and pulled from the catalogue (kind Agents), after their screen."
     }
   }
 }

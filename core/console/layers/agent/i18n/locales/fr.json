@@ -308,6 +308,7 @@
       "upToDate": "Tout est à jour. « Vérifier » relit les sources.",
       "kindSkills": "Skills ({n})",
       "kindAvatars": "Avatars ({n})",
+      "kindAgents": "Agents ({n})",
       "kind": "Quelle sorte"
     },
     "library": {
@@ -385,6 +386,34 @@
       "moved": "a changé dans sa source",
       "none": "Aucun avatar : branchez une source qui en offre."
     },
+    "libraryAgents": {
+      "pulled": "Tiré",
+      "offered": "À tirer",
+      "moved": "la source a bougé",
+      "open": "Voir et tirer",
+      "none": "Aucun agent : branchez une source qui en offre."
+    },
+    "templateScreen": {
+      "title": "Tirer l'agent {word}",
+      "from": "{word} · {source} · version {version}",
+      "model": "Modèle",
+      "effort": "Effort",
+      "allowed": "Outils permis",
+      "denied": "Outils refusés",
+      "owns": "Chemins qu'il garde",
+      "skills": "Skills",
+      "missingSkill": "{name} : absent du catalogue",
+      "commands": "Commandes citées",
+      "wrong": "fausse : {why}",
+      "face": "Visage",
+      "faceMissing": "{face} : l'instance n'a pas cette image",
+      "pullAvatar": "Tirer l'avatar {name}",
+      "noOffer": "Aucune source ne l'offre.",
+      "file": "Le fichier, en entier : c'est ce qui sera écrit",
+      "none": "aucun",
+      "blocked": "Une commande citée n'existe pas dans cette CLI : rien ne peut être tiré.",
+      "pull": "Tirer l'agent"
+    },
     "libraryPlug": {
       "read": "Lire la source",
       "pull": "Tirer {what}",
@@ -394,7 +423,8 @@
       "placeholder": "owner/repo, owner/repo/dossier, ou https://…",
       "library": "La source",
       "pulledHelp": "Tirer un skill ou un avatar l'inscrit à sa version dans library.toml ; vous pourrez en tirer d'autres plus tard.",
-      "nothing": "Elle ne propose rien que l'instance n'ait déjà."
+      "nothing": "Elle ne propose rien que l'instance n'ait déjà.",
+      "agents": "Les agents qu'elle propose se voient et se tirent depuis le catalogue (sorte Agents), après leur écran de confiance."
     }
   }
 }

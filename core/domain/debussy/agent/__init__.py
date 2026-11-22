@@ -152,6 +152,7 @@ from debussy.agent.views import (
     SkillSource,
     SkillUsage,
     Tallied,
+    TemplateView,
     Unfilled,
 )
 from debussy.kernel.instance import Relief
@@ -249,6 +250,7 @@ __all__ = [
     "SkillSource",
     "SkillUsage",
     "Tallied",
+    "TemplateView",
     "Told",
     "Unfilled",
     "agent_fiche",

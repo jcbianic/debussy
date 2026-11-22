@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gateway, mountComposable, settle, startEach } from "../../../../test/composable.ts";
 import type { LibrarySkill, SkillSource } from "../utils/agentSkills.ts";
-import type { AvatarView } from "../utils/library.ts";
+import type { AvatarView, TemplateView } from "../utils/library.ts";
 import { useLibrary } from "./useLibrary.ts";
 
 startEach(import.meta.url);
@@ -12,10 +12,13 @@ const sources = [{ source: "acme/s", commit: "abc1234", skills: 1, path: "/rt", 
 
 const avatars = [{ name: "bach.png", source: "acme/s", state: "offered", version: "", update: "" }] as AvatarView[];
 
+const templates = [{ id: "hr", state: "to_pull", agent: "", source: "", update: "" }, { id: "ravel", state: "to_pull", agent: "", source: "acme/s", update: "" }] as TemplateView[];
+
 function plays() {
   gateway.on("GET /api/skills", () => catalogue);
   gateway.on("GET /api/skills/sources", () => sources);
   gateway.on("GET /api/avatars", () => avatars);
+  gateway.on("GET /api/templates", () => templates);
 }
 
 test("the page reads the whole catalogue and the libraries once", async () => {
@@ -26,6 +29,7 @@ test("the page reads the whole catalogue and the libraries once", async () => {
   assert.equal(result.catalogue.value?.[0]?.name, "tdd");
   assert.equal(result.sources.value?.[0]?.commit, "abc1234");
   assert.equal(result.avatars.value?.[0]?.name, "bach.png");
+  assert.deepEqual(result.templates.value?.map((t) => t.id), ["hr", "ravel"]);
   await unmount();
 });
 
@@ -106,5 +110,42 @@ test("an avatar is replaced or kept by its route, then everything is read again;
   refuse = true;
   assert.equal(await result.keep("bach.png"), false);
   assert.match(result.failure.value, /rien n'a changé/);
+  await unmount();
+});
+
+test("an agent is previewed by its route, which writes nothing and reads nothing again; a refusal is kept with its why", async () => {
+  plays();
+  let refuse = false;
+  gateway.on("GET /api/templates/ravel/preview", () => {
+    if (refuse) throw gateway.failure(404, "acme/s n'offre pas de template");
+    return { word: "ravel", source: "acme/s", version: "abc1234", text: "x" };
+  });
+  const { result, unmount } = await mountComposable(() => useLibrary());
+  await settle();
+  assert.equal((await result.preview("ravel", "acme/s"))?.version, "abc1234");
+  assert.deepEqual(gateway.to("GET /api/templates/ravel/preview")[0]?.query, { source: "acme/s" });
+  assert.equal(gateway.to("GET /api/templates").length, 1);
+  refuse = true;
+  assert.equal(await result.preview("ravel", "acme/s"), null);
+  assert.match(result.failure.value, /n'offre pas/);
+  await unmount();
+});
+
+test("an agent is pulled at the version shown, then everything is read again; MOVED is kept with its why", async () => {
+  plays();
+  let refuse = false;
+  gateway.on("POST /api/templates/ravel/pull", () => {
+    if (refuse) throw gateway.failure(409, "acme/s est passée de abc1234 à def5678 depuis l'écran");
+    return { id: "ravel", state: "pulled", agent: "a1", source: "acme/s", update: "" };
+  });
+  const { result, unmount } = await mountComposable(() => useLibrary());
+  await settle();
+  assert.equal(await result.pullAgent("ravel", "acme/s", "abc1234"), true);
+  assert.deepEqual(gateway.to("POST /api/templates/ravel/pull")[0]?.body, { source: "acme/s", version: "abc1234" });
+  assert.equal(gateway.to("GET /api/templates").length, 2);
+  refuse = true;
+  assert.equal(await result.pullAgent("ravel", "acme/s", "abc1234"), false);
+  assert.match(result.failure.value, /est passée/);
+  assert.equal(gateway.to("GET /api/templates").length, 2);
   await unmount();
 });

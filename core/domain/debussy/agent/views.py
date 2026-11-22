@@ -632,6 +632,9 @@ class TemplateView(View):
     state: Literal["to_pull", "pulled"]
     agent: str = ""  # the agent that comes from it, by its id (ADR 0076): empty while none does
     source: str = ""  # the library it is offered by (ADR 0083); empty: the package's
+    update: str = (
+        ""  # the short id of the version its source holds when its file differs there from the one pulled (information only, ADR 0083, D4)
+    )
 
 
 class Citation(View):

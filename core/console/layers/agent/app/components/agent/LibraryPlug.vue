@@ -3,10 +3,10 @@
 // it offers listed); then, once `plugged` says it is, the skills and the avatars it offers, from which the Director picks those to pull (none:
 // it stays plugged, giving nothing). Presenter: the page plugs and pulls (useLibrary).
 import type { LibrarySkill } from "../../utils/agentSkills";
-import type { AvatarView } from "../../utils/library";
+import type { AvatarView, TemplateView } from "../../utils/library";
 
 const { t } = useI18n();
-const props = defineProps<{ plugged: string; offered: LibrarySkill[]; avatars: AvatarView[]; busy?: boolean; error?: string }>();
+const props = defineProps<{ plugged: string; offered: LibrarySkill[]; avatars: AvatarView[]; agents?: TemplateView[]; busy?: boolean; error?: string }>();
 const open = defineModel<boolean>("open", { default: false });
 const source = defineModel<string>("source", { default: "" });
 const emit = defineEmits<{ plug: [source: string]; pull: [skills: string[], avatars: string[]] }>();
@@ -42,7 +42,13 @@ const label = computed(() => (!props.plugged ? t("agent.libraryPlug.read") : wha
           </BaseCheck>
         </li>
       </ul>
-      <BaseEmpty v-if="!offered.length && !avatars.length">{{ t("agent.libraryPlug.nothing") }}</BaseEmpty>
+      <div v-if="agents?.length" data-test="library-plug-agents">
+        <p class="agent-title">{{ t("agent.libraryPlug.agents") }}</p>
+        <ul class="skills-list" role="list">
+          <li v-for="a in agents" :key="a.id" data-test="library-plug-agent"><b class="mono">{{ a.id }}</b></li>
+        </ul>
+      </div>
+      <BaseEmpty v-if="!offered.length && !avatars.length && !agents?.length">{{ t("agent.libraryPlug.nothing") }}</BaseEmpty>
     </template>
   </BaseFormDialog>
 </template>

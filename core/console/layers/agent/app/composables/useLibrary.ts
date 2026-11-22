@@ -1,6 +1,6 @@
 // The page Library (ADR 0077, ADR 0083): the instance's catalogue of skills and of avatars, and its sources, read when the page is shown (the brick reads git: never polled)
 // and again after each act. A refusal of the brick stays in `failure`.
-import type { AvatarView } from "../utils/library";
+import type { AgentPreview, AvatarView, TemplateView } from "../utils/library";
 import type { LibrarySkill, SkillDetail, SkillSource } from "../utils/agentSkills";
 
 export function useLibrary() {
@@ -11,7 +11,9 @@ export function useLibrary() {
 
   const avatars = useAsyncData<AvatarView[]>("library-avatars", () => api.avatars(), { server: false, lazy: true });
 
-  const again = () => Promise.all([catalogue.refresh(), sources.refresh(), avatars.refresh()]);
+  const templates = useAsyncData<TemplateView[]>("library-templates", () => api.templates(), { server: false, lazy: true });
+
+  const again = () => Promise.all([catalogue.refresh(), sources.refresh(), avatars.refresh(), templates.refresh()]);
   /** Returns true when the act went through. */
   async function act(fn: () => Promise<unknown>): Promise<boolean> {
     if (!(await run(fn))) return false;
@@ -25,8 +27,16 @@ export function useLibrary() {
     return made;
   }
 
+  /** What pulling the agent would write and grant, read and written nowhere; null when the brick refused (its why in `failure`). */
+  async function preview(word: string, source: string): Promise<AgentPreview | null> {
+    let shown: AgentPreview | null = null;
+    await run(async () => { shown = await api.previewTemplate(word, source); });
+    return shown;
+  }
+
   return {
-    catalogue: catalogue.data, sources: sources.data, avatars: avatars.data, busy, failure, write,
+    catalogue: catalogue.data, sources: sources.data, avatars: avatars.data, templates: templates.data, preview,
+    pullAgent: (word: string, source: string, version: string) => act(() => api.pullTemplate(word, source, version)), busy, failure, write,
     plug: (source: string) => act(() => api.plug(source)),
     unplug: (source: string) => act(() => api.unplug(source)),
     check: () => act(() => api.refreshSources()),

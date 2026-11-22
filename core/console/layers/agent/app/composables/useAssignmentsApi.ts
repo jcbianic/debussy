@@ -3,7 +3,7 @@
 import type { Installed, LibrarySkill, SkillDetail, SkillSource, SkillUsage } from "../utils/agentSkills";
 import type { DocumentList, DocumentRead } from "../utils/agentDocuments";
 import type { AgentCosts, AgentDetail, AgentListing, AgentTalk, AgentProposal, AssignmentListing, Learning } from "../utils/assignments";
-import type { AvatarView } from "../utils/library";
+import type { AgentPreview, AvatarView, TemplateView } from "../utils/library";
 import type { Schemas } from "~/utils/gateway.gen";
 
 export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
@@ -34,6 +34,10 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   drop: (skills: string[]) => gateway<string[]>("/api/skills/drop", { method: "POST", body: { skills } }),
   /** The avatars the sources offer and the instance has pulled; some pulled (404: no source offers it, 422: no raster image or over 2 MiB, 409: it is there already): the names. */
   avatars: () => gateway<AvatarView[]>("/api/avatars"),
+  /** The agent templates (the package's and the sources'), what pulling one would write and grant (written nowhere), and the pull of exactly that version (404, 409 MOVED or already pulled, 422 a file no agent or a command the CLI lacks). */
+  templates: () => gateway<TemplateView[]>("/api/templates"),
+  previewTemplate: (word: string, source: string) => gateway<AgentPreview>(`/api/templates/${encodeURIComponent(word)}/preview`, { query: { source } }),
+  pullTemplate: (word: string, source: string, version: string) => gateway<TemplateView>(`/api/templates/${encodeURIComponent(word)}/pull`, { method: "POST", body: { source, version } }),
   pullAvatars: (avatars: string[]) => gateway<string[]>("/api/avatars/pull", { method: "POST", body: { avatars } }),
   /** An avatar pulled that changed in its source (the Director alone; 409: it did not): the source's image written over the instance's, or kept
    * as it is; the version moves either way. */

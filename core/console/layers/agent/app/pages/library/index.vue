@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // Orchestrator: the page Library of the instance (ADR 0077, ADR 0083; it was the page Skills). Its tabs, kept in the URL: the catalogue (a kind
-// at a time, skills or avatars, chosen by a selector kept in the URL: every one of the sources and of the instance, its state; one a source
+// at a time, skills, avatars or agents, chosen by a selector kept in the URL: every one of the sources and of the instance, its state; one a source
 // offers pulled from here), the sources (plugged in two steps: the repository, then the skills and avatars to pull; unplugged; each says what
 // it offers by kind), and the updates of what was pulled (the skills applied one by one or all at once; the avatars shown beside the instance's, replaced or kept). « Vérifier » reads the sources again; « Écrire un skill » makes one in skills/ and opens its page. Read when shown, never
 // polled (the brick reads git): useLibrary alone reads and acts; the agent/ components only show.
-import type { LibraryKind, LibraryTab } from "../../utils/library";
+import type { AgentPreview, LibraryKind, LibraryTab } from "../../utils/library";
 
 const { t } = useI18n();
 const tongue = useTongue();
@@ -19,6 +19,13 @@ const skills = useLibrary();
 const catalogue = computed(() => skills.catalogue.value ?? []);
 const sources = computed(() => skills.sources.value ?? []);
 const avatars = computed(() => skills.avatars.value ?? []);
+const templates = computed(() => skills.templates.value ?? []);
+// The screen of trust of an agent a source offers: read first (written nowhere), pulled at the version it shows; the avatar of its face is another act.
+const screen = ref<AgentPreview | null>(null);
+const screening = ref(false);
+const see = async (word: string, source: string) => { const shown = await skills.preview(word, source); if (shown) { screen.value = shown; screening.value = true; } };
+const pullAgent = async () => { if (screen.value && await skills.pullAgent(screen.value.word, screen.value.source, screen.value.version)) screening.value = false; };
+const pullFace = async (name: string) => { if (screen.value && await skills.pullAvatars([name])) screen.value = (await skills.preview(screen.value.word, screen.value.source)) ?? screen.value; };
 const tabs = computed(() => libraryTabs(catalogue.value, sources.value, avatars.value, tongue.value));
 
 const plugging = ref(false);
@@ -50,19 +57,21 @@ useHead({ title: () => t("agent.libraryPage.title") });
       <BaseSegmented :model-value="tab" :options="tabs" :label="t('agent.libraryPage.view')" data-test="skills-tab" @update:model-value="showTab" />
       <UButton color="neutral" variant="outline" icon="i-lucide-refresh-cw" :label="t('agent.libraryPage.check')" :loading="skills.busy.value" data-test="skills-check" :title="t('agent.libraryPage.checkHint')" @click="skills.check" />
       <AgentSkillWrite v-model:open="writing" :busy="skills.busy.value" :error="writing ? skills.failure.value : ''" @write="write" />
-      <AgentLibraryPlug v-model:open="plugging" v-model:source="source" :plugged="plugged" :offered="skillsOffered(catalogue, plugged)" :avatars="avatarsOffered(avatars, plugged)"
+      <AgentLibraryPlug v-model:open="plugging" v-model:source="source" :plugged="plugged" :offered="skillsOffered(catalogue, plugged)" :avatars="avatarsOffered(avatars, plugged)" :agents="agentsOffered(templates, plugged)"
                       :busy="skills.busy.value" :error="plugging ? skills.failure.value : ''" @plug="plug" @pull="pullOffered" />
     </template>
-    <BaseNotice v-if="skills.failure.value && !plugging && !writing" tone="bad" icon="i-lucide-circle-alert" data-test="skills-error">{{ skills.failure.value }}</BaseNotice>
-    <template v-if="skills.catalogue.value && skills.sources.value && skills.avatars.value">
+    <BaseNotice v-if="skills.failure.value && !plugging && !writing && !screening" tone="bad" icon="i-lucide-circle-alert" data-test="skills-error">{{ skills.failure.value }}</BaseNotice>
+    <template v-if="skills.catalogue.value && skills.sources.value && skills.avatars.value && skills.templates.value">
       <template v-if="tab === 'catalogue'">
-        <BaseSegmented :model-value="kind" :options="libraryKinds(catalogue, avatars, tongue)" :label="t('agent.libraryPage.kind')" data-test="library-kind" @update:model-value="showKind" />
+        <BaseSegmented :model-value="kind" :options="libraryKinds(catalogue, avatars, templates, tongue)" :label="t('agent.libraryPage.kind')" data-test="library-kind" @update:model-value="showKind" />
         <AgentSkillsCatalogue v-if="kind === 'skills'" :catalogue="catalogue" :busy="skills.busy.value" @pull="(name) => skills.pull([name])" />
-        <AgentLibraryAvatars v-else :avatars="avatars" :busy="skills.busy.value" @pull="(name) => skills.pullAvatars([name])" />
+        <AgentLibraryAvatars v-else-if="kind === 'avatars'" :avatars="avatars" :busy="skills.busy.value" @pull="(name) => skills.pullAvatars([name])" />
+        <AgentLibraryAgents v-else :templates="templates" :busy="skills.busy.value" @open="see" />
       </template>
       <AgentLibrarySources v-else-if="tab === 'sources'" :sources="sources" :busy="skills.busy.value" @unplug="skills.unplug" />
       <AgentLibraryUpdates v-else :skills="skillUpdates(catalogue)" :avatars="avatarUpdates(avatars)" :busy="skills.busy.value" @upgrade="skills.upgrade" @replace="skills.replace" @keep="skills.keep" />
     </template>
     <BaseEmpty v-else>{{ t("agent.libraryPage.reading") }}</BaseEmpty>
+    <AgentTemplateScreen v-model:open="screening" :screen="screen" :busy="skills.busy.value" :error="screening ? skills.failure.value : ''" @pull="pullAgent" @avatar="pullFace" />
   </AppPage>
 </template>

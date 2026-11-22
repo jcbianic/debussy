@@ -118,6 +118,12 @@
 .library-avatar .skills-row__meta { justify-content: center; }
 .library-avatar__image { width: 112px; height: 112px; object-fit: cover; border-radius: 50%; background: var(--sk-bg); border: 1px solid var(--sk-line); }
 .library-avatar__thumb { width: 28px; height: 28px; object-fit: cover; border-radius: 50%; border: 1px solid var(--sk-line); margin-right: 6px; vertical-align: middle; }
+.template-screen { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.template-screen__grants { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0; }
+.template-screen__grants dt { color: var(--sk-ink2); font-size: 12px; }
+.template-screen__grants dd { margin: 0; font-size: 13px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; overflow-wrap: anywhere; }
+.template-screen__item--line { flex-basis: 100%; }
+.template-screen__text { margin: 0; padding: 10px; max-height: 260px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); font-size: 12px; }
 .skills-row__acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .skill-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); gap: 20px; align-items: start; }
 .skill-page__main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }

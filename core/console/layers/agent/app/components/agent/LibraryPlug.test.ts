@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { nextTick } from "vue";
 import { mount } from "../../../../../test/mount.ts";
 import type { LibrarySkill } from "../../utils/agentSkills.ts";
-import type { AvatarView } from "../../utils/library.ts";
+import type { AvatarView, TemplateView } from "../../utils/library.ts";
 import LibraryPlug from "./LibraryPlug.vue";
 
 const offered = [
@@ -58,4 +58,12 @@ test("a source offering avatars alone is not said to offer nothing", async () =>
   const before = said();
   await mount(LibraryPlug, { open: true, plugged: "acme/s", offered: [], avatars: portraits, error: "" });
   assert.equal(said(), before);
+});
+
+test("the agents a source offers are listed there, led to the catalogue, with no box to tick", async () => {
+  const agents = [{ id: "ravel", state: "to_pull", agent: "", source: "acme/s", update: "" }] as TemplateView[];
+  const { find, findAll } = await mount(LibraryPlug, { open: true, plugged: "acme/s", offered: [], avatars: [], agents, error: "" });
+  assert.match(findAll("[data-test=library-plug-agent]")[0]!.textContent!, /ravel/);
+  assert.equal(findAll("[data-test=library-plug-agent] input").length, 0);
+  assert.match(find("[data-test=library-plug-agents]")!.textContent!, /catalogue/);
 });
