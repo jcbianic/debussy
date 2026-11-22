@@ -151,14 +151,28 @@ class Run:
 
 
 CONTEXT_WARN, CONTEXT_BAD = 0.7, 0.85  # the share of the window from which the context is to watch, then bad: it will have to compact
-DEFAULT_WINDOW = 200_000  # the context window when the stream does not say (a run still going has no `result` yet)
+
+WINDOWS = {  # the context window of the models Claude Code serves, by the prefix of the id it served
+    "claude-opus-4-6": 1_000_000,
+    "claude-sonnet-4-6": 1_000_000,
+    "claude-opus-5": 1_000_000,
+    "claude-sonnet-5": 1_000_000,
+    "claude-haiku-5": 1_000_000,
+    "claude-fable": 1_000_000,
+    "claude-haiku-4-5": 200_000,
+}
+
+
+def window_of(model: str) -> int:
+    """The window of the model served `model` (an id, like `claude-sonnet-5-5`), by the longest prefix of the table; 0 when unknown."""
+    return next((WINDOWS[p] for p in sorted(WINDOWS, key=len, reverse=True) if model.startswith(p)), 0)
 
 
 @dataclass(frozen=True)
 class Context:
     """How full a session's context is: what it held at a run's last turn (`used`, in tokens), the window of its model (0: not said),
-    the model Claude Code served ("": not said). Its `share` of the window (the default one when none was said, bounded to 1) and its
-    `level` judge it."""
+    the model Claude Code served ("": not said). Its `share` of the window (the one said, else the model's; bounded to 1; None when neither is known) and its
+    `level` ("unknown" then) judge it."""
 
     used: int = 0
     window: int = 0
@@ -166,15 +180,19 @@ class Context:
 
     @property
     def shown_window(self) -> int:
-        return self.window or DEFAULT_WINDOW
+        return self.window or window_of(self.model)
 
     @property
-    def share(self) -> float:
-        return min(1.0, self.used / self.shown_window)
+    def share(self) -> float | None:
+        window = self.shown_window
+        return min(1.0, self.used / window) if window else None
 
     @property
-    def level(self) -> Literal["ok", "warn", "bad"]:
-        return "bad" if self.share >= CONTEXT_BAD else "warn" if self.share >= CONTEXT_WARN else "ok"
+    def level(self) -> Literal["ok", "warn", "bad", "unknown"]:
+        share = self.share
+        if share is None:
+            return "unknown"
+        return "bad" if share >= CONTEXT_BAD else "warn" if share >= CONTEXT_WARN else "ok"
 
 
 def filled(before: Context, used: int, window: int, served: str) -> Context:
@@ -199,13 +217,16 @@ def missing_why(tools: Sequence[str]) -> str:
 
 def renews(c: Context, at: float) -> bool:
     """Whether a session whose context is `c` gives way to a new one at the launch of a run, past the share `at` of its window: never
-    a session that has said nothing of its context yet (ADR 0042, D5)."""
-    return c.used > 0 and c.share >= at
+    a session that has said nothing of its context yet (ADR 0042, D5), nor one whose window is unknown (D6)."""
+    share = c.share
+    return c.used > 0 and share is not None and share >= at
 
 
 def renewed(c: Context, at: float) -> str:
     """Why a session gave way to a new one: what is kept as its archiving's reason, and on its trail."""
-    return f"contexte rempli à {round(100 * c.share)} % de sa fenêtre (seuil {round(100 * at)} %) : une nouvelle session prend la suite"
+    return (
+        f"contexte rempli à {round(100 * (c.share or 0))} % de sa fenêtre (seuil {round(100 * at)} %) : une nouvelle session prend la suite"
+    )
 
 
 def succession_note(before: SessionEntry, last: Run | None) -> str:

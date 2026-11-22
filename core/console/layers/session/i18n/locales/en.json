@@ -81,7 +81,8 @@
       "unused": "unused"
     },
     "context": {
-      "left": "Left"
+      "left": "Left",
+      "unknown": "unknown window"
     },
     "filters": {
       "all": "All",

@@ -410,14 +410,14 @@ class AccessView(View):
 
 
 class ContextView(View):
-    """How full the context is (`model.Context`): what it holds, the window (the default one when the stream said none), `share` the
-    first over the second, from 0 to 1, and `level`, which judges it."""
+    """How full the context is (`model.Context`): what it holds, the window (0 when unknown: the stream said none, and the model is not known), `share` the
+    first over the second, from 0 to 1 (None when the window is unknown), and `level`, which judges it."""
 
     used: int
     window: int
     model: str = ""  # the model Claude Code served (its `init`), whose window it is: the full id, not the alias asked
-    share: float = 0.0
-    level: Literal["ok", "warn", "bad"] = "ok"
+    share: float | None = 0.0
+    level: Literal["ok", "warn", "bad", "unknown"] = "ok"
 
     @classmethod
     def of(cls, c: d.Context) -> ContextView:

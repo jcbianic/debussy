@@ -827,7 +827,8 @@ class Assignments:
         waits for its relief (never one going: ADR 0042, D5)."""
         if current is None or current.context is None or current.live:
             return False
-        return current.context.share >= self._at(a, current)
+        share = current.context.share
+        return share is not None and share >= self._at(a, current)
 
     def face(self, id: str) -> Path:
         """The image the agent's persona names (`face`), in the instance's repository: NOT_FOUND when it names none or there is no such
