@@ -93,6 +93,7 @@ se relaie pas : à son seuil, le même agent démarre une nouvelle session de la
 **D6. Le seuil se dit en part de la fenêtre de contexte du modèle de la session.** L'instance donne le sien (`[relief]` de son
 `debussy.toml`), un modèle peut avoir le sien, un poste aussi ; vaut celui du poste, sinon celui du modèle, sinon celui de l'instance.
 Une fenêtre d'un million de jetons ne se remplit pas comme une de deux cent mille, et la qualité baisse avant qu'elle soit pleine.
+Sans fenêtre connue (ni dite par le flux, ni celle d'un modèle de la table, ni gardée d'un run précédent du même modèle), il n'y a pas de part, donc pas de relève : même ligne que D5.
 
     [relief]
     threshold = 70                            # % de la fenêtre de contexte

@@ -81,7 +81,8 @@
       "unused": "non utilisé"
     },
     "context": {
-      "left": "Reste"
+      "left": "Reste",
+      "unknown": "fenêtre inconnue"
     },
     "filters": {
       "all": "Toutes",

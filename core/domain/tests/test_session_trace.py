@@ -1,6 +1,6 @@
 import json
 
-from debussy.session.model import DEFAULT_WINDOW, Run
+from debussy.session.model import Run
 from debussy.session.trace import Call, Edit, Init, RunTrace, Usage
 from debussy.session.trace import digest as digest_of
 
@@ -70,11 +70,11 @@ def test_connectors_are_the_servers_of_the_latest_init_with_their_calls():
     assert d.access is not None and d.access.mode == "bypassPermissions"
 
 
-def test_the_context_is_the_latest_usage_with_a_default_window():
+def test_the_context_is_the_latest_usage_with_an_unknown_window_when_none_is_known():
     d = digest([(1, tr(usage=Usage(used=50_000, window=0))), (2, tr(usage=Usage(used=120_000, window=1_000_000)))])
     assert d.context is not None and (d.context.used, d.context.window) == (120_000, 1_000_000)
     d = digest([(1, tr(usage=Usage(used=50_000)))])
-    assert d.context is not None and (d.context.used, d.context.window) == (50_000, DEFAULT_WINDOW)
+    assert d.context is not None and (d.context.used, d.context.window, d.context.share, d.context.level) == (50_000, 0, None, "unknown")
 
 
 def test_the_context_carries_its_share_and_its_level():
@@ -87,8 +87,8 @@ def test_the_context_carries_its_share_and_its_level():
     assert context(700) == (0.7, "warn")
     assert context(849) == (0.849, "warn")
     assert context(850) == (0.85, "bad")
-    assert context(5_000) == (1.0, "bad")  # beyond the window (the fallback may be smaller than the run): the share stops at 1
-    assert context(10, window=0) == (10 / DEFAULT_WINDOW, "ok")  # no window said: the fallback
+    assert context(5_000) == (1.0, "bad")  # beyond the window (the window said may be smaller than the run): the share stops at 1
+    assert context(10, window=0) == (None, "unknown")  # no window said, and the model unknown: no share
 
 
 def test_the_context_names_the_model_served_and_keeps_its_window_while_a_run_goes():
@@ -97,7 +97,7 @@ def test_the_context_names_the_model_served_and_keeps_its_window_while_a_run_goe
     d = digest([done, (2, tr(init=opus, usage=Usage(used=60_000)))])  # run 2 goes on: no `result`, no window yet
     assert d.context is not None and (d.context.used, d.context.window, d.context.model) == (60_000, 1_000_000, "claude-opus-x")
     d = digest([done, (2, tr(init=sonnet, usage=Usage(used=60_000)))])  # another model: its window is not known yet
-    assert d.context is not None and (d.context.window, d.context.model) == (DEFAULT_WINDOW, "claude-sonnet-y")
+    assert d.context is not None and (d.context.window, d.context.share, d.context.model) == (0, None, "claude-sonnet-y")
     d = digest([done, (2, tr(init=Init(mode="bypassPermissions")))])  # a run that used nothing changes nothing
     assert d.context is not None and (d.context.used, d.context.model) == (50_000, "claude-opus-x")
 
@@ -170,4 +170,12 @@ def test_the_window_is_deduced_from_the_model_served_when_the_stream_says_none()
     assert shown("claude-haiku-4-5-20251001").window == 200_000
     assert shown("claude-haiku-5-5").window == 1_000_000  # a prefix, not a word: haiku 4.5 and 5.5 differ
     assert shown("claude-opus-5-5", window=200_000).window == 200_000  # the stream wins over the table
-    assert shown("claude-opus-x").window == DEFAULT_WINDOW  # unknown: the fallback, until T2
+    c = shown("claude-foo-9")  # unknown, never seen: no window, no share
+    assert (c.window, c.share, c.level) == (0, None, "unknown")
+
+
+def test_an_unknown_model_is_judged_on_the_window_kept_from_a_run_that_said_it():
+    init = Init(model="claude-foo-9")
+    done = (1, tr(init=init, usage=Usage(used=50_000, window=300_000)))
+    d = digest([done, (2, tr(init=init, usage=Usage(used=150_000)))])
+    assert d.context is not None and (d.context.window, d.context.share, d.context.level) == (300_000, 0.5, "ok")

@@ -119,6 +119,16 @@ def test_a_run_lost_on_a_one_million_window_model_is_not_due_at_143k(world):
     assert (held.outcome, world.assignments.get("keeper-9").assignment.due) == ("resumed", False)
 
 
+def test_a_model_whose_window_is_unknown_never_makes_its_session_due(world):
+    first = kept(world, "Commence.")
+    world.agent.init(first.run, model="claude-foo-9")
+    world.agent.usage(first.run, used=150_000)  # no window said, none known
+    world.agent.finish(first.run, result="Fini.")
+    world.sessions.sweep()
+    held = kept(world, "Et ensuite ?")
+    assert (held.outcome, world.assignments.get("keeper-9").assignment.due) == ("resumed", False)
+
+
 def test_a_relief_is_relieved_by_a_new_assignment_of_its_name_told_its_handover_then_what_waited(world):
     first = kept(world, "Commence.")
     ends(world, first, 150_000)

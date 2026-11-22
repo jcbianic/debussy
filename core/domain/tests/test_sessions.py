@@ -918,14 +918,14 @@ def test_a_run_s_end_keeps_how_full_the_context_is_and_the_session_shows_it(worl
     assert c is not None and c.used == 150_000
 
 
-def test_a_session_whose_model_said_no_window_is_shown_against_the_default_one(world):
+def test_a_session_whose_model_said_no_window_and_is_unknown_has_no_share(world):
     t = tell(world, "alpha", "un", START)
     world.agent.usage(t.run, used=20_000)
     settle(world, t)
     s = world.store.session("alpha")
     assert (s.context_used, s.context_window) == (20_000, 0)  # kept as said
     c = world.sessions.get("alpha").session.context
-    assert c is not None and c.window == 200_000 and c.share == 0.1
+    assert c is not None and (c.window, c.share, c.level) == (0, None, "unknown")
 
 
 def test_a_run_lost_before_its_result_is_judged_on_the_window_of_the_model_served_and_writes_none(world):

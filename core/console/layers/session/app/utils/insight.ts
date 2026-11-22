@@ -4,7 +4,7 @@ import type { Tone } from "~/utils/tone";
 import type { ChangeView, ContextView } from "./sessions.ts";
 
 /** The tint of how full the context is: the brick judges it (`level`), this only maps it to a tone. */
-export const contextTone = (level: ContextView["level"]): Tone => level;
+export const contextTone = (level: ContextView["level"]): Tone => (level === "unknown" ? "neutral" : level);
 
 /** What the runs changed, in all: the files, the lines added, the lines removed. */
 export const changeTotals = (changes: readonly ChangeView[]) => ({

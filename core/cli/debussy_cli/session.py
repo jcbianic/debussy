@@ -43,7 +43,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 
@@ -57,6 +57,13 @@ app = typer.Typer(help="Sessions: tell one (it starts, resumes or queues as need
 Name = Annotated[str, typer.Option("--name", "--id", help="A session: its name, its uuid, or a unique prefix of 4+ characters.")]
 Reason = Annotated[str, typer.Option("--reason", help="Why; kept in the ledger.")]
 OWNER = "director, external, session:<name>, or <kind>:<ref> of another brick"
+
+
+def _context_line(c: Any) -> str:
+    """How full the context is, in one line: `context used/window (share%) level`, or `used/- unknown` when the window is unknown."""
+    if c.share is None:
+        return f"context {c.used}/- unknown"
+    return f"context {c.used}/{c.window} ({round(c.share * 100)}%) {c.level}"
 
 
 def _bytes_of(path: Path) -> bytes:
@@ -120,7 +127,7 @@ def show(
         last = d.runs[-1] if d.runs else None
         lines.append(f"run {last.n} {last.status}" if last else "run -")
         if c := s.context:
-            lines.append(f"context {c.used}/{c.window} ({round(c.share * 100)}%) {c.level}")
+            lines.append(_context_line(c))
         if runs:
             lines += [
                 f"run {r.n} {r.id} {r.status} {r.started_at} {r.ended_at or '-'} ${r.cost_usd or 0:g} debussy {r.debussy or 'unknown'}"
@@ -155,7 +162,7 @@ def trace(name: Name = "", as_json: Json = False) -> None:
         if t.access:
             lines.append(f"access {t.access.mode or '-'}  " + " ".join(f"{x.name}x{x.uses}" for x in t.access.tools))
         if t.context:
-            lines.append(f"context {t.context.used}/{t.context.window} ({round(t.context.share * 100)}%) {t.context.level}")
+            lines.append(_context_line(t.context))
         return "\n".join(lines)
 
     output(wiring.debussy().sessions.trace(target), as_json, text)
