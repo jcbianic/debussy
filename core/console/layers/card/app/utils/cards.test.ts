@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardSweepAt, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardStepText, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardPrimary, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardLineKey, cardLineStore, cardLineQueue, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailArtifacts, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardDecidePieces, cardDecideAnswers, cardDecideTabs, cardDecideNothing, cardDecideNextText, cardArtifactIsSvg, cardArtifactViewed, cardReviewQueue, cardSpanText, cardSpotRange, cardNoteHint, cardAheadText } from "./cards.ts";
+import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardSweepAt, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardStepText, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardPrimary, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardLineKey, cardLineStore, cardLineQueue, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailArtifacts, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardDecidePieces, cardDecideAnswers, cardDecideTabs, cardDecideNothing, cardDecideNextText, cardArtifactIsSvg, cardArtifactViewed, cardReviewQueue, cardSpanText, cardSpotRange, cardNoteHint, cardAheadText, cardDecidedText } from "./cards.ts";
 import { parentPath } from "../../../../app/utils/nav.ts";
 import { DAG, QUESTIONS, QUESTIONS_WIDE } from "../../test/fixtures.ts";
 import type { CardDetail, CardDiffRow, CardGroup, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
@@ -515,10 +515,27 @@ test("only an SVG follows the palette: the rasters, a Mermaid source and a looka
 const filed = (id: number, type: string, name = `${type}.md`) => ({ id, type, name }) as never;
 const said = (id: string, answer: unknown) => ({ id, text: id, answer }) as never;
 
-test("the panel shows the last deposit of each piece a verdict is taken on, in the order the pieces come", () => {
+const drawer = (type: string, form: string, ...versions: unknown[]) => ({ type, form, versions }) as never;
+const ver = (n: number, ...deposits: unknown[]) => ({ n, deposits }) as never;
+
+test("the panel shows the pieces the verdict is taken on first, then the last deposit of the last version of each other type, in the board's order", () => {
   const awaited = [{ deposits: [filed(3, "framing"), filed(5, "framing"), filed(4, "demo")] }, { deposits: [filed(6, "demo")] }];
-  assert.deepEqual(cardDecidePieces(awaited).map((d) => d.id), [5, 6]);
-  assert.deepEqual(cardDecidePieces([]), []);
+  const groups = [
+    { label: "Cadrage", types: [drawer("framing", "file", ver(1, filed(3, "framing")), ver(2, filed(5, "framing"))), drawer("questions", "questionnaire", ver(1, filed(12, "questions", "questions.toml")))] },
+    { label: "Conception", types: [drawer("plan", "file", ver(1, filed(20, "plan"), filed(21, "plan")), ver(2, filed(22, "plan"))), drawer("archi", "file", ver(1, filed(23, "archi", "archi.md"))), drawer("spare", "file")] },
+    { label: "Revue", types: [drawer("demo", "captures", ver(1, filed(8, "demo", "avant.png")), ver(3, filed(6, "demo", "apres.png"))), drawer("dag", "dag", ver(1, filed(30, "dag", "plan.toml")))] },
+  ] as never;
+  const pieces = cardDecidePieces({ awaited, groups } as never);
+  assert.deepEqual(pieces.map((p) => [p.deposit.id, p.version, p.aimed, p.shows]), [
+    [5, 2, true, "markdown"], [6, 3, true, "link"], [22, 2, false, "markdown"], [23, 1, false, "markdown"], [30, 1, false, "link"],
+  ]);
+  assert.deepEqual(cardDecidePieces({ awaited: [], groups: [] }), []);
+});
+
+test("how a piece is shown is decided by its form first, then its name: a dag never shows its TOML, a text file is a <pre>", () => {
+  const one = (form: string, name: string) => cardDecidePieces({ awaited: [], groups: [{ label: "", types: [drawer("t", form, ver(1, filed(1, "t", name)))] }] } as never)[0]!.shows;
+  assert.deepEqual([["file", "a.md"], ["file", "a.txt"], ["file", "a.png"], ["dag", "a.toml"], ["link", "a.md"], ["captures", "a.md"], ["prototype", "a.md"]].map(([f, n]) => one(f!, n!)),
+    ["markdown", "text", "link", "link", "link", "link", "link"]);
 });
 
 test("the answers the panel shows are those given to the questionnaire's last deposit; an open question is not one", () => {
@@ -649,9 +666,11 @@ test("« Revenir au DAG » is Échap and « Prochaine prête » has no key of it
   assert.deepEqual([acts["card.dag.back"], acts["card.dag.next"]], [back, next]);
 });
 
-test("the panel's tabs: a piece each, in order, then « Réponses » when there are answers", () => {
-  const a = { id: 5, name: "cadrage.md" }, b = { id: 6, name: "plan.md" };
-  assert.deepEqual(cardDecideTabs([a], [], FR_TONGUE), [{ id: "piece:5", label: "cadrage.md" }]);
+test("the panel's tabs: a piece each, in order, then « Réponses » when there are answers; only an aimed piece has the gavel", () => {
+  const piece = (id: number, name: string, aimed = false) => ({ deposit: { id, name }, version: 1, aimed, shows: "markdown" }) as never;
+  const a = piece(5, "cadrage.md", true), b = piece(6, "plan.md");
+  assert.deepEqual(cardDecideTabs([a], [], FR_TONGUE), [{ id: "piece:5", label: "cadrage.md", icon: "i-lucide-gavel", iconLabel: "Objet du verdict" }]);
+  assert.deepEqual(cardDecideTabs([b], [], FR_TONGUE), [{ id: "piece:6", label: "plan.md" }]);
   assert.deepEqual(cardDecideTabs([a], [1], FR_TONGUE).map((t) => t.label), ["cadrage.md", "Réponses"]);
   assert.deepEqual(cardDecideTabs([a, b], [], FR_TONGUE).map((t) => t.id), ["piece:5", "piece:6"]);
   assert.deepEqual(cardDecideTabs([], [1], FR_TONGUE), [{ id: "answers", label: "Réponses" }]);
@@ -732,6 +751,13 @@ test("a queue kept before ranges is read back, and a range that cannot be one is
   const c = { path: "a.py", line: 3, side: "new", text: "x" };
   const kept = cardReviewQueue(JSON.stringify([c, { ...c, end_line: 5 }, { ...c, end_line: 3 }, { ...c, end_line: 2 }, { ...c, end_line: "5" }, { ...c, end_line: 5.5 }, { ...c, end_line: null }]));
   assert.deepEqual(kept.map((x) => x.end_line), [undefined, 5, 3, null], "an end before the start, or not a whole number, leaves the comment out");
+});
+
+test("what the toast says of a verdict: the label of the option chosen, on the card's number, in the tongue", () => {
+  const awaited = [{ id: "validation", options: [{ id: "ok", label: "Validé" }, { id: "fix", label: "Corriger" }] }] as never;
+  assert.equal(cardDecidedText(awaited, { decision: "validation", option: "fix", note: "" }, 12, FR_TONGUE), "Corriger sur #12");
+  assert.equal(cardDecidedText(awaited, { decision: "validation", option: "ok", note: "" }, 3, tongueOf("en")), "Validé on #3");
+  assert.equal(cardDecidedText(awaited, { decision: "autre", option: "x", note: "" }, 3, FR_TONGUE), "x sur #3");   // an option not found: its id, never nothing
 });
 
 test("cardTabPath opens the card on a type's tab, the type encoded", () => {

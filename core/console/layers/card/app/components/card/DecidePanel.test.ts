@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import { AWAITED, detail, QUESTIONS_DONE } from "../../../test/fixtures.ts";
@@ -7,7 +7,8 @@ import DecidePanel from "./DecidePanel.vue";
 const framing = { ...AWAITED.deposits[0]!, id: 5, type: "framing", name: "cadrage.md" };
 const awaiting = detail({ awaited: [{ ...AWAITED, id: "framing", label: "Verdict de cadrage", on: ["framing"], deposits: [framing] }] });
 const answers = QUESTIONS_DONE.versions[0]!.deposits[0]!.questions;
-const base = { open: true, detail: awaiting, pieces: [framing], texts: { 5: "# Le cadrage\n\nTrier par activité." }, answers, left: 0, busy: false, failure: "" };
+const piece = (deposit: typeof framing, aimed = false, version = 1, shows = "markdown" as "markdown" | "text" | "link") => ({ deposit, version, aimed, shows });
+const base = { open: true, detail: awaiting, pieces: [piece(framing, true)], texts: { 5: "# Le cadrage\n\nTrier par activité." }, answers, left: 0, busy: false, failure: "" };
 const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, " ").trim();
 
 test("the panel is the card's: its title, its board and number, and a way to its page", async () => {
@@ -19,15 +20,15 @@ test("the panel is the card's: its title, its board and number, and a way to its
 
 test("above the verdict, the piece it is taken on, read as markdown", async () => {
   const { find } = await mount(DecidePanel, base);
-  const piece = find("[data-test=card-decide-piece]")!;
-  assert.equal(text(piece.querySelector("[data-test=card-decide-piece-name]")), "cadrage.md");
-  assert.match(text(piece.querySelector(".md"))!, /Trier par activité\./);   // formatted, not its source
+  const shown = find("[data-test=card-decide-piece]")!;
+  assert.equal(text(shown.querySelector("[data-test=card-decide-piece-name]")), "cadrage.md");
+  assert.match(text(shown.querySelector(".md"))!, /Trier par activité\./);   // formatted, not its source
 });
 
 test("with a piece and answers, two tabs: the piece first, the answers on a click, the verdict still there", async () => {
   const { find, findAll } = await mount(DecidePanel, base);
   const tabs = findAll("[data-test=card-decide-tabs] button");
-  assert.deepEqual(tabs.map((t) => text(t)), ["cadrage.md", "Réponses"]);
+  assert.deepEqual(tabs.map((t) => text(t)), ["cadrage.md Objet du verdict", "Réponses"]);
   assert.equal(tabs[0]!.getAttribute("aria-pressed"), "true");
   assert.equal(find("[data-test=card-decide-read] [data-test=card-decide-piece]") !== null, true);
   assert.equal(findAll("[data-test^=card-answered-]").length, 0);
@@ -46,7 +47,7 @@ test("a single piece with no answers has no tab bar", async () => {
 
 test("two pieces: a click on the second tab shows the second piece", async () => {
   const plan = { ...framing, id: 6, type: "plan", name: "plan.md" };
-  const { find, findAll } = await mount(DecidePanel, { ...base, answers: [], pieces: [framing, plan], texts: { 5: "# Le cadrage", 6: "# Le plan" } });
+  const { find, findAll } = await mount(DecidePanel, { ...base, answers: [], pieces: [piece(framing, true), piece(plan)], texts: { 5: "# Le cadrage", 6: "# Le plan" } });
   assert.equal(text(find("[data-test=card-decide-piece-name]")), "cadrage.md");
   (findAll("[data-test=card-decide-tabs] button")[1] as HTMLButtonElement).click();
   await new Promise((r) => setTimeout(r));
@@ -115,6 +116,128 @@ test("the card is read before it is drawn", async () => {
   assert.match(text(find("[data-test=card-decide-reading]"))!, /se lit/);
 });
 
+const other = (n: number) => detail({ card: { ...awaiting.card, id: n, title: `Carte ${n}` }, awaited: awaiting.awaited });
+const win = window as unknown as Record<string, unknown>;
+const original = win.matchMedia;
+afterEach(() => { win.matchMedia = original; });   // one process runs every file: the stub leaves nothing behind
+const later = (ms = 40) => new Promise((r) => setTimeout(r, ms));
+const foot = (find: (s: string) => Element | null) => [find("[data-test=card-option-framing-ok]"), find("[data-test=card-decide-next]")] as (HTMLButtonElement | null)[];
+
+test("the first opening is not an arrival: no focus move, no announcement, no mark", async () => {
+  const { find } = await mount(DecidePanel, { ...base, left: 1 });
+  await later();
+  assert.equal(text(find("[data-test=card-decide-live]")), "");
+  assert.equal(find("[data-arrived]"), null);
+  assert.notEqual(document.activeElement, find("[data-test=card-decide-title]"));
+  assert.deepEqual(foot(find).map((b) => b?.disabled), [false, false]);
+});
+
+test("another card slides in: the foot is inactive while it does, then the focus is on the title, the card is announced and its number marked", async () => {
+  win.matchMedia = (q: string) => ({ matches: false, media: q });
+  const { find, set } = await mount(DecidePanel, { ...base, left: 1 });
+  await set({ detail: other(2) });
+  assert.deepEqual(foot(find).map((b) => b?.disabled), [true, true]);   // entering
+  await later();
+  assert.deepEqual(foot(find).map((b) => b?.disabled), [false, false]);
+  assert.equal(document.activeElement, find("[data-test=card-decide-title]"));
+  assert.equal(text(find("[data-test=card-decide-live]")), "Carte #2 : Carte 2");
+  assert.equal(find("[data-description] [data-arrived]") !== null, true);
+});
+
+test("with reduced motion, the new card is drawn and the foot active at once, with no transition to wait for", async () => {
+  win.matchMedia = (q: string) => ({ matches: q === "(prefers-reduced-motion: reduce)", media: q });
+  const { find, set } = await mount(DecidePanel, { ...base, left: 1 });
+  await set({ detail: other(2) });
+  assert.equal(text(find("[data-test=card-decide-title]")), "Carte 2");
+  assert.deepEqual(foot(find).map((b) => b?.disabled), [false, false]);
+});
+
+test("a verdict on the framing of a card with a plan and an architecture: three tabs, the framing first and open, the only one marked as the verdict's subject", async () => {
+  const plan = { ...framing, id: 6, type: "plan", name: "plan.md" }, archi = { ...framing, id: 7, type: "archi", name: "archi.md" };
+  const { find, findAll } = await mount(DecidePanel, { ...base, answers: [], pieces: [piece(framing, true), piece(plan), piece(archi)], texts: { 5: "# Le cadrage", 6: "# Le plan", 7: "# L'archi" } });
+  const tabs = findAll("[data-test=card-decide-tabs] button");
+  assert.equal(tabs.length, 3);
+  assert.equal(tabs[0]!.getAttribute("aria-pressed"), "true");
+  assert.deepEqual(tabs.map((t) => t.querySelector("[data-icon]")?.getAttribute("data-icon") ?? null), ["i-lucide-gavel", null, null]);
+  assert.equal(text(tabs[0]!.querySelector(".sr-only")), "Objet du verdict");
+  const name = find("[data-test=card-decide-piece-name]")!;
+  assert.equal(text(name), "cadrage.md");
+  assert.equal(text(find("[data-test=card-decide-piece] [data-test=card-decide-aimed]")), "Objet du verdict");
+  (tabs[1] as HTMLButtonElement).click();
+  await new Promise((r) => setTimeout(r));
+  assert.equal(text(find("[data-test=card-decide-piece-name]")), "plan.md");
+  assert.equal(find("[data-test=card-decide-aimed]"), null);
+});
+
+test("a piece drawn as text is a <pre>, and while it is being read says so", async () => {
+  const notes = { ...framing, id: 8, type: "notes", name: "notes.txt" };
+  const { find, set } = await mount(DecidePanel, { ...base, answers: [], pieces: [piece(notes, false, 1, "text")], texts: { 8: "Une note" } });
+  assert.equal(text(find("[data-test=card-decide-piece] pre")), "Une note");
+  await set({ texts: {} });
+  assert.equal(find("[data-test=card-decide-piece] pre"), null);
+  assert.equal(find("[data-test=card-decide-piece] .card-decide__quiet") !== null, true);
+});
+
+test("a demo in captures is a link to its version on the card's page, and nothing of it is read as text", async () => {
+  const demo = { ...framing, id: 9, type: "demo", name: "avant.png" };
+  const { find } = await mount(DecidePanel, { ...base, answers: [], pieces: [piece(demo, false, 3, "link")], texts: {} });
+  const link = find("[data-test=card-decide-piece] a")!;
+  assert.equal(text(link), "Voir ce dépôt sur la page de la carte");
+  assert.equal(link.getAttribute("href"), "/cards/1/artifacts/demo/3");
+  assert.equal(find("[data-test=card-decide-piece] pre"), null);
+  assert.equal(find("[data-test=card-decide-piece] .md"), null);
+});
+
+const widen = (find: (s: string) => Element | null) => find("[data-test=card-decide-widen]") as HTMLButtonElement;
+const escape = (find: (s: string) => Element | null) => find("[data-slideover]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+
+test("« Agrandir » widens the panel and says « Réduire »; a second click brings it back; it stands before « Sa page »", async () => {
+  const { find, findAll } = await mount(DecidePanel, base);
+  const content = () => find("[data-slideover]")!.getAttribute("data-ui-content");
+  assert.equal(content(), "card-decide");
+  assert.equal(widen(find).getAttribute("aria-pressed"), "false");
+  assert.equal(widen(find).getAttribute("aria-label"), "Agrandir");
+  assert.equal(widen(find).parentElement!.getAttribute("data-tip"), "Agrandir");
+  widen(find).click();
+  await later(2);
+  assert.equal(widen(find).getAttribute("aria-pressed"), "true");
+  assert.match(content()!, /card-decide--wide/);
+  assert.equal(widen(find).parentElement!.getAttribute("data-tip"), "Réduire");
+  widen(find).click();
+  await later(2);
+  assert.equal(widen(find).getAttribute("aria-pressed"), "false");
+  assert.equal(content(), "card-decide");
+  const order = findAll("[data-test=card-decide-widen], [data-test=card-decide-page]").map((e) => e.getAttribute("data-test"));
+  assert.deepEqual(order, ["card-decide-widen", "card-decide-page"]);
+});
+
+test("a wide panel stays wide on another card, and goes back to normal when it is closed and opened again", async () => {
+  const { find, set } = await mount(DecidePanel, { ...base, left: 1 });
+  widen(find).click();
+  await later(2);
+  await set({ detail: other(2) });
+  await later();
+  assert.match(find("[data-slideover]")!.getAttribute("data-ui-content")!, /card-decide--wide/);
+  assert.equal(find("[data-test=card-decide-foot] [data-test=card-decisions]") !== null, true);
+  assert.equal(find("[data-test=card-decide-foot] [data-test=card-decide-next]") !== null, true);
+  await set({ open: false });
+  await set({ open: true });
+  assert.equal(find("[data-slideover]")!.getAttribute("data-ui-content"), "card-decide");
+});
+
+test("wide, Escape narrows the panel and does not close it; narrow, Escape closes it", async () => {
+  const { find, emitted } = await mount(DecidePanel, base);
+  widen(find).click();
+  await later(2);
+  escape(find);
+  await later(2);
+  assert.equal(emitted["update:open"], undefined);
+  assert.equal(find("[data-slideover]")!.getAttribute("data-ui-content"), "card-decide");
+  escape(find);
+  await later(2);
+  assert.deepEqual(emitted["update:open"], [[false]]);
+});
+
 test("once the verdict is taken, the pieces stay and « Carte suivante » becomes the main button", async () => {
   const done = detail({ awaited: [], decisions: [{ id: 6, decision: "framing", option: "go", text: "Verdict de cadrage : Go", green: true, note: "", at: "2026-11-19T12:50:31Z", actor: "director", actor_name: "director" }] });
   const { find } = await mount(DecidePanel, { ...base, detail: done, left: 1 });
@@ -124,7 +247,7 @@ test("once the verdict is taken, the pieces stay and « Carte suivante » become
 
 test("a link the verdict is taken on is drawn in the panel, with a way to open it, not sent to the card's page", async () => {
   const pr = { ...framing, id: 9, type: "pr", name: "Corriger le crash", url: "https://github.com/acme/app/pull/12" };
-  const { find } = await mount(DecidePanel, { ...base, pieces: [pr], texts: {} });
+  const { find } = await mount(DecidePanel, { ...base, answers: [], pieces: [piece(pr, true, 1, "link")], texts: {} });
   assert.equal(find("[data-test=card-link-open]")!.getAttribute("href"), "https://github.com/acme/app/pull/12");
   assert.match(text(find("[data-test=card-link-9]"))!, /Corriger le crash/);
 });

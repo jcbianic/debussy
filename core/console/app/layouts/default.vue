@@ -122,7 +122,7 @@ await settledReads();   // what the header and the sidebar draw is read before t
                      :error="fab.adding.failure.value" @submit="fab.add" />
     <ClientOnly>
       <CardDecidePanel v-model:open="decide.open.value" :detail="decide.detail.value" :pieces="decide.pieces.value" :texts="decide.texts.value" :answers="decide.answers.value" :left="decide.remaining.value"
-                       :busy="decide.deciding.busy.value" :failure="decide.deciding.failure.value" @decide="decide.decide" @skip="decide.skip" />
+                       :busy="decide.busy.value" :failure="decide.deciding.failure.value" @decide="decide.decide" @skip="decide.skip" />
     </ClientOnly>
     <AppPalette v-model:open="palette" v-model:search-term="typed" :commands="bound" :cards="found" :answered="answered" @run="run" @open="(n) => navigateTo(`/cards/${n}`)" />
     <Transition name="curtain"><AppCurtain v-if="reach.state.value !== 'up'" :state="reach.state.value" @retry="reach.retry" /></Transition>

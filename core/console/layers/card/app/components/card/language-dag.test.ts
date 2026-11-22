@@ -40,10 +40,11 @@ test("the verdict panel says its words in English", async () => {
   const awaiting = detail({ awaited: [{ ...AWAITED, id: "framing", label: "Verdict", on: ["framing"], deposits: [framing] }] });
   const answers = QUESTIONS_DONE.versions[0]!.deposits[0]!.questions;
   await inLanguage("en", async () => {
-    const { find, findAll } = await mount(DecidePanel, { open: true, detail: awaiting, pieces: [framing], texts: { 5: "# Le cadrage" }, answers, left: 2, busy: false, failure: "" });
+    const { find, findAll } = await mount(DecidePanel, { open: true, detail: awaiting, pieces: [{ deposit: framing, version: 1, aimed: true, shows: "markdown" }], texts: { 5: "# Le cadrage" }, answers, left: 2, busy: false, failure: "" });
     assert.equal(find("[data-description]")!.textContent, "Self · card 1");
     assert.equal(text(find, "[data-test=card-decide-page]"), "Its page");
-    assert.deepEqual(findAll("[data-test=card-decide-tabs] button").map((b) => b.textContent!.trim()), ["cadrage.md", "Answers"]);
+    assert.deepEqual(findAll("[data-test=card-decide-tabs] button").map((b) => b.textContent!.trim()), ["cadrage.md Subject of the verdict", "Answers"]);
+    assert.equal(text(find, "[data-test=card-decide-aimed]"), "Subject of the verdict");
     assert.equal(text(find, "[data-test=card-decide-next]"), "Next card (2 more to decide)");
     const none = await mount(DecidePanel, { open: true, detail: detail({ awaited: [] }), pieces: [], texts: {}, answers: [], left: 0, busy: false, failure: "" });
     assert.equal(text(none.find, "[data-test=card-decide-nothing]"), "Nothing to decide on this card.");

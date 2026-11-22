@@ -1,6 +1,7 @@
 // The components from outside the console (Nuxt, Nuxt UI), reduced to the element they draw: a presenter's test checks the presenter,
 // not them. A presenter that uses one missing here fails to import, naming it: add it.
 import { defineComponent, h } from "vue";
+export { Transition } from "vue";   // the real one: a presenter's test sees its hooks (before-enter, after-enter) as the browser runs them
 
 const element = (name, tag, props, attrs) => defineComponent({
   name, props, emits: ["update:modelValue"],
@@ -22,7 +23,7 @@ export const UButton = defineComponent({
     ? h("a", { href: p.to }, [p.label, slots.default?.()])
     : h("button", { type: p.type ?? "button", disabled: p.disabled || p.loading }, [p.label, slots.default?.()]),
 });
-export const UTooltip = element("UTooltip", "span", ["text", "content", "disabled", "kbds"], (p) => ({ "data-kbds": p.kbds?.join(" "), "data-disabled": p.disabled ? "" : undefined }));
+export const UTooltip = element("UTooltip", "span", ["text", "content", "disabled", "kbds"], (p) => ({ "data-tip": p.text, "data-kbds": p.kbds?.join(" "), "data-disabled": p.disabled ? "" : undefined }));
 export const UKbd = element("UKbd", "kbd", ["value"], (p) => ({ textContent: p.value }));
 export const UFormField = element("UFormField", "label", ["label"], (p) => ({ "data-label": p.label }));
 export const UAlert = element("UAlert", "p", ["title"], (p) => ({ role: "alert", textContent: p.title }));
@@ -47,8 +48,12 @@ export const UCommandPalette = defineComponent({
     h("button", { type: "button", "data-close": "", onClick: () => emit("update:open", false) }),
   ]),
 });
-/** A panel drawn open: its trigger (default slot), its description, its actions, its body, then its footer. */
+/** A panel drawn open: its trigger (default slot), its description, its actions, its body, then its footer. Its content's class is `data-ui-content`;
+ *  Escape asks `content.onEscapeKeyDown` first, then closes (`update:open`) unless that call prevented it, as the real one does. */
 export const USlideover = defineComponent({
-  name: "USlideover", props: ["open", "title", "description", "ui"],
-  setup: (p, { slots }) => () => h("div", { "data-slideover": p.title }, [slots.default?.(), h("p", { "data-description": "" }, p.description), slots.actions?.(), slots.body?.(), slots.footer?.()]),
+  name: "USlideover", props: ["open", "title", "description", "ui", "content"], emits: ["update:open"],
+  setup: (p, { slots, emit }) => {
+    const escape = (e) => { if (e.key !== "Escape") return; p.content?.onEscapeKeyDown?.(e); if (!e.defaultPrevented) emit("update:open", false); };
+    return () => h("div", { "data-slideover": p.title, "data-ui-content": p.ui?.content, onKeydown: escape }, [slots.default?.(), slots.title ? h("div", { "data-title": "" }, slots.title()) : null, h("p", { "data-description": "" }, slots.description ? slots.description() : p.description), slots.actions?.(), slots.body?.(), slots.footer?.()]);
+  },
 });
