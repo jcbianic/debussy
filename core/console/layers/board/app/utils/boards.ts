@@ -109,9 +109,6 @@ export const boardPresenceText = (p: BoardPresence | undefined, { label }: Tongu
 /** What a recruit's line says under its name: the posts it holds, or its department when it holds none (empty when it says neither). */
 export const boardRecruitSub = (r: Pick<BoardRecruit, "posts" | "department">): string => r.posts.join(", ") || r.department || "";
 
-/** Where a recruit's own page is (the Agent layer's, reached by its address: a layer calls no other's utils). */
-export const boardRecruitPage = (agent: string): string => `/organisation/${encodeURIComponent(agent)}`;
-
 /** Why a recruit cannot be sent away, or "" when it can: a holder is freed from the Configurer page, never from the team's list. */
 export const boardRecruitKept = (r: Pick<BoardRecruit, "agent_name" | "posts">, { t }: Tongue): string =>
   r.posts.length ? t("board.recruit.kept", { name: r.agent_name, post: r.posts[0] }) : "";

@@ -32,7 +32,7 @@ const held = computed(() => props.posts.map((p) => ({ label: p.post, value: t("a
       </template>
       <BaseEmpty v-else>{{ $t('agent.rail.noPersona') }}</BaseEmpty>
       <p data-test="agent-id">{{ $t('agent.rail.id') }} · <BaseCopyId :id="agent.id" @copy="(id) => $emit('copy', id)" /></p>
-      <p v-if="agent.department" data-test="agent-department">{{ $t('agent.rail.department') }} · <NuxtLink to="/organisation?view=departments" class="agent-link">{{ agent.department }}</NuxtLink></p>
+      <p v-if="agent.department" data-test="agent-department">{{ $t('agent.rail.department') }} · <NuxtLink :to="`${organisationPath()}?view=departments`" class="agent-link">{{ agent.department }}</NuxtLink></p>
     </div>
   </BaseFold>
   <BaseFold name="agent-rail-permissions" :title="$t('agent.rail.permissions')" icon="i-lucide-shield">

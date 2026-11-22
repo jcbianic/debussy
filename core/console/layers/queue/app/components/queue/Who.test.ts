@@ -7,7 +7,7 @@ const job = (over = {}) => ({ owner: "ab12", owner_name: "Ravel", owner_where: [
 
 test("a job says who it is for, and the agent, its card and its board each lead to their page", async () => {
   const { find, findAll } = await mount(Who, { job: job({ owner_where: [{ key: "agent:ravel", name: "Ravel" }, { key: "card:3", name: "carte #3" }, { key: "board:alpha", name: "Alpha" }] }) });
-  assert.deepEqual(findAll("a").map((a) => [a.textContent, a.getAttribute("href")]), [["Ravel", "/organisation/ravel"], ["carte #3", "/cards/3"], ["Alpha", "/boards/alpha"]]);
+  assert.deepEqual(findAll("a").map((a) => [a.textContent, a.getAttribute("href")]), [["Ravel", "/agents/ravel"], ["carte #3", "/cards/3"], ["Alpha", "/boards/alpha"]]);
   assert.equal(find("[data-test=queue-owner]")!.textContent!.replace(/\s+/g, " ").trim(), "Ravel carte #3 · Alpha");
 });
 

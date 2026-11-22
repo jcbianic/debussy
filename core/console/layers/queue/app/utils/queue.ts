@@ -100,12 +100,15 @@ export const QUEUE_COMMANDS: PageCommands = { page: tk("queue.title"), list: [
   { id: "queue.pause", label: tk("queue.pausing.command"), icon: "i-lucide-circle-pause", keys: ["shift+p"] },
 ] };
 
-const PLACE_PAGES: Record<string, string> = { agent: "/organisation", card: "/cards", board: "/boards" };
+const PLACE_PAGES: Record<string, string> = { card: "/cards", board: "/boards" };
 /** The page a place of a job leads to (`owner_where`'s opaque key: `agent:<id>`, `card:<n>`, `board:<id>`), none for a kind that has no page. */
-export function queuePlacePath(key: string): string | null {
+export function queuePlacePath(key: string, agentPage: (id: string) => string): string | null {
   const [kind = "", ...rest] = key.split(":");
+  if (!rest.length) return null;
+  const id = rest.join(":");
+  if (kind === "agent") return agentPage(id);   // the Agent layer's `agentPath`, handed in: a layer calls no other's utils
   const page = PLACE_PAGES[kind];
-  return page && rest.length ? `${page}/${encodeURIComponent(rest.join(":"))}` : null;
+  return page ? `${page}/${encodeURIComponent(id)}` : null;
 }
 
 /** The most of an output the console keeps in memory, in characters: a window over its end (the gateway reads 1 MiB at most at a time). */

@@ -22,8 +22,11 @@ export type LearningAmong = NonNullable<Learning["among"]>;
 export type PostComparison = Schemas["PostComparison"];
 export type ComparedAgent = Schemas["ComparedAgent"];
 
+/** The agents' page (the former Organisation page): with `agentPath`, the only place that knows its address. */
+export const organisationPath = () => "/agents";
+
 /** An agent's page, by its id. */
-export const agentPath = (id: string) => `/organisation/${encodeURIComponent(id)}`;
+export const agentPath = (id: string) => `${organisationPath()}/${encodeURIComponent(id)}`;
 
 export type AgentTab = "assignments" | "delegations" | "versions" | "skills" | "documents" | "costs" | "comparison" | "instructions" | "learning";
 const TABS: readonly AgentTab[] = ["assignments", "delegations", "versions", "skills", "documents", "costs", "comparison", "instructions", "learning"];

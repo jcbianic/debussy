@@ -270,7 +270,7 @@ const ENGLISH_PAGES = [
   { group: "the account", path: "/account", says: /Account|Claude Code/, never: /Compte|Connexion|déconnecter/ },
   { group: "the machine and the queue", path: "/observability/host", says: /Machine|Load|Processor/i, never: /Charge de|Processeur|Mémoire vive|Aucun/ },
   { group: "the machine and the queue", path: "/observability/queue", says: /Queue|Jobs/i, never: /File d'attente|Travaux en|Aucun travail/ },
-  { group: "the agents", path: "/organisation", says: /Organization/, never: /Organisation|Aucun agent|Affectations|Départements/ },
+  { group: "the agents", path: "/agents", says: /their posts and their departments/, never: /leurs postes|Aucun agent|Affectations|Départements/ },   // « Agents » is the same word in both languages: the meta is what tells which one is drawn
   { group: "the sessions", path: "/observability/sessions", says: /Sessions/, never: /Aucune session|Archivées|Statut/ },
 ];
 
@@ -327,6 +327,20 @@ test("the old address of the sessions redirects, its query with it, and so does 
   errors.splice(before).forEach((e) => assert.match(e, /40[14]/));   // the reads refused at the door, the session that does not exist
 });
 
+test("the old address of the agents, /organisation, is permanent: its query and its hash go with it, for the server and for the browser's own navigation", EACH, async () => {
+  for (const [from, to] of [["/organisation", "/agents"], ["/organisation/card-handler?view=costs", "/agents/card-handler?view=costs"]]) {
+    const asked = await fetch(`${BASE}${from}`, { redirect: "manual" });
+    assert.equal(asked.status, 301, from);
+    assert.equal(new URL(asked.headers.get("location"), BASE).pathname + new URL(asked.headers.get("location"), BASE).search, to);
+  }
+  await page.goto(`${BASE}/organisation?view=list#bas`);   // a former `?view=` leads to the page, and the hash stays
+  await page.waitForURL(`${BASE}/agents?view=list#bas`);
+  await page.goto(`${BASE}/observability/sessions`);
+  await hydrated();
+  await page.evaluate(() => window.useNuxtApp().$router.push("/organisation/card-handler?view=costs#x"));   // the browser's own navigation: the route sends on
+  await page.waitForURL(`${BASE}/agents/card-handler?view=costs#x`);
+});
+
 test("the home page is the Director's: it redirects nowhere, shows the health band, and the brand leads back to it", EACH, async () => {
   await page.goto(BASE);
   await page.locator("[data-test=home-health]").waitFor();
@@ -347,7 +361,7 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
   // the Accueil alone first, with no header, then two sections, Boards then Opération; a board defined has its own entry too, once the engine's pass has registered it, before « Gérer les boards »
   assert.deepEqual(await page.locator("#rail nav h2").evaluateAll((h) => h.map((e) => e.dataset.test)), ["nav-section-boards", "nav-section-operation"]);
   assert.deepEqual(await page.locator("#rail nav h2").allInnerTexts(), ["BOARDS", "OPÉRATION"]);   // innerText follows the header's uppercase
-  assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Accueil", "Gérer les boards", "Organisation", "Skills", "Observabilité", "Instance Steward"]);
+  assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Accueil", "Gérer les boards", "Agents", "Skills", "Observabilité", "Instance Steward"]);
   assert.equal(await page.locator("#rail nav a").first().getAttribute("data-test"), "nav-home");   // above « Boards »
   assert.equal(await page.locator("[data-test=nav-home]").getAttribute("aria-current"), null);   // not the page: no path below the root is the home
   assert.equal(await page.locator("[data-test=tab-count-Sessions]").count(), 0);   // the tab Sessions has a badge only while a run goes
@@ -2816,10 +2830,10 @@ test("the other pages stay drawn by the server: `/instance` carries its title in
   assert.doesNotMatch(home, /home-health/);
 });
 
-test("the Organisation page, reached from the sidebar, draws the agents of the instance in its views, the one chosen kept", EACH, async () => {
+test("the Agents page, reached from the sidebar, draws the agents of the instance in its views, the one chosen kept", EACH, async () => {
   await page.goto(`${BASE}/observability/sessions`);
   await page.click("[data-test=nav-organisation]");
-  await page.waitForURL(/\/organisation$/);
+  await page.waitForURL(/\/agents$/);
   // its posts first: each board's Board Steward, its agent and its share
   await page.locator("[data-test=org-post]", { hasText: "Board Steward" }).first().waitFor();
   assert.match(await page.locator("[data-test=org-post]", { hasText: "Board Steward" }).first().innerText(), /board-steward[\s\S]*100 %/);
@@ -2828,20 +2842,20 @@ test("the Organisation page, reached from the sidebar, draws the agents of the i
   await page.waitForURL(/view=departments/);
   await page.locator("[data-test=org-department]").first().waitFor();   // the URL changes before the view is drawn
   assert.deepEqual(await page.locator("[data-test=org-department] .org-column-head b").allInnerTexts(), ["Sans département"]);
-  await page.goto(`${BASE}/organisation?view=tree`);   // the former view leads to the departments (ADR 0071, D4): drawn, the address left as it is
+  await page.goto(`${BASE}/agents?view=tree`);   // the former view leads to the departments (ADR 0071, D4): drawn, the address left as it is
   await page.locator("[data-test=org-department]").first().waitFor();
   assert.match(page.url(), /view=tree$/);
   await hydrated();   // drawn by the server, the page binds its keys once hydrated
   await page.keyboard.press("l");   // a command per view, kept in the URL
   await page.waitForURL(/view=list/);
-  await page.goto(`${BASE}/organisation`);   // and for the next visit
+  await page.goto(`${BASE}/agents`);   // and for the next visit
   await page.locator("[data-test=agent-row]").first().waitFor();
   const ids = await page.locator("[data-test=agent-row] .agent-name").allInnerTexts();
   assert.deepEqual(ids, ["board-steward", "card-handler", "instance", "instance-steward"]);
-  assert.match(await page.title(), /^Organisation · Démo/);   // the instance may have been renamed by a test above
+  assert.match(await page.title(), /^Agents · Démo/);   // the instance may have been renamed by a test above
   // a row leads to the agent's page: its views, a command each, kept in the URL; in its rail, its persona and its permissions
   await page.click("[data-test=agent-row] a:has-text('board-steward')");
-  await page.waitForURL(/\/organisation\/board-steward$/);
+  await page.waitForURL(/\/agents\/board-steward$/);
   await page.locator("[data-test=agent-tab]").waitFor();
   assert.match(await page.locator("[data-test=agent-permissions]").innerText(), /personne/);
   await page.keyboard.press("i");
@@ -2849,7 +2863,7 @@ test("the Organisation page, reached from the sidebar, draws the agents of the i
   await page.getByText("Aucune instruction : Claude Code tel qu'il est.").waitFor();   // no file: a generic agent, until the instance pulls its template
   await page.keyboard.press("v");
   await page.waitForURL(/view=versions/);
-  assert.match(await crumbs().innerText(), /Organisation\s+Board-steward/);
+  assert.match(await crumbs().innerText(), /Agents\s+Board-steward/);
   await page.keyboard.press("o");   // the comparison with those who share its posts: a Board Steward holds no handler post
   await page.waitForURL(/view=comparison/);
   await page.getByText("Rien à comparer").waitFor();
@@ -4132,11 +4146,11 @@ test("what an agent's sessions cost is read in its Coûts tab, and what a card t
     cost = await (await gateway(`/cards/${id}/cost`)).json().catch(() => undefined);
     if (!(cost?.parts.length > 1 && cost.total_usd > 0.05)) await new Promise((r) => setTimeout(r, 200));
   }
-  await page.goto(`${BASE}/organisation/card-handler?view=costs`);
+  await page.goto(`${BASE}/agents/card-handler?view=costs`);
   if (page.url().includes("/login")) {   // run alone, the browser is not yet at the door's other side
     await page.goto(`${BASE}/login#${key}`);
     await page.waitForURL((u) => !u.pathname.startsWith("/login"));
-    await page.goto(`${BASE}/organisation/card-handler?view=costs`);
+    await page.goto(`${BASE}/agents/card-handler?view=costs`);
   }
   await hydrated();
   const costs = page.locator("[data-test=agent-costs]");
@@ -4157,11 +4171,11 @@ test("what an agent's sessions cost is read in its Coûts tab, and what a card t
 });
 
 test("the Director converses with an agent from its page: a message and its answer, a new conversation, one archived", EACH, async () => {
-  // last of the file: the agent it plays stays listed on the Organisation page; every agent is conversed with (ADR 0050)
+  // last of the file: the agent it plays stays listed on the Agents page; every agent is conversed with (ADR 0050)
   mkdirSync(join(instance, "agents"), { recursive: true });
   writeFileSync(join(instance, "agents", "air.toml"), 'instructions = "Tu crées des agents."\n[persona]\nname = "AIR"\n');
   const shot = (name) => process.env.E2E_SHOTS && page.screenshot({ path: join(process.env.E2E_SHOTS, name) });   // the card's demo
-  await page.goto(`${BASE}/organisation/air`);
+  await page.goto(`${BASE}/agents/air`);
   const open = page.locator("[data-test=talk-open]");
   await open.waitFor();
   await hydrated();
@@ -4188,14 +4202,14 @@ test("the Director converses with an agent from its page: a message and its answ
   const names = await pick.getByRole("button").allInnerTexts();
   const archived = await gateway(`/sessions/${names[1]}/archive`, { method: "POST", headers: json, body: "{}" });
   assert.equal(archived.status, 200);
-  await page.goto(`${BASE}/organisation/air`);
+  await page.goto(`${BASE}/agents/air`);
   await page.locator("[data-test=talk-open]").click();
   await pick.getByRole("button", { name: `${names[1]} (archivée)` }).waitFor();
   await page.keyboard.press("Escape");
 });
 
 test("an agent's page names whom each action talks to: « Converser » and « Faire évoluer ▾ », their helps shown, their panels titled by the interlocutor", EACH, async () => {
-  await page.goto(`${BASE}/organisation/air`);
+  await page.goto(`${BASE}/agents/air`);
   await hydrated();
   const actions = page.locator(".page-head");
   await actions.locator("[data-test=talk-open]").waitFor();
@@ -4221,7 +4235,7 @@ test("an agent's page names whom each action talks to: « Converser » and « Fa
 });
 
 test("the discussions with the steward are listed on the agent's page: one is begun from « Faire évoluer », and reopened from its row after a reload", EACH, async () => {
-  await page.goto(`${BASE}/organisation/air`);
+  await page.goto(`${BASE}/agents/air`);
   await hydrated();
   await page.locator("[data-test=agent-evolve]").click();
   await page.locator("[data-test=agent-evolve-items]").getByRole("menuitem", { name: /En discuter avec le steward/ }).click();
@@ -4245,29 +4259,29 @@ test("the discussions with the steward are listed on the agent's page: one is be
   await page.keyboard.press("Escape");
 });
 
-test("« Converser » on an agent's badge of the Organisation page opens its conversation in a panel on the spot: a first message and its answer; every agent has it", EACH, async () => {
+test("« Converser » on an agent's badge of the Agents page opens its conversation in a panel on the spot: a first message and its answer; every agent has it", EACH, async () => {
   // air.toml was written by the test above; instance-steward's file says nothing about conversing: it does all the same
-  await page.goto(`${BASE}/organisation?view=departments`);
+  await page.goto(`${BASE}/agents?view=departments`);
   await hydrated();
-  const row = (id) => page.locator("[data-test=org-agent]", { has: page.locator(`a[href='/organisation/${id}']`) });
+  const row = (id) => page.locator("[data-test=org-agent]", { has: page.locator(`a[href='/agents/${id}']`) });
   await row("air").waitFor();
   const demo = async (name) => process.env.E2E_SHOTS && page.screenshot({ path: join(process.env.E2E_SHOTS, `card-23-${name}.png`) });   // for a demo, not a check
   await demo("organisation-arbre");
   for (const view of ["posts", "departments"]) {
-    await page.goto(`${BASE}/organisation?view=${view}`);
+    await page.goto(`${BASE}/agents?view=${view}`);
     await page.locator("[data-test=talk-button]").first().waitFor();
     await hydrated();
     await demo(`organisation-${view}`);
   }
-  await page.goto(`${BASE}/organisation?view=departments`);
+  await page.goto(`${BASE}/agents?view=departments`);
   await hydrated();
   await row("air").waitFor();
-  assert.equal(await row("air").locator("a.agent-name").getAttribute("href"), "/organisation/air");   // the name keeps leading to the page
+  assert.equal(await row("air").locator("a.agent-name").getAttribute("href"), "/agents/air");   // the name keeps leading to the page
   await row("air").locator("[data-test=talk-button]").click();
   const panel = page.locator("[role=dialog]");
   await panel.locator("[data-test=talk]").first().waitFor();
   await panel.getByText("Conversation avec AIR").waitFor();   // its title, once the agent is read
-  assert.match(page.url(), /\/organisation\?view=departments/);   // on the spot: no navigation
+  assert.match(page.url(), /\/agents\?view=departments/);   // on the spot: no navigation
   await panel.locator("[data-test=talk]").fill("Bonjour depuis l'arbre");
   await panel.getByRole("button", { name: "Dire à l'agent" }).click();
   await panel.locator("[data-test=chat]").getByText("Réponse à : Bonjour depuis l'arbre").first().waitFor({ timeout: 20000 });
@@ -5079,7 +5093,7 @@ test("the console shows no emitted id: no page of the Director's reads one of th
   const ids = [...new Set([...boards, ...agents])].filter((id) => emitted.test(id));
   for (const id of [garde, verdi, autreVerdi, quai, lucie, verdiQuai, ravel]) assert.ok(ids.includes(id), `the CLI lists ${id}`);
   const pages = ["/", `/boards/${garde}`, `/boards/${garde}/stats`, `/boards/${garde}/cards/${made.id}`, `/cards/${quaiCard.id}`,
-    `/cards/${quaiCard.id}?vue=echange&lecture=relations`, `/observability/sessions/${stage.id}`, "/organisation", `/organisation/${verdi}`, `/organisation/${autreVerdi}`,
+    `/cards/${quaiCard.id}?vue=echange&lecture=relations`, `/observability/sessions/${stage.id}`, "/agents", `/agents/${verdi}`, `/agents/${autreVerdi}`,
     "/observability/sessions", "/observability/assignments", "/observability/host", "/observability/queue", "/observability/quota", "/instance", `/instance/boards/${garde}`];
   for (const path of pages) {
     await page.goto(`${BASE}${path}`);

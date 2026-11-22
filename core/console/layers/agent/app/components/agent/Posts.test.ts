@@ -20,7 +20,7 @@ test("a box per post, where it is and its function, its agents each with its wei
   const held = findAll("[data-test=org-post-agent]");
   assert.match(held[0]!.textContent!, /Maurice Ravel[\s\S]*de garde[\s\S]*poids 2 · 67 %/);
   assert.equal(held[1]!.querySelector("[data-test=org-post-duty]"), null);
-  assert.equal(held[1]!.querySelector("a")!.getAttribute("href"), "/organisation/ghost");   // an agent no listing knows still leads to its page
+  assert.equal(held[1]!.querySelector("a")!.getAttribute("href"), "/agents/ghost");   // an agent no listing knows still leads to its page
 });
 
 test("no post says so", async () => {

@@ -19,7 +19,7 @@ test("each role shows what it is, who declares it, its model and effort, its per
   const [lead, scribe] = findAll("[data-test=agent-row]");
   assert.match(lead!.textContent!, /Ravel[\s\S]*Tu mènes le ticket\.[\s\S]*le core \+ l'instance[\s\S]*opus[\s\S]*effort high[\s\S]*Ravel[\s\S]*3[\s\S]*\$1\.50/);
   assert.doesNotMatch(lead!.textContent!, /La suite/);   // the first line only
-  assert.equal(lead!.querySelector("a")!.getAttribute("href"), "/organisation/lead");   // its id leads to its page
+  assert.equal(lead!.querySelector("a")!.getAttribute("href"), "/agents/lead");   // its id leads to its page
   assert.match(scribe!.textContent!, /scribe[\s\S]*l'instance[\s\S]*—[\s\S]*—[\s\S]*0[\s\S]*\$0\.00/);
 });
 

@@ -1,6 +1,6 @@
 {
   "agent": {
-    "organisation": "Organisation",
+    "agents": "Agents",
     "assignments": "Missions",
     "one": "Agent",
     "commands": {
@@ -255,8 +255,8 @@
       "due": "nouvelle session au prochain tour"
     },
     "page": {
-      "organisationMeta": "Les agents que le core et l'instance déclarent, leurs postes et leurs départements.",
-      "viewLabel": "Vue de l'organisation",
+      "agentsMeta": "Les agents que le core et l'instance déclarent, leurs postes et leurs départements.",
+      "viewLabel": "Vue des agents",
       "gateway": "La passerelle ne répond pas.",
       "noAgent": "Aucun agent déclaré.",
       "assignmentsMeta": "Les agents donnés à un propriétaire, joués par des sessions.",

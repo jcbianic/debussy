@@ -12,7 +12,7 @@ defineProps<{ job: Pick<QueueJob, "owner_name" | "owner_where"> }>();
     <template v-if="job.owner_where.length">
       <template v-for="(place, i) in job.owner_where" :key="place.key">
         <span v-if="i" aria-hidden="true">{{ job.owner_where[i - 1]!.key.startsWith("agent:") ? " " : " · " }}</span>
-        <NuxtLink v-if="queuePlacePath(place.key)" :to="queuePlacePath(place.key)!" @click.stop>{{ place.name }}</NuxtLink>
+        <NuxtLink v-if="queuePlacePath(place.key, agentPath)" :to="queuePlacePath(place.key, agentPath)!" @click.stop>{{ place.name }}</NuxtLink>
         <template v-else>{{ place.name }}</template>
       </template>
     </template>

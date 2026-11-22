@@ -1,15 +1,15 @@
 <script setup lang="ts">
-// Orchestrator: the Organisation page (ADR 0042, D10), the agents the core and the instance declare, in three views chosen in its header,
+// Orchestrator: the Agents page (ADR 0042, D10), the agents the core and the instance declare, in three views chosen in its header,
 // kept in the URL and for the next visit, a command each (ADR 0031): its posts (each with its agents and their shares), its departments (a column each), its
 // list. The departments and the posts are the brick's. Read once: the gateway reads files for it. It alone speaks to the brick's
 // composables; the agent/ components only show. « Converser » on an agent's badge opens its conversations in a panel (ADR 0050).
 import { ORGANISATION_COMMANDS, organisationViews } from "../../utils/organisation";
 
-definePageMeta({ crumbs: [{ label: tk("agent.organisation") }], commands: ORGANISATION_COMMANDS });
+definePageMeta({ crumbs: [{ label: tk("agent.agents") }], commands: ORGANISATION_COMMANDS });
 const { t } = useI18n();
 const tongue = useTongue();
 const views = computed(() => organisationViews(tongue.value));
-useHead({ title: () => t("agent.organisation") });
+useHead({ title: () => t("agent.agents") });
 
 const { ready, data, agents, error } = useAgentList();
 await ready;
@@ -22,8 +22,8 @@ useCommands(() => organisationActs(show));
 
 <template>
   <AppPage>
-    <template #title>{{ $t('agent.organisation') }}</template>
-    <template #meta><BaseMeta class="meta--fixed"><span>{{ $t('agent.page.organisationMeta') }}</span></BaseMeta></template>
+    <template #title>{{ $t('agent.agents') }}</template>
+    <template #meta><BaseMeta class="meta--fixed"><span>{{ $t('agent.page.agentsMeta') }}</span></BaseMeta></template>
     <template #actions>
       <BaseSegmented :model-value="view" :options="views" :label="$t('agent.page.viewLabel')" data-test="organisation-view" @update:model-value="show" />
     </template>

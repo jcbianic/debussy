@@ -1,6 +1,6 @@
 {
   "agent": {
-    "organisation": "Organization",
+    "agents": "Agents",
     "assignments": "Missions",
     "one": "Agent",
     "commands": {
@@ -255,8 +255,8 @@
       "due": "new session at the next turn"
     },
     "page": {
-      "organisationMeta": "The agents the core and the instance declare, their posts and their departments.",
-      "viewLabel": "The organization's view",
+      "agentsMeta": "The agents the core and the instance declare, their posts and their departments.",
+      "viewLabel": "The agents' view",
       "gateway": "The gateway does not answer.",
       "noAgent": "No agent declared.",
       "assignmentsMeta": "The agents given to an owner, played by sessions.",

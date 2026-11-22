@@ -576,7 +576,7 @@
       "noMatch": "No board matches.",
       "none": "No board.",
       "posts": "Post boards",
-      "postsHint": "The ones of Debussy's model, one per post: their definition is not to be edited. They are opened from their post, in the Organization.",
+      "postsHint": "The ones of Debussy's model, one per post: their definition is not to be edited. They are opened from their post, in Agents.",
       "creating": "Being created",
       "creatingLine": "Board with no name yet{id} — its Steward {steward} is writing its file ({status})",
       "unloaded": "Files that are not boards",

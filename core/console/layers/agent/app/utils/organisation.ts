@@ -32,7 +32,7 @@ export const organisationView = (query: OrganisationQuery, kept: string): Organi
 export const organisationViewQuery = (view: OrganisationView): Record<string, string> => ({ view });
 
 /** The Organisation page's commands (ADR 0031): a view each. The page declares them in its meta and gives them their acts. */
-const COMMANDS: PageCommands = { page: tk("agent.organisation"), list: [
+const COMMANDS: PageCommands = { page: tk("agent.agents"), list: [
   { id: "organisation.posts", label: tk("agent.commands.posts"), icon: "i-lucide-briefcase", keys: ["p"] },
   { id: "organisation.departments", label: tk("agent.commands.departments"), icon: "i-lucide-network", keys: ["d"] },
   { id: "organisation.list", label: tk("agent.commands.list"), icon: "i-lucide-list", keys: ["l"] },

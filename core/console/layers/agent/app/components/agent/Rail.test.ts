@@ -38,7 +38,7 @@ test("the posts it holds, each where it is, with its weight and its share; witho
 test("its department sits with its persona and leads to the departments; without one, nothing is said", async () => {
   const { find } = await mount(Rail, { agent: agent({ department: "Tech" }), face: null, posts: [] });
   assert.match(find("[data-test=agent-persona] [data-test=agent-department]")!.textContent!, /Département · Tech/);
-  assert.equal(find("[data-test=agent-department] a")!.getAttribute("href"), "/organisation?view=departments");
+  assert.equal(find("[data-test=agent-department] a")!.getAttribute("href"), "/agents?view=departments");
   assert.equal(find("[data-test=agent-line]"), null);
   const none = await mount(Rail, { agent: agent({}), face: null, posts: [] });
   assert.equal(none.find("[data-test=agent-department]"), null);
