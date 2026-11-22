@@ -117,7 +117,7 @@ test("a tile says what its card waits for besides the Director, by who the brick
   const say = (p: PlacedCard) => tileMessage(p, NOW, FR_TONGUE);
   assert.equal(say(wait("queued", "job", "415 « debussy test », en file n° 2")), null);   // the job's mark says it, not the message
   assert.deepEqual(say(wait("running", "job", "415 « debussy test », en cours", { progress: "Plan validé", progress_at: "2026-11-09T11:55:00Z" })), { kind: "progress", text: "Plan validé", when: "avancement · il y a 5 min" });   // the message shows the progress
-  assert.equal(tileWait({ ...QUIET, waits_for: "job", waits_on: "415 « x », en cours" }, FR_TONGUE), "Job 415 « x », en cours");   // the rail still says it, until it lists the jobs
+  assert.equal(tileWait({ ...QUIET, waits_for: "job", waits_on: "415 « x », en cours" }, FR_TONGUE), "");   // the job's mark and the rail's list say it, no sentence does
   assert.equal(say(wait("running", "delegation", "rapport de reviewer (session relecture)"))!.text, "Attend le rapport de reviewer (session relecture)");
   assert.equal(say(wait("queued", "queue", "message à card-12, attend une place"))!.text, "Message à card-12, attend une place");
   assert.equal(say(wait("idle", "handler", "redéposer « Le cadrage » (antérieur aux réponses)"))!.text, "Son handler doit redéposer « Le cadrage » (antérieur aux réponses)");

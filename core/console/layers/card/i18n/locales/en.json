@@ -59,6 +59,10 @@
       }
     },
     "rail": {
+      "jobs": {
+        "list": "Live jobs of the card",
+        "queued": "queued #{place} · {span}"
+      },
       "summary": "In progress",
       "agents": "Agents",
       "artifacts": "Artifacts",

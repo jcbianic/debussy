@@ -258,7 +258,6 @@
       },
       "wait": {
         "handler": "Its handler must {on}",
-        "job": "Job {on}",
         "delegation": "Waiting for the {on}",
         "stage": "Its stage steward has it"
       },

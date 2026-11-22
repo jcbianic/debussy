@@ -118,7 +118,6 @@ export function tileWait(a: PlacedActivity, { t }: Tongue): string {
   if (a.waits_for === "stage") return t("shell.tile.wait.stage");   // not `waits_on`: it is the state's id
   if (!on) return "";
   if (a.waits_for === "handler") return t("shell.tile.wait.handler", { on });
-  if (a.waits_for === "job") return t("shell.tile.wait.job", { on });
   if (a.waits_for === "delegation") return t("shell.tile.wait.delegation", { on });
   if (a.waits_for === "queue") return on.charAt(0).toUpperCase() + on.slice(1);
   return "";
@@ -126,7 +125,7 @@ export function tileWait(a: PlacedActivity, { t }: Tongue): string {
 
 export type TileMessage = { kind: "asks" | "awaits" | "failed" | "kept" | "progress" | "stale" | "quiet"; text: string; when: string };
 /** The one thing a tile says under its title, by the card's activity: what it awaits, its handler's failure, the gate that holds
- * it, what it waits for (a job, a delegation, a place, a deposit), or its last progress (else what it awaits from anyone); null when there is nothing to say. */
+ * it, what it waits for (a delegation, a place, a deposit), or its last progress (else what it awaits from anyone); null when there is nothing to say. */
 export function tileMessage(p: PlacedCard, now: number, tongue: Tongue): TileMessage | null {
   const { t } = tongue;
   const a = p.activity;
@@ -140,7 +139,7 @@ export function tileMessage(p: PlacedCard, now: number, tongue: Tongue): TileMes
   if (a.word === "queued" && a.turn) return say("quiet", t("shell.tile.say.queuedBoard", { turn: a.turn }));
   if (a.word === "unstarted") return say("quiet", t("shell.tile.say.unstarted"));
   if (a.word === "handed") return say("kept", t("shell.tile.say.handed"));   // the tile adds the way to its panel
-  const wait = a.waits_for === "job" ? "" : tileWait(a, tongue);   // a job's wait is its mark's, not the message's
+  const wait = tileWait(a, tongue);
   if (wait) return say("quiet", wait);   // what a card waits for that is not the Director, said before its last progress
   if (a.progress) return say(a.word === "running" ? "progress" : "stale", a.progress, t("shell.tile.progress", { ago: ago(a.progress_at, now, tongue) }));
   const awaited = tileAwaitedText(p, tongue);

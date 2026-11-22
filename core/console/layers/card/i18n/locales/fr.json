@@ -59,6 +59,10 @@
       }
     },
     "rail": {
+      "jobs": {
+        "list": "Jobs vivants de la carte",
+        "queued": "en file n° {place} · {span}"
+      },
       "summary": "En cours",
       "agents": "Agents",
       "artifacts": "Artefacts",
