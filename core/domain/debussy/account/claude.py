@@ -23,7 +23,8 @@ from pathlib import Path
 from typing import Literal
 
 from debussy.account.model import parse
-from debussy.account.provider import Answer, Probe, Status
+from debussy.account.provider import Answer as Answer  # re-exported: the Claude adapter's own words
+from debussy.account.provider import Probe, Status
 from debussy.kernel.errors import not_found
 
 TIMEOUT = 30.0
