@@ -1222,8 +1222,10 @@ test("the sessions a card owns are in its rail", EACH, async () => {
     body: JSON.stringify({ name: "orch-1", text: "au travail", start: { owner: "card:1", cwd: tmp } }),
   });
   assert.equal(r.status, 201);
-  await openFold("Sessions");
-  await page.locator("[data-test=card-sessions] a", { hasText: "orch-1" }).click();
+  // Its sessions are listed under the agents that intervened (#873), a session of no agent under the last entry, « Sans agent ».
+  await openFold("Agents");
+  await page.locator("[data-test=rail-agents] .rail-agent-row", { hasText: "Sans agent" }).locator("[data-test=sessions-toggle-]").click();
+  await page.locator("[data-test=sessions-of-] a", { hasText: "orch-1" }).click();
   await page.waitForURL(/\/observability\/sessions\//);
   // A session of a card is drawn under it, under its board: Board › Carte › Session, and the card's crumb leads back to it.
   await crumbs().locator("[aria-current=page]", { hasText: "orch-1" }).waitFor();
