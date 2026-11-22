@@ -28,6 +28,17 @@ test("the recruits are read once, from the board's own route, and again when its
   await unmount();
 });
 
+test("the board's definition read for the first time is no change: the recruits are not read a second time", async () => {
+  gateway.on("GET /api/boards/flux/recruits", [recruit("ravel")]);
+  const stamp = ref("");   // the board not read yet
+  const { result, unmount } = await mountComposable(() => useBoardRecruits("flux", stamp));
+  await result.ready;
+  stamp.value = "t1";   // the board read
+  await tick(0);
+  assert.equal(gateway.to("GET /api/boards/flux/recruits").length, 1);
+  await unmount();
+});
+
 test("showing a recruit opens its panel on its default conversation, read through the session's routes", async () => {
   gateway.on("GET /api/boards/flux/recruits", [recruit("satie")]);
   gateway.on(AT, agent([talk("talk-flux-satie", "s1")]));

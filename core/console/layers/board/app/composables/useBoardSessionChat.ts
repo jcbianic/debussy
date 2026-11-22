@@ -7,7 +7,7 @@ export function useBoardSessionChat(id: Ref<string>, prefix: string) {
   const api = useBoardsApi();
   const read = usePolledRead(() => `${prefix}-talk-${id.value}`, () => (id.value ? api.steward(id.value) : Promise.resolve(null)), { watch: [id], when: () => !!id.value });
   const live = computed(() => !!read.data.value && isOngoing(read.data.value.session.status));
-  const traced = usePolledRead(() => `${prefix}-trace-${id.value}`, () => (id.value ? api.stewardTrace(id.value) : Promise.resolve(null)), { watch: [id], when: () => !!id.value && live.value });
+  const traced = usePolledRead(() => `${prefix}-trace-${id.value}`, () => (id.value ? api.stewardTrace(id.value) : Promise.resolve(null)), { watch: [id], when: () => !!id.value && live.value, outside: true });
   // A run that starts or ends changes what the trace says: it is read again then, even if nothing runs any more, and when the first read
   // finds the runs already over (under load, one may end between two reads: nothing is « live » then for the trace to follow).
   const runs = computed(() => read.data.value?.runs.map((r) => `${r.id}:${r.status}`).join(",") ?? "");

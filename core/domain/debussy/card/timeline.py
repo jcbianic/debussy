@@ -86,6 +86,11 @@ class Split:
     def total(self) -> int:
         return self.work + self.job_run + self.job_queued + self.wait + self.system
 
+    @property
+    def net(self) -> int:
+        """The span less the Director's wait and the pause: work, jobs and system, the one definition of a net stay (ADR 0078, D2, D11)."""
+        return self.work + self.job_run + self.job_queued + self.system
+
 
 @dataclass(frozen=True)
 class Row:

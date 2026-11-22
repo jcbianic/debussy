@@ -2,7 +2,7 @@
 the console, the gateway and the CLI. Each verb takes the harness (`claude`, the default, or `vibe`) and goes to its provider (provider.py).
 
     show(harness)           the account (`model.Account`), the login under way, if any; Claude's also the account the instance expects
-    check(harness)          the account and what trying it came to (`model.Checked`: ok, why, when): the smallest run of the CLI, kept nowhere
+    check(harness)          the account and what trying it came to (`model.AccountCheck`: ok, why, when): the smallest run of the CLI, kept nowhere
     login(caller, harness)  start a login: where the person signs in (`Login`), and what it waits for (`wants`: a code, or Mistral's key);
                             a login already under way for the harness is replaced
     code(code, caller, harness)   what that login waited for (the code the page gave, or the key), handed to it: the account once taken
@@ -36,7 +36,7 @@ from debussy.account.model import (
     MODES,
     PACE_KINDS,
     Account,
-    Checked,
+    AccountCheck,
     Expected,
     KeyAccount,
     Login,
@@ -79,16 +79,16 @@ class Accounts:
         expected = self._saw(status.email if status.logged_in else "") if harness == CLAUDE else Expected()
         return account_of(harness, status, login, expected)
 
-    def check(self, harness: str = CLAUDE) -> Checked:
+    def check(self, harness: str = CLAUDE) -> AccountCheck:
         """The account, and the smallest run of its CLI, in an empty folder made for it and removed. Nothing is kept. A harness not
         logged in is not tried: it says so."""
         provider = self._provider(harness)
         account = self.show(harness)
         if not account.logged_in:
-            return Checked(account=account, ok=False, why=LOGGED_OUT[harness], at=self._clock())
+            return AccountCheck(account=account, ok=False, why=LOGGED_OUT[harness], at=self._clock())
         with tempfile.TemporaryDirectory(prefix="debussy-account-check-") as folder:
             tried = provider.probe(Path(folder))
-        return Checked(account=account, ok=tried.ok, why="" if tried.ok else tried.why, at=self._clock())
+        return AccountCheck(account=account, ok=tried.ok, why="" if tried.ok else tried.why, at=self._clock())
 
     def expect(self, email: str, caller: Caller = DIRECTOR) -> Account:
         """The account this instance expects Claude Code to be logged in to, by its email ("" none): the account as it now is."""

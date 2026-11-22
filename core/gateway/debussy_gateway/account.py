@@ -41,7 +41,7 @@ from collections.abc import Callable
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from debussy.account import Account, Checked, KeyAccount, Login, Quota, QuotaHistory
+from debussy.account import Account, AccountCheck, KeyAccount, Login, Quota, QuotaHistory
 from debussy.build import Debussy
 
 
@@ -69,8 +69,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def show(harness: str = "claude") -> Account:
         return bricks().account.show(harness)
 
-    @r.post("/check", response_model=Checked)
-    def check(harness: str = "claude") -> Checked:
+    @r.post("/check", response_model=AccountCheck)
+    def check(harness: str = "claude") -> AccountCheck:
         return bricks().account.check(harness)
 
     @r.post("/login", response_model=Login)

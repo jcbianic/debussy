@@ -10,6 +10,7 @@
     /host…          the Host brick: the machine now, and its history (host.py)
     /queue…         the Queue brick: the line of long commands (queue.py)
     GET  /limits    the most a person may type where the console asks it, each brick's and each extension's (limits.py)
+    GET  /changes   a stream that tells the console the ledger changed, so that it reads again what it shows (changes.py, ADR 0087)
     …               the routes of the extensions that are loaded (extension.py, ADR 0057)
     /account…       the Claude Code account the sessions run under: its login, its logout (account.py)
 
@@ -17,7 +18,8 @@ The director is the caller of every route, and whoever presents the Director's s
 route but /health and /director answers 401 (`director.opens`). A refusal (`kernel.errors.DomainError`) becomes HTTP in one place,
 `STATUS`: not found 404, invalid 422, refused 409, as `{"detail": why, "code": CODE}` (a `pydantic.ValidationError` a brick lets out
 is a 422 too, code INVALID). A background pass (`Debussy.sweep`, every `sweep_every` seconds) settles runs and delivers what waits,
-so the console needs no other tick. Another checks Debussy's published versions at start and then every `update_every` seconds
+so the console needs no other tick; a third reads where the ledger stands every `watch_every` seconds, which `/changes` tells
+the console. Another checks Debussy's published versions at start and then every `update_every` seconds
 (6 h), so the console knows at once when the instance lags (`GET /instance/update`)."""
 
 from __future__ import annotations
@@ -36,7 +38,7 @@ from debussy.build import Debussy, build
 from debussy.kernel.director import Credentials
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.settings import Settings
-from debussy_gateway import account, agent, board, card, director, extension, host, instance, journal, limits, queue, session
+from debussy_gateway import account, agent, board, card, changes, director, extension, host, instance, journal, limits, queue, session
 
 STATUS = {Kind.NOT_FOUND: 404, Kind.INVALID: 422, Kind.REFUSED: 409}
 ROUTERS = (
@@ -58,6 +60,7 @@ def create_app(
     credentials: Credentials | None = None,
     sweep_every: float = 2.0,
     update_every: float = 6 * 3600,
+    watch_every: float = 1.0,
     found: extension.Found = extension.discover,
 ) -> FastAPI:
     """The gateway. `credentials`: the Director's, which it asks of whoever reaches it (`main` reads them in the runtime); None, it
@@ -70,6 +73,8 @@ def create_app(
         if "d" not in holder:
             holder["d"] = debussy or build()
         return holder["d"]
+
+    watch = changes.Watch(lambda: bricks().mark())
 
     async def pass_loop() -> None:
         while True:
@@ -91,6 +96,7 @@ def create_app(
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         tasks = [asyncio.create_task(pass_loop())] if sweep_every > 0 else []
         tasks += [asyncio.create_task(update_loop())] if update_every > 0 else []
+        tasks += [asyncio.create_task(watch.run(watch_every))] if watch_every > 0 else []
         yield
         for task in tasks:
             task.cancel()
@@ -121,6 +127,7 @@ def create_app(
     for router in ROUTERS:
         app.include_router(router(bricks))
     app.include_router(limits.router(bricks, edges))
+    app.include_router(changes.router(watch))
     edges.mount(app, bricks)
     return app
 
@@ -129,7 +136,9 @@ def main() -> None:  # `python -m debussy_gateway.app`
     import uvicorn
 
     credentials = Settings.from_env().director
-    uvicorn.run(create_app(credentials=credentials), host="127.0.0.1", port=int(os.environ.get("DEBUSSY_GATEWAY_PORT", "3151")))
+    port = int(os.environ.get("DEBUSSY_GATEWAY_PORT", "3151"))
+    # a console's `/changes` never ends by itself: a stop waits for it one second, not until `debussy stop` kills the gateway
+    uvicorn.run(create_app(credentials=credentials), host="127.0.0.1", port=port, timeout_graceful_shutdown=1)
 
 
 if __name__ == "__main__":

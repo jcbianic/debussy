@@ -77,7 +77,7 @@ class KeyAccount(Account):
     source: str = ""  # where the key is read from (`.env`)
 
 
-class Checked(View):
+class AccountCheck(View):
     """An account and what trying it came to (`Accounts.check`): `ok` when the CLI answered, `why` what it said when not, `at` when.
     Kept nowhere."""
 

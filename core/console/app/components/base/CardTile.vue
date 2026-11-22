@@ -108,8 +108,8 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
           </span>
         </template>
       </p>
-      <TransitionGroup v-if="crowded" tag="div" name="cardtile-face" class="cardtile__faces" role="group" :aria-label="t('shell.tile.agentsAtWork')">
-        <button v-if="faces.handler" key="handler" type="button" class="cardtile__who" :data-presence="faces.handler.presence" :aria-label="faceLabel(faces.handler)" data-test="board-card-agent" @click="emit('agent', faces.handler.id)">
+      <div v-if="crowded" class="cardtile__faces" role="group" :aria-label="t('shell.tile.agentsAtWork')">
+        <button v-if="faces.handler" type="button" class="cardtile__who" :data-presence="faces.handler.presence" :aria-label="faceLabel(faces.handler)" data-test="board-card-agent" @click="emit('agent', faces.handler.id)">
           <BasePersonaFace :persona="{ id: faces.handler.id, name: faces.handler.name, has_face: faces.handler.has_face }" small /><b>{{ faces.handler.name }}</b><span v-if="faces.handler.state">{{ faces.handler.state }}</span>
         </button>
         <template v-for="x in faces.others" :key="x.id">
@@ -120,7 +120,7 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
             <BasePersonaFace :persona="{ id: x.id, name: x.name, has_face: x.has_face }" small />
           </button>
         </template>
-        <UPopover v-if="faces.more.length" key="more">
+        <UPopover v-if="faces.more.length">
           <button type="button" class="cardtile__more num" :title="t('shell.tile.moreTitle', { names })" :aria-label="t('shell.tile.moreTitle', { names })" data-test="board-card-more">{{ t('shell.tile.more', { n: faces.more.length }) }}</button>
           <template #content>
             <div class="cardtile__roster">
@@ -131,7 +131,7 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
             </div>
           </template>
         </UPopover>
-      </TransitionGroup>
+      </div>
       <div class="cardtile__foot">
         <button v-if="look.act === 'relaunch' || look.act === 'start'" type="button" class="cardtile__cell" data-kind="relaunch" :disabled="busy" data-test="board-relaunch" @click="emit('relaunch', card.id)">
           <UIcon :name="look.act === 'start' ? 'i-lucide-play' : 'i-lucide-rotate-ccw'" class="icon-s" />{{ look.act === 'start' ? t('shell.tile.start') : t('shell.tile.relaunch') }}

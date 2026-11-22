@@ -380,9 +380,6 @@ a.cardtile__deposit:hover { border-color: var(--sk-ink3); color: var(--sk-ink); 
 .cardtile__roster { display: flex; flex-direction: column; gap: 2px; padding: 4px; }
 .cardtile__roster button, .cardtile__roster a { padding: 3px 8px; border: 0; background: none; color: var(--sk-ink); font: 500 12px var(--sk-font-ui); text-align: left; cursor: pointer; }
 a.cardtile__deposit:focus-visible, .cardtile__face:focus-visible, .cardtile__who:focus-visible, .cardtile__more:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: 2px; }
-.cardtile-face-enter-active, .cardtile-face-leave-active { transition: opacity 150ms; }
-.cardtile-face-enter-from, .cardtile-face-leave-to { opacity: 0; }
-@media (prefers-reduced-motion: reduce) { .cardtile-face-enter-active, .cardtile-face-leave-active { transition: none; } }
 .cardtile__who .persona__face { width: 22px; height: 22px; font-size: 11px; }
 .cardtile__who[data-presence="working"] .persona__face { border-color: var(--sk-accent); box-shadow: 0 0 0 2px color-mix(in sRGB, var(--sk-accent) 35%, transparent); }
 .cardtile__who[data-presence="working"] span { color: var(--sk-ink); }

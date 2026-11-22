@@ -538,6 +538,10 @@ _Avoid_: Smell, god file, debt
 A figure a board's file sets, in `[targets]`, for what its cards should do: a cost and a delivery lead by card type, a stay by state. Indicative: nothing is refused, held back or moved for it; a card beyond one is told once to the board's steward, and the console shows the distance. The **gap** is a figure read against its target: over it, or not, and by how much (ADR 0078). It is the Director's figure; the steward may propose another, never set it. French: *cible*; the gap, *écart*.
 _Avoid_: Objective, SLA, KPI, budget (the budget is Session's ceiling on spending)
 
+**Stay**:
+The time a card spends in a state, from the move that brings it in to the move that takes it out. An **entry** is one such stay that a move has closed (a card still in its state, or archived in it, has no entry yet); a **return** is an entry into a state the card has already been in. The **net** stay is the work and the system time, less the Director's wait and the pause (the one definition, a target's too); the **raw** stay is all of it. A board reads its stays state by state over the last 30 days, against the 30 before and against the state's target (ADR 0078, D11). French: *séjour*, *entrée*, *retour*, séjour *net* and *brut*.
+_Avoid_: Dwell, duration (a card's lead is its whole life), residence
+
 **Trend**:
 The repository's figures read week after week on the final measurements of the board's cards that ended in success, in the order they ended, at no extra run: a card's last `debussy test` runs on its pull request merged with `next`, so its final measurement is `next` after the merge (ADR 0072). Observed, not enforced, for 4 weeks after it is shown. French: *tendance*.
 _Avoid_: History, score, evolution

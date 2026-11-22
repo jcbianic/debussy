@@ -4,6 +4,7 @@ import { ref, watch } from "vue";
 import { gateway, mountComposable, start, stop, tick, startEach } from "../../test/composable.ts";
 import { usePolledRead } from "./usePolledRead.ts";
 import { pausePolling } from "./usePolling.ts";
+import { LEDGER } from "../utils/polling.ts";
 
 startEach(import.meta.url);
 
@@ -103,6 +104,31 @@ test("a reader held back by `during` does not hold back another reader of the sa
   assert.equal(gateway.to("GET /api/a").length - before, 2, "the page's reader keeps the key polled");
   await shell.unmount();
   await page.unmount();
+});
+
+test("while the gateway's stream is open, a read of the ledger waits for a move, or 30 s; one outside the ledger keeps its period", async () => {
+  gateway.on("GET /api/a", { n: 1 });
+  gateway.on("GET /api/trace", { n: 1 });
+  const ledger = await mountComposable(() => usePolledRead("a", () => $fetch("/api/a"), { ms: 1000 }));
+  const trace = await mountComposable(() => usePolledRead("trace", () => $fetch("/api/trace"), { ms: 1000, outside: true }));
+  try {
+    LEDGER.said("g:1");
+    await tick(5000);
+    assert.equal(gateway.to("GET /api/a").length, 1, "nothing moved: not read again");
+    assert.equal(gateway.to("GET /api/trace").length, 6, "a trace is a file: nothing says it moved, it is read on its period");
+    LEDGER.said("g:2");
+    await tick(0);
+    assert.equal(gateway.to("GET /api/a").length, 2, "the ledger moved: read at once");
+    await tick(30_000);
+    assert.equal(gateway.to("GET /api/a").length, 3, "30 s with no move: read all the same");
+    LEDGER.lost();
+    await tick(1000);
+    assert.equal(gateway.to("GET /api/a").length, 4, "the stream lost: every period again");
+  } finally {
+    LEDGER.lost();   // the console's one feed: the next test finds it closed
+    await ledger.unmount();
+    await trace.unmount();
+  }
 });
 
 /** The page goes to the background (`true`) or comes back, as the browser tells it. */

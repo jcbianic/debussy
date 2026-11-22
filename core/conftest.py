@@ -482,6 +482,7 @@ class World:
             runtime=self.runtime_for(bare),
             account=cast(account.Accounts, Later(lambda: self.accounts)),
             settings=bare,
+            mark=ledger.mark,
             extensions=Extensions(),
         )
 
@@ -601,6 +602,7 @@ class World:
             runtime=self.runtime_for(settings),
             account=cast(account.Accounts, Later(lambda: self.accounts)),
             settings=settings,
+            mark=self.ledger.mark,
             extensions=extensions,
         )
         extensions.load(settings.instance, d)

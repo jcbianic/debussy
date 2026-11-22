@@ -876,6 +876,53 @@ class TypeStats(View):
     lead_target_s: int | None = None
 
 
+class StateStays(View):
+    """The stays in one state of a board over its last 30 days (ADR 0078, D11): the `entries` that a move closed, `returns` of them into
+    a state the card had been in; the median and the p90 of their net time (`net_median_s`, `net_p90_s`: work and system, the Director's
+    wait and the pause left out), the median net time of the 30 days before (`net_median_before_s`), the median raw time
+    (`raw_median_s`) and `wait_share`, the share of the raw time the Director was awaited or the card put aside; the state's `target_s`
+    and the entries above it (`over`). None where nothing draws it, `over` too when the state has no target."""
+
+    state: str
+    label: str
+    entries: int
+    returns: int
+    net_median_s: int | None = None
+    net_p90_s: int | None = None
+    net_median_before_s: int | None = None
+    raw_median_s: int | None = None
+    wait_share: float | None = None
+    target_s: int | None = None
+    over: int | None = None
+
+    @classmethod
+    def of(cls, x: st.Stay, label: str) -> StateStays:
+        return cls(
+            state=x.state,
+            label=label,
+            entries=x.entries,
+            returns=x.returns,
+            net_median_s=x.net_median,
+            net_p90_s=x.net_p90,
+            net_median_before_s=x.net_median_before,
+            raw_median_s=x.raw_median,
+            wait_share=x.wait_share,
+            target_s=x.target,
+            over=x.over,
+        )
+
+
+class BoardStays(View):
+    """The stays of a board, state by state, over the window [`since`, `until`), the 30 days before the read: every state that is not an
+    end, in the board's order. `board_name`: what a person reads of the board."""
+
+    board: str
+    board_name: str
+    since: str
+    until: str
+    states: list[StateStays]
+
+
 class BoardStats(View):
     """What a board has cost and delivered, from its cards' sessions' runs and its journal's stamps: `cost_24h_usd`, `cost_7d_usd`,
     `cost_usd` (for ever) the cost of the runs started within each window; `budget_per_card_usd` the mean cost of a card that ended;

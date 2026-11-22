@@ -58,6 +58,7 @@ class Debussy:
     runtime: runtime.Runtime
     account: account.Accounts
     settings: Settings  # where the state is and which instance runs: what an extension reads to wire itself
+    mark: Callable[[], str]  # where the ledger stands (`Ledger.mark`): what the gateway watches to tell the console it changed (ADR 0087)
     extensions: Extensions  # the instance's extensions, loaded after the bricks (`kernel.extension`, ADR 0057)
 
     def ranking(self) -> session.Rank | None:
@@ -316,6 +317,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         runtime=here,
         account=accounts,
         settings=s,
+        mark=ledger.mark,
         extensions=extensions,
     )
 

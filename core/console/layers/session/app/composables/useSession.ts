@@ -16,7 +16,7 @@ export function useSession(key: Ref<string>) {
   const annotating = useAct();
   const live = computed(() => !!data.value && isOngoing(data.value.session.status));
 
-  const traced = usePolledRead(() => `session-trace-${key.value}`, () => api.trace(key.value), { watch: [key], when: () => live.value });
+  const traced = usePolledRead(() => `session-trace-${key.value}`, () => api.trace(key.value), { watch: [key], when: () => live.value, outside: true });   // a run's stream: nothing says it moved
   const trace = computed(() => traced.data.value ?? null);
   // A run that starts or ends changes what the trace says: it is read again then, even if nothing runs any
   // more.

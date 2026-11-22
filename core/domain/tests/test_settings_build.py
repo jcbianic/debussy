@@ -87,6 +87,16 @@ def test_build_opens_the_one_ledger_and_wires_every_brick(tmp_path):
     assert swept["quota"] == account.QuotaSampled()  # no quota read yet: nothing kept
 
 
+def test_a_pass_with_nothing_to_do_writes_nothing_so_the_ledgers_mark_stays(tmp_path):
+    # The console reads the ledger again when its mark moves (ADR 0087): a pass that rewrote a row as it was would wake every console
+    # open, every 2 s, at rest.
+    d = build.build(Settings.from_env({"DEBUSSY_HOME": str(tmp_path), "DEBUSSY_CLAUDE": "/nonexistent/claude"}))
+    d.sweep()  # the first keeps what it found: its cursor, the machine's sample of the slot
+    before = d.mark()
+    if d.sweep()["host"] == host.Sampled():  # the same slot of 5 minutes: the machine sampled nothing new
+        assert d.mark() == before
+
+
 def test_the_labels_of_the_kinds_of_post_the_board_and_the_instance_give_reach_the_agent_brick(tmp_path):
     d = _instance(tmp_path, "")
     shown = {b.function: b.function_name for b in d.assignments.agents().posts}

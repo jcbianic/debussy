@@ -35,7 +35,7 @@ from debussy.account.claude import Claude, ClaudeAccount
 from debussy.account.model import (
     PERIODS,
     Account,
-    Checked,
+    AccountCheck,
     Expected,
     KeyAccount,
     Login,
@@ -72,8 +72,8 @@ __all__ = [
     "SCHEMA_V3",
     "SCHEMA_V4",
     "Account",
+    "AccountCheck",
     "Accounts",
-    "Checked",
     "Expected",
     "KeyAccount",
     "Login",
