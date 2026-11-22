@@ -1452,7 +1452,9 @@ test("a click on a board in the sidebar draws its page at once: its name, then i
   let release;
   const held = new Promise((ok) => { release = ok; });
   const cards = new RegExp(`/api/cards/board/${fluxId}$`);
-  await page.route((url) => cards.test(url.pathname), async (route) => { await held; await route.continue(); });   // its cards, held back
+  const matched = (url) => cards.test(url.pathname);
+  const hold = async (route) => { await held; await route.continue(); };
+  await page.route(matched, hold);   // its cards, held back (unrouted by the same two: a route left on keeps the browser's cache off)
   try {
     await page.locator(`[data-test=nav-board-${fluxId}]`).click();
     await page.waitForURL(new RegExp(`/boards/${fluxId}$`));
@@ -1461,7 +1463,7 @@ test("a click on a board in the sidebar draws its page at once: its name, then i
     assert.equal(await page.locator("[data-test=board-columns]").count(), 0);
   } finally {
     release();
-    await page.unroute((url) => cards.test(url.pathname));
+    await page.unroute(matched, hold);
   }
   await page.locator("[data-test=board-columns] .columns__head b", { hasText: "Fait" }).waitFor();
   assert.equal(await page.locator("[data-test=board-reading]").count(), 0);
