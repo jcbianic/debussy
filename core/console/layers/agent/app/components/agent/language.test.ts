@@ -49,11 +49,12 @@ test("the posts' boxes say who is on duty and the empty state, in English", asyn
 test("the page Skills' views say their words in English", async () => {
   const skill = (o: Record<string, unknown>) => ({ name: "relecture", description: "Relire", source: "acme/s", state: "library", version: "", origin: "", update: "", agents: [] as string[], path: "", ...o }) as never;
   await inLanguage("en", async () => {
-    const cat = await mount(SkillsCatalogue, { catalogue: [skill({}), skill({ name: "tri", state: "pulled", version: "v1", update: "v2", agents: ["scribe"] })], busy: false });
+    const cat = await mount(SkillsCatalogue, { catalogue: [skill({}), skill({ name: "tri", state: "pulled", version: "v1", update: "v2", agents: ["scribe"] })], sources: [{ source: "acme/s", commit: "abc1234", path: "", skills: 2, problem: "" }], busy: false });
+    assert.match(cat.findAll("[data-test=skills-section] .fold__meta").map((m) => m.textContent).join("|"), /0 skill.*1 pulled · 1 to pull/);
     assert.match(cat.find("[data-test=skills-row]")!.textContent!, /to pull/);
     assert.match(cat.findAll("[data-test=skills-row]")[1]!.textContent!, /pulled · v1.*v1 → v2.*on scribe/);
     assert.equal(cat.find("[data-test=skills-pull]")!.textContent!.trim(), "Pull");
-    assert.equal((await mount(SkillsCatalogue, { catalogue: [], busy: false })).find("[data-test=skills-catalogue]")!.textContent!.trim().endsWith("No skill: plug in a library, or write one."), true);
+    assert.equal((await mount(SkillsCatalogue, { catalogue: [], sources: [], busy: false })).find("[data-test=skills-catalogue]")!.textContent!.trim().endsWith("No skill: plug in a library, or write one."), true);
     assert.match((await mount(SkillsLibraries, { sources: [], busy: false })).find("[data-test=skills-libraries]")!.textContent!, /Plugging in a library gives agents nothing[\s\S]*No library plugged in\./);
     assert.match((await mount(SkillsUpdates, { updates: [], busy: false })).find("[data-test=skills-updates]")!.textContent!, /Everything is up to date\./);
     const updates = await mount(SkillsUpdates, { updates: [skill({ name: "tri", state: "pulled", version: "v1", update: "v2", agents: [] })], busy: false });

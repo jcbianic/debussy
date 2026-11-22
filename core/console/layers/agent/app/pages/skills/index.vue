@@ -51,7 +51,7 @@ useHead({ title: () => t("agent.skillsPage.title") });
     </template>
     <BaseNotice v-if="skills.failure.value && !plugging && !writing" tone="bad" icon="i-lucide-circle-alert" data-test="skills-error">{{ skills.failure.value }}</BaseNotice>
     <template v-if="skills.catalogue.value && skills.sources.value">
-      <AgentSkillsCatalogue v-if="tab === 'catalogue'" :catalogue="catalogue" :busy="skills.busy.value" @pull="(name) => skills.pull([name])" />
+      <AgentSkillsCatalogue v-if="tab === 'catalogue'" :catalogue="catalogue" :sources="sources" :busy="skills.busy.value" @pull="(name) => skills.pull([name])" @write="writing = true" />
       <AgentSkillsLibraries v-else-if="tab === 'libraries'" :sources="sources" :busy="skills.busy.value" @unplug="skills.unplug" />
       <AgentSkillsUpdates v-else :updates="skillUpdates(catalogue)" :busy="skills.busy.value" @upgrade="skills.upgrade" />
     </template>

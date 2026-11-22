@@ -60,6 +60,51 @@ export const skillsFiltered = (catalogue: readonly LibrarySkill[], text: string,
     && (!word || `${s.name} ${s.description}`.toLowerCase().includes(word)));
 };
 
+/** A part of the catalogue: skills/, a plugged library, or a library no longer plugged whose skills are still pulled. */
+export interface SkillsSection {
+  source: string;
+  kind: "instance" | "library" | "unplugged";
+  library: SkillSource | null;
+  /** What the search and the filter leave, by name. */
+  skills: LibrarySkill[];
+  /** The counts of `skills`: pulled, offered by the library, the instance's own. */
+  pulled: number;
+  offered: number;
+  own: number;
+  /** The library's skills the catalogue shows under another source (a name taken, or one made the instance's own); 0 for a library with a problem. */
+  elsewhere: number;
+}
+
+const byName = (a: LibrarySkill, b: LibrarySkill) => a.name.localeCompare(b.name);
+const OWN_SOURCE = "skills/";
+
+/**
+ * The catalogue in sections (it takes it whole: the homonyms are counted on it, unfiltered): skills/ first, then each plugged library in the
+ * order of `sources`, then one section per source no longer plugged. A skill is in one section, the first of its source. The search and the
+ * filter apply first; a section left empty is hidden, but skills/ stays, empty, when the instance has none of its own, with no filter and no word.
+ */
+export function skillsGrouped(catalogue: readonly LibrarySkill[], sources: readonly SkillSource[], text: string, filter: SkillsFilter): SkillsSection[] {
+  const shown = skillsFiltered(catalogue, text, filter);
+  const plugged = new Set(sources.map((s) => s.source));
+  const section = (source: string, kind: SkillsSection["kind"], library: SkillSource | null, from: readonly LibrarySkill[]): SkillsSection => {
+    const skills = [...from].sort(byName);
+    const count = (state: LibrarySkill["state"]) => skills.filter((s) => s.state === state).length;
+    const held = library && !library.problem ? catalogue.filter((s) => s.source === library.source).length : 0;
+    return { source, kind, library, skills, pulled: count("pulled"), offered: count("library"), own: count("own"),
+      elsewhere: library && !library.problem ? Math.max(0, library.skills - held) : 0 };
+  };
+  const taken = new Set<string>();
+  const take = (of: (s: LibrarySkill) => boolean) => shown.filter((s) => !taken.has(s.name) && of(s) && taken.add(s.name));
+  const sections = [
+    section(OWN_SOURCE, "instance", null, take((s) => s.state === "own")),
+    ...sources.map((l) => section(l.source, "library", l, take((s) => s.state !== "own" && s.source === l.source))),
+  ];
+  const gone = [...new Set(shown.filter((s) => s.state !== "own" && !plugged.has(s.source)).map((s) => s.source))].sort();
+  sections.push(...gone.map((source) => section(source, "unplugged", null, take((s) => s.source === source))));
+  const bare = !catalogue.some((s) => s.state === "own") && filter === "all" && !text.trim();
+  return sections.filter((s) => s.skills.length || (s.kind === "instance" && bare));
+}
+
 /** A skill's page, by its name. */
 export const skillPath = (name: string) => `/skills/${encodeURIComponent(name)}`;
 

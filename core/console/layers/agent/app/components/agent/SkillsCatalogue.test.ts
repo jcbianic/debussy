@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { nextTick } from "vue";
 import { mount } from "../../../../../test/mount.ts";
-import type { LibrarySkill } from "../../utils/agentSkills.ts";
+import type { LibrarySkill, SkillSource } from "../../utils/agentSkills.ts";
 import SkillsCatalogue from "./SkillsCatalogue.vue";
 
 const skill = (name: string, state: LibrarySkill["state"], more: Partial<LibrarySkill> = {}) =>
@@ -12,11 +12,44 @@ const catalogue = [
   skill("tdd", "pulled", { version: "abc1234", update: "def5678", agents: ["lead"] }),
   skill("pr", "library"),
 ];
+const sources = [{ source: "acme/s", commit: "abc1234", path: "", skills: 2, problem: "" }] as SkillSource[];
+const press = async (el: Element | null, type = "click") => { el!.dispatchEvent(new Event(type)); await nextTick(); };
+const type = async (find: (s: string) => Element | null, word: string) => {
+  const search = find("[data-test=skills-search]") as HTMLInputElement;
+  search.value = word;
+  await press(search, "input");
+};
+// A head as read: the title, then each part of its meta.
+const heads = (findAll: (s: string) => Element[]) => findAll("[data-test=skills-section] .fold__head")
+  .map((h) => [h.querySelector(".fold__title")!, ...h.querySelectorAll(".fold__meta > *")].map((e) => e.textContent).join(" "));
 
-test("each skill says its state, its update, where it comes from and its agents, and leads to its page", async () => {
-  const { findAll } = await mount(SkillsCatalogue, { catalogue });
-  const [mine, tdd, pr] = findAll("[data-test=skills-row]");
-  assert.match(mine!.textContent!, /mine[\s\S]*de l'instance[\s\S]*skills\/[\s\S]*sur aucun agent/);
+test("the catalogue is in sections, each saying what it holds in its head, with the source on no row", async () => {
+  const { findAll } = await mount(SkillsCatalogue, { catalogue, sources });
+  assert.deepEqual(heads(findAll), ["skills/ 1 skill", "acme/s 1 tiré · 1 à tirer @abc1234"]);
+  const rows = findAll("[data-test=skills-row]");
+  assert.equal(rows.length, 3);
+  for (const r of rows) assert.doesNotMatch(r.textContent!, /acme\/s|skills\//);
+  assert.match(findAll("[data-test=skills-section]")[0]!.querySelector("[data-test=skills-row]")!.textContent!, /mine[\s\S]*de l'instance/);
+});
+
+test("a library with a problem says it, and one whose skills are stored elsewhere says how many", async () => {
+  const broken = [{ ...sources[0]!, problem: "injoignable" }];
+  const { findAll } = await mount(SkillsCatalogue, { catalogue, sources: broken });
+  assert.match(heads(findAll)[1]!, /injoignable/);
+  assert.equal(findAll("[data-test=skills-problem]")[0]!.getAttribute("data-tone"), "bad");
+  const more = await mount(SkillsCatalogue, { catalogue, sources: [{ ...sources[0]!, skills: 5 }] });
+  assert.match(heads(more.findAll)[1]!, /3 homonymes rangés ailleurs/);
+});
+
+test("a skill whose library is unplugged has a section of its own, said unplugged", async () => {
+  const { findAll } = await mount(SkillsCatalogue, { catalogue: [skill("old", "pulled", { source: "gone/lib" })], sources: [] });
+  assert.deepEqual(heads(findAll), ["skills/ 0 skill", "gone/lib · débranchée 1 tiré"]);
+});
+
+test("each skill says its state, its update and its agents, and leads to its page", async () => {
+  const { findAll } = await mount(SkillsCatalogue, { catalogue, sources });
+  const [mine, pr, tdd] = findAll("[data-test=skills-row]");
+  assert.match(mine!.textContent!, /mine[\s\S]*de l'instance[\s\S]*sur aucun agent/);
   assert.match(tdd!.textContent!, /tiré · abc1234[\s\S]*abc1234 → def5678[\s\S]*sur lead/);
   assert.doesNotMatch(pr!.textContent!, /sur aucun agent/);   // a skill to pull is on no agent by nature
   assert.equal(tdd!.querySelector("[data-test=skills-open]")!.getAttribute("href"), "/skills/tdd");
@@ -24,33 +57,42 @@ test("each skill says its state, its update, where it comes from and its agents,
 });
 
 test("a skill a library offers is pulled from here, the others are not", async () => {
-  const { findAll, emitted } = await mount(SkillsCatalogue, { catalogue });
+  const { findAll, emitted } = await mount(SkillsCatalogue, { catalogue, sources });
   const pulls = findAll("[data-test=skills-pull]") as HTMLButtonElement[];
   assert.equal(pulls.length, 1);
   pulls[0]!.click();
   assert.deepEqual(emitted.pull, [["pr"]]);
 });
 
-test("the catalogue is narrowed by a word and by what the instance has, and says when nothing is left", async () => {
-  const { find, findAll } = await mount(SkillsCatalogue, { catalogue });
-  const search = find("[data-test=skills-search]") as HTMLInputElement;
-  search.value = "td";
-  search.dispatchEvent(new Event("input"));
-  await nextTick();
+test("a search crosses the sections and opens them all, the filter narrows them, and the catalogue says when nothing is left", async () => {
+  const { find, findAll } = await mount(SkillsCatalogue, { catalogue, sources });
+  const open = () => findAll("[data-test=skills-section] .fold__head").map((h) => h.getAttribute("aria-expanded"));
+  await press(findAll("[data-test=skills-section] .fold__head")[1]!);
+  assert.deepEqual(open(), ["true", "false"]);
+  await type(find, "td");
   assert.equal(findAll("[data-test=skills-row]").length, 1);
-  search.value = "";
-  search.dispatchEvent(new Event("input"));
-  await nextTick();
-  (findAll("[data-test=skills-filter] button")[2] as HTMLButtonElement).click();
-  await nextTick();
+  assert.deepEqual(open(), ["true"]);   // only acme/s is left, open though folded before
+  await type(find, "");
+  assert.deepEqual(open(), ["true", "false"]);   // the Director's folding is kept
+  await press(findAll("[data-test=skills-filter] button")[2]);
   assert.deepEqual(findAll("[data-test=skills-row]").map((r) => r.querySelector("[data-test=skills-open]")!.textContent), ["pr"]);
-  search.value = "ghost";
-  search.dispatchEvent(new Event("input"));
-  await nextTick();
+  assert.deepEqual(heads(findAll), ["acme/s 1 à tirer @abc1234"]);   // the counts are the result's; skills/ is not empty-stated under a filter
+  await type(find, "ghost");
   assert.match(find("[data-test=skills-catalogue]")!.textContent!, /Aucun skill ne correspond/);
+  assert.equal(findAll("[data-test=skills-section]").length, 0);
+});
+
+test("an instance with no skill of its own offers to write one, from skills/", async () => {
+  const { find, findAll, emitted } = await mount(SkillsCatalogue, { catalogue: catalogue.slice(1), sources });
+  const own = findAll("[data-test=skills-section]")[0]!;
+  assert.match(own.textContent!, /Aucun skill de l'instance/);
+  await press(own.querySelector("[data-test=skills-write]"));
+  assert.equal(emitted.write!.length, 1);
+  await type(find, "td");
+  assert.doesNotMatch(find("[data-test=skills-catalogue]")!.textContent!, /Aucun skill de l'instance/);
 });
 
 test("an empty catalogue says how to fill it", async () => {
-  const { find } = await mount(SkillsCatalogue, { catalogue: [] });
+  const { find } = await mount(SkillsCatalogue, { catalogue: [], sources: [] });
   assert.match(find("[data-test=skills-catalogue]")!.textContent!, /branchez une bibliothèque, ou écrivez-en un/);
 });
