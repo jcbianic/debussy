@@ -1,5 +1,5 @@
 """service: what records a batch (D4 of ADR 0085): a click on a word the console's sources do not hold is kept with `el: null`, so
-that nothing but a word of the code is ever written."""
+that nothing but a word of the code is ever written; the same for the blocks a visit saw."""
 
 from __future__ import annotations
 
@@ -39,8 +39,10 @@ class Usage:
     def record(self, batch: Batch) -> None:
         """Write the batch's events, in their order, to today's file."""
         words = self.catalogue.elements.keys() | self.catalogue.blocks
-        events = [e.model_dump() for e in batch.events]
+        events = [e.model_dump(exclude_unset=True) for e in batch.events]
         for event in events:
             if event["type"] == "click" and event["el"] not in words:
                 event["el"] = None
+            if event["type"] == "visit" and "blocks" in event:
+                event["blocks"] = {name: ms for name, ms in event["blocks"].items() if name in self.catalogue.blocks}
         self.store.add(events)

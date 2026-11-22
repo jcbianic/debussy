@@ -81,6 +81,16 @@ def test_the_catalogue_reads_the_console_and_the_layers_turned_on(tmp_path, monk
 
 CLICK = {"type": "click", "page": "cards-id", "el": "composer", "role": "field"}
 VISIT = {"type": "visit", "page": "index", "active_ms": 1200, "width": "wide", "rail": "open", "lang": "fr"}
+DRAFT = {
+    "type": "draft",
+    "page": "cards-id",
+    "surface": "card-handler",
+    "outcome": "sent",
+    "reword": "none",
+    "first_ms": 800,
+    "active_ms": 4000,
+    "files": 2,
+}
 COMMAND = {"type": "command", "page": "index", "id": "go.boards-id", "via": "key"}
 
 
@@ -165,3 +175,56 @@ def test_past_the_day_s_cap_events_are_dropped_and_one_capped_is_written(tmp_pat
     again = Store(tmp_path, 30, cap=3, today=lambda: DAY)  # a restart counts the lines and knows the cap was written
     again.add([{"n": 10}])
     assert (tmp_path / "2026-11-22.jsonl").read_text().splitlines() == lines
+
+
+def test_a_draft_holds_its_closed_keys():
+    assert batch(DRAFT, {**DRAFT, "outcome": "abandoned", "reword": "accepted", "files": 20}).events[1].reword == "accepted"
+    for bad in (
+        {**DRAFT, "text": "hello"},
+        {**DRAFT, "length": 12},
+        {**DRAFT, "outcome": "typed"},
+        {**DRAFT, "reword": "refused"},
+        {**DRAFT, "files": 21},
+        {**DRAFT, "files": -1},
+        {**DRAFT, "first_ms": 86_400_001},
+        {**DRAFT, "active_ms": -1},
+        {**DRAFT, "surface": "Card Handler"},
+        {k: v for k, v in DRAFT.items() if k != "outcome"},
+    ):
+        with pytest.raises(ValidationError):
+            batch(bad)
+
+
+def test_a_visit_s_depth_and_blocks_are_bounded():
+    assert batch({**VISIT, "depth": 10, "blocks": {"card-rail-cost": 0}}).events[0].depth == 10
+    assert batch({**VISIT, "depth": 0, "blocks": {f"b{i}": i for i in range(50)}}).events[0].depth == 0
+    for bad in (
+        {**VISIT, "depth": 11, "blocks": {}},
+        {**VISIT, "depth": -1, "blocks": {}},
+        {**VISIT, "depth": 1, "blocks": {f"b{i}": 1 for i in range(51)}},
+        {**VISIT, "depth": 1, "blocks": {"Bad Name": 1}},
+        {**VISIT, "depth": 1, "blocks": {"ok": 86_400_001}},
+        {**VISIT, "depth": 1, "blocks": {"ok": -1}},
+    ):
+        with pytest.raises(ValidationError):
+            batch(bad)
+
+
+def lines_of(tmp_path):
+    (file,) = (tmp_path / "inst" / "r" / "usage").glob("*.jsonl")
+    return [json.loads(line) for line in file.read_text().splitlines()]
+
+
+def test_blocks_outside_the_catalogue_are_dropped(tmp_path):
+    usage = Usage.of(declaring(tmp_path / "inst", "[extensions.usage]"))
+    usage._catalogue = catalogue.catalogue([("a.vue", '<BaseFold name="card-rail-cost"/><BaseFold name="card-rail-targets"/>')])
+    usage.record(batch({**VISIT, "depth": 4, "blocks": {"card-rail-cost": 2500, "ornithorynque": 9000, "card-rail-targets": 0}}))
+    assert lines_of(tmp_path)[0]["blocks"] == {"card-rail-cost": 2500, "card-rail-targets": 0}
+    assert "ornithorynque" not in (tmp_path / "inst" / "r" / "usage").glob("*.jsonl").__next__().read_text()
+
+
+def test_a_visit_of_before_without_depth_still_reads(tmp_path):
+    usage = Usage.of(declaring(tmp_path / "inst", "[extensions.usage]"))
+    usage._catalogue = catalogue.catalogue([])
+    usage.record(batch(VISIT))
+    assert lines_of(tmp_path) == [VISIT]
