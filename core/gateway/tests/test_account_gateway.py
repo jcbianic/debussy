@@ -66,3 +66,12 @@ def test_the_expected_account_is_set_and_cleared_and_a_bad_one_is_422(client):
     assert a["expected"]["email"] == "jean.dupont@example.org"
     assert client.put("/account/expected", json={"email": "pas un email"}).status_code == 422
     assert client.put("/account/expected", json={}).json()["expected"]["email"] == ""
+
+
+def test_the_pace_is_set_and_comes_back_in_the_quota_and_a_bad_one_is_422(client):
+    q = client.put("/account/pace", json={"mode": "target", "kind": "five_hour"})
+    assert q.status_code == 200 and (q.json()["pacing"]["mode"], q.json()["pacing"]["kind"]) == ("target", "five_hour")
+    assert client.get("/account/quota").json()["pacing"]["mode"] == "target"
+    assert client.put("/account/pace", json={"mode": "sprint", "kind": "five_hour"}).status_code == 422
+    assert client.put("/account/pace", json={"mode": "target", "kind": "month"}).status_code == 422
+    assert client.get("/account/quota").json()["pacing"]["kind"] == "five_hour"  # a refused one writes nothing

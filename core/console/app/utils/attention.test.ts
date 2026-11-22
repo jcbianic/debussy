@@ -37,6 +37,8 @@ test("a pause, a budget, a held line, a missing Product and a missing session ar
   assert.equal(attentionWords(a({ kind: "budget" }), fr).title, "Budget atteint : rien de nouveau ne démarre");
   assert.equal(attentionWords(a({ kind: "budget" }), en).title, "Budget reached: nothing new starts");
   assert.equal(attentionWords(a({ kind: "budget_recomputed" }), fr).title, "Dépense recalculée : les coûts des runs sont désormais comptés sans le cumul de la session");
+  both(a({ kind: "pace", why: "rythme dépassé : 7 j à 62 % pour une cible de 48 % : en attente" }), ["Rythme dépassé : rien de nouveau ne démarre", "rythme dépassé : 7 j à 62 % pour une cible de 48 % : en attente"],
+    ["Pace exceeded: nothing new starts", "rythme dépassé : 7 j à 62 % pour une cible de 48 % : en attente"]);
   both(a({ kind: "queue_held", why: "machine saturée : cpu 91 % : en attente" }), ["La file des commandes longues est retenue par la machine", "machine saturée : cpu 91 % : en attente"],
     ["The line of long commands is held by the machine", "machine saturée : cpu 91 % : en attente"]);
   assert.equal(attentionWords(a({ kind: "no_product" }), fr).detail, 'le dépôt qu\'elle fait avancer : product = "owner/name" dans debussy.toml');

@@ -120,6 +120,8 @@ de Libon, Conservatorium sous le compte personnel). D1 en est amendé : « un pa
 
 ## Ce qui reste hors de cet ADR
 
+_Levés par l'ADR 0085 : agir sur le quota et le rythme (la porte `PACE`, le mode de consommation)._
+
 - **Agir sur le quota** (retenir les sessions quand une fenêtre approche de sa limite, comme les portes de la V4) : le quota est
   montré, aucune règle ne s'en sert encore.
 - **Le rythme** (la part utilisée contre la part écoulée de la fenêtre, et où elle arriverait à sa réinitialisation, que la V4

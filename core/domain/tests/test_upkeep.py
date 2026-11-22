@@ -60,6 +60,7 @@ def test_bare_there_is_nothing_to_keep(world):
         "paused": False,
         "budget_held": False,
         "budget_recomputed": False,
+        "pace_held": "",
         "queue_held": "",
         "ledger": len(MIGRATIONS),
         "reads": len(MIGRATIONS),

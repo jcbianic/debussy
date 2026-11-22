@@ -39,7 +39,7 @@ test("a run's turns agree with their number, and its readers are named in Englis
 });
 
 test("the capacity, its budget and the filters are drawn in English", async () => {
-  const capacity: CapacityView = { running: 1, cap: 4, waiting: 2, paused: true, budget_usd: 5, period: "week", spent: 1.5, budget_held: true, budget_recomputed: false };
+  const capacity: CapacityView = { running: 1, cap: 4, waiting: 2, paused: true, budget_usd: 5, period: "week", spent: 1.5, budget_held: true, budget_recomputed: false, pace_held: "" };
   await inLanguage("en", async () => {
     const text = (await mount(Capacity, { capacity })).find("[data-test=capacity]")!.textContent ?? "";
     assert.match(text, /1\/4 running.*2 messages waiting.*PAUSED.*budget \$1\.50 \/ \$5\.00 \(7 d\).*spent = runs ended.*BUDGET REACHED/s);

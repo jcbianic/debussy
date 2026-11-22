@@ -43,6 +43,8 @@ Voulu : une période seule n'est pas réglable (`{"period": "week"}` est `INVALI
 d'un message gardé ne porte pas le code de la porte (`BUDGET` pas plus que `CAPACITY`) : c'est le `why` qui dit pourquoi il attend.
 Non mesuré : `capacity()`, `ceilings()` et l'état de l'instance refont la somme de `runs` à chaque lecture, sans index sur `runs(started_at)` ; il viendra (une migration) si la mesure sur une base réelle le demande.
 
+**Amendé par l'ADR 0085** : une porte douce `PACE` vient après `BUDGET` (le rythme du quota, réglé par le Directeur), lue par un rappel de la composition.
+
 ## Écarté
 
 - Une clé `[limits]` de `debussy.toml` : le fichier est versionné, ces réglages sont ceux de la machine.

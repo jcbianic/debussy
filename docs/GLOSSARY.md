@@ -151,6 +151,19 @@ to log in or out, the Director's act alone. A brick, beside Board and above Sess
 (ADR 0020).
 _Avoid_: User, login, profile
 
+**Pace** (_rythme_):
+Where a quota window stands against its **target**: the share used against the share of the window that has elapsed (`below`, `on` or
+`above`). Computed by Account for each window; not the quota's level (`within`, which the routines read: ADR 0041), nor a board's
+target (ADR 0078, a figure to reach).
+_Avoid_: Level, rate
+
+**Pacing** (_mode de consommation_):
+What the Director asks of the quota, set in the quota's popover with no restart: `burn` (« Tout brûler », nothing held back) or `target`
+(« Suivre la cible »: while the followed window, five hours or seven days, is above its target, a message that would start a run is held,
+a soft gate `PACE` after `BUDGET`; an unknown or stale quota holds nothing). Use outside Debussy (terminal, claude.ai) counts in the same
+window (ADR 0085).
+_Avoid_: Pace (that is a window's state), throttle, quota
+
 **Expected account**:
 The account an instance's sessions are meant to run under, by its email, chosen by the Director and kept in the instance's ledger
 (local to the host, never in `debussy.toml`). When Claude Code is seen logged in to another, the console warns of it: the sessions

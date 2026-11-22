@@ -94,6 +94,15 @@
     "retry": "Réessayer",
     "notConnected": "Claude Code n'est pas connecté : aucune session ne peut tourner.{expects}",
     "expectsEmail": " Cette instance attend {email}.",
-    "meta": "Le quota du compte Claude Code : sa part restante et sa consommation."
+    "meta": "Le quota du compte Claude Code : sa part restante et sa consommation.",
+    "pacing": {
+      "burn": "Tout brûler",
+      "target": "Suivre la cible",
+      "window": "Fenêtre suivie",
+      "mode": "Mode de consommation",
+      "within": "dans la cible : rien n'est retenu",
+      "followed": "{window}, cible {target} %",
+      "outside": "L'usage hors Debussy (terminal, claude.ai) compte dans la même fenêtre."
+    }
   }
 }

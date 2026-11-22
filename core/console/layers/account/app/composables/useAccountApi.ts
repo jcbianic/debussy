@@ -1,5 +1,5 @@
 // The gateway's relay for the account: a function per route, no rule. The shapes are in utils/account.ts.
-import type { Account, AccountLogin, AccountQuota, AccountQuotaHistory, AccountQuotaPeriod } from "../utils/account";
+import type { Account, AccountLogin, AccountQuota, AccountPaceKind, AccountPaceMode, AccountQuotaHistory, AccountQuotaPeriod } from "../utils/account";
 
 export const useAccountApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
   /** Claude Code is asked (a process, about a second): read when the page opens and after an act, never on a tick. */
@@ -13,6 +13,8 @@ export const useAccountApi = (gateway = useGateway()) => ({   // with the Direct
   expect: (email: string) => gateway<Account>("/api/account/expected", { method: "PUT", body: { email } }),
   /** The quota as Debussy last read it: the ledger and a small file, cheap. */
   quota: () => gateway<AccountQuota>("/api/account/quota"),
+  /** The pace asked of the quota (burn, or target on a window): the quota, with it. */
+  pace: (mode: AccountPaceMode, kind: AccountPaceKind) => gateway<AccountQuota>("/api/account/pace", { method: "PUT", body: { mode, kind } }),
   /** A person looks: a stale quota is read again by the probe (a tiny run of Claude Code, a few seconds), at most once per 30 min;
    * `force`: now. */
   probe: (force = false) => gateway<AccountQuota>("/api/account/quota/probe", { method: "POST", body: { force } }),

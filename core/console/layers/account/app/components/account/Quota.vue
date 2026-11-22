@@ -20,6 +20,18 @@ const { zone } = useFormat();
         <p v-if="quotaPace(w, tongue)" class="account-quota__pace" :data-pace="w.pace" :data-test="`quota-pace-${w.kind}`">{{ quotaPace(w, tongue) }}</p>
       </li>
     </ul>
+    <section v-if="quota?.pacing" class="account-quota__pacing" data-test="quota-pacing">
+      <dl>
+      <dt>{{ t("account.pacing.mode") }}</dt>
+      <dd>{{ quota.pacing.mode === "target" ? t("account.pacing.target") : t("account.pacing.burn") }}</dd>
+      <template v-if="quota.pacing.mode === 'target'">
+        <dt>{{ t("account.pacing.window") }}</dt>
+        <dd>{{ pacingFollowed(quota, tongue) }}</dd>
+      </template>
+      </dl>
+      <p v-if="pacingState(quota, tongue)" class="account-quota__pacing-state" :data-held="!!quota.pacing.held || undefined">{{ pacingState(quota, tongue) }}</p>
+      <p class="account-hint">{{ t("account.pacing.outside") }}</p>
+    </section>
     <p class="account-hint" data-test="quota-seen">{{ quota ? quotaSeen(quota, undefined, tongue) : t("account.quotaUnread") }}</p>
     <BaseNotice v-if="quota?.problem" tone="bad" icon="i-lucide-circle-alert">{{ t("account.probeFailed", { problem: quota.problem }) }}</BaseNotice>
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
