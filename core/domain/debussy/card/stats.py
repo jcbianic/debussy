@@ -5,10 +5,11 @@ Windows are fixed: the cost over `DAY` and `WEEK` before now, the delivery and t
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import math
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from debussy.kernel.clock import seconds
+from debussy.kernel.clock import seconds, shifted
 
 DAY, WEEK, MONTH = 86_400, 7 * 86_400, 30 * 86_400
 
@@ -91,3 +92,70 @@ def _median(xs: Sequence[float]) -> float | None:
         return None
     mid = len(xs) // 2
     return xs[mid] if len(xs) % 2 else (xs[mid - 1] + xs[mid]) / 2
+
+
+@dataclass(frozen=True)
+class Span:
+    """A card's phase in a state, as the stays read it: where it began and ended, and how much of it was net (`Split.net`) and how
+    much the Director was awaited or the card put aside (`Split.wait`), in seconds."""
+
+    state: str
+    start: str
+    end: str
+    net: int
+    wait: int
+
+
+@dataclass(frozen=True)
+class Stay:
+    """What the entries into one state ended within 30 days: how many (`entries`, `returns` of them into a state the card had been in),
+    the median and the p90 of their net time, the median of the 30 days before, the median raw time, the share of the raw time the
+    Director was awaited or the card put aside, the state's target and the entries above it. None where nothing draws it."""
+
+    state: str
+    entries: int = 0
+    returns: int = 0
+    net_median: int | None = None
+    net_p90: int | None = None
+    net_median_before: int | None = None
+    raw_median: int | None = None
+    wait_share: float | None = None
+    target: int | None = None
+    over: int | None = None
+
+
+def stays(cards: Sequence[Sequence[Span]], states: Sequence[str], targets: Mapping[str, int], now: str) -> list[Stay]:
+    """The stays of `states`, in their order, over the spans of each card (ADR 0078, D11). An entry is a span that a move closed (the
+    last span of a card is not one), counted in the window where it ends: [now - 30 d, now) or the 30 days before. A return is an
+    entry into a state the card had a span in already, whenever. The net time is the span's, the p90 the nearest rank."""
+    since, before = shifted(now, -MONTH), shifted(now, -2 * MONTH)
+    found: dict[str, list[tuple[Span, bool, bool]]] = {s: [] for s in states}  # (phase, in the current window, a return)
+    for phases in cards:
+        seen: set[str] = set()
+        for p in phases[:-1]:
+            if p.state in found and before <= p.end < now:
+                found[p.state].append((p, p.end >= since, p.state in seen))
+            seen.add(p.state)
+    out = []
+    for state in states:
+        mine = [(p, r) for p, now_, r in found[state] if now_]
+        nets = [p.net for p, _ in mine]
+        raws = [round(seconds(p.start, p.end)) for p, _ in mine]
+        net, raw = _median(nets), _median(raws)
+        earlier = _median([p.net for p, now_, _ in found[state] if not now_])
+        limit = targets.get(state)
+        out.append(
+            Stay(
+                state=state,
+                entries=len(mine),
+                returns=sum(r for _, r in mine),
+                net_median=None if net is None else round(net),
+                net_p90=sorted(nets)[math.ceil(0.9 * len(nets)) - 1] if nets else None,
+                net_median_before=None if earlier is None else round(earlier),
+                raw_median=None if raw is None else round(raw),
+                wait_share=sum(p.wait for p, _ in mine) / sum(raws) if sum(raws) else None,
+                target=limit,
+                over=None if limit is None or not nets else sum(n > limit for n in nets),
+            )
+        )
+    return out

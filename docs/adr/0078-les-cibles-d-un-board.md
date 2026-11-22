@@ -1,6 +1,6 @@
 # ADR 0078 — Les cibles d'un board : des chiffres indicatifs dans son fichier, jugés par Cycle
 
-**Statut** : proposé (2026-11-20), carte 83 « Objectif », cadrage validé (Go) par le Directeur. Les décisions D1 à D7 sont celles du
+**Statut** : proposé (2026-11-20), carte 83 « Objectif » ; D11 ajoutée par la carte 111 (les séjours d'un board, état par état), cadrage validé (Go) par le Directeur. Les décisions D1 à D7 sont celles du
 cadrage ; D8 à D10 viennent de la lecture de `next` par l'architecte. Cet ADR arrive avec la première tranche (T1) : la forme de
 `[targets]`, son contrôle et la règle de l'écart. Les tranches suivantes (le coût unique, les vues de Card, le message au Board
 Steward, la console) le réalisent sans le changer.
@@ -41,6 +41,35 @@ forme que `Watch.stalls`. Cycle ne lit ni carte ni ledger et ne nomme aucune bri
 donne à `Cycles.of`, qui la porte jusqu'aux cartes (`CycleRules.targets`).
 
 **D10. Une cible est indicative : rien n'est refusé, retenu ni déplacé.** Elle n'ouvre aucune condition et ne ferme aucune transition.
+
+**D11. Les séjours d'un board, état par état** (carte 111). Une page dit où les cartes passent leur temps et si cela baisse, avant
+qu'une cible existe. Huit règles disent comment compter :
+
+1. *Une entrée* est une phase de la timeline (`card/timeline.py`) sur un état non final, **close par un déplacement**. La dernière
+   phase d'une carte ne compte pas, en cours ou fermée par un archivage : ce n'est pas un séjour achevé, et l'inclure tirerait les
+   médianes vers le bas. Les cartes en cours au-dessus de leur cible sont déjà signalées par le pass (D5).
+2. *Une entrée compte dans la fenêtre où elle se termine*, comme la livraison médiane de `tally`. Fenêtre courante : [now − 30 j, now) ;
+   précédente : [now − 60 j, now − 30 j). L'horloge est lue une fois par lecture.
+3. *Un retour* est une entrée dans un état où la carte a déjà eu une phase, même antérieure à la fenêtre.
+4. *Le séjour net* est `Split.net` (travail + système, soit le brut moins l'attente Directeur et les pauses), défini une seule fois sur
+   `timeline.Split`. Les runs ne font que répartir le temps entre travail et système : la somme n'en dépend pas. Les séjours se
+   calculent donc sur le journal seul, sans lire de session ; `_figures` (D2) lit la même propriété, de sorte que l'écart d'une carte et
+   son séjour dans cette page sont la même valeur.
+5. *Médiane* : celle du pli « Stats » (`stats._median`). *p90* : rang le plus proche, l'élément d'indice `ceil(0,9 × n) − 1` du net trié.
+6. *Part d'attente Directeur* : somme des attentes sur somme des séjours bruts des entrées de la fenêtre (pas un rapport de médianes,
+   qui peut sortir de [0, 1]) ; la pause compte dans l'attente, comme dans le net.
+7. *Lignes* : les états non finals du board, dans son ordre. Une phase dont l'état n'est plus déclaré, ou sans état, est ignorée.
+8. *Rien à compter vaut `None`*, jamais 0. `over` vaut `None` sans cible ou sans entrée.
+
+La lecture est à la demande : `Cards.stays(board)`, route `GET /cards/board/{board}/stays`, jamais interrogée en boucle ni portée par
+`stats` (elle rejoue le journal de chaque carte qui a bougé depuis 60 jours, archivées comprises, sous un seul verrou ; le calcul se
+fait verrou relâché). La colonne « médiane nette des 30 jours précédents » lit les mêmes journaux. Les cibles restent dans le fichier
+du board (D8) : la page les lit, ne les modifie pas.
+
+*Mesure* (carte 111, critère 7) : `GET .../stays` sur un ledger synthétique de 1 200 cartes de 31 lignes de journal (30 déplacements
+chacune, 36 000 entrées lues, deux fenêtres), en mémoire : 0,65 s par lecture (0,64 à 0,68 s sur trois). Sous les 2 s visées, donc
+`_awaits`, quadratique, reste tel quel ; il serait rendu linéaire si le volume réel le faisait dépasser. Sur le board Debussy réel
+(106 cartes, 92 lignes au plus par journal), le coût est négligeable.
 
 ## La forme
 
