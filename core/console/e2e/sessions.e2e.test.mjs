@@ -663,7 +663,7 @@ test("a page opened while a run is live hydrates without error and shows the run
   await page.goto(`${BASE}/observability/sessions/demo`);
   await said("Réponse à : un run un peu long [lent]").waitFor({ timeout: 20000 });
   await page.locator(".bubble__typing").waitFor({ state: "hidden" });
-  assert.deepEqual(await loops(), []);   // the answer is in: nothing loops any more
+  assert.deepEqual(await dots(), []);   // the answer is in: the dots are gone, and their animations with them
 });
 
 test("stopping interrupts the run and keeps the session; archiving takes it off the index", EACH, async () => {
