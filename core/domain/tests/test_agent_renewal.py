@@ -109,6 +109,16 @@ def test_a_relief_past_its_threshold_starts_no_session_it_is_due_and_what_it_is_
     assert world.assignments.owned("ticket:9").assignments[0].due
 
 
+def test_a_run_lost_on_a_one_million_window_model_is_not_due_at_143k(world):
+    first = kept(world, "Commence.")
+    world.agent.init(first.run, model="claude-sonnet-5-5")
+    world.agent.usage(first.run, used=143_000)  # no window said
+    world.agent.vanish(first.run)
+    world.sessions.sweep()
+    held = kept(world, "Et ensuite ?")
+    assert (held.outcome, world.assignments.get("keeper-9").assignment.due) == ("resumed", False)
+
+
 def test_a_relief_is_relieved_by_a_new_assignment_of_its_name_told_its_handover_then_what_waited(world):
     first = kept(world, "Commence.")
     ends(world, first, 150_000)

@@ -928,6 +928,17 @@ def test_a_session_whose_model_said_no_window_is_shown_against_the_default_one(w
     assert c is not None and c.window == 200_000 and c.share == 0.1
 
 
+def test_a_run_lost_before_its_result_is_judged_on_the_window_of_the_model_served_and_writes_none(world):
+    t = tell(world, "alpha", "un", START)
+    world.agent.init(t.run, model="claude-sonnet-5-5")
+    world.agent.usage(t.run, used=143_000)  # no window said, and the run vanishes before its `result`
+    world.agent.vanish(t.run)
+    world.sessions.sweep()
+    c = world.sessions.get("alpha").session.context
+    assert c is not None and (c.window, round(c.share, 2), c.level) == (1_000_000, 0.14, "ok")
+    assert world.store.session("alpha").context_window == 0  # the table is read, never written
+
+
 # ---- awaits: the agent spoke last, and nothing is left to read
 
 

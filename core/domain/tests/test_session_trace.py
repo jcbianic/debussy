@@ -156,3 +156,18 @@ def test_servers_are_read_when_an_init_of_a_run_was_read():
     assert digest([(1, stream(init))]).servers_read is True
     assert digest([(1, stream(use("Read")))]).servers_read is False
     assert digest([(1, stream(use("Read"))), (2, stream(init))]).servers_read is True
+
+
+def test_the_window_is_deduced_from_the_model_served_when_the_stream_says_none():
+    def shown(model, window=0, used=143_000):
+        d = digest([(1, tr(init=Init(model=model), usage=Usage(used=used, window=window)))])
+        assert d.context is not None
+        return d.context
+
+    c = shown("claude-sonnet-5-5")  # a run still going, no `result`: the table says 1M
+    assert (c.window, round(c.share, 2), c.level) == (1_000_000, 0.14, "ok")
+    assert shown("claude-opus-5-5").window == 1_000_000
+    assert shown("claude-haiku-4-5-20251001").window == 200_000
+    assert shown("claude-haiku-5-5").window == 1_000_000  # a prefix, not a word: haiku 4.5 and 5.5 differ
+    assert shown("claude-opus-5-5", window=200_000).window == 200_000  # the stream wins over the table
+    assert shown("claude-opus-x").window == DEFAULT_WINDOW  # unknown: the fallback, until T2

@@ -153,11 +153,26 @@ class Run:
 CONTEXT_WARN, CONTEXT_BAD = 0.7, 0.85  # the share of the window from which the context is to watch, then bad: it will have to compact
 DEFAULT_WINDOW = 200_000  # the context window when the stream does not say (a run still going has no `result` yet)
 
+WINDOWS = {  # the context window of the models Claude Code serves, by the prefix of the id it served
+    "claude-opus-4-6": 1_000_000,
+    "claude-sonnet-4-6": 1_000_000,
+    "claude-opus-5": 1_000_000,
+    "claude-sonnet-5": 1_000_000,
+    "claude-haiku-5": 1_000_000,
+    "claude-fable": 1_000_000,
+    "claude-haiku-4-5": 200_000,
+}
+
+
+def window_of(model: str) -> int:
+    """The window of the model served `model` (an id, like `claude-sonnet-5-5`), by the longest prefix of the table; 0 when unknown."""
+    return next((WINDOWS[p] for p in sorted(WINDOWS, key=len, reverse=True) if model.startswith(p)), 0)
+
 
 @dataclass(frozen=True)
 class Context:
     """How full a session's context is: what it held at a run's last turn (`used`, in tokens), the window of its model (0: not said),
-    the model Claude Code served ("": not said). Its `share` of the window (the default one when none was said, bounded to 1) and its
+    the model Claude Code served ("": not said). Its `share` of the window (the one said, else the model's, else the default one; bounded to 1) and its
     `level` judge it."""
 
     used: int = 0
@@ -166,7 +181,7 @@ class Context:
 
     @property
     def shown_window(self) -> int:
-        return self.window or DEFAULT_WINDOW
+        return self.window or window_of(self.model) or DEFAULT_WINDOW
 
     @property
     def share(self) -> float:
