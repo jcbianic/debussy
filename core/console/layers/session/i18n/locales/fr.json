@@ -154,6 +154,7 @@
       "owner": "Owner",
       "requester": "Demandée par",
       "model": "Modèle",
+      "modelUndeclared": "non déclaré",
       "cwd": "Dossier",
       "role": "Rôle",
       "thread": "Fil",

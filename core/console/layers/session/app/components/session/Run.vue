@@ -9,7 +9,7 @@ const { shortTime } = useFormat();
 
 const { t } = useI18n();
 const { duration } = useFormat();
-defineProps<{ run: ChatRun; session: string; now: number; persona?: Persona | null; who?: Who }>();
+defineProps<{ run: ChatRun; session: string; now: number; persona?: Persona | null; harness?: string; who?: Who }>();
 </script>
 
 <template>
@@ -35,7 +35,7 @@ defineProps<{ run: ChatRun; session: string; now: number; persona?: Persona | nu
       </BasePersona>
       <small class="chat__seen"><UIcon name="i-lucide-check-check" class="icon-s chat__tick" />{{ m.sender_name }} · {{ shortTime(m.at) }} · {{ t('session.runs.read') }}</small>
     </div>
-    <BasePersona class="chat__agent" :persona="persona ?? null">
+    <BasePersona class="chat__agent" :voice="agentVoice(persona, harness)">
       <template #meta>
         <span v-if="run.end">{{ shortTime(run.end) }}</span>
         <SessionWork :steps="run.steps" :live="run.live" />

@@ -34,6 +34,10 @@ export const canStart = (f: NewSession) => !!f.text.trim() || f.files.length > 0
 /** « sonnet · high »: the model and, if it was chosen, the effort. */
 export const modelLabel = (s: { model: string; effort?: string }) => (s.effort ? `${s.model} · ${s.effort}` : s.model);
 
+/** What a session's model reads: `modelLabel`, or `notDeclared` for a harness that declares none (Vibe: the core's default, « sonnet »,
+ * is Claude's, not its own). */
+export const sessionModel = (s: { model: string; effort?: string; harness?: string }, notDeclared: string) => (s.harness === "vibe" ? notDeclared : modelLabel(s));
+
 /** « Sonnet 5.5 » for « claude-sonnet-5-5 » (a final date, « -20251001 », is dropped): an identifier Claude Code announces, read as one
  * says it. What does not have this shape (an alias, an old name) stays as it is. */
 export const modelName = (id: string) => {

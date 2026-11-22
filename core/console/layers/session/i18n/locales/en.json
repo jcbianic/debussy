@@ -154,6 +154,7 @@
       "owner": "Owner",
       "requester": "Requested by",
       "model": "Model",
+      "modelUndeclared": "not declared",
       "cwd": "Folder",
       "role": "Role",
       "thread": "Thread",
