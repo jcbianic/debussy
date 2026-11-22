@@ -60,6 +60,12 @@ export const skillsFiltered = (catalogue: readonly LibrarySkill[], text: string,
     && (!word || `${s.name} ${s.description}`.toLowerCase().includes(word)));
 };
 
+/** The skills of a folder of a section; `label` is empty for the root, or when the library has but one folder. */
+export interface SkillsFolder {
+  label: string;
+  skills: LibrarySkill[];
+}
+
 /** A part of the catalogue: skills/, a plugged library, or a library no longer plugged whose skills are still pulled. */
 export interface SkillsSection {
   source: string;
@@ -67,6 +73,9 @@ export interface SkillsSection {
   library: SkillSource | null;
   /** What the search and the filter leave, by name. */
   skills: LibrarySkill[];
+  /** `skills` by folder: the root's first (no label), then the folders by name, their skills by name; a folder left empty is left out. A label is
+   *  only said when the whole library holds two folders or more (the root counting for one), and without the prefix all its folders share. */
+  folders: SkillsFolder[];
   /** The counts of `skills`: pulled, offered by the library, the instance's own. */
   pulled: number;
   offered: number;
@@ -78,6 +87,27 @@ export interface SkillsSection {
 const byName = (a: LibrarySkill, b: LibrarySkill) => a.name.localeCompare(b.name);
 const OWN_SOURCE = "skills/";
 
+/** The segments every folder of a library shares, from the start: never a part of a segment, never a whole folder (it would have no label left). */
+const sharedPrefix = (folders: readonly string[]): number => {
+  const parts = folders.filter(Boolean).map((f) => f.split("/"));
+  const first = parts[0] ?? [];
+  const room = Math.min(...parts.map((p) => p.length - 1), first.length);
+  let n = 0;
+  while (n < room && parts.every((p) => p[n] === first[n])) n++;
+  return n;
+};
+
+/** A section's skills by folder: the labels are decided on `whole`, the library unfiltered, so they do not move while the Director types. */
+function foldersOf(whole: readonly LibrarySkill[], shown: readonly LibrarySkill[]): SkillsFolder[] {
+  const distinct = [...new Set(whole.map((s) => s.folder))];
+  const named = distinct.length > 1;
+  const cut = named ? sharedPrefix(distinct) : 0;
+  const groups = new Map<string, LibrarySkill[]>();
+  for (const s of shown) groups.set(s.folder, [...(groups.get(s.folder) ?? []), s]);
+  return [...groups.entries()].sort(([a], [b]) => (a === "" ? -1 : b === "" ? 1 : a.localeCompare(b)))
+    .map(([folder, skills]) => ({ label: named ? folder.split("/").slice(cut).join("/") : "", skills: skills.sort(byName) }));
+}
+
 /**
  * The catalogue in sections (it takes it whole: the homonyms are counted on it, unfiltered): skills/ first, then each plugged library in the
  * order of `sources`, then one section per source no longer plugged. A skill is in one section, the first of its source. The search and the
@@ -86,23 +116,27 @@ const OWN_SOURCE = "skills/";
 export function skillsGrouped(catalogue: readonly LibrarySkill[], sources: readonly SkillSource[], text: string, filter: SkillsFilter): SkillsSection[] {
   const shown = skillsFiltered(catalogue, text, filter);
   const plugged = new Set(sources.map((s) => s.source));
-  const section = (source: string, kind: SkillsSection["kind"], library: SkillSource | null, from: readonly LibrarySkill[]): SkillsSection => {
-    const skills = [...from].sort(byName);
-    const count = (state: LibrarySkill["state"]) => skills.filter((s) => s.state === state).length;
-    const held = library && !library.problem ? catalogue.filter((s) => s.source === library.source).length : 0;
-    return { source, kind, library, skills, pulled: count("pulled"), offered: count("library"), own: count("own"),
-      elsewhere: library && !library.problem ? Math.max(0, library.skills - held) : 0 };
-  };
-  const taken = new Set<string>();
-  const take = (of: (s: LibrarySkill) => boolean) => shown.filter((s) => !taken.has(s.name) && of(s) && taken.add(s.name));
-  const sections = [
-    section(OWN_SOURCE, "instance", null, take((s) => s.state === "own")),
-    ...sources.map((l) => section(l.source, "library", l, take((s) => s.state !== "own" && s.source === l.source))),
+  const gone = [...new Set(catalogue.filter((s) => s.state !== "own" && !plugged.has(s.source)).map((s) => s.source))].sort();
+  // Which skills each section takes, in order, of a list: the same rule for the whole catalogue (the folders' labels) and for the result.
+  const parts: { source: string; kind: SkillsSection["kind"]; library: SkillSource | null; of: (s: LibrarySkill) => boolean }[] = [
+    { source: OWN_SOURCE, kind: "instance", library: null, of: (s) => s.state === "own" },
+    ...sources.map((l) => ({ source: l.source, kind: "library" as const, library: l, of: (s: LibrarySkill) => s.state !== "own" && s.source === l.source })),
+    ...gone.map((source) => ({ source, kind: "unplugged" as const, library: null, of: (s: LibrarySkill) => s.state !== "own" && s.source === source })),
   ];
-  const gone = [...new Set(shown.filter((s) => s.state !== "own" && !plugged.has(s.source)).map((s) => s.source))].sort();
-  sections.push(...gone.map((source) => section(source, "unplugged", null, take((s) => s.source === source))));
+  const split = (list: readonly LibrarySkill[]) => {
+    const taken = new Set<string>();
+    return parts.map((p) => list.filter((s) => !taken.has(s.name) && p.of(s) && taken.add(s.name)));
+  };
+  const wholes = split(catalogue);
+  const mine = split(shown);
   const bare = !catalogue.some((s) => s.state === "own") && filter === "all" && !text.trim();
-  return sections.filter((s) => s.skills.length || (s.kind === "instance" && bare));
+  return parts.map((p, i): SkillsSection => {
+    const skills = [...mine[i]!].sort(byName);
+    const count = (state: LibrarySkill["state"]) => skills.filter((s) => s.state === state).length;
+    const held = p.library && !p.library.problem ? catalogue.filter((s) => s.source === p.library!.source).length : 0;
+    return { source: p.source, kind: p.kind, library: p.library, skills, folders: foldersOf(wholes[i]!, skills), pulled: count("pulled"), offered: count("library"), own: count("own"),
+      elsewhere: p.library && !p.library.problem ? Math.max(0, p.library.skills - held) : 0 };
+  }).filter((s) => s.skills.length || (s.kind === "instance" && bare));
 }
 
 /** A skill's page, by its name. */

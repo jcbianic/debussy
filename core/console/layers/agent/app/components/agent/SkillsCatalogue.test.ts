@@ -6,7 +6,7 @@ import type { LibrarySkill, SkillSource } from "../../utils/agentSkills.ts";
 import SkillsCatalogue from "./SkillsCatalogue.vue";
 
 const skill = (name: string, state: LibrarySkill["state"], more: Partial<LibrarySkill> = {}) =>
-  ({ name, description: `${name} skill`, source: "acme/s", path: name, state, version: "", update: "", origin: "", agents: [], installed: false, ...more }) as LibrarySkill;
+  ({ name, description: `${name} skill`, source: "acme/s", path: name, folder: "", state, version: "", update: "", origin: "", agents: [], installed: false, ...more }) as LibrarySkill;
 const catalogue = [
   skill("mine", "own", { source: "skills/" }),
   skill("tdd", "pulled", { version: "abc1234", update: "def5678", agents: ["lead"] }),
@@ -95,4 +95,27 @@ test("an instance with no skill of its own offers to write one, from skills/", a
 test("an empty catalogue says how to fill it", async () => {
   const { find } = await mount(SkillsCatalogue, { catalogue: [], sources: [] });
   assert.match(find("[data-test=skills-catalogue]")!.textContent!, /branchez une bibliothèque, ou écrivez-en un/);
+});
+
+test("a library of several folders says them: the root first, then a label and its count above each, that does not fold", async () => {
+  const folded = [
+    skill("root", "library", { folder: "" }), skill("tdd", "library", { folder: "skills/engineering" }),
+    skill("lint", "library", { folder: "skills/engineering" }), skill("pr", "library", { folder: "skills/misc" }),
+  ];
+  const { findAll, find } = await mount(SkillsCatalogue, { catalogue: folded, sources: [{ ...sources[0]!, skills: 4 }] });
+  const labels = () => findAll("[data-test=skills-folder]").map((e) => e.textContent!.replace(/\s+/g, " ").trim());
+  assert.deepEqual(labels(), ["engineering 2", "misc 1"]);
+  const names = findAll("[data-test=skills-section] [data-test=skills-row], [data-test=skills-folder]").map((e) => (e.querySelector("[data-test=skills-open]") ?? e).textContent!.trim().split(/\s/)[0]);
+  assert.deepEqual(names, ["root", "engineering", "lint", "tdd", "misc", "pr"]);
+  await press(findAll("[data-test=skills-folder]")[0]);   // a label is no button: nothing folds
+  assert.equal(findAll("[data-test=skills-row]").length, 4);
+  await type(find, "lint");
+  assert.deepEqual(labels(), ["engineering 1"]);   // the count is the result's, the label the same
+});
+
+test("a library of a single folder shows no label", async () => {
+  const one = [skill("a", "library", { folder: "skills" }), skill("b", "library", { folder: "skills" })];
+  const { findAll } = await mount(SkillsCatalogue, { catalogue: one, sources });
+  assert.equal(findAll("[data-test=skills-folder]").length, 0);
+  assert.equal(findAll("[data-test=skills-row]").length, 2);
 });

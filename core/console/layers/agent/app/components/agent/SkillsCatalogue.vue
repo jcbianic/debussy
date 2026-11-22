@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The instance's catalogue of skills (ADR 0077), in sections: skills/ first, then each library as plugged, then the libraries no longer plugged
 // whose skills are still pulled. A section's head says what it holds (pulled, to pull, its version, its problem, the namesakes kept elsewhere).
-// Each skill is once, with its state, its update and the agents that install it, narrowed by a word and by what the instance has; a search
+// A library of several folders says them above its skills (a label and its count, never folded). Each skill is once, with its state, its update and the agents that install it, narrowed by a word and by what the instance has; a search
 // opens every section. One a library offers is pulled from here; each leads to its page. Presenter: the page acts (useSkills).
 import type { LibrarySkill, SkillSource, SkillsFilter, SkillsSection } from "../../utils/agentSkills";
 
@@ -39,20 +39,25 @@ const counts = (s: SkillsSection) => (s.kind === "instance" ? [t("agent.skillsPa
           <BasePill v-if="s.library?.problem" tone="bad" data-test="skills-problem">{{ s.library.problem }}</BasePill>
           <span v-if="s.elsewhere > 0">{{ t("agent.skillsPage.elsewhere", s.elsewhere) }}</span>
         </template>
-        <ul v-if="s.skills.length" class="skills-list" role="list">
-          <li v-for="k in s.skills" :key="k.name" class="skills-row" data-test="skills-row">
-            <div class="skills-row__main">
-              <NuxtLink :to="skillPath(k.name)" class="agent-skill-name" data-test="skills-open">{{ k.name }}</NuxtLink>
-              <span class="agent-title skills-row__desc" :title="k.description">{{ k.description || "—" }}</span>
-              <span class="skills-row__meta">
-                <BasePill :tone="skillState(k, tongue).tone" data-test="skills-state">{{ skillState(k, tongue).label }}</BasePill>
-                <BasePill v-if="k.update" tone="warn" outline data-test="skills-update">{{ skillUpdate(k, tongue) }}</BasePill>
-                <span v-if="k.state !== 'library'">{{ skillAgents(k, tongue) }}</span>
-              </span>
-            </div>
-            <UButton v-if="k.state === 'library'" size="xs" icon="i-lucide-download" :label="t('agent.skillsPage.pull')" :disabled="busy" data-test="skills-pull" @click="$emit('pull', k.name)" />
-          </li>
-        </ul>
+        <template v-if="s.skills.length">
+          <template v-for="f in s.folders" :key="f.label">
+            <h3 v-if="f.label" class="skills-folder" data-test="skills-folder">{{ f.label }} <span>{{ f.skills.length }}</span></h3>
+            <ul class="skills-list" role="list">
+              <li v-for="k in f.skills" :key="k.name" class="skills-row" data-test="skills-row">
+                <div class="skills-row__main">
+                  <NuxtLink :to="skillPath(k.name)" class="agent-skill-name" data-test="skills-open">{{ k.name }}</NuxtLink>
+                  <span class="agent-title skills-row__desc" :title="k.description">{{ k.description || "—" }}</span>
+                  <span class="skills-row__meta">
+                    <BasePill :tone="skillState(k, tongue).tone" data-test="skills-state">{{ skillState(k, tongue).label }}</BasePill>
+                    <BasePill v-if="k.update" tone="warn" outline data-test="skills-update">{{ skillUpdate(k, tongue) }}</BasePill>
+                    <span v-if="k.state !== 'library'">{{ skillAgents(k, tongue) }}</span>
+                  </span>
+                </div>
+                <UButton v-if="k.state === 'library'" size="xs" icon="i-lucide-download" :label="t('agent.skillsPage.pull')" :disabled="busy" data-test="skills-pull" @click="$emit('pull', k.name)" />
+              </li>
+            </ul>
+          </template>
+        </template>
         <div v-else class="skills-empty">
           <span class="agent-title">{{ t("agent.skillsPage.noOwn") }}</span>
           <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-pen-line" :label="t('agent.skillsPage.write')" data-test="skills-write" @click="$emit('write')" />
