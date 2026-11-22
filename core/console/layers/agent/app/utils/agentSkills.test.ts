@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   installable, skillAgents, skillBody, skillCandidates, skillPath, skillProblem, skillState, skillUpdate, skillUpdates, skillUse, skillsFiltered,
-  skillsHeld, skillsOffered, skillsTab, skillsTabQuery, skillsTabs, sourceLine, toNewSkill, toSourceRequest, type LibrarySkill, type SkillSource,
+  skillsHeld, skillsOffered, toNewSkill, type LibrarySkill,
 } from "./agentSkills.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
@@ -23,12 +23,8 @@ test("an installed skill neither pulled nor the instance's is a problem; the oth
   assert.equal(skillProblem({ installed: false, in_catalogue: false }, FR_TONGUE), "");   // called without being installed: nothing to fix
 });
 
-test("only the skills not installed yet may be installed, and a source is trimmed and said in a line, or its problem", () => {
+test("only the skills not installed yet may be installed", () => {
   assert.deepEqual(installable([skill("a", "pulled", { installed: true }), skill("b", "library")]).map((s) => s.name), ["b"]);
-  assert.equal(toSourceRequest("  acme/skills \n"), "acme/skills");
-  assert.equal(sourceLine({ source: "acme/skills", commit: "abc1234", skills: 2, problem: "" }, FR_TONGUE), "acme/skills · @abc1234 · 2 skills");
-  assert.equal(sourceLine({ source: "acme/one", commit: "abc1234", skills: 1, problem: "" }, FR_TONGUE), "acme/one · @abc1234 · 1 skill");
-  assert.equal(sourceLine({ source: "/lib", commit: "", skills: 0, problem: "un dossier" }, FR_TONGUE), "/lib · un dossier");
 });
 
 test("a skill's state, its update and its agents are said", () => {
@@ -56,18 +52,8 @@ test("the catalogue is narrowed by a word and by what the instance has; its upda
   assert.deepEqual(skillsOffered(all, "acme/s"), []);
 });
 
-test("the page's tabs are read from the URL, written into it, and counted", () => {
-  assert.equal(skillsTab({}), "catalogue");
-  assert.equal(skillsTab({ tab: "updates" }), "updates");
-  assert.equal(skillsTab({ tab: "odd" }), "catalogue");
-  assert.deepEqual(skillsTabQuery("catalogue"), {});
-  assert.deepEqual(skillsTabQuery("libraries"), { tab: "libraries" });
-  const tabs = skillsTabs([skill("a", "pulled", { update: "x" }), skill("b", "library")], [{ source: "acme/s" } as SkillSource], FR_TONGUE);
-  assert.deepEqual(tabs.map((t) => t.label), ["Catalogue (2)", "Bibliothèques (1)", "Mises à jour (1)"]);
-});
-
 test("a skill's page, its body without its head, the agents it may go on and a new skill as typed", () => {
-  assert.equal(skillPath("a b"), "/skills/a%20b");
+  assert.equal(skillPath("a b"), "/library/skills/a%20b");
   assert.equal(skillBody("---\nname: a\ndescription: x\n---\n# A\n\nBody"), "# A\n\nBody");
   assert.equal(skillBody("# no head"), "# no head");
   const listing = { agents: [{ id: "k7m2qx", shown: "Ravel", declared_by: ["instance"] }, { id: "lead", shown: "lead", declared_by: ["instance"] }, { id: "played", shown: "played", declared_by: [] }] };

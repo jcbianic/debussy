@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Plugging a library in, in two steps (ADR 0077): the source the Director writes, read by the brick (a Git repository: cloned, its skills
 // listed); then, once `plugged` says it is, the skills it offers, from which the Director picks those to pull (none: it stays plugged,
-// giving nothing). Presenter: the page plugs and pulls (useSkills).
+// giving nothing). Presenter: the page plugs and pulls (useLibrary).
 import type { LibrarySkill } from "../../utils/agentSkills";
 
 const { t } = useI18n();
@@ -17,7 +17,7 @@ const label = computed(() => (!props.plugged ? t("agent.skillPlug.read") : picke
 </script>
 
 <template>
-  <BaseFormDialog v-model:open="open" :title="plugged ? t('agent.skillPlug.pullFrom', { source: plugged }) : t('agent.skillsPage.plug')" :trigger="t('agent.skillsPage.plug')" trigger-icon="i-lucide-plug"
+  <BaseFormDialog v-model:open="open" :title="plugged ? t('agent.skillPlug.pullFrom', { source: plugged }) : t('agent.libraryPage.plug')" :trigger="t('agent.libraryPage.plug')" trigger-icon="i-lucide-plug"
                   :submit="label" :busy="busy" :error="error" :ready="!!plugged || !!toSourceRequest(source)" data-test="skills-plug-open" @submit="submit">
     <template v-if="!plugged">
       <p class="agent-title">{{ t("agent.skillPlug.help") }}</p>

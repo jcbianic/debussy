@@ -22,7 +22,7 @@ test("the installed skills say their use, never used when it is, and a skill the
   assert.match(pr!.textContent!, /pr[\s\S]*ni tiré[\s\S]*jamais utilisé/);
   assert.match(verify!.textContent!, /appelé sans être installé/);
   assert.equal(verify!.querySelector("[data-test=agent-skill-remove]"), null);   // nothing installed to remove
-  assert.equal(find("[data-test=agent-skills-page]")!.getAttribute("href"), "/skills");   // the libraries are the page Skills'
+  assert.equal(find("[data-test=agent-skills-page]")!.getAttribute("href"), "/library");   // the sources are the page Library
 });
 
 test("a skill is uninstalled, one of the catalogue installed (only those not yet, with its state), a skill explored", async () => {
@@ -52,5 +52,5 @@ test("the skill explored shows its SKILL.md without its head and its files, and 
 test("an empty catalogue says where libraries are plugged; a refusal is shown", async () => {
   const { find } = await mount(Skills, { ...props, catalogue: [], error: "ghost : aucun skill de ce nom" });
   assert.match(find("[data-test=agent-skills-error]")!.textContent!, /aucun skill de ce nom/);
-  assert.match(find("[data-test=agent-skills]")!.textContent!, /branchez une bibliothèque sur la page Skills/);
+  assert.match(find("[data-test=agent-skills]")!.textContent!, /branchez une source sur la page Bibliothèque/);
 });

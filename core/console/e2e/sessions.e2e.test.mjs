@@ -4816,19 +4816,25 @@ test("the reader chooses their language in Apparence: no reload, it survives a r
   for (const c of [mine, bare, foreign]) await c.close();
 });
 
-test("the page Skills, reached from the sidebar: a skill written in skills/, opened, its SKILL.md edited, ticked on an agent, dropped once off it", EACH, async () => {
+test("the page Library, reached from the sidebar: a skill written in skills/, opened, its SKILL.md edited, ticked on an agent, dropped once off it", EACH, async () => {
   const created = debussy("agent", "create", "--name", "Scribe", "--json");   // an agent is born at an id the system emits (ADR 0076)
   assert.equal(created.status, 0, created.stderr);
   const scribeFile = join(instance, "agents", `${JSON.parse(created.stdout).id}.toml`);
   assert.equal(debussy("skills", "write", "--skill", "relecture", "--description", "Relire un texte").status, 0);
   await page.goto(`${BASE}/observability/sessions`);
-  await page.click("[data-test=nav-skills]");
-  await page.waitForURL(/\/skills$/);
+  await page.click("[data-test=nav-library]");
+  await page.waitForURL(/\/library$/);
+  await page.goto(`${BASE}/skills?tab=libraries`);   // the old addresses lead to the new ones, the tab renamed
+  await page.waitForURL(/\/library\?tab=sources$/);
+  await page.locator("[data-test=library-sources]").waitFor();
+  await page.goto(`${BASE}/skills/relecture`);
+  await page.waitForURL(/\/library\/skills\/relecture$/);
+  await page.goto(`${BASE}/library`);
   const row = page.locator("[data-test=skills-row]", { hasText: "relecture" });
   await row.waitFor();
   assert.match(await row.innerText(), /Relire un texte[\s\S]*de l'instance[\s\S]*sur aucun agent/);
   await row.locator("[data-test=skills-open]").click();
-  await page.waitForURL(/\/skills\/relecture$/);
+  await page.waitForURL(/\/library\/skills\/relecture$/);
   await page.locator("[data-test=skill-edit]").click();
   await page.locator("[data-test=skill-draft] textarea, textarea[data-test=skill-draft]").fill("---\nname: relecture\ndescription: Relire deux fois\n---\n# Relecture\n\nDeux passes.");
   await page.locator("[data-test=skill-save]").click();
@@ -4848,7 +4854,7 @@ test("the page Skills, reached from the sidebar: a skill written in skills/, ope
   for (let i = 0; i < 50 && readFileSync(scribeFile, "utf8").includes("relecture"); i++) await new Promise((r) => setTimeout(r, 100));
   await page.click("[data-test=skill-drop-open]");
   await page.click("button[type=submit]:has-text('Supprimer son dossier')");
-  await page.waitForURL(/\/skills$/);
+  await page.waitForURL(/\/library$/);
   assert.equal(existsSync(join(instance, "skills", "relecture")), false);
 });
 

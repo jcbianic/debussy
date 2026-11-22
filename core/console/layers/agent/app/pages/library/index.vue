@@ -1,0 +1,60 @@
+<script setup lang="ts">
+// Orchestrator: the page Library of the instance (ADR 0077, ADR 0083; it was the page Skills). Its tabs, kept in the URL: the catalogue (every
+// skill of the sources and of skills/, its state, its agents; one a source offers pulled from here), the sources (plugged in two steps: the
+// repository, then the skills to pull; unplugged; each says what it offers by kind), and the updates of the skills pulled (applied one by one
+// or all at once). « Vérifier » reads the sources again; « Écrire un skill » makes one in skills/ and opens its page. Read when shown, never
+// polled (the brick reads git): useLibrary alone reads and acts; the agent/ components only show.
+import type { LibraryTab } from "../../utils/library";
+
+const { t } = useI18n();
+const tongue = useTongue();
+definePageMeta({ crumbs: [{ label: tk("agent.libraryPage.title") }] });
+const route = useRoute();
+const router = useRouter();
+const tab = computed(() => libraryTab(route.query));
+const showTab = (t: LibraryTab) => router.replace({ query: libraryTabQuery(t) });
+const skills = useLibrary();
+const catalogue = computed(() => skills.catalogue.value ?? []);
+const sources = computed(() => skills.sources.value ?? []);
+const tabs = computed(() => libraryTabs(catalogue.value, sources.value, tongue.value));
+
+const plugging = ref(false);
+const source = ref("");
+const plugged = ref("");
+const plug = async (s: string) => { if (await skills.plug(s)) plugged.value = s; };
+const pullOffered = async (names: string[]) => {
+  if (names.length && !(await skills.pull(names))) return;
+  plugging.value = false;
+};
+watch(plugging, (open) => { if (!open) { plugged.value = ""; source.value = ""; } });
+
+const writing = ref(false);
+const write = async (name: string, description: string) => {
+  const made = await skills.write(name, description);
+  if (made) { writing.value = false; await navigateTo(skillPath(made.skill.name)); }
+};
+useHead({ title: () => t("agent.libraryPage.title") });
+</script>
+
+<template>
+  <AppPage>
+    <template #title>{{ t("agent.libraryPage.title") }}</template>
+    <template #meta>
+      <BaseMeta class="meta--fixed"><span>{{ t("agent.libraryPage.metaSources", { n: sources.length }) }}</span><span>{{ t("agent.libraryPage.metaSkills", { n: skillsHeld(catalogue).length }) }}</span></BaseMeta>
+    </template>
+    <template #actions>
+      <BaseSegmented :model-value="tab" :options="tabs" :label="t('agent.libraryPage.view')" data-test="skills-tab" @update:model-value="showTab" />
+      <UButton color="neutral" variant="outline" icon="i-lucide-refresh-cw" :label="t('agent.libraryPage.check')" :loading="skills.busy.value" data-test="skills-check" :title="t('agent.libraryPage.checkHint')" @click="skills.check" />
+      <AgentSkillWrite v-model:open="writing" :busy="skills.busy.value" :error="writing ? skills.failure.value : ''" @write="write" />
+      <AgentSkillPlug v-model:open="plugging" v-model:source="source" :plugged="plugged" :offered="skillsOffered(catalogue, plugged)"
+                      :busy="skills.busy.value" :error="plugging ? skills.failure.value : ''" @plug="plug" @pull="pullOffered" />
+    </template>
+    <BaseNotice v-if="skills.failure.value && !plugging && !writing" tone="bad" icon="i-lucide-circle-alert" data-test="skills-error">{{ skills.failure.value }}</BaseNotice>
+    <template v-if="skills.catalogue.value && skills.sources.value">
+      <AgentSkillsCatalogue v-if="tab === 'catalogue'" :catalogue="catalogue" :busy="skills.busy.value" @pull="(name) => skills.pull([name])" />
+      <AgentLibrarySources v-else-if="tab === 'sources'" :sources="sources" :busy="skills.busy.value" @unplug="skills.unplug" />
+      <AgentSkillsUpdates v-else :updates="skillUpdates(catalogue)" :busy="skills.busy.value" @upgrade="skills.upgrade" />
+    </template>
+    <BaseEmpty v-else>{{ t("agent.libraryPage.reading") }}</BaseEmpty>
+  </AppPage>
+</template>

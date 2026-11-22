@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gateway, mountComposable, settle, startEach } from "../../../../test/composable.ts";
 import type { LibrarySkill, SkillSource } from "../utils/agentSkills.ts";
-import { useSkills } from "./useSkills.ts";
+import { useLibrary } from "./useLibrary.ts";
 
 startEach(import.meta.url);
 
@@ -16,7 +16,7 @@ function plays() {
 
 test("the page reads the whole catalogue and the libraries once", async () => {
   plays();
-  const { result, unmount } = await mountComposable(() => useSkills());
+  const { result, unmount } = await mountComposable(() => useLibrary());
   await settle();
   assert.deepEqual(gateway.to("GET /api/skills")[0]?.query, { agent: "" });
   assert.equal(result.catalogue.value?.[0]?.name, "tdd");
@@ -31,7 +31,7 @@ test("plugging, checking, pulling, upgrading and unplugging go to their routes, 
   gateway.on("POST /api/skills/pull", () => ["tdd"]);
   gateway.on("POST /api/skills/upgrade", () => []);
   gateway.on("POST /api/skills/sources/remove", () => undefined);
-  const { result, unmount } = await mountComposable(() => useSkills());
+  const { result, unmount } = await mountComposable(() => useLibrary());
   await settle();
   assert.equal(await result.plug("acme/s"), true);
   assert.equal(await result.check(), true);
@@ -53,7 +53,7 @@ test("a skill written is returned; a refusal is kept with its why, nothing retur
     if (refuse) throw gateway.failure(409, "review existe déjà");
     return { skill: { ...catalogue[0], name: "review", state: "own" }, text: "", files: [], diff: [] };
   });
-  const { result, unmount } = await mountComposable(() => useSkills());
+  const { result, unmount } = await mountComposable(() => useLibrary());
   await settle();
   assert.equal((await result.write("review", "Check"))?.skill.name, "review");
   assert.deepEqual(gateway.to("POST /api/skills/write")[0]?.body, { name: "review", description: "Check" });

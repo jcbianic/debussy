@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // An agent's skills (ADR 0066, ADR 0077): those installed on it, each with its use (calls, the last one, or « jamais utilisé »), and the
 // instance's catalogue, from which the Director installs (one a library offers is pulled first), a skill explored before it is (its
-// SKILL.md and files). The libraries, the pulls and the updates are the page Skills'. Presenter: the page acts (useAgentSkills).
+// SKILL.md and files). The sources, the pulls and the updates are the page Library's. Presenter: the page acts (useAgentSkills).
 import type { LibrarySkill, SkillDetail, SkillUsage } from "../../utils/agentSkills";
 
 defineProps<{ usage: SkillUsage[]; catalogue: LibrarySkill[]; detail: SkillDetail | null; open: string; busy?: boolean; error?: string }>();
@@ -18,7 +18,7 @@ const { zone } = useFormat();
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-circle-alert" data-test="agent-skills-error">{{ error }}</BaseNotice>
     <BaseNotice tone="info" icon="i-lucide-info">
       {{ t("agent.skills.info") }}
-      <i18n-t keypath="agent.skills.manage" tag="span"><template #link><NuxtLink to="/skills" class="agent-skill-name" data-test="agent-skills-page">{{ t("agent.skillsPage.title") }}</NuxtLink></template></i18n-t>
+      <i18n-t keypath="agent.skills.manage" tag="span"><template #link><NuxtLink to="/library" class="agent-skill-name" data-test="agent-skills-page">{{ t("agent.libraryPage.title") }}</NuxtLink></template></i18n-t>
     </BaseNotice>
     <section>
       <h3 class="agent-costs__head">{{ t("agent.skills.installed") }}</h3>

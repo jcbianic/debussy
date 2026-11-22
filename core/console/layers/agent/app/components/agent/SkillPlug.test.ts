@@ -12,7 +12,7 @@ const offered = [
 
 test("first the source the Director wrote is plugged, trimmed; with nothing written there is nothing to send", async () => {
   const { find, emitted, set } = await mount(SkillPlug, { open: true, plugged: "", offered: [], source: "  acme/s " });
-  assert.match(document.body.textContent!, /Brancher une bibliothèque[\s\S]*owner\/repo/);
+  assert.match(document.body.textContent!, /Brancher une source[\s\S]*owner\/repo/);
   find("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
   assert.deepEqual(emitted.plug, [["acme/s"]]);
   await set({ source: "  " });

@@ -19,7 +19,7 @@ test("each skill says its state, its update, where it comes from and its agents,
   assert.match(mine!.textContent!, /mine[\s\S]*de l'instance[\s\S]*skills\/[\s\S]*sur aucun agent/);
   assert.match(tdd!.textContent!, /tiré · abc1234[\s\S]*abc1234 → def5678[\s\S]*sur lead/);
   assert.doesNotMatch(pr!.textContent!, /sur aucun agent/);   // a skill to pull is on no agent by nature
-  assert.equal(tdd!.querySelector("[data-test=skills-open]")!.getAttribute("href"), "/skills/tdd");
+  assert.equal(tdd!.querySelector("[data-test=skills-open]")!.getAttribute("href"), "/library/skills/tdd");
   assert.equal(findAll("[data-test=skills-update]").length, 1);
 });
 
@@ -52,5 +52,5 @@ test("the catalogue is narrowed by a word and by what the instance has, and says
 
 test("an empty catalogue says how to fill it", async () => {
   const { find } = await mount(SkillsCatalogue, { catalogue: [] });
-  assert.match(find("[data-test=skills-catalogue]")!.textContent!, /branchez une bibliothèque, ou écrivez-en un/);
+  assert.match(find("[data-test=skills-catalogue]")!.textContent!, /branchez une source, ou écrivez-en un/);
 });

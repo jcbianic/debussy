@@ -44,6 +44,11 @@
       "text": "Ce qui donne leur sens aux états des cartes, un fichier par board dans le dépôt de l'instance ({file}). Chaque board défini a son entrée dans la barre latérale.",
       "link": "Les boards de l'instance"
     },
+    "library": {
+      "title": "Bibliothèque",
+      "text": "Ce que l'instance tire de ses sources et ce qui est à elle, inscrit dans library.toml : skills, avatars et agents offerts, sources branchées, mises à jour à lire.",
+      "link": "La bibliothèque de l'instance"
+    },
     "debussy": {
       "late": "en retard",
       "current": "à jour",

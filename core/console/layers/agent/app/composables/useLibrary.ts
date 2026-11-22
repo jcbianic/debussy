@@ -2,7 +2,7 @@
 // and again after each act. A refusal of the brick stays in `failure`.
 import type { LibrarySkill, SkillDetail, SkillSource } from "../utils/agentSkills";
 
-export function useSkills() {
+export function useLibrary() {
   const api = useAssignmentsApi();
   const { busy, failure, run } = useAct();
   const catalogue = useAsyncData<LibrarySkill[]>("skills-catalogue", () => api.catalogue(""), { server: false, lazy: true });

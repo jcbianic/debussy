@@ -1,0 +1,42 @@
+// The page Library in the console, without Vue or Nuxt (ADR 0077, ADR 0083): its tabs and how the address holds them, how a source is said
+// (what it offers, by kind), what the Director typed to plug one, and where the old addresses of the page Skills lead.
+import type { Tongue } from "../../../../app/utils/format.ts";
+import { skillUpdates, type LibrarySkill, type SkillSource } from "./agentSkills.ts";
+
+/** A source as the Director wrote it, trimmed; empty when there is nothing to plug. */
+export const toSourceRequest = (text: string): string => text.trim();
+
+/** A source in a line: where it is read from, the version its copy is at, and what it offers by kind, none at zero (« 3 skills · 2 avatars »);
+ * or what is wrong with it. A source offering nothing says « 0 skill ». */
+export function sourceLine(s: Pick<SkillSource, "source" | "commit" | "skills" | "avatars" | "agents" | "problem">, { t }: Tongue): string {
+  if (s.problem) return `${s.source} · ${s.problem}`;
+  const offers = [
+    s.skills && t("agent.library.skills", { n: s.skills }),
+    s.avatars && t("agent.library.avatars", { n: s.avatars }),
+    s.agents && t("agent.library.agents", { n: s.agents }),
+  ].filter(Boolean).join(" · ") || t("agent.library.skills", { n: 0 });
+  return `${s.source} · @${s.commit} · ${offers}`;
+}
+
+export type LibraryTab = "catalogue" | "sources" | "updates";
+const TABS: readonly LibraryTab[] = ["catalogue", "sources", "updates"];
+/** The tab of the page its address shows (the catalogue by default), and the address of a tab. */
+export const libraryTab = (query: Record<string, unknown>): LibraryTab => TABS.find((t) => t === query.tab) ?? "catalogue";
+export const libraryTabQuery = (tab: LibraryTab): Record<string, string> => (tab === "catalogue" ? {} : { tab });
+/** The tabs with their counts. */
+export const libraryTabs = (catalogue: readonly LibrarySkill[], sources: readonly SkillSource[], { t }: Tongue) => [
+  { id: "catalogue" as const, label: t("agent.libraryPage.tabCatalogue", { n: catalogue.length }) },
+  { id: "sources" as const, label: t("agent.libraryPage.tabSources", { n: sources.length }) },
+  { id: "updates" as const, label: t("agent.libraryPage.tabUpdates", { n: skillUpdates(catalogue).length }) },
+];
+
+/** Where an old address of the page Skills leads: `/skills` and `/skills/<name>` to `/library` and `/library/skills/<name>`, the query and the
+ * hash kept, but for the tab « libraries », which is « sources » now. */
+export function libraryRedirect<Q extends Record<string, unknown>>(params: { name?: unknown }, query: Q, hash: string): { path: string; query: Q; hash: string } {
+  const name = params.name ? String(params.name) : "";
+  return {
+    path: name ? `/library/skills/${encodeURIComponent(name)}` : "/library",
+    query: query.tab === "libraries" ? ({ ...query, tab: "sources" } as Q) : query,
+    hash,
+  };
+}
