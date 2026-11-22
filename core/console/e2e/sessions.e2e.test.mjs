@@ -2468,6 +2468,7 @@ test("the Raccourcis page lists every command with its keys, writes the instance
   await page.waitForURL(/\/account$/);
   // a mistake is refused, and says why
   await page.goto(`${BASE}/instance/shortcuts`);
+  await hydrated();   // typed before, the field would be emptied by the page taking over what the server drew
   await field("go.account").fill("cmd+m");
   await page.click("[data-test=shortcuts-save]");
   await page.locator("[data-test=shortcuts-error]", { hasText: "ne se lit pas" }).waitFor();
