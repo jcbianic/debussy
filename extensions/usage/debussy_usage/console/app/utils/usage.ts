@@ -1,7 +1,8 @@
 // What the usage layer counts, pure (ADR 0085): the clicks it keeps, the commands it names, the time the Director is active, the
-// context, and the batch it sends. Only words of the code are read: no aria-label, no text, no coordinates, no route parameter.
+// context, and the batch it posts. Only words of the code are read: no aria-label, no text, no coordinates, no route parameter.
 
 import type { UsageDraft } from "./usageDrafts.ts";
+import type { UsageFigures } from "./usageFigures.ts";
 
 export type UsageRole = "button" | "link" | "tab" | "checkbox" | "radio" | "switch" | "menuitem" | "option" | "field" | "other";
 export type UsageEvent =
@@ -170,8 +171,8 @@ export function usageBatch(send: (body: string, keepalive: boolean) => Promise<u
   };
 }
 
-/** What `GET /usage/digest` answers (written by hand: the gateway of an extension is not in the core's OpenAPI). `why` is empty when « Analyser » can. */
-export type UsageDigest = { days: number; kept: number; since: string; events: number; board: string; why: string; markdown: string };
+/** What `GET /usage/digest` answers (written by hand: the gateway of an extension is not in the core's OpenAPI). `why` is empty when « Analyser » can; `markdown` is the text the agent reads, `figures` the same digest to draw. */
+export type UsageDigest = { days: number; kept: number; since: string; events: number; board: string; why: string; markdown: string; figures: UsageFigures };
 /** What `POST /usage/analyses` takes: the window and the exact text of the preview. */
 export type UsageAnalysis = { days: number; markdown: string };
 

@@ -202,8 +202,8 @@ test("« Effacer » asks first, then empties the folder", EACH, async () => {
   assert.deepEqual(files(), []);
 });
 
-test("« Analyser » previews the digest, sends nothing before the confirmation, then the card's file is that digest byte for byte", EACH, async () => {
-  await page.goto(`${BASE}/boards/${BOARD}`);   // some use, which the page ends by sending
+test("« Analyser » previews the digest, creates nothing before the confirmation, then the card's file is that digest byte for byte", EACH, async () => {
+  await page.goto(`${BASE}/boards/${BOARD}`);   // some use, which the page ends by posting
   await hydrated();
   await page.locator("[data-test=board-card]", { hasText: WITNESS }).locator("a").first().click();
   await page.waitForURL(`${BASE}/cards/${card}`);
@@ -220,11 +220,11 @@ test("« Analyser » previews the digest, sends nothing before the confirmation,
   const preview = page.locator("[data-test=usage-preview]");
   await preview.waitFor();
   assert.match(await preview.innerText(), /cards-id/);
-  assert.equal(posted().length, 0, "nothing is sent before the confirmation");
+  assert.equal(posted().length, 0, "no card is created before the confirmation");
   assert.ok(shown?.includes("cards-id"), "the digest read for the preview");
-  const sent = page.waitForResponse((r) => r.url().includes("/api/usage/analyses"));
-  await page.locator("[data-test=usage-send]").click();
-  const made = await (await sent).json();
+  const created = page.waitForResponse((r) => r.url().includes("/api/usage/analyses"));
+  await page.locator("[data-test=usage-confirm]").click();
+  const made = await (await created).json();
   await page.waitForURL(`${BASE}/cards/${made.card}`);
   const detail = (await (await gateway(`/cards/${made.card}`)).json()).card;
   assert.equal(detail.board, BOARD);
@@ -247,4 +247,32 @@ test("without a board, « Analyser » is disabled and the page says why before t
   assert.equal(await page.locator("[data-test=usage-analyse]").isDisabled(), true);
   assert.match(await page.locator("[data-test=usage-why]").innerText(), /aucun board configuré/);
   await page.unroute("**/api/usage/digest*");
+});
+
+test("the page draws the figures: tiles, bars with their figure in text, the scroll gauge, and the text of the summary folded below", EACH, async () => {
+  await page.goto(`${BASE}/boards/${BOARD}`);
+  await hydrated();
+  await page.waitForTimeout(1500);
+  await page.goto("about:blank");
+  for (let i = 0; i < 100 && !files().length; i++) await new Promise((r) => setTimeout(r, 200));
+  let served = null;
+  page.on("response", async (r) => { if (r.url().includes("/api/usage/digest")) served = await r.json(); });
+  await page.goto(`${BASE}/usage`);
+  await hydrated();
+  await page.locator("[data-test=usage-digest]").waitFor();
+  assert.equal(await page.locator("[data-test=usage-tiles] > div").count(), 4);
+  const row = page.locator("[data-test=usage-page]", { hasText: "boards-id" });
+  assert.match(await row.innerText(), /boards-id[\s\S]*visite/, "the row says its figure in text");
+  assert.equal(await row.locator(".usage-bars__track").getAttribute("aria-hidden"), "true");
+  assert.ok(await row.locator("[data-test=usage-depth]").getAttribute("aria-label"), "the gauge says its value");
+  // The page draws nothing that the text does not say: every page of the figures is in the text.
+  const raw = page.locator("[data-test=usage-raw]");
+  assert.equal(await raw.isVisible(), false, "the text is folded");
+  await page.locator("[data-test=usage-page-raw] .fold__head").click();
+  assert.equal(await raw.innerText(), served.markdown, "the raw text is the digest's markdown, byte for byte");
+  assert.match(await raw.innerText(), /## Par jour/);
+  for (const p of served.figures.pages) assert.ok(served.markdown.includes(`### ${p.page}`));
+  // Narrow: nothing scrolls sideways.
+  await page.setViewportSize({ width: 390, height: 800 });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, "no horizontal scroll at 390 px");
 });
