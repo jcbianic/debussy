@@ -31,7 +31,16 @@ def visit(page="cards-id", active=1000, depth=None, blocks=None, width="wide", r
 
 
 def draft(surface="card-handler", outcome="sent", reword="none", active=2000, files=0):
-    return {"type": "draft", "page": "cards-id", "surface": surface, "outcome": outcome, "reword": reword, "first_ms": 10, "active_ms": active, "files": files}
+    return {
+        "type": "draft",
+        "page": "cards-id",
+        "surface": surface,
+        "outcome": outcome,
+        "reword": reword,
+        "first_ms": 10,
+        "active_ms": active,
+        "files": files,
+    }
 
 
 def command(id="go.home", via="key"):
@@ -64,12 +73,20 @@ def test_blocks_seen_have_their_time_and_visits_and_blocks_never_seen_are_listed
 
 
 def test_commands_are_split_between_the_key_and_the_palette():
-    d = digest([(D1, [command(via="key"), command(via="palette"), command(via="palette"), command("card.pause", via="palette")])], CATALOGUE, 7)
+    d = digest(
+        [(D1, [command(via="key"), command(via="palette"), command(via="palette"), command("card.pause", via="palette")])], CATALOGUE, 7
+    )
     assert d.commands == [("go.home", 1, 2), ("card.pause", 0, 1)]
 
 
 def test_a_surface_counts_its_drafts_its_abandons_its_rewords_and_its_files():
-    lines = [draft(), draft(outcome="abandoned", active=1000), draft(reword="asked"), draft(reword="accepted", files=2), draft("other-surface")]
+    lines = [
+        draft(),
+        draft(outcome="abandoned", active=1000),
+        draft(reword="asked"),
+        draft(reword="accepted", files=2),
+        draft("other-surface"),
+    ]
     (surface, _) = digest([(D1, lines)], CATALOGUE, 7).surfaces
     assert (surface.surface, surface.drafts, surface.active_ms, surface.abandoned) == ("card-handler", 4, 7000, 1)
     assert (surface.asked, surface.accepted, surface.files) == (2, 1, 2)

@@ -74,3 +74,42 @@ def test_a_valid_batch_is_stored(served, tmp_path):
     assert [json.loads(line)["type"] for line in file.read_text().splitlines()] == ["click", "command"]
     assert client.post("/usage/events", json={"events": [{"type": "capped"}]}).status_code == 422
     assert len(file.read_text().splitlines()) == 2
+
+
+def test_the_digest_is_read_on_demand_within_the_kept_days(served, tmp_path):
+    client = served("[extensions.usage]\ndays = 7\n")
+    client.post("/usage/events", json={"events": [CLICK]})
+    got = client.get("/usage/digest")
+    assert got.status_code == 200
+    body = got.json()
+    assert (body["days"], body["kept"], body["events"], body["board"]) == (7, 7, 1, "")
+    assert "board" in body["why"] and "cards-id" in body["markdown"]
+    assert client.get("/usage/digest?days=1").json()["days"] == 1
+    for bad in ("0", "8", "x"):
+        assert client.get(f"/usage/digest?days={bad}").status_code == 422
+
+
+def test_delete_empties_the_folder(served, tmp_path):
+    client = served()
+    client.post("/usage/events", json={"events": [CLICK]})
+    assert written(tmp_path)
+    r = client.delete("/usage/events")
+    assert r.status_code == 204 and r.content == b"" and written(tmp_path) == []
+    assert client.get("/usage/digest").json()["events"] == 0
+
+
+def test_an_analysis_without_a_board_is_refused_with_its_reason(served):
+    r = served().post("/usage/analyses", json={"days": 7, "markdown": "# x"})
+    assert r.status_code == 409 and "board" in r.json()["detail"] and r.json()["code"] == "USAGE_BOARD"
+
+
+def test_an_analysis_on_a_board_that_does_not_exist_is_card_s_404(served):
+    r = served('[extensions.usage]\nboard = "zzzzzz"\n').post("/usage/analyses", json={"days": 7, "markdown": "# x"})
+    assert r.status_code == 404
+
+
+def test_off_the_three_new_routes_answer_404(served):
+    client = served("")
+    assert client.get("/usage/digest").status_code == 404
+    assert client.delete("/usage/events").status_code == 404
+    assert client.post("/usage/analyses", json={"days": 7, "markdown": "x"}).status_code == 404
