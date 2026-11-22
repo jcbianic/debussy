@@ -5,10 +5,32 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
+import debussy_usage
 import debussy_usage.gateway as edge
+from debussy.build import Debussy, build, init_ledger
+from debussy.kernel.instance import read
+from debussy.kernel.settings import Settings
 from debussy_gateway.app import create_app
 
 CLICK = {"type": "click", "page": "cards-id", "el": None, "role": "field"}
+
+
+@pytest.fixture
+def make(tmp_path):
+    """`make(toml)`: a Debussy whose instance declares `toml`, with `usage` provided by the environment; home is none."""
+
+    def _make(toml: str = "[extensions.usage]\n") -> Debussy:
+        folder = tmp_path / "demo"
+        folder.mkdir(exist_ok=True)
+        (folder / "debussy.toml").write_text(f'[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\n{toml}')
+        settings = Settings(home=None, runtime=tmp_path / "state", instance=read(folder))
+        settings.runtime.mkdir(exist_ok=True)
+        init_ledger(settings)
+        debussy = build(settings)
+        debussy.extensions.load(settings.instance, debussy, found=lambda: {"usage": lambda: debussy_usage.wire})
+        return debussy
+
+    return _make
 
 
 @pytest.fixture

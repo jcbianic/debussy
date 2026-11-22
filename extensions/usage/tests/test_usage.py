@@ -17,6 +17,7 @@ from debussy_usage.store import CAPPED, Store
 
 
 def declaring(tmp_path, toml):
+    tmp_path.mkdir(exist_ok=True)
     (tmp_path / "debussy.toml").write_text(f'{toml}\n[instance]\nid = "a"\nname = "A"\nversion = "0.1.0"\n')
     return SimpleNamespace(settings=Settings(home=None, runtime=tmp_path / "r", instance=read(tmp_path)))
 
@@ -130,11 +131,11 @@ def test_a_duration_or_a_format_out_of_bounds_refuses_the_batch(bad):
         batch(bad)
 
 
-def test_a_click_on_a_word_outside_the_catalogue_is_kept_with_el_null(make, tmp_path):
-    usage = Usage.of(make())
+def test_a_click_on_a_word_outside_the_catalogue_is_kept_with_el_null(tmp_path):
+    usage = Usage.of(declaring(tmp_path / "inst", "[extensions.usage]"))
     usage._catalogue = catalogue.catalogue([("a.vue", '<button data-test="composer"/><BaseFold name="rail-cost"/>')])
     usage.record(batch({**CLICK, "el": "ornithorynque"}, CLICK, {**CLICK, "el": "rail-cost"}, VISIT))
-    (file,) = (tmp_path / "state" / "usage").glob("*.jsonl")
+    (file,) = (tmp_path / "inst" / "r" / "usage").glob("*.jsonl")
     lines = [json.loads(line) for line in file.read_text().splitlines()]
     assert [line.get("el", "-") for line in lines] == [None, "composer", "rail-cost", "-"]
     assert "ornithorynque" not in file.read_text()
