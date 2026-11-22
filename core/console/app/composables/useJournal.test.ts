@@ -37,6 +37,16 @@ test("polled, it asks only for what is newer than the newest place and adds it, 
   await unmount();
 });
 
+test("polled, a scope the gateway says does not exist is not asked for again", async () => {
+  gateway.on("GET /api/journal", () => { throw gateway.failure(404, "introuvable"); });
+  gateway.on("GET /api/journal/digest", () => { throw gateway.failure(404, "introuvable"); });
+  const { result, unmount } = await mountComposable(() => useJournal(() => "board:absent", { poll: true }));
+  await tick(6000);
+  assert.equal(asked().length, 1, "a board deleted, or never there: its page says so, and no tick asks again (the browser would log every 404)");
+  assert.ok(result.failure.value);
+  await unmount();
+});
+
 test("a card's page asks for the newer lines when its journal grew, and not on a tick", async () => {
   gateway.on("GET /api/journal", page([1, 2]));
   const grown = ref(2);

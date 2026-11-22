@@ -94,7 +94,12 @@ export function useJournal(scope: () => JournalScope, o: { state?: () => string 
     try {
       for (let more = true; more;) {
         const newest = lines.value.at(-1)?.id;
-        if (!newest) { await read.refresh(); if (read.data.value?.lines.length) await digestRead.refresh(); return; }
+        if (!newest) {
+          if (isNotFound(read.error.value)) return;   // a scope the gateway says is not there is not asked for again (usePolledRead's rule)
+          await read.refresh();
+          if (read.data.value?.lines.length) await digestRead.refresh();
+          return;
+        }
         more = false;
         await whileHere(
           () => gateway<JournalPage>("/api/journal", { query: journalQuery(scope(), who.value, { after: newest }, state()) }),

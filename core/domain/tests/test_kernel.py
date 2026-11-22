@@ -209,6 +209,23 @@ def test_the_migration_guard_bites():
     assert rewritten(locked[:1], [a, b]) == [f"migration 2 is not in schema.lock: append `{locked[1]} x.SCHEMA_V2`"]
 
 
+def test_the_mark_moves_when_a_commit_reaches_the_file_from_this_connection_or_another(tmp_path):
+    here, there = Notes(tmp_path / "n.sqlite"), Notes(tmp_path / "n.sqlite")  # the gateway, and a CLI in another process
+    before = here.mark()
+    assert here.mark() == before, "a read moves nothing"
+    with here.transaction():
+        here.add("from here")
+    mine = here.mark()
+    assert mine != before
+    with there.transaction():
+        there.add("from there")
+    assert here.mark() != mine, "another connection's commit moves it too"
+    theirs = here.mark()
+    with pytest.raises(sqlite3.IntegrityError), there.transaction():
+        there.add(None)
+    assert here.mark() == theirs, "a rolled-back transaction leaves it where it was"
+
+
 def test_a_transaction_keeps_all_or_nothing():
     n = Notes(":memory:")
     with n.transaction():

@@ -2,6 +2,6 @@
 // the header's card both read it.
 export function useHost() {
   const api = useHostApi();
-  const { ready, data: host, error } = usePolledRead("host", () => api.now(), { ms: 10_000 });
+  const { ready, data: host, error } = usePolledRead("host", () => api.now(), { ms: 10_000, outside: true });   // the machine read now
   return { ready, host, error };
 }
