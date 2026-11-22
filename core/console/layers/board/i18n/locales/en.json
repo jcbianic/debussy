@@ -261,6 +261,7 @@
       "railEmpty": "Nothing is written here.",
       "noMatch": "No card matches “{search}”.",
       "noType": "This board has no card type yet: no card can be put on it before. Ask its Steward for one.",
+      "reading": "Reading the board…",
       "notFound": "Board not found: {id}",
       "seeAll": "See all cards",
       "noAgentMatch": "None of {name}'s cards matches « {search} ».",

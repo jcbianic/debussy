@@ -57,23 +57,30 @@ def api_routes(sources: dict[str, str]) -> dict[str, dict[str, str]]:
     return routes
 
 
-def polled_calls(text: str) -> set[tuple[str, str]]:
-    """The api methods a polling composable reads again and again, as (its `use…Api`, the method): those its polled reads call
-    (`usePolledRead`, `usePolling`), through the functions of the file they name and the `useAsyncData` a `refresh` reads again."""
+def polled_reads(text: str) -> list[tuple[str, set[tuple[str, str]]]]:
+    """Each polled read of a file (`usePolledRead`, `usePolling`): its call, and the api methods it reads again and again, as (its
+    `use…Api`, the method), through the functions of the file it names and the `useAsyncData` a `refresh` reads again."""
     apis = dict(re.findall(r"const (\w+) = (use\w+Api)\(\)", text))
-    reach = [_call(text, m.end() - 1) for m in re.finditer(r"\b(?:usePolledRead|usePolling)\(", text)]
-    expanded: set[str] = set()
-    while names := set(re.findall(r"\b(\w+)\b", " ".join(reach))) - expanded:
-        expanded |= names
-        if "refresh" in names:
-            reach += [_call(text, m.end() - 1) for m in re.finditer(r"\buseAsyncData\(", text)]
-        for name in names:
-            found = re.search(rf"^\s*(?:async )?function {name}\(.*?^\s*\}}$", text, re.M | re.S) or re.search(
-                rf"^\s*const {name} = .*$", text, re.M
-            )
-            if found:
-                reach.append(found.group(0))
-    return {(apis[o], m) for o, m in re.findall(r"\b(\w+)\.(\w+)\(", " ".join(reach)) if o in apis}
+    reads = []
+    for call in (_call(text, m.end() - 1) for m in re.finditer(r"\b(?:usePolledRead|usePolling)\(", text)):
+        reach, expanded = [call], set[str]()
+        while names := set(re.findall(r"\b(\w+)\b", " ".join(reach))) - expanded:
+            expanded |= names
+            if "refresh" in names:
+                reach += [_call(text, m.end() - 1) for m in re.finditer(r"\buseAsyncData\(", text)]
+            for name in names:
+                found = re.search(rf"^\s*(?:async )?function {name}\(.*?^\s*\}}$", text, re.M | re.S) or re.search(
+                    rf"^\s*const {name} = .*$", text, re.M
+                )
+                if found:
+                    reach.append(found.group(0))
+        reads.append((call, {(apis[o], m) for o, m in re.findall(r"\b(\w+)\.(\w+)\(", " ".join(reach)) if o in apis}))
+    return reads
+
+
+def polled_calls(text: str) -> set[tuple[str, str]]:
+    """The api methods a polling composable reads again and again, as (its `use…Api`, the method), whichever of its polled reads."""
+    return {c for _, calls in polled_reads(text) for c in calls}
 
 
 def polled_routes() -> set[str]:
@@ -142,3 +149,29 @@ export const useThingsApi = (gateway = useGateway()) => ({
 """
     assert polled_calls(composable) == {("useThingsApi", "list"), ("useThingsApi", "detail"), ("useThingsApi", "file")}
     assert polled_calls(composable.replace("refresh(), ", "")) == {("useThingsApi", "detail"), ("useThingsApi", "file")}
+
+
+def test_a_polled_read_outside_the_ledger_says_so_and_only_it_does():
+    """A read of the ledger is read again when the gateway says the ledger moved (ADR 0087); nothing says a file, a stream or the
+    machine moved: a read of a route `TOUCHING` names keeps its period, `outside: true`, and no other read says it."""
+    layers = CONSOLE / "layers"
+    routes = api_routes({f.stem: f.read_text() for f in layers.glob("*/app/composables/use*Api.ts")})
+    files = [f for f in [*layers.rglob("*.ts"), *layers.rglob("*.vue")] if ".test." not in f.name and "node_modules" not in f.parts]
+    wrong = []
+    for f in files:
+        for call, calls in polled_reads(f.read_text()):
+            touching = {routes[api][method] for api, method in calls} & set(TOUCHING)
+            says = re.search(r"\boutside: true\b", call) is not None
+            if bool(touching) != says:
+                wrong.append(f"{f.relative_to(CONSOLE)}: {sorted(touching) or 'the ledger alone'}, outside: {says}")
+    assert not wrong, "\n".join(sorted(wrong))
+
+
+def test_each_polled_read_keeps_its_own_routes_and_options():
+    text = """const api = useThingsApi();
+const list = usePolledRead("things", () => api.list(), { ms: 1000 });
+const trace = usePolledRead("trace", () => api.trace(id), { outside: true });
+"""
+    (first, one), (second, two) = polled_reads(text)
+    assert one == {("useThingsApi", "list")} and "outside" not in first
+    assert two == {("useThingsApi", "trace")} and "outside: true" in second

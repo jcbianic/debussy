@@ -661,7 +661,8 @@ class Assignments:
             proposed = self._store.proposals(id)
         mine_ = [a for a in held if a.entry.owner.kind == "director" and a.entry.thread == "talk"]
         elsewhere = [a for a in held if a.entry.owner.kind not in ("director", "assignment") and a.entry.thread == "talk"]
-        shown = {a.entry.id: self._shown(a, names, d.held(of.get(_own(a), []), id)) for a in (*mine_, *elsewhere)}
+        personas = self.agent_names({a.entry.role for a in (*held, *given)})
+        shown = {a.entry.id: self._shown(a, names, d.held(of.get(_own(a), []), id), personas) for a in (*mine_, *elsewhere)}
         talks = [shown[a.entry.id] for a in mine_]  # « Converser » is the ADR 0050's: the Director's, at the instance
         every = [shown[a.entry.id] for a in held if a.entry.id in shown]  # the page lists them all, newest first, each at its owner
         owners = self._owner_names({key(a.entry.owner) for a in held})  # one ask of the port for the page, the lock released
@@ -672,12 +673,15 @@ class Assignments:
             agent=known.view(id, held),
             posts=posts,
             assignments=self._named(
-                [AgentAssignment(**dict(self._shown(a, names, d.held(of.get(_own(a), []), id))), version=number[a.entry.id]) for a in held],
+                [
+                    AgentAssignment(**dict(self._shown(a, names, d.held(of.get(_own(a), []), id), personas)), version=number[a.entry.id])
+                    for a in held
+                ],
                 owners,
             ),
             versions=[AgentVersion.of(v, now) for v in versions],
-            given=[self._shown(a, names, d.held(of.get(_own(a), []), a.entry.role)) for a in given],
-            received=[self._shown(a, names, d.held(of.get(_own(a), []), id)) for a in held if a.entry.owner.kind == "assignment"],
+            given=[self._shown(a, names, d.held(of.get(_own(a), []), a.entry.role), personas) for a in given],
+            received=[self._shown(a, names, d.held(of.get(_own(a), []), id), personas) for a in held if a.entry.owner.kind == "assignment"],
             comparisons=self.compared(id).posts,
             learnings=learnings,
             conversations=every,
@@ -694,7 +698,8 @@ class Assignments:
         with self._lock:
             found = [a for a in self._store.listed(thread=f"about:{id}", archived=None) if a.entry.owner.kind == "assignment"]
             sessions = self._sessions.find(owners=[_own(a) for a in found], archived=None) if found else []
-        return [self._shown(a, names, d.held([s for s in sessions if s.owner == _own(a)], a.entry.role)) for a in found]
+        personas = self.agent_names({a.entry.role for a in found})
+        return [self._shown(a, names, d.held([s for s in sessions if s.owner == _own(a)], a.entry.role), personas) for a in found]
 
     def _known(self, id: str, known: _Organisation, held: Sequence[Listed], posts: Sequence[AgentPost]) -> None:
         """NOT_FOUND unless the instance declares `id`, an assignment plays it or it holds a post."""
@@ -867,7 +872,8 @@ class Assignments:
         of: dict[str, list[SessionView]] = {}
         for s in sessions:
             of.setdefault(s.owner, []).append(s)
-        views = [self._shown(a, names, d.held(of.get(_own(a), []), a.entry.role)) for a in found]
+        personas = self.agent_names({a.entry.role for a in found})
+        views = [self._shown(a, names, d.held(of.get(_own(a), []), a.entry.role), personas) for a in found]
         return AssignmentListing(assignments=self._named(views) if named else views, total=total)
 
     def names(self, ids: Iterable[str]) -> dict[str, str]:
@@ -945,9 +951,10 @@ class Assignments:
         for a in found:
             by.setdefault(a.entry.owner, []).append(a)
         result = {}
+        personas = self.agent_names({a.entry.role for a in found})  # once for every owner: each ask `stat`s the agents' files
         for text, o in parsed.items():
             mine = by.get(o, [])
-            assignments = [self._shown(a, names, d.held(of.get(_own(a), []), a.entry.role)) for a in mine]
+            assignments = [self._shown(a, names, d.held(of.get(_own(a), []), a.entry.role), personas) for a in mine]
             theirs = [s for a in mine for s in of.get(_own(a), [])]
             result[text] = Owned(assignments=assignments, sessions=sorted(theirs, key=lambda s: s.started_at, reverse=True))
         return result
@@ -1320,7 +1327,7 @@ class Assignments:
     def _view(self, a: Listed) -> AssignmentView:
         r = a.entry.requester
         names = self._sessions.names([r.ref]) if r.kind == "session" else {}
-        return self._shown(a, names, self._sessions.held(_own(a), a.entry.role))
+        return self._shown(a, names, self._sessions.held(_own(a), a.entry.role), self.agent_names([a.entry.role]))
 
     def _owner_names(self, owners: Iterable[str]) -> dict[str, str]:
         """What the brick above says of these owners (its port, asked once for all of them, never under the lock): those the Director, an
@@ -1333,8 +1340,10 @@ class Assignments:
         names = self._owner_names(v.owner for v in views) if names is None else names
         return [v.model_copy(update={"owner_name": names[v.owner]}) if v.owner in names else v for v in views]
 
-    def _shown(self, a: Listed, names: Mapping[str, str], current: SessionView | None) -> AssignmentView:
-        return AssignmentView.of(a, names, current, self._due(a, current), self._persona_name(a.entry.role))
+    def _shown(self, a: Listed, names: Mapping[str, str], current: SessionView | None, personas: Mapping[str, str]) -> AssignmentView:
+        """An assignment as it is read; `personas`: what a person reads of its agents, `agent_names` asked once by the caller for all it
+        shows (each ask `stat`s the instance's agents' files)."""
+        return AssignmentView.of(a, names, current, self._due(a, current), personas[a.entry.role])
 
 
 class _Organisation:

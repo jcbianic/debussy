@@ -1232,7 +1232,8 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await cardRow("Le tableau des cartes").locator("a").click();
   await page.waitForURL("**/cards/1");
   await page.goto(`${BASE}/boards/${SELF}`);
-  // The board's journal, in its rail: its cards' lines, each naming its card; a state keeps those written while a card was there.
+  // The board's journal, in its rail, folded (read and drawn once opened): its cards' lines, each naming its card; a state keeps those written while a card was there.
+  await openFold("Journal");
   const journal = page.locator("[data-test=page-rail] [data-test=journal]");
   await journal.locator("[data-test=journal-owner]", { hasText: "n° 1 · Le tableau des cartes" }).first().waitFor();
   await page.selectOption("[data-test=board-journal-state]", "on-hold");
@@ -1444,6 +1445,28 @@ test("once its file is written, the pass registers the board: its sidebar entry,
   await page.waitForURL(new RegExp(`/boards/${fluxId}$`));
   await page.locator("[data-test=board-columns] .columns__head b", { hasText: "Fait" }).waitFor();
   assert.deepEqual(await page.locator("[data-test=board-columns] .columns__head b").allInnerTexts(), ["À faire", "En cours", "Fait"]);
+});
+
+test("a click on a board in the sidebar draws its page at once: its name, then its cards as they come", EACH, async () => {
+  await page.goto(`${BASE}/`);
+  let release;
+  const held = new Promise((ok) => { release = ok; });
+  const cards = new RegExp(`/api/cards/board/${fluxId}$`);
+  const matched = (url) => cards.test(url.pathname);
+  const hold = async (route) => { await held; await route.continue(); };
+  await page.route(matched, hold);   // its cards, held back (unrouted by the same two: a route left on keeps the browser's cache off)
+  try {
+    await page.locator(`[data-test=nav-board-${fluxId}]`).click();
+    await page.waitForURL(new RegExp(`/boards/${fluxId}$`));
+    await page.locator("[data-test=board-reading]").waitFor();   // the page, before its cards
+    await page.locator(".page-title", { hasText: "Le flux" }).waitFor();
+    assert.equal(await page.locator("[data-test=board-columns]").count(), 0);
+  } finally {
+    release();
+    await page.unroute(matched, hold);
+  }
+  await page.locator("[data-test=board-columns] .columns__head b", { hasText: "Fait" }).waitFor();
+  assert.equal(await page.locator("[data-test=board-reading]").count(), 0);
 });
 
 test("on a wide screen the board's three columns share the whole width beside its rail, and take its width when it folds", EACH, async () => {
@@ -2457,6 +2480,7 @@ test("the Raccourcis page lists every command with its keys, writes the instance
   await page.waitForURL(/\/account$/);
   // a mistake is refused, and says why
   await page.goto(`${BASE}/instance/shortcuts`);
+  await hydrated();   // typed before, the field would be emptied by the page taking over what the server drew
   await field("go.account").fill("cmd+m");
   await page.click("[data-test=shortcuts-save]");
   await page.locator("[data-test=shortcuts-error]", { hasText: "ne se lit pas" }).waitFor();

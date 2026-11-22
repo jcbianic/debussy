@@ -37,7 +37,7 @@ export function useQueueOutput(job: Ref<QueueJob | undefined>, max = QUEUE_WINDO
   }
   watch(() => job.value?.id, () => { text.value = ""; start.value = 0; cut.value = false; offset = undefined; failed.value = false; void read(); }, { immediate: true });
   watch(() => job.value?.state, () => { void read(); });
-  usePolling(() => (job.value?.state === "running" ? read() : Promise.resolve()), { key: () => `queue-output-${job.value?.id}`, ms: 2_000 });
+  usePolling(() => (job.value?.state === "running" ? read() : Promise.resolve()), { key: () => `queue-output-${job.value?.id}`, ms: 2_000, outside: true });   // what the job writes, a file
   const truncated = computed(() => start.value > 0 || cut.value);  // the beginning of the file is not shown
   return { text, start, truncated, failed, read };
 }

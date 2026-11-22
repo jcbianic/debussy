@@ -380,6 +380,32 @@ def test_more_owners_than_a_query_may_chain_are_read_at_once(world):
     assert [s.name for s in owned["ticket:8"].sessions] == ["lead-8"] and owned["ticket:9"].assignments == []
 
 
+def test_owners_read_at_once_check_the_agents_files_once_whatever_their_assignments(world, monkeypatch):
+    """What a person reads of the agents is checked against their files once a read (a `stat` each), not once an assignment: a brick
+    above reads the assignments of many owners at once, and again and again."""
+    from pathlib import Path
+
+    for agent in ("lead", "scout", "critic"):
+        declare(world, agent, "")
+    for n in range(12):
+        tell(world, f"lead-{n}", "x", Birth(role="lead", owner=f"ticket:{n}"))
+    stat, seen = Path.stat, []
+
+    def counted(self, *args, **kwargs):
+        if self.parent.name == "agents" or self.name == "agents":
+            seen.append(self.name)
+        return stat(self, *args, **kwargs)
+
+    world.assignments.owned_by(["ticket:0"])  # what changed in the files is read once, before counting
+    monkeypatch.setattr(Path, "stat", counted)
+    world.assignments.owned_by([f"ticket:{n}" for n in range(2)])
+    few = len(seen)
+    seen.clear()
+    owned = world.assignments.owned_by([f"ticket:{n}" for n in range(12)])
+    assert sum(len(o.assignments) for o in owned.values()) == 12
+    assert len(seen) == few  # as many `stat`s for 12 assignments as for 2
+
+
 def test_owners_read_at_once_are_named_by_their_key_or_their_name_and_an_unknown_one_is_not_found(world):
     declare(world, "lead", '[persona]\nname = "Ravel"\n')
     for n in range(3):

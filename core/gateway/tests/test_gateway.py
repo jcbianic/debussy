@@ -158,18 +158,19 @@ def test_the_background_pass_settles_runs_and_a_failing_one_is_logged_then_goes_
     assert len(calls) >= 2 and "the engine's pass failed" in caplog.text
 
 
-def test_main_serves_on_the_gateway_port_and_asks_the_director_s_session(monkeypatch, tmp_path):
+def test_main_serves_on_the_gateway_port_asks_the_director_s_session_and_waits_a_second_for_the_streams_at_stop(monkeypatch, tmp_path):
     import uvicorn
     from fastapi.testclient import TestClient
 
     from debussy_gateway import app
 
     seen: dict[str, object] = {}
-    monkeypatch.setattr(uvicorn, "run", lambda a, host, port: seen.update(app=a, host=host, port=port))
+    monkeypatch.setattr(uvicorn, "run", lambda a, **options: seen.update(app=a, **options))
     monkeypatch.setenv("DEBUSSY_GATEWAY_PORT", "4123")
     monkeypatch.setenv("DEBUSSY_RUNTIME", str(tmp_path))
     app.main()
     assert (seen["host"], seen["port"]) == ("127.0.0.1", 4123)
+    assert seen["timeout_graceful_shutdown"] == 1, "a console's /changes never ends: the stop does not wait for it"
     c = TestClient(seen["app"])  # type: ignore[arg-type]
     assert c.get("/limits").status_code == 401
     key = Settings.from_env({"DEBUSSY_RUNTIME": str(tmp_path)}).director.key()  # the one it read, made at its first need

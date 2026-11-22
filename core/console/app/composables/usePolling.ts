@@ -5,7 +5,11 @@
 // key, each call has its own. Prefer usePolledRead, which keys the timer by the read's own data key. `during`, if given, is when this
 // holder polls: while it is false it gives its timer back (another holder of the key keeps it ticking), and when it becomes true it
 // reads at once and takes it again (the shell's reads that only one page shows: the Home's cards awaiting, the Observabilité badges).
-const timers = sharedTimers();
+// A read of the ledger ticks when the gateway says the ledger moved, and on its period only while that stream is closed (utils/polling.ts,
+// `changing`, ADR 0087); a read `outside` the ledger (a file, a stream, the machine: the routes `TOUCHING` names, core/tests/test_polled.py)
+// keeps its period, since nothing tells the console that they moved.
+const timers = sharedTimers(whileShown(changing(intervals, LEDGER)));
+const outside = sharedTimers();
 let paused = 0;
 
 /** Every poll held back until the returned `resume` is called: for the length of an act after which what the page reads is gone (a
@@ -16,10 +20,10 @@ export function pausePolling(): () => void {
   return () => { if (!given) { given = true; paused -= 1; } };
 }
 
-export function usePolling(fn: () => Promise<unknown>, o: { ms?: number; key?: MaybeRefOrGetter<string>; during?: () => boolean } = {}) {
+export function usePolling(fn: () => Promise<unknown>, o: { ms?: number; key?: MaybeRefOrGetter<string>; during?: () => boolean; outside?: boolean } = {}) {
   const own = Symbol("polling");
   const read = () => { if (!paused) fn().catch(() => {}); };
-  const timer = timers.follow(read, o.ms ?? 2000);
+  const timer = (o.outside ? outside : timers).follow(read, o.ms ?? 2000);
   const keyed = () => (o.key === undefined ? own : toValue(o.key));
   const held = () => !o.during || o.during();
   const hold = (k: ReturnType<typeof keyed>, on: boolean) => (on ? timer.to(k) : timer.release());

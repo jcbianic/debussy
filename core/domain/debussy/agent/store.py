@@ -279,8 +279,11 @@ class AssignmentStore:
         return int(row[0]) if row else None
 
     def save_cursor(self, cursor: int) -> None:
+        """Kept only when it moved: a pass with nothing new writes no row, so the ledger's mark stays (ADR 0087)."""
         self._db.execute(
-            "INSERT INTO assignment_ended (id, cursor) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET cursor = excluded.cursor", (cursor,)
+            "INSERT INTO assignment_ended (id, cursor) VALUES (1, ?)"
+            " ON CONFLICT(id) DO UPDATE SET cursor = excluded.cursor WHERE cursor != excluded.cursor",
+            (cursor,),
         )
 
     def propose(self, p: ProposalEntry) -> ProposalEntry:

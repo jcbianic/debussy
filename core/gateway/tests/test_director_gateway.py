@@ -39,6 +39,7 @@ def test_without_a_session_every_route_but_health_and_director_answers_401(door)
         ("put", "/queue/ceilings"),
         ("get", "/boards/alpha/queue-share"),
         ("get", "/instance"),
+        ("get", "/changes"),
         ("get", "/director/persona"),
         ("get", "/director/avatar"),
         ("put", "/director/avatar"),

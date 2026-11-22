@@ -60,6 +60,13 @@ class Ledger:
         with self.lock:
             return int(self.db.execute("PRAGMA user_version").fetchone()[0])
 
+    def mark(self) -> str:
+        """Where the file stands: a mark that moves at every commit to it, this connection's (the rows it changed) or another
+        process's (`PRAGMA data_version`), and stays while nothing is written. What the gateway watches to tell the console that the
+        ledger changed (ADR 0087); it says nothing of what changed. A transaction this connection rolls back may move it too."""
+        with self.lock:
+            return f"{self.db.execute('PRAGMA data_version').fetchone()[0]}.{self.db.total_changes}"
+
     @property
     def latest(self) -> int:
         """The schema version this code reads up to: how many migrations it has."""
