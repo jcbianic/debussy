@@ -106,6 +106,9 @@ class PointView(View):
     swap: float | None
     disk: float | None
     gap: bool  # no sample in the bucket before: the line stops here
+    cpu_c: float | None  # in °C, the mean of the hottest CPU; None where no temperature was read, never 0
+    nvme_c: float | None
+    pressure: int | None  # the bucket's worst thermal pressure (macOS), 0 to 4
 
 
 class HostHistory(View):

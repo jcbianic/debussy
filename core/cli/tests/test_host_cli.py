@@ -39,7 +39,8 @@ def test_history_prints_a_line_per_point_and_refuses_an_unknown_period(world, cl
     head, columns, point = r.output.splitlines()
     assert head.startswith("30d: a point per hour, since 2026-11-08T10:") and columns.split() == ["CPU", "RAM", "Swap", "Disk"]
     assert point.split() == ["2026-11-08T10:00:00Z", "25.0", "-", "-", "-"]
-    assert json.loads(cli("host", "history", "--json").output)["step"] == 300
+    h = json.loads(cli("host", "history", "--json").output)
+    assert h["step"] == 300 and {"cpu_c": None, "nvme_c": None, "pressure": None}.items() <= h["points"][0].items()
     bad = cli("host", "history", "--period", "1y")
     assert bad.exit_code == 2 and "PERIOD" in bad.output
 

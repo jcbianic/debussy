@@ -177,6 +177,7 @@ MIGRATIONS: tuple[str, ...] = (
     card.SCHEMA_V21,  # 87. cards.brief_files: the files a card is created with, kept in its media (ADR 0080)
     queue.SCHEMA_V10,  # 88. queue_ceilings.paused_at: since when the Director holds the line (ADR 0052, amended)
     queue.SCHEMA_V11,  # 89. jobs.owner_name, owner_where: who a job is for, as a person reads it, copied at its deposit (ADR 0052, card 88)
+    host.SCHEMA_V2,  # 90. host_samples.cpu_c, nvme_c, pressure: the hottest CPU and NVMe and the thermal pressure of a sample (card 107)
 )
 
 

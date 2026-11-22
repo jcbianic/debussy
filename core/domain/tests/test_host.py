@@ -15,7 +15,8 @@ from debussy.host import Host, HostView, Reading, Sensor, wire
 from debussy.host.probe import command, read
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.settings import Settings
-from debussy.schema import open_ledger
+from debussy.kernel.sqlite import Ledger
+from debussy.schema import MIGRATIONS, open_ledger
 
 GIB = 2**30
 T0 = datetime(2026, 11, 9, 12, 0, tzinfo=UTC)
@@ -182,7 +183,17 @@ def test_the_history_gathers_the_samples_in_buckets_and_marks_a_silence():
     h = host.history("24h")
     assert (h.period, h.step, h.start, h.end, h.since) == ("24h", 300, at(25 - 24 * 60), at(25), at(0))
     assert [(p.at, p.gap) for p in h.points] == [(at(0), False), (at(5), False), (at(10), False), (at(25), True)]
-    assert h.points[0].model_dump() == {"at": at(0), "cpu": 25.0, "mem": 75.0, "swap": 25.0, "disk": 90.0, "gap": False}
+    assert h.points[0].model_dump() == {
+        "at": at(0),
+        "cpu": 25.0,
+        "mem": 75.0,
+        "swap": 25.0,
+        "disk": 90.0,
+        "gap": False,
+        "cpu_c": None,
+        "nvme_c": None,
+        "pressure": None,
+    }
 
 
 def test_a_bucket_is_the_mean_of_its_samples_and_none_where_nothing_was_read():
@@ -440,3 +451,41 @@ def test_a_pressure_that_could_not_be_read_is_no_thermal():
 
 def test_linux_reads_no_pressure(tmp_path):
     assert read(tmp_path, at(0), proc=proc(tmp_path / "proc"), run=lambda argv: "").pressure is None
+
+
+# ------------------------------------------------------------------------------------------------------------------ the temperatures' history
+
+
+def warm(cpu: float | None = None, nvme: float | None = None, pressure: int | None = None) -> Reading:
+    ss = ((Sensor("cpu", "Tdie", cpu),) if cpu is not None else ()) + ((Sensor("nvme", "Composite", nvme),) if nvme is not None else ())
+    return Reading(at="", cores=4, load=1.0, sensors=ss, pressure=pressure)
+
+
+def test_a_bucket_carries_the_mean_of_the_hottest_cpu_and_nvme_of_its_samples_to_the_tenth():
+    hot = replace(
+        warm(cpu=50.0, nvme=40.0), sensors=(Sensor("cpu", "Core 0", 50.0), Sensor("cpu", "Core 1", 60.0), Sensor("nvme", "Composite", 40.0))
+    )
+    host = sampled({0: hot, 10: warm(cpu=61.0, nvme=41.0)}, now=20)
+    p = host.history("30d").points[0]
+    assert (p.cpu_c, p.nvme_c) == (60.5, 40.5)  # the hottest of Core 0 and Core 1, then the mean of 60 and 61
+
+
+def test_a_bucket_without_a_temperature_says_none_never_zero():
+    host = sampled({0: warm(cpu=50.0), 10: warm(), 70: warm()}, now=120)
+    assert [(p.cpu_c, p.nvme_c, p.pressure) for p in host.history("30d").points] == [(50.0, None, None), (None, None, None)]
+
+
+def test_a_bucket_keeps_the_worst_thermal_pressure_not_the_mean():
+    host = sampled({0: warm(pressure=0), 5: warm(pressure=3), 10: warm(pressure=1), 70: warm(pressure=0)}, now=120)
+    assert [p.pressure for p in host.history("30d").points] == [3, 0]
+
+
+def test_the_migration_passes_on_a_ledger_that_holds_samples_whose_temperatures_are_none(tmp_path):
+    path = tmp_path / "debussy.sqlite"
+    old = Ledger(path, MIGRATIONS[:-1], migrate=True)
+    old.db.execute("INSERT INTO host_samples (at, cores, load) VALUES (?, 4, 1.0)", (at(0),))
+    old.db.commit()
+    old.db.close()
+    host = Host(Ledger(path, MIGRATIONS, migrate=True), lambda when: Reading(at=when, cores=4), clock=lambda: at(10))
+    p = host.history("24h").points[0]
+    assert (p.at, p.cpu, p.cpu_c, p.nvme_c, p.pressure) == (at(0), 25.0, None, None, None)

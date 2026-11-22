@@ -179,21 +179,42 @@ class Point:
     swap: float | None
     disk: float | None
     gap: bool = False
+    cpu_c: float | None = None  # the mean over the bucket of its samples' hottest CPU, in °C, to the tenth
+    nvme_c: float | None = None
+    pressure: int | None = None  # the worst thermal pressure of the bucket: a level is not averaged
+
+
+def _mean_c(rs: Sequence[Reading], kind: SensorKind) -> float | None:
+    """The mean of the hottest sensor of `kind` of each reading that has one, to the tenth; None when none has."""
+    xs = [max(x.celsius for x in r.sensors if x.kind == kind) for r in rs if any(x.kind == kind for x in r.sensors)]
+    return round(sum(xs) / len(xs), 1) if xs else None
 
 
 def history(readings: Sequence[Reading], period: Period, now: datetime) -> list[Point]:
     """The readings of the period before `now`, in buckets of BUCKET[period] seconds, oldest first."""
     width, since = BUCKET[period], now - SPAN[period]
     buckets: dict[int, list[dict[MeasureKey, float]]] = {}
+    heat: dict[int, list[Reading]] = {}
+    pressures: dict[int, list[int]] = {}
     for r in readings:
         t = instant(r.at)
         if since <= t <= now:
-            buckets.setdefault(int(t.timestamp()) // width, []).append(shares(r))
+            b = int(t.timestamp()) // width
+            buckets.setdefault(b, []).append(shares(r))
+            heat.setdefault(b, []).append(r)
+            if r.pressure is not None:
+                pressures.setdefault(b, []).append(r.pressure)
     points, previous = [], None
     for b in sorted(buckets):
         rows = buckets[b]
+        pressures.setdefault(b, [])
         mean = {k: round(sum(xs) / len(xs), 1) if (xs := [x[k] for x in rows if k in x]) else None for k in LIMITS}
         start = stamp(b * width)
-        points.append(Point(start, mean["cpu"], mean["mem"], mean["swap"], mean["disk"], gap=previous is not None and b - previous > 1))
+        points.append(
+            Point(
+                start, mean["cpu"], mean["mem"], mean["swap"], mean["disk"], gap=previous is not None and b - previous > 1,
+                cpu_c=_mean_c(heat[b], "cpu"), nvme_c=_mean_c(heat[b], "nvme"), pressure=max(pressures[b], default=None),
+            )
+        )  # fmt: skip
         previous = b
     return points

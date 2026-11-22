@@ -11,7 +11,7 @@ another brick, an extension):
     host.sample()           # the engine's pass: a sample in each slot of 5 minutes, the oldest dropped
 
     wire(ledger, settings)  the brick on the ledger and on this machine, its disk the one of the instance's state
-    SCHEMA_V1               its table, an entry of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1, SCHEMA_V2    its table, then its temperatures' columns: entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py (the measures, their limits, the history's buckets: pure), probe.py (the machine read:
 /proc, `os`, `shutil`, and on macOS `sysctl` and `vm_stat`), store.py (its table), service.py (`Host`), views.py (what crosses the interface). Refusals are
@@ -24,7 +24,7 @@ from functools import partial
 from debussy.host.model import PERIODS, Reading, Sensor
 from debussy.host.probe import read
 from debussy.host.service import Host
-from debussy.host.store import SCHEMA_V1
+from debussy.host.store import SCHEMA_V1, SCHEMA_V2
 from debussy.host.views import HostHistory, HostView, Sampled
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
@@ -38,6 +38,7 @@ def wire(ledger: Ledger, settings: Settings) -> Host:
 __all__ = [
     "PERIODS",
     "SCHEMA_V1",
+    "SCHEMA_V2",
     "Host",
     "HostHistory",
     "HostView",
