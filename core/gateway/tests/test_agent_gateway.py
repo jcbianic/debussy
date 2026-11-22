@@ -346,3 +346,33 @@ def test_an_avatar_changed_in_its_library_is_shown_beside_the_instances_then_rep
     client.post("/skills/sources/update", json={"source": ""})
     assert client.post("/avatars/bach.png/replace").status_code == 204
     assert client.get("/avatars/bach.png").content == old + b"2"
+
+
+def test_the_avatars_a_source_offers_are_listed_seen_and_pulled_over_http(world, demo, tmp_path):
+    client = demo
+    from debussy.agent import Avatars
+
+    png = b"\x89PNG\r\n\x1a\nbach"
+    root = tmp_path / "remote"
+    subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
+    (root / "avatars").mkdir(parents=True)
+    (root / "avatars" / "bach.png").write_bytes(png)
+    (root / "avatars" / "logo.svg").write_text("<svg/>")
+    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "x"], check=True)
+    fetch = lambda url, here: git.clone(f"file://{root}", here)  # noqa: E731
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    world.assignments.skills = Library(world.folder.parent / "agents", tmp_path / "rt", fetch=fetch)
+    world.assignments.avatars = Avatars(world.folder.parent, tmp_path / "rt", fetch=fetch)
+    assert client.get("/avatars").json() == []
+    client.post("/skills/sources", json={"source": "acme/templates"})
+    assert [(a["name"], a["state"]) for a in client.get("/avatars").json()] == [("bach.png", "offered"), ("logo.svg", "offered")]
+    assert client.get("/avatars/bach.png/upstream").content == png  # seen before it is pulled
+    assert client.get("/avatars/nope.png/upstream").status_code == 404
+    assert client.post("/avatars/pull", json={"avatars": ["nope.png"]}).status_code == 404
+    assert client.post("/avatars/pull", json={"avatars": ["logo.svg"]}).status_code == 422
+    assert not (world.folder.parent / "avatars").exists()
+    assert client.post("/avatars/pull", json={"avatars": ["bach.png"]}).json() == ["bach.png"]
+    assert client.get("/avatars/bach.png").content == png
+    assert [(a["name"], a["state"]) for a in client.get("/avatars").json()] == [("bach.png", "pulled"), ("logo.svg", "offered")]
+    assert client.post("/avatars/pull", json={"avatars": ["bach.png"]}).status_code == 409

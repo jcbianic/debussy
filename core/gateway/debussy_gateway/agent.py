@@ -28,9 +28,12 @@ POST /skills/pull, /skills/upgrade, /skills/drop            `{skills}` pulled, m
                                                             (409 while an agent installs one); each answers the names it acted on
 POST /skills/write; POST /skills/{name}/own; PUT /skills/{name}    a skill of the instance written from nothing, a pulled one made its own,
                                                             the `SKILL.md` of one of its own edited; each answers the skill as it is now
+GET  /avatars                                               every avatar a source offers and the instance has pulled (`AvatarView`); POST /avatars/pull
+                                                            `{avatars}` pulls them, each answered by its name (404 a name no source offers, 422 no raster
+                                                            image or over 2 MiB, 409 when `avatars/<name>` is there)
 GET  /avatars/{w}                                           the instance's image `avatars/<w>`; GET /avatars/{w}/upstream the library's, at the version it
-                                                            holds, to show beside it (404 for a name the instance has not pulled; both are files read,
-                                                            the console reads them when the attention's line is shown)
+                                                            holds, to show beside it, or before it is pulled (404 for a name no library offers; both are
+                                                            files read, the console reads them when they are shown)
 POST /avatars/{w}/replace, /avatars/{w}/keep                the Director chooses (ADR 0083): the library's image written over the instance's and the version
                                                             moved, or only the version moved (204; 409 when the library holds no other image)
 GET  /agents/{id}/documents                                 the paths it keeps (`owns`, ADR 0068) and the Markdown documents under them: files are read, so the
@@ -71,6 +74,7 @@ from debussy.agent import (
     AgentProposal,
     AssignmentDetail,
     AssignmentListing,
+    AvatarView,
     DocumentList,
     DocumentRead,
     Installed,
@@ -103,6 +107,10 @@ class Edit(BaseModel):
 
 class Names(BaseModel):
     skills: list[str]
+
+
+class AvatarNames(BaseModel):
+    avatars: list[str]
 
 
 class SourceRef(BaseModel):
@@ -273,6 +281,14 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     def shown(data: bytes, name: str) -> Response:
         return Response(data, media_type=mimetypes.guess_type(name)[0] or "application/octet-stream", headers=SHOWN)
+
+    @r.get("/avatars", response_model=list[AvatarView])
+    def list_avatars() -> list[AvatarView]:
+        return bricks().assignments.avatars.list()
+
+    @r.post("/avatars/pull", response_model=list[str])
+    def pull_avatars(body: AvatarNames) -> list[str]:
+        return bricks().assignments.avatars.pull(body.avatars, DIRECTOR)
 
     @r.get("/avatars/{w}", response_class=Response, responses={200: {"content": {"image/*": {}}}})
     def avatar(w: str) -> Response:

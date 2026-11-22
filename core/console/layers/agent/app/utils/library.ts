@@ -2,6 +2,9 @@
 // (what it offers, by kind), what the Director typed to plug one, and where the old addresses of the page Skills lead.
 import type { Tongue } from "../../../../app/utils/format.ts";
 import { skillUpdates, type LibrarySkill, type SkillSource } from "./agentSkills.ts";
+import type { Schemas } from "../../../../app/utils/gateway.gen.ts";
+
+export type AvatarView = Schemas["AvatarView"];
 
 /** A source as the Director wrote it, trimmed; empty when there is nothing to plug. */
 export const toSourceRequest = (text: string): string => text.trim();
@@ -40,3 +43,21 @@ export function libraryRedirect<Q extends Record<string, unknown>>(params: { nam
     hash,
   };
 }
+
+export type LibraryKind = "skills" | "avatars";
+const KINDS: readonly LibraryKind[] = ["skills", "avatars"];
+/** The kind of the catalogue its address shows (the skills by default), and the address of a kind. */
+export const libraryKind = (query: Record<string, unknown>): LibraryKind => KINDS.find((k) => k === query.kind) ?? "skills";
+export const libraryKindQuery = (kind: LibraryKind): Record<string, string> => (kind === "skills" ? {} : { kind });
+/** The kinds of the selector, with their counts. */
+export const libraryKinds = (catalogue: readonly LibrarySkill[], avatars: readonly AvatarView[], { t }: Tongue) => [
+  { id: "skills" as const, label: t("agent.libraryPage.kindSkills", { n: catalogue.length }) },
+  { id: "avatars" as const, label: t("agent.libraryPage.kindAvatars", { n: avatars.length }) },
+];
+
+/** Where an avatar's image is served: the instance's once pulled, its source's while offered (the gateway reads it in the source's copy). */
+export const avatarImage = (a: Pick<AvatarView, "name" | "state">): string =>
+  `/api/avatars/${encodeURIComponent(a.name)}${a.state === "pulled" ? "" : "/upstream"}`;
+/** The avatars `source` offers and the instance has not pulled: what the box « Brancher une source » proposes. */
+export const avatarsOffered = (avatars: readonly AvatarView[], source: string): AvatarView[] =>
+  avatars.filter((a) => a.state === "offered" && a.source === source);

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gateway, mountComposable, settle, startEach } from "../../../../test/composable.ts";
 import type { LibrarySkill, SkillSource } from "../utils/agentSkills.ts";
+import type { AvatarView } from "../utils/library.ts";
 import { useLibrary } from "./useLibrary.ts";
 
 startEach(import.meta.url);
@@ -9,9 +10,12 @@ startEach(import.meta.url);
 const catalogue = [{ name: "tdd", description: "", source: "acme/s", path: "tdd", state: "library", version: "", update: "", origin: "", agents: [], installed: false }] as LibrarySkill[];
 const sources = [{ source: "acme/s", commit: "abc1234", skills: 1, path: "/rt", problem: "" }] as SkillSource[];
 
+const avatars = [{ name: "bach.png", source: "acme/s", state: "offered", version: "", update: "" }] as AvatarView[];
+
 function plays() {
   gateway.on("GET /api/skills", () => catalogue);
   gateway.on("GET /api/skills/sources", () => sources);
+  gateway.on("GET /api/avatars", () => avatars);
 }
 
 test("the page reads the whole catalogue and the libraries once", async () => {
@@ -21,6 +25,7 @@ test("the page reads the whole catalogue and the libraries once", async () => {
   assert.deepEqual(gateway.to("GET /api/skills")[0]?.query, { agent: "" });
   assert.equal(result.catalogue.value?.[0]?.name, "tdd");
   assert.equal(result.sources.value?.[0]?.commit, "abc1234");
+  assert.equal(result.avatars.value?.[0]?.name, "bach.png");
   await unmount();
 });
 
@@ -43,6 +48,7 @@ test("plugging, checking, pulling, upgrading and unplugging go to their routes, 
   assert.deepEqual(gateway.to("POST /api/skills/upgrade")[0]?.body, { skills: [] });
   assert.deepEqual(gateway.to("POST /api/skills/sources/remove")[0]?.body, { source: "acme/s" });
   assert.equal(gateway.to("GET /api/skills").length, 6);
+  assert.equal(gateway.to("GET /api/avatars").length, 6);
   await unmount();
 });
 
@@ -61,5 +67,24 @@ test("a skill written is returned; a refusal is kept with its why, nothing retur
   assert.equal(await result.write("review", ""), null);
   assert.match(result.failure.value, /existe déjà/);
   assert.equal(gateway.to("GET /api/skills").length, 2);
+  await unmount();
+});
+
+test("avatars are pulled by their route, then everything is read again; a refusal of the brick is kept with its why", async () => {
+  plays();
+  let refuse = false;
+  gateway.on("POST /api/avatars/pull", () => {
+    if (refuse) throw gateway.failure(409, "avatars/bach.png existe déjà");
+    return ["bach.png"];
+  });
+  const { result, unmount } = await mountComposable(() => useLibrary());
+  await settle();
+  assert.equal(await result.pullAvatars(["bach.png"]), true);
+  assert.deepEqual(gateway.to("POST /api/avatars/pull")[0]?.body, { avatars: ["bach.png"] });
+  assert.equal(gateway.to("GET /api/avatars").length, 2);
+  refuse = true;
+  assert.equal(await result.pullAvatars(["bach.png"]), false);
+  assert.match(result.failure.value, /existe déjà/);
+  assert.equal(gateway.to("GET /api/avatars").length, 2);
   await unmount();
 });

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { libraryRedirect, libraryTab, libraryTabQuery, libraryTabs, sourceLine, toSourceRequest } from "./library.ts";
+import { avatarImage, avatarsOffered, libraryKind, libraryKindQuery, libraryKinds, libraryRedirect, libraryTab, libraryTabQuery, libraryTabs, sourceLine, toSourceRequest, type AvatarView } from "./library.ts";
 import type { LibrarySkill, SkillSource } from "./agentSkills.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
@@ -34,4 +34,23 @@ test("the old addresses of the page Skills lead to the new ones, the tab « libr
   assert.deepEqual(libraryRedirect({}, { tab: "libraries" }, ""), { path: "/library", query: { tab: "sources" }, hash: "" });
   assert.deepEqual(libraryRedirect({}, { tab: "updates", x: "1" }, "#h"), { path: "/library", query: { tab: "updates", x: "1" }, hash: "#h" });
   assert.deepEqual(libraryRedirect({ name: "a b" }, {}, ""), { path: "/library/skills/a%20b", query: {}, hash: "" });
+});
+
+const avatar = (more: Partial<AvatarView>) => ({ name: "bach.png", source: "acme/s", state: "offered", version: "", update: "", ...more }) as AvatarView;
+
+test("the kind of the catalogue is read from the URL, skills by default, and written into it", () => {
+  assert.equal(libraryKind({}), "skills");
+  assert.equal(libraryKind({ kind: "avatars" }), "avatars");
+  assert.equal(libraryKind({ kind: "odd" }), "skills");
+  assert.deepEqual(libraryKindQuery("skills"), {});
+  assert.deepEqual(libraryKindQuery("avatars"), { kind: "avatars" });
+  const skill = (state: LibrarySkill["state"]) => ({ state }) as LibrarySkill;
+  assert.deepEqual(libraryKinds([skill("pulled"), skill("library")], [avatar({})], FR_TONGUE).map((k) => [k.id, k.label]), [["skills", "Skills (2)"], ["avatars", "Avatars (1)"]]);
+});
+
+test("an avatar's image is the instance's once pulled, the source's while offered; the box lists what the plugged source offers", () => {
+  assert.equal(avatarImage(avatar({ state: "pulled" })), "/api/avatars/bach.png");
+  assert.equal(avatarImage(avatar({ name: "a b.png" })), "/api/avatars/a%20b.png/upstream");
+  const all = [avatar({ name: "a.png" }), avatar({ name: "b.png", source: "other/s" }), avatar({ name: "c.png", state: "pulled" })];
+  assert.deepEqual(avatarsOffered(all, "acme/s").map((a) => a.name), ["a.png"]);
 });

@@ -3,6 +3,7 @@
 import type { Installed, LibrarySkill, SkillDetail, SkillSource, SkillUsage } from "../utils/agentSkills";
 import type { DocumentList, DocumentRead } from "../utils/agentDocuments";
 import type { AgentCosts, AgentDetail, AgentListing, AgentTalk, AgentProposal, AssignmentListing, Learning } from "../utils/assignments";
+import type { AvatarView } from "../utils/library";
 import type { Schemas } from "~/utils/gateway.gen";
 
 export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
@@ -31,6 +32,9 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   pull: (skills: string[]) => gateway<string[]>("/api/skills/pull", { method: "POST", body: { skills } }),
   upgrade: (skills: string[]) => gateway<string[]>("/api/skills/upgrade", { method: "POST", body: { skills } }),
   drop: (skills: string[]) => gateway<string[]>("/api/skills/drop", { method: "POST", body: { skills } }),
+  /** The avatars the sources offer and the instance has pulled; some pulled (404: no source offers it, 422: no raster image or over 2 MiB, 409: it is there already): the names. */
+  avatars: () => gateway<AvatarView[]>("/api/avatars"),
+  pullAvatars: (avatars: string[]) => gateway<string[]>("/api/avatars/pull", { method: "POST", body: { avatars } }),
   /** A skill of the instance written from nothing, a pulled one made its own, the SKILL.md of one of its own edited: the skill as it is now. */
   writeSkill: (name: string, description: string) => gateway<SkillDetail>("/api/skills/write", { method: "POST", body: { name, description } }),
   ownSkill: (name: string) => gateway<SkillDetail>(`/api/skills/${encodeURIComponent(name)}/own`, { method: "POST" }),

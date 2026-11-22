@@ -11,7 +11,8 @@ nothing is ever written over: the file of the instance is the reference.
                                     raster image (the `.svg` of a stranger could carry a script) and for a file over 2 MiB; REFUSED
                                     (EXISTS) when `avatars/<name>` is there already. Nothing is written unless every name passes
     .updates()                      the pulled avatars whose image changed in their source (`update` set): what waits for the Director
-    .image(name); .upstream(name)   the instance's image, and the source's at the version it holds, as bytes
+    .image(name); .upstream(name)   the instance's image, and the source's at the version it holds, as bytes (the first source that offers
+                                    it when it is not pulled yet, to see it before pulling)
     .replace(name, caller)          the instance's image written over by the source's (size checked again) and the line moved to that
                                     version; the name. REFUSED (CURRENT) when the source holds no other image, NOT_FOUND (NO_AVATAR)
                                     for a name not pulled
@@ -115,8 +116,13 @@ class Avatars:
         return here.read_bytes()
 
     def upstream(self, name: str) -> bytes:
-        line = self._line(name)
-        return self._up.blob(line.source, line.path, LIMIT)[1]
+        line = next((p for p in self._up.lines() if p.name == name), None)
+        if line is not None:
+            return self._up.blob(line.source, line.path, LIMIT)[1]
+        ref = self._offered().get(name)
+        if ref is None:
+            raise not_found("NO_AVATAR", f"{name} : aucune source n'offre cet avatar")
+        return self._up.blob(ref, self._path(ref, name), LIMIT)[1]
 
     def replace(self, name: str, caller: Caller) -> str:
         line = self._moved(name, caller)

@@ -178,3 +178,10 @@ def test_replace_checks_the_size_again_and_a_source_unplugged_gives_neither_sign
     assert (instance.folder.parent / "avatars" / "bach.png").read_bytes() == PNG
     a.skills.remove("acme/templates", DIRECTOR)
     assert a.avatars.updates() == []
+
+
+def test_the_upstream_image_of_an_offered_avatar_is_read_before_it_is_pulled(instance, remote):
+    a = instance.assignments
+    a.skills.add("acme/templates", DIRECTOR)
+    assert a.avatars.upstream("bach.png") == PNG and not (instance.folder.parent / "avatars").exists()
+    assert refusal(lambda: a.avatars.upstream("ghost.png")) == (Kind.NOT_FOUND, "NO_AVATAR")

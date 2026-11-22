@@ -298,7 +298,10 @@
       "updatesNote": "Nothing applies by itself: an mission under way keeps its version, the next ones get the new one.",
       "upgradeAll": "Update all ({n})",
       "seeChange": "See the change",
-      "upToDate": "Everything is up to date. “Check” reads the sources again."
+      "upToDate": "Everything is up to date. “Check” reads the sources again.",
+      "kindSkills": "Skills ({n})",
+      "kindAvatars": "Avatars ({n})",
+      "kind": "Which kind"
     },
     "library": {
       "skills": "{n} skill | {n} skills",
@@ -335,17 +338,6 @@
       "tickNote": "Ticking writes skills = […] in the agent's file (to commit){first}; its missions under way keep their skills.",
       "pulledFirst": ", the skill pulled first"
     },
-    "skillPlug": {
-      "read": "Read the source",
-      "pull": "Pull {n} skill | Pull {n} skills",
-      "close": "Close without pulling anything",
-      "pullFrom": "Pull from {source}",
-      "help": "A Git repository: “owner/repo” or its address; or one of its folders: “owner/repo/folder”, or its GitHub address (…/tree/main/folder). Each SKILL.md it holds is a skill it offers; nothing is given to an agent at this step.",
-      "placeholder": "owner/repo, owner/repo/folder, or https://…",
-      "library": "The source",
-      "pulledHelp": "Pulling a skill pins it to its version in library.toml; you can pull others later.",
-      "nothing": "It offers nothing the instance does not already have."
-    },
     "skillWrite": {
       "create": "Create",
       "help": "It is born in skills/<name>/SKILL.md of the instance's repository, which agents do not read: only an installation gives it to them.",
@@ -379,6 +371,23 @@
       "close": "Close",
       "update": "Update",
       "manage": "Sources and updates are managed on the {link} page."
+    },
+    "libraryAvatars": {
+      "pulled": "Pulled",
+      "offered": "To pull",
+      "moved": "changed in its source",
+      "none": "No avatar: plug a source that offers some."
+    },
+    "libraryPlug": {
+      "read": "Read the source",
+      "pull": "Pull {what}",
+      "close": "Close without pulling anything",
+      "pullFrom": "Pull from {source}",
+      "help": "A Git repository: “owner/repo” or its address; or one of its folders: “owner/repo/folder”, or its GitHub address (…/tree/main/folder). Each SKILL.md it holds is a skill it offers, each image of its avatars/ folder an avatar; nothing is given to an agent at this step.",
+      "placeholder": "owner/repo, owner/repo/folder, or https://…",
+      "library": "The source",
+      "pulledHelp": "Pulling a skill or an avatar pins it to its version in library.toml; you can pull others later.",
+      "nothing": "It offers nothing the instance does not already have."
     }
   }
 }
