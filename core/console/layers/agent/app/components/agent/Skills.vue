@@ -48,7 +48,7 @@ const { zone } = useFormat();
       <BaseEmpty v-else-if="!catalogue.length">{{ t("agent.skills.noneInCatalogue") }}</BaseEmpty>
       <BaseEmpty v-else>{{ t("agent.skills.allInstalled") }}</BaseEmpty>
     </section>
-    <BaseFold v-if="detail" :title="t('agent.skills.explore', { name: detail.skill.name })" icon="i-lucide-book-open" data-test="agent-skill-detail">
+    <BaseFold v-if="detail" name="agent-skill-detail" :title="t('agent.skills.explore', { name: detail.skill.name })" icon="i-lucide-book-open">
       <p class="agent-title">{{ detail.skill.description }} · {{ detail.skill.source }}</p>
       <BaseMarkdown :text="skillBody(detail.text)" class="agent-instructions" />
       <p v-if="detail.files.length" class="agent-title" data-test="agent-skill-files">{{ t("agent.skills.files", { files: detail.files.join(", ") }) }}</p>

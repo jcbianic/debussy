@@ -91,7 +91,7 @@ test("the list is « filtered » only when a search, a status or the archived re
 
 const v = (name: string, o: Partial<SessionView> = {}): SessionView => ({
   id: `id-${name}`, name, label: name, status: "done", started_at: "2026-11-08T15:00:04Z", ended_at: null, owner: "director", owner_name: "director", requester: "director", requester_name: "director", role: "", thread: "",
-  cwd: "", model: "", effort: "", cost_usd: 0, runs: 1, pending: 0, awaits: false, pending_since: "", sub_sessions: 0, tree_active: 0, tree_pending: 0, tree_cost_usd: 0, archived: false, title: "", archived_reason: "", context: null, failure: "", ...o,
+  cwd: "", model: "", effort: "", harness: "claude", cost_usd: 0, runs: 1, pending: 0, awaits: false, pending_since: "", sub_sessions: 0, tree_active: 0, tree_pending: 0, tree_cost_usd: 0, archived: false, title: "", archived_reason: "", context: null, failure: "", ...o,
 });
 
 test("the tree: each root, then the sub-sessions of the open ones under it, one step further", () => {

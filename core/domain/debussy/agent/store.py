@@ -50,7 +50,7 @@ SCHEMA_V1 = """
     DROP TABLE agents_adopted;
 """
 
-# 2. An agent's role in Claude Code's words, as it was declared at its birth (ADR 0032): given to each session it starts.
+# 2. An agent's role as a harness's words, as it was declared at its birth (ADR 0032): given to each session it starts.
 SCHEMA_V2 = """
     ALTER TABLE agents ADD COLUMN args TEXT NOT NULL DEFAULT '';
 """
@@ -129,6 +129,12 @@ SCHEMA_V10 = """
     ALTER TABLE assignments ADD COLUMN read_only INTEGER NOT NULL DEFAULT 0;
 """
 
+# 11. What an assignment was given to run on at its birth (`Kit`, ADR 0086), as JSON, in no harness's words: it takes the place of `args`,
+# which stay read for the assignments of before and are no longer written.
+SCHEMA_V11 = """
+    ALTER TABLE assignments ADD COLUMN kit TEXT NOT NULL DEFAULT '';
+"""
+
 # An agent's sessions, counted and summed, and what an agent owner is called.
 _OWN = "s.owner_kind = 'assignment' AND s.owner_ref = CAST(a.id AS TEXT)"
 _LISTED = f"""
@@ -170,6 +176,7 @@ def _load(r: sqlite3.Row) -> Listed:
         cwd=r["cwd"],
         brief=r["brief"],
         args=r["args"],
+        kit=r["kit"],
         agent=r["agent"],
         threshold=r["threshold"],
         relief=bool(r["relief"]),
@@ -199,7 +206,7 @@ class AssignmentStore:
     def add(self, a: AssignmentEntry) -> AssignmentEntry:
         cur = self._db.execute(
             "INSERT INTO assignments (name, born_at, role, owner_kind, owner_ref, requester_kind, requester_ref, title, model, effort, cwd, brief,"
-            " args, agent, threshold, relief, thread, read_only) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " args, kit, agent, threshold, relief, thread, read_only) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 a.name,
                 a.born_at,
@@ -214,6 +221,7 @@ class AssignmentStore:
                 a.cwd,
                 a.brief,
                 a.args,
+                a.kit,
                 a.agent,
                 a.threshold,
                 int(a.relief),

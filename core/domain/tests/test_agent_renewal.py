@@ -7,14 +7,9 @@ import pytest
 from debussy.agent import Assignments, AssignmentTell, Birth
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import Relief
-from debussy.session import LaunchTerms
+from debussy.session import Kit, LaunchTerms
 
-OPUS = (
-    "--agents",
-    '{"lead": {"description": "L\'agent lead de Debussy", "prompt": "", "model": "opus"}}',
-    "--agent",
-    "lead",
-)  # the agent's file, translated
+OPUS = Kit(agent="lead", model="opus")  # the agent's file, as a kit
 LEAD = Birth(role="lead", owner="ticket:7", cwd="/w", brief="Tu mènes le ticket 7.")
 
 
@@ -87,7 +82,7 @@ def test_the_pass_gives_a_message_that_waited_on_a_full_session_to_a_new_one_of_
 
 def test_the_terms_of_an_assignment_s_sessions_are_its_threshold_and_its_brief_and_nothing_for_another_owner(world):
     tell(world.assignments, "Commence.")
-    assert world.assignments.terms("assignment:1", "lead") == LaunchTerms(at=0.7, instructions="Tu mènes le ticket 7.", args=OPUS)
+    assert world.assignments.terms("assignment:1", "lead") == LaunchTerms(at=0.7, instructions="Tu mènes le ticket 7.", kit=OPUS)
     assert world.assignments.terms("ticket:7", "lead") is None and world.assignments.terms("assignment:99", "lead") is None
     assert world.assignments.terms("assignment:1", "other") is None  # a sub-session's role is not the assignment's
 
@@ -109,7 +104,7 @@ def test_a_relief_past_its_threshold_starts_no_session_it_is_due_and_what_it_is_
     a = world.assignments.get("keeper-9").assignment
     assert (held.outcome, held.session, a.sessions, a.due) == ("held", first.session, 1, True)
     assert world.assignments.terms("assignment:1", "keeper") == LaunchTerms(
-        at=0.7, instructions="Tu veilles le ticket 9.", hold=True, args=()
+        at=0.7, instructions="Tu veilles le ticket 9.", hold=True, kit=Kit(agent="keeper")
     )
     assert world.assignments.owned("ticket:9").assignments[0].due
 

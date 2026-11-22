@@ -173,19 +173,19 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
       </BaseColumns>
     </template>
     <template #rail>
-      <BaseFold v-if="!data.board.problem" :title="$t('board.page.waiting')" icon="i-lucide-clock" :count="waiting.count || undefined" tone="warn" :count-label="boardAwaitingLabel(waiting.count, tongue)">
+      <BaseFold v-if="!data.board.problem" name="board-page-waiting" :title="$t('board.page.waiting')" icon="i-lucide-clock" :count="waiting.count || undefined" tone="warn" :count-label="boardAwaitingLabel(waiting.count, tongue)">
         <BoardLine :board="data.board.id" :fold="waiting" :now="now" />
       </BaseFold>
-      <BaseFold v-if="!data.board.problem" :title="$t('board.page.stats')" icon="i-lucide-chart-column">
+      <BaseFold v-if="!data.board.problem" name="board-page-stats" :title="$t('board.page.stats')" icon="i-lucide-chart-column">
         <BoardStatsFacts :stats="stats" />
       </BaseFold>
-      <BaseFold v-if="!data.board.problem" v-model:open="qualityOpen" :title="$t('board.page.quality')" icon="i-lucide-trending-up">
+      <BaseFold v-if="!data.board.problem" v-model:open="qualityOpen" name="board-page-quality" :title="$t('board.page.quality')" icon="i-lucide-trending-up">
         <BoardQuality :trend="quality.trend.value" />
       </BaseFold>
       <BoardStewards :board="data.board" :stewards="veille.stewards.value" :states="data.board.states" :routines="routines" :now="now" :watch="b.watching.value" :recruits="recruited.recruits.value" :at-work="atWork"
                      :busy="routining.busy.value" :failure="routining.failure.value" @open="openPost" @ghost="askGuard" @run="runRoutine" @switch="switchRoutine" />
       <BoardRail :detail="data" />
-      <BaseFold v-if="tab !== 'journal'" :title="$t('board.page.journal')" icon="i-lucide-scroll-text">
+      <BaseFold v-if="tab !== 'journal'" name="board-page-journal" :title="$t('board.page.journal')" icon="i-lucide-scroll-text">
         <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" :scope="`board:${id}`" :digest="digest" :line-to="lineTo" :file-to="fileTo" :attachment-to="attachmentTo"
                      :empty="$t('board.page.railEmpty')" @older="older">
           <template #filters><BoardJournalState v-model="at" :states="data.board.states" /></template>

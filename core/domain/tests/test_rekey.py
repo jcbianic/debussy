@@ -272,7 +272,7 @@ TRANSLATED = {
 HISTORY = {
     "agent_proposals": "file why base",
     "artifacts": "actor_ref name file url token content",
-    "assignments": "name requester_ref title brief args agent cwd",
+    "assignments": "name requester_ref title brief args kit agent cwd",
     "boards": "name definition requester_ref",
     "cards": "title brief requester_ref issue",
     "events": "actor_ref session_id run_id detail",
@@ -283,7 +283,7 @@ HISTORY = {
     "run_skills": "run_id",
     "runs": "id session_id result transcript by_ref",
     "session_model_base": "session_id",
-    "sessions": "id name requester_ref cwd archived_reason title args",
+    "sessions": "id name requester_ref cwd archived_reason title args kit",
 }
 WITHOUT_ID = {
     "account": "expected seen seen_at",
@@ -321,7 +321,7 @@ WITHOUT_ID = {
     "runs": "status started_at ended_at stop_reason by_kind rate_limits rate_limits_at expects missing debussy",  # expects, missing: tool names; debussy: version@commit
     "session_ceilings": "budget_period recomputed_at",
     "session_model_base": "model",
-    "sessions": "started_at owner_kind requester_kind status model effort thread ended_at archived_at context_model",
+    "sessions": "started_at owner_kind requester_kind status model effort thread ended_at archived_at context_model harness native",
     "id_rekey": "kind old new",  # the correspondence itself, kept for the files' step
 }
 

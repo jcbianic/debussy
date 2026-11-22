@@ -1,6 +1,11 @@
 """account: the Account brick over HTTP, the Claude Code account the sessions run under (`debussy.account`). Each route calls
 `Debussy.account` and returns its view. The director is the caller.
 
+Each of the first routes takes `?harness=claude|vibe` (default claude): Mistral Vibe's account is the key in its folder (ADR 0020 D12).
+Its account is {harness: "vibe", logged_in, method, hint: the key's last four characters, source, login, …}, its `expected` always empty; its login
+is {url: the console's address, started_at, wants: "key"}, and the key goes in the body of `/login/code` as `code`: it never comes back.
+422 HARNESS for another harness, KEY_REFUSED for a key Vibe refuses (it is not kept).
+
 GET  /account              {logged_in, method, provider, email, organization, plan, expires_at, login: the login under way | null,
                            expected: {email, seen, seen_at, differs}: the account the instance expects, against this one};
                            404 when Claude Code does not answer. It starts a process: the console reads it when it opens the page
@@ -10,7 +15,8 @@ POST /account/login        {url, started_at}: `claude auth login` started here, 
 POST /account/login/code {code}
                            the account once Claude Code has taken the code (empty: the browser of this machine finished the sign-in);
                            404 with no login under way, 422 for an empty code while one is awaited or a code refused
-POST /account/logout       the account, logged out; 409 while a session runs
+POST /account/logout       the account, logged out; 409 while a session of that harness runs
+POST /account/check        {account, ok, why, at}: the account tried by the smallest run of its CLI, which keeps nothing; a few seconds
 PUT  /account/expected {email}
                            the account, the instance now expecting the account of that email ("" none); 422 for one that is not
                            an email
@@ -35,7 +41,7 @@ from collections.abc import Callable
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from debussy.account import Account, Login, Quota, QuotaHistory
+from debussy.account import Account, Checked, KeyAccount, Login, Quota, QuotaHistory
 from debussy.build import Debussy
 
 
@@ -59,21 +65,25 @@ class Probe(BaseModel):
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
     r = APIRouter(prefix="/account", tags=["account"])
 
-    @r.get("", response_model=Account)
-    def show() -> Account:
-        return bricks().account.show()
+    @r.get("", response_model=Account | KeyAccount)
+    def show(harness: str = "claude") -> Account:
+        return bricks().account.show(harness)
+
+    @r.post("/check", response_model=Checked)
+    def check(harness: str = "claude") -> Checked:
+        return bricks().account.check(harness)
 
     @r.post("/login", response_model=Login)
-    def login() -> Login:
-        return bricks().account.login()
+    def login(harness: str = "claude") -> Login:
+        return bricks().account.login(harness=harness)
 
-    @r.post("/login/code", response_model=Account)
-    def code(body: Code) -> Account:
-        return bricks().account.code(body.code)
+    @r.post("/login/code", response_model=Account | KeyAccount)
+    def code(body: Code, harness: str = "claude") -> Account:
+        return bricks().account.code(body.code, harness=harness)
 
-    @r.post("/logout", response_model=Account)
-    def logout() -> Account:
-        return bricks().account.logout()
+    @r.post("/logout", response_model=Account | KeyAccount)
+    def logout(harness: str = "claude") -> Account:
+        return bricks().account.logout(harness=harness)
 
     @r.put("/expected", response_model=Account)
     def expect(body: Expect) -> Account:

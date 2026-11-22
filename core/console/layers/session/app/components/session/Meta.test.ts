@@ -24,3 +24,10 @@ test("without a persona it says no role: an agent's id is not read", async () =>
   const { find } = await mount(Meta, { session });
   assert.doesNotMatch(find("[data-test=meta]")?.textContent ?? "", /lead(?!-)/);
 });
+
+test("it says which harness the session runs on, by its name for a person", async () => {
+  const vibe = await mount(Meta, { session: { ...session, harness: "vibe" } as SessionView });
+  assert.match(vibe.find("[data-test=meta]")?.textContent ?? "", /Mistral Vibe/);
+  const claude = await mount(Meta, { session: { ...session, harness: "claude" } as SessionView });
+  assert.match(claude.find("[data-test=meta]")?.textContent ?? "", /Claude Code/);
+});

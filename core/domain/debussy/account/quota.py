@@ -20,8 +20,8 @@ from collections.abc import Callable
 from pathlib import Path
 
 from debussy.account import model as d
-from debussy.account.claude import Claude
 from debussy.account.model import Quota, QuotaHistory, QuotaSampled, QuotaWindow, Reading, Sample, probe_due, quota_of
+from debussy.account.provider import Provider
 from debussy.account.store import QuotaStore
 from debussy.kernel.errors import DomainError
 from debussy.kernel.sqlite import Ledger
@@ -29,7 +29,7 @@ from debussy.session import Sessions, rate_windows_of
 
 
 class Quotas:
-    def __init__(self, claude: Claude, sessions: Sessions, runtime: Path, ledger: Ledger, *, clock: Callable[[], str]):
+    def __init__(self, claude: Provider, sessions: Sessions, runtime: Path, ledger: Ledger, *, clock: Callable[[], str]):
         self._claude, self._sessions, self._runtime, self._clock = claude, sessions, runtime, clock
         self._store, self._lock = QuotaStore(ledger), ledger.lock
         self._probing = threading.Lock()  # one probe at a time in this process
@@ -79,8 +79,8 @@ class Quotas:
         folder.mkdir(parents=True, exist_ok=True)
         try:
             said = self._claude.probe(folder)
-            windows = [QuotaWindow(**w.model_dump()) for w in rate_windows_of(said.out.splitlines())]
-            problem = "" if windows else f"Claude Code n'a pas dit le quota ({said.last})"
+            windows = [QuotaWindow(**w.model_dump()) for w in rate_windows_of(list(said.lines))]
+            problem = "" if windows else f"Claude Code n'a pas dit le quota ({said.why})"
         except DomainError as e:
             windows, problem = [], e.why
         reading = Reading(seen_at=at, windows=windows, source="probe").model_dump_json() if windows else None

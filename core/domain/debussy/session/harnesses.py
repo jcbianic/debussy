@@ -1,0 +1,37 @@
+"""harnesses: the router of the runners, one adapter per harness (ADR 0086, D2).
+
+`Harnesses` is itself an `AgentRunner`, so `Sessions` knows nothing of it: a run goes to the adapter of its session's harness, by the
+`Launch` for `launch` and `send`, by the `Ref` for `observe` and `kill`. A harness with no adapter wired fails the launch naming it
+(a `LaunchError`); a run of one is read as gone and has nothing to kill."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import replace
+
+from debussy.session.runner import AgentRunner, Events, Launch, LaunchError, Ref
+
+
+class Harnesses:
+    def __init__(self, runners: Mapping[str, AgentRunner]):
+        self._runners = dict(runners)
+
+    def launch(self, launch: Launch) -> Ref:
+        return replace(self._of(launch.harness).launch(launch), harness=launch.harness)
+
+    def send(self, session: str, launch: Launch) -> Ref:
+        return replace(self._of(launch.harness).send(session, launch), harness=launch.harness)
+
+    def observe(self, ref: Ref, steps: int = 0) -> Events:
+        runner = self._runners.get(ref.harness)
+        return runner.observe(ref, steps) if runner is not None else Events(alive=False)
+
+    def kill(self, ref: Ref) -> None:
+        if (runner := self._runners.get(ref.harness)) is not None:
+            runner.kill(ref)
+
+    def _of(self, harness: str) -> AgentRunner:
+        try:
+            return self._runners[harness]
+        except KeyError:
+            raise LaunchError(f"pas d'adaptateur pour le harnais {harness!r}") from None

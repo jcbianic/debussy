@@ -18,11 +18,11 @@ const agentsOpen = ref(false);
 </script>
 
 <template>
-  <BaseFold :title="t('board.rail.definition')" icon="i-lucide-kanban">
+  <BaseFold name="board-rail-definition" :title="t('board.rail.definition')" icon="i-lucide-kanban">
     <p v-if="!here" class="board-none"><NuxtLink :to="boardConfigPath(board.id)" class="board-link" data-test="board-definition-link">{{ t('board.rail.see') }}</NuxtLink></p>
     <BaseFacts :facts="facts" data-test="board-facts" />
   </BaseFold>
-  <BaseFold v-if="here && holders.length" v-model:open="agentsOpen" :title="t('board.rail.posts')" icon="i-lucide-briefcase" :count="holders.length">
+  <BaseFold v-if="here && holders.length" v-model:open="agentsOpen" name="board-rail-posts" :title="t('board.rail.posts')" icon="i-lucide-briefcase" :count="holders.length">
     <ul class="board-agents" data-test="board-agents">
       <li v-for="r in holders" :key="r.agent">
         <NuxtLink :to="agentPath(r.agent)" class="board-link">{{ r.agent_name }}</NuxtLink>

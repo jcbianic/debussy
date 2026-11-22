@@ -10,6 +10,12 @@
 .account-link:hover { text-underline-offset: 3px; }
 .account-code { display: flex; flex-wrap: wrap; gap: 8px; }
 
+/* The page's section headings: Claude Code's (before its facts), and AccountKey's, Mistral Vibe's, the key's state, its steps, its acts. */
+.account-heading, .account-key h2 { margin: 0; color: var(--sk-ink2); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.account-key { display: grid; gap: 12px; margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--sk-line2); max-width: 72ch; }
+.account-key__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.account-key__state { display: flex; }
+
 /* AccountLogout: the header's button, then its confirmation. */
 .account-logout { display: flex; flex-wrap: wrap; gap: 8px; }
 

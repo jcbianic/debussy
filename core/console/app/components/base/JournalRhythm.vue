@@ -15,7 +15,7 @@ const maxTotal = computed(() => Math.max(1, ...props.digest.days.map((d) => d.fa
 </script>
 
 <template>
-  <BaseFold v-model:open="open" :title="t('shell.journal.rhythm.title')" icon="i-lucide-activity" class="journal-rhythm" data-test="journal-rhythm">
+  <BaseFold v-model:open="open" name="journal-rhythm" :title="t('shell.journal.rhythm.title')" icon="i-lucide-activity" class="journal-rhythm">
     <p class="journal-rhythm__legend">{{ t('shell.journal.rhythm.legend') }}</p>
     <button v-for="d in digest.days" :key="d.day" type="button" class="journal-rhythm__day" data-test="journal-rhythm-day" :data-day="d.day" :disabled="!d.facts && !d.traces" :title="d.facts || d.traces ? t('shell.journal.rhythm.go') : t('shell.journal.rhythm.none')" @click="emit('day', d.day)">
       <span class="journal-rhythm__label">{{ dayLabel(d.day, now, zone, tongue) }}</span>

@@ -9,8 +9,12 @@ import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 
 /** The Claude Code account the sessions run under; `login`: a login under way, waiting for its code. */
 export type Account = Schemas["Account"];
-/** A login under way: the address where the person signs in. */
+/** A login under way: the address where the person signs in, and what it waits for (`wants`: a code, or Mistral's key). */
 export type AccountLogin = Schemas["Login"];
+/** The Mistral Vibe account: a key kept in the instance's folder, shown by its last four characters; who and plan are not said. */
+export type AccountKey = Schemas["KeyAccount"];
+/** An account tried by the smallest run of its CLI (`POST /account/check`): kept nowhere. */
+export type AccountCheck = Schemas["AccountCheck"];
 /** The account the instance expects, against the one Claude Code was last seen logged in to (`differs`: another one). */
 export type AccountExpected = Schemas["Expected"];
 
@@ -28,6 +32,27 @@ export function accountVerdict(a: Account, { t }: Tongue): { tone: Tone; text: s
   if (!a.logged_in) return { tone: "bad", text: t("account.verdict.out") };
   if (a.expected.differs) return { tone: "warn", text: t("account.verdict.differs", { email: a.email, expected: a.expected.email }) };
   return { tone: "ok", text: a.email ? t("account.verdict.in", { email: a.email }) : t("account.verdict.connected") };
+}
+
+/** What the Mistral account says in one pill: a key is there (its last four characters), or none. */
+export function keyVerdict(a: AccountKey, { t }: Tongue): { tone: Tone; text: string } {
+  if (!a.logged_in) return { tone: "neutral", text: t("account.key.verdict.out") };
+  return { tone: "ok", text: a.hint ? t("account.key.verdict.in", { hint: a.hint }) : t("account.key.verdict.set") };
+}
+
+/** The facts of a Mistral key in place: its end and where it is read from; nothing of who or which plan, which Vibe does not say. */
+export function keyFacts(a: AccountKey, { t }: Tongue): Fact[] {
+  const facts: Fact[] = [
+    { label: t("account.key.fact.key"), value: a.hint ? `…${a.hint}` : "", mono: true },
+    { label: t("account.key.fact.source"), value: a.source, mono: true },
+  ];
+  return facts.filter((f) => f.value !== "");
+}
+
+/** What trying the key came to, in words: it works (and when), or why it does not. */
+export function checkSaid(c: AccountCheck, now: number = Date.now(), tongue: Tongue): string {
+  const { t } = tongue;
+  return c.ok ? t("account.key.checkOk", { ago: ago(c.at, now, tongue) }) : t("account.key.checkFailed", { why: c.why });
 }
 
 /** The warning, in words, when Claude Code is logged in to another account than the one the instance expects; "" when it is not. */

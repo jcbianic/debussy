@@ -236,9 +236,22 @@ SCHEMA_V16 = """
     CREATE INDEX messages_sender ON messages(sender_kind, sender_ref, id);
 """
 
-# 93. run_skills: the skills a run called, `{name: calls}` as Claude Code wrote the names, kept once its stream was read after its end
-# (`{}` when it called none or left no stream); a row says the run is never read again
+# 91. what a session is given to run on (`Kit`, ADR 0086), as JSON, given to each run: it takes the place of `args`, the launch arguments in
+# Claude Code's words, which stay read for the sessions of before and are no longer written.
 SCHEMA_V17 = """
+    ALTER TABLE sessions ADD COLUMN kit TEXT NOT NULL DEFAULT '';
+"""
+
+# 93. the harness a session runs on, fixed at its birth (`claude`, or `vibe`), and the id that harness gave it when it does not let the
+# session choose its own (`native`, Vibe's), the one a resume goes by (ADR 0086, D5, D6). The sessions of before are Claude Code's.
+SCHEMA_V18 = """
+    ALTER TABLE sessions ADD COLUMN harness TEXT NOT NULL DEFAULT 'claude';
+    ALTER TABLE sessions ADD COLUMN native TEXT NOT NULL DEFAULT '';
+"""
+
+# 96. run_skills: the skills a run called, `{name: calls}` as Claude Code wrote the names, kept once its stream was read after its end
+# (`{}` when it called none or left no stream); a row says the run is never read again
+SCHEMA_V19 = """
     CREATE TABLE run_skills (
         run_id TEXT PRIMARY KEY REFERENCES runs(id),
         skills TEXT NOT NULL

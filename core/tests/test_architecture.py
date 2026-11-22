@@ -78,13 +78,13 @@ def test_outside_a_brick_nothing_reaches_its_files():
 # What touches the outside (the ledger, a file, a process, the network) or wires it, in each brick and module: its adapters. Every
 # other file of it is pure, under one of the two purity contracts (core/pyproject.toml), so that it stays so.
 ADAPTERS = {
-    "session": {"service", "store", "runner", "_supervise", "fake"},
+    "session": {"service", "store", "runner", "claude", "vibe", "harnesses", "_supervise", "fake"},
     "agent": {"service", "store", "templates", "folder", "library", "context", "documents"},
     "board": {"service", "store", "files"},
     "card": {"service", "store", "pass_"},
     "host": {"service", "store", "probe"},
     "queue": {"service", "store", "runner", "_supervise", "fake"},
-    "account": {"service", "store", "claude", "quota"},
+    "account": {"service", "store", "claude", "provider", "vibe", "quota"},  # provider: the port, as session's runner
     "instance": {"service", "scaffold", "shortcuts", "upkeep", "icon", "rekey"},  # icon, rekey: by pathlib
     "runtime": {"service", "store", "cycle", "update", "backup"},
     "artifact": {"service", "store"},
@@ -267,8 +267,10 @@ NAMED_ABOVE = {
     ("domain/debussy/git/github.py", "--assignee"),
     ("domain/debussy/git/github.py", "--milestone"),
     ("domain/debussy/git/github.py", "--state"),
-    # Claude Code's own flag, `--agent <id>`, which the Agent brick passes to `claude`: the word is the same as `debussy board recruit`'s.
-    ("domain/debussy/agent/identity.py", "--agent"),
+    # Claude Code's own flag, `--agent <id>`, which its adapter passes to `claude`: the word is the same as `debussy board recruit`'s.
+    ("domain/debussy/session/claude.py", "--agent"),
+    # Mistral Vibe's own flag, `--agent <name>`, which its adapter passes to `vibe` (the profile of the agent's instructions and skills).
+    ("domain/debussy/session/vibe.py", "--agent"),
 }
 
 
@@ -441,9 +443,9 @@ def test_the_interface_guard_bites():
 # when the interface shrinks; raise it only in a commit that says why the interface must grow, which the review weighs.
 INTERFACE = {
     "session": (
-        46,
+        49,
         24,
-    ),  # + SCHEMA_V17 and skill_calls: the skills the runs of all sessions or of a role called, each ended run's stream read once and kept in the table run_skills, which Agent reads for an agent's skill usage instead of reading every stream again (card 113); + SCHEMA_V16 and sent: the messages some sessions sent, each with the session it went to, which Card reads to show a card's contacts outside it (card 97); + check_files, with_files: the bounds and the wording of attached files, which Card applies to the files of a card's brief (card 94, ADR 0080); + SCHEMA_V15: the indexes of the live runs, a period's spend and a session's messages, which scanned tables that only grow; + SCHEMA_V14: runs.debussy, the Debussy that launched a run (card 77); + SCHEMA_V13: runs.expects and runs.missing, so a run fails for a tool its owner expected and Card says why (card 41)
+    ),  # + SCHEMA_V19 and skill_calls: the skills the runs of all sessions or of a role called, each ended run's stream read once and kept in the table run_skills, which Agent reads for an agent's skill usage instead of reading every stream again (card 113); + SCHEMA_V18: sessions.harness and native, the harness a session runs on and the id it gave the session, which the Session tables keep (card 101, ADR 0086); + Kit, SCHEMA_V17: what a session is given to run on, in no harness's words, which Agent works out and hands to Start and LaunchTerms, and which each harness's adapter translates, so that Agent composes no command line any more (card 101, ADR 0086);; + SCHEMA_V16 and sent: the messages some sessions sent, each with the session it went to, which Card reads to show a card's contacts outside it (card 97); + check_files, with_files: the bounds and the wording of attached files, which Card applies to the files of a card's brief (card 94, ADR 0080); + SCHEMA_V15: the indexes of the live runs, a period's spend and a session's messages, which scanned tables that only grow; + SCHEMA_V14: runs.debussy, the Debussy that launched a run (card 77); + SCHEMA_V13: runs.expects and runs.missing, so a run fails for a tool its owner expected and Card says why (card 41)
     # + names, last_said, SessionView, Told, Attachment: what Board reads of Session, through Agent (ADR 0065, D5);
     # + Library, SkillUsage, skill_usage, SkillSource, LibrarySkill, SkillDetail, Installed: the libraries of skills an agent installs from,
     # their catalogue, and what it did with them, which the gateway answers (ADR 0066); + retire: the same down the line of an owner's
@@ -465,7 +467,7 @@ INTERFACE = {
     # ADR 0081 (card 94): + Rewording, Reworded (the request and the proposal of a draft reworded by an agent) and reword, reworded (the verbs
     # that ask it and read it): the surface's one door to an agent, over every field the Director writes in; the console and the gateway use both
     # + library_usage: the libraries with the adopted skills a session called, read from what Session keeps (card 113, ticket 3)
-    "agent": (54, 35),
+    "agent": (55, 35),  # + SCHEMA_V11: assignments.kit, what an assignment was given to run on at its birth (card 101, ADR 0086)
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (
@@ -485,9 +487,9 @@ INTERFACE = {
         13,
     ),  # + SCHEMA_V11, Named: who a job is for (its name, its agent, card and board), read once at the deposit through a callback of build.py and kept on the job (card 88, T5); + SCHEMA_V10, pause, resume: the Director holds the line, kept in the ledger, what is asked waits with its reason (card 88, T1); + SCHEMA_V9: the jobs by state, so that the line is read without every job that ever ran ; + SCHEMA_V5 : la limite, le pic et la cause d'un job (carte 54) ; + size : `run ceilings --mem 8G` ; + SCHEMA_V6 : le plafond mémoire au grand livre (carte 54) ; + SCHEMA_V7, report: the end of a detached job is told to its owner, once (card 46, T1); + SCHEMA_V8: jobs.label, a nullable column (card 2)
     "account": (
-        14,
-        12,
-    ),  # + holds: what the quota's pace holds back, the ledger alone, which build.py hands Session as its `pace` callback (card 109, T2)
+        16,
+        13,
+    ),  # + holds: what the quota's pace holds back, the ledger alone, which build.py hands Session as its `pace` callback (card 109, T2); + AccountCheck, check: a harness's account tried by the smallest run of its CLI, kept nowhere; + KeyAccount: the account of a harness whose login is a key (Mistral Vibe's), a subclass so that Claude Code's account keeps its shape; the CLI, the gateway and the console's account page ask for them, the second port of the account (ADR 0020 D12, card 101, T4)
     "instance": (
         13,
         18,
@@ -561,13 +563,35 @@ REACHED_BY_TESTS: dict[str, set[str]] = {
         "probe"
     },  # the probe on a made-up /proc and a made-up /sys and a made-up Mac: its seams (`proc`, `sys`, `run`), which `wire` does not open
     # the runners and the fake tested alone against their contract; the pure rules, the views and the store reached past the package
-    "session": {"_supervise", "fake", "runner", "gates", "model", "store", "stream", "trace", "tree"},
+    # + claude: the adapter of Claude Code, its kit translation and its plugin tested alone (card 101)
+    # + vibe, vibe_stream, harnesses: the adapter of Mistral Vibe on a stand-in `vibe`, its pure reader on the recorded streams, and the router
+    # of the runners on two fakes: each tested alone against its contract (card 101, T3)
+    "session": {
+        "_supervise",
+        "fake",
+        "runner",
+        "claude",
+        "vibe",
+        "vibe_stream",
+        "harnesses",
+        "gates",
+        "model",
+        "store",
+        "stream",
+        "trace",
+        "tree",
+    },
     "agent": {"templates", "model"},  # the templates' folder played; the costs' computations reached past the package
     # the grammar, the rules, the prompts and the store reached past the package (Board reads GitHub no more, ADR 0065 D8)
     "board": {"definition", "grammar", "model", "poste", "prompts", "store"},
     "card": {"journal", "model", "prune", "recap", "relations", "store", "timeline"},  # its pure rules and its store, past the package
     "queue": {"runner", "model"},  # the real executor tested alone; the admission reached past the package
-    "account": {"claude", "model"},  # `claude auth` played; the quota's rules reached past the package
+    "account": {
+        "claude",
+        "model",
+        "provider",
+        "vibe",
+    },  # `claude auth` and `vibe -p` played; the port and the quota's rules reached past the package
     # the instance's files reached one by one, until the module is thought again (ADR 0064)
     "instance": {"attention", "icon", "rekey", "rename", "scaffold", "shortcuts", "upkeep"},
     "runtime": {"update"},  # the dev instance's commits played (`commits`, `git=`), until the dev mode goes (ADR 0064 D2)
@@ -636,6 +660,42 @@ def test_the_reach_guard_bites():
         "debussy.host.probe: listed in REACHED_BY_TESTS, reached by no test any more: drop it",
     ]
     assert any("test_host.py" in p for p in test_sources()) and any("conftest.py" in p for p in test_sources())
+
+
+# ADR 0086: the Agent brick hands a session a Kit, in the words of no harness, and composes no command line: the flags of a CLI are its
+# adapter's, in the Session brick (`session/claude.py`). The one place of `agent/` that still says two of them reads the fingerprint of an
+# assignment born before the kit from the words its starter gave then (`_from_claude_code`, `model.fingerprint`): history read, never
+# composed, which no conversion would make lossless.
+COMMAND_LINE = ("--agents", "--append-system-prompt", "--plugin-dir", "--settings", "--setting-sources", "--disallowedTools")
+READS_OLD_ROWS = {("domain/debussy/agent/model.py", "--agents"), ("domain/debussy/agent/model.py", "--append-system-prompt")}
+
+
+def command_line_words(source: str) -> list[str]:
+    """The flags of a harness's command line that `source` spells."""
+    return [w for w in COMMAND_LINE if w in source]
+
+
+def command_line_in(files: dict[str, str]) -> set[tuple[str, str]]:
+    return {(path, w) for path, source in files.items() for w in command_line_words(source)}
+
+
+def test_agent_composes_no_command_line():
+    files = {str(p.relative_to(CORE)): p.read_text(encoding="utf-8") for p in sorted((DOMAIN / "agent").rglob("*.py"))}
+    found = command_line_in(files)
+    assert found - READS_OLD_ROWS == set(), "Agent composes a command line (ADR 0086): hand the kit, let the adapter write the flags"
+    assert READS_OLD_ROWS - found == set(), "no longer spelled: remove it from READS_OLD_ROWS"
+
+
+def test_the_command_line_guard_bites():
+    assert command_line_words('args += ["--agents", x, "--agent", id]') == ["--agents"]
+    assert command_line_words('"--append-system-prompt-file"') == ["--append-system-prompt"]
+    assert command_line_words("--setting-sources and --plugin-dir and --disallowedTools=") == [
+        "--plugin-dir",
+        "--setting-sources",
+        "--disallowedTools",
+    ]
+    assert command_line_words("the kit's instructions, its tools and what it denies") == []
+    assert command_line_in({"a.py": "--agents", "b.py": "nothing"}) == {("a.py", "--agents")}
 
 
 # Session is the brick every other one stands on (ADR 0016), and Agent the one right above it (ADR 0028): neither names a brick above

@@ -2,8 +2,6 @@
 board, named `talk-<board>-<agent>`, working where the board's cards do, read-only (declared), told who it speaks to and where the board
 is, never the data of a card nor the brief of its post. A relief is not a conversation: the board's counts and its pass ignore it."""
 
-import json
-
 import pytest
 
 from debussy.agent import AssignmentTell, Birth
@@ -35,8 +33,7 @@ def board(world):
 
 
 def launched(world):
-    args = world.agent.launches[-1][0].args
-    return json.loads(args[args.index("--agents") + 1])["dev"]
+    return world.agent.launches[-1][0].kit
 
 
 def test_only_the_director_talks_and_only_to_a_recruit(board):
@@ -64,10 +61,10 @@ def test_a_conversation_belongs_to_the_board_works_where_its_cards_do_and_is_tit
 
 def test_the_agent_is_read_only_for_the_conversation_alone(board):
     board.assignments.tell(AssignmentTell(name="dev-card", text="go", birth=Birth(role="dev", owner="card:1")), DIRECTOR)
-    assert launched(board)["tools"] == ["Read", "Write", "Bash"]  # its work on a card: whole
+    assert launched(board).tools == ("Read", "Write", "Bash")  # its work on a card: whole
     board.boards.talk("b", "dev", "Écris un fichier", DIRECTOR)
-    defined = launched(board)
-    assert defined["tools"] == ["Read", "Bash(read *)"] and defined["disallowedTools"] == ["Write", "Edit", "NotebookEdit", "Agent"]
+    kit = launched(board)
+    assert kit.tools == ("Read", "Bash(read *)") and kit.denied == ("Write", "Edit", "NotebookEdit", "Agent")
     assert len({v.fingerprint for v in board.assignments.agent("dev").versions}) == 1  # the same agent, the same version
 
 

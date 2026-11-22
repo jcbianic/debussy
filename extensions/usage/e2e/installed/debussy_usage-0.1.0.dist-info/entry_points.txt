@@ -1,0 +1,8 @@
+[debussy.extensions]
+usage = debussy_usage:wire
+
+[debussy.gateway]
+usage = debussy_usage.gateway
+
+[debussy.console]
+usage = debussy_usage

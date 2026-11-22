@@ -1,4 +1,5 @@
-"""claude: Claude Code's own `auth` commands, run on this machine. The only file of the module that starts a process.
+"""claude: Claude Code's own `auth` commands, run on this machine, and `ClaudeAccount`, which gives them to the port (provider.py). With
+`vibe.py`, the only files of the module that start a process.
 
     claude = Claude("claude", config_dir=folder)   every command below runs with CLAUDE_CONFIG_DIR=folder, the instance's (made if missing)
     claude.status()                  Answer(code, out, err) of `claude auth status --json`
@@ -18,9 +19,12 @@ import os
 import re
 import subprocess
 import threading
-from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
+from debussy.account.model import parse
+from debussy.account.provider import Answer as Answer  # re-exported: the Claude adapter's own words
+from debussy.account.provider import Probe, Status
 from debussy.kernel.errors import not_found
 
 TIMEOUT = 30.0
@@ -29,19 +33,6 @@ PROBE = (
     "-p", "ok", "--model", "haiku", "--output-format", "stream-json", "--verbose", "--tools", "", "--no-session-persistence",
     "--strict-mcp-config", "--setting-sources", "", "--system-prompt", "Réponds ok.",
 )  # fmt: skip
-
-
-@dataclass(frozen=True)
-class Answer:
-    code: int
-    out: str
-    err: str = ""
-
-    @property
-    def last(self) -> str:
-        """The last line it printed, for a person: why it failed."""
-        lines = (self.err.strip() or self.out.strip()).splitlines()
-        return lines[-1].strip() if lines else f"code {self.code}"
 
 
 class Claude:
@@ -90,8 +81,32 @@ class Claude:
         return Answer(r.returncode, r.stdout, r.stderr)
 
 
+class ClaudeAccount:
+    """Claude Code as a `Provider` (provider.py): `Claude`'s commands, read as the port says them. Its `quota` reads the probe's lines."""
+
+    def __init__(self, claude: Claude):
+        self.claude = claude
+
+    def status(self) -> Status:
+        said = self.claude.status()
+        a = parse(said.code, said.out)
+        return Status(a.logged_in, a.method, a.provider, a.email, a.organization, a.plan, a.expires_at)
+
+    def login(self) -> Prompt:
+        return self.claude.login()
+
+    def logout(self) -> Answer:
+        return self.claude.logout()
+
+    def probe(self, folder: Path) -> Probe:
+        said = self.claude.probe(folder)
+        return Probe(said.code == 0, said.last, tuple(said.out.splitlines()))
+
+
 class Prompt:
     """`claude auth login`, started: what it prints is read by a thread of its own, so that it never blocks on its output."""
+
+    wants: Literal["code", "key"] = "code"
 
     def __init__(self, proc: subprocess.Popen[str], timeout: float):
         self._proc, self._timeout = proc, timeout
