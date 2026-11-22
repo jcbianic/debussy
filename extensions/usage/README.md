@@ -1,7 +1,7 @@
 # Usage
 
 Self Analytics: the console's use, measured so that it can be improved. Intent only, as the template asks; the code comes with its
-tickets (card 104, ADR 0083).
+tickets (card 104, ADR 0085).
 
 ## Intent: why does it exist?
 The Director improves the console without knowing how they use it: where they click, what they open or only scroll past, where they
@@ -14,7 +14,7 @@ The Director's guesswork, and the agents'. It spares the questions « does anyon
 the code cannot answer. It spares nothing else: it adds a page to read.
 
 ## What it asks of the core
-Only what is missing today (ADR 0083):
+Only what is missing today (ADR 0085):
 - `onConsoleEvent`, a hook of a console layer (amends ADR 0057 D11): the keymap says `command {id, via}`, the composer says
   `compose {surface, outcome, files}`;
 - `data-surface` on the composer's root, and a required `name` on `BaseFold`, rendered as its `data-test`: the words the extension

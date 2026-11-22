@@ -425,11 +425,11 @@ test("the files joined do not move while the text is reworded", async () => {
   assert.equal(r.emitted["update:files"], undefined);
 });
 
-// What the composer tells an extension's layer (ADR 0083): where, how it ended, how many files; never what was written.
+// What the composer tells an extension's layer (ADR 0085): where, how it ended, how many files; never what was written.
 const told: (() => void)[] = [];
 const heard = () => { const events: ConsoleEvent[] = []; told.push(onConsoleEvent((e) => events.push(e))); return events; };
 
-test("the root names its surface, a word of the code that an extension reads (ADR 0083)", async () => {
+test("the root names its surface, a word of the code that an extension reads (ADR 0085)", async () => {
   const { find } = await typed({ surface: "card-brief" });
   assert.equal(find("[data-test=composer]")?.getAttribute("data-surface"), "card-brief");
 });

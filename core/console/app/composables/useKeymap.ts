@@ -33,7 +33,7 @@ export function useCommands(acts: () => Acts) {
 
 /** For the layout: every command now (the page's first, then where to go, then the console's gestures that have an act), each with the
  * keys the instance chooses (`chosen`, its `[shortcuts]`) or its own, bound to the keyboard; the keymap, for the palette and the
- * tooltips. It gives the pages the keymap and the catalogue (useKeyboard). Every command says what it is before it runs (ADR 0083,
+ * tooltips. It gives the pages the keymap and the catalogue (useKeyboard). Every command says what it is before it runs (ADR 0085,
  * `emitConsoleEvent`): by its key, `via: "key"`; `run(id)`, the palette's, `via: "palette"`. */
 export function useKeymap(o: { destinations: () => readonly Destination[]; acts: () => Partial<Record<ConsoleCommandId, () => void>>;
   chosen: () => Readonly<Record<string, readonly string[]>> | undefined }) {

@@ -62,7 +62,7 @@ useCrumbName(id, () => data.value?.agent.name);   // reached by its emitted id, 
       <BaseFold v-if="data.conversations.length" name="agent-conversations" :title="$t('agent.conversations.title')" icon="i-lucide-message-square" :count="data.conversations.length">
         <AgentConversations :conversations="data.conversations" :places="data.places" />
       </BaseFold>
-      <BaseFold name="agent-discussions" v-if="data.discussions.length" :title="$t('agent.discussions.title')" icon="i-lucide-crown" :count="data.discussions.length">
+      <BaseFold v-if="data.discussions.length" name="agent-discussions" :title="$t('agent.discussions.title')" icon="i-lucide-crown" :count="data.discussions.length">
         <AgentDiscussions :discussions="data.discussions" @open="discuss.show" />
       </BaseFold>
       <AgentTable v-if="data.assignments.length" :assignments="data.assignments" :owners="owners" version />

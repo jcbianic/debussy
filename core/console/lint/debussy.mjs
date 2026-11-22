@@ -42,9 +42,9 @@ const SHELL = "the shell names no brick: only app/layouts/default.vue composes t
 export const keymapSyntax = [{ selector: "CallExpression[callee.name='defineShortcuts']",
   message: "the keyboard is one keymap, bound by the layout (ADR 0031): declare a command (definePageMeta({ commands }) and useCommands, or NavItem.keys), bind no key" }];
 
-/** A fold's name is a literal (ADR 0083): an extension that observes the console reads the names from its sources, and `:name` has none to read. */
+/** A fold's name is a literal (ADR 0085): an extension that observes the console reads the names from its sources, and `:name` has none to read. */
 export const foldSyntax = [{ selector: "VElement[rawName='BaseFold'] > VStartTag > VAttribute[directive=true][key.name.name='bind'][key.argument.name='name']",
-  message: "a fold's name is a literal (ADR 0083): write name=\"<layer>-<place>-<what>\", never :name" }];
+  message: "a fold's name is a literal (ADR 0085): write name=\"<layer>-<place>-<what>\", never :name" }];
 
 export const presenterSyntax = [
   ...foldSyntax,

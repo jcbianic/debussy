@@ -14,7 +14,7 @@ and the questions that need you wait for the hours you have set to review, rathe
 **Usage.** Improve the console by knowing how it is used. Self Analytics: on your own machine, it notes where you click, what you open or
 only scroll past, where you write and what you drop (never the text, nor its length), and the time each place costs you. You read the digest,
 wipe it in one gesture, and may hand it to an agent through a card, after seeing exactly what leaves. Off by default. Its intent is in
-[`usage/`](usage/README.md); ADR 0083.
+[`usage/`](usage/README.md); ADR 0085.
 
 The earlier code of vpn stays in the branch `v4`, the previous engine, frozen.
 

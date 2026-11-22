@@ -1,4 +1,4 @@
-// What the console tells an extension's console layer (ADR 0083, which amends ADR 0057 D11): a closed list of events, said by the
+// What the console tells an extension's console layer (ADR 0085, which amends ADR 0057 D11): a closed list of events, said by the
 // keymap (`command`) and by the composer (`compose`), heard by the plugin of a layer (`onConsoleEvent`). The events carry words of the
 // code (a command's id, a surface), never a text the Director wrote. Without a listener, nothing happens: the core observes nothing itself.
 
