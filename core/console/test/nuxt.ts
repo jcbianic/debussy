@@ -86,10 +86,10 @@ export const reloadNuxtApp = async () => { nuxt.reloads += 1; };
 export const useRuntimeConfig = () => ({ app: { buildId: nuxt.buildId, baseURL: "/", buildAssetsDir: "/_nuxt/" } });
 
 /** Nuxt's `useAsyncData`: a read under a key, its `data` and `error` shared by whoever reads that key, read again when `watch` or the
- * key changes. It reads at once, as on the server; the result is thenable for the first read, and `refresh` never throws. */
+ * key changes. It reads at once, as on the server, unless `immediate` is false (`status` is then `idle` until the first read); the result is thenable for the first read, and `refresh` never throws. */
 export function useAsyncData<T, D = undefined>(
   key: MaybeRefOrGetter<string>, handler: () => Promise<T>,
-  o: { watch?: WatchSource[]; default?: () => D } = {},
+  o: { watch?: WatchSource[]; default?: () => D; immediate?: boolean } = {},
 ) {
   const entry = () => {
     const k = toValue(key);
@@ -99,14 +99,16 @@ export function useAsyncData<T, D = undefined>(
   const data = shallowRef<T | D | undefined>(entry().data.value as T | D | undefined);
   const error = shallowRef<unknown>(undefined);
   const sync = () => { data.value = entry().data.value as T | D | undefined; error.value = entry().error.value; };
+  const status = shallowRef<"idle" | "pending" | "success" | "error">("idle");
   async function refresh() {
     const own = entry();
-    try { own.data.value = await handler(); own.error.value = undefined; } catch (e) { own.error.value = e; }
+    status.value = "pending";
+    try { own.data.value = await handler(); own.error.value = undefined; status.value = "success"; } catch (e) { own.error.value = e; status.value = "error"; }
     sync();
   }
-  const first = refresh();
+  const first = o.immediate === false ? Promise.resolve() : refresh();
   watch([...(o.watch ?? []), () => toValue(key)], () => { void refresh(); });
-  return { data, error, refresh, then: (f?: (v: undefined) => unknown, r?: (e: unknown) => unknown) => first.then(() => undefined).then(f, r) };
+  return { data, error, status, refresh, then: (f?: (v: undefined) => unknown, r?: (e: unknown) => unknown) => first.then(() => undefined).then(f, r) };
 }
 
 /** Nuxt's `useCookie`: a value kept for the test, under the cookie's name. */

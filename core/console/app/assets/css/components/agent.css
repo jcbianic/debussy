@@ -109,6 +109,10 @@
 .skills-row__main .agent-skill-name { align-self: flex-start; text-align: left; overflow-wrap: anywhere; }
 .skills-row__desc { display: -webkit-box; overflow: hidden; line-clamp: 2; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .skills-row__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--sk-ink2); font-size: 12px; }
+.skills-row__figures { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; color: var(--sk-ink2); font-size: 12px; }
+.skills-row__figure { display: flex; gap: 6px; }
+.skills-row__figure dt { margin: 0; }
+.skills-row__figure dd { margin: 0; color: var(--sk-ink); }
 .skills-row__acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .skill-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); gap: 20px; align-items: start; }
 .skill-page__main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }

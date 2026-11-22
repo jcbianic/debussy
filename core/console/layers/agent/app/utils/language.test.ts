@@ -19,11 +19,11 @@ test("a skill's use counts its calls, each word agreeing with its number, at 0, 
   assert.match(skillProblem({ installed: true, in_catalogue: false }, en), /^neither pulled nor one of the instance's skills/);
 });
 
-test("a library says its version and how many skills it offers, at 0, 1 and 2", () => {
-  const line = (tongue: typeof fr, skills: number, problem = "") => sourceLine({ source: "acme/s", commit: "a1b2c3d", skills, problem }, tongue);
-  assert.deepEqual([0, 1, 2].map((n) => line(fr, n)), ["acme/s · @a1b2c3d · 0 skill", "acme/s · @a1b2c3d · 1 skill", "acme/s · @a1b2c3d · 2 skills"]);
-  assert.deepEqual([0, 1, 2].map((n) => line(en, n)), ["acme/s · @a1b2c3d · 0 skills", "acme/s · @a1b2c3d · 1 skill", "acme/s · @a1b2c3d · 2 skills"]);
-  assert.equal(line(en, 1, "unreachable"), "acme/s · unreachable");
+test("a library says its version, in French and in English, or why it gives nothing", () => {
+  const line = (tongue: typeof fr, problem = "") => sourceLine({ source: "acme/s", commit: "a1b2c3d", problem }, tongue);
+  assert.equal(line(fr), "acme/s · @a1b2c3d");
+  assert.equal(line(en), "acme/s · @a1b2c3d");
+  assert.equal(line(en, "unreachable"), "acme/s · unreachable");
 });
 
 test("a skill's state, its update, its agents and the tabs of the page Skills are said in English, and in French", () => {

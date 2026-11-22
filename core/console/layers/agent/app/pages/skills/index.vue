@@ -16,6 +16,8 @@ const showTab = (t: SkillsTab) => router.replace({ query: skillsTabQuery(t) });
 const skills = useSkills();
 const catalogue = computed(() => skills.catalogue.value ?? []);
 const sources = computed(() => skills.sources.value ?? []);
+const libraryRows = computed(() => skillsLibraryRows(sources.value, skills.usage.value, skills.reading.value));
+watch(tab, (t) => { if (t === "libraries" && !skills.usage.value && !skills.reading.value) void skills.readUsage(); }, { immediate: true });
 const tabs = computed(() => skillsTabs(catalogue.value, sources.value, tongue.value));
 
 const plugging = ref(false);
@@ -52,7 +54,7 @@ useHead({ title: () => t("agent.skillsPage.title") });
     <BaseNotice v-if="skills.failure.value && !plugging && !writing" tone="bad" icon="i-lucide-circle-alert" data-test="skills-error">{{ skills.failure.value }}</BaseNotice>
     <template v-if="skills.catalogue.value && skills.sources.value">
       <AgentSkillsCatalogue v-if="tab === 'catalogue'" :catalogue="catalogue" :busy="skills.busy.value" @pull="(name) => skills.pull([name])" />
-      <AgentSkillsLibraries v-else-if="tab === 'libraries'" :sources="sources" :busy="skills.busy.value" @unplug="skills.unplug" />
+      <AgentSkillsLibraries v-else-if="tab === 'libraries'" :sources="libraryRows" :reading="skills.reading.value" :busy="skills.busy.value" @unplug="skills.unplug" />
       <AgentSkillsUpdates v-else :updates="skillUpdates(catalogue)" :busy="skills.busy.value" @upgrade="skills.upgrade" />
     </template>
     <BaseEmpty v-else>{{ t("agent.skillsPage.reading") }}</BaseEmpty>

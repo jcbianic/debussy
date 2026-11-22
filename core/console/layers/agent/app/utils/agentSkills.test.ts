@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   installable, skillAgents, skillBody, skillCandidates, skillPath, skillProblem, skillState, skillUpdate, skillUpdates, skillUse, skillsFiltered,
-  skillsHeld, skillsOffered, skillsTab, skillsTabQuery, skillsTabs, sourceLine, toNewSkill, toSourceRequest, type LibrarySkill, type SkillSource,
+  skillsHeld, skillsLibraryRows, skillsOffered, skillsTab, skillsTabQuery, skillsTabs, sourceLine, toNewSkill, toSourceRequest, type LibrarySkill, type SkillSource,
 } from "./agentSkills.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
@@ -26,9 +26,8 @@ test("an installed skill neither pulled nor the instance's is a problem; the oth
 test("only the skills not installed yet may be installed, and a source is trimmed and said in a line, or its problem", () => {
   assert.deepEqual(installable([skill("a", "pulled", { installed: true }), skill("b", "library")]).map((s) => s.name), ["b"]);
   assert.equal(toSourceRequest("  acme/skills \n"), "acme/skills");
-  assert.equal(sourceLine({ source: "acme/skills", commit: "abc1234", skills: 2, problem: "" }, FR_TONGUE), "acme/skills · @abc1234 · 2 skills");
-  assert.equal(sourceLine({ source: "acme/one", commit: "abc1234", skills: 1, problem: "" }, FR_TONGUE), "acme/one · @abc1234 · 1 skill");
-  assert.equal(sourceLine({ source: "/lib", commit: "", skills: 0, problem: "un dossier" }, FR_TONGUE), "/lib · un dossier");
+  assert.equal(sourceLine({ source: "acme/skills", commit: "abc1234", problem: "" }, FR_TONGUE), "acme/skills · @abc1234");
+  assert.equal(sourceLine({ source: "/lib", commit: "", problem: "un dossier" }, FR_TONGUE), "/lib · un dossier");
 });
 
 test("a skill's state, its update and its agents are said", () => {
@@ -74,4 +73,13 @@ test("a skill's page, its body without its head, the agents it may go on and a n
   assert.deepEqual(skillCandidates(listing), [{ id: "k7m2qx", name: "Ravel" }, { id: "lead", name: "lead" }]);
   assert.deepEqual(skillCandidates(null), []);
   assert.deepEqual(toNewSkill("  review ", " Check a diff "), { name: "review", description: "Check a diff" });
+});
+
+test("the rows of the libraries are those of the usage when it is fresh, else the plain ones, with « Utilisés » left unread", () => {
+  const plain = [{ source: "a", used: null, adopted: 1 }] as SkillSource[];
+  const usage = [{ source: "a", used: 1, adopted: 1 }] as SkillSource[];
+  assert.equal(skillsLibraryRows(plain, usage, false), usage);
+  assert.equal(skillsLibraryRows(plain, usage, true), plain); // read again after an act: the fresh plain figures at once
+  assert.equal(skillsLibraryRows(plain, null, false), plain); // not read, or failed
+  assert.equal(skillsLibraryRows(plain, undefined, true), plain);
 });

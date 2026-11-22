@@ -385,6 +385,14 @@ class SkillView(View):
     runs: list[int]
 
 
+class SkillCalls(View):
+    """A skill the runs of a scope called: its name as Claude Code wrote it, how many times, and the start of the run of the last call."""
+
+    name: str
+    calls: int
+    last: str
+
+
 class ConnectorView(View):
     name: str
     status: str

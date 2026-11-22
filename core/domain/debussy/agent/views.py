@@ -660,15 +660,20 @@ class Unfilled(View):
 
 
 class SkillSource(View):
-    """A library of skills the instance plugs in (`skills.toml`): where it is read from, how many skills its copy holds and the version
-    it is at (the short id of its commit; empty when it is not copied on this machine). `problem` says why it gives nothing, if it does
-    not: a folder (no longer a library, ADR 0077), or a copy not made yet."""
+    """A library of skills the instance plugs in (`skills.toml`): where it is read from, the version it is at (the short id of its
+    commit; empty when it is not copied on this machine) and its funnel: `available`, the skills its copy holds (None when `problem`
+    says why it gives nothing: a folder, no longer a library, ADR 0077, or a copy not made yet); `pulled`, the skills pinned from it,
+    those made the instance's own included; `adopted`, those of them installed on at least one agent; `used`, those a session called at least once (None when this answer did not read
+    the sessions: `Assignments.library_usage` does)."""
 
     source: str
-    skills: int
+    available: int | None
+    pulled: int
+    adopted: int
     commit: str
     path: str
     problem: str = ""
+    used: int | None = None
 
 
 class LibrarySkill(View):

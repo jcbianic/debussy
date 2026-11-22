@@ -183,6 +183,7 @@ MIGRATIONS: tuple[str, ...] = (
     session.SCHEMA_V17,  # 93. sessions.kit: what a session is given to run on, in no harness's words; `args` no longer written (ADR 0083)
     agent.SCHEMA_V11,  # 94. assignments.kit: what an assignment was given at its birth, in no harness's words; `args` no longer written (ADR 0083)
     session.SCHEMA_V18,  # 95. sessions.harness and native: the harness a session runs on, fixed at its birth, and the id it gave the session (ADR 0086)
+    session.SCHEMA_V19,  # 96. run_skills: the skills a run called, kept once its stream was read after its end (card 113)
 )
 
 
