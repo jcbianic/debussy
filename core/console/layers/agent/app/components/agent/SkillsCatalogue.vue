@@ -4,8 +4,9 @@
 // A library of several folders says them above its skills (a label and its count, never folded). Each skill is once, with its state, its update and the agents that install it, narrowed by a word and by what the instance has; a search
 // opens every section. One a library offers is pulled from here; each leads to its page. Presenter: the page acts (useSkills).
 import type { LibrarySkill, SkillSource, SkillsFilter, SkillsSection } from "../../utils/agentSkills";
+import type { AgentListing } from "../../utils/assignments";
 
-const props = defineProps<{ catalogue: LibrarySkill[]; sources: SkillSource[]; busy?: boolean }>();
+const props = defineProps<{ catalogue: LibrarySkill[]; sources: SkillSource[]; agents?: AgentListing | null; busy?: boolean }>();
 defineEmits<{ pull: [name: string]; write: [] }>();
 const text = ref("");
 const filter = ref<SkillsFilter>("all");
@@ -50,7 +51,7 @@ const counts = (s: SkillsSection) => (s.kind === "instance" ? [t("agent.skillsPa
                   <span class="skills-row__meta">
                     <BasePill :tone="skillState(k, tongue).tone" data-test="skills-state">{{ skillState(k, tongue).label }}</BasePill>
                     <BasePill v-if="k.update" tone="warn" outline data-test="skills-update">{{ skillUpdate(k, tongue) }}</BasePill>
-                    <span v-if="k.state !== 'library'">{{ skillAgents(k, tongue) }}</span>
+                    <AgentSkillHolders :ids="k.agents" :listing="agents" :skill="k.name" />
                   </span>
                 </div>
                 <UButton v-if="k.state === 'library'" size="xs" icon="i-lucide-download" :label="t('agent.skillsPage.pull')" :disabled="busy" data-test="skills-pull" @click="$emit('pull', k.name)" />

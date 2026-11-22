@@ -33,8 +33,8 @@ test("a skill's state, its update, its agents and the tabs of the page Skills ar
   assert.equal(skillState({ state: "library", version: "", origin: "" }, en).label, "to pull");
   assert.equal(skillUpdate({ state: "pulled", version: "v1", update: "v2" }, en), "v1 → v2");
   assert.equal(skillUpdate({ state: "own", version: "", update: "v2" }, en), "its library has moved: v2");
-  assert.equal(skillAgents({ agents: ["a", "b"] }, en), "on a, b");
-  assert.equal(skillAgents({ agents: [] }, fr), "sur aucun agent");
+  assert.equal(skillAgents({ agents: ["a", "b"] }, null, en), "on a, b");
+  assert.equal(skillAgents({ agents: [] }, null, fr), "sur aucun agent");
   assert.deepEqual(skillsTabs([], [], en).map((t) => t.label), ["Catalogue (0)", "Libraries (0)", "Updates (0)"]);
   assert.deepEqual(skillsTabs([], [], fr).map((t) => t.label), ["Catalogue (0)", "Bibliothèques (0)", "Mises à jour (0)"]);
 });

@@ -12,6 +12,7 @@ const sources = [{ source: "acme/s", commit: "abc1234", skills: 1, path: "/rt", 
 function plays() {
   gateway.on("GET /api/skills", () => catalogue);
   gateway.on("GET /api/skills/sources", () => sources);
+  gateway.on("GET /api/agents", () => ({ agents: [{ id: "lead", name: "Ravel" }] }));
 }
 
 test("the page reads the whole catalogue and the libraries once", async () => {
@@ -21,6 +22,8 @@ test("the page reads the whole catalogue and the libraries once", async () => {
   assert.deepEqual(gateway.to("GET /api/skills")[0]?.query, { agent: "" });
   assert.equal(result.catalogue.value?.[0]?.name, "tdd");
   assert.equal(result.sources.value?.[0]?.commit, "abc1234");
+  assert.equal(gateway.to("GET /api/agents").length, 1);
+  assert.equal(result.agents.value?.agents[0]?.name, "Ravel");
   await unmount();
 });
 

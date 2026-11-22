@@ -2,8 +2,9 @@
 // The skills pulled whose library holds a newer version (ADR 0077, D2): from which to which version and the agents that will have it at
 // their next assignment; applied one by one or all at once. What changes is read on the skill's page. Presenter: the page acts (useSkills).
 import type { LibrarySkill } from "../../utils/agentSkills";
+import type { AgentListing } from "../../utils/assignments";
 
-defineProps<{ updates: LibrarySkill[]; busy?: boolean }>();
+const props = defineProps<{ updates: LibrarySkill[]; agents?: AgentListing | null; busy?: boolean }>();
 defineEmits<{ upgrade: [names: string[]] }>();
 const { t } = useI18n();
 const tongue = useTongue();
@@ -20,7 +21,7 @@ const tongue = useTongue();
         <li v-for="s in updates" :key="s.name" class="skills-row" data-test="skills-pending">
           <div class="skills-row__main">
             <NuxtLink :to="skillPath(s.name)" class="agent-skill-name">{{ s.name }}</NuxtLink>
-            <span class="agent-title">{{ s.source }} · {{ skillUpdate(s, tongue) }} · {{ skillAgents(s, tongue) }}</span>
+            <span class="agent-title">{{ s.source }} · {{ skillUpdate(s, tongue) }} · {{ skillAgents(s, props.agents, tongue) }}</span>
           </div>
           <span class="skills-row__acts">
             <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-file-diff" :label="t('agent.skillsPage.seeChange')" :to="skillPath(s.name)" />

@@ -1,14 +1,33 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  installable, skillAgents, skillBody, skillCandidates, skillPath, skillProblem, skillState, skillUpdate, skillUpdates, skillUse, skillsFiltered,
+  installable, skillAgents, skillBody, skillHolders, skillCandidates, skillPath, skillProblem, skillState, skillUpdate, skillUpdates, skillUse, skillsFiltered,
   skillsGrouped, skillsHeld, skillsOffered, skillsTab, skillsTabQuery, skillsTabs, sourceLine, toNewSkill, toSourceRequest, type LibrarySkill, type SkillSource,
 } from "./agentSkills.ts";
+import type { AgentListing } from "./assignments.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
 const skill = (name: string, state: LibrarySkill["state"], more: Partial<LibrarySkill> = {}) =>
   ({ name, description: `${name} skill`, source: "acme/s", path: name, folder: "", state, version: "", update: "", origin: "", agents: [], installed: false, ...more }) as LibrarySkill;
+
+const LISTING = { agents: [
+  { id: "lead", name: "Lea", department: "Direction", face: "lead.png" }, { id: "dev", name: "Dora", department: "Atelier", face: "" },
+] } as unknown as AgentListing;
+
+test("the holders of a skill are the agents by name, sorted, with their department and face; an unknown id comes last", () => {
+  assert.deepEqual(skillHolders(["lead", "ghost", "dev"], LISTING), [
+    { id: "dev", name: "Dora", department: "Atelier", persona: { id: "dev", name: "Dora", has_face: false }, known: true },
+    { id: "lead", name: "Lea", department: "Direction", persona: { id: "lead", name: "Lea", has_face: true }, known: true },
+    { id: "ghost", name: "ghost", department: "", persona: { id: "ghost", name: "ghost", has_face: false }, known: false },
+  ]);
+});
+
+test("while the agents are not read, every id is unknown, in the order given", () => {
+  assert.deepEqual(skillHolders(["b", "a"], null).map((h) => [h.id, h.known]), [["b", false], ["a", false]]);
+  assert.deepEqual(skillHolders(["a"], undefined).map((h) => h.known), [false]);
+  assert.deepEqual(skillHolders([], LISTING), []);
+});
 
 test("a skill's use says never used, or its calls and the day of the last one", () => {
   assert.equal(skillUse({ calls: 0, never_used: true, last_used: "" }, "UTC", FR_TONGUE), "jamais utilisé");
@@ -39,8 +58,9 @@ test("a skill's state, its update and its agents are said", () => {
   assert.equal(skillUpdate(skill("a", "pulled", { version: "abc1234", update: "def5678" }), FR_TONGUE), "abc1234 → def5678");
   assert.equal(skillUpdate(skill("a", "own", { update: "def5678" }), FR_TONGUE), "sa bibliothèque a bougé : def5678");
   assert.equal(skillUpdate(skill("a", "pulled"), FR_TONGUE), "");
-  assert.equal(skillAgents(skill("a", "pulled", { agents: ["lead", "dev"] }), FR_TONGUE), "sur lead, dev");
-  assert.equal(skillAgents(skill("a", "pulled"), FR_TONGUE), "sur aucun agent");
+  assert.equal(skillAgents(skill("a", "pulled", { agents: ["lead", "dev"] }), LISTING, FR_TONGUE), "sur Dora, Lea");
+  assert.equal(skillAgents(skill("a", "pulled", { agents: ["ghost"] }), null, FR_TONGUE), "sur ghost");
+  assert.equal(skillAgents(skill("a", "pulled"), LISTING, FR_TONGUE), "sur aucun agent");
 });
 
 test("the catalogue is narrowed by a word and by what the instance has; its updates and what a library offers are picked", () => {

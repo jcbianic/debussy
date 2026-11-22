@@ -96,7 +96,10 @@
       "toPull": "à tirer",
       "libraryMoved": "sa bibliothèque a bougé : {update}",
       "onAgents": "sur {agents}",
-      "onNone": "sur aucun agent"
+      "onNone": "sur aucun agent",
+      "holders": "installé sur {n} agent | installé sur {n} agents",
+      "holdersNone": "aucun agent",
+      "manage": "Gérer"
     },
     "doc": {
       "strict": "strict",

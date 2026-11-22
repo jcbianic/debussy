@@ -96,7 +96,10 @@
       "toPull": "to pull",
       "libraryMoved": "its library has moved: {update}",
       "onAgents": "on {agents}",
-      "onNone": "on no agent"
+      "onNone": "on no agent",
+      "holders": "installed on {n} agent | installed on {n} agents",
+      "holdersNone": "no agent",
+      "manage": "Manage"
     },
     "doc": {
       "strict": "strict",

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { nextTick } from "vue";
 import { mount } from "../../../../../test/mount.ts";
 import type { LibrarySkill, SkillSource } from "../../utils/agentSkills.ts";
+import type { AgentListing } from "../../utils/assignments.ts";
 import SkillsCatalogue from "./SkillsCatalogue.vue";
 
 const skill = (name: string, state: LibrarySkill["state"], more: Partial<LibrarySkill> = {}) =>
@@ -10,9 +11,10 @@ const skill = (name: string, state: LibrarySkill["state"], more: Partial<Library
 const catalogue = [
   skill("mine", "own", { source: "skills/" }),
   skill("tdd", "pulled", { version: "abc1234", update: "def5678", agents: ["lead"] }),
-  skill("pr", "library"),
+  skill("pr", "library", { agents: ["dev"] }),
 ];
 const sources = [{ source: "acme/s", commit: "abc1234", path: "", skills: 2, problem: "" }] as SkillSource[];
+const agents = { agents: [{ id: "lead", name: "Ravel", department: "Direction", face: "" }] } as unknown as AgentListing;
 const press = async (el: Element | null, type = "click") => { el!.dispatchEvent(new Event(type)); await nextTick(); };
 const type = async (find: (s: string) => Element | null, word: string) => {
   const search = find("[data-test=skills-search]") as HTMLInputElement;
@@ -47,11 +49,15 @@ test("a skill whose library is unplugged has a section of its own, said unplugge
 });
 
 test("each skill says its state, its update and its agents, and leads to its page", async () => {
-  const { findAll } = await mount(SkillsCatalogue, { catalogue, sources });
+  const { findAll } = await mount(SkillsCatalogue, { catalogue, sources, agents });
   const [mine, pr, tdd] = findAll("[data-test=skills-row]");
-  assert.match(mine!.textContent!, /mine[\s\S]*de l'instance[\s\S]*sur aucun agent/);
-  assert.match(tdd!.textContent!, /tiré · abc1234[\s\S]*abc1234 → def5678[\s\S]*sur lead/);
-  assert.doesNotMatch(pr!.textContent!, /sur aucun agent/);   // a skill to pull is on no agent by nature
+  assert.match(mine!.textContent!, /mine[\s\S]*de l'instance[\s\S]*aucun agent/);
+  assert.match(tdd!.textContent!, /tiré · abc1234[\s\S]*abc1234 → def5678/);
+  assert.match(tdd!.querySelector("[data-test=holders-trigger]")!.getAttribute("aria-label")!, /installé sur 1 agent/);
+  assert.equal(tdd!.querySelector("[data-test=holders-agent]")!.textContent!.includes("Ravel"), true);
+  assert.doesNotMatch(tdd!.textContent!, /\blead\b/);   // no raw id
+  assert.ok(pr!.querySelector("[data-test=holders-trigger]"));   // a skill to pull shows its agents too
+  assert.equal(pr!.querySelector("[data-test=holders-unknown]")!.textContent!.trim(), "dev");   // unknown: its id, mono, no link
   assert.equal(tdd!.querySelector("[data-test=skills-open]")!.getAttribute("href"), "/skills/tdd");
   assert.equal(findAll("[data-test=skills-update]").length, 1);
 });
