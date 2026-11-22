@@ -567,3 +567,15 @@ def settled(alive: bool, exit_code: int | None, error: bool) -> RunStatus:
     if exit_code is None:
         return "lost"
     return "done" if exit_code == 0 and not error else "failed"
+
+
+def skills_added(kept: Sequence[tuple[str, int, str]], live: Sequence[tuple[str, dict[str, int]]]) -> list[tuple[str, int, str]]:
+    """The skills called, from those kept (`(name, calls, last)`) and from the live runs read now (each the start of the run and what
+    it called): calls added, the last being the latest start among the runs that called the skill."""
+    calls = {name: n for name, n, _ in kept}
+    last = {name: at for name, _, at in kept}
+    for started, called in live:
+        for name, n in called.items():
+            calls[name] = calls.get(name, 0) + n
+            last[name] = max(last.get(name, ""), started)
+    return sorted((name, n, last[name]) for name, n in calls.items())

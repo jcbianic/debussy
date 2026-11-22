@@ -180,6 +180,7 @@ MIGRATIONS: tuple[str, ...] = (
     session.SCHEMA_V16,  # 90. messages_sender: the messages a session sent read by an index (card 97)
     host.SCHEMA_V2,  # 91. host_samples.cpu_c, nvme_c, pressure: the hottest CPU and NVMe and the thermal pressure of a sample (card 107)
     account.SCHEMA_V4,  # 92. quota_pace: the pace the Director asks of the quota, a mode on a window (card 109)
+    session.SCHEMA_V17,  # 93. run_skills: the skills a run called, kept once its stream was read after its end (card 113)
 )
 
 

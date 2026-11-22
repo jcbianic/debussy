@@ -280,6 +280,7 @@ HISTORY = {
     "journal": "actor_ref text data",
     "messages": "session_id body run_id sender_ref files",
     "run_models": "run_id",
+    "run_skills": "run_id",
     "runs": "id session_id result transcript by_ref",
     "session_model_base": "session_id",
     "sessions": "id name requester_ref cwd archived_reason title args",
@@ -316,6 +317,7 @@ WITHOUT_ID = {
     "quota_probe": "reading probed_at problem",
     "quota_samples": "at kind resets_at",
     "run_models": "model",
+    "run_skills": "skills",  # skill names and their calls: no id
     "runs": "status started_at ended_at stop_reason by_kind rate_limits rate_limits_at expects missing debussy",  # expects, missing: tool names; debussy: version@commit
     "session_ceilings": "budget_period recomputed_at",
     "session_model_base": "model",

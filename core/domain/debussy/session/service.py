@@ -4,6 +4,8 @@ ledger, the gates, the runner, the batching of messages, the roll-up, the links 
   tell(req, caller)          one act: start, resume, queue or hold, as the session's state asks; to a name, or to the session an
                              owner holds in a role (started by the tell if none, its start options and instructions used then only)
   get(key, steps=, wait_s=)  a session: its runs, its messages, its latest steps; cheap, read again and again by the console
+  skill_calls(role)          the skills the runs of all sessions (or of a role) called: each ended run's stream read once and kept (V17),
+                             a live run's at each call
   trace(key)                 what its runs did, read from their streams and its folder: dearer, asked for when it is shown
   list(status=, owner=, …)   a page of sessions for the console: with their count, the capacity and the summary
   find(owner=, role=, …)     the sessions a brick above asks for, and nothing else
@@ -96,6 +98,7 @@ from debussy.session.views import (
     SentView,
     SessionView,
     SetCeilings,
+    SkillCalls,
     Start,
     StepView,
     Stopped,
@@ -394,6 +397,28 @@ class Sessions:
             s = self._need(key)
             runs = self._store.runs(s.id)
         return tr.digest(s.id, [(r, self._runner.observe(_ref(r)).trace) for r in runs], s.cwd)
+
+    def skill_calls(self, role: str = "") -> builtins.list[SkillCalls]:
+        """The skills the runs of the sessions of `role` (all of them when empty) called, archived ones too, each with its calls and the
+        start of the run of its last call. A run's stream is read once, after its end, and what it called kept (table `run_skills`);
+        a live run is read at each call and never kept. Streams are read with the lock released: the first read of an instance reads
+        its whole history, none is repeated after."""
+        with self._lock:
+            ended, live = self._store.runs_to_read(role)
+        read = {r.id: self._called(r) for r in [*ended, *live]}
+        for i in range(0, len(ended), 100):
+            with self._lock, self._store.transaction():
+                self._store.keep_run_skills((r.id, read[r.id]) for r in ended[i : i + 100])
+        with self._lock:
+            kept = self._store.kept_skills(role)
+        return [SkillCalls(name=n, calls=c, last=at) for n, c, at in d.skills_added(kept, [(r.started_at, read[r.id]) for r in live])]
+
+    def _called(self, r: Run) -> dict[str, int]:
+        calls: dict[str, int] = {}
+        for c in self._runner.observe(_ref(r)).trace.calls:
+            if c.skill:
+                calls[c.skill] = calls.get(c.skill, 0) + 1
+        return calls
 
     def list(
         self,

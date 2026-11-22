@@ -27,8 +27,8 @@
                              comparison of each post it holds, its learnings and what they proposed against its file now (a read of
                              the bricks above's)
   costs(id, since=, until=, version=)   what a session of the agent costs: mean, median, p90, histogram and the days' series; its own cost and its delegations' (a read of files, never polled)
-  skill_usage(id)            what the agent did with its skills over all its sessions: calls, last use, never used (reads every stream:
-                             never polled)
+  skill_usage(id)            what the agent did with its skills over all its sessions: calls, last use, never used (reads the
+                             streams of its live runs and of those ended since the last read: never polled)
   compared(id)               the agents of each post it holds compared on the post's assignments (ADR 0042, D9), by agent and by
                              version: their number, their outcomes, the means of their cost, duration and the Director's interventions
   face(id)                   the image its persona names, in the instance's repository (a file)
@@ -748,14 +748,10 @@ class Assignments:
 
     def skill_usage(self, id: str) -> list[SkillUsage]:
         """The skills installed on the agent `id`, and those it called without, each with its calls over all its sessions, archived ones
-        too, and the start of the run of its last call (ADR 0066). Reads every session's stream, with the lock released."""
+        too, and the start of the run of its last call (ADR 0066). The streams of its ended runs are read once, then kept
+        by Session (`skill_calls`); those of its live runs at each read, with the lock released."""
         d.checked_agent(id)
-        with self._lock:
-            held = self._sessions.find(role=id, archived=None)
-        calls: list[tuple[str, int, str]] = []
-        for s in held:
-            started = {r.n: r.started_at for r in self._sessions.get(s.id).runs}
-            calls += [(k.name, k.count, max((started.get(n, "") for n in k.runs), default="")) for k in self._sessions.trace(s.id).skills]
+        calls = [(k.name, k.calls, k.last) for k in self._sessions.skill_calls(role=id)]
         installed = self.skills.installed(id) if self._file(id) else []
         known = self.skills.installable()
         return [
