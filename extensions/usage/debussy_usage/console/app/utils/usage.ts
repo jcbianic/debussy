@@ -4,7 +4,7 @@
 export type UsageRole = "button" | "link" | "tab" | "checkbox" | "radio" | "switch" | "menuitem" | "option" | "field" | "other";
 export type UsageEvent =
   | { type: "click"; page: string; el: string | null; role: UsageRole }
-  | { type: "visit"; page: string; active_ms: number; width: "narrow" | "medium" | "wide"; rail: "none" | "open" | "folded"; lang: string }
+  | { type: "visit"; page: string; active_ms: number; width: "narrow" | "medium" | "wide"; rail: "none" | "open" | "folded"; lang: string; depth?: number; blocks?: Record<string, number> }
   | { type: "command"; page: string; id: string; via: "key" | "palette" };
 export type UsageLimits = { batch_events: number; batch_bytes: number };
 
@@ -73,6 +73,54 @@ export function usageActive() {
     hidden() { last = null; },
     /** What was counted, and a fresh count (a visit ends). */
     take(): number { const ms = total; total = 0; last = null; return ms; },
+  };
+}
+
+/** The decile of the content that the viewport has reached: 10 for a page that does not scroll. */
+export const usageDecile = (top: number, height: number, client: number): number =>
+  height <= client || height <= 0 ? 10 : Math.min(Math.max(Math.floor(((top + client) / height) * 10), 0), 10);
+
+/** The deepest decile of a visit. */
+export function usageDepth() {
+  let max = 0;
+  return {
+    see(top: number, height: number, client: number) { max = Math.max(max, usageDecile(top, height, client)); },
+    /** The maximum, and a fresh count (a visit ends). */
+    take(): number { const m = max; max = 0; return m; },
+  };
+}
+
+type Seeing = { intersectionRatio: number; intersectionRect: { height: number }; rootBounds: { height: number } | null };
+export const SEEN_MS = 1_000;   // a range of seeing shorter than this counts for nothing
+export const MAX_BLOCKS = 50;
+
+/** A fold is seen while it is open, the tab visible, and half of itself shows, or half of the viewport for one taller than it. */
+export const usageFoldSeen = (e: Seeing, open: boolean, visible: boolean): boolean =>
+  open && visible && (e.intersectionRatio >= 0.5 || (e.rootBounds !== null && e.rootBounds.height > 0 && e.intersectionRect.height >= e.rootBounds.height / 2));
+
+/** The folds of a visit and the time each was seen, in ranges of `SEEN_MS` or more. A fold present is listed even when never seen (0). */
+export function usageBlocks() {
+  const total = new Map<string, number>();
+  const since = new Map<string, number>();
+  const stop = (name: string, at: number) => {
+    const from = since.get(name);
+    if (from === undefined) return;
+    since.delete(name);
+    if (at - from >= SEEN_MS) total.set(name, (total.get(name) ?? 0) + (at - from));
+  };
+  return {
+    present(name: string) { if (usageWord(name) === name) total.set(name, total.get(name) ?? 0); },
+    seen(name: string, yes: boolean, at: number) {
+      if (!total.has(name)) return;
+      if (yes) { if (!since.has(name)) since.set(name, at); } else stop(name, at);
+    },
+    /** What was seen, the longest first and 50 names at most, and a fresh count (a visit ends). */
+    take(at: number): Record<string, number> {
+      for (const name of [...since.keys()]) stop(name, at);
+      const out = Object.fromEntries([...total].sort((a, b) => b[1] - a[1]).slice(0, MAX_BLOCKS));
+      total.clear();
+      return out;
+    },
   };
 }
 
