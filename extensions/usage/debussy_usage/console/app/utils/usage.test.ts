@@ -1,0 +1,142 @@
+import { mock, test } from "node:test";
+import assert from "node:assert/strict";
+import "../../../../../../core/console/test/window.mjs";
+import { GAP_MS, usageActive, usageBatch, usageClick, usageCommandId, usageLang, usageMerger, usageRail, usageWidth, usageWord, type UsageEvent } from "./usage.ts";
+
+const html = (markup: string) => { document.body.innerHTML = markup; return document.body; };
+const at = (selector: string) => document.querySelector(selector)!;
+
+test("a click keeps the nearest literal data-test of the element, its own first, then an ancestor's", () => {
+  html('<div data-test="card-tile"><button data-test="pause"><span id="icon">x</span></button><a id="plain" href="/x">go</a></div>');
+  assert.deepEqual(usageClick(at("#icon"), "cards-id"), { type: "click", page: "cards-id", el: "pause", role: "button" });
+  assert.deepEqual(usageClick(at("#plain"), "index"), { type: "click", page: "index", el: "card-tile", role: "link" });
+});
+
+test("a click outside any interactive element gives nothing, and one with no data-test gives el null", () => {
+  html('<p id="text">hello</p><button id="bare" aria-label="secret">label</button>');
+  assert.equal(usageClick(at("#text"), "index"), null);
+  assert.equal(usageClick(null, "index"), null);
+  assert.deepEqual(usageClick(at("#bare"), "index"), { type: "click", page: "index", el: null, role: "button" });
+});
+
+test("the role comes from the role attribute, else the tag", () => {
+  html('<div role="tab" id="a"></div><textarea id="b"></textarea><input id="c" type="checkbox"><input id="d" type="text"><div id="e" role="switch"></div>');
+  assert.deepEqual(["#a", "#b", "#c", "#d", "#e"].map((s) => usageClick(at(s), "p")!.role), ["tab", "field", "checkbox", "field", "switch"]);
+});
+
+test("a click event has exactly the keys type, page, el and role, and reads no label, text nor coordinate", () => {
+  html('<button id="b" aria-label="Pause the card" data-test="pause">Pause</button>');
+  const click = usageClick(at("#b"), "cards-id")!;
+  assert.deepEqual(Object.keys(click).sort(), ["el", "page", "role", "type"]);
+  assert.ok(!JSON.stringify(click).includes("Pause"));
+});
+
+test("two clicks on one element within 300 ms are one; another element or a later click are not", () => {
+  const merged = usageMerger();
+  const a = {}, b = {};
+  assert.equal(merged(a, 1000), false);
+  assert.equal(merged(a, 1200), true);
+  assert.equal(merged(b, 1250), false);
+  assert.equal(merged(b, 1550), false);
+});
+
+test("a command that goes to a route with a parameter keeps the route's name, others keep their id", () => {
+  const router = (path: string) => (path.startsWith("/boards/") ? { name: "boards-id", params: { id: "k3x9ab" } } : { name: "home", params: {} });
+  assert.equal(usageCommandId("go.boards.k3x9ab", router), "go.boards-id");
+  assert.equal(usageCommandId("go.home", router), "go.home");
+  assert.equal(usageCommandId("card.pause", () => assert.fail("nothing to resolve")), "card.pause");
+  assert.equal(usageCommandId("go.nowhere", () => null), "go.nowhere");
+});
+
+test("the active time sums the gaps between gestures, each bounded to 60 s", () => {
+  const a = usageActive();
+  a.gesture(1000, true);
+  a.gesture(4000, true);
+  a.gesture(4000 + 10 * GAP_MS, true);
+  assert.equal(a.take(), 3000 + GAP_MS);
+  assert.equal(a.take(), 0);
+});
+
+test("the time while the tab is hidden counts for nothing, and a visit's first gesture only starts the count", () => {
+  const a = usageActive();
+  a.gesture(0, true);
+  a.hidden();
+  a.gesture(30_000, true);
+  assert.equal(a.take(), 0);
+  a.gesture(0, true);
+  a.gesture(10_000, false);
+  a.gesture(20_000, true);
+  assert.equal(a.take(), 0);
+});
+
+test("the context: the width by the shell's thresholds, the rail by the page's marks, the language of the page", () => {
+  assert.deepEqual([900, 901, 1100, 1101].map(usageWidth), ["narrow", "medium", "medium", "wide"]);
+  assert.equal(usageRail(html("<main></main>")), "none");
+  assert.equal(usageRail(html('<div class="page" data-rail=""></div>')), "open");
+  assert.equal(usageRail(html('<div class="page" data-rail="" data-folded="true"></div>')), "folded");
+  assert.equal(usageLang({ lang: "fr-FR" }), "fr");
+  assert.equal(usageLang({ lang: "" }), "xx");
+  assert.equal(usageWord("cards-id"), "cards-id");
+  assert.equal(usageWord("Cards_1"), "other");
+  assert.equal(usageWord(undefined), "other");
+});
+
+const click = (el: string): UsageEvent => ({ type: "click", page: "index", el, role: "button" });
+const LIMITS = { batch_events: 10, batch_bytes: 1000 };
+
+function batched(limits = LIMITS, answer: () => Promise<unknown> = async () => undefined) {
+  const sent: { events: UsageEvent[]; keepalive: boolean }[] = [];
+  const batch = usageBatch(async (body, keepalive) => { sent.push({ ...JSON.parse(body), keepalive }); return answer(); }, limits);
+  return { batch, sent };
+}
+
+test("a batch leaves at half of the events limit, and at half of the bytes limit", () => {
+  const { batch, sent } = batched();
+  for (let i = 0; i < 4; i++) batch.add(click("a"));
+  assert.equal(sent.length, 0);
+  batch.add(click("a"));
+  assert.deepEqual(sent.map((s) => s.events.length), [5]);
+  const big = batched({ batch_events: 100, batch_bytes: 400 });
+  big.batch.add(click("a".repeat(100)));
+  assert.equal(big.sent.length, 0);
+  big.batch.add(click("a".repeat(100)));
+  assert.equal(big.sent.length, 1);
+});
+
+test("a batch that is not empty leaves after 30 s, and an empty one sends nothing", () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const { batch, sent } = batched();
+    batch.add(click("a"));
+    mock.timers.tick(29_999);
+    assert.equal(sent.length, 0);
+    mock.timers.tick(1);
+    assert.equal(sent.length, 1);
+    batch.flush(true);
+    mock.timers.tick(60_000);
+    assert.equal(sent.length, 1);
+  } finally { mock.timers.reset(); }
+});
+
+test("at the page's end the batch leaves kept alive", () => {
+  const { batch, sent } = batched();
+  batch.add(click("a"));
+  batch.flush(true);
+  assert.deepEqual(sent.map((s) => s.keepalive), [true]);
+});
+
+test("a 404 stops the collection for the page's life, any other refusal only drops the batch", async () => {
+  const gone = batched(LIMITS, async () => { throw Object.assign(new Error("gone"), { status: 404 }); });
+  gone.batch.add(click("a"));
+  gone.batch.flush();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(gone.batch.stopped, true);
+  gone.batch.add(click("b"));
+  gone.batch.flush();
+  assert.equal(gone.sent.length, 1);
+  const bad = batched(LIMITS, async () => { throw Object.assign(new Error("bad"), { status: 422 }); });
+  bad.batch.add(click("a"));
+  bad.batch.flush();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(bad.batch.stopped, false);
+});
