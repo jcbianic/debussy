@@ -210,7 +210,9 @@ def test_the_libraries_the_catalogue_and_an_agents_skills_over_http(world, clien
     assert client.post("/agents/lead/skills", json={"skills": ["ghost"]}).status_code == 404
     assert client.post("/agents/lead/skills", json={"skills": ["tdd"]}).json() == {"agent": "lead", "skills": ["tdd"]}
     (funnel,) = client.get("/skills/sources").json()
-    assert (funnel["available"], funnel["pulled"], funnel["adopted"]) == (1, 1, 1)
+    assert (funnel["available"], funnel["pulled"], funnel["adopted"], funnel["used"]) == (1, 1, 1, None)
+    (read,) = client.get("/skills/sources/usage").json()
+    assert (read["available"], read["pulled"], read["adopted"], read["used"]) == (1, 1, 1, 0)  # no session called it
     (got,) = client.get("/skills", params={"agent": "lead"}).json()
     assert {k: got[k] for k in ("name", "state", "installed", "agents", "update")} == {
         "name": "tdd",

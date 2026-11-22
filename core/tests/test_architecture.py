@@ -464,7 +464,8 @@ INTERFACE = {
     # every party it shows (`names`, `SessionView.label`) and Agent alone can compose, from what its assignments kept
     # ADR 0081 (card 94): + Rewording, Reworded (the request and the proposal of a draft reworded by an agent) and reword, reworded (the verbs
     # that ask it and read it): the surface's one door to an agent, over every field the Director writes in; the console and the gateway use both
-    "agent": (54, 34),
+    # + library_usage: the libraries with the adopted skills a session called, read from what Session keeps (card 113, ticket 3)
+    "agent": (54, 35),
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (

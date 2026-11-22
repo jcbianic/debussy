@@ -1,15 +1,16 @@
 <script setup lang="ts">
-// The libraries the instance plugs in (ADR 0077): each with the version its copy is at and then its funnel, Disponibles · Tirés · Adoptés (a dash for
+// The libraries the instance plugs in (ADR 0077): each with the version its copy is at and then its funnel, Disponibles · Tirés · Adoptés · Utilisés (the last read apart, dots while it is read; a dash for
 // what it offers when it is at fault: a folder, a copy not made on this machine); unplugged from here. Presenter: the page acts (useSkills).
 import type { SkillSource } from "../../utils/agentSkills";
 
-defineProps<{ sources: SkillSource[]; busy?: boolean }>();
+const props = defineProps<{ sources: SkillSource[]; reading?: boolean; busy?: boolean }>();
 defineEmits<{ unplug: [source: string] }>();
 const { t } = useI18n();
 const figures = (s: SkillSource) => [
   { key: "available", label: t("agent.skillsPage.available"), value: s.available ?? "—" },
   { key: "pulled", label: t("agent.skillsPage.pulled"), value: s.pulled },
   { key: "adopted", label: t("agent.skillsPage.adopted"), value: s.adopted },
+  { key: "used", label: t("agent.skillsPage.used"), value: s.used ?? (props.reading ? "…" : "—") },
 ];
 const tongue = useTongue();
 </script>

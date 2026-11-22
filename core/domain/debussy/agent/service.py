@@ -29,6 +29,8 @@
   costs(id, since=, until=, version=)   what a session of the agent costs: mean, median, p90, histogram and the days' series; its own cost and its delegations' (a read of files, never polled)
   skill_usage(id)            what the agent did with its skills over all its sessions: calls, last use, never used (reads the
                              streams of its live runs and of those ended since the last read: never polled)
+  library_usage()            the libraries, each with how many of its adopted skills a session called (reads the streams of the
+                             instance's runs the first time: asked once a page, never polled)
   compared(id)               the agents of each post it holds compared on the post's assignments (ADR 0042, D9), by agent and by
                              version: their number, their outcomes, the means of their cost, duration and the Director's interventions
   face(id)                   the image its persona names, in the instance's repository (a file)
@@ -105,6 +107,7 @@ from debussy.agent.views import (
     Rewording,
     RunsToSolve,
     SessionCosts,
+    SkillSource,
     SkillUsage,
     Unfilled,
 )
@@ -758,6 +761,12 @@ class Assignments:
             SkillUsage(name=n, installed=n in installed, in_catalogue=n in known, calls=c, last_used=at, never_used=c == 0)
             for n, c, at in words.tally(installed, calls)
         ]
+
+    def library_usage(self) -> list[SkillSource]:
+        """The libraries, each with how many of its adopted skills a session called (`used`). The first time it reads the streams of the
+        whole instance's runs (Session keeps what they called, `skill_calls`): it is asked once a page, never polled."""
+        called = {words.bare(c.name) for c in self._sessions.skill_calls()}
+        return self.skills.sources(called=called)
 
     def compared(self, id: str) -> AgentComparisons:
         """The agents of each post `id` holds compared on the post's assignments (ADR 0042, D9), the posts' work as the bricks above

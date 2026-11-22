@@ -287,6 +287,7 @@
       "available": "Available",
       "pulled": "Pulled",
       "adopted": "Adopted",
+      "used": "Used",
       "tabUpdates": "Updates ({n})",
       "plug": "Plug in a library",
       "write": "Write a skill",

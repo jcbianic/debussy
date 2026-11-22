@@ -127,10 +127,12 @@ class Library:
 
     # ------------------------------------------------------------------------------------------------------------------ libraries
 
-    def sources(self) -> builtins.list[SkillSource]:
+    def sources(self, called: Collection[str] | None = None) -> builtins.list[SkillSource]:
+        """`called`: the skills' names that sessions called, as the catalogue says them; given, each library also says how many of its
+        adopted skills were (`used`)."""
         refs, pins = self._read()
         held = self._holders()
-        return [self._shown(r, pins, held) for r in refs]
+        return [self._shown(r, pins, held, called) for r in refs]
 
     def add(self, ref: str, caller: Caller) -> SkillSource:
         """The library `ref` plugged in (written in `skills.toml`), a whole repository or one of its folders. Refused to a session, without
@@ -419,11 +421,13 @@ class Library:
     def _copy(self, ref: str) -> Path:
         return self._kept / slug(parse_source(ref))
 
-    def _shown(self, ref: str, pins: builtins.list[Pin], held: Collection[str]) -> SkillSource:
-        pulled, adopted = funnel(ref, pins, held)
+    def _shown(self, ref: str, pins: builtins.list[Pin], held: Collection[str], called: Collection[str] | None = None) -> SkillSource:
+        pulled, adopted, used = funnel(ref, pins, held, called)
 
         def shown(available: int | None, commit: str, path: str, problem: str = "") -> SkillSource:
-            return SkillSource(source=ref, available=available, pulled=pulled, adopted=adopted, commit=commit, path=path, problem=problem)
+            return SkillSource(
+                source=ref, available=available, pulled=pulled, adopted=adopted, used=used, commit=commit, path=path, problem=problem
+            )
 
         if is_folder(ref):
             return shown(None, "", ref, f"un dossier n'est plus une bibliothèque : ses skills vont dans {OWN}/ (ADR 0077)")

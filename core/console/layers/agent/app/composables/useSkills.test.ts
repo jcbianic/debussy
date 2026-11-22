@@ -63,3 +63,21 @@ test("a skill written is returned; a refusal is kept with its why, nothing retur
   assert.equal(gateway.to("GET /api/skills").length, 2);
   await unmount();
 });
+
+test("the usage is read only on demand, then again after an act", async () => {
+  plays();
+  gateway.on("GET /api/skills/sources/usage", () => [{ ...sources[0], used: 1 }]);
+  gateway.on("POST /api/skills/pull", () => ["tdd"]);
+  const { result, unmount } = await mountComposable(() => useSkills());
+  await settle();
+  assert.equal(gateway.to("GET /api/skills/sources/usage").length, 0);
+  assert.equal(result.usage.value?.length, undefined);
+  await result.pull(["tdd"]); // an act before the usage was asked: it stays unasked
+  assert.equal(gateway.to("GET /api/skills/sources/usage").length, 0);
+  await result.readUsage();
+  assert.equal(result.usage.value?.[0]?.used, 1);
+  assert.equal(gateway.to("GET /api/skills/sources/usage").length, 1);
+  await result.pull(["tdd"]);
+  assert.equal(gateway.to("GET /api/skills/sources/usage").length, 2);
+  await unmount();
+});

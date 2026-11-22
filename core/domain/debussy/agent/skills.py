@@ -184,11 +184,13 @@ def skills_of(text: str) -> list[str]:
     return [v for v in value if isinstance(v, str)] if isinstance(value, list) else []
 
 
-def funnel(ref: str, pins: list[Pin], held: Collection[str]) -> tuple[int, int]:
+def funnel(ref: str, pins: list[Pin], held: Collection[str], called: Collection[str] | None = None) -> tuple[int, int, int | None]:
     """What a library gave: the skills pulled from it (those made the instance's own too), and, of them, those installed on at least
-    one agent (`held`: the names installed anywhere), each counted once whatever the number of agents."""
+    one agent (`held`: the names installed anywhere), each counted once whatever the number of agents; and, of those, the ones a session
+    called (`called`: the names as the catalogue says them; None when they were not read: then None)."""
     names = {p.name for p in pins if p.source == ref}
-    return len(names), len(names & set(held))
+    adopted = names & set(held)
+    return len(names), len(adopted), None if called is None else len(adopted & set(called))
 
 
 def bare(name: str) -> str:

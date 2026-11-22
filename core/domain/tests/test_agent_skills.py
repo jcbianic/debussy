@@ -158,6 +158,63 @@ def test_a_skill_its_library_removed_still_counts_as_pulled(world, library, remo
     assert (shown.available, shown.pulled) == (1, 1)
 
 
+def used(library, *called):
+    return {s.source: (s.available, s.pulled, s.adopted, s.used) for s in library.sources(called=set(called))}
+
+
+def test_used_counts_the_adopted_skills_a_session_called_once_whatever_the_agents(world, library):
+    library.add("acme/skills", DIRECTOR)
+    library.pull(["tdd", "pr"], DIRECTOR)
+    agent_file(world, id="lead")
+    agent_file(world, id="other")
+    library.install("lead", ["tdd"], DIRECTOR)
+    library.install("other", ["tdd"], DIRECTOR)
+    assert funnel(library) == {"acme/skills": (2, 2, 1)}
+    assert [s.used for s in library.sources()] == [None]  # not read in this answer
+    assert used(library, "tdd") == {"acme/skills": (2, 2, 1, 1)}
+    assert used(library) == {"acme/skills": (2, 2, 1, 0)}
+
+
+def test_a_skill_called_then_uninstalled_is_used_no_more(world, library):
+    library.add("acme/skills", DIRECTOR)
+    library.pull(["tdd"], DIRECTOR)
+    agent_file(world)
+    library.install("lead", ["tdd"], DIRECTOR)
+    assert used(library, "tdd") == {"acme/skills": (2, 1, 1, 1)}
+    library.uninstall("lead", ["tdd"], DIRECTOR)
+    assert used(library, "tdd") == {"acme/skills": (2, 1, 0, 0)}
+
+
+def test_a_call_to_a_skill_outside_the_catalogue_counts_nowhere(world, library):
+    library.add("acme/skills", DIRECTOR)
+    library.pull(["tdd"], DIRECTOR)
+    agent_file(world)
+    library.install("lead", ["tdd"], DIRECTOR)
+    assert used(library, "verify", "tdd") == {"acme/skills": (2, 1, 1, 1)}
+    assert used(library, "verify") == {"acme/skills": (2, 1, 1, 0)}
+
+
+def test_a_library_at_fault_keeps_its_used(world, library):
+    library.add("acme/skills", DIRECTOR)
+    library.pull(["tdd"], DIRECTOR)
+    agent_file(world)
+    library.install("lead", ["tdd"], DIRECTOR)
+    shutil.rmtree(library._copy("acme/skills"))
+    assert used(library, "tdd") == {"acme/skills": (None, 1, 1, 1)}
+
+
+def test_the_libraries_usage_reads_the_names_the_sessions_called(world, library):
+    agent_file(world, 'skills = ["tdd"]\n')
+    library.add("acme/skills", DIRECTOR)
+    library.pull(["tdd", "pr"], DIRECTOR)
+    world.assignments.skills = library
+    one = world.assignments.tell(AssignmentTell(name="lead-1", text="go", birth=Birth(role="lead", owner="ticket:1")))
+    world.agent.call(one.run, "Skill", "debussy:tdd", skill="debussy:tdd")
+    world.agent.call(one.run, "Skill", "verify", skill="verify")
+    (shown,) = world.assignments.library_usage()
+    assert (shown.available, shown.pulled, shown.adopted, shown.used) == (2, 2, 1, 1)
+
+
 def test_a_library_is_refused_when_a_folder_empty_plugged_already_or_asked_by_a_session(world, library, tmp_path):
     assert refusal(lambda: library.add(str(tmp_path), DIRECTOR)) == (Kind.INVALID, "NO_FOLDER")
     assert refusal(lambda: library.add("not a source", DIRECTOR)) == (Kind.INVALID, "BAD_SOURCE")

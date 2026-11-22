@@ -20,7 +20,9 @@ POST /agents/{id}/skills                                    skills installed on 
                                                             first, a name no library holds being 404; POST /agents/{id}/skills/remove uninstalls them
 GET  /skills/sources                                        the libraries of skills the instance plugs in; POST /skills/sources plugs one in (422 for a
                                                             folder or one with no skill), POST /skills/sources/remove unplugs it (409 while an agent
-                                                            installs one of its skills), POST /skills/sources/update reads their copies again
+                                                            installs one of its skills), POST /skills/sources/update reads their copies again;
+                                                            GET /skills/sources/usage the same with `used`, the adopted skills a session called (it reads
+                                                            the streams of the whole instance the first time: asked once a page, never polled)
 GET  /skills?agent=                                         every skill: the instance's, pulled, offered (ADR 0077), the skills of `agent` marked
                                                             installed; GET /skills/{name} a skill to read, with what its update changes (git is read:
                                                             the console reads both when its page is shown, never polled)
@@ -161,6 +163,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/skills/sources", response_model=list[SkillSource])
     def skill_sources() -> list[SkillSource]:
         return bricks().assignments.skills.sources()
+
+    @r.get("/skills/sources/usage", response_model=list[SkillSource])
+    def skill_sources_usage() -> list[SkillSource]:
+        return bricks().assignments.library_usage()
 
     @r.post("/skills/sources", response_model=SkillSource, status_code=201)
     def plug_skill_source(body: SourceRef) -> SkillSource:
