@@ -102,9 +102,10 @@ test("the Director's gestures leave a trace of words of the code: no text they w
   await page.locator("[data-test=board-card]", { hasText: WITNESS }).locator("a").first().click();   // the card's tile
   await page.waitForURL(`${BASE}/cards/${card}`);
   await hydrated();
+  await page.waitForTimeout(1500);   // the rail's folds are seen for a second at least
   const field = page.locator("[data-test=card-tell]");
   await field.click();
-  await field.fill(WITNESS);
+  await field.fill(WITNESS);   // typed, then abandoned (the field emptied), then typed again and sent
   await field.fill("");
   await field.fill(WITNESS);
   await field.press("Enter");
@@ -135,7 +136,10 @@ test("the Director's gestures leave a trace of words of the code: no text they w
   const all = strings(lines);
   assert.ok(all.every((s) => !s.includes(WITNESS)), "the witness is in the trace");
   assert.ok(all.every((s) => !s.split(/[^A-Za-z0-9]+/).includes(String(card))), `the card's number (${card}) is in the trace: ${JSON.stringify(all.filter((s) => s.split(/[^A-Za-z0-9]+/).includes(String(card))))}`);
-  for (const id of ids) assert.ok(all.every((s) => !s.includes(id)), `the id ${id} is in the trace`);
+  // a word-id (an agent of a template, `board-steward`) may be the beginning of a word of the code (`board-stewards`, a fold): a whole word is compared
+  // and a surface is a word of reword.ts: `card-handler` is also the word-id of the board's handler, until the migration of ADR 0076
+  const unsurfaced = strings(lines.map(({ surface, ...rest }) => rest));
+  for (const id of ids) assert.ok(unsurfaced.every((s) => !s.split(/[^A-Za-z0-9-]+/).includes(id)), `the id ${id} is in the trace`);
   // Presence.
   const click = (el) => lines.find((l) => l.type === "click" && l.el === el);
   assert.ok(click("board-card"), "the tile's click");
@@ -144,7 +148,22 @@ test("the Director's gestures leave a trace of words of the code: no text they w
   assert.ok(lines.some((l) => l.type === "command" && l.via === "key" && l.id === "go.home"));
   assert.ok(lines.some((l) => l.type === "command" && l.via === "palette"));
   assert.ok(lines.some((l) => l.type === "command" && l.id === "go.boards-id"), "a go command to a route with a parameter keeps the route's name");
-  assert.ok(lines.every((l) => ["click", "visit", "command", "capped"].includes(l.type)));
+  assert.ok(lines.every((l) => ["click", "visit", "command", "draft", "capped"].includes(l.type)));
+  // The drafts: two of the handler's surface, abandoned then sent, with their eight keys and no trace of the text nor of its length.
+  const drafts = lines.filter((l) => l.type === "draft");
+  assert.deepEqual(drafts.map((d) => [d.surface, d.outcome]), [["card-handler", "abandoned"], ["card-handler", "sent"]]);
+  for (const d of drafts) {
+    assert.deepEqual(Object.keys(d).sort(), ["active_ms", "files", "first_ms", "outcome", "page", "reword", "surface", "type"]);
+    assert.equal(d.page, "cards-id");
+    assert.equal(d.reword, "none");
+    assert.equal(d.files, 0);
+  }
+  assert.ok(drafts.every((d) => Object.values(d).every((v) => typeof v === "string" || (Number.isInteger(v) && v !== WITNESS.length))), "a number that is the text's length");
+  // The visit of the card's page: how deep it was read and the folds seen (one of the rail's for a second or more).
+  const visit = lines.find((l) => l.type === "visit" && l.page === "cards-id");
+  assert.ok(Number.isInteger(visit.depth) && visit.depth >= 0 && visit.depth <= 10, `depth: ${visit.depth}`);
+  assert.ok(Object.keys(visit.blocks).length > 0 && Object.values(visit.blocks).some((ms) => ms > 0), `blocks: ${JSON.stringify(visit.blocks)}`);
+  assert.ok(Object.keys(visit.blocks).every((b) => /^[a-z][a-z0-9-]*$/.test(b)));
   // Everything the page asked for went to its own origin.
   assert.ok(requests.filter((u) => /^https?:/.test(u)).every((u) => u.startsWith(BASE)), "a request left the console's origin");
 });

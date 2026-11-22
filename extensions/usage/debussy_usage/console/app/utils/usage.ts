@@ -1,11 +1,14 @@
 // What the usage layer counts, pure (ADR 0085): the clicks it keeps, the commands it names, the time the Director is active, the
 // context, and the batch it sends. Only words of the code are read: no aria-label, no text, no coordinates, no route parameter.
 
+import type { UsageDraft } from "./usageDrafts.ts";
+
 export type UsageRole = "button" | "link" | "tab" | "checkbox" | "radio" | "switch" | "menuitem" | "option" | "field" | "other";
 export type UsageEvent =
   | { type: "click"; page: string; el: string | null; role: UsageRole }
   | { type: "visit"; page: string; active_ms: number; width: "narrow" | "medium" | "wide"; rail: "none" | "open" | "folded"; lang: string; depth?: number; blocks?: Record<string, number> }
-  | { type: "command"; page: string; id: string; via: "key" | "palette" };
+  | { type: "command"; page: string; id: string; via: "key" | "palette" }
+  | UsageDraft;
 export type UsageLimits = { batch_events: number; batch_bytes: number };
 
 const ROLES = new Set(["button", "link", "tab", "checkbox", "radio", "switch", "menuitem", "option"]);
