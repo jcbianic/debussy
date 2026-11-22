@@ -105,6 +105,11 @@ const canCentre = computed(() => !!picked.value && picked.value !== DIRECTOR && 
 const shelf = computed(() => props.detail.groups.flatMap((g) => g.types).find((t) => t.type === props.tab));
 // The panel fills the window (card.css) on the talk and on a type the stage shows: a file, a capture-less form with something deposited.
 const FILLED_FORMS = new Set(["file", "prototype"]);
+/** « N PR » when each link read is a pull request, else « N liens »: one per address. */
+const linksHead = computed(() => {
+  const items = shelf.value ? cardLinkItems(shelf.value) : [];
+  return items.length && items.every((d) => props.links?.[d.id]?.pull) ? t("card.dash.pulls", { n: items.length }) : t("card.versions.links", { n: items.length });
+});
 const fills = computed(() => props.tab === CARD_TALK_TAB || (!!shelf.value && FILLED_FORMS.has(shelf.value.form) && shelf.value.versions.length > 0));
 /** The dag of the open tab: the last deposit of its last version, which holds the boxes as they are now. */
 const dag = computed(() => shelf.value?.form === "dag" ? shelf.value.versions.at(-1)?.deposits.at(-1) : undefined);
@@ -133,7 +138,7 @@ const inBox = computed(() => !!dag.value && !!box.value);
         <template v-if="shelf">
           <header v-if="!['file', 'prototype', 'captures'].includes(shelf.form)" class="card-panel__head">
             <h2>{{ shelf.label }}</h2>
-            <small>{{ t("card.dash.versions", { n: shelf.versions.length }) }} · {{ shelf.form === "link" ? t("card.versions.links", { n: shelf.count }) : t("card.versions.files", { n: shelf.count }) }}<template v-if="shelf.open"> · {{ t("card.questions.open", { n: shelf.open }) }}</template></small>
+            <small>{{ shelf.form === "link" ? linksHead : `${t("card.dash.versions", { n: shelf.versions.length })} · ${t("card.versions.files", { n: shelf.count })}` }}<template v-if="shelf.open"> · {{ t("card.questions.open", { n: shelf.open }) }}</template></small>
             <UButton
               v-if="shelf.form === 'link' && shelf.count" size="xs" color="neutral" variant="outline" icon="i-lucide-refresh-cw" :label="t('card.dash.refresh')"
               :loading="linksBusy" data-test="card-links-refresh" @click="emit('links')"

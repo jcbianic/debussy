@@ -36,7 +36,7 @@ test("the author of a version, the expected answer and the pieces of the verdict
   });
 });
 
-test("the versions of a type are said in English: the chips, the older version's warning, the links' count", async () => {
+test("the versions of a type are said in English: the chips, the older version's warning", async () => {
   await inLanguage("en", async () => {
     const row = await mount(VersionRow, { shelf: { ...FRAMING, awaited: true }, shown: 2, fresh: [2] });
     assert.equal(row.find("[data-test=card-version-tab-2]")!.getAttribute("aria-label")?.startsWith("Version 2, "), true);
@@ -49,7 +49,7 @@ test("the versions of a type are said in English: the chips, the older version's
     assert.match(text(old.find, "[data-test=card-version-meta]"), /^older · See the latestby card-1.*FormattedSourceOpen full page$/);
     assert.equal(old.find("[data-test=card-version-open-1]")!.textContent!.trim(), "Open full page");
     assert.equal(text((await mount(Versions, { shelf: { ...DEMO, versions: [], count: 0 }, card: 1, texts: {} })).find, "[data-test=card-versions]"), "Nothing is deposited yet.");
-    assert.match(text((await mount(Versions, { shelf: PR, card: 1, texts: {} })).find, "[data-test=card-version-1] summary"), /Version 12 links/);
+    assert.doesNotMatch(text((await mount(Versions, { shelf: PR, card: 1, texts: {} })).find, "[data-test=card-versions]"), /Version/, "a link list has no version header");
   });
 });
 
