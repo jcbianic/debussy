@@ -255,6 +255,9 @@ def test_files_older_than_days_go_when_the_digest_is_read(tmp_path):
     view = usage.digest(7)
     assert sorted(f.name for f in days_folder(tmp_path).iterdir()) == ["2026-11-15.jsonl", "2026-11-22.jsonl", "notes.txt"]
     assert (view.days, view.kept, view.events) == (7, 7, 2)
+    assert view.since == "2026-11-15"
+    usage.clear()
+    assert usage.digest(7).since == ""
 
 
 def test_only_the_last_n_files_are_read(tmp_path):

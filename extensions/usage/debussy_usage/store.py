@@ -69,6 +69,11 @@ class Store:
                 continue
         return sorted(found)
 
+    def first(self) -> date | None:
+        """The day of the oldest file."""
+        with self.lock:
+            return next((day for day, _ in self._days()), None)
+
     def purge(self) -> None:
         """Delete the files older than `days` days."""
         limit = self.today() - timedelta(days=self.days)

@@ -74,7 +74,9 @@ class Usage:
         self.store.purge()
         d = digest(self.store.read(days), self.catalogue, days)
         name, why = self._board()
-        return UsageDigest(days=days, kept=self.days, events=d.events, board=name, why=why, markdown=markdown(d))
+        return UsageDigest(
+            days=days, kept=self.days, since=str(self.store.first() or ""), events=d.events, board=name, why=why, markdown=markdown(d)
+        )
 
     def clear(self) -> None:
         """« Effacer »: every file of the trace is deleted."""
