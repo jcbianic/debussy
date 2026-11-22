@@ -1447,6 +1447,26 @@ test("once its file is written, the pass registers the board: its sidebar entry,
   assert.deepEqual(await page.locator("[data-test=board-columns] .columns__head b").allInnerTexts(), ["À faire", "En cours", "Fait"]);
 });
 
+test("a click on a board in the sidebar draws its page at once: its name, then its cards as they come", EACH, async () => {
+  await page.goto(`${BASE}/`);
+  let release;
+  const held = new Promise((ok) => { release = ok; });
+  const cards = new RegExp(`/api/cards/board/${fluxId}$`);
+  await page.route((url) => cards.test(url.pathname), async (route) => { await held; await route.continue(); });   // its cards, held back
+  try {
+    await page.locator(`[data-test=nav-board-${fluxId}]`).click();
+    await page.waitForURL(new RegExp(`/boards/${fluxId}$`));
+    await page.locator("[data-test=board-reading]").waitFor();   // the page, before its cards
+    await page.locator(".page-title", { hasText: "Le flux" }).waitFor();
+    assert.equal(await page.locator("[data-test=board-columns]").count(), 0);
+  } finally {
+    release();
+    await page.unroute((url) => cards.test(url.pathname));
+  }
+  await page.locator("[data-test=board-columns] .columns__head b", { hasText: "Fait" }).waitFor();
+  assert.equal(await page.locator("[data-test=board-reading]").count(), 0);
+});
+
 test("on a wide screen the board's three columns share the whole width beside its rail, and take its width when it folds", EACH, async () => {
   const fold = page.locator("[data-test=aside-fold]");
   const rules = page.locator("[data-test=page-rail] [data-test=board-facts]");

@@ -233,6 +233,7 @@
       "railEmpty": "Rien n'est écrit ici.",
       "noMatch": "Aucune carte ne correspond à « {search} ».",
       "noType": "Ce board n'a pas encore de type de carte : aucune carte ne s'y pose avant. Demandez-en un à son Steward.",
+      "reading": "Lecture du board…",
       "notFound": "Board introuvable : {id}",
       "seeAll": "Voir toutes les cartes",
       "noAgentMatch": "Aucune carte de {name} ne correspond à « {search} ».",

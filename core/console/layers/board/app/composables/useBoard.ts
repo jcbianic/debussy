@@ -38,6 +38,8 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   /** A routine switched on or off on this machine: its routines read again. */
   const switchRoutine = (routine: string, on: boolean) => routining.run(async () => { await api.switchRoutine(id.value, routine, on); await routined.refresh(); });
 
+  /** Whether its cards were read once: until then, the page says so in their place (it is drawn before its reads answer). */
+  const cardsRead = computed(() => cards.data.value != null);
   const columns = computed(() => cards.data.value?.columns ?? []);
   const strays = computed(() => cards.data.value?.strays ?? []);
   const splits = computed(() => cards.data.value?.splits ?? []);
@@ -120,7 +122,7 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([awaited(), routined.ready]).then(() => undefined);
   return {
-    ready, refresh, data, error, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, turns, awaiting, toDecide, longest, stats, waiting, capacitating, setCapacity, setBoardPause, applyPreset, stateLines, setStateCapacity, setStatePause, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
+    ready, refresh, data, error, cardsRead, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, turns, awaiting, toDecide, longest, stats, waiting, capacitating, setCapacity, setBoardPause, applyPreset, stateLines, setStateCapacity, setStatePause, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
     readIssues, armed, arm, message, files, telling, tell, newType, typing, asking, askType, looking, look, describing, editLook, describe,
   };
 }

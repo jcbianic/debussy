@@ -34,6 +34,7 @@ test("the figures are asked once the reads the page awaits have answered: they h
   gateway.on("GET /api/boards", { boards: [], total: 0, unloaded: [], pending: [] });
   gateway.on("GET /api/cards/board/b1", cards(1));
   gateway.on("GET /api/cards/board/b1/stats", { board: "b1", running: 0 });
+  gateway.on("GET /api/cards/awaiting", { cards: [], boards: {} });
   gateway.on("GET /api/cards/board/b1/waiting", () => new Promise((ok) => { answer = ok; }));   // what waits, held back
   const { result, unmount } = await mountComposable(() => useBoard(ref("b1")));
   assert.equal(gateway.to("GET /api/cards/board/b1/stats").length, 0);
@@ -53,6 +54,22 @@ test("a board with a watch reads nothing of its stewards: what watches it is the
   await tick(16_000);
   assert.ok(result.data.value?.board.watch);
   assert.equal(gateway.to("GET /api/boards/b1/stewards").length, 0);
+  await unmount();
+});
+
+test("the cards are said read once they answered, not before: the page is drawn before its reads", async () => {
+  let answer!: (v: unknown) => void;
+  gateway.on("GET /api/boards/b1", { board: { id: "b1" }, definition: "" });
+  gateway.on("GET /api/boards", { boards: [], total: 0, unloaded: [], pending: [] });
+  gateway.on("GET /api/cards/board/b1/waiting", { board: "b1", cards: [], paused: false });
+  gateway.on("GET /api/cards/board/b1/stats", { board: "b1", running: 0 });
+  gateway.on("GET /api/cards/awaiting", { cards: [], boards: {} });
+  gateway.on("GET /api/cards/board/b1", () => new Promise((ok) => { answer = ok; }));   // its cards, held back
+  const { result, unmount } = await mountComposable(() => useBoard(ref("b1")));
+  assert.equal(result.cardsRead.value, false);
+  answer(cards(1));
+  await settle();
+  assert.equal(result.cardsRead.value, true);
   await unmount();
 });
 

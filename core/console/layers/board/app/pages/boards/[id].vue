@@ -12,7 +12,8 @@
 // definition is and who holds a post of it, its cards' journal (their lines, all of them or those written at one of its states), folded: read and drawn once opened, or in its tab. « Supprimer » (a board of its own, never a post's), in its
 // actions beside « Configurer » and as a command of the palette, asks for the board's name before it deletes it with its cards. A board whose definition no longer reads is still opened: why, in place of its cards,
 // which wait for it to be repaired, and its steward to help. Its configuration is a page of the instance. It alone reads and acts; the
-// components present.
+// components present. In the browser it is drawn at once, before its reads answer: its name and its mark from the sidebar's list, then
+// what each read brings as it comes (the server waits for them all, so the first page arrives whole).
 import { BOARD_COMMANDS, type BoardTab } from "../../utils/boards";
 import type { JournalAttachment, JournalLine } from "~/utils/journal";
 
@@ -38,10 +39,12 @@ const veille = useBoardStewards(id, () => !!data.value?.board.problem);
 const switchOne = (key: string, on: boolean) => (routine.value ? switchRoutine(key, on) : veille.switchSteward(key, on));   // a routine's switch or a post's, whichever the panel shows
 const routine = computed(() => routines.value.find((r) => r.routine.id === veille.routine.value));
 const stateLabel = computed(() => data.value?.board.states.find((s) => s.id === veille.current.value?.state)?.label ?? "");
-useCrumbName(id, () => data.value?.board.name);   // the crumb says the board's name, never its id
+const listed = useBoardList();   // the sidebar's read (the same key): its name and mark while the board is read
+const shown = computed(() => data.value?.board ?? listed.boards.value.find((x) => x.id === id.value));
+useCrumbName(id, () => shown.value?.name);   // the crumb says the board's name, never its id
 const removal = useBoardRemoval(id);   // « Supprimer »: a confirmation that asks for the board's name
 const { ready: limitsReady, limits } = useLimits();
-await limitsReady;
+if (import.meta.server) await limitsReady;   // in the browser, nothing is waited for: the page is drawn at once
 const { dense, folded, fold, foldAll } = useBoardFolds();
 const qualityOpen = ref(false);   // folded: the trend is read when it opens, not on every visit
 const quality = useBoardQuality(computed(() => data.value?.board.id ?? ""), qualityOpen);
@@ -107,9 +110,9 @@ useCommands(() => boardActs({
   step: talk.open.value && talk.walkable.value.length > 1 ? talk.step : undefined,
   remove: data.value && !boardIsPost(data.value.board) ? () => { removal.open.value = true; } : undefined,
 }));
-await Promise.all([b.ready, journal.ready, recruited.ready, veille.ready]);
-useHead({ title: computed(() => `${data.value?.board.name ?? id.value}`) });
-useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, its crumb says its name
+if (import.meta.server) await Promise.all([b.ready, journal.ready, recruited.ready, veille.ready]);
+useHead({ title: computed(() => `${shown.value?.name ?? id.value}`) });
+useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its crumb says its name
 </script>
 
 <template>
@@ -148,6 +151,7 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
       </BaseJournal>
     </template>
     <BaseNotice v-else-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board, tongue) }}</BaseNotice>
+    <BaseEmpty v-else-if="!b.cardsRead.value" data-test="board-reading">{{ $t('board.page.reading') }}</BaseEmpty>
     <template v-else>
       <BaseNotice v-if="filtered && !count" tone="info" icon="i-lucide-users" data-test="board-no-agent-card">
         {{ search.trim() ? $t('board.page.noAgentMatch', { name: filtered.agent_name, search: search.trim() }) : $t('board.page.noAgentCard', { name: filtered.agent_name }) }}
@@ -206,6 +210,8 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
                  @tell="recruited.tell" @pick="recruited.pick" @begin="recruited.begin" />
   </AppPage>
   <AppPage v-else>
+    <template v-if="shown && !error" #title><BaseMark :icon="boardIcon(shown)" :tint="shown.color" size="l" data-test="board-mark" />{{ shown.name }}</template>
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">{{ $t('board.page.notFound', { id }) }}</BaseNotice>
+    <BaseEmpty v-else data-test="board-reading">{{ $t('board.page.reading') }}</BaseEmpty>
   </AppPage>
 </template>
