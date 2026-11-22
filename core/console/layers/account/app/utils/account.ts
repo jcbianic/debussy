@@ -9,8 +9,12 @@ import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 
 /** The Claude Code account the sessions run under; `login`: a login under way, waiting for its code. */
 export type Account = Schemas["Account"];
-/** A login under way: the address where the person signs in. */
+/** A login under way: the address where the person signs in, and what it waits for (`wants`: a code, or Mistral's key). */
 export type AccountLogin = Schemas["Login"];
+/** The Mistral Vibe account: a key kept in the instance's folder, shown by its last four characters; who and plan are not said. */
+export type AccountKey = Schemas["KeyAccount"];
+/** An account tried by the smallest run of its CLI (`POST /account/check`): kept nowhere. */
+export type AccountCheck = Schemas["AccountCheck"];
 /** The account the instance expects, against the one Claude Code was last seen logged in to (`differs`: another one). */
 export type AccountExpected = Schemas["Expected"];
 
@@ -28,6 +32,27 @@ export function accountVerdict(a: Account, { t }: Tongue): { tone: Tone; text: s
   if (!a.logged_in) return { tone: "bad", text: t("account.verdict.out") };
   if (a.expected.differs) return { tone: "warn", text: t("account.verdict.differs", { email: a.email, expected: a.expected.email }) };
   return { tone: "ok", text: a.email ? t("account.verdict.in", { email: a.email }) : t("account.verdict.connected") };
+}
+
+/** What the Mistral account says in one pill: a key is there (its last four characters), or none. */
+export function keyVerdict(a: AccountKey, { t }: Tongue): { tone: Tone; text: string } {
+  if (!a.logged_in) return { tone: "neutral", text: t("account.key.verdict.out") };
+  return { tone: "ok", text: a.hint ? t("account.key.verdict.in", { hint: a.hint }) : t("account.key.verdict.set") };
+}
+
+/** The facts of a Mistral key in place: its end and where it is read from; nothing of who or which plan, which Vibe does not say. */
+export function keyFacts(a: AccountKey, { t }: Tongue): Fact[] {
+  const facts: Fact[] = [
+    { label: t("account.key.fact.key"), value: a.hint ? `…${a.hint}` : "", mono: true },
+    { label: t("account.key.fact.source"), value: a.source, mono: true },
+  ];
+  return facts.filter((f) => f.value !== "");
+}
+
+/** What trying the key came to, in words: it works (and when), or why it does not. */
+export function checkSaid(c: AccountCheck, now: number = Date.now(), tongue: Tongue): string {
+  const { t } = tongue;
+  return c.ok ? t("account.key.checkOk", { ago: ago(c.at, now, tongue) }) : t("account.key.checkFailed", { why: c.why });
 }
 
 /** The warning, in words, when Claude Code is logged in to another account than the one the instance expects; "" when it is not. */
@@ -69,6 +94,34 @@ export function quotaPace(w: AccountQuotaWindow, { t }: Tongue): string {
   if (w.target == null || w.pace === "unknown") return "";
   const target = Math.round(w.target * 100);
   return w.pace === "on" ? t("account.pace.on", { target }) : w.pace === "above" ? t("account.pace.above", { target }) : t("account.pace.below", { target });
+}
+
+/** The pace asked of the quota: the mode (burn, target) on the window followed. */
+export type AccountPacing = Schemas["Pacing"];
+export type AccountPaceMode = "burn" | "target";
+export type AccountPaceKind = "five_hour" | "seven_day";
+/** The windows the pace may follow, each with its short label. */
+export const PACE_KINDS: readonly { id: AccountPaceKind; label: MessageKey }[] = [
+  { id: "five_hour", label: tk("account.windowShort.five_hour") },
+  { id: "seven_day", label: tk("account.windowShort.seven_day") },
+];
+
+/** What the pace says now, in words: the reason it holds what would start, or that the window is within its target; "" in burn mode
+ * (nothing to say) or when the quota says nothing of the pacing. */
+export function pacingState(q: AccountQuota, { t }: Tongue): string {
+  const p = q.pacing;
+  if (!p || p.mode !== "target") return "";
+  return p.held || t("account.pacing.within");
+}
+
+/** The window the pace follows, with its target (« 7 jours, cible 50 % »); the window alone when it has no target yet. */
+export function pacingFollowed(q: AccountQuota, tongue: Tongue): string {
+  const { t } = tongue;
+  const p = q.pacing;
+  if (!p) return "";
+  const label = windowWord(WINDOW_LABELS, p.kind, tongue);
+  const w = q.reading?.windows.find((x) => x.kind === p.kind);
+  return w?.target == null || w.reset ? label : t("account.pacing.followed", { window: label, target: Math.round(w.target * 100) });
 }
 
 /** A level of the quota (a window's, or the quota's: the brick judges them) as a tone. */

@@ -9,13 +9,13 @@ const { t } = useI18n();
 </script>
 
 <template>
-  <BaseFold :title="t('instance.shortcut.askTitle')" icon="i-lucide-bot">
+  <BaseFold name="instance-shortcuts-ask" :title="t('instance.shortcut.askTitle')" icon="i-lucide-bot">
     <i18n-t keypath="instance.shortcut.askText" tag="p" class="instance-panel__text"><template #file><code>{{ INSTANCE_FILE }}</code></template></i18n-t>
     <BaseComposer v-model="draft" v-model:files="files" surface="instance-steward" :busy="busy" :failure="failure" icon="i-lucide-message-square-plus" :label="t('instance.shortcut.open')"
                   :placeholder="t('instance.shortcut.placeholder')"
                   :aria-label="t('instance.shortcut.askAria')" optional data-test="shortcuts-ask" @submit="$emit('ask')" />
   </BaseFold>
-  <BaseFold :title="t('instance.shortcut.writeTitle')" icon="i-lucide-keyboard">
+  <BaseFold name="instance-shortcuts-write" :title="t('instance.shortcut.writeTitle')" icon="i-lucide-keyboard">
     <dl class="facts" data-test="shortcuts-grammar">
       <dt>{{ t("instance.shortcut.one") }}</dt><dd class="mono">{{ SHORTCUT_EXAMPLES.one }}</dd>
       <dt>{{ t("instance.shortcut.chord") }}</dt><dd class="mono">{{ SHORTCUT_EXAMPLES.chord }}</dd>

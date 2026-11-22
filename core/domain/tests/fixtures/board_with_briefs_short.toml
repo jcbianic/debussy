@@ -84,9 +84,9 @@ Tu ne décides jamais à la place du Directeur : ni verdicts, ni fusions de PR.
 4. Démo. Montre le changement par des captures avant et après (sorties de `debussy board show`, diff). Dépose chaque fichier
    (artefact `demo`) et passe la carte en `validation`.
 5. « Corriger » → relis sa note, reviens en `build`, corrige, redépose, repasse en `validation`. « Validé » → ouvre la PR vers la
-   branche du dépôt du board, déclare-la (`debussy card artifact --id <carte> --type pr --url <adresse> --title "…"`), puis passe
+   branche du dépôt du board, déclare chaque PR (`debussy card artifact --id <carte> --type pr --url <adresse> --title "…"`), puis passe
    la carte en `landing`.
-6. Atterrissage. Le Directeur fusionne la PR à la main ; une fois fusionnée, passe la carte en `delivered`.
+6. Atterrissage. Le Directeur fusionne les PR à la main ; une fois toutes fusionnées, passe la carte en `delivered`.
 
 Quand tu ne peux pas avancer sans le Directeur, écris la question à son journal
 (`debussy card write --id <carte> --kind question "…"`), puis arrête-toi : elle seule le prévient.

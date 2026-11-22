@@ -21,6 +21,11 @@ export const skillProblem = (u: Pick<SkillUsage, "installed" | "in_catalogue">, 
 /** The skills of the catalogue not installed yet on the agent: what the Director may install (one a library offers is pulled first). */
 export const installable = (catalogue: readonly LibrarySkill[]): LibrarySkill[] => catalogue.filter((s) => !s.installed);
 
+/** The rows of the libraries: those of the usage (Utilisés read) when they are fresh, else the plain ones, read with the page: after an act,
+ *  or while the usage is read, or when it failed or was not asked. The plain rows' « Utilisés » is null. */
+export const skillsLibraryRows = (sources: SkillSource[], usage: SkillSource[] | null | undefined, reading: boolean): SkillSource[] =>
+  usage && !reading ? usage : sources;
+
 /** A skill's state as a pill: the instance's own (made its own from a library, or written), pulled at its version, or to pull. */
 export function skillState(s: Pick<LibrarySkill, "state" | "version" | "origin">, { t }: Tongue): { label: string; tone: Tone } {
   if (s.state === "own") return { label: s.origin ? t("agent.skill.ownFrom", { origin: s.origin }) : t("agent.skill.ownInstance"), tone: "active" };

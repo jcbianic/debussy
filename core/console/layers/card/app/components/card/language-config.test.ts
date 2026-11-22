@@ -18,7 +18,7 @@ import Waiting from "./Waiting.vue";
 const text = (find: (s: string) => Element | null, s: string) => find(s)!.textContent!.replace(/\s+/g, " ").trim();
 
 test("the agents of the rail count their interventions in English, at 1 and at 2, and say when none came", async () => {
-  const agent = (n: number) => ({ id: "id-1", name: "card-42", status: "done", interventions: n, has_face: false });
+  const agent = (n: number) => ({ id: "id-1", name: "card-42", status: "done", interventions: n, has_face: false, sessions: [] });
   const props = { busy: false, failure: "", told: "" };
   await inLanguage("en", async () => {
     assert.match(text((await mount(RailAgents, { ...props, agents: [agent(1)] })).find, "[data-test=rail-agents]"), /card-42[\s\S]*1 intervention(?!s)/);

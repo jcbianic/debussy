@@ -1,0 +1,25 @@
+{
+  "outcome": "config_error",
+  "stop_reason": null,
+  "error": {
+    "message": "Missing MISTRAL_API_KEY environment variable for mistral provider",
+    "code": null
+  },
+  "session_id": null,
+  "usage": null,
+  "cost_usd": null,
+  "steps": null,
+  "config": null,
+  "schema_version": 1,
+  "vibe_version": "3.1.4",
+  "journal_dir": null,
+  "started_at": "2026-11-21T22:24:37.623191Z",
+  "ended_at": "2026-11-21T22:24:39.282490Z",
+  "limits": {
+    "max_turns": 1,
+    "max_price": null,
+    "max_tokens": 20,
+    "time_limit_s": null
+  },
+  "exit_code": 1
+}

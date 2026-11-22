@@ -1,7 +1,6 @@
 """The agent templates the package carries and the instance pulls (ADR 0032, D6 bis), through `Assignments.templates`: listed, pulled
 only by the Director and never over a file, diffed against the instance's file, their commands cited, the posts they would fill."""
 
-import json
 import tomllib
 from pathlib import Path
 
@@ -105,10 +104,8 @@ def test_what_no_agent_runs_is_added_at_its_birth_and_makes_no_version(world):
     denied = ("Bash(debussy ticket close *)", "WebFetch")  # a made-up verb: the bricks above give theirs, a permission each
     world.assignments = agent_brick.Assignments(world.ledger, world.sessions, ids=world.registry, agents=agents_of(world), denied=denied)
     world.assignments.tell(AssignmentTell(name="lead-8", text="go", birth=Birth(role="lead", owner="ticket:8")), DIRECTOR)
-    args = world.agent.launches[-1][0].args
-    defined = json.loads(args[args.index("--agents") + 1])["lead"]
-    assert defined["disallowedTools"] == ["WebFetch"]  # its own, and what none runs once: a whole tool, in the definition
-    assert args.count("--disallowedTools=Bash(debussy ticket close *)") == 1  # a pattern, in an option (the definition would cost Bash)
+    # its own, and what none runs once, each once: a whole tool and a pattern (how each is said is the harness's: `test_claude_argv.py`)
+    assert world.agent.launches[-1][0].kit.denied == ("WebFetch", "Bash(debussy ticket close *)")
     after = world.assignments.agent("lead")
     assert [v.fingerprint for v in after.versions] == [v.fingerprint for v in before.versions]  # the same agent, the same version
 
@@ -195,7 +192,7 @@ def test_an_agent_from_a_template_is_not_unfilled_for_the_posts_that_name_the_te
     assert a.unfilled() == []
 
 
-# ---------------------------------------------------------------------------------------------------------------- from a source (ADR 0083)
+# ---------------------------------------------------------------------------------------------------------------- from a source (ADR 0088)
 
 import subprocess  # noqa: E402
 
@@ -399,3 +396,21 @@ def test_an_agent_pulled_from_a_source_says_when_its_file_moved_there_and_is_not
     [view] = [v for v in t.list() if v.source]
     assert view.update  # the short id of the version the source holds
     assert (agents_of(instance) / f"{id}.toml").read_text() == RAVEL  # information only: nothing is written
+
+
+def test_an_agent_from_a_template_holds_the_posts_that_name_its_word_on_its_page_and_in_the_organisation(world):
+    def post(label):
+        return AgentPost(agent="archivist", scope="b:1", scope_name="B", post=label, function="keeper", weight=1, share=100)
+
+    a = agent_brick.Assignments(
+        world.ledger, world.sessions, ids=world.registry, agents=agents_of(world), posts=lambda: [post("Poste"), post("Autre")]
+    )
+    [h] = a.agents().posts[0].agents
+    assert (h.id, h.template) == ("archivist", "")  # no file: the generic agent served under the word holds it
+    id = a.templates.pull("archivist", DIRECTOR).agent
+    assert [(p.agent, p.post) for p in a.agent(id).posts] == [(id, "Poste"), (id, "Autre")]  # the post names it by its template's word
+    listing = a.agents()
+    assert [x.id for x in listing.agents] == [id]  # one agent, none other under the word
+    [h] = listing.posts[0].agents
+    assert (h.id, h.name, h.template) == (id, "archivist", "")  # named by its template's word, which it is not told twice
+    assert a.kinds() == {id: "keeper"}

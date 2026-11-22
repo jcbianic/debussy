@@ -20,7 +20,9 @@ POST /agents/{id}/skills                                    skills installed on 
                                                             first, a name no library holds being 404; POST /agents/{id}/skills/remove uninstalls them
 GET  /skills/sources                                        the libraries of skills the instance plugs in; POST /skills/sources plugs one in (422 for a
                                                             folder or one with no skill), POST /skills/sources/remove unplugs it (409 while an agent
-                                                            installs one of its skills), POST /skills/sources/update reads their copies again
+                                                            installs one of its skills), POST /skills/sources/update reads their copies again;
+                                                            GET /skills/sources/usage the same with `used`, the adopted skills a session called (it reads
+                                                            the streams of the whole instance the first time: asked once a page, never polled)
 GET  /skills?agent=                                         every skill: the instance's, pulled, offered (ADR 0077), the skills of `agent` marked
                                                             installed; GET /skills/{name} a skill to read, with what its update changes (git is read:
                                                             the console reads both when its page is shown, never polled)
@@ -41,7 +43,7 @@ GET  /templates/{word}/preview?source=                      what pulling it woul
                                                             template, 422 a file no agent, 409 already pulled)
 POST /templates/{word}/pull                                 `{source, version}` pulls exactly what the preview of that `version` showed (409 MOVED when the
                                                             source holds another since, or already pulled; 422 a command the CLI lacks): the template as it is now
-POST /avatars/{w}/replace, /avatars/{w}/keep                the Director chooses (ADR 0083): the library's image written over the instance's and the version
+POST /avatars/{w}/replace, /avatars/{w}/keep                the Director chooses (ADR 0088): the library's image written over the instance's and the version
                                                             moved, or only the version moved (204; 409 when the library holds no other image)
 GET  /agents/{id}/documents                                 the paths it keeps (`owns`, ADR 0068) and the Markdown documents under them: files are read, so the
                                                             console reads it when its tab is shown, never polled
@@ -189,6 +191,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/skills/sources", response_model=list[SkillSource])
     def skill_sources() -> list[SkillSource]:
         return bricks().assignments.skills.sources()
+
+    @r.get("/skills/sources/usage", response_model=list[SkillSource])
+    def skill_sources_usage() -> list[SkillSource]:
+        return bricks().assignments.library_usage()
 
     @r.post("/skills/sources", response_model=SkillSource, status_code=201)
     def plug_skill_source(body: SourceRef) -> SkillSource:

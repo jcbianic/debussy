@@ -68,8 +68,9 @@ test("a routine says in English when it runs, what holds it and when it last ope
 
 test("the header's pill counts what is to decide and the answers, each agreeing, at 0, 1 and 2", async () => {
   await inLanguage("en", async () => {
-    const said = async (verdicts: number, answers: number) => text((await mount(ToDecide, { verdicts, answers, first: { id: 1, board: "flux", title: "x" } })).find, "[data-test=board-to-decide]");
-    assert.deepEqual([await said(3, 0), await said(0, 1), await said(2, 2)], ["3 to decide", "1 answer", "2 to decide · 2 answers"]);
+    const tally = (awaits: number, asks: number, failed = 0) => ({ board: "flux", total: awaits + asks + failed, awaits, asks, failed, verdict: 1 });
+    const said = async (awaits: number, asks: number, failed = 0) => text((await mount(ToDecide, { tally: tally(awaits, asks, failed), first: { id: 1, board: "flux", title: "x" } })).find, "[data-test=board-to-decide]");
+    assert.deepEqual([await said(3, 0), await said(0, 1), await said(2, 2), await said(0, 0, 2)], ["Yours: 3 · 3 to decide", "Yours: 1 · 1 answer", "Yours: 4 · 2 to decide · 2 answers", "Yours: 2 · 2 missing tools"]);
   });
 });
 

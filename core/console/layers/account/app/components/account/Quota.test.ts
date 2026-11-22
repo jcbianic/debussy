@@ -33,3 +33,17 @@ test("without the gateway, it says so", async () => {
   const { find } = await mount(Quota, { quota: null, busy: false, failure: "" });
   assert.match(find("[data-test=quota-seen]")!.textContent!, /passerelle/);
 });
+
+test("it shows the pace, the window followed, its target and the state, and has no control for it", async () => {
+  const pacing = { mode: "target", kind: "seven_day", set_at: null, held: "rythme dépassé : 7 j à 77 % pour une cible de 50 % : en attente" };
+  const { find, findAll, emitted } = await mount(Quota, { quota: { ...quota, pacing }, busy: false, failure: "" });
+  const said = find("[data-test=quota-pacing]")!.textContent!;
+  assert.match(said, /Suivre la cible/);
+  assert.match(said, /7 jours/);
+  assert.match(said, /50 %/);
+  assert.match(said, /rythme dépassé : 7 j à 77 %/);
+  assert.match(said, /terminal.*claude\.ai/);
+  for (const b of findAll("button")) (b as HTMLElement).click();
+  assert.equal(emitted.pace, undefined);
+  assert.equal(find("[data-test=quota-pacing] button"), null);
+});

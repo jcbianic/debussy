@@ -17,7 +17,7 @@ test("the star says its crumbs, its keys, its legend and its states in English",
     const { find } = await mount(Relations, { relations: card(3), centre: "assignment:1", selected: null });
     assert.equal(find("nav")!.getAttribute("aria-label"), "Breadcrumb");
     assert.match(text(find, ".card-rel__keys"), /^click the exchange · double-click \/ Enter centre · ⌫ Esc go up$/);
-    assert.match(text(find, "[data-test=relations-legend]"), /Director.*① order of entryarea = costline = volume of exchangefixed ring: activefaded \+ ✓: done$/);
+    assert.match(text(find, "[data-test=relations-legend]"), /Director.*① order of entryarea = costline = volume of exchangedepositstacked bubble: several missionsfixed ring: activefaded \+ ✓: done$/);
     assert.equal(find("svg")!.getAttribute("aria-label"), "Relations of the agent at the centre");
     assert.match(find("[data-test=relations-node][data-key=director]")!.getAttribute("aria-label") ?? find("[data-key=director]")!.outerHTML, /Space: the exchange|Director/);
   });

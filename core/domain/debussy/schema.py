@@ -177,6 +177,13 @@ MIGRATIONS: tuple[str, ...] = (
     card.SCHEMA_V21,  # 87. cards.brief_files: the files a card is created with, kept in its media (ADR 0080)
     queue.SCHEMA_V10,  # 88. queue_ceilings.paused_at: since when the Director holds the line (ADR 0052, amended)
     queue.SCHEMA_V11,  # 89. jobs.owner_name, owner_where: who a job is for, as a person reads it, copied at its deposit (ADR 0052, card 88)
+    session.SCHEMA_V16,  # 90. messages_sender: the messages a session sent read by an index (card 97)
+    host.SCHEMA_V2,  # 91. host_samples.cpu_c, nvme_c, pressure: the hottest CPU and NVMe and the thermal pressure of a sample (card 107)
+    account.SCHEMA_V4,  # 92. quota_pace: the pace the Director asks of the quota, a mode on a window (card 109)
+    session.SCHEMA_V17,  # 93. sessions.kit: what a session is given to run on, in no harness's words; `args` no longer written (ADR 0083)
+    agent.SCHEMA_V11,  # 94. assignments.kit: what an assignment was given at its birth, in no harness's words; `args` no longer written (ADR 0083)
+    session.SCHEMA_V18,  # 95. sessions.harness and native: the harness a session runs on, fixed at its birth, and the id it gave the session (ADR 0086)
+    session.SCHEMA_V19,  # 96. run_skills: the skills a run called, kept once its stream was read after its end (card 113)
 )
 
 

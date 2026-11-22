@@ -1,7 +1,7 @@
 """lockfile: the words of what an instance pulls from a repository, and the file that says it (pure; the upstream reads and writes the
 files). A source is a Git repository (`owner/repo`, or an address), or one folder of a GitHub repository (`owner/repo/<folder>`, or
 GitHub's address of that folder, `…/tree/<branch>/<folder>`, on its default branch). What the instance pulls from it is a line of its
-lockfile (committed): the source, the item's path there and the commit it is at, the version. ADR 0077, ADR 0083.
+lockfile (committed): the source, the item's path there and the commit it is at, the version. ADR 0077, ADR 0088.
 
     Source(ref, where, folder, branch)    a source as written (GitHub's address of a folder as `owner/repo/<folder>`), the address of
                                 its repository, the folder it is limited to (empty: the whole repository) and the branch an address said
@@ -28,7 +28,7 @@ from debussy.kernel.errors import invalid
 
 KINDS = ("skill", "avatar", "agent")  # a table each
 FILE = "library.toml"  # in the instance's repository: `[[source]]` tables (`source = "<ref>"`) and a table per kind (a `Line`)
-LEGACY = "skills.toml"  # its name before ADR 0083: read when FILE is absent, removed at the first write
+LEGACY = "skills.toml"  # its name before ADR 0088: read when FILE is absent, removed at the first write
 PART = r"[A-Za-z0-9][A-Za-z0-9._-]*"  # a name GitHub takes for an owner or a repository
 REPOSITORY = re.compile(rf"(?P<repo>{PART}/{PART})(?P<folder>(/[^/\s]+)*)/?")  # owner/repo, GitHub's, and a folder in it
 TREE = re.compile(rf"https://github\.com/(?P<repo>{PART}/{PART})/tree/(?P<branch>[^/\s]+)(?P<folder>(/[^/\s]*)*)")  # a folder's page

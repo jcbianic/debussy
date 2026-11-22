@@ -15,9 +15,9 @@ function generated(file) {
   catch { throw new Error(`.nuxt/${file} is missing: run pnpm install (nuxt prepare writes it)`); }
 }
 
-/** The composables a presenter may call: they have no effect (they only read the locale and bind the reader's zone and language). A presenter's test
+/** The composables a presenter may call: they have no effect (they only read the locale and bind the reader's zone and language; `emitConsoleEvent` tells the layers that listen, if any, and acts on nothing). A presenter's test
  * gets them as Nuxt would auto-import them, from the composables' maps. */
-export const PURE_COMPOSABLES = new Set(["useLabel", "useTongue", "useFormat"]);
+export const PURE_COMPOSABLES = new Set(["useLabel", "useTongue", "useFormat", "emitConsoleEvent"]);
 
 let maps;
 /** What a .vue may name without importing it: the values of Vue and of the utils, and the components of the console; and Vue's
@@ -84,7 +84,7 @@ function compile(raw, filename, maps) {
 /** A composable (`composables/*.ts`) as Nuxt would build it: the auto-imports it uses (Vue, the utils, the other composables, and
  * Nuxt's own, from test/nuxt.ts) added at its head. */
 function composable(raw, { values, composables, nuxt }) {
-  const declared = new Set([...raw.matchAll(/^(?:export )?(?:async )?(?:function|const|let) (\w+)/gm)].map((m) => m[1]));
+  const declared = new Set([...raw.matchAll(/^(?:export )?(?:async )?(?:function|const|let|type|interface) (\w+)/gm)].map((m) => m[1]));
   for (const [, names] of raw.matchAll(/^import \{([^}]+)\}/gm)) for (const name of names.split(",")) declared.add(name.trim().split(" ").pop());
   const named = new Map();
   for (const word of new Set(raw.match(/[A-Za-z_$][\w$]*/g))) {

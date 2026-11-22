@@ -45,6 +45,7 @@ export function attentionWords(a: Attention, tongue: Tongue): { title: string; d
     };
     case "paused": return { title: t("shell.attention.paused.title"), detail: t("shell.attention.paused.detail") };
     case "budget": return { title: t("shell.attention.budget.title"), detail: t("shell.attention.budget.detail") };
+    case "pace": return { title: t("shell.attention.pace.title"), detail: a.why };
     case "budget_recomputed": return { title: t("shell.attention.budget_recomputed.title"), detail: t("shell.attention.budget_recomputed.detail") };
     case "queue_held": return { title: t("shell.attention.queue_held.title"), detail: a.why };
     case "no_product": return { title: t("shell.attention.no_product.title"), detail: t("shell.attention.no_product.detail", { file: FILE }) };

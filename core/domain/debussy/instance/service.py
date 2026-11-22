@@ -73,6 +73,7 @@ class About(View):
     instance: Instance | None
     runtime: Path | None = None  # the instance's state (its Data: the ledger, the runs' files), out of its repository
     claude_dir: Path | None = None  # Claude Code's folder for this instance: its login (one account per instance) and its transcripts
+    vibe_dir: Path | None = None  # Mistral Vibe's folder for this instance (its `VIBE_HOME`): its key and its session logs
     dev: Path | None = None  # the instance runs on this machine as a dev instance, from this checkout of Debussy (its mode, in the
     # ledger, not in its definition); None: in production
     pinned: str | None = None  # the version of Debussy the instance pins (its pyproject.toml's tag), which an update moves; None: no tag
@@ -100,11 +101,12 @@ class Keeper:
         *,
         folder: Path | None = None,
         claude_dir: Path | None = None,
+        vibe_dir: Path | None = None,
         extensions: Callable[[], tuple[Extension, ...]] = lambda: (),
     ):
         """`folder`: the runtime's folder, where the instance's state is kept; `runtime`: the Debussy that runs here, which it reads."""
         self.definition, self._runtime, self._upkeep, self._extensions = definition, runtime, upkeep, extensions
-        self._folder, self._claude_dir = folder, claude_dir
+        self._folder, self._claude_dir, self._vibe_dir = folder, claude_dir, vibe_dir
 
     def about(self) -> About:
         return self._about(self._runtime.about())
@@ -119,6 +121,7 @@ class Keeper:
             instance=self.definition,
             runtime=self._folder,
             claude_dir=self._claude_dir,
+            vibe_dir=self._vibe_dir,
             extensions=self._extensions(),
         )
 
@@ -135,6 +138,7 @@ class Keeper:
             paused=st.paused,
             budget_held=st.budget_held,
             budget_recomputed=st.budget_recomputed,
+            pace_held=st.pace_held,
             queue_held=st.queue_held,
             update=self._runtime.last(),
             unfilled=self._upkeep.unfilled(),

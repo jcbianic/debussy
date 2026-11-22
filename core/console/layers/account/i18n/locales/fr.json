@@ -2,7 +2,7 @@
   "account": {
     "title": "Compte",
     "quota": "Quota",
-    "page": "Compte Claude Code",
+    "page": "Comptes",
     "verdict": {
       "out": "Non connecté",
       "differs": "Connecté : {email}, attendu : {expected}",
@@ -94,6 +94,38 @@
     "retry": "Réessayer",
     "notConnected": "Claude Code n'est pas connecté : aucune session ne peut tourner.{expects}",
     "expectsEmail": " Cette instance attend {email}.",
-    "meta": "Le quota du compte Claude Code : sa part restante et sa consommation."
+    "meta": "Le quota du compte Claude Code : sa part restante et sa consommation.",
+    "pacing": {
+      "burn": "Tout brûler",
+      "target": "Suivre la cible",
+      "window": "Fenêtre suivie",
+      "mode": "Mode de consommation",
+      "within": "dans la cible : rien n'est retenu",
+      "followed": "{window}, cible {target} %",
+      "outside": "L'usage hors Debussy (terminal, claude.ai) compte dans la même fenêtre."
+    },
+    "claude": "Claude Code",
+    "key": {
+      "title": "Mistral Vibe",
+      "verdict": {
+        "out": "Aucune clé",
+        "in": "Clé …{hint}",
+        "set": "Clé enregistrée"
+      },
+      "fact": {
+        "key": "Clé",
+        "source": "Source"
+      },
+      "hint": "Les sessions Mistral Vibe tournent avec une clé API de la console Mistral. Debussy la garde dans le dossier de l'instance, n'en montre que les quatre derniers caractères et ne la réaffiche jamais.",
+      "notSaid": "Mistral Vibe ne dit ni qui est connecté ni son offre.",
+      "openConsole": "Créez une clé dans la console Mistral :",
+      "openConsoleLink": "ouvrir la console Mistral",
+      "pasteKey": "Collez ici la clé : elle est envoyée une seule fois, essayée par un tout petit appel, et retirée si Mistral la refuse.",
+      "field": "Clé API Mistral",
+      "verify": "Vérifier",
+      "verifyHint": "Un tout petit appel à Mistral : il dépense quelques jetons.",
+      "checkOk": "La clé fonctionne (vérifiée {ago}).",
+      "checkFailed": "La vérification a échoué : {why}"
+    }
   }
 }

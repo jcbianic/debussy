@@ -2,7 +2,7 @@
 // The Veille, a fold of a board's rail: who watches the board, in one place. In this order: the guard (its task steward, with its threshold, its status and the
 // cards it keeps and the stalled ones nobody was told of yet; or, on a board without a `[watch]` that has a steward, a line that asks the steward for a guard), a row
 // per watched state (its flag, its agent's face and state, the cards in its charge: a click opens the stage steward's panel), then the routines (Lancer, Couper).
-// Its count is the cards stopped. A board whose definition does not read has none (its Steward is in the header). The brick says all of it (`stewards`, `routines`,
+// Its count is the cards stopped, as the brick counts them (`watch.stopped`, each once). A board whose definition does not read has none (its Steward is in the header). The brick says all of it (`stewards`, `routines`,
 // `watch`): this counts nothing but what it is given. Presenter: it emits what is asked, the page acts.
 import type { BoardStewardState } from "../../utils/boardStewards";
 import type { BoardRecruit, BoardRoutine, BoardView, BoardWatch } from "../../utils/boards";
@@ -23,11 +23,11 @@ const watched = computed(() => props.states.flatMap((s) => {
   const agent = boardStewardAgent(m);
   return [{ state: s, steward: m, agent, face: boardFaceOf(props.recruits, agent), presence: boardPresence(props.atWork, agent) }];
 }));
-const stopped = computed(() => (props.watch?.keepers ?? []).reduce((n, k) => n + k.cards.length, 0) + (props.watch?.unsaid.length ?? 0));
+const stopped = computed(() => props.watch?.stopped ?? 0);
 </script>
 
 <template>
-  <BaseFold v-if="!board.problem" :title="t('board.stewards.label')" icon="i-lucide-eye" :count="stopped" :count-title="t('board.stewards.stoppedCount')" :aria-label="t('board.stewards.band')" data-test="board-stewards">
+  <BaseFold v-if="!board.problem" name="board-stewards" :title="t('board.stewards.label')" icon="i-lucide-eye" :count="stopped" :count-title="t('board.stewards.stoppedCount')" :aria-label="t('board.stewards.band')">
     <section class="veille__part" data-test="board-veille-guard">
       <button v-if="task" type="button" class="veille__row" :data-status="task.status" :title="t('board.stewards.taskTitle', { status: boardStewardStatus(task.status, tongue) })" aria-haspopup="dialog" data-test="board-stewards-task" @click="$emit('open', task.id)">
         <UIcon name="i-lucide-shield" class="icon-s" />

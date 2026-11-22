@@ -6,7 +6,7 @@ draft is written on (`reword:<surface>`, a kind Agent gives itself) and held for
     owner(surface)                 the owner of a rewording asked on `surface`
     brief(draft, surface, about)   what it is told first: the draft, the word of the surface and a pointer, never a command
     settle(status, result, …)      the proposal its session's last run makes: working, held, done or failed, its text and why
-    held_why(budget, running, cap) why a gate holds the run that would start"""
+    held_why(budget, pace, running, cap) why a gate holds the run that would start"""
 
 from __future__ import annotations
 
@@ -55,10 +55,12 @@ def settle(status: str, result: str, failure: str, stopped: bool) -> tuple[State
     return "failed", "", failure or result.strip() or "le run a échoué"
 
 
-def held_why(budget: bool, running: int, cap: int) -> str:
-    """Why the run of a rewording waits: the budget reached, the cap of runs taken, else its turn."""
+def held_why(budget: bool, pace: bool, running: int, cap: int) -> str:
+    """Why the run of a rewording waits: the budget reached, the quota's pace passed, the cap of runs taken, else its turn."""
     if budget:
         return "le budget est atteint : la reformulation partira quand il le permettra"
+    if pace:
+        return "le rythme du quota est dépassé : la reformulation partira quand la cible rattrapera"
     if running >= cap:
         return f"les {cap} runs du plafond sont pris : la reformulation attend son tour"
     return "la reformulation attend son tour"

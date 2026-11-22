@@ -8,6 +8,7 @@ instance lives in its `skills/` folder: written there, or made its own from a pu
     checked_skill(name)         a skill's name (a word in lowercase, digits, `.`, `_`, `-`); INVALID otherwise
     new_skill(name, description)    the `SKILL.md` of a skill written from nothing
     set_skills(text, names); skills_of(text)    the agent's file with its `skills` set; the skills it installs
+    funnel(ref, lines, held, called)   what a library gave: the skills pulled, adopted (installed on an agent) and used (called by a session)
     bare(name); tally(installed, calls)         a skill's name as the catalogue says it; what an agent's skills were used for"""
 
 from __future__ import annotations
@@ -15,7 +16,9 @@ from __future__ import annotations
 import json
 import re
 import tomllib
+from collections.abc import Collection
 
+from debussy.agent.lockfile import Line
 from debussy.kernel.errors import invalid
 
 OWN = "skills"  # the instance's own skills, beside `agents/`: a folder Claude Code never reads (it is no `.claude/skills`)
@@ -77,6 +80,15 @@ def skills_of(text: str) -> list[str]:
     """The skills an agent's file installs (empty when it writes none)."""
     value = tomllib.loads(text).get("skills", [])
     return [v for v in value if isinstance(v, str)] if isinstance(value, list) else []
+
+
+def funnel(ref: str, lines: list[Line], held: Collection[str], called: Collection[str] | None = None) -> tuple[int, int, int | None]:
+    """What a library gave: the skills pulled from it (those made the instance's own too), and, of them, those installed on at least
+    one agent (`held`: the names installed anywhere), each counted once whatever the number of agents; and, of those, the ones a session
+    called (`called`: the names as the catalogue says them; None when they were not read: then None)."""
+    names = {p.name for p in lines if p.source == ref}
+    adopted = names & set(held)
+    return len(names), len(adopted), None if called is None else len(adopted & set(called))
 
 
 def bare(name: str) -> str:

@@ -1,4 +1,4 @@
-"""upstream: what an instance pulls from a repository, and keeps there (ADR 0077, ADR 0083). It hides Git, the copies kept in the runtime,
+"""upstream: what an instance pulls from a repository, and keeps there (ADR 0077, ADR 0088). It hides Git, the copies kept in the runtime,
 the lockfile and the versions; it does not know what an item is: the library hands it the rule a name follows and, when a source is
 plugged, the check of what the source holds. Only the Director writes: the rule is held here, once.
 

@@ -95,14 +95,14 @@ correction triviale ; tu gardes les transitions d'état, la PR, la fusion, et tu
    `validation` ; le Directeur prend la « Validation ».
 5. Selon sa décision :
    - « Corriger » : lis sa note, ramène la carte en `build`, corrige, redépose une démo et repasse en `validation`.
-   - « Validé » : ouvre la PR vers le dépôt du Product, jcbianic/debussy (`gh pr create --repo jcbianic/debussy`), après avoir passé les tests de Debussy (`debussy test`) sur la branche, déclare-la sur la carte (artefact `pr`, un lien :
+   - « Validé » : ouvre la PR vers le dépôt du Product, jcbianic/debussy (`gh pr create --repo jcbianic/debussy`), après avoir passé les tests de Debussy (`debussy test`) sur la branche, déclare chaque PR sur la carte, une par adresse (artefact `pr`, un lien :
      `debussy card artifact --id <carte> --type pr --url <adresse de la PR> --title "…"`), puis passe la carte en `landing` : le
      board la refuse tant qu'aucune PR n'est déclarée.
 6. Atterrissage. Le go du Directeur est sa décision « Validation » verte : sans elle, tu ne fusionnes rien. Tu fusionnes toi-même
    la PR. Avant : mets la branche à jour avec le dernier `next` (par une fusion, jamais de force push), repasse la suite
    (`debussy test`) sur ce résultat, vérifie que la PR est mergeable et ses contrôles verts. Puis `gh pr merge <PR> --repo
    jcbianic/debussy --squash`. Pour une pile, fusionne dans l'ordre : la suivante est reciblée sur `next` et remise à jour après
-   chaque fusion. Une fois la PR fusionnée (vérifie son état), passe la carte en `delivered`. Si la fusion échoue (conflit de fond,
+   chaque fusion. Une fois toutes les PR fusionnées (vérifie leur état), passe la carte en `delivered`. Si la fusion échoue (conflit de fond,
    contrôle rouge, tests qui cassent avec `next`), ne la force pas : écris la question à son journal.
 
 Quand tu ne peux pas avancer sans le Directeur (un conflit de fond, un choix qui lui revient, un incident hors de ta carte), écris

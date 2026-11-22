@@ -3,9 +3,9 @@
 // personality), its permissions, its function and the posts it holds; its views, chosen in its header and kept in the URL, a
 // command each (ADR 0031): its assignments (archived ones too, each with the version it was born of, leading to its current session), its
 // delegations (given by its assignments, received; each leading to its current session), its versions, the comparison with those who share its posts (D9), its instructions, its learning (what its learnings proposed, against its
-// file now, and the learnings themselves), its documents (`owns`, ADR 0068: the paths it keeps and their Markdown files, one read, edited by the Director, or asked about: useAgentDocuments, read on demand while the tab is shown), its skills (installed, used, the catalogue of the instance's libraries, a skill explored: useAgentSkills, read on demand while the tab is shown; ADR 0066), what a session of it costs (its window in the URL, a command each; read on demand, only while the tab is shown: useAgentCosts). « Apprendre » (a command too) asks it to learn from the assignments the Director chooses (ADR
+// file now, and the learnings themselves), its documents (`owns`, ADR 0068: the paths it keeps and their Markdown files, one read, edited by the Director, or asked about: useAgentDocuments, read on demand while the tab is shown), its skills (installed, used, the catalogue of the instance's libraries, a skill explored: useAgentSkills, read on demand while the tab is shown; ADR 0066), what a session of it costs (its window in the URL, a command each; read on demand, only while the tab is shown: useAgentCosts). « Faire évoluer » (« Apprendre », a command too) asks it to learn from the assignments the Director chooses (ADR
 // 0042, D8), then reads it again; a proposal is accepted (its file written) or refused there. Read once: the gateway reads its file for
-// it. « Converser » opens the Director's conversations with it at the instance in a panel (ADR 0050); all its conversations, those held elsewhere too, are listed with their place (« Conversations »); « Discuter » opens, for any agent, his discussions about it with the instance's steward. It alone reads and acts (useAgent, useAgentLearning, useAgentDecision, useAgentConversation); the agent/ components only show.
+// it. « Converser » opens the Director's conversations with it at the instance in a panel (ADR 0050); all its conversations, those held elsewhere too, are listed with their place (« Conversations »), and its discussions with the steward beneath (« Discussions avec le steward », each opening its panel); « Faire évoluer ▾ » offers, for any agent, « En discuter avec le steward » (his discussions about it with the instance's steward) and « Apprendre de ses missions ». It alone reads and acts (useAgent, useAgentLearning, useAgentDecision, useAgentConversation); the agent/ components only show.
 import { AGENT_COMMANDS, costWindow, costWindows, costWindowQuery, type AgentTab, type CostWindow } from "../../utils/assignments";
 
 const copy = useCopyId();
@@ -51,7 +51,7 @@ useCrumbName(id, () => data.value?.agent.name);   // reached by its emitted id, 
     <template #actions>
       <BaseSegmented :model-value="tab" :options="tabs" :label="$t('agent.page.agentViewLabel')" data-test="agent-tab" @update:model-value="showTab" />
       <BaseTalkButton :name="data.agent.name || data.agent.id" labelled data-test="talk-open" :title="$t('agent.page.talkTitle')" @talk="talk.open.value = true" />
-      <UButton color="neutral" variant="outline" icon="i-lucide-messages-square" :label="$t('agent.page.discuss')" data-test="discuss-open" :title="$t('agent.page.discussTitle')" @click="discuss.open.value = true" />
+      <AgentEvolve @discuss="discuss.open.value = true" @learn="learning.open.value = true" />
       <AgentLearn v-model:open="learning.open.value" v-model:form="learning.form.value" :busy="learning.busy.value" :error="learning.failure.value" @submit="learning.submit" />
     </template>
     <BaseNotice v-if="!data.agent.declared_by.length && !data.agent.error" tone="warn" icon="i-lucide-file-question" data-test="agent-undeclared">
@@ -59,8 +59,11 @@ useCrumbName(id, () => data.value?.agent.name);   // reached by its emitted id, 
     </BaseNotice>
     <BaseNotice v-if="data.agent.error" tone="bad" icon="i-lucide-file-warning">{{ data.agent.error }}</BaseNotice>
     <template v-if="tab === 'assignments'">
-      <BaseFold v-if="data.conversations.length" :title="$t('agent.conversations.title')" icon="i-lucide-message-square" :count="data.conversations.length" data-test="agent-conversations">
+      <BaseFold v-if="data.conversations.length" name="agent-conversations" :title="$t('agent.conversations.title')" icon="i-lucide-message-square" :count="data.conversations.length">
         <AgentConversations :conversations="data.conversations" :places="data.places" />
+      </BaseFold>
+      <BaseFold v-if="data.discussions.length" name="agent-discussions" :title="$t('agent.discussions.title')" icon="i-lucide-crown" :count="data.discussions.length">
+        <AgentDiscussions :discussions="data.discussions" @open="discuss.show" />
       </BaseFold>
       <AgentTable v-if="data.assignments.length" :assignments="data.assignments" :owners="owners" version />
       <BaseEmpty v-else>{{ $t('agent.page.noAssignmentYet') }}</BaseEmpty>
@@ -93,7 +96,7 @@ useCrumbName(id, () => data.value?.agent.name);   // reached by its emitted id, 
     <template v-else-if="tab === 'learning'">
       <AgentProposals v-if="data.proposals.length" :proposals="data.proposals" :busy="decision.busy.value" :error="decision.failure.value" @decide="decision.decide" />
       <BaseEmpty v-else>{{ $t('agent.page.noProposal') }}</BaseEmpty>
-      <BaseFold v-if="data.learnings.length" :title="$t('agent.learn.reviews')" icon="i-lucide-graduation-cap" :count="data.learnings.length" data-test="agent-learnings">
+      <BaseFold v-if="data.learnings.length" name="agent-learnings" :title="$t('agent.learn.reviews')" icon="i-lucide-graduation-cap" :count="data.learnings.length">
         <AgentTable :assignments="data.learnings" :owners="owners" />
       </BaseFold>
     </template>

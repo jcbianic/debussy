@@ -4,6 +4,8 @@ ledger, the gates, the runner, the batching of messages, the roll-up, the links 
   tell(req, caller)          one act: start, resume, queue or hold, as the session's state asks; to a name, or to the session an
                              owner holds in a role (started by the tell if none, its start options and instructions used then only)
   get(key, steps=, wait_s=)  a session: its runs, its messages, its latest steps; cheap, read again and again by the console
+  skill_calls(role)          the skills the runs of all sessions (or of a role) called: each ended run's stream read once and kept (V17),
+                             a live run's at each call
   trace(key)                 what its runs did, read from their streams and its folder: dearer, asked for when it is shown
   list(status=, owner=, …)   a page of sessions for the console: with their count, the capacity and the summary
   find(owner=, role=, …)     the sessions a brick above asks for, and nothing else
@@ -85,6 +87,7 @@ from debussy.session.views import (
     Detail,
     Ended,
     FamilyCostView,
+    Kit,
     LaunchTerms,
     Listing,
     MessageView,
@@ -93,8 +96,10 @@ from debussy.session.views import (
     RunEnded,
     RunModelView,
     RunView,
+    SentView,
     SessionView,
     SetCeilings,
+    SkillCalls,
     Start,
     StepView,
     Stopped,
@@ -115,6 +120,7 @@ class _Launching:
     run: Run
     launch: Launch
     resume: bool
+    resume_as: str = ""  # the id the harness resumes the session by: the session's own, or the one its harness gave it
 
 
 class _Refusal(Exception):
@@ -156,6 +162,7 @@ class Sessions:
         cap: int = 4,
         cap_from_env: bool = False,
         paused: Callable[[], bool] = lambda: False,
+        pace: Callable[[], str] = lambda: "",
         terms: TermsFor | None = None,
         labels: LabelsFor | None = None,
         clock: Callable[[], str] = now,
@@ -164,11 +171,12 @@ class Sessions:
         self._store, self._runner, self._media = SessionStore(ledger), runner, Media(media)
         self._terms = terms
         self._say = labels
-        self._model, self._cap, self._cap_from_env, self._paused, self._clock, self._new_id = (
+        self._model, self._cap, self._cap_from_env, self._paused, self._pace, self._clock, self._new_id = (
             model,
             cap,
             cap_from_env,
             paused,
+            pace,
             clock,
             new_id,
         )
@@ -177,9 +185,9 @@ class Sessions:
     # ------------------------------------------------------------------------------------------------------------------ writes
 
     def tell(self, req: Tell, caller: Caller = DIRECTOR) -> Told:
-        paused, terms = self._paused(), self._terms_of(req)
+        paused, pace, terms = self._paused(), self._pace(), self._terms_of(req)
         with self._acting():
-            told, launching = self._tell(req, caller, paused, terms)
+            told, launching = self._tell(req, caller, paused, pace, terms)
         if launching is not None and not self._launch(launching):  # the message waits for the pass
             return Told(outcome="held", session=told.session, name=told.name, why="le lancement a échoué : repris par la passe")
         return told
@@ -195,7 +203,7 @@ class Sessions:
             self._refresh(s.id)
             self._act("stop", caller, s.id, live[0].id if live else "", detail=reason, at=at)
         for r in live:  # written first: a pass in another process now reads the run as ended, not as lost
-            self._runner.kill(Ref(r.id, r.pid, s.id))
+            self._runner.kill(_ref(r, s))
         return Stopped(session=s.id, name=s.name, killed=live[0].id if live else "")
 
     def archive(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> Archived:
@@ -224,7 +232,7 @@ class Sessions:
         """The session `key` archived with `reason`, and what waits for it told after `req`'s text in the tell `req` makes (to another
         session, which it may start), in one transaction: a relief, a brick above's act (ADR 0042, D5). Its files are read where `key`
         keeps them. Refused, and nothing written, when the tell is (the pause)."""
-        paused, terms = self._paused(), self._terms_of(req)
+        paused, pace, terms = self._paused(), self._pace(), self._terms_of(req)
         with self._acting():
             s, at = self._need(key), self._clock()
             pending = self._store.pending(s.id)
@@ -233,7 +241,7 @@ class Sessions:
             waited = [d.with_files(m.body, [str(self._media.path(s.id, f)) for f in m.names]) for m in pending]
             text = d.SEPARATOR.join(x for x in (req.text.strip(), *waited) if x)
             self._store.deliver([m.id for m in pending if m.id is not None], "", at)
-            told, launching = self._tell(req.model_copy(update={"text": text}), caller, paused, terms)
+            told, launching = self._tell(req.model_copy(update={"text": text}), caller, paused, pace, terms)
             if told.session != s.id:
                 self._carry_title(s, self._need(told.session), at)
         if launching is not None and not self._launch(launching):
@@ -272,16 +280,17 @@ class Sessions:
         with self._lock:
             waiting = self._store.waiting()
             budget = self._budget() if waiting else None  # the runs are summed once for the pass: none of its launches adds a cost
+        pace = self._pace() if waiting else ""  # asked once, the lock released, and only for a message that waits
         if rank is not None and len(waiting) > 1:
             ranks = {s.id: rank(party_key(s.owner), s.role) for s in waiting}
             waiting.sort(key=lambda s: ranks[s.id])  # stable: the store's order (oldest first) holds among equals
         for s in waiting:
             with self._lock:  # the gates read no session: once closed (the cap reached), no word is worth reading for those after
-                if not isinstance(gates.admit(self._facts(paused, budget)), gates.Go):
+                if not isinstance(gates.admit(self._facts(paused, pace, budget)), gates.Go):
                     continue
             r = self._word(party_key(s.owner), s.role)  # the lock released: the owner may read files
             with self._acting():
-                go = isinstance(gates.admit(self._facts(paused, budget)), gates.Go)
+                go = isinstance(gates.admit(self._facts(paused, pace, budget)), gates.Go)
                 if go and r is not None and d.renews((s := self._need(s.id)).context, r.at) and self._store.pending(s.id):
                     if r.hold:  # it waits for its relief, a brick above's act (`hand_over`)
                         continue
@@ -316,7 +325,7 @@ class Sessions:
         seen: list[StepView] = []
         if steps and runs:
             last = runs[-1]
-            seen = [StepView.model_validate(x) for x in self._runner.observe(_ref(last), steps).steps]
+            seen = [StepView.model_validate(x) for x in self._runner.observe(_ref(last, x.entry), steps).steps]
         return Detail(
             session=self._labelled([SessionView.of(x)])[0],
             runs=[
@@ -389,7 +398,30 @@ class Sessions:
         with self._lock:
             s = self._need(key)
             runs = self._store.runs(s.id)
-        return tr.digest(s.id, [(r, self._runner.observe(_ref(r)).trace) for r in runs], s.cwd)
+        return tr.digest(s.id, [(r, self._runner.observe(_ref(r, s)).trace) for r in runs], s.cwd)
+
+    def skill_calls(self, role: str = "") -> builtins.list[SkillCalls]:
+        """The skills the runs of the sessions of `role` (all of them when empty) called, archived ones too, each with its calls and the
+        start of the run of its last call. A run's stream is read once, after its end, and what it called kept (table `run_skills`);
+        a live run is read at each call and never kept. Streams are read with the lock released: the first read of an instance reads
+        its whole history, none is repeated after."""
+        with self._lock:
+            ended, live = self._store.runs_to_read(role)
+            refs = {r.id: _ref(r, self._need(r.session)) for r in [*ended, *live]}
+        read = {r.id: self._called(refs[r.id]) for r in [*ended, *live]}
+        for i in range(0, len(ended), 100):
+            with self._lock, self._store.transaction():
+                self._store.keep_run_skills((r.id, read[r.id]) for r in ended[i : i + 100])
+        with self._lock:
+            kept = self._store.kept_skills(role)
+        return [SkillCalls(name=n, calls=c, last=at) for n, c, at in d.skills_added(kept, [(r.started_at, read[r.id]) for r in live])]
+
+    def _called(self, ref: Ref) -> dict[str, int]:
+        calls: dict[str, int] = {}
+        for c in self._runner.observe(ref).trace.calls:
+            if c.skill:
+                calls[c.skill] = calls.get(c.skill, 0) + 1
+        return calls
 
     def list(
         self,
@@ -479,7 +511,7 @@ class Sessions:
     def capacity(self) -> Capacity:
         """The runs going on this host, the most that may, the messages that wait for a place, and the pause (PAUSE, read before the
         lock: a file)."""
-        paused = self._paused()
+        paused, pace = self._paused(), self._pace()
         with self._lock:
             usd, period, spent = self._budget()
             return Capacity(
@@ -491,6 +523,7 @@ class Sessions:
                 period=period,
                 spent=spent,
                 budget_held=gates.budget_reached(usd, spent),
+                pace_held=pace,
                 budget_recomputed=self._budget_recomputed(usd, period),
             )
 
@@ -538,6 +571,12 @@ class Sessions:
         with self._lock:
             named = self._store.names(ids)
         return self._read(named)
+
+    def sent(self, ids: Iterable[str]) -> builtins.list[SentView]:
+        """The messages these sessions told, in the ledger's order, each with the session it went to and its name: a read of the ledger,
+        by an index, that writes nothing. No session, nothing."""
+        with self._lock:
+            return [SentView.of(m, name) for m, name in self._store.sent(ids)]
 
     def _read(self, named: Mapping[str, tuple[str, str]]) -> dict[str, str]:
         """`named` (id to name and owner's key) as a person reads it: the owner's label when it gives one, else the name. Lock released."""
@@ -600,17 +639,18 @@ class Sessions:
         """The one place a line of the trail is written (inside a transaction): every act of this module goes through it."""
         self._store.log(Event(at or self._clock(), caller, verb, session, run, outcome, detail))
 
-    def _tell(self, req: Tell, caller: Caller, paused: bool, terms: LaunchTerms | None) -> tuple[Told, _Launching | None]:
-        """Inside the act: decide, write, and say what to launch once committed. `paused`: PAUSE, read before the lock."""
+    def _tell(self, req: Tell, caller: Caller, paused: bool, pace: str, terms: LaunchTerms | None) -> tuple[Told, _Launching | None]:
+        """Inside the act: decide, write, and say what to launch once committed. `paused`: PAUSE, and `pace`: what the quota's pace holds back, read before the lock."""
         at = self._clock()
         s, name, start = self._destination(req, caller)
         title = checked_title(start.title) if s is None and start is not None else ""  # invalid: raised, nothing written
+        harness = d.checked_harness(start.harness) if s is None and start is not None else ""
         instructions = start.instructions if s is None and start is not None else ""
         d.check_files([len(f.data) for f in req.files])
         if not instructions.strip() and not req.files:
             checked_text(req.text)  # a text may be blank only when the tell starts a session with instructions
         body = d.SEPARATOR.join(x for x in (instructions, req.text if req.text.strip() else "") if x)
-        verdict = gates.admit(self._facts(paused))
+        verdict = gates.admit(self._facts(paused, pace))
         if isinstance(verdict, gates.Refused):
             raise _Refusal(
                 refused(verdict.code, verdict.why),
@@ -628,10 +668,12 @@ class Sessions:
                 cwd=start.cwd,
                 model=start.model or self._model,
                 effort=start.effort,
+                harness=harness,
                 role=start.role,
                 title=title,
                 thread=start.thread,
                 args=json.dumps(start.args) if start.args else "",
+                kit=start.kit.model_dump_json() if start.kit is not None else "",
             )
             self._store.save_session(s)
             self._act("create", caller, s.id, at=at)
@@ -705,10 +747,12 @@ class Sessions:
             cwd=s.cwd,
             model=s.model,
             effort=s.effort,
+            harness=s.harness,
             role=s.role,
             title=s.title,
             thread=s.thread,
             args=s.args,
+            kit=s.kit,
         )
         self._store.save_session(n)
         self._act("create", caller, n.id, detail=f"prend la suite de {s.id}", at=at)
@@ -757,7 +801,11 @@ class Sessions:
         self._store.save_run(run)
         self._store.deliver([m.id for m in pending if m.id is not None], run.id, at)
         self._refresh(s.id)
+        resume = d.resumes(s.harness, s.native, bool(runs))
+        if runs and not resume:  # the harness gave no id to resume by: a new session of it, and the trail says so
+            self._act("launch", caller, s.id, run.id, detail=f"pas d'id natif du harnais {s.harness} : session neuve de ce harnais", at=at)
         prompt = d.SEPARATOR.join(d.with_files(m.body, [str(self._media.path(s.id, n)) for n in m.names]) for m in pending)
+        kit = terms.kit if terms is not None and terms.kit is not None else Kit.model_validate_json(s.kit) if s.kit else None
         return _Launching(
             run,
             Launch(
@@ -767,16 +815,19 @@ class Sessions:
                 cwd=s.cwd,
                 model=s.model,
                 effort=s.effort,
-                args=s.launch_args if terms is None or terms.args is None else terms.args,
+                harness=s.harness,
+                kit=kit,
+                args=() if kit is not None else s.launch_args,
             ),
-            resume=bool(runs),
+            resume=resume,
+            resume_as=s.native or s.id if s.harness != "claude" else s.id,
         )
 
     def _launch(self, x: _Launching) -> bool:
         """After the commit, with the lock released: start the run's process. A launch that fails ends the run and leaves its messages
         pending; its pid, or its failure, is written in a second transaction."""
         try:
-            ref = self._runner.send(x.run.session, x.launch) if x.resume else self._runner.launch(x.launch)
+            ref = self._runner.send(x.resume_as, x.launch) if x.resume else self._runner.launch(x.launch)
         except LaunchError as e:
             with self._lock, self._store.transaction():
                 self._store.save_run(replace(x.run, status="failed", ended_at=self._clock(), result=e.why))
@@ -797,14 +848,26 @@ class Sessions:
         launched is left to its launcher: its process is not registered yet, and would read as gone."""
         if d.launching(r, self._clock()):
             return 0
-        ev = self._runner.observe(_ref(r))
+        with self._lock:
+            ref = _ref(r, self._need(r.session))
+        ev = self._runner.observe(ref)
         status = d.settled(ev.alive, ev.exit_code, ev.summary.error)
         with self._lock, self._store.transaction():
             now_r = self._store.run(r.id)
             if now_r is None or not now_r.live:  # stopped meanwhile
                 return 0
             s = self._need(r.session)
-            counted = None if ev.summary.cost is None else d.run_cost(ev.summary.cost, s.cost_base_usd)  # the cumulative, less the base
+            if ev.native and not s.native:  # the id the harness gave the session, kept at the first observation that carries it
+                s = replace(s, native=ev.native)
+                self._store.save_session(s)
+            alone = ev.summary.per_run  # the run's own cost, to count as it is (Vibe), not the cumulative of the session (Claude Code)
+            counted = (
+                None
+                if ev.summary.cost is None
+                else d.RunCost(round(ev.summary.cost, d.COST_DIGITS), s.cost_base_usd)
+                if alone
+                else d.run_cost(ev.summary.cost, s.cost_base_usd)
+            )
             cost = now_r.cost_usd if counted is None else counted.cost
             seen = d.rate_limits_json(ev.summary.rate_limits) or now_r.rate_limits
             if seen != now_r.rate_limits:  # a new reading of the account's rate limits
@@ -831,11 +894,16 @@ class Sessions:
             )
             self._store.save_run(ended)
             base = s.cost_base_usd if counted is None else counted.base  # it moves with the end of the run, never before
-            self._store.save_run_models(
-                r.id,
-                d.model_deltas(ev.summary.models, self._store.model_bases(r.session), counted.cost if counted else 0.0, s.cost_base_usd),
-            )
-            self._store.save_model_bases(r.session, ev.summary.models)
+            if alone:
+                self._store.save_run_models(r.id, list(ev.summary.models))
+            else:
+                self._store.save_run_models(
+                    r.id,
+                    d.model_deltas(
+                        ev.summary.models, self._store.model_bases(r.session), counted.cost if counted else 0.0, s.cost_base_usd
+                    ),
+                )
+                self._store.save_model_bases(r.session, ev.summary.models)
             u = ev.trace.usage
             c = d.filled(s.context, u.used, u.window, ev.trace.init.model)
             self._store.save_session(replace(s, context_used=c.used, context_window=c.window, context_model=c.model, cost_base_usd=base))
@@ -847,7 +915,7 @@ class Sessions:
             self._act("settle", engine("sweep"), r.session, r.id, outcome=status, detail=detail)
             self._tell_owner(ended)
         if lacking and ev.alive:  # written first, as `stop` does: a pass in another process now reads the run as ended
-            self._runner.kill(_ref(ended))
+            self._runner.kill(_ref(ended, s))
         return 1
 
     def _tell_owner(self, ended: Run) -> None:
@@ -913,11 +981,17 @@ class Sessions:
         at = self._store.recomputed_at(now)
         return budget is not None and at is not None and at > _before(now, PERIODS[period][0])
 
-    def _facts(self, paused: bool, budget: tuple[float | None, Period, float] | None = None) -> gates.Facts:
-        """What the gates read, in the lock: `budget` is the pass's, summed once for all its messages; none, a decision of its own."""
+    def _facts(self, paused: bool, pace: str, budget: tuple[float | None, Period, float] | None = None) -> gates.Facts:
+        """What the gates read, in the lock: `pace` is what the callback said, before the lock; `budget` is the pass's, summed once for all its messages; none, a decision of its own."""
         usd, period, spent = budget or self._budget()
         return gates.Facts(
-            paused=paused, running=self._store.count_live_runs(), cap=self._current_cap()[0], budget=usd, period=period, spent=spent
+            paused=paused,
+            running=self._store.count_live_runs(),
+            cap=self._current_cap()[0],
+            budget=usd,
+            period=period,
+            spent=spent,
+            pace=pace,
         )
 
     def _refresh(self, session: str) -> None:
@@ -927,9 +1001,10 @@ class Sessions:
         self._store.save_session(replace(s, status=status, ended_at=ended, cost_usd=cost))
 
 
-def _ref(r: Run) -> Ref:
-    """A run of the ledger as its runner knows it: with the transcript its end found, not to be looked for again."""
-    return Ref(r.id, r.pid, r.session, r.transcript)
+def _ref(r: Run, s: SessionEntry) -> Ref:
+    """A run of the ledger as its runner knows it: with the transcript its end found, not to be looked for again, and the harness of
+    its session and the id that harness gave it."""
+    return Ref(r.id, r.pid, r.session, r.transcript, s.harness, s.native)
 
 
 def _before(stamp: str, days: int) -> str:

@@ -42,7 +42,9 @@
 .org-post-head { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
 .org-post-head span { color: var(--sk-ink3); }
 .org-post-agents { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
-.org-post-agents li { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
+.org-post-agents li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 2px 8px; font-size: 13px; }
+.org-post-agents li .num { white-space: nowrap; }
+.org-post-template { order: 1; flex-basis: 100%; padding-left: 36px; color: var(--sk-ink3); font-size: 11px; }   /* on its own line under the agent, past its face: the name keeps the room */
 .org-post-duty { margin-left: auto; padding: 1px 6px; border-radius: var(--sk-radius); background: var(--sk-sunk); color: var(--sk-ok); font-size: 11px; }
 
 /* AgentComparison: a post, its name then where; an agent's versions under it, lighter; the number a mean is taken on, beside it. */
@@ -124,7 +126,18 @@
 .template-screen__grants dd { margin: 0; font-size: 13px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; overflow-wrap: anywhere; }
 .template-screen__item--line { flex-basis: 100%; }
 .template-screen__text { margin: 0; padding: 10px; max-height: 260px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); font-size: 12px; }
+.skills-row__figures { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; color: var(--sk-ink2); font-size: 12px; }
+.skills-row__figure { display: flex; gap: 6px; }
+.skills-row__figure dt { margin: 0; }
+.skills-row__figure dd { margin: 0; color: var(--sk-ink); }
 .skills-row__acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .skill-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); gap: 20px; align-items: start; }
 .skill-page__main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 @media (width <= 900px) { .skill-page { grid-template-columns: minmax(0, 1fr); } }
+
+.agent-evolve { display: flex; flex-direction: column; width: min(290px, calc(100vw - 24px)); padding: 6px; }
+.agent-evolve__item { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--sk-ink); font-size: 13px; text-align: left; cursor: pointer; }
+.agent-evolve__item:hover { background: var(--sk-sunk); }
+.agent-evolve__item > span { display: flex; flex-direction: column; line-height: 1.3; }
+.agent-evolve__item b { font-weight: 500; }
+.agent-evolve__item small { color: var(--sk-ink3); font-size: 11.5px; }

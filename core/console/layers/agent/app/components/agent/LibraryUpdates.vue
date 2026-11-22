@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// What the sources moved since the Director pulled it (ADR 0077 D2, ADR 0083): the skills whose library holds a newer version (from which to
+// What the sources moved since the Director pulled it (ADR 0077 D2, ADR 0088): the skills whose library holds a newer version (from which to
 // which version, the agents that will have it at their next assignment; applied one by one or all at once; what changes is read on the
 // skill's page), and the avatars whose image changed there (the two images side by side, replaced or kept). Presenter: the page acts (useLibrary).
 import type { LibrarySkill } from "../../utils/agentSkills";

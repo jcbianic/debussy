@@ -220,11 +220,6 @@ class AgentPersona(AgentLink):
 
     has_face: bool
 
-    @classmethod
-    def of(cls, id: str, instance: Agent | None, name: str) -> AgentPersona:
-        """The agent `id` as the instance declares it (None: not there), shown by `name` (`Assignments.agent_names`)."""
-        return cls(id=id, name=name, has_face=bool((instance or Agent(id)).persona.face))
-
 
 class AgentOwn(View):
     """A path an agent keeps (`owns`, ADR 0068): its scope and path, and the mode the others stand to it by."""
@@ -292,13 +287,15 @@ class AgentView(View):
 
 class PostBoxHolder(View):
     """An agent at a post: its id, its name (its persona's, else its id), its weight there, its share of the post's assignments (%),
-    and whether it is on duty there (a relief of it not archived)."""
+    whether it is on duty there (a relief of it not archived), and the word of the template the post names it by (ADR 0076, D10),
+    empty when the post names it by its id or that word is already its name."""
 
     id: str
     name: str
     weight: int
     share: int
     on_duty: bool = False
+    template: str = ""
 
 
 class PostBox(View):
@@ -313,8 +310,11 @@ class PostBox(View):
     requests: str = ""  # an opaque ref of what holds the requests made of the post; empty: none
 
     @classmethod
-    def boxes(cls, held: Sequence[AgentPost], names: Mapping[str, str], labels: Mapping[str, str]) -> list[PostBox]:
-        """Each post `held` names, once, in the order the bricks above give them, with its agents in theirs; `names`: each agent's; `labels`: each function's."""
+    def boxes(
+        cls, held: Sequence[AgentPost], named: Mapping[str, str], names: Mapping[str, str], labels: Mapping[str, str]
+    ) -> list[PostBox]:
+        """Each post `held` names, once, in the order the bricks above give them, with its agents in theirs; `named`: the agent each
+        reference names (a reference missing is its own); `names`: each agent's; `labels`: each function's."""
         found: dict[tuple[str, str], PostBox] = {}
         for p in held:
             box = found.setdefault(
@@ -329,8 +329,16 @@ class PostBox(View):
                     requests=p.requests,
                 ),
             )
+            id = named.get(p.agent, p.agent)
             box.agents.append(
-                PostBoxHolder(id=p.agent, name=names.get(p.agent, p.agent), weight=p.weight, share=p.share, on_duty=p.on_duty)
+                PostBoxHolder(
+                    id=id,
+                    name=names.get(id, id),
+                    weight=p.weight,
+                    share=p.share,
+                    on_duty=p.on_duty,
+                    template=p.agent if p.agent not in (id, names.get(id, id)) else "",
+                )
             )
         return list(found.values())
 
@@ -381,7 +389,8 @@ class AgentVersion(View):
 
 
 class AgentPost(View):
-    """A post an agent holds (ADR 0042, D3), as the brick above that gives it says it: who holds it, where (`scope`, an opaque
+    """A post an agent holds (ADR 0042, D3), as the brick above that gives it says it: who holds it (a reference: an agent's id, or the
+    word of a template, which Agent reads as the agent it names, ADR 0076 D10; an agent's page says its id), where (`scope`, an opaque
     `<kind>:<ref>`, and `scope_name`, what a person reads), which post, of which function, its weight there and its share of the post's
     assignments (%); `on_duty`: a relief of it held by this agent is not archived (a steward's post, ADR 0042 D5); `requests`: the opaque ref of what holds
     the requests made of the post (ADR 0051), empty when it has none."""
@@ -631,9 +640,9 @@ class TemplateView(View):
     id: str
     state: Literal["to_pull", "pulled"]
     agent: str = ""  # the agent that comes from it, by its id (ADR 0076): empty while none does
-    source: str = ""  # the library it is offered by (ADR 0083); empty: the package's
+    source: str = ""  # the library it is offered by (ADR 0088); empty: the package's
     update: str = (
-        ""  # the short id of the version its source holds when its file differs there from the one pulled (information only, ADR 0083, D4)
+        ""  # the short id of the version its source holds when its file differs there from the one pulled (information only, ADR 0088, D4)
     )
 
 
@@ -649,7 +658,7 @@ class Citation(View):
 
 
 class AgentPreview(View):
-    """What the Director reads before a template of a source is pulled (ADR 0083): the file whole (`text`, which a pull writes as it is),
+    """What the Director reads before a template of a source is pulled (ADR 0088): the file whole (`text`, which a pull writes as it is),
     then what it grants and asks: the tools allowed and refused, the paths it keeps (`owns`), its model and effort, its skills (`missing_skills`:
     those the instance's catalogue lacks), the `debussy` commands it cites, and its face, with `face_missing` when the instance has no such
     image and, when a library offers it, `face_offer`, the avatar to pull (the face is never pulled with the agent)."""
@@ -680,17 +689,22 @@ class Unfilled(View):
 
 
 class SkillSource(View):
-    """A library of skills the instance plugs in (`library.toml`): where it is read from, how many skills its copy holds and the version
-    it is at (the short id of its commit; empty when it is not copied on this machine). `problem` says why it gives nothing, if it does
-    not: a folder (no longer a library, ADR 0077), or a copy not made yet."""
+    """A library of skills the instance plugs in (`library.toml`): where it is read from, the version it is at (the short id of its
+    commit; empty when it is not copied on this machine) and its funnel: `available`, the skills its copy holds (None when `problem`
+    says why it gives nothing: a folder, no longer a library, ADR 0077, or a copy not made yet); `pulled`, the skills pinned from it,
+    those made the instance's own included; `adopted`, those of them installed on at least one agent; `used`, those a session called at least once (None when this answer did not read
+    the sessions: `Assignments.library_usage` does)."""
 
     source: str
-    skills: int
+    available: int | None
+    pulled: int
+    adopted: int
     commit: str
     path: str
     problem: str = ""
-    avatars: int = 0  # the images its `avatars/` offers (ADR 0083)
-    agents: int = 0  # the agent templates its `agents/` offers (ADR 0083)
+    used: int | None = None
+    avatars: int = 0  # the images its `avatars/` offers (ADR 0088)
+    agents: int = 0  # the agent templates its `agents/` offers (ADR 0088)
 
 
 class AvatarView(View):

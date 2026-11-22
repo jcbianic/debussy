@@ -83,6 +83,11 @@ class CycleRules:
         t = self._cycle.type_of(facts)
         return [DecisionView.of(x, d.pieces(t, x, facts)) for x in self._cycle.awaited(facts)]
 
+    def ahead(self, facts: d.Facts) -> list[DecisionView]:
+        """The decisions the Director may take before he is asked (`judge.Cycle.ahead`), each on its pieces."""
+        t = self._cycle.type_of(facts)
+        return [DecisionView.of(x, d.pieces(t, x, facts)) for x in self._cycle.ahead(facts)]
+
     def due(self, facts: d.Facts) -> list[DecisionView]:
         """The decisions the card is due: its handler must deposit their pieces first (`judge.Cycle.due`)."""
         return [DecisionView.of(x) for x in self._cycle.due(facts)]

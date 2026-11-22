@@ -11,7 +11,7 @@ export function useCardTalk(id: () => string, open: () => boolean) {
   });
   const live = computed(() => !!detail.data.value && isOngoing(detail.data.value.session.status));
   const traced = usePolledRead(() => `card-talk-trace-${shown.value}`, () => (shown.value ? api.cardHandlerTrace(shown.value) : Promise.resolve(null)), {
-    watch: [shown], when: () => !!shown.value && live.value,
+    watch: [shown], when: () => !!shown.value && live.value, outside: true,   // a run's stream: nothing says it moved
   });
   // A run that starts or ends changes what the trace says: it is read again then, even if nothing runs any more.
   const runs = computed(() => (detail.data.value ? detail.data.value.runs.map((r) => `${r.id}:${r.status}`).join(",") : null));   // null: not read yet

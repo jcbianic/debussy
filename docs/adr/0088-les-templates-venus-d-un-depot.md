@@ -1,4 +1,4 @@
-# ADR 0083 — Les templates venus d'un dépôt : la bibliothèque de l'instance, l'amont, l'avatar et l'agent tirés
+# ADR 0088 — Les templates venus d'un dépôt : la bibliothèque de l'instance, l'amont, l'avatar et l'agent tirés
 
 **Statut** : proposé (2026-11-21), carte 102 de l'instance medicis, cadrage validé par le Directeur, en attente de sa confirmation pour les
 onze décisions ci-dessous (D9 à D11 et le remplacement de D6 viennent de la correction du Directeur après validation, le 2026-11-22). **Étend** l'ADR 0077 (tirer, épingler, faire sien : aux avatars et aux agents d'un dépôt, plus seulement aux

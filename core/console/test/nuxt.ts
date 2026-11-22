@@ -28,7 +28,7 @@ async function fetcher(path: string, o: { method?: string; query?: Record<string
   const answer = gateway.routes.get(route);
   const out = await (typeof answer === "function" ? (answer as (c: Call) => unknown)(call) : answer);   // an answer may be a promise: one held back, to answer late
   await Promise.resolve();
-  return structuredClone(out);
+  return structuredClone(await out);
 }
 /** ofetch's `create`: the same gateway, which calls the hooks as ofetch does: `onResponse` for any answer, `onResponseError` for an
  *  error status before it throws, `onRequestError` for a request that got no answer at all (an error without a status). */
@@ -56,7 +56,7 @@ fetcher.create = (o: Hooks) =>
 export const nuxt = {
   route: reactive({ path: "/", fullPath: "/", query: {} as Record<string, string | string[]>, hash: "" }),
   navigations: [] as unknown[],
-  toasts: [] as { title: string }[],
+  toasts: [] as { id?: string; title: string; description?: string; duration?: number; actions?: { label: string; to?: string }[] }[],
   states: new Map<string, Ref<unknown>>(),
   data: new Map<string, { data: Ref<unknown>; error: Ref<unknown> }>(),
   refreshed: [] as string[][],
@@ -71,7 +71,7 @@ export function reset() {
 }
 
 export const navigateTo = async (to: unknown) => { nuxt.navigations.push(to); };
-export const useToast = () => ({ add: (t: { title: string }) => { nuxt.toasts.push(t); } });
+export const useToast = () => ({ add: (t: (typeof nuxt.toasts)[number]) => { nuxt.toasts.push(t); } });
 export const useRoute = () => nuxt.route;
 export const useRouter = () => ({ replace: async (to: { query: Record<string, string | string[]> }) => { nuxt.route.query = to.query; } });
 export function useState<T>(key: string, init: () => T): Ref<T> {
@@ -86,10 +86,10 @@ export const reloadNuxtApp = async () => { nuxt.reloads += 1; };
 export const useRuntimeConfig = () => ({ app: { buildId: nuxt.buildId, baseURL: "/", buildAssetsDir: "/_nuxt/" } });
 
 /** Nuxt's `useAsyncData`: a read under a key, its `data` and `error` shared by whoever reads that key, read again when `watch` or the
- * key changes. It reads at once, as on the server; the result is thenable for the first read, and `refresh` never throws. */
+ * key changes. It reads at once, as on the server, unless `immediate` is false (`status` is then `idle` until the first read); the result is thenable for the first read, and `refresh` never throws. */
 export function useAsyncData<T, D = undefined>(
   key: MaybeRefOrGetter<string>, handler: () => Promise<T>,
-  o: { watch?: WatchSource[]; default?: () => D } = {},
+  o: { watch?: WatchSource[]; default?: () => D; immediate?: boolean } = {},
 ) {
   const entry = () => {
     const k = toValue(key);
@@ -99,14 +99,16 @@ export function useAsyncData<T, D = undefined>(
   const data = shallowRef<T | D | undefined>(entry().data.value as T | D | undefined);
   const error = shallowRef<unknown>(undefined);
   const sync = () => { data.value = entry().data.value as T | D | undefined; error.value = entry().error.value; };
+  const status = shallowRef<"idle" | "pending" | "success" | "error">("idle");
   async function refresh() {
     const own = entry();
-    try { own.data.value = await handler(); own.error.value = undefined; } catch (e) { own.error.value = e; }
+    status.value = "pending";
+    try { own.data.value = await handler(); own.error.value = undefined; status.value = "success"; } catch (e) { own.error.value = e; status.value = "error"; }
     sync();
   }
-  const first = refresh();
+  const first = o.immediate === false ? Promise.resolve() : refresh();
   watch([...(o.watch ?? []), () => toValue(key)], () => { void refresh(); });
-  return { data, error, refresh, then: (f?: (v: undefined) => unknown, r?: (e: unknown) => unknown) => first.then(() => undefined).then(f, r) };
+  return { data, error, status, refresh, then: (f?: (v: undefined) => unknown, r?: (e: unknown) => unknown) => first.then(() => undefined).then(f, r) };
 }
 
 /** Nuxt's `useCookie`: a value kept for the test, under the cookie's name. */

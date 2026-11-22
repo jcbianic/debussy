@@ -31,6 +31,7 @@ const { history } = past;
         <span>{{ t("host.readOn", { when: dayTime(host.at) }) }}</span>
       </BaseMeta>
       <HostMeasures :host="host" />
+      <HostThermal :thermal="host.thermal" />
       <HostChart v-if="history" v-model="period" :history="history" />
     </template>
   </AppPage>

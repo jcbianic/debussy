@@ -5,14 +5,13 @@ import type { LibrarySkill, SkillSource } from "./agentSkills.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
-const source = (more: Partial<SkillSource>) => ({ source: "acme/skills", commit: "abc1234", skills: 0, avatars: 0, agents: 0, problem: "", ...more }) as SkillSource;
+const source = (more: Partial<SkillSource>) => ({ source: "acme/skills", commit: "abc1234", avatars: 0, agents: 0, problem: "", ...more }) as SkillSource;
 
 test("a source is trimmed, and said in a line with what it offers by kind, none at zero, or its problem", () => {
   assert.equal(toSourceRequest("  acme/skills \n"), "acme/skills");
-  assert.equal(sourceLine(source({ skills: 3, avatars: 2, agents: 1 }), FR_TONGUE), "acme/skills · @abc1234 · 3 skills · 2 avatars · 1 agent");
-  assert.equal(sourceLine(source({ skills: 1 }), FR_TONGUE), "acme/skills · @abc1234 · 1 skill");
+  assert.equal(sourceLine(source({ avatars: 2, agents: 1 }), FR_TONGUE), "acme/skills · @abc1234 · 2 avatars · 1 agent");
   assert.equal(sourceLine(source({ avatars: 2 }), FR_TONGUE), "acme/skills · @abc1234 · 2 avatars");
-  assert.equal(sourceLine(source({}), FR_TONGUE), "acme/skills · @abc1234 · 0 skill");
+  assert.equal(sourceLine(source({}), FR_TONGUE), "acme/skills · @abc1234");
   assert.equal(sourceLine(source({ commit: "", problem: "un dossier" }), FR_TONGUE), "acme/skills · un dossier");
 });
 

@@ -1,0 +1,76 @@
+"""changes: the stream that tells the console the ledger changed (ADR 0087), so that it reads again what it shows when there is
+something new rather than every 2 s.
+
+    GET /changes    text/event-stream: an event `data: <mark>` as soon as the mark is known, then one each time it moves, and a
+                    comment every `beat` seconds while it stays, which keeps the connection open through the console's relay
+
+What changed is not said: the console reads again what it shows. `Watch` holds where the ledger stands (`Ledger.mark`, prefixed by this
+gateway's start, so that a restart is a change), read every `every` seconds by one loop (`run`) for every console open on the gateway."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import secrets
+from collections.abc import AsyncGenerator, Callable
+
+from fastapi import APIRouter
+from fastapi.responses import StreamingResponse
+
+RETRY_MS = 2000  # how long the browser waits before it opens the stream again, once it is lost
+
+
+class Watch:
+    """Where the ledger stands, and a wait for it to move."""
+
+    def __init__(self, mark: Callable[[], str]):
+        self._mark = mark
+        self._start = secrets.token_hex(4)
+        self.now = ""  # the last mark read; empty until the first read
+        self._moved = asyncio.Event()
+
+    async def read(self) -> None:
+        """Reads the mark (with the ledger's lock, in a thread) and wakes whoever waits when it moved."""
+        mark = f"{self._start}:{await asyncio.to_thread(self._mark)}"
+        if mark != self.now:
+            self.now, moved, self._moved = mark, self._moved, asyncio.Event()
+            moved.set()
+
+    async def run(self, every: float) -> None:
+        while True:
+            try:
+                await self.read()
+            except Exception:  # a read that fails is logged, and the next one tries again
+                logging.getLogger("debussy.gateway").exception("the ledger's mark could not be read")
+            await asyncio.sleep(every)
+
+    async def moved(self, timeout: float) -> bool:
+        """Whether the mark moved within `timeout` seconds."""
+        try:
+            await asyncio.wait_for(self._moved.wait(), timeout)
+        except TimeoutError:
+            return False
+        return True
+
+
+async def stream(watch: Watch, beat: float) -> AsyncGenerator[str]:
+    """The events of one console: the mark when it differs from the last one sent, else a comment every `beat` seconds."""
+    yield f"retry: {RETRY_MS}\n\n"
+    sent = ""
+    while True:
+        if watch.now and watch.now != sent:
+            sent = watch.now
+            yield f"data: {sent}\n\n"
+        elif not await watch.moved(beat):
+            yield ": still\n\n"
+
+
+def router(watch: Watch, beat: float = 15.0) -> APIRouter:
+    r = APIRouter()
+
+    @r.get("/changes", include_in_schema=False)  # a stream, no view: nothing for the console's types
+    async def changes() -> StreamingResponse:
+        headers = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+        return StreamingResponse(stream(watch, beat), media_type="text/event-stream", headers=headers)
+
+    return r

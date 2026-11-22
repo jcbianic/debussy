@@ -12,7 +12,7 @@ no version).
                                   package's, then each plugged source's (`source` set; `update`: the version its file moved to there, when it did)
     .pull(word, caller, source=, version=)  the template copied into `agents/<id>.toml`, the id emitted now; not found, refused to a session, to an agent already from it.
                                   With a `source` (a library plugged in), the file of its `agents/<word>.toml` at the version its copy holds, as it is
-                                  (no `template` line: its line `[[agent]]` of `library.toml` says where it comes from, ADR 0083, D7). Given the
+                                  (no `template` line: its line `[[agent]]` of `library.toml` says where it comes from, ADR 0088, D7). Given the
                                   `version` the preview showed, REFUSED (MOVED) when the source holds another since: what is written is what was shown
     .preview(word, source)        what that pull would write and what it grants, read and checked, written nowhere (`AgentPreview`): INVALID
                                   (BAD_AGENT) for a file that is no TOML, that the grammar refuses (`[[test]]`, a routine) or that carries a
@@ -278,7 +278,7 @@ class Templates:
         if "template" in table:
             raise invalid(
                 "BAD_AGENT",
-                f"{path} porte une ligne `template` : un agent tiré d'un dépôt n'en a pas, sa provenance est sa ligne de library.toml (ADR 0083, D7)",
+                f"{path} porte une ligne `template` : un agent tiré d'un dépôt n'en a pas, sa provenance est sa ligne de library.toml (ADR 0088, D7)",
             )
         return version, text, parse(word, table, f"{source}:{path}"), path
 

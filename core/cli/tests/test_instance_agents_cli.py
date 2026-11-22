@@ -78,7 +78,7 @@ def test_the_diff_of_a_template_reads_the_file_that_names_it(world, monkeypatch)
     assert r.exit_code == 0 and r.output.startswith("--- agents/beethoven.toml")
 
 
-# ---------------------------------------------------------------------------------------------------------------- from a source (ADR 0083)
+# ---------------------------------------------------------------------------------------------------------------- from a source (ADR 0088)
 
 import subprocess  # noqa: E402
 

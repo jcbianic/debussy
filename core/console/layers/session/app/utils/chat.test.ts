@@ -12,9 +12,9 @@ const run = (n: number, o: Partial<RunView> = {}): RunView => ({
 const msg = (body: string, o: Partial<MessageView> = {}): MessageView => ({ id: null, at: "2026-11-08T01:00:00Z", sender: "director", sender_name: "director", body, state: "delivered", run: "", files: [], preamble: "", text: body, ...o });
 const detail = (runs: RunView[], messages: MessageView[]): Detail => ({ session, runs, messages, steps: [] });
 const traced = (runs: TracedRun[]): Trace => ({
-  session: session.id, runs, cwd: "", changes: [], skills: [], connectors: [], access: null, context: null,
+  session: session.id, runs, cwd: "", changes: [], skills: [], connectors: [], servers_read: false, access: null, context: null,
 });
-const tool = (name: string, arg = "", output = "", ok = true): ToolView => ({ name, arg, output, ok });
+const tool = (name: string, arg = "", output = "", ok = true): ToolView => ({ name, arg, output, ok, at: "", server: "", server_tool: "" });
 
 test("a series of tools is summed up by name, in order of first appearance", () => {
   assert.equal(toolSummary([tool("Read"), tool("Edit"), tool("Read"), tool("Read"), tool("Bash")]), "Read ×3, Edit, Bash");
@@ -123,4 +123,10 @@ test("a message is said by its sender's key: the Director to the right, the engi
 test("only a session's key is a session sender", () => {
   assert.deepEqual(["81b7ec4a", "director", "engine:sweep", "external", "ticket:12"].map(isSessionSender), [true, false, false, false, false]);
   assert.deepEqual(buildChat(detail([], []), null, null, { director: null, agents: {} }, FR_TONGUE).who, { director: null, agents: {} });
+});
+
+test("the chat carries the session's harness, so the agent without persona is named after it", () => {
+  const d = detail([run(1)], []);
+  d.session.harness = "vibe";
+  assert.equal(buildChat(d, undefined, undefined, undefined, FR_TONGUE).harness, "vibe");
 });

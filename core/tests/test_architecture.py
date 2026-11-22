@@ -30,9 +30,9 @@ CONTRACTS = tomllib.loads((CORE / "pyproject.toml").read_text())["tool"]["import
 
 
 # what every brick shares; modules, not bricks (the instance, ADR 0015; Artefact, ADR 0060; Journal, ADR 0062; Git, ADR 0063; the runtime,
-# ADR 0064; Cycle, ADR 0065; Ids, ADR 0076)
-NOT_BRICKS = {"kernel", "instance", "artifact", "journal", "git", "runtime", "cycle", "ids"}
-MODULES = ["instance", "artifact", "journal", "git", "runtime", "cycle", "ids"]
+# ADR 0064; Cycle, ADR 0065; Ids, ADR 0076; Chantier, ADR 0083)
+NOT_BRICKS = {"kernel", "instance", "artifact", "journal", "git", "runtime", "cycle", "ids", "worksite"}
+MODULES = ["instance", "artifact", "journal", "git", "runtime", "cycle", "ids", "worksite"]
 NOUNS = {"queue": "run"}  # a brick's CLI noun, when it is not the brick's name: `debussy run` is the Queue brick's (ADR 0052)
 
 
@@ -78,13 +78,13 @@ def test_outside_a_brick_nothing_reaches_its_files():
 # What touches the outside (the ledger, a file, a process, the network) or wires it, in each brick and module: its adapters. Every
 # other file of it is pure, under one of the two purity contracts (core/pyproject.toml), so that it stays so.
 ADAPTERS = {
-    "session": {"service", "store", "runner", "_supervise", "fake"},
+    "session": {"service", "store", "runner", "claude", "vibe", "harnesses", "_supervise", "fake"},
     "agent": {"service", "store", "templates", "folder", "library", "upstream", "avatars", "context", "documents"},
     "board": {"service", "store", "files"},
     "card": {"service", "store", "pass_"},
     "host": {"service", "store", "probe"},
     "queue": {"service", "store", "runner", "_supervise", "fake"},
-    "account": {"service", "store", "claude", "quota"},
+    "account": {"service", "store", "claude", "provider", "vibe", "quota"},  # provider: the port, as session's runner
     "instance": {"service", "scaffold", "shortcuts", "upkeep", "icon", "rekey"},  # icon, rekey: by pathlib
     "runtime": {"service", "store", "cycle", "update", "backup"},
     "artifact": {"service", "store"},
@@ -92,6 +92,7 @@ ADAPTERS = {
     "ids": {"service", "store"},
     "git": {"github", "branch", "repository", "pin", "tree", "_process"},
     "cycle": set(),  # pure, all of it
+    "worksite": {"service"},
 }
 PURITY = ("A brick's pure rules touch", "A brick's pure rules that read a brick below")
 
@@ -156,7 +157,7 @@ def _imports(path: Path) -> set[str]:
 
 
 def test_the_library_leaves_git_and_the_copies_to_the_upstream():
-    # ADR 0083: what is pulled from a repository (git, the copies in the runtime, the lockfile) is the upstream's; the library only
+    # ADR 0088: what is pulled from a repository (git, the copies in the runtime, the lockfile) is the upstream's; the library only
     # reads skills from what it hands back.
     imported = _imports(DOMAIN / "agent" / "library.py")
     assert not {m for m in imported if m == "debussy.git" or m.startswith("debussy.git.")}
@@ -285,8 +286,10 @@ NAMED_ABOVE = {
     ("domain/debussy/git/github.py", "--assignee"),
     ("domain/debussy/git/github.py", "--milestone"),
     ("domain/debussy/git/github.py", "--state"),
-    # Claude Code's own flag, `--agent <id>`, which the Agent brick passes to `claude`: the word is the same as `debussy board recruit`'s.
-    ("domain/debussy/agent/identity.py", "--agent"),
+    # Claude Code's own flag, `--agent <id>`, which its adapter passes to `claude`: the word is the same as `debussy board recruit`'s.
+    ("domain/debussy/session/claude.py", "--agent"),
+    # Mistral Vibe's own flag, `--agent <name>`, which its adapter passes to `vibe` (the profile of the agent's instructions and skills).
+    ("domain/debussy/session/vibe.py", "--agent"),
 }
 
 
@@ -360,7 +363,7 @@ FOR_TESTS = {
         "CORE_KINDS",
     },
     "card": {"ENTRY_KINDS"},  # pinned to Board's CORE_KINDS
-    "host": {"Reading"},  # what the World's machine says
+    "host": {"Reading", "Sensor"},  # what the World's machine says, and the temperatures it gives
     "queue": {"FakeExecutor"},  # the executor of tests: nothing runs, a test plays the jobs
     "account": set(),
     "instance": set(),
@@ -369,6 +372,7 @@ FOR_TESTS = {
 FOR_TESTS["artifact"] = set()
 FOR_TESTS["journal"] = set()
 FOR_TESTS["ids"] = set()
+FOR_TESTS["worksite"] = set()
 FOR_TESTS["cycle"] = {"Doing"}  # what a card is doing, which a test asserts against
 FOR_TESTS["git"] = {"IssueProject"}  # an issue's place on a project, which the World's GitHub plays
 VERBS_FOR_TESTS = {
@@ -459,9 +463,9 @@ def test_the_interface_guard_bites():
 # when the interface shrinks; raise it only in a commit that says why the interface must grow, which the review weighs.
 INTERFACE = {
     "session": (
-        44,
-        22,
-    ),  # + check_files, with_files: the bounds and the wording of attached files, which Card applies to the files of a card's brief (card 94, ADR 0080); + SCHEMA_V15: the indexes of the live runs, a period's spend and a session's messages, which scanned tables that only grow; + SCHEMA_V14: runs.debussy, the Debussy that launched a run (card 77); + SCHEMA_V13: runs.expects and runs.missing, so a run fails for a tool its owner expected and Card says why (card 41)
+        49,
+        24,
+    ),  # + SCHEMA_V19 and skill_calls: the skills the runs of all sessions or of a role called, each ended run's stream read once and kept in the table run_skills, which Agent reads for an agent's skill usage instead of reading every stream again (card 113); + SCHEMA_V18: sessions.harness and native, the harness a session runs on and the id it gave the session, which the Session tables keep (card 101, ADR 0086); + Kit, SCHEMA_V17: what a session is given to run on, in no harness's words, which Agent works out and hands to Start and LaunchTerms, and which each harness's adapter translates, so that Agent composes no command line any more (card 101, ADR 0086);; + SCHEMA_V16 and sent: the messages some sessions sent, each with the session it went to, which Card reads to show a card's contacts outside it (card 97); + check_files, with_files: the bounds and the wording of attached files, which Card applies to the files of a card's brief (card 94, ADR 0080); + SCHEMA_V15: the indexes of the live runs, a period's spend and a session's messages, which scanned tables that only grow; + SCHEMA_V14: runs.debussy, the Debussy that launched a run (card 77); + SCHEMA_V13: runs.expects and runs.missing, so a run fails for a tool its owner expected and Card says why (card 41)
     # + names, last_said, SessionView, Told, Attachment: what Board reads of Session, through Agent (ADR 0065, D5);
     # + Library, SkillUsage, skill_usage, SkillSource, LibrarySkill, SkillDetail, Installed: the libraries of skills an agent installs from,
     # their catalogue, and what it did with them, which the gateway answers (ADR 0066); + retire: the same down the line of an owner's
@@ -482,10 +486,11 @@ INTERFACE = {
     # every party it shows (`names`, `SessionView.label`) and Agent alone can compose, from what its assignments kept
     # ADR 0081 (card 94): + Rewording, Reworded (the request and the proposal of a draft reworded by an agent) and reword, reworded (the verbs
     # that ask it and read it): the surface's one door to an agent, over every field the Director writes in; the console and the gateway use both
+    # + library_usage: the libraries with the adopted skills a session called, read from what Session keeps (card 113, ticket 3)
     "agent": (
-        58,
-        34,
-    ),  # + TemplateView: a template a source offers, listed for the page Library with `update`, its pill (card 102, T12; the gateway answers it, and a view is no verb); + AgentPreview: what the Director reads of a template of a library before it is pulled, the verb `templates.preview` answering it (card 102, T6; ADR 0083); + AvatarView: an avatar a library changed, which the instance's attention carries (card 102, T5); + Avatars: the avatars a library offers and the instance pulls, `Assignments.avatars` (card 102, T4; ADR 0083); its view stays inside
+        59,
+        35,
+    ),  # + TemplateView: a template a source offers, listed for the page Library with `update`, its pill (card 102, T12; the gateway answers it, and a view is no verb); + AgentPreview: what the Director reads of a template of a library before it is pulled, the verb `templates.preview` answering it (card 102, T6; ADR 0088); + AvatarView: an avatar a library changed, which the instance's attention carries (card 102, T5); + Avatars: the avatars a library offers and the instance pulls, `Assignments.avatars` (card 102, T4; ADR 0088); its view stays inside
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (
@@ -496,12 +501,18 @@ INTERFACE = {
         74,
         62,
     ),  # + search, FoundCards: the cards of every board by number, title or brief, one query of the ledger and no activity, for the console's mentions `#` and its palette, which `GET /cards?q=` could not serve at each keystroke (it reads each board's journal) (card 99); + SCHEMA_V21, attachment: the files a card is created with, kept in its media and served by name (card 94, ADR 0080); + named: the title of each card among the owners it is asked, for Agent's port `places`, which build.py hands (card 89); - BoardWatch, watch: absorbed by stewards, which carries each steward and its keepers (card 80, T2); + served: what each agent serves on a board, which build.py hands to Board (card 42); + instruments, CardInstruments: the tools, skills and connectors a party used, read from its sessions' traces, so a read of its own beside `relations`, which the console polls and which reads none (card 53); + relations, CardRelations: who worked on a card and what they said, one read of the registry for the console's new view and the Tree (card 53); + SCHEMA_V20: the migration that gives the card's role `card-orchestrator` its new word, `card-handler` (ADR 0073); + BoardWatch, watch: a board's task masters and the cards each keeps, the try n of N and since when (card 46, T4a; decision Q1: « visualiser les watchers et leurs rondes »); + Job: a live job of the queue, handed by build.py, attached by Card to its card (card 50); + Deposited, deposited: what a card's deposit holds, read back as it was deposited (card 55); + relieve: the Director's one lever to have a card at work adopt a new version of its orchestrator's agent (card 41, Q1 and Q3); + SCHEMA_V18, SCHEMA_V19, switch_master: a master's post switched off on this machine, in the table card_off that took card_routine_off's place (card 56); - JournalPage, journal for reader: the module Journal reads its lines at any scope (ADR 0070); + Masters, masters: the board's masters, read in one view (card 56); + SCHEMA_V15, SCHEMA_V16: the table card_told and the drop of the three it replaces, which a migration has to export (card 4, tranches 3 and 4); + DENIED: the verb no agent runs, a decision being the Director's; + held, purge: a board deleted (card 15); + SCHEMA_V17, Split, SubCard, split: the card cut into 2 to 5 sub-cards, `parent` fixed at birth (card 37, ADR 0069); + CardSplit: the split read from the parent card or from a sub-card (`CardDetail.split`), which `card show` prints; its sub-card view stays inside it; + measure: the card's tree measured, a line `measured` of its journal that a session writes for its own card alone (card 69, ADR 0070); + trend, QualityTrend: the repository's figures over a board's cards, read from the ledger alone (card 69, ADR 0070); + tree: the card's tree, its delegations' sessions grafted under their owner's current session (card 75)
-    "host": (8, 3),
+    "host": (
+        10,
+        3,
+    ),  # + Sensor: a temperature a Reading carries, which a test builds for the thermal family (card 107, T1); + SCHEMA_V2 (T5)
     "queue": (
         25,
         13,
     ),  # + SCHEMA_V11, Named: who a job is for (its name, its agent, card and board), read once at the deposit through a callback of build.py and kept on the job (card 88, T5); + SCHEMA_V10, pause, resume: the Director holds the line, kept in the ledger, what is asked waits with its reason (card 88, T1); + SCHEMA_V9: the jobs by state, so that the line is read without every job that ever ran ; + SCHEMA_V5 : la limite, le pic et la cause d'un job (carte 54) ; + size : `run ceilings --mem 8G` ; + SCHEMA_V6 : le plafond mémoire au grand livre (carte 54) ; + SCHEMA_V7, report: the end of a detached job is told to its owner, once (card 46, T1); + SCHEMA_V8: jobs.label, a nullable column (card 2)
-    "account": (12, 10),
+    "account": (
+        16,
+        13,
+    ),  # + holds: what the quota's pace holds back, the ledger alone, which build.py hands Session as its `pace` callback (card 109, T2); + AccountCheck, check: a harness's account tried by the smallest run of its CLI, kept nowhere; + KeyAccount: the account of a harness whose login is a key (Mistral Vibe's), a subclass so that Claude Code's account keeps its shape; the CLI, the gateway and the console's account page ask for them, the second port of the account (ADR 0020 D12, card 101, T4)
     "instance": (
         13,
         18,
@@ -511,9 +522,9 @@ INTERFACE = {
         10,
     ),  # + repin, publish: an installed Debussy moves its pin (ADR 0064 D4) and publishes it (card 12); + SCHEMA_V2, own, serve: the engine inscribed in the ledger, and a session's CLI refused when it is not that one (card 77)
     "artifact": (
-        25,
+        26,
         8,
-    ),  # + purge: the rows of an owner that is deleted (card 15); + BACKGROUND_MAX, the bound QUESTIONNAIRE cites (card 61); + CONTEXT_MAX (card 61); + dag_states, NodeState: the state of each box of a dag; + NODES_MAX, NODE_QUESTIONS_MAX: the bounds its grammar tells (card 55)
+    ),  # + address: the normalized address that identifies a link, so another address is another item and the card service reads it (card 110); + purge: the rows of an owner that is deleted (card 15); + BACKGROUND_MAX, the bound QUESTIONNAIRE cites (card 61); + CONTEXT_MAX (card 61); + dag_states, NodeState: the state of each box of a dag; + NODES_MAX, NODE_QUESTIONS_MAX: the bounds its grammar tells (card 55)
     "ids": (
         5,
         6,
@@ -525,7 +536,7 @@ INTERFACE = {
     "git": (
         26,
         0,
-    ),  # + READS: the patterns a read-only agent reads Bash as, handed to Agent by build.py (card 42); + blob: a file of a library's copy at a commit, its size read before its content, the avatar pulled and bounded (card 102, T4; ADR 0083); + revision, fetch, export, changes: a skill pulled at a version, downloaded, and the diff of its update, which no agent can make in Debussy's place (ADR 0078); + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4); + clone, update: a library of skills kept (ADR 0066); - branch_diff, parse_diff, + BranchChanges, branch_changes: a card's branch read in one verb (card 31); run and PULL stay until the dev mode goes (ADR 0064 D2); + Tree, tree: the commit, the dirty state, the diff against the base and the lines of each tracked file, a read that an agent cannot make in Debussy's place, its figure would only be its claim (card 69, ADR 0070)
+    ),  # + READS: the patterns a read-only agent reads Bash as, handed to Agent by build.py (card 42); + blob: a file of a library's copy at a commit, its size read before its content, the avatar pulled and bounded (card 102, T4; ADR 0088); + revision, fetch, export, changes: a skill pulled at a version, downloaded, and the diff of its update, which no agent can make in Debussy's place (ADR 0078); + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4); + clone, update: a library of skills kept (ADR 0066); - branch_diff, parse_diff, + BranchChanges, branch_changes: a card's branch read in one verb (card 31); run and PULL stay until the dev mode goes (ADR 0064 D2); + Tree, tree: the commit, the dirty state, the diff against the base and the lines of each tracked file, a read that an agent cannot make in Debussy's place, its figure would only be its claim (card 69, ADR 0070)
     "cycle": (
         48,
         0,
@@ -533,6 +544,7 @@ INTERFACE = {
     # ADR 0069: + ChildrenEnded, the condition `{ children = "ended" }` that Board's grammar reads and builds
     # card 84: + Sort, a state's sort, which Board's grammar reads and builds
     # card 49: + DIRECTOR_WORDS, one definition of what waits for the Director, used by Card
+    "worksite": (2, 5),  # Worksites, Changes: where a card works apart, its folders, its branch, its tree, its pull requests (ADR 0083)
 }
 
 
@@ -570,15 +582,39 @@ def test_the_size_guard_bites():
 # shrinks. An adapter tested alone at a seam its `wire` does not open is a fair entry; a pure rule or a store reached directly is a test
 # to move to the interface. `core/tests` reads the shape of the code, not its behaviour: it is not counted.
 REACHED_BY_TESTS: dict[str, set[str]] = {
-    "host": {"probe"},  # the probe on a made-up /proc and a made-up Mac: its seams (`proc`, `run`), which `wire` does not open
+    "host": {
+        "probe"
+    },  # the probe on a made-up /proc and a made-up /sys and a made-up Mac: its seams (`proc`, `sys`, `run`), which `wire` does not open
     # the runners and the fake tested alone against their contract; the pure rules, the views and the store reached past the package
-    "session": {"_supervise", "fake", "runner", "gates", "model", "store", "stream", "trace", "tree"},
+    # + claude: the adapter of Claude Code, its kit translation and its plugin tested alone (card 101)
+    # + vibe, vibe_stream, harnesses: the adapter of Mistral Vibe on a stand-in `vibe`, its pure reader on the recorded streams, and the router
+    # of the runners on two fakes: each tested alone against its contract (card 101, T3)
+    "session": {
+        "_supervise",
+        "fake",
+        "runner",
+        "claude",
+        "vibe",
+        "vibe_stream",
+        "harnesses",
+        "gates",
+        "model",
+        "store",
+        "stream",
+        "trace",
+        "tree",
+    },
     "agent": {"templates", "model"},  # the templates' folder played; the costs' computations reached past the package
     # the grammar, the rules, the prompts and the store reached past the package (Board reads GitHub no more, ADR 0065 D8)
     "board": {"definition", "grammar", "model", "poste", "prompts", "store"},
     "card": {"journal", "model", "prune", "recap", "relations", "store", "timeline"},  # its pure rules and its store, past the package
     "queue": {"runner", "model"},  # the real executor tested alone; the admission reached past the package
-    "account": {"claude", "model"},  # `claude auth` played; the quota's rules reached past the package
+    "account": {
+        "claude",
+        "model",
+        "provider",
+        "vibe",
+    },  # `claude auth` and `vibe -p` played; the port and the quota's rules reached past the package
     # the instance's files reached one by one, until the module is thought again (ADR 0064)
     "instance": {"attention", "icon", "rekey", "rename", "scaffold", "shortcuts", "upkeep"},
     "runtime": {"update"},  # the dev instance's commits played (`commits`, `git=`), until the dev mode goes (ADR 0064 D2)
@@ -647,6 +683,42 @@ def test_the_reach_guard_bites():
         "debussy.host.probe: listed in REACHED_BY_TESTS, reached by no test any more: drop it",
     ]
     assert any("test_host.py" in p for p in test_sources()) and any("conftest.py" in p for p in test_sources())
+
+
+# ADR 0086: the Agent brick hands a session a Kit, in the words of no harness, and composes no command line: the flags of a CLI are its
+# adapter's, in the Session brick (`session/claude.py`). The one place of `agent/` that still says two of them reads the fingerprint of an
+# assignment born before the kit from the words its starter gave then (`_from_claude_code`, `model.fingerprint`): history read, never
+# composed, which no conversion would make lossless.
+COMMAND_LINE = ("--agents", "--append-system-prompt", "--plugin-dir", "--settings", "--setting-sources", "--disallowedTools")
+READS_OLD_ROWS = {("domain/debussy/agent/model.py", "--agents"), ("domain/debussy/agent/model.py", "--append-system-prompt")}
+
+
+def command_line_words(source: str) -> list[str]:
+    """The flags of a harness's command line that `source` spells."""
+    return [w for w in COMMAND_LINE if w in source]
+
+
+def command_line_in(files: dict[str, str]) -> set[tuple[str, str]]:
+    return {(path, w) for path, source in files.items() for w in command_line_words(source)}
+
+
+def test_agent_composes_no_command_line():
+    files = {str(p.relative_to(CORE)): p.read_text(encoding="utf-8") for p in sorted((DOMAIN / "agent").rglob("*.py"))}
+    found = command_line_in(files)
+    assert found - READS_OLD_ROWS == set(), "Agent composes a command line (ADR 0086): hand the kit, let the adapter write the flags"
+    assert READS_OLD_ROWS - found == set(), "no longer spelled: remove it from READS_OLD_ROWS"
+
+
+def test_the_command_line_guard_bites():
+    assert command_line_words('args += ["--agents", x, "--agent", id]') == ["--agents"]
+    assert command_line_words('"--append-system-prompt-file"') == ["--append-system-prompt"]
+    assert command_line_words("--setting-sources and --plugin-dir and --disallowedTools=") == [
+        "--plugin-dir",
+        "--setting-sources",
+        "--disallowedTools",
+    ]
+    assert command_line_words("the kit's instructions, its tools and what it denies") == []
+    assert command_line_in({"a.py": "--agents", "b.py": "nothing"}) == {("a.py", "--agents")}
 
 
 # Session is the brick every other one stands on (ADR 0016), and Agent the one right above it (ADR 0028): neither names a brick above
@@ -750,6 +822,24 @@ def test_the_journal_names_no_brick():
     }
     assert not named, "Journal names what is outside it (ADR 0062):\n" + "\n".join(named)
     assert OUTSIDE_THE_JOURNAL.search("une Carte") and OUTSIDE_THE_JOURNAL.search("an artifact") and OUTSIDE_THE_JOURNAL.search("decision")
+
+
+# Chantier is a module below Card (ADR 0083): it knows its owner as a key it is given and its repositories as ids and paths it is told,
+# and names no brick nor what a brick holds, in its code, its docstrings or its tests.
+OUTSIDE_THE_WORKSITE = re.compile(r"\b(cards?|cartes?|boards?|sessions?|agents?|artifacts?|handlers?)\b", re.IGNORECASE)
+
+
+def test_the_worksite_names_no_brick():
+    files = [p for p in (DOMAIN / "worksite").rglob("*.py") if "__pycache__" not in p.parts]
+    files.append(CORE / "domain" / "tests" / "test_worksite.py")
+    named = [
+        f"{p.relative_to(CORE)}:{n}: {m.group(0)}"
+        for p in files
+        for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
+        if (m := OUTSIDE_THE_WORKSITE.search(line))
+    ]
+    assert {p.name for p in files} >= {"__init__.py", "model.py", "service.py", "test_worksite.py"}
+    assert not named, "Chantier names what is outside it (ADR 0083):\n" + "\n".join(named)
 
 
 def test_the_guard_reads_every_file_of_both():

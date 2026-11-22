@@ -360,10 +360,20 @@ button.cardtile__link { padding: 0; border: 0; background: none; font: inherit; 
 .cardtile__skeleton span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .cardtile__deposits { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 0; }
 .cardtile__deposit { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px 1px 6px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); color: var(--sk-ink2); font-size: 11px; }
+a.cardtile__deposit:hover { border-color: var(--sk-ink3); color: var(--sk-ink); }
 .cardtile__deposit[data-none] { border-style: dashed; border-color: var(--sk-line); color: var(--sk-ink3); }
 .cardtile__who { display: inline-flex; align-items: center; align-self: flex-start; gap: 6px; max-width: 100%; padding: 0; border: 0; background: none; color: var(--sk-ink2); font: 500 12px var(--sk-font-ui); white-space: nowrap; cursor: pointer; }
 .cardtile__who b { overflow: hidden; color: var(--sk-ink); font-weight: 600; text-overflow: ellipsis; }
 .cardtile__who:hover b, .cardtile__who:focus-visible b { text-decoration: underline; }
+.cardtile__faces { display: flex; flex-wrap: wrap; align-items: center; align-self: flex-start; gap: 4px; max-width: 100%; }
+.cardtile__face, .cardtile__more { display: inline-flex; align-items: center; justify-content: center; padding: 1px; border: 0; background: none; color: var(--sk-ink2); font: 500 11px var(--sk-font-ui); cursor: pointer; }
+.cardtile__more { min-width: 24px; min-height: 24px; border-radius: var(--sk-round); }
+.cardtile__more:hover { color: var(--sk-ink); }
+.cardtile__face .persona__face { width: 22px; height: 22px; font-size: 11px; }
+.cardtile__face[data-presence="working"] .persona__face { border-color: var(--sk-accent); box-shadow: 0 0 0 2px color-mix(in sRGB, var(--sk-accent) 35%, transparent); }
+.cardtile__roster { display: flex; flex-direction: column; gap: 2px; padding: 4px; }
+.cardtile__roster button, .cardtile__roster a { padding: 3px 8px; border: 0; background: none; color: var(--sk-ink); font: 500 12px var(--sk-font-ui); text-align: left; cursor: pointer; }
+a.cardtile__deposit:focus-visible, .cardtile__face:focus-visible, .cardtile__who:focus-visible, .cardtile__more:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: 2px; }
 .cardtile__who .persona__face { width: 22px; height: 22px; font-size: 11px; }
 .cardtile__who[data-presence="working"] .persona__face { border-color: var(--sk-accent); box-shadow: 0 0 0 2px color-mix(in sRGB, var(--sk-accent) 35%, transparent); }
 .cardtile__who[data-presence="working"] span { color: var(--sk-ink); }

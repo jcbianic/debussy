@@ -1,4 +1,4 @@
-"""`debussy instance avatars …` through typer, on the in-memory bricks (ADR 0083): the avatars a plugged library offers, listed and pulled
+"""`debussy instance avatars …` through typer, on the in-memory bricks (ADR 0088): the avatars a plugged library offers, listed and pulled
 into the instance's `avatars/`, the refusals with their exit codes."""
 
 import json

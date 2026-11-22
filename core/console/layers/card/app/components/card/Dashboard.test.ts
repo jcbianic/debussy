@@ -1,11 +1,17 @@
-import { test } from "node:test";
+import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { nextTick, ref } from "vue";
-import { mount } from "../../../../../test/mount.ts";
-import { ADVICE, CAPTURES, CHANGES, DAG, DEMO, GROUPS, WAITING, detail, PR } from "../../../test/fixtures.ts";
+import { mount as mounting } from "../../../../../test/mount.ts";
+import { ADVICE, AWAITED, CAPTURES, CHANGES, DAG, DEMO, GROUPS, WAITING, detail, PR } from "../../../test/fixtures.ts";
 import type { CardDetail } from "../../utils/cards.ts";
 import { relationsFixture } from "../../../../../test/relations.ts";
 import Dashboard from "./Dashboard.vue";
+
+// What a test mounts is unmounted after it: the Relations view's animation would go on asking frames in the next test file (the files of a
+// process share their globals), RelationsReplay's clock among them.
+const mounted: (() => void)[] = [];
+const mount = async (...args: Parameters<typeof mounting>) => { const m = await mounting(...args); mounted.push(m.unmount); return m; };
+afterEach(() => { for (const unmount of mounted.splice(0)) unmount(); });
 
 const NOW = Date.parse("2026-11-09T10:17:00Z");
 // Every question answered, unless a test says otherwise: the default fixture still has one open, which hides the decisions.
@@ -19,6 +25,18 @@ test("a card's page draws its course, its tabs, the open type and, at its foot, 
   assert.ok(find("[data-test=card-course]"));
   assert.ok(find("[data-test=card-versions]"));
   assert.ok(find("[data-test=card-decisions] [data-decision=validation]"));
+});
+
+test("while an answer is awaited, a verdict the brick says may be taken ahead is offered behind a button, then drawn and sent", async () => {
+  const { find, emitted } = await mount(Dashboard, props({ detail: detail({ awaited: [], ahead: [AWAITED] }) }));
+  assert.ok(find("[data-test=card-expected]"));   // the answer stays the first gesture
+  assert.equal(find("[data-test=card-decisions]"), null);
+  const open = find("[data-test=card-ahead-open]") as HTMLButtonElement;
+  assert.equal(open.textContent?.trim(), "Trancher sans attendre les réponses");
+  open.click();
+  await new Promise((r) => setTimeout(r));
+  (find("[data-test=card-decisions] [data-test=card-option-validation-ok]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.decide?.at(-1), [{ decision: "validation", option: "ok", note: "" }]);
 });
 
 test("a file, a prototype and a captures tab have no head of their own; the panel is named by the open tab", async () => {
@@ -80,7 +98,9 @@ test("a captures type's tab draws its captures, not its files, and feedback on o
 test("a link type's tab draws its links and a button that asks the page to read them again; a file's tab has none", async () => {
   const withPr = detail({ groups: [...detail().groups, { label: "Livraison", types: [PR] }] });
   const { find, emitted, set } = await mount(Dashboard, props({ detail: withPr, tab: "pr", links: { 14: { id: 14, pull: true, state: "open", title: "" } } }));
-  assert.match(find("[data-test=card-panel]")!.textContent!, /La PR\s*1 version · 2 liens/);
+  assert.match(find("[data-test=card-panel]")!.textContent!, /La PR\s*2 liens/);
+  await set({ links: { 14: { id: 14, pull: true, state: "open", title: "" }, 15: { id: 15, pull: true, state: "merged", title: "" } } });
+  assert.match(find("[data-test=card-panel]")!.textContent!, /La PR\s*2 PR/);
   assert.equal(find("[data-test=card-link-14] [data-test=card-link-state]")!.textContent, "Ouverte");
   (find("[data-test=card-links-refresh]") as HTMLButtonElement).click();
   assert.equal(emitted.links?.length, 1);
@@ -422,7 +442,7 @@ test("a delegate that is chosen offers « Ce qu'a utilisé » at the head of its
   clicked(bubble(find, "assignment:2"));
   await nextTick();
   assert.match(find("[data-test=link-actions]")!.textContent!, /Ce qu'a utilisé d1/);
-  assert.deepEqual(findAll("[data-test=relations-used]").map((b) => b.textContent!.trim()), ["Outils · 2 outils · 7 appels", "Skills · aucun"]);
+  assert.deepEqual(findAll("[data-test=relations-used]").map((b) => b.textContent!.trim()), ["MCP · aucun MCP configuré", "Outils · 2 outils · 7 appels", "Skills · aucun"]);
   clicked(find("[data-test=relations-used][data-kind=skills]"));
   await nextTick();
   assert.equal(find("[data-test=instruments-head]")!.textContent, "Skills de d1");
@@ -541,4 +561,28 @@ test("the files a card was created with are under its description, each a link t
   assert.deepEqual(links.map((a) => a.textContent!.trim()), ["photo.png", "notes.txt"]);
   assert.equal(findAll("[data-test=card-brief-file] img").length, 1);   // the image only
   assert.ok(find("[data-test=card-brief]"));
+});
+
+// Artifacts: a pill of the ring opens the tab of its type, as the pill of the type in the rail does.
+test("a pill of the Artefacts ring opens the tab of its type; the ring opens no panel of instruments", async () => {
+  const r = relationsFixture.card(2);
+  r.messages.push(relationsFixture.deposit("j1", "assignment:1", "spec", 1, 3));
+  (r.parties[1] as unknown as { artifacts: unknown[] }).artifacts = [relationsFixture.artifact("spec", 1, ["j1"])];
+  const { find, findAll, emitted } = await mount(Dashboard, relating({ relations: r, instruments: used() }));
+  clicked(ringOf(find, "assignment:1", "artifacts"));
+  await nextTick();
+  assert.equal(find("[data-test=relations-instruments]"), null, "it is no instrument");
+  clicked(findAll("[data-test=relations-pill]")[0]!);
+  assert.deepEqual(emitted.tab, [["spec"]]);
+});
+
+test("a contact beyond the handler of a delegation under the centre, clicked in the summary, centres on who wrote it and opens its exchange", async () => {
+  const r = relationsFixture.card(2);
+  r.parties.push(relationsFixture.party("session:steward", { kind: "other", name: "steward-x", depth: 0, cost_usd: 0, states: [] }) as never);
+  r.messages.push(relationsFixture.message("m9", "assignment:2", "session:steward", { lateral: true, to_name: "steward-x" }) as never);
+  r.exchanges.push({ ...relationsFixture.exchange("session:steward", "assignment:2", ["m9"], 0, 1), a_name: "steward-x", lateral: 1 } as never);
+  const { find, emitted } = await mount(Dashboard, relating({ relations: r }));
+  clicked(find("[data-test=summary-offhandler]"));
+  await nextTick();
+  assert.deepEqual(emitted["update:centre"], [["d1"]]);
 });

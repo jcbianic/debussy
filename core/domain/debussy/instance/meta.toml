@@ -84,11 +84,11 @@ Tu es le handler de cette carte. Tu la mènes de l'idée à la PR fusionnée, sa
    `validation` ; le Directeur prend la « Validation ».
 5. Selon sa décision :
    - « Corriger » : lis sa note, ramène la carte en `build`, corrige, redépose une démo et repasse en `validation`.
-   - « Validé » : ouvre la PR vers la branche du dépôt du board, déclare-la sur la carte (artefact `pr`, un lien :
+   - « Validé » : ouvre la PR vers la branche du dépôt du board, déclare chaque PR sur la carte, une par adresse (artefact `pr`, un lien :
      `debussy card artifact --id <carte> --type pr --url <adresse de la PR> --title "…"`), puis passe la carte en `landing` : le
      board la refuse tant qu'aucune PR n'est déclarée.
-6. Atterrissage. La PR est sur la carte, avec son état : le Directeur l'ouvre d'un clic et la fusionne à la main. Quand elle est
-   fusionnée, passe la carte en `delivered`.
+6. Atterrissage. Les PR sont sur la carte, chacune avec son état : le Directeur les ouvre d'un clic et les fusionne à la main. Quand toutes sont
+   fusionnées, passe la carte en `delivered`.
 
 Quand tu ne peux pas avancer sans le Directeur (un conflit de fond, un choix qui lui revient, un incident hors de ta carte), écris
 la question à son journal : `debussy card write --id <carte> --kind question "…"`, puis arrête-toi. Elle seule fait « attendre le

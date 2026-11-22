@@ -1,4 +1,4 @@
-"""The avatars an instance pulls from a library (ADR 0083), through `Assignments.avatars`: a source plugged in (a local Git repository plays
+"""The avatars an instance pulls from a library (ADR 0088), through `Assignments.avatars`: a source plugged in (a local Git repository plays
 it) that offers images in `avatars/`, each pulled at the same path of the instance, its line `[[avatar]]` written in `library.toml`; nothing
 that is no image, nothing too big, and nothing already there is ever written over."""
 
@@ -60,7 +60,7 @@ def lockfile(world):
 def test_an_avatar_is_offered_by_a_source_that_holds_no_skill_and_pulled_at_the_same_path(instance, remote):
     a = instance.assignments
     s = a.skills.add("acme/templates", DIRECTOR)  # a source that offers only avatars is accepted
-    assert (s.skills, s.avatars) == (0, 2)
+    assert (s.available, s.avatars) == (0, 2)
     assert [(v.name, v.state) for v in a.avatars.list()] == [("bach.png", "offered"), ("liszt.jpg", "offered")]
     assert a.avatars.pull(["bach.png"], DIRECTOR) == ["bach.png"]
     assert (instance.folder.parent / "avatars" / "bach.png").read_bytes() == PNG
@@ -76,7 +76,7 @@ def test_a_source_that_offers_a_skill_and_an_avatar_keeps_both_lines_in_the_lock
     (remote / "tdd" / "SKILL.md").write_text("---\nname: tdd\ndescription: Test first\n---\nBody\n")
     commit(remote)
     a = instance.assignments
-    assert (a.skills.add("acme/templates", DIRECTOR).skills, a.skills.sources()[0].avatars) == (1, 2)
+    assert (a.skills.add("acme/templates", DIRECTOR).available, a.skills.sources()[0].avatars) == (1, 2)
     a.avatars.pull(["bach.png"], DIRECTOR)
     a.skills.pull(["tdd"], DIRECTOR)  # the skills' table is written: the avatar's stays
     table = lockfile(instance)

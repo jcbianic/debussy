@@ -1,0 +1,77 @@
+"""`debussy account … --harness vibe` through typer, on a played Mistral Vibe (`world.vibe`): the key is asked for without being shown, and
+is in no output; the same verbs, the same exit codes."""
+
+import json
+
+from debussy.session import Start, Tell
+
+KEY = "sk-good-1234abcd"
+
+
+def test_show_says_a_key_is_there_by_its_last_four_characters_and_nothing_of_who(world, cli):
+    assert cli("account", "show", "--harness", "vibe").output.splitlines() == ["logged out"]
+    _ = world.accounts
+    world.vibe_dir.mkdir(parents=True)
+    (world.vibe_dir / ".env").write_text(f"MISTRAL_API_KEY={KEY}\n")
+    r = cli("account", "show", "--harness", "vibe")
+    assert r.output.splitlines() == ["logged in with a key ending in abcd (.env)"] and KEY not in r.output
+    j = json.loads(cli("account", "show", "--harness", "vibe", "--json").output)
+    assert j["harness"] == "vibe" and j["hint"] == "abcd" and KEY not in json.dumps(j)
+
+
+def test_login_shows_the_console_s_address_and_takes_the_key_without_showing_it(world, cli):
+    r = cli("account", "login", "--harness", "vibe", input=f"{KEY}\n", tty=True)
+    assert r.exit_code == 0, r.output
+    assert "https://console.mistral.ai/api-keys" in r.output and KEY not in r.output
+    assert r.output.rstrip().endswith("logged in with a key ending in abcd (.env)")
+    assert f"MISTRAL_API_KEY={KEY}" in (world.vibe_dir / ".env").read_text()
+
+
+def test_login_with_a_refused_key_is_2_and_keeps_nothing(world, cli):
+    world.vibe(echo_key=True)
+    r = cli("account", "login", "--harness", "vibe", input="sk-bad-9999wxyz\n", tty=True)
+    assert r.exit_code == 2 and "KEY_REFUSED" in r.output and "9999wxyz" not in r.output and "sk-bad" not in r.output
+    assert not cli("account", "show", "--harness", "vibe", "--json").output.count('"logged_in": true')
+
+
+def test_login_without_a_terminal_is_2_and_starts_nothing(world, cli):
+    r = cli("account", "login", "--harness", "vibe", tty=False)
+    assert r.exit_code == 2 and "NO_TERMINAL" in r.output and world.accounts.show("vibe").login is None
+
+
+def test_login_from_a_session_is_3(world, cli):
+    sid = world.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd="."))).session
+    r = cli("account", "login", "--harness", "vibe", env={"DEBUSSY_SESSION_ID": sid}, tty=True)
+    assert r.exit_code == 3 and "DIRECTOR_ONLY" in r.output and "Mistral" in r.output
+
+
+def test_check_is_0_when_it_answers_and_1_when_it_does_not(world, cli):
+    r = cli("account", "check", "--harness", "vibe")
+    assert r.exit_code == 1 and "aucune clé" in r.output
+    cli("account", "login", "--harness", "vibe", input=f"{KEY}\n", tty=True)
+    r = cli("account", "check", "--harness", "vibe")
+    assert r.exit_code == 0 and r.output.splitlines()[-1] == "ok" and KEY not in r.output
+    assert json.loads(cli("account", "check", "--harness", "vibe", "--json").output)["ok"] is True
+    world.vibe(good=[])
+    r = cli("account", "check", "--harness", "vibe")
+    assert r.exit_code == 1 and "Invalid API key" in r.output and KEY not in r.output
+
+
+def test_check_of_claude_is_its_default(cli):
+    r = cli("account", "check")
+    assert r.exit_code == 0 and r.output.splitlines()[-1] == "ok"
+
+
+def test_logout_takes_the_key_out_and_is_refused_while_a_vibe_session_runs(world, cli):
+    cli("account", "login", "--harness", "vibe", input=f"{KEY}\n", tty=True)
+    world.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd=".", harness="vibe")))
+    r = cli("account", "logout", "--harness", "vibe")
+    assert r.exit_code == 3 and "RUNNING" in r.output
+    world.sessions.stop("alpha")
+    r = cli("account", "logout", "--harness", "vibe")
+    assert r.exit_code == 0 and r.output.splitlines() == ["logged out"]
+
+
+def test_an_unknown_harness_is_2(cli):
+    r = cli("account", "show", "--harness", "gpt")
+    assert r.exit_code == 2 and "HARNESS" in r.output

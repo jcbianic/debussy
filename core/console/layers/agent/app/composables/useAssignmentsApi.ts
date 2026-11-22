@@ -25,6 +25,7 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   uninstall: (id: string, skills: string[]) => gateway<Installed>(`/api/agents/${encodeURIComponent(id)}/skills/remove`, { method: "POST", body: { skills } }),
   /** The libraries plugged in, one plugged in (422: a folder, or one with no skill), unplugged (409: an agent installs one of its skills), their copies read again. */
   sources: () => gateway<SkillSource[]>("/api/skills/sources"),
+  sourcesUsage: () => gateway<SkillSource[]>("/api/skills/sources/usage"),
   plug: (source: string) => gateway<SkillSource>("/api/skills/sources", { method: "POST", body: { source } }),
   unplug: (source: string) => gateway<unknown>("/api/skills/sources/remove", { method: "POST", body: { source } }),
   refreshSources: () => gateway<SkillSource[]>("/api/skills/sources/update", { method: "POST", body: { source: "" } }),

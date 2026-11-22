@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The instance's catalogue of avatars (ADR 0083): each image a source offers or the instance has pulled, the instance's when pulled and the
+// The instance's catalogue of avatars (ADR 0088): each image a source offers or the instance has pulled, the instance's when pulled and the
 // source's while offered, with its state, its source and a mark when its source holds another image (the choice, replace or keep, is in the
 // tab Updates). One a source offers is pulled from here. Presenter: the page acts (useLibrary).
 import type { AvatarView } from "../../utils/library";

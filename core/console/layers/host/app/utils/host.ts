@@ -26,6 +26,11 @@ export const HOST_LABELS: Record<HostKey, MessageKey> = { cpu: tk("host.measure.
 /** The labels of the header's card, where room is short. */
 export const HOST_SHORT: Record<HostKey, MessageKey> = { cpu: tk("host.short.cpu"), mem: tk("host.short.mem"), swap: tk("host.short.swap"), disk: tk("host.short.disk") };
 const LEVEL_WORDS: Record<HostView["level"], MessageKey> = { ok: tk("host.level.ok"), warn: tk("host.level.warn"), bad: tk("host.level.bad") };
+/** What a component's level says of its temperature (the machine's level words speak of the whole machine). */
+const COMPONENT_WORDS: Record<HostView["level"], MessageKey> = { ok: tk("host.thermal.level.ok"), warn: tk("host.thermal.level.warn"), bad: tk("host.thermal.level.bad") };
+
+/** The macOS thermal pressure, 0 to 4, in words. */
+const PRESSURE_WORDS: readonly MessageKey[] = [tk("host.thermal.words.l0"), tk("host.thermal.words.l1"), tk("host.thermal.words.l2"), tk("host.thermal.words.l3"), tk("host.thermal.words.l4")];
 
 const GIB = 2 ** 30;
 const dec = (x: number, digits: number, { language }: Tongue) => (language === "fr" ? x.toFixed(digits).replace(".", ",") : x.toFixed(digits));
@@ -45,6 +50,27 @@ export function hostDetail(v: HostView, key: HostKey, tongue: Tongue): string {
   return "";
 }
 
+/** The thermal line of the popover, never a share: the pressure in words on a Mac, else the worst temperature in °C with its component. */
+export function hostThermalLine(thermal: NonNullable<HostView["thermal"]>, tongue: Tongue): { value: string; detail: string } {
+  const { t, label } = tongue;
+  const { pressure, temperatures } = thermal;
+  const worst = temperatures[0];
+  if (pressure !== null) return { value: t("host.thermal.pressure", { words: label(PRESSURE_WORDS[pressure]!) }), detail: "" };
+  if (worst) return { value: t("host.thermal.celsius", { n: dec(worst.celsius, 1, tongue) }), detail: t("host.thermal.sensor", { kind: worst.kind, label: worst.label }) };
+  return { value: "", detail: "" };
+}
+
+/** The thermal detail of the Machine tab, a row per component, never a share: on a Mac the pressure in words, else each sensor's °C, worst first. */
+export function hostThermalRows(thermal: NonNullable<HostView["thermal"]>, tongue: Tongue): { key: string; name: string; value: string; level: HostView["level"]; words: string }[] {
+  const { t, label } = tongue;
+  const { pressure, temperatures } = thermal;
+  if (pressure !== null) return [{ key: "pressure", name: t("host.thermal.label"), value: label(PRESSURE_WORDS[pressure]!), level: thermal.level, words: label(COMPONENT_WORDS[thermal.level]) }];
+  return temperatures.map((x) => ({
+    key: `${x.kind}-${x.label}`, name: t("host.thermal.sensor", { kind: x.kind, label: x.label }),
+    value: t("host.thermal.celsius", { n: dec(x.celsius, 1, tongue) }), level: x.level, words: label(COMPONENT_WORDS[x.level]),
+  }));
+}
+
 /** What the history says of itself: its step, since when it holds samples, or that it holds none yet. */
 export function hostHistoryStatus(h: HostHistoryView, zone: string, tongue: Tongue): string {
   const { t } = tongue;
@@ -59,7 +85,7 @@ export function hostSeries(points: readonly HostPoint[], { label }: Tongue): { k
   return HOST_KEYS.map((key) => ({ key, label: label(HOST_LABELS[key]), pieces: hostSegments(points, key) }));
 }
 
-function hostSegments(points: readonly HostPoint[], key: HostKey): { t: number; v: number }[][] {
+function hostSegments(points: readonly HostPoint[], key: "cpu" | "mem" | "swap" | "disk" | "cpu_c" | "nvme_c" | "pressure"): { t: number; v: number }[][] {
   const out: { t: number; v: number }[][] = [];
   let open = false;
   for (const p of points) {
@@ -71,4 +97,18 @@ function hostSegments(points: readonly HostPoint[], key: HostKey): { t: number; 
     open = true;
   }
   return out;
+}
+
+/** The temperatures' history, apart from the shares: °C per kind (CPU, NVMe), or on a Mac the pressure from 0 to 4. Pieces break as the shares'
+ * do. `null` when no point holds either: nothing to draw. The °C scale is 0 to 100, taller only when a reading went past it. */
+export function hostThermalSeries(points: readonly HostPoint[], { label }: Tongue): { max: number; grid: number[]; series: { key: string; label: string; pieces: { t: number; v: number }[][] }[] } | null {
+  if (points.some((p) => p.pressure !== null)) return { max: 4, grid: [0, 1, 2, 3, 4], series: [{ key: "pressure", label: label(tk("host.thermal.chart.pressure")), pieces: hostSegments(points, "pressure") }] };
+  const series = [
+    { key: "cpu_c", label: label(tk("host.thermal.chart.cpu")), pieces: hostSegments(points, "cpu_c") },
+    { key: "nvme_c", label: label(tk("host.thermal.chart.nvme")), pieces: hostSegments(points, "nvme_c") },
+  ];
+  const hottest = Math.max(0, ...series.flatMap((s) => s.pieces.flat().map((p) => p.v)));
+  if (!series.some((s) => s.pieces.length)) return null;
+  const max = Math.max(100, Math.ceil(hottest / 25) * 25);
+  return { max, grid: Array.from({ length: max / 25 + 1 }, (_, i) => i * 25), series };
 }

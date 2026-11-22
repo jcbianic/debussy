@@ -44,7 +44,7 @@ provideOwners({ card: cardOwner, board: boardOwner });   // how a mission shows 
 const { host, error: hostError } = useHost();   // the header's card: the machine at a glance, its measures in a popover
 const { capacity, error: capacityError } = useSessionCapacity();   // the header's card: the runs going over the cap, and its setting in a popover
 const ceilings = useSessionCeilings();
-const { quota, reload: reloadQuota } = useAccountQuota({ look: true });
+const { quota, reload: reloadQuota, pace } = useAccountQuota({ look: true });
 const { account, reload: readAccount, logout, leaving, logoutFailure } = useAccount({ immediate: false });   // read when the quota's popover opens
 const leave = () => logout().then(() => reloadQuota());   // the header's card: the account's quota, read again by the probe when it is stale
 // The header's pill, on every page: which Debussy runs and whether it lags (the gateway checks on its own), its check and its update;
@@ -72,7 +72,7 @@ const { shortcuts } = useInstanceShortcuts({ follow: true });
 const observabilityTabs = useObservabilityTabs();
 const observability = computed(() => observabilityTabs.value.map((tab) => ({ ...tab, label: t("shell.observabilityTab", { tab: tab.label }), icon: OBSERVABILITY_NAV.icon })));
 const parent = computed(() => parentPath(crumbs.value));
-const bound = useKeymap({
+const { bound, run } = useKeymap({
   destinations: () => [...navItems(sections.value), ...observability.value, instanceLink.value, extensionsNav.value, shortcutsPage.value, accountPage.value],
   acts: () => ({
     palette: () => (palette.value = !palette.value),   // ⌘K closes it too (in its field, ? is a letter)
@@ -80,12 +80,11 @@ const bound = useKeymap({
     search: focusSearch,
     up: parent.value ? () => void navigateTo(parent.value!) : undefined,
     sidebar: () => (drawer.narrow.value ? (drawer.open.value = !drawer.open.value) : toggle()),
-    rail: aside.owner.value ? () => (aside.narrow.value ? (aside.open.value = !aside.open.value) : (aside.folded.value = !aside.folded.value)) : undefined,
+    rail: aside.owner.value ? () => (aside.narrow.value ? (aside.open.value = !aside.open.value) : asideToggle(aside)) : undefined,
   }),
   chosen: () => shortcuts.value?.chosen,
 });
 const reach = useReachable();   // the curtain: the server out of reach (a restart, an update), until it answers
-const run = (id: string) => bound.value.find((c) => c.id === id)?.run();
 await steward.ready;
 await settledReads();   // what the header and the sidebar draw is read before the server draws it, so that the browser hydrates onto the same text
 </script>
@@ -109,7 +108,7 @@ await settledReads();   // what the header and the sidebar draw is read before t
         <template #tools>
           <SessionCapacityPill :capacity="capacity ?? null" :ceilings="ceilings.ceilings.value ?? null" :busy="ceilings.busy.value" :error="ceilings.failure.value" @set="ceilings.set" @reset="ceilings.reset" />
           <HostCard :host="host ?? null" />
-          <AccountQuotaCard :quota="quota" :account="account ?? null" :leaving="leaving" :failure="logoutFailure" @open="readAccount()" @logout="leave" />
+          <AccountQuotaCard :quota="quota" :account="account ?? null" :leaving="leaving" :failure="logoutFailure" @open="readAccount()" @logout="leave" @pace="pace" />
           <InstanceStewardPill v-model="steward.draft.value" v-model:files="steward.files.value" :sessions="steward.sessions.value" :persona="steward.persona.value" :busy="steward.starting.value"
                               :failure="steward.startFailure.value" :now="now" @start="steward.start" />
           <InstanceUpdatePill :about="about ?? null" :update="update" :upkeep="steward.upkeep.value ?? null" :now="now" :checking="checking" :check-error="failure" :applying="applying"
@@ -122,7 +121,7 @@ await settledReads();   // what the header and the sidebar draw is read before t
                      :error="fab.adding.failure.value" @submit="fab.add" />
     <ClientOnly>
       <CardDecidePanel v-model:open="decide.open.value" :detail="decide.detail.value" :pieces="decide.pieces.value" :texts="decide.texts.value" :answers="decide.answers.value" :left="decide.remaining.value"
-                       :busy="decide.deciding.busy.value" :failure="decide.deciding.failure.value" @decide="decide.decide" @skip="decide.skip" />
+                       :busy="decide.busy.value" :failure="decide.deciding.failure.value" @decide="decide.decide" @skip="decide.skip" />
     </ClientOnly>
     <AppPalette v-model:open="palette" v-model:search-term="typed" :commands="bound" :cards="found" :answered="answered" @run="run" @open="(n) => navigateTo(`/cards/${n}`)" />
     <Transition name="curtain"><AppCurtain v-if="reach.state.value !== 'up'" :state="reach.state.value" @retry="reach.retry" /></Transition>

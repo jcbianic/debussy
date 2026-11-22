@@ -2,7 +2,7 @@
   "account": {
     "title": "Account",
     "quota": "Quota",
-    "page": "Claude Code account",
+    "page": "Accounts",
     "verdict": {
       "out": "Not connected",
       "differs": "Connected: {email}, expected: {expected}",
@@ -94,6 +94,38 @@
     "retry": "Try again",
     "notConnected": "Claude Code is not connected: no session can run.{expects}",
     "expectsEmail": " This instance expects {email}.",
-    "meta": "The Claude Code account's quota: what is left of it and how it is used."
+    "meta": "The Claude Code account's quota: what is left of it and how it is used.",
+    "pacing": {
+      "burn": "Burn it all",
+      "target": "Follow the target",
+      "window": "Window followed",
+      "mode": "Consumption mode",
+      "within": "within the target: nothing is held",
+      "followed": "{window}, target {target}%",
+      "outside": "Use outside Debussy (terminal, claude.ai) counts in the same window."
+    },
+    "claude": "Claude Code",
+    "key": {
+      "title": "Mistral Vibe",
+      "verdict": {
+        "out": "No key",
+        "in": "Key …{hint}",
+        "set": "Key saved"
+      },
+      "fact": {
+        "key": "Key",
+        "source": "Source"
+      },
+      "hint": "Mistral Vibe sessions run on an API key from the Mistral console. Debussy keeps it in the instance's folder, shows only its last four characters and never shows it again.",
+      "notSaid": "Mistral Vibe does not say who is logged in, nor its plan.",
+      "openConsole": "Make a key in the Mistral console:",
+      "openConsoleLink": "open the Mistral console",
+      "pasteKey": "Paste the key here: it is sent once, tried by a tiny call, and taken out if Mistral refuses it.",
+      "field": "Mistral API key",
+      "verify": "Check",
+      "verifyHint": "A tiny call to Mistral: it spends a few tokens.",
+      "checkOk": "The key works (checked {ago}).",
+      "checkFailed": "The check failed: {why}"
+    }
   }
 }

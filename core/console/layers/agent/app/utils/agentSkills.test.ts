@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   installable, skillAgents, skillBody, skillCandidates, skillPath, skillProblem, skillState, skillUpdate, skillUpdates, skillUse, skillsFiltered,
-  skillsHeld, skillsOffered, toNewSkill, type LibrarySkill,
+  skillsHeld, skillsLibraryRows, skillsOffered, toNewSkill, type LibrarySkill, type SkillSource,
 } from "./agentSkills.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
@@ -60,4 +60,13 @@ test("a skill's page, its body without its head, the agents it may go on and a n
   assert.deepEqual(skillCandidates(listing), [{ id: "k7m2qx", name: "Ravel" }, { id: "lead", name: "lead" }]);
   assert.deepEqual(skillCandidates(null), []);
   assert.deepEqual(toNewSkill("  review ", " Check a diff "), { name: "review", description: "Check a diff" });
+});
+
+test("the rows of the libraries are those of the usage when it is fresh, else the plain ones, with « Utilisés » left unread", () => {
+  const plain = [{ source: "a", used: null, adopted: 1 }] as SkillSource[];
+  const usage = [{ source: "a", used: 1, adopted: 1 }] as SkillSource[];
+  assert.equal(skillsLibraryRows(plain, usage, false), usage);
+  assert.equal(skillsLibraryRows(plain, usage, true), plain); // read again after an act: the fresh plain figures at once
+  assert.equal(skillsLibraryRows(plain, null, false), plain); // not read, or failed
+  assert.equal(skillsLibraryRows(plain, undefined, true), plain);
 });

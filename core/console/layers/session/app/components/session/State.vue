@@ -12,7 +12,7 @@ const spent = computed(() => [{ label: t("session.state.day"), value: usd(props.
 </script>
 
 <template>
-  <BaseFold :title="t('session.state.title')" icon="i-lucide-activity" :count="count">
+  <BaseFold name="session-state-activity" :title="t('session.state.title')" icon="i-lucide-activity" :count="count">
     <ul v-if="present.length" class="sess-state" data-test="state">
       <li v-for="st in present" :key="st">
         <button type="button" :aria-pressed="status === st" @click="emit('filter', status === st ? 'all' : st)">
@@ -22,6 +22,6 @@ const spent = computed(() => [{ label: t("session.state.day"), value: usd(props.
     </ul>
     <p v-else class="sess-state__none">{{ t('session.state.none') }}</p>
   </BaseFold>
-  <BaseFold :title="t('session.state.capacity')" icon="i-lucide-gauge"><SessionCapacity :capacity="capacity" /></BaseFold>
-  <BaseFold :title="t('session.state.cost')" icon="i-lucide-coins"><BaseTiles :tiles="spent" data-test="spent" /></BaseFold>
+  <BaseFold name="session-state-capacity" :title="t('session.state.capacity')" icon="i-lucide-gauge"><SessionCapacity :capacity="capacity" /></BaseFold>
+  <BaseFold name="session-state-cost" :title="t('session.state.cost')" icon="i-lucide-coins"><BaseTiles :tiles="spent" data-test="spent" /></BaseFold>
 </template>

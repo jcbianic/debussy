@@ -20,6 +20,28 @@ from debussy.session import model as d
 from debussy.session.model import Effort, Event, Listed, Message, MessageState, RunStatus, SessionStatus
 
 
+class Kit(BaseModel):
+    """What a session is given to run on, in the words of no harness (ADR 0086, D3): the Agent brick works it out at each launch and
+    each harness's adapter translates it. Tools are named as Claude Code names them (D4).
+
+    `agent`: its id. `instructions`: what the agent is, added to the harness's own. `tools`: the only tools it has, None for all (a
+    read-only agent's already folded by Agent). `denied`: the tools it never has, whole ones and patterns (`Bash(rm *)`) together.
+    `skills`: the names of its skills, when it is not isolated (None: not said). `folders`: the skills installed on it, by name, each at
+    its folder, when it is `isolated` (its own skills alone, the repository's out). `context_file`: the file the Agent brick wrote of the
+    repository's context, given back as instructions; empty for none. `model`, `effort`: as the agent declares them."""
+
+    agent: str = ""
+    instructions: str = ""
+    tools: tuple[str, ...] | None = None
+    denied: tuple[str, ...] = ()
+    skills: tuple[str, ...] | None = None
+    folders: dict[str, str] = {}
+    isolated: bool = False
+    context_file: str = ""
+    model: str = ""
+    effort: str = ""
+
+
 class Start(BaseModel):
     """What a session is started with. Given only for a name that does not exist yet (or whose session is archived)."""
 
@@ -31,7 +53,11 @@ class Start(BaseModel):
     thread: str = ""
     owner: str = ""  # director | external | session:<name> | <kind>:<ref> of another brick; empty: derived from the caller
     instructions: str = ""  # what it is told first, before the message, by the tell that starts it (joined with `SEPARATOR`)
-    args: list[str] = []  # what the starter adds to each run's command line (a brick above's words for Claude Code): kept, never read
+    harness: str = ""  # the CLI of agent it runs on, for good (ADR 0086, D5): `claude` or `vibe`; empty: `claude`
+    kit: Kit | None = None  # what the session is given to run on (ADR 0086): kept, given to each run
+    args: list[
+        str
+    ] = []  # of before the kit: what a starter added to each run's command line in Claude Code's words; read, no longer written
 
     @field_validator("owner")
     @classmethod
@@ -57,14 +83,14 @@ class LaunchTerms(BaseModel):
     then where its predecessor stopped, then what waited for it; the old one is archived. Never during a run: a run going ends as it
     is, and the next one is the new session's. With `hold`, past `at` what waits is held instead, no run and no new session: the brick
     above relieves it (`Sessions.hand_over`). `expects`: the tools the run must have when it starts, as Claude Code's `init` lists them;
-    one missing, the run fails naming it and stops (empty: none expected). `args`: the arguments every run of the owner's sessions is
-    launched with, worked out again by the owner at each launch; None, the session's own as its starter gave them."""
+    one missing, the run fails naming it and stops (empty: none expected). `kit`: what every run of the owner's sessions is given to run
+    on, worked out again by the owner at each launch; None, the session's own as its starter gave it."""
 
     at: float = Field(gt=0, le=1)
     instructions: str = ""
     hold: bool = False
     expects: tuple[str, ...] = ()
-    args: tuple[str, ...] | None = None
+    kit: Kit | None = None
 
 
 class Tell(BaseModel):
@@ -93,6 +119,9 @@ class ToolView(View):
     arg: str = ""
     output: str = ""
     ok: bool = True
+    at: str = ""  # when the call was made (its event's stamp); empty when the stream did not say
+    server: str = ""  # the MCP server it belongs to; empty for a tool of none
+    server_tool: str = ""  # its name within that server
 
 
 class RunModelView(View):
@@ -205,6 +234,30 @@ class MessageView(View):
         )
 
 
+class SentView(View):
+    """A message a session told, word for word, with the session it went to (`to`, its id, and `to_name`)."""
+
+    id: int
+    at: str
+    to: str
+    to_name: str
+    body: str
+    preamble: str = ""
+    text: str = ""
+
+    @classmethod
+    def of(cls, m: Message, to_name: str) -> SentView:
+        return cls(
+            id=m.id or 0,
+            at=m.at,
+            to=m.session,
+            to_name=to_name,
+            body=m.body,
+            preamble=m.body[: m.lead],
+            text=m.body[m.lead + len(d.SEPARATOR) :] if m.lead else m.body,
+        )
+
+
 class TrailLine(View):
     """One act on the trail of a session: who declared it (`actor`, its key, and `actor_name`), which verb, on which run, how it went."""
 
@@ -253,6 +306,7 @@ class SessionView(View):
     cwd: str = ""
     model: str = ""
     effort: Effort = ""
+    harness: str = "claude"  # the CLI of agent it runs on (`claude`, `vibe`), fixed at its birth
     cost_usd: float = 0.0
     runs: int = 0
     pending: int = 0
@@ -292,6 +346,7 @@ class SessionView(View):
             cwd=s.cwd,
             model=s.model,
             effort=s.effort,
+            harness=s.harness,
             cost_usd=s.cost_usd,
             runs=x.runs,
             pending=x.pending,
@@ -328,6 +383,14 @@ class SkillView(View):
     name: str
     count: int
     runs: list[int]
+
+
+class SkillCalls(View):
+    """A skill the runs of a scope called: its name as Claude Code wrote it, how many times, and the start of the run of the last call."""
+
+    name: str
+    calls: int
+    last: str
 
 
 class ConnectorView(View):
@@ -386,6 +449,7 @@ class Trace(View):
     changes: list[ChangeView] = []
     skills: list[SkillView] = []
     connectors: list[ConnectorView] = []
+    servers_read: bool = False  # the `init` of one of its runs was read: the servers it lists (none, maybe) are known
     access: AccessView | None = None
     context: ContextView | None = None
 
@@ -399,6 +463,7 @@ class Capacity(View):
     period: d.Period = "day"
     spent: float = 0.0  # what the runs started within `period` cost: those that ended (a run says its cost at its end); 0 with no budget
     budget_held: bool = False  # the BUDGET gate holds what would start
+    pace_held: str = ""  # why the PACE gate holds what would start, as the brick above said it ("" it holds nothing)
     budget_recomputed: bool = (
         False  # the budget still counts costs that the migration recomputed without the sessions' cumulative (SCHEMA_V11)
     )

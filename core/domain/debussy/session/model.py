@@ -237,6 +237,22 @@ def rate_limits_json(windows: Sequence[RateWindow]) -> str:
     return json.dumps([w.__dict__ for w in windows], separators=(",", ":")) if windows else ""
 
 
+HARNESSES = ("claude", "vibe")  # the CLIs of agent a session may run on (ADR 0086, D1): Claude Code, Mistral Vibe
+
+
+def checked_harness(harness: str) -> str:
+    """The harness a start names (empty: Claude Code), or INVALID `HARNESS` for one that is not known."""
+    if harness and harness not in HARNESSES:
+        raise invalid("HARNESS", f"harnais inconnu {harness!r} : {' | '.join(HARNESSES)}")
+    return harness or "claude"
+
+
+def resumes(harness: str, native: str, has_runs: bool) -> bool:
+    """Whether a run is a resume: the session has run before and its harness can find it again. A harness that gives its own id (Vibe)
+    resumes by it, so a session that never learned it opens a new session of the harness (ADR 0086, D6)."""
+    return has_runs and (harness == "claude" or bool(native))
+
+
 @dataclass(frozen=True)
 class SessionEntry:
     """A session as the ledger holds it. `status`, `ended_at` and `cost_usd` are the roll-up of its runs (`rollup`); `archived_at`
@@ -258,7 +274,12 @@ class SessionEntry:
     cost_usd: float = 0.0
     archived_at: str | None = None
     archived_reason: str = ""
-    args: str = ""  # its runs' launch arguments as its starter gave them, a JSON list ("" for none): kept and given, never read
+    args: str = (
+        ""  # of before the kit: its runs' launch arguments as its starter gave them, a JSON list ("" for none): read, no longer written
+    )
+    kit: str = ""  # what it is given to run on (`Kit`), as JSON ("" for none): given to each run, translated by the harness's adapter
+    harness: str = "claude"  # the CLI of agent it runs on, fixed at its birth (`HARNESSES`, ADR 0086, D5)
+    native: str = ""  # the id its harness gave it, when the harness does not let it choose (Vibe): what a resume goes by (D6)
     context_used: int = 0  # how full its context was at the end of its last run that said so (`filled`), kept for a cheap read
     context_window: int = 0
     context_model: str = ""
@@ -567,3 +588,15 @@ def settled(alive: bool, exit_code: int | None, error: bool) -> RunStatus:
     if exit_code is None:
         return "lost"
     return "done" if exit_code == 0 and not error else "failed"
+
+
+def skills_added(kept: Sequence[tuple[str, int, str]], live: Sequence[tuple[str, dict[str, int]]]) -> list[tuple[str, int, str]]:
+    """The skills called, from those kept (`(name, calls, last)`) and from the live runs read now (each the start of the run and what
+    it called): calls added, the last being the latest start among the runs that called the skill."""
+    calls = {name: n for name, n, _ in kept}
+    last = {name: at for name, _, at in kept}
+    for started, called in live:
+        for name, n in called.items():
+            calls[name] = calls.get(name, 0) + n
+            last[name] = max(last.get(name, ""), started)
+    return sorted((name, n, last[name]) for name, n in calls.items())

@@ -9,7 +9,8 @@ import pytest
 from debussy.kernel.settings import Settings
 from debussy.kernel.work import CONTEXT, Work
 from debussy.session._supervise import supervise
-from debussy.session.runner import ClaudeLocal, Launch, Ref, read_stream
+from debussy.session.claude import ClaudeLocal, read_stream
+from debussy.session.runner import Launch, Ref
 from debussy.session.trace import Edit
 
 
@@ -229,14 +230,14 @@ def test_the_supervisor_writes_claude_s_exit_code_once_it_ends(tmp_path):
     stub.chmod(stub.stat().st_mode | stat.S_IEXEC)
     (tmp_path / "p").write_text("salut")
     files = {k: str(tmp_path / k) for k in ("prompt", "out", "err", "rc")} | {"prompt": str(tmp_path / "p")}
-    assert supervise({"claude": str(stub), "args": [], "cwd": "", **files}) == 4
+    assert supervise({"exe": str(stub), "args": [], "cwd": "", **files}) == 4
     assert (tmp_path / "out").read_text().strip() == "SALUT" and (tmp_path / "rc").read_text() == "4"
 
 
 def test_the_supervisor_of_a_missing_claude_writes_127_and_why(tmp_path):
     (tmp_path / "p").write_text("x")
     files = {k: str(tmp_path / k) for k in ("out", "err", "rc")} | {"prompt": str(tmp_path / "p")}
-    assert supervise({"claude": str(tmp_path / "none"), "args": [], "cwd": str(tmp_path), **files}) == 127
+    assert supervise({"exe": str(tmp_path / "none"), "args": [], "cwd": str(tmp_path), **files}) == 127
     assert (tmp_path / "rc").read_text() == "127" and "none" in (tmp_path / "err").read_text()
 
 

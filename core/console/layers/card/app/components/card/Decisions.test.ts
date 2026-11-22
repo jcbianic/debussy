@@ -35,10 +35,13 @@ test("an option that asks for a note is chosen once it is written, and the choic
   const { find, emitted, set } = await mount(Decisions, { ...BASE });
   const fix = find("[data-test=card-option-validation-fix]") as HTMLButtonElement;
   assert.ok(fix.disabled);
+  assert.equal(fix.dataset.note, "true");   // marked: it waits for a note, not for a state
+  assert.match(find("[data-test=card-note-hint-validation]")!.textContent!, /demande une note pour le handler/);   // the disabled button says why under the note
   const note = find("[data-test=card-note-validation]") as HTMLTextAreaElement;
   note.value = "Trop lent.";
   note.dispatchEvent(new Event("input"));
   await Promise.resolve();
+  assert.equal(find("[data-test=card-note-hint-validation]"), null);   // written: the hint goes
   (find("[data-test=card-option-validation-fix]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.decide?.at(-1), [{ decision: "validation", option: "fix", note: "Trop lent." }]);
   await set({ decisions: [{ ...AWAITED, deposits: [], since: "" }], failure: "refusé" });

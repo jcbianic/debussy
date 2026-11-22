@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Plugging a source in, in two steps (ADR 0077, ADR 0083): the source the Director writes, read by the brick (a Git repository: cloned, what
+// Plugging a source in, in two steps (ADR 0077, ADR 0088): the source the Director writes, read by the brick (a Git repository: cloned, what
 // it offers listed); then, once `plugged` says it is, the skills and the avatars it offers, from which the Director picks those to pull (none:
 // it stays plugged, giving nothing). Presenter: the page plugs and pulls (useLibrary).
 import type { LibrarySkill } from "../../utils/agentSkills";

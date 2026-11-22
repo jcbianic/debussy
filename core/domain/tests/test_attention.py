@@ -14,7 +14,7 @@ from debussy.kernel.instance import FILE, Instance, read
 from debussy.kernel.settings import Settings
 from debussy.queue import Pressure
 from debussy.runtime import Cycle, Phase, UpdateCheck
-from debussy.session import SetCeilings, Start, Tell
+from debussy.session import RateWindowView, SetCeilings, Start, Tell
 
 TOML = '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\nproduct = "acme/app"\n'
 
@@ -62,6 +62,42 @@ def test_a_reached_budget_waits_for_the_director(world, demo, tmp_path):
     assert (a.tone, a.act) == ("warn", "")
     world.sessions.set_ceilings(SetCeilings(no_budget=True), DIRECTOR)
     assert "budget" not in kinds(k)  # the gate opened: the line goes
+
+
+def test_a_pace_that_holds_waits_for_the_director_after_the_budget_with_its_reason(world, demo, tmp_path):
+    k = keeper(world, demo, tmp_path)
+    k.start("")
+    assert "pace" not in kinds(k)  # burn: nothing holds
+    world.at = "2026-11-05T15:00:00Z"
+    run = world.sessions.tell(Tell(name="a", text="x", start=Start(cwd="/w", model="sonnet"))).run
+    world.agent.rate_limits(run, RateWindowView(kind="seven_day", used=0.62, resets_at="2026-11-09T15:00:00Z", status="allowed"))
+    world.sessions.sweep()
+    world.accounts.set_pace("target", "seven_day")
+    [a] = [a for a in k.state().attention if a.kind == "pace"]
+    assert (a.tone, a.act) == ("warn", "")
+    assert a.why == "rythme dépassé : 7 j à 62 % pour une cible de 43 % : en attente"
+    assert k.state().pace_held == a.why
+    world.accounts.set_pace("burn", "seven_day")
+    assert "pace" not in kinds(k)  # the gate opened: the line goes
+
+
+def test_the_pace_line_comes_right_after_the_budget_line():
+    i = Instance(folder=Path("/x"), id="d", name="D", version="0.0.0", product="o/r")
+    out = attention(
+        instance=i,
+        updatable=False,
+        problem="",
+        changed=[],
+        sessions=[],
+        cycle=Phase(),
+        paused=False,
+        budget_held=True,
+        budget_recomputed=True,
+        pace_held="rythme dépassé",
+        queue_held="q",
+        update=None,
+    )
+    assert [a.kind for a in out][:4] == ["budget", "pace", "budget_recomputed", "queue_held"]
 
 
 def test_recomputed_costs_wait_with_a_budget_for_one_period_and_leave_when_it_is_over(world, demo, tmp_path):

@@ -174,19 +174,35 @@ class Version:
     closed: int = 0
 
 
+def address(url: str) -> str:
+    """A link's address as it is told apart: the fragment (`#…`) and the trailing slash left out. One rule, for a deposit as it is
+    checked and for a line from before, read again."""
+    return url.split("#", 1)[0].rstrip("/")
+
+
 def versions(held: Iterable[Artifact], seals: Mapping[int, Collection[str]]) -> dict[str, list[Version]]:
     """The versions of each type its owner holds, in order. Artifacts and seals (a place, and the types it closes) are of one sequence,
     the places of the owner's journal, so a version closes where its owner says. A version is closed by a seal on its type; captures tied
     to a commit open a new one at a new commit (two deposits at one commit are one version); any other deposit joins the open version
-    when it shares the token of the last (one from before the tokens has none: it joins, as it always did). A seal on a closed version
-    closes it again, at its own place. The one rule the owner's page and its recap both count by."""
+    when it shares the token of the last (one from before the tokens has none: it joins, as it always did). A link is no version of
+    the last: its version is its address (`address`), so two addresses are two versions, in the order of their first deposit, and one
+    address deposited again joins its own (the last title is the last artifact's), unless a seal closed it since. A seal on a closed
+    version closes it again, at its own place. The one rule the owner's page and its recap both count by."""
     found: dict[str, list[tuple[list[Artifact], int]]] = {}
     closed: dict[str, bool] = {}
     last: dict[str, tuple[str, str]] = {}  # the token and the commit of a type's last deposit
+    open_link: dict[tuple[str, str], int] = {}  # the version a link's address is deposited into, while it is open
     events: list[tuple[int, Artifact | Collection[str]]] = [(a.place, a) for a in held] + list(seals.items())
     for place, x in sorted(events, key=lambda e: e[0]):
         if isinstance(x, Artifact):
             d, t = x.deposit, x.deposit.type
+            if d.url:
+                key = (t, address(d.url))
+                if key not in open_link:
+                    found.setdefault(t, []).append(([], 0))
+                    open_link[key] = len(found[t]) - 1
+                found[t][open_link[key]][0].append(x)
+                continue
             token, commit = last.get(t, ("", ""))
             if closed.get(t, True) or (d.commit and d.commit != commit) or (not d.commit and d.set and d.set != token):
                 found.setdefault(t, []).append(([], 0))
@@ -195,7 +211,13 @@ def versions(held: Iterable[Artifact], seals: Mapping[int, Collection[str]]) -> 
             found[t][-1][0].append(x)
         else:
             for t in x:
-                if found.get(t):
+                if not found.get(t):
+                    continue
+                if any(k[0] == t for k in open_link):
+                    for k in [k for k in open_link if k[0] == t]:
+                        i = open_link.pop(k)
+                        found[t][i] = (found[t][i][0], place)
+                else:
                     found[t][-1] = (found[t][-1][0], place)
                     closed[t] = True
     return {t: [Version(tuple(a), c) for a, c in vs] for t, vs in found.items()}
@@ -781,7 +803,7 @@ def config(text: str) -> str:
 
 
 def checked_url(text: str) -> str:
-    """A link's address, trimmed, or refused: https, no blank in it, `URL_MAX` characters at most."""
+    """A link's address, trimmed and normalised (`address`), or refused: https, no blank in it, `URL_MAX` characters at most."""
     url = text.strip()
     try:
         ok = urlsplit(url).scheme == "https" and bool(urlsplit(url).netloc) and not any(c.isspace() for c in url)
@@ -789,4 +811,4 @@ def checked_url(text: str) -> str:
         ok = False
     if not ok or len(url) > URL_MAX:
         raise invalid("URL", f"une adresse https d'au plus {URL_MAX} caractères, sans espace")
-    return url
+    return address(url)

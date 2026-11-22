@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The screen of trust (ADR 0083): what pulling an agent of a source would write and grant, read and written nowhere: its model and effort, the tools
+// The screen of trust (ADR 0088): what pulling an agent of a source would write and grant, read and written nowhere: its model and effort, the tools
 // it may and may not use, the paths it keeps, its skills (those the catalogue lacks marked), the `debussy` commands it cites (those the CLI lacks
 // marked: the pull is closed), its face, then the file whole, which is what a pull writes. A face the instance lacks and a source offers has a button
 // of its own: pulling the avatar is another act, never a consequence. Presenter: the page pulls (it holds the word, the source and the version).

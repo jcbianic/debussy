@@ -29,7 +29,7 @@ const HOLDS = computed(() => [{ id: "bad", label: t("queue.holdBad"), hint: t("q
 </script>
 
 <template>
-  <BaseFold :title="t('queue.settings')" icon="i-lucide-sliders-horizontal">
+  <BaseFold name="queue-rail-settings" :title="t('queue.settings')" icon="i-lucide-sliders-horizontal">
     <p v-if="!ceilings" class="rail-note" data-test="queue-ceilings-none">{{ t("queue.settingsNone") }}</p>
     <template v-else>
       <div class="queue-set">

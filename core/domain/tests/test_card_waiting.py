@@ -4,7 +4,7 @@ is full or paused, a gate holds its handler), each with its reason, its place in
 computed once in the brick, whatever the search of the board's page. Through the interface, on an in-memory ledger."""
 
 from debussy.board import SetCapacity, SetPause
-from debussy.card import Decide, NewCard, Write
+from debussy.card import Decide, NewCard, Split, SubCard, Write
 from debussy.cycle import DIRECTOR_WORDS
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.session import Start, Tell
@@ -89,6 +89,16 @@ def test_nothing_waits_on_a_board_where_every_card_has_its_place(world):
     world.define("wait", WAIT)
     new(world)
     assert world.cards.waiting("wait").cards == []
+
+
+def test_a_split_s_cards_drawn_in_their_group_wait_as_any_other(world):
+    world.define("wait", WAIT)
+    world.paused = True  # the pass is held: no handler starts
+    mother = new(world)
+    world.cards.split(str(mother), Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu")]))
+    on = world.cards.on_board("wait")
+    assert sorted(p.card.id for col in on.columns for g in col.groups for p in g.cards) == [mother, mother + 1, mother + 2]
+    assert reasons(world) == dict.fromkeys((mother, mother + 1, mother + 2), ("start", 0))  # none of them hides in a group
 
 
 # ---- what waits for the Director
@@ -213,3 +223,44 @@ def test_what_waits_for_the_director_is_what_awaiting_lists_and_counts_on_every_
     assert world.cards.counts().awaiting.get("other", 0) == 0
     world.cards.on_board("wait", "introuvable")  # a search narrows the board's page, never what waits for the Director
     assert yours(world) == [x.card.id for x in world.cards.awaiting().cards if x.card.board == "wait"] != []
+
+
+def test_what_waits_and_what_awaits_the_director_place_the_live_cards_alone(world, monkeypatch):
+    """A board's ended cards never wait (their activity is `done`): `waiting` and `awaiting` place none of them, the board's own
+    reading (`on_board`) every one; a board's page reads all three on each tick, and its ended cards only grow."""
+    from debussy.card import Cards
+
+    world.define("wait", WAIT)
+    world.paused = True
+    live = new(world)
+    for _ in range(3):
+        world.cards.set_state(str(new(world)), "done")
+    placed: list[int] = []
+    activity = Cards._activity
+
+    def counted(c, *args, **kwargs):
+        placed.append(c.id)
+        return activity(c, *args, **kwargs)
+
+    monkeypatch.setattr(Cards, "_activity", staticmethod(counted))
+    assert [x.card for x in world.cards.waiting("wait").cards] == [live]
+    world.cards.awaiting("wait")
+    assert placed == [live, live]
+    placed.clear()
+    world.cards.on_board("wait")
+    assert len(placed) == 4
+
+
+def test_what_waits_is_among_the_newest_cards_the_board_shows_even_when_the_newest_have_ended(world, monkeypatch):
+    from debussy.card import Cards
+
+    monkeypatch.setattr(Cards, "SHOWN", 5)  # the page's 500, made small
+    world.define("wait", WAIT)
+    world.paused = True  # no handler starts: every live card waits its start
+    oldest = [new(world) for _ in range(2)]  # out of the page once 5 newer are there
+    kept = [new(world) for _ in range(2)]
+    for _ in range(3):
+        world.cards.set_state(str(new(world)), "done")
+    shown = {p.card.id for col in world.cards.on_board("wait").columns for s in col.states for p in s.cards}
+    assert len(shown) == 5 and not shown & set(oldest) and set(kept) <= shown
+    assert {x.card for x in world.cards.waiting("wait").cards} == set(kept)

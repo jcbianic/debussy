@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  accountExpectedSaid, accountFacts, accountVerdict, quotaHistoryStatus, quotaLabel, accountTone, quotaPace, quotaPct, quotaResets, quotaSeen, quotaSeries,
-  quotaShort, type Account, type AccountQuotaHistory, type AccountQuotaWindow,
+  accountExpectedSaid, accountFacts, checkSaid, keyFacts, keyVerdict, accountVerdict, pacingFollowed, pacingState, quotaHistoryStatus, quotaLabel, accountTone, quotaPace, quotaPct, quotaResets, quotaSeen, quotaSeries,
+  quotaShort, type Account, type AccountCheck, type AccountKey, type AccountQuotaHistory, type AccountQuotaWindow,
 } from "./account.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
@@ -50,7 +50,7 @@ test("a level, a window's or the quota's, is the tone of its name", () => {
 
 test("who read it and when, and when a window starts again", () => {
   const reading = { seen_at: "2026-11-09T09:48:00Z", windows: [], source: "run" as const, session_name: "alpha" };
-  const q = { level: "ok" as const, fresh: true, probed_at: null, problem: "", expected: NONE };
+  const q = { level: "ok" as const, fresh: true, probed_at: null, problem: "", expected: NONE, pacing: { mode: "burn", kind: "seven_day", set_at: null, held: "" } };
   assert.equal(quotaSeen({ ...q, reading }, NOW, FR_TONGUE), "lu il y a 12 min par la session alpha");
   assert.equal(quotaSeen({ ...q, reading: { ...reading, source: "probe" }, fresh: false }, NOW, FR_TONGUE), "lu il y a 12 min par la sonde (périmé)");
   assert.match(quotaSeen({ ...q, reading: null, fresh: false }, NOW, FR_TONGUE), /^jamais lu/);
@@ -92,4 +92,35 @@ test("a window is said against its target, and nothing without one", () => {
   assert.equal(quotaPace(win({ target: 0.5, pace: "below" }), FR_TONGUE), "en dessous de la cible (cible 50 %)");
   assert.equal(quotaPace(win({ target: 0.5, pace: "on" }), FR_TONGUE), "dans la cible (cible 50 %)");
   assert.equal(quotaPace(win({}), FR_TONGUE), "");
+});
+
+test("the pace is said: the reason it holds, within the target, nothing in burn; the window followed with its target", () => {
+  const pacing = (over: object) => ({ mode: "target", kind: "seven_day", set_at: null, held: "", ...over });
+  const q = (over: object) => ({ level: "ok" as const, fresh: true, probed_at: null, problem: "", expected: NONE, reading: { seen_at: "2026-11-09T09:48:00Z", windows: [win({ target: 0.5 })], source: "run" as const, session_name: "" }, pacing: pacing(over) });
+  assert.equal(pacingState(q({ mode: "burn" }), FR_TONGUE), "");
+  assert.equal(pacingState(q({}), FR_TONGUE), "dans la cible : rien n'est retenu");
+  assert.equal(pacingState(q({ held: "rythme dépassé" }), FR_TONGUE), "rythme dépassé");
+  assert.equal(pacingFollowed(q({}), FR_TONGUE), "7 jours, cible 50 %");
+  assert.equal(pacingFollowed(q({ kind: "five_hour" }), FR_TONGUE), "5 heures");
+});
+
+const key = (o: Partial<AccountKey>): AccountKey =>
+  ({ harness: "vibe", logged_in: true, method: "api_key", provider: "mistral", email: "", organization: "", plan: "", expires_at: "", hint: "abcd", source: ".env", login: null, expected: NONE, ...o });
+
+test("the Mistral verdict says a key is there, by its last four characters, or that none is", () => {
+  assert.deepEqual(keyVerdict(key({}), FR_TONGUE), { tone: "ok", text: "Clé …abcd" });
+  assert.deepEqual(keyVerdict(key({ hint: "" }), FR_TONGUE), { tone: "ok", text: "Clé enregistrée" });
+  assert.deepEqual(keyVerdict(key({ logged_in: false, hint: "" }), FR_TONGUE), { tone: "neutral", text: "Aucune clé" });
+});
+
+test("the Mistral facts are the key's end and where it is read from, and never who or which plan", () => {
+  assert.deepEqual(keyFacts(key({}), FR_TONGUE).map((f) => [f.label, f.value]), [["Clé", "…abcd"], ["Source", ".env"]]);
+  assert.deepEqual(keyFacts(key({ hint: "", source: "" }), FR_TONGUE), []);
+});
+
+test("the check says the key works and when, or why it does not", () => {
+  const NOW_ = Date.parse("2026-11-09T10:12:00Z");
+  const check = (o: Partial<AccountCheck>): AccountCheck => ({ account: key({}), ok: true, why: "", at: "2026-11-09T10:00:00Z", ...o });
+  assert.equal(checkSaid(check({}), NOW_, FR_TONGUE), "La clé fonctionne (vérifiée il y a 12 min).");
+  assert.equal(checkSaid(check({ ok: false, why: "Invalid API key" }), NOW_, FR_TONGUE), "La vérification a échoué : Invalid API key");
 });

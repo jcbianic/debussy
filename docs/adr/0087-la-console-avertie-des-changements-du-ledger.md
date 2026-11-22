@@ -1,0 +1,55 @@
+# ADR 0087 — La console est avertie quand le ledger change, plutôt que de tout relire toutes les 2 s
+
+**Statut** : proposé (2026-11-21). Amende la règle *What the console polls is cheap* d'AGENTS.md : ce que la console relit du ledger, elle
+le relit quand le ledger a changé.
+
+## Le contexte
+
+La console reste ouverte toute la journée et relit la passerelle toutes les 2 s, chaque lecture sur son minuteur. Mesuré sur une
+instance de 80 cartes, au repos, après jcbianic/debussy#851 : de 2 à 5 lectures par seconde selon la page. Chacune prend le verrou du
+ledger et coûte de 2 à 15 ms ; elles partent ensemble, au même tic, et se font la queue : de 20 à 60 ms vues du navigateur. Au repos, rien
+n'a changé entre deux lectures : presque tout ce travail redit la même chose.
+
+## Les décisions
+
+**D1. La passerelle dit à la console que le ledger a changé, par un flux (`GET /changes`, `text/event-stream`).** Un événement par
+changement, plus un commentaire toutes les 15 s qui garde la connexion ouverte. Le flux passe la porte du Directeur comme toute route
+(ADR 0027) et le relais `/api/**` de la console tel quel : le proxy de Nitro (h3) transmet le corps par morceaux.
+
+*Pas un WebSocket.* Le message ne va que dans un sens, et la console agit déjà par HTTP. Le relais de la console ne fait pas passer la
+mise à niveau d'un WebSocket : il aurait fallu un relais à lui, pour rien de plus.
+
+**D2. Le flux ne dit pas ce qui a changé : seulement que le ledger a bougé.** La console relit alors ce qu'elle montre. Le repère est
+celui du fichier, `Ledger.mark` : `PRAGMA data_version` (un commit d'un autre processus, la CLI d'une session) et les lignes que la
+connexion de la passerelle a changées (les actes du Directeur, la passe). Aucune table, aucune migration, aucune brique ne le connaît. La
+passerelle le lit toutes les secondes (`Watch`, une boucle pour toutes les consoles ouvertes) et le préfixe de son démarrage : un
+redémarrage est un changement.
+
+*Un signal par zone (un board, une carte, les sessions) attend.* Il dirait mieux, sur une instance occupée, quelle lecture refaire ; il
+faudrait savoir quelle zone a changé, donc un compteur par brique ou des déclencheurs par table : un chantier, pour un gain qui reste à
+mesurer. Au repos, la passe n'écrit qu'un relevé de la machine et du quota toutes les 5 minutes : le signal global suffit à faire taire
+la console. Sur une instance occupée, il bouge à chaque passe, et la console relit au rythme d'aujourd'hui, jamais plus vite (D3) : pas de régression.
+
+**D3. Une lecture du ledger se relit quand il a bougé, jamais plus souvent que sa période, et au moins toutes les 30 s.** Les
+minuteurs de la console restent (`usePolling`) ; leur horloge (`changing`, `utils/polling.ts`) tique quand le flux dit que le ledger a
+bougé, à l'instant si sa période s'est écoulée depuis la dernière lecture, sinon au tic suivant de sa période : un ledger qui bouge
+chaque seconde, une instance occupée, se relit au rythme d'avant, pas plus (relire à chaque mouvement doublait la charge de la
+passerelle et retardait le rendu des pages). Tant que le flux est fermé, l'horloge tique sur sa période : la console sans flux est
+celle d'avant. Flux ouvert, une lecture se refait au plus tard 30 s (ou sa période, si
+elle est plus longue) après la dernière : ce qu'une vue juge au temps qui passe (une carte en retard, une attente qui dure) bouge sans
+qu'aucune ligne s'écrive.
+
+**D4. Une lecture hors du ledger le dit (`outside: true`) et garde sa période.** Rien ne dit qu'une trace de run, la machine, la sortie
+d'un job, le fichier de l'instance ou les fichiers d'un dossier de boards ont bougé : ce sont les routes que `TOUCHING` nomme
+(core/tests/test_polled.py). `test_a_polled_read_outside_the_ledger_says_so_and_only_it_does` tient les deux sens : une lecture d'une
+route de `TOUCHING` dit `outside: true`, et aucune autre.
+
+**D5. Arrêter Debussy n'attend pas les flux.** Un flux ne finit jamais de lui-même : la passerelle (uvicorn,
+`timeout_graceful_shutdown`) et la console (Nitro, `NITRO_SHUTDOWN_TIMEOUT`), qui le relaie, l'attendent une seconde puis le coupent,
+au lieu d'attendre que `debussy stop` les tue au bout de 5 s. Le navigateur rouvre un flux perdu de lui-même (`retry`, 2 s) ; la porte
+(`/login`) n'en ouvre pas, la passerelle le refuserait ; un flux refusé (la session finie, une passerelle absente), le plugin de la
+console le rouvre au bout de 5 s ou à la page suivante.
+
+**D6. Une passe qui n'a rien à faire n'écrit rien.** Sinon le repère bougerait à chaque passe et réveillerait toutes les consoles
+ouvertes, toutes les 2 s, au repos : c'était le cas du curseur de l'Agent (`assignment_ended`), réécrit tel quel à chaque passe. Une
+écriture qui ne change rien ne s'écrit pas ; `test_a_pass_with_nothing_to_do_writes_nothing_so_the_ledgers_mark_stays` le tient.

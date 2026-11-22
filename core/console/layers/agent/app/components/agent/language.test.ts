@@ -11,6 +11,8 @@ import SkillsCatalogue from "./SkillsCatalogue.vue";
 import LibrarySources from "./LibrarySources.vue";
 import LibraryUpdates from "./LibraryUpdates.vue";
 import Posts from "./Posts.vue";
+import Evolve from "./Evolve.vue";
+import Discussions from "./Discussions.vue";
 
 const agent = { id: "lead", declared_by: ["core", "instance"], name: "Ravel", shown: "Ravel", face: "", personality: "Précis, sobre.", instructions: "", model: "opus", effort: "high", skills: ["tdd"], allowed_tools: [], disallowed_tools: [], error: "", assignments: 2, cost_usd: 0.5, department: "" } as unknown as AgentView;
 const post = { agent: "lead", on_duty: false, scope: "ticket:7", scope_name: "Le ticket 7", post: "Chef du ticket", function: "handler", weight: 3, share: 75, requests: "" } as unknown as AgentPost;
@@ -56,5 +58,23 @@ test("the page Skills' views say their words in English", async () => {
     assert.match((await mount(LibraryUpdates, { skills: [], avatars: [], busy: false })).find("[data-test=library-updates]")!.textContent!, /Everything is up to date\./);
     const updates = await mount(LibraryUpdates, { avatars: [], skills: [skill({ name: "tri", state: "pulled", version: "v1", update: "v2", agents: [] })], busy: false });
     assert.equal(updates.find("[data-test=skills-upgrade-all]")!.textContent!.trim(), "Update the skill");
+  });
+});
+
+test("the menu Evolve speaks English", async () => {
+  await inLanguage("en", async () => {
+    const { find } = await mount(Evolve);
+    assert.match(find("[data-test=agent-evolve]")!.textContent!, /Evolve/);
+    assert.match(find("[data-test=agent-evolve-discuss]")!.textContent!, /Discuss with the steward[\s\S]*Nothing is changed; a decision becomes a request followed apart\./);
+    assert.match(find("[data-test=agent-evolve-learn]")!.textContent!, /Learn from its missions[\s\S]*The HR agent reads its missions again and proposes a change\./);
+  });
+});
+
+test("the table of discussions with the steward speaks English", async () => {
+  const thread = { id: 1, key: "assignment:1", name: "agent-air", owner: "director", archived: false, current: { id: "id-1", name: "agent-air", status: "done", awaits: true } } as never;
+  await inLanguage("en", async () => {
+    const { find } = await mount(Discussions, { discussions: [thread] });
+    assert.match(find("[data-test=discussions]")!.textContent!, /Discussion[\s\S]*Current session/);
+    assert.equal(find("[data-test=discussion-awaits]")!.textContent, "waits for you");
   });
 });

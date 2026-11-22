@@ -16,7 +16,7 @@ tree a folder is in (a look at the folders, no process).
     export(repo, commit, path, folder)    a folder of the copy as it is at a commit, written in `folder` (a skill pulled, ADR 0077)
     changes(repo, old, new, path)         the diff of a folder between two commits, line by line (a skill's update)
     blob(repo, commit, path, limit)       a file of the copy as it is at a commit, its bytes; None when it is no file there; INVALID (TOO_BIG)
-                                          when it is over `limit` bytes, its size read before its content (an avatar pulled, ADR 0083)"""
+                                          when it is over `limit` bytes, its size read before its content (an avatar pulled, ADR 0088)"""
 
 from __future__ import annotations
 

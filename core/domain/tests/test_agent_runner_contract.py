@@ -12,7 +12,8 @@ import pytest
 from debussy.kernel.settings import Settings
 from debussy.kernel.work import Work
 from debussy.session import FakeAgent, RateWindowView
-from debussy.session.runner import AgentRunner, ClaudeLocal, Events, Launch, Ref
+from debussy.session.claude import ClaudeLocal
+from debussy.session.runner import AgentRunner, Events, Launch, Ref
 from debussy.session.trace import Call, Edit, Init, RunTrace, Usage
 
 # A stand-in for `claude -p`: it sets up, calls a tool, edits a file, reports its context and the account's rate limits, says one

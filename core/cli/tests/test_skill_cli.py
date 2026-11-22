@@ -45,8 +45,9 @@ def test_a_library_is_plugged_listed_checked_and_unplugged_and_a_folder_is_refus
     r = cli("skills", "source", "add", "--source", "acme/skills")
     assert r.exit_code == 0 and "2 skill(s) offered" in r.output
     assert cli("skills", "source", "add", "--source", "acme/skills").exit_code == 3  # plugged already
-    assert json.loads(cli("skills", "source", "list", "--json").output)[0]["skills"] == 2
-    assert "acme/skills" in cli("skills", "source", "list").output
+    assert json.loads(cli("skills", "source", "list", "--json").output)[0]["available"] == 2
+    listed = cli("skills", "source", "list").output
+    assert "acme/skills" in listed and "available 2  pulled 0  adopted 0" in listed
     assert "acme/skills: 2 skill(s)" in cli("skills", "source", "update").output
     assert cli("skills", "source", "remove", "--source", "elsewhere").exit_code == 1
     assert cli("skills", "source", "remove", "--source", "acme/skills").exit_code == 0
@@ -55,7 +56,8 @@ def test_a_library_is_plugged_listed_checked_and_unplugged_and_a_folder_is_refus
 
 def test_a_library_said_with_its_problem(cli, world, remote, tmp_path):
     (world.folder.parent / "skills.toml").write_text(f'[[source]]\nsource = "{tmp_path}"\n')
-    assert "un dossier" in cli("skills", "source", "list").output
+    listed = cli("skills", "source", "list").output
+    assert "un dossier" in listed and "available -  pulled 0" in listed
 
 
 def test_skills_are_pulled_upgraded_made_own_written_and_dropped(cli, world, remote):

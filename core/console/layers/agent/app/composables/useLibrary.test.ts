@@ -8,7 +8,7 @@ import { useLibrary } from "./useLibrary.ts";
 startEach(import.meta.url);
 
 const catalogue = [{ name: "tdd", description: "", source: "acme/s", path: "tdd", state: "library", version: "", update: "", origin: "", agents: [], installed: false }] as LibrarySkill[];
-const sources = [{ source: "acme/s", commit: "abc1234", skills: 1, path: "/rt", problem: "" }] as SkillSource[];
+const sources = [{ source: "acme/s", commit: "abc1234", available: 1, pulled: 0, adopted: 0, path: "/rt", problem: "" }] as SkillSource[];
 
 const avatars = [{ name: "bach.png", source: "acme/s", state: "offered", version: "", update: "" }] as AvatarView[];
 
@@ -147,5 +147,22 @@ test("an agent is pulled at the version shown, then everything is read again; MO
   assert.equal(await result.pullAgent("ravel", "acme/s", "abc1234"), false);
   assert.match(result.failure.value, /est passée/);
   assert.equal(gateway.to("GET /api/templates").length, 2);
+  await unmount();
+});
+
+test("the usage is read only on demand, then again after an act", async () => {
+  plays();
+  gateway.on("GET /api/skills/sources/usage", () => [{ ...sources[0], used: 1 }]);
+  gateway.on("POST /api/skills/pull", () => ["tdd"]);
+  const { result, unmount } = await mountComposable(() => useLibrary());
+  await settle();
+  assert.equal(gateway.to("GET /api/skills/sources/usage").length, 0);
+  await result.pull(["tdd"]); // an act before the usage was asked: it stays unasked
+  assert.equal(gateway.to("GET /api/skills/sources/usage").length, 0);
+  await result.readUsage();
+  assert.equal(result.usage.value?.[0]?.used, 1);
+  assert.equal(gateway.to("GET /api/skills/sources/usage").length, 1);
+  await result.pull(["tdd"]);
+  assert.equal(gateway.to("GET /api/skills/sources/usage").length, 2);
   await unmount();
 });

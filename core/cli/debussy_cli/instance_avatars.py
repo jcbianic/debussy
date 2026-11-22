@@ -1,4 +1,4 @@
-"""instance_avatars: the avatars a library offers, which the instance pulls (ADR 0083; `debussy instance avatars`). The library is plugged in
+"""instance_avatars: the avatars a library offers, which the instance pulls (ADR 0088; `debussy instance avatars`). The library is plugged in
 by `debussy skills source add`; an avatar is a file of its `avatars/`, pulled at the same path of the instance.
 
 debussy instance avatars list [--json]   each avatar a plugged library offers, and those pulled: offered or pulled (its version)

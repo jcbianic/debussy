@@ -20,13 +20,12 @@ test("a skill's use counts its calls, each word agreeing with its number, at 0, 
   assert.match(skillProblem({ installed: true, in_catalogue: false }, en), /^neither pulled nor one of the instance's skills/);
 });
 
-test("a source says its version and what it offers by kind, each word agreeing with its number, none at zero", () => {
-  const line = (tongue: typeof fr, n: { skills: number; avatars: number; agents: number }) => sourceLine({ source: "acme/s", commit: "a1b2c3d", ...n, problem: "" }, tongue);
-  const counts = [[1, 1, 1], [2, 2, 2], [0, 1, 0]].map(([skills, avatars, agents]) => ({ skills: skills!, avatars: avatars!, agents: agents! }));
-  assert.deepEqual(counts.map((n) => line(fr, n)), ["acme/s · @a1b2c3d · 1 skill · 1 avatar · 1 agent", "acme/s · @a1b2c3d · 2 skills · 2 avatars · 2 agents", "acme/s · @a1b2c3d · 1 avatar"]);
-  assert.deepEqual(counts.map((n) => line(en, n)), ["acme/s · @a1b2c3d · 1 skill · 1 avatar · 1 agent", "acme/s · @a1b2c3d · 2 skills · 2 avatars · 2 agents", "acme/s · @a1b2c3d · 1 avatar"]);
-  assert.equal(line(en, { skills: 0, avatars: 0, agents: 0 }), "acme/s · @a1b2c3d · 0 skills");
-  assert.equal(sourceLine({ source: "acme/s", commit: "", skills: 0, avatars: 0, agents: 0, problem: "unreachable" }, en), "acme/s · unreachable");
+test("a source says its version and what it offers beyond skills, each word agreeing with its number, none at zero", () => {
+  const line = (tongue: typeof fr, n: { avatars: number; agents: number }) => sourceLine({ source: "acme/s", commit: "a1b2c3d", ...n, problem: "" }, tongue);
+  const counts = [[1, 1], [2, 2], [0, 1], [0, 0]].map(([avatars, agents]) => ({ avatars: avatars!, agents: agents! }));
+  assert.deepEqual(counts.map((n) => line(fr, n)), ["acme/s · @a1b2c3d · 1 avatar · 1 agent", "acme/s · @a1b2c3d · 2 avatars · 2 agents", "acme/s · @a1b2c3d · 1 agent", "acme/s · @a1b2c3d"]);
+  assert.deepEqual(counts.map((n) => line(en, n)), ["acme/s · @a1b2c3d · 1 avatar · 1 agent", "acme/s · @a1b2c3d · 2 avatars · 2 agents", "acme/s · @a1b2c3d · 1 agent", "acme/s · @a1b2c3d"]);
+  assert.equal(sourceLine({ source: "acme/s", commit: "", avatars: 0, agents: 0, problem: "unreachable" }, en), "acme/s · unreachable");
 });
 
 test("a skill's state, its update, its agents are said in English, and in French", () => {

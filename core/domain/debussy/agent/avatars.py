@@ -1,4 +1,4 @@
-"""avatars: the images an instance pulls from a library (ADR 0083). A source offers them in its `avatars/` folder, one file each, no
+"""avatars: the images an instance pulls from a library (ADR 0088). A source offers them in its `avatars/` folder, one file each, no
 metadata, no folder around it; the instance has them at the same path, `avatars/<word>.<ext>`, which an agent's `persona.face` cites as it
 is, and a line `[[avatar]]` of `library.toml` (committed) says where the file came from and at which version. Only the Director pulls, and
 nothing is ever written over: the file of the instance is the reference.
@@ -67,7 +67,7 @@ class Avatars:
             runtime / "skills",
             kind="avatar",
             check=checked,
-            only="seul le Directeur tire un avatar dans l'instance (ADR 0083)",
+            only="seul le Directeur tire un avatar dans l'instance (ADR 0088)",
             fetch=fetch,
             refresh=refresh,
         )

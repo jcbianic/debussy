@@ -1,17 +1,16 @@
 """library: the skills an agent can have (ADR 0066, ADR 0077). The instance plugs libraries in (Git repositories, written in its
 `library.toml`, each copied into the runtime) and pulls the skills it wants from them: a line of `library.toml` (committed) says a skill's
 library, folder and version, and the runtime keeps it downloaded at that version, where no agent reads it. What comes from a repository
-(Git, the copies, the lockfile, the versions) is the upstream's (`upstream.py`, ADR 0083); the library reads skills in what it hands back. A skill of the instance lives
+(Git, the copies, the lockfile, the versions) is the upstream's (`upstream.py`, ADR 0088); the library reads skills in what it hands back. A skill of the instance lives
 in its `skills/` folder, committed: written there, or made its own from a pulled one. The catalogue is the instance's skills and those
-pulled; an agent has those installed on it (`skills = [...]` in its file, the Director's act) and no other: its session runs with a plugin
-of them alone, assembled here, never the skills of the repository it works in.
+pulled; an agent has those installed on it (`skills = [...]` in its file, the Director's act) and no other: its session runs on those
+alone, never the skills of the repository it works in.
 
-    Library(agents, runtime, claude=)  over the instance's `agents/` folder (None: no instance), the runtime, where copies are kept,
-                                    and the instance's Claude folder, whose settings give the hooks a session runs
-    .sources()                      the libraries plugged in, each with its skills' number and the version its copy is at (`SkillSource`)
+    Library(agents, runtime)        over the instance's `agents/` folder (None: no instance) and the runtime, where copies are kept
+    .sources()                      the libraries plugged in, each with its funnel (offered, pulled, installed) and the version its copy is at (`SkillSource`)
     .add(ref, caller)               a library plugged in, a whole repository or one of its folders: the Director's; refused when it
                                     holds no skill, is plugged already, or names a folder off its default branch or not in it
-    .remove(ref, caller)            a library unplugged, its pins with it; refused while an agent installs one of its skills pulled
+    .remove(ref, caller)            a library unplugged, its lines with it; refused while an agent installs one of its skills pulled
     .update(ref, caller)            the copies of the libraries read again (one, or each when `ref` is empty): « Vérifier »
     .catalogue(id)                  every skill: the instance's, pulled, or offered by a library, with its state, version, update and
                                     agents (`LibrarySkill`), those of the agent `id` marked installed
@@ -25,17 +24,16 @@ of them alone, assembled here, never the skills of the repository it works in.
     .installed(id)                  the skills an agent's file installs
     .install(id, names, caller)     skills installed on an agent, written in its file (the Director's), a library's skill pulled first;
                                     refused, saying so, for a name no library holds; `.uninstall(id, names, caller)` the other way
-    .isolation(role, cwd)           Claude Code's arguments for a session of `role`: no setting source, the instance's hooks (`--settings`,
-                                    nothing else of its settings), a plugin of its installed skills and the instructions of `cwd`'s
-                                    repository given back"""
+    .isolation(role, cwd)           what keeps a session of `role` to its own skills (`Isolation`): the folder of each skill installed on
+                                    it, and the file of the instructions of `cwd`'s repository, given back; how a harness has them is
+                                    its adapter's (the plugin and the hooks of Claude Code's are `session/claude.py`)"""
 
 from __future__ import annotations
 
 import builtins
 import hashlib
-import json
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -43,14 +41,13 @@ from debussy.agent import context
 from debussy.agent.avatars import offers
 from debussy.agent.identity import AGENTS, Agent
 from debussy.agent.lockfile import FILE, Line, Source, is_folder, parse_source
-from debussy.agent.skills import OWN, SKILL, checked_skill, front_matter, new_skill, set_skills, skills_of
+from debussy.agent.skills import OWN, SKILL, checked_skill, front_matter, funnel, new_skill, set_skills, skills_of
 from debussy.agent.templates import offers as offered_agents
 from debussy.agent.upstream import SHORT, Upstream
 from debussy.agent.views import LibrarySkill, SkillDetail, SkillSource
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 
-PLUGIN = "debussy"  # the plugin's name: a skill is `debussy:<name>` for Claude Code
 SKIPPED = {"node_modules"}  # and every hidden folder
 DEPTH = 5
 FILES = 100
@@ -82,6 +79,15 @@ def _scan(root: Path) -> dict[str, Path]:
 
 
 @dataclass(frozen=True)
+class Isolation:
+    """What keeps a session to its own skills, as files: `folders`, each skill installed on the agent at its folder, and `context`, the
+    file of the repository's instructions given back ('' for none)."""
+
+    folders: dict[str, str]
+    context: str = ""
+
+
+@dataclass(frozen=True)
 class _Found:
     """A skill of the catalogue as read here: its view, the folder that holds it now (None: not on this machine) and its line."""
 
@@ -98,9 +104,7 @@ class Library:
         *,
         fetch: Callable[[str, Path], None] | None = None,
         refresh: Callable[[Path], None] | None = None,
-        claude: Path | None = None,
     ):
-        self._claude = claude
         self._agents = agents
         self._own = agents.parent / OWN if agents is not None else None
         self._up = Upstream(
@@ -112,12 +116,16 @@ class Library:
             fetch=fetch,
             refresh=refresh,
         )
-        self._plugins, self._context = runtime / "skills" / "plugins", runtime / "skills" / "context"
+        self._context = runtime / "skills" / "context"
 
     # ------------------------------------------------------------------------------------------------------------------ libraries
 
-    def sources(self) -> builtins.list[SkillSource]:
-        return [self._shown(r) for r in self._up.refs()]
+    def sources(self, called: Collection[str] | None = None) -> builtins.list[SkillSource]:
+        """`called`: the skills' names that sessions called, as the catalogue says them; given, each library also says how many of its
+        adopted skills were (`used`)."""
+        lines = self._up.lines()
+        held = self._holders()
+        return [self._shown(r, lines, held, called) for r in self._up.refs()]
 
     def add(self, ref: str, caller: Caller) -> SkillSource:
         """The library `ref` plugged in (written in `library.toml`), a whole repository or one of its folders. Refused to a session, without
@@ -127,7 +135,7 @@ class Library:
         self._director(caller)
         source = parse_source(ref)
         self._up.plug(source, caller, lambda root: self._unfit(source, root))
-        return self._shown(source.ref)
+        return self._shown(source.ref, self._up.lines(), self._holders())
 
     def remove(self, ref: str, caller: Caller) -> None:
         """The library `ref` unplugged: its lines go with it, and its copy. Refused while an agent installs one of the skills pulled from
@@ -316,73 +324,61 @@ class Library:
 
     # ------------------------------------------------------------------------------------------------------------------ a session
 
-    def isolation(self, role: Agent, cwd: str) -> builtins.list[str]:
-        """The arguments that keep a session of `role` to its own skills: no setting source (the repository's skills and settings are not
-        read), a plugin of the skills installed on it, and what the repository's `CLAUDE.md` files say, given back as a file of the prompt.
-        Read at every launch, so it writes a file only when its content is new (a plugin and a context file are named by their content);
-        a skill pulled and not on this machine yet is downloaded, and left out when it cannot be."""
-        args = ["--setting-sources", ""]
-        if hooks := self._hooks():
-            args += ["--settings", json.dumps({"hooks": hooks})]
+    def isolation(self, role: Agent, cwd: str) -> Isolation:
+        """What keeps a session of `role` to its own skills: the folder of each skill installed on it, and what the repository's `CLAUDE.md`
+        files say, given back as a file of instructions. Read at every launch, so it writes a file only when its content is new (a context
+        file is named by its content); a skill pulled and not on this machine yet is downloaded, and left out when it cannot be."""
         pins = self._up.lines()
         own = self._own_skills()
         pinned = {p.name: p for p in pins if not p.own}
-        folders: dict[str, Path] = {}
+        folders: dict[str, str] = {}
         for n in dict.fromkeys(role.skills or ()):
             folder = own.get(n) or (self._up.at(pinned[n]) if n in pinned else None)
             if folder is not None:
-                folders[n] = folder
-        if folders:
-            args += ["--plugin-dir", str(self._assemble(folders))]
+                folders[n] = str(folder)
+        file = ""
         if text := context.gathered(Path(cwd or (self._agents.parent if self._agents else "."))):
-            file = self._context / f"{hashlib.sha256(text.encode()).hexdigest()[:16]}.md"
-            if not file.is_file():  # named by what it says: one that is there says it already (read at every launch, written once)
+            path = self._context / f"{hashlib.sha256(text.encode()).hexdigest()[:16]}.md"
+            if not path.is_file():  # named by what it says: one that is there says it already (read at every launch, written once)
                 self._context.mkdir(parents=True, exist_ok=True)
-                building = file.with_suffix(".building")
+                building = path.with_suffix(".building")
                 building.write_text(text)
-                building.replace(file)
-            args += ["--append-system-prompt-file", str(file)]
-        return args
+                building.replace(path)
+            file = str(path)
+        return Isolation(folders, file)
 
     # ------------------------------------------------------------------------------------------------------------------ internal
-
-    def _hooks(self) -> dict[str, object]:
-        """The `hooks` of the instance's Claude settings, and nothing else of that file; empty when it is absent, unreadable or has none."""
-        if self._claude is None:
-            return {}
-        try:
-            data = json.loads((self._claude / "settings.json").read_text())
-        except OSError, ValueError:
-            return {}
-        hooks = data.get("hooks") if isinstance(data, dict) else None
-        return hooks if isinstance(hooks, dict) else {}
 
     def _director(self, caller: Caller) -> None:
         self._up.director(caller)
 
-    def _shown(self, ref: str) -> SkillSource:
-        if is_folder(ref):
+    def _shown(self, ref: str, lines: builtins.list[Line], held: Collection[str], called: Collection[str] | None = None) -> SkillSource:
+        pulled, adopted, used = funnel(ref, lines, held, called)
+
+        def shown(available: int | None, commit: str, path: str, problem: str = "", *, avatars: int = 0, agents: int = 0) -> SkillSource:
             return SkillSource(
                 source=ref,
-                skills=0,
-                commit="",
-                path=ref,
-                problem=f"un dossier n'est plus une bibliothèque : ses skills vont dans {OWN}/ (ADR 0077)",
+                available=available,
+                pulled=pulled,
+                adopted=adopted,
+                used=used,
+                commit=commit,
+                path=path,
+                problem=problem,
+                avatars=avatars,
+                agents=agents,
             )
+
+        if is_folder(ref):
+            return shown(None, "", ref, f"un dossier n'est plus une bibliothèque : ses skills vont dans {OWN}/ (ADR 0077)")
         here = self._up.copy(ref)
         if not here.is_dir():
-            return SkillSource(
-                source=ref, skills=0, commit="", path=str(here), problem="pas encore copiée sur cette machine : « Vérifier » la copie"
-            )
+            return shown(None, "", str(here), "pas encore copiée sur cette machine : « Vérifier » la copie")
         root = here / parse_source(ref).folder
         commit = self._up.commit(ref)
         if not root.is_dir():
-            return SkillSource(
-                source=ref, skills=0, commit=commit, path=str(root), problem=f"{parse_source(ref).folder} n'est plus un dossier du dépôt"
-            )
-        return SkillSource(
-            source=ref, skills=len(_scan(root)), commit=commit, path=str(root), avatars=len(offers(root)), agents=len(offered_agents(root))
-        )
+            return shown(None, commit, str(root), f"{parse_source(ref).folder} n'est plus un dossier du dépôt")
+        return shown(len(_scan(root)), commit, str(root), avatars=len(offers(root)), agents=len(offered_agents(root)))
 
     def _unfit(self, source: Source, root: Path) -> DomainError | None:
         """Why the folder `root` of a library just copied is no library, None when it is one."""
@@ -477,23 +473,3 @@ class Library:
         assert self._agents is not None
         (self._agents / f"{id}.toml").write_text(set_skills(text, names))
         return names
-
-    def _assemble(self, folders: dict[str, Path]) -> Path:
-        """A plugin holding these skills alone, kept by what it holds (a session started later finds the same folder)."""
-        digest = hashlib.sha256()
-        for name, folder in sorted(folders.items()):
-            for p in sorted(folder.rglob("*")):
-                if p.is_file() and not _hidden(p.relative_to(folder)):
-                    digest.update(f"{name}/{p.relative_to(folder).as_posix()}".encode() + p.read_bytes())
-        target = self._plugins / digest.hexdigest()[:16]
-        if not target.is_dir():
-            building = target.with_suffix(".building")
-            shutil.rmtree(building, ignore_errors=True)
-            (building / ".claude-plugin").mkdir(parents=True)
-            (building / ".claude-plugin" / "plugin.json").write_text(
-                json.dumps({"name": PLUGIN, "version": "1.0.0", "description": "The skills installed on an agent"})
-            )
-            for name, folder in folders.items():
-                shutil.copytree(folder, building / "skills" / name, ignore=shutil.ignore_patterns(*SKIPPED, ".*"))
-            building.rename(target)
-        return target

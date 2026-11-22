@@ -10,6 +10,7 @@
         session_failed  bad    a session of the instance ended failed or lost  open (its page: the attention names it, `session`)
         paused          warn   Debussy is paused (<runtime>/PAUSE)             —
         budget          warn   the sessions' budget is reached: nothing starts  —
+        pace            warn   the quota's pace holds what would start (`why`)    —
         budget_recomputed warn the budget counts costs recomputed without the     —
                                sessions' cumulative, for one period
         queue_held      warn   the line of long commands is held: the Director's   —
@@ -69,6 +70,7 @@ class Attention(View):
         "session_failed",
         "paused",
         "budget",
+        "pace",
         "budget_recomputed",
         "queue_held",
         "no_product",
@@ -169,6 +171,7 @@ def attention(
     avatars: Sequence[AvatarView] = (),
     ledger: int = 0,
     reads: int = 0,
+    pace_held: str = "",
 ) -> list[Attention]:
     if instance is None:
         return []
@@ -195,6 +198,8 @@ def attention(
         out.append(Attention(kind="paused", tone="warn"))
     if budget_held:
         out.append(Attention(kind="budget", tone="warn"))
+    if pace_held:
+        out.append(Attention(kind="pace", tone="warn", why=pace_held))
     if budget_recomputed:
         out.append(Attention(kind="budget_recomputed", tone="warn"))
     if queue_held:

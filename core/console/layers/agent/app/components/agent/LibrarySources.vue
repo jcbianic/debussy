@@ -1,11 +1,18 @@
 <script setup lang="ts">
-// The sources the instance plugs in (ADR 0077, ADR 0083): each with the version its copy is at and what it offers, by kind (skills, avatars,
-// agents), or what is wrong with it (a folder, a copy not made on this machine); unplugged from here. Presenter: the page acts (useLibrary).
+// The sources the instance plugs in (ADR 0077, ADR 0088): each with the version its copy is at and what it offers beyond skills (avatars, agents), then its
+// funnel, Disponibles · Tirés · Adoptés · Utilisés (the last read apart, dots while it is read; a dash for what it offers when it is at fault: a folder, a
+// copy not made on this machine); unplugged from here. Presenter: the page acts (useLibrary).
 import type { SkillSource } from "../../utils/agentSkills";
 
-defineProps<{ sources: SkillSource[]; busy?: boolean }>();
+const props = defineProps<{ sources: SkillSource[]; reading?: boolean; busy?: boolean }>();
 defineEmits<{ unplug: [source: string] }>();
 const { t } = useI18n();
+const figures = (s: SkillSource) => [
+  { key: "available", label: t("agent.libraryPage.available"), value: s.available ?? "—" },
+  { key: "pulled", label: t("agent.libraryPage.pulled"), value: s.pulled },
+  { key: "adopted", label: t("agent.libraryPage.adopted"), value: s.adopted },
+  { key: "used", label: t("agent.libraryPage.used"), value: s.used ?? (props.reading ? "…" : "—") },
+];
 const tongue = useTongue();
 </script>
 
@@ -18,6 +25,12 @@ const tongue = useTongue();
           <span class="mono">{{ s.source }}</span>
           <span :class="s.problem ? 'agent-error' : 'agent-title'">{{ sourceLine(s, tongue) }}</span>
         </div>
+        <dl class="skills-row__figures">
+          <div v-for="f in figures(s)" :key="f.key" class="skills-row__figure" data-test="skills-figure">
+            <dt>{{ f.label }}</dt>
+            <dd class="mono">{{ f.value }}</dd>
+          </div>
+        </dl>
         <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-unplug" :label="t('agent.library.unplug')" :disabled="busy" data-test="skills-unplug" @click="$emit('unplug', s.source)" />
       </li>
     </ul>

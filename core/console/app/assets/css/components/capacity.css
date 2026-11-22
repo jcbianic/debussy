@@ -1,12 +1,12 @@
 /* SessionCapacityPill: in the header beside the machine's card (HostCard), the runs going over the cap at a glance, tinted by how full the instance is;
-   under 1320 px it gives way to the crumbs, which need the room (the sidebar's badge still says the runs). Its popover: the fill, the cap's setting, the way on. */
+   under 1360 px of header it gives way to the crumbs, which need the room (the sidebar's badge still says the runs). Its popover: the fill, the cap's setting, the way on. */
 .capacity-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink2); font: 600 11.5px/18px var(--sk-font-mono); cursor: pointer; }
 .capacity-pill:hover { border-color: var(--sk-ink3); color: var(--sk-ink); }
 .capacity-pill__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--sk-ok); }
 .capacity-pill[data-tone="warn"] .capacity-pill__dot { background: var(--sk-warn); }
 .capacity-pill[data-tone="bad"] .capacity-pill__dot { background: var(--sk-bad); }
 .capacity-pill__wait { color: var(--sk-warn); }
-@media (width < 1320px) { .capacity-pill { display: none; } }
+@container topbar (width < 1360px) { .capacity-pill { display: none; } }
 
 .capacity-pop { display: grid; gap: 12px; width: min(320px, calc(100vw - 32px)); padding: 14px; }
 .capacity-pop__title { margin: 0; color: var(--sk-ink); font-size: 13px; font-weight: 600; }

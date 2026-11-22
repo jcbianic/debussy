@@ -2,11 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { relationsFixture } from "../../../../test/relations.ts";
 import { roleHue } from "../../../../app/utils/role.ts";
-import { cardInstrumentRows, cardInstrumentsEmpty, cardInstrumentsSummary, cardRelationsTray, cardExchangeView, cardLecture, cardPartyMark, cardPartyPersona, cardPartyState, cardRelationsAround, cardRelationsCentre, cardRelationsLabel, cardRelationsLayout, cardRelationsLegend, cardRelationsNote, cardRelationsStep, cardRelationsTrail, cardRelationsUp, cardActivations, cardExchangeCounts, cardFrieze, cardGlideStep, cardInstrumentsAt, cardRelationsAt, cardHues, cardPairKey, cardPickedOf } from "./cardRelations.ts";
+import { cardInstrumentRows, cardInstrumentsEmpty, cardInstrumentsSummary, cardRelationsTray, cardExchangeView, cardLecture, cardPartyMark, cardPartyPersona, cardPartyState, cardRelationsAround, cardRelationsCentre, cardMissionsRunning, cardPartyBadge, cardAlsoNote, cardRelationsLabel, cardRelationsLayout, cardRelationsLegend, cardRelationsNote, cardRelationsStep, cardRelationsTrail, cardRelationsUp, cardActivations, cardExchangeCounts, cardFrieze, cardGlideStep, cardInstrumentsAt, cardRelationsAt, cardHues, cardPairKey, cardPickedOf, cardOffHandler, cardDeposits, cardArtifactRows, cardArtifactsSummary } from "./cardRelations.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
-const { T, party, exchange, message, card, instruments, staircase, DIRECTOR } = relationsFixture;
+const { deposit, artifact, mission, T, party, exchange, message, card, instruments, servers, staircase, DIRECTOR } = relationsFixture;
 
 const overlap = (nodes: { x: number; y: number; r: number }[]) => nodes.some((a, i) => nodes.slice(i + 1).some((b) => Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r));
 
@@ -221,23 +221,25 @@ test("on a narrow stage the geometry is the compact one: a smaller circle, bigge
 
 // ---------------------------------------------------------------- tools and skills
 
-test("the two rings of the centre sit on the same circle as the others, Tools at 10 o'clock and Skills at 11", () => {
+test("the rings of the centre sit on the same circle as the others, MCP at 9 o'clock, Tools at 10 and Skills at 11", () => {
   const l = cardRelationsLayout(card(2), "assignment:1", 900);
-  assert.deepEqual(l.rings.map((g) => [g.who, g.kind, g.mini]), [["assignment:1", "tools", false], ["assignment:1", "skills", false]]);
-  const [tools, skills] = l.rings as [typeof l.rings[0], typeof l.rings[0]];
+  assert.deepEqual(l.rings.filter((g) => g.kind !== "artifacts").map((g) => [g.who, g.kind, g.mini]), [["assignment:1", "tools", false], ["assignment:1", "skills", false], ["assignment:1", "mcp", false]]);
+  const [tools, skills, mcp] = l.rings.filter((g) => g.kind !== "artifacts") as [typeof l.rings[0], typeof l.rings[0], typeof l.rings[0]];
+  assert.ok(Math.abs(mcp.x + 262) < 0.1 && Math.abs(mcp.y) < 0.1, "9 o'clock: straight left of the centre");
   assert.ok(Math.abs(Math.hypot(tools.x, tools.y) - 262) < 0.1 && Math.abs(tools.x / 262 - Math.cos((-150 * Math.PI) / 180)) < 0.01);
   assert.ok(Math.abs(skills.y / 262 - Math.sin((-120 * Math.PI) / 180)) < 0.01);
   assert.equal(overlap([...l.nodes, ...l.rings.map((g) => ({ x: g.x, y: g.y, r: g.r }))]), false);
 });
 
-test("a chosen delegate has its two mini rings at its own 10 and 11 o'clock; the Director and the centre have none", () => {
+test("a chosen delegate has its three mini rings, Tools and Skills at its own 10 and 11 o'clock and MCP at 8; the Director and the centre have none", () => {
   const l = cardRelationsLayout(card(3), "assignment:1", 900, "assignment:3");
-  const minis = l.rings.filter((g) => g.mini);
-  assert.deepEqual(minis.map((g) => [g.who, g.kind]), [["assignment:3", "tools"], ["assignment:3", "skills"]]);
+  const minis = l.rings.filter((g) => g.mini && g.kind !== "artifacts");
+  assert.deepEqual(minis.map((g) => [g.who, g.kind]), [["assignment:3", "tools"], ["assignment:3", "skills"], ["assignment:3", "mcp"]]);
   const at = l.nodes.find((n) => n.key === "assignment:3")!;
+  assert.ok(minis[2]!.y > at.y, "8 o'clock is below the bubble's middle");
   assert.ok(minis.every((g) => Math.hypot(g.x - at.x, g.y - at.y) > at.r && g.x < at.x), "to its left");
-  assert.equal(cardRelationsLayout(card(3), "assignment:1", 900, "director").rings.filter((g) => g.mini).length, 0);
-  assert.equal(cardRelationsLayout(card(3), "assignment:1", 900, "assignment:1").rings.filter((g) => g.mini).length, 0);
+  assert.equal(cardRelationsLayout(card(3), "assignment:1", 900, "director").rings.filter((g) => g.mini && g.kind !== "artifacts").length, 0);
+  assert.equal(cardRelationsLayout(card(3), "assignment:1", 900, "assignment:1").rings.filter((g) => g.mini && g.kind !== "artifacts").length, 0);
 });
 
 test("a ring says what it holds: how many tools and calls, none, unreadable, or that it is being read", () => {
@@ -343,6 +345,53 @@ test("at T, the tools and skills count only the calls before T, and Bash recount
   assert.equal(cardInstrumentsAt(read, ms(59)).tools[0]!.uses, 5, "after the last call, all of them");
 });
 
+// ---------------------------------------------------------------- MCP
+
+test("the MCP ring says its calls, its servers and how many fail; the three empty states are told apart; a trace without stamps says its total is final", () => {
+  assert.equal(cardInstrumentsSummary(servers(), "mcp", FR_TONGUE), "7 appels · 2 serveurs · 1 en échec");
+  assert.equal(cardInstrumentsSummary(servers({ connectors: [servers().connectors[0]!, servers().connectors[2]!] }), "mcp", FR_TONGUE), "5 appels · 1 serveur");
+  assert.equal(cardInstrumentsSummary(instruments({ mcp: "none" }), "mcp", FR_TONGUE), "aucun MCP configuré");
+  assert.equal(cardInstrumentsSummary(instruments({ mcp: "unused" }), "mcp", FR_TONGUE), "aucun appel");
+  assert.equal(cardInstrumentsSummary(instruments({ mcp: "unreadable" }), "mcp", FR_TONGUE), "MCP illisibles");
+  assert.equal(cardInstrumentsSummary(undefined, "mcp", FR_TONGUE), "se lit…");
+  assert.equal(cardInstrumentsSummary(servers({ mcp_timed: false }), "mcp", FR_TONGUE, true), "MCP : total final");
+  assert.equal(cardInstrumentsSummary(servers({ mcp_timed: false }), "mcp", FR_TONGUE, false), "7 appels · 2 serveurs · 1 en échec", "the card as it is: no replay, no caveat");
+  assert.equal(cardInstrumentsSummary(servers(), "mcp", FR_TONGUE, true), "7 appels · 2 serveurs · 1 en échec", "stamped: the cursor moves it");
+});
+
+test("an open MCP ring with nothing to list says why", () => {
+  assert.equal(cardInstrumentsEmpty(instruments({ mcp: "none" }), "mcp", "Ravel", FR_TONGUE), "aucun MCP configuré");
+  assert.equal(cardInstrumentsEmpty(instruments({ mcp: "unused" }), "mcp", "Ravel", FR_TONGUE), "aucun appel");
+  assert.equal(cardInstrumentsEmpty(instruments({ mcp: "unreadable" }), "mcp", "Ravel", FR_TONGUE), "MCP illisibles");
+  assert.equal(cardInstrumentsEmpty(undefined, "mcp", "Ravel", FR_TONGUE), "Les MCP se lisent…");
+  assert.equal(cardInstrumentsEmpty(servers(), "mcp", "Ravel", FR_TONGUE), "", "servers to list: nothing to say");
+});
+
+test("the MCP pills: a pill per server, its tools under it as sub-pills, a server never called grey and a failing one bad", () => {
+  const rows = cardInstrumentRows(servers(), "mcp", FR_TONGUE);
+  assert.deepEqual(rows.map((r) => [r.id, r.label, r.n, r.sub]), [
+    ["srv:github", "github", 5, false], ["srv:github:get_pull_request", "get_pull_request", 3, true], ["srv:github:create_pull_request", "create_pull_request", 2, true],
+    ["srv:sentry", "sentry · en échec", 2, false], ["srv:sentry:search", "search", 2, true],
+    ["srv:linear", "linear · non utilisé", 0, false],
+  ]);
+  assert.deepEqual(rows.filter((r) => !r.sub).map((r) => r.tone), [undefined, "bad", "unused"]);
+  assert.ok(rows.filter((r) => !r.sub).every((r) => r.icon === "mcp"));
+  assert.equal(rows[0]!.frac, 1);
+  assert.deepEqual(cardInstrumentRows(instruments(), "mcp", FR_TONGUE), []);
+});
+
+test("replaying, the MCP calls stop at the cursor when every one is stamped, and keep their totals when one is not", () => {
+  const at = (min: number, read = servers()) => cardInstrumentsAt(read, ms(min));
+  assert.equal(at(0).connectors.reduce((n, c) => n + c.calls, 0), 0);
+  const one = at(1);
+  assert.deepEqual(one.connectors.map((c) => [c.name, c.calls]), [["github", 1], ["linear", 0], ["sentry", 0]], "a server declared stays, with no call yet, last and by name");
+  assert.deepEqual(one.connectors[0]!.tools.map((x) => [x.name, x.uses]), [["get_pull_request", 1]]);
+  assert.equal(one.connectors[2]!.failing, true, "its status is not a thing of time");
+  assert.equal(at(5).connectors.reduce((n, c) => n + c.calls, 0), 7);
+  const final = at(0, servers({ mcp_timed: false }));
+  assert.deepEqual(final.connectors.map((c) => c.calls), [5, 2, 0], "an untimed trace: the totals at any cursor");
+});
+
 test("between two times, each run begun is an activation, with who set it off", () => {
   const r = staircase();
   assert.deepEqual(cardActivations(r, ms(0), ms(10)), [{ key: "assignment:2", by: "assignment:1" }]);
@@ -377,4 +426,149 @@ test("the exchange chosen is held as a pair, whichever way round its two ends ar
   assert.equal(cardPickedOf(pair, "assignment:2"), "assignment:1", "seen from the other end");
   assert.equal(cardPickedOf(pair, "assignment:3"), null, "a pair that does not touch the centre is not one of its exchanges");
   assert.equal(cardPickedOf(null, "assignment:1"), null);
+});
+
+
+// ---------------------------------------------------------------- deposits
+
+/** The staircase where d1 (assignment:2) deposits a Spec at 10:08 and the handler a Spec v2 at 10:30 and a Code at 10:31, d1 a Spec again at 10:40. */
+function deposits() {
+  const r = staircase();
+  r.messages.push(deposit("j1", "assignment:2", "spec", 1, 8), deposit("j2", "assignment:1", "spec", 2, 30), deposit("j3", "assignment:1", "code", 1, 31), deposit("j4", "assignment:2", "spec", 3, 40));
+  const [, root, d1] = r.parties as unknown as { artifacts: unknown[] }[];
+  d1!.artifacts = [artifact("spec", 3, ["j1", "j4"])];
+  root!.artifacts = [artifact("spec", 2, ["j2"]), artifact("code", 1, ["j3"])];
+  return r;
+}
+
+test("between two times, each deposit made is a sign for its party, in time order; the first time is out, the last is in, and going back is none", () => {
+  const r = deposits();
+  assert.deepEqual(cardDeposits(r, ms(0), ms(59)).map((d) => [d.key, d.type]), [["assignment:2", "spec"], ["assignment:1", "spec"], ["assignment:1", "code"], ["assignment:2", "spec"]]);
+  assert.deepEqual(cardDeposits(r, ms(8), ms(30)).map((d) => d.key), ["assignment:1"], "10:08 is behind the first time, 10:30 is up to the last");
+  assert.deepEqual(cardDeposits(r, ms(59), ms(0)), [], "going back is not a deposit");
+  assert.deepEqual(cardDeposits(staircase(), ms(0), ms(59)), [], "a message is not a deposit");
+});
+
+test("the card at a time cuts the deposits of a party and the version shown is the one of the last deposit left", () => {
+  const r = deposits(), at = (min: number) => cardRelationsAt(r, ms(min));
+  const shown = (min: number, key: string) => at(min).parties.find((p) => p.key === key)!.artifacts.map((a) => [a.type, a.version, a.deposits.length]);
+  assert.deepEqual(shown(9, "assignment:2"), [["spec", 1, 1]]);
+  assert.deepEqual(shown(45, "assignment:2"), [["spec", 3, 2]]);
+  assert.deepEqual(shown(20, "assignment:1"), [], "nothing deposited yet: no type");
+  assert.deepEqual(shown(31, "assignment:1"), [["spec", 2, 1], ["code", 1, 1]]);
+  assert.deepEqual(at(9).messages.filter((m) => m.kind === "deposit").map((m) => m.id), ["j1"]);
+});
+
+test("the frieze draws the deposits apart from the messages: a deposit is no trait", () => {
+  const r = deposits(), z = cardFrieze(r, ms(59));
+  assert.equal(z.marks.length, staircase().messages.length, "the traits are the messages alone");
+  assert.equal(z.deposits.length, 4);
+  assert.ok(z.deposits[0]!.x > 13 && z.deposits[0]!.x < 14, "10:08 on 10:00–10:59");
+  assert.deepEqual(z.deposits.map((d) => d.key), ["assignment:2", "assignment:1", "assignment:1", "assignment:2"]);
+});
+
+test("every mission has an Artefacts ring right under its MCP ring, at the centre and on a delegate; no ring touches a bubble or another ring; the Director has none; the ring is no instrument", () => {
+  const rings = cardRelationsLayout(card(2), "assignment:1", 900).rings.filter((g) => g.kind === "artifacts");
+  assert.deepEqual(rings.map((g) => [g.who, g.mini]), [["assignment:1", false], ["assignment:2", true], ["assignment:3", true]]);
+  for (const compact of [false, true]) {
+    for (const [n, selected] of [[5, "assignment:2"], [5, null], [2, "assignment:2"], [3, "assignment:3"]] as [number, string | null][]) {
+      const l = cardRelationsLayout(card(n), "assignment:1", compact ? 500 : 900, selected);
+      for (const who of l.nodes.map((x) => x.key)) {
+        const art = l.rings.find((g) => g.who === who && g.kind === "artifacts");
+        if (!art) continue;
+        const mcp = l.rings.find((g) => g.who === who && g.kind === "mcp");
+        if (mcp) {
+          assert.ok(art.y > mcp.y && Math.abs(art.x - mcp.x) < mcp.r + art.r, `Artefacts under MCP (${who}, compact: ${compact})`);
+          assert.ok(Math.hypot(art.x - mcp.x, art.y - mcp.y) > art.r + mcp.r, `Artefacts clear of MCP (${who})`);
+        }
+        for (const x of l.nodes.filter((o) => o.key !== who || art.mini)) assert.ok(Math.hypot(art.x - x.x, art.y - x.y) > art.r + x.r, `Artefacts of ${who} clear of ${x.key} (compact: ${compact})`);
+        for (const g of l.rings.filter((o) => o !== art)) assert.ok(Math.hypot(art.x - g.x, art.y - g.y) > art.r + g.r, `Artefacts of ${who} clear of the ${g.kind} ring of ${g.who} (compact: ${compact})`);
+      }
+    }
+  }
+});
+
+test("the ring says its deposits, and its pills are a label and version per type, in the order of the first deposit", () => {
+  const p = deposits().parties[1]!;
+  assert.equal(cardArtifactsSummary(p, FR_TONGUE), "2 types · 2 dépôts");
+  assert.equal(cardArtifactsSummary(deposits().parties[2]!, FR_TONGUE), "1 type · 2 dépôts");
+  assert.deepEqual(cardArtifactRows(p).map((r) => [r.id, r.label, r.n]), [["art:spec", "Spec v2", 1], ["art:code", "Code v1", 1]]);
+  assert.equal(cardArtifactsSummary(party("x") as never, FR_TONGUE), "aucun");
+  assert.deepEqual(cardArtifactRows(party("x") as never), []);
+});
+
+
+// ---- a party of several missions: one stacked bubble (card 97)
+
+/** A card whose d1 is one party of two missions (the older `assignment:2`, the newer `assignment:9`), over 5 sessions; the older is over, the newer runs. */
+function stacked() {
+  const r = card(2);
+  const d1 = r.parties[2]!;
+  d1.sessions = 5;
+  d1.missions = [mission("assignment:2", "d1", [{ at: T(5), state: "running" }, { at: T(12), state: "done" }]), mission("assignment:9", "d1-bis", [{ at: T(20), state: "running" }])];
+  return r;
+}
+
+test("the address names the centre by any mission of a party, the older's name or the newer's", () => {
+  const r = stacked();
+  assert.equal(cardRelationsCentre(r, "d1"), "assignment:2");
+  assert.equal(cardRelationsCentre(r, "d1-bis"), "assignment:2");
+  assert.equal(cardRelationsCentre(r, "d2"), "assignment:3");
+});
+
+test("a stacked bubble counts its missions that run, read at the instant shown: live, then at the cursor", () => {
+  const r = stacked(), d1 = r.parties[2]!;
+  assert.equal(cardMissionsRunning(d1), 1);
+  assert.equal(cardMissionsRunning(cardRelationsAt(r, Date.parse(T(8)), "assignment:2").parties[2]!), 1, "at 10:08 the older one runs");
+  assert.equal(cardMissionsRunning(cardRelationsAt(r, Date.parse(T(15)), "assignment:2").parties[2]!), 0, "at 10:15 both are over");
+  assert.equal(cardMissionsRunning(cardRelationsAt(r, Date.parse(T(25)), "assignment:2").parties[2]!), 1, "at 10:25 the newer runs");
+});
+
+test("the badge says the missions and the sessions of a party, and the sessions alone when it has one mission", () => {
+  const r = stacked();
+  assert.equal(cardPartyBadge(r.parties[2]!, FR_TONGUE), "2 missions · 5 sessions");
+  r.parties[3]!.sessions = 3;
+  assert.equal(cardPartyBadge(r.parties[3]!, FR_TONGUE), "3 sessions");
+  assert.equal(cardPartyBadge(r.parties[1]!, FR_TONGUE), "");
+});
+
+test("a party of an agent that also works under another parent says under whom", () => {
+  const r = card(2);
+  r.parties.push(party("assignment:7", { name: "d1-ailleurs", role: "architect", owner: "assignment:3", owner_name: "d2", also: ["assignment:2"] }) as never);
+  r.parties[2]!.also = ["assignment:7"];
+  assert.equal(cardAlsoNote(r, r.parties[2]!, FR_TONGUE), "aussi sous d2");
+  assert.equal(cardAlsoNote(r, r.parties[4]!, FR_TONGUE), "aussi sous card-42");
+  assert.equal(cardAlsoNote(r, r.parties[3]!, FR_TONGUE), "");
+});
+
+/** The handler told a steward outside the card (m9, off the handler), and d1 told its brother d2 (m10, off the handler); d1 answered the handler (m11, not). */
+function offHandler() {
+  const r = card(2);
+  r.parties.push(party("session:steward", { kind: "other", name: "steward-x", depth: 0, cost_usd: 0, states: [] }) as never);
+  r.messages.push(
+    message("m9", "assignment:1", "session:steward", { lateral: true, at: T(3), to_name: "steward-x" }) as never,
+    message("m10", "assignment:2", "assignment:3", { lateral: true, at: T(4) }) as never,
+    message("m11", "assignment:2", "assignment:1", { lateral: false, at: T(5) }) as never,
+  );
+  r.exchanges.push({ ...exchange("session:steward", "assignment:1", ["m9"], 0, 1), lateral: 1 } as never, { ...exchange("assignment:2", "assignment:3", ["m10"]), lateral: 1 } as never);
+  return r;
+}
+
+test("an outside party the centre wrote beyond its handler is drawn on the right, one it only heard from still is not", () => {
+  assert.deepEqual(cardRelationsAround(offHandler(), "assignment:1").right.map((p) => p.key), ["assignment:2", "assignment:3", "session:steward"]);
+  const heard = card(1);
+  heard.parties.push(party("engine:x", { kind: "other", depth: 0 }) as never);
+  heard.exchanges.push({ ...exchange("engine:x", "assignment:1", ["m9"]), lateral: 0 } as never);
+  assert.deepEqual(cardRelationsAround(heard, "assignment:1").right.map((p) => p.key), ["assignment:2"]);
+});
+
+test("the off-handler contacts of the centre and of what is under it, in time order, each with the exchange it opens", () => {
+  const r = offHandler();
+  assert.deepEqual(cardOffHandler(r, "assignment:1").map((c) => [c.id, c.from, c.to_name, c.pair]), [["m9", "card-42", "steward-x", "assignment:1|session:steward"], ["m10", "d1", "d2", "assignment:2|assignment:3"]]);
+  assert.deepEqual(cardOffHandler(r, "assignment:2").map((c) => c.id), ["m10"], "d1 sits under the handler, not the other way round");
+  assert.deepEqual(cardOffHandler(r, "assignment:3"), []);
+});
+
+test("with no contact beyond the handler the list is empty", () => {
+  assert.deepEqual(cardOffHandler(card(3), "assignment:1"), []);
 });

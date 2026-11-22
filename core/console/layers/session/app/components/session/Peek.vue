@@ -15,7 +15,7 @@ const facts = computed(() => {
     { label: t("session.fact.title"), value: s.title },
     { label: t("session.fact.owner"), value: s.owner_name },
     { label: t("session.fact.requester"), value: s.requester_name },
-    { label: t("session.fact.model"), value: modelLabel(s) },
+    { label: t("session.fact.model"), value: sessionModel(s, t("session.fact.modelUndeclared")) },
     { label: t("session.fact.cwd"), value: s.cwd, mono: true },
     { label: t("session.fact.role"), value: s.role },
     { label: t("session.fact.thread"), value: s.thread },
@@ -37,7 +37,7 @@ const facts = computed(() => {
     <p class="sess-peek__status"><SessionStatus :status="session.status" :pending="session.pending" /><small v-if="session.archived" class="sess-tag">{{ t('session.archived') }}</small><BaseCopyId :id="session.id" @copy="(id) => emit('copy', id)" /></p>
     <BaseFacts :facts="facts" />
   </div>
-  <BaseFold v-if="session.sub_sessions" :title="t('session.peek.subSessions')" icon="i-lucide-git-fork" :count="session.sub_sessions">
+  <BaseFold v-if="session.sub_sessions" name="session-peek-subsessions" :title="t('session.peek.subSessions')" icon="i-lucide-git-fork" :count="session.sub_sessions">
     <ul v-if="subSessions" class="sess-subs" data-test="sub-sessions">
       <li v-for="c in subSessions" :key="c.id">
         <button type="button" @click="emit('select', c.id)"><SessionStatus :status="c.status" /><span class="sess-subs__name" :title="c.label || c.name">{{ c.label || c.name }}</span></button>

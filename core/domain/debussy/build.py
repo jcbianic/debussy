@@ -58,6 +58,7 @@ class Debussy:
     runtime: runtime.Runtime
     account: account.Accounts
     settings: Settings  # where the state is and which instance runs: what an extension reads to wire itself
+    mark: Callable[[], str]  # where the ledger stands (`Ledger.mark`): what the gateway watches to tell the console it changed (ADR 0087)
     extensions: Extensions  # the instance's extensions, loaded after the bricks (`kernel.extension`, ADR 0057)
 
     def ranking(self) -> session.Rank | None:
@@ -96,6 +97,8 @@ class Debussy:
         """The engine's pass over every brick, in order. Idempotent. An agent tells Session, at the wiring, what its sessions are told at each launch
         (`terms`); its own, after it, tells the owner of a delegation that one of its runs ended (`report`: how many were told)."""
         return {
+            # Account's pass comes first: the PACE gate of Session's pass judges the reading the probe has just made fresh (card 109)
+            "quota": self.account.sample(),
             "sessions": self.sessions.sweep(self.ranking()),
             "assignments": self.assignments.report(),
             "boards": self.boards.sync(),
@@ -103,7 +106,6 @@ class Debussy:
             "host": self.host.sample(),
             "queue": self.queue.sweep(),
             "jobs": self.queue.report(self._told),
-            "quota": self.account.sample(),
         }
 
     def _told(self, job: JobView) -> bool:
@@ -239,7 +241,8 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         s,
         terms=lambda owner, role: assignments.terms(owner, role),
         labels=lambda owners: assignments.labels(owners),
-    )  # an assignment says at each launch of its sessions when they give way and the tools they must have, and how a person reads them
+        pace=lambda: accounts.holds(),
+    )  # the quota's pace holds a run back, said by Account from the ledger alone; an assignment says at each launch of its sessions when they give way and the tools they must have, and how a person reads them
     assignments = agent.wire(
         ledger,
         s,
@@ -302,6 +305,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         runtime=here,
         account=accounts,
         settings=s,
+        mark=ledger.mark,
         extensions=extensions,
     )
 

@@ -230,6 +230,34 @@ SCHEMA_V15 = """
     CREATE INDEX messages_session ON messages(session_id, id);
 """
 
+# 90. the messages a session sent, read by an index (a brick above shows what its sessions told outside its own). The sender
+# is a caller, `sender_kind` and `sender_ref` (a session by its id), the column `sender` being gone since V3.
+SCHEMA_V16 = """
+    CREATE INDEX messages_sender ON messages(sender_kind, sender_ref, id);
+"""
+
+# 91. what a session is given to run on (`Kit`, ADR 0086), as JSON, given to each run: it takes the place of `args`, the launch arguments in
+# Claude Code's words, which stay read for the sessions of before and are no longer written.
+SCHEMA_V17 = """
+    ALTER TABLE sessions ADD COLUMN kit TEXT NOT NULL DEFAULT '';
+"""
+
+# 93. the harness a session runs on, fixed at its birth (`claude`, or `vibe`), and the id that harness gave it when it does not let the
+# session choose its own (`native`, Vibe's), the one a resume goes by (ADR 0086, D5, D6). The sessions of before are Claude Code's.
+SCHEMA_V18 = """
+    ALTER TABLE sessions ADD COLUMN harness TEXT NOT NULL DEFAULT 'claude';
+    ALTER TABLE sessions ADD COLUMN native TEXT NOT NULL DEFAULT '';
+"""
+
+# 96. run_skills: the skills a run called, `{name: calls}` as Claude Code wrote the names, kept once its stream was read after its end
+# (`{}` when it called none or left no stream); a row says the run is never read again
+SCHEMA_V19 = """
+    CREATE TABLE run_skills (
+        run_id TEXT PRIMARY KEY REFERENCES runs(id),
+        skills TEXT NOT NULL
+    );
+"""
+
 # How a dataclass of the brick lies in its table: each field is the column of its name, but for these (renamed), and a party (an
 # `Owner`, a `Caller`) is two columns, `<column>_kind` and `<column>_ref`. `_row` writes a row from it, `_load` reads it back.
 _COLUMN = {"session": "session_id", "run": "run_id", "requested_by": "by", "by": "sender"}
@@ -376,6 +404,15 @@ class SessionStore:
         """The name and the owner's key (`kernel.caller.key`) of each of these session ids that exists (the others are left out)."""
         rows = self._db.execute("SELECT * FROM sessions WHERE id IN (SELECT value FROM json_each(?))", (json.dumps(sorted(set(ids))),))
         return {e.id: (e.name, party_key(e.owner)) for e in (_load(SessionEntry, r) for r in rows)}
+
+    def sent(self, ids: Iterable[str]) -> list[tuple[Message, str]]:
+        """The messages these sessions sent, in the ledger's order, each with the name of the session it was told to. By `messages_sender`."""
+        rows = self._db.execute(
+            "SELECT m.*, s.name AS to_name FROM messages m JOIN sessions s ON s.id = m.session_id"
+            " WHERE m.sender_kind = 'session' AND m.sender_ref IN (SELECT value FROM json_each(?)) ORDER BY m.id",
+            (json.dumps(sorted(set(ids))),),
+        )
+        return [(_load(Message, r), r["to_name"]) for r in rows]
 
     def family(self, root: str, limit: int, under: Mapping[str, str] = {}) -> tuple[list[SessionEntry], list[Run], list[Message]]:
         """The sessions below `root`, itself included (those whose owner is a session, recursively, and those `under` draws below one: session id to the id it hangs from), at most `limit` of them, the nearest
@@ -545,6 +582,33 @@ class SessionStore:
 
     def save_run(self, r: Run) -> None:
         self._db.execute(*_insert("runs", _row(r), upsert=True))
+
+    def runs_to_read(self, role: str) -> tuple[list[Run], list[Run]]:
+        """The runs of the sessions of `role` (all of them when empty) whose skills are to be read: those ended and not yet kept, then the
+        live ones (never kept)."""
+        rows = self._db.execute(
+            "SELECT r.* FROM runs r JOIN sessions s ON s.id=r.session_id LEFT JOIN run_skills k ON k.run_id=r.id"
+            " WHERE (?='' OR s.role=?) AND (r.status IN " + _LIVE + " OR k.run_id IS NULL) ORDER BY r.started_at, r.id",
+            (role, role),
+        )
+        runs = [_load(Run, r) for r in rows]
+        return [r for r in runs if not r.live], [r for r in runs if r.live]
+
+    def keep_run_skills(self, kept: Iterable[tuple[str, dict[str, int]]]) -> None:
+        """Keep what runs called, once: a run already kept stays as it was."""
+        self._db.executemany(
+            "INSERT OR IGNORE INTO run_skills(run_id, skills) VALUES (?, ?)", [(run, json.dumps(skills)) for run, skills in kept]
+        )
+
+    def kept_skills(self, role: str) -> list[tuple[str, int, str]]:
+        """The skills kept for the runs of `role` (all when empty): `(name, calls, start of the run of the last call)`."""
+        rows = self._db.execute(
+            "SELECT j.key AS name, SUM(j.value) AS calls, MAX(r.started_at) AS last FROM run_skills k"
+            " JOIN runs r ON r.id=k.run_id JOIN sessions s ON s.id=r.session_id, json_each(k.skills) j"
+            " WHERE (?='' OR s.role=?) GROUP BY j.key ORDER BY j.key",
+            (role, role),
+        )
+        return [(r["name"], r["calls"], r["last"]) for r in rows]
 
     def save_run_models(self, run: str, served: Iterable[ModelUsage]) -> None:
         """What each model served of this run, written once it has ended (a second write replaces the first)."""

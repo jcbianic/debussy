@@ -1,6 +1,6 @@
 // An open board, on its cards: its read and its cards in its columns (both light, neither reads a file: read again and again),
 // the form of a new card (or, on a board without a card type, of a type asked of its steward), the arming dialog (the issues of one of its
-// groups, read on GitHub when it opens, never polled), its capacity held against its cards (who works, who waits) and what waits, whatever the reason (read apart, whatever its search) and its figures (cost, delivery: read apart, on a slow tick) and set a card at a time,
+// groups, read on GitHub when it opens, never polled), its capacity held against its cards (who works, who waits) and what waits, whatever the reason, and what waits for the Director (each read apart, whatever its search or its agent) and its figures (cost, delivery: read apart, on a slow tick) and set a card at a time,
 // and its acts (put a card on it, arm one from an issue, relaunch one (never move one: its handler does, ADR 0065), speak to its steward from the rail or its panel),
 // its routines (read apart, run now, switched off or on). The board's cards page speaks to the gateway only through here; its configuration, through useBoardConfig; the steward's
 // conversation, through useBoardSteward. Its own words (name, description, icon, colour) are changed from a dialog it holds the form of.
@@ -14,11 +14,15 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   const cards = usePolledRead(() => `board-cards-${id.value}`, () => api.cards(id.value, search.value, agent.value), { watch: [id, search, agent] });
   // What waits, whatever the reason, is the brick's reading of every card of the board: the search narrows the cards, never this.
   const waited = usePolledRead(() => `board-waiting-${id.value}`, () => api.waiting(id.value), { watch: [id] });
-  // Its figures change slowly and cost an aggregate of the ledger: a read of their own on a slow tick, not the cards' tick, not `refresh`.
-  const statted = usePolledRead(() => `board-stats-${id.value}`, () => api.stats(id.value), { watch: [id], ms: 60_000 });
+  // What waits for the Director, and its tally, is the brick's too, whatever the search or the agent: the sidebar's figure for this board.
+  const owed = usePolledRead(() => `board-awaiting-${id.value}`, () => api.awaiting(id.value), { watch: [id] });
+  // Its figures change slowly and cost an aggregate of the ledger: a read of their own on a slow tick, not the cards' tick, not `refresh`;
+  // in the browser, asked once what the page awaits has answered: the gateway serves one read at a time, and they would hold the page back.
+  const awaited = () => Promise.all([detail.ready, cards.ready, waited.ready, owed.ready]);
+  const statted = usePolledRead(() => `board-stats-${id.value}`, async () => { if (!import.meta.server) await awaited(); return api.stats(id.value); }, { watch: [id], ms: 60_000 });
   const stats = computed<BoardStats | null>(() => statted.data.value ?? null);
   const { data, error } = detail;
-  const refresh = () => Promise.all([detail.refresh(), cards.refresh(), waited.refresh()]);
+  const refresh = () => Promise.all([detail.refresh(), cards.refresh(), waited.refresh(), owed.refresh()]);
 
   // Its routines read apart from the cards, since the quota is read for them, and only when the board declares some.
   const declared = () => (detail.data.value?.board.routines.length ?? 0) > 0;
@@ -34,15 +38,8 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   /** A routine switched on or off on this machine: its routines read again. */
   const switchRoutine = (routine: string, on: boolean) => routining.run(async () => { await api.switchRoutine(id.value, routine, on); await routined.refresh(); });
 
-  // Its watch (who keeps which stalled card, at which try): a read of its own, on a slow tick, and only when the board declares one.
-  const watched = usePolledRead(
-    () => `board-watch-${id.value}`,
-    async () => { await detail.ready; return detail.data.value?.board.watch ? boardWatchOf(await api.stewards(id.value)) : null; },
-    { watch: [id], ms: 15_000, when: () => !!detail.data.value?.board.watch },
-  );
-  const watching = computed<BoardWatch | null>(() => watched.data.value ?? null);
-  const watchedByCard = computed(() => boardWatchByCard(watching.value));
-
+  /** Whether its cards were read once: until then, the page says so in their place (it is drawn before its reads answer). */
+  const cardsRead = computed(() => cards.data.value != null);
   const columns = computed(() => cards.data.value?.columns ?? []);
   const strays = computed(() => cards.data.value?.strays ?? []);
   const splits = computed(() => cards.data.value?.splits ?? []);
@@ -51,9 +48,12 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   const openCards = computed(() => cards.data.value?.open ?? 0);
   const turns = computed(() => cards.data.value?.turns ?? { capacity: 0, active: [], queue: [], paused: false });
   const stateLines = computed(() => cards.data.value?.state_lines ?? {});
-  const awaiting = computed(() => boardAwaiting(cards.data.value));
-  const toDecide = computed(() => boardToDecide(cards.data.value));
-  const longest = computed(() => boardLongestAwaiting(cards.data.value));
+  /** The cards of the board that wait for the Director, by number: their place in the board's capacity is drawn with a ring. */
+  const awaiting = computed(() => (owed.data.value?.cards ?? []).map((a) => a.card.id));
+  /** The board's tally of what waits for the Director (none: nothing waits), the header's pill. */
+  const toDecide = computed<BoardAwaitingTally | null>(() => owed.data.value?.boards[id.value] ?? null);
+  /** The card that has awaited a verdict longest, which the brick names (the one the header's pill leads to). */
+  const longest = computed(() => owed.data.value?.cards.find((a) => a.card.id === toDecide.value?.verdict)?.card);
   const waiting = computed(() => boardWaitingFold(waited.data.value, !!waited.error.value, tongue.value));
   const capacitating = useAct();
   /** The board's capacity set to `value` (0: no limit), a card more or less: the cards read again; a refusal is in `capacitating.failure`. */
@@ -120,9 +120,9 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   });
 
   /** To await in `<script setup>` so that the first read is done on the server. */
-  const ready = Promise.all([detail.ready, cards.ready, waited.ready, routined.ready, watched.ready]).then(() => undefined);
+  const ready = Promise.all([awaited(), routined.ready]).then(() => undefined);
   return {
-    ready, refresh, data, error, watching, watchedByCard, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, turns, awaiting, toDecide, longest, stats, waiting, capacitating, setCapacity, setBoardPause, applyPreset, stateLines, setStateCapacity, setStatePause, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
+    ready, refresh, data, error, cardsRead, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, turns, awaiting, toDecide, longest, stats, waiting, capacitating, setCapacity, setBoardPause, applyPreset, stateLines, setStateCapacity, setStatePause, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
     readIssues, armed, arm, message, files, telling, tell, newType, typing, asking, askType, looking, look, describing, editLook, describe,
   };
 }

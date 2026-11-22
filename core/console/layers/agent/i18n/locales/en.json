@@ -184,7 +184,8 @@
       "requests": "Its requests",
       "onDuty": "on duty",
       "weight": "weight {weight} · {share} %",
-      "empty": "No post takes an agent yet."
+      "empty": "No post takes an agent yet.",
+      "templateTitle": "The post names it by its template's word"
     },
     "documents": {
       "label": "The agent's documents",
@@ -201,9 +202,16 @@
       "send": "Ask",
       "noConversation": "This agent's file does not write {line}: it cannot be asked a question from here."
     },
+    "evolve": {
+      "label": "Evolve",
+      "menu": "Make the agent evolve",
+      "discuss": "Discuss with the steward",
+      "discussHint": "Nothing is changed; a decision becomes a request followed apart.",
+      "learn": "Learn from its missions",
+      "learnHint": "The HR agent reads its missions again and proposes a change."
+    },
     "learn": {
       "title": "Learn from its missions",
-      "trigger": "Learn",
       "submit": "Launch",
       "help": "The HR agent reads the chosen missions again and proposes a new version of its file. Nothing changes without you: the proposal waits for your decision.",
       "among": "The missions to read again",
@@ -256,16 +264,14 @@
       "agentViewLabel": "The agent's view",
       "affectationsMeta": "{n} mission(s) · {cost}",
       "talkTitle": "Talk to the agent itself: it acts in the repository, with its tools",
-      "discuss": "Discuss",
-      "discussTitle": "Talk to the instance's steward, about this agent: it edits nothing, a change decided becomes a request followed apart",
       "undeclared": "Neither the core nor the instance declares this agent: its file was deleted, or it is declared elsewhere. Its missions remain.",
       "noAssignmentYet": "No mission has played it yet.",
       "noVersion": "No version yet: a version is born with an mission.",
       "noComparison": "Nothing to compare: it holds no handler post.",
-      "noProposal": "No proposal: « Learn » has the HR agent read its missions again, and it proposes one.",
+      "noProposal": "No proposal: « Evolve › Learn from its missions » has the HR agent read its missions again, and it proposes one.",
       "noInstructions": "No instruction: Claude Code as it is.",
-      "conversation": "Conversation · {name}",
-      "discussion": "Discussion about · {name}",
+      "conversation": "Conversation with {name}",
+      "discussion": "With the steward · about {name}",
       "speech": "Tell the steward",
       "placeholder": "What would you like to change in this agent?",
       "newDiscussion": "+ New discussion",
@@ -283,6 +289,10 @@
       "title": "Library",
       "tabCatalogue": "Catalogue ({n})",
       "tabSources": "Sources ({n})",
+      "available": "Available",
+      "pulled": "Pulled",
+      "adopted": "Adopted",
+      "used": "Used",
       "tabUpdates": "Updates ({n})",
       "plug": "Plug in a source",
       "write": "Write a skill",
@@ -363,6 +373,10 @@
       "place": "Place",
       "session": "Current session",
       "awaits": "waits for you"
+    },
+    "discussions": {
+      "title": "Discussions with the steward",
+      "name": "Discussion"
     },
     "skills": {
       "info": "A session of the agent has only these skills, never those of the repository it works in. A change holds for the missions born after it; the agent's file is written, to be committed.",

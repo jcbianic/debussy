@@ -117,7 +117,7 @@ def test_a_link_is_no_file_to_fetch(landing):
     assert refused(lambda: landing.cards.artifact("1", str(a.id))) == (Kind.NOT_FOUND, "ARTIFACT")
 
 
-def test_every_link_says_whether_it_is_a_pull_request_and_the_last_of_each_type_its_state_read_on_demand(landing):
+def test_every_link_says_whether_it_is_a_pull_request_and_its_state_read_on_demand_for_each_address(landing):
     other = "https://github.com/acme/produit/pull/7"
     first = landing.cards.deposit("1", "pr", caller=HANDLER, url=other)
     last = landing.cards.deposit("1", "pr", caller=HANDLER, url=PR)
@@ -125,11 +125,29 @@ def test_every_link_says_whether_it_is_a_pull_request_and_the_last_of_each_type_
     landing.on_pulls[PR] = Pull("merged", "Le tableau")
     landing.on_pulls[other] = Pull("open", "Ancienne")
     assert [(x.id, x.pull, x.state, x.title) for x in landing.cards.links("1").links] == [
-        (first.id, True, "", ""),  # a pull request, the board's rule says it; an older one: its state is not asked
+        (first.id, True, "open", "Ancienne"),  # an older pull request has its state too
         (last.id, True, "merged", "Le tableau"),
         (ticket.id, False, "", ""),
     ]
     assert "state" not in landing.cards.get("1").artifacts[0].model_dump()  # `get`, which the console polls, never asks GitHub
+
+
+def test_the_same_address_deposited_twice_is_one_element_of_deposited_and_each_address_a_line(landing):
+    other = "https://github.com/acme/produit/pull/7"
+    landing.cards.deposit("1", "pr", caller=HANDLER, url=PR, title="Un")
+    landing.cards.deposit("1", "pr", caller=HANDLER, url=other, title="Deux")
+    landing.cards.deposit("1", "pr", caller=HANDLER, url=PR + "/", title="Un, revu")
+    got = landing.cards.deposited("1", "pr")
+    assert [(f.name, f.url) for f in got.files] == [("Un, revu", PR), ("Deux", other)]
+
+
+def test_the_tile_counts_the_addresses_of_a_link_not_its_deposits(landing):
+    landing.cards.deposit("1", "pr", caller=HANDLER, url=PR)
+    landing.cards.deposit("1", "pr", caller=HANDLER, url=PR)
+    assert [(x.id, x.count) for x in landing.cards.get("1").activity.deposited if x.id == "pr"] == [("pr", 1)]
+    landing.cards.deposit("1", "pr", caller=HANDLER, url=PR + "#x")
+    landing.cards.deposit("1", "pr", caller=HANDLER, url="https://github.com/acme/produit/pull/8")
+    assert [(x.id, x.count) for x in landing.cards.get("1").activity.deposited if x.id == "pr"] == [("pr", 2)]
 
 
 def test_a_link_that_github_cannot_say_comes_without_a_state_and_without_an_error(landing):

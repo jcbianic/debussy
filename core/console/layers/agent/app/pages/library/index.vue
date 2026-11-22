@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Orchestrator: the page Library of the instance (ADR 0077, ADR 0083; it was the page Skills). Its tabs, kept in the URL: the catalogue (a kind
+// Orchestrator: the page Library of the instance (ADR 0077, ADR 0088; it was the page Skills). Its tabs, kept in the URL: the catalogue (a kind
 // at a time, skills, avatars or agents, chosen by a selector kept in the URL: every one of the sources and of the instance, its state; one a source
 // offers pulled from here), the sources (plugged in two steps: the repository, then the skills and avatars to pull; unplugged; each says what
 // it offers by kind), and the updates of what was pulled (the skills applied one by one or all at once; the avatars shown beside the instance's, replaced or kept). « Vérifier » reads the sources again; « Écrire un skill » makes one in skills/ and opens its page. Read when shown, never
@@ -18,6 +18,8 @@ const showKind = (k: LibraryKind) => router.replace({ query: libraryKindQuery(k)
 const skills = useLibrary();
 const catalogue = computed(() => skills.catalogue.value ?? []);
 const sources = computed(() => skills.sources.value ?? []);
+const sourceRows = computed(() => skillsLibraryRows(sources.value, skills.usage.value, skills.reading.value));
+watch(tab, (t) => { if (t === "sources" && !skills.usage.value && !skills.reading.value) void skills.readUsage(); }, { immediate: true });
 const avatars = computed(() => skills.avatars.value ?? []);
 const templates = computed(() => skills.templates.value ?? []);
 // The screen of trust of an agent a source offers: read first (written nowhere), pulled at the version it shows; the avatar of its face is another act.
@@ -68,7 +70,7 @@ useHead({ title: () => t("agent.libraryPage.title") });
         <AgentLibraryAvatars v-else-if="kind === 'avatars'" :avatars="avatars" :busy="skills.busy.value" @pull="(name) => skills.pullAvatars([name])" />
         <AgentLibraryAgents v-else :templates="templates" :busy="skills.busy.value" @open="see" />
       </template>
-      <AgentLibrarySources v-else-if="tab === 'sources'" :sources="sources" :busy="skills.busy.value" @unplug="skills.unplug" />
+      <AgentLibrarySources v-else-if="tab === 'sources'" :sources="sourceRows" :reading="skills.reading.value" :busy="skills.busy.value" @unplug="skills.unplug" />
       <AgentLibraryUpdates v-else :skills="skillUpdates(catalogue)" :avatars="avatarUpdates(avatars)" :busy="skills.busy.value" @upgrade="skills.upgrade" @replace="skills.replace" @keep="skills.keep" />
     </template>
     <BaseEmpty v-else>{{ t("agent.libraryPage.reading") }}</BaseEmpty>

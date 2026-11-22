@@ -1,4 +1,4 @@
-// The page Library in the console, without Vue or Nuxt (ADR 0077, ADR 0083): its tabs and how the address holds them, how a source is said
+// The page Library in the console, without Vue or Nuxt (ADR 0077, ADR 0088): its tabs and how the address holds them, how a source is said
 // (what it offers, by kind), what the Director typed to plug one, and where the old addresses of the page Skills lead.
 import type { Tongue } from "../../../../app/utils/format.ts";
 import { skillUpdates, type LibrarySkill, type SkillSource } from "./agentSkills.ts";
@@ -11,16 +11,12 @@ export type AgentPreview = Schemas["AgentPreview"];
 /** A source as the Director wrote it, trimmed; empty when there is nothing to plug. */
 export const toSourceRequest = (text: string): string => text.trim();
 
-/** A source in a line: where it is read from, the version its copy is at, and what it offers by kind, none at zero (« 3 skills · 2 avatars »);
- * or what is wrong with it. A source offering nothing says « 0 skill ». */
-export function sourceLine(s: Pick<SkillSource, "source" | "commit" | "skills" | "avatars" | "agents" | "problem">, { t }: Tongue): string {
+/** A source in a line: where it is read from, the version its copy is at, and what it offers beyond skills (their figures are beside it),
+ * none at zero (« 2 avatars · 1 agent »); or what is wrong with it. */
+export function sourceLine(s: Pick<SkillSource, "source" | "commit" | "avatars" | "agents" | "problem">, { t }: Tongue): string {
   if (s.problem) return `${s.source} · ${s.problem}`;
-  const offers = [
-    s.skills && t("agent.library.skills", { n: s.skills }),
-    s.avatars && t("agent.library.avatars", { n: s.avatars }),
-    s.agents && t("agent.library.agents", { n: s.agents }),
-  ].filter(Boolean).join(" · ") || t("agent.library.skills", { n: 0 });
-  return `${s.source} · @${s.commit} · ${offers}`;
+  const offers = [s.avatars && t("agent.library.avatars", { n: s.avatars }), s.agents && t("agent.library.agents", { n: s.agents })].filter(Boolean);
+  return [`${s.source} · @${s.commit}`, ...offers].join(" · ");
 }
 
 export type LibraryTab = "catalogue" | "sources" | "updates";

@@ -10,7 +10,7 @@ const { lasting } = useFormat();
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const page = useCardPage(id);
-const { metricsOpen, talking, talked, talk, pausing, relieving, briefOpen, data, error, busy, failure, setType, renaming, rename, archive, unarchive, deciding, decide, asking, demand, answering, answer, replying, reply, commenting, comment, telling, message, files, tell, chat, lecture, centre, relations, instruments, wantInstruments, writing, line, write, pair, unread, journal, others, tab, setTab, shown, fresh, showVersion, focus, setFocus, texts, links, diff, timeline, cost, recap, frame, proposal, dropPrototype, sendPrototype, prototyping, answerDrafts, captureDrafts, contexts, box, dagLast, dagFresh, boxDrafts } = page;
+const { metricsOpen, talking, talked, talk, pausing, relieving, briefOpen, data, error, busy, failure, setType, renaming, rename, archive, unarchive, deciding, decide, asking, demand, answering, answer, replying, reply, commenting, comment, telling, message, files, tell, chat, lecture, centre, relations, instruments, wantInstruments, writing, line, write, pair, unread, journal, awaitingCount, awaitingNext, tab, setTab, shown, fresh, showVersion, focus, setFocus, texts, links, diff, timeline, cost, recap, frame, proposal, dropPrototype, sendPrototype, prototyping, answerDrafts, captureDrafts, contexts, box, dagLast, dagFresh, boxDrafts } = page;
 const { who, lines, more, older } = journal;
 await page.ready;
 const now = useNow();
@@ -30,7 +30,7 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
     </template>
     <template #actions>
       <CardBriefToggle v-if="data.card.brief || data.card.brief_files.length" v-model:open="briefOpen" />
-      <CardAwaiting :others="others" />
+      <CardAwaiting :count="awaitingCount" :next="awaitingNext" />
       <CardState :state="data.card.state" :since="data.since ? lasting(cardAge(data.since, now)) : undefined" />
       <BasePill v-if="data.since" outline class="card-head__since" data-test="card-since">{{ t("card.page.since", { time: lasting(cardAge(data.since, now)) }) }}</BasePill>
       <CardPause

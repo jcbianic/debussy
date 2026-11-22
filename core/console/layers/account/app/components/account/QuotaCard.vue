@@ -4,20 +4,23 @@
 // Dimmed when the reading is stale; nothing before a first reading. When Claude Code was seen logged in to another account than the one
 // the instance expects, it says so, reading or not, and the popover leads to the Compte page. Presenter: the layout reads the account
 // (when the popover opens: Claude Code is asked, never in the background) and logs out.
-import type { Account, AccountQuota } from "../../utils/account";
+import type { Account, AccountPaceKind, AccountPaceMode, AccountQuota } from "../../utils/account";
 
 const props = defineProps<{ quota: AccountQuota | null; account: Account | null; leaving: boolean; failure: string }>();
-const emit = defineEmits<{ open: []; logout: [] }>();
+const emit = defineEmits<{ open: []; logout: []; pace: [mode: AccountPaceMode, kind: AccountPaceKind] }>();
 const open = ref(false);
 const { t } = useI18n();
 const tongue = useTongue();
 const { zone } = useFormat();
 watch(open, (o) => { if (o) emit("open"); });
+const target = computed(() => props.quota?.pacing?.mode === "target");
+const kind = computed(() => (props.quota?.pacing?.kind as AccountPaceKind | undefined) ?? "seven_day");
+const kinds = computed(() => PACE_KINDS.map((k) => ({ id: k.id, label: tongue.value.label(k.label) })));
 const who = computed(() => props.account?.email || props.quota?.expected.seen || "");
 </script>
 
 <template>
-  <UPopover v-if="quota?.reading?.windows.length || quota?.expected.differs" v-model:open="open" :content="{ side: 'bottom', align: 'end' }">
+  <UPopover v-if="quota && (quota.reading?.windows.length || quota.expected.differs || target)" v-model:open="open" :content="{ side: 'bottom', align: 'end' }">
     <button type="button" class="quota-card" :data-tone="accountTone(quota.level)" :data-stale="!quota.fresh || undefined"
             :title="accountExpectedSaid(quota.expected, tongue) || t('account.quotaOf', { seen: quotaSeen(quota, undefined, tongue) })" data-test="quota-card">
       <UIcon name="i-lucide-gauge" class="icon-s" />
@@ -49,6 +52,18 @@ const who = computed(() => props.account?.email || props.quota?.expected.seen ||
             <span class="quota-pop__detail">{{ quotaResets(w, Date.now(), zone, tongue) }}<template v-if="quotaPace(w, tongue)"> · {{ quotaPace(w, tongue) }}</template></span>
           </li>
         </ul>
+        <div class="quota-pop__pace" data-test="quota-pace">
+          <p class="quota-pop__pace-title">{{ t("account.pacing.mode") }}</p>
+          <div class="quota-pop__choice" role="group" :aria-label="t('account.pacing.mode')">
+            <button type="button" class="quota-pop__option" :aria-pressed="!target" data-test="quota-pace-burn" @click="emit('pace', 'burn', kind)">{{ t("account.pacing.burn") }}</button>
+            <button type="button" class="quota-pop__option" :aria-pressed="target" data-test="quota-pace-target" @click="emit('pace', 'target', kind)">{{ t("account.pacing.target") }}</button>
+          </div>
+          <div v-if="target" class="quota-pop__choice" role="group" :aria-label="t('account.pacing.window')" data-test="quota-pace-window">
+            <button v-for="k in kinds" :key="k.id" type="button" class="quota-pop__option" :aria-pressed="k.id === kind" :data-test="`quota-pace-kind-${k.id}`" @click="emit('pace', 'target', k.id)">{{ k.label }}</button>
+          </div>
+          <p v-if="pacingState(quota, tongue)" class="quota-pop__pace-state" :data-held="!!quota.pacing.held || undefined" data-test="quota-pace-state">{{ pacingState(quota, tongue) }}</p>
+          <p class="quota-pop__seen" data-test="quota-pace-outside">{{ t("account.pacing.outside") }}</p>
+        </div>
         <p class="quota-pop__seen">{{ quotaSeen(quota, undefined, tongue) }}</p>
         <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
         <div class="quota-pop__actions">

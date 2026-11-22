@@ -1,13 +1,13 @@
 <script setup lang="ts">
-// The board's header says what waits for the Director on it: « 2 à trancher · 1 réponse » (a part at zero is left out, the whole pill when both
-// are), and opens the verdict panel on the card that has waited longest (the one that awaits a verdict since the longest) when there is one.
-const props = defineProps<{ verdicts: number; answers: number; first?: { id: number; board: string; title: string } }>();
+// The board's header says what waits for the Director on it, as the brick counted it (the sidebar's figure for this board): « À vous : 3 · 2 à trancher
+// · 1 réponse » (a part at zero is left out, the whole pill when nothing waits), and opens the verdict panel on the card that has awaited a verdict
+// longest when there is one.
+import type { BoardAwaitingTally } from "../../utils/boards";
+
+const props = defineProps<{ tally: BoardAwaitingTally | null; first?: { id: number; board: string; title: string } }>();
 const emit = defineEmits<{ open: [card: number] }>();
-const { t } = useI18n();
-const text = computed(() => [
-  props.verdicts ? t("board.toDecide.verdicts", { n: props.verdicts }) : "",
-  props.answers ? t("board.toDecide.answers", { n: props.answers }) : "",
-].filter(Boolean).join(" · "));
+const tongue = useTongue();
+const text = computed(() => boardAwaitingText(props.tally, tongue.value));
 </script>
 
 <template>

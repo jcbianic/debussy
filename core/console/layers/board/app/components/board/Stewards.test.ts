@@ -17,7 +17,7 @@ const board = (more = {}) => ({ id: "flux", name: "Flux", problem: "", steward: 
 const recruit = (agent: string) => ({ agent, agent_name: agent.toUpperCase(), has_face: false, posts: [], department: "", working: false, awaits: false, missions: 0, reliefs: 0 }) as unknown as BoardRecruit;
 const props = (more = {}) => ({ board: board(), stewards: [entry("watch")], states: states("a", "b", "c"), routines: [], now: NOW, watch: null, recruits: [recruit("board-steward")], atWork: null, busy: false, failure: "", ...more });
 const watching = (): BoardWatch => ({
-  board: "flux", unsaid: [9],
+  board: "flux", unsaid: [9], stopped: 2,
   keepers: [
     { name: "task-flux-1", session: "id-1", status: "running", cost_usd: 0.4, last_said: "", last_card: 7, cards: [
       { id: 4, title: "Le tableau", state: "build", since: "2026-11-19T14:30:00Z", told_at: "2026-11-19T14:52:00Z", n: 1, tries: 2, asks: false },
@@ -38,9 +38,9 @@ test("the Veille is a fold of the rail, with the guard, the watched states, then
   assert.deepEqual(parts(findAll), ["board-veille-guard", "board-veille-states", "board-veille-routines"]);
 });
 
-test("its count is the cards stopped: those the task stewards keep and those nobody was told of yet", async () => {
+test("its count is the brick's figure of the cards stopped, each once (a kept card whose Director is asked is not one): it counts none itself", async () => {
   const { find, set } = await mount(Stewards, props({ watch: watching() }));
-  assert.equal(text(find, `${fold} .fold__head b`), "3");
+  assert.equal(text(find, `${fold} .fold__head b`), "2");
   await set({ watch: null });
   assert.equal(text(find, `${fold} .fold__head b`), "0");
   assert.equal(find(`${fold} .fold__head b`)!.getAttribute("title"), "Nombre de cartes arrêtées");

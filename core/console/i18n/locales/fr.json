@@ -266,7 +266,13 @@
         "stay": "Hors cible : le séjour de la carte dans cet état dépasse la cible de son board"
       },
       "agentTalk": "Parler à {name}",
-      "agentTalkState": "Parler à {name} ({state})"
+      "agentTalkState": "Parler à {name} ({state})",
+      "agentsAtWork": "Agents à l'œuvre",
+      "more": "+{n}",
+      "moreTitle": "Aussi à l'œuvre : {names}",
+      "depositOpen": "Ouvrir {label}, {n} fichier | Ouvrir {label}, {n} fichiers",
+      "depositNone": "{label} : aucun dépôt",
+      "outsideTeam": "Ouvrir la session de {name} (hors équipe)"
     },
     "home": {
       "title": "Accueil",
@@ -480,6 +486,9 @@
       "budget": {
         "title": "Budget atteint : rien de nouveau ne démarre",
         "detail": "dépensé = runs terminés ; relevez ou levez le budget dans le rail des Sessions"
+      },
+      "pace": {
+        "title": "Rythme dépassé : rien de nouveau ne démarre"
       },
       "budget_recomputed": {
         "title": "Dépense recalculée : les coûts des runs sont désormais comptés sans le cumul de la session",

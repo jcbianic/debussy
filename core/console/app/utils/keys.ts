@@ -126,6 +126,13 @@ export const shortcutKey = (k: string): string => (k.includes(" ") ? k.replace("
 /** A chord with ctrl, alt or meta acts even in a field being typed in; a plain key, or two, never. */
 export const whileTyping = (k: string): boolean => k.split("+").slice(0, -1).some((m) => m !== "shift");
 
+/** What the keymap says of a command it runs: its id and how it was asked, by a key or by the palette (ADR 0086). */
+export interface CommandEvent { type: "command"; id: string; via: "key" | "palette" }
+
+/** The command, which says what it is and how it was asked before it runs: `say` hears it (the console's events), the act is the same. */
+export const announced = <T extends { id: string; run: () => void }>(command: T, via: CommandEvent["via"], say: (event: CommandEvent) => void): T =>
+  ({ ...command, run: () => { say({ type: "command", id: command.id, via }); command.run(); } });
+
 /** What defineShortcuts binds: every key of every command. */
 export const shortcuts = (bound: readonly BoundCommand[]): Record<string, { handler: () => void; usingInput: boolean }> =>
   Object.fromEntries(bound.flatMap((c) => c.keys.map((k) => [shortcutKey(k), { handler: c.run, usingInput: whileTyping(k) }])));

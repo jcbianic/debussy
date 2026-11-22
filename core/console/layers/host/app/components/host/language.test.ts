@@ -11,7 +11,7 @@ import type { HostHistoryView, HostView } from "../../utils/host.ts";
 const GIB = 2 ** 30;
 const host = (cores: number): HostView => ({
   at: "2026-11-09T07:57:50Z", cores, load: 0.7, cpu_wait: 2, mem_total: 16 * GIB, mem_available: 2 * GIB, mem_used: 14.5 * GIB, swap_total: null, swap_used: null,
-  disk_used: 10 * GIB, disk_free: 30 * GIB, level: "warn", strain: { level: "warn", said: "" },
+  disk_used: 10 * GIB, disk_free: 30 * GIB, level: "warn", strain: { level: "warn", said: "" }, thermal: null,
   measures: [{ key: "cpu", pct: 17.5, level: "ok", warn: 50, bad: 80 }, { key: "mem", pct: 87.5, level: "warn", warn: 85, bad: 95 }, { key: "disk", pct: 25, level: "ok", warn: 90, bad: 95 }],
 });
 const text = (el: Element | null) => el!.textContent!.replace(/\s+/g, " ").trim();
@@ -31,12 +31,21 @@ test("the card and the measures say the machine's level, its shares and the numb
 });
 
 test("the history says its step, its period and its legend in English", async () => {
-  const history: HostHistoryView = { period: "24h", step: 300, start: "2026-11-08T12:00:00Z", end: "2026-11-09T12:00:00Z", since: "2026-11-09T10:00:00Z", points: [{ at: "2026-11-09T10:00:00Z", cpu: 20, mem: 50, swap: null, disk: 90, gap: false }] };
+  const history: HostHistoryView = { period: "24h", step: 300, start: "2026-11-08T12:00:00Z", end: "2026-11-09T12:00:00Z", since: "2026-11-09T10:00:00Z", points: [{ at: "2026-11-09T10:00:00Z", cpu: 20, mem: 50, swap: null, disk: 90, cpu_c: 55, nvme_c: null, pressure: null, gap: false }] };
   await inLanguage("en", async () => {
     const { find, findAll } = await mount(Chart, { history, modelValue: "24h" });
     assert.equal(text(find("h2")), "History");
     assert.match(text(find("[data-test=host-history-status]")), /^One point every 5 min, since /);
-    assert.deepEqual(findAll(".line-chart__legend li").map((li) => text(li)), ["CPU", "Memory", "Swap", "Disk", "from 0 to 100 % used"]);
+    assert.deepEqual([...findAll(".line-chart")[0]!.querySelectorAll(".line-chart__legend li")].map((li) => text(li)), ["CPU", "Memory", "Swap", "Disk", "from 0 to 100 % used"]);
+    assert.deepEqual(findAll("[data-test=host-history-thermal] .line-chart__legend li").map((li) => text(li)), ["CPU", "NVMe", "in °C"]);
     assert.match(text((await mount(Chart, { history: { ...history, points: [] }, modelValue: "7d" })).find("[data-test=host-history-status]")), /^No reading yet/);
+  });
+});
+
+test("the thermal line is in English: degrees on Linux, the pressure in words on a Mac", async () => {
+  const line = async (thermal: HostView["thermal"]) => (await mount(Card, { host: { ...host(4), thermal } })).findAll("[data-test=host-pop-thermal] span").map((x) => text(x)).join(" ").trim();
+  await inLanguage("en", async () => {
+    assert.equal(await line({ level: "ok", pressure: null, temperatures: [{ kind: "cpu", label: "Tdie", celsius: 52, level: "ok" }] }), "Temperature 52.0 °C cpu Tdie");
+    assert.equal(await line({ level: "warn", pressure: 1, temperatures: [] }), "Temperature pressure moderate");
   });
 });

@@ -1,6 +1,6 @@
 // What watches a board, as its page draws it: its stewards (the guard's task stewards, each state's stage steward, the archivist: what the
 // brick says, GET /boards/{id}/stewards, read again and again, the ledger alone, and not at all while its definition is unreadable), the
-// panel that shows one (its key, or `routine:<id>` for a routine, which has no entry; its view, activity or conversation; the keeper chosen,
+// board's watch the tiles badge (taken from the same read), the panel that shows one (its key, or `routine:<id>` for a routine, which has no entry; its view, activity or conversation; the keeper chosen,
 // which filters its queue and is the one talked to), what the keeper at work is doing (the last step of its run, read when its runs change),
 // and the conversation with that keeper, read while it is shown (`useBoardSessionChat`) and said to by id, the message being typed kept for
 // each keeper. Nothing is computed here: who is in charge, which card is next and when are the brick's.
@@ -13,6 +13,9 @@ export function useBoardStewards(board: MaybeRefOrGetter<string>, problem: () =>
   const api = useBoardsApi();
   const read = usePolledRead<BoardStewards | null>(() => `board-stewards-${toValue(board)}`, () => (problem() ? Promise.resolve(null) : api.stewards(toValue(board))), { watch: [() => problem()] });
   const stewards = computed<BoardStewardState[]>(() => read.data.value?.stewards ?? []);
+  /** Its watch (who keeps which stalled card, at which try), what the tiles badge: from this read, none read apart (ADR 0040). */
+  const watch = computed(() => boardWatchOf(read.data.value));
+  const watchedByCard = computed(() => boardWatchByCard(watch.value));
   /** The agents with a session at work for the board (`Stewards.at_work`); null while the board is not read, which says nothing of anyone. */
   const atWork = computed<string[] | null>(() => read.data.value?.at_work ?? null);
 
@@ -91,5 +94,5 @@ export function useBoardStewards(board: MaybeRefOrGetter<string>, problem: () =>
     await conversation.refresh();
     return true;
   };
-  return { stewards, atWork, switching, switchSteward, relieving, asking, reason, relieveName, relieved, ask, relieve, ready: read.ready, shown, view, keeperName, open, current, routine, show, keeper, choose, target, session, run, message, files, saying, talk, chat, say };
+  return { stewards, watch, watchedByCard, atWork, switching, switchSteward, relieving, asking, reason, relieveName, relieved, ask, relieve, ready: read.ready, shown, view, keeperName, open, current, routine, show, keeper, choose, target, session, run, message, files, saying, talk, chat, say };
 }
