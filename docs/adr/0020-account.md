@@ -1,6 +1,6 @@
 # ADR 0020 — Le compte : Claude Code le tient, Debussy le montre et demande à Claude Code de s'y connecter
 
-**Statut** : accepté (2026-11-09) : le Directeur en a demandé la fusion.
+**Statut** : accepté (2026-11-09) : le Directeur en a demandé la fusion. Amendé : D10 (2026-11-10), D11 (2026-11-14), D12 (2026-11-22, carte 101 : le compte d'un harnais).
 
 Les sessions tournent sous un compte Claude Code, et `v5` ne disait rien de lui : pour savoir qui est connecté, sur quelle offre, ou
 pour se connecter, il fallait sortir de Debussy et lancer `claude` à la main. Cet ADR dit où le compte se range dans `v5` et ce que
@@ -117,6 +117,34 @@ de Libon, Conservatorium sous le compte personnel). D1 en est amendé : « un pa
   tenant des identifiants. `debussy instance show` dit le dossier retenu.
 - **La reconnexion** : une instance déjà en marche perd sa connexion à la première mise à jour (le dossier neuf est vide) ; il faut se
   reconnecter **une fois par instance**, par la page Compte ou `CLAUDE_CONFIG_DIR=<dossier> claude auth login`. Rien n'est migré.
+
+**D12. Le compte d'un harnais** (amendement, 2026-11-22, carte 101 ; ADR 0085 D9). Les sessions tournent sur plus d'un CLI d'agent : le
+compte est celui du CLI d'un harnais, et la brique le dit une fois, par un second port, `Provider` (`account/provider.py`), dont chaque
+harnais a un adaptateur. D1 en est amendé : « le compte Claude Code » devient « le compte du CLI de chaque harnais ».
+
+- **Le port** : `status()` (connecté, méthode, identité et plan quand le CLI les dit, indice de la clé, échéance, source), `login()` (une
+  adresse facultative, et ce qu'on attend : un `code` ou une `key`, puis `answer`, `ended`, `cancel`), `logout()`, `probe(dossier)` (la plus
+  petite exécution du CLI qui prouve que le compte marche). `account/claude.py` est l'adaptateur Claude : rien ne change pour lui, et le
+  quota lit les lignes de sa sonde.
+- **Mistral Vibe, par clé API seule** (`account/vibe.py`). Vibe n'a aucune commande non interactive d'état, de connexion ni de déconnexion
+  (`docs/research/vibe-harnais.md`, Q4) : l'état est la **clé présente** dans `<vibe_dir>/.env` (`MISTRAL_API_KEY`, le dossier de
+  l'instance, D8 de l'ADR 0085), montrée par ses **quatre derniers caractères** ; l'identité, le plan et l'échéance ne sont pas dits, et
+  la page ne les invente pas. La connexion par navigateur de Vibe, expérimentale, est hors périmètre.
+- **Se connecter** montre l'adresse constante `https://console.mistral.ai/api-keys` et attend la clé ; elle est écrite de façon atomique,
+  en mode 0600, sans toucher aux autres lignes du `.env`, puis essayée par la sonde. Une clé que Vibe refuse est retirée (`KEY_REFUSED`).
+  **Se déconnecter** retire la ligne de la clé, et elle seule. Les deux restent des actes du Directeur (`DIRECTOR_ONLY`), et la
+  déconnexion est refusée (`RUNNING`) tant qu'une session **de ce harnais** tourne : une session Claude ne retient pas la clé Mistral, ni
+  l'inverse.
+- **La clé ne se montre jamais** : ni dans une vue, ni dans une trace, un journal, une erreur, le ledger. Elle ne traverse l'interface
+  qu'une fois, dans le corps de la route du code (`POST /account/login/code`, `code`) ou saisie sans écho au terminal ; ce que Vibe dit en
+  est lavé avant d'être gardé ou montré ; l'environnement du `vibe` lancé n'a pas la clé du shell.
+- **Vérifier** (`Accounts.check`, `POST /account/check`, `debussy account check`) essaie le compte avec la sonde du CLI et ne garde rien :
+  il rend le compte, si ça a marché, pourquoi sinon, et quand. Elle dépense un peu (de quota pour Claude, de jetons pour Mistral).
+- **Ce qui reste à Claude seul** : le compte attendu (D8), le quota, sa sonde et son historique (D3, D5, D10). Le quota Mistral et son
+  compte attendu sont hors périmètre.
+- **Les bords** : `show`, `login`, `code`, `logout` et `check` prennent le harnais (`claude` par défaut ; CLI `--harness`, passerelle
+  `?harness=`) ; la page Compte a une section « Mistral Vibe » à côté de celle de Claude Code. Le compte Claude garde sa forme ; celui
+  d'un harnais à clé est une `KeyAccount` (indice, source), sans rien de ce que son CLI ne dit pas.
 
 ## Ce qui reste hors de cet ADR
 

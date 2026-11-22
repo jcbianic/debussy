@@ -31,7 +31,7 @@ test("the expected account, the login and the logout say their words in English"
     assert.equal(text(underway.find("[data-test=account-login-send]")), "Confirm");
     assert.equal((underway.find("[data-test=account-login-code]") as HTMLInputElement).placeholder, "Login code");
     assert.equal(text((await mount(Logout, { busy: false })).find("[data-test=account-logout]")), "Log out");
-    assert.equal((await mount(Link, { current: false, collapsed: false })).find("[data-test=account-link]")!.getAttribute("aria-label"), "Claude Code account");
+    assert.equal((await mount(Link, { current: false, collapsed: false })).find("[data-test=account-link]")!.getAttribute("aria-label"), "Accounts");
   });
 });
 

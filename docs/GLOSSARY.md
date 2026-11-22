@@ -22,7 +22,7 @@ _Avoid_: Token, password, authentication (it proves nothing)
 The Director's name and a password, which they set on a terminal (`debussy director password`) and which then open the console's
 door, in place of the key. The name is the Director's own, for Debussy to show. Like the key, it makes speaking to the gateway as the
 Director harder for a session, never impossible: a session runs as the Director's user (ADR 0027). French: *login du Directeur*.
-_Avoid_: Account (the Claude Code account is another thing), user, credentials
+_Avoid_: Account (a harness's account is another thing), user, credentials
 
 **Core**:
 What every instance runs, whatever its context: the domain and the edges that serve it.
@@ -143,12 +143,15 @@ declares what Debussy needs of it (a capture's commit). A module, not a brick: i
 _Avoid_: VCS, forge
 
 **Account**:
-The Claude Code account Debussy's sessions run under: the one the `claude` of the host is logged in to, one per host. Claude Code
-keeps it; Debussy keeps no token of it, shows it (logged in or not, who, on which plan, and its **quota**: the share used of each
+The account a harness's CLI runs under, one per instance and harness. **Claude Code's**: the one its `claude` is logged in to; Claude Code
+keeps it, Debussy keeps no token of it, shows it (logged in or not, who, on which plan, and its **quota**: the share used of each
 rate-limit window, as Claude Code reports it in the runs, or a tiny probe when none ran lately), keeps the quota's history (its
 **consumption**: how each window's share moved, a reading per 5 minutes, 31 days) and the **expected account**, and asks Claude Code
-to log in or out, the Director's act alone. A brick, beside Board and above Session: its tables are the quota's history and the expected account
-(ADR 0020).
+to log in or out, the Director's act alone. **Mistral Vibe's**: an API key made at the Mistral console and kept in the instance's Vibe
+folder, shown by its last four characters and never again, tried by the smallest run of Vibe (*check*); Vibe says neither who nor which
+plan, and Debussy keeps no quota or expected account for it. Both stand behind one second port (`Provider`), which the Account brick
+asks to say its state, log in, log out and check; a logout is refused while a session of that harness runs. A brick, beside Board and
+above Session: its tables are the quota's history and the expected account (ADR 0020, D12).
 _Avoid_: User, login, profile
 
 **Pace** (_rythme_):
