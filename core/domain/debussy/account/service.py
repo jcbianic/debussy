@@ -7,11 +7,12 @@
     logout(caller)          log Claude Code out; refused while a session runs, since its next turn would fail
     quota()                 the quota as Debussy last read it (`model.Quota`), and the expected account against the one last seen:
                             the ledger alone, the console may read it again and again
+    holds()                 what the pace holds back ("" nothing): the ledger alone, never the probe
     probe(force=False)      a person looks: a stale quota is read again by the probe, at most once per STALE_S (`force`: now)
     set_pace(mode, kind, caller)  the pace asked of the quota (`Quota.pacing`): the Director's
     history(period)         the quota over the period (24h, 7d, 30d), as the pass kept it (`model.QuotaHistory`)
     sample()                the engine's pass: Claude Code asked who is logged in, at most once per STALE_S and only when an account
-                            is expected; the newest reading kept, one per slot of 5 minutes
+                            is expected; the probe when the pace follows the target, the reading is stale and a message waits; the newest reading kept, one per slot of 5 minutes
 
 The login under way lives in this object, in the process that started it (the gateway for the console, the command for a terminal):
 it is the `claude auth login` that waits for its code. Logging in and out, and choosing the expected account, are the Director's acts:
@@ -36,7 +37,9 @@ from debussy.account.model import (
     QuotaSampled,
     email_of,
     look_due,
+    pacing_holds,
     parse,
+    probe_due,
 )
 from debussy.account.quota import Quotas
 from debussy.account.store import AccountStore
@@ -111,7 +114,11 @@ class Accounts:
         with self._lock:
             expected = self._store.expected()
             pacing = self._store.pacing()
-        return q.model_copy(update={"expected": expected, "pacing": pacing})
+        return q.model_copy(update={"expected": expected, "pacing": pacing.model_copy(update={"held": pacing_holds(pacing, q)})})
+
+    def holds(self) -> str:
+        """What the pace holds back, the reason ("" nothing): the ledger alone, never the probe, for the pass asks it every 2 s."""
+        return self.quota().pacing.held
 
     def set_pace(self, mode: str, kind: str, caller: Caller = DIRECTOR) -> Quota:
         """The pace asked of the quota: `mode` (burn, target) on the window `kind` (five_hour, seven_day): the quota as it now is."""
@@ -129,9 +136,9 @@ class Accounts:
         return levels.index(self.quota().level) <= levels.index(worst)
 
     def probe(self, force: bool = False) -> Quota:
-        q = self._quotas.probe(force).model_copy(update={"expected": self._looked()})
-        with self._lock:
-            return q.model_copy(update={"pacing": self._store.pacing()})
+        self._quotas.probe(force)
+        expected = self._looked()
+        return self.quota().model_copy(update={"expected": expected})
 
     def history(self, period: str) -> QuotaHistory:
         return self._quotas.history(period)
@@ -139,6 +146,9 @@ class Accounts:
     def sample(self) -> QuotaSampled:
         """The engine's pass: Claude Code asked who is logged in when it is due (`model.look_due`), and the newest reading kept."""
         self._looked()
+        q = self.quota()
+        if q.pacing.mode == "target" and probe_due(q, self._clock()) and self._sessions.capacity().waiting:
+            self._quotas.probe()  # the pace judges a fresh reading: read it again, once per STALE_S, only for a message that waits
         return self._quotas.sample()
 
     # ------------------------------------------------------------------------------------------------------------------ internals

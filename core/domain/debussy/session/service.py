@@ -156,6 +156,7 @@ class Sessions:
         cap: int = 4,
         cap_from_env: bool = False,
         paused: Callable[[], bool] = lambda: False,
+        pace: Callable[[], str] = lambda: "",
         terms: TermsFor | None = None,
         labels: LabelsFor | None = None,
         clock: Callable[[], str] = now,
@@ -164,11 +165,12 @@ class Sessions:
         self._store, self._runner, self._media = SessionStore(ledger), runner, Media(media)
         self._terms = terms
         self._say = labels
-        self._model, self._cap, self._cap_from_env, self._paused, self._clock, self._new_id = (
+        self._model, self._cap, self._cap_from_env, self._paused, self._pace, self._clock, self._new_id = (
             model,
             cap,
             cap_from_env,
             paused,
+            pace,
             clock,
             new_id,
         )
@@ -177,9 +179,9 @@ class Sessions:
     # ------------------------------------------------------------------------------------------------------------------ writes
 
     def tell(self, req: Tell, caller: Caller = DIRECTOR) -> Told:
-        paused, terms = self._paused(), self._terms_of(req)
+        paused, pace, terms = self._paused(), self._pace(), self._terms_of(req)
         with self._acting():
-            told, launching = self._tell(req, caller, paused, terms)
+            told, launching = self._tell(req, caller, paused, pace, terms)
         if launching is not None and not self._launch(launching):  # the message waits for the pass
             return Told(outcome="held", session=told.session, name=told.name, why="le lancement a échoué : repris par la passe")
         return told
@@ -224,7 +226,7 @@ class Sessions:
         """The session `key` archived with `reason`, and what waits for it told after `req`'s text in the tell `req` makes (to another
         session, which it may start), in one transaction: a relief, a brick above's act (ADR 0042, D5). Its files are read where `key`
         keeps them. Refused, and nothing written, when the tell is (the pause)."""
-        paused, terms = self._paused(), self._terms_of(req)
+        paused, pace, terms = self._paused(), self._pace(), self._terms_of(req)
         with self._acting():
             s, at = self._need(key), self._clock()
             pending = self._store.pending(s.id)
@@ -233,7 +235,7 @@ class Sessions:
             waited = [d.with_files(m.body, [str(self._media.path(s.id, f)) for f in m.names]) for m in pending]
             text = d.SEPARATOR.join(x for x in (req.text.strip(), *waited) if x)
             self._store.deliver([m.id for m in pending if m.id is not None], "", at)
-            told, launching = self._tell(req.model_copy(update={"text": text}), caller, paused, terms)
+            told, launching = self._tell(req.model_copy(update={"text": text}), caller, paused, pace, terms)
             if told.session != s.id:
                 self._carry_title(s, self._need(told.session), at)
         if launching is not None and not self._launch(launching):
@@ -272,16 +274,17 @@ class Sessions:
         with self._lock:
             waiting = self._store.waiting()
             budget = self._budget() if waiting else None  # the runs are summed once for the pass: none of its launches adds a cost
+        pace = self._pace() if waiting else ""  # asked once, the lock released, and only for a message that waits
         if rank is not None and len(waiting) > 1:
             ranks = {s.id: rank(party_key(s.owner), s.role) for s in waiting}
             waiting.sort(key=lambda s: ranks[s.id])  # stable: the store's order (oldest first) holds among equals
         for s in waiting:
             with self._lock:  # the gates read no session: once closed (the cap reached), no word is worth reading for those after
-                if not isinstance(gates.admit(self._facts(paused, budget)), gates.Go):
+                if not isinstance(gates.admit(self._facts(paused, pace, budget)), gates.Go):
                     continue
             r = self._word(party_key(s.owner), s.role)  # the lock released: the owner may read files
             with self._acting():
-                go = isinstance(gates.admit(self._facts(paused, budget)), gates.Go)
+                go = isinstance(gates.admit(self._facts(paused, pace, budget)), gates.Go)
                 if go and r is not None and d.renews((s := self._need(s.id)).context, r.at) and self._store.pending(s.id):
                     if r.hold:  # it waits for its relief, a brick above's act (`hand_over`)
                         continue
@@ -479,7 +482,7 @@ class Sessions:
     def capacity(self) -> Capacity:
         """The runs going on this host, the most that may, the messages that wait for a place, and the pause (PAUSE, read before the
         lock: a file)."""
-        paused = self._paused()
+        paused, pace = self._paused(), self._pace()
         with self._lock:
             usd, period, spent = self._budget()
             return Capacity(
@@ -491,6 +494,7 @@ class Sessions:
                 period=period,
                 spent=spent,
                 budget_held=gates.budget_reached(usd, spent),
+                pace_held=pace,
                 budget_recomputed=self._budget_recomputed(usd, period),
             )
 
@@ -600,8 +604,8 @@ class Sessions:
         """The one place a line of the trail is written (inside a transaction): every act of this module goes through it."""
         self._store.log(Event(at or self._clock(), caller, verb, session, run, outcome, detail))
 
-    def _tell(self, req: Tell, caller: Caller, paused: bool, terms: LaunchTerms | None) -> tuple[Told, _Launching | None]:
-        """Inside the act: decide, write, and say what to launch once committed. `paused`: PAUSE, read before the lock."""
+    def _tell(self, req: Tell, caller: Caller, paused: bool, pace: str, terms: LaunchTerms | None) -> tuple[Told, _Launching | None]:
+        """Inside the act: decide, write, and say what to launch once committed. `paused`: PAUSE, and `pace`: what the quota's pace holds back, read before the lock."""
         at = self._clock()
         s, name, start = self._destination(req, caller)
         title = checked_title(start.title) if s is None and start is not None else ""  # invalid: raised, nothing written
@@ -610,7 +614,7 @@ class Sessions:
         if not instructions.strip() and not req.files:
             checked_text(req.text)  # a text may be blank only when the tell starts a session with instructions
         body = d.SEPARATOR.join(x for x in (instructions, req.text if req.text.strip() else "") if x)
-        verdict = gates.admit(self._facts(paused))
+        verdict = gates.admit(self._facts(paused, pace))
         if isinstance(verdict, gates.Refused):
             raise _Refusal(
                 refused(verdict.code, verdict.why),
@@ -913,11 +917,17 @@ class Sessions:
         at = self._store.recomputed_at(now)
         return budget is not None and at is not None and at > _before(now, PERIODS[period][0])
 
-    def _facts(self, paused: bool, budget: tuple[float | None, Period, float] | None = None) -> gates.Facts:
-        """What the gates read, in the lock: `budget` is the pass's, summed once for all its messages; none, a decision of its own."""
+    def _facts(self, paused: bool, pace: str, budget: tuple[float | None, Period, float] | None = None) -> gates.Facts:
+        """What the gates read, in the lock: `pace` is what the callback said, before the lock; `budget` is the pass's, summed once for all its messages; none, a decision of its own."""
         usd, period, spent = budget or self._budget()
         return gates.Facts(
-            paused=paused, running=self._store.count_live_runs(), cap=self._current_cap()[0], budget=usd, period=period, spent=spent
+            paused=paused,
+            running=self._store.count_live_runs(),
+            cap=self._current_cap()[0],
+            budget=usd,
+            period=period,
+            spent=spent,
+            pace=pace,
         )
 
     def _refresh(self, session: str) -> None:

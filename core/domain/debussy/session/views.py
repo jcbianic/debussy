@@ -399,6 +399,7 @@ class Capacity(View):
     period: d.Period = "day"
     spent: float = 0.0  # what the runs started within `period` cost: those that ended (a run says its cost at its end); 0 with no budget
     budget_held: bool = False  # the BUDGET gate holds what would start
+    pace_held: str = ""  # why the PACE gate holds what would start, as the brick above said it ("" it holds nothing)
     budget_recomputed: bool = (
         False  # the budget still counts costs that the migration recomputed without the sessions' cumulative (SCHEMA_V11)
     )

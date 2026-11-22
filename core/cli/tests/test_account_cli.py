@@ -100,6 +100,7 @@ def test_quota_history_prints_each_window_s_points(world, cli):
     assert cli("account", "quota-history").output == "24h: no reading kept yet\n"
     run = world.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd="."))).run
     world.agent.rate_limits(run, RateWindowView(kind="five_hour", used=0.5, resets_at="2026-11-08T12:00:00Z", status="allowed"))
+    world.debussy.sweep()  # Session reads the run in this pass, the account's, which comes first, keeps its reading in the next
     world.debussy.sweep()
     r = cli("account", "quota-history", "--period", "7d")
     lines = r.output.splitlines()
