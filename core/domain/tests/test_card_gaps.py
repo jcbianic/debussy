@@ -3,6 +3,8 @@ the target each has, the gap of those that have one; and, by type, a board's med
 an in-memory ledger, the clock held still by the test. The lead and the stay of a card under way are read at the moment of the read."""
 
 from debussy.card import NewCard, Split, SubCard
+from debussy.kernel.caller import Caller
+from debussy.queue import SetQueueCeilings
 
 BOARD = """
 [board]
@@ -95,6 +97,29 @@ def test_the_stay_is_the_time_in_the_state_less_the_directors_wait_and_the_pause
     assert (stay.value, stay.over) == (40 * 60, False)  # 80 min in the state, 40 of them put aside: the card is not late
     stay = gaps(world, n, at(12, 30))[("stay", "build")]
     assert (stay.value, stay.over) == (100 * 60, True)
+
+
+def test_the_stay_does_not_move_a_second_with_five_parts(world):
+    """A characterisation, written before the timeline had five parts and green on both sides of the change: the stay is the time in
+    the state less the Director's wait (ADR 0078, D2), whatever the rest of the time is made of."""
+    world.define("gaps", BOARD + "[targets]\nstay = { build = '15m' }\n")
+    world.executor.stay = True  # a job runs until a test finishes it
+    world.queue.set_ceilings(SetQueueCeilings(cap=1))
+    world.at = at(10)
+    n = world.cards.create(NewCard(title="Une carte", board="gaps", type="work")).id  # its handler runs from now on, never ends
+    world.cards.set_state(str(n), "build")
+    handler = Caller("session", world.sessions.get(f"card-{n}").session.id)
+    world.at = at(10, 10)
+    world.queue.submit(["debussy", "test"], "/w", handler)  # in the foreground: the handler waits on it, from 10:10
+    world.at = at(10, 20)
+    world.queue.submit(["debussy", "run", "slow"], "/w", handler, detached=True)  # waits in line behind the first (a cap of one)
+    world.at = at(10, 30)
+    world.cards.pause(str(n))  # the Director's wait: 10:30 to 11:00
+    world.at = at(11)
+    world.cards.resume(str(n))
+    stay = gaps(world, n, at(12))[("stay", "build")]
+    assert stay.value == (120 - 30) * 60  # 2 h in the state, 30 min of them the Director's: whatever ran, queued or idled
+    assert stay.over is True
 
 
 def test_the_stay_of_a_card_not_over_its_target_reads_no_timeline_and_is_the_raw_time(world):

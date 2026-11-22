@@ -12,7 +12,7 @@ import Rail from "./Rail.vue";
 
 const job = (over: Partial<QueueJob> = {}): QueueJob => ({
   id: 1, owner: "ab12", owner_name: "handler", command: "pnpm e2e", cwd: "/w", state: "running", requested_at: "2026-11-11T10:00:00Z", started_at: "2026-11-11T10:00:00Z", ended_at: null,
-  pid: 4000, returncode: null, timeout_s: 1800, group_key: "", group_share: 0, place: null, held_by: "", lost: false, mem_limit_mib: 0, peak_mib: null, stopped_by: "", owner_where: [], ...over,
+  pid: 4000, returncode: null, timeout_s: 1800, group_key: "", group_share: 0, place: null, held_by: "", lost: false, mem_limit_mib: 0, peak_mib: null, stopped_by: "", ending: "", detached: false, owner_where: [], ...over,
 });
 const text = (el: Element | null) => el!.textContent!.replace(/\s+/g, " ").trim();
 const now = Date.parse("2026-11-11T10:05:00Z");
@@ -23,7 +23,7 @@ test("the jobs, the history and the output say their words in English", async ()
     assert.equal(text(jobs.find("[data-test=queue-left]")), "25 min left");
     assert.match(text(jobs.find("[data-test=queue-jobs]")), /^Running 1CommandForWaitRunTime left.*Waiting 0Nothing is waiting\.$/);
     assert.equal(text((await mount(Jobs, { working: [], waiting: [], now, chosen: null, busy: false })).find("[data-test=queue-idle]")), "Nothing is running.");
-    const done = job({ state: "done", ended_at: "2026-11-11T10:01:00Z", returncode: 0 });
+    const done = job({ state: "done", ended_at: "2026-11-11T10:01:00Z", returncode: 0, ending: "ok" });
     const history = await mount(History, { jobs: [done], chosen: null, now });
     assert.equal(text(history.find("[data-test=queue-ended]")), "done, code 0");
     assert.match(text(history.find("[data-test=queue-history]")), /^Recently finished 1OutcomeCommandForWaitRunPeak/);

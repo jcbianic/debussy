@@ -15,7 +15,7 @@ from debussy.board import IssueGroupView, RoutineView
 from debussy.card import stats as st
 from debussy.card import timeline as tl
 from debussy.card.measure import Metric
-from debussy.card.model import CardEntry, Part, brief_files, issue_ref, issue_url
+from debussy.card.model import CardEntry, Part, brief_files, clipped, issue_ref, issue_url
 from debussy.cycle import (
     ActivityWord,
     CardTypeView,
@@ -502,6 +502,20 @@ class AgentAtWork(View):
     session: str
 
 
+class CardJob(View):
+    """A live job of the queue a card's sessions asked for, in `CardActivity.jobs`: its two stamps, never added up (the wait in line
+    runs from `requested_at` to `started_at`, or to now while it waits; the run from `started_at` to now), its `place` in line (0: it
+    runs) and `long_at`, when its wait in line turns long (the domain's threshold, for a console that moves the clock on)."""
+
+    id: int
+    command: str  # cut by the domain
+    running: bool
+    place: int = 0
+    requested_at: str
+    started_at: str = ""  # empty while it waits its place
+    long_at: str
+
+
 class CardActivity(View):
     """What a card is doing now (ADR 0023), computed by the brick, never kept: its activity (`word`), since when (`since`, a stamp),
     whether it has awaited the Director longer than its board allows (`late`), whether it is stalled (`stalled`, ADR 0046), whether the Director put it aside (`paused_since`, ADR 0059), its handler (its session's id, what a link
@@ -534,6 +548,9 @@ class CardActivity(View):
     missed: list[
         Literal["cost", "lead", "stay"]
     ] = []  # the figures the pass judged over their target (ADR 0078), read from what it kept, never recomputed
+    jobs: list[
+        CardJob
+    ] = []  # its live jobs, whatever its handler does: those that run (the oldest asked first), then those in line, by place
 
 
 class CardAgent(View):
@@ -1138,23 +1155,30 @@ class StateLineView(View):
 
 
 class TimeSplit(View):
-    """A span of time in three parts, in seconds, which add up to it: the work (a run of the card's sessions going), the Director's
-    wait (a decision only he takes awaited), the system (the rest)."""
+    """A span of time in five parts, in seconds, which add up to it: the work (a run of the card's sessions going, that session not
+    blocked by its own foreground job), the execution of its jobs (`job_run`), their wait in the queue (`job_queued`, not the wait for a
+    place on the board), the Director's wait (a decision only he takes awaited), the system (the rest). Each instant is in the first that
+    applies: wait, work, job_run, job_queued, system."""
 
     work_s: int = 0
+    job_run_s: int = 0
+    job_queued_s: int = 0
     wait_s: int = 0
     system_s: int = 0
 
     @classmethod
     def of(cls, x: tl.Split) -> TimeSplit:
-        return cls(work_s=x.work, wait_s=x.wait, system_s=x.system)
+        return cls(work_s=x.work, job_run_s=x.job_run, job_queued_s=x.job_queued, wait_s=x.wait, system_s=x.system)
 
 
 class TimelineRow(View):
     """What happened in a phase of a card's timeline: a line of its journal (`kind`, `text` and the label of a kind its type declares,
     who signed it), a run of one of its sessions (`kind` "run": the session, the run's number, its status), or a Director's wait (`kind`
-    "wait": the decisions awaited, in `text`). `seconds`: a run's or a wait's length; `open`: a run still going, a wait not answered;
-    `friction`: a run failed or lost, a wait over 20 minutes, a decision whose option is not green."""
+    "wait": the decisions awaited, in `text`), or a job of the queue (`kind` "job": its number in `job`, its command cut in `text`, its
+    `status`, its return `code`). `seconds`: a run's or a wait's length, a job's execution; `queued_s`: a job's wait in line (the two
+    are never added); `open`: a run still going, a wait not answered, a job that lives; `friction`: a run failed or lost, a wait over 20
+    minutes, a decision whose option is not green, a job that failed, was cut for its delay or its memory, or was lost; `long_queue`: a
+    job that waited over 20 minutes in line; `detached`: a job asked with `--detach`."""
 
     at: str
     kind: str
@@ -1170,9 +1194,21 @@ class TimelineRow(View):
     cost_usd: float | None = None
     open: bool = False
     friction: bool = False
+    job: int = 0
+    code: int | None = None
+    queued_s: int = 0
+    long_queue: bool = False
+    detached: bool = False  # a job asked with `--detach`: it blocks no session; the others block the one that asked them
 
     @classmethod
     def of(cls, r: tl.Row, kinds: Mapping[str, str], names: Mapping[str, str]) -> TimelineRow:
+        if r.job is not None:
+            j = r.job
+            status = j.ending or ("running" if j.running else "queued")
+            return cls(
+                at=r.at, kind="job", job=j.id, text=clipped(j.command), status=status, code=j.code, queued_s=r.queued, seconds=r.seconds,
+                open=not j.ending, friction=r.friction, long_queue=r.long_queue, detached=j.detached,
+            )  # fmt: skip
         if r.run is not None:
             x = r.run
             return cls(
@@ -1192,7 +1228,7 @@ class TimelineRow(View):
 
 class TimelinePhase(View):
     """A state the card went through: its label on its board (its word when the board no longer declares it; empty `state`: before its
-    first state), when it entered it and left it (`open`: it is there now), who moved it there, its time in three parts, what its runs
+    first state), when it entered it and left it (`open`: it is there now), who moved it there, its time in five parts, what its runs
     cost there, and what happened there, in time."""
 
     state: str
@@ -1217,7 +1253,7 @@ class TimelineFriction(View):
 
 class Timeline(View):
     """A card's journal told as time (`timeline`): from its first line to its end (now while it goes on, `live`; else when it was
-    archived), its time in three parts, what its sessions' runs cost, how long the Director has been awaited now (`waiting_s`, 0: he is
+    archived), its time in five parts, what its sessions' runs cost, how long the Director has been awaited now (`waiting_s`, 0: he is
     not), its friction, and its phases, one per state it went through, in order."""
 
     card: int
@@ -1242,7 +1278,7 @@ class Timeline(View):
             start=t.start,
             end=t.end,
             live=t.live,
-            total_s=sum((t.split.work, t.split.wait, t.split.system)),
+            total_s=t.split.total,
             split=TimeSplit.of(t.split),
             cost_usd=t.cost,
             waiting_s=t.waiting,
@@ -1259,7 +1295,7 @@ class Timeline(View):
                     open=p.open,
                     by=key(p.moved.actor) if p.moved else "",
                     by_name=shown(p.moved.actor, names) if p.moved else "",
-                    total_s=sum((p.split.work, p.split.wait, p.split.system)),
+                    total_s=p.split.total,
                     split=TimeSplit.of(p.split),
                     cost_usd=p.cost,
                     rows=[TimelineRow.of(r, kinds, names) for r in p.rows],

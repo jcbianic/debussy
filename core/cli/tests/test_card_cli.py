@@ -5,12 +5,12 @@ import json
 from conftest import card_branch, git
 from debussy.agent import AssignmentTell, Birth
 from debussy.board import GroupIssues, SetPause
-from debussy.card import TimelineRow
+from debussy.card import TimelineRow, TimeSplit
 from debussy.git import Issue, Pull
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.queue import SetQueueCeilings
 from debussy.session import LaunchTerms, Start, Tell
-from debussy_cli.card import row_text
+from debussy_cli.card import row_text, split_text
 from debussy_cli.common import duration
 
 
@@ -672,6 +672,21 @@ def test_timeline_tells_the_journal_as_time_state_by_state(world, cli):
     assert cli("card", "timeline", "--id", "9").exit_code == 1
 
 
+def test_timeline_tells_a_job_of_the_card_and_its_failure(world, cli):
+    world.add_board("self", "draft", "on-hold")
+    cli("card", "create", "--title", "Le tableau", "--board", "self")
+    world.sessions.tell(Tell(name="aide", text="Lis.", start=Start(owner="card:1")))
+    world.agent.finish(world.sessions.get("aide").runs[0].id, cost=0.25)
+    world.sessions.sweep()
+    world.executor.stay = True
+    job = world.queue.submit(["pytest", "-q"], "/w", Caller("session", world.sessions.get("aide").session.id))
+    world.executor.finish(job.id, 1)
+    world.queue.sweep()
+    out = cli("card", "timeline", "--id", "1").output.splitlines()
+    assert out[1] == "friction: job_failed 1"
+    assert any(f"job {job.id} pytest -q failed (1)  queued " in x and x.endswith("  !") for x in out)
+
+
 def test_cost_tells_what_a_card_cost_by_who_worked_by_model_and_by_phase(world, cli):
     world.add_board("self", "draft", "on-hold")
     cli("card", "create", "--title", "Le tableau", "--board", "self")
@@ -698,10 +713,25 @@ def test_the_head_of_show_is_the_total_of_cost(world, cli):
     assert cli("card", "cost", "--id", "1").output.splitlines()[0] == "card 1  $0.25"
 
 
+def test_the_split_of_a_timeline_is_told_in_five_parts():
+    split = TimeSplit(work_s=3600, job_run_s=300, job_queued_s=120, wait_s=1200, system_s=45)
+    assert split_text(split) == "work 1h00 · job run 5m · job queue 2m · wait 20m · system 45s"
+
+
 def test_a_duration_reads_in_seconds_minutes_hours_or_days_and_a_wait_says_whether_it_is_open():
     assert [duration(s) for s in (45, 720, 3900, 183600)] == ["45s", "12m", "1h05", "2d03h"]
     wait = TimelineRow(at="2026-11-09T10:00:00Z", kind="wait", text="Validation", seconds=1500, open=True, friction=True)
     assert row_text(wait) == "2026-11-09T10:00:00Z  wait Validation  25m  (open)  !"
+
+
+def test_a_job_is_a_line_with_its_ending_its_wait_and_its_run_and_a_bang_for_friction():
+    at = "2026-11-09T10:00:00Z"
+    failed = TimelineRow(at=at, kind="job", job=12, text="pytest…", status="failed", code=1, queued_s=180, seconds=240, friction=True)
+    assert row_text(failed) == f"{at}  job 12 pytest… failed (1)  queued 3m  ran 4m  !"
+    live = TimelineRow(at=at, kind="job", job=13, text="make", status="queued", queued_s=45, open=True, long_queue=True)
+    assert row_text(live) == f"{at}  job 13 make queued  queued 45s  !"  # a long wait in line is a bang too
+    ok = TimelineRow(at=at, kind="job", job=14, text="make", status="ok", code=0, queued_s=0, seconds=30)
+    assert row_text(ok) == f"{at}  job 14 make ok  queued 0s  ran 30s"
 
 
 def test_a_demand_is_asked_at_creation_alone_or_with_a_decision(world, tmp_path, cli):

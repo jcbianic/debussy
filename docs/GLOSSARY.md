@@ -782,11 +782,15 @@ _Avoid_: Steps, timeline, history
 
 **Timeline**:
 A card's journal told as time (ADR 0035): a **phase** per visit to a state, from the line that moved the card there to the next, and
-the whole, each split three ways that add up to it: the **work** (a run of one of its sessions, or of their sub-sessions, going), the
-**Director's wait** (a decision only he takes awaited) and the **system** (the rest); in each phase, what happened there (its lines,
-its runs, its waits), what its runs cost, and its **friction** (a run failed, a long wait, a decision not green). It is not the
-**course**, which keeps the card's visits to each state in its board's order: the timeline follows the card through time, visit after
-visit. French: *chronologie*.
+the whole, each split five ways that add up to it, each instant in the first that applies: the **Director's wait** (a decision only he
+takes awaited, or the card put aside), the **work** (a run of one of its sessions, or of their sub-sessions, going), the **job
+execution** (`job_run`: a job of its sessions running), the **job queue** (`job_queued`: a job of its sessions waiting its place in the
+queue) and the **system** (the rest). A job that is not detached holds the session that asked for it, from its request to its end, and
+that session alone: a handler waiting on its foreground job is not at work, a delegation working beside it is. The job queue is not the
+wait for a place on the board (ADR 0034, 0036), which stays in the system. In each phase, what happened there (its lines, its runs, its
+waits, its jobs with their two durations, never added), what its runs cost, and its **friction** (a run failed, a long wait, a decision
+not green, a job that failed, a job over 20 minutes in line). It is not the **course**, which keeps the card's visits to each state in
+its board's order: the timeline follows the card through time, visit after visit. French: *chronologie*.
 _Avoid_: Log, history, activity
 
 **Relations of a card**:

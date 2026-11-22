@@ -11,14 +11,14 @@ const en = tongueOf("en");
 
 const row = (o: Partial<CardRow>): CardRow => ({
   at: "2026-11-09T10:00:00Z", kind: "note", text: "", label: "", actor: "", actor_name: "", session: "", session_name: "", run: 0, status: "", seconds: 0,
-  cost_usd: null, open: false, friction: false, ...o,
+  cost_usd: null, open: false, friction: false, job: 0, code: null, queued_s: 0, long_queue: false, detached: true, ...o,
 });
 const phase = (o: Partial<CardPhase>): CardPhase => ({
   state: "build", label: "Build", start: "2026-11-09T10:00:00Z", end: "2026-11-09T10:41:00Z", open: false, by: "director", by_name: "director",
-  total_s: 2460, split: { work_s: 600, wait_s: 1800, system_s: 60 }, cost_usd: 1.2, rows: [], ...o,
+  total_s: 2460, split: { work_s: 600, job_run_s: 0, job_queued_s: 0, wait_s: 1800, system_s: 60 }, cost_usd: 1.2, rows: [], ...o,
 });
 const timeline = (o: Partial<CardTimelineView>): CardTimelineView => ({
-  card: 1, start: "", end: "", live: true, runs: 3, sessions: 2, interventions: 4, total_s: 3600, split: { work_s: 1500, wait_s: 1800, system_s: 300 }, cost_usd: 1.7, waiting_s: 0,
+  card: 1, start: "", end: "", live: true, runs: 3, sessions: 2, interventions: 4, total_s: 3600, split: { work_s: 1500, job_run_s: 0, job_queued_s: 0, wait_s: 1800, system_s: 300 }, cost_usd: 1.7, waiting_s: 0,
   friction: [], phases: [], ...o,
 });
 const said = (parts: { text: string; bold?: boolean }[]) => parts.map((p) => (p.bold ? `*${p.text}*` : p.text)).join("");
@@ -45,14 +45,14 @@ test("the visits to a step, the friction chips and the waits agree at 0, 1 and 2
 test("the timeline's sentence, its phases and its rows are said in English", () => {
   assert.equal(said(cardTimelineSummary(timeline({}), "", en)), "In progress for *1 h 00*, *$1.70*.");
   assert.equal(said(cardTimelineSummary(timeline({ waiting_s: 720, cost_usd: 0 }), "", en)), "In progress for *1 h 00*. It has been waiting for you for *12 min*.");
-  assert.equal(said(cardTimelineSummary(timeline({}), "success", en)), "Delivered in *1 h 00*, *$1.70*. It waited for your answer for *30 min* (50 %), worked for *25 min* (42 %) and waited for the system for *5 min* (8 %).");
-  assert.equal(said(cardTimelineSummary(timeline({ live: false, split: { work_s: 0, wait_s: 0, system_s: 0 } }), "", en)), "Archived after *1 h 00*, *$1.70*.");
+  assert.equal(said(cardTimelineSummary(timeline({}), "success", en)), "Delivered in *1 h 00*, *$1.70*. It worked for *25 min* (42 %), waited for your answer for *30 min* (50 %) and waited for the system for *5 min* (8 %).");
+  assert.equal(said(cardTimelineSummary(timeline({ live: false, split: { work_s: 0, job_run_s: 0, job_queued_s: 0, wait_s: 0, system_s: 0 } }), "", en)), "Archived after *1 h 00*, *$1.70*.");
   assert.equal(cardPhaseLabel(phase({ state: "", label: "" }), en), "Before its first state");
   assert.equal(cardPhaseWindow(phase({ open: true }), "UTC", en), "09/11 10:00 → now");
   assert.equal(cardRowText(row({ kind: "run", session_name: "card-1", run: 2, status: "failed" }), en), "card-1 · run 2 failed");
   assert.equal(cardRowText(row({ kind: "wait", text: "Verdict", open: true }), en), "Director's wait: Verdict (ongoing)");
   assert.equal(cardRowText(row({ kind: "run", session_name: "card-1", run: 2, status: "odd" }), en), "card-1 · run 2 odd", "a status the console does not know is shown as it is");
-  assert.deepEqual(cardRailMetrics(timeline({}), en).map((m) => m.label), ["Work time", "Director's wait", "Runs", "Sessions", "Director's interventions"]);
+  assert.deepEqual(cardRailMetrics(timeline({}), en).map((m) => m.label), ["Work time", "Job execution", "Job queue", "Director's wait", "System", "Runs", "Sessions", "Director's interventions"]);
   assert.equal(cardRailMetrics(timeline({}), fr)[0]!.label, "Temps de travail");
 });
 
