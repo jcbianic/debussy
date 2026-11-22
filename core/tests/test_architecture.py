@@ -341,7 +341,7 @@ FOR_TESTS = {
         "CORE_KINDS",
     },
     "card": {"ENTRY_KINDS"},  # pinned to Board's CORE_KINDS
-    "host": {"Reading"},  # what the World's machine says
+    "host": {"Reading", "Sensor"},  # what the World's machine says, and the temperatures it gives
     "queue": {"FakeExecutor"},  # the executor of tests: nothing runs, a test plays the jobs
     "account": set(),
     "instance": set(),
@@ -475,7 +475,10 @@ INTERFACE = {
         74,
         62,
     ),  # + search, FoundCards: the cards of every board by number, title or brief, one query of the ledger and no activity, for the console's mentions `#` and its palette, which `GET /cards?q=` could not serve at each keystroke (it reads each board's journal) (card 99); + SCHEMA_V21, attachment: the files a card is created with, kept in its media and served by name (card 94, ADR 0080); + named: the title of each card among the owners it is asked, for Agent's port `places`, which build.py hands (card 89); - BoardWatch, watch: absorbed by stewards, which carries each steward and its keepers (card 80, T2); + served: what each agent serves on a board, which build.py hands to Board (card 42); + instruments, CardInstruments: the tools, skills and connectors a party used, read from its sessions' traces, so a read of its own beside `relations`, which the console polls and which reads none (card 53); + relations, CardRelations: who worked on a card and what they said, one read of the registry for the console's new view and the Tree (card 53); + SCHEMA_V20: the migration that gives the card's role `card-orchestrator` its new word, `card-handler` (ADR 0073); + BoardWatch, watch: a board's task masters and the cards each keeps, the try n of N and since when (card 46, T4a; decision Q1: « visualiser les watchers et leurs rondes »); + Job: a live job of the queue, handed by build.py, attached by Card to its card (card 50); + Deposited, deposited: what a card's deposit holds, read back as it was deposited (card 55); + relieve: the Director's one lever to have a card at work adopt a new version of its orchestrator's agent (card 41, Q1 and Q3); + SCHEMA_V18, SCHEMA_V19, switch_master: a master's post switched off on this machine, in the table card_off that took card_routine_off's place (card 56); - JournalPage, journal for reader: the module Journal reads its lines at any scope (ADR 0070); + Masters, masters: the board's masters, read in one view (card 56); + SCHEMA_V15, SCHEMA_V16: the table card_told and the drop of the three it replaces, which a migration has to export (card 4, tranches 3 and 4); + DENIED: the verb no agent runs, a decision being the Director's; + held, purge: a board deleted (card 15); + SCHEMA_V17, Split, SubCard, split: the card cut into 2 to 5 sub-cards, `parent` fixed at birth (card 37, ADR 0069); + CardSplit: the split read from the parent card or from a sub-card (`CardDetail.split`), which `card show` prints; its sub-card view stays inside it; + measure: the card's tree measured, a line `measured` of its journal that a session writes for its own card alone (card 69, ADR 0070); + trend, QualityTrend: the repository's figures over a board's cards, read from the ledger alone (card 69, ADR 0070); + tree: the card's tree, its delegations' sessions grafted under their owner's current session (card 75)
-    "host": (8, 3),
+    "host": (
+        10,
+        3,
+    ),  # + Sensor: a temperature a Reading carries, which a test builds for the thermal family (card 107, T1); + SCHEMA_V2 (T5)
     "queue": (
         25,
         13,
@@ -550,7 +553,9 @@ def test_the_size_guard_bites():
 # shrinks. An adapter tested alone at a seam its `wire` does not open is a fair entry; a pure rule or a store reached directly is a test
 # to move to the interface. `core/tests` reads the shape of the code, not its behaviour: it is not counted.
 REACHED_BY_TESTS: dict[str, set[str]] = {
-    "host": {"probe"},  # the probe on a made-up /proc and a made-up Mac: its seams (`proc`, `run`), which `wire` does not open
+    "host": {
+        "probe"
+    },  # the probe on a made-up /proc and a made-up /sys and a made-up Mac: its seams (`proc`, `sys`, `run`), which `wire` does not open
     # the runners and the fake tested alone against their contract; the pure rules, the views and the store reached past the package
     "session": {"_supervise", "fake", "runner", "gates", "model", "store", "stream", "trace", "tree"},
     "agent": {"templates", "model"},  # the templates' folder played; the costs' computations reached past the package

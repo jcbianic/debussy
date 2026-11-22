@@ -40,6 +40,33 @@
     "unit": "de 0 à 100 % utilisé",
     "chartLabel": "Historique de la machine : CPU, mémoire, swap et disque, en pourcentage utilisé",
     "meta": "La machine qui fait tourner Debussy, ses mesures et leur historique.",
-    "gatewayDown": "La passerelle ne répond pas."
+    "gatewayDown": "La passerelle ne répond pas.",
+    "thermal": {
+      "label": "Température",
+      "pressure": "pression {words}",
+      "celsius": "{n} °C",
+      "sensor": "{kind} {label}",
+      "level": {
+        "ok": "normale",
+        "warn": "élevée",
+        "bad": "critique"
+      },
+      "words": {
+        "l0": "nominale",
+        "l1": "modérée",
+        "l2": "forte",
+        "l3": "critique",
+        "l4": "extrême"
+      },
+      "chart": {
+        "cpu": "CPU",
+        "nvme": "NVMe",
+        "pressure": "Pression",
+        "unitCelsius": "en °C",
+        "unitPressure": "de 0 à 4",
+        "labelCelsius": "Les températures de la machine : CPU et NVMe, en degrés Celsius",
+        "labelPressure": "La pression thermique de la machine, de 0 à 4"
+      }
+    }
   }
 }

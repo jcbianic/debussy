@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The header's card: the machine at a glance (its level, each measure's share), and in its popover each measure with a bar tinted by its
-// level, the numbers behind it, when it was read, and the way to its history. Nothing before the first read.
+// level, the numbers behind it, a thermal line apart (degrees or pressure, tinted, never a bar nor a share, nothing in the button), when it was read, and the way to its history. Nothing before the first read.
 import type { HostView } from "../../utils/host";
 
 defineProps<{ host: HostView | null }>();
@@ -34,6 +34,11 @@ const { hour } = useFormat();
             </svg>
             <span class="host-pop__pct num">{{ hostPct(m.pct) }}</span>
             <span class="host-pop__detail">{{ hostDetail(host, m.key, tongue) }}</span>
+          </li>
+          <li v-if="host.thermal" class="host-pop__row host-pop__row--thermal" :data-tone="hostTone(host.thermal.level)" data-test="host-pop-thermal">
+            <span class="host-pop__label">{{ t("host.thermal.label") }}</span>
+            <span class="host-pop__reading num">{{ hostThermalLine(host.thermal, tongue).value }}</span>
+            <span class="host-pop__detail">{{ hostThermalLine(host.thermal, tongue).detail }}</span>
           </li>
         </ul>
         <NuxtLink to="/observability/host" class="host-pop__link" data-test="host-pop-link" @click="open = false">{{ t("host.seeHistory") }} <UIcon name="i-lucide-arrow-right" class="icon-s" /></NuxtLink>
