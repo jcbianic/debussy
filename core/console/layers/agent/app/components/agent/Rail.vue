@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// An agent's rail: who it presents itself as (its face, its name, its personality), what it may do (who declares it, its model and
+// An agent's rail: who it presents itself as (its face, its name, its short title, its personality), what it may do (who declares it, its model and
 // effort, its skills, the tools it has, those it never has), its function with the posts it holds, each where it is, with its share
 // of their assignments. Its department sits with its persona, leading to the departments (ADR 0071). `face`: where its image is served, null when it names none; an image that does not load is not drawn.
 import type { AgentPost, AgentView } from "../../utils/assignments";
@@ -25,8 +25,9 @@ const held = computed(() => props.posts.map((p) => ({ label: p.post, value: t("a
   <BaseFold name="agent-rail-persona" :title="$t('agent.rail.persona')" icon="i-lucide-user-round">
     <div class="agent-persona" data-test="agent-persona">
       <img v-if="face && !broken" class="agent-face" :src="face" :alt="$t('agent.rail.faceOf', { name: agent.shown })" data-test="agent-face" @error="broken = true">
-      <template v-if="agent.name || agent.personality">
+      <template v-if="agent.name || agent.personality || agent.title">
         <b v-if="agent.name">{{ agent.shown }}</b>
+        <p v-if="agent.title" data-test="agent-title">{{ agent.title }}</p>
         <p v-if="agent.personality">{{ agent.personality }}</p>
       </template>
       <BaseEmpty v-else>{{ $t('agent.rail.noPersona') }}</BaseEmpty>

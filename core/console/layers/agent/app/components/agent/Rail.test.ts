@@ -56,3 +56,10 @@ test("its rail gives its id to copy, exactly", async () => {
   (find("[data-test=agent-id] [data-test=copy-id]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.copy, [["k7m2qx"]]);
 });
+
+test("an agent that has a short title shows it in its persona; without one, nothing is made up", async () => {
+  const { find } = await mount(Rail, { agent: agent({ title: "Designer UX/UI" }), face: null, posts: [] });
+  assert.equal(find("[data-test=agent-title]")!.textContent!.trim(), "Designer UX/UI");
+  const bare = await mount(Rail, { agent: agent({ title: "" }), face: null, posts: [] });
+  assert.equal(bare.find("[data-test=agent-title]"), null);
+});

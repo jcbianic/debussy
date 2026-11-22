@@ -199,3 +199,12 @@ def test_an_agent_kept_before_the_harness_reads_back_with_none():
     kept = json.loads(parse_agent("lead", {"instructions": "x"}, "x").kept())
     del kept["harness"]
     assert Agent.from_kept(json.dumps(kept)).harness is None
+
+
+def test_a_persona_may_carry_a_short_title_that_is_not_for_claude_code():
+    r = parse_agent("lead", {"persona": {"name": "Ravel", "title": "  Designer UX/UI "}}, "agents/lead.toml")
+    assert r.persona.title == "Designer UX/UI"
+    assert r.kit() == parse_agent("lead", {"persona": {"name": "Ravel"}}, "x").kit()  # a title says nothing to the session
+    assert parse_agent("lead", {"persona": {"name": "Ravel"}}, "x").persona.title is None
+    for bad in ("", "  ", "deux\nlignes", "T" * 61, 3):
+        assert why({"persona": {"title": bad}}).startswith("agents/lead.toml.persona.title : un titre d'une ligne")

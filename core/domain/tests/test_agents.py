@@ -587,7 +587,7 @@ def test_an_assignment_keeps_the_agent_it_was_born_of_whole(world):
         "department": None,
         "brief": None,
         "owns": None,
-        "persona": {"name": "Ravel", "face": None, "personality": None},
+        "persona": {"name": "Ravel", "face": None, "personality": None, "title": None},
     }
 
 
@@ -1009,3 +1009,10 @@ def test_an_agent_that_declares_no_harness_runs_on_claude_code(world):
     declare(world, "lead", 'model = "opus"\n')
     tell(world, "lead-8", "Commence.", LEAD)
     assert world.sessions.get("lead-8").session.harness == "claude"
+
+
+def test_an_agent_says_its_short_title_and_without_one_none_is_made_up(world):
+    declare(world, "lead", '[persona]\nname = "Ravel"\ntitle = "Designer UX/UI"\n')
+    declare(world, "scribe", '[persona]\nname = "Satie"\n')
+    lead, scribe = world.assignments.agents().agents
+    assert (lead.title, scribe.title) == ("Designer UX/UI", "")
