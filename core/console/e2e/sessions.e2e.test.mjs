@@ -77,7 +77,7 @@ before(async () => {
   execFileSync("git", [...NO_SIGN, "-c", "user.name=e2e", "-c", "user.email=e2e@example.org", "commit", "-q", "--allow-empty", "-m", "p"], { cwd: product });
   // The state (the ledger, the runs' logs) goes into a throwaway folder; the code stays the repository's.
   env = {
-    ...cleanEnv(process.env), TZ: "UTC", DEBUSSY_RUNTIME: join(tmp, "runtime"), DEBUSSY_CLAUDE: join(here, "fake-claude.py"), DEBUSSY_GH: join(here, "fake-gh.py"),
+    ...cleanEnv(process.env), TZ: "UTC", DEBUSSY_RUNTIME: join(tmp, "runtime"), DEBUSSY_CLAUDE: join(here, "fake-claude.py"), DEBUSSY_VIBE: join(here, "fake-vibe.py"), DEBUSSY_GH: join(here, "fake-gh.py"),
     DEBUSSY_INSTANCE: instance, DEBUSSY_UPSTREAM: upstream, PYTHONPATH: [join(here, "probe"), process.env.PYTHONPATH].filter(Boolean).join(delimiter),
     GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `url.file://${join(aside, "github", "acme")}/.insteadOf`, GIT_CONFIG_VALUE_0: "https://github.com/acme/",
   };
@@ -2857,6 +2857,32 @@ test("the account, reached from the sidebar's foot, is shown, expected, logged o
   await page.click("[data-test=account-expect]");
   await page.locator("[data-test=account-verdict]", { hasText: /^Connecté : marie@example\.org$/ }).waitFor();
   await page.locator("[data-test=quota-card-other]").waitFor({ state: "detached" });
+});
+
+test("the account page shows Claude Code's section and Mistral Vibe's: a refused key is not kept, a good one is shown by its end only, checked, then taken out", EACH, async () => {
+  await page.goto(`${BASE}/account`);
+  await page.locator("[data-test=account-claude-title]").waitFor();
+  const section = page.locator("[data-test=account-key]");
+  await section.waitFor();   // beside Claude Code's: its verdict and facts are on the page too
+  assert.match(await section.innerText(), /Mistral Vibe[\s\S]*Aucune clé/);
+  await page.click("[data-test=account-key-start]");
+  assert.equal(await page.locator("[data-test=account-key-url]").getAttribute("href"), "https://console.mistral.ai/api-keys");
+  assert.equal(await page.locator("[data-test=account-key-field]").getAttribute("type"), "password");
+  await page.locator("[data-test=account-key-field]").fill("sk-refused-9999wxyz");
+  await page.click("[data-test=account-key-send]");
+  await section.locator("[role=alert]").waitFor();
+  assert.doesNotMatch(await page.locator("body").innerText(), /9999wxyz/);
+  assert.equal((await (await gateway("/account?harness=vibe")).json()).logged_in, false);
+  await page.click("[data-test=account-key-start]");
+  await page.locator("[data-test=account-key-field]").fill("sk-e2e-0000abcd");
+  await page.click("[data-test=account-key-send]");
+  await page.locator("[data-test=account-key-verdict]", { hasText: "…abcd" }).waitFor();
+  assert.doesNotMatch(await page.locator("body").innerText(), /sk-e2e-0000/);
+  await page.click("[data-test=account-key-check]");
+  await page.locator("[data-test=account-key-checked]", { hasText: "fonctionne" }).waitFor();
+  await page.click("[data-test=account-key] [data-test=account-logout]");
+  await page.click("[data-test=account-key] [data-test=account-logout-confirm]");
+  await page.locator("[data-test=account-key-out]").waitFor();
 });
 
 test("the quota the runs reported is in the header, and in its tab of Observabilité: its gauges, its consumption, the probe", EACH, async () => {
