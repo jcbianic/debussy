@@ -1,11 +1,17 @@
-import { test } from "node:test";
+import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { nextTick, ref } from "vue";
-import { mount } from "../../../../../test/mount.ts";
+import { mount as mounting } from "../../../../../test/mount.ts";
 import { ADVICE, AWAITED, CAPTURES, CHANGES, DAG, DEMO, GROUPS, WAITING, detail, PR } from "../../../test/fixtures.ts";
 import type { CardDetail } from "../../utils/cards.ts";
 import { relationsFixture } from "../../../../../test/relations.ts";
 import Dashboard from "./Dashboard.vue";
+
+// What a test mounts is unmounted after it: the Relations view's animation would go on asking frames in the next test file (the files of a
+// process share their globals), RelationsReplay's clock among them.
+const mounted: (() => void)[] = [];
+const mount = async (...args: Parameters<typeof mounting>) => { const m = await mounting(...args); mounted.push(m.unmount); return m; };
+afterEach(() => { for (const unmount of mounted.splice(0)) unmount(); });
 
 const NOW = Date.parse("2026-11-09T10:17:00Z");
 // Every question answered, unless a test says otherwise: the default fixture still has one open, which hides the decisions.

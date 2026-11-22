@@ -24,6 +24,21 @@ test("it reads the page the gateway gives first, at the scope named", async () =
   await unmount();
 });
 
+test("a journal not shown reads nothing, its digest neither, and polls nothing; shown, it reads its first page and its digest", async () => {
+  gateway.on("GET /api/journal", page([3, 4]));
+  gateway.on("GET /api/journal/digest", { scope: "board:b" });
+  const shown = ref(false);
+  const { result, unmount } = await mountComposable(() => useJournal(() => "board:b", { poll: true, shown: () => shown.value }));
+  await tick(4000);
+  assert.deepEqual([gateway.to("GET /api/journal").length, gateway.to("GET /api/journal/digest").length], [0, 0]);
+  assert.deepEqual(ids(result), []);
+  shown.value = true;
+  await settle();
+  assert.deepEqual(ids(result), [3, 4]);
+  assert.deepEqual([asked(), gateway.to("GET /api/journal/digest").length], [[{ scope: "board:b" }], 1]);
+  await unmount();
+});
+
 test("polled, it asks only for what is newer than the newest place and adds it, never reading the page again", async () => {
   gateway.on("GET /api/journal", page([3, 4]));
   const { result, unmount } = await mountComposable(() => useJournal(() => "*", { poll: true }));

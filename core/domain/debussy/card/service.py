@@ -89,7 +89,7 @@ from __future__ import annotations
 import builtins
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
@@ -249,6 +249,8 @@ def _yours(on: CardsOnBoard) -> builtins.list[PlacedCard]:
 
 
 class Cards:
+    SHOWN = 500  # the newest cards not archived a board's page shows, each state sorted among them (card 84)
+
     def __init__(
         self,
         ledger: Ledger,
@@ -1585,13 +1587,25 @@ class Cards:
         are `strays`, which the board's steward puts back. Its board's cycles are asked once (`cycle_for`), from
         the ledger alone: the console polls it. `query` keeps only the cards whose title, brief or number it matches (`total` counts them);
         `agent`, only the cards that agent serves (`only` narrowed to what `served` says, before the query and the count)."""
+        return self._reading(board, query, only, agent)
+
+    def _reading(self, board: str, query: str = "", only: Sequence[int] | None = None, agent: str = "", live: bool = False) -> CardsOnBoard:
+        """`on_board`; `live`, its cards at an end left out, unplaced: what waits and what awaits the Director, which they never do (their
+        activity is `done`), read among the same cards the board shows (its `SHOWN` newest) without placing the ended ones, which only grow."""
         only = self._only(board, only, agent)
         cycles = self._cycle_for(board)  # the ledger's, read once: what the board's page polls reads no file
         capacity, halted = self._boards.capacity(board), self._boards.paused(board)
+        ended = [s.id for s in cycles.cards.states if cycles.cards.outcome(s.id)]
         with self._lock:
-            found = self._store.listed(board=board, query=query, ids=only, limit=0 if only is not None else 500)
+            cut = 0 if only is not None else self.SHOWN
+            if live:  # the same cards as the board's, cut at its `SHOWN`th newest, the ended ones left out
+                floor = self._store.listed(board=board, query=query, limit=1, offset=cut - 1) if cut else []
+                found = [
+                    c for c in self._store.listed(board=board, query=query, ids=only, outside=ended) if not floor or c.id >= floor[0].id
+                ]
+            else:
+                found = self._store.listed(board=board, query=query, ids=only, limit=cut)
             total = self._store.counted(board=board, query=query, ids=only)
-            ended = [s.id for s in cycles.cards.states if cycles.cards.outcome(s.id)]
             open_cards = self._store.open_count(board, ended)
         placed, facts, turns, lines, _ = self._placed(board, cycles, found, capacity, halted)
         splits, together, mothers = self._drawn_splits(board, cycles, found, placed, facts, capacity, halted)
@@ -2069,7 +2083,7 @@ class Cards:
             try:
                 if self._boards.paused(b):
                     continue
-                on = self.on_board(b)
+                on = self._reading(b, live=True)
             except DomainError:
                 continue
             waits += [
@@ -2143,7 +2157,7 @@ class Cards:
         whose activity is `queued` or `unstarted`, each with its reason: the board's queue (`capacity`, or `paused` when the board is),
         a full or paused state's line, a gate of Session on its handler, or a start the next pass gives it. Read by `on_board`
         without a search, so the board page's search never narrows it; from the ledger alone, the console polls it."""
-        on = self.on_board(board)
+        on = self._reading(board, live=True)
         paused = self._boards.paused(board)
         full = set(on.turns.queue)
         theirs = [] if paused else _yours(on)
@@ -3003,11 +3017,18 @@ class _Reader:
             live = {d.owner(x.id) for x in c._store.listed(archived=False)}
             wanted = {e.owner for e in around} | (live if isinstance(owners, Every) else live & set(owners))
             cards = c._store.cards(int(o.removeprefix("card:")) for o in sorted(wanted))
-            read = {x.id: (x, *c._journal(x.id)) for x in cards.values()}
+            owners = [d.owner(n) for n in cards]
+            journals, deposits = c._journals.of_each(owners), c._artifacts.of_each(owners)  # every card's at once, not one by one
+        known: dict[str, Cycles] = {}
+        for b in sorted({x.board for x in cards.values() if x.board}):  # each board's cycles once, not each card's
+            with suppress(DomainError):  # its definition no longer reads: its words are shown as they are
+                known[b] = c._cycle_for(b)
+        said = c._words(cards.values(), known)
         found: builtins.list[Wait] = []
-        for n, (card, journal, held) in sorted(read.items()):
-            cycles = c._cycles(card)
-            words = c._words([card], {card.board: cycles} if cycles else {}).get((card.board, card.type), Words())
+        for n, card in sorted(cards.items()):
+            journal, held = journals[d.owner(n)], deposits[d.owner(n)]
+            cycles = known.get(card.board)
+            words = said.get((card.board, card.type), Words())
             end, going = card.archived_at or at, card.archived_at is None
             found += [
                 Wait(owner=d.owner(n), owner_name=card.title, start=w.start, end=w.end, open=w.open, what=list(w.decisions))

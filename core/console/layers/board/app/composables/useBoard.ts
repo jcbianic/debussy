@@ -16,8 +16,10 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   const waited = usePolledRead(() => `board-waiting-${id.value}`, () => api.waiting(id.value), { watch: [id] });
   // What waits for the Director, and its tally, is the brick's too, whatever the search or the agent: the sidebar's figure for this board.
   const owed = usePolledRead(() => `board-awaiting-${id.value}`, () => api.awaiting(id.value), { watch: [id] });
-  // Its figures change slowly and cost an aggregate of the ledger: a read of their own on a slow tick, not the cards' tick, not `refresh`.
-  const statted = usePolledRead(() => `board-stats-${id.value}`, () => api.stats(id.value), { watch: [id], ms: 60_000 });
+  // Its figures change slowly and cost an aggregate of the ledger: a read of their own on a slow tick, not the cards' tick, not `refresh`;
+  // in the browser, asked once what the page awaits has answered: the gateway serves one read at a time, and they would hold the page back.
+  const awaited = () => Promise.all([detail.ready, cards.ready, waited.ready, owed.ready]);
+  const statted = usePolledRead(() => `board-stats-${id.value}`, async () => { if (!import.meta.server) await awaited(); return api.stats(id.value); }, { watch: [id], ms: 60_000 });
   const stats = computed<BoardStats | null>(() => statted.data.value ?? null);
   const { data, error } = detail;
   const refresh = () => Promise.all([detail.refresh(), cards.refresh(), waited.refresh(), owed.refresh()]);
@@ -36,15 +38,8 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   /** A routine switched on or off on this machine: its routines read again. */
   const switchRoutine = (routine: string, on: boolean) => routining.run(async () => { await api.switchRoutine(id.value, routine, on); await routined.refresh(); });
 
-  // Its watch (who keeps which stalled card, at which try): a read of its own, on a slow tick, and only when the board declares one.
-  const watched = usePolledRead(
-    () => `board-watch-${id.value}`,
-    async () => { await detail.ready; return detail.data.value?.board.watch ? boardWatchOf(await api.stewards(id.value)) : null; },
-    { watch: [id], ms: 15_000, when: () => !!detail.data.value?.board.watch },
-  );
-  const watching = computed<BoardWatch | null>(() => watched.data.value ?? null);
-  const watchedByCard = computed(() => boardWatchByCard(watching.value));
-
+  /** Whether its cards were read once: until then, the page says so in their place (it is drawn before its reads answer). */
+  const cardsRead = computed(() => cards.data.value != null);
   const columns = computed(() => cards.data.value?.columns ?? []);
   const strays = computed(() => cards.data.value?.strays ?? []);
   const splits = computed(() => cards.data.value?.splits ?? []);
@@ -125,9 +120,9 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   });
 
   /** To await in `<script setup>` so that the first read is done on the server. */
-  const ready = Promise.all([detail.ready, cards.ready, waited.ready, owed.ready, routined.ready, watched.ready]).then(() => undefined);
+  const ready = Promise.all([awaited(), routined.ready]).then(() => undefined);
   return {
-    ready, refresh, data, error, watching, watchedByCard, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, turns, awaiting, toDecide, longest, stats, waiting, capacitating, setCapacity, setBoardPause, applyPreset, stateLines, setStateCapacity, setStatePause, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
+    ready, refresh, data, error, cardsRead, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, turns, awaiting, toDecide, longest, stats, waiting, capacitating, setCapacity, setBoardPause, applyPreset, stateLines, setStateCapacity, setStatePause, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
     readIssues, armed, arm, message, files, telling, tell, newType, typing, asking, askType, looking, look, describing, editLook, describe,
   };
 }
