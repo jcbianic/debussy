@@ -264,6 +264,7 @@ class Cards:
         quota: Callable[[str], bool] = lambda worst: True,
         wake: Awake = lambda board, state: None,
         jobs: Callable[[], Sequence[Job]] = lambda: (),
+        history: Callable[[Sequence[str]], Sequence[Job]] = lambda owners: (),
         github: Callable[[str, IssueGroupView], tuple[Issue, ...]] | None = None,
         pulls: Callable[[str], Pull | None] | None = None,
         folders: Path | None = None,
@@ -272,10 +273,10 @@ class Cards:
         D10); `media`: where the cards' files are kept (`<runtime>/media/cards`, a folder per card: its artifacts' by the module Artefact,
         its recaps'); `paused`: whether Debussy is paused (what a routine waits for); `quota`: whether the account's quota is at worst the level it is asked (`Accounts.within`, handed by the
         composition root: Card names no Account); `wake`: whom a card entering a state of a board is told to, if anyone (a post, the
-        composition root's: Card names no post); `jobs`: the live jobs of the queue (the composition root's: Card names no Queue), read once a read with the lock released; `github`: the issues of a board's group in a repository, read on GitHub by its filters
+        composition root's: Card names no post); `jobs`: the live jobs of the queue (the composition root's: Card names no Queue), read once a read with the lock released; `history`: every job some sessions asked, live or ended, read for a timeline with the lock released; `github`: the issues of a board's group in a repository, read on GitHub by its filters
         (default: `git.Gh().issues`, the `gh` of this machine); `pulls`: the state of a pull request at an address (default: `Gh().pull`); `folders`: where each card has its worksite, its handler's folder and its work folders
         (`<runtime>/cards`, ADR 0075, 0083; None: its handler works in the board's clone, as before)."""
-        self._wake, self._cycle_for, self._jobs_of = wake, cycle_for, jobs
+        self._wake, self._cycle_for, self._jobs_of, self._history = wake, cycle_for, jobs, history
         gh = Gh()
         self._github = github or issues_by(gh)
         self._worksite = Worksites(folders, pulls or gh.pull)  # where each card works, apart from the others (ADR 0083)
@@ -2537,10 +2538,12 @@ class Cards:
             for r in x.runs:
                 runs[(x.id, r.n)] = tl.Run(x.id, labels.get(x.id, x.name), r.n, r.status, r.started_at, r.ended_at, r.cost_usd)
         cycles = self._cycles(c)
+        jobs = self._history([x.id for x in nodes])  # the queue, read with the lock released
         t = tl.timeline(
             journal,
             list(runs.values()),
             self._awaits(c, journal, held, cycles),
+            jobs=jobs,
             end=c.archived_at or self._clock(),
             live=c.archived_at is None,
         )

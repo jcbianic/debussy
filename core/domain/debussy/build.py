@@ -13,13 +13,13 @@ Debussy builds a brick.
 
 `queue_pressure(host)`: how loaded the machine is, as the queue reads it (Host's strain). `queue_terms(cards, boards)`: what
 an owner's board asks of its jobs (its id, its share of the queue). `card_jobs(line)`: the live jobs of the queue, as Card is handed them
-(each a wait of the card its session belongs to). `queue_named(sessions, assignments, cards)`: who an owner is, its agent, card and board.
+(each a wait of the card its session belongs to); `card_history(line)`: every job some sessions asked, live or ended, for the card's timeline. `queue_named(sessions, assignments, cards)`: who an owner is, its agent, card and board.
 
 Adding a brick: its field on `Debussy`, its `wire(ledger, settings)` call in `build`, its pass in `sweep`, its migrations in `schema`."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -206,21 +206,32 @@ def product_clone(boards: board.Boards, s: Settings) -> Path | None:
     return None
 
 
+def _job(j: queue.JobView) -> card.Job:
+    """A job of the queue as Card is handed it: its three stamps (the start only once it has run), how it ended and its code."""
+    return card.Job(
+        j.id,
+        j.owner,
+        j.command,
+        j.requested_at,
+        j.started_at or "",
+        j.place or 0,
+        j.ended_at or "",
+        j.ending,
+        j.returncode,
+        j.detached,
+    )
+
+
+def card_history(line: queue.Queue) -> Callable[[Sequence[str]], list[card.Job]]:
+    """Every job these sessions asked, live or ended, for Card's timeline (the cold path: the ledger alone, by the owner index)."""
+    return lambda owners: [_job(j) for j in line.of(owners)]
+
+
 def card_jobs(line: queue.Queue) -> Callable[[], list[card.Job]]:
     """The jobs that wait or run, for Card (which names no Queue): read at each ask, by the queue's own list, none that ended."""
 
     def jobs() -> list[card.Job]:
-        return [
-            card.Job(
-                j.id,
-                j.owner,
-                j.command,
-                j.requested_at,
-                (j.started_at if j.state == "running" else "") or "",
-                j.place or 0,
-            )
-            for j in line.list(history=0)
-        ]
+        return [_job(j) for j in line.list(history=0)]
 
     return jobs
 
@@ -282,6 +293,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         quota=lambda worst: accounts.within(worst),
         wake=lambda b, state: waking(boards, keeper.start, b, state),
         jobs=lambda: card_jobs(line)(),
+        history=lambda owners: card_history(line)(owners),
     )  # a routine asks the quota; a request wakes its post; a card is judged by its board's cycles (ADR 0065, D10); its jobs are the queue's
     journal = Journal(ledger, readers=(cards.reader(), boards.reader()))  # what each owner's lines say is its reader's
     machine = host.wire(ledger, s)

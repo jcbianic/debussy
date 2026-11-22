@@ -15,7 +15,7 @@ from debussy.board import IssueGroupView, RoutineView
 from debussy.card import stats as st
 from debussy.card import timeline as tl
 from debussy.card.measure import Metric
-from debussy.card.model import CardEntry, Part, brief_files, issue_ref, issue_url
+from debussy.card.model import CardEntry, Part, brief_files, clipped, issue_ref, issue_url
 from debussy.cycle import (
     ActivityWord,
     CardTypeView,
@@ -1123,8 +1123,11 @@ class TimeSplit(View):
 class TimelineRow(View):
     """What happened in a phase of a card's timeline: a line of its journal (`kind`, `text` and the label of a kind its type declares,
     who signed it), a run of one of its sessions (`kind` "run": the session, the run's number, its status), or a Director's wait (`kind`
-    "wait": the decisions awaited, in `text`). `seconds`: a run's or a wait's length; `open`: a run still going, a wait not answered;
-    `friction`: a run failed or lost, a wait over 20 minutes, a decision whose option is not green."""
+    "wait": the decisions awaited, in `text`), or a job of the queue (`kind` "job": its number in `job`, its command cut in `text`, its
+    `status`, its return `code`). `seconds`: a run's or a wait's length, a job's execution; `queued_s`: a job's wait in line (the two
+    are never added); `open`: a run still going, a wait not answered, a job that lives; `friction`: a run failed or lost, a wait over 20
+    minutes, a decision whose option is not green, a job that failed, was cut for its delay or its memory, or was lost; `long_queue`: a
+    job that waited over 20 minutes in line."""
 
     at: str
     kind: str
@@ -1140,9 +1143,20 @@ class TimelineRow(View):
     cost_usd: float | None = None
     open: bool = False
     friction: bool = False
+    job: int = 0
+    code: int | None = None
+    queued_s: int = 0
+    long_queue: bool = False
 
     @classmethod
     def of(cls, r: tl.Row, kinds: Mapping[str, str], names: Mapping[str, str]) -> TimelineRow:
+        if r.job is not None:
+            j = r.job
+            status = j.ending or ("running" if j.running else "queued")
+            return cls(
+                at=r.at, kind="job", job=j.id, text=clipped(j.command), status=status, code=j.code, queued_s=r.queued, seconds=r.seconds,
+                open=not j.ending, friction=r.friction, long_queue=r.long_queue,
+            )  # fmt: skip
         if r.run is not None:
             x = r.run
             return cls(

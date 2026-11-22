@@ -224,7 +224,9 @@
       "friction": {
         "failed": "{n} run en échec | {n} runs en échec",
         "longWait": "Attente du Directeur > 20 min | {n} attentes du Directeur > 20 min",
-        "notGreen": "{n} décision pas verte | {n} décisions pas vertes"
+        "notGreen": "{n} décision pas verte | {n} décisions pas vertes",
+        "jobFailed": "{n} job en échec | {n} jobs en échec",
+        "longQueue": "Job > 20 min en file | {n} jobs > 20 min en file"
       },
       "beforeFirst": "Avant son premier état",
       "nowWord": "maintenant",
@@ -238,6 +240,19 @@
         "failed": "en échec",
         "stopped": "arrêté",
         "lost": "perdu"
+      },
+      "job": {
+        "label": "Job {id}",
+        "queued": "en file",
+        "running": "en cours",
+        "ok": "terminé",
+        "failed": "échoué (code {code})",
+        "expired": "délai dépassé",
+        "memory": "tué : mémoire",
+        "lost": "perdu",
+        "cancelled": "annulé",
+        "queuedCell": "En file",
+        "ranCell": "Exécution"
       }
     },
     "quality": {

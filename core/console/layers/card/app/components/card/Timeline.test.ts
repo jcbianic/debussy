@@ -6,7 +6,7 @@ import Timeline from "./Timeline.vue";
 
 const row = (o: Partial<CardRow>): CardRow => ({
   at: "2026-11-09T10:00:00Z", kind: "created", text: "Un tableau", label: "", actor: "director", actor_name: "director", session: "", session_name: "", run: 0,
-  status: "", seconds: 0, cost_usd: null, open: false, friction: false, ...o,
+  status: "", seconds: 0, cost_usd: null, open: false, friction: false, job: 0, code: null, queued_s: 0, long_queue: false, ...o,
 });
 const phase = (o: Partial<CardPhase>): CardPhase => ({
   state: "framing", label: "Cadrage", start: "2026-11-09T10:00:00Z", end: "2026-11-09T10:41:00Z", open: false, by: "director", by_name: "director",
@@ -73,4 +73,28 @@ test("a phase without friction that the card left is folded, and a click unfolds
   (before!.querySelector(".timeline__head") as HTMLButtonElement).click();
   await new Promise((r) => setTimeout(r));
   assert.equal(before!.querySelectorAll("[data-test=card-row]").length, 0);
+});
+
+test("a job is a row of its phase: its number as a link to its panel, its command, how it ended, then its wait in line and its execution in two cells", async () => {
+  const jobs = phase({
+    state: "build", label: "Construction", open: true,
+    rows: [
+      row({ at: "2026-11-09T10:20:00Z", kind: "job", job: 12, text: "pytest -q", status: "failed", code: 1, queued_s: 300, seconds: 240, friction: true }),
+      row({ at: "2026-11-09T10:30:00Z", kind: "job", job: 13, text: "make e2e", status: "queued", queued_s: 1500, open: true, long_queue: true }),
+    ],
+  });
+  const { findAll, find } = await mount(Timeline, { timeline: timeline({ phases: [jobs], friction: [{ kind: "job_failed", count: 1 }, { kind: "long_queue", count: 1 }] }) });
+  const [failed, queued] = findAll("[data-test=card-row]");
+  assert.equal(failed!.querySelector("[data-test=card-job-link]")!.getAttribute("href"), "/observability/queue?job=12");
+  assert.equal(failed!.querySelector("[data-test=card-job-link]")!.textContent, "Job 12");
+  assert.equal(failed!.querySelector("code")!.textContent, "pytest -q");
+  assert.equal(failed!.querySelector("[data-test=card-job-word]")!.textContent, "échoué (code 1)");
+  assert.equal(failed!.querySelector("[data-test=card-job-queued]")!.textContent, "5 min");
+  assert.equal(failed!.querySelector("[data-test=card-job-ran]")!.textContent, "4 min");
+  assert.notEqual(failed!.getAttribute("data-friction"), null);
+  assert.equal(failed!.querySelector("[data-test=card-job-queued]")!.getAttribute("data-long"), null);
+  assert.equal(queued!.querySelector("[data-test=card-job-word]")!.textContent, "en file");
+  assert.equal(queued!.querySelector("[data-test=card-job-ran]")!.textContent, "");
+  assert.notEqual(queued!.querySelector("[data-test=card-job-queued]")!.getAttribute("data-long"), null);
+  assert.deepEqual([...find("[data-test=card-friction]")!.querySelectorAll("li")].map((c) => [c.textContent, c.getAttribute("data-tone")]), [["1 job en échec", "bad"], ["Job > 20 min en file", "warn"]]);
 });

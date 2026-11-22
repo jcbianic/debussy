@@ -23,7 +23,7 @@ from debussy import account, build, instance, runtime
 from debussy.agent import Assignments
 from debussy.agent.templates import PACKAGE as TEMPLATES
 from debussy.board import FUNCTIONS, THREADS, BoardFiles, Boards, IssueGroupView
-from debussy.build import Debussy, card_jobs, waking
+from debussy.build import Debussy, card_history, card_jobs, waking
 from debussy.card import Cards
 from debussy.git import Issue, Pull
 from debussy.host import Host, Reading
@@ -431,6 +431,9 @@ class World:
             jobs=outside(
                 ledger, "the queue's jobs", lambda: card_jobs(self.queue)(), noted=False
             ),  # the queue is on the ledger: no process, no file
+            history=outside(
+                ledger, "the queue's history", lambda owners: card_history(self.queue)(owners), noted=False
+            ),  # the same, read for a timeline
             github=outside(ledger, "GitHub", self._github),
             pulls=outside(ledger, "GitHub's pull requests", self._pull),
         )

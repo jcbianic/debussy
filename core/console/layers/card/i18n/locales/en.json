@@ -224,7 +224,9 @@
       "friction": {
         "failed": "{n} failed run | {n} failed runs",
         "longWait": "Director's wait > 20 min | {n} Director's waits > 20 min",
-        "notGreen": "{n} decision not green | {n} decisions not green"
+        "notGreen": "{n} decision not green | {n} decisions not green",
+        "jobFailed": "{n} job failed | {n} jobs failed",
+        "longQueue": "Job over 20 min in line | {n} jobs over 20 min in line"
       },
       "beforeFirst": "Before its first state",
       "nowWord": "now",
@@ -238,6 +240,19 @@
         "failed": "failed",
         "stopped": "stopped",
         "lost": "lost"
+      },
+      "job": {
+        "label": "Job {id}",
+        "queued": "queued",
+        "running": "running",
+        "ok": "done",
+        "failed": "failed (code {code})",
+        "expired": "timed out",
+        "memory": "killed: memory",
+        "lost": "lost",
+        "cancelled": "cancelled",
+        "queuedCell": "In line",
+        "ranCell": "Execution"
       }
     },
     "quality": {

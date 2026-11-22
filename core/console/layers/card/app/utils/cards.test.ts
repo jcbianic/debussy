@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardSweepAt, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardStepText, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardPrimary, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardLineKey, cardLineStore, cardLineQueue, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailArtifacts, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardDecidePieces, cardDecideAnswers, cardDecideTabs, cardDecideNothing, cardDecideNextText, cardArtifactIsSvg, cardArtifactViewed, cardReviewQueue, cardSpanText, cardSpotRange, cardNoteHint, cardAheadText, cardDecidedText } from "./cards.ts";
+import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardSweepAt, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardStepText, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardPrimary, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardJobCells, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardLineKey, cardLineStore, cardLineQueue, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailArtifacts, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardDecidePieces, cardDecideAnswers, cardDecideTabs, cardDecideNothing, cardDecideNextText, cardArtifactIsSvg, cardArtifactViewed, cardReviewQueue, cardSpanText, cardSpotRange, cardNoteHint, cardAheadText, cardDecidedText } from "./cards.ts";
 import { parentPath } from "../../../../app/utils/nav.ts";
 import { DAG, QUESTIONS, QUESTIONS_WIDE } from "../../test/fixtures.ts";
 import type { CardDetail, CardDiffRow, CardGroup, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
@@ -166,7 +166,7 @@ test("a changed file is drawn by its name and the folder it is in", () => {
 
 const row = (o: Partial<CardRow>): CardRow => ({
   at: "2026-11-09T10:00:00Z", kind: "note", text: "", label: "", actor: "", actor_name: "", session: "", session_name: "", run: 0, status: "", seconds: 0,
-  cost_usd: null, open: false, friction: false, ...o,
+  cost_usd: null, open: false, friction: false, job: 0, code: null, queued_s: 0, long_queue: false, ...o,
 });
 const phase = (o: Partial<CardPhase>): CardPhase => ({
   state: "build", label: "Construction", start: "2026-11-09T10:00:00Z", end: "2026-11-09T10:41:00Z", open: false, by: "director", by_name: "director",
@@ -213,6 +213,33 @@ test("friction is a chip per kind, toned and counted", () => {
   assert.deepEqual(chips.map((c) => [c.text, c.tone]), [["2 runs en échec", "bad"], ["Attente du Directeur > 20 min", "warn"], ["3 décisions pas vertes", "warn"]]);
 });
 
+test("a job's friction is two chips: the jobs that failed (bad) and the jobs that waited over 20 minutes (warn)", () => {
+  const chips = cardFrictionChips(timeline({ friction: [{ kind: "job_failed", count: 2 }, { kind: "long_queue", count: 1 }] }), FR_TONGUE);
+  assert.deepEqual(chips.map((c) => [c.text, c.tone]), [["2 jobs en échec", "bad"], ["Job > 20 min en file", "warn"]]);
+  assert.deepEqual(cardFrictionChips(timeline({ friction: [{ kind: "job_failed", count: 1 }, { kind: "long_queue", count: 3 }] }), FR_TONGUE).map((c) => c.text), ["1 job en échec", "3 jobs > 20 min en file"]);
+});
+
+test("a job row says its number, its command and how it ended, in the words of the queue's tab, and a job is a cog (a cross when it failed)", () => {
+  const job = (o: Partial<CardRow>) => row({ kind: "job", job: 12, text: "pytest -q", ...o });
+  const said = (status: string, extra: Partial<CardRow> = {}) => cardRowText(job({ status, ...extra }), FR_TONGUE);
+  assert.deepEqual(
+    [said("queued"), said("running"), said("ok", { code: 0 }), said("failed", { code: 1 }), said("expired"), said("memory"), said("lost"), said("cancelled")],
+    [
+      "Job 12 pytest -q · en file", "Job 12 pytest -q · en cours", "Job 12 pytest -q · terminé", "Job 12 pytest -q · échoué (code 1)",
+      "Job 12 pytest -q · délai dépassé", "Job 12 pytest -q · tué : mémoire", "Job 12 pytest -q · perdu", "Job 12 pytest -q · annulé",
+    ],
+  );
+  assert.equal(cardRowText(job({ status: "failed", code: 1 }), tongueOf("en")), "Job 12 pytest -q · failed (code 1)");
+  assert.deepEqual([job({}), job({ friction: true })].map(cardRowIcon), ["i-lucide-cog", "i-lucide-circle-x"]);
+});
+
+test("a job row has two cells, its wait in line and its execution, never added; the execution is empty until it starts, the wait orange when long", () => {
+  const job = (o: Partial<CardRow>) => row({ kind: "job", job: 12, ...o });
+  assert.deepEqual(cardJobCells(job({ status: "failed", queued_s: 180, seconds: 240 }), FR_TONGUE), { queued: "3 min", ran: "4 min", long: false });
+  assert.deepEqual(cardJobCells(job({ status: "queued", queued_s: 45 }), FR_TONGUE), { queued: "1 min", ran: "", long: false });
+  assert.deepEqual(cardJobCells(job({ status: "ok", queued_s: 1500, seconds: 60, long_queue: true }), FR_TONGUE), { queued: "25 min", ran: "1 min", long: true });
+});
+
 test("a phase says its state, its window, and unfolds when it is the card's last or it met friction", () => {
   assert.equal(cardPhaseLabel(phase({}), FR_TONGUE), "Construction");
   assert.equal(cardPhaseLabel(phase({ state: "", label: "" }), FR_TONGUE), "Avant son premier état");
@@ -224,6 +251,7 @@ test("a phase says its state, its window, and unfolds when it is the card's last
   assert.equal(cardPhaseUnfolded(phase({}), false), false);
   assert.equal(cardPhaseUnfolded(phase({}), true), true);
   assert.equal(cardPhaseUnfolded(phase({ rows: [row({ friction: true })] }), false), true);
+  assert.equal(cardPhaseUnfolded(phase({ rows: [row({ kind: "job", long_queue: true })] }), false), true, "a job that waited too long unfolds its phase as a failure does");
 });
 
 test("a row says a line after who signed it, a run of a session, or a Director's wait, with its icon", () => {

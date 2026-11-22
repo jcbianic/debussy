@@ -12,8 +12,12 @@ splits its time three ways, which add up to it:
     system    the rest: nothing runs and nobody is waited for (a full capacity, a session at rest, a card left aside)
 
 A phase's rows are what happened in it, in time: the lines of the journal (but the `state` line that opens it, which says who moved
-the card there), the runs that started in it, and the Director's waits that began in it. Friction: a run that failed or was lost, a
-Director's wait over LONG_WAIT_S, a decision whose option is not green. A run's cost is spread over the phases by its time in each.
+the card there), the runs that started in it, the Director's waits that began in it, and the jobs its sessions asked of the queue in
+it, one row each, with its two durations, never added: its wait in line (asked to started) and its execution (started to ended). A job
+asked in one phase and run in the next stays in the first. Friction: a run that failed or was lost, a Director's wait over
+LONG_WAIT_S, a decision whose option is not green, a job that ended `failed`, `expired`, `memory` or `lost` (`job_failed`; a cancelled
+one is not), and a job that waited over LONG_WAIT_S in line (`long_queue`, its own flag: the row's `friction` is the job's failure). The
+jobs change no part of the split: that is the next ticket's. A run's cost is spread over the phases by its time in each.
 
 No I/O, no clock: the end is given."""
 
@@ -23,14 +27,16 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
-from debussy.card.model import interventions
+from debussy.card.model import Job, interventions
 from debussy.journal import Entry
 from debussy.kernel.clock import instant, stamp
 
 LONG_WAIT_S = 20 * 60  # a Director's wait over this is friction
 FAILED = ("failed", "lost")  # a run that ended so is friction
 
-type FrictionKind = Literal["failed", "long_wait", "not_green"]
+JOB_FAILED = ("failed", "expired", "memory", "lost")  # a job that ended so is friction (a cancelled one is not)
+
+type FrictionKind = Literal["failed", "long_wait", "not_green", "job_failed", "long_queue"]
 type Span = tuple[int, int]  # [start, end) in seconds since the epoch
 
 
@@ -76,8 +82,11 @@ class Row:
     entry: Entry | None = None
     run: Run | None = None
     wait: Wait | None = None
-    seconds: int = 0  # a run's or a wait's length
+    job: Job | None = None
+    seconds: int = 0  # a run's or a wait's length, a job's execution
+    queued: int = 0  # a job's wait in line
     friction: bool = False
+    long_queue: bool = False  # a job that waited in line over LONG_WAIT_S
 
 
 @dataclass(frozen=True)
@@ -107,9 +116,12 @@ class Timeline:
     interventions: int = 0  # the Director's lines of its journal on its work (`model.interventions`)
 
 
-def timeline(entries: Sequence[Entry], runs: Sequence[Run], awaited: Sequence[tuple[str, ...]], *, end: str, live: bool) -> Timeline:
+def timeline(
+    entries: Sequence[Entry], runs: Sequence[Run], awaited: Sequence[tuple[str, ...]], *, jobs: Sequence[Job] = (), end: str, live: bool
+) -> Timeline:
     """The card's timeline: `entries` its journal, in order (its first line opens it); `runs` those of its sessions; `awaited` the
-    decisions only the Director takes that the card awaits after each line (as many as `entries`); `end` now, or when it was archived."""
+    decisions only the Director takes that the card awaits after each line (as many as `entries`); `jobs` those its sessions asked of the
+    queue, live or ended (each a row, in the phase it was asked in; the split does not read them); `end` now, or when it was archived."""
     start = entries[0].at if entries else end
     t0, t1 = _s(start), max(_s(start), _s(end))
     work = _union([(max(t0, _s(r.start)), min(t1, _s(r.end) if r.end else t1)) for r in runs])
@@ -132,6 +144,19 @@ def timeline(entries: Sequence[Entry], runs: Sequence[Run], awaited: Sequence[tu
         rows[_in_time(bounds, span[0])].append(Row(at=r.start, run=r, seconds=max(0, span[1] - span[0]), friction=r.status in FAILED))
     for w in spent:
         rows[_in_time(bounds, _s(w.start))].append(Row(at=w.start, wait=w, seconds=w.seconds, friction=w.seconds > LONG_WAIT_S))
+    times = {j.id: _job_times(j, t0, t1) for j in jobs}
+    for j in jobs:
+        queued, ran = times[j.id]
+        rows[_in_time(bounds, _s(j.requested))].append(
+            Row(
+                at=j.requested,
+                job=j,
+                seconds=ran,
+                queued=queued,
+                friction=j.ending in JOB_FAILED,
+                long_queue=queued > LONG_WAIT_S,
+            )
+        )
     phases = tuple(
         Phase(
             state=state,
@@ -149,6 +174,8 @@ def timeline(entries: Sequence[Entry], runs: Sequence[Run], awaited: Sequence[tu
         "failed": sum(1 for r in runs if r.status in FAILED),
         "long_wait": sum(1 for w in spent if w.seconds > LONG_WAIT_S),
         "not_green": sum(1 for e in entries if e.kind == "decision" and e.data.get("green") == ""),
+        "job_failed": sum(1 for j in jobs if j.ending in JOB_FAILED),
+        "long_queue": sum(1 for q, _ in times.values() if q > LONG_WAIT_S),
     }
     return Timeline(
         start=start,
@@ -226,6 +253,19 @@ def _pauses(entries: Sequence[Entry], end: str) -> list[Span]:
             spans.append((since, _s(e.at)))
             since = None
     return [*spans, (since, _s(end))] if since is not None else spans
+
+
+def _job_times(j: Job, t0: int, t1: int) -> tuple[int, int]:
+    """A job's two durations, never added: its wait in line, from asked to started (to its end when it was cancelled in line, to the
+    timeline's end while it waits), and its execution, from started to its end (or to the timeline's end); both within [t0, t1)."""
+    ended = _s(j.ended) if j.ended else t1
+    started = _s(j.started) if j.started else ended
+    asked = _s(j.requested)
+
+    def within(a: int, b: int) -> int:
+        return max(0, min(b, t1) - max(a, t0))
+
+    return within(asked, started), within(started, ended) if j.started else 0
 
 
 def _wait(start: str, end: str, decisions: list[str], *, open: bool = False) -> Wait:

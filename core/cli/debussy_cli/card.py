@@ -516,14 +516,18 @@ def split_text(x: TimeSplit) -> str:
 
 
 def row_text(r: TimelineRow) -> str:
-    """A row of a phase on one line: when, what, its length and cost, `!` when it is friction."""
+    """A row of a phase on one line: when, what, its length and cost, `!` when it is friction (a job: how it ended, its two durations)."""
     if r.kind == "run":
         what = f"run {r.session_name} #{r.run} {r.status}  {duration(r.seconds)}" + (f"  ${r.cost_usd:.2f}" if r.cost_usd else "")
     elif r.kind == "wait":
         what = f"wait {r.text}  {duration(r.seconds)}" + ("  (open)" if r.open else "")
+    elif r.kind == "job":
+        code = f" ({r.code})" if r.status == "failed" and r.code is not None else ""
+        ran = f"  ran {duration(r.seconds)}" if r.seconds or r.status == "running" else ""
+        what = f"job {r.job} {r.text} {r.status}{code}  queued {duration(r.queued_s)}{ran}"
     else:
         what = f"{r.kind}  {r.actor_name}  {' '.join(r.text.split())}"
-    return f"{r.at}  {what}".rstrip() + ("  !" if r.friction else "")
+    return f"{r.at}  {what}".rstrip() + ("  !" if r.friction or r.long_queue else "")
 
 
 @app.command("list")

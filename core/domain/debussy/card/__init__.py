@@ -166,6 +166,7 @@ def wire(
     quota: Callable[[str], bool] = lambda worst: True,
     wake: Callable[[str, str], Callable[[str, Caller], bool] | None] = lambda board, state: None,
     jobs: Callable[[], Sequence[Job]] = lambda: (),
+    history: Callable[[Sequence[str]], Sequence[Job]] = lambda owners: (),
 ) -> Cards:
     """The brick on the ledger, its handler an agent of the Agent brick, its boards read through the Board brick, the
     names of the sessions it shows through the Session brick, its artifacts kept in the runtime. `quota`: whether the account's quota is
@@ -173,7 +174,8 @@ def wire(
     is the settings'. `wake`: whom a card entering a state of a board is told to, if anyone (the composition root hands the posts': Card names
     none). `cycle_for`: the cycles of a board, what its cards are judged by (the composition root hands `Boards.cycles`: ADR 0065,
     D10). `jobs`: the live jobs of the queue (the composition root hands `card_jobs`: Card names no Queue), each a wait of the card its
-    session belongs to. The issues a card is armed from and the state of a pull request it links are read by `gh` (DEBUSSY_GH)."""
+    session belongs to. `history`: every job these sessions asked, live or ended (the composition root hands `card_history`), the
+    lines of a card's timeline. The issues a card is armed from and the state of a pull request it links are read by `gh` (DEBUSSY_GH)."""
     gh = Gh(settings.env.get("DEBUSSY_GH", GH))
     return Cards(
         ledger,
@@ -186,6 +188,7 @@ def wire(
         quota=quota,
         wake=wake,
         jobs=jobs,
+        history=history,
         github=issues_by(gh),
         pulls=gh.pull,
         folders=settings.runtime / "cards",

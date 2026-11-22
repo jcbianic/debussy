@@ -1,7 +1,7 @@
 """A card's timeline: its journal told as time. The rule (`card.timeline`) on lines, runs and waits written out, to the second; then
 `Cards.timeline` through the interface, on an in-memory ledger shared with `Sessions` and `Boards`, its handler played."""
 
-from debussy.card import Decide, NewCard
+from debussy.card import Decide, Job, NewCard
 from debussy.card.timeline import Run, Split, timeline
 from debussy.journal import Entry
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -214,3 +214,80 @@ def test_a_card_still_put_aside_counts_to_now_and_a_run_inside_it_stays_the_wait
     runs = [Run("id-1", "card-1", 1, "done", at("10:00"), at("10:20"))]
     t = timeline(journal, runs, [()] * 3, end=at("11:00"), live=True)
     assert t.split == Split(work=600, wait=3000, system=0)  # its run finishes inside the pause: that part is still the wait's
+
+
+def job(id, asked, started="", ended="", ending="", code=None, owner="id-1", detached=False):
+    """A job of a card's session, its three stamps as hours and minutes (seconds allowed as `10:20:30`)."""
+
+    def stamp_of(hm):
+        return "" if not hm else f"2026-11-09T{hm if hm.count(':') == 2 else hm + ':00'}Z"
+
+    return Job(id, owner, f"pytest -k {id}", stamp_of(asked), stamp_of(started), 0, stamp_of(ended), ending, code, detached)
+
+
+def jobs_of(phase):
+    return [r for r in phase.rows if r.job]
+
+
+def test_a_job_is_a_row_of_the_phase_it_was_asked_in_with_its_wait_its_run_and_its_ending():
+    failed = job(12, "10:20", "10:25", "10:30", "failed", 1)
+    framing, build = timeline(FRAMED, RUNS, AWAITED, jobs=[failed], end=at("11:00"), live=True).phases
+    assert jobs_of(build) == []
+    (row,) = jobs_of(framing)
+    assert (row.at, row.job, row.queued, row.seconds, row.friction, row.long_queue) == (at("10:20"), failed, 300, 300, True, False)
+    done = job(13, "10:42", "10:42:30", "10:50", "ok", 0)
+    (row,) = jobs_of(timeline(FRAMED, RUNS, AWAITED, jobs=[done], end=at("11:00"), live=True).phases[1])
+    assert (row.queued, row.seconds, row.friction) == (30, 450, False)
+    cancelled = job(14, "10:45", "", "10:48", "cancelled")  # asked, then cancelled in line: no run
+    (row,) = jobs_of(timeline(FRAMED, RUNS, AWAITED, jobs=[cancelled], end=at("11:00"), live=True).phases[1])
+    assert (row.queued, row.seconds, row.friction) == (180, 0, False)
+
+
+def test_a_job_asked_in_one_phase_and_run_in_the_next_stays_in_the_first():
+    straddling = job(15, "10:38", "10:45", "10:55", "ok", 0)  # the build state began at 10:41
+    framing, build = timeline(FRAMED, RUNS, AWAITED, jobs=[straddling], end=at("11:00"), live=True).phases
+    assert [r.job.id for r in jobs_of(framing)] == [15] and jobs_of(build) == []
+    assert (jobs_of(framing)[0].queued, jobs_of(framing)[0].seconds) == (420, 600)
+
+
+def test_a_failed_expired_memory_or_lost_job_is_friction_and_a_cancelled_one_is_not():
+    ends = {"failed": 1, "expired": None, "memory": -9, "lost": None, "ok": 0, "cancelled": None}
+    jobs = [job(n, "10:20", "10:21", "10:22", ending, code) for n, (ending, code) in enumerate(ends.items(), 1)]
+    t = timeline(FRAMED, RUNS, AWAITED, jobs=jobs, end=at("11:00"), live=True)
+    assert {r.job.ending: r.friction for r in jobs_of(t.phases[0])} == {
+        "failed": True,
+        "expired": True,
+        "memory": True,
+        "lost": True,
+        "ok": False,
+        "cancelled": False,
+    }
+    assert t.friction["job_failed"] == 4
+
+
+def test_over_twenty_minutes_in_line_is_a_long_queue():
+    just_under = job(1, "10:00", "10:19:59", "10:25", "ok", 0)
+    just_over = job(2, "10:00", "10:20:01", "10:25", "ok", 0)
+    t = timeline(FRAMED, RUNS, AWAITED, jobs=[just_under, just_over], end=at("11:00"), live=True)
+    assert {r.job.id: r.long_queue for r in jobs_of(t.phases[0])} == {1: False, 2: True}
+    assert t.friction["long_queue"] == 1
+    assert not any(r.friction for r in jobs_of(t.phases[0]))  # a long queue is its own flag: the row's friction is the job's failure
+
+
+def test_a_live_job_lasts_to_the_end_of_the_timeline():
+    running = job(1, "10:44", "10:50")  # runs
+    queued = job(2, "10:45")  # still in line
+    t = timeline(FRAMED, RUNS, AWAITED, jobs=[running, queued], end=at("11:00"), live=True)
+    by = {r.job.id: r for r in jobs_of(t.phases[1])}
+    assert (by[1].queued, by[1].seconds) == (360, 600)
+    assert (by[2].queued, by[2].seconds) == (900, 0)
+    assert by[2].long_queue is False
+    assert not by[1].friction and not by[2].friction
+
+
+def test_jobs_change_no_part_of_the_split():
+    jobs = [job(1, "10:00", "10:20", "10:50", "failed", 1), job(2, "10:30", "", "10:35", "cancelled")]
+    plain = timeline(FRAMED, RUNS, AWAITED, end=at("11:00"), live=True)
+    withjobs = timeline(FRAMED, RUNS, AWAITED, jobs=jobs, end=at("11:00"), live=True)
+    assert withjobs.split == plain.split
+    assert [p.split for p in withjobs.phases] == [p.split for p in plain.phases]

@@ -11,7 +11,7 @@ const en = tongueOf("en");
 
 const row = (o: Partial<CardRow>): CardRow => ({
   at: "2026-11-09T10:00:00Z", kind: "note", text: "", label: "", actor: "", actor_name: "", session: "", session_name: "", run: 0, status: "", seconds: 0,
-  cost_usd: null, open: false, friction: false, ...o,
+  cost_usd: null, open: false, friction: false, job: 0, code: null, queued_s: 0, long_queue: false, ...o,
 });
 const phase = (o: Partial<CardPhase>): CardPhase => ({
   state: "build", label: "Build", start: "2026-11-09T10:00:00Z", end: "2026-11-09T10:41:00Z", open: false, by: "director", by_name: "director",

@@ -175,3 +175,41 @@ def test_a_delegation_s_job_is_on_its_card_and_another_card_s_is_not(jobs):
     theirs = jobs.queue.submit(["sleep"], "/w", mine_of(jobs, f"card-{other.id}"))
     assert [j.id for j in seen(jobs, c).jobs] == [mine.id]
     assert [j.id for j in jobs.cards.get(str(other.id)).activity.jobs] == [theirs.id]
+
+
+def job_rows(w, c):
+    return [r for p in w.cards.timeline(c).phases for r in p.rows if r.kind == "job"]
+
+
+def test_the_timeline_keeps_a_job_that_ended(jobs):
+    c = card(jobs)
+    asked = jobs.queue.submit(["debussy", "test"], "/w", mine_of(jobs))
+    (row,) = job_rows(jobs, c)
+    assert (row.job, row.text, row.status, row.code, row.open, row.friction) == (asked.id, "debussy test", "running", None, True, False)
+    jobs.executor.finish(asked.id, 1)
+    jobs.queue.sweep()
+    assert seen(jobs, c).jobs == []  # gone from the activity
+    (row,) = job_rows(jobs, c)  # and still on the timeline
+    assert (row.job, row.status, row.code, row.open, row.friction, row.long_queue) == (asked.id, "failed", 1, False, True, False)
+    assert row.at == asked.requested_at
+    assert jobs.cards.timeline(c).friction[0].kind == "job_failed"
+    assert FAULTS == []  # the history was read with the ledger's lock released
+
+
+def test_a_delegation_s_jobs_are_on_its_card_s_timeline_and_another_card_s_are_not(jobs):
+    c = card(jobs)
+    key = jobs.assignments.owned(f"card:{c}").assignments[0].key
+    jobs.assignments.tell(AssignmentTell(name="relecture", text="x", birth=Birth(role="reviewer", owner=key)))
+    jobs.agent.finish(jobs.sessions.get("relecture").runs[-1].id)
+    jobs.sessions.sweep()
+    other = jobs.cards.create(NewCard(title="Un autre", board="jobs"))
+    jobs.agent.finish(jobs.sessions.get(f"card-{other.id}").runs[-1].id, cost=0.1)
+    jobs.sessions.sweep()
+    mine = jobs.queue.submit(["debussy", "test"], "/w", mine_of(jobs, "relecture"))
+    theirs = jobs.queue.submit(["sleep"], "/w", mine_of(jobs, f"card-{other.id}"))
+    jobs.executor.finish(mine.id, 0)
+    jobs.queue.sweep()  # the other card's job goes, in its turn
+    jobs.executor.finish(theirs.id, 0)
+    jobs.queue.sweep()
+    assert [r.job for r in job_rows(jobs, c)] == [mine.id]
+    assert [r.job for r in job_rows(jobs, str(other.id))] == [theirs.id]

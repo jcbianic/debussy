@@ -227,7 +227,7 @@ def due_at(last: str, every: int) -> str:
 class Job:
     """A live job of the queue, as Card is handed it (`build.py`: Card names no Queue): `owner`, the bare id of the session that asked
     for it; `requested` and `started`, its two stamps (`started` is empty while it waits its place, `place`, 1 the next to start). It
-    runs when it has started (`running`); `since` is when it started if it runs, else when it was asked. Card attaches it to the card
+    runs when it has started and not ended (`running`); `since` is when it started if it runs, else when it was asked. Card attaches it to the card
     its session belongs to."""
 
     id: int
@@ -236,10 +236,14 @@ class Job:
     requested: str
     started: str = ""
     place: int = 0
+    ended: str = ""  # a job that ended (the history port gives them): when, how in one word (`queue.model.ending`), its return code
+    ending: str = ""
+    code: int | None = None
+    detached: bool = False  # asked with `--detach`: it blocks no session
 
     @property
     def running(self) -> bool:
-        return bool(self.started)
+        return bool(self.started) and not self.ended
 
     @property
     def since(self) -> str:
