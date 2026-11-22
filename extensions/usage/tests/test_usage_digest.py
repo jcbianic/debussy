@@ -118,3 +118,34 @@ def test_the_markdown_is_french_deterministic_and_holds_words_and_numbers_only()
 
 def test_an_empty_digest_says_so():
     assert "aucun" in markdown(digest([], CATALOGUE, 7)).lower()
+
+
+def test_by_day_gives_every_day_of_the_window_with_its_events_and_active_time_zeros_included():
+    d = digest(
+        [(D1, [visit(active=1500), click("save"), {"type": "capped"}]), (D2, [visit(active=500), visit(active=500)])],
+        CATALOGUE,
+        4,
+        today=date(2026, 11, 22),
+    )
+    assert [(x.day, x.events, x.active_ms) for x in d.by_day] == [
+        ("2026-11-19", 0, 0),
+        ("2026-11-20", 2, 1500),
+        ("2026-11-21", 2, 1000),
+        ("2026-11-22", 0, 0),
+    ]
+
+
+def test_by_day_without_a_today_ends_on_the_last_day_read():
+    d = digest([(D1, [visit()])], CATALOGUE, 1)
+    assert [x.day for x in d.by_day] == ["2026-11-20"]
+
+
+def test_the_markdown_has_a_section_by_day_one_line_each():
+    text = markdown(digest([(D1, [visit(active=240_000), click("save")])], CATALOGUE, 2, today=D2))
+    assert "## Par jour" in text
+    assert "- 2026-11-20 : 2 événements, 4.0 min actif" in text and "- 2026-11-21 : 0 événements, 0 s actif" in text
+
+
+def test_a_surface_says_its_abandon_rate_rounded_as_the_text_does():
+    s = digest([(D1, [draft(), draft(outcome="abandoned"), draft(outcome="abandoned")])], CATALOGUE, 7).surfaces[0]
+    assert s.abandoned_pct == 67

@@ -13,7 +13,7 @@ from debussy.kernel.errors import DomainError, invalid, refused
 from debussy.session import Attachment
 from debussy_usage import options
 from debussy_usage.catalogue import Catalogue, read
-from debussy_usage.digest import digest, markdown
+from debussy_usage.digest import digest, figures, markdown
 from debussy_usage.events import Batch
 from debussy_usage.store import Store
 from debussy_usage.views import UsageDigest
@@ -72,10 +72,17 @@ class Usage:
         """The last `days` day files said in Markdown, with the board « Analyser » would write to; files past retention go first."""
         self._check(days)
         self.store.purge()
-        d = digest(self.store.read(days), self.catalogue, days)
+        d = digest(self.store.read(days), self.catalogue, days, self.store.today())
         name, why = self._board()
         return UsageDigest(
-            days=days, kept=self.days, since=str(self.store.first() or ""), events=d.events, board=name, why=why, markdown=markdown(d)
+            days=days,
+            kept=self.days,
+            since=str(self.store.first() or ""),
+            events=d.events,
+            board=name,
+            why=why,
+            markdown=markdown(d),
+            figures=figures(d),
         )
 
     def clear(self) -> None:

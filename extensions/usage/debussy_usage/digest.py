@@ -7,10 +7,22 @@ import statistics
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 from debussy_usage.catalogue import Catalogue
+from debussy_usage.views import (
+    BlockFigure,
+    ClickedFigure,
+    CommandFigure,
+    CountFigure,
+    DayFigure,
+    NeverFigure,
+    PageFigure,
+    SurfaceFigure,
+    UnnamedFigure,
+    UsageFigures,
+)
 
 TOP = 10
 
@@ -37,6 +49,17 @@ class Surface:
     accepted: int = 0
     files: int = 0
 
+    @property
+    def abandoned_pct(self) -> int:
+        return round(100 * self.abandoned / self.drafts) if self.drafts else 0
+
+
+@dataclass
+class Day:
+    day: str  # the UTC day, ISO
+    events: int = 0
+    active_ms: int = 0
+
 
 @dataclass
 class Digest:
@@ -45,6 +68,7 @@ class Digest:
     last: date | None = None
     events: int = 0
     capped: int = 0  # days on which the cap was reached
+    by_day: list[Day] = field(default_factory=list)  # every day of the window, empty ones included
     pages: list[Page] = field(default_factory=list)
     commands: list[tuple[str, int, int]] = field(default_factory=list)  # id, by key, by palette
     surfaces: list[Surface] = field(default_factory=list)
@@ -89,9 +113,13 @@ def _page(name: str, lines: Sequence[dict[str, Any]]) -> Page:
     )
 
 
-def digest(days_of_lines: Iterable[tuple[date, Sequence[dict[str, Any]]]], catalogue: Catalogue, days: int) -> Digest:
-    """The aggregates of the days given, in order, against the console's catalogue (what could have been clicked)."""
+def digest(
+    days_of_lines: Iterable[tuple[date, Sequence[dict[str, Any]]]], catalogue: Catalogue, days: int, today: date | None = None
+) -> Digest:
+    """The aggregates of the days given, in order, against the console's catalogue (what could have been clicked); `by_day` runs to
+    `today` (the last day read when none)."""
     out = Digest(days=days)
+    per_day: dict[date, Day] = {}
     by_page: dict[str, list[dict[str, Any]]] = defaultdict(list)
     commands: dict[str, list[int]] = defaultdict(lambda: [0, 0])
     surfaces: dict[str, Surface] = {}
@@ -103,6 +131,11 @@ def digest(days_of_lines: Iterable[tuple[date, Sequence[dict[str, Any]]]], catal
         out.first, out.last = out.first or day, day
         out.events += len(lines)
         out.capped += any(line["type"] == "capped" for line in lines)
+        per_day[day] = Day(
+            day.isoformat(),
+            events=sum(line["type"] != "capped" for line in lines),
+            active_ms=sum(line["active_ms"] for line in lines if line["type"] == "visit"),
+        )
         for line in lines:
             kind = line["type"]
             if kind == "capped":
@@ -125,6 +158,11 @@ def digest(days_of_lines: Iterable[tuple[date, Sequence[dict[str, Any]]]], catal
                 s.asked += line["reword"] in ("asked", "accepted")
                 s.accepted += line["reword"] == "accepted"
                 s.files += line["files"]
+    end = today or out.last
+    if end:
+        start = min([end - timedelta(days=days - 1), *per_day])
+        every = [start + timedelta(days=n) for n in range((end - start).days + 1)]
+        out.by_day = [per_day.get(day) or Day(day.isoformat()) for day in every]
     out.pages = [_page(name, by_page[name]) for name in sorted(by_page)]
     out.commands = [(c, k, p) for c, (k, p) in sorted(commands.items(), key=lambda kv: (-sum(kv[1]), kv[0]))]
     out.surfaces = [surfaces[s] for s in sorted(surfaces, key=lambda s: (-surfaces[s].drafts, s))]
@@ -166,14 +204,14 @@ def markdown(d: Digest) -> str:
         if p.unseen:
             out.append("Blocs jamais vus : " + ", ".join(p.unseen) + ".")
         out.append("")
+    out += ["## Par jour", ""] + [f"- {x.day} : {x.events} événements, {_s(x.active_ms)} actif" for x in d.by_day] + [""]
     if d.commands:
         out += ["## Commandes (touche, palette)", ""] + [f"- {c} : {k} touche, {p} palette" for c, k, p in d.commands] + [""]
     if d.surfaces:
         out += ["## Rédactions par surface", ""]
         for s in d.surfaces:
-            rate = round(100 * s.abandoned / s.drafts)
             out.append(
-                f"- {s.surface} : {s.drafts} rédactions, {_s(s.active_ms)} actif, {rate} % abandonnées, "
+                f"- {s.surface} : {s.drafts} rédactions, {_s(s.active_ms)} actif, {s.abandoned_pct} % abandonnées, "
                 f"{s.asked} reformulations demandées, {s.accepted} acceptées, {s.files} fichiers joints"
             )
         out.append("")
@@ -182,3 +220,50 @@ def markdown(d: Digest) -> str:
     if d.never:
         out += ["## Jamais cliqués, par fichier source", ""] + [f"- {f} : {', '.join(words)}" for f, words in d.never.items()] + [""]
     return "\n".join(out)
+
+
+def _counted(counts: Mapping[str, int]) -> list[CountFigure]:
+    return [CountFigure(value=k, n=n) for k, n in counts.items()]
+
+
+def figures(d: Digest) -> UsageFigures:
+    """The digest as views: what `markdown` says, for the page to draw. Nothing is computed here that the text does not say."""
+    return UsageFigures(
+        days=d.days,
+        first=str(d.first or ""),
+        last=str(d.last or ""),
+        events=d.events,
+        capped=d.capped,
+        by_day=[DayFigure(day=x.day, events=x.events, active_ms=x.active_ms) for x in d.by_day],
+        pages=[
+            PageFigure(
+                page=p.page,
+                visits=p.visits,
+                active_ms=p.active_ms,
+                depth=p.depth,
+                clicked=[ClickedFigure(el=el, n=n) for el, n in p.clicked],
+                unnamed=[UnnamedFigure(role=r, n=n) for r, n in p.unnamed.items()],
+                blocks=[BlockFigure(name=b, ms=ms, visits=v) for b, ms, v in p.blocks],
+                unseen=p.unseen,
+            )
+            for p in d.pages
+        ],
+        commands=[CommandFigure(id=c, key=k, palette=p) for c, k, p in d.commands],
+        surfaces=[
+            SurfaceFigure(
+                surface=s.surface,
+                drafts=s.drafts,
+                active_ms=s.active_ms,
+                abandoned=s.abandoned,
+                abandoned_pct=s.abandoned_pct,
+                asked=s.asked,
+                accepted=s.accepted,
+                files=s.files,
+            )
+            for s in d.surfaces
+        ],
+        widths=_counted(d.widths),
+        rails=_counted(d.rails),
+        langs=_counted(d.langs),
+        never=[NeverFigure(file=f, words=w) for f, w in d.never.items()],
+    )

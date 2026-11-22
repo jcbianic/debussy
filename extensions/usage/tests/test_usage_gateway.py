@@ -113,3 +113,37 @@ def test_off_the_three_new_routes_answer_404(served):
     assert client.get("/usage/digest").status_code == 404
     assert client.delete("/usage/events").status_code == 404
     assert client.post("/usage/analyses", json={"days": 7, "markdown": "x"}).status_code == 404
+
+
+def test_the_digest_carries_its_figures_the_same_digest_the_text_says(served):
+    client = served("[extensions.usage]\ndays = 7\n")
+    visit = {"type": "visit", "page": "cards-id", "active_ms": 90_000, "width": "wide", "rail": "open", "lang": "fr", "depth": 9}
+    draft = {
+        "type": "draft",
+        "page": "cards-id",
+        "surface": "card-handler",
+        "outcome": "abandoned",
+        "reword": "none",
+        "first_ms": 1,
+        "active_ms": 10,
+        "files": 0,
+    }
+    command = {"type": "command", "page": "index", "id": "go.home", "via": "palette"}
+    client.post("/usage/events", json={"events": [visit, CLICK, draft, command]})
+    f = client.get("/usage/digest?days=7").json()["figures"]
+    assert (f["days"], f["events"], f["capped"]) == (7, 4, 0) and f["first"] == f["last"] != ""
+    assert len(f["by_day"]) == 7 and f["by_day"][-1] == {"day": f["last"], "events": 4, "active_ms": 90_000}
+    (page, _) = f["pages"]
+    assert page == {
+        "page": "cards-id",
+        "visits": 1,
+        "active_ms": 90_000,
+        "depth": 9,
+        "clicked": [],
+        "unnamed": [{"role": "field", "n": 1}],
+        "blocks": [],
+        "unseen": [],
+    }
+    assert f["commands"] == [{"id": "go.home", "key": 0, "palette": 1}]
+    assert f["surfaces"][0]["abandoned_pct"] == 100
+    assert f["widths"] == [{"value": "wide", "n": 1}] and isinstance(f["never"], list)
