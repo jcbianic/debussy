@@ -22,6 +22,8 @@
 [data-series="mem"] { --sk-series: var(--sk-role-2); }
 [data-series="swap"] { --sk-series: var(--sk-role-3); }
 [data-series="disk"] { --sk-series: var(--sk-role-4); }
+[data-series="cpu_c"], [data-series="pressure"] { --sk-series: var(--sk-role-1); }
+[data-series="nvme_c"] { --sk-series: var(--sk-role-2); }
 
 /* HostCard: in the header, the machine at a glance; on a narrow screen, only its icon and the dot of its level: under 1320 px its figures give way
    to the crumbs, which need the room (at 1200 px the header's tools took all of it and the crumbs' links were 0 px wide). */

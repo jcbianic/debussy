@@ -85,7 +85,7 @@ export function hostSeries(points: readonly HostPoint[], { label }: Tongue): { k
   return HOST_KEYS.map((key) => ({ key, label: label(HOST_LABELS[key]), pieces: hostSegments(points, key) }));
 }
 
-function hostSegments(points: readonly HostPoint[], key: HostKey): { t: number; v: number }[][] {
+function hostSegments(points: readonly HostPoint[], key: "cpu" | "mem" | "swap" | "disk" | "cpu_c" | "nvme_c" | "pressure"): { t: number; v: number }[][] {
   const out: { t: number; v: number }[][] = [];
   let open = false;
   for (const p of points) {
@@ -97,4 +97,18 @@ function hostSegments(points: readonly HostPoint[], key: HostKey): { t: number; 
     open = true;
   }
   return out;
+}
+
+/** The temperatures' history, apart from the shares: °C per kind (CPU, NVMe), or on a Mac the pressure from 0 to 4. Pieces break as the shares'
+ * do. `null` when no point holds either: nothing to draw. The °C scale is 0 to 100, taller only when a reading went past it. */
+export function hostThermalSeries(points: readonly HostPoint[], { label }: Tongue): { max: number; grid: number[]; series: { key: string; label: string; pieces: { t: number; v: number }[][] }[] } | null {
+  if (points.some((p) => p.pressure !== null)) return { max: 4, grid: [0, 1, 2, 3, 4], series: [{ key: "pressure", label: label(tk("host.thermal.chart.pressure")), pieces: hostSegments(points, "pressure") }] };
+  const series = [
+    { key: "cpu_c", label: label(tk("host.thermal.chart.cpu")), pieces: hostSegments(points, "cpu_c") },
+    { key: "nvme_c", label: label(tk("host.thermal.chart.nvme")), pieces: hostSegments(points, "nvme_c") },
+  ];
+  const hottest = Math.max(0, ...series.flatMap((s) => s.pieces.flat().map((p) => p.v)));
+  if (!series.some((s) => s.pieces.length)) return null;
+  const max = Math.max(100, Math.ceil(hottest / 25) * 25);
+  return { max, grid: Array.from({ length: max / 25 + 1 }, (_, i) => i * 25), series };
 }

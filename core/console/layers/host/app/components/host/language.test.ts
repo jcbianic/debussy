@@ -31,12 +31,13 @@ test("the card and the measures say the machine's level, its shares and the numb
 });
 
 test("the history says its step, its period and its legend in English", async () => {
-  const history: HostHistoryView = { period: "24h", step: 300, start: "2026-11-08T12:00:00Z", end: "2026-11-09T12:00:00Z", since: "2026-11-09T10:00:00Z", points: [{ at: "2026-11-09T10:00:00Z", cpu: 20, mem: 50, swap: null, disk: 90, gap: false }] };
+  const history: HostHistoryView = { period: "24h", step: 300, start: "2026-11-08T12:00:00Z", end: "2026-11-09T12:00:00Z", since: "2026-11-09T10:00:00Z", points: [{ at: "2026-11-09T10:00:00Z", cpu: 20, mem: 50, swap: null, disk: 90, cpu_c: 55, nvme_c: null, pressure: null, gap: false }] };
   await inLanguage("en", async () => {
     const { find, findAll } = await mount(Chart, { history, modelValue: "24h" });
     assert.equal(text(find("h2")), "History");
     assert.match(text(find("[data-test=host-history-status]")), /^One point every 5 min, since /);
-    assert.deepEqual(findAll(".line-chart__legend li").map((li) => text(li)), ["CPU", "Memory", "Swap", "Disk", "from 0 to 100 % used"]);
+    assert.deepEqual([...findAll(".line-chart")[0]!.querySelectorAll(".line-chart__legend li")].map((li) => text(li)), ["CPU", "Memory", "Swap", "Disk", "from 0 to 100 % used"]);
+    assert.deepEqual(findAll("[data-test=host-history-thermal] .line-chart__legend li").map((li) => text(li)), ["CPU", "NVMe", "in °C"]);
     assert.match(text((await mount(Chart, { history: { ...history, points: [] }, modelValue: "7d" })).find("[data-test=host-history-status]")), /^No reading yet/);
   });
 });

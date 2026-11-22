@@ -57,6 +57,15 @@
         "l2": "heavy",
         "l3": "critical",
         "l4": "extreme"
+      },
+      "chart": {
+        "cpu": "CPU",
+        "nvme": "NVMe",
+        "pressure": "Pressure",
+        "unitCelsius": "in °C",
+        "unitPressure": "from 0 to 4",
+        "labelCelsius": "The machine's temperatures: CPU and NVMe, in degrees Celsius",
+        "labelPressure": "The machine's thermal pressure, from 0 to 4"
       }
     }
   }
