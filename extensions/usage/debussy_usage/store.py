@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import threading
 from collections.abc import Callable, Iterable
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -23,7 +23,7 @@ def utc_today() -> date:
 
 
 class Store:
-    """The files of `folder`; `days` is how long they will be kept (their removal comes with T4). Safe among threads; the folder is made at the first write."""
+    """The files of `folder`; `days` is how long they are kept. Safe among threads; the folder is made at the first write."""
 
     def __init__(self, folder: Path, days: int, cap: int = CAP, today: Callable[[], date] = utc_today) -> None:
         self.folder, self.days, self.cap, self.today = folder, days, cap, today
@@ -52,9 +52,52 @@ class Store:
         return self.folder / f"{day.isoformat()}.jsonl"
 
     def _open(self, day: date) -> None:
-        """The first write of a day: its count is that of the lines already there. (The files older than `days` go with T4's « Effacer ».)"""
+        """The first write of a day: its count is that of the lines already there."""
         self.folder.mkdir(parents=True, exist_ok=True)
         existing = self._file(day).read_text(encoding="utf-8").splitlines() if self._file(day).exists() else []
         if CAPPED in existing:
             self.capped.add(day)
         self.counts[day] = len([line for line in existing if line != CAPPED])
+
+    def _days(self) -> list[tuple[date, Path]]:
+        """The day files of the folder, oldest first; whatever else lies there is not ours and is never touched."""
+        found = []
+        for f in self.folder.glob("*.jsonl") if self.folder.exists() else []:
+            try:
+                found.append((date.fromisoformat(f.stem), f))
+            except ValueError:
+                continue
+        return sorted(found)
+
+    def purge(self) -> None:
+        """Delete the files older than `days` days."""
+        limit = self.today() - timedelta(days=self.days)
+        with self.lock:
+            for day, f in self._days():
+                if day < limit:
+                    f.unlink(missing_ok=True)
+                    self.counts.pop(day, None)
+                    self.capped.discard(day)
+
+    def clear(self) -> None:
+        """Delete every day file and forget the counts, so that today's cap starts again."""
+        with self.lock:
+            for _, f in self._days():
+                f.unlink(missing_ok=True)
+            self.counts.clear()
+            self.capped.clear()
+
+    def read(self, files: int) -> list[tuple[date, list[dict[str, Any]]]]:
+        """The lines of the last `files` day files, oldest first; a line that does not read is skipped."""
+        with self.lock:
+            last = self._days()[-files:] if files > 0 else []
+            out = []
+            for day, f in last:
+                lines = []
+                for text in f.read_text(encoding="utf-8").splitlines():
+                    try:
+                        lines.append(json.loads(text))
+                    except ValueError:
+                        continue
+                out.append((day, lines))
+            return out

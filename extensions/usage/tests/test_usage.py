@@ -8,6 +8,8 @@ import pytest
 from pydantic import ValidationError
 
 import debussy_usage
+from debussy.kernel.caller import DIRECTOR
+from debussy.kernel.errors import DomainError, Kind, not_found
 from debussy.kernel.extension import console_layers
 from debussy.kernel.instance import read
 from debussy.kernel.settings import Settings
@@ -228,3 +230,117 @@ def test_a_visit_of_before_without_depth_still_reads(tmp_path):
     usage._catalogue = catalogue.catalogue([])
     usage.record(batch(VISIT))
     assert lines_of(tmp_path) == [VISIT]
+
+
+# --- T4: retention, « Effacer », the digest and « Analyser » ---
+
+
+def days_folder(tmp_path):
+    return tmp_path / "inst" / "r" / "usage"
+
+
+def put(folder, day, *lines):
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{day}.jsonl").write_text("".join(json.dumps(line) + "\n" for line in lines))
+
+
+def test_files_older_than_days_go_when_the_digest_is_read(tmp_path):
+    usage = Usage.of(declaring(tmp_path / "inst", "[extensions.usage]\ndays = 7"))
+    usage._catalogue = catalogue.catalogue([])
+    usage.store.today = lambda: date(2026, 11, 22)
+    put(days_folder(tmp_path), "2026-11-14", VISIT)  # 8 days ago: gone
+    put(days_folder(tmp_path), "2026-11-15", VISIT)  # 7 days ago: kept
+    put(days_folder(tmp_path), "2026-11-22", VISIT)
+    (days_folder(tmp_path) / "notes.txt").write_text("not mine")
+    view = usage.digest(7)
+    assert sorted(f.name for f in days_folder(tmp_path).iterdir()) == ["2026-11-15.jsonl", "2026-11-22.jsonl", "notes.txt"]
+    assert (view.days, view.kept, view.events) == (7, 7, 2)
+
+
+def test_only_the_last_n_files_are_read(tmp_path):
+    usage = Usage.of(declaring(tmp_path / "inst", "[extensions.usage]"))
+    usage._catalogue = catalogue.catalogue([])
+    usage.store.today = lambda: date(2026, 11, 22)
+    for day in ("2026-11-20", "2026-11-21", "2026-11-22"):
+        put(days_folder(tmp_path), day, VISIT, VISIT)
+    assert usage.digest(2).events == 4 and "2026-11-20" not in usage.digest(2).markdown
+
+
+def test_a_digest_over_the_kept_days_is_refused(tmp_path):
+    usage = Usage.of(declaring(tmp_path / "inst", "[extensions.usage]\ndays = 7"))
+    with pytest.raises(DomainError) as e:
+        usage.digest(8)
+    assert e.value.kind is Kind.INVALID
+
+
+def test_clear_empties_the_folder_and_resets_the_day_s_count(tmp_path):
+    usage = Usage.of(declaring(tmp_path / "inst", "[extensions.usage]"))
+    usage._catalogue = catalogue.catalogue([])
+    usage.store.cap = 2
+    usage.record(batch(VISIT, VISIT, VISIT))  # capped
+    assert CAPPED in next(days_folder(tmp_path).glob("*.jsonl")).read_text()
+    usage.clear()
+    assert list(days_folder(tmp_path).glob("*.jsonl")) == []
+    usage.record(batch(VISIT, VISIT, VISIT))  # the count restarts: the cap is reached again, not at once
+    assert len(lines_of(tmp_path)) == 3 and usage.digest(7).events == 2
+
+
+class Boards:
+    def __init__(self, known=("k3x9ab",)):
+        self.known = known
+
+    def get(self, key):
+        if key not in self.known:
+            raise not_found("BOARD", "pas de board")
+        return SimpleNamespace(id=key, name="Produit")
+
+
+class Cards:
+    def __init__(self):
+        self.made = []
+
+    def create(self, req, caller=DIRECTOR):
+        if req.board != "k3x9ab":  # Card's own refusal of a board it does not know
+            raise not_found("BOARD", "pas de board")
+        self.made.append((req, caller))
+        return SimpleNamespace(id=7)
+
+
+def with_cards(tmp_path, toml):
+    debussy = declaring(tmp_path / "inst", toml)
+    debussy.cards, debussy.boards = Cards(), Boards()
+    usage = Usage.of(debussy)
+    usage._catalogue = catalogue.catalogue([])
+    return usage, debussy.cards
+
+
+def test_analyse_without_a_board_is_refused(tmp_path):
+    usage, cards = with_cards(tmp_path, "[extensions.usage]")
+    with pytest.raises(DomainError) as e:
+        usage.analyse(7, "# x")
+    assert e.value.kind is Kind.REFUSED and "board" in e.value.why and cards.made == []
+    assert usage.digest(7).board == "" and "board" in usage.digest(7).why
+
+
+def test_analyse_creates_a_card_with_these_exact_bytes(tmp_path):
+    usage, cards = with_cards(tmp_path, '[extensions.usage]\nboard = "k3x9ab"')
+    usage.store.today = lambda: date(2026, 11, 22)
+    text = "# Usage\n\nL'aperçu, tel quel — é\n"
+    assert usage.analyse(7, text) == 7
+    ((req, caller),) = cards.made
+    assert caller == DIRECTOR and req.board == "k3x9ab"
+    assert req.title == "Analyse de l'usage de la console (7 jours)"
+    assert "2026-11-16" in req.brief and "2026-11-22" in req.brief and "usage-7j.md" in req.brief
+    (attached,) = req.files
+    assert (attached.name, attached.data) == ("usage-7j.md", text.encode())
+    view = usage.digest(7)
+    assert (view.board, view.why) == ("Produit", "")
+
+
+def test_a_board_that_is_unknown_says_why_before_the_click(tmp_path):
+    usage, cards = with_cards(tmp_path, '[extensions.usage]\nboard = "zzzzzz"')
+    view = usage.digest(7)
+    assert view.board == "" and "zzzzzz" in view.why
+    with pytest.raises(DomainError) as e:
+        usage.analyse(7, "# x")
+    assert e.value.kind is Kind.NOT_FOUND and cards.made == []

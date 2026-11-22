@@ -1,15 +1,22 @@
 """service: what records a batch (D4 of ADR 0085): a click on a word the console's sources do not hold is kept with `el: null`, so
-that nothing but a word of the code is ever written; the same for the blocks a visit saw."""
+that nothing but a word of the code is ever written; the same for the blocks a visit saw. And what reads the trace back: the digest,
+« Effacer », and « Analyser », which hands a card to the configured board with the digest the Director saw (ADR 0080)."""
 
 from __future__ import annotations
 
 import threading
+from datetime import timedelta
 from typing import TYPE_CHECKING
 
+from debussy.card import NewCard
+from debussy.kernel.errors import DomainError, invalid, refused
+from debussy.session import Attachment
 from debussy_usage import options
 from debussy_usage.catalogue import Catalogue, read
+from debussy_usage.digest import digest, markdown
 from debussy_usage.events import Batch
 from debussy_usage.store import Store
+from debussy_usage.views import UsageDigest
 
 if TYPE_CHECKING:
     from debussy.build import Debussy
@@ -20,7 +27,8 @@ class Usage:
 
     def __init__(self, debussy: Debussy) -> None:
         days, self.board = options(debussy)
-        self.settings = debussy.settings
+        self.debussy, self.settings = debussy, debussy.settings
+        self.days = days
         self.store = Store(self.settings.runtime / "usage", days)
         self.lock = threading.Lock()
         self._catalogue: Catalogue | None = None
@@ -46,3 +54,47 @@ class Usage:
             if event["type"] == "visit" and "blocks" in event:
                 event["blocks"] = {name: ms for name, ms in event["blocks"].items() if name in self.catalogue.blocks}
         self.store.add(events)
+
+    def _check(self, days: int) -> None:
+        if not 1 <= days <= self.days:
+            raise invalid("USAGE_DAYS", f"une fenêtre de 1 à {self.days} jours")
+
+    def _board(self) -> tuple[str, str]:
+        """The configured board's name, and why none can be had (empty when one can): the page says it before the click."""
+        if not self.board:
+            return "", 'aucun board configuré : `[extensions.usage] board = "…"`'
+        try:
+            return self.debussy.boards.get(self.board).name, ""
+        except DomainError:
+            return "", f"le board configuré ({self.board}) n'existe pas"
+
+    def digest(self, days: int) -> UsageDigest:
+        """The last `days` day files said in Markdown, with the board « Analyser » would write to; files past retention go first."""
+        self._check(days)
+        self.store.purge()
+        d = digest(self.store.read(days), self.catalogue, days)
+        name, why = self._board()
+        return UsageDigest(days=days, kept=self.days, events=d.events, board=name, why=why, markdown=markdown(d))
+
+    def clear(self) -> None:
+        """« Effacer »: every file of the trace is deleted."""
+        self.store.clear()
+
+    def analyse(self, days: int, text: str) -> int:
+        """« Analyser »: a card on the configured board, born from the Director's hand, with `text` (the preview, byte for byte) joined to
+        its brief. Refused without a board; an unknown one is Card's own 404. Returns the card's number."""
+        self._check(days)
+        if not self.board:
+            raise refused("USAGE_BOARD", self._board()[1])
+        today = self.store.today()
+        name = f"usage-{days}j.md"
+        card = self.debussy.cards.create(
+            NewCard(
+                title=f"Analyse de l'usage de la console ({days} jours)",
+                brief=f"Digest de l'usage de la console sur {days} jours (UTC, du {today - timedelta(days=days - 1)} au {today}), "
+                f"confié par le Directeur ; joint : {name}",
+                board=self.board,
+                files=[Attachment(name=name, data=text.encode())],
+            )
+        )
+        return int(card.id)
