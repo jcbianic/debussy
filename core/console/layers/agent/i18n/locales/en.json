@@ -89,7 +89,6 @@
       "never": "never used",
       "used": "{n} call · last {last} | {n} calls · last {last}",
       "gone": "neither pulled nor one of the instance's skills: a session lacks it (pull it)",
-      "library": "{source} · {'@'}{commit}",
       "ownFrom": "made its own · from {origin}",
       "ownInstance": "the instance's",
       "pulled": "pulled · {version}",
@@ -280,23 +279,29 @@
       "start": "You are talking to the instance's steward, about this agent (to talk to the agent itself: « Talk »). The steward edits nothing: a change decided becomes a request, followed apart. The first message opens the discussion, the steward receives the agent's sheet.",
       "notFound": "Agent not found: {id}"
     },
-    "skillsPage": {
-      "title": "Skills",
+    "avatarChange": {
+      "current": "In the instance",
+      "upstream": "In the source",
+      "replace": "Replace",
+      "keep": "Keep mine"
+    },
+    "libraryPage": {
+      "title": "Library",
       "tabCatalogue": "Catalogue ({n})",
-      "tabLibraries": "Libraries ({n})",
+      "tabSources": "Sources ({n})",
       "available": "Available",
       "pulled": "Pulled",
       "adopted": "Adopted",
       "used": "Used",
       "tabUpdates": "Updates ({n})",
-      "plug": "Plug in a library",
+      "plug": "Plug in a source",
       "write": "Write a skill",
-      "metaLibraries": "{n} library | {n} libraries",
+      "metaSources": "{n} source | {n} sources",
       "metaSkills": "{n} skill of the instance or pulled | {n} skills of the instance or pulled",
-      "view": "View of the skills",
+      "view": "View of the library",
       "check": "Check",
-      "checkHint": "Read the libraries again: their updates",
-      "reading": "Reading the libraries…",
+      "checkHint": "Read the sources again: their updates",
+      "reading": "Reading the library…",
       "filterAll": "All",
       "filterMine": "The instance's and pulled",
       "filterLibrary": "To pull",
@@ -304,12 +309,24 @@
       "filter": "Which skills",
       "pull": "Pull",
       "noMatch": "No skill matches.",
-      "noSkill": "No skill: plug in a library, or write one.",
-      "librariesNote": "Plugging in a library gives agents nothing: the skills wanted are pulled from it, pinned to their version in skills.toml (to commit), then installed on an agent. “Check” reads the libraries again and tells their updates.",
+      "noSkill": "No skill: plug in a source, or write one.",
+      "sourcesNote": "Plugging in a source gives agents nothing: the skills wanted are pulled from it, pinned to their version in library.toml (to commit), then installed on an agent. “Check” reads the sources again and tells their updates.",
       "updatesNote": "Nothing applies by itself: an mission under way keeps its version, the next ones get the new one.",
-      "upgradeAll": "Update all ({n})",
+      "upgradeAll": "Update the skill | Update all {n} skills",
+      "updatesAvatars": "Avatars changed in their source: compare the two images, then replace yours or keep it.",
       "seeChange": "See the change",
-      "upToDate": "Everything is up to date. “Check” reads the libraries again."
+      "upToDate": "Everything is up to date. “Check” reads the sources again.",
+      "kindSkills": "Skills ({n})",
+      "kindAvatars": "Avatars ({n})",
+      "kindAgents": "Agents ({n})",
+      "kind": "Which kind"
+    },
+    "library": {
+      "skills": "{n} skill | {n} skills",
+      "avatars": "{n} avatar | {n} avatars",
+      "agents": "{n} agent | {n} agents",
+      "unplug": "Unplug",
+      "noSource": "No source plugged in."
     },
     "skillPage": {
       "reading": "Reading the skill…",
@@ -321,9 +338,9 @@
       "dropOwn": "Delete",
       "drop": "Remove",
       "dropOwnSubmit": "Delete its folder",
-      "dropSubmit": "Remove its line from skills.toml",
+      "dropSubmit": "Remove its line from library.toml",
       "dropOwnNote": "Its folder is deleted from the instance's repository (commit it).",
-      "dropNoteLibrary": "Its line of skills.toml goes; its library still offers it.",
+      "dropNoteLibrary": "Its line of library.toml goes; its library still offers it.",
       "dropNote": "{what} Refused while an agent has it installed.",
       "updateTitle": "Update: {from} → {to}",
       "changedSince": "What {library} has changed since",
@@ -338,17 +355,6 @@
       "noAgent": "No agent has a file in the instance.",
       "tickNote": "Ticking writes skills = […] in the agent's file (to commit){first}; its missions under way keep their skills.",
       "pulledFirst": ", the skill pulled first"
-    },
-    "skillPlug": {
-      "read": "Read the library",
-      "pull": "Pull {n} skill | Pull {n} skills",
-      "close": "Close without pulling anything",
-      "pullFrom": "Pull from {source}",
-      "help": "A Git repository: “owner/repo” or its address; or one of its folders: “owner/repo/folder”, or its GitHub address (…/tree/main/folder). Each SKILL.md it holds is a skill it offers; nothing is given to an agent at this step.",
-      "placeholder": "owner/repo, owner/repo/folder, or https://…",
-      "library": "The library",
-      "pulledHelp": "Pulling a skill pins it to its version in skills.toml; you can pull others later.",
-      "nothing": "It offers nothing the instance does not already have."
     },
     "skillWrite": {
       "create": "Create",
@@ -380,15 +386,59 @@
       "noneInstalled": "No skill installed: the agent has only Claude Code's.",
       "catalogue": "Catalogue",
       "install": "Install",
-      "noneInCatalogue": "No skill: plug a library in on the Skills page.",
+      "noneInCatalogue": "No skill: plug a source in on the Library page.",
       "allInstalled": "Every skill of the catalogue is installed.",
       "explore": "Explore: {name}",
       "files": "Files: {files}",
       "close": "Close",
-      "unplug": "Unplug",
-      "noLibrary": "No library plugged in.",
       "update": "Update",
-      "manage": "Libraries and updates are managed on the {link} page."
+      "manage": "Sources and updates are managed on the {link} page."
+    },
+    "libraryAvatars": {
+      "pulled": "Pulled",
+      "offered": "To pull",
+      "moved": "changed in its source",
+      "none": "No avatar: plug a source that offers some."
+    },
+    "libraryAgents": {
+      "pulled": "Pulled",
+      "offered": "To pull",
+      "moved": "the source moved",
+      "open": "See and pull",
+      "none": "No agent: plug a source that offers some."
+    },
+    "templateScreen": {
+      "title": "Pull the agent {word}",
+      "from": "{word} · {source} · version {version}",
+      "model": "Model",
+      "effort": "Effort",
+      "allowed": "Tools allowed",
+      "denied": "Tools refused",
+      "owns": "Paths it keeps",
+      "skills": "Skills",
+      "missingSkill": "{name}: not in the catalogue",
+      "commands": "Commands cited",
+      "wrong": "wrong: {why}",
+      "face": "Face",
+      "faceMissing": "{face}: the instance has no such image",
+      "pullAvatar": "Pull the avatar {name}",
+      "noOffer": "No source offers it.",
+      "file": "The whole file: this is what will be written",
+      "none": "none",
+      "blocked": "A command cited does not exist in this CLI: nothing can be pulled.",
+      "pull": "Pull the agent"
+    },
+    "libraryPlug": {
+      "read": "Read the source",
+      "pull": "Pull {what}",
+      "close": "Close without pulling anything",
+      "pullFrom": "Pull from {source}",
+      "help": "A Git repository: “owner/repo” or its address; or one of its folders: “owner/repo/folder”, or its GitHub address (…/tree/main/folder). Each SKILL.md it holds is a skill it offers, each image of its avatars/ folder an avatar; nothing is given to an agent at this step.",
+      "placeholder": "owner/repo, owner/repo/folder, or https://…",
+      "library": "The source",
+      "pulledHelp": "Pulling a skill or an avatar pins it to its version in library.toml; you can pull others later.",
+      "nothing": "It offers nothing the instance does not already have.",
+      "agents": "The agents it offers are seen and pulled from the catalogue (kind Agents), after their screen."
     }
   }
 }

@@ -12,6 +12,7 @@ from debussy.git import (
     Issue,
     IssueProject,
     Pull,
+    blob,
     branch_changes,
     changes,
     clone,
@@ -477,3 +478,15 @@ def test_a_folder_is_exported_as_it_is_at_a_commit(tmp_path):
     with pytest.raises(DomainError) as e:
         export(copy, second, "nowhere", tmp_path / "none")
     assert e.value.kind == Kind.NOT_FOUND and not list((tmp_path).glob(".*.tar"))
+
+
+def test_a_file_is_read_as_it_is_at_a_commit_its_size_known_before_its_content(tmp_path):
+    copy, first, second, _ = a_library(tmp_path)
+    fetch(copy, first)
+    assert blob(copy, first, "skills/tdd/SKILL.md", 1000) == b"---\nname: tdd\n---\nTest first.\n"
+    assert blob(copy, second, "skills/tdd/notes.md", 1000) == b"More.\n"
+    assert blob(copy, first, "skills/tdd/notes.md", 1000) is None  # not there at that commit
+    assert blob(copy, second, "skills/tdd", 1000) is None  # a folder is no file
+    with pytest.raises(DomainError) as e:
+        blob(copy, second, "README.md", 5)
+    assert e.value.kind == Kind.INVALID and e.value.code == "TOO_BIG"

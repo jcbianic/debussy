@@ -280,6 +280,21 @@ def test_start_creates_the_ledger_then_starts_everything_and_stops_cleanly(tmp_p
     assert r.output.rstrip().endswith("stopped")
 
 
+def test_start_writes_the_commands_the_cli_has_before_it_launches_the_gateway(tmp_path, start_cmd, FakeStack):
+    seen = []
+    fake = FakeStack()
+    up = fake.up
+
+    def watching(services):
+        seen.append((tmp_path / "runtime" / "cli-commands.json").is_file())
+        return up(services)
+
+    fake.up = watching
+    assert start_cmd(fake).exit_code == 0
+    known = json.loads((tmp_path / "runtime" / "cli-commands.json").read_text())
+    assert seen == [True] and known["card show"][:1] == ["--id"] and "card" in known
+
+
 def test_start_init_only_stops_after_the_ledger(start_cmd, FakeStack):
     fake = FakeStack()
     r = start_cmd(fake, "--init-only")

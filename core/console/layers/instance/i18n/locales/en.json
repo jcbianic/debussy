@@ -28,7 +28,8 @@
       "update": "Update Debussy",
       "updateConfirm": "Confirm the update and the restart",
       "start": "New session",
-      "open": "See the session"
+      "open": "See the session",
+      "library": "See the updates"
     },
     "agent": {
       "title": "Manages debussy.toml: the {post} agent"
@@ -37,6 +38,11 @@
       "title": "Boards",
       "text": "What gives the cards' states their meaning, one file per board in the instance's repository ({file}). Each board defined has its entry in the sidebar.",
       "link": "The instance's boards"
+    },
+    "library": {
+      "title": "Library",
+      "text": "What the instance pulls from its sources and what is its own, written in library.toml: skills, avatars and agents offered, sources plugged in, updates to read.",
+      "link": "The instance's library"
     },
     "debussy": {
       "late": "behind",

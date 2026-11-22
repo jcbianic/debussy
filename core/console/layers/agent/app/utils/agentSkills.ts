@@ -1,5 +1,5 @@
-// The instance's skills in the console, without Vue or Nuxt (ADR 0066, ADR 0077): the gateway's shapes, the tabs of the page Skills, and
-// how a skill's state, its agents, its use and a library are said.
+// The instance's skills in the console, without Vue or Nuxt (ADR 0066, ADR 0077): the gateway's shapes, and how a skill's state, its
+// agents and its use are said. The page Library's own (its tabs, its sources, its old addresses) is utils/library.ts.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { Tone } from "~/utils/tone";
 import { dayOf, type Tongue } from "../../../../app/utils/format.ts";
@@ -20,13 +20,6 @@ export const skillProblem = (u: Pick<SkillUsage, "installed" | "in_catalogue">, 
 
 /** The skills of the catalogue not installed yet on the agent: what the Director may install (one a library offers is pulled first). */
 export const installable = (catalogue: readonly LibrarySkill[]): LibrarySkill[] => catalogue.filter((s) => !s.installed);
-
-/** A source as the Director wrote it, trimmed; empty when there is nothing to plug. */
-export const toSourceRequest = (text: string): string => text.trim();
-
-/** A library in a line: its source and the version its copy is at; or what is wrong with it. Its figures are beside it. */
-export const sourceLine = (s: Pick<SkillSource, "source" | "commit" | "problem">, { t }: Tongue): string =>
-  s.problem ? `${s.source} · ${s.problem}` : t("agent.skill.library", { source: s.source, commit: s.commit });
 
 /** The rows of the libraries: those of the usage (Utilisés read) when they are fresh, else the plain ones, read with the page: after an act,
  *  or while the usage is read, or when it failed or was not asked. The plain rows' « Utilisés » is null. */
@@ -66,7 +59,7 @@ export const skillsFiltered = (catalogue: readonly LibrarySkill[], text: string,
 };
 
 /** A skill's page, by its name. */
-export const skillPath = (name: string) => `/skills/${encodeURIComponent(name)}`;
+export const skillPath = (name: string) => `/library/skills/${encodeURIComponent(name)}`;
 
 /** A SKILL.md without its head (its name and description, which the page says apart): what is read as Markdown. */
 export const skillBody = (text: string): string => text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "");
@@ -79,15 +72,3 @@ export const skillCandidates = (listing: { agents: readonly { id: string; shown:
 
 /** A skill to write, as the Director typed it. */
 export const toNewSkill = (name: string, description: string) => ({ name: name.trim(), description: description.trim() });
-
-export type SkillsTab = "catalogue" | "libraries" | "updates";
-const TABS: readonly SkillsTab[] = ["catalogue", "libraries", "updates"];
-/** The tab of the page Skills its address shows (the catalogue by default), and the address of a tab. */
-export const skillsTab = (query: Record<string, unknown>): SkillsTab => TABS.find((t) => t === query.tab) ?? "catalogue";
-export const skillsTabQuery = (tab: SkillsTab): Record<string, string> => (tab === "catalogue" ? {} : { tab });
-/** The tabs with their counts. */
-export const skillsTabs = (catalogue: readonly LibrarySkill[], sources: readonly SkillSource[], { t }: Tongue) => [
-  { id: "catalogue" as const, label: t("agent.skillsPage.tabCatalogue", { n: catalogue.length }) },
-  { id: "libraries" as const, label: t("agent.skillsPage.tabLibraries", { n: sources.length }) },
-  { id: "updates" as const, label: t("agent.skillsPage.tabUpdates", { n: skillUpdates(catalogue).length }) },
-];

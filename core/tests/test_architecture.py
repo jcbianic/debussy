@@ -79,7 +79,7 @@ def test_outside_a_brick_nothing_reaches_its_files():
 # other file of it is pure, under one of the two purity contracts (core/pyproject.toml), so that it stays so.
 ADAPTERS = {
     "session": {"service", "store", "runner", "claude", "vibe", "harnesses", "_supervise", "fake"},
-    "agent": {"service", "store", "templates", "folder", "library", "context", "documents"},
+    "agent": {"service", "store", "templates", "folder", "library", "upstream", "avatars", "context", "documents"},
     "board": {"service", "store", "files"},
     "card": {"service", "store", "pass_"},
     "host": {"service", "store", "probe"},
@@ -143,6 +143,25 @@ def test_the_purity_guard_bites():
     ]
     assert unguarded(files, adapters, pure, set()) == ["debussy.host.probe: an adapter a pure file may import"]
     assert unguarded(files, {}, pure, forbidden) == ["host: its adapters are not declared (ADAPTERS)"]
+
+
+def _imports(path: Path) -> set[str]:
+    """The modules a file imports, as written (`from debussy import git` gives `debussy.git`)."""
+    found: set[str] = set()
+    for node in ast.walk(ast.parse(path.read_text())):
+        if isinstance(node, ast.Import):
+            found |= {a.name for a in node.names}
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            found |= {node.module, *(f"{node.module}.{a.name}" for a in node.names)}
+    return found
+
+
+def test_the_library_leaves_git_and_the_copies_to_the_upstream():
+    # ADR 0088: what is pulled from a repository (git, the copies in the runtime, the lockfile) is the upstream's; the library only
+    # reads skills from what it hands back.
+    imported = _imports(DOMAIN / "agent" / "library.py")
+    assert not {m for m in imported if m == "debussy.git" or m.startswith("debussy.git.")}
+    assert "debussy.agent.upstream" in imported
 
 
 # A party (an owner, a requester, a message's sender, a journal line's actor) crosses every view the same way (AGENTS.md, "One rendering
@@ -331,7 +350,8 @@ FOR_TESTS = {
         "parse_agent",
         "Persona",
         "Library",
-    },  # an agent and its persona a test declares or reads (Board no longer reads the grammar: ADR 0067); a library of skills a test plugs a played source into
+        "Avatars",
+    },  # an agent and its persona a test declares or reads (Board no longer reads the grammar: ADR 0067); a library of skills and the avatars it offers, which a test plugs a played source into
     # the World's board files; what a test asserts against (roles, look, limits, the kinds Card writes)
     "board": {
         "BoardFiles",
@@ -467,7 +487,10 @@ INTERFACE = {
     # ADR 0081 (card 94): + Rewording, Reworded (the request and the proposal of a draft reworded by an agent) and reword, reworded (the verbs
     # that ask it and read it): the surface's one door to an agent, over every field the Director writes in; the console and the gateway use both
     # + library_usage: the libraries with the adopted skills a session called, read from what Session keeps (card 113, ticket 3)
-    "agent": (55, 35),  # + SCHEMA_V11: assignments.kit, what an assignment was given to run on at its birth (card 101, ADR 0086)
+    "agent": (
+        59,
+        35,
+    ),  # + TemplateView: a template a source offers, listed for the page Library with `update`, its pill (card 102, T12; the gateway answers it, and a view is no verb); + AgentPreview: what the Director reads of a template of a library before it is pulled, the verb `templates.preview` answering it (card 102, T6; ADR 0088); + AvatarView: an avatar a library changed, which the instance's attention carries (card 102, T5); + Avatars: the avatars a library offers and the instance pulls, `Assignments.avatars` (card 102, T4; ADR 0088); its view stays inside
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (
@@ -511,9 +534,9 @@ INTERFACE = {
         8,
     ),  # + digest, Digest, Wait: what a scope did by UTC day, from its lines and the waits its readers say, one definition of the Director's wait that Card gives (ADR 0070, card 45 T3a); + purge, SCHEMA_V2: the journal of an owner that is deleted goes with it (card 15); + page, Reader, Every, ALL, Line, Page, FileRef, Role, Weight, Tone, End: it reads at any scope, through the readers its owners give (ADR 0070)
     "git": (
-        25,
+        26,
         0,
-    ),  # + READS: the patterns a read-only agent reads Bash as, handed to Agent by build.py (card 42); + revision, fetch, export, changes: a skill pulled at a version, downloaded, and the diff of its update, which no agent can make in Debussy's place (ADR 0078); + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4); + clone, update: a library of skills kept (ADR 0066); - branch_diff, parse_diff, + BranchChanges, branch_changes: a card's branch read in one verb (card 31); run and PULL stay until the dev mode goes (ADR 0064 D2); + Tree, tree: the commit, the dirty state, the diff against the base and the lines of each tracked file, a read that an agent cannot make in Debussy's place, its figure would only be its claim (card 69, ADR 0070)
+    ),  # + READS: the patterns a read-only agent reads Bash as, handed to Agent by build.py (card 42); + blob: a file of a library's copy at a commit, its size read before its content, the avatar pulled and bounded (card 102, T4; ADR 0088); + revision, fetch, export, changes: a skill pulled at a version, downloaded, and the diff of its update, which no agent can make in Debussy's place (ADR 0078); + publish_pin: the instance's pin committed and pushed (card 12, ADR 0064 D4); + clone, update: a library of skills kept (ADR 0066); - branch_diff, parse_diff, + BranchChanges, branch_changes: a card's branch read in one verb (card 31); run and PULL stay until the dev mode goes (ADR 0064 D2); + Tree, tree: the commit, the dirty state, the diff against the base and the lines of each tracked file, a read that an agent cannot make in Debussy's place, its figure would only be its claim (card 69, ADR 0070)
     "cycle": (
         48,
         0,

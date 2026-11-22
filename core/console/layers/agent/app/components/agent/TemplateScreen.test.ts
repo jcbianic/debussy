@@ -1,0 +1,58 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../../../test/mount.ts";
+import type { AgentPreview } from "../../utils/library.ts";
+import TemplateScreen from "./TemplateScreen.vue";
+
+const screen = {
+  word: "ravel", source: "acme/s", version: "abc1234", text: 'instructions = "Tu es Ravel."\nmodel = "opus"\n',
+  model: "opus", effort: "high", allowed_tools: ["Bash(debussy *)", "Read"], disallowed_tools: ["WebFetch"], owns: ["repo:docs"],
+  skills: ["tdd", "pr"], missing_skills: ["pr"],
+  commands: [{ agent: "ravel", command: "debussy agent show", words: ["agent", "show"], options: ["--id"], wrong: "" }],
+  face: "avatars/ravel.png", face_missing: true, face_offer: "ravel.png",
+} as AgentPreview;
+
+const mounted = (more: Partial<AgentPreview> = {}) => mount(TemplateScreen, { open: true, screen: { ...screen, ...more }, error: "" });
+
+test("the screen says what the agent grants and asks before the file whole: model, tools, paths, skills (the missing marked), face", async () => {
+  const { find, findAll } = await mounted();
+  const text = find("[data-test=template-screen]")!.textContent!;
+  assert.match(text, /ravel[\s\S]*acme\/s[\s\S]*abc1234/);
+  assert.match(text, /opus[\s\S]*high/);
+  assert.match(text, /Bash\(debussy \*\)[\s\S]*Read/);
+  assert.match(text, /WebFetch/);
+  assert.match(text, /repo:docs/);
+  assert.equal(findAll("[data-test=screen-skill-missing]").length, 1);
+  assert.match(find("[data-test=screen-skill-missing]")!.textContent!, /pr/);
+  assert.match(find("[data-test=screen-text]")!.textContent!, /instructions = "Tu es Ravel\."/);
+});
+
+test("with every command existing, Pull is open and emits the pull; the page holds the word, the source and the version shown", async () => {
+  const { find, emitted } = await mounted();
+  assert.equal(find("[data-test=screen-wrong]"), null);
+  assert.equal((find("button[type=submit]") as HTMLButtonElement).disabled, false);
+  find("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  assert.deepEqual(emitted.pull, [[]]);
+});
+
+test("a command the CLI lacks is shown with why and Pull is disabled", async () => {
+  const { find } = await mounted({ commands: [{ agent: "ravel", command: "debussy agent shw", words: ["agent", "shw"], options: [], wrong: "no command `debussy agent shw`" }] });
+  assert.match(find("[data-test=screen-wrong]")!.textContent!, /debussy agent shw[\s\S]*no command/);
+  assert.equal((find("button[type=submit]") as HTMLButtonElement).disabled, true);
+  assert.ok(find("[data-test=screen-blocked]"));
+});
+
+test("a face the instance lacks and a source offers gives a button that pulls that avatar alone, an act of its own", async () => {
+  const { find, emitted } = await mounted();
+  (find("[data-test=screen-pull-avatar]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.avatar, [["ravel.png"]]);
+  assert.equal(emitted.pull, undefined);
+});
+
+test("no button for a face the instance holds, nor for one no source offers", async () => {
+  const held = await mounted({ face_missing: false, face_offer: "" });
+  assert.equal(held.find("[data-test=screen-pull-avatar]"), null);
+  const none = await mounted({ face_missing: true, face_offer: "" });
+  assert.equal(none.find("[data-test=screen-pull-avatar]"), null);
+  assert.match(none.find("[data-test=template-screen]")!.textContent!, /ne l'offre/);
+});

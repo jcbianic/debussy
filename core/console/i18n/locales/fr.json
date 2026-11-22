@@ -524,6 +524,9 @@
       "unfilled": {
         "title": "{n} agent sans fichier tenant un poste : générique | {n} agents sans fichier tenant un poste : génériques",
         "one": "{agent} ({posts}) : debussy instance agents pull --template {agent}"
+      },
+      "template_changed": {
+        "title": "{n} avatar a changé dans sa source : {names} | {n} avatars ont changé dans leur source : {names}"
       }
     },
     "curtain": {

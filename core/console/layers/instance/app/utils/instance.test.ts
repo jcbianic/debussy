@@ -42,7 +42,7 @@ test("a dev instance is behind by the commits of its checkout's branch", () => {
 });
 
 test("a ledger the code does not read is the attention's own element, and it takes the pill's tone over the verdict", () => {
-  const alert: Attention = { kind: "ledger_mismatch", tone: "bad", act: "", session: "", session_name: "", session_title: "", status: "", why: "", cycle: "", count: 0, by: "", latest: "", running: "", source: "", updatable: false, changes: [], unfilled: [], ledger: 75, reads: 74 };
+  const alert: Attention = { kind: "ledger_mismatch", tone: "bad", act: "", session: "", session_name: "", session_title: "", status: "", why: "", cycle: "", count: 0, by: "", latest: "", running: "", source: "", updatable: false, changes: [], unfilled: [], names: [], ledger: 75, reads: 74 };
   assert.equal(ledgerMismatch({ ...upkeepAt("nothing"), attention: [alert] }), alert);
   assert.equal(ledgerMismatch(upkeepAt("nothing")), null);
   assert.equal(ledgerMismatch(null), null);
@@ -182,8 +182,9 @@ test("the versions an installed Debussy may be updated to: those its channel off
 test("each act has its button, and those that restart everything want a confirmation", () => {
   assert.equal(instanceActButton("restart", FR_TONGUE)!.confirm, "Confirmer le redémarrage");
   assert.match(instanceActButton("update", FR_TONGUE)!.confirm!, /mise à jour et le redémarrage/);
-  for (const act of ["start", "open"] as const) assert.ok(instanceActButton(act, FR_TONGUE)!.label && !instanceActButton(act, FR_TONGUE)!.confirm);
+  for (const act of ["start", "open", "library"] as const) assert.ok(instanceActButton(act, FR_TONGUE)!.label && !instanceActButton(act, FR_TONGUE)!.confirm);
   assert.equal(instanceActButton("start", FR_TONGUE)!.label, "Nouvelle session");
+  assert.equal(instanceActButton("library", FR_TONGUE)!.label, "Voir les mises à jour");
   assert.equal(instanceActButton("", FR_TONGUE), null);
 });
 

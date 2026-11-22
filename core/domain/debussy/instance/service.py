@@ -142,6 +142,7 @@ class Keeper:
             queue_held=st.queue_held,
             update=self._runtime.last(),
             unfilled=self._upkeep.unfilled(),
+            avatars=self._upkeep.avatars(),
             ledger=runs.ledger,
             reads=runs.reads,
         )
