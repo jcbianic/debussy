@@ -408,7 +408,7 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .viewer[data-zoom] .card-sweep__frame img { grid-area: 1 / 1; width: 100%; }   /* the zoom widens the frame, not the images */
 .card-sweep__frame img[data-side="after"] { clip-path: inset(0 0 0 var(--sk-sweep)); }
 .card-sweep__line { position: absolute; inset: 0 auto 0 var(--sk-sweep); width: 2px; margin-left: -1px; background: var(--sk-human); box-shadow: 0 0 0 1px var(--sk-raised); pointer-events: none; }
-.card-sweep__grip { position: sticky; top: 50vh; display: grid; place-items: center; width: 44px; height: 44px; margin: 0 -21px; pointer-events: auto; touch-action: none; }
+.card-sweep__grip { position: sticky; top: calc(50% - 22px); display: grid; place-items: center; width: 44px; height: 44px; margin: 0 -21px; pointer-events: auto; touch-action: none; }
 .card-sweep__grip::before { content: ""; grid-area: 1 / 1; width: 28px; height: 28px; border: 2px solid var(--sk-raised); border-radius: 50%; background: var(--sk-human); box-shadow: 0 1px 6px var(--sk-shadow); }
 .card-sweep__grip > * { grid-area: 1 / 1; color: var(--sk-raised); }
 .card-comments { display: flex; flex-direction: column; gap: 6px; max-width: 78ch; }

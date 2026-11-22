@@ -642,18 +642,19 @@ test("a page opened while a run is live hydrates without error and shows the run
   await page.locator(".bubble__typing").waitFor();
   await page.waitForTimeout(1500);
   assert.deepEqual(errors.slice(before), []);
-  // The dots are the one loop, and only they move: the bubble's glass is off (a blur redone each frame), and what loops is three animations of opacity and transform.
+  // Only the dots move, a bounded number of times (#868: they wave three times, then stay still): the bubble's glass is off (a blur redone
+  // each frame), nothing loops, and the dots' three animations are of opacity and transform.
   assert.equal(await page.locator(".bubble:has(> .bubble__typing)").evaluate((el) => getComputedStyle(el).backdropFilter), "none");
-  const loops = () => page.evaluate(() => document.getAnimations()
-    .filter((a) => a.effect.getComputedTiming().iterations === Infinity)
-    .map((a) => ({ on: a.effect.target.matches(".bubble__typing i"), props: [...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k)))].filter((k) => !["offset", "easing", "composite", "computedOffset"].includes(k)).sort() })));
-  const looping = await loops();
-  assert.equal(looping.length, 3);
-  assert.ok(looping.every((a) => a.on));
-  assert.ok(looping.every((a) => a.props.join() === "opacity,transform"));
+  const dots = () => page.evaluate(() => document.getAnimations()
+    .filter((a) => a.effect.target.matches(".bubble__typing i"))
+    .map((a) => ({ times: a.effect.getComputedTiming().iterations, props: [...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k)))].filter((k) => !["offset", "easing", "composite", "computedOffset"].includes(k)).sort() })));
+  const waving = await dots();
+  assert.equal(waving.length, 3);
+  assert.ok(waving.every((a) => Number.isFinite(a.times)));
+  assert.ok(waving.every((a) => a.props.join() === "opacity,transform"));
   await page.emulateMedia({ reducedMotion: "reduce" });   // still dots, no motion
   assert.equal(await page.locator(".bubble__typing i").count(), 3);
-  assert.deepEqual(await loops(), []);
+  assert.deepEqual(await dots(), []);
   await page.emulateMedia({ reducedMotion: null });
   // The run going is a badge on the tab Sessions, on any tab of Observabilité (the layout gives the count), and it goes when the run ends.
   await page.goto(`${BASE}/observability/host`);
@@ -903,7 +904,8 @@ test("a session that delegates shows its tree: the sequence, and the exact brief
   await page.locator("[data-test=session-tab] button", { hasText: "Arbre · 2" }).waitFor({ timeout: 30000 });   // flat first, until the sub-session is launched
   assert.equal(await tab("Arbre").innerText(), "Arbre · 2");
   assert.equal(await page.locator("[data-test=column]").count(), 3);   // the Director's, the mother's, the sub-session's
-  const names = await page.locator("[data-test=column] .seq__name").evaluateAll((els) => els.map((e) => e.textContent));
+  // what each column draws: its text, not the <title> inside it (the full name, a tooltip)
+  const names = await page.locator("[data-test=column] .seq__name").evaluateAll((els) => els.map((e) => [...e.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join("")));
   assert.deepEqual(names, ["Directeur", "mere", "sous-a"]);
   assert.match(await page.locator("[data-test=sequence]").textContent(), /Partie A : le store/);   // its title, under its name
   await page.locator("[data-test=arrow]", { hasText: "Écris la partie A" }).locator(".seq__label").click();
@@ -936,15 +938,18 @@ test("on a narrow screen the link panel is a sheet that a click opens and Escape
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
+// A column of the tree by the name it draws (its <title>, the full name, is inside its text: a filter on the text would read both).
+const column = (name) => page.locator("[data-test=column] .seq__name").filter({ has: page.locator("title", { hasText: new RegExp(`^${name}$`) }) });
+
 test("a click on a sub-session's column inspects it beside the tree: its conversation, its page one click away, Escape closes it", EACH, async () => {
   await page.setViewportSize({ width: 1800, height: 900 });
   await page.goto(`${BASE}/observability/sessions/mere?view=tree`);
   await page.locator("[data-test=tree]").waitFor();
   const shot = async (name) => { if (process.env.DEBUSSY_DEMO_DIR) await page.screenshot({ path: `${process.env.DEBUSSY_DEMO_DIR}/${name}.png` }); };
   await shot("avant");
-  await page.locator("[data-test=column] .seq__name", { hasText: /^Directeur$/ }).click();   // the Director has no session to enter
+  await column("Directeur").click();   // the Director has no session to enter
   assert.equal(await page.locator("[data-test=inspect]").count(), 0);
-  await page.locator("[data-test=column] .seq__name", { hasText: /^sous-a$/ }).click();
+  await column("sous-a").click();
   await page.locator("[data-test=inspect]").waitFor();
   assert.equal(await page.locator("[data-test=inspect-name]").innerText(), "sous-a");
   await page.getByText("Écris la partie A : le store, avec ses tests.").first().waitFor();   // what its owner asked, in its own conversation
@@ -1365,13 +1370,13 @@ test("the boards are a page of the instance: it lists them, says which files are
   await page.goto(`${BASE}/instance`);
   await page.click("[data-test=instance-boards-link]");
   await page.waitForURL("**/instance/boards");
-  await page.locator("[data-test=board-row]", { hasText: SELF }).waitFor();
-  assert.match(await page.locator("[data-test=board-row]").innerText(), new RegExp(`${SELF}\\s+Auto-amélioration\\s+Brouillon → En attente`));
+  await page.locator("[data-test=board-row]", { hasText: "Auto-amélioration" }).waitFor();   // by its name: its id is copied, never read (card 87)
+  assert.match(await page.locator("[data-test=board-row]").innerText(), /Auto-amélioration[\s\S]*Brouillon → En attente/);
   assert.match(await page.locator("[data-test=board-unloaded]").innerText(), new RegExp(`${DRAFT}\\.toml\\s+— .*au moins un état`));
   await page.fill("[data-test=board-search]", "zzz");
   await page.getByText("Aucun board ne correspond.").waitFor();
   await page.fill("[data-test=board-search]", "AUTO");
-  await page.locator("[data-test=board-row]", { hasText: SELF }).waitFor();
+  await page.locator("[data-test=board-row]", { hasText: "Auto-amélioration" }).waitFor();
   assert.match(await crumbs().innerText(), /Instance\s+Boards/);
 });
 
@@ -1445,7 +1450,8 @@ test("asking for a board starts its Board Steward in the instance's repository, 
   await said("Trois états : à faire, en cours, fait.").first().waitFor();
   await said('repository = "acme/flux"').first().waitFor();   // its repository is not the Product: its steward writes it
   await page.goto(`${BASE}/instance/boards`);
-  assert.match(await page.locator("[data-test=board-pending]").innerText(), new RegExp(`${fluxId}\\s+— son Steward\\s+steward-${fluxId}\\s+écrit son fichier`));
+  // no name yet, and its id is copied, never read (card 87); its steward's session by its label (card 87b)
+  assert.match(await page.locator("[data-test=board-pending]").innerText(), /Board sans nom encore\s+— son Steward\s+board-steward · steward\s+écrit son fichier/);
 });
 
 test("once its file is written, the pass registers the board: its sidebar entry, the starter's columns, empty", EACH, async () => {
@@ -1455,7 +1461,7 @@ test("once its file is written, the pass registers the board: its sidebar entry,
     + '[[types]]\nid = "carte"\nlabel = "Carte"\n');
   await page.locator("[data-test=board-row]", { hasText: "flux" }).waitFor();
   assert.equal(await page.locator("[data-test=board-pending]").count(), 0);
-  await page.locator("[data-test=board-row] a", { hasText: fluxId }).click();   // its link says its id
+  await page.locator("[data-test=board-row] a", { hasText: "Le flux" }).click();   // its link says its name
   await page.waitForURL(`**/instance/boards/${fluxId}`);
   await page.locator("[data-test=board-editor]").waitFor();
   await crumbs().locator("[aria-current=page]", { hasText: "Le flux" }).waitFor();   // reached by its id, its crumb says its name
@@ -1592,13 +1598,13 @@ test("the board's steward, born with the board, is told in its panel opened from
   await page.click("[data-test=board-configure]");
   await page.waitForURL(`**/instance/boards/${fluxId}`);   // the cards' rail leads to the steward too: wait for the configuration's
   await page.locator("[data-test=board-editor]").waitFor();
-  await page.click(`[data-test=board-conversation]:has-text('steward-${fluxId}')`);   // the conversation that wrote its file
+  await page.locator("[data-test=board-conversation]").first().click();   // the conversation that wrote its file, its one (shown by its label, card 87b)
   const panel = page.locator("[role=dialog]");
   await panel.locator("[data-test=board-talk]").fill("Où en est le flux ?");
   await panel.locator("button[type=submit][aria-label='Dire au Steward']").click();
   await page.keyboard.press("Escape");
   await panel.waitFor({ state: "detached" });
-  await page.locator("[data-test=board-steward] a", { hasText: `steward-${fluxId}` }).waitFor();
+  await page.locator("[data-test=board-steward] a").waitFor();
   await page.locator("[data-test=board-steward] a").click();
   await atSession(`steward-${fluxId}`);
   await said("Où en est le flux ?").first().waitFor();
@@ -1747,7 +1753,7 @@ test("a board with two card types: a card is put on it of the type chosen, and f
     + '[[types]]\nid = "rapide"\nlabel = "Rapide"\nstates = ["todo", "done"]\n'
     + '[[types]]\nid = "conception"\nlabel = "Avec conception"\nstates = ["todo", "conception", "done"]\n');
   await page.goto(`${BASE}/instance/boards`);
-  await page.locator("[data-test=board-row]", { hasText: "deux" }).waitFor();
+  await page.locator("[data-test=board-row]", { hasText: "Deux types" }).waitFor();
   await page.goto(`${BASE}/boards/deux`);
   await page.click("[data-test=board-new-card]");
   await page.fill("[data-test=board-new-card-title]", "Une carte à concevoir");
@@ -1769,7 +1775,7 @@ test("a board with two card types: a card is put on it of the type chosen, and f
 test("a board without a card type takes no card: it asks its steward for one", EACH, async () => {
   writeFileSync(join(instance, "boards", "nu.toml"), '[board]\nname = "Sans type"\n[[states]]\nid = "todo"\n');
   await page.goto(`${BASE}/instance/boards`);
-  await page.locator("[data-test=board-row]", { hasText: "nu" }).waitFor();
+  await page.locator("[data-test=board-row]", { hasText: "Sans type" }).waitFor();
   await page.goto(`${BASE}/boards/nu`);
   await page.locator("[data-test=board-no-type]").waitFor();
   assert.equal(await page.locator("[data-test=board-new-card]").count(), 0);
@@ -1815,7 +1821,7 @@ test("a board is deleted from its page's actions, with its cards, once its name 
   const file = join(instance, "boards", "ephemere.toml");
   writeFileSync(file, '[board]\nname = "Éphémère"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[types]]\nid = "carte"\nlabel = "Carte"\n');
   await page.goto(`${BASE}/instance/boards`);
-  await page.locator("[data-test=board-row]", { hasText: "ephemere" }).waitFor();
+  await page.locator("[data-test=board-row]", { hasText: "Éphémère" }).waitFor();
   await demoShot("01-liste-avec-action");
   const card = await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte qui part", board: "ephemere" }) }).then((r) => r.json());
   await page.goto(`${BASE}/boards/ephemere`);
@@ -1827,7 +1833,7 @@ test("a board is deleted from its page's actions, with its cards, once its name 
   await demoShot("02-page-du-board-menu");
   await remove.click();
   await confirmDeletion("Éphémère", "1 carte", "03");
-  await page.locator("[data-test=board-row]", { hasText: "ephemere" }).waitFor({ state: "detached" });
+  await page.locator("[data-test=board-row]", { hasText: "Éphémère" }).waitFor({ state: "detached" });
   await demoShot("05-liste-apres");
   assert.equal(existsSync(file), false);   // its file went: the pass would register it again
   assert.equal((await gateway("/boards/ephemere")).status, 404);
@@ -1840,9 +1846,9 @@ test("a board is deleted from « Gérer les boards » by its row's trash, and fr
   writeFileSync(join(instance, "boards", "rangee.toml"), text("Rangée"));
   writeFileSync(join(instance, "boards", "palette.toml"), text("Palette"));
   await page.goto(`${BASE}/instance/boards`);
-  const row = page.locator("[data-test=board-row]", { hasText: "rangee" });
+  const row = page.locator("[data-test=board-row]", { hasText: "Rangée" });
   await row.waitFor();
-  await page.locator("[data-test=board-row]", { hasText: "palette" }).waitFor();
+  await page.locator("[data-test=board-row]", { hasText: "Palette" }).waitFor();
   await hydrated();
   await row.locator("[data-test=board-remove-open]").click();
   await confirmDeletion("Rangée", "aucune carte");
@@ -2888,7 +2894,8 @@ test("the Agents page, reached from the sidebar, draws the team as one table, th
   await page.click("button[type=submit]:has-text('Lancer')");
   await page.waitForURL(/view=learning/);
   await page.locator("[data-test=agent-learnings] [data-test=assignment-row]").first().waitFor();
-  assert.match(await page.locator("[data-test=agent-learnings]").innerText(), /hr-1/);
+  // what it learns from, by the agent RH: its mission by its title, then its label (card 87b), its name an address no longer shown
+  assert.match(await page.locator("[data-test=agent-learnings]").innerText(), /Apprendre : board-steward\s+hr · /);
   // the learning is an assignment of the agent hr: its session says who speaks in it by its persona, not by a role
   await page.goto(`${BASE}/observability/sessions/hr-1`);
   await page.locator("[data-test=meta]").waitFor();
@@ -2929,7 +2936,7 @@ test("the account page shows Claude Code's section and Mistral Vibe's: a refused
   await page.locator("[data-test=account-claude-title]").waitFor();
   const section = page.locator("[data-test=account-key]");
   await section.waitFor();   // beside Claude Code's: its verdict and facts are on the page too
-  assert.match(await section.innerText(), /Mistral Vibe[\s\S]*Aucune clé/);
+  assert.match(await section.innerText(), /Mistral Vibe[\s\S]*Aucune clé/i);   // its title in capitals, by the CSS
   await page.click("[data-test=account-key-start]");
   assert.equal(await page.locator("[data-test=account-key-url]").getAttribute("href"), "https://console.mistral.ai/api-keys");
   assert.equal(await page.locator("[data-test=account-key-field]").getAttribute("type"), "password");
@@ -4701,7 +4708,8 @@ test("a # in a composer opens the cards as a dropdown above the composer, and ch
   await page.keyboard.type("voir #", { delay: 20 });
   const list = page.locator("[data-test=mentions]");
   await list.waitFor();
-  const [box, drop] = [await area.boundingBox(), await list.boundingBox()];
+  // the composer's card, not its textarea: the paperclip stands before the text (#863)
+  const [box, drop] = [await page.locator(".composer__card", { has: list }).boundingBox(), await list.boundingBox()];
   assert.ok(drop.y + drop.height <= box.y, "it opens upward, above the composer's card");
   assert.ok(drop.x >= box.x - 8 && drop.x < box.x + box.width / 2, "at the start of the card");
   await page.keyboard.press("Enter");
@@ -4764,11 +4772,12 @@ test("an extension's console layer hears the commands, by key and by the palette
   await page.keyboard.press("d");   // the instance chose `g d` for go.instance (its debussy.toml)
   await page.waitForURL(`${BASE}/instance`);
   assert.deepEqual(await heard(), [{ type: "command", id: "go.instance", via: "key" }]);
-  await page.keyboard.press(`${metaKey()}+k`);
+  await page.keyboard.press(`${metaKey()}+k`);   // the palette's own opening is a command by key, then its choice one by the palette
   await page.getByRole("option", { name: /Accueil/ }).first().click();
   const palette = await heard();
-  assert.equal(palette.length, 1);
-  assert.deepEqual([palette[0].type, palette[0].via, typeof palette[0].id], ["command", "palette", "string"]);
+  assert.equal(palette.length, 2);
+  assert.deepEqual(palette[0], { type: "command", id: "palette", via: "key" });
+  assert.deepEqual([palette[1].type, palette[1].via, typeof palette[1].id], ["command", "palette", "string"]);
   // A send, which the gateway refuses so that it leaves nothing behind: the composer said it sent, with its surface, and no text.
   await page.goto(`${BASE}/instance/shortcuts`);
   await hydrated();
@@ -5128,11 +5137,11 @@ test("the console shows no emitted id: no page of the Director's reads one of th
       assert.ok(!at, `${path} shows the id ${id}: « ${at && seen.slice(Math.max(0, at.index - 400), at.index + 120).replace(/\s+/g, " ")} »`);
     }
   }
-  // The card's header names its board, and the star of its relations keeps its room (its panel stacks under it when the page's width is
+  // The card's trail names its board (its header says its number and its type), and the star of its relations keeps its room (its panel stacks under it when the page's width is
   // short) and says its centre's agent once: the label already begins with it.
   await page.goto(`${BASE}/cards/${quaiCard.id}?vue=echange&lecture=relations`);
   await hydrated();
-  assert.match(await page.locator("[data-test=card-meta]").innerText(), /board Quai/);
+  await crumbs().locator("a", { hasText: "Quai" }).waitFor();   // read in the browser, once the card's trail is
   const star = page.locator("[data-test=relations]");
   await star.waitFor();
   const [starBox, panelBox] = [await star.boundingBox(), await page.locator(".card-rel__summary").boundingBox()];
