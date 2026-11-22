@@ -498,32 +498,36 @@ export function cardLinkState(state: string, { label }: Tongue) {
 /** Where a link points, short: its host and path, without the scheme. */
 export const cardLinkWhere = (url: string) => url.replace(/^https:\/\//, "").replace(/\/$/, "");
 
-/** A card's journal told as time (GET /cards/{id}/timeline): a phase per state it went through, its time in three parts. */
+/** A card's journal told as time (GET /cards/{id}/timeline): a phase per state it went through, its time in five parts. */
 export type CardTimelineView = Schemas["Timeline"];
 export type CardPhase = Schemas["TimelinePhase"];
 export type CardRow = Schemas["TimelineRow"];
 export type CardSplit = Schemas["TimeSplit"];
 
-// ---- the timeline: its three parts (work, the Director's wait, the system) as the brick computed them, in words and in bars.
+// ---- the timeline: its five parts (the Director's wait, work, the execution of its jobs, their wait in line, the system) as the brick computed them, in words and in bars.
 
-/** The three parts of a time, in the order they are drawn. */
+/** The five parts of a time, in the order they are drawn: the two of the jobs side by side. */
 export const CARD_PARTS = [
-  { key: "work_s", label: tk("card.timeline.work"), hint: tk("card.timeline.workHint") },
   { key: "wait_s", label: tk("card.timeline.wait"), hint: tk("card.timeline.waitPartHint") },
+  { key: "work_s", label: tk("card.timeline.work"), hint: tk("card.timeline.workHint") },
+  { key: "job_run_s", label: tk("card.timeline.jobRun"), hint: tk("card.timeline.jobRunHint") },
+  { key: "job_queued_s", label: tk("card.timeline.jobQueued"), hint: tk("card.timeline.jobQueuedHint") },
   { key: "system_s", label: tk("card.timeline.system"), hint: tk("card.timeline.systemHint") },
 ] as const;
 export type CardPart = (typeof CARD_PARTS)[number]["key"];
 
-/** The three parts in whole percents that add up to 100 (the largest remainders round up); none when there is no time. */
+/** The five parts in whole percents that add up to 100 (the largest remainders round up); none when there is no time. */
 export function cardSplitPct(x: CardSplit): Record<CardPart, number> {
   const keys = CARD_PARTS.map((p) => p.key);
   const total = keys.reduce((a, k) => a + x[k], 0);
-  if (total <= 0) return { work_s: 0, wait_s: 0, system_s: 0 };
+  const out = Object.fromEntries(keys.map((k) => [k, 0])) as Record<CardPart, number>;
+  if (total <= 0) return out;
   const raw = keys.map((k) => (x[k] * 100) / total);
-  const out = raw.map(Math.floor);
-  let rest = 100 - out.reduce((a, n) => a + n, 0);
-  for (const i of [0, 1, 2].sort((a, b) => raw[b]! - out[b]! - (raw[a]! - out[a]!) || a - b)) if (rest > 0 && x[keys[i]!] > 0) { out[i]!++; rest--; }
-  return { work_s: out[0]!, wait_s: out[1]!, system_s: out[2]! };
+  const floor = raw.map(Math.floor);
+  let rest = 100 - floor.reduce((a, n) => a + n, 0);
+  for (const i of keys.keys().toArray().sort((a, b) => raw[b]! - floor[b]! - (raw[a]! - floor[a]!) || a - b)) if (rest > 0 && x[keys[i]!] > 0) { floor[i]!++; rest--; }
+  keys.forEach((k, i) => (out[k] = floor[i]!));
+  return out;
 }
 
 /** A phase's bar, in percent of the longest phase: the frieze reads in time; never under 2 %, to stay seen. */
@@ -543,7 +547,7 @@ export function cardTimelineSummary(tl: CardTimelineView, outcome = "", tongue: 
   if (tl.waiting_s > 0) out.push({ text: t("card.timeline.awaitsYou") }, { text: lasting(tl.waiting_s, tongue), bold: true }, { text: "." });
   if (!outcome && tl.live) return out;
   const pct = cardSplitPct(tl.split);
-  const bits = ([[t("card.timeline.waitedYou"), "wait_s"], [t("card.timeline.worked"), "work_s"], [t("card.timeline.waitedSystem"), "system_s"]] as const).filter(([, k]) => tl.split[k] > 0);
+  const bits = ([[t("card.timeline.worked"), "work_s"], [t("card.timeline.ranJobs"), "job_run_s"], [t("card.timeline.waitedJobs"), "job_queued_s"], [t("card.timeline.waitedYou"), "wait_s"], [t("card.timeline.waitedSystem"), "system_s"]] as const).filter(([, k]) => tl.split[k] > 0);
   if (!bits.length) return out;
   out.push({ text: t("card.timeline.it") });
   bits.forEach(([text, k], i) => out.push({ text: i === 0 ? text : i === bits.length - 1 ? `${t("card.timeline.and")}${text}` : `, ${text}` }, { text: lasting(tl.split[k], tongue), bold: true }, { text: ` (${pct[k]} %)` }));
@@ -783,12 +787,15 @@ export function cardQualityRows(rows: readonly CardMeasureRow[], tongue: Tongue)
   return rows.map((r) => ({ metric: r.metric, label: tongue.label(QUALITY_LABELS[r.metric]), card: reading(r.metric, r.card, r.files), repo: reading(r.metric, r.repo) }));
 }
 
-/** The card's figures that its timeline gives: its work, the Director's wait, its runs, its sessions and his interventions. */
+/** The card's figures that its timeline gives: its five times, its runs, its sessions and the Director's interventions. */
 export function cardRailMetrics(tl: CardTimelineView, tongue: Tongue): { label: string; value: string }[] {
   const { t } = tongue;
   return [
     { label: t("card.metrics.work"), value: lasting(tl.split.work_s, tongue) },
+    { label: t("card.metrics.jobRun"), value: lasting(tl.split.job_run_s, tongue) },
+    { label: t("card.metrics.jobQueued"), value: lasting(tl.split.job_queued_s, tongue) },
     { label: t("card.metrics.wait"), value: lasting(tl.split.wait_s, tongue) },
+    { label: t("card.metrics.system"), value: lasting(tl.split.system_s, tongue) },
     { label: t("card.metrics.runs"), value: String(tl.runs) },
     { label: t("card.metrics.sessions"), value: String(tl.sessions) },
     { label: t("card.metrics.interventions"), value: String(tl.interventions) },

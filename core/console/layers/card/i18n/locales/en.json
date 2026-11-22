@@ -140,7 +140,10 @@
     "metrics": {
       "reading": "Reading the timeline…",
       "work": "Work time",
+      "jobRun": "Job execution",
+      "jobQueued": "Job queue",
       "wait": "Director's wait",
+      "system": "System",
       "runs": "Runs",
       "sessions": "Sessions",
       "interventions": "Director's interventions"
@@ -208,6 +211,10 @@
       "workHint": "a run of its sessions is going",
       "wait": "Director's wait",
       "waitPartHint": "a decision only he takes is awaited",
+      "jobRun": "Job execution",
+      "jobRunHint": "a job of its sessions is running",
+      "jobQueued": "Job queue",
+      "jobQueuedHint": "a job of its sessions waits its place in the queue (not a place on the board)",
       "system": "System",
       "systemHint": "nothing runs, nobody is awaited",
       "delivered": "Delivered in ",
@@ -218,6 +225,8 @@
       "it": " It ",
       "waitedYou": "waited for your answer for ",
       "worked": "worked for ",
+      "ranJobs": "ran its jobs for ",
+      "waitedJobs": "waited for the job queue for ",
       "waitedSystem": "waited for the system for ",
       "and": " and ",
       "waitHint": "{n} wait, the longest {longest} | {n} waits, the longest {longest}",
@@ -251,6 +260,8 @@
         "memory": "killed: memory",
         "lost": "lost",
         "cancelled": "cancelled",
+        "foreground": "foreground",
+        "foregroundHint": "asked in the foreground: it holds its session until it ends",
         "queuedCell": "In line",
         "ranCell": "Execution"
       }

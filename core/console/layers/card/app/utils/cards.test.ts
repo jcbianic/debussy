@@ -166,21 +166,24 @@ test("a changed file is drawn by its name and the folder it is in", () => {
 
 const row = (o: Partial<CardRow>): CardRow => ({
   at: "2026-11-09T10:00:00Z", kind: "note", text: "", label: "", actor: "", actor_name: "", session: "", session_name: "", run: 0, status: "", seconds: 0,
-  cost_usd: null, open: false, friction: false, job: 0, code: null, queued_s: 0, long_queue: false, ...o,
+  cost_usd: null, open: false, friction: false, job: 0, code: null, queued_s: 0, long_queue: false, detached: true, ...o,
 });
 const phase = (o: Partial<CardPhase>): CardPhase => ({
   state: "build", label: "Construction", start: "2026-11-09T10:00:00Z", end: "2026-11-09T10:41:00Z", open: false, by: "director", by_name: "director",
-  total_s: 2460, split: { work_s: 600, wait_s: 1800, system_s: 60 }, cost_usd: 1.2, rows: [], ...o,
+  total_s: 2460, split: { work_s: 600, job_run_s: 0, job_queued_s: 0, wait_s: 1800, system_s: 60 }, cost_usd: 1.2, rows: [], ...o,
 });
 const timeline = (o: Partial<CardTimelineView>): CardTimelineView => ({
-  card: 1, start: "", end: "", live: true, runs: 0, sessions: 0, interventions: 0, total_s: 3600, split: { work_s: 1500, wait_s: 1800, system_s: 300 }, cost_usd: 1.7, waiting_s: 0,
+  card: 1, start: "", end: "", live: true, runs: 0, sessions: 0, interventions: 0, total_s: 3600, split: { work_s: 1500, job_run_s: 0, job_queued_s: 0, wait_s: 1800, system_s: 300 }, cost_usd: 1.7, waiting_s: 0,
   friction: [], phases: [], ...o,
 });
 
-test("the three parts in whole percents add up to 100, the largest remainders rounding up; none without time", () => {
-  assert.deepEqual(cardSplitPct({ work_s: 1, wait_s: 1, system_s: 1 }), { work_s: 34, wait_s: 33, system_s: 33 });
-  assert.deepEqual(cardSplitPct({ work_s: 1500, wait_s: 1800, system_s: 300 }), { work_s: 42, wait_s: 50, system_s: 8 });
-  assert.deepEqual(cardSplitPct({ work_s: 0, wait_s: 0, system_s: 0 }), { work_s: 0, wait_s: 0, system_s: 0 });
+test("the five parts in whole percents add up to 100, the largest remainders rounding up; none without time", () => {
+  const split = (work_s: number, job_run_s: number, job_queued_s: number, wait_s: number, system_s: number) => ({ work_s, job_run_s, job_queued_s, wait_s, system_s });
+  assert.deepEqual(cardSplitPct(split(1, 1, 1, 1, 1)), split(20, 20, 20, 20, 20));
+  assert.deepEqual(cardSplitPct(split(1, 1, 1, 0, 0)), split(34, 33, 33, 0, 0));
+  assert.deepEqual(cardSplitPct(split(1500, 300, 120, 1800, 300)), { work_s: 37, job_run_s: 8, job_queued_s: 3, wait_s: 45, system_s: 7 });
+  assert.deepEqual(cardSplitPct(split(0, 0, 0, 0, 0)), split(0, 0, 0, 0, 0));
+  for (const x of [split(7, 11, 13, 17, 19), split(1, 2, 3, 4, 5), split(1, 0, 0, 0, 2)]) assert.equal(Object.values(cardSplitPct(x)).reduce((a, n) => a + n, 0), 100);
 });
 
 test("a phase's bar reads in time, never under 2 % so as to be seen", () => {
@@ -191,13 +194,15 @@ test("the first sentence says how long, what it cost, and how long the Director 
   const said = (t: CardTimelineView, outcome = "") => cardTimelineSummary(t, outcome, FR_TONGUE).map((p) => (p.bold ? `*${p.text}*` : p.text)).join("");
   assert.equal(said(timeline({})), "En cours depuis *1 h 00*, *$1.70*.");
   assert.equal(said(timeline({ waiting_s: 720, cost_usd: 0 })), "En cours depuis *1 h 00*. Elle t'attend depuis *12 min*.");
-  assert.equal(said(timeline({ live: false, split: { work_s: 0, wait_s: 0, system_s: 0 } })), "Archivée après *1 h 00*, *$1.70*.");
+  assert.equal(said(timeline({ live: false, split: { work_s: 0, job_run_s: 0, job_queued_s: 0, wait_s: 0, system_s: 0 } })), "Archivée après *1 h 00*, *$1.70*.");
 });
 
 test("a card that is over says how it ended and how its time was shared, leaving out the parts at zero", () => {
   const said = (t: CardTimelineView, outcome = "") => cardTimelineSummary(t, outcome, FR_TONGUE).map((p) => (p.bold ? `*${p.text}*` : p.text)).join("");
-  assert.equal(said(timeline({}), "success"), "Livrée en *1 h 00*, *$1.70*. Elle a attendu ta réponse *30 min* (50 %), travaillé *25 min* (42 %) et attendu le système *5 min* (8 %).");
-  assert.equal(said(timeline({ split: { work_s: 600, wait_s: 0, system_s: 600 } }), "failure"), "Fermée après *1 h 00*, *$1.70*. Elle a travaillé *10 min* (50 %) et attendu le système *10 min* (50 %).");
+  assert.equal(said(timeline({}), "success"), "Livrée en *1 h 00*, *$1.70*. Elle a travaillé *25 min* (42 %), attendu ta réponse *30 min* (50 %) et attendu le système *5 min* (8 %).");
+  const five = { work_s: 1500, job_run_s: 300, job_queued_s: 120, wait_s: 1500, system_s: 180 };
+  assert.equal(said(timeline({ split: five }), "success"), "Livrée en *1 h 00*, *$1.70*. Elle a travaillé *25 min* (42 %), exécuté ses jobs *5 min* (8 %), attendu la file des jobs *2 min* (3 %), attendu ta réponse *25 min* (42 %) et attendu le système *3 min* (5 %).");
+  assert.equal(said(timeline({ split: { work_s: 600, job_run_s: 0, job_queued_s: 0, wait_s: 0, system_s: 600 } }), "failure"), "Fermée après *1 h 00*, *$1.70*. Elle a travaillé *10 min* (50 %) et attendu le système *10 min* (50 %).");
   assert.equal(said(timeline({ live: false })).startsWith("Archivée après"), true);
 });
 
@@ -486,9 +491,10 @@ test("a parent card's sub-cards are a part of its cost, in the bar and in the sp
 });
 
 test("the metrics are the timeline's figures", () => {
-  const m = cardRailMetrics({ split: { work_s: 3600, wait_s: 120, system_s: 0 }, runs: 9, sessions: 3, interventions: 4 } as never, FR_TONGUE);
-  assert.deepEqual(m.map((x) => x.label), ["Temps de travail", "Attente du Directeur", "Runs", "Sessions", "Interventions du Directeur"]);
-  assert.deepEqual(m.slice(2).map((x) => x.value), ["9", "3", "4"]);
+  const m = cardRailMetrics({ split: { work_s: 3600, job_run_s: 300, job_queued_s: 120, wait_s: 600, system_s: 60 }, runs: 9, sessions: 3, interventions: 4 } as never, FR_TONGUE);
+  assert.deepEqual(m.map((x) => x.label), ["Temps de travail", "Exécution des jobs", "File des jobs", "Attente du Directeur", "Système", "Runs", "Sessions", "Interventions du Directeur"]);
+  assert.deepEqual(m.slice(0, 5).map((x) => x.value), ["1 h 00", "5 min", "2 min", "10 min", "1 min"]);
+  assert.deepEqual(m.slice(5).map((x) => x.value), ["9", "3", "4"]);
 });
 
 test("an artifact is a video by its name, never an image or a text", () => {

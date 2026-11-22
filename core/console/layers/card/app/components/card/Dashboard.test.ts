@@ -111,7 +111,7 @@ test("the diff tab draws what the card's sessions changed", async () => {
 
 test("the timeline's tab draws the journal told as time once it is read, and says it is being read until then", async () => {
   const timeline = {
-    card: 1, start: "2026-11-09T10:00:00Z", end: "2026-11-09T11:00:00Z", live: true, total_s: 3600, split: { work_s: 600, wait_s: 0, system_s: 3000 },
+    card: 1, start: "2026-11-09T10:00:00Z", end: "2026-11-09T11:00:00Z", live: true, total_s: 3600, split: { work_s: 600, job_run_s: 0, job_queued_s: 0, wait_s: 0, system_s: 3000 },
     cost_usd: 0, waiting_s: 0, friction: [], phases: [],
   };
   const { find, set } = await mount(Dashboard, props({ tab: "timeline", timeline: null }));

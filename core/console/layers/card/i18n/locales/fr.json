@@ -140,7 +140,10 @@
     "metrics": {
       "reading": "Lecture de la chronologie…",
       "work": "Temps de travail",
+      "jobRun": "Exécution des jobs",
+      "jobQueued": "File des jobs",
       "wait": "Attente du Directeur",
+      "system": "Système",
       "runs": "Runs",
       "sessions": "Sessions",
       "interventions": "Interventions du Directeur"
@@ -208,6 +211,10 @@
       "workHint": "un run de ses sessions tourne",
       "wait": "Attente du Directeur",
       "waitPartHint": "une décision qu'il prend seul est attendue",
+      "jobRun": "Exécution des jobs",
+      "jobRunHint": "un job de ses sessions tourne",
+      "jobQueued": "File des jobs",
+      "jobQueuedHint": "un job de ses sessions attend sa place dans la file (pas une place sur le board)",
       "system": "Système",
       "systemHint": "rien ne tourne, personne n'est attendu",
       "delivered": "Livrée en ",
@@ -218,6 +225,8 @@
       "it": " Elle a ",
       "waitedYou": "attendu ta réponse ",
       "worked": "travaillé ",
+      "ranJobs": "exécuté ses jobs ",
+      "waitedJobs": "attendu la file des jobs ",
       "waitedSystem": "attendu le système ",
       "and": " et ",
       "waitHint": "{n} attente, la plus longue {longest} | {n} attentes, la plus longue {longest}",
@@ -251,6 +260,8 @@
         "memory": "tué : mémoire",
         "lost": "perdu",
         "cancelled": "annulé",
+        "foreground": "au premier plan",
+        "foregroundHint": "demandé au premier plan : il retient sa session jusqu'à sa fin",
         "queuedCell": "En file",
         "ranCell": "Exécution"
       }

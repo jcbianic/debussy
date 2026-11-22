@@ -64,6 +64,7 @@ const said = (x: CardSplit) => parts(x).map((p) => `${say(p.label)} ${lasting(x[
                 <span class="timeline__text timeline__job" :title="cardRowText(r, tongue)">
                   <NuxtLink :to="jobPath(r.job)" data-test="card-job-link">{{ t("card.timeline.job.label", { id: r.job }) }}</NuxtLink>
                   <code>{{ r.text }}</code><span data-test="card-job-word">{{ cardJobWord(r, tongue) }}</span>
+                  <em v-if="!r.detached" :title="t('card.timeline.job.foregroundHint')" data-test="card-job-foreground">{{ t("card.timeline.job.foreground") }}</em>
                 </span>
                 <span class="num" :data-long="r.long_queue || undefined" :title="t('card.timeline.job.queuedCell')" data-test="card-job-queued">{{ cardJobCells(r, tongue).queued }}</span>
                 <span class="num" :title="t('card.timeline.job.ranCell')" data-test="card-job-ran">{{ cardJobCells(r, tongue).ran }}</span>
