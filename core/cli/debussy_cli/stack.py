@@ -39,7 +39,7 @@ from typing import Any, Literal
 from debussy.kernel.errors import invalid
 from debussy.kernel.extension import console_layers
 from debussy.kernel.instance import CONSOLE_PORT, GATEWAY_PORT, Instance, Ports, debussy_version, is_port
-from debussy.kernel.settings import Settings
+from debussy.kernel.settings import Settings, console_dir
 
 MARKER = ".core-url"  # in a build: the gateway's address it was made for, and the fingerprint of the sources it was made from
 SERVED = ".output"  # in the console's folder: the build that serves
@@ -110,7 +110,7 @@ class Site:
 
     @property
     def console_dir(self) -> Path:
-        return self.home / "core" / "console" if self.home else self.runtime / "console"
+        return console_dir(self.home, self.runtime)
 
     @property
     def console_env(self) -> dict[str, str]:

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mount } from "../../../test/mount.ts";
 import Composer from "./Composer.vue";
 import { reactive } from "vue";
+import { onConsoleEvent, type ConsoleEvent } from "../../composables/useConsoleEvents.ts";
 import { MENTIONS, type MentionSource } from "../../utils/mentions.ts";
 import { REWORD, type RewordAsk, type RewordService, type Reworded } from "../../utils/reword.ts";
 
@@ -51,7 +52,7 @@ test("a file above the composer is signalled, and no longer once it leaves", asy
 const hint = "Entrée envoie · Maj+Entrée : nouvelle ligne";
 const win = window as unknown as Record<string, unknown>;
 const original = win.matchMedia;
-afterEach(() => { win.matchMedia = original; });   // one process runs every file: the stub leaves nothing behind
+afterEach(() => { win.matchMedia = original; while (told.length) told.pop()!(); });   // one process runs every file: the stub leaves nothing behind
 const pointer = (fine: boolean) => { (window as unknown as Record<string, unknown>).matchMedia = (q: string) => ({ matches: q === "(pointer: fine)" && fine }); };
 const press = (el: Element, init: KeyboardEventInit & { keyCode?: number }) => {
   const e = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...init });
@@ -422,4 +423,69 @@ test("the files joined do not move while the text is reworded", async () => {
   await click(r.button());
   assert.equal(r.findAll("[data-test=chip]").length, 1);
   assert.equal(r.emitted["update:files"], undefined);
+});
+
+// What the composer tells an extension's layer (ADR 0086): where, how it ended, how many files; never what was written.
+const told: (() => void)[] = [];
+const heard = () => { const events: ConsoleEvent[] = []; told.push(onConsoleEvent((e) => events.push(e))); return events; };
+
+test("the root names its surface, a word of the code that an extension reads (ADR 0086)", async () => {
+  const { find } = await typed({ surface: "card-brief" });
+  assert.equal(find("[data-test=composer]")?.getAttribute("data-surface"), "card-brief");
+});
+
+test("Enter sends, and a listener hears it with the surface and the files waiting, and no text", async () => {
+  const events = heard();
+  const { area, emitted } = await typed({ surface: "card-brief", files: [photo, photo] });
+  press(area, {});
+  assert.equal(emitted.submit?.length, 1);
+  assert.deepEqual(events, [{ type: "compose", surface: "card-brief", outcome: "sent", files: 2 }]);
+});
+
+test("the form's own submit, the button's, says it too; a composer bound to no files says 0", async () => {
+  const events = heard();
+  const { find, emitted } = await typed({ surface: "reply" });
+  find("[data-test=composer]")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  assert.equal(emitted.submit?.length, 1);
+  assert.deepEqual(events, [{ type: "compose", surface: "reply", outcome: "sent", files: 0 }]);
+});
+
+test("a composer in a form says it sent on Ctrl/Cmd+Enter", async () => {
+  const events = heard();
+  const { area } = await typed({ surface: "decision-note", mode: "form" });
+  press(area, { ctrlKey: true });
+  assert.deepEqual(events.map((e) => e.type === "compose" && e.outcome), ["sent"]);
+});
+
+test("nothing is said when nothing is sent: empty, busy, frozen, composing a word, Shift+Enter", async () => {
+  const events = heard();
+  for (const more of [{ modelValue: "  " }, { busy: true }]) press((await typed({ surface: "reply", ...more })).area, {});
+  press((await typed({ surface: "reply" })).area, { shiftKey: true });
+  press((await typed({ surface: "reply" })).area, { isComposing: true });
+  const r = await rewording({ surface: "reply" });
+  await click(r.button());   // working: the field is frozen
+  events.length = 0;
+  press(r.area, {});
+  assert.equal(r.emitted.submit, undefined);
+  assert.deepEqual(events, []);
+});
+
+test("Reformuler says it was asked, and accepting says it was accepted, each with the surface", async () => {
+  const events = heard();
+  const r = await proposed({ surface: "card-journal", files: [photo] });
+  await click(r.find("[data-test=reword-accept]"));
+  assert.deepEqual(events, [
+    { type: "compose", surface: "card-journal", outcome: "reword-asked", files: 1 },
+    { type: "compose", surface: "card-journal", outcome: "reword-accepted", files: 1 },
+  ]);
+});
+
+test("rejecting a proposal, or a request refused, says nothing more; a listener at fault does not stop the send", async () => {
+  const events = heard();
+  told.push(onConsoleEvent(() => { throw new Error("an extension at fault"); }));
+  const r = await proposed({ surface: "card-journal" });
+  await click(r.find("[data-test=reword-reject]"));
+  assert.deepEqual(events.map((e) => e.type === "compose" && e.outcome), ["reword-asked"]);
+  press(r.area, {});
+  assert.equal(r.emitted.submit?.length, 1);
 });

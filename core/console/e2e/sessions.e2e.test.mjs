@@ -4672,6 +4672,37 @@ test("an extension's console layer is in the build, attaches to the text fields 
   }
 });
 
+test("an extension's console layer hears the commands, by key and by the palette, and a draft sent from a composer: words of the code, no text", EACH, async () => {
+  await page.goto(`${BASE}/instance/shortcuts`);
+  await hydrated();
+  const heard = () => page.evaluate(() => window.__consoleEvents.splice(0));
+  await heard();   // what the page drew until now
+  await page.locator("h1.page-title").click();   // the focus is on no field: the plain keys act
+  await page.keyboard.press("g");
+  await page.keyboard.press("d");   // the instance chose `g d` for go.instance (its debussy.toml)
+  await page.waitForURL(`${BASE}/instance`);
+  assert.deepEqual(await heard(), [{ type: "command", id: "go.instance", via: "key" }]);
+  await page.keyboard.press(`${metaKey()}+k`);
+  await page.getByRole("option", { name: /Accueil/ }).first().click();
+  const palette = await heard();
+  assert.equal(palette.length, 1);
+  assert.deepEqual([palette[0].type, palette[0].via, typeof palette[0].id], ["command", "palette", "string"]);
+  // A send, which the gateway refuses so that it leaves nothing behind: the composer said it sent, with its surface, and no text.
+  await page.goto(`${BASE}/instance/shortcuts`);
+  await hydrated();
+  await heard();
+  const refuse = (route) => route.request().method() === "POST" ? route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ code: "REFUSED", why: "Refusé pour le test." }) }) : route.fallback();
+  await page.route("**/api/**", refuse);
+  try {
+    const field = page.locator("[data-test=shortcuts-ask]");
+    assert.equal(await page.locator("[data-surface=instance-steward]").count() > 0, true, "the composer names its surface");
+    await field.fill("un mot témoin");
+    await field.press("Enter");
+    await page.locator("[role=alert]").first().waitFor();
+    assert.deepEqual(await heard(), [{ type: "compose", surface: "instance-steward", outcome: "sent", files: 0 }]);
+  } finally { await page.unroute("**/api/**", refuse); }
+});
+
 test("a video deposited on a card is played in the console, in its versions and on its own page", EACH, async () => {
   writeFileSync(join(instance, "boards", "video.toml"),
     '[board]\nname = "Vidéo"\n[[states]]\nid = "draft"\nlabel = "Brouillon"\n[[types]]\nid = "carte"\nlabel = "Carte"\n[[types.artifacts]]\nid = "demo"\nlabel = "La démo"\n');
