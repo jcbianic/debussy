@@ -136,6 +136,14 @@ class Queue:
             rows = sorted([*self._store.live(), *self._store.ended(history)], key=lambda r: int(r["id"]))
             return self._views(rows, self._seen)
 
+    def of(self, owners: Sequence[str]) -> builtins.list[JobView]:
+        """Every job these owners asked, live or ended, in the order they were asked. The ledger alone, by the owner index: no file, no
+        process, for it is read in a loop."""
+        if not owners:
+            return []
+        with self._lock:
+            return self._views(self._store.of(owners), self._seen)
+
     def wait(self, id: int, timeout: float | None = None) -> JobView:
         deadline = None if timeout is None else time.monotonic() + timeout
         while True:
@@ -320,6 +328,8 @@ class Queue:
                     "place": waiting.get(r["id"]) if r["state"] == "queued" else None,
                     "held_by": why(r) if r["state"] == "queued" else "",
                     "lost": r["state"] == "done" and r["returncode"] is None,
+                    "ending": d.ending(r["state"], r["returncode"], r["state"] == "done" and r["returncode"] is None, r["stopped_by"]),
+                    "detached": bool(r["detached"]),
                 }
             )
             for r in rows

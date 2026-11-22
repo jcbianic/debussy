@@ -3,7 +3,21 @@
 import pytest
 
 from debussy.kernel.errors import DomainError
-from debussy.queue.model import Facts, Go, Held, Pressure, Refused, admit, baseline, checked_mem, duration, mem_default, size, utf8_cut
+from debussy.queue.model import (
+    Facts,
+    Go,
+    Held,
+    Pressure,
+    Refused,
+    admit,
+    baseline,
+    checked_mem,
+    duration,
+    ending,
+    mem_default,
+    size,
+    utf8_cut,
+)
 
 GIB = 1 << 30
 
@@ -137,3 +151,23 @@ def test_a_window_of_continuation_bytes_alone_drops_at_most_three_at_the_start_a
     assert utf8_cut(b"\x80\x80\x80\x80\x80", head=True, tail=True) == (b"\x80\x80", 3, 0)
     assert utf8_cut(b"\x80\x80", head=False, tail=True) == (b"\x80\x80", 0, 0)  # no lead byte: the bytes are invalid, not unfinished
     assert utf8_cut(b"", head=True, tail=True) == (b"", 0, 0)
+
+
+@pytest.mark.parametrize(
+    ("state", "returncode", "lost", "stopped_by", "how"),
+    [
+        ("queued", None, False, "", ""),
+        ("running", None, False, "", ""),
+        ("done", 0, False, "", "ok"),
+        ("done", 1, False, "", "failed"),
+        ("expired", None, False, "", "expired"),
+        ("done", -9, False, "memory", "memory"),
+        ("done", None, True, "", "lost"),
+        ("cancelled", None, False, "", "cancelled"),
+        ("done", None, True, "memory", "memory"),  # the memory comes before lost
+        ("done", 0, True, "", "lost"),  # lost comes before the code
+        ("expired", -15, False, "memory", "memory"),
+    ],
+)
+def test_a_job_says_how_it_ended(state, returncode, lost, stopped_by, how):
+    assert ending(state, returncode, lost, stopped_by) == how

@@ -492,3 +492,27 @@ def test_the_output_of_a_job_is_read_without_reading_the_machine(world):
     with pytest.raises(DomainError) as e:
         queue.output(99, None, 10)
     assert e.value.kind == Kind.NOT_FOUND
+
+
+def test_of_gives_every_job_of_these_owners_live_or_ended_in_the_order_asked(world):
+    world.executor.stay = True
+    mine, yours, other = Caller("session", "ab12"), Caller("session", "cd34"), Caller("session", "ef56")
+    first = world.queue.submit(["a"], "/w", mine)  # runs, then ends
+    second = world.queue.submit(["b"], "/w", yours)  # waits
+    world.queue.submit(["c"], "/w", other)  # not asked for
+    third = world.queue.submit(["d"], "/w", mine)  # waits
+    world.executor.finish(first.id, 0)
+    world.queue.sweep()
+    jobs = world.queue.of(["ab12", "cd34"])
+    assert ids(jobs) == [first.id, second.id, third.id]
+    assert {j.owner for j in jobs} == {"ab12", "cd34"}
+    assert [j.ending for j in jobs] == ["ok", "", ""]
+    assert world.queue.of([]) == []
+
+
+def test_a_job_says_whether_it_was_detached(world):
+    world.executor.stay = True
+    caller = Caller("session", "ab12")
+    held = world.queue.submit(["a"], "/w", caller, detached=True)
+    front = world.queue.submit(["b"], "/w", caller)
+    assert [(j.id, j.detached) for j in world.queue.of(["ab12"])] == [(held.id, True), (front.id, False)]
