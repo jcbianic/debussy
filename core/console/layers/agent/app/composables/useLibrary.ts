@@ -33,5 +33,7 @@ export function useLibrary() {
     pull: (names: string[]) => act(() => api.pull(names)),
     pullAvatars: (names: string[]) => act(() => api.pullAvatars(names)),
     upgrade: (names: string[]) => act(() => api.upgrade(names)),
+    replace: (name: string) => act(() => api.chooseAvatar(name, "replace")),
+    keep: (name: string) => act(() => api.chooseAvatar(name, "keep")),
   };
 }

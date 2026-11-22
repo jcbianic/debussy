@@ -2,8 +2,7 @@
 // Orchestrator: the page Library of the instance (ADR 0077, ADR 0083; it was the page Skills). Its tabs, kept in the URL: the catalogue (a kind
 // at a time, skills or avatars, chosen by a selector kept in the URL: every one of the sources and of the instance, its state; one a source
 // offers pulled from here), the sources (plugged in two steps: the repository, then the skills and avatars to pull; unplugged; each says what
-// it offers by kind), and the updates of the skills pulled (applied one by one
-// or all at once). « Vérifier » reads the sources again; « Écrire un skill » makes one in skills/ and opens its page. Read when shown, never
+// it offers by kind), and the updates of what was pulled (the skills applied one by one or all at once; the avatars shown beside the instance's, replaced or kept). « Vérifier » reads the sources again; « Écrire un skill » makes one in skills/ and opens its page. Read when shown, never
 // polled (the brick reads git): useLibrary alone reads and acts; the agent/ components only show.
 import type { LibraryKind, LibraryTab } from "../../utils/library";
 
@@ -20,7 +19,7 @@ const skills = useLibrary();
 const catalogue = computed(() => skills.catalogue.value ?? []);
 const sources = computed(() => skills.sources.value ?? []);
 const avatars = computed(() => skills.avatars.value ?? []);
-const tabs = computed(() => libraryTabs(catalogue.value, sources.value, tongue.value));
+const tabs = computed(() => libraryTabs(catalogue.value, sources.value, avatars.value, tongue.value));
 
 const plugging = ref(false);
 const source = ref("");
@@ -62,7 +61,7 @@ useHead({ title: () => t("agent.libraryPage.title") });
         <AgentLibraryAvatars v-else :avatars="avatars" :busy="skills.busy.value" @pull="(name) => skills.pullAvatars([name])" />
       </template>
       <AgentLibrarySources v-else-if="tab === 'sources'" :sources="sources" :busy="skills.busy.value" @unplug="skills.unplug" />
-      <AgentSkillsUpdates v-else :updates="skillUpdates(catalogue)" :busy="skills.busy.value" @upgrade="skills.upgrade" />
+      <AgentLibraryUpdates v-else :skills="skillUpdates(catalogue)" :avatars="avatarUpdates(avatars)" :busy="skills.busy.value" @upgrade="skills.upgrade" @replace="skills.replace" @keep="skills.keep" />
     </template>
     <BaseEmpty v-else>{{ t("agent.libraryPage.reading") }}</BaseEmpty>
   </AppPage>

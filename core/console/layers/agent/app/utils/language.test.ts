@@ -41,8 +41,8 @@ test("a skill's state, its update, its agents are said in English, and in French
 });
 
 test("the tabs of the page Library are said in English, and in French", () => {
-  assert.deepEqual(libraryTabs([], [], en).map((t) => t.label), ["Catalogue (0)", "Sources (0)", "Updates (0)"]);
-  assert.deepEqual(libraryTabs([], [], fr).map((t) => t.label), ["Catalogue (0)", "Sources (0)", "Mises à jour (0)"]);
+  assert.deepEqual(libraryTabs([], [], [], en).map((t) => t.label), ["Catalogue (0)", "Sources (0)", "Updates (0)"]);
+  assert.deepEqual(libraryTabs([], [], [], fr).map((t) => t.label), ["Catalogue (0)", "Sources (0)", "Mises à jour (0)"]);
 });
 
 test("how the assignments ended agrees with each number, at 0, 1 and 2; an outcome the console does not know is said as it comes", () => {

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { avatarImage, avatarsOffered, libraryKind, libraryKindQuery, libraryKinds, libraryRedirect, libraryTab, libraryTabQuery, libraryTabs, sourceLine, toSourceRequest, type AvatarView } from "./library.ts";
+import { avatarImage, avatarsOffered, avatarUpdates, libraryKind, libraryKindQuery, libraryKinds, libraryRedirect, libraryTab, libraryTabQuery, libraryTabs, sourceLine, toSourceRequest, type AvatarView } from "./library.ts";
 import type { LibrarySkill, SkillSource } from "./agentSkills.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
@@ -25,8 +25,10 @@ test("the page's tabs are read from the URL, written into it, and counted", () =
   assert.deepEqual(libraryTabQuery("catalogue"), {});
   assert.deepEqual(libraryTabQuery("sources"), { tab: "sources" });
   const skill = (state: LibrarySkill["state"], update = "") => ({ state, update }) as LibrarySkill;
-  const tabs = libraryTabs([skill("pulled", "x"), skill("library")], [source({})], FR_TONGUE);
-  assert.deepEqual(tabs.map((t) => [t.id, t.label]), [["catalogue", "Catalogue (2)"], ["sources", "Sources (1)"], ["updates", "Mises à jour (1)"]]);
+  const portrait = (name: string, update = "") => ({ name, source: "acme/s", state: "pulled", version: "aaaaaaa", update }) as AvatarView;
+  const tabs = libraryTabs([skill("pulled", "x"), skill("library")], [source({})], [portrait("a.png", "bbbbbbb"), portrait("b.png")], FR_TONGUE);
+  assert.deepEqual(tabs.map((t) => [t.id, t.label]), [["catalogue", "Catalogue (2)"], ["sources", "Sources (1)"], ["updates", "Mises à jour (2)"]]);   // a skill and an avatar moved upstream
+  assert.deepEqual(avatarUpdates([portrait("a.png", "bbbbbbb"), portrait("b.png")]).map((a) => a.name), ["a.png"]);
 });
 
 test("the old addresses of the page Skills lead to the new ones, the tab « libraries » becoming « sources »", () => {

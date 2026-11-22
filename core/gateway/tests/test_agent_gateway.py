@@ -335,7 +335,7 @@ def test_an_avatar_changed_in_its_library_is_shown_beside_the_instances_then_rep
     commit()
     client.post("/skills/sources/update", json={"source": ""})
     [wait] = [a for a in client.get("/instance/upkeep").json()["attention"] if a["kind"] == "template_changed"]
-    assert (wait["template"], wait["name"]) == ("avatar", "bach.png")
+    assert (wait["count"], wait["names"], wait["act"]) == (1, ["bach.png"], "library")
     assert client.get("/avatars/bach.png/upstream").content == new and client.get("/avatars/bach.png").content == old
     assert client.post("/avatars/bach.png/keep").status_code == 204
     assert client.get("/avatars/bach.png").content == old and "template_changed" not in str(

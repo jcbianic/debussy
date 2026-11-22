@@ -88,3 +88,23 @@ test("avatars are pulled by their route, then everything is read again; a refusa
   assert.equal(gateway.to("GET /api/avatars").length, 2);
   await unmount();
 });
+
+test("an avatar is replaced or kept by its route, then everything is read again; a refusal is kept with its why", async () => {
+  plays();
+  let refuse = false;
+  gateway.on("POST /api/avatars/bach.png/replace", () => undefined);
+  gateway.on("POST /api/avatars/bach.png/keep", () => {
+    if (refuse) throw gateway.failure(409, "rien n'a changé");
+    return undefined;
+  });
+  const { result, unmount } = await mountComposable(() => useLibrary());
+  await settle();
+  assert.equal(await result.replace("bach.png"), true);
+  assert.equal(gateway.to("POST /api/avatars/bach.png/replace").length, 1);
+  assert.equal(await result.keep("bach.png"), true);
+  assert.equal(gateway.to("GET /api/avatars").length, 3);
+  refuse = true;
+  assert.equal(await result.keep("bach.png"), false);
+  assert.match(result.failure.value, /rien n'a changé/);
+  await unmount();
+});

@@ -26,11 +26,14 @@ const TABS: readonly LibraryTab[] = ["catalogue", "sources", "updates"];
 /** The tab of the page its address shows (the catalogue by default), and the address of a tab. */
 export const libraryTab = (query: Record<string, unknown>): LibraryTab => TABS.find((t) => t === query.tab) ?? "catalogue";
 export const libraryTabQuery = (tab: LibraryTab): Record<string, string> => (tab === "catalogue" ? {} : { tab });
-/** The tabs with their counts. */
-export const libraryTabs = (catalogue: readonly LibrarySkill[], sources: readonly SkillSource[], { t }: Tongue) => [
+/** The avatars pulled whose source holds another image: their choice, replace or keep, is the tab Updates'. */
+export const avatarUpdates = (avatars: readonly AvatarView[]): AvatarView[] => avatars.filter((a) => a.state === "pulled" && !!a.update);
+
+/** The tabs with their counts (the updates: the skills and the avatars moved in their source). */
+export const libraryTabs = (catalogue: readonly LibrarySkill[], sources: readonly SkillSource[], avatars: readonly AvatarView[], { t }: Tongue) => [
   { id: "catalogue" as const, label: t("agent.libraryPage.tabCatalogue", { n: catalogue.length }) },
   { id: "sources" as const, label: t("agent.libraryPage.tabSources", { n: sources.length }) },
-  { id: "updates" as const, label: t("agent.libraryPage.tabUpdates", { n: skillUpdates(catalogue).length }) },
+  { id: "updates" as const, label: t("agent.libraryPage.tabUpdates", { n: skillUpdates(catalogue).length + avatarUpdates(avatars).length }) },
 ];
 
 /** Where an old address of the page Skills leads: `/skills` and `/skills/<name>` to `/library` and `/library/skills/<name>`, the query and the

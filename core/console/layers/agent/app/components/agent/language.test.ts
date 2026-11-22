@@ -9,7 +9,7 @@ import Rail from "./Rail.vue";
 import Skills from "./Skills.vue";
 import SkillsCatalogue from "./SkillsCatalogue.vue";
 import LibrarySources from "./LibrarySources.vue";
-import SkillsUpdates from "./SkillsUpdates.vue";
+import LibraryUpdates from "./LibraryUpdates.vue";
 import Posts from "./Posts.vue";
 
 const agent = { id: "lead", declared_by: ["core", "instance"], name: "Ravel", shown: "Ravel", face: "", personality: "Précis, sobre.", instructions: "", model: "opus", effort: "high", skills: ["tdd"], allowed_tools: [], disallowed_tools: [], error: "", assignments: 2, cost_usd: 0.5, department: "" } as unknown as AgentView;
@@ -53,8 +53,8 @@ test("the page Skills' views say their words in English", async () => {
     assert.equal(cat.find("[data-test=skills-pull]")!.textContent!.trim(), "Pull");
     assert.equal((await mount(SkillsCatalogue, { catalogue: [], busy: false })).find("[data-test=skills-catalogue]")!.textContent!.trim().endsWith("No skill: plug in a source, or write one."), true);
     assert.match((await mount(LibrarySources, { sources: [], busy: false })).find("[data-test=library-sources]")!.textContent!, /Plugging in a source gives agents nothing[\s\S]*No source plugged in\./);
-    assert.match((await mount(SkillsUpdates, { updates: [], busy: false })).find("[data-test=skills-updates]")!.textContent!, /Everything is up to date\./);
-    const updates = await mount(SkillsUpdates, { updates: [skill({ name: "tri", state: "pulled", version: "v1", update: "v2", agents: [] })], busy: false });
-    assert.equal(updates.find("[data-test=skills-upgrade-all]")!.textContent!.trim(), "Update all (1)");
+    assert.match((await mount(LibraryUpdates, { skills: [], avatars: [], busy: false })).find("[data-test=library-updates]")!.textContent!, /Everything is up to date\./);
+    const updates = await mount(LibraryUpdates, { avatars: [], skills: [skill({ name: "tri", state: "pulled", version: "v1", update: "v2", agents: [] })], busy: false });
+    assert.equal(updates.find("[data-test=skills-upgrade-all]")!.textContent!.trim(), "Update the skill");
   });
 });

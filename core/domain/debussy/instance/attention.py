@@ -19,8 +19,8 @@
         changed         info   the file says something else than what runs     restart
         no_session      info   the instance has no session yet                 start
         unfilled        info   agents hold posts with no file: a template to pull —
-        template_changed info  a template the instance pulled changed in its library (one each: its `template`, today an `avatar`, and
-                               its `name`)                                      — (the line offers replace and keep itself)
+        template_changed info  avatars the instance pulled changed in their library    library (the tab Updates shows
+                               (one line: their `count` and `names`)            them side by side, replace or keep)
 
 An empty list: nothing waits. An attention carries facts, not sentences: the console words it in the reader's language from the `kind`
 and the facts (`why` is the one text, written by another module, shown as it comes: a reading error, the cycle's `why`, the reason
@@ -49,7 +49,7 @@ FIELDS = ("id", "name", "version", "icon", "language", "product", "ports", "stew
 # a brick is wired (`product`, `channel`, `ports`, the Instance Steward's post) or name the instance's state (`id`): a restart applies them
 HOT = ("name", "version", "icon", "language")
 
-Act = Literal["", "restart", "update", "start", "open"]
+Act = Literal["", "restart", "update", "start", "open", "library"]
 
 
 class Change(View):
@@ -86,16 +86,15 @@ class Attention(View):
     status: Literal["", "failed", "lost"] = ""  # session_failed: how it ended
     why: str = ""  # a text another module wrote, shown as it comes: unreadable (the reading error), not_restarted (the cycle's), queue_held
     cycle: Literal["", "update", "restart"] = ""  # not_restarted: which cycle failed
-    count: int = 0  # behind: how many commits or versions; unfilled: how many agents
+    count: int = 0  # behind: how many commits or versions; unfilled: how many agents; template_changed: how many avatars
     by: Literal["", "commit", "tag"] = ""  # behind: counted in commits (a dev instance) or in tags
-    latest: str = ""  # behind: the newest; template_changed: the version the library holds now
+    latest: str = ""  # behind: the newest
     running: str = ""  # behind: the version that runs
     source: str = ""  # behind: where a dev instance's commits come from
     updatable: bool = False  # behind: the console may update it
     changes: list[Change] = Field(default_factory=list)  # changed: the fields that differ
     unfilled: list[Unfilled] = Field(default_factory=list)  # unfilled: the agents, with their posts
-    template: Literal["", "avatar"] = ""  # template_changed: which kind of template
-    name: str = ""  # template_changed: its name (the avatar's file name)
+    names: list[str] = Field(default_factory=list)  # template_changed: the avatars' file names
     ledger: int = 0  # ledger_mismatch: the ledger's version, and the version this code reads
     reads: int = 0
 
@@ -210,5 +209,6 @@ def attention(
         out.append(Attention(kind="no_session", tone="info", act="start"))
     if unfilled:
         out.append(Attention(kind="unfilled", tone="info", count=len(unfilled), unfilled=list(unfilled)))
-    out += [Attention(kind="template_changed", tone="info", template="avatar", name=a.name, latest=a.update) for a in avatars]
+    if moved := [a.name for a in avatars]:
+        out.append(Attention(kind="template_changed", tone="info", act="library", count=len(moved), names=moved))
     return out

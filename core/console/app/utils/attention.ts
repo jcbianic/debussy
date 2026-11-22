@@ -62,8 +62,8 @@ export function attentionWords(a: Attention, tongue: Tongue): { title: string; d
       detail: a.unfilled.map((u) => t("shell.attention.unfilled.one", { agent: u.agent, posts: u.posts.join(", ") })).join(" · "),
     };
     case "template_changed": return {
-      title: t("shell.attention.template_changed.title", { name: a.name }),
-      detail: t("shell.attention.template_changed.detail", { latest: a.latest }),
+      title: t("shell.attention.template_changed.title", { n: a.count, names: a.names.join(", ") }),
+      detail: "",
     };
   }
 }

@@ -22,19 +22,14 @@
       "title": "Needs your attention",
       "none": "Nothing is waiting for you."
     },
-    "avatar": {
-      "current": "In the instance",
-      "upstream": "In the library",
-      "replace": "Replace",
-      "keep": "Keep mine"
-    },
     "acts": {
       "restart": "Restart to apply it",
       "restartConfirm": "Confirm the restart",
       "update": "Update Debussy",
       "updateConfirm": "Confirm the update and the restart",
       "start": "New session",
-      "open": "See the session"
+      "open": "See the session",
+      "library": "See the updates"
     },
     "agent": {
       "title": "Manages debussy.toml: the {post} agent"

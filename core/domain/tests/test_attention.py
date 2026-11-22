@@ -357,7 +357,7 @@ def test_the_keeper_gives_the_ledger_and_the_version_its_code_reads_and_waits_wh
     assert (st.ledger, st.reads, st.attention[0].kind) == (n + 1, n, "ledger_mismatch")
 
 
-def test_an_avatar_changed_in_its_library_waits_one_line_each_with_its_name_after_the_agents_to_fill():
+def test_avatars_changed_in_their_library_wait_one_line_with_their_count_and_names_that_leads_to_the_library():
     i = Instance(folder=Path("/x"), id="d", name="D", version="0.0.0", product="o/r")
     moved = [
         AvatarView(name="bach.png", source="acme/templates", state="pulled", version="aaaaaaa", update="bbbbbbb"),
@@ -378,7 +378,6 @@ def test_an_avatar_changed_in_its_library_waits_one_line_each_with_its_name_afte
         unfilled=[Unfilled(agent="hr", posts=["Poste (B)"])],
         avatars=moved,
     )
-    assert [a.kind for a in waits[-3:]] == ["unfilled", "template_changed", "template_changed"]
-    one = waits[-2]
-    assert (one.tone, one.template, one.name, one.latest) == ("info", "avatar", "bach.png", "bbbbbbb")
-    assert one.act == ""  # the Director chooses in the line itself: replace or keep
+    assert [a.kind for a in waits[-2:]] == ["unfilled", "template_changed"]
+    one = waits[-1]
+    assert (one.tone, one.count, one.names, one.act) == ("info", 2, ["bach.png", "liszt.jpg"], "library")

@@ -35,6 +35,7 @@ async function act(a: AttentionAct) {
   else if (a === "update") await apply();
   else if (a === "start") await upkept.start();
   else if (a === "open" && opened) await navigateTo(sessionPath({ id: opened }));
+  else if (a === "library") await navigateTo("/library?tab=updates");
 }
 </script>
 
@@ -61,7 +62,7 @@ async function act(a: AttentionAct) {
         <BaseNotice v-if="!about.instance" icon="i-lucide-info"><i18n-t keypath="instance.bare" tag="span"><template #file><code>{{ INSTANCE_FILE }}</code></template></i18n-t></BaseNotice>
         <template v-else>
           <BaseNotice v-for="f in [restartFailure, iconFailure].filter(Boolean)" :key="f" tone="bad" icon="i-lucide-circle-alert">{{ f }}</BaseNotice>
-          <InstanceAttention :items="upkeep?.attention ?? []" :busy="busyAct" :choice="upkept.avatarChoice.value" :stamp="upkept.imageStamp.value" @act="act" @choose="upkept.chooseAvatar" />
+          <InstanceAttention :items="upkeep?.attention ?? []" :busy="busyAct" @act="act" />
         </template>
         <div class="instance-panels">
           <InstanceDefinitionPanel v-if="about.instance" :running="about.instance" :defined="upkeep?.defined ?? null" :changes="upkeep?.changes ?? []"

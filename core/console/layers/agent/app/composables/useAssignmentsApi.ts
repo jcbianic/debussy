@@ -35,6 +35,9 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   /** The avatars the sources offer and the instance has pulled; some pulled (404: no source offers it, 422: no raster image or over 2 MiB, 409: it is there already): the names. */
   avatars: () => gateway<AvatarView[]>("/api/avatars"),
   pullAvatars: (avatars: string[]) => gateway<string[]>("/api/avatars/pull", { method: "POST", body: { avatars } }),
+  /** An avatar pulled that changed in its source (the Director alone; 409: it did not): the source's image written over the instance's, or kept
+   * as it is; the version moves either way. */
+  chooseAvatar: (name: string, choice: "replace" | "keep") => gateway<unknown>(`/api/avatars/${encodeURIComponent(name)}/${choice}`, { method: "POST" }),
   /** A skill of the instance written from nothing, a pulled one made its own, the SKILL.md of one of its own edited: the skill as it is now. */
   writeSkill: (name: string, description: string) => gateway<SkillDetail>("/api/skills/write", { method: "POST", body: { name, description } }),
   ownSkill: (name: string) => gateway<SkillDetail>(`/api/skills/${encodeURIComponent(name)}/own`, { method: "POST" }),

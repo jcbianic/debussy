@@ -22,19 +22,14 @@
       "title": "À votre attention",
       "none": "Rien ne vous attend."
     },
-    "avatar": {
-      "current": "Dans l'instance",
-      "upstream": "Dans la bibliothèque",
-      "replace": "Remplacer",
-      "keep": "Garder la mienne"
-    },
     "acts": {
       "restart": "Redémarrer pour l'appliquer",
       "restartConfirm": "Confirmer le redémarrage",
       "update": "Mettre à jour Debussy",
       "updateConfirm": "Confirmer la mise à jour et le redémarrage",
       "start": "Nouvelle session",
-      "open": "Voir la session"
+      "open": "Voir la session",
+      "library": "Voir les mises à jour"
     },
     "agent": {
       "title": "Gère debussy.toml : l'agent {post}"

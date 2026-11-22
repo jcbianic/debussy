@@ -273,6 +273,12 @@
       "start": "Vous parlez au steward de l'instance, à propos de cet agent (pour parler à l'agent lui-même : « Converser »). Le steward n'édite rien : une évolution décidée devient une demande, suivie à part. Le premier message ouvre la discussion, le steward reçoit la fiche de l'agent.",
       "notFound": "Agent introuvable : {id}"
     },
+    "avatarChange": {
+      "current": "Dans l'instance",
+      "upstream": "Dans la source",
+      "replace": "Remplacer",
+      "keep": "Garder la mienne"
+    },
     "libraryPage": {
       "title": "Bibliothèque",
       "tabCatalogue": "Catalogue ({n})",
@@ -296,7 +302,8 @@
       "noSkill": "Aucun skill : branchez une source, ou écrivez-en un.",
       "sourcesNote": "Brancher une source ne donne rien aux agents : on en tire les skills voulus, inscrits à leur version dans library.toml (à committer), puis on les installe sur un agent. « Vérifier » relit les sources et dit leurs mises à jour.",
       "updatesNote": "Rien ne s'applique seul : une mission en cours garde sa version, les suivantes ont la nouvelle.",
-      "upgradeAll": "Tout mettre à jour ({n})",
+      "upgradeAll": "Mettre à jour le skill | Mettre à jour les {n} skills",
+      "updatesAvatars": "Avatars changés dans leur source : comparez les deux images, puis remplacez la vôtre ou gardez-la.",
       "seeChange": "Voir le changement",
       "upToDate": "Tout est à jour. « Vérifier » relit les sources.",
       "kindSkills": "Skills ({n})",
