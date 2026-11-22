@@ -1,4 +1,4 @@
-"""The Mistral Vibe account, the second port of the account brick (ADR 0020 D12, ADR 0085 D9): Vibe has no command of its own for it, so
+"""The Mistral Vibe account, the second port of the account brick (ADR 0020 D12, ADR 0086 D9): Vibe has no command of its own for it, so
 it is the key in `<vibe_dir>/.env` (shown by its last four characters), written by the login, taken out by the logout, tried by the
 smallest `vibe -p`. Vibe is played by fake-vibe-account.py (`world.vibe`); no real key is ever used."""
 

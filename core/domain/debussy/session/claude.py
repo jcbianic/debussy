@@ -1,4 +1,4 @@
-"""claude: Claude Code as a harness, the adapter of `AgentRunner` for `claude -p` (ADR 0085, D2).
+"""claude: Claude Code as a harness, the adapter of `AgentRunner` for `claude -p` (ADR 0086, D2).
 
 `claude -p --output-format stream-json --verbose`, started detached by the small supervisor (`_supervise.py`).
 

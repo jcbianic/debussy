@@ -1,7 +1,7 @@
 # ADR 0009 — Claude Code is the runtime; 15-minute control-plane heartbeat
 
 Date: 2026-09-23
-Status: Accepted (D24 remplacé par l'ADR 0085)
+Status: Accepted (D24 remplacé par l'ADR 0086)
 Deciders: Director + collective
 Supersedes: ADR 0003 §D10–D11 (robomp chassis, `omp stats` ledger),
             ADR 0004 (swarm-extension core), ADR 0005 §D21 (bridge host)

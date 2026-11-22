@@ -1,4 +1,4 @@
-"""vibe_stream: what Mistral Vibe says of a run, read purely (lines in, facts out), in the words of Claude Code (ADR 0085, D4).
+"""vibe_stream: what Mistral Vibe says of a run, read purely (lines in, facts out), in the words of Claude Code (ADR 0086, D4).
 
 `vibe -p --output streaming` writes one JSON line per entry of the session's history (a `message`, a reasoning, an `effect` for a tool
 call), each carrying `sessionId`; `--output-dir` gets an `export.json` when the run ends, even in error. `parse_vibe(lines, export)` reads

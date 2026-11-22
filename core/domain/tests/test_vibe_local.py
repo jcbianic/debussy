@@ -108,7 +108,7 @@ def test_the_tools_an_agent_never_has_are_disabled_whole(tmp_path):
 
 def test_a_denial_by_pattern_is_not_held_and_denies_nothing(tmp_path):
     """Vibe's profile keeps nothing of a tool's allow and deny lists (it only narrows a tool's permission): `Bash(rm *)` has no twin, and
-    turning Bash off would deny more than was asked. Declared, not proved (ADR 0085)."""
+    turning Bash off would deny more than was asked. Declared, not proved (ADR 0086)."""
     args = words(tmp_path, Kit(agent="a", denied=("Bash(rm *)", "WebFetch")))
     assert values(args, "--disabled-tools") == ["web_fetch"]
 

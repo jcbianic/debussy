@@ -21,7 +21,7 @@ from debussy.session.model import Effort, Event, Listed, Message, MessageState, 
 
 
 class Kit(BaseModel):
-    """What a session is given to run on, in the words of no harness (ADR 0085, D3): the Agent brick works it out at each launch and
+    """What a session is given to run on, in the words of no harness (ADR 0086, D3): the Agent brick works it out at each launch and
     each harness's adapter translates it. Tools are named as Claude Code names them (D4).
 
     `agent`: its id. `instructions`: what the agent is, added to the harness's own. `tools`: the only tools it has, None for all (a
@@ -53,8 +53,8 @@ class Start(BaseModel):
     thread: str = ""
     owner: str = ""  # director | external | session:<name> | <kind>:<ref> of another brick; empty: derived from the caller
     instructions: str = ""  # what it is told first, before the message, by the tell that starts it (joined with `SEPARATOR`)
-    harness: str = ""  # the CLI of agent it runs on, for good (ADR 0085, D5): `claude` or `vibe`; empty: `claude`
-    kit: Kit | None = None  # what the session is given to run on (ADR 0085): kept, given to each run
+    harness: str = ""  # the CLI of agent it runs on, for good (ADR 0086, D5): `claude` or `vibe`; empty: `claude`
+    kit: Kit | None = None  # what the session is given to run on (ADR 0086): kept, given to each run
     args: list[
         str
     ] = []  # of before the kit: what a starter added to each run's command line in Claude Code's words; read, no longer written

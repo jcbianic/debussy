@@ -445,7 +445,7 @@ INTERFACE = {
     "session": (
         48,
         23,
-    ),  # + SCHEMA_V18: sessions.harness and native, the harness a session runs on and the id it gave the session, which the Session tables keep (card 101, ADR 0085); + Kit, SCHEMA_V17: what a session is given to run on, in no harness's words, which Agent works out and hands to Start and LaunchTerms, and which each harness's adapter translates, so that Agent composes no command line any more (card 101, ADR 0085);; + SCHEMA_V16 and sent: the messages some sessions sent, each with the session it went to, which Card reads to show a card's contacts outside it (card 97); + check_files, with_files: the bounds and the wording of attached files, which Card applies to the files of a card's brief (card 94, ADR 0080); + SCHEMA_V15: the indexes of the live runs, a period's spend and a session's messages, which scanned tables that only grow; + SCHEMA_V14: runs.debussy, the Debussy that launched a run (card 77); + SCHEMA_V13: runs.expects and runs.missing, so a run fails for a tool its owner expected and Card says why (card 41)
+    ),  # + SCHEMA_V18: sessions.harness and native, the harness a session runs on and the id it gave the session, which the Session tables keep (card 101, ADR 0086); + Kit, SCHEMA_V17: what a session is given to run on, in no harness's words, which Agent works out and hands to Start and LaunchTerms, and which each harness's adapter translates, so that Agent composes no command line any more (card 101, ADR 0086);; + SCHEMA_V16 and sent: the messages some sessions sent, each with the session it went to, which Card reads to show a card's contacts outside it (card 97); + check_files, with_files: the bounds and the wording of attached files, which Card applies to the files of a card's brief (card 94, ADR 0080); + SCHEMA_V15: the indexes of the live runs, a period's spend and a session's messages, which scanned tables that only grow; + SCHEMA_V14: runs.debussy, the Debussy that launched a run (card 77); + SCHEMA_V13: runs.expects and runs.missing, so a run fails for a tool its owner expected and Card says why (card 41)
     # + names, last_said, SessionView, Told, Attachment: what Board reads of Session, through Agent (ADR 0065, D5);
     # + Library, SkillUsage, skill_usage, SkillSource, LibrarySkill, SkillDetail, Installed: the libraries of skills an agent installs from,
     # their catalogue, and what it did with them, which the gateway answers (ADR 0066); + retire: the same down the line of an owner's
@@ -466,7 +466,7 @@ INTERFACE = {
     # every party it shows (`names`, `SessionView.label`) and Agent alone can compose, from what its assignments kept
     # ADR 0081 (card 94): + Rewording, Reworded (the request and the proposal of a draft reworded by an agent) and reword, reworded (the verbs
     # that ask it and read it): the surface's one door to an agent, over every field the Director writes in; the console and the gateway use both
-    "agent": (55, 34),  # + SCHEMA_V11: assignments.kit, what an assignment was given to run on at its birth (card 101, ADR 0085)
+    "agent": (55, 34),  # + SCHEMA_V11: assignments.kit, what an assignment was given to run on at its birth (card 101, ADR 0086)
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     "board": (
@@ -661,7 +661,7 @@ def test_the_reach_guard_bites():
     assert any("test_host.py" in p for p in test_sources()) and any("conftest.py" in p for p in test_sources())
 
 
-# ADR 0085: the Agent brick hands a session a Kit, in the words of no harness, and composes no command line: the flags of a CLI are its
+# ADR 0086: the Agent brick hands a session a Kit, in the words of no harness, and composes no command line: the flags of a CLI are its
 # adapter's, in the Session brick (`session/claude.py`). The one place of `agent/` that still says two of them reads the fingerprint of an
 # assignment born before the kit from the words its starter gave then (`_from_claude_code`, `model.fingerprint`): history read, never
 # composed, which no conversion would make lossless.
@@ -681,7 +681,7 @@ def command_line_in(files: dict[str, str]) -> set[tuple[str, str]]:
 def test_agent_composes_no_command_line():
     files = {str(p.relative_to(CORE)): p.read_text(encoding="utf-8") for p in sorted((DOMAIN / "agent").rglob("*.py"))}
     found = command_line_in(files)
-    assert found - READS_OLD_ROWS == set(), "Agent composes a command line (ADR 0085): hand the kit, let the adapter write the flags"
+    assert found - READS_OLD_ROWS == set(), "Agent composes a command line (ADR 0086): hand the kit, let the adapter write the flags"
     assert READS_OLD_ROWS - found == set(), "no longer spelled: remove it from READS_OLD_ROWS"
 
 

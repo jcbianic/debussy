@@ -170,14 +170,14 @@ _Avoid_: Pace (that is a window's state), throttle, quota
 **Harness**:
 The agent CLI a session runs on: `claude` (Claude Code) or `vibe` (Mistral Vibe). It is fixed at the session's birth, from the `harness` key
 of its agent's file (absent: `claude`), like its owner and its role, and a relief keeps it. Each harness has one adapter in the Session
-brick, which translates the **Kit** into its command line (ADR 0085). French: *harnais*.
+brick, which translates the **Kit** into its command line (ADR 0086). French: *harnais*.
 _Avoid_: Runtime (a Debussy running on a host, ADR 0064), provider, engine
 
 **Kit**:
 What a session is given to run on, in the words of no harness: its agent's instructions, the file of the repository's context, the tools
 it has and those it never has (whole or by pattern), its skills (names, or the folders of those installed when it is isolated), and the
 model and effort its agent declares. The Agent brick works it out at each launch and composes no option; each harness's adapter translates
-it (ADR 0085). It takes the place of `Launch.args`. French: *kit*.
+it (ADR 0086). It takes the place of `Launch.args`. French: *kit*.
 _Avoid_: Profile, args
 
 **Expected account**:

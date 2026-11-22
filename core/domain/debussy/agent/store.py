@@ -129,7 +129,7 @@ SCHEMA_V10 = """
     ALTER TABLE assignments ADD COLUMN read_only INTEGER NOT NULL DEFAULT 0;
 """
 
-# 11. What an assignment was given to run on at its birth (`Kit`, ADR 0085), as JSON, in no harness's words: it takes the place of `args`,
+# 11. What an assignment was given to run on at its birth (`Kit`, ADR 0086), as JSON, in no harness's words: it takes the place of `args`,
 # which stay read for the assignments of before and are no longer written.
 SCHEMA_V11 = """
     ALTER TABLE assignments ADD COLUMN kit TEXT NOT NULL DEFAULT '';

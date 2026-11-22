@@ -1,4 +1,4 @@
-"""runner: the seam between a session and the harness that runs it (ADR 0085, D2): the port and its types, nothing else.
+"""runner: the seam between a session and the harness that runs it (ADR 0086, D2): the port and its types, nothing else.
 
 The port is `AgentRunner`, four verbs; one adapter per harness, flat in this brick: `claude.ClaudeLocal` (Claude Code), `fake.FakeAgent`
 (the test double), the supervisor `_supervise.py` common to the real ones.
@@ -34,7 +34,7 @@ class Launch:
     model: str
     effort: str = ""
     harness: str = "claude"  # the harness the session runs on, fixed at its birth: which adapter takes the run (`Harnesses`)
-    kit: Kit | None = None  # what the session is given to run on, in no harness's words (ADR 0085): the adapter translates it
+    kit: Kit | None = None  # what the session is given to run on, in no harness's words (ADR 0086): the adapter translates it
     args: tuple[str, ...] = ()  # of a row before the kit: what its starter added to each run's command line, passed as it gave it
 
 
