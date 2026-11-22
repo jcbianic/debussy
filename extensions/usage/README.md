@@ -28,8 +28,9 @@ is (ADR 0057 D11 d).
 - Record a text the Director wrote, **or its length**, a keystroke rhythm, a correction, the clipboard, a coordinate, an `aria-label`,
   a displayed text, a route parameter, a query value or a browser fingerprint. Only words of the code (route names, literal
   `data-test`, surfaces, command ids, fold names) enter the trace; any other word becomes `null` before it is written.
-- Send anything out of the machine without the Director's act: there is no routine and no automatic send. The preview is shown first,
-  and exactly that preview is attached to the card's brief (ADR 0080).
+- Let anything leave the machine without the Director's act: the trace stays here, there is no routine and no automatic analysis. « Analyser »
+  hands the summary to an agent through a card, after a plain-text preview; the agent reads exactly that preview (attached to the card's
+  brief, ADR 0080), in a model session like any agent.
 - Write in the instance's repository, which is pushed: the trace lives in `<runtime>/usage/`.
 - Reach another origin: the layer talks to the gateway only.
 
@@ -39,9 +40,11 @@ file under `<runtime>/usage/`. Removed: the folder `<runtime>/usage/` may stay, 
 core only offers a hook that nobody hears.
 
 ## Decided
-- The board that receives the analysis is configured once (`[extensions.usage] board = "…"`, its id): without it, or if it does not exist, « Analyser » is refused, and the page says why before the click.
+- The board that receives the analysis is configured once (`[extensions.usage] board = "…"`, its id): without it, or if it does not exist, « Analyser… » is refused, and the page says why before the click.
 - « Effacer » (confirmed) deletes the whole trace; files older than `days` go when the digest is read.
-- The digest is read on demand and written in French; « Analyser » sends the exact text of the preview, joined to a new card's brief.
+- The digest is read on demand and written in French; « Analyser… » hands the exact text of the preview (plain text, never rendered) to an agent, joined to a new card's brief.
+- The page draws the digest's `figures` (tiles, bars, scroll gauge, folds); the text it is written from stays below, folded, with « Copier ». The
+  page draws nothing the text does not say, and measures nothing more.
 
 ## Not yet decided
 - Whether the digest should ever be read by an agent on its own initiative: no, today (out of this card).
@@ -49,5 +52,5 @@ core only offers a hook that nobody hears.
 
 ## The code skeleton
 `debussy_usage/`: `events` (the vocabulary), `catalogue` (the words of the sources), `store` (the day files, retention), `digest`
-(pure: aggregates and Markdown), `service` (`Usage`), `views`, `gateway` (the routes); `console/` is its Nuxt layer (plugin, page `/usage`,
+(pure: aggregates, `figures` and Markdown), `service` (`Usage`), `views`, `gateway` (the routes); `console/` is its Nuxt layer (plugin, page `/usage`,
 command `usage.open`, catalogues `usage.`).

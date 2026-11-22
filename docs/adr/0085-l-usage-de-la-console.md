@@ -16,9 +16,10 @@ Le core ne nomme aucune extension (ADR 0057 D1) : il ne pose que ce qu'une exten
 
 ## Les décisions
 
-**D1. L'intention, et la garantie d'envoi.** L'extension `usage` trace sur la machine ; le Directeur lit le digest, l'efface, et peut le
+**D1. L'intention, et la garantie.** L'extension `usage` trace sur la machine, et tout y reste ; le Directeur lit le digest, l'efface, et peut le
 confier à un agent par une carte, toujours après un aperçu et sur son acte. **Rien ne sort de la machine sans son acte** : ni routine, ni
-envoi automatique, ni agrégation entre instances. Le board de destination est le board produit de Debussy, configuré une fois ; sans
+analyse automatique, ni agrégation entre instances. L'agent lit exactement le résumé vu en aperçu, dans une session de modèle, comme tout agent ;
+la trace elle-même reste sur la machine. Le board de destination est le board produit de Debussy, configuré une fois ; sans
 lui, « Analyser » est refusé et la page le dit avant le clic. Éteinte, elle ne laisse aucun code dans la console, aucun écouteur, une
 route qui répond 404 et aucun fichier. Son intention est `extensions/usage/README.md`.
 
@@ -41,7 +42,7 @@ numéro de carte, aucun texte.
 
 **D4. La liste fermée des mots, extraite par Python des sources.** Le digest est calculé en Python, et « jamais cliqué » a besoin de la
 liste : c'est donc le Python de l'extension qui lit les sources dont la console est construite (`app/`, `layers/` et les couches des
-extensions allumées), une fois par processus, à la première écriture. Le plugin envoie le `data-test` le plus proche tel quel ; Python met
+extensions allumées), une fois par processus, à la première écriture. Le plugin transmet le `data-test` le plus proche tel quel ; Python met
 `el: null` à tout mot absent de la liste avant d'écrire. Une seule règle, un seul endroit. Ce que le core y ajoute, en T2 : une fonction
 du noyau qui dit où sont les sources. Les commandes « aller à » dont l'id se déduit du chemin (`goId`) fuiraient un id (le board
 `k3x9ab` donne `go.boards.k3x9ab`) : le plugin résout le chemin par le routeur, garde `go.<nom de route>` (`go.boards-id`) quand la
@@ -84,10 +85,16 @@ cela prouve aussi qu'une couche lit `/limits.extensions`, ce que l'amendement du
 extension qui aura du code.
 
 **D9. Ce qui est dehors.** Le replay, la carte de chaleur à la souris, les enregistrements d'écran ; toute lecture du digest par un agent
-de sa propre initiative ; toute commande CLI de l'extension ; l'envoi automatique ou périodique ; l'agrégation de plusieurs instances.
-« Analyser » renvoie au serveur l'aperçu exact, octet pour octet, et le serveur le joint tel quel au brief de la carte, borné par
+de sa propre initiative ; toute commande CLI de l'extension ; l'analyse automatique ou périodique ; l'agrégation de plusieurs instances.
+« Analyser » rend au serveur l'aperçu exact, octet pour octet, et le serveur le joint tel quel au brief de la carte, borné par
 `check_files` (ADR 0080) : il ne le recalcule pas. La page de l'extension s'atteint par sa commande `usage.open` (palette, `g u`, libre),
 sans entrée dans la barre latérale : ce serait un crochet de plus dans le core.
+
+**D10. La page se lit d'un coup d'oeil (amendement du 2026-11-22).** Le digest sert deux rendus du même résumé : `markdown`, le texte que l'agent lit,
+et `figures`, les mêmes agrégats en vues (`UsageFigures`, dont `by_day`, un jour UTC par ligne, et le pourcentage d'abandon calculé par le serveur)
+pour que la page les dessine (tuiles, barres, jauge de défilement) sans bibliothèque. Rien de nouveau n'est mesuré ni gardé : le texte gagne la
+section « Par jour », la page ne dessine rien que le texte ne dise, et la console ne trie, ne groupe ni ne calcule aucune part. Le texte brut
+reste sous la page, replié, et c'est lui, octet pour octet, que l'aperçu montre en texte brut puis que la carte reçoit.
 
 ## Ce qui ne change pas
 
