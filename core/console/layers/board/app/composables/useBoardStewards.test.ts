@@ -39,7 +39,7 @@ test("who is at work comes from the board's own read, and is none while the boar
 });
 
 test("the watch of the board comes from the same read: each card it keeps with its keeper, none while the board is not read", async () => {
-  const kept = { ...stewards, stewards: [entry("watch", { keepers: [keeper("s1", "running", { cards: [{ id: 12, told_at: "2026-11-19T09:00:00Z", n: 1, tries: 3 }] })], cards: [{ card: 12, told: true }, { card: 13, told: false }] }), stewards.stewards[1]] };
+  const kept = { ...stewards, stewards: [entry("watch", { keepers: [keeper("s1", "running", { cards: [{ id: 12, told_at: "2026-11-19T09:00:00Z", n: 1, tries: 3 }] })], unsaid: [13], stopped: 2 }), stewards.stewards[1]] };
   gateway.on("GET /api/boards/flux/stewards", kept);
   const problem = ref(true);
   const { result, unmount } = await mountComposable(() => useBoardStewards("flux", () => problem.value));
@@ -48,7 +48,7 @@ test("the watch of the board comes from the same read: each card it keeps with i
   assert.equal(watch(), null);
   problem.value = false;
   await tick(2000);
-  assert.deepEqual(watch()?.unsaid, [13]);
+  assert.deepEqual([watch()?.unsaid, watch()?.stopped], [[13], 2]);
   assert.deepEqual(result.watchedByCard.value, { 12: { keeper: "task-flux-s1", told_at: "2026-11-19T09:00:00Z", n: 1, tries: 3 } });
   await unmount();
 });
