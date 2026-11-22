@@ -193,3 +193,138 @@ def test_an_agent_from_a_template_is_not_unfilled_for_the_posts_that_name_the_te
     assert [u.agent for u in a.unfilled()] == ["archivist"]
     declare(world, "ravel2", 'template = "archivist"\n')
     assert a.unfilled() == []
+
+
+# ---------------------------------------------------------------------------------------------------------------- from a source (ADR 0083)
+
+import subprocess  # noqa: E402
+
+from debussy import git  # noqa: E402
+from debussy.agent import Library  # noqa: E402
+from debussy.agent.templates import Templates  # noqa: E402
+from debussy.ids import Ids  # noqa: E402
+
+RAVEL = """instructions = "Tu es Ravel. Lance `debussy agent show --id 3`."
+model = "opus"
+effort = "high"
+skills = ["tdd", "pr"]
+allowed_tools = ["Bash(debussy *)", "Read"]
+disallowed_tools = ["WebFetch"]
+owns = ["repo:docs/"]
+
+[persona]
+name = "Ravel"
+face = "avatars/ravel.png"
+"""
+
+
+def commit_all(root: Path) -> None:
+    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(root), "commit", "-q", "-m", "templates"], check=True)
+
+
+@pytest.fixture
+def remote(tmp_path):
+    root = tmp_path / "remote"
+    subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
+    (root / "agents").mkdir(parents=True)
+    (root / "agents" / "ravel.toml").write_text(RAVEL)
+    (root / "avatars").mkdir()
+    (root / "avatars" / "ravel.png").write_bytes(b"png")
+    commit_all(root)
+    return root
+
+
+@pytest.fixture
+def instance(world, tmp_path, remote):
+    """The instance with a source plugged, played by the local repository; the catalogue knows `tdd` only, no avatar is pulled."""
+
+    def fetch(url, here):
+        git.clone(f"file://{remote}", here)
+
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    world.assignments.skills = Library(world.folder.parent / "agents", tmp_path / "rt", fetch=fetch)
+    world.assignments.templates = Templates(
+        world.folder.parent / "agents",
+        Ids(world.ledger),
+        runtime=tmp_path / "rt",
+        fetch=fetch,
+        skills=lambda: {"tdd"},
+        faces=lambda: {"ravel.png"},
+    )
+    world.assignments.skills.add("acme/templates", DIRECTOR)
+    return world
+
+
+def test_a_source_offers_agents_and_the_preview_shows_what_a_pull_would_write(instance):
+    t = instance.assignments.templates
+    offered = [v for v in t.list() if v.source]
+    assert [(v.id, v.source, v.state) for v in offered] == [("ravel", "acme/templates", "to_pull")]
+    p = t.preview("ravel", "acme/templates")
+    assert p.text == RAVEL and p.model == "opus" and p.effort == "high" and p.owns == ["repo:docs"]
+    assert p.allowed_tools == ["Bash(debussy *)", "Read"] and p.disallowed_tools == ["WebFetch"]
+    assert p.skills == ["tdd", "pr"] and p.missing_skills == ["pr"]
+    assert [(c.command, c.options) for c in p.commands] == [("debussy agent show", ["--id"])]
+    assert (p.face, p.face_missing) == ("avatars/ravel.png", True)
+    assert p.face_offer == "ravel.png"
+    assert not (agents_of(instance) / "ravel.toml").exists() and not list(agents_of(instance).glob("*.toml"))  # a preview writes nothing
+
+
+def test_a_pull_from_a_source_writes_the_text_shown_without_a_template_line_and_its_line(instance):
+    t = instance.assignments.templates
+    pulled = t.pull("ravel", DIRECTOR, source="acme/templates")
+    written = (agents_of(instance) / f"{pulled.agent}.toml").read_text()
+    assert written == RAVEL and "template" not in tomllib.loads(written)
+    line = tomllib.loads((instance.folder.parent / "library.toml").read_text())["agent"][0]
+    assert (line["name"], line["source"], line["path"]) == (pulled.agent, "acme/templates", "agents/ravel.toml")
+    assert [(v.id, v.state, v.agent) for v in t.list() if v.source] == [("ravel", "pulled", pulled.agent)]
+    assert refusal(lambda: t.pull("ravel", DIRECTOR, source="acme/templates")) == (Kind.REFUSED, "EXISTS")
+
+
+def test_a_file_that_is_no_agent_is_refused_before_anything_is_written(instance, remote):
+    t = instance.assignments.templates
+    bad = {
+        "notoml": "instructions = = no",
+        "tests": 'instructions = "x"\n\n[[test]]\nname = "t"\n',
+        "routine": 'instructions = "x"\nroutine = "daily"\n',
+        "stamped": 'template = "hr"\ninstructions = "x"\n',
+    }
+    for word, text in bad.items():
+        (remote / "agents" / f"{word}.toml").write_text(text)
+    commit_all(remote)
+    instance.assignments.skills.update("", DIRECTOR)
+    for word in bad:
+        assert refusal(lambda w=word: t.preview(w, "acme/templates")) == (Kind.INVALID, "BAD_AGENT")
+        assert refusal(lambda w=word: t.pull(w, DIRECTOR, source="acme/templates")) == (Kind.INVALID, "BAD_AGENT")
+    assert not list(agents_of(instance).glob("*.toml")) and not (instance.folder.parent / "library.toml").read_text().count("[[agent]]")
+
+
+def test_a_pull_from_a_source_is_refused_to_a_session_for_an_unplugged_source_and_an_unknown_template(instance):
+    t = instance.assignments.templates
+    assert refusal(lambda: t.pull("ravel", Caller("session", "s1"), source="acme/templates")) == (Kind.REFUSED, "DIRECTOR")
+    assert refusal(lambda: t.pull("ravel", DIRECTOR, source="acme/other")) == (Kind.NOT_FOUND, "NO_SOURCE")
+    assert refusal(lambda: t.pull("debussy", DIRECTOR, source="acme/templates")) == (Kind.NOT_FOUND, "NO_TEMPLATE")
+    assert not list(agents_of(instance).glob("*.toml"))
+
+
+def test_a_face_the_instance_holds_is_not_missing_and_a_face_no_library_offers_names_no_command(instance, remote):
+    (instance.folder.parent / "avatars").mkdir()
+    (instance.folder.parent / "avatars" / "ravel.png").write_bytes(b"png")
+    p = instance.assignments.templates.preview("ravel", "acme/templates")
+    assert (p.face, p.face_missing, p.face_offer) == ("avatars/ravel.png", False, "")
+    (remote / "agents" / "faceless.toml").write_text('instructions = "x"\n\n[persona]\nface = "avatars/nobody.png"\n')
+    commit_all(remote)
+    instance.assignments.skills.update("", DIRECTOR)
+    q = instance.assignments.templates.preview("faceless", "acme/templates")
+    assert (q.face_missing, q.face_offer) == (True, "")
+
+
+def test_a_source_that_offers_only_agents_is_plugged(world, tmp_path):
+    root = tmp_path / "only"
+    subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
+    (root / "agents").mkdir()
+    (root / "agents" / "ravel.toml").write_text(RAVEL)
+    commit_all(root)
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    lib = Library(world.folder.parent / "agents", tmp_path / "rt", fetch=lambda url, here: git.clone(f"file://{root}", here))
+    assert lib.add("acme/only", DIRECTOR).agents == 1

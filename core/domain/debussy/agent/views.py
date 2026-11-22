@@ -631,6 +631,7 @@ class TemplateView(View):
     id: str
     state: Literal["to_pull", "pulled"]
     agent: str = ""  # the agent that comes from it, by its id (ADR 0076): empty while none does
+    source: str = ""  # the library it is offered by (ADR 0083); empty: the package's
 
 
 class Citation(View):
@@ -640,6 +641,29 @@ class Citation(View):
     command: str
     words: list[str]
     options: list[str]
+
+
+class AgentPreview(View):
+    """What the Director reads before a template of a source is pulled (ADR 0083): the file whole (`text`, which a pull writes as it is),
+    then what it grants and asks: the tools allowed and refused, the paths it keeps (`owns`), its model and effort, its skills (`missing_skills`:
+    those the instance's catalogue lacks), the `debussy` commands it cites, and its face, with `face_missing` when the instance has no such
+    image and, when a library offers it, `face_offer`, the avatar to pull (the face is never pulled with the agent)."""
+
+    word: str
+    source: str
+    version: str  # the short id of the commit the file is read at
+    text: str
+    allowed_tools: list[str] = []
+    disallowed_tools: list[str] = []
+    owns: list[str] = []
+    model: str = ""
+    effort: str = ""
+    skills: list[str] = []
+    missing_skills: list[str] = []
+    commands: list[Citation] = []
+    face: str = ""
+    face_missing: bool = False
+    face_offer: str = ""  # the name of the avatar a library offers for a face the instance lacks; empty otherwise
 
 
 class Unfilled(View):
@@ -661,6 +685,7 @@ class SkillSource(View):
     path: str
     problem: str = ""
     avatars: int = 0  # the images its `avatars/` offers (ADR 0083)
+    agents: int = 0  # the agent templates its `agents/` offers (ADR 0083)
 
 
 class AvatarView(View):

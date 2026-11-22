@@ -40,7 +40,9 @@ Its interface is this package, and nothing else may be imported from outside the
                                   # `k7m2qx`) and writes `agents/k7m2qx.toml` with its persona's name alone; none is typed, two may bear the same name
     assignments.templates             the agent templates the package carries (ADR 0032, D6 bis; the instance pulls them, never at start):
                                   .list(), .pull(id, caller) (copied into `agents/<emitted id>.toml` under `template = "<id>"`: the Director's, refused
-                                  where an agent already comes from it), .diff(id), .cited()
+                                  where an agent already comes from it), .diff(id), .cited(); and the templates of a library plugged in (ADR 0083):
+                                  .preview(word, source) (`AgentPreview`: what it grants, its face, the file whole; written nowhere) then
+                                  .pull(word, caller, source=) (the file as shown, no `template` line, its `[[agent]]` line in library.toml)
     assignments.skills                the libraries of skills the instance plugs in, the skills it pulls from them or owns, and what an agent
                                   has installed (ADR 0066, ADR 0077): `.sources()`, `.add(ref, caller)`, `.remove`, `.update`, `.catalogue()`,
                                   `.show(name)`, `.pull(names, caller)`, `.upgrade`, `.drop`, `.own(name, caller)`, `.write`, `.edit`,
@@ -124,6 +126,7 @@ from debussy.agent.views import (
     AgentListing,
     AgentPersona,
     AgentPost,
+    AgentPreview,
     AgentProposal,
     AssignmentDetail,
     AssignmentListing,
@@ -213,6 +216,7 @@ __all__ = [
     "AgentListing",
     "AgentPersona",
     "AgentPost",
+    "AgentPreview",
     "AgentProposal",
     "AssignmentDetail",
     "AssignmentListing",

@@ -184,8 +184,13 @@ class Assignments:
             self._ids.seed([f.stem for f in agents.glob("*.toml") if is_issued(f.stem)], "agent")
         self._folder = Folder(agents)  # the instance's files, read again only when they change
         self.templates = Templates(
-            agents, self._ids, folder=self._folder
-        )  # the templates the package carries: list, pull, diff, cited (ADR 0032, D6 bis)
+            agents,
+            self._ids,
+            folder=self._folder,
+            runtime=runtime,
+            skills=lambda: self.skills.installable(),
+            faces=lambda: {a.name for a in self.avatars.list() if a.state == "offered"},
+        )  # the templates the package carries and the libraries offer: list, preview, pull, diff, cited (ADR 0032, D6 bis; ADR 0083)
         self._lock = ledger.lock
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -580,7 +585,7 @@ class Assignments:
         """The agents a post may name: those the instance declares, a file each (one that nothing emitted is none: ADR 0076), and those
         a template of the package gives (an agent with no file is generic, and the instance's attention says which template to pull:
         ADR 0042, D1 bis)."""
-        return sorted({*(f for f in self._files() if self.templates.adopted(f)), *(t.id for t in self.templates.list())})
+        return sorted({*(f for f in self._files() if self.templates.adopted(f)), *(t.id for t in self.templates.list() if not t.source)})
 
     def kinds(self) -> dict[str, str]:
         """The kind of post each agent holds, by id, the first the bricks above give it: what the instance's `[priority]` orders sessions
