@@ -44,7 +44,7 @@ test("the verdict panel says its words in English", async () => {
     assert.equal(find("[data-description]")!.textContent, "Self · card 1");
     assert.equal(text(find, "[data-test=card-decide-page]"), "Its page");
     assert.deepEqual(findAll("[data-test=card-decide-tabs] button").map((b) => b.textContent!.trim()), ["cadrage.md", "Answers"]);
-    assert.equal(text(find, "[data-test=card-decide-next]"), "Next card (2 left)");
+    assert.equal(text(find, "[data-test=card-decide-next]"), "Next card (2 more to decide)");
     const none = await mount(DecidePanel, { open: true, detail: detail({ awaited: [] }), pieces: [], texts: {}, answers: [], left: 0, busy: false, failure: "" });
     assert.equal(text(none.find, "[data-test=card-decide-nothing]"), "Nothing to decide on this card.");
     assert.equal(text((await mount(DecidePanel, { open: true, detail: null, pieces: [], texts: {}, answers: [], left: 0, busy: false, failure: "" })).find, "[data-test=card-decide-reading]"), "Reading the card…");

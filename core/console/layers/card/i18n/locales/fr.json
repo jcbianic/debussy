@@ -95,7 +95,10 @@
       "nothingHeld": "Rien n'a encore été déposé.",
       "where": "Où en est la carte",
       "step": "étape {at}/{of}",
-      "targets": "Cibles"
+      "targets": "Cibles",
+      "sessionsOf": "Sessions de {name}",
+      "fold": "replier",
+      "olderSessions": "+ {n} plus anciennes"
     },
     "agents": {
       "talkTo": "Parler à {name} de cette carte",
@@ -283,7 +286,9 @@
       "on": "sur",
       "onThese": "sur {names}",
       "since": "attendue depuis {time}",
-      "note": "Une note, pour le handler"
+      "note": "Une note, pour le handler",
+      "and": "et",
+      "noteHint": "{options} demande une note pour le handler. | {options} demandent une note pour le handler."
     },
     "changes": {
       "reading": "Lecture du diff…",
@@ -352,7 +357,8 @@
       "centreOn": "Centrer sur {name}",
       "tellHandler": "Dire au handler",
       "tellPlaceholder": "Où en est la carte ?",
-      "noHandler": "Pas de handler : si son board en donne un, le premier message le démarre."
+      "noHandler": "Pas de handler : si son board en donne un, le premier message le démarre.",
+      "mcp": "MCP · {summary}"
     },
     "artifactPage": {
       "version": "version {n}",
@@ -484,6 +490,7 @@
     "dash": {
       "description": "Description",
       "versions": "{n} version | {n} versions",
+      "pulls": "{n} PR",
       "refresh": "Actualiser"
     },
     "panel": {
@@ -589,7 +596,7 @@
       "handlerOwes": "Rien à trancher : son handler doit {what}",
       "taken": "Déjà tranchée : {verdict}, {time}",
       "none": "Rien à trancher sur cette carte.",
-      "next": "Carte suivante ({n} restante) | Carte suivante ({n} restantes)",
+      "next": "Carte suivante ({n} autre à trancher) | Carte suivante ({n} autres à trancher)",
       "nothingLeft": "Plus rien à trancher sur ce board.",
       "reading": "La carte se lit…",
       "about": "{board} · n° {n}",
@@ -685,7 +692,36 @@
       "noExchange": "Aucun échange pour l'instant.",
       "hint": "Un clic sur une bulle ou sur un trait ouvre l'échange, mot pour mot.",
       "toolsWord": "Outils",
-      "skillsWord": "Skills"
+      "skillsWord": "Skills",
+      "markRunningN": "● {n} en cours",
+      "missionsN": "{n} mission | {n} missions",
+      "sessionsN": "{n} session | {n} sessions",
+      "also": "aussi sous {parents}",
+      "outside": "hors de la carte",
+      "outsideContact": "contact extérieur",
+      "servers": "{n} serveur | {n} serveurs",
+      "mcpNone": "aucun MCP configuré",
+      "mcpUnused": "aucun appel",
+      "mcpUnreadable": "MCP illisibles",
+      "mcpFinalTotal": "MCP : total final",
+      "failing": "{n} en échec",
+      "failingOne": "en échec",
+      "unused": "non utilisé",
+      "mcpReading": "Les MCP se lisent…",
+      "types": "{n} type | {n} types",
+      "deposits": "{n} dépôt | {n} dépôts",
+      "mcpWord": "MCP",
+      "artifactsWord": "Artefacts",
+      "mcpOf": "MCP de {name}",
+      "artifactsOf": "Artefacts de {name}",
+      "noDeposit": "aucun dépôt pour l'instant",
+      "legendDeposit": "dépôt",
+      "legendStacked": "bulle empilée : plusieurs missions",
+      "factAlso": "Aussi",
+      "missions": "Missions ({n})",
+      "offHandler": "Contacts hors handler ({n})",
+      "offHandlerTag": "hors handler",
+      "serverTools": "Outils du serveur"
     },
     "targets": {
       "cost": "Coût",
@@ -695,6 +731,11 @@
     },
     "texts": {
       "unreadable": "(le fichier ne se lit pas)"
-    }
+    },
+    "ahead": {
+      "answers": "Trancher sans attendre les réponses",
+      "deposit": "Trancher sans attendre le nouveau dépôt"
+    },
+    "awaitingAlone": "À vous : {n}"
   }
 }

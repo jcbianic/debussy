@@ -2,7 +2,7 @@
 // The Veille, a fold of a board's rail: who watches the board, in one place. In this order: the guard (its task steward, with its threshold, its status and the
 // cards it keeps and the stalled ones nobody was told of yet; or, on a board without a `[watch]` that has a steward, a line that asks the steward for a guard), a row
 // per watched state (its flag, its agent's face and state, the cards in its charge: a click opens the stage steward's panel), then the routines (Lancer, Couper).
-// Its count is the cards stopped. A board whose definition does not read has none (its Steward is in the header). The brick says all of it (`stewards`, `routines`,
+// Its count is the cards stopped, as the brick counts them (`watch.stopped`, each once). A board whose definition does not read has none (its Steward is in the header). The brick says all of it (`stewards`, `routines`,
 // `watch`): this counts nothing but what it is given. Presenter: it emits what is asked, the page acts.
 import type { BoardStewardState } from "../../utils/boardStewards";
 import type { BoardRecruit, BoardRoutine, BoardView, BoardWatch } from "../../utils/boards";
@@ -23,7 +23,7 @@ const watched = computed(() => props.states.flatMap((s) => {
   const agent = boardStewardAgent(m);
   return [{ state: s, steward: m, agent, face: boardFaceOf(props.recruits, agent), presence: boardPresence(props.atWork, agent) }];
 }));
-const stopped = computed(() => (props.watch?.keepers ?? []).reduce((n, k) => n + k.cards.length, 0) + (props.watch?.unsaid.length ?? 0));
+const stopped = computed(() => props.watch?.stopped ?? 0);
 </script>
 
 <template>

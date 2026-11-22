@@ -24,6 +24,11 @@ id = "framing"
 label = "Le cadrage"
 
 [[types.artifacts]]
+id = "pr"
+label = "La PR"
+form = "link"
+
+[[types.artifacts]]
 id = "demo"
 label = "La démo"
 
@@ -105,6 +110,17 @@ def test_its_figures_are_the_timeline_s_not_computed_again(world, done):
     assert f"{t.cost_usd:.2f}".replace(".", ",") in text
     assert f"- runs : {sum(1 for p in t.phases for r in p.rows if r.kind == 'run')}\n" in text
     assert "- artefacts déposés : demo (1), framing (2)" in text  # a version of a type, not a file, if they were deposited together
+
+
+def test_the_recap_counts_the_pull_requests_by_address_not_by_deposit(world, done):
+    for url in (
+        "https://github.com/a/b/pull/1",
+        "https://github.com/a/b/pull/2",
+        "https://github.com/a/b/pull/3/",
+        "https://github.com/a/b/pull/3",
+    ):
+        world.cards.deposit(done, "pr", caller=DIRECTOR, url=url)
+    assert "pr (3)" in world.cards.recap(done, "Le récap.").text
 
 
 def test_the_journal_says_who_wrote_it_when_and_its_first_line(world, done):

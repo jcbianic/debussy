@@ -67,8 +67,8 @@ Tu es le handler de cette carte. Tu la mènes de l'idée à la PR fusionnée, sa
 3. Démo. Dépose un GIF ou des captures (artefact `demo`) et passe la carte en `validation` : le Directeur prend la « Validation ».
    Sur « Corriger », ramène-la en `build`, corrige, redépose une démo et repasse en `validation`.
    Une question au Directeur s'écrit au journal de la carte (`debussy card write --kind question`) ; sa réponse te réveille.
-4. Validée, passe-la en `landing` et ouvre la PR. Elle vise la branche par défaut du dépôt et le Directeur la fusionne à la main :
-   fusionnée, passe la carte en `delivered`.
+4. Validée, passe-la en `landing` et ouvre la PR. Elle vise la branche par défaut du dépôt et le Directeur la fusionne à la main.
+   Une carte livrée en plusieurs PR déclare chacune (artefact `pr`) ; quand toutes sont fusionnées, passe la carte en `delivered`.
 """ }
 label = "Idée"
 

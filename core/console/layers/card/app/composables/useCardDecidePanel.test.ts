@@ -132,3 +132,19 @@ test("the pieces of the verdict are read as text, once, while the panel shows th
   assert.equal(result.texts.value[5], "# Le cadrage");
   await unmount();
 });
+
+test("once the verdict is taken, the pieces it was taken on stay in view: the card awaits nothing more, the panel is not blank", async () => {
+  gateway.on("GET /api/cards/1", detail());
+  gateway.on("POST /api/cards/1/decisions", { taken: {}, told: "" });
+  lists(waiting(1), waiting(2));
+  nuxt.route.query = { decide: "1" };
+  const { result, unmount } = await mountComposable(() => useCardDecidePanel());
+  const before = result.pieces.value.map((p) => p.id);
+  assert.ok(before.length);
+  gateway.on("GET /api/cards/1", detail({ awaited: [] }));
+  await result.decide(OK);
+  await settle();
+  assert.deepEqual(result.awaited.value, []);
+  assert.deepEqual(result.pieces.value.map((p) => p.id), before);
+  await unmount();
+});

@@ -102,7 +102,8 @@ test("a verdict that fails says why, in red, once", async () => {
 
 test("« Carte suivante » says how many are left, and asks for the next; with none left it is not offered", async () => {
   const { find, emitted, set } = await mount(DecidePanel, { ...base, left: 2 });
-  assert.equal(text(find("[data-test=card-decide-next]")), "Carte suivante (2 restantes)");
+  assert.equal(text(find("[data-test=card-decide-next]")), "Carte suivante (2 autres à trancher)");
+  assert.equal(find("[data-test=card-decide-next]")!.getAttribute("variant"), "outline");   // the verdict is the main act while it waits
   (find("[data-test=card-decide-next]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.skip, [[]]);
   await set({ left: 0 });
@@ -112,4 +113,18 @@ test("« Carte suivante » says how many are left, and asks for the next; with n
 test("the card is read before it is drawn", async () => {
   const { find } = await mount(DecidePanel, { ...base, detail: null });
   assert.match(text(find("[data-test=card-decide-reading]"))!, /se lit/);
+});
+
+test("once the verdict is taken, the pieces stay and « Carte suivante » becomes the main button", async () => {
+  const done = detail({ awaited: [], decisions: [{ id: 6, decision: "framing", option: "go", text: "Verdict de cadrage : Go", green: true, note: "", at: "2026-11-19T12:50:31Z", actor: "director", actor_name: "director" }] });
+  const { find } = await mount(DecidePanel, { ...base, detail: done, left: 1 });
+  assert.equal(text(find("[data-test=card-decide-piece-name]")), "cadrage.md");
+  assert.equal(find("[data-test=card-decide-next]")!.getAttribute("variant"), "solid");
+});
+
+test("a link the verdict is taken on is drawn in the panel, with a way to open it, not sent to the card's page", async () => {
+  const pr = { ...framing, id: 9, type: "pr", name: "Corriger le crash", url: "https://github.com/acme/app/pull/12" };
+  const { find } = await mount(DecidePanel, { ...base, pieces: [pr], texts: {} });
+  assert.equal(find("[data-test=card-link-open]")!.getAttribute("href"), "https://github.com/acme/app/pull/12");
+  assert.match(text(find("[data-test=card-link-9]"))!, /Corriger le crash/);
 });

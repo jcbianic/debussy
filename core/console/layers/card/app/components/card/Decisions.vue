@@ -12,6 +12,7 @@ const props = withDefaults(
   { types: () => [], steps: () => [], boardIcon: "", boardName: "" },
 );
 const { t } = useI18n();
+const tongue = useTongue();
 const { lasting } = useFormat();
 const emit = defineEmits<{ decide: [choice: CardChoice]; open: [type: string] }>();
 const notes = ref<Record<string, string>>({});
@@ -54,11 +55,14 @@ function primary(x: CardAwaited) {
     </div>
     <article v-for="x in decisions" :key="x.id" class="card-decision" :data-decision="x.id">
       <div class="card-decision__act">
-        <BaseComposer surface="decision-note" :about="`card:${card.id}`" :model-value="notes[x.id] ?? ''" mode="form" :placeholder="t('card.decisions.note')" :data-test="`card-note-${x.id}`" :files="files[x.id] ?? []" @update:model-value="(v) => (notes[x.id] = v)" @update:files="(f) => (files[x.id] = f ?? [])" @submit="primary(x)" />
+        <div class="card-decision__note">
+          <BaseComposer surface="decision-note" :about="`card:${card.id}`" :model-value="notes[x.id] ?? ''" mode="form" :placeholder="t('card.decisions.note')" :data-test="`card-note-${x.id}`" :files="files[x.id] ?? []" @update:model-value="(v) => (notes[x.id] = v)" @update:files="(f) => (files[x.id] = f ?? [])" @submit="primary(x)" />
+          <small v-if="cardNoteHint(x.options, notes[x.id] ?? '', tongue)" class="card-decision__hint" :data-test="`card-note-hint-${x.id}`">{{ cardNoteHint(x.options, notes[x.id] ?? "", tongue) }}</small>
+        </div>
         <div class="card-options">
           <UButton
             v-for="o in x.options" :key="o.id" size="xl" class="card-options__btn" :color="o.id === cardPrimary(x.options, notes[x.id] ?? '') ? 'primary' : 'neutral'" :variant="o.id === cardPrimary(x.options, notes[x.id] ?? '') ? 'solid' : 'outline'"
-            :label="o.label" :loading="busy" :disabled="!cardCanChoose(o, notes[x.id] ?? '')" :data-test="`card-option-${x.id}-${o.id}`"
+            :label="o.label" :loading="busy" :disabled="!cardCanChoose(o, notes[x.id] ?? '')" :data-note="o.note || undefined" :data-test="`card-option-${x.id}-${o.id}`"
             @click="choose(x.id, o.id)"
           />
         </div>

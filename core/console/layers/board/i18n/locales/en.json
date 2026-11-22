@@ -218,7 +218,9 @@
     },
     "toDecide": {
       "verdicts": "{n} to decide",
-      "answers": "{n} answer | {n} answers"
+      "answers": "{n} answer | {n} answers",
+      "total": "Yours: {n}",
+      "tools": "{n} missing tool | {n} missing tools"
     },
     "page": {
       "openCards": "{n} open card(s)",

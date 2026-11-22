@@ -14,17 +14,17 @@ const rowAttrs = () => ({ "data-test": "conversation-row" });
 <template>
   <BaseTable :rows="conversations" :columns="columns" :row-key="(a) => a.id" :row-attrs="rowAttrs" data-test="conversations">
     <template #cell-name="{ row }">
-      <span class="assignment-name" :title="row.label || row.name">{{ row.title || row.label || row.name }}</span>
-      <span v-if="row.archived" class="assignment-title">{{ t('agent.table.archived') }}</span>
+      <span class="agent-name" :title="row.label || row.name">{{ row.title || row.label || row.name }}</span>
+      <span v-if="row.archived" class="agent-title">{{ t('agent.table.archived') }}</span>
     </template>
     <template #cell-place="{ row }"><span data-test="conversation-place">{{ agentPlace(row.owner, places, tongue) }}</span></template>
     <template #cell-session="{ row }">
-      <span v-if="row.current" class="assignment-session">
+      <span v-if="row.current" class="agent-session">
         <SessionLink :session="row.current" />
         <SessionStatus :status="row.current.status" />
-        <span v-if="row.current.awaits" class="assignment-title" data-test="conversation-awaits">{{ t('agent.conversations.awaits') }}</span>
+        <span v-if="row.current.awaits" class="agent-title" data-test="conversation-awaits">{{ t('agent.conversations.awaits') }}</span>
       </span>
-      <span v-else class="assignment-none">{{ t('agent.table.none') }}</span>
+      <span v-else class="agent-none">{{ t('agent.table.none') }}</span>
     </template>
   </BaseTable>
 </template>

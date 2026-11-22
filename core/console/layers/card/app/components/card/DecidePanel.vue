@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // The verdict of a card, in a panel the layout holds (like the steward's one on a board): the card's title and a way to its page. The body is
 // one reading zone, the only part that scrolls: a bar of tabs when there are several (a piece each, the last deposit the verdict is taken on,
-// markdown formatted, then the answers the Director gave to its questionnaire). The foot stays put: the card's own decisions (CardDecisions,
+// markdown formatted, a link drawn as the card's page draws it, then the answers the Director gave to its questionnaire). The foot stays put: the card's own decisions (CardDecisions,
 // as its page draws them), a failure, « Carte suivante ». A card with no verdict to take (already taken, or its handler owes a deposit) says
-// so in the foot and offers none. Presenter: the page reads and acts (useCardDecidePanel).
+// so in the foot and offers none; once its verdict is taken, « Carte suivante » is the main button. Presenter: the page reads and acts (useCardDecidePanel).
 import type { CardChoice } from "../../utils/cards";
 
 const props = defineProps<{
@@ -37,6 +37,7 @@ const shown = computed(() => props.pieces.filter((p) => `piece:${p.id}` === tab.
             <BaseMarkdown v-if="cardArtifactIsMarkdown(p) && texts[p.id] !== undefined" :text="texts[p.id]!" class="card-doc card-doc--md" />
             <pre v-else-if="cardArtifactIsText(p) && texts[p.id] !== undefined" class="card-doc">{{ texts[p.id] }}</pre>
             <p v-else-if="cardArtifactIsText(p)" class="card-decide__quiet">{{ t("card.decide.fileReading") }}</p>
+            <CardLink v-else-if="p.url" :link="p" />
             <NuxtLink v-else :to="cardArtifactPath(detail.card, p.type, detail.groups.flatMap((g) => g.types).find((t) => t.type === p.type)?.versions.at(-1)?.n ?? 1)" class="card-link">{{ t("card.decide.seeDeposit") }}</NuxtLink>
           </section>
           <section v-if="tab === 'answers'" class="card-decide__answers" :aria-label="t('card.decide.theirAnswers')">
@@ -51,7 +52,8 @@ const shown = computed(() => props.pieces.filter((p) => `piece:${p.id}` === tab.
                        :types="detail.type?.artifacts ?? []" :steps="detail.ask_steps" @decide="(c) => emit('decide', c)" />
         <BaseNotice v-else tone="info" icon="i-lucide-gavel" data-test="card-decide-nothing">{{ cardDecideNothing(detail, tongue) }}</BaseNotice>
         <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="card-decide-failure">{{ failure }}</BaseNotice>
-        <UButton v-if="left > 0" color="neutral" variant="outline" icon="i-lucide-chevrons-right" :label="cardDecideNextText(left, tongue)" data-test="card-decide-next" @click="emit('skip')" />
+        <UButton v-if="left > 0" :color="detail.awaited.length ? 'neutral' : 'primary'" :variant="detail.awaited.length ? 'outline' : 'solid'" icon="i-lucide-chevrons-right"
+                 :label="cardDecideNextText(left, tongue)" :autofocus="!detail.awaited.length" data-test="card-decide-next" @click="emit('skip')" />
       </div>
     </template>
   </USlideover>

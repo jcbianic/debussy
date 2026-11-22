@@ -177,3 +177,17 @@ test("the panel holds the Director's own conversations only: a message by name r
   assert.deepEqual(result.conversations.value.map((c) => c.name), ["talk-air"]);
   await unmount();
 });
+
+test("`show` opens the panel on a thread of the discussion and reads that thread's session, not the default one's", async () => {
+  const detail = about([talk("agent-air.2", "s2"), talk("agent-air", "s1")]);
+  gateway.on("GET /api/sessions/s1", session("done", "s1"));
+  gateway.on("GET /api/sessions/s2", session("done", "s2"));
+  const { result, unmount } = await mountComposable(() => useAgentConversation(detail, noop, "steward"));
+  result.show("agent-air");
+  await tick(0);
+  assert.equal(result.open.value, true);
+  assert.deepEqual([result.selected.value, result.session.value?.id, result.fresh.value], ["agent-air", "s1", false]);
+  assert.equal(gateway.to("GET /api/sessions/s1").length > 0, true);
+  assert.equal(gateway.to("GET /api/sessions/s2").length, 0, "the default thread is not read");
+  await unmount();
+});
