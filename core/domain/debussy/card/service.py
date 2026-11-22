@@ -120,6 +120,7 @@ from debussy.card.views import (
     AwaitingCard,
     AwaitingCards,
     BoardStats,
+    BoardStays,
     CardActivity,
     CardAgent,
     CardChange,
@@ -169,6 +170,7 @@ from debussy.card.views import (
     Split,
     SplitGroup,
     StateLineView,
+    StateStays,
     StewardCard,
     Stewards,
     StewardState,
@@ -1322,24 +1324,20 @@ class Cards:
             recapped_at=last.at if (last := _last_recap(journal)) else "",
             measure=j.measure_rows(j.measurement(m) if (m := _last_measured(journal)) else None),
             split=self._split_of(c),
-            targets=self._gaps(c, cycles, cost, now, lambda: [*sessions, *below]),
+            targets=self._gaps(c, cycles, cost, now),
         )
 
-    def _gaps(
-        self, c: CardEntry, cycles: Cycles | None, cost: float, now: str, owned: Callable[[], Sequence[SessionView]]
-    ) -> builtins.list[GapView]:
+    def _gaps(self, c: CardEntry, cycles: Cycles | None, cost: float, now: str) -> builtins.list[GapView]:
         """The gaps of `c`, as its page shows them: each with its state's label."""
         labels = {x.id: x.label for x in cycles.cards.states} if cycles else {}
-        return [GapView.of(g, labels.get(g.state, g.state) if g.state else "") for g in self._figures(c, cycles, cost, now, owned)]
+        return [GapView.of(g, labels.get(g.state, g.state) if g.state else "") for g in self._figures(c, cycles, cost, now)]
 
-    def _figures(
-        self, c: CardEntry, cycles: Cycles | None, cost: float, now: str, owned: Callable[[], Sequence[SessionView]]
-    ) -> tuple[Gap, ...]:
+    def _figures(self, c: CardEntry, cycles: Cycles | None, cost: float, now: str) -> tuple[Gap, ...]:
         """The targets of `c`'s board that apply to it, read at `now` (ADR 0078): the one definition of its three figures. Its cost is
         `cost`; its lead runs from its birth to now while it is under way, to its success when it has succeeded, and none when it failed;
-        its stay, under way alone, is the time in its state, and, when that is above the target, the time the card was not held aside nor
-        awaiting the Director (the open phase of its timeline, `owned` its sessions, read only then): waiting for a place counts. Nothing
-        is read when no target applies, or off the board (archived)."""
+        its stay, under way alone, is the time in its state, and, when that is above the target, its net time (`Split.net`, read from
+        the open phase of its journal: no session is read): waiting for a place counts. Nothing is read when no target applies, or off
+        the board (archived)."""
         if cycles is None or c.archived_at is not None or not (targets := cycles.cards.targets):
             return ()
         outcome = cycles.cards.outcome(c.state)
@@ -1347,19 +1345,53 @@ class Cards:
         stay, limit = None, dict(targets.stay).get(c.state)
         if not outcome and limit is not None:
             stay = round(seconds(c.state_at or c.created_at, now))
-            if stay > limit and (phase := next((p for p in self._told(c, owned()).phases if p.open), None)):
-                stay = phase.split.work_s + phase.split.system_s
+            with self._lock:
+                journal, held = self._journal(c.id)
+            if stay > limit and (phase := next((p for p in self._phases(c, journal, held, cycles, now) if p.open), None)):
+                stay = phase.split.net
         return targets.gaps(c.type, c.state, cost=cost, lead_s=lead, stay_s=stay)
 
     def _live_gaps(self, cards: Sequence[CardEntry], cycles: Cycles) -> builtins.list[tuple[CardEntry, tuple[Gap, ...]]]:
         """The gaps of live cards of one board, read at one instant for the pass (`Pass.targets`): their costs in one read, a card's
-        sessions only when its stay is over its target."""
+        journal only when its stay is over its target."""
         costs, now = self._costs(cards), self._clock()
-        return [(c, self._figures(c, cycles, costs[c.id], now, partial(self._reached, c.id))) for c in cards]
+        return [(c, self._figures(c, cycles, costs[c.id], now)) for c in cards]
 
-    def _reached(self, card: int) -> builtins.list[SessionView]:
-        """Every session that works for a card: the ones its stay is read from."""
-        return self._reach(card).sessions
+    def _phases(
+        self, c: CardEntry, journal: Sequence[Entry], held: Mapping[int, Artifact], cycles: Cycles | None, now: str
+    ) -> tuple[tl.Phase, ...]:
+        """The phases of `c`'s timeline told from its journal alone, no run read: the split between work and system is not right, but
+        the net time (`Split.net`) does not depend on it. Its end is `now`, or when it was archived."""
+        end, live = c.archived_at or now, c.archived_at is None
+        return tl.timeline(journal, (), self._awaits(c, journal, held, cycles), end=end, live=live).phases
+
+    def stays(self, board: str) -> BoardStays:
+        """The stays of a board's cards in each state that is not an end, over the 30 days before now and, for a comparison, the 30
+        before (`stats.stays`, ADR 0078, D11): the cards, archived ones too, that moved within the last 60 days, their journals read
+        under one lock and no session read. A read of its own, on demand: it replays each journal, so it is never polled with `stats`."""
+        cycles, now = self._cycle_for(board), self._clock()
+        since = shifted(now, -st.MONTH)
+        with self._lock:
+            recent = [
+                c for c in self._store.listed(board=board, archived=None) if (c.state_at or c.created_at) >= shifted(now, -2 * st.MONTH)
+            ]
+            read = [(c, *self._journal(c.id)) for c in recent]
+        phases = [
+            [st.Span(p.state, p.start, p.end, p.split.net, p.split.wait) for p in self._phases(c, journal, held, cycles, now)]
+            for c, journal, held in read
+        ]
+        states = [x for x in cycles.cards.states if not x.end]
+        limits = dict(cycles.cards.targets.stay)
+        rows = st.stays(phases, [x.id for x in states], limits, now)
+        label = {x.id: x.label for x in states}
+        name = self._board_names([board]).get(board, board)
+        return BoardStays(
+            board=board,
+            board_name=name,
+            since=since,
+            until=now,
+            states=[StateStays.of(r, label[r.state]) for r in rows],
+        )
 
     def _missed(self, cards: Sequence[CardEntry], cycles: Cycles | None) -> dict[int, builtins.list[str]]:
         """What the pass judged over their targets, by card (`d.missed`), from the ledger alone; none on a board without targets. Under the lock."""

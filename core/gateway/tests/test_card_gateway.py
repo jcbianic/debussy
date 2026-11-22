@@ -129,6 +129,16 @@ def test_what_a_board_has_cost_and_delivered_is_served(client, world):
     assert client.get("/cards/board/ghost/stats").status_code == 404
 
 
+def test_the_stays_of_a_board_are_served_state_by_state(client, world):
+    world.define("auto", AUTO)
+    got = client.get("/cards/board/auto/stays").json()
+    assert (got["board"], got["board_name"]) == ("auto", "Auto") and got["since"] < got["until"]
+    states = got["states"]
+    assert [s["state"] for s in states] == ["review", "delivered"]  # in the board's order
+    assert all(s["entries"] == 0 and s["net_median_s"] is None and s["over"] is None for s in states)
+    assert client.get("/cards/board/ghost/stays").status_code == 404
+
+
 def test_the_targets_of_a_card_and_the_medians_of_a_type_are_served(client, world):
     world.define("auto", AUTO + "[targets]\ncost = { work = 2.0 }\n")
     client.post("/cards", json={"title": "T", "board": "auto"})

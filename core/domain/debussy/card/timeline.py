@@ -67,6 +67,11 @@ class Split:
     wait: int = 0
     system: int = 0
 
+    @property
+    def net(self) -> int:
+        """The span less the Director's wait and the pause: work and system, the one definition of a net stay (ADR 0078, D2, D11)."""
+        return self.work + self.system
+
 
 @dataclass(frozen=True)
 class Row:

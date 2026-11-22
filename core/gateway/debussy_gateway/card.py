@@ -15,6 +15,7 @@ GET    /cards/board/{board}?query=&agent=       a board's cards not archived (th
                                                  why refused; `turns`: its capacity, who works and who waits for a place
 GET    /cards/home?session=                      where a session belongs: its card and board, or its board (a steward), or nothing
 GET    /cards/board/{board}/stats                what a board has cost and delivered: the ledger alone
+GET    /cards/board/{board}/stays                the stays of a board in each state over 30 days, net and raw, with the 30 days before: a read of its own, never polled (it replays each journal)
 GET    /cards/board/{board}/waiting              what waits on a board, by reason, whatever its search: the ledger alone
 GET    /cards/awaiting?board=                    the cards not archived that await the Director, every board or one, the longest wait first, each board's tally
 GET    /cards/counts                             every board's cards not archived, by state: the sidebar's bars, the ledger alone
@@ -76,6 +77,7 @@ from debussy.card import (
     Ask,
     AwaitingCards,
     BoardStats,
+    BoardStays,
     CardCost,
     CardCounts,
     CardDetail,
@@ -192,6 +194,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/board/{board}/stats", response_model=BoardStats)
     def board_stats(board: str) -> BoardStats:
         return bricks().cards.stats(board)
+
+    @r.get("/board/{board}/stays", response_model=BoardStays)
+    def board_stays(board: str) -> BoardStays:
+        return bricks().cards.stays(board)
 
     @r.get("/board/{board}/quality", response_model=QualityTrend)
     def board_quality(board: str) -> QualityTrend:
