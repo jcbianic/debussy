@@ -2,10 +2,15 @@
 // with this file (`pnpm lint` does, and lint/rules.test.mjs). Only the i18n rules apply to them: Nuxt's configuration is kept for its parsers
 // and plugins, its rules dropped. Widening it to the rest of the console's rules is another subject.
 import vueI18n from "@intlify/eslint-plugin-vue-i18n";
-import withNuxt from "./.nuxt/eslint.config.mjs";
 import { RAW_TEXT } from "./lint/debussy.mjs";
 
-const parsersOnly = (await withNuxt(...vueI18n.configs["flat/base"])).map((config) => Object.fromEntries(Object.entries(config).filter(([key]) => key !== "rules")));
+// Nuxt's configuration looks for TypeScript from the working folder, `extensions/` here, which has none: its parser is found from this one.
+const from = process.cwd();
+process.chdir(import.meta.dirname);
+const { default: withNuxt } = await import("./.nuxt/eslint.config.mjs");   // its configuration is made when it is imported
+const nuxt = await withNuxt(...vueI18n.configs["flat/base"]);
+process.chdir(from);
+const parsersOnly = nuxt.map((config) => Object.fromEntries(Object.entries(config).filter(([key]) => key !== "rules")));
 
 export default [
   ...parsersOnly,

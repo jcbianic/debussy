@@ -165,10 +165,3 @@ def test_past_the_day_s_cap_events_are_dropped_and_one_capped_is_written(tmp_pat
     again = Store(tmp_path, 30, cap=3, today=lambda: DAY)  # a restart counts the lines and knows the cap was written
     again.add([{"n": 10}])
     assert (tmp_path / "2026-11-22.jsonl").read_text().splitlines() == lines
-
-
-def test_files_older_than_days_go_at_the_first_write_of_a_day(tmp_path):
-    for name in ("2026-10-22", "2026-10-23", "2026-11-21", "notes"):
-        (tmp_path / f"{name}.jsonl").write_text("{}\n")
-    Store(tmp_path, 30, today=lambda: DAY).add([{"n": 1}])
-    assert sorted(p.stem for p in tmp_path.iterdir()) == ["2026-10-23", "2026-11-21", "2026-11-22", "notes"]

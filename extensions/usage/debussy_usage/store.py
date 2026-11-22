@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import threading
 from collections.abc import Callable, Iterable
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -23,7 +23,7 @@ def utc_today() -> date:
 
 
 class Store:
-    """The files of `folder`, kept `days` days. Safe among threads; the folder is made at the first write."""
+    """The files of `folder`; `days` is how long they will be kept (their removal comes with T4). Safe among threads; the folder is made at the first write."""
 
     def __init__(self, folder: Path, days: int, cap: int = CAP, today: Callable[[], date] = utc_today) -> None:
         self.folder, self.days, self.cap, self.today = folder, days, cap, today
@@ -52,16 +52,9 @@ class Store:
         return self.folder / f"{day.isoformat()}.jsonl"
 
     def _open(self, day: date) -> None:
-        """The first write of a day: its count is that of the lines already there, and the files older than `days` go."""
+        """The first write of a day: its count is that of the lines already there. (The files older than `days` go with T4's « Effacer ».)"""
         self.folder.mkdir(parents=True, exist_ok=True)
         existing = self._file(day).read_text(encoding="utf-8").splitlines() if self._file(day).exists() else []
         if CAPPED in existing:
             self.capped.add(day)
         self.counts[day] = len([line for line in existing if line != CAPPED])
-        oldest = day - timedelta(days=self.days)
-        for f in self.folder.glob("*.jsonl"):
-            try:
-                if date.fromisoformat(f.stem) < oldest:
-                    f.unlink()
-            except ValueError:
-                continue  # not a day's file: not ours to remove
