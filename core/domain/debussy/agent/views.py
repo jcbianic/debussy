@@ -635,12 +635,14 @@ class TemplateView(View):
 
 
 class Citation(View):
-    """A command a file of the instance's agents cites: `command` as written, `words` (`thing show`) and `options` (`--id`)."""
+    """A command a file of the instance's agents cites: `command` as written, `words` (`thing show`) and `options` (`--id`), and `wrong`, why
+    the CLI lacks it (or that no list of its commands is known yet)."""
 
     agent: str
     command: str
     words: list[str]
     options: list[str]
+    wrong: str = ""  # why this CLI lacks it (a word that is no command, an option it does not take); empty when it has it
 
 
 class AgentPreview(View):

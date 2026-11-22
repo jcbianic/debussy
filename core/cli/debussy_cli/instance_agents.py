@@ -25,7 +25,7 @@ import typer
 from typer.core import TyperGroup
 from typer.main import get_command
 
-from debussy.agent import AgentPreview, Citation
+from debussy.agent import AgentPreview
 from debussy.kernel.errors import invalid
 from debussy_cli import wiring
 from debussy_cli.common import Json, caller_of, guarded, output
@@ -55,6 +55,7 @@ def list_(as_json: Json = False) -> None:
 def pull(template: Template, source: Source = "", yes: Yes = False, as_json: Json = False) -> None:
     """Copy a template into the instance's agents/. Refused when the file exists. From a source: the screen first, then the pull."""
     d = wiring.debussy()
+    d.assignments.templates.know(commands())
     shown = ""
     if source:
         preview = d.assignments.templates.preview(template, source)
@@ -79,29 +80,41 @@ def diff(template: Template) -> None:
 @guarded
 def check() -> None:
     """Re-read the commands the instance's agent files cite against this CLI."""
-    cited = wiring.debussy().assignments.templates.cited()
-    wrong = _wrongs(cited)
-    for c, why in wrong:
-        typer.echo(f"agents/{c.agent}.toml: {c.command}: {why}")
+    templates = wiring.debussy().assignments.templates
+    templates.know(commands())
+    cited = templates.cited()
+    wrong = [c for c in cited if c.wrong]
+    for c in wrong:
+        typer.echo(f"agents/{c.agent}.toml: {c.command}: {c.wrong}")
     if wrong:
         raise invalid("BAD_COMMAND", f"{len(wrong)} commande(s) citée(s) ne se lisent plus")
     typer.echo(f"ok: {len(cited)} command(s) cited, all exist")
 
 
-def _wrongs(cited: list[Citation]) -> list[tuple[Citation, str]]:
-    """The commands among `cited` that this CLI lacks, each with why."""
+def commands() -> dict[str, list[str]]:
+    """The commands this CLI has, each one's path (`card show`, and a group's, `card`) and the options it takes: what the domain checks the
+    commands cited against (`debussy start` writes it too)."""
     from debussy_cli.app import app as root  # imported here: the root imports this noun
 
-    tree = get_command(root)  # built once: typer reads every command's signature to build it, 0.2 s
-    return [(c, why) for c in cited if (why := _wrong(tree, c))]
+    found: dict[str, list[str]] = {}
+
+    def walk(command: Any, path: list[str]) -> None:
+        if path:
+            found[" ".join(path)] = sorted({o for p in command.params for o in (*p.opts, *p.secondary_opts)})
+        if isinstance(command, TyperGroup):
+            for name, sub in command.commands.items():
+                walk(sub, [*path, name])
+
+    walk(get_command(root), [])  # built once: typer reads every command's signature to build it, 0.2 s
+    return found
 
 
 def _screen(p: AgentPreview, yes: bool) -> None:
     """What a pull from a source would write, shown before it does: refused (2, BAD_COMMAND) when it cites a command this CLI lacks, then
     confirmed on a terminal or by `--yes`."""
-    if wrong := _wrongs(p.commands):
-        for c, why in wrong:
-            typer.echo(f"{p.word}: {c.command}: {why}")
+    if wrong := [c for c in p.commands if c.wrong]:
+        for c in wrong:
+            typer.echo(f"{p.word}: {c.command}: {c.wrong}")
         raise invalid("BAD_COMMAND", f"{len(wrong)} commande(s) citée(s) par {p.word} n'existent pas dans cette CLI : rien n'est tiré")
     missing = f" (not in the catalogue: {', '.join(p.missing_skills)})" if p.missing_skills else ""
     face = (
@@ -135,19 +148,3 @@ def _screen(p: AgentPreview, yes: bool) -> None:
     if not sys.stdin.isatty():
         raise invalid("CONFIRM", "pas de terminal où confirmer : relisez l'écran, puis relancez avec --yes")
     typer.confirm(f"Pull {p.word} from {p.source}?", abort=True)
-
-
-def _wrong(root: object, c: Citation) -> str:
-    """Why a cited command is wrong: a word that is no command, or an option its command does not take; empty when it is right."""
-    command: Any = root
-    walked: list[str] = []
-    for word in c.words:
-        if not isinstance(command, TyperGroup):
-            break
-        found = command.commands.get(word)
-        if found is None:
-            return f"no command `debussy {' '.join([*walked, word])}`"
-        command, walked = found, [*walked, word]
-    taken = {o for p in command.params for o in (*p.opts, *p.secondary_opts)} | {"--help"}
-    unknown = [o for o in c.options if o not in taken]
-    return f"`debussy {' '.join(walked)}` takes no {', '.join(unknown)}" if unknown else ""

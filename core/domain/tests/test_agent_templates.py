@@ -218,6 +218,9 @@ face = "avatars/ravel.png"
 """
 
 
+KNOWN = {"agent": [], "agent show": ["--id"], "session": [], "session show": ["--id"]}  # command path -> the options it takes
+
+
 def commit_all(root: Path) -> None:
     subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
     subprocess.run(["git", "-C", str(root), "commit", "-q", "-m", "templates"], check=True)
@@ -253,6 +256,7 @@ def instance(world, tmp_path, remote):
         faces=lambda: {"ravel.png"},
     )
     world.assignments.skills.add("acme/templates", DIRECTOR)
+    world.assignments.templates.know(KNOWN)  # what `debussy start` writes: the commands the CLI has
     return world
 
 
@@ -341,3 +345,42 @@ def test_a_pull_at_the_version_shown_is_refused_when_the_source_moved_since(inst
     again = t.preview("ravel", "acme/templates")
     id = t.pull("ravel", DIRECTOR, source="acme/templates", version=again.version).agent
     assert (agents_of(instance) / f"{id}.toml").read_text() == again.text
+
+
+def test_a_command_the_cli_lacks_is_marked_wrong_in_the_preview_and_the_files_cited(instance, remote):
+    t = instance.assignments.templates
+    (remote / "agents" / "ravel.toml").write_text(RAVEL + "# `debussy agent shw` and `debussy agent show --idd 3`\n")
+    commit_all(remote)
+    instance.assignments.skills.update("", DIRECTOR)
+    marks = [(c.command, c.wrong) for c in t.preview("ravel", "acme/templates").commands]
+    assert marks == [
+        ("debussy agent show", ""),
+        ("debussy agent shw", "no command `debussy agent shw`"),
+        ("debussy agent show", "`debussy agent show` takes no --idd"),
+    ]
+    (agents_of(instance) / "lead.toml").write_text('instructions = "`debussy session sho` puis `debussy session show --id 3`"\n')
+    assert [c.wrong for c in t.cited()] == []  # `lead` is no agent the registry emitted: not read
+    id = t.issue()
+    (agents_of(instance) / f"{id}.toml").write_text('instructions = "`debussy session sho` puis `debussy session show --id 3`"\n')
+    assert [(c.command, c.wrong) for c in t.cited()] == [
+        ("debussy session sho", "no command `debussy session sho`"),
+        ("debussy session show", ""),
+    ]
+
+
+def test_a_pull_from_a_source_that_cites_a_command_the_cli_lacks_is_refused_before_any_write(instance, remote):
+    t = instance.assignments.templates
+    (remote / "agents" / "ravel.toml").write_text(RAVEL.replace("agent show", "agent shw"))
+    commit_all(remote)
+    instance.assignments.skills.update("", DIRECTOR)
+    assert refusal(lambda: t.pull("ravel", DIRECTOR, source="acme/templates")) == (Kind.INVALID, "BAD_COMMAND")
+    assert not list(agents_of(instance).glob("*.toml")) and "[[agent]]" not in (instance.folder.parent / "library.toml").read_text()
+
+
+def test_without_the_list_every_command_cited_is_unverified_and_a_pull_from_a_source_is_refused(instance, tmp_path):
+    (tmp_path / "rt" / "cli-commands.json").unlink()
+    t = instance.assignments.templates
+    [c] = t.preview("ravel", "acme/templates").commands
+    assert "relancez debussy start" in c.wrong
+    assert refusal(lambda: t.pull("ravel", DIRECTOR, source="acme/templates")) == (Kind.INVALID, "BAD_COMMAND")
+    assert not list(agents_of(instance).glob("*.toml"))

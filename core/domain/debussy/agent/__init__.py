@@ -40,9 +40,12 @@ Its interface is this package, and nothing else may be imported from outside the
                                   # `k7m2qx`) and writes `agents/k7m2qx.toml` with its persona's name alone; none is typed, two may bear the same name
     assignments.templates             the agent templates the package carries (ADR 0032, D6 bis; the instance pulls them, never at start):
                                   .list(), .pull(id, caller) (copied into `agents/<emitted id>.toml` under `template = "<id>"`: the Director's, refused
-                                  where an agent already comes from it), .diff(id), .cited(); and the templates of a library plugged in (ADR 0083):
+                                  where an agent already comes from it), .diff(id), .cited() (each `Citation` with `wrong`: why the CLI lacks the command, read
+                                  from `<runtime>/cli-commands.json`, which `debussy start` writes with `remember_commands(runtime, known)` and
+                                  `.know(known)` too; absent, every command is unverified), and the templates of a library plugged in (ADR 0083):
                                   .preview(word, source) (`AgentPreview`: what it grants, its face, the file whole; written nowhere) then
-                                  .pull(word, caller, source=) (the file as shown, no `template` line, its `[[agent]]` line in library.toml)
+                                  .pull(word, caller, source=) (the file as shown, no `template` line, its `[[agent]]` line in library.toml; INVALID `BAD_COMMAND` before any write when it
+                                  cites a command the CLI lacks)
     assignments.skills                the libraries of skills the instance plugs in, the skills it pulls from them or owns, and what an agent
                                   has installed (ADR 0066, ADR 0077): `.sources()`, `.add(ref, caller)`, `.remove`, `.update`, `.catalogue()`,
                                   `.show(name)`, `.pull(names, caller)`, `.upgrade`, `.drop`, `.own(name, caller)`, `.write`, `.edit`,
@@ -118,6 +121,7 @@ from debussy.agent.store import (
     SCHEMA_V9,
     SCHEMA_V10,
 )
+from debussy.agent.templates import remember as remember_commands
 from debussy.agent.views import (
     AgentComparisons,
     AgentCosts,
@@ -134,7 +138,6 @@ from debussy.agent.views import (
     AssignmentView,
     AvatarView,
     Birth,
-    Citation,
     Delegation,
     Installed,
     Learning,
@@ -227,7 +230,6 @@ __all__ = [
     "AvatarView",
     "Avatars",
     "Birth",
-    "Citation",
     "Delegation",
     "DocumentList",
     "DocumentRead",
@@ -254,5 +256,6 @@ __all__ = [
     "live_conversation",
     "parse_agent",
     "pick_conversation",
+    "remember_commands",
     "wire",
 ]

@@ -16,13 +16,14 @@ no version).
                                   `version` the preview showed, REFUSED (MOVED) when the source holds another since: what is written is what was shown
     .preview(word, source)        what that pull would write and what it grants, read and checked, written nowhere (`AgentPreview`): INVALID
                                   (BAD_AGENT) for a file that is no TOML, that the grammar refuses (`[[test]]`, a routine) or that carries a
-                                  `template` line; REFUSED (EXISTS) for a template already pulled from that source
+                                  `template` line; REFUSED (EXISTS) for a template already pulled from that source. Its `commands` carry `wrong`; a pull with one wrong is INVALID (BAD_COMMAND)
     .issue()                      a new id for an agent, emitted: never a file's, nor a template's word
     .adopted(stem)                whether the file `stem` is an agent: an id the registry emitted; the others are refused
     .refusal(stem)                why a file is no agent: nothing emitted its id
     .diff(word)                   the file of the agent from the template against it, line by line
     .resolve(ref)                 the agent a reference names: an id the registry emitted, else the agent from that template, else the word itself; else INVALID
-    .cited()                      the commands the instance's files cite (`Citation`), for the CLI to check against its own
+    .cited()                      the commands the instance's files cite (`Citation`), each with `wrong` against `<runtime>/cli-commands.json`
+                                  (`know(known)`, `remember(runtime, known)`: what the CLI writes; absent, unverified: `relancez debussy start`)
     .unfilled(posts)              the references of `posts` that no agent fills and that name a template
     .rekey(agents)                the files of `agents/` under the ids the ledger's migration drew (ADR 0076, once): renamed, an id emitted for a file
                                   the ledger never cited, `template` said for a template's word; the map of the files that moved"""
@@ -30,13 +31,14 @@ no version).
 from __future__ import annotations
 
 import builtins
+import json
 import tomllib
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 from debussy.agent import learning
 from debussy.agent.folder import Folder
-from debussy.agent.identity import AGENTS, Agent, cited, parse, template_of
+from debussy.agent.identity import AGENTS, Agent, cited, parse, template_of, wrong
 from debussy.agent.lockfile import FILE, Line
 from debussy.agent.model import KIND, checked_role
 from debussy.agent.upstream import SHORT, Upstream
@@ -48,6 +50,14 @@ from debussy.kernel.errors import DomainError, invalid, not_found, refused
 PACKAGE = Path(__file__).parent / "templates"
 FOLDER = "agents"  # in a source: `agents/<word>.toml`
 LIMIT = 256 * 1024  # a file of an agent is some KB
+COMMANDS = "cli-commands.json"  # in the runtime: the commands the CLI has, written by `debussy start` ({"thing show": ["--id", …], …})
+UNKNOWN = "non vérifiée : la liste des commandes de la CLI manque, relancez debussy start"
+
+
+def remember(runtime: Path, known: Mapping[str, Sequence[str]]) -> None:
+    """The commands the CLI has (each one's path and the options it takes), written where the domain reads them."""
+    runtime.mkdir(parents=True, exist_ok=True)
+    (runtime / COMMANDS).write_text(json.dumps(known, indent=1, sort_keys=True))
 
 
 def offers(root: Path) -> dict[str, Path]:
@@ -71,11 +81,12 @@ class Templates:
         faces: Callable[[], set[str]] = set,
     ):
         self._agents, self._ids, self._source = agents, ids, source or PACKAGE
+        self._runtime = runtime or (agents.parent / "runtime" if agents is not None else Path("runtime"))
         self._folder = folder or Folder(agents)
         self._skills, self._faces = skills, faces
         self._up = Upstream(
             agents.parent / FILE if agents is not None else None,
-            (runtime or (agents.parent / "runtime" if agents is not None else Path("runtime"))) / "skills",
+            self._runtime / "skills",
             kind="agent",
             check=checked_role,
             only="seul le Directeur tire un template d'agent (ADR 0032, D6 bis)",
@@ -112,6 +123,10 @@ class Templates:
         origins = self._origins()  # the instance's files read once, not once per template
         return [*(self._view(id, origins) for id in self._ids_of_templates()), *self._offered()]
 
+    def know(self, known: Mapping[str, Sequence[str]]) -> None:
+        """The commands the CLI has, written in the runtime (`remember`): what a command cited is checked against."""
+        remember(self._runtime, known)
+
     def preview(self, word: str, source: str) -> AgentPreview:
         _, text, agent, path = self._load(word, source)
         if made := self._from(source, path):
@@ -131,7 +146,7 @@ class Templates:
             effort=agent.effort or "",
             skills=list(agent.skills or ()),
             missing_skills=[s for s in agent.skills or () if s not in self._skills()],
-            commands=[Citation(agent=word, command="debussy " + " ".join(w), words=w, options=o) for w, o in cited(text)],
+            commands=self._marked([(word, w, o) for w, o in cited(text)]),
             face=face,
             face_missing=missing,
             face_offer=name if missing and face.startswith("avatars/") and name in self._faces() else "",
@@ -184,11 +199,7 @@ class Templates:
 
     def cited(self) -> builtins.list[Citation]:
         """The commands each file of the instance's agents cites, in the order of its text."""
-        return [
-            Citation(agent=stem, command="debussy " + " ".join(words), words=words, options=options)
-            for stem in self._read()
-            for words, options in self._folder.read(stem, _cited) or []
-        ]
+        return self._marked([(stem, words, options) for stem in self._read() for words, options in self._folder.read(stem, _cited) or []])
 
     def unfilled(self, posts: Sequence[AgentPost]) -> builtins.list[Unfilled]:
         """The references of the posts (`posts`) that no agent fills (no file of that id, none from that template) and that name a template:
@@ -230,6 +241,8 @@ class Templates:
         """`word` of `source` written as a new agent, the file as the preview shows it, and its line `[[agent]]` written."""
         self._up.writable()
         version, text, _, path = self._load(word, source)
+        if bad := [c for c in self._marked([(word, w, o) for w, o in cited(text)]) if c.wrong]:
+            raise invalid("BAD_COMMAND", f"{len(bad)} commande(s) citée(s) par {word} n'existent pas dans cette CLI : rien n'est tiré")
         if shown and not version.startswith(shown):
             raise refused(
                 "MOVED",
@@ -268,6 +281,17 @@ class Templates:
                 f"{path} porte une ligne `template` : un agent tiré d'un dépôt n'en a pas, sa provenance est sa ligne de library.toml (ADR 0083, D7)",
             )
         return version, text, parse(word, table, f"{source}:{path}"), path
+
+    def _marked(self, found: Sequence[tuple[str, builtins.list[str], builtins.list[str]]]) -> builtins.list[Citation]:
+        """The commands cited (agent, words, options), each with why the CLI lacks it; unverified when no list of its commands is known."""
+        try:
+            known = json.loads((self._runtime / COMMANDS).read_text())
+        except OSError, ValueError:
+            known = None
+        return [
+            Citation(agent=a, command="debussy " + " ".join(w), words=w, options=o, wrong=UNKNOWN if known is None else wrong(known, w, o))
+            for a, w, o in found
+        ]
 
     def _from(self, source: str, path: str) -> Line | None:
         """The line of the agent already pulled from `path` of `source`."""
