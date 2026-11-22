@@ -84,7 +84,7 @@ ADAPTERS = {
     "card": {"service", "store", "pass_"},
     "host": {"service", "store", "probe"},
     "queue": {"service", "store", "runner", "_supervise", "fake"},
-    "account": {"service", "store", "claude", "quota"},
+    "account": {"service", "store", "claude", "provider", "vibe", "quota"},  # provider: the port, as session's runner
     "instance": {"service", "scaffold", "shortcuts", "upkeep", "icon", "rekey"},  # icon, rekey: by pathlib
     "runtime": {"service", "store", "cycle", "update", "backup"},
     "artifact": {"service", "store"},
@@ -486,9 +486,9 @@ INTERFACE = {
         13,
     ),  # + SCHEMA_V11, Named: who a job is for (its name, its agent, card and board), read once at the deposit through a callback of build.py and kept on the job (card 88, T5); + SCHEMA_V10, pause, resume: the Director holds the line, kept in the ledger, what is asked waits with its reason (card 88, T1); + SCHEMA_V9: the jobs by state, so that the line is read without every job that ever ran ; + SCHEMA_V5 : la limite, le pic et la cause d'un job (carte 54) ; + size : `run ceilings --mem 8G` ; + SCHEMA_V6 : le plafond mémoire au grand livre (carte 54) ; + SCHEMA_V7, report: the end of a detached job is told to its owner, once (card 46, T1); + SCHEMA_V8: jobs.label, a nullable column (card 2)
     "account": (
-        14,
-        12,
-    ),  # + holds: what the quota's pace holds back, the ledger alone, which build.py hands Session as its `pace` callback (card 109, T2)
+        15,
+        13,
+    ),  # + holds: what the quota's pace holds back, the ledger alone, which build.py hands Session as its `pace` callback (card 109, T2); + Checked, check: a harness's account tried by the smallest run of its CLI, kept nowhere, which the CLI, the gateway and the console's account page ask for the second port of the account (ADR 0020 D12, card 101, T4)
     "instance": (
         13,
         18,
@@ -585,7 +585,12 @@ REACHED_BY_TESTS: dict[str, set[str]] = {
     "board": {"definition", "grammar", "model", "poste", "prompts", "store"},
     "card": {"journal", "model", "prune", "recap", "relations", "store", "timeline"},  # its pure rules and its store, past the package
     "queue": {"runner", "model"},  # the real executor tested alone; the admission reached past the package
-    "account": {"claude", "model"},  # `claude auth` played; the quota's rules reached past the package
+    "account": {
+        "claude",
+        "model",
+        "provider",
+        "vibe",
+    },  # `claude auth` and `vibe -p` played; the port and the quota's rules reached past the package
     # the instance's files reached one by one, until the module is thought again (ADR 0064)
     "instance": {"attention", "icon", "rekey", "rename", "scaffold", "shortcuts", "upkeep"},
     "runtime": {"update"},  # the dev instance's commits played (`commits`, `git=`), until the dev mode goes (ADR 0064 D2)

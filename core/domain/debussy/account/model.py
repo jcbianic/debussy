@@ -21,6 +21,7 @@ class Login(View):
 
     url: str
     started_at: str
+    wants: str = "code"  # what the person gives it: the `code` the page shows (Claude Code), or a `key` made at `url` (Mistral Vibe)
 
 
 class Expected(View):
@@ -56,6 +57,7 @@ def look_due(e: Expected, now: str) -> bool:
 class Account(View):
     """The Claude Code account Debussy's sessions run under. Each text is "" when Claude Code does not say it."""
 
+    harness: str = "claude"  # whose account it is: `claude` or `vibe` (the second port, provider.py)
     logged_in: bool
     method: str = ""  # how Claude Code is authenticated (`authMethod`: claude.ai, oauth_token, api_key…)
     provider: str = ""  # who serves the model (`apiProvider`: firstParty, bedrock, vertex…)
@@ -63,8 +65,20 @@ class Account(View):
     organization: str = ""
     plan: str = ""  # the subscription (`subscriptionType`: pro, max, team…)
     expires_at: str = ""  # when the login ends (`loginExpiresAt`), when it does
+    hint: str = ""  # the last four characters of the key, when the login is a key (never more)
+    source: str = ""  # where the login comes from, when the CLI says it (`.env`)
     login: Login | None = None  # a login under way, waiting for its code
     expected: Expected = Expected()  # the account the instance expects, against this one
+
+
+class Checked(View):
+    """An account and what trying it came to (`Accounts.check`): `ok` when the CLI answered, `why` what it said when not, `at` when.
+    Kept nowhere."""
+
+    account: Account
+    ok: bool
+    why: str = ""
+    at: str
 
 
 def parse(code: int, out: str) -> Account:
