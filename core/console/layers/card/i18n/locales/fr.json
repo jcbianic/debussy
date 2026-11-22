@@ -490,6 +490,7 @@
     "dash": {
       "description": "Description",
       "versions": "{n} version | {n} versions",
+      "pulls": "{n} PR",
       "refresh": "Actualiser"
     },
     "panel": {

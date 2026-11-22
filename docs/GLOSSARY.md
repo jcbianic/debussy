@@ -680,7 +680,8 @@ _Avoid_: Facultative artifact, hidden artifact
 An artifact whose type's form is `link`: an https address (a pull request, a ticket), deposited with `--url` where a file takes
 `--file`, with a title for its journal line (by default the address). What GitHub says now of a pull request (open, merged,
 closed) is read on demand and never kept: it would go stale. A link GitHub cannot say anything of is shown without a state.
-French: *lien*.
+For a link, a "version" is an address (a vocabulary debt, card 110): each distinct address deposited is its own item, listed with its
+state, and depositing the same address again adds nothing; a card delivered in several pull requests declares each of them. French: *lien*.
 _Avoid_: PR (a pull request is one kind of link, not a form of its own)
 
 **Prototype**:

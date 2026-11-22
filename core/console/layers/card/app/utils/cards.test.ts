@@ -409,6 +409,16 @@ test("a pull request is a link the board says is one, with its title from GitHub
   assert.deepEqual(cardPulls(railGroups, { 7: { id: 7, pull: false, state: "", title: "" } }), []);   // a link that is no pull request
 });
 
+test("a pull request address deposited twice is one pull, read by its last deposit; the open one is the first open, not the latest", () => {
+  const dep = (id: number, url: string) => ({ id, type: "pr", name: url, url, at: "" });
+  const type = { type: "pr", label: "La PR", form: "link", count: 3, versions: [{ n: 1, deposits: [dep(1, "https://x/pull/1"), dep(2, "https://x/pull/1")] }, { n: 2, deposits: [dep(3, "https://x/pull/3")] }] };
+  const groups = [{ label: "", types: [type] }] as unknown as CardGroup[];
+  const read = { 1: { id: 1, pull: true, state: "closed", title: "" }, 2: { id: 2, pull: true, state: "open", title: "Un" }, 3: { id: 3, pull: true, state: "merged", title: "Trois" } };
+  assert.deepEqual(cardPulls(groups, read).map((p) => [p.id, p.state]), [[2, "open"], [3, "merged"]]);
+  const card = { card: { archived_at: null }, activity: { word: "running" }, awaited: [], groups } as Record<string, unknown> as never;
+  assert.deepEqual(cardRailAction(card, read, FR_TONGUE), { label: "Ouvrir la PR", href: "https://x/pull/1" });
+});
+
 test("the rail offers the gesture that is waited for: answer, decide, else open the pull request; none for an archived card", () => {
   const open = { 7: { id: 7, pull: true, state: "open", title: "" } };
   const card = (word: string, archived_at: string | null = null) => ({ card: { archived_at }, activity: { word }, awaited: [], groups: railGroups }) as Record<string, unknown> as never;

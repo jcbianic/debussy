@@ -657,9 +657,14 @@ export type CardAgent = CardDetail["agents"][number];
  * request; none when nothing waits for them, or the card is archived. What waits is the brick's (`activity.word`, `awaited`, groups). */
 export type CardRailAction = { label: string; tab?: string; href?: string };
 
+/** The links of a link type, the newest first: a version is one address, shown by its last deposit. */
+export function cardLinkItems(shelf: Pick<CardShelf, "versions">): CardShelf["versions"][number]["deposits"] {
+  return shelf.versions.flatMap((v) => v.deposits.at(-1) ?? []).reverse();
+}
+
 /** The pull requests deposited on a card, the board's rule saying which links are (`LinkState.pull`), with what GitHub said of them. */
 export function cardPulls(groups: readonly CardGroup[], links: Readonly<Record<number, CardLinkState>>): { id: number; title: string; url: string; state: string }[] {
-  return groups.flatMap((g) => g.types).filter((t) => t.form === "link").flatMap((t) => t.versions).flatMap((v) => v.deposits)
+  return groups.flatMap((g) => g.types).filter((t) => t.form === "link").flatMap((t) => t.versions).flatMap((v) => v.deposits.at(-1) ?? [])
     .filter((d) => links[d.id]?.pull)
     .map((d) => ({ id: d.id, title: links[d.id]!.title || d.name, url: d.url, state: links[d.id]!.state }));
 }

@@ -57,7 +57,10 @@ export const BRANCHING_DONE: CardShelf = {
 export const PR_URL = "https://github.com/acme/produit/pull/12";
 export const PR: CardShelf = {
   type: "pr", label: "La PR", form: "link", description: "", count: 2, awaited: false, open: 0, questions: 0, answered: 0,
-  versions: [{ n: 1, validated: 0, proofs: [], commit: "", commit_at: "", deposits: [deposit(14, "pr", "Le tableau", { url: PR_URL }), deposit(15, "pr", "Le tableau, corrigé", { url: `${PR_URL}0` })], decision: null }],
+  versions: [
+    { n: 1, validated: 0, proofs: [], commit: "", commit_at: "", deposits: [deposit(14, "pr", "Le tableau", { url: PR_URL })], decision: null },
+    { n: 2, validated: 0, proofs: [], commit: "", commit_at: "", deposits: [deposit(15, "pr", "Le tableau, corrigé", { url: `${PR_URL}0` })], decision: null },
+  ],
 };
 export const GROUPS: CardGroup[] = [{ label: "Cadrage", types: [FRAMING, QUESTIONS] }, { label: "Revue", types: [DEMO] }];
 export const AWAITED: CardAwaited = {

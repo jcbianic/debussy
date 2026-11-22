@@ -95,7 +95,7 @@ from functools import partial
 from pathlib import Path
 
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, OwnerWork, PostHolder, PostWork
-from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, applicable, versions
+from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, address, applicable, versions
 from debussy.board import Boards, IssueGroupView, IssueSource, RoutineView, Rules, checked_id, checked_state, post_of, steward_name
 from debussy.card import boxes, prune, recap
 from debussy.card import journal as j
@@ -882,17 +882,19 @@ class Cards:
         return self._worksite.changes(d.branch(c.id), clones)
 
     def links(self, key: str) -> CardLinks:
-        """Every link deposited on the card, with whether it is a pull request (the board's rule) and, for the last one of each type, what
+        """Every link deposited on the card, with whether it is a pull request (the board's rule) and, for each address, what
         GitHub says now of it, read on demand with the lock released (`pulls`): a link it cannot say anything of (not a pull
         request, no `gh`) comes with no state. The state is not kept: it would go stale."""
         with self._lock:
             c = self._need(key)
             held = self._held(c.id)
         deposits = [(n, a.deposit) for n, a in held.items() if a.deposit.url]
-        last = {x.type: n for n, x in deposits}
+        read: dict[str, Pull | None] = {}  # each address asked once
         links = []
         for n, x in deposits:
-            p = self._worksite.pull(x.url) if last[x.type] == n else None
+            if x.url not in read:
+                read[x.url] = self._worksite.pull(x.url)
+            p = read[x.url]
             links.append(LinkState(id=n, pull=is_pull(x.url), state=p.state if p else "", title=p.title if p else ""))
         return CardLinks(links=links)
 
@@ -1444,8 +1446,8 @@ class Cards:
         return self._sessions.tree(handler.id, under=under)
 
     def deposited(self, key: str, type: str) -> Deposited:
-        """The last version of the type `type` as it was deposited: the text of each of its files (a capture: where it is kept; a link:
-        its address). The rows are read under the lock, the files with it released. Nothing deposited, or a file gone (pruned, removed
+        """The last version of the type `type` as it was deposited: the text of each of its files (a capture: where it is kept). A link has
+        no last version: each of its addresses is one, and all of them are given, a line each (`versions`). The rows are read under the lock, the files with it released. Nothing deposited, or a file gone (pruned, removed
         by hand), is not found."""
         with self._lock:
             c = self._need(key)
@@ -1456,7 +1458,7 @@ class Cards:
             raise not_found("ARTIFACT", f"carte {c.id} : rien n'est déposé sous le type {type!r}")
         form = self._form(c, type)
         files = []
-        for a in found[-1].artifacts:
+        for a in [v.artifacts[-1] for v in found] if form == "link" else found[-1].artifacts:
             if not a.deposit.file:
                 files.append(DepositedFile(name=a.name, url=a.deposit.url))
                 continue
@@ -2703,7 +2705,11 @@ class Cards:
         played = [*owned, *below]
         active = sum(s.status in ("starting", "running") for s in played) + sum(s.tree_active for s in played)
         sub_waiting = sum(s.tree_pending for s in played) + sum(s.pending > 0 for s in below)  # sub-sessions with a message waiting
-        counts = Counter(e.data["type"] for e in journal if e.kind == "artifact")
+        held_links = {n for n, a in held.items() if a.deposit.url}
+        counts = Counter(e.data["type"] for e in journal if e.kind == "artifact" and e.id not in held_links)
+        counts.update(
+            t for t, _ in {(a.deposit.type, address(a.deposit.url)) for a in held.values() if a.deposit.url}
+        )  # a link: an address
         entered = c.state_at or c.created_at
         waiting = handler is not None and handler.status not in ("starting", "running") and handler.pending > 0
         status = "held" if waiting else handler.status if handler is not None else ""  # a message waits for a place
