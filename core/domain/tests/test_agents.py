@@ -147,8 +147,8 @@ def test_a_post_may_name_the_agents_declared_and_each_agent_has_the_kind_of_post
     declare(world, "b", 'effort = "low"\n')
     assert {"a", "b", "task-steward"} <= set(world.assignments.declared())  # the files, and the templates of the package
     assert world.assignments.kinds() == {"a": "chief"}  # the first post it holds; none for the agent holding none
-    [box, *_] = world.assignments.agents().posts
-    assert (box.function, box.function_name) == ("chief", "Chef")  # the post's kind, labelled
+    [place, *_] = world.assignments.agents().places
+    assert place.agents[0].posts[0].function_name == "Chef"  # the post's kind, labelled
 
 
 def test_a_file_that_still_says_function_is_refused_saying_what_replaced_it(world):
@@ -657,21 +657,6 @@ def test_an_agent_shows_the_posts_it_holds_as_the_brick_above_says_them(world):
         posts=lambda: [held, holding("other", 1, 33)],
     )
     assert world.assignments.agent("lead").posts == [held] and world.assignments.agent("scout").posts == []
-
-
-def test_the_listing_boxes_each_post_with_its_agents_their_weights_and_shares_in_the_order_the_bricks_above_give_them(world):
-    given = [holding("lead", 2, 67), holding("scout", 1, 33), holding("lead", 1, 100, scope="ticket:8", label="Second")]
-    declare(world, "lead", '[persona]\nname = "Ravel"\n')
-    declare(world, "scout", "")
-    world.assignments = agent_brick.Assignments(
-        world.ledger, world.sessions, ids=world.registry, agents=world.folder.parent / "agents", posts=lambda: given
-    )
-    boxes = world.assignments.agents().posts
-    assert [(b.scope, b.scope_name, b.post, b.function) for b in boxes] == [
-        ("ticket:7", "Le ticket 7", "Chef", "chief"),
-        ("ticket:8", "Le ticket 8", "Second", "chief"),
-    ]
-    assert [(h.id, h.name, h.weight, h.share) for h in boxes[0].agents] == [("lead", "Ravel", 2, 67), ("scout", "scout", 1, 33)]
 
 
 def test_an_agent_whose_file_is_gone_is_still_read_by_its_assignments_and_listed_declared_by_nobody(world):

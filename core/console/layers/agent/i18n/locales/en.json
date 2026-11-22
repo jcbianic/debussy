@@ -17,10 +17,7 @@
       "comparison": "Comparison",
       "instructions": "Instructions",
       "learning": "Learning",
-      "learn": "Learn from its missions",
-      "posts": "Posts",
-      "departments": "Departments",
-      "list": "List"
+      "learn": "Learn from its missions"
     },
     "tab": {
       "assignments": "Missions · {n}",
@@ -43,14 +40,6 @@
       "comparison": "the agents of each of its posts, compared on the post's missions",
       "instructions": "what the agent is, added to Claude Code's system prompt",
       "learning": "what its reviews proposed, against its file today"
-    },
-    "views": {
-      "posts": "Posts",
-      "departments": "Departments",
-      "list": "List",
-      "postsHint": "each post and its agents, with their share of its missions",
-      "departmentsHint": "the agents by department, with their figures",
-      "listHint": "the agents by id, what declares them and what they cost"
     },
     "among": {
       "version": "Since its version",
@@ -126,9 +115,6 @@
       "delegations": "Delegations",
       "cost": "Cost",
       "share2": "Share of the cost",
-      "declared": "Declared by",
-      "model": "Model",
-      "persona": "Persona",
       "name": "Mission",
       "version": "Version",
       "owner": "For",
@@ -176,17 +162,6 @@
       "received": "Received · {n}",
       "noneGiven": "Its missions delegated nothing.",
       "noneReceived": "No agent delegated work to it."
-    },
-    "departments": {
-      "none": "No department",
-      "assignments": "{n} assign."
-    },
-    "posts": {
-      "requests": "Its requests",
-      "onDuty": "on duty",
-      "weight": "weight {weight} · {share} %",
-      "empty": "No post takes an agent yet.",
-      "templateTitle": "The post names it by its template's word"
     },
     "documents": {
       "label": "The agent's documents",
@@ -244,7 +219,20 @@
       "id": "ID"
     },
     "roster": {
-      "effort": "effort {effort}"
+      "cost": "Cumulative cost",
+      "team": "Team",
+      "noDepartment": "No department",
+      "agents": "{n} agent | {n} agents",
+      "noPlace": "On no place",
+      "sameName": "Same name as {id}",
+      "unreadable": "An agent file does not read",
+      "registry": "{n} registry entry | {n} registry entries",
+      "registryHint": "no agent file, no post · {cost}",
+      "registryNote": "The registry keeps their missions, but no file of agents/ declares them and no place gives them a post. They are not part of the team; their page stays open.",
+      "registryLine": "{n} mission · {cost} | {n} missions · {cost}",
+      "all": "All",
+      "placeLabel": "Show",
+      "counts": "{agents} agents · {departments} departments · {noPlace} on no place"
     },
     "table": {
       "archived": "archived",
@@ -255,8 +243,7 @@
       "due": "new session at the next turn"
     },
     "page": {
-      "agentsMeta": "The agents the core and the instance declare, their posts and their departments.",
-      "viewLabel": "The agents' view",
+      "agentsMeta": "Who is on the team, what each agent holds at the instance and in each place, and what it costs.",
       "gateway": "The gateway does not answer.",
       "noAgent": "No agent declared.",
       "assignmentsMeta": "The agents given to an owner, played by sessions.",

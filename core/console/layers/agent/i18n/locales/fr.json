@@ -17,10 +17,7 @@
       "comparison": "Comparaison",
       "instructions": "Instructions",
       "learning": "Apprentissage",
-      "learn": "Apprendre de ses missions",
-      "posts": "Postes",
-      "departments": "Départements",
-      "list": "Liste"
+      "learn": "Apprendre de ses missions"
     },
     "tab": {
       "assignments": "Missions · {n}",
@@ -43,14 +40,6 @@
       "comparison": "les agents de chacun de ses postes, comparés sur les missions du poste",
       "instructions": "ce qu'est l'agent, ajouté au prompt système de Claude Code",
       "learning": "ce que ses relectures ont proposé, contre son fichier d'aujourd'hui"
-    },
-    "views": {
-      "posts": "Postes",
-      "departments": "Départements",
-      "list": "Liste",
-      "postsHint": "chaque poste et ses agents, avec leur part de ses missions",
-      "departmentsHint": "les agents par département, avec leurs chiffres",
-      "listHint": "les agents par id, ce qui les déclare et ce qu'ils coûtent"
     },
     "among": {
       "version": "Depuis sa version",
@@ -126,9 +115,6 @@
       "delegations": "Délégations",
       "cost": "Coût",
       "share2": "Part du coût",
-      "declared": "Déclaré par",
-      "model": "Modèle",
-      "persona": "Persona",
       "name": "Mission",
       "version": "Version",
       "owner": "Pour",
@@ -176,17 +162,6 @@
       "received": "Reçues · {n}",
       "noneGiven": "Ses missions n'ont rien délégué.",
       "noneReceived": "Aucun agent ne lui a délégué de travail."
-    },
-    "departments": {
-      "none": "Sans département",
-      "assignments": "{n} aff."
-    },
-    "posts": {
-      "requests": "Ses requêtes",
-      "onDuty": "de garde",
-      "weight": "poids {weight} · {share} %",
-      "empty": "Aucun poste ne prend encore d'agent.",
-      "templateTitle": "Le poste le nomme par le mot de son template"
     },
     "documents": {
       "label": "Documents de l'agent",
@@ -244,7 +219,20 @@
       "id": "Identifiant"
     },
     "roster": {
-      "effort": "effort {effort}"
+      "cost": "Coût cumulé",
+      "team": "Équipe",
+      "noDepartment": "Sans département",
+      "agents": "{n} agent | {n} agents",
+      "noPlace": "Sur aucun lieu",
+      "sameName": "Même nom que {id}",
+      "unreadable": "Un fichier d'agent ne se lit pas",
+      "registry": "{n} entrée du registre | {n} entrées du registre",
+      "registryHint": "sans fichier d'agent ni poste · {cost}",
+      "registryNote": "Le registre garde leurs missions, mais aucun fichier de agents/ ne les déclare et aucun lieu ne leur donne de poste. Elles ne comptent pas dans la composition ; leur fiche reste ouverte.",
+      "registryLine": "{n} mission · {cost} | {n} missions · {cost}",
+      "all": "Tous",
+      "placeLabel": "Montrer",
+      "counts": "{agents} agents · {departments} départements · {noPlace} sur aucun lieu"
     },
     "table": {
       "archived": "archivée",
@@ -255,8 +243,7 @@
       "due": "nouvelle session au prochain tour"
     },
     "page": {
-      "agentsMeta": "Les agents que le core et l'instance déclarent, leurs postes et leurs départements.",
-      "viewLabel": "Vue des agents",
+      "agentsMeta": "Qui compose l'équipe, ce que chaque agent tient à l'instance et dans chaque lieu, et ce qu'il coûte.",
       "gateway": "La passerelle ne répond pas.",
       "noAgent": "Aucun agent déclaré.",
       "assignmentsMeta": "Les agents donnés à un propriétaire, joués par des sessions.",

@@ -102,7 +102,6 @@ from debussy.agent.views import (
     NewAgent,
     Owned,
     Place,
-    PostBox,
     PostComparison,
     PostWork,
     Reworded,
@@ -631,7 +630,6 @@ class Assignments:
         return AgentListing(
             agents=[known.view(id, [x for x in held if x.entry.role == id]) for id in known.declared],
             departments=[DepartmentView(department=name, agents=ids) for name, ids in d.departments(known.department, known.names)],
-            posts=PostBox.boxes(posts, named, known.names, self._labels),
             places=Place.places([p.model_copy(update={"agent": named[p.agent]}) for p in posts], list(self._recruits()), self._labels),
         )
 

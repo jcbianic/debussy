@@ -55,7 +55,7 @@ def test_a_recruit_is_no_post_the_posts_stay_as_they_were_and_the_page_of_an_age
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     (world.folder.parent / "agents" / "cage.toml").write_text('[persona]\nname = "Cage"\n')
     a = brick(world, [post("ravel", "Poste B", "b:1", "Un")], [recruit("cage", "b:2", "Deux")])
-    assert [b.post for b in a.agents().posts] == ["Poste B"]
+    assert "posts" not in a.agents().model_dump()  # no box of posts: the places say it
     assert a.agent("cage").posts == []
 
 

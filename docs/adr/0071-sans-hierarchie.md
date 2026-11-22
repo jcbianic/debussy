@@ -1,6 +1,6 @@
 # ADR 0071 — Sans hiérarchie : `reports_to` retirée, la délégation ouverte, bornée par la chaîne
 
-**Statut** : proposé (2026-11-19), carte 64 de l'instance medicis, en attente de la confirmation du Directeur. Amende l'ADR 0042 (D7 :
+**Statut** : proposé (2026-11-19) ; D4 remplacé par l'ADR 0091, carte 64 de l'instance medicis, en attente de la confirmation du Directeur. Amende l'ADR 0042 (D7 :
 les deux hiérarchies ; D10 : les vues de la page Organisation) et l'ADR 0067 (D1 : les clés du fichier de l'agent).
 
 ## Le problème
@@ -31,7 +31,7 @@ retrait d'un owner, ne change pas.
 **D3. `department` reste une étiquette de regroupement**, sans tête ni profondeur. Le besoin d'un chef de département est déjà couvert :
 tout agent se converse (ADR 0050), il suffit de nommer un `head-of-marketing` et de lui parler.
 
-**D4. La console garde Postes · Départements · Liste.** Départements devient plat : une colonne par département, « Sans département » en
+**D4. La console garde Postes · Départements · Liste.** *(Remplacé par l'ADR 0091, D1 : une seule vue, Agents.)* Départements devient plat : une colonne par département, « Sans département » en
 dernier, les agents triés par nom affiché avec leurs chiffres (affectations, coût). Arbre et Constellation sont retirées, sans
 remplaçant ; les anciennes adresses `?view=tree` et `?view=constellation` sont redirigées (vers Départements et Postes), qu'elles
 viennent de l'URL ou de la vue mémorisée. Une constellation dessinée sur les délégations observées (qui a délégué à qui, combien de

@@ -1,35 +1,68 @@
 <script setup lang="ts">
-// The agents as a table: each with the first line of what it is, who declares it (the core, the instance's file, or both), its model and
-// effort, the persona it presents itself as, how many assignments have it and what they cost; its name (`shown`) leads to its page and its id has its copy button (`copy`, the page puts it on the clipboard). An agent file that does
-// not read says why.
-import type { AgentView } from "../../utils/assignments";
-import { tk, type MessageKey } from "../../../../../app/utils/i18n.ts";
+// The Agents page's one view (ADR 0091): a warning when an agent file does not read, the team as a table (a row per agent under its department;
+// its badge with « Converser », and under it its title or « model · effort », « Sur aucun lieu », a same name; a column per place, the post or
+// « Équipe »; the cost last), then, folded, the registry's entries that have neither file nor post. A presenter: the page computes the roster.
+import type { Roster } from "../../utils/roster";
 
-defineProps<{ agents: AgentView[] }>();
-defineEmits<{ copy: [id: string] }>();
+defineProps<{ roster: Roster }>();
+defineEmits<{ talk: [agent: string] }>();
 const { t } = useI18n();
-const label = useLabel();
-const COLUMNS = computed<TableColumn[]>(() => [
-  { id: "role", label: t("agent.col.agent") }, { id: "declared", label: t("agent.col.declared") }, { id: "model", label: t("agent.col.model") },
-  { id: "persona", label: t("agent.col.persona") }, { id: "assignments", label: t("agent.col.assignments"), class: "num" }, { id: "cost", label: t("agent.col.cost"), class: "num" },
-]);
-const BY: Record<string, MessageKey> = { core: tk("agent.rail.core"), instance: tk("agent.rail.instance") };
-const firstLine = (text: string) => text.split("\n").find((l) => l.trim()) ?? "";
-const rowAttrs = () => ({ "data-test": "agent-row" });
 </script>
 
 <template>
-  <BaseTable :rows="agents" :columns="COLUMNS" :row-key="(r) => r.id" :row-attrs="rowAttrs" data-test="agents">
-    <template #cell-role="{ row }">
-      <NuxtLink :to="agentPath(row.id)" class="agent-name agent-link">{{ row.shown }}</NuxtLink>
-      <BaseCopyId :id="row.id" @copy="(id) => $emit('copy', id)" />
-      <span v-if="firstLine(row.instructions)" class="agent-title agent-brief" :title="firstLine(row.instructions)">{{ firstLine(row.instructions) }}</span>
-      <span v-if="row.error" class="agent-error" data-test="agent-error">{{ row.error }}</span>
-    </template>
-    <template #cell-declared="{ row }">{{ row.declared_by.map((w) => (BY[w] ? label(BY[w]) : w)).join(" + ") || $t('agent.rail.nobody') }}</template>
-    <template #cell-model="{ row }">{{ row.model || "—" }}<span v-if="row.effort" class="agent-title">{{ $t('agent.roster.effort', { effort: row.effort }) }}</span></template>
-    <template #cell-persona="{ row }">{{ row.name || "—" }}</template>
-    <template #cell-assignments="{ row }">{{ row.assignments }}</template>
-    <template #cell-cost="{ row }">{{ usd(row.cost_usd) }}</template>
-  </BaseTable>
+  <div class="roster">
+    <BaseNotice v-if="roster.unreadable.length" tone="bad" icon="i-lucide-triangle-alert" data-test="agents-unreadable">
+      <span>
+        <b>{{ t("agent.roster.unreadable") }}</b>
+        <span v-for="u in roster.unreadable" :key="u.id" class="roster__file">
+          <NuxtLink :to="agentPath(u.id)" class="agent-link">{{ u.shown }}</NuxtLink> · <code>{{ u.file }}</code> : {{ u.error }}
+        </span>
+      </span>
+    </BaseNotice>
+
+    <div class="table-wrap">
+      <table class="table roster__table" data-test="agents">
+        <thead>
+          <tr>
+            <th scope="col">{{ t("agent.col.agent") }}</th>
+            <th v-for="p in roster.places" :key="p.scope" scope="col" :data-lit="p.scope === roster.place || undefined">{{ p.name }}</th>
+            <th scope="col" class="num">{{ t("agent.roster.cost") }}</th>
+          </tr>
+        </thead>
+        <tbody v-for="g in roster.groups" :key="g.department">
+          <tr class="roster__department" data-test="agents-department">
+            <th :colspan="roster.places.length + 2" scope="rowgroup">
+              <b>{{ g.department || t("agent.roster.noDepartment") }}</b>
+              <span>{{ t("agent.roster.agents", { n: g.rows.length }) }}</span>
+              <span class="num">{{ usd(g.cost) }}</span>
+            </th>
+          </tr>
+          <tr v-for="r in g.rows" :key="r.agent.id" data-test="agent-row">
+            <td>
+              <AgentBadge :agent="r.agent" @talk="$emit('talk', $event)" />
+              <span v-if="r.line" class="agent-title">{{ r.line }}</span>
+              <span v-if="r.noPlace" class="roster__flag" data-test="agent-no-place">{{ t("agent.roster.noPlace") }}</span>
+              <span v-if="r.sameName.length" class="roster__flag" data-test="agent-same-name">{{ t("agent.roster.sameName", { id: r.sameName.join(", ") }) }}</span>
+            </td>
+            <td v-for="(c, i) in r.cells" :key="roster.places[i]!.scope" :data-lit="roster.places[i]!.scope === roster.place || undefined">
+              <template v-if="c && 'post' in c">{{ c.post }}</template>
+              <span v-else-if="c" class="roster__team">{{ t("agent.roster.team") }}</span>
+            </td>
+            <td class="num">{{ usd(r.agent.cost_usd) }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <BaseDisclosure v-if="roster.registry.entries.length" :label="t('agent.roster.registry', { n: roster.registry.entries.length })"
+                    :hint="t('agent.roster.registryHint', { cost: usd(roster.registry.cost) })" data-test="agents-registry">
+      <p class="roster__note">{{ t("agent.roster.registryNote") }}</p>
+      <ul class="roster__ghosts">
+        <li v-for="e in roster.registry.entries" :key="e.id">
+          <NuxtLink :to="agentPath(e.id)" class="agent-link">{{ e.shown }}</NuxtLink>
+          <span class="num">{{ t("agent.roster.registryLine", { n: e.assignments, cost: usd(e.cost) }) }}</span>
+        </li>
+      </ul>
+    </BaseDisclosure>
+  </div>
 </template>

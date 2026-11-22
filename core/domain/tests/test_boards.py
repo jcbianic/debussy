@@ -486,8 +486,6 @@ def test_the_agent_of_a_stewards_relief_not_archived_is_on_duty_at_its_post(worl
     world.chance = lambda ids, weights: "messiaen"
     world.boards.tell("b", "Bonjour.")
     assert [(p.agent, p.on_duty) for p in world.boards.posts()] == [("ravel", False), ("messiaen", True)]
-    held = world.assignments.agents().posts[0].agents
-    assert [(h.id, h.on_duty) for h in held] == [("ravel", False), ("messiaen", True)]  # what the Organisation shows
     assert [p.scope for p in world.assignments.agent("messiaen").posts] == ["board:b"]
 
 

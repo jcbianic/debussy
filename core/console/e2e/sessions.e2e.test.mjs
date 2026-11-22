@@ -2830,26 +2830,35 @@ test("the other pages stay drawn by the server: `/instance` carries its title in
   assert.doesNotMatch(home, /home-health/);
 });
 
-test("the Agents page, reached from the sidebar, draws the agents of the instance in its views, the one chosen kept", EACH, async () => {
+test("the Agents page, reached from the sidebar, draws the team as one table, the place chosen kept in the address, the former views leading to it", EACH, async () => {
   await page.goto(`${BASE}/observability/sessions`);
   await page.click("[data-test=nav-organisation]");
   await page.waitForURL(/\/agents$/);
-  // its posts first: each board's Board Steward, its agent and its share
-  await page.locator("[data-test=org-post]", { hasText: "Board Steward" }).first().waitFor();
-  assert.match(await page.locator("[data-test=org-post]", { hasText: "Board Steward" }).first().innerText(), /board-steward[\s\S]*100 %/);
-  assert.match(await page.locator("[data-test=org-post]").first().innerText(), /^Instance Steward[\s\S]*instance-steward/);   // the instance's first
-  await page.keyboard.press("d");   // its departments: the core's agents bear none, one column
-  await page.waitForURL(/view=departments/);
-  await page.locator("[data-test=org-department]").first().waitFor();   // the URL changes before the view is drawn
-  assert.deepEqual(await page.locator("[data-test=org-department] .org-column-head b").allInnerTexts(), ["Sans département"]);
-  await page.goto(`${BASE}/agents?view=tree`);   // the former view leads to the departments (ADR 0071, D4): drawn, the address left as it is
-  await page.locator("[data-test=org-department]").first().waitFor();
-  assert.match(page.url(), /view=tree$/);
-  await hydrated();   // drawn by the server, the page binds its keys once hydrated
-  await page.keyboard.press("l");   // a command per view, kept in the URL
-  await page.waitForURL(/view=list/);
-  await page.goto(`${BASE}/agents`);   // and for the next visit
+  // the instance's column first, each board's after, the cost last; a post is read in the cell of its place
   await page.locator("[data-test=agent-row]").first().waitFor();
+  const heads = await page.locator("[data-test=agents] thead th").allInnerTexts();
+  assert.equal(heads[0], "Agent");
+  assert.match(heads.at(-1), /Coût cumulé/i);
+  assert.match(await page.locator("[data-test=agent-row]", { hasText: "instance-steward" }).first().innerText(), /Instance Steward/);
+  assert.match(await page.locator("[data-test=agent-row]", { hasText: "board-steward" }).first().innerText(), /Board Steward/);
+  assert.equal(await page.locator("[data-test=organisation-view]").count(), 0, "no choice of views");
+  // a place restricts the table, in the address, and stays after a reload
+  const all = await page.locator("[data-test=agent-row]").count();
+  await hydrated();
+  await page.locator("[data-test=agents-place] button").nth(1).click();
+  await page.waitForURL(/\?place=/);
+  const kept = await page.locator("[data-test=agent-row]").count();
+  assert.ok(kept > 0 && kept < all, `the place restricts the rows (${kept} of ${all})`);
+  await page.reload();
+  assert.equal(await page.locator("[data-test=agent-row]").count(), kept);
+  assert.equal(await page.locator("[data-test=agents-place] button").nth(1).getAttribute("aria-pressed"), "true");
+  // every former view leads to the one view
+  for (const view of ["posts", "departments", "list", "tree", "constellation"]) {
+    await page.goto(`${BASE}/agents?view=${view}`);
+    await page.locator("[data-test=agent-row]").first().waitFor();
+    assert.equal(await page.locator("[data-test=agent-row]").count(), all);
+  }
+  await page.goto(`${BASE}/agents`);
   const ids = await page.locator("[data-test=agent-row] .agent-name").allInnerTexts();
   assert.deepEqual(ids, ["board-steward", "card-handler", "instance", "instance-steward"]);
   assert.match(await page.title(), /^Agents · Démo/);   // the instance may have been renamed by a test above
@@ -4261,31 +4270,22 @@ test("the discussions with the steward are listed on the agent's page: one is be
 
 test("« Converser » on an agent's badge of the Agents page opens its conversation in a panel on the spot: a first message and its answer; every agent has it", EACH, async () => {
   // air.toml was written by the test above; instance-steward's file says nothing about conversing: it does all the same
-  await page.goto(`${BASE}/agents?view=departments`);
+  await page.goto(`${BASE}/agents`);
   await hydrated();
-  const row = (id) => page.locator("[data-test=org-agent]", { has: page.locator(`a[href='/agents/${id}']`) });
+  const row = (id) => page.locator("[data-test=agent-row]", { has: page.locator(`a[href='/agents/${id}']`) });
   await row("air").waitFor();
   const demo = async (name) => process.env.E2E_SHOTS && page.screenshot({ path: join(process.env.E2E_SHOTS, `card-23-${name}.png`) });   // for a demo, not a check
-  await demo("organisation-arbre");
-  for (const view of ["posts", "departments"]) {
-    await page.goto(`${BASE}/agents?view=${view}`);
-    await page.locator("[data-test=talk-button]").first().waitFor();
-    await hydrated();
-    await demo(`organisation-${view}`);
-  }
-  await page.goto(`${BASE}/agents?view=departments`);
-  await hydrated();
-  await row("air").waitFor();
+  await demo("agents");
   assert.equal(await row("air").locator("a.agent-name").getAttribute("href"), "/agents/air");   // the name keeps leading to the page
   await row("air").locator("[data-test=talk-button]").click();
   const panel = page.locator("[role=dialog]");
   await panel.locator("[data-test=talk]").first().waitFor();
   await panel.getByText("Conversation avec AIR").waitFor();   // its title, once the agent is read
-  assert.match(page.url(), /\/agents\?view=departments/);   // on the spot: no navigation
-  await panel.locator("[data-test=talk]").fill("Bonjour depuis l'arbre");
+  assert.match(page.url(), /\/agents$/);   // on the spot: no navigation
+  await panel.locator("[data-test=talk]").fill("Bonjour depuis le tableau");
   await panel.getByRole("button", { name: "Dire à l'agent" }).click();
-  await panel.locator("[data-test=chat]").getByText("Réponse à : Bonjour depuis l'arbre").first().waitFor({ timeout: 20000 });
-  await demo("organisation-arbre-conversation-ouverte");
+  await panel.locator("[data-test=chat]").getByText("Réponse à : Bonjour depuis le tableau").first().waitFor({ timeout: 20000 });
+  await demo("agents-conversation-ouverte");
   await page.keyboard.press("Escape");
   await panel.waitFor({ state: "detached" });
   // an agent whose file says nothing of it converses too

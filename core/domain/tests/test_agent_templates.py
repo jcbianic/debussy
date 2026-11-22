@@ -199,12 +199,12 @@ def test_an_agent_from_a_template_holds_the_posts_that_name_its_word_on_its_page
     a = agent_brick.Assignments(
         world.ledger, world.sessions, ids=world.registry, agents=agents_of(world), posts=lambda: [post("Poste"), post("Autre")]
     )
-    [h] = a.agents().posts[0].agents
-    assert (h.id, h.template) == ("archivist", "")  # no file: the generic agent served under the word holds it
+    [h] = a.agents().places[0].agents
+    assert h.agent == "archivist"  # no file: the generic agent served under the word holds it
     id = a.templates.pull("archivist", DIRECTOR).agent
     assert [(p.agent, p.post) for p in a.agent(id).posts] == [(id, "Poste"), (id, "Autre")]  # the post names it by its template's word
     listing = a.agents()
     assert [x.id for x in listing.agents] == [id]  # one agent, none other under the word
-    [h] = listing.posts[0].agents
-    assert (h.id, h.name, h.template) == (id, "archivist", "")  # named by its template's word, which it is not told twice
+    [h] = listing.places[0].agents
+    assert (h.agent, [p.post for p in h.posts]) == (id, ["Poste", "Autre"])  # held by the agent the word names, not by the word
     assert a.kinds() == {id: "keeper"}

@@ -1,46 +1,78 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import type { AgentView } from "../../utils/assignments.ts";
+import type { AgentListing, AgentView } from "../../utils/assignments.ts";
+import { agentRoster } from "../../utils/roster.ts";
 import Roster from "./Roster.vue";
 
-const role = (o: Partial<AgentView>): AgentView =>
+const agent = (id: string, o: Partial<AgentView> = {}): AgentView =>
   ({
-    id: "lead", declared_by: ["core"], name: "", face: "", personality: "", instructions: "", model: "", effort: "", skills: [],
-    allowed_tools: [], disallowed_tools: [], error: "", assignments: 0, cost_usd: 0, ...o, shown: o.shown || o.name || o.id || "lead",
+    id, declared_by: ["instance"], name: "", face: "", personality: "", title: "", instructions: "", model: "", effort: "", skills: [], allowed_tools: [],
+    disallowed_tools: [], error: "", department: "", assignments: 0, cost_usd: 0, ...o, shown: o.shown || o.name || id,
   }) as AgentView;
+type Place = AgentListing["places"][number];
+const holds = (id: string, ...posts: string[]) => ({ agent: id, posts: posts.map((post) => ({ post, function_name: "F", requests: "" })), recruit: false });
+const team = (id: string) => ({ agent: id, posts: [], recruit: true });
+const place = (scope: string, scope_name: string, agents: Place["agents"]): Place => ({ scope, scope_name, agents });
+const roster = (agents: AgentView[], places: Place[] = [], at = "") => agentRoster({ agents, departments: [], places, posts: [] } as AgentListing, at);
 
-test("each role shows what it is, who declares it, its model and effort, its persona, its assignments and what they cost", async () => {
-  const agents = [
-    role({ id: "lead", declared_by: ["core", "instance"], instructions: "\nTu mènes le ticket.\nLa suite.", model: "opus", effort: "high", name: "Ravel", assignments: 3, cost_usd: 1.5 }),
-    role({ id: "scribe", declared_by: ["instance"] }),
-  ];
-  const { findAll } = await mount(Roster, { agents });
-  const [lead, scribe] = findAll("[data-test=agent-row]");
-  assert.match(lead!.textContent!, /Ravel[\s\S]*Tu mènes le ticket\.[\s\S]*le core \+ l'instance[\s\S]*opus[\s\S]*effort high[\s\S]*Ravel[\s\S]*3[\s\S]*\$1\.50/);
-  assert.doesNotMatch(lead!.textContent!, /La suite/);   // the first line only
-  assert.equal(lead!.querySelector("a")!.getAttribute("href"), "/agents/lead");   // its id leads to its page
-  assert.match(scribe!.textContent!, /scribe[\s\S]*l'instance[\s\S]*—[\s\S]*—[\s\S]*0[\s\S]*\$0\.00/);
+const WORLD = roster(
+  [
+    agent("ravel", { name: "Ravel", department: "Dev", title: "Développeur", cost_usd: 2, face: "r.png" }),
+    agent("satie", { name: "Satie", department: "Dev", model: "opus", effort: "high", cost_usd: 1 }),
+    agent("cage", { name: "Cage", cost_usd: 0.5 }),
+    agent("ghost", { declared_by: [], assignments: 3, cost_usd: 4 }),
+  ],
+  [place("instance:i", "Medicis", [holds("ravel", "Steward")]), place("b:1", "Un", [holds("ravel", "Build"), team("cage")])],
+);
+const text = (el: Element | null) => el!.textContent!.replace(/\s+/g, " ");
+
+test("a table: the agent, a column per place, the cost last; a row per agent under its department with its cost", async () => {
+  const { find, findAll } = await mount(Roster, { roster: WORLD });
+  assert.deepEqual([...find("[data-test=agents] thead")!.querySelectorAll("th")].map((h) => text(h).trim()), ["Agent", "Medicis", "Un", "Coût cumulé"]);
+  const [dev, none] = findAll("[data-test=agents-department]");
+  assert.match(text(dev!), /Dev[\s\S]*2 agents[\s\S]*\$3\.00/);
+  assert.match(text(none!), /Sans département/);
+  const [ravel, satie, cage] = findAll("[data-test=agent-row]");
+  assert.match(text(ravel!), /Ravel[\s\S]*Développeur[\s\S]*Steward[\s\S]*Build[\s\S]*\$2\.00/);
+  assert.match(text(satie!), /Satie[\s\S]*opus · high[\s\S]*\$1\.00/);
+  assert.match(text(cage!), /Équipe/);
+  assert.equal(findAll("[data-test=agent-row]").length, 3);   // the registry's entry is no row
 });
 
-test("a role file that does not read says why, and a role nobody declares is said so", async () => {
-  const { findAll } = await mount(Roster, { agents: [role({ id: "lead", error: "agents/lead.toml.modele : clé inconnue" }), role({ id: "x", declared_by: [] })] });
-  const [lead, x] = findAll("[data-test=agent-row]");
-  assert.match(lead!.querySelector("[data-test=agent-error]")!.textContent!, /clé inconnue/);
-  assert.match(x!.textContent!, /personne/);
-  assert.equal(x!.querySelector("[data-test=agent-error]"), null);
+test("the cell of an agent leads to its page and has « Converser » and its face", async () => {
+  const { find, findAll, emitted } = await mount(Roster, { roster: WORLD });
+  const [ravel] = findAll("[data-test=agent-row]");
+  assert.equal(ravel!.querySelector("a")!.getAttribute("href"), "/agents/ravel");
+  assert.equal(ravel!.querySelector("img")!.getAttribute("src"), "/api/agents/ravel/face");
+  (find("[data-test=talk-button]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.talk, [["ravel"]]);
 });
 
-test("the first line of the instructions is cut with its whole on hover", async () => {
-  const line = "Tu mènes le ticket, tu veilles sur lui tout entier et tu rends compte au Directeur de tout ce qui le retient.";
-  const { find } = await mount(Roster, { agents: [role({ id: "lead", instructions: line })] });
-  const heads = [...find("[data-test=agents]")!.querySelectorAll("th")].map((h) => h.textContent!.trim());
-  assert.deepEqual(heads.slice(0, 2), ["Agent", "Déclaré par"]);
-  assert.equal(find(".agent-brief")!.getAttribute("title"), line);   // the cut itself is drawn by the stylesheet
+test("an agent on no place says so; two of the same name each say with whom", async () => {
+  const r = roster([agent("a1", { name: "Ravel" }), agent("b2", { name: "Ravel" })], [place("b:1", "Un", [holds("a1", "Build")])]);
+  const { findAll } = await mount(Roster, { roster: r });
+  const [a1, b2] = findAll("[data-test=agent-row]");
+  assert.match(text(a1!), /Même nom que b2/);
+  assert.match(text(b2!), /Même nom que a1/);
+  assert.doesNotMatch(text(a1!), /Sur aucun lieu/);
+  assert.match(text(b2!), /Sur aucun lieu/);
 });
 
-test("each agent has a button that copies its id, exactly", async () => {
-  const { findAll, emitted } = await mount(Roster, { agents: [role({ id: "k7m2qx", name: "Ravel" }), role({ id: "b3xk9d", name: "Ravel" })] });
-  (findAll("[data-test=agent-row] [data-test=copy-id]")[1] as HTMLButtonElement).click();
-  assert.deepEqual(emitted.copy, [["b3xk9d"]]);
+test("an agent file that does not read is warned of at the top, with its file and its error; without one, no warning", async () => {
+  const bad = roster([agent("ravel", { error: "ligne 9 : effort inconnu" })]);
+  const { find } = await mount(Roster, { roster: bad });
+  assert.match(text(find("[data-test=agents-unreadable]")), /agents\/ravel\.toml[\s\S]*ligne 9 : effort inconnu/);
+  assert.equal((await mount(Roster, { roster: WORLD })).find("[data-test=agents-unreadable]"), null);
+});
+
+test("the entries of the registry with no file nor post are folded: their number and cost, then each with its link", async () => {
+  const { find } = await mount(Roster, { roster: WORLD });
+  const fold = find("[data-test=agents-registry]")!;
+  assert.match(text(fold), /1 entrée du registre[\s\S]*\$4\.00/);
+  assert.equal(fold.querySelector("a"), null);   // folded
+  (fold.querySelector("button") as HTMLButtonElement).click();
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(fold.querySelector("a")!.getAttribute("href"), "/agents/ghost");
+  assert.equal((await mount(Roster, { roster: roster([agent("a")]) })).find("[data-test=agents-registry]"), null);
 });

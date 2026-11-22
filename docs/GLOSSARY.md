@@ -353,7 +353,7 @@ _Avoid_: Id, label (a word of the schema's, ADR 0076, D3), title (a card's)
 ### Agents
 
 **Agent**:
-An identity the instance declares, one file each in its repository: a name, a face (an image of the repository) and a personality,
+An identity the instance declares, one file each in its repository: a name, a short title (one line, optional: what the Agents page shows under the name), a face (an image of the repository) and a personality,
 its instructions, its permissions (its skills, the tools it has, the tools it never has), its model and effort, its
 **department** (a label: no agent reports to another, ADR 0071). The core declares none: the instance writes them, copying the **templates** the core
 offers. The file is the whole of the agent: no board completes it, and it knows no template, no post and no board; a **post** names

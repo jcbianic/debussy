@@ -316,7 +316,7 @@ def test_a_rewording_that_cannot_be_asked_or_read_maps_to_http(world, client):
 
 def test_the_agents_listing_serves_the_places_the_instance_first_each_agent_with_its_posts_or_as_a_recruit(world, client):
     """The contract the Agents page reads (card 114): `places`, one per place, the instance then the boards; in each, an agent holds posts
-    (by their function's name) or is `recruit`; `posts` is served as before."""
+    (by their function's name) or is `recruit`."""
     team = '[board]\nname = "Deux"\nrecruits = ["cage"]\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["todo"]\n'
     world.define("b", team)
     body = client.get("/agents").json()
@@ -327,4 +327,4 @@ def test_the_agents_listing_serves_the_places_the_instance_first_each_agent_with
     assert set(steward) == {"agent", "posts", "recruit"} and steward["recruit"] is False
     assert set(steward["posts"][0]) == {"post", "function_name", "requests"} and steward["posts"][0]["post"] == "Board Steward"
     assert (cage["agent"], cage["posts"], cage["recruit"]) == ("cage", [], True)
-    assert [p["post"] for p in body["posts"] if p["scope"] == "board:b"] == ["Board Steward"]  # a recruit is no post
+    assert "posts" not in body  # no box of posts: the places say what each agent holds
