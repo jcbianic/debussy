@@ -85,6 +85,7 @@ from debussy.session.views import (
     Detail,
     Ended,
     FamilyCostView,
+    Kit,
     LaunchTerms,
     Listing,
     MessageView,
@@ -116,6 +117,7 @@ class _Launching:
     run: Run
     launch: Launch
     resume: bool
+    resume_as: str = ""  # the id the harness resumes the session by: the session's own, or the one its harness gave it
 
 
 class _Refusal(Exception):
@@ -198,7 +200,7 @@ class Sessions:
             self._refresh(s.id)
             self._act("stop", caller, s.id, live[0].id if live else "", detail=reason, at=at)
         for r in live:  # written first: a pass in another process now reads the run as ended, not as lost
-            self._runner.kill(Ref(r.id, r.pid, s.id))
+            self._runner.kill(_ref(r, s))
         return Stopped(session=s.id, name=s.name, killed=live[0].id if live else "")
 
     def archive(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> Archived:
@@ -320,7 +322,7 @@ class Sessions:
         seen: list[StepView] = []
         if steps and runs:
             last = runs[-1]
-            seen = [StepView.model_validate(x) for x in self._runner.observe(_ref(last), steps).steps]
+            seen = [StepView.model_validate(x) for x in self._runner.observe(_ref(last, x.entry), steps).steps]
         return Detail(
             session=self._labelled([SessionView.of(x)])[0],
             runs=[
@@ -393,7 +395,7 @@ class Sessions:
         with self._lock:
             s = self._need(key)
             runs = self._store.runs(s.id)
-        return tr.digest(s.id, [(r, self._runner.observe(_ref(r)).trace) for r in runs], s.cwd)
+        return tr.digest(s.id, [(r, self._runner.observe(_ref(r, s)).trace) for r in runs], s.cwd)
 
     def list(
         self,
@@ -616,6 +618,7 @@ class Sessions:
         at = self._clock()
         s, name, start = self._destination(req, caller)
         title = checked_title(start.title) if s is None and start is not None else ""  # invalid: raised, nothing written
+        harness = d.checked_harness(start.harness) if s is None and start is not None else ""
         instructions = start.instructions if s is None and start is not None else ""
         d.check_files([len(f.data) for f in req.files])
         if not instructions.strip() and not req.files:
@@ -639,10 +642,12 @@ class Sessions:
                 cwd=start.cwd,
                 model=start.model or self._model,
                 effort=start.effort,
+                harness=harness,
                 role=start.role,
                 title=title,
                 thread=start.thread,
                 args=json.dumps(start.args) if start.args else "",
+                kit=start.kit.model_dump_json() if start.kit is not None else "",
             )
             self._store.save_session(s)
             self._act("create", caller, s.id, at=at)
@@ -716,10 +721,12 @@ class Sessions:
             cwd=s.cwd,
             model=s.model,
             effort=s.effort,
+            harness=s.harness,
             role=s.role,
             title=s.title,
             thread=s.thread,
             args=s.args,
+            kit=s.kit,
         )
         self._store.save_session(n)
         self._act("create", caller, n.id, detail=f"prend la suite de {s.id}", at=at)
@@ -768,7 +775,11 @@ class Sessions:
         self._store.save_run(run)
         self._store.deliver([m.id for m in pending if m.id is not None], run.id, at)
         self._refresh(s.id)
+        resume = d.resumes(s.harness, s.native, bool(runs))
+        if runs and not resume:  # the harness gave no id to resume by: a new session of it, and the trail says so
+            self._act("launch", caller, s.id, run.id, detail=f"pas d'id natif du harnais {s.harness} : session neuve de ce harnais", at=at)
         prompt = d.SEPARATOR.join(d.with_files(m.body, [str(self._media.path(s.id, n)) for n in m.names]) for m in pending)
+        kit = terms.kit if terms is not None and terms.kit is not None else Kit.model_validate_json(s.kit) if s.kit else None
         return _Launching(
             run,
             Launch(
@@ -778,16 +789,19 @@ class Sessions:
                 cwd=s.cwd,
                 model=s.model,
                 effort=s.effort,
-                args=s.launch_args if terms is None or terms.args is None else terms.args,
+                harness=s.harness,
+                kit=kit,
+                args=() if kit is not None else s.launch_args,
             ),
-            resume=bool(runs),
+            resume=resume,
+            resume_as=s.native or s.id if s.harness != "claude" else s.id,
         )
 
     def _launch(self, x: _Launching) -> bool:
         """After the commit, with the lock released: start the run's process. A launch that fails ends the run and leaves its messages
         pending; its pid, or its failure, is written in a second transaction."""
         try:
-            ref = self._runner.send(x.run.session, x.launch) if x.resume else self._runner.launch(x.launch)
+            ref = self._runner.send(x.resume_as, x.launch) if x.resume else self._runner.launch(x.launch)
         except LaunchError as e:
             with self._lock, self._store.transaction():
                 self._store.save_run(replace(x.run, status="failed", ended_at=self._clock(), result=e.why))
@@ -808,14 +822,26 @@ class Sessions:
         launched is left to its launcher: its process is not registered yet, and would read as gone."""
         if d.launching(r, self._clock()):
             return 0
-        ev = self._runner.observe(_ref(r))
+        with self._lock:
+            ref = _ref(r, self._need(r.session))
+        ev = self._runner.observe(ref)
         status = d.settled(ev.alive, ev.exit_code, ev.summary.error)
         with self._lock, self._store.transaction():
             now_r = self._store.run(r.id)
             if now_r is None or not now_r.live:  # stopped meanwhile
                 return 0
             s = self._need(r.session)
-            counted = None if ev.summary.cost is None else d.run_cost(ev.summary.cost, s.cost_base_usd)  # the cumulative, less the base
+            if ev.native and not s.native:  # the id the harness gave the session, kept at the first observation that carries it
+                s = replace(s, native=ev.native)
+                self._store.save_session(s)
+            alone = ev.summary.per_run  # the run's own cost, to count as it is (Vibe), not the cumulative of the session (Claude Code)
+            counted = (
+                None
+                if ev.summary.cost is None
+                else d.RunCost(round(ev.summary.cost, d.COST_DIGITS), s.cost_base_usd)
+                if alone
+                else d.run_cost(ev.summary.cost, s.cost_base_usd)
+            )
             cost = now_r.cost_usd if counted is None else counted.cost
             seen = d.rate_limits_json(ev.summary.rate_limits) or now_r.rate_limits
             if seen != now_r.rate_limits:  # a new reading of the account's rate limits
@@ -842,11 +868,16 @@ class Sessions:
             )
             self._store.save_run(ended)
             base = s.cost_base_usd if counted is None else counted.base  # it moves with the end of the run, never before
-            self._store.save_run_models(
-                r.id,
-                d.model_deltas(ev.summary.models, self._store.model_bases(r.session), counted.cost if counted else 0.0, s.cost_base_usd),
-            )
-            self._store.save_model_bases(r.session, ev.summary.models)
+            if alone:
+                self._store.save_run_models(r.id, list(ev.summary.models))
+            else:
+                self._store.save_run_models(
+                    r.id,
+                    d.model_deltas(
+                        ev.summary.models, self._store.model_bases(r.session), counted.cost if counted else 0.0, s.cost_base_usd
+                    ),
+                )
+                self._store.save_model_bases(r.session, ev.summary.models)
             u = ev.trace.usage
             c = d.filled(s.context, u.used, u.window, ev.trace.init.model)
             self._store.save_session(replace(s, context_used=c.used, context_window=c.window, context_model=c.model, cost_base_usd=base))
@@ -858,7 +889,7 @@ class Sessions:
             self._act("settle", engine("sweep"), r.session, r.id, outcome=status, detail=detail)
             self._tell_owner(ended)
         if lacking and ev.alive:  # written first, as `stop` does: a pass in another process now reads the run as ended
-            self._runner.kill(_ref(ended))
+            self._runner.kill(_ref(ended, s))
         return 1
 
     def _tell_owner(self, ended: Run) -> None:
@@ -944,9 +975,10 @@ class Sessions:
         self._store.save_session(replace(s, status=status, ended_at=ended, cost_usd=cost))
 
 
-def _ref(r: Run) -> Ref:
-    """A run of the ledger as its runner knows it: with the transcript its end found, not to be looked for again."""
-    return Ref(r.id, r.pid, r.session, r.transcript)
+def _ref(r: Run, s: SessionEntry) -> Ref:
+    """A run of the ledger as its runner knows it: with the transcript its end found, not to be looked for again, and the harness of
+    its session and the id that harness gave it."""
+    return Ref(r.id, r.pid, r.session, r.transcript, s.harness, s.native)
 
 
 def _before(stamp: str, days: int) -> str:

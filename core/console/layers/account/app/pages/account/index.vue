@@ -1,8 +1,9 @@
 <script setup lang="ts">
-// Orchestrator: the Claude Code account the sessions run under (who, on which plan), its login (an address, then the code its page
+// Orchestrator: the accounts the sessions run under. Claude Code's (who, on which plan), its login (an address, then the code its page
 // gives) and its logout; the account the instance expects; its quota (each window's share, read in the runs or by the probe). Claude
 // Code is asked when the page opens, and each act answers with the account as it now is, after which the header's card, which warns
-// of another account than the expected one, reads the quota again. To change account: log out, then log in.
+// of another account than the expected one, reads the quota again. To change account: log out, then log in. Then Mistral Vibe's, a
+// key in the instance's folder (its section is read, and acts, apart from Claude Code's: one failing does not hide the other).
 import { accountFacts, accountVerdict } from "../../utils/account";
 
 definePageMeta({ crumbs: [{ label: tk("account.title") }] });
@@ -10,9 +11,10 @@ const { t } = useI18n();
 const tongue = useTongue();
 const { ready, account, unreadable, reload, login, starting, send, sending, loginFailure, logout, leaving, logoutFailure, expect, expecting,
   expectFailure } = useAccount();
+const mistral = useAccountKey();
 const { quota, reload: reloadQuota, measure, measuring, measureFailure } = useAccountQuota({ look: true });
 watch(() => account.value?.expected, () => reloadQuota());
-await ready;
+await Promise.all([ready, mistral.ready]);
 useHead({ title: () => t("account.title") });
 </script>
 
@@ -25,6 +27,7 @@ useHead({ title: () => t("account.title") });
     <template v-if="account?.logged_in" #actions>
       <AccountLogout :busy="leaving" @logout="logout" />
     </template>
+    <h2 class="account-heading" data-test="account-claude-title">{{ t("account.claude") }}</h2>
     <template v-if="unreadable">
       <BaseNotice tone="bad" icon="i-lucide-unplug">{{ unreadable }}</BaseNotice>
       <div><UButton color="neutral" variant="outline" icon="i-lucide-refresh-cw" :label="t('account.retry')" @click="reload()" /></div>
@@ -41,5 +44,10 @@ useHead({ title: () => t("account.title") });
       <AccountLogin v-if="!account.logged_in || account.login" :login="account.login ?? null" :starting="starting" :sending="sending"
                     :failure="loginFailure" @start="login" @send="send" />
     </template>
+    <BaseNotice v-if="mistral.unreadable.value" tone="bad" icon="i-lucide-unplug">{{ mistral.unreadable.value }}</BaseNotice>
+    <AccountKey v-else-if="mistral.account.value" :account="mistral.account.value" :starting="mistral.starting.value" :sending="mistral.sending.value"
+                :failure="mistral.loginFailure.value" :leaving="mistral.leaving.value" :logout-failure="mistral.logoutFailure.value"
+                :checking="mistral.checking.value" :check="mistral.check.value" :check-failure="mistral.checkFailure.value"
+                @start="mistral.login" @send="mistral.send" @logout="mistral.logout" @check="mistral.verify" />
   </AppPage>
 </template>

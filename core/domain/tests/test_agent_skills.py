@@ -2,7 +2,6 @@
 skills pulled at a version and pinned in `skills.toml`, their updates read and applied, skills of the instance written or made its own in
 `skills/`, skills installed and uninstalled in the agent's file, and the session that runs on those alone, the repository's own given back."""
 
-import json
 import shutil
 import subprocess
 import tomllib
@@ -15,6 +14,7 @@ from debussy import git
 from debussy.agent import Assignments, AssignmentTell, Birth, Library
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
+from debussy.session import Kit
 
 SESSION = Caller("session", "s1")
 
@@ -331,36 +331,7 @@ def isolated(world, library, repo, name="lead-1"):
         clock=world.assignments._clock,
     )
     assignments.birth(name, Birth(role="lead", owner=f"ticket:{name}", cwd=str(repo)), DIRECTOR)
-    args = json.loads(assignments._store.assignment(name).entry.args)  # type: ignore[union-attr]
-    return assignments, args, {args[i]: args[i + 1] for i in range(len(args) - 1) if args[i].startswith("--")}
-
-
-def test_a_session_of_an_agent_runs_the_instance_s_hooks_and_nothing_else_of_its_settings(world, library, tmp_path):
-    hooks = {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "/abs/guard.sh"}]}]}
-    claude = tmp_path / "instance-claude"
-    claude.mkdir()
-    (claude / "settings.json").write_text(
-        json.dumps(
-            {"hooks": hooks, "enabledPlugins": {"x@y": True}, "permissions": {"allow": ["Bash"]}, "env": {"A": "1"}, "model": "opus"}
-        )
-    )
-    library._claude = claude
-    agent_file(world, 'instructions = "Tu mènes."\n')
-    _, _, flag = isolated(world, library, tmp_path / "work")
-    assert json.loads(flag["--settings"]) == {"hooks": hooks}
-    assert flag["--setting-sources"] == ""
-
-
-@pytest.mark.parametrize("content", [None, "{}", '{"model": "x"}', "not json", '{"hooks": {}}', "[1]"])
-def test_without_hooks_in_the_instance_s_settings_a_session_gets_no_settings_flag(world, library, tmp_path, content):
-    claude = tmp_path / "instance-claude"
-    claude.mkdir()
-    if content is not None:
-        (claude / "settings.json").write_text(content)
-    library._claude = claude
-    agent_file(world, 'instructions = "Tu mènes."\n')
-    _, _, flag = isolated(world, library, tmp_path / "work")
-    assert "--settings" not in flag and flag["--setting-sources"] == ""
+    return assignments, Kit.model_validate_json(assignments._store.assignment(name).entry.kit)  # type: ignore[union-attr]
 
 
 def test_a_session_of_an_agent_runs_on_its_installed_skills_and_the_repositorys_instructions_given_back(world, library, tmp_path):
@@ -373,14 +344,12 @@ def test_a_session_of_an_agent_runs_on_its_installed_skills_and_the_repositorys_
     library.add("acme/skills", DIRECTOR)
     library.pull(["tdd"], DIRECTOR)
     library.write("review", "Ours", DIRECTOR)
-    _, args, flag = isolated(world, library, repo)
-    assert flag["--setting-sources"] == "" and flag["--append-system-prompt"] == "Tu mènes."
-    assert "--agents" not in args or "skills" not in json.loads(flag["--agents"])["lead"]
-    plugin = Path(flag["--plugin-dir"])
-    assert sorted(p.name for p in (plugin / "skills").iterdir()) == ["review", "tdd"]  # the repository's skill is not there, nor one gone
-    assert (plugin / "skills" / "tdd" / "notes.md").is_file()
-    assert json.loads((plugin / ".claude-plugin" / "plugin.json").read_text())["name"] == "debussy"
-    prompt = Path(flag["--append-system-prompt-file"]).read_text()
+    _, kit = isolated(world, library, repo)
+    assert kit.isolated and kit.instructions == "Tu mènes."
+    assert kit.skills is None  # its skills are the folders of those installed, not a list of names
+    assert sorted(kit.folders) == ["review", "tdd"]  # the repository's skill is not there, nor one gone
+    assert (Path(kit.folders["tdd"]) / "notes.md").is_file()
+    prompt = Path(kit.context_file).read_text()
     assert "Rule: tests first." in prompt and "imported.md" in prompt
 
 
@@ -391,19 +360,19 @@ def test_a_session_on_a_machine_without_the_pulled_skill_downloads_it_or_starts_
     library.add("acme/skills", DIRECTOR)
     library.pull(["tdd"], DIRECTOR)
     shutil.rmtree(tmp_path / "rt")
-    _, _, flag = isolated(world, library, repo)
-    assert [p.name for p in (Path(flag["--plugin-dir"]) / "skills").iterdir()] == ["tdd"]
+    _, kit = isolated(world, library, repo)
+    assert list(kit.folders) == ["tdd"] and (Path(kit.folders["tdd"]) / "SKILL.md").is_file()
     shutil.rmtree(tmp_path / "rt")
     shutil.rmtree(remote.root)  # the library is gone: the session starts without the skill
-    _, args, _ = isolated(world, library, repo, "lead-2")
-    assert "--plugin-dir" not in args
+    _, kit = isolated(world, library, repo, "lead-2")
+    assert kit.folders == {} and kit.isolated
 
 
 def test_without_a_library_a_session_is_launched_as_before(world):
     agent_file(world, 'skills = ["tdd"]\n')
     world.assignments.birth("lead-1", Birth(role="lead", owner="ticket:1"), DIRECTOR)
-    args = json.loads(world.assignments._store.assignment("lead-1").entry.args)
-    assert "--setting-sources" not in args and "--agents" in args
+    kit = Kit.model_validate_json(world.assignments._store.assignment("lead-1").entry.kit)
+    assert not kit.isolated and kit.skills == ("tdd",) and kit.folders == {}
 
 
 # ---- what an agent did with its skills
@@ -441,9 +410,9 @@ def test_a_launch_of_an_isolated_agent_writes_nothing_when_what_it_gives_has_not
     agent_file(world, 'skills = ["tdd"]\ninstructions = "Tu mènes."\n')
     library.add("acme/skills", DIRECTOR)
     library.pull(["tdd"], DIRECTOR)
-    assignments, _, _ = isolated(world, library, repo)
+    assignments, _ = isolated(world, library, repo)
     first = assignments.terms("assignment:1", "lead")
-    assert first is not None and first.args is not None
+    assert first is not None and first.kit is not None and first.kit.folders
 
     folders = [p for p in (tmp_path / "rt").rglob("*") if p.is_dir()]
     for p in (tmp_path / "rt").rglob("*"):  # what a rewrite would need: write permission
@@ -455,7 +424,7 @@ def test_a_launch_of_an_isolated_agent_writes_nothing_when_what_it_gives_has_not
             p.chmod(0o755)
         for p in (tmp_path / "rt").rglob("*"):
             p.chmod(0o755 if p.is_dir() else 0o644)
-    assert again is not None and again.args == first.args
+    assert again is not None and again.kit == first.kit
 
 
 def test_a_description_written_as_a_yaml_block_is_read_whole(library, remote):

@@ -37,7 +37,7 @@ const rowAttrs = (r: SessionRow) => ({
       <small v-if="row.ownerSession" class="sess-tag">{{ t('session.table.subOf', { name: row.ownerSession }) }}</small>
     </template>
     <template #cell-thread="{ row }">{{ row.session.thread || "—" }}</template>
-    <template #cell-cwd="{ row }"><span :title="row.session.cwd">{{ row.session.cwd || "—" }}</span><small>{{ modelLabel(row.session) }}</small></template>
+    <template #cell-cwd="{ row }"><span :title="row.session.cwd">{{ row.session.cwd || "—" }}</span><small>{{ sessionModel(row.session, $t("session.fact.modelUndeclared")) }}</small></template>
     <template #cell-cost="{ row }">{{ usd(row.session.cost_usd) }}</template>
     <template #cell-started="{ row }">{{ shortTime(row.session.started_at) }}<small data-test="duration">{{ duration(row.session.started_at, row.session.ended_at, now) }}</small></template>
   </BaseTable>

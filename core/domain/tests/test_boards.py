@@ -420,8 +420,7 @@ def test_the_first_message_to_the_steward_makes_it_born_an_agent_of_the_board_it
     assert (s.session.role, s.session.model, s.session.title) == (STEWARD_ROLE, "opus", "Où en est-on ?")
     prompt = s.messages[0].body
     assert prompt.startswith("## Le board « Deux » (`b`)") and prompt.endswith("---\n\nOù en est-on ?")
-    args = world.agent.launches[-1][0].args
-    assert args[args.index("--append-system-prompt") + 1] == "Veille."  # what it is: its role
+    assert world.agent.launches[-1][0].kit.instructions == "Veille."  # what it is: its role
     assert (
         "`debussy board show --id b`" in prompt and "debussy card" not in prompt and "board note" not in prompt
     )  # data and a pointer, no consigne (ADR 0017, A12)
@@ -446,10 +445,8 @@ def test_the_steward_is_the_agent_the_board_names_as_the_instance_declares_it_an
     world.define("b", TWO.replace('name = "Deux"\n', 'name = "Deux"\nsteward = { agents = "chef", brief = "Regarde les cartes." }\n'))
     world.boards.tell("b", "Où en est-on ?")
     s = world.sessions.get("steward-b")
-    args = world.agent.launches[-1][0].args
-    assert (s.session.role, s.session.model) == ("chef", "haiku") and args[
-        args.index("--append-system-prompt") + 1
-    ] == "Tu t'appelles Ravel.\n\nTu diriges."
+    kit = world.agent.launches[-1][0].kit
+    assert (s.session.role, s.session.model) == ("chef", "haiku") and kit.instructions == "Tu t'appelles Ravel.\n\nTu diriges."
     assert s.messages[0].body.startswith("Regarde les cartes.\n\n## Le board")
     assert world.boards.get("b").steward.id == s.session.id and world.boards.tell("b", "Et ensuite ?").session == s.session.id
 

@@ -126,6 +126,10 @@
       "threadHelp": "the line of work the session belongs to",
       "threadPlaceholder": "optional"
     },
+    "harness": {
+      "claude": "Claude Code",
+      "vibe": "Mistral Vibe"
+    },
     "model": {
       "default": "Default",
       "fable": "Fable",
@@ -150,6 +154,7 @@
       "owner": "Owner",
       "requester": "Requested by",
       "model": "Model",
+      "modelUndeclared": "not declared",
       "cwd": "Folder",
       "role": "Role",
       "thread": "Thread",

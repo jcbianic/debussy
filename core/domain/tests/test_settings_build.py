@@ -1,6 +1,5 @@
 """The settings every brick shares, the composition root, and the Session brick wired on its real adapters by `wire`."""
 
-import json
 import sqlite3
 import time
 from pathlib import Path
@@ -18,7 +17,7 @@ from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.queue import FakeExecutor, Queue
 from debussy.schema import MIGRATIONS, open_ledger
-from debussy.session import FakeAgent, Sessions, Start, Tell
+from debussy.session import FakeAgent, Kit, Sessions, Start, Tell
 
 
 def test_the_console_s_sources_are_the_checkout_s_or_the_runtime_s():
@@ -375,9 +374,9 @@ def test_no_agent_born_under_the_built_instance_may_take_a_decision(tmp_path):
     d.assignments._ids.adopt(["lead"], "agent")  # registered, with no file: an agent the ledger knows
     d.assignments.tell(AssignmentTell(name="lead-1", text="go", birth=Birth(role="lead", owner="ticket:1")), DIRECTOR)
     with sqlite3.connect(d.settings.ledger) as db:  # a generic agent, declared nowhere: what none runs is still added
-        args = json.loads(db.execute("SELECT args FROM assignments WHERE name = 'lead-1'").fetchone()[0])
-    assert "--disallowedTools=Bash(debussy card decide *)" in args  # an option: in the agent's definition it would remove Bash
-    assert "--agents" not in args or "disallowedTools" not in json.loads(args[args.index("--agents") + 1]).popitem()[1]
+        kit = Kit.model_validate_json(db.execute("SELECT kit FROM assignments WHERE name = 'lead-1'").fetchone()[0])
+        args = db.execute("SELECT args FROM assignments WHERE name = 'lead-1'").fetchone()[0]
+    assert kit.denied == ("Bash(debussy card decide *)",) and args == ""  # a kit, no longer the words of a harness
 
 
 def test_a_read_only_birth_under_the_built_instance_reads_bash_as_what_the_module_git_reads(tmp_path):
@@ -387,10 +386,9 @@ def test_a_read_only_birth_under_the_built_instance_reads_bash_as_what_the_modul
     d.assignments._ids.adopt(["dev"], "agent")  # a file written by hand at a readable id: nothing emitted it, the test's registry adopts it
     d.assignments.tell(AssignmentTell(name="talk-1", text="go", birth=Birth(role="dev", owner="board:a", read_only=True)), DIRECTOR)
     with sqlite3.connect(d.settings.ledger) as db:
-        args = json.loads(db.execute("SELECT args FROM assignments WHERE name = 'talk-1'").fetchone()[0])
-    defined = json.loads(args[args.index("--agents") + 1])["dev"]
-    assert defined["tools"] == ["Read", *git.READS] and "Bash(git log *)" in git.READS
-    assert defined["disallowedTools"] == ["Write", "Edit", "NotebookEdit", "Agent"]
+        kit = Kit.model_validate_json(db.execute("SELECT kit FROM assignments WHERE name = 'talk-1'").fetchone()[0])
+    assert kit.tools == ("Read", *git.READS) and "Bash(git log *)" in git.READS
+    assert kit.denied == ("Bash(debussy card decide *)", "Write", "Edit", "NotebookEdit", "Agent")
 
 
 def test_the_end_of_a_detached_job_wakes_the_session_that_owns_it_once(tmp_path, monkeypatch):
@@ -463,3 +461,29 @@ def test_a_delegation_is_bounded_by_the_team_of_the_board_its_root_owner_leads_t
     assert team(f"card:{on_a}") == ["board-steward", "cage"] == team("board:a")  # the card's board, or the board itself
     assert team(f"card:{on_b}") is None and team("board:b") is None  # a board with no `recruits` key: not bounded
     assert team("director") is None and team("hr") is None and team("card:999") is None and team("agent:x") is None
+
+
+def test_without_env_local_the_instance_has_its_own_hidden_vibe_folder(tmp_path):
+    folder = _acme(tmp_path)
+    s = Settings.from_env({"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(tmp_path / "r")})
+    assert s.vibe_dir == folder / ".vibe-instance"
+    assert Settings.from_env({"DEBUSSY_HOME": "/h", "HOME": "/u"}, cwd=tmp_path).vibe_dir == Path(
+        "/h/runtime/.vibe-instance"
+    )  # never ~/.vibe
+
+
+def test_env_local_places_the_vibe_folder_and_names_its_executable(tmp_path):
+    folder = _acme(tmp_path, "DEBUSSY_VIBE_DIR=.v\nDEBUSSY_VIBE=/opt/vibe\n")
+    s = Settings.from_env({"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(tmp_path / "r")})
+    assert s.vibe_dir == folder / ".v" and s.env["DEBUSSY_VIBE"] == "/opt/vibe"
+    far = Settings.from_env({"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(tmp_path / "r"), "DEBUSSY_VIBE_DIR": "/elsewhere"})
+    assert far.vibe_dir == Path("/elsewhere")
+
+
+def test_the_instance_says_which_vibe_folder_it_runs_under(tmp_path):
+    folder = _acme(tmp_path)
+    s = Settings.from_env(
+        {"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(tmp_path / "r"), "DEBUSSY_CLAUDE": "/nonexistent/claude"}
+    )
+    build.init_ledger(s)
+    assert build.build(s).instance.about().vibe_dir == folder / ".vibe-instance"

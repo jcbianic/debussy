@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { EFFORTS, MODELS, canStart, modelLabel, modelName, toRequest } from "./session-options.ts";
+import { EFFORTS, MODELS, canStart, modelLabel, modelName, sessionModel, toRequest } from "./session-options.ts";
 import { emptyNewSession } from "./sessions.ts";
 
 test("the first choice of each list is the default, the empty value", () => {
@@ -34,4 +34,10 @@ test("modelName reads a model id as a person does: the family and its version; a
   assert.equal(modelName("claude-haiku-4-5-20251001"), "Haiku 4.5");
   assert.equal(modelName("claude-opus"), "claude-opus");
   assert.equal(modelName("sonnet"), "sonnet");
+});
+
+test("sessionModel: the harness without a declared model shows « not declared », never Claude's default", () => {
+  assert.equal(sessionModel({ model: "sonnet", effort: "", harness: "vibe" }, "non déclaré"), "non déclaré");
+  assert.equal(sessionModel({ model: "sonnet", effort: "high", harness: "claude" }, "non déclaré"), "sonnet · high");
+  assert.equal(sessionModel({ model: "opus", harness: "" }, "non déclaré"), "opus");
 });

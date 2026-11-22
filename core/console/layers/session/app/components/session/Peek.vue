@@ -15,7 +15,7 @@ const facts = computed(() => {
     { label: t("session.fact.title"), value: s.title },
     { label: t("session.fact.owner"), value: s.owner_name },
     { label: t("session.fact.requester"), value: s.requester_name },
-    { label: t("session.fact.model"), value: modelLabel(s) },
+    { label: t("session.fact.model"), value: sessionModel(s, t("session.fact.modelUndeclared")) },
     { label: t("session.fact.cwd"), value: s.cwd, mono: true },
     { label: t("session.fact.role"), value: s.role },
     { label: t("session.fact.thread"), value: s.thread },

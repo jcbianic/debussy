@@ -559,10 +559,10 @@ def test_init_keeps_this_machine_s_settings_and_the_claude_login_out_of_git(tmp_
     folder = tmp_path / "acme"
     made = init(folder, "Acme", "acme/shop", debussy="0.1.0", upstream="https://x/y.git")
     lines = (folder / ".gitignore").read_text().splitlines()
-    assert ".env.local" in lines and "/.claude-instance/" in lines and ".gitignore" in made.files
+    assert ".env.local" in lines and "/.claude-instance/" in lines and "/.vibe-instance/" in lines and ".gitignore" in made.files
     again = tmp_path / "old"
     again.mkdir()
     (again / ".gitignore").write_text("node_modules/\n.env.local\n")
     init(again, "Old", "acme/shop", debussy="0.1.0", upstream="https://x/y.git")
     kept = (again / ".gitignore").read_text().splitlines()
-    assert kept.count(".env.local") == 1 and "node_modules/" in kept and "/.claude-instance/" in kept
+    assert kept.count(".env.local") == 1 and "node_modules/" in kept and "/.claude-instance/" in kept and "/.vibe-instance/" in kept

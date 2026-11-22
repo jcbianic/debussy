@@ -9,11 +9,14 @@ DEBUSSY_RUNTIME   the instance's state: the ledger (debussy.sqlite), the logs. D
                   agent working there reaches it by accident (ADR 0015), `$XDG_STATE_HOME/debussy/<id>` (`~/.local/state/debussy/<id>`);
                   without an instance, <home>/runtime, and installed without one, nothing: NOT_FOUND
 <instance>/.env.local   this machine's settings for the instance, git-ignored (`kernel.instance.read_local`): DEBUSSY_GATEWAY_PORT,
-                  DEBUSSY_CONSOLE_PORT and DEBUSSY_CLAUDE_DIR; the shell's environment comes first, then this file, then
+                  DEBUSSY_CONSOLE_PORT, DEBUSSY_CLAUDE_DIR, DEBUSSY_VIBE_DIR and DEBUSSY_VIBE; the shell's environment comes first, then this file, then
                   `debussy.toml`, then the defaults. It is merged into `env`, so every command, `debussy start` and the sessions it runs have it
 DEBUSSY_CLAUDE_DIR  Claude Code's folder for this instance (`Settings.claude_dir`), handed to its sessions, its `auth` commands and its quota
                   probe as CLAUDE_CONFIG_DIR: its login and its transcripts, one account per instance (ADR 0020). Default: `.claude-instance/`
                   at the instance's root (git-ignored); a relative one is read from there; bare, `<runtime>/.claude-instance`. Never `~/.claude`
+DEBUSSY_VIBE_DIR  Mistral Vibe's folder for this instance (`Settings.vibe_dir`), handed to its Vibe sessions as VIBE_HOME: its key (`.env`) and its
+                  session logs (ADR 0086). Default: `.vibe-instance/` at the instance's root (git-ignored); bare, `<runtime>/.vibe-instance`. Never `~/.vibe`
+DEBUSSY_VIBE      the Vibe executable (default: `vibe` on the PATH)
 <runtime>/PAUSE   while this file exists, nothing new starts (a hard gate)
 <runtime>/director.key, director.login   the Director's credentials, which the gateway asks of whoever reaches it (`director`,
                   `kernel.director`, ADR 0027)
@@ -78,6 +81,16 @@ class Settings:
         if named:
             return base / Path(named).expanduser()
         return base / _instance.CLAUDE_FOLDER
+
+    @property
+    def vibe_dir(self) -> Path:
+        """Mistral Vibe's folder for this instance (its `VIBE_HOME`): DEBUSSY_VIBE_DIR (relative: from the instance's root), else
+        `.vibe-instance/` at the instance's root, else, bare, `<runtime>/.vibe-instance`. Never `~/.vibe`. Not made here."""
+        base = self.instance.folder if self.instance else self.runtime
+        named = self.env.get("DEBUSSY_VIBE_DIR")
+        if named:
+            return base / Path(named).expanduser()
+        return base / _instance.VIBE_FOLDER
 
     @property
     def logs(self) -> Path:

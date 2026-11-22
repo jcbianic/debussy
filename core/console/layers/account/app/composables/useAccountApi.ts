@@ -1,9 +1,18 @@
 // The gateway's relay for the account: a function per route, no rule. The shapes are in utils/account.ts.
-import type { Account, AccountLogin, AccountQuota, AccountPaceKind, AccountPaceMode, AccountQuotaHistory, AccountQuotaPeriod } from "../utils/account";
+import type { Account, AccountCheck, AccountKey, AccountLogin, AccountQuota, AccountPaceKind, AccountPaceMode, AccountQuotaHistory, AccountQuotaPeriod } from "../utils/account";
 
 export const useAccountApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
   /** Claude Code is asked (a process, about a second): read when the page opens and after an act, never on a tick. */
   show: () => gateway<Account>("/api/account"),
+  /** Mistral Vibe's account, the key in the instance's folder: no process, a file read. */
+  showKey: () => gateway<AccountKey>("/api/account", { query: { harness: "vibe" } }),
+  /** A Mistral login started: the console's address, and the key it waits for. */
+  loginKey: () => gateway<AccountLogin>("/api/account/login", { method: "POST", query: { harness: "vibe" } }),
+  /** The key made at the console, given once: the account, logged in (its last four characters only). It never comes back. */
+  codeKey: (key: string) => gateway<AccountKey>("/api/account/login/code", { method: "POST", query: { harness: "vibe" }, body: { code: key } }),
+  logoutKey: () => gateway<AccountKey>("/api/account/logout", { method: "POST", query: { harness: "vibe" } }),
+  /** The key tried by the smallest run of Vibe (a few seconds, a few tokens): nothing is kept. */
+  checkKey: () => gateway<AccountCheck>("/api/account/check", { method: "POST", query: { harness: "vibe" } }),
   /** `claude auth login` started in the gateway: the address where to sign in; it then waits for the code. */
   login: () => gateway<AccountLogin>("/api/account/login", { method: "POST" }),
   /** The code the sign-in page gave (empty: the browser of this machine finished the sign-in): the account, logged in. */

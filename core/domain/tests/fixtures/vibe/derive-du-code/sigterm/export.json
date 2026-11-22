@@ -1,0 +1,27 @@
+{
+  "outcome": "terminated",
+  "stop_reason": null,
+  "error": null,
+  "session_id": "5b0f6d0e-7f0a-4c61-9a52-0d3c1f6e2a11",
+  "usage": {
+    "input_tokens": 300,
+    "output_tokens": 12,
+    "cached_input_tokens": 0,
+    "total_tokens": 312
+  },
+  "cost_usd": 0.0007,
+  "steps": 2,
+  "warnings": [],
+  "schema_version": 1,
+  "vibe_version": "3.1.4",
+  "journal_dir": "session",
+  "started_at": "2026-11-21T22:30:00Z",
+  "ended_at": "2026-11-21T22:30:09Z",
+  "limits": {
+    "max_turns": null,
+    "max_price": null,
+    "max_tokens": null,
+    "time_limit_s": null
+  },
+  "exit_code": 3
+}
