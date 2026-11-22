@@ -29,7 +29,7 @@ Its interface is this package, and nothing else may be imported from outside the
     free_conversation("steward", id, threads); pick_conversation(threads, name, new, whom); live_conversation(threads)
                                   # how a message finds its conversation, named `<prefix>-<id>[.n]` (pure, agent/conversation.py), for the bricks above that hold their own
     assignments.report()          # its pass: the end of each run of a delegation told to its owner's current session (ADR 0028)
-    assignments.terms("assignment:3", "lead")   # what its sessions are told at each launch (`LaunchTerms`): their threshold (ADR 0042, D6), the tools they must have, their launch arguments (worked out again each time)
+    assignments.terms("assignment:3", "lead")   # what its sessions are told at each launch (`LaunchTerms`): their threshold (ADR 0042, D6), the tools they must have, their kit (`Kit`, worked out again each time)
     assignments.relieve("keeper", AssignmentTell(name="keeper", text="…", birth=Birth(role="keeper", owner="ticket:7", relief=True)), why)
                                   # a relief relieved: a new assignment born, told the text and what waited; the former one archived
 
@@ -40,11 +40,20 @@ Its interface is this package, and nothing else may be imported from outside the
                                   # `k7m2qx`) and writes `agents/k7m2qx.toml` with its persona's name alone; none is typed, two may bear the same name
     assignments.templates             the agent templates the package carries (ADR 0032, D6 bis; the instance pulls them, never at start):
                                   .list(), .pull(id, caller) (copied into `agents/<emitted id>.toml` under `template = "<id>"`: the Director's, refused
-                                  where an agent already comes from it), .diff(id), .cited()
+                                  where an agent already comes from it), .diff(id), .cited() (each `Citation` with `wrong`: why the CLI lacks the command, read
+                                  from `<runtime>/cli-commands.json`, which `debussy start` writes with `remember_commands(runtime, known)` and
+                                  `.know(known)` too; absent, every command is unverified), and the templates of a library plugged in (ADR 0088):
+                                  .preview(word, source) (`AgentPreview`: what it grants, its face, the file whole; written nowhere) then
+                                  .pull(word, caller, source=) (the file as shown, no `template` line, its `[[agent]]` line in library.toml; INVALID `BAD_COMMAND` before any write when it
+                                  cites a command the CLI lacks)
     assignments.skills                the libraries of skills the instance plugs in, the skills it pulls from them or owns, and what an agent
                                   has installed (ADR 0066, ADR 0077): `.sources()`, `.add(ref, caller)`, `.remove`, `.update`, `.catalogue()`,
                                   `.show(name)`, `.pull(names, caller)`, `.upgrade`, `.drop`, `.own(name, caller)`, `.write`, `.edit`,
                                   `.installed(id)`, `.install(id, names, caller)`, `.uninstall`; a session of an agent runs on those alone
+
+    assignments.avatars               the avatars the libraries offer in `avatars/` and the instance pulls (ADR 0088): `.list()` (`AvatarView`),
+                                  `.pull(names, caller)` (`avatars/<name>`, the Director's, no .svg, 2 MiB at most, nothing written over),
+                                  `.updates()` (those changed in their library: the instance's attention), `.replace(name, caller)`, `.keep(name, caller)` (ADR 0088)
 
     assignments.documents             the documents an agent keeps (`owns`, ADR 0068), read and edited from its page: `.listing(id)`, `.read(id, path)`,
                                   `.write(id, path, text, caller)` (the Director's, traced; its keeper is told at its next session)
@@ -78,7 +87,7 @@ Its interface is this package, and nothing else may be imported from outside the
                               the instance's agents in its `agents/` (the core declares none; `hr` is a template),
                               the kinds of post they give (labels), the posts they hold and their work as the
                               bricks above say them, the thresholds of its `[relief]`
-    SCHEMA_V1…SCHEMA_V10      its tables, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
+    SCHEMA_V1…SCHEMA_V11      its tables, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), store.py (its table), service.py (`Assignments`), views.py
 (what crosses the interface), identity.py (a declared agent: its grammar, its completion, its words for Claude Code, its face),
@@ -90,6 +99,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
+from debussy.agent.avatars import Avatars
 from debussy.agent.conversation import free as free_conversation
 from debussy.agent.conversation import live as live_conversation
 from debussy.agent.conversation import pick as pick_conversation
@@ -110,7 +120,9 @@ from debussy.agent.store import (
     SCHEMA_V8,
     SCHEMA_V9,
     SCHEMA_V10,
+    SCHEMA_V11,
 )
+from debussy.agent.templates import remember as remember_commands
 from debussy.agent.views import (
     AgentComparisons,
     AgentCosts,
@@ -119,13 +131,14 @@ from debussy.agent.views import (
     AgentListing,
     AgentPersona,
     AgentPost,
+    AgentPreview,
     AgentProposal,
     AssignmentDetail,
     AssignmentListing,
     AssignmentTell,
     AssignmentView,
+    AvatarView,
     Birth,
-    Citation,
     Delegation,
     Installed,
     Learning,
@@ -140,6 +153,7 @@ from debussy.agent.views import (
     SkillSource,
     SkillUsage,
     Tallied,
+    TemplateView,
     Unfilled,
 )
 from debussy.kernel.instance import Relief
@@ -168,7 +182,7 @@ def wire(
     them down; `reads`: what Bash is read as when a birth is marked read-only (ADR 0079), which they give too; `threads`: what a thread their assignments are born with says, by its kind (the owners' own words; Agent adds its own); `places`: what the owners an assignment is held for are called (the owner's key to its name, none for one it does not know), which they name; `list`, `get` and an agent's page show an owner by it, one ask per page; `team`: the agents a root owner bounds a new delegation to (ADR 0079), none for one that bounds nothing."""
     folder = settings.instance.folder / AGENTS if settings.instance else None
     relief = settings.instance.relief if settings.instance else Relief()
-    library = Library(folder, settings.runtime, claude=settings.claude_dir) if settings.instance else None
+    library = Library(folder, settings.runtime) if settings.instance else None
     return Assignments(
         ledger,
         sessions,
@@ -199,6 +213,7 @@ __all__ = [
     "SCHEMA_V8",
     "SCHEMA_V9",
     "SCHEMA_V10",
+    "SCHEMA_V11",
     "Agent",
     "AgentComparisons",
     "AgentCosts",
@@ -207,6 +222,7 @@ __all__ = [
     "AgentListing",
     "AgentPersona",
     "AgentPost",
+    "AgentPreview",
     "AgentProposal",
     "AssignmentDetail",
     "AssignmentListing",
@@ -214,8 +230,9 @@ __all__ = [
     "AssignmentView",
     "Assignments",
     "Attachment",
+    "AvatarView",
+    "Avatars",
     "Birth",
-    "Citation",
     "Delegation",
     "DocumentList",
     "DocumentRead",
@@ -235,6 +252,7 @@ __all__ = [
     "SkillSource",
     "SkillUsage",
     "Tallied",
+    "TemplateView",
     "Told",
     "Unfilled",
     "agent_fiche",
@@ -242,5 +260,6 @@ __all__ = [
     "live_conversation",
     "parse_agent",
     "pick_conversation",
+    "remember_commands",
     "wire",
 ]

@@ -14,12 +14,13 @@ test("an empty term, or one character that is not a number, asks nothing; a numb
   gateway.on(ROUTE, { cards: [found(7)] });
   const term = shallowRef("");
   const { result, unmount } = await mountComposable(() => search(term));
+  const ids = () => result.cards.value.map((c) => c.id);   // read through a function: an assert on the value would narrow it
   await type(term, "a"); await tick(500);
   assert.equal(gateway.to(ROUTE).length, 0);
-  assert.deepEqual(result.cards.value, []);
+  assert.deepEqual(ids(), []);
   await type(term, "7"); await tick(150);
   assert.equal(gateway.to(ROUTE).length, 1);
-  assert.deepEqual(result.cards.value.map((c) => c.id), [7]);
+  assert.deepEqual(ids(), [7]);
   await type(term, "#7"); await tick(150);
   assert.equal(gateway.to(ROUTE).length, 2);
   await unmount();

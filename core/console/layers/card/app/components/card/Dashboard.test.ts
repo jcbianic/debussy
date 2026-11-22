@@ -1,11 +1,17 @@
-import { test } from "node:test";
+import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { nextTick, ref } from "vue";
-import { mount } from "../../../../../test/mount.ts";
+import { mount as mounting } from "../../../../../test/mount.ts";
 import { ADVICE, AWAITED, CAPTURES, CHANGES, DAG, DEMO, GROUPS, WAITING, detail, PR } from "../../../test/fixtures.ts";
 import type { CardDetail } from "../../utils/cards.ts";
 import { relationsFixture } from "../../../../../test/relations.ts";
 import Dashboard from "./Dashboard.vue";
+
+// What a test mounts is unmounted after it: the Relations view's animation would go on asking frames in the next test file (the files of a
+// process share their globals), RelationsReplay's clock among them.
+const mounted: (() => void)[] = [];
+const mount = async (...args: Parameters<typeof mounting>) => { const m = await mounting(...args); mounted.push(m.unmount); return m; };
+afterEach(() => { for (const unmount of mounted.splice(0)) unmount(); });
 
 const NOW = Date.parse("2026-11-09T10:17:00Z");
 // Every question answered, unless a test says otherwise: the default fixture still has one open, which hides the decisions.
@@ -111,7 +117,7 @@ test("the diff tab draws what the card's sessions changed", async () => {
 
 test("the timeline's tab draws the journal told as time once it is read, and says it is being read until then", async () => {
   const timeline = {
-    card: 1, start: "2026-11-09T10:00:00Z", end: "2026-11-09T11:00:00Z", live: true, total_s: 3600, split: { work_s: 600, wait_s: 0, system_s: 3000 },
+    card: 1, start: "2026-11-09T10:00:00Z", end: "2026-11-09T11:00:00Z", live: true, total_s: 3600, split: { work_s: 600, job_run_s: 0, job_queued_s: 0, wait_s: 0, system_s: 3000 },
     cost_usd: 0, waiting_s: 0, friction: [], phases: [],
   };
   const { find, set } = await mount(Dashboard, props({ tab: "timeline", timeline: null }));

@@ -151,6 +151,9 @@ def test_the_services_start_gateway_first(tmp_path):
     )
     assert co.argv == ("node", ".output/server/index.mjs") and co.url == "http://127.0.0.1:4001"
     assert co.env["PORT"] == "4001" and co.env["CONSOLE_CORE_URL"] == "http://127.0.0.1:4000" and co.cwd == tmp_path / "core" / "console"
+    assert co.env["NITRO_SHUTDOWN_TIMEOUT"] == "1000", (
+        "the stream a browser holds (/api/changes) never ends: the stop waits a second for it"
+    )
 
 
 def an_instance(tmp_path, ports=""):

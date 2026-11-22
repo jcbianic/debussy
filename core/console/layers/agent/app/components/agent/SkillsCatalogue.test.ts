@@ -13,9 +13,9 @@ const catalogue = [
   skill("tdd", "pulled", { version: "abc1234", update: "def5678", agents: ["lead"] }),
   skill("pr", "library", { agents: ["dev"] }),
 ];
-const sources = [{ source: "acme/s", commit: "abc1234", path: "", skills: 2, problem: "" }] as SkillSource[];
+const sources = [{ source: "acme/s", commit: "abc1234", path: "", available: 2, problem: "" }] as SkillSource[];
 const agents = { agents: [{ id: "lead", name: "Ravel", department: "Direction", face: "" }] } as unknown as AgentListing;
-const press = async (el: Element | null, type = "click") => { el!.dispatchEvent(new Event(type)); await nextTick(); };
+const press = async (el: Element | null | undefined, type = "click") => { el!.dispatchEvent(new Event(type)); await nextTick(); };
 const type = async (find: (s: string) => Element | null, word: string) => {
   const search = find("[data-test=skills-search]") as HTMLInputElement;
   search.value = word;
@@ -39,7 +39,7 @@ test("a library with a problem says it, and one whose skills are stored elsewher
   const { findAll } = await mount(SkillsCatalogue, { catalogue, sources: broken });
   assert.match(heads(findAll)[1]!, /injoignable/);
   assert.equal(findAll("[data-test=skills-problem]")[0]!.getAttribute("data-tone"), "bad");
-  const more = await mount(SkillsCatalogue, { catalogue, sources: [{ ...sources[0]!, skills: 5 }] });
+  const more = await mount(SkillsCatalogue, { catalogue, sources: [{ ...sources[0]!, available: 5 }] });
   assert.match(heads(more.findAll)[1]!, /3 homonymes rangés ailleurs/);
 });
 
@@ -58,7 +58,7 @@ test("each skill says its state, its update and its agents, and leads to its pag
   assert.doesNotMatch(tdd!.textContent!, /\blead\b/);   // no raw id
   assert.ok(pr!.querySelector("[data-test=holders-trigger]"));   // a skill to pull shows its agents too
   assert.equal(pr!.querySelector("[data-test=holders-unknown]")!.textContent!.trim(), "dev");   // unknown: its id, mono, no link
-  assert.equal(tdd!.querySelector("[data-test=skills-open]")!.getAttribute("href"), "/skills/tdd");
+  assert.equal(tdd!.querySelector("[data-test=skills-open]")!.getAttribute("href"), "/library/skills/tdd");
   assert.equal(findAll("[data-test=skills-update]").length, 1);
 });
 
@@ -100,7 +100,7 @@ test("an instance with no skill of its own offers to write one, from skills/", a
 
 test("an empty catalogue says how to fill it", async () => {
   const { find } = await mount(SkillsCatalogue, { catalogue: [], sources: [] });
-  assert.match(find("[data-test=skills-catalogue]")!.textContent!, /branchez une bibliothèque, ou écrivez-en un/);
+  assert.match(find("[data-test=skills-catalogue]")!.textContent!, /branchez une source, ou écrivez-en un/);
 });
 
 test("a library of several folders says them: the root first, then a label and its count above each, that does not fold", async () => {
@@ -108,7 +108,7 @@ test("a library of several folders says them: the root first, then a label and i
     skill("root", "library", { folder: "" }), skill("tdd", "library", { folder: "skills/engineering" }),
     skill("lint", "library", { folder: "skills/engineering" }), skill("pr", "library", { folder: "skills/misc" }),
   ];
-  const { findAll, find } = await mount(SkillsCatalogue, { catalogue: folded, sources: [{ ...sources[0]!, skills: 4 }] });
+  const { findAll, find } = await mount(SkillsCatalogue, { catalogue: folded, sources: [{ ...sources[0]!, available: 4 }] });
   const labels = () => findAll("[data-test=skills-folder]").map((e) => e.textContent!.replace(/\s+/g, " ").trim());
   assert.deepEqual(labels(), ["engineering 2", "misc 1"]);
   const names = findAll("[data-test=skills-section] [data-test=skills-row], [data-test=skills-folder]").map((e) => (e.querySelector("[data-test=skills-open]") ?? e).textContent!.trim().split(/\s/)[0]);

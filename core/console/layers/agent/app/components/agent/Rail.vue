@@ -22,7 +22,7 @@ const held = computed(() => props.posts.map((p) => ({ label: p.post, value: t("a
 </script>
 
 <template>
-  <BaseFold :title="$t('agent.rail.persona')" icon="i-lucide-user-round">
+  <BaseFold name="agent-rail-persona" :title="$t('agent.rail.persona')" icon="i-lucide-user-round">
     <div class="agent-persona" data-test="agent-persona">
       <img v-if="face && !broken" class="agent-face" :src="face" :alt="$t('agent.rail.faceOf', { name: agent.shown })" data-test="agent-face" @error="broken = true">
       <template v-if="agent.name || agent.personality">
@@ -34,10 +34,10 @@ const held = computed(() => props.posts.map((p) => ({ label: p.post, value: t("a
       <p v-if="agent.department" data-test="agent-department">{{ $t('agent.rail.department') }} · <NuxtLink to="/organisation?view=departments" class="agent-link">{{ agent.department }}</NuxtLink></p>
     </div>
   </BaseFold>
-  <BaseFold :title="$t('agent.rail.permissions')" icon="i-lucide-shield">
+  <BaseFold name="agent-rail-permissions" :title="$t('agent.rail.permissions')" icon="i-lucide-shield">
     <BaseFacts :facts="facts" data-test="agent-permissions" />
   </BaseFold>
-  <BaseFold :title="$t('agent.rail.posts')" icon="i-lucide-network">
+  <BaseFold name="agent-rail-posts" :title="$t('agent.rail.posts')" icon="i-lucide-network">
     <div data-test="agent-posts">
       <BaseFacts :facts="held" />
       <p v-for="p in posts.filter((x) => x.requests)" :key="`${p.scope} ${p.post}`"><NuxtLink :to="boardPath(p.requests)" class="agent-link" data-test="agent-post-requests">{{ $t('agent.rail.requests', { post: p.post, scope: p.scope_name }) }}</NuxtLink></p>

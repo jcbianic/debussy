@@ -108,7 +108,8 @@ class AssignmentEntry:
     effort: str = ""
     cwd: str = ""
     brief: str = ""  # what its first session is told before the first message: what it works on (its role says what it is)
-    args: str = ""  # its role in Claude Code's words (`Agent.args`), a JSON list, given to each session it starts
+    args: str = ""  # of before the kit: the words its starter gave a harness (a JSON list): read for those rows, no longer written
+    kit: str = ""  # what it was given to run on at its birth (`Kit`), as JSON: the fallback of a launch that cannot work it out again
     agent: str = ""  # the agent it was born of, whole (`Agent.kept`), a JSON object; '' when born before it was kept
     threshold: int = 0  # its post's threshold, in percent of its sessions' window, as its birth gave it; 0: none (ADR 0042, D6)
     relief: bool = False  # its post relieves it at its threshold (ADR 0042, D5): what waits on its full session is held for that
@@ -185,8 +186,8 @@ def fingerprint(agent: str, args: str = "") -> str:
     """The version of the agent an assignment was born of (ADR 0042, D2): a fingerprint of its instructions and its permissions (its
     skills, the tools it has, those it never has), read from the agent it kept (`AssignmentEntry.agent`, `Agent.kept`). Its persona, its
     face, its model, its effort and the way its file is written make none: the instructions are read without their margins, a list in
-    any order, unwritten (all the tools) apart from empty. An assignment born before it kept its agent is read from its words for Claude
-    Code (`args`): its permissions exactly, from its definition (`--agents`), its instructions as they were added to its system prompt
+    any order, unwritten (all the tools) apart from empty. An assignment born before it kept its agent is read from the words its starter gave
+    Claude Code (`args`): its permissions exactly, from its definition (`--agents`), its instructions as they were added to its system prompt
     (`--append-system-prompt`), its persona's name and personality first when it had any; one adopted before any declaration (`''`) is
     of the version of one born of an agent declared nowhere."""
     kept = _versioned(agent, args)
@@ -212,7 +213,7 @@ def _set(names: list[str] | None) -> list[str] | None:
 
 
 def _from_claude_code(args: list[str]) -> dict[str, Any]:
-    """What an agent's words for Claude Code (`Agent.args`) say of what makes its version."""
+    """What the words a starter gave Claude Code before the kit (`args` of a row of before) say of what makes its version."""
     after = {a: args[n + 1] for n, a in enumerate(args[:-1]) if a in ("--agents", "--append-system-prompt")}
     defined: dict[str, Any] = next(iter(json.loads(after["--agents"]).values()), {}) if "--agents" in after else {}
     return {

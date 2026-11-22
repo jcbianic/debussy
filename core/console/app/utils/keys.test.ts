@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../test/i18n.ts";
 import { tk } from "./i18n.ts";
-import { CONSOLE_COMMANDS, catalogueSections, commandKbds, consoleCommands, consoleSpecs, extensionCommands, extensionSpecs, keyCatalogue, pageCommands, goCommand, goId, kbds, keymap, paletteGroups, shortcutKey, shortcuts, whileTyping, navWithKeys, type Command } from "./keys.ts";
+import { CONSOLE_COMMANDS, announced, catalogueSections, commandKbds, consoleCommands, consoleSpecs, extensionCommands, extensionSpecs, keyCatalogue, pageCommands, goCommand, goId, kbds, keymap, paletteGroups, shortcutKey, shortcuts, whileTyping, navWithKeys, type Command } from "./keys.ts";
 const FR_TONGUE = tongueOf("fr");
 
 const ran: string[] = [];
@@ -66,6 +66,28 @@ test("defineShortcuts reads a chord with underscores and two keys with a dash; a
   assert.deepEqual([config.meta_k!.usingInput, config["?"]!.usingInput, config["g-s"]!.usingInput], [true, false, false]);
   config["g-s"]!.handler();
   assert.deepEqual(ran, ["go.sessions"]);
+});
+
+test("a command announced says what it is and how it was asked, then runs; the others it leaves alone", () => {
+  ran.length = 0;
+  const said: unknown[] = [];
+  const say = (e: unknown) => { said.push(e); ran.push("said"); };
+  const palette = announced(command("go.sessions", ["g s"]), "palette", say);
+  assert.deepEqual([palette.id, palette.keys], ["go.sessions", ["g s"]]);
+  palette.run();
+  assert.deepEqual(said, [{ type: "command", id: "go.sessions", via: "palette" }]);
+  assert.deepEqual(ran, ["said", "go.sessions"], "it says before it acts");
+});
+
+test("the shortcuts of an announced list say before they run, one event per press", () => {
+  ran.length = 0;
+  const said: unknown[] = [];
+  const say = (e: unknown) => { said.push(e); ran.push("said"); };
+  const config = shortcuts(keymap([command("palette", ["meta+k"]), command("go.sessions", ["g s"])]).map((c) => announced(c, "key", say)));
+  config["g-s"]!.handler();
+  config.meta_k!.handler();
+  assert.deepEqual(said, [{ type: "command", id: "go.sessions", via: "key" }, { type: "command", id: "palette", via: "key" }]);
+  assert.deepEqual(ran, ["said", "go.sessions", "said", "palette"]);
 });
 
 test("a shortcut is drawn key by key, and a tooltip shows a command's first", () => {

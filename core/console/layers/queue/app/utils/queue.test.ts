@@ -6,7 +6,7 @@ const FR_TONGUE = tongueOf("fr");
 
 const job = (over: Partial<QueueJob> = {}): QueueJob => ({
   id: 1, owner: "director", owner_name: "director", owner_where: [], command: "pnpm e2e", cwd: "/w", state: "queued", requested_at: "2026-11-11T10:00:00Z", started_at: null, ended_at: null,
-  pid: null, returncode: null, timeout_s: 1800, group_key: "", group_share: 0, place: 1, held_by: "", lost: false, mem_limit_mib: 0, peak_mib: null, stopped_by: "", ...over,
+  pid: null, returncode: null, timeout_s: 1800, group_key: "", group_share: 0, place: 1, held_by: "", lost: false, mem_limit_mib: 0, peak_mib: null, stopped_by: "", ending: "", detached: false, ...over,
 });
 const at = (iso: string) => Date.parse(iso);
 
@@ -24,7 +24,7 @@ test("what runs, what waits in line and what ended are told apart, the latest en
   assert.deepEqual(queueWaiting(jobs).map((j) => j.id), [4, 3]);  // by place in line
   assert.deepEqual(queueRecent(jobs).map((j) => j.id), [5, 1]);
   assert.equal(queueBusy(jobs), true);
-  assert.equal(queueBusy([job({ state: "done", returncode: 0 })]), false);
+  assert.equal(queueBusy([job({ state: "done", returncode: 0, ending: "ok" })]), false);
   assert.equal(queueBusy([]), false);
 });
 
@@ -36,17 +36,17 @@ test("a running job says what time it has left, a late one says it is past", () 
 });
 
 test("an ended job says how it ended: its return code, past its timeout, cancelled, or lost", () => {
-  assert.equal(queueEnded(job({ state: "done", returncode: 0 }), FR_TONGUE), "terminé, code 0");
-  assert.equal(queueEnded(job({ state: "done", returncode: 2 }), FR_TONGUE), "échoué, code 2");
-  assert.equal(queueEnded(job({ state: "done", returncode: null, lost: true }), FR_TONGUE), "perdu : son processus a disparu");
-  assert.equal(queueEnded(job({ state: "expired" }), FR_TONGUE), "délai dépassé, arrêté");
-  assert.equal(queueEnded(job({ state: "cancelled" }), FR_TONGUE), "annulé");
+  assert.equal(queueEnded(job({ state: "done", returncode: 0, ending: "ok" }), FR_TONGUE), "terminé, code 0");
+  assert.equal(queueEnded(job({ state: "done", returncode: 2, ending: "failed" }), FR_TONGUE), "échoué, code 2");
+  assert.equal(queueEnded(job({ state: "done", returncode: null, lost: true, ending: "lost" }), FR_TONGUE), "perdu : son processus a disparu");
+  assert.equal(queueEnded(job({ state: "expired", ending: "expired" }), FR_TONGUE), "délai dépassé, arrêté");
+  assert.equal(queueEnded(job({ state: "cancelled", ending: "cancelled" }), FR_TONGUE), "annulé");
 });
 
 test("a job's tone: running is active, waiting is neutral, a failure is bad, past its timeout warns", () => {
   const tones = (j: Partial<QueueJob>) => queueTone(job(j));
   assert.deepEqual(
-    [tones({ state: "running" }), tones({}), tones({ state: "done", returncode: 0 }), tones({ state: "done", returncode: 1 }), tones({ state: "done", lost: true }), tones({ state: "expired" }), tones({ state: "cancelled" })],
+    [tones({ state: "running" }), tones({}), tones({ state: "done", returncode: 0, ending: "ok" }), tones({ state: "done", returncode: 1, ending: "failed" }), tones({ state: "done", lost: true, ending: "lost" }), tones({ state: "expired", ending: "expired" }), tones({ state: "cancelled", ending: "cancelled" })],
     ["active", "neutral", "ok", "bad", "bad", "warn", "neutral"],
   );
 });
@@ -58,12 +58,12 @@ test("where a ceiling comes from, and a timeout in the minutes the field takes",
 });
 
 test("a job the queue killed for its memory says so, with what it weighed and its limit, and is bad whatever its code", () => {
-  const killed = job({ state: "done", returncode: 137, stopped_by: "memory", peak_mib: 12595, mem_limit_mib: 12288 });
+  const killed = job({ state: "done", returncode: 137, stopped_by: "memory", ending: "memory", peak_mib: 12595, mem_limit_mib: 12288 });
   assert.equal(queueEnded(killed, FR_TONGUE), "tué par la file : mémoire 12,3 Gio au-delà de 12 Gio");
   assert.equal(queueTone(killed), "bad");
   assert.equal(queueTone({ ...killed, returncode: 0 }), "bad");
   assert.equal(queueEnded({ ...killed, peak_mib: null }, FR_TONGUE), "tué par la file : mémoire au-delà de 12 Gio");
-  assert.equal(queueEnded(job({ state: "done", returncode: 137 }), FR_TONGUE), "échoué, code 137");  // killed by another hand
+  assert.equal(queueEnded(job({ state: "done", returncode: 137, ending: "failed" }), FR_TONGUE), "échoué, code 137");  // killed by another hand
 });
 
 test("a peak is a size in Gio, and a dash for a job that was never measured", () => {

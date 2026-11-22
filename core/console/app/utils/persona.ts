@@ -9,10 +9,10 @@ export type Persona = Schemas["AgentPersona"];
 export const agentFaceUrl = (id: string) => `/api/agents/${encodeURIComponent(id)}/face`;
 
 /** What it is called: its persona's name, its provider's (« Claude ») while nobody is known. */
-export const personaName = (p: Persona | null | undefined) => p?.name ?? providerOf().name;
+export const personaName = (p: Persona | null | undefined, harness?: string) => p?.name ?? harnessVoice(harness).name;
 
 /** The initial that stands in for a face it has none of. */
-export const personaInitial = (p: Persona | null | undefined) => personaName(p).charAt(0).toUpperCase();
+export const personaInitial = (p: Persona | null | undefined, harness?: string) => personaName(p, harness).charAt(0).toUpperCase();
 
 /** Who speaks, as a face draws it: a name, an image (a URL, null while there is none) . */
 export interface Voice { name: string; face: string | null }
@@ -23,9 +23,12 @@ export type DirectorSpeaker = Schemas["Persona"];
 /** Nobody known: the provider of the model speaks, by its name and its logo (Claude while the model is not known). */
 export const providerVoice = (model?: string | null): Voice => { const p = providerOf(model); return { name: p.name, face: p.logo }; };
 
-export const agentVoice = (p: Persona | null | undefined): Voice => p
-  ? { name: personaName(p), face: p.has_face ? agentFaceUrl(p.id) : null }
-  : providerVoice();
+/** Nobody known, on a session: its harness speaks. Claude Code is Claude (its logo); Mistral Vibe has no image (its initial, no network resource). */
+export const harnessVoice = (harness?: string | null): Voice => (harness === "vibe" ? { name: "Mistral Vibe", face: null } : providerVoice());
+
+export const agentVoice = (p: Persona | null | undefined, harness?: string | null): Voice => p
+  ? { name: p.name, face: p.has_face ? agentFaceUrl(p.id) : null }
+  : harnessVoice(harness);
 
 /** The Director: their login's name (« Directeur » before they have one) and their image, when they have one. */
 export const directorVoice = (d: DirectorSpeaker | null | undefined): Voice => ({ name: d?.name ?? "Directeur", face: d?.has_avatar ? "/api/director/avatar" : null });

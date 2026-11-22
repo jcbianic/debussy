@@ -33,7 +33,7 @@ test("an id with no known agent is in mono, with no link; so is every id while t
 
 test("Gérer leads to the skill's page", async () => {
   const { find } = await mount(SkillHolders, { ids: ["a"], listing, skill: "tdd" });
-  assert.equal(find("[data-test=holders-manage]")!.getAttribute("href"), "/skills/tdd");
+  assert.equal(find("[data-test=holders-manage]")!.getAttribute("href"), "/library/skills/tdd");
 });
 
 test("no agent says so, quietly, with no trigger", async () => {

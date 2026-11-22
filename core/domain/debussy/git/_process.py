@@ -3,6 +3,7 @@
 
     git(*args, folder=None, timeout=TIMEOUT)   `git -C folder <args>` (`git <args>` with no folder), captured, never prompting; a git that
                                                cannot run or does not answer in time is a `Done` that failed, not an exception
+    content(*args, folder)                     what `git -C folder <args>` prints as bytes (a file's content, not text); None when it fails
 
 The delay is 30 s: a read of a clone or a remote that takes longer is not answering, and what waits behind it (a page, a pass) must
 not. A caller whose work is longer says so (`publish_pin`: a push is the network, 60 s; `clone`: a whole copy, 120 s)."""
@@ -42,3 +43,17 @@ def git(*args: str, folder: Path | None = None, timeout: float = TIMEOUT) -> Don
     except (OSError, subprocess.TimeoutExpired) as e:
         return Done(-1, "", f"git : {e}")
     return Done(r.returncode, r.stdout, r.stderr)
+
+
+def content(*args: str, folder: Path) -> bytes | None:
+    try:
+        r = subprocess.run(
+            ["git", "-C", str(folder), *args],
+            capture_output=True,
+            timeout=TIMEOUT,
+            check=False,
+            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+        )
+    except OSError, subprocess.TimeoutExpired:
+        return None
+    return r.stdout if r.returncode == 0 else None

@@ -6,7 +6,7 @@ import { provideRailSections, type RailSection } from "../../utils/rail.ts";
 import Fold from "./Fold.vue";
 
 test("a section draws its icon, its title and its count, open; its head folds it", async () => {
-  const { find } = await mount(Fold, { title: "Métriques", icon: "i-lucide-chart-column", count: 3 });
+  const { find } = await mount(Fold, { name: "test-metrics", title: "Métriques", icon: "i-lucide-chart-column", count: 3 });
   assert.equal(find(".fold__icon")!.getAttribute("data-icon"), "i-lucide-chart-column");
   assert.equal(find(".fold__title")!.textContent, "Métriques");
   assert.equal(find(".fold__head .num")!.textContent, "3");
@@ -18,13 +18,21 @@ test("a section draws its icon, its title and its count, open; its head folds it
   assert.equal((find(".fold__body") as HTMLElement).style.display, "none");
 });
 
+test("a section is known by its name, which the section carries as its data-test", async () => {
+  const { find } = await mount(Fold, { name: "card-rail-cost", title: "Coût", icon: "i-lucide-coins" });
+  assert.equal(find("section.fold")!.getAttribute("data-test"), "card-rail-cost");
+  // A section drawn without its name does not typecheck (`pnpm typecheck` holds it: `h` reads the props Fold requires).
+  // @ts-expect-error `name` is required
+  h(Fold, { title: "Sans nom", icon: "i-lucide-coins" });
+});
+
 test("a count has a tone and a label of its own when given, and none is drawn without a count", async () => {
-  const { find } = await mount(Fold, { title: "En attente", icon: "i-lucide-clock", count: 2, tone: "warn", countLabel: "2 cartes vous attendent" });
+  const { find } = await mount(Fold, { name: "test-waiting", title: "En attente", icon: "i-lucide-clock", count: 2, tone: "warn", countLabel: "2 cartes vous attendent" });
   const n = find(".fold__head .num")!;
   assert.deepEqual([n.getAttribute("data-tone"), n.getAttribute("title"), n.getAttribute("aria-label")], ["warn", "2 cartes vous attendent", "2 cartes vous attendent"]);
-  const plain = await mount(Fold, { title: "Stats", icon: "i-lucide-chart-column", count: 3 });
+  const plain = await mount(Fold, { name: "test-stats", title: "Stats", icon: "i-lucide-chart-column", count: 3 });
   assert.deepEqual([plain.find(".fold__head .num")!.getAttribute("data-tone"), plain.find(".fold__head .num")!.getAttribute("title")], [null, null]);
-  const none = await mount(Fold, { title: "En attente", icon: "i-lucide-clock", tone: "warn" });
+  const none = await mount(Fold, { name: "test-waiting", title: "En attente", icon: "i-lucide-clock", tone: "warn" });
   assert.equal(none.find(".fold__head .num"), null);
 });
 
@@ -42,9 +50,9 @@ const Rail = defineComponent({
   setup(p) {
     sections = provideRailSections();
     return () => h("div", [
-      h(Fold, { title: "Environnement", icon: "i-env" }),
-      p.middle ? h(Fold, { title: "Contexte", icon: "i-ctx" }) : null,
-      h(Fold, { title: "Métriques", icon: "i-metrics" }),
+      h(Fold, { name: "test-env", title: "Environnement", icon: "i-env" }),
+      p.middle ? h(Fold, { name: "test-ctx", title: "Contexte", icon: "i-ctx" }) : null,
+      h(Fold, { name: "test-metrics", title: "Métriques", icon: "i-metrics" }),
     ]);
   },
 });

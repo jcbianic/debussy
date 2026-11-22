@@ -124,3 +124,9 @@ test("only a session's key is a session sender", () => {
   assert.deepEqual(["81b7ec4a", "director", "engine:sweep", "external", "ticket:12"].map(isSessionSender), [true, false, false, false, false]);
   assert.deepEqual(buildChat(detail([], []), null, null, { director: null, agents: {} }, FR_TONGUE).who, { director: null, agents: {} });
 });
+
+test("the chat carries the session's harness, so the agent without persona is named after it", () => {
+  const d = detail([run(1)], []);
+  d.session.harness = "vibe";
+  assert.equal(buildChat(d, undefined, undefined, undefined, FR_TONGUE).harness, "vibe");
+});

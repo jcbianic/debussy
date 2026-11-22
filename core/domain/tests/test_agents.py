@@ -16,7 +16,8 @@ from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.sqlite import Ledger
 from debussy.schema import MIGRATIONS, open_ledger
-from debussy.session import FakeAgent, Sessions, Start, Tell, Told
+from debussy.session import FakeAgent, Kit, Sessions, Start, Tell, Told
+from debussy.session.claude import ClaudeLocal
 
 
 def before_the_rekey(path):
@@ -81,12 +82,6 @@ def declare(world, id, text):
     (folder / f"{id}.toml").write_text(text)
 
 
-def launched(world):
-    """The launch arguments of the last run, by flag."""
-    args = world.agent.launches[-1][0].args
-    return {args[i]: args[i + 1] for i in range(0, len(args), 2) if args[i].startswith("--")}
-
-
 def test_the_agent_the_instance_declares_is_the_whole_of_what_a_session_is_launched_with(world):
     declare(
         world,
@@ -97,16 +92,15 @@ def test_the_agent_the_instance_declares_is_the_whole_of_what_a_session_is_launc
     tell(world, "lead-7", "go", Birth(role="lead", owner="ticket:7"))
     s = world.sessions.get("lead-7").session
     assert (s.model, s.effort) == ("sonnet", "low")  # the instance's file says both: nothing completes it
-    args = launched(world)
-    assert json.loads(args["--agents"])["lead"] == {
-        "description": "L'agent lead de Debussy",
-        "prompt": "",
-        "disallowedTools": ["WebFetch"],
-        "skills": ["tdd"],
-        "model": "sonnet",
-        "effort": "low",
-    }
-    assert args["--agent"] == "lead" and args["--append-system-prompt"] == "Tu t'appelles Ravel.\n\nTu mènes le ticket."
+    assert world.agent.launches[-1][0].kit == Kit(
+        agent="lead",
+        instructions="Tu t'appelles Ravel.\n\nTu mènes le ticket.",
+        denied=("WebFetch",),
+        skills=("tdd",),
+        model="sonnet",
+        effort="low",
+    )
+    assert world.agent.launches[-1][0].args == ()
     assert world.sessions.get("lead-7").messages[0].body == "go"  # what it is goes in its role, not in its first message
 
 
@@ -180,7 +174,7 @@ def test_the_role_an_agent_was_born_with_starts_its_session_when_the_pause_held_
     declare(world, "lead", 'instructions = "Changé depuis."\n')
     world.paused = False
     tell(world, "lead-7", "go")
-    assert launched(world)["--append-system-prompt"] == "Tu mènes."  # the role as it was declared at its birth
+    assert world.agent.launches[-1][0].kit.instructions == "Tu mènes."  # the role as it was declared at its birth
 
 
 def test_a_role_file_that_does_not_read_refuses_the_birth_saying_why(world):
@@ -386,6 +380,32 @@ def test_more_owners_than_a_query_may_chain_are_read_at_once(world):
     assert [s.name for s in owned["ticket:8"].sessions] == ["lead-8"] and owned["ticket:9"].assignments == []
 
 
+def test_owners_read_at_once_check_the_agents_files_once_whatever_their_assignments(world, monkeypatch):
+    """What a person reads of the agents is checked against their files once a read (a `stat` each), not once an assignment: a brick
+    above reads the assignments of many owners at once, and again and again."""
+    from pathlib import Path
+
+    for agent in ("lead", "scout", "critic"):
+        declare(world, agent, "")
+    for n in range(12):
+        tell(world, f"lead-{n}", "x", Birth(role="lead", owner=f"ticket:{n}"))
+    stat, seen = Path.stat, []
+
+    def counted(self, *args, **kwargs):
+        if self.parent.name == "agents" or self.name == "agents":
+            seen.append(self.name)
+        return stat(self, *args, **kwargs)
+
+    world.assignments.owned_by(["ticket:0"])  # what changed in the files is read once, before counting
+    monkeypatch.setattr(Path, "stat", counted)
+    world.assignments.owned_by([f"ticket:{n}" for n in range(2)])
+    few = len(seen)
+    seen.clear()
+    owned = world.assignments.owned_by([f"ticket:{n}" for n in range(12)])
+    assert sum(len(o.assignments) for o in owned.values()) == 12
+    assert len(seen) == few  # as many `stat`s for 12 assignments as for 2
+
+
 def test_owners_read_at_once_are_named_by_their_key_or_their_name_and_an_unknown_one_is_not_found(world):
     declare(world, "lead", '[persona]\nname = "Ravel"\n')
     for n in range(3):
@@ -563,6 +583,7 @@ def test_an_assignment_keeps_the_agent_it_was_born_of_whole(world):
         "disallowed_tools": None,
         "model": "opus",
         "effort": None,
+        "harness": None,
         "department": None,
         "brief": None,
         "owns": None,
@@ -570,26 +591,30 @@ def test_an_assignment_keeps_the_agent_it_was_born_of_whole(world):
     }
 
 
-def unkept(world, name):
-    """As an assignment born before its agent was kept (agent.SCHEMA_V4): its words for Claude Code alone."""
-    world.ledger.db.execute("UPDATE assignments SET agent = '' WHERE name = ?", (name,))
+def unkept(world, name, tmp_path):
+    """As an assignment born before its agent was kept (agent.SCHEMA_V4): its words for Claude Code alone, as the translation of its
+    kit gives them (a row of before wrote them in `args`, which nothing writes now)."""
+    claude = ClaudeLocal(tmp_path / "logs", work=None, claude_dir=tmp_path / "claude")  # type: ignore[arg-type]
+    row = world.ledger.db.execute("SELECT kit FROM assignments WHERE name = ?", (name,)).fetchone()
+    words = json.dumps(claude.translate(Kit.model_validate_json(row[0])), ensure_ascii=False)
+    world.ledger.db.execute("UPDATE assignments SET agent = '', kit = '', args = ? WHERE name = ?", (words, name))
 
 
-def test_an_assignment_born_before_its_agent_was_kept_is_read_from_its_words_for_claude_code(world):
+def test_an_assignment_born_before_its_agent_was_kept_is_read_from_its_words_for_claude_code(world, tmp_path):
     declare(world, "lead", 'instructions = "Tu mènes."\nskills = ["tdd"]\nallowed_tools = ["Read"]\nmodel = "opus"\n')
     tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))
-    unkept(world, "lead-7")
+    unkept(world, "lead-7", tmp_path)
     tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8"))
     declare(world, "lead", 'instructions = "Tu mènes."\nskills = ["tdd"]\nallowed_tools = ["Read", "Bash"]\n')
     tell(world, "lead-9", "x", Birth(role="lead", owner="ticket:9"))
-    unkept(world, "lead-9")
+    unkept(world, "lead-9", tmp_path)
     assert [a.version for a in world.assignments.agent("lead").assignments] == [2, 1, 1]
 
 
-def test_an_assignment_born_before_its_agent_was_kept_with_a_persona_is_a_version_of_its_own(world):
+def test_an_assignment_born_before_its_agent_was_kept_with_a_persona_is_a_version_of_its_own(world, tmp_path):
     declare(world, "lead", 'instructions = "Tu mènes."\n[persona]\nname = "Ravel"\n')
     tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))
-    unkept(world, "lead-7")  # its instructions are read as it received them, after who it presents itself as
+    unkept(world, "lead-7", tmp_path)  # its instructions are read as it received them, after who it presents itself as
     tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8"))
     assert [a.version for a in world.assignments.agent("lead").assignments] == [2, 1]
 
@@ -971,3 +996,16 @@ def test_kept_paths_conflict_by_folder_not_by_letters_and_the_same_path_conflict
     declare(world, "c", 'owns = ["docs/x/"]\n')
     errors = {x.id: x.error for x in world.assignments.agents().agents}
     assert errors["b"] == "" and errors["a"] == errors["c"] and "a garde repo:docs" in errors["a"] and "c garde repo:docs/x" in errors["a"]
+
+
+def test_the_harness_an_agent_declares_is_the_one_its_session_is_started_on(world):
+    declare(world, "lead", 'harness = "vibe"\nmodel = "mistral-medium-3.5"\n')
+    tell(world, "lead-7", "Commence.", LEAD)
+    assert world.sessions.get("lead-7").session.harness == "vibe"
+    assert world.agent.launches[-1][0].harness == "vibe"
+
+
+def test_an_agent_that_declares_no_harness_runs_on_claude_code(world):
+    declare(world, "lead", 'model = "opus"\n')
+    tell(world, "lead-8", "Commence.", LEAD)
+    assert world.sessions.get("lead-8").session.harness == "claude"

@@ -6,7 +6,7 @@ import Result from "./Result.vue";
 
 const job = (over: Partial<QueueJob> = {}): QueueJob => ({
   id: 4, owner: "director", owner_name: "Directeur", owner_where: [], command: "make test", cwd: "/w/repo", state: "done", requested_at: "2026-11-11T10:00:00Z", started_at: "2026-11-11T10:00:05Z", ended_at: "2026-11-11T10:01:05Z",
-  pid: null, returncode: 3, timeout_s: 1800, group_key: "", group_share: 0, place: null, held_by: "", lost: false, mem_limit_mib: 2048, peak_mib: 1024, stopped_by: "", ...over,
+  pid: null, returncode: 3, timeout_s: 1800, group_key: "", group_share: 0, place: null, held_by: "", lost: false, mem_limit_mib: 2048, peak_mib: 1024, stopped_by: "", ending: "failed", detached: false, ...over,
 });
 const props = (over: Record<string, unknown> = {}) => ({ job: job(), text: "Error: boom\n", failed: false, truncated: false, now: Date.parse("2026-11-11T10:02:00Z"), ...over });
 

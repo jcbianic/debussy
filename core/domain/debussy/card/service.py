@@ -56,8 +56,8 @@ its verbs:
                                 told nothing, what is due is told once it is back on; what watches the board, as it is then (card 56)
   cost(key)                     what it cost and how that splits: by who worked (its handler, each agent it delegated to), by model
                                 and family, by phase; each adding up to its total; from the ledger alone
-  timeline(key)                 its journal told as time (`timeline`): a phase per state it went through, its time in three parts
-                                (work, the Director's wait, the system), what happened in each; from the ledger alone
+  timeline(key)                 its journal told as time (`timeline`): a phase per state it went through, its time in five parts
+                                (work, the execution of its jobs, their wait in line, the Director's wait, the system), what happened in each; from the ledger alone
   recap(key, text, caller)      what a finished or archived card keeps of itself: the words, then the figures Debussy computes from its
                                 timeline and journal, a file of the media (the runtime, no repository), a line `recap` in the journal
   recap_of(key)                 the last recap, its file read apart from `get` (which polls); None when there is none
@@ -89,7 +89,7 @@ from __future__ import annotations
 import builtins
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
@@ -105,7 +105,7 @@ from debussy.card import relations as rel
 from debussy.card import stats as st
 from debussy.card import timeline as tl
 from debussy.card.journal import Words, declared_type
-from debussy.card.model import HANDLED, CardEntry, Choice, Job, Reply, stage_outcome, task_outcome
+from debussy.card.model import HANDLED, CardEntry, Choice, Job, Reply, clipped, in_order, stage_outcome, task_outcome
 from debussy.card.pass_ import ARCHIVED_PER_PASS, ASIDE, Pass
 from debussy.card.store import CardStore
 from debussy.card.views import (
@@ -120,6 +120,7 @@ from debussy.card.views import (
     AwaitingCard,
     AwaitingCards,
     BoardStats,
+    BoardStays,
     CardActivity,
     CardAgent,
     CardChange,
@@ -129,6 +130,7 @@ from debussy.card.views import (
     CardDetail,
     CardDiff,
     CardInstruments,
+    CardJob,
     CardLinks,
     CardListing,
     CardRelations,
@@ -169,6 +171,7 @@ from debussy.card.views import (
     Split,
     SplitGroup,
     StateLineView,
+    StateStays,
     StewardCard,
     Stewards,
     StewardState,
@@ -249,6 +252,8 @@ def _yours(on: CardsOnBoard) -> builtins.list[PlacedCard]:
 
 
 class Cards:
+    SHOWN = 500  # the newest cards not archived a board's page shows, each state sorted among them (card 84)
+
     def __init__(
         self,
         ledger: Ledger,
@@ -263,6 +268,7 @@ class Cards:
         quota: Callable[[str], bool] = lambda worst: True,
         wake: Awake = lambda board, state: None,
         jobs: Callable[[], Sequence[Job]] = lambda: (),
+        history: Callable[[Sequence[str]], Sequence[Job]] = lambda owners: (),
         github: Callable[[str, IssueGroupView], tuple[Issue, ...]] | None = None,
         pulls: Callable[[str], Pull | None] | None = None,
         folders: Path | None = None,
@@ -271,10 +277,10 @@ class Cards:
         D10); `media`: where the cards' files are kept (`<runtime>/media/cards`, a folder per card: its artifacts' by the module Artefact,
         its recaps'); `paused`: whether Debussy is paused (what a routine waits for); `quota`: whether the account's quota is at worst the level it is asked (`Accounts.within`, handed by the
         composition root: Card names no Account); `wake`: whom a card entering a state of a board is told to, if anyone (a post, the
-        composition root's: Card names no post); `jobs`: the live jobs of the queue (the composition root's: Card names no Queue), read once a read with the lock released; `github`: the issues of a board's group in a repository, read on GitHub by its filters
+        composition root's: Card names no post); `jobs`: the live jobs of the queue (the composition root's: Card names no Queue), read once a read with the lock released; `history`: every job some sessions asked, live or ended, read for a timeline with the lock released; `github`: the issues of a board's group in a repository, read on GitHub by its filters
         (default: `git.Gh().issues`, the `gh` of this machine); `pulls`: the state of a pull request at an address (default: `Gh().pull`); `folders`: where each card has its worksite, its handler's folder and its work folders
         (`<runtime>/cards`, ADR 0075, 0083; None: its handler works in the board's clone, as before)."""
-        self._wake, self._cycle_for, self._jobs_of = wake, cycle_for, jobs
+        self._wake, self._cycle_for, self._jobs_of, self._history = wake, cycle_for, jobs, history
         gh = Gh()
         self._github = github or issues_by(gh)
         self._worksite = Worksites(folders, pulls or gh.pull)  # where each card works, apart from the others (ADR 0083)
@@ -1322,24 +1328,20 @@ class Cards:
             recapped_at=last.at if (last := _last_recap(journal)) else "",
             measure=j.measure_rows(j.measurement(m) if (m := _last_measured(journal)) else None),
             split=self._split_of(c),
-            targets=self._gaps(c, cycles, cost, now, lambda: [*sessions, *below]),
+            targets=self._gaps(c, cycles, cost, now),
         )
 
-    def _gaps(
-        self, c: CardEntry, cycles: Cycles | None, cost: float, now: str, owned: Callable[[], Sequence[SessionView]]
-    ) -> builtins.list[GapView]:
+    def _gaps(self, c: CardEntry, cycles: Cycles | None, cost: float, now: str) -> builtins.list[GapView]:
         """The gaps of `c`, as its page shows them: each with its state's label."""
         labels = {x.id: x.label for x in cycles.cards.states} if cycles else {}
-        return [GapView.of(g, labels.get(g.state, g.state) if g.state else "") for g in self._figures(c, cycles, cost, now, owned)]
+        return [GapView.of(g, labels.get(g.state, g.state) if g.state else "") for g in self._figures(c, cycles, cost, now)]
 
-    def _figures(
-        self, c: CardEntry, cycles: Cycles | None, cost: float, now: str, owned: Callable[[], Sequence[SessionView]]
-    ) -> tuple[Gap, ...]:
+    def _figures(self, c: CardEntry, cycles: Cycles | None, cost: float, now: str) -> tuple[Gap, ...]:
         """The targets of `c`'s board that apply to it, read at `now` (ADR 0078): the one definition of its three figures. Its cost is
         `cost`; its lead runs from its birth to now while it is under way, to its success when it has succeeded, and none when it failed;
-        its stay, under way alone, is the time in its state, and, when that is above the target, the time the card was not held aside nor
-        awaiting the Director (the open phase of its timeline, `owned` its sessions, read only then): waiting for a place counts. Nothing
-        is read when no target applies, or off the board (archived)."""
+        its stay, under way alone, is the time in its state, and, when that is above the target, its net time (`Split.net`, read from
+        the open phase of its journal: no session is read): waiting for a place counts. Nothing is read when no target applies, or off
+        the board (archived)."""
         if cycles is None or c.archived_at is not None or not (targets := cycles.cards.targets):
             return ()
         outcome = cycles.cards.outcome(c.state)
@@ -1347,19 +1349,53 @@ class Cards:
         stay, limit = None, dict(targets.stay).get(c.state)
         if not outcome and limit is not None:
             stay = round(seconds(c.state_at or c.created_at, now))
-            if stay > limit and (phase := next((p for p in self._told(c, owned()).phases if p.open), None)):
-                stay = phase.split.work_s + phase.split.system_s
+            with self._lock:
+                journal, held = self._journal(c.id)
+            if stay > limit and (phase := next((p for p in self._phases(c, journal, held, cycles, now) if p.open), None)):
+                stay = phase.split.net
         return targets.gaps(c.type, c.state, cost=cost, lead_s=lead, stay_s=stay)
 
     def _live_gaps(self, cards: Sequence[CardEntry], cycles: Cycles) -> builtins.list[tuple[CardEntry, tuple[Gap, ...]]]:
         """The gaps of live cards of one board, read at one instant for the pass (`Pass.targets`): their costs in one read, a card's
-        sessions only when its stay is over its target."""
+        journal only when its stay is over its target."""
         costs, now = self._costs(cards), self._clock()
-        return [(c, self._figures(c, cycles, costs[c.id], now, partial(self._reached, c.id))) for c in cards]
+        return [(c, self._figures(c, cycles, costs[c.id], now)) for c in cards]
 
-    def _reached(self, card: int) -> builtins.list[SessionView]:
-        """Every session that works for a card: the ones its stay is read from."""
-        return self._reach(card).sessions
+    def _phases(
+        self, c: CardEntry, journal: Sequence[Entry], held: Mapping[int, Artifact], cycles: Cycles | None, now: str
+    ) -> tuple[tl.Phase, ...]:
+        """The phases of `c`'s timeline told from its journal alone, no run read: the split between work and system is not right, but
+        the net time (`Split.net`) does not depend on it. Its end is `now`, or when it was archived."""
+        end, live = c.archived_at or now, c.archived_at is None
+        return tl.timeline(journal, (), self._awaits(c, journal, held, cycles), end=end, live=live).phases
+
+    def stays(self, board: str) -> BoardStays:
+        """The stays of a board's cards in each state that is not an end, over the 30 days before now and, for a comparison, the 30
+        before (`stats.stays`, ADR 0078, D11): the cards, archived ones too, that moved within the last 60 days, their journals read
+        under one lock and no session read. A read of its own, on demand: it replays each journal, so it is never polled with `stats`."""
+        cycles, now = self._cycle_for(board), self._clock()
+        since = shifted(now, -st.MONTH)
+        with self._lock:
+            recent = [
+                c for c in self._store.listed(board=board, archived=None) if (c.state_at or c.created_at) >= shifted(now, -2 * st.MONTH)
+            ]
+            read = [(c, *self._journal(c.id)) for c in recent]
+        phases = [
+            [st.Span(p.state, p.start, p.end, p.split.net, p.split.wait) for p in self._phases(c, journal, held, cycles, now)]
+            for c, journal, held in read
+        ]
+        states = [x for x in cycles.cards.states if not x.end]
+        limits = dict(cycles.cards.targets.stay)
+        rows = st.stays(phases, [x.id for x in states], limits, now)
+        label = {x.id: x.label for x in states}
+        name = self._board_names([board]).get(board, board)
+        return BoardStays(
+            board=board,
+            board_name=name,
+            since=since,
+            until=now,
+            states=[StateStays.of(r, label[r.state]) for r in rows],
+        )
 
     def _missed(self, cards: Sequence[CardEntry], cycles: Cycles | None) -> dict[int, builtins.list[str]]:
         """What the pass judged over their targets, by card (`d.missed`), from the ledger alone; none on a board without targets. Under the lock."""
@@ -1585,13 +1621,25 @@ class Cards:
         are `strays`, which the board's steward puts back. Its board's cycles are asked once (`cycle_for`), from
         the ledger alone: the console polls it. `query` keeps only the cards whose title, brief or number it matches (`total` counts them);
         `agent`, only the cards that agent serves (`only` narrowed to what `served` says, before the query and the count)."""
+        return self._reading(board, query, only, agent)
+
+    def _reading(self, board: str, query: str = "", only: Sequence[int] | None = None, agent: str = "", live: bool = False) -> CardsOnBoard:
+        """`on_board`; `live`, its cards at an end left out, unplaced: what waits and what awaits the Director, which they never do (their
+        activity is `done`), read among the same cards the board shows (its `SHOWN` newest) without placing the ended ones, which only grow."""
         only = self._only(board, only, agent)
         cycles = self._cycle_for(board)  # the ledger's, read once: what the board's page polls reads no file
         capacity, halted = self._boards.capacity(board), self._boards.paused(board)
+        ended = [s.id for s in cycles.cards.states if cycles.cards.outcome(s.id)]
         with self._lock:
-            found = self._store.listed(board=board, query=query, ids=only, limit=0 if only is not None else 500)
+            cut = 0 if only is not None else self.SHOWN
+            if live:  # the same cards as the board's, cut at its `SHOWN`th newest, the ended ones left out
+                floor = self._store.listed(board=board, query=query, limit=1, offset=cut - 1) if cut else []
+                found = [
+                    c for c in self._store.listed(board=board, query=query, ids=only, outside=ended) if not floor or c.id >= floor[0].id
+                ]
+            else:
+                found = self._store.listed(board=board, query=query, ids=only, limit=cut)
             total = self._store.counted(board=board, query=query, ids=only)
-            ended = [s.id for s in cycles.cards.states if cycles.cards.outcome(s.id)]
             open_cards = self._store.open_count(board, ended)
         placed, facts, turns, lines, _ = self._placed(board, cycles, found, capacity, halted)
         splits, together, mothers = self._drawn_splits(board, cycles, found, placed, facts, capacity, halted)
@@ -2069,7 +2117,7 @@ class Cards:
             try:
                 if self._boards.paused(b):
                     continue
-                on = self.on_board(b)
+                on = self._reading(b, live=True)
             except DomainError:
                 continue
             waits += [
@@ -2143,7 +2191,7 @@ class Cards:
         whose activity is `queued` or `unstarted`, each with its reason: the board's queue (`capacity`, or `paused` when the board is),
         a full or paused state's line, a gate of Session on its handler, or a start the next pass gives it. Read by `on_board`
         without a search, so the board page's search never narrows it; from the ledger alone, the console polls it."""
-        on = self.on_board(board)
+        on = self._reading(board, live=True)
         paused = self._boards.paused(board)
         full = set(on.turns.queue)
         theirs = [] if paused else _yours(on)
@@ -2536,10 +2584,12 @@ class Cards:
             for r in x.runs:
                 runs[(x.id, r.n)] = tl.Run(x.id, labels.get(x.id, x.name), r.n, r.status, r.started_at, r.ended_at, r.cost_usd)
         cycles = self._cycles(c)
+        jobs = self._history([x.id for x in nodes])  # the queue, read with the lock released
         t = tl.timeline(
             journal,
             list(runs.values()),
             self._awaits(c, journal, held, cycles),
+            jobs=jobs,
             end=c.archived_at or self._clock(),
             live=c.archived_at is None,
         )
@@ -2721,9 +2771,9 @@ class Cards:
             if s.status in ("starting", "running") or s.tree_active or s.pending or s.status == "held"
         ]
         waits += [
-            CycleWait("job", f"{x.id} « {_clipped(x.command)} », en cours", x.since, going=True)
+            CycleWait("job", f"{x.id} « {clipped(x.command)} », en cours", x.since, going=True)
             if x.running
-            else CycleWait("job", f"{x.id} « {_clipped(x.command)} », en file n° {x.place}", x.since)
+            else CycleWait("job", f"{x.id} « {clipped(x.command)} », en file n° {x.place}", x.since)
             for x in jobs
         ]
         if handler is not None and handler.pending and handler.status not in ("starting", "running"):
@@ -2777,6 +2827,18 @@ class Cards:
             paused_reason=pause[1] if pause else "",
             failure=handler.failure if handler is not None and doing.word == "failed" else "",
             missed=list(missed),  # type: ignore[arg-type]
+            jobs=[
+                CardJob(
+                    id=x.id,
+                    command=clipped(x.command),
+                    running=x.running,
+                    place=x.place,
+                    requested_at=x.requested,
+                    started_at=x.started,
+                    long_at=shifted(x.requested, tl.LONG_WAIT_S),
+                )
+                for x in in_order(jobs)
+            ],
         )
 
     def _cycles(self, c: CardEntry) -> Cycles | None:
@@ -2882,13 +2944,6 @@ class Cards:
 def _last_measured(journal: Sequence[Entry]) -> Entry | None:
     """The last line of a journal that keeps a measure."""
     return next((e for e in reversed(journal) if e.kind == "measured"), None)
-
-
-JOB_WORDS = 60  # a job's command in its wait, cut here
-
-
-def _clipped(command: str) -> str:
-    return command if len(command) <= JOB_WORDS else command[: JOB_WORDS - 1] + "…"
 
 
 def _last_recap(journal: Sequence[Entry]) -> Entry | None:
@@ -3003,11 +3058,18 @@ class _Reader:
             live = {d.owner(x.id) for x in c._store.listed(archived=False)}
             wanted = {e.owner for e in around} | (live if isinstance(owners, Every) else live & set(owners))
             cards = c._store.cards(int(o.removeprefix("card:")) for o in sorted(wanted))
-            read = {x.id: (x, *c._journal(x.id)) for x in cards.values()}
+            owners = [d.owner(n) for n in cards]
+            journals, deposits = c._journals.of_each(owners), c._artifacts.of_each(owners)  # every card's at once, not one by one
+        known: dict[str, Cycles] = {}
+        for b in sorted({x.board for x in cards.values() if x.board}):  # each board's cycles once, not each card's
+            with suppress(DomainError):  # its definition no longer reads: its words are shown as they are
+                known[b] = c._cycle_for(b)
+        said = c._words(cards.values(), known)
         found: builtins.list[Wait] = []
-        for n, (card, journal, held) in sorted(read.items()):
-            cycles = c._cycles(card)
-            words = c._words([card], {card.board: cycles} if cycles else {}).get((card.board, card.type), Words())
+        for n, card in sorted(cards.items()):
+            journal, held = journals[d.owner(n)], deposits[d.owner(n)]
+            cycles = known.get(card.board)
+            words = said.get((card.board, card.type), Words())
             end, going = card.archived_at or at, card.archived_at is None
             found += [
                 Wait(owner=d.owner(n), owner_name=card.title, start=w.start, end=w.end, open=w.open, what=list(w.decisions))

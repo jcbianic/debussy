@@ -18,7 +18,7 @@ const type = (repository: string, value: string | number) => { paths.value = { .
 </script>
 
 <template>
-  <BaseFold v-if="!boardIsPost(board)" :title="t('board.repository.title')" icon="i-lucide-git-branch">
+  <BaseFold v-if="!boardIsPost(board)" name="board-rail-repository" :title="t('board.repository.title')" icon="i-lucide-git-branch">
     <BaseFacts :facts="facts" data-test="board-repository" />
     <BaseNotice v-if="board.migration" tone="warn" icon="i-lucide-triangle-alert" data-test="board-migration">
       <i18n-t keypath="board.repository.migration"><template #key><code>{{ KEY }}</code></template><template #table><code>{{ TABLE }}</code></template></i18n-t>

@@ -26,17 +26,20 @@ another brick, an extension):
     sessions.names(ids)        # session ids to names: how a brick above shows a session among its parties (`kernel.caller.shown`)
     sessions.by_model(["ticket:12"])   # what the sessions it holds cost with theirs below, by model and family (CostByModel)
     sessions.sent(ids)         # the messages these sessions told, each with the session it went to and its name (SentView): what a brick above shows of the contacts its sessions had outside its own
+    sessions.skill_calls(role)   # the skills the runs of all sessions (or of a role) called, archived ones too, each read once after its run's end and kept (`run_skills`, V19); a live run read at each call
     sessions.rate_limits()     # what the last run that read them saw of the account's rate limits (RateLimits), or None
     sessions.names(["id-1"])   # the name of each session by id: a party shown by a brick above (`kernel.caller.shown`)
     rate_windows_of(lines)     # the windows a stream of Claude Code reports (its last `rate_limit_event`), for a run Debussy did not start
     SessionLimits()            # the most a caller may type where the console asks it: a title's length
 
-    wire(ledger, settings)    the brick on its real adapters (Claude on this machine), its variables read from `settings.env`
+    wire(ledger, settings)    the brick on its real adapters (Claude Code and Mistral Vibe on this machine, routed by `Harnesses`), its variables read from `settings.env`
     FakeAgent                 the runner that runs nothing, for tests (it writes the stream-json a run would; the same parse reads it): Sessions(open_ledger(":memory:"), FakeAgent(), media=tmp_path)
-    SCHEMA_V1…SCHEMA_V16     its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V19     its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it, the brick's own files: model.py and gates.py (the words and the rules, pure), store.py (its tables), runner.py (the seam
-to Claude Code: `AgentRunner`, `ClaudeLocal`) with _supervise.py (the process that waits for claude), stream.py (what a stream-json
+to a harness: `AgentRunner`, `Launch`, in the words of no harness) and claude.py (`ClaudeLocal`: Claude Code, where the Kit is translated
+into its command line), vibe.py (`VibeLocal`: Mistral Vibe, the Kit in its flags and its profile; its stream is read by vibe_stream.py, pure) and
+harnesses.py (`Harnesses`, the router: a run goes to the adapter of its session's harness) with _supervise.py (the process that waits for the CLI), stream.py (what a stream-json
 says of a run: one parse for both adapters, pure), fake.py (it writes stream-json too), service.py
 (`Sessions`), views.py (what crosses the interface), tree.py (a session's family and its links, pure), trace.py (what runs did, pure).
 Refusals are `kernel.errors.DomainError`s.
@@ -45,7 +48,11 @@ DEBUSSY_CLAUDE            the `claude` executable (default: claude)
 DEBUSSY_MODEL             the model of a session started without one (default: sonnet)
 DEBUSSY_CAP               the most runs live at once (default: 4)
 DEBUSSY_PERMISSION_MODE   Claude Code's `--permission-mode` (default: bypassPermissions, as the sessions are autonomous)
-DEBUSSY_CLAUDE_DIR        Claude Code's folder of the instance, its login and its transcripts (`Settings.claude_dir`: `.claude-instance/` of the instance)"""
+DEBUSSY_CLAUDE_DIR        Claude Code's folder of the instance, its login and its transcripts (`Settings.claude_dir`: `.claude-instance/` of the instance)
+DEBUSSY_VIBE              the `vibe` executable (default: vibe)
+DEBUSSY_VIBE_DIR          Mistral Vibe's folder of the instance, its key in `.env`, its profiles and its session logs, given to its runs as VIBE_HOME
+                          (`Settings.vibe_dir`: `.vibe-instance/` of the instance; never `~/.vibe`). Until the account page (ADR 0086, D9) the key is
+                          put there by hand: `MISTRAL_API_KEY=...` in `<vibe_dir>/.env`"""
 
 from __future__ import annotations
 
@@ -54,10 +61,11 @@ from collections.abc import Callable
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.work import Work
+from debussy.session.claude import ClaudeLocal
 from debussy.session.fake import FakeAgent
+from debussy.session.harnesses import Harnesses
 from debussy.session.model import SESSION_STATUSES as STATUSES
 from debussy.session.model import Effort, check_files, env_cap, with_files
-from debussy.session.runner import ClaudeLocal
 from debussy.session.service import LabelsFor, Rank, Sessions, TermsFor
 from debussy.session.store import (
     SCHEMA_V1,
@@ -76,14 +84,19 @@ from debussy.session.store import (
     SCHEMA_V14,
     SCHEMA_V15,
     SCHEMA_V16,
+    SCHEMA_V17,
+    SCHEMA_V18,
+    SCHEMA_V19,
 )
 from debussy.session.stream import parse_stream
+from debussy.session.vibe import VibeLocal
 from debussy.session.views import (
     Archived,
     Attachment,
     Ceilings,
     CostByModel,
     Detail,
+    Kit,
     LaunchTerms,
     Listing,
     RateWindowView,
@@ -117,16 +130,19 @@ def wire(
 ) -> Sessions:
     """The brick on the ledger and on Claude Code on this machine, as the environment says."""
     env = settings.env
-    runner = ClaudeLocal(
+    work = Work.of(settings)
+    claude = ClaudeLocal(
         settings.logs,
-        work=Work.of(settings),
+        work=work,
         claude=env.get("DEBUSSY_CLAUDE", "claude"),
         claude_dir=settings.claude_dir,
         permission_mode=env.get("DEBUSSY_PERMISSION_MODE", "bypassPermissions"),
+        plugins=settings.runtime / "skills" / "plugins",
     )
+    vibe = VibeLocal(settings.logs, work=work, vibe=env.get("DEBUSSY_VIBE", "vibe"), vibe_dir=settings.vibe_dir)
     return Sessions(
         ledger,
-        runner,
+        Harnesses({"claude": claude, "vibe": vibe}),
         media=settings.runtime / "media" / "sessions",
         model=env.get("DEBUSSY_MODEL", "sonnet"),
         cap=env_cap(env.get("DEBUSSY_CAP", "4")),
@@ -155,6 +171,9 @@ __all__ = [
     "SCHEMA_V14",
     "SCHEMA_V15",
     "SCHEMA_V16",
+    "SCHEMA_V17",
+    "SCHEMA_V18",
+    "SCHEMA_V19",
     "STATUSES",
     "Archived",
     "Attachment",
@@ -163,6 +182,7 @@ __all__ = [
     "Detail",
     "Effort",
     "FakeAgent",
+    "Kit",
     "LaunchTerms",
     "Listing",
     "Rank",

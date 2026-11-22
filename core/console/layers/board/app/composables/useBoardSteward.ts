@@ -31,7 +31,7 @@ export function useBoardSteward(detail: Ref<BoardDetail | null | undefined>, rel
   });
   const live = computed(() => !!read.data.value && isOngoing(read.data.value.session.status));
   const traced = usePolledRead(() => `board-steward-trace-${id.value}`, () => (id.value ? api.stewardTrace(id.value) : Promise.resolve(null)), {
-    watch: [id], when: () => !!id.value && live.value,
+    watch: [id], when: () => !!id.value && live.value, outside: true,   // a run's stream: nothing says it moved
   });
   // A run that starts or ends changes what the trace says: it is read again then, even if nothing runs any more.
   const runs = computed(() => (read.data.value ? read.data.value.runs.map((r) => `${r.id}:${r.status}`).join(",") : null));   // null: not read yet

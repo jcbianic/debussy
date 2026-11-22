@@ -20,7 +20,9 @@ POST /agents/{id}/skills                                    skills installed on 
                                                             first, a name no library holds being 404; POST /agents/{id}/skills/remove uninstalls them
 GET  /skills/sources                                        the libraries of skills the instance plugs in; POST /skills/sources plugs one in (422 for a
                                                             folder or one with no skill), POST /skills/sources/remove unplugs it (409 while an agent
-                                                            installs one of its skills), POST /skills/sources/update reads their copies again
+                                                            installs one of its skills), POST /skills/sources/update reads their copies again;
+                                                            GET /skills/sources/usage the same with `used`, the adopted skills a session called (it reads
+                                                            the streams of the whole instance the first time: asked once a page, never polled)
 GET  /skills?agent=                                         every skill: the instance's, pulled, offered (ADR 0077), the skills of `agent` marked
                                                             installed; GET /skills/{name} a skill to read, with what its update changes (git is read:
                                                             the console reads both when its page is shown, never polled)
@@ -28,6 +30,21 @@ POST /skills/pull, /skills/upgrade, /skills/drop            `{skills}` pulled, m
                                                             (409 while an agent installs one); each answers the names it acted on
 POST /skills/write; POST /skills/{name}/own; PUT /skills/{name}    a skill of the instance written from nothing, a pulled one made its own,
                                                             the `SKILL.md` of one of its own edited; each answers the skill as it is now
+GET  /avatars                                               every avatar a source offers and the instance has pulled (`AvatarView`); POST /avatars/pull
+                                                            `{avatars}` pulls them, each answered by its name (404 a name no source offers, 422 no raster
+                                                            image or over 2 MiB, 409 when `avatars/<name>` is there)
+GET  /avatars/{w}                                           the instance's image `avatars/<w>`; GET /avatars/{w}/upstream the library's, at the version it
+                                                            holds, to show beside it, or before it is pulled (404 for a name no library offers; both are
+                                                            files read, the console reads them when they are shown)
+GET  /templates                                             every agent template the package carries and each plugged source offers (`TemplateView`: `source`
+                                                            set for a source's, `update` the version its file moved to there, a pill, nothing to choose)
+GET  /templates/{word}/preview?source=                      what pulling it would write and grant (`AgentPreview`: the file whole, the commands cited each
+                                                            with `wrong`, the face and the avatar that offers it); written nowhere (404 no such source or
+                                                            template, 422 a file no agent, 409 already pulled)
+POST /templates/{word}/pull                                 `{source, version}` pulls exactly what the preview of that `version` showed (409 MOVED when the
+                                                            source holds another since, or already pulled; 422 a command the CLI lacks): the template as it is now
+POST /avatars/{w}/replace, /avatars/{w}/keep                the Director chooses (ADR 0088): the library's image written over the instance's and the version
+                                                            moved, or only the version moved (204; 409 when the library holds no other image)
 GET  /agents/{id}/documents                                 the paths it keeps (`owns`, ADR 0068) and the Markdown documents under them: files are read, so the
                                                             console reads it when its tab is shown, never polled
 GET  /agents/{id}/documents/read?path=                      one document, its text and the Director's last edits; 404 when the agent does not keep it
@@ -51,9 +68,10 @@ An assignment is spoken to through the brick of its owner, which makes it born w
 
 from __future__ import annotations
 
+import mimetypes
 from collections.abc import Callable
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
@@ -62,9 +80,11 @@ from debussy.agent import (
     AgentDetail,
     AgentListing,
     AgentPersona,
+    AgentPreview,
     AgentProposal,
     AssignmentDetail,
     AssignmentListing,
+    AvatarView,
     DocumentList,
     DocumentRead,
     Installed,
@@ -75,6 +95,7 @@ from debussy.agent import (
     SkillDetail,
     SkillSource,
     SkillUsage,
+    TemplateView,
 )
 from debussy.build import Debussy
 from debussy.kernel.caller import DIRECTOR
@@ -97,6 +118,15 @@ class Edit(BaseModel):
 
 class Names(BaseModel):
     skills: list[str]
+
+
+class AvatarNames(BaseModel):
+    avatars: list[str]
+
+
+class TemplatePull(BaseModel):
+    source: str
+    version: str = ""
 
 
 class SourceRef(BaseModel):
@@ -161,6 +191,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/skills/sources", response_model=list[SkillSource])
     def skill_sources() -> list[SkillSource]:
         return bricks().assignments.skills.sources()
+
+    @r.get("/skills/sources/usage", response_model=list[SkillSource])
+    def skill_sources_usage() -> list[SkillSource]:
+        return bricks().assignments.library_usage()
 
     @r.post("/skills/sources", response_model=SkillSource, status_code=201)
     def plug_skill_source(body: SourceRef) -> SkillSource:
@@ -264,5 +298,44 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/agents/{id}/face", response_class=FileResponse, responses={200: {"content": {"image/*": {}}}})
     def agent_face(id: str) -> FileResponse:
         return FileResponse(bricks().assignments.face(id), headers=SHOWN)
+
+    def shown(data: bytes, name: str) -> Response:
+        return Response(data, media_type=mimetypes.guess_type(name)[0] or "application/octet-stream", headers=SHOWN)
+
+    @r.get("/templates", response_model=list[TemplateView])
+    def list_templates() -> list[TemplateView]:
+        return bricks().assignments.templates.list()
+
+    @r.get("/templates/{word}/preview", response_model=AgentPreview)
+    def preview_template(word: str, source: str) -> AgentPreview:
+        return bricks().assignments.templates.preview(word, source)
+
+    @r.post("/templates/{word}/pull", response_model=TemplateView)
+    def pull_template(word: str, body: TemplatePull) -> TemplateView:
+        return bricks().assignments.templates.pull(word, DIRECTOR, source=body.source, version=body.version)
+
+    @r.get("/avatars", response_model=list[AvatarView])
+    def list_avatars() -> list[AvatarView]:
+        return bricks().assignments.avatars.list()
+
+    @r.post("/avatars/pull", response_model=list[str])
+    def pull_avatars(body: AvatarNames) -> list[str]:
+        return bricks().assignments.avatars.pull(body.avatars, DIRECTOR)
+
+    @r.get("/avatars/{w}", response_class=Response, responses={200: {"content": {"image/*": {}}}})
+    def avatar(w: str) -> Response:
+        return shown(bricks().assignments.avatars.image(w), w)
+
+    @r.get("/avatars/{w}/upstream", response_class=Response, responses={200: {"content": {"image/*": {}}}})
+    def avatar_upstream(w: str) -> Response:
+        return shown(bricks().assignments.avatars.upstream(w), w)
+
+    @r.post("/avatars/{w}/replace", status_code=204, response_class=Response)
+    def replace_avatar(w: str) -> None:
+        bricks().assignments.avatars.replace(w, DIRECTOR)
+
+    @r.post("/avatars/{w}/keep", status_code=204, response_class=Response)
+    def keep_avatar(w: str) -> None:
+        bricks().assignments.avatars.keep(w, DIRECTOR)
 
     return r

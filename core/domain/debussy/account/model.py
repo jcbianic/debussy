@@ -21,6 +21,7 @@ class Login(View):
 
     url: str
     started_at: str
+    wants: str = "code"  # what the person gives it: the `code` the page shows (Claude Code), or a `key` made at `url` (Mistral Vibe)
 
 
 class Expected(View):
@@ -65,6 +66,25 @@ class Account(View):
     expires_at: str = ""  # when the login ends (`loginExpiresAt`), when it does
     login: Login | None = None  # a login under way, waiting for its code
     expected: Expected = Expected()  # the account the instance expects, against this one
+
+
+class KeyAccount(Account):
+    """The account of a harness whose login is a key (Mistral Vibe's, ADR 0020 D12): what its CLI does not say stays "" (`email`,
+    `organization`, `plan`, `expires_at`). Claude Code's account keeps its shape."""
+
+    harness: str = "vibe"
+    hint: str = ""  # the last four characters of the key (never more; "" for a key too short to be hinted at)
+    source: str = ""  # where the key is read from (`.env`)
+
+
+class AccountCheck(View):
+    """An account and what trying it came to (`Accounts.check`): `ok` when the CLI answered, `why` what it said when not, `at` when.
+    Kept nowhere."""
+
+    account: Account | KeyAccount
+    ok: bool
+    why: str = ""
+    at: str
 
 
 def parse(code: int, out: str) -> Account:

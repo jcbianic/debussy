@@ -25,6 +25,9 @@ const label = computed(() => tileBand(a.value, props.state, tongue.value));
 const message = computed(() => tileMessage(props.placed, props.now, tongue.value));
 const stalledTip = computed(() => tileStalledTip(props.watch, tongue.value));
 const miss = computed(() => tileMiss(a.value, tongue.value));
+const job = computed(() => a.value.jobs[0] ?? null);
+const jobText = computed(() => (job.value ? jobTimes(job.value, props.now, tongue.value) : ""));
+const jobLabel = computed(() => (job.value ? t("shell.job.pip", { id: job.value.id, times: jobText.value }) : ""));
 const crowded = computed(() => !!props.faces.handler || props.faces.others.length > 0 || props.faces.more.length > 0);
 const names = computed(() => props.faces.more.map((x) => x.name).join(", "));
 /** What a face says to a screen reader: who it opens, and its state, or that it is off the team. */
@@ -54,6 +57,7 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
         <UIcon v-else :name="look.icon" class="icon-s" :aria-label="label" />
         <button v-if="a.stalled && a.kept_by" type="button" class="cardtile__keeper cardtile__stalled" :title="t('shell.tile.keeperTitle', { by: a.kept_by })" data-test="board-card-keeper" @click="emit('keeper', card.id, a.kept_by)">{{ t('shell.tile.keptBy', { by: a.kept_by }) }}</button>
         <span v-else-if="a.stalled" class="cardtile__stalled" :title="stalledTip" data-test="board-card-stalled">{{ t('shell.tile.stalled') }}</span>
+        <span v-if="job" class="cardtile__jobpip num" role="img" :title="jobLabel" :aria-label="jobLabel" :data-long="jobLong(job, now) || undefined"><UIcon name="i-lucide-cog" class="icon-s" />{{ jobSpan(job, now, tongue) }}</span>
         <UIcon v-if="miss.lead" name="i-lucide-target" class="icon-s" role="img" :title="miss.lead" :aria-label="miss.lead" data-miss />
         <span class="num" :data-miss="miss.cost ? '' : undefined" :title="miss.cost || undefined" :aria-label="miss.cost || undefined">{{ tileCost(a) }}</span>
       </span>
@@ -81,6 +85,12 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
         <button v-if="a.word === 'handed' && a.kept_by" type="button" class="cardtile__link" :title="t('shell.tile.handedTitle')" data-test="board-card-keeper" @click="emit('keeper', card.id, a.kept_by)">{{ t('shell.tile.handedOpen') }}</button>
         <small v-if="message.when">{{ message.when }}</small>
       </p>
+      <p v-if="job" class="cardtile__job" :data-long="jobLong(job, now) || undefined" data-test="board-card-job">
+        <UIcon name="i-lucide-cog" class="icon-s" />
+        <NuxtLink :to="jobPath(job.id)" class="cardtile__link" :title="jobLabel"><b>{{ t('shell.job.label', { id: job.id }) }}</b></NuxtLink>
+        <small v-if="a.jobs.length > 1" class="num">{{ t('shell.job.more', { n: a.jobs.length - 1 }) }}</small>
+        <span class="num cardtile__jobtimes">{{ jobText }}</span>
+      </p>
       <p class="cardtile__skeleton" data-test="board-card-skeleton">
         <span class="num">{{ t('shell.tile.number', { n: card.id }) }}</span>
         <span v-if="stray || labelled" class="num" data-test="board-card-state">{{ state }}</span>
@@ -98,8 +108,8 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
           </span>
         </template>
       </p>
-      <TransitionGroup v-if="crowded" tag="div" name="cardtile-face" class="cardtile__faces" role="group" :aria-label="t('shell.tile.agentsAtWork')">
-        <button v-if="faces.handler" key="handler" type="button" class="cardtile__who" :data-presence="faces.handler.presence" :aria-label="faceLabel(faces.handler)" data-test="board-card-agent" @click="emit('agent', faces.handler.id)">
+      <div v-if="crowded" class="cardtile__faces" role="group" :aria-label="t('shell.tile.agentsAtWork')">
+        <button v-if="faces.handler" type="button" class="cardtile__who" :data-presence="faces.handler.presence" :aria-label="faceLabel(faces.handler)" data-test="board-card-agent" @click="emit('agent', faces.handler.id)">
           <BasePersonaFace :persona="{ id: faces.handler.id, name: faces.handler.name, has_face: faces.handler.has_face }" small /><b>{{ faces.handler.name }}</b><span v-if="faces.handler.state">{{ faces.handler.state }}</span>
         </button>
         <template v-for="x in faces.others" :key="x.id">
@@ -110,7 +120,7 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
             <BasePersonaFace :persona="{ id: x.id, name: x.name, has_face: x.has_face }" small />
           </button>
         </template>
-        <UPopover v-if="faces.more.length" key="more">
+        <UPopover v-if="faces.more.length">
           <button type="button" class="cardtile__more num" :title="t('shell.tile.moreTitle', { names })" :aria-label="t('shell.tile.moreTitle', { names })" data-test="board-card-more">{{ t('shell.tile.more', { n: faces.more.length }) }}</button>
           <template #content>
             <div class="cardtile__roster">
@@ -121,7 +131,7 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
             </div>
           </template>
         </UPopover>
-      </TransitionGroup>
+      </div>
       <div class="cardtile__foot">
         <button v-if="look.act === 'relaunch' || look.act === 'start'" type="button" class="cardtile__cell" data-kind="relaunch" :disabled="busy" data-test="board-relaunch" @click="emit('relaunch', card.id)">
           <UIcon :name="look.act === 'start' ? 'i-lucide-play' : 'i-lucide-rotate-ccw'" class="icon-s" />{{ look.act === 'start' ? t('shell.tile.start') : t('shell.tile.relaunch') }}

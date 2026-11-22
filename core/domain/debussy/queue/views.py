@@ -44,6 +44,8 @@ class JobView(View):
     mem_limit_mib: int  # the memory limit it was born with (0: none), the most its tree weighed (None: never measured), and `memory` when the queue killed it for it
     peak_mib: int | None
     stopped_by: Literal["", "memory"]
+    ending: d.Ending = ""  # how it ended, in one word (`model.ending`): "" while it lives
+    detached: bool = False  # asked with `--detach`: its owner left to do something else, and is told when it ends
 
 
 class OutputView(View):

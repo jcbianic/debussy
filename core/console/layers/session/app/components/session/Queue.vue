@@ -6,7 +6,7 @@ import type { Who } from "../../utils/chat";
 import type { MessageView } from "../../utils/sessions";
 const { shortTime } = useFormat();
 
-defineProps<{ queue: MessageView[]; session: string; who?: Who; waiting?: boolean; persona?: Persona | null }>();
+defineProps<{ queue: MessageView[]; session: string; who?: Who; waiting?: boolean; persona?: Persona | null; harness?: string }>();
 const { t } = useI18n();
 </script>
 
@@ -22,7 +22,7 @@ const { t } = useI18n();
       </BasePersona>
       <small class="chat__seen"><UIcon name="i-lucide-clock" class="icon-s" />{{ m.sender_name }} · {{ shortTime(m.at) }} · {{ t('session.queue.unread') }}</small>
     </div>
-    <BasePersona v-if="waiting" class="chat__agent" :persona="persona ?? null">
+    <BasePersona v-if="waiting" class="chat__agent" :voice="agentVoice(persona, harness)">
       <BaseBubble side="in" typing data-test="bubble-coming" />
     </BasePersona>
   </section>

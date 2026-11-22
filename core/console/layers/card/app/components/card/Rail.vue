@@ -44,17 +44,17 @@ function submitType() { if (retype.value) { emit("type", retype.value); retype.v
 </script>
 
 <template>
-  <BaseFold :title="t('card.rail.summary')" icon="i-lucide-gauge"><CardRailSummary :detail="detail" :links="links" :now="now" @open="(tab) => emit('open', tab)" /></BaseFold>
-  <BaseFold v-if="card.board" :title="t('card.rail.agents')" icon="i-lucide-users" :count="detail.agents.length">
+  <BaseFold name="card-rail-summary" :title="t('card.rail.summary')" icon="i-lucide-gauge"><CardRailSummary :detail="detail" :links="links" :now="now" @open="(tab) => emit('open', tab)" /></BaseFold>
+  <BaseFold v-if="card.board" name="card-rail-agents" :title="t('card.rail.agents')" icon="i-lucide-users" :count="detail.agents.length">
     <CardRailAgents :agents="detail.agents" :card="detail.card.id" :busy="talking" :failure="talkFailure" :told="talked" @talk="(say) => emit('talk', say)" />
     <CardRelieve v-if="detail.handler && !card.archived_at" :busy="relieving" :failure="relieveFailure" @relieve="(reason) => emit('relieve', reason)" />
   </BaseFold>
-  <BaseFold :title="t('card.rail.artifacts')" icon="i-lucide-package"><CardRailArtifacts :groups="detail.groups" :links="links" @open="(tab) => emit('open', tab)" /></BaseFold>
-  <BaseFold :title="t('card.rail.cost')" icon="i-lucide-circle-dollar-sign"><CardRailCost :cost="cost" @open="emit('open', CARD_TIMELINE_TAB)" /></BaseFold>
-  <BaseFold v-if="detail.targets.length" :open="targets.over > 0" :title="t('card.rail.targets')" icon="i-lucide-target" :count="targets.over"><CardRailTargets :targets="detail.targets" /></BaseFold>
-  <BaseFold v-model:open="metricsOpen" :title="t('card.rail.metrics')" icon="i-lucide-chart-no-axes-column"><CardRailMetrics :timeline="timeline" /></BaseFold>
-  <BaseFold :open="false" :title="t('card.rail.quality')" icon="i-lucide-gauge"><CardRailQuality :rows="detail.measure" /></BaseFold>
-  <BaseFold v-if="askable || detail.demands.length" :open="false" :title="t('card.rail.demands')" icon="i-lucide-hand-helping" :count="detail.demands.length">
+  <BaseFold name="card-rail-artifacts" :title="t('card.rail.artifacts')" icon="i-lucide-package"><CardRailArtifacts :groups="detail.groups" :links="links" @open="(tab) => emit('open', tab)" /></BaseFold>
+  <BaseFold name="card-rail-cost" :title="t('card.rail.cost')" icon="i-lucide-circle-dollar-sign"><CardRailCost :cost="cost" @open="emit('open', CARD_TIMELINE_TAB)" /></BaseFold>
+  <BaseFold v-if="detail.targets.length" name="card-rail-targets" :open="targets.over > 0" :title="t('card.rail.targets')" icon="i-lucide-target" :count="targets.over"><CardRailTargets :targets="detail.targets" /></BaseFold>
+  <BaseFold v-model:open="metricsOpen" name="card-rail-metrics" :title="t('card.rail.metrics')" icon="i-lucide-chart-no-axes-column"><CardRailMetrics :timeline="timeline" /></BaseFold>
+  <BaseFold name="card-rail-quality" :open="false" :title="t('card.rail.quality')" icon="i-lucide-gauge"><CardRailQuality :rows="detail.measure" /></BaseFold>
+  <BaseFold v-if="askable || detail.demands.length" name="card-rail-demands" :open="false" :title="t('card.rail.demands')" icon="i-lucide-hand-helping" :count="detail.demands.length">
     <ul v-if="detail.demands.length" class="card-demands" data-test="card-demands">
       <li v-for="(d, i) in detail.demands" :key="i" :data-missing="d.missing || undefined">{{ cardDemandText(d, tongue) }}</li>
     </ul>
@@ -64,7 +64,7 @@ function submitType() { if (retype.value) { emit("type", retype.value); retype.v
       <BaseNotice v-if="askFailure" tone="bad" icon="i-lucide-circle-alert" data-test="card-demand-failure">{{ askFailure }}</BaseNotice>
     </form>
   </BaseFold>
-  <BaseFold :open="false" :title="t('card.rail.settings')" icon="i-lucide-settings-2">
+  <BaseFold name="card-rail-settings" :open="false" :title="t('card.rail.settings')" icon="i-lucide-settings-2">
     <div class="rail-settings">
       <BaseFacts :facts="facts" data-test="card-facts" />
       <template v-if="card.board && !card.archived_at && (detail.retypes.length || detail.stray)">

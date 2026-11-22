@@ -18,7 +18,7 @@ a new account would."""
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from debussy.kernel.clock import instant
@@ -37,6 +37,8 @@ class _Script:
     served: dict[str, dict[str, Any]] = field(default_factory=dict)  # what each model served says in `modelUsage`
     transcript: str | None = None
     session: str = ""
+    native: str = ""  # the id the harness gave the session, once the run says it
+    per_run: bool = False  # the run's `result` says the run's own cost (Vibe), not the session's cumulative (Claude Code)
     base_total: float = 0.0  # what the session had cost when this run started
     base_served: dict[str, dict[str, Any]] = field(default_factory=dict)  # what each model had served of it by then
 
@@ -63,9 +65,10 @@ class FakeAgent:
             return Events(alive=False)
         summary, all_steps, trace = parse_stream(run.stream)
         return Events(
+            native=run.native,
             alive=run.alive,
             exit_code=run.rc,
-            summary=summary,
+            summary=replace(summary, per_run=run.per_run),
             steps=tuple(all_steps[-steps:]) if steps else (),
             transcript=None if run.alive else ref.transcript or run.transcript,
             trace=trace,
@@ -134,7 +137,7 @@ class FakeAgent:
 
     def spend(self, run: str, cost: float) -> None:
         """The run costs `cost`: its `result` says it on top of what its session cost before."""
-        self.spend_cumulative(run, self._runs[run].base_total + cost)
+        self.spend_cumulative(run, cost if self._runs[run].per_run else self._runs[run].base_total + cost)
 
     def spend_cumulative(self, run: str, total: float) -> None:
         """The run's `result` says `total` as it is, whatever the session cost before: a cumulative that goes down, or one read as given."""
@@ -150,11 +153,20 @@ class FakeAgent:
     def finish(self, run: str, *, result: str = "", cost: float = 0.0, turns: int = 1, rc: int = 0, error: bool = False) -> None:
         r = self._runs[run]
         r.alive, r.rc = False, rc
-        self._total[r.session] = r.base_total + cost
-        self._result(run, total_cost_usd=r.base_total + cost, num_turns=turns, is_error=error, result=result)
+        total = cost if r.per_run else r.base_total + cost
+        self._total[r.session] = total
+        self._result(run, total_cost_usd=total, num_turns=turns, is_error=error, result=result)
 
     def vanish(self, run: str) -> None:
         self._runs[run].alive, self._runs[run].rc = False, None
+
+    def native(self, run: str, id: str) -> None:
+        """The harness gives the session this id, as Vibe does in its first event: `observe` carries it from now on."""
+        self._runs[run].native = id
+
+    def alone(self, run: str) -> None:
+        """The run's cost is its own, as Vibe's export says it: `finish(cost=)` and `spend` write it as it is, with no cumulative under it."""
+        self._runs[run].per_run = True
 
     def transcript(self, run: str, path: str) -> None:
         """Where Claude Code kept the session's transcript: `observe` gives it once the run has ended."""

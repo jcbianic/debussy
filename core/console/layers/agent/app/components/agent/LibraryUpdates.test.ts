@@ -1,0 +1,42 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../../../test/mount.ts";
+import type { LibrarySkill } from "../../utils/agentSkills.ts";
+import type { AvatarView } from "../../utils/library.ts";
+import type { AgentListing } from "../../utils/assignments.ts";
+import LibraryUpdates from "./LibraryUpdates.vue";
+
+const skills = [
+  { name: "tdd", description: "", source: "acme/s", path: "tdd", state: "pulled", version: "abc1234", update: "def5678", origin: "", agents: ["lead"], installed: false },
+] as LibrarySkill[];
+const agents = { agents: [{ id: "lead", name: "Ravel", department: "", face: "" }] } as unknown as AgentListing;
+const avatars = [
+  { name: "bach.png", source: "acme/s", state: "pulled", version: "aaaaaaa", update: "bbbbbbb" },
+  { name: "liszt.jpg", source: "acme/s", state: "pulled", version: "aaaaaaa", update: "ccccccc" },
+] as AvatarView[];
+
+test("each skill update says from which to which version and its agents; one or all are applied", async () => {
+  const { find, emitted } = await mount(LibraryUpdates, { skills, avatars: [], agents });
+  assert.match(find("[data-test=skills-pending]")!.textContent!, /tdd[\s\S]*acme\/s · abc1234 → def5678 · sur Ravel/);
+  (find("[data-test=skills-upgrade]") as HTMLButtonElement).click();
+  (find("[data-test=skills-upgrade-all]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.upgrade, [[["tdd"]], [[]]]);
+  assert.equal(find("[data-test=library-updates-avatars]"), null);
+});
+
+test("each avatar changed in its source shows its two images; replace and keep say which avatar", async () => {
+  const { find, findAll, emitted } = await mount(LibraryUpdates, { skills: [], avatars });
+  assert.equal(find("[data-test=library-updates-skills]"), null);
+  const rows = findAll("[data-test=avatar-pending]");
+  assert.equal(rows.length, 2);
+  assert.match(rows[0]!.textContent!, /bach\.png/);
+  assert.equal(rows[0]!.querySelectorAll("img").length, 2);
+  (rows[0]!.querySelector("[data-test=avatar-replace]") as HTMLButtonElement).click();
+  (rows[1]!.querySelector("[data-test=avatar-keep]") as HTMLButtonElement).click();
+  assert.deepEqual([emitted.replace, emitted.keep], [[["bach.png"]], [["liszt.jpg"]]]);
+});
+
+test("nothing moved says that everything is up to date", async () => {
+  const { find } = await mount(LibraryUpdates, { skills: [], avatars: [] });
+  assert.match(find("[data-test=library-updates]")!.textContent!, /Tout est à jour/);
+});

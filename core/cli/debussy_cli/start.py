@@ -32,6 +32,7 @@ from typing import Annotated, Any
 
 import typer
 
+from debussy.agent import remember_commands
 from debussy.build import LedgerState, init_ledger
 from debussy.instance import entries, inside_checkout
 from debussy.kernel.errors import DomainError
@@ -40,6 +41,7 @@ from debussy.kernel.settings import Settings
 from debussy.runtime import Cycle
 from debussy_cli import brand, checkout, instance, preflight, stack, wiring
 from debussy_cli.common import guarded
+from debussy_cli.instance_agents import commands
 
 
 @guarded
@@ -275,6 +277,7 @@ def _serve(s: stack.Site, st: stack.Stack, settings: Settings, *, dev: bool, reb
     """Run the gateway and the console until Ctrl-C (""), a restart asked ("restart") or an update asked ("update"); a service that
     dies stops everything (1). `settings`: the Director's credentials are its own; the key is made before the gateway reads it."""
     settings.director.key()
+    remember_commands(s.runtime, commands())  # the gateway checks the commands an agent cites against these: it never imports the CLI
     try:
         if console:
             if dev and s.home is None:

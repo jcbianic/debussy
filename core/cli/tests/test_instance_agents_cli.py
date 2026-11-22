@@ -4,6 +4,7 @@ import json
 
 from typer.testing import CliRunner
 
+from debussy.kernel.caller import DIRECTOR
 from debussy_cli import app as debussy
 from debussy_cli import wiring
 
@@ -75,3 +76,88 @@ def test_the_diff_of_a_template_reads_the_file_that_names_it(world, monkeypatch)
     assert next(x for x in listed if x["id"] == "board-steward")["state"] == "pulled"
     r = agents(world, monkeypatch, "diff", "--template", "board-steward")
     assert r.exit_code == 0 and r.output.startswith("--- agents/beethoven.toml")
+
+
+# ---------------------------------------------------------------------------------------------------------------- from a source (ADR 0088)
+
+import subprocess  # noqa: E402
+
+import pytest  # noqa: E402
+
+from debussy import git  # noqa: E402
+from debussy.agent import Library  # noqa: E402
+from debussy.agent.templates import Templates  # noqa: E402
+from debussy.ids import Ids  # noqa: E402
+
+RAVEL = """instructions = "Tu es Ravel. Lance `debussy card show --id 3`."
+model = "opus"
+skills = ["tdd"]
+allowed_tools = ["Read"]
+disallowed_tools = ["WebFetch"]
+
+[persona]
+name = "Ravel"
+face = "avatars/ravel.png"
+"""
+
+
+def commit_all(root):
+    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(root), "commit", "-q", "-m", "templates"], check=True)
+
+
+@pytest.fixture
+def remote(world, tmp_path):
+    root = tmp_path / "remote"
+    subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
+    (root / "agents").mkdir(parents=True)
+    (root / "agents" / "ravel.toml").write_text(RAVEL)
+    (root / "avatars").mkdir()
+    (root / "avatars" / "ravel.png").write_bytes(b"png")
+    commit_all(root)
+
+    def fetch(url, here):
+        git.clone(f"file://{root}", here)
+
+    folder = world.folder.parent / "agents"
+    folder.mkdir(exist_ok=True)
+    world.assignments.skills = Library(folder, tmp_path / "rt", fetch=fetch)
+    world.assignments.templates = Templates(
+        folder, Ids(world.ledger), runtime=tmp_path / "rt", fetch=fetch, skills=lambda: {"tdd"}, faces=lambda: {"ravel.png"}
+    )
+    world.assignments.skills.add("acme/templates", DIRECTOR)
+    return root
+
+
+def test_a_pull_from_a_source_shows_the_screen_then_writes_the_text_shown_with_yes(world, monkeypatch, remote):
+    r = agents(world, monkeypatch, "pull", "--template", "ravel", "--source", "acme/templates")
+    assert r.exit_code == 2 and "--yes" in r.output  # no terminal to ask: the screen is shown, nothing is written
+    for shown in ("model: opus", "refused tools: webfetch", "skills: tdd", "debussy card show", "avatars/ravel.png", "tu es ravel"):
+        assert shown in r.output.lower()
+    assert "instance avatars pull --avatar ravel.png" in r.output
+    assert not list((world.folder.parent / "agents").glob("*.toml"))
+    done = agents(world, monkeypatch, "pull", "--template", "ravel", "--source", "acme/templates", "--yes")
+    assert done.exit_code == 0 and "pulled ravel as " in done.output
+    id = done.output.splitlines()[-1].split()[3]
+    assert (world.folder.parent / "agents" / f"{id}.toml").read_text() == RAVEL
+    assert agents(world, monkeypatch, "pull", "--template", "ravel", "--source", "acme/templates", "--yes").exit_code == 3
+    assert [x.split() for x in agents(world, monkeypatch, "list").output.splitlines() if x.startswith("ravel ")] == [
+        ["ravel", "pulled", id, "[acme/templates]"]
+    ]
+
+
+def test_a_pull_from_a_source_cites_a_command_the_cli_lacks_is_refused_before_any_write(world, monkeypatch, remote, tmp_path):
+    (remote / "agents" / "ravel.toml").write_text(RAVEL.replace("card show", "card shw"))
+    commit_all(remote)
+    world.assignments.skills.update("", DIRECTOR)
+    r = agents(world, monkeypatch, "pull", "--template", "ravel", "--source", "acme/templates", "--yes")
+    assert r.exit_code == 2 and "no command `debussy card shw`" in r.output
+    assert not list((world.folder.parent / "agents").glob("*.toml"))
+
+
+def test_a_session_may_not_pull_from_a_source(world, monkeypatch, remote, spawn):
+    monkeypatch.setattr(wiring, "debussy", lambda: world.debussy)
+    monkeypatch.setenv("DEBUSSY_SESSION_ID", spawn("alpha").session)
+    r = run.invoke(debussy.app, ["instance", "agents", "pull", "--template", "ravel", "--source", "acme/templates", "--yes"])
+    assert r.exit_code == 3
+    assert not list((world.folder.parent / "agents").glob("*.toml"))

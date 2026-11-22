@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Orchestrator: the Instance page, a control room. At the top, the instance (its icon, name, version, Product, the Debussy that runs
 // it); then what waits for the Director, each thing with its act (computed by the domain); then its panels: the definition (its icon,
-// changed from here, and the restart), Debussy (its versions, its update), its boards (a page apart), its sessions, one per subject,
+// changed from here, and the restart), Debussy (its versions, its update), its boards (a page apart), its library (the page Library), its sessions, one per subject,
 // each held on its own session page, and the journal of its cards (every card's lines); the rail keeps the repository, the engine and the state. A restart or an update is
 // followed on the page.
 import type { AttentionAct } from "../../utils/instance";
@@ -35,6 +35,7 @@ async function act(a: AttentionAct) {
   else if (a === "update") await apply();
   else if (a === "start") await upkept.start();
   else if (a === "open" && opened) await navigateTo(sessionPath({ id: opened }));
+  else if (a === "library") await navigateTo("/library?tab=updates");
 }
 </script>
 
@@ -76,6 +77,7 @@ async function act(a: AttentionAct) {
           <InstanceSessions v-if="about.instance" v-model="draft" v-model:files="upkept.files.value" :sessions="upkeep?.sessions ?? []" :busy="starting" :failure="startFailure" :now="now"
                             @start="upkept.start" />
           <InstanceBoards v-if="about.instance" />
+          <InstanceLibrary v-if="about.instance" />
           <InstanceShortcutsPanel v-if="about.instance" :shortcuts="keys.shortcuts.value ?? null" />
           <section class="instance-panel instance-panel--wide" data-test="instance-journal">
             <header class="instance-panel__head"><h2>{{ t("instance.journal") }}</h2></header>

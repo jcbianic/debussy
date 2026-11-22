@@ -13,6 +13,8 @@
 // « Reformuler » (ADR 0081), when the shell provides REWORD and the text is not empty: an agent proposes, the Director decides. The area is frozen, with « Annuler », while it works
 // or a gate holds it; a proposal is shown under the original, to accept (the text is replaced, Ctrl/Cmd+Z puts the original back while the text is as accepted) or reject (Escape too);
 // nothing is sent meanwhile; the files do not move. A failure says why and leaves the draft as it was.
+// It tells an extension's console layer, if one listens (ADR 0086, `emitConsoleEvent`), where and how a draft ended: sent, rewording asked, rewording accepted, with the
+// surface (also on the root, `data-surface`) and the number of files waiting; never the text, nor its length.
 defineOptions({ inheritAttrs: false });
 const props = withDefaults(defineProps<{ placeholder?: string; busy?: boolean; failure?: string; label?: string; icon?: string; optional?: boolean; mode?: "conversation" | "form"; surface: ComposerSurface; about?: string }>(),
   { placeholder: "", busy: false, failure: "", label: undefined, icon: "i-lucide-send", optional: false, mode: "conversation", about: "" });
@@ -41,20 +43,23 @@ const locked = computed(() => waiting.value || going.value || proposing.value); 
 const reason = computed(() => refused.value || (proposal.value && proposal.value.state !== "done" ? proposal.value.why : ""));
 const accepted = ref<{ original: string; text: string } | null>(null);   // what Ctrl/Cmd+Z puts back
 const drop = () => { if (reword && rewording.value) reword.forget(rewording.value); rewording.value = ""; };
+const say = (outcome: "sent" | "reword-asked" | "reword-accepted") => emitConsoleEvent({ type: "compose", surface: props.surface, outcome, files: files.value?.length ?? 0 });
 const reformulate = async () => {
   if (!reword) return;
+  say("reword-asked");
   drop(); refused.value = ""; waiting.value = true;
   try { rewording.value = await reword.ask({ draft: text.value, surface: props.surface, about: props.about }); }
   catch (e) { refused.value = errorText(e, tongue.value); }
   finally { waiting.value = false; }
 };
 const cancel = async () => { const s = rewording.value; rewording.value = ""; if (reword && s) await reword.cancel(s).catch(() => {}); };
-const accept = () => { const p = proposal.value; if (!p) return; accepted.value = { original: text.value, text: p.text }; text.value = p.text; drop(); };
+const accept = () => { const p = proposal.value; if (!p) return; accepted.value = { original: text.value, text: p.text }; text.value = p.text; drop(); say("reword-accepted"); };
 // Escape rejects a proposal, wherever the focus is. A dialog closes on Escape from a listener of the document, in capture: the window's, which comes first, takes the key.
 const onEscape = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); drop(); } };
 watch(proposing, (on) => { if (on) window.addEventListener("keydown", onEscape, true); else window.removeEventListener("keydown", onEscape, true); });
 onBeforeUnmount(() => window.removeEventListener("keydown", onEscape, true));
-const onSubmit = () => { if (!locked.value) emit("submit"); };
+// One way to send, for the form and for the keys: nothing leaves while the field is frozen, busy, or has nothing to send (a form's field sends what it holds).
+const send = () => { if (locked.value || props.busy || !(inForm.value || canSend.value)) return; emit("submit"); say("sent"); };
 const source = inject(MENTIONS, null);
 const area = ref<HTMLTextAreaElement | null>(null);   // the text area, known by the events it sends
 const mention = ref<{ trigger: MentionTrigger; start: number; caret: number } | null>(null);
@@ -98,12 +103,12 @@ const onKeydown = (e: KeyboardEvent) => {
   }
   if (e.key !== "Enter" || e.shiftKey || e.isComposing || e.keyCode === 229 || (!chord && (inForm.value || !fine.value))) return;   // 229: a word being composed
   e.preventDefault();   // sent or not, the key adds no line
-  if ((inForm.value || canSend.value) && !props.busy && !locked.value && !e.repeat) emit("submit");   // a key held down sends once
+  if (!e.repeat) send();   // a key held down sends once
 };
 </script>
 
 <template>
-  <component :is="inForm ? 'div' : 'form'" class="composer" :data-mode="mode" data-test="composer" :data-drop="(over && files) || undefined" @submit.prevent="onSubmit" @paste="onPaste" @dragover.prevent="over = true" @dragleave="over = false" @drop.prevent="onDrop">
+  <component :is="inForm ? 'div' : 'form'" class="composer" :data-mode="mode" data-test="composer" :data-surface="surface" :data-drop="(over && files) || undefined" @submit.prevent="send" @paste="onPaste" @dragover.prevent="over = true" @dragleave="over = false" @drop.prevent="onDrop">
     <BaseNotice v-if="failure" tone="bad">{{ failure }}</BaseNotice>
     <BaseNotice v-if="reason" :tone="going ? 'warn' : 'bad'" data-test="reword-why">{{ reason }}</BaseNotice>
     <div class="composer__card">

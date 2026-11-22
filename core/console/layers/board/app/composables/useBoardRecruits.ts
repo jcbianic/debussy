@@ -7,9 +7,9 @@
 export function useBoardRecruits(board: MaybeRefOrGetter<string>, changed: MaybeRefOrGetter<string>, bounded: MaybeRefOrGetter<boolean> = true, boardName: MaybeRefOrGetter<string> = "") {
   const tongue = useTongue();
   const api = useBoardsApi();
-  const recruited = useAsyncData(() => `board-recruits-${toValue(board)}`, () => api.recruits(toValue(board)), {
-    default: () => [], watch: [() => toValue(changed)],
-  });
+  const recruited = useAsyncData(() => `board-recruits-${toValue(board)}`, () => api.recruits(toValue(board)), { default: () => [] });
+  // A change of its definition reads them again; its first stamp (the board read once the page opens) is none.
+  watch(() => toValue(changed), (now, was) => { if (was) void recruited.refresh(); });
   const recruits = recruited.data;
 
   // Recruiting (cards 3 and 42): the list of the agents the board could recruit, read each time it is opened; a click recruits into the

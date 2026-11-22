@@ -13,7 +13,7 @@ const recent = computed(() => boardRecentConversations(props.detail.conversation
 </script>
 
 <template>
-  <BaseFold v-if="detail.board.steward" :title="t('board.stewards.steward')" icon="i-lucide-crown">
+  <BaseFold v-if="detail.board.steward" name="board-rail-steward" :title="t('board.stewards.steward')" icon="i-lucide-crown">
     <BasePersona v-if="detail.steward && persona" :persona="persona">
       <p class="board-steward" data-test="board-steward">
         <SessionLink :session="detail.steward" />

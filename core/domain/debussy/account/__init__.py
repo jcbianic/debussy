@@ -31,20 +31,24 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from debussy.account.claude import Claude
+from debussy.account.claude import Claude, ClaudeAccount
 from debussy.account.model import (
     PERIODS,
     Account,
+    AccountCheck,
     Expected,
+    KeyAccount,
     Login,
     Pacing,
     Quota,
     QuotaHistory,
     QuotaSampled,
 )
+from debussy.account.provider import Provider
 from debussy.account.quota import Quotas
 from debussy.account.service import Accounts
 from debussy.account.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4
+from debussy.account.vibe import Vibe
 from debussy.kernel.clock import now
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
@@ -55,8 +59,10 @@ def wire(ledger: Ledger, settings: Settings, sessions: Sessions, *, clock: Calla
     """The account of the `claude` the environment names, the one the sessions run; `sessions` says whether one runs (no logout then)
     and what their runs saw of the quota; the probe keeps its reading, and the pass the quota's history, in the ledger; the probe runs
     in the runtime's `probe/` folder."""
-    claude = Claude(settings.env.get("DEBUSSY_CLAUDE", "claude"), config_dir=settings.claude_dir)
-    return Accounts(ledger, claude, sessions, Quotas(claude, sessions, settings.runtime, ledger, clock=clock), clock=clock)
+    claude = ClaudeAccount(Claude(settings.env.get("DEBUSSY_CLAUDE", "claude"), config_dir=settings.claude_dir))
+    vibe = Vibe(settings.env.get("DEBUSSY_VIBE", "vibe"), settings.vibe_dir)
+    providers: dict[str, Provider] = {"claude": claude, "vibe": vibe}
+    return Accounts(ledger, providers, sessions, Quotas(claude, sessions, settings.runtime, ledger, clock=clock), clock=clock)
 
 
 __all__ = [
@@ -66,8 +72,10 @@ __all__ = [
     "SCHEMA_V3",
     "SCHEMA_V4",
     "Account",
+    "AccountCheck",
     "Accounts",
     "Expected",
+    "KeyAccount",
     "Login",
     "Pacing",
     "Quota",

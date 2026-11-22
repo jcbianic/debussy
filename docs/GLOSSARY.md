@@ -22,7 +22,7 @@ _Avoid_: Token, password, authentication (it proves nothing)
 The Director's name and a password, which they set on a terminal (`debussy director password`) and which then open the console's
 door, in place of the key. The name is the Director's own, for Debussy to show. Like the key, it makes speaking to the gateway as the
 Director harder for a session, never impossible: a session runs as the Director's user (ADR 0027). French: *login du Directeur*.
-_Avoid_: Account (the Claude Code account is another thing), user, credentials
+_Avoid_: Account (a harness's account is another thing), user, credentials
 
 **Core**:
 What every instance runs, whatever its context: the domain and the edges that serve it.
@@ -108,7 +108,7 @@ _Avoid_: Installation, deployment, engine (an actor)
 The version of Debussy an instance runs: the tag of `debussy-cli` in the instance's `pyproject.toml`, which `uv sync` reads. A runtime's
 update moves it, then commits and pushes it in the instance's repository, so that every host that runs the instance follows (ADR 0064
 D4). That commit is Debussy's own, never an agent's; a push the remote refuses is a failure that is said, and nothing is merged.
-French: *épingle*.
+French: *épingle*. Reserved to Debussy's own version: what the library pulls has a `version`, never a pin (ADR 0088).
 _Avoid_: Lock, version file
 
 **Stage** (of an update):
@@ -143,12 +143,15 @@ declares what Debussy needs of it (a capture's commit). A module, not a brick: i
 _Avoid_: VCS, forge
 
 **Account**:
-The Claude Code account Debussy's sessions run under: the one the `claude` of the host is logged in to, one per host. Claude Code
-keeps it; Debussy keeps no token of it, shows it (logged in or not, who, on which plan, and its **quota**: the share used of each
+The account a harness's CLI runs under, one per instance and harness. **Claude Code's**: the one its `claude` is logged in to; Claude Code
+keeps it, Debussy keeps no token of it, shows it (logged in or not, who, on which plan, and its **quota**: the share used of each
 rate-limit window, as Claude Code reports it in the runs, or a tiny probe when none ran lately), keeps the quota's history (its
 **consumption**: how each window's share moved, a reading per 5 minutes, 31 days) and the **expected account**, and asks Claude Code
-to log in or out, the Director's act alone. A brick, beside Board and above Session: its tables are the quota's history and the expected account
-(ADR 0020).
+to log in or out, the Director's act alone. **Mistral Vibe's**: an API key made at the Mistral console and kept in the instance's Vibe
+folder, shown by its last four characters and never again, tried by the smallest run of Vibe (*check*); Vibe says neither who nor which
+plan, and Debussy keeps no quota or expected account for it. Both stand behind one second port (`Provider`), which the Account brick
+asks to say its state, log in, log out and check; a logout is refused while a session of that harness runs. A brick, beside Board and
+above Session: its tables are the quota's history and the expected account (ADR 0020, D12).
 _Avoid_: User, login, profile
 
 **Pace** (_rythme_):
@@ -163,6 +166,19 @@ What the Director asks of the quota, set in the quota's popover with no restart:
 a soft gate `PACE` after `BUDGET`; an unknown or stale quota holds nothing). Use outside Debussy (terminal, claude.ai) counts in the same
 window (ADR 0085).
 _Avoid_: Pace (that is a window's state), throttle, quota
+
+**Harness**:
+The agent CLI a session runs on: `claude` (Claude Code) or `vibe` (Mistral Vibe). It is fixed at the session's birth, from the `harness` key
+of its agent's file (absent: `claude`), like its owner and its role, and a relief keeps it. Each harness has one adapter in the Session
+brick, which translates the **Kit** into its command line (ADR 0086). French: *harnais*.
+_Avoid_: Runtime (a Debussy running on a host, ADR 0064), provider, engine
+
+**Kit**:
+What a session is given to run on, in the words of no harness: its agent's instructions, the file of the repository's context, the tools
+it has and those it never has (whole or by pattern), its skills (names, or the folders of those installed when it is isolated), and the
+model and effort its agent declares. The Agent brick works it out at each launch and composes no option; each harness's adapter translates
+it (ADR 0086). It takes the place of `Launch.args`. French: *kit*.
+_Avoid_: Profile, args
 
 **Expected account**:
 The account an instance's sessions are meant to run under, by its email, chosen by the Director and kept in the instance's ledger
@@ -346,14 +362,29 @@ one to another, and learns only when the Director asks it to read its assignment
 French: *agent*.
 _Avoid_: Role (the former word, ADR 0067), persona (ADR 0032's two halves of it), identity, worker, bot, subagent (Claude Code's)
 
-**Skill library**:
-A source of skills the instance plugs in: a Git repository (`owner/repo`), or one folder of it (`owner/repo/<folder>`, on its default
-branch), written in `skills.toml`; every `SKILL.md` it holds is a skill it offers. The instance **pulls** the skills it wants: a skill pulled is a line of `skills.toml` (committed), with its library, its folder
-there and its version, downloaded into the runtime; an **update** is a newer version of that folder, which the Director reads and applies.
+**Library** (the instance's):
+Everything the instance owes to the outside, written in `library.toml` (committed; `skills.toml` is read one more version, then migrated).
+It is made of **sources** and of **pulled lines**. A **source** is a Git repository (`owner/repo`), or one folder of it
+(`owner/repo/<folder>`, on its default branch), that the instance plugs in: it offers, it gives nothing. A **pulled line** is one thing
+taken from a source at a commit, a `[[skill]]`, an `[[avatar]]` or an `[[agent]]`, with its source, its path there and its `version`; the
+file is downloaded into the runtime, or, for an avatar or an agent, written in the instance. **Upstream** is the mechanism that keeps the
+copies of the sources, the lines and their versions. An **update** is a newer version of what a line pulled, which the Director reads and
+applies, in the **Library** page of the console (`/library`: a Catalogue by kind, the Sources, the Updates; the console says *Source* for a plugged
+repository and *Library* only for the page and for everything the instance pulls); a pulled line outlives its source, and the file of the instance stays the reference (ADR 0077, ADR 0088).
 A skill **of the instance** lives in its `skills/` folder (committed): written there, or **made its own** from a pulled one, which then
-follows its library no more. The catalogue is the skills pulled and those of the instance. An agent has no access to the skills of the
+follows its source no more. The catalogue is the skills pulled and those of the instance. An agent has no access to the skills of the
 repository it works in: it has those **installed** on it (`skills` in its file), taken from the catalogue (ADR 0066, ADR 0078). French:
-*bibliothèque de skills*; *tirer*, *mise à jour*, *faire sien*.
+*bibliothèque (de l'instance)*, *source*, *amont*, *ligne tirée*; *tirer*, *mise à jour*, *faire sien*.
+_Avoid_: Pin (for a pulled line: its `version` is the commit it was pulled at, and Pin is Debussy's), lockfile as a name for the concept, registry
+
+**Avatar**:
+An image the instance keeps as `avatars/<word>.<ext>`: one file, no metadata, no folder around it, which an agent's `persona.face` cites
+as it is. A raster image only (an `.svg` from outside is refused: it can carry script), 2 MiB at most. A source offers it at the same path;
+pulling it writes the file and an `[[avatar]]` line. Never overwritten (`EXISTS`). When the source moves, the Director sees both images
+side by side in the Library's Updates tab (the attention only points to it) and **replaces** (writes the new image, moves the line's version) or **keeps** (leaves the file,
+moves the version, so the signal ends): keeping is not ignoring a version, it records the last upstream version he saw (ADR 0088).
+French: *avatar*.
+_Avoid_: Picture, portrait, face (the agent's `persona.face` is the key that cites it), skin (the console's, not an avatar)
 
 **Agent template**:
 A model: an agent's file, complete (instructions, tools, **brief**), that the Debussy package carries and the instance **pulls**. Its id is the
@@ -521,6 +552,10 @@ _Avoid_: Smell, god file, debt
 **Target**:
 A figure a board's file sets, in `[targets]`, for what its cards should do: a cost and a delivery lead by card type, a stay by state. Indicative: nothing is refused, held back or moved for it; a card beyond one is told once to the board's steward, and the console shows the distance. The **gap** is a figure read against its target: over it, or not, and by how much (ADR 0078). It is the Director's figure; the steward may propose another, never set it. French: *cible*; the gap, *écart*.
 _Avoid_: Objective, SLA, KPI, budget (the budget is Session's ceiling on spending)
+
+**Stay**:
+The time a card spends in a state, from the move that brings it in to the move that takes it out. An **entry** is one such stay that a move has closed (a card still in its state, or archived in it, has no entry yet); a **return** is an entry into a state the card has already been in. The **net** stay is the work and the system time, less the Director's wait and the pause (the one definition, a target's too); the **raw** stay is all of it. A board reads its stays state by state over the last 30 days, against the 30 before and against the state's target (ADR 0078, D11). French: *séjour*, *entrée*, *retour*, séjour *net* and *brut*.
+_Avoid_: Dwell, duration (a card's lead is its whole life), residence
 
 **Trend**:
 The repository's figures read week after week on the final measurements of the board's cards that ended in success, in the order they ended, at no extra run: a card's last `debussy test` runs on its pull request merged with `next`, so its final measurement is `next` after the merge (ADR 0072). Observed, not enforced, for 4 weeks after it is shown. French: *tendance*.
@@ -762,11 +797,15 @@ _Avoid_: Steps, timeline, history
 
 **Timeline**:
 A card's journal told as time (ADR 0035): a **phase** per visit to a state, from the line that moved the card there to the next, and
-the whole, each split three ways that add up to it: the **work** (a run of one of its sessions, or of their sub-sessions, going), the
-**Director's wait** (a decision only he takes awaited) and the **system** (the rest); in each phase, what happened there (its lines,
-its runs, its waits), what its runs cost, and its **friction** (a run failed, a long wait, a decision not green). It is not the
-**course**, which keeps the card's visits to each state in its board's order: the timeline follows the card through time, visit after
-visit. French: *chronologie*.
+the whole, each split five ways that add up to it, each instant in the first that applies: the **Director's wait** (a decision only he
+takes awaited, or the card put aside), the **work** (a run of one of its sessions, or of their sub-sessions, going), the **job
+execution** (`job_run`: a job of its sessions running), the **job queue** (`job_queued`: a job of its sessions waiting its place in the
+queue) and the **system** (the rest). A job that is not detached holds the session that asked for it, from its request to its end, and
+that session alone: a handler waiting on its foreground job is not at work, a delegation working beside it is. The job queue is not the
+wait for a place on the board (ADR 0034, 0036), which stays in the system. In each phase, what happened there (its lines, its runs, its
+waits, its jobs with their two durations, never added), what its runs cost, and its **friction** (a run failed, a long wait, a decision
+not green, a job that failed, a job over 20 minutes in line). It is not the **course**, which keeps the card's visits to each state in
+its board's order: the timeline follows the card through time, visit after visit. French: *chronologie*.
 _Avoid_: Log, history, activity
 
 **Relations of a card**:

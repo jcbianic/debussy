@@ -23,7 +23,7 @@ from debussy import account, build, instance, runtime
 from debussy.agent import Assignments
 from debussy.agent.templates import PACKAGE as TEMPLATES
 from debussy.board import FUNCTIONS, THREADS, BoardFiles, Boards, IssueGroupView
-from debussy.build import Debussy, card_jobs, waking
+from debussy.build import Debussy, card_history, card_jobs, waking
 from debussy.card import Cards
 from debussy.git import Issue, Pull
 from debussy.host import Host, Reading
@@ -289,6 +289,9 @@ def _ledger_rules():
 
 
 UPSTREAM = "https://example.org/debussy.git"  # the fake Debussy repository of the tests
+FAKE_VIBE = (
+    Path(__file__).resolve().parent / "domain" / "tests" / "fake-vibe-account.py"
+)  # Mistral Vibe's `-p`, the account's check, played
 FAKE_CLAUDE = Path(__file__).resolve().parent / "domain" / "tests" / "fake-claude-auth.py"  # Claude Code's `auth`, played
 LOGGED_IN = {
     "loggedIn": True,
@@ -428,6 +431,9 @@ class World:
             jobs=outside(
                 ledger, "the queue's jobs", lambda: card_jobs(self.queue)(), noted=False
             ),  # the queue is on the ledger: no process, no file
+            history=outside(
+                ledger, "the queue's history", lambda owners: card_history(self.queue)(owners), noted=False
+            ),  # the same, read for a timeline
             github=outside(ledger, "GitHub", self._github),
             pulls=outside(ledger, "GitHub's pull requests", self._pull),
         )
@@ -476,6 +482,7 @@ class World:
             runtime=self.runtime_for(bare),
             account=cast(account.Accounts, Later(lambda: self.accounts)),
             settings=bare,
+            mark=ledger.mark,
             extensions=Extensions(),
         )
 
@@ -497,7 +504,15 @@ class World:
         claude = at / "claude"
         claude.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{FAKE_CLAUDE}" "{self._claude_state}" "$@"\n')
         claude.chmod(0o755)
-        settings = Settings(home=None, runtime=at, env={"DEBUSSY_CLAUDE": str(claude)})
+        self._vibe_state = at / "vibe-state.json"
+        if not self._vibe_state.exists():
+            self._vibe_state.write_text(json.dumps({"good": ["sk-good-1234abcd"]}))
+        vibe = at / "vibe"
+        vibe.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{FAKE_VIBE}" "{self._vibe_state}" "$@"\n')
+        vibe.chmod(0o755)
+        self.vibe_exe = vibe
+        settings = Settings(home=None, runtime=at, env={"DEBUSSY_CLAUDE": str(claude), "DEBUSSY_VIBE": str(vibe)})
+        self.vibe_dir = settings.vibe_dir
         made = account.wire(self.ledger, settings, self.sessions, clock=clock or self.clock)
         self._made.append(made)
         return made
@@ -506,7 +521,8 @@ class World:
         """A login a test left under way stopped: its `claude auth login`, a process, would wait for its code until the worker ends."""
         for made in self._made:
             with made._logins:
-                made._drop()
+                for harness in list(made._pending):
+                    made._drop(harness)
 
     def claude(self, **state):
         """The played Claude Code's state, changed: `account` (what `auth status` says), `next` (who `auth login` logs in), and the
@@ -514,6 +530,15 @@ class World:
         fake-claude-auth.py)."""
         file = self._state()
         file.write_text(json.dumps({**json.loads(file.read_text()), **state}))
+
+    def vibe(self, **state):
+        """The played Mistral Vibe's state, changed: `good` (the keys its `-p` accepts), `echo_key`, `slow` (see fake-vibe-account.py)."""
+        _ = self.accounts
+        self._vibe_state.write_text(json.dumps({**json.loads(self._vibe_state.read_text()), **state}))
+
+    def vibe_said(self):
+        _ = self.accounts
+        return json.loads(self._vibe_state.read_text())
 
     def claude_said(self):
         return json.loads(self._state().read_text())
@@ -577,6 +602,7 @@ class World:
             runtime=self.runtime_for(settings),
             account=cast(account.Accounts, Later(lambda: self.accounts)),
             settings=settings,
+            mark=self.ledger.mark,
             extensions=extensions,
         )
         extensions.load(settings.instance, d)

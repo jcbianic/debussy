@@ -1,11 +1,11 @@
-"""identity: a declared agent (ADR 0032, 0042, 0067), its grammar and what it is in Claude Code's words (pure: the service reads the
+"""identity: a declared agent (ADR 0032, 0042, 0067), its grammar and the kit it hands a session (pure: the service reads the
 instance's files).
 
 An agent is an identity, and the instance's file alone (`agents/<id>.toml`, in its repository) is its definition: the core declares none
 (ADR 0017 A12), nothing above completes it, and it knows no template and no post (ADR 0067). Every key is known; another is a mistake,
 refused:
 
-    instructions = \"\"\"…\"\"\"                  # what the agent is: added to Claude Code's system prompt
+    instructions = \"\"\"…\"\"\"                  # what the agent is: added to the harness's own instructions
     brief = \"\"\"…\"\"\"                         # what its session is told first, before the data its birth brings (ADR 0032, D7 bis)
     skills = ["tdd", "pr"]                   # the skills installed on it, from the instance's libraries: its session has these and no other (ADR 0066)
     allowed_tools = ["Bash(debussy *)", "Read"]   # the only tools it has (unwritten: all)
@@ -24,11 +24,13 @@ refused:
     parse(id, table, where)    the agent a table declares; INVALID with where it is wrong
     template_of(table, where)  the template a file says it was copied from (`template = "hr"`), None when it says none
     an_image(face)             whether its face names an image, by its suffix: the gateway serves no other file
-    agent.args(denied)         its launch arguments for Claude Code, with the tools no agent has (`denied`)
+    agent.kit(denied, reads)   what a session of it is given (`Kit`, in no harness's words), with the tools no agent has (`denied`)
     agent.kept()               the agent whole, as an assignment keeps the one it was born of
     conflict(agents, of=)      the first two agents that keep the same path or nested ones, in words naming both; None when none does
     owning(id, agents)         what the first message of an agent's session tells of the documents kept (its own, the others')
     cited(text)                the `debussy …` commands a file's text cites: the words of each, then its options
+    wrong(known, words, options)  why a command cited is wrong against the commands the CLI has (`known`: each command's path, `thing show`,
+                               and the options it takes; a group's too): a word that is no command, an option it does not take; empty when right
     shown_names(agents, templates)  what a person reads of each agent, by id: never its id, two of a name told apart"""
 
 from __future__ import annotations
@@ -42,10 +44,12 @@ from typing import Any
 
 from debussy.agent.model import KIND, checked_role
 from debussy.kernel.errors import DomainError, invalid
+from debussy.session import Kit
 
 AGENTS = "agents"  # the instance's folder of agents, in its repository: one file each, `<id>.toml`
 FORMER = "roles"  # where an agent was declared before ADR 0042: refused, saying where to write
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
+HARNESSES = ("claude", "vibe")  # the harnesses Session knows (ADR 0086, D1); it refuses any other at a start
 LISTS = ("skills", "allowed_tools", "disallowed_tools")
 LINE = ("department",)  # where an agent sits in the organisation
 FORMER_KEYS = {  # what a file of an earlier version wrote: refused, saying what replaced it (ADR 0067)
@@ -103,13 +107,14 @@ class Agent:
     disallowed_tools: tuple[str, ...] | None = None
     model: str | None = None
     effort: str | None = None
+    harness: str | None = None  # the CLI of agent its sessions run on (`HARNESSES`); None: Claude Code (ADR 0086, D5). Makes no version
     department: str | None = None
     owns: tuple[Kept, ...] | None = None  # the documents it keeps, alone to write them (ADR 0068)
     brief: str | None = None  # what its session is told first, before the data of its birth
     persona: Persona = Persona()
 
     def prompt(self) -> str:
-        """What is added to Claude Code's system prompt: who the agent presents itself as, then its instructions."""
+        """What is added to the harness's own instructions (the kit's `instructions`): who the agent presents itself as, then its instructions."""
         p = self.persona
         lines = [*([f"Tu t'appelles {p.name}."] if p.name else []), *([p.personality.strip()] if p.personality else [])]
         return "\n\n".join(x for x in ("\n".join(lines), (self.instructions or "").strip()) if x)
@@ -151,47 +156,30 @@ class Agent:
         named = (*allowed, *(t for t in (*(self.disallowed_tools or ()), *denied) if "(" in t))
         return tuple(t for t in dict.fromkeys(_tool(n) for n in named) if t not in banned and t not in UNLISTED)
 
-    def args(self, denied: Sequence[str] = (), reads: Sequence[str] | None = None) -> list[str]:
-        """The agent in Claude Code's words: an agent definition (`--agents`, `--agent`) for what restricts it, with an empty prompt, and
-        its prompt in `--append-system-prompt` (a definition's prompt would replace Claude Code's whole system prompt). Its tools are
-        the definition's `tools`, which hold under `bypassPermissions`, where `--allowed-tools` holds nothing. `denied`: the tools
-        every agent of the instance never has, which the bricks above give (a permission, no instruction), added to those it never has;
-        not the agent's, they make no version of it.
+    def kit(self, denied: Sequence[str] = (), reads: Sequence[str] | None = None) -> Kit:
+        """The agent as a session is given it (ADR 0086): its instructions, the tools it has, those it never has, its skills, its model
+        and effort, in the words of no harness. `denied`: the tools every agent of the instance never has, which the bricks above give (a
+        permission, no instruction), added to those it never has; not the agent's, they make no version of it. Whether it is isolated, the
+        folders of its skills and the file of its context are the service's to add: they are files.
 
-        A tool never had by its name (`WebFetch`) stays in the definition's `disallowedTools`. One never had for some of its uses
-        (`Bash(rm *)`) goes to `--disallowedTools=` instead: in a definition, Claude Code takes such a pattern for the
-        whole tool and removes Bash from the agent (measured: 25 tools, no Bash), where the option keeps it and denies the pattern.
-
-        `reads`: given, the agent is read-only for this launch (a birth marked so, ADR 0079): it loses `WRITERS`, and Bash, where it has it, is
-        read as these patterns. Declared, not proven: under `bypassPermissions` a Bash pattern leaves Bash whole (measured), the agent's
-        brief is what asks it to write nothing. It makes no version: `kept` stays the file's."""
+        `reads`: given, the agent is read-only for this launch (a birth marked so, ADR 0079): it loses `WRITERS`, and Bash, where it has it,
+        is read as these patterns. Declared, not proven: under Claude Code's `bypassPermissions` a Bash pattern leaves Bash whole
+        (measured), the agent's brief is what asks it to write nothing. It makes no version: `kept` stays the file's."""
         tools = self.allowed_tools
         if reads is not None:
             if tools is not None:
                 kept = [x for t in tools for x in ([*reads] if t.partition("(")[0] == "Bash" else [t]) if x not in WRITERS]
                 tools = tuple(dict.fromkeys(kept))
             denied = (*denied, *WRITERS)
-        every = tuple(dict.fromkeys((*(self.disallowed_tools or ()), *denied)))
-        never = tuple(t for t in every if "(" not in t) or None
-        scoped = [f"--disallowedTools={t}" for t in every if "(" in t]
-        defined: dict[str, Any] = {
-            key: list(value) if isinstance(value, tuple) else value
-            for key, value in (
-                ("tools", tools),
-                ("disallowedTools", never),
-                ("skills", self.skills),
-                ("model", self.model),
-                ("effort", self.effort),
-            )
-            if value is not None and value != ""
-        }
-        args = list(scoped)
-        if defined:
-            agent = {"description": f"L'agent {self.id} de Debussy", "prompt": "", **defined}
-            args += ["--agents", json.dumps({self.id: agent}, ensure_ascii=False), "--agent", self.id]
-        if prompt := self.prompt():
-            args += ["--append-system-prompt", prompt]
-        return args
+        return Kit(
+            agent=self.id,
+            instructions=self.prompt(),
+            tools=tools,
+            denied=tuple(dict.fromkeys((*(self.disallowed_tools or ()), *denied))),
+            skills=self.skills,
+            model=self.model or "",
+            effort=self.effort or "",
+        )
 
 
 UNLISTED = ("Grep", "Glob")  # named by an agent, never in Claude Code's `init.tools` (measured on 2.1.328): its Bash gives them
@@ -219,6 +207,22 @@ def cited(text: str) -> list[tuple[list[str], list[str]]]:
         if words:
             found.append((words, [t.split("=")[0] for t in tokens if re.fullmatch(r"--[a-z][a-z-]*(=.*)?", t)]))
     return found
+
+
+def wrong(known: Mapping[str, Sequence[str]], words: Sequence[str], options: Sequence[str]) -> str:
+    """Why a cited command is wrong: a word that is no command, or an option its command does not take; empty when it is right.
+    A command that is no group takes the words after it as arguments."""
+    walked: list[str] = []
+    for word in words:
+        if walked and not any(k.startswith(" ".join(walked) + " ") for k in known):
+            break
+        path = " ".join([*walked, word])
+        if path not in known:
+            return f"no command `debussy {path}`"
+        walked.append(word)
+    path = " ".join(walked)
+    unknown = [o for o in options if o not in {*known.get(path, ()), "--help"}]
+    return f"`debussy {path}` takes no {', '.join(unknown)}" if unknown else ""
 
 
 UNNAMED = "agent sans nom"  # what is read of an agent with neither a persona nor a template
@@ -265,7 +269,7 @@ def parse(id: str, table: Any, where: str) -> Agent:
     if former := next((k for k in FORMER_KEYS if k in table), None):
         raise bad(f".{former}", FORMER_KEYS[former])
     template_of(table, where)  # a bad word is refused here too
-    known = {"instructions", "brief", "model", "effort", "owns", "persona", "template", *LISTS, *LINE}
+    known = {"instructions", "brief", "model", "effort", "harness", "owns", "persona", "template", *LISTS, *LINE}
     if unknown := sorted(set(table) - known):
         raise bad(f".{unknown[0]}", f"clé inconnue ; un agent connaît {', '.join(sorted(known))}")
 
@@ -283,6 +287,9 @@ def parse(id: str, table: Any, where: str) -> Agent:
     effort = table.get("effort")
     if effort is not None and effort not in EFFORTS:
         raise bad(".effort", f"parmi {', '.join(EFFORTS)}, pas {effort!r}")
+    harness = table.get("harness")
+    if harness is not None and harness not in HARNESSES:
+        raise bad(".harness", f"parmi {', '.join(HARNESSES)}, pas {harness!r}")
     department = text("department", table["department"], line=True) if "department" in table else None
     if department is not None and len(department) > NAME_MAX:
         raise bad(".department", f"un texte d'une ligne est attendu ({NAME_MAX} caractères au plus)")
@@ -295,6 +302,7 @@ def parse(id: str, table: Any, where: str) -> Agent:
         disallowed_tools=strings("disallowed_tools", table["disallowed_tools"]) if "disallowed_tools" in table else None,
         model=text("model", table["model"], line=True) if "model" in table else None,
         effort=effort,
+        harness=harness,
         department=department,
         owns=owns,
         persona=_persona(table.get("persona", {}), bad),

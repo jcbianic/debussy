@@ -42,15 +42,21 @@ const SHELL = "the shell names no brick: only app/layouts/default.vue composes t
 export const keymapSyntax = [{ selector: "CallExpression[callee.name='defineShortcuts']",
   message: "the keyboard is one keymap, bound by the layout (ADR 0031): declare a command (definePageMeta({ commands }) and useCommands, or NavItem.keys), bind no key" }];
 
+/** A fold's name is a literal (ADR 0086): an extension that observes the console reads the names from its sources, and `:name` has none to read. */
+export const foldSyntax = [{ selector: "VElement[rawName='BaseFold'] > VStartTag > VAttribute[directive=true][key.name.name='bind'][key.argument.name='name']",
+  message: "a fold's name is a literal (ADR 0086): write name=\"<layer>-<place>-<what>\", never :name" }];
+
 export const presenterSyntax = [
+  ...foldSyntax,
   { selector: EFFECT_CALL, message: PRESENT },
   { selector: BRICK_CALL, message: PRESENT },
   ...keymapSyntax,
 ];
-export const shellSyntax = [{ selector: BRICK_CALL, message: SHELL }];
+export const shellSyntax = [{ selector: BRICK_CALL, message: SHELL }, ...foldSyntax];
 
 const FRAME = "a page draws itself in <AppPage>: title, meta, actions, content and rail as slots; the shell holds its width, its header and its rail";
 export const pageSyntax = [
+  ...foldSyntax,
   { selector: "VElement[name='template'][parent.type='VDocumentFragment'] > VElement:not([rawName='AppPage'])", message: FRAME },
   { selector: "VElement[rawName='BasePageHeader']", message: FRAME },
 ];

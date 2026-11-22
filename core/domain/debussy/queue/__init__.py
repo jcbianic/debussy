@@ -7,6 +7,7 @@ another brick, an extension):
     from debussy.queue import Queue
     queue.submit(["pnpm", "e2e"], cwd, caller, env=os.environ)   # JobView: queued, or already running; the job runs in that environment
     queue.get(id); queue.list()                  # JobView: its state, its place in line, why it waits, its return code
+    queue.of(owners)                             # every job these owners asked, live or ended, in the order asked (the ledger alone)
     queue.wait(id, timeout)                      # the pass until the job ends (or `timeout` seconds): its JobView
     queue.output(id, offset)                     # what it wrote from `offset` on
     queue.cancel(id)                             # a waiting job never starts; a running one has its group stopped
@@ -20,7 +21,7 @@ another brick, an extension):
     Named                   who an owner is (its name, the places to show): the composition root reads them at the deposit
     Terms                   what an owner's group asks (a group, its share): the composition root reads them for the queue
     wire(ledger, settings, pressure=, terms_for=, named_for=)   the brick on the ledger, its jobs run on this machine, their files in `<runtime>/jobs`
-    SCHEMA_V1…V11            its tables (jobs, and the group's terms on them; the ceilings; a job's memory limit, peak and cause; the memory ceiling; the detached mark on a job; its label; the jobs by state; the pause of the line; who a job is for), entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…V12            its tables (jobs, and the group's terms on them; the ceilings; a job's memory limit, peak and cause; the memory ceiling; the detached mark on a job; its label; the jobs by state; the pause of the line; who a job is for; the jobs by owner), entries of the one ledger's migrations (`debussy.schema`)
 
 DEBUSSY_QUEUE_CAP       the most jobs running at once (default: 1, from 1 to 8)
 DEBUSSY_QUEUE_TIMEOUT   the timeout of a job that asks for none, in seconds or `45m` (default: 30 minutes, 1 minute to 24 hours)
@@ -55,6 +56,7 @@ from debussy.queue.store import (
     SCHEMA_V9,
     SCHEMA_V10,
     SCHEMA_V11,
+    SCHEMA_V12,
 )
 from debussy.queue.views import JobView, OutputView, QueueCeilings, SetQueueCeilings, Swept
 
@@ -93,6 +95,7 @@ __all__ = [
     "SCHEMA_V9",
     "SCHEMA_V10",
     "SCHEMA_V11",
+    "SCHEMA_V12",
     "FakeExecutor",
     "JobView",
     "Named",

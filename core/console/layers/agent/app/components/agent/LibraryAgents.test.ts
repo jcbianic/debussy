@@ -1,0 +1,37 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../../../test/mount.ts";
+import type { TemplateView } from "../../utils/library.ts";
+import LibraryAgents from "./LibraryAgents.vue";
+
+const templates = [
+  { id: "ravel", state: "to_pull", agent: "", source: "acme/s", update: "" },
+  { id: "liszt", state: "pulled", agent: "a1b2c3", source: "acme/s", update: "" },
+  { id: "chopin", state: "pulled", agent: "d4e5f6", source: "other/s", update: "def5678" },
+  { id: "hr", state: "to_pull", agent: "", source: "", update: "" },
+] as TemplateView[];
+
+test("each agent a source offers shows its word, its source and its state; the package's templates are not here", async () => {
+  const { findAll } = await mount(LibraryAgents, { templates });
+  const rows = findAll("[data-test=library-agent]");
+  assert.equal(rows.length, 3);
+  assert.match(rows[0]!.textContent!, /ravel[\s\S]*À tirer[\s\S]*acme\/s/);
+  assert.match(rows[1]!.textContent!, /liszt[\s\S]*Tiré[\s\S]*acme\/s/);
+});
+
+test("a pulled agent leads to its page; an offered one is seen then pulled; a moved source is a pill, nothing to choose", async () => {
+  const { findAll, emitted } = await mount(LibraryAgents, { templates });
+  const rows = findAll("[data-test=library-agent]");
+  assert.equal(rows[1]!.querySelector("a")!.getAttribute("href"), "/organisation/a1b2c3");
+  assert.equal(rows[0]!.querySelector("a"), null);
+  assert.ok(rows[2]!.querySelector("[data-test=library-agent-update]"));
+  assert.equal(rows[1]!.querySelector("[data-test=library-agent-update]"), null);
+  assert.equal(findAll("[data-test=library-agent-open]").length, 1);
+  (findAll("[data-test=library-agent-open]")[0] as HTMLButtonElement).click();
+  assert.deepEqual(emitted.open, [["ravel", "acme/s"]]);
+});
+
+test("no agent says how to get some", async () => {
+  const { find } = await mount(LibraryAgents, { templates: [] });
+  assert.match(find("[data-test=library-agents]")!.textContent!, /Aucun agent/);
+});

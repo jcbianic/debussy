@@ -1,0 +1,59 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../../../test/mount.ts";
+import type { BoardStays } from "../../utils/boards.ts";
+import Stays from "./Stays.vue";
+
+const full = { net_median_s: 4800, net_p90_s: 9000, net_median_before_s: 11100, raw_median_s: 8000, wait_share: 0.4 };
+const none = { net_median_s: null, net_p90_s: null, net_median_before_s: null, raw_median_s: null, wait_share: null };
+const state = (id: string, label: string, over: Partial<BoardStays["states"][number]> = {}): BoardStays["states"][number] => ({
+  state: id, label, entries: 12, returns: 3, ...full, target_s: null, over: null, ...over,
+});
+const stays: BoardStays = {
+  board: "abc123", board_name: "Flux", since: "2026-10-23T00:00:00Z", until: "2026-11-22T00:00:00Z",
+  states: [state("framing", "Cadrage"), state("go", "Go", { entries: 0, returns: 0, ...none }), state("build", "Build", { target_s: 5000, over: 4 })],
+};
+const first = (el: Element | null) => el!.textContent!.replace(/\s+/g, " ").trim();
+
+test("the rows come in the order received, no sort", async () => {
+  const { findAll } = await mount(Stays, { stays });
+  assert.deepEqual(findAll("[data-test=stays-table] tbody tr").map((tr) => tr.querySelector("td")!.textContent), ["Cadrage", "Go", "Build"]);
+});
+
+test("a state with no entry shows « — » in its figures and keeps its row", async () => {
+  const { findAll } = await mount(Stays, { stays });
+  const cells = [...findAll("[data-test=stays-table] tbody tr")[1]!.querySelectorAll("td")].map((td) => first(td));
+  assert.deepEqual(cells.slice(0, 6), ["Go", "—", "—", "—", "—", "—"]);
+});
+
+test("without a target one merged cell says « sans cible » over both columns", async () => {
+  const { findAll } = await mount(Stays, { stays });
+  const cell = findAll("[data-test=stays-table] tbody tr")[0]!.querySelector("td.stays__none")!;
+  assert.equal(cell.getAttribute("colspan"), "2");
+  assert.equal(first(cell), "sans cible");
+});
+
+test("with a target: the target, « 4 / 12 » marked as a warning and the p90 marked over", async () => {
+  const { findAll } = await mount(Stays, { stays });
+  const tr = findAll("[data-test=stays-table] tbody tr")[2]!;
+  assert.equal(first(tr.querySelector("td.stays__target")), "1 h 23");
+  assert.equal(first(tr.querySelector("[data-warn]")), "4 / 12");
+  assert.equal(first(tr.querySelector("[data-over]")), "2 h 30");
+});
+
+test("the gap is signed with its word and its tone", async () => {
+  const { find } = await mount(Stays, { stays });
+  const delta = find("[data-test=stays-table] tbody tr .stays__delta")!;
+  assert.equal(first(delta), "−1 h 45 (était 3 h 05)");
+  assert.equal(delta.getAttribute("data-tone"), "down");
+  assert.match(delta.getAttribute("aria-label")!, /en baisse de 1 h 45/);
+});
+
+test("the list for a narrow screen carries the same rows, the overshoot visible", async () => {
+  const { findAll } = await mount(Stays, { stays });
+  const cards = findAll("[data-test=stays-cards] > li");
+  assert.deepEqual(cards.map((li) => li.querySelector(".stay-card__state")!.textContent), ["Cadrage", "Go", "Build"]);
+  assert.equal(first(cards[2]!.querySelector("[data-warn]")), "4 / 12");
+  assert.match(first(cards[1]!), /—/);
+  assert.match(first(cards[0]!), /sans cible/);
+});

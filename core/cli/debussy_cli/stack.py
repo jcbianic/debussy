@@ -39,7 +39,7 @@ from typing import Any, Literal
 from debussy.kernel.errors import invalid
 from debussy.kernel.extension import console_layers
 from debussy.kernel.instance import CONSOLE_PORT, GATEWAY_PORT, Instance, Ports, debussy_version, is_port
-from debussy.kernel.settings import Settings
+from debussy.kernel.settings import Settings, console_dir
 
 MARKER = ".core-url"  # in a build: the gateway's address it was made for, and the fingerprint of the sources it was made from
 SERVED = ".output"  # in the console's folder: the build that serves
@@ -110,7 +110,7 @@ class Site:
 
     @property
     def console_dir(self) -> Path:
-        return self.home / "core" / "console" if self.home else self.runtime / "console"
+        return console_dir(self.home, self.runtime)
 
     @property
     def console_env(self) -> dict[str, str]:
@@ -265,7 +265,9 @@ def commands(s: Site, *, dev: bool = False, console: bool = True) -> list[Comman
         )
     ]
     if console:
-        env = {**s.console_env, "HOST": "127.0.0.1"}
+        # NITRO_SHUTDOWN_TIMEOUT: the stream each browser holds (`/api/changes`, ADR 0087) never ends, and Nitro waits 30 s for it by
+        # default; a second, as the gateway does, and the stop is not left to `down`'s SIGKILL
+        env = {**s.console_env, "HOST": "127.0.0.1", "NITRO_SHUTDOWN_TIMEOUT": "1000"}
         argv = (
             ("pnpm", "exec", "nuxt", "dev", "--port", str(s.console_port), "--host", "127.0.0.1")
             if dev

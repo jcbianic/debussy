@@ -1,8 +1,7 @@
 """An agent's skills (ADR 0066, ADR 0077), through `Assignments.skills`: libraries plugged in (Git repositories, played by a local one),
-skills pulled at a version and pinned in `skills.toml`, their updates read and applied, skills of the instance written or made its own in
+skills pulled at a version and pinned in `library.toml`, their updates read and applied, skills of the instance written or made its own in
 `skills/`, skills installed and uninstalled in the agent's file, and the session that runs on those alone, the repository's own given back."""
 
-import json
 import shutil
 import subprocess
 import tomllib
@@ -15,6 +14,7 @@ from debussy import git
 from debussy.agent import Assignments, AssignmentTell, Birth, Library
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
+from debussy.session import Kit
 
 SESSION = Caller("session", "s1")
 
@@ -74,7 +74,7 @@ def agent_file(world, text='instructions = "Tu mènes."\n[persona]\nname = "Rave
 
 
 def toml(world) -> dict[str, Any]:
-    return tomllib.loads((world.folder.parent / "skills.toml").read_text())
+    return tomllib.loads((world.folder.parent / "library.toml").read_text())
 
 
 def by_name(library, id=""):
@@ -86,7 +86,7 @@ def by_name(library, id=""):
 
 def test_a_library_is_plugged_in_and_offers_its_skills_without_giving_them(world, library):
     s = library.add("acme/skills", DIRECTOR)
-    assert (s.source, s.skills, len(s.commit), s.problem) == ("acme/skills", 2, 7, "")
+    assert (s.source, s.available, len(s.commit), s.problem) == ("acme/skills", 2, 7, "")
     assert world.fetched == ["https://github.com/acme/skills"] and Path(s.path).is_dir()
     found = by_name(library)
     assert [(x.name, x.state, x.path, x.description) for x in found.values()] == [
@@ -116,7 +116,7 @@ def test_a_skill_says_the_folder_that_holds_it_in_its_library_in_skills_and_once
     assert {n: s.folder for n, s in by_name(library).items()} == {"pr": "", "tdd": "", "deep": "engineering/backend"}
     library.pull(["tdd", "deep"], DIRECTOR)
     assert {n: s.folder for n, s in by_name(library).items() if s.state == "pulled"} == {"tdd": "", "deep": "engineering/backend"}
-    path = world.folder.parent / "skills.toml"  # unplugged: the source left, the pins stay, and say where the skills were
+    path = world.folder.parent / "library.toml"  # unplugged: the source left, the pins stay, and say where the skills were
     path.write_text(path.read_text().replace('[[source]]\nsource = "acme/skills/skills"\n', ""))
     assert library.sources() == []
     assert {n: (s.state, s.folder) for n, s in by_name(library).items()} == {
@@ -129,6 +129,123 @@ def test_a_skill_says_the_folder_that_holds_it_in_its_library_in_skills_and_once
     (own / "group" / "nested").mkdir(parents=True)
     (own / "group" / "nested" / "SKILL.md").write_text("---\nname: nested\ndescription: y\n---\n")
     assert {n: s.folder for n, s in by_name(library).items() if s.state == "own"} == {"mine": "", "nested": "group"}
+
+
+# ---- the funnel of a library: offered, pulled, installed
+
+
+def funnel(library):
+    return {s.source: (s.available, s.pulled, s.adopted) for s in library.sources()}
+
+
+def test_a_library_counts_what_it_offers_what_was_pulled_from_it_and_what_an_agent_installs(world, library, remote):
+    library.add("acme/skills", DIRECTOR)
+    assert funnel(library) == {"acme/skills": (2, 0, 0)}
+    library.pull(["tdd", "pr"], DIRECTOR)
+    agent_file(world)
+    library.install("lead", ["tdd"], DIRECTOR)
+    assert funnel(library) == {"acme/skills": (2, 2, 1)}
+    library.uninstall("lead", ["tdd"], DIRECTOR)
+    assert funnel(library) == {"acme/skills": (2, 2, 0)}
+
+
+def test_a_skill_installed_on_two_agents_is_adopted_once(world, library):
+    library.add("acme/skills", DIRECTOR)
+    library.pull(["tdd"], DIRECTOR)
+    agent_file(world, id="lead")
+    agent_file(world, id="other")
+    library.install("lead", ["tdd"], DIRECTOR)
+    library.install("other", ["tdd"], DIRECTOR)
+    assert funnel(library) == {"acme/skills": (2, 1, 1)}
+
+
+def test_a_skill_made_own_counts_in_its_library_until_it_is_unplugged(world, library):
+    library.add("acme/skills", DIRECTOR)
+    library.pull(["tdd"], DIRECTOR)
+    library.own("tdd", DIRECTOR)
+    agent_file(world)
+    library.install("lead", ["tdd"], DIRECTOR)
+    assert funnel(library) == {"acme/skills": (2, 1, 1)}
+    library.uninstall("lead", ["tdd"], DIRECTOR)
+    library.remove("acme/skills", DIRECTOR)
+    assert funnel(library) == {}  # its pin stays in skills.toml, its line is gone
+    assert toml(world)["skill"][0]["own"] is True
+
+
+def test_a_library_at_fault_offers_nothing_known_but_keeps_its_pulled_and_adopted(world, library):
+    library.add("acme/skills", DIRECTOR)
+    library.pull(["tdd"], DIRECTOR)
+    agent_file(world)
+    library.install("lead", ["tdd"], DIRECTOR)
+    shutil.rmtree(library._up.copy("acme/skills"))  # the copy is not made on this machine
+    (shown,) = library.sources()
+    assert (shown.available, shown.pulled, shown.adopted) == (None, 1, 1) and "Vérifier" in shown.problem
+
+
+def test_a_skill_its_library_removed_still_counts_as_pulled(world, library, remote):
+    library.add("acme/skills", DIRECTOR)
+    library.pull(["tdd"], DIRECTOR)
+    shutil.rmtree(remote.root / "skills" / "tdd")
+    remote.commit("drop tdd")
+    (shown,) = library.update("", DIRECTOR)
+    assert (shown.available, shown.pulled) == (1, 1)
+
+
+def used(library, *called):
+    return {s.source: (s.available, s.pulled, s.adopted, s.used) for s in library.sources(called=set(called))}
+
+
+def test_used_counts_the_adopted_skills_a_session_called_once_whatever_the_agents(world, library):
+    library.add("acme/skills", DIRECTOR)
+    library.pull(["tdd", "pr"], DIRECTOR)
+    agent_file(world, id="lead")
+    agent_file(world, id="other")
+    library.install("lead", ["tdd"], DIRECTOR)
+    library.install("other", ["tdd"], DIRECTOR)
+    assert funnel(library) == {"acme/skills": (2, 2, 1)}
+    assert [s.used for s in library.sources()] == [None]  # not read in this answer
+    assert used(library, "tdd") == {"acme/skills": (2, 2, 1, 1)}
+    assert used(library) == {"acme/skills": (2, 2, 1, 0)}
+
+
+def test_a_skill_called_then_uninstalled_is_used_no_more(world, library):
+    library.add("acme/skills", DIRECTOR)
+    library.pull(["tdd"], DIRECTOR)
+    agent_file(world)
+    library.install("lead", ["tdd"], DIRECTOR)
+    assert used(library, "tdd") == {"acme/skills": (2, 1, 1, 1)}
+    library.uninstall("lead", ["tdd"], DIRECTOR)
+    assert used(library, "tdd") == {"acme/skills": (2, 1, 0, 0)}
+
+
+def test_a_call_to_a_skill_outside_the_catalogue_counts_nowhere(world, library):
+    library.add("acme/skills", DIRECTOR)
+    library.pull(["tdd"], DIRECTOR)
+    agent_file(world)
+    library.install("lead", ["tdd"], DIRECTOR)
+    assert used(library, "verify", "tdd") == {"acme/skills": (2, 1, 1, 1)}
+    assert used(library, "verify") == {"acme/skills": (2, 1, 1, 0)}
+
+
+def test_a_library_at_fault_keeps_its_used(world, library):
+    library.add("acme/skills", DIRECTOR)
+    library.pull(["tdd"], DIRECTOR)
+    agent_file(world)
+    library.install("lead", ["tdd"], DIRECTOR)
+    shutil.rmtree(library._up.copy("acme/skills"))
+    assert used(library, "tdd") == {"acme/skills": (None, 1, 1, 1)}
+
+
+def test_the_libraries_usage_reads_the_names_the_sessions_called(world, library):
+    agent_file(world, 'skills = ["tdd"]\n')
+    library.add("acme/skills", DIRECTOR)
+    library.pull(["tdd", "pr"], DIRECTOR)
+    world.assignments.skills = library
+    one = world.assignments.tell(AssignmentTell(name="lead-1", text="go", birth=Birth(role="lead", owner="ticket:1")))
+    world.agent.call(one.run, "Skill", "debussy:tdd", skill="debussy:tdd")
+    world.agent.call(one.run, "Skill", "verify", skill="verify")
+    (shown,) = world.assignments.library_usage()
+    assert (shown.available, shown.pulled, shown.adopted, shown.used) == (2, 2, 1, 1)
 
 
 def test_a_library_is_refused_when_a_folder_empty_plugged_already_or_asked_by_a_session(world, library, tmp_path):
@@ -151,7 +268,7 @@ def test_a_library_limited_to_a_folder_offers_the_skills_under_it_alone(world, l
     remote.skill("lint", "Lint the code", folder="other/lint")
     remote.commit()
     s = library.add("https://github.com/acme/skills/tree/main/skills/", DIRECTOR)  # GitHub's address of a folder, as a browser shows it
-    assert (s.source, s.skills, s.problem) == ("acme/skills/skills", 2, "")
+    assert (s.source, s.available, s.problem) == ("acme/skills/skills", 2, "")
     assert world.fetched == ["https://github.com/acme/skills"] and toml(world)["source"] == [{"source": "acme/skills/skills"}]
     assert {x.name: x.path for x in library.catalogue()} == {"pr": "skills/pr", "tdd": "skills/tdd"}
     assert library.pull(["tdd"], DIRECTOR) == ["tdd"]
@@ -175,31 +292,62 @@ def test_a_folder_of_a_library_is_refused_off_its_default_branch_or_outside_its_
     (remote.root / "README.md").write_text("moved")
     remote.commit()
     (shown,) = library.update("", DIRECTOR)
-    assert shown.skills == 0 and "skills" in shown.problem and library.catalogue() == []
+    assert shown.available is None and "skills" in shown.problem and library.catalogue() == []
 
 
-def test_a_folder_left_in_skills_toml_is_said_and_unplugged(world, library, tmp_path):
-    (world.folder.parent / "skills.toml").write_text(f'[[source]]\nsource = "{tmp_path}"\n')
+def test_a_folder_left_in_library_toml_is_said_and_unplugged(world, library, tmp_path):
+    (world.folder.parent / "library.toml").write_text(f'[[source]]\nsource = "{tmp_path}"\n')
     (shown,) = library.sources()
-    assert shown.skills == 0 and "dossier" in shown.problem and library.catalogue() == []
+    assert shown.available is None and "dossier" in shown.problem and library.catalogue() == []
     library.update("", DIRECTOR)  # a folder is not read again
     library.remove(str(tmp_path), DIRECTOR)
     assert library.sources() == []
 
 
 def test_a_library_not_copied_on_this_machine_says_so_and_is_copied_when_checked(world, library, tmp_path):
-    (world.folder.parent / "skills.toml").write_text('[[source]]\nsource = "acme/skills"\n')
+    (world.folder.parent / "library.toml").write_text('[[source]]\nsource = "acme/skills"\n')
     assert "Vérifier" in library.sources()[0].problem
-    assert library.update("acme/skills", DIRECTOR)[0].skills == 2
+    assert library.update("acme/skills", DIRECTOR)[0].available == 2
 
 
-def test_a_malformed_skills_toml_is_refused_saying_where(world, library):
-    (world.folder.parent / "skills.toml").write_text('[[skill]]\nname = "tdd"\n')
+def test_a_malformed_library_toml_is_refused_saying_where(world, library):
+    (world.folder.parent / "library.toml").write_text('[[skill]]\nname = "tdd"\n')
     assert refusal(library.sources) == (Kind.INVALID, "BAD_SKILLS")
-    (world.folder.parent / "skills.toml").write_text("[[source]]\nsource = 3\n")
+    (world.folder.parent / "library.toml").write_text("[[source]]\nsource = 3\n")
     assert refusal(library.sources) == (Kind.INVALID, "BAD_SKILLS")
+    (world.folder.parent / "library.toml").write_text("[[source")
+    assert refusal(library.sources) == (Kind.INVALID, "BAD_SKILLS")
+
+
+def test_a_malformed_lockfile_names_the_file_it_read(world, library):
     (world.folder.parent / "skills.toml").write_text("[[source")
-    assert refusal(library.sources) == (Kind.INVALID, "BAD_SKILLS")
+    with pytest.raises(DomainError) as e:
+        library.sources()
+    assert "skills.toml" in str(e.value) and "library.toml" not in str(e.value)
+    (world.folder.parent / "library.toml").write_text("[[source")
+    with pytest.raises(DomainError) as e:
+        library.sources()
+    assert "library.toml" in str(e.value)
+
+
+# ---- the old name, skills.toml (ADR 0088)
+
+
+def test_an_instance_with_only_skills_toml_works_as_before_and_is_migrated_at_the_first_write(world, library, remote):
+    folder = world.folder.parent
+    (folder / "skills.toml").write_text('[[source]]\nsource = "acme/skills"\n')
+    library.update("acme/skills", DIRECTOR)
+    assert [s.source for s in library.sources()] == ["acme/skills"] and not (folder / "library.toml").exists()
+    library.pull(["tdd"], DIRECTOR)
+    assert not (folder / "skills.toml").exists()
+    assert toml(world)["source"] == [{"source": "acme/skills"}] and toml(world)["skill"][0]["name"] == "tdd"
+
+
+def test_library_toml_wins_when_both_files_exist(world, library):
+    folder = world.folder.parent
+    (folder / "skills.toml").write_text('[[source]]\nsource = "old/one"\n')
+    (folder / "library.toml").write_text('[[source]]\nsource = "new/one"\n')
+    assert [s.source for s in library.sources()] == ["new/one"]
 
 
 # ---- pulled
@@ -249,7 +397,7 @@ def test_a_pulled_skill_is_downloaded_again_on_a_machine_that_lacks_it(world, li
     old = toml(world)["skill"][0]["version"]
     remote.skill("tdd", body="Moved on.", folder="skills/tdd")
     remote.commit("later")
-    shutil.rmtree(tmp_path / "rt")  # another machine: skills.toml alone came with the instance's repository
+    shutil.rmtree(tmp_path / "rt")  # another machine: library.toml alone came with the instance's repository
     assert library.show("tdd").text.endswith("Body of tdd\n")  # the pinned version, fetched by its commit
     assert (tmp_path / "rt" / "skills" / "pulled" / f"tdd@{old[:12]}").is_dir()
 
@@ -364,36 +512,7 @@ def isolated(world, library, repo, name="lead-1"):
         clock=world.assignments._clock,
     )
     assignments.birth(name, Birth(role="lead", owner=f"ticket:{name}", cwd=str(repo)), DIRECTOR)
-    args = json.loads(assignments._store.assignment(name).entry.args)  # type: ignore[union-attr]
-    return assignments, args, {args[i]: args[i + 1] for i in range(len(args) - 1) if args[i].startswith("--")}
-
-
-def test_a_session_of_an_agent_runs_the_instance_s_hooks_and_nothing_else_of_its_settings(world, library, tmp_path):
-    hooks = {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "/abs/guard.sh"}]}]}
-    claude = tmp_path / "instance-claude"
-    claude.mkdir()
-    (claude / "settings.json").write_text(
-        json.dumps(
-            {"hooks": hooks, "enabledPlugins": {"x@y": True}, "permissions": {"allow": ["Bash"]}, "env": {"A": "1"}, "model": "opus"}
-        )
-    )
-    library._claude = claude
-    agent_file(world, 'instructions = "Tu mènes."\n')
-    _, _, flag = isolated(world, library, tmp_path / "work")
-    assert json.loads(flag["--settings"]) == {"hooks": hooks}
-    assert flag["--setting-sources"] == ""
-
-
-@pytest.mark.parametrize("content", [None, "{}", '{"model": "x"}', "not json", '{"hooks": {}}', "[1]"])
-def test_without_hooks_in_the_instance_s_settings_a_session_gets_no_settings_flag(world, library, tmp_path, content):
-    claude = tmp_path / "instance-claude"
-    claude.mkdir()
-    if content is not None:
-        (claude / "settings.json").write_text(content)
-    library._claude = claude
-    agent_file(world, 'instructions = "Tu mènes."\n')
-    _, _, flag = isolated(world, library, tmp_path / "work")
-    assert "--settings" not in flag and flag["--setting-sources"] == ""
+    return assignments, Kit.model_validate_json(assignments._store.assignment(name).entry.kit)  # type: ignore[union-attr]
 
 
 def test_a_session_of_an_agent_runs_on_its_installed_skills_and_the_repositorys_instructions_given_back(world, library, tmp_path):
@@ -406,14 +525,12 @@ def test_a_session_of_an_agent_runs_on_its_installed_skills_and_the_repositorys_
     library.add("acme/skills", DIRECTOR)
     library.pull(["tdd"], DIRECTOR)
     library.write("review", "Ours", DIRECTOR)
-    _, args, flag = isolated(world, library, repo)
-    assert flag["--setting-sources"] == "" and flag["--append-system-prompt"] == "Tu mènes."
-    assert "--agents" not in args or "skills" not in json.loads(flag["--agents"])["lead"]
-    plugin = Path(flag["--plugin-dir"])
-    assert sorted(p.name for p in (plugin / "skills").iterdir()) == ["review", "tdd"]  # the repository's skill is not there, nor one gone
-    assert (plugin / "skills" / "tdd" / "notes.md").is_file()
-    assert json.loads((plugin / ".claude-plugin" / "plugin.json").read_text())["name"] == "debussy"
-    prompt = Path(flag["--append-system-prompt-file"]).read_text()
+    _, kit = isolated(world, library, repo)
+    assert kit.isolated and kit.instructions == "Tu mènes."
+    assert kit.skills is None  # its skills are the folders of those installed, not a list of names
+    assert sorted(kit.folders) == ["review", "tdd"]  # the repository's skill is not there, nor one gone
+    assert (Path(kit.folders["tdd"]) / "notes.md").is_file()
+    prompt = Path(kit.context_file).read_text()
     assert "Rule: tests first." in prompt and "imported.md" in prompt
 
 
@@ -424,19 +541,19 @@ def test_a_session_on_a_machine_without_the_pulled_skill_downloads_it_or_starts_
     library.add("acme/skills", DIRECTOR)
     library.pull(["tdd"], DIRECTOR)
     shutil.rmtree(tmp_path / "rt")
-    _, _, flag = isolated(world, library, repo)
-    assert [p.name for p in (Path(flag["--plugin-dir"]) / "skills").iterdir()] == ["tdd"]
+    _, kit = isolated(world, library, repo)
+    assert list(kit.folders) == ["tdd"] and (Path(kit.folders["tdd"]) / "SKILL.md").is_file()
     shutil.rmtree(tmp_path / "rt")
     shutil.rmtree(remote.root)  # the library is gone: the session starts without the skill
-    _, args, _ = isolated(world, library, repo, "lead-2")
-    assert "--plugin-dir" not in args
+    _, kit = isolated(world, library, repo, "lead-2")
+    assert kit.folders == {} and kit.isolated
 
 
 def test_without_a_library_a_session_is_launched_as_before(world):
     agent_file(world, 'skills = ["tdd"]\n')
     world.assignments.birth("lead-1", Birth(role="lead", owner="ticket:1"), DIRECTOR)
-    args = json.loads(world.assignments._store.assignment("lead-1").entry.args)
-    assert "--setting-sources" not in args and "--agents" in args
+    kit = Kit.model_validate_json(world.assignments._store.assignment("lead-1").entry.kit)
+    assert not kit.isolated and kit.skills == ("tdd",) and kit.folders == {}
 
 
 # ---- what an agent did with its skills
@@ -474,9 +591,9 @@ def test_a_launch_of_an_isolated_agent_writes_nothing_when_what_it_gives_has_not
     agent_file(world, 'skills = ["tdd"]\ninstructions = "Tu mènes."\n')
     library.add("acme/skills", DIRECTOR)
     library.pull(["tdd"], DIRECTOR)
-    assignments, _, _ = isolated(world, library, repo)
+    assignments, _ = isolated(world, library, repo)
     first = assignments.terms("assignment:1", "lead")
-    assert first is not None and first.args is not None
+    assert first is not None and first.kit is not None and first.kit.folders
 
     folders = [p for p in (tmp_path / "rt").rglob("*") if p.is_dir()]
     for p in (tmp_path / "rt").rglob("*"):  # what a rewrite would need: write permission
@@ -488,7 +605,7 @@ def test_a_launch_of_an_isolated_agent_writes_nothing_when_what_it_gives_has_not
             p.chmod(0o755)
         for p in (tmp_path / "rt").rglob("*"):
             p.chmod(0o755 if p.is_dir() else 0o644)
-    assert again is not None and again.args == first.args
+    assert again is not None and again.kit == first.kit
 
 
 def test_a_description_written_as_a_yaml_block_is_read_whole(library, remote):
