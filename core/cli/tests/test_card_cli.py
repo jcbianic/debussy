@@ -5,12 +5,12 @@ import json
 from conftest import card_branch, git
 from debussy.agent import AssignmentTell, Birth
 from debussy.board import GroupIssues, SetPause
-from debussy.card import TimelineRow
+from debussy.card import TimelineRow, TimeSplit
 from debussy.git import Issue, Pull
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.queue import SetQueueCeilings
 from debussy.session import LaunchTerms, Start, Tell
-from debussy_cli.card import row_text
+from debussy_cli.card import row_text, split_text
 from debussy_cli.common import duration
 
 
@@ -711,6 +711,11 @@ def test_the_head_of_show_is_the_total_of_cost(world, cli):
     shown = cli("card", "show", "--id", "1").output
     assert "0.25 $" in next(x for x in shown.splitlines() if x.startswith("activity"))
     assert cli("card", "cost", "--id", "1").output.splitlines()[0] == "card 1  $0.25"
+
+
+def test_the_split_of_a_timeline_is_told_in_five_parts():
+    split = TimeSplit(work_s=3600, job_run_s=300, job_queued_s=120, wait_s=1200, system_s=45)
+    assert split_text(split) == "work 1h00 · job run 5m · job queue 2m · wait 20m · system 45s"
 
 
 def test_a_duration_reads_in_seconds_minutes_hours_or_days_and_a_wait_says_whether_it_is_open():

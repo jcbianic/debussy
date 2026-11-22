@@ -4,20 +4,27 @@
 after line, the decisions only the Director takes that it then awaited) and says it as **phases**, one per state the card went
 through: from the line that moved it there to the next, the last one running to the card's end (now, or when it was archived). Lines
 written before its first state open a phase of no state, folded into the next when it lasted no time. Each phase, and the whole,
-splits its time three ways, which add up to it:
+splits its time five ways, which add up to it. At each instant the card is in one of them, the first that applies:
 
-    wait      the Director's wait: while the card awaits a decision (always the Director's) (what its board says after each line), and while
-              he has put it aside (from its `paused` line to its `resumed` one, ADR 0059)
-    work      a run of one of its sessions going, outside that wait
-    system    the rest: nothing runs and nobody is waited for (a full capacity, a session at rest, a card left aside)
+    wait        the Director's wait: while the card awaits a decision (always the Director's) (what its board says after each line), and while
+                he has put it aside (from its `paused` line to its `resumed` one, ADR 0059)
+    work        a run of one of its sessions going, outside that wait, and not blocked by that session's own foreground job
+    job_run     a job of one of its sessions running (it started and has not ended), outside the two above
+    job_queued  a job of one of its sessions waiting its place in the queue, outside the three above (it is not the wait for a place on
+                the board, which stays `system`)
+    system      the rest: nothing runs and nobody is waited for (a full capacity, a session at rest, a card left aside)
+
+A job that is not detached blocks the session that asked it, from `requested` to `ended` (to the end of the timeline while it lives),
+and that session alone: `work` is, over the runs, the run's span less the time its own session is blocked. A delegation that works
+during its handler's job, or during a detached job, is still at work. The one error, bounded: a Bash cut short by its delay while the run
+goes on is counted as job time; `card-handler.toml` imposes `--detach` beyond two minutes, so the case is outside the contract.
 
 A phase's rows are what happened in it, in time: the lines of the journal (but the `state` line that opens it, which says who moved
 the card there), the runs that started in it, the Director's waits that began in it, and the jobs its sessions asked of the queue in
 it, one row each, with its two durations, never added: its wait in line (asked to started) and its execution (started to ended). A job
 asked in one phase and run in the next stays in the first. Friction: a run that failed or was lost, a Director's wait over
 LONG_WAIT_S, a decision whose option is not green, a job that ended `failed`, `expired`, `memory` or `lost` (`job_failed`; a cancelled
-one is not), and a job that waited over LONG_WAIT_S in line (`long_queue`, its own flag: the row's `friction` is the job's failure). The
-jobs change no part of the split: that is the next ticket's. A run's cost is spread over the phases by its time in each.
+one is not), and a job that waited over LONG_WAIT_S in line (`long_queue`, its own flag: the row's `friction` is the job's failure). A run's cost is spread over the phases by its time in each.
 
 No I/O, no clock: the end is given."""
 
@@ -67,11 +74,17 @@ class Wait:
 
 @dataclass(frozen=True)
 class Split:
-    """A span of time in three parts, in seconds; they add up to it."""
+    """A span of time in five parts, in seconds; they add up to it (`total`)."""
 
     work: int = 0
+    job_run: int = 0
+    job_queued: int = 0
     wait: int = 0
     system: int = 0
+
+    @property
+    def total(self) -> int:
+        return self.work + self.job_run + self.job_queued + self.wait + self.system
 
 
 @dataclass(frozen=True)
@@ -124,15 +137,23 @@ def timeline(
     queue, live or ended (each a row, in the phase it was asked in; the split does not read them); `end` now, or when it was archived."""
     start = entries[0].at if entries else end
     t0, t1 = _s(start), max(_s(start), _s(end))
-    work = _union([(max(t0, _s(r.start)), min(t1, _s(r.end) if r.end else t1)) for r in runs])
     spent = waits(entries, awaited, end, live)
     waited = _union([*((_s(w.start), _s(w.end)) for w in spent), *_pauses(entries, end)])
-    busy = _intersect(work, waited)
+    blocked = {
+        s: _union([(max(t0, _s(j.requested)), min(t1, _s(j.ended) if j.ended else t1)) for j in jobs if j.owner == s and not j.detached])
+        for s in {j.owner for j in jobs}
+    }
+    work = _union(
+        [x for r in runs for x in _minus([(max(t0, _s(r.start)), min(t1, _s(r.end) if r.end else t1))], blocked.get(r.session, []))]
+    )
+    work = _minus(work, waited)
+    times = {j.id: _job_times(j, t0, t1) for j in jobs}
+    running = _minus(_union([_run_span(j, t0, t1) for j in jobs]), _union([*waited, *work]))
+    queued = _minus(_union([_queue_span(j, t0, t1) for j in jobs]), _union([*waited, *work, *running]))
 
     def split(a: int, b: int) -> Split:
-        wait = _measure(waited, a, b)
-        work_ = _measure(work, a, b) - _measure(busy, a, b)
-        return Split(work=work_, wait=wait, system=(b - a) - wait - work_)
+        wait, work_, run_, queue_ = (_measure(x, a, b) for x in (waited, work, running, queued))
+        return Split(work=work_, job_run=run_, job_queued=queue_, wait=wait, system=(b - a) - wait - work_ - run_ - queue_)
 
     bounds = _phases(entries, t0, t1)
     rows: list[list[Row]] = [[] for _ in bounds]
@@ -144,17 +165,16 @@ def timeline(
         rows[_in_time(bounds, span[0])].append(Row(at=r.start, run=r, seconds=max(0, span[1] - span[0]), friction=r.status in FAILED))
     for w in spent:
         rows[_in_time(bounds, _s(w.start))].append(Row(at=w.start, wait=w, seconds=w.seconds, friction=w.seconds > LONG_WAIT_S))
-    times = {j.id: _job_times(j, t0, t1) for j in jobs}
     for j in jobs:
-        queued, ran = times[j.id]
+        line, ran = times[j.id]
         rows[_in_time(bounds, _s(j.requested))].append(
             Row(
                 at=j.requested,
                 job=j,
                 seconds=ran,
-                queued=queued,
+                queued=line,
                 friction=j.ending in JOB_FAILED,
-                long_queue=queued > LONG_WAIT_S,
+                long_queue=line > LONG_WAIT_S,
             )
         )
     phases = tuple(
@@ -255,17 +275,24 @@ def _pauses(entries: Sequence[Entry], end: str) -> list[Span]:
     return [*spans, (since, _s(end))] if since is not None else spans
 
 
-def _job_times(j: Job, t0: int, t1: int) -> tuple[int, int]:
-    """A job's two durations, never added: its wait in line, from asked to started (to its end when it was cancelled in line, to the
-    timeline's end while it waits), and its execution, from started to its end (or to the timeline's end); both within [t0, t1)."""
+def _queue_span(j: Job, t0: int, t1: int) -> Span:
+    """A job's wait in line, from asked to started (to its end when it was cancelled in line, to the timeline's end while it waits),
+    within [t0, t1)."""
     ended = _s(j.ended) if j.ended else t1
-    started = _s(j.started) if j.started else ended
-    asked = _s(j.requested)
+    return (max(t0, _s(j.requested)), min(t1, _s(j.started) if j.started else ended))
 
-    def within(a: int, b: int) -> int:
-        return max(0, min(b, t1) - max(a, t0))
 
-    return within(asked, started), within(started, ended) if j.started else 0
+def _run_span(j: Job, t0: int, t1: int) -> Span:
+    """A job's execution, from started to its end (or to the timeline's end), within [t0, t1); empty when it never started."""
+    if not j.started:
+        return (t0, t0)
+    return (max(t0, _s(j.started)), min(t1, _s(j.ended) if j.ended else t1))
+
+
+def _job_times(j: Job, t0: int, t1: int) -> tuple[int, int]:
+    """A job's two durations, never added: its wait in line and its execution, within [t0, t1)."""
+    (a, b), (c, d) = _queue_span(j, t0, t1), _run_span(j, t0, t1)
+    return max(0, b - a), max(0, d - c)
 
 
 def _wait(start: str, end: str, decisions: list[str], *, open: bool = False) -> Wait:
@@ -293,9 +320,21 @@ def _union(spans: list[Span]) -> list[Span]:
     return out
 
 
-def _intersect(xs: list[Span], ys: list[Span]) -> list[Span]:
-    """Where two lists of disjoint spans overlap."""
-    return _union([(max(a, c), min(b, d)) for a, b in xs for c, d in ys if max(a, c) < min(b, d)])
+def _minus(xs: list[Span], ys: list[Span]) -> list[Span]:
+    """What of disjoint spans `xs` is outside the disjoint spans `ys`, in order."""
+    out: list[Span] = []
+    for a, b in xs:
+        for c, d in sorted(ys):
+            if d <= a or c >= b:
+                continue
+            if c > a:
+                out.append((a, c))
+            a = max(a, d)
+            if a >= b:
+                break
+        if a < b:
+            out.append((a, b))
+    return out
 
 
 def _measure(spans: list[Span], a: int, b: int) -> int:

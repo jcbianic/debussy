@@ -56,8 +56,8 @@ its verbs:
                                 told nothing, what is due is told once it is back on; what watches the board, as it is then (card 56)
   cost(key)                     what it cost and how that splits: by who worked (its handler, each agent it delegated to), by model
                                 and family, by phase; each adding up to its total; from the ledger alone
-  timeline(key)                 its journal told as time (`timeline`): a phase per state it went through, its time in three parts
-                                (work, the Director's wait, the system), what happened in each; from the ledger alone
+  timeline(key)                 its journal told as time (`timeline`): a phase per state it went through, its time in five parts
+                                (work, the execution of its jobs, their wait in line, the Director's wait, the system), what happened in each; from the ledger alone
   recap(key, text, caller)      what a finished or archived card keeps of itself: the words, then the figures Debussy computes from its
                                 timeline and journal, a file of the media (the runtime, no repository), a line `recap` in the journal
   recap_of(key)                 the last recap, its file read apart from `get` (which polls); None when there is none
@@ -1350,7 +1350,7 @@ class Cards:
         if not outcome and limit is not None:
             stay = round(seconds(c.state_at or c.created_at, now))
             if stay > limit and (phase := next((p for p in self._told(c, owned()).phases if p.open), None)):
-                stay = phase.split.work_s + phase.split.system_s
+                stay = phase.total_s - phase.split.wait_s
         return targets.gaps(c.type, c.state, cost=cost, lead_s=lead, stay_s=stay)
 
     def _live_gaps(self, cards: Sequence[CardEntry], cycles: Cycles) -> builtins.list[tuple[CardEntry, tuple[Gap, ...]]]:

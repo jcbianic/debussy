@@ -512,7 +512,10 @@ def instruments(id: Id = "", party: Party = "", as_json: Json = False) -> None:
 
 
 def split_text(x: TimeSplit) -> str:
-    return f"work {duration(x.work_s)} · wait {duration(x.wait_s)} · system {duration(x.system_s)}"
+    return (
+        f"work {duration(x.work_s)} · job run {duration(x.job_run_s)} · job queue {duration(x.job_queued_s)}"
+        f" · wait {duration(x.wait_s)} · system {duration(x.system_s)}"
+    )
 
 
 def row_text(r: TimelineRow) -> str:

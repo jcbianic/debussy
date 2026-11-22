@@ -1,7 +1,7 @@
 """recap: what a finished card keeps of itself, as the file its page shows (pure). The archivist writes the words; the figures are
 Debussy's, read from the card's timeline and journal, so that a number is a rule of the domain computed once and never a claim of an agent.
 
-    figures(timeline, journal, held, words)   what the card cost and took: cost, time in three parts, runs, artifacts deposited by type
+    figures(timeline, journal, held, words)   what the card cost and took: cost, time in five parts, runs, artifacts deposited by type
     render(text, figures)        the file: the words as written, then the block `## Chiffres` of the figures"""
 
 from __future__ import annotations
@@ -19,12 +19,14 @@ FIGURES = "## Chiffres"
 
 @dataclass(frozen=True)
 class Figures:
-    """The card's cost in dollars, its time in seconds (the whole, then work, the Director's wait and the system), its runs, and its
+    """The card's cost in dollars, its time in seconds (the whole, then work, the execution of its jobs, their wait in line, the Director's wait and the system), its runs, and its
     artifacts deposited, a version of a type counted once, by type."""
 
     cost_usd: float
     total_s: int
     work_s: int
+    job_run_s: int
+    job_queued_s: int
     wait_s: int
     system_s: int
     runs: int
@@ -41,6 +43,8 @@ def figures(t: Timeline, journal: Sequence[Entry], held: Mapping[int, Artifact],
         cost_usd=t.cost_usd,
         total_s=t.total_s,
         work_s=t.split.work_s,
+        job_run_s=t.split.job_run_s,
+        job_queued_s=t.split.job_queued_s,
         wait_s=t.split.wait_s,
         system_s=t.split.system_s,
         runs=sum(1 for p in t.phases for r in p.rows if r.kind == "run"),
@@ -57,7 +61,8 @@ def render(text: str, f: Figures) -> str:
         f"{text.rstrip()}\n\n{FIGURES}\n\n"
         + f"- coût : {cost} $\n"
         + f"- durée : {_duration(f.total_s)}\n"
-        + f"- en travail : {_duration(f.work_s)} ; en attente du Directeur : {_duration(f.wait_s)} ; système : {_duration(f.system_s)}\n"
+        + f"- en travail : {_duration(f.work_s)} ; exécution des jobs : {_duration(f.job_run_s)} ; file des jobs : {_duration(f.job_queued_s)}"
+        + f" ; en attente du Directeur : {_duration(f.wait_s)} ; système : {_duration(f.system_s)}\n"
         + f"- runs : {f.runs}\n"
         + f"- artefacts déposés : {artifacts}\n"
         + f"- {f.measure or 'aucune mesure'}\n"

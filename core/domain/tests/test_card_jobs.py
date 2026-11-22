@@ -196,6 +196,13 @@ def test_the_timeline_keeps_a_job_that_ended(jobs):
     assert FAULTS == []  # the history was read with the ledger's lock released
 
 
+def test_a_job_row_says_whether_it_was_asked_detached(jobs):
+    c = card(jobs)
+    jobs.queue.submit(["debussy", "test"], "/w", mine_of(jobs))
+    jobs.queue.submit(["debussy", "run", "slow"], "/w", mine_of(jobs), detached=True)
+    assert [r.detached for r in job_rows(jobs, c)] == [False, True]
+
+
 def test_a_delegation_s_jobs_are_on_its_card_s_timeline_and_another_card_s_are_not(jobs):
     c = card(jobs)
     key = jobs.assignments.owned(f"card:{c}").assignments[0].key

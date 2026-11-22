@@ -5,6 +5,7 @@ from debussy.card import Decide, Job, NewCard
 from debussy.card.timeline import Run, Split, timeline
 from debussy.journal import Entry
 from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.clock import instant
 from debussy.session import Start, Tell
 
 HANDLER = Caller("session", "id-0001")  # the first session of the world: the handler of the first card
@@ -285,9 +286,75 @@ def test_a_live_job_lasts_to_the_end_of_the_timeline():
     assert not by[1].friction and not by[2].friction
 
 
-def test_jobs_change_no_part_of_the_split():
-    jobs = [job(1, "10:00", "10:20", "10:50", "failed", 1), job(2, "10:30", "", "10:35", "cancelled")]
-    plain = timeline(FRAMED, RUNS, AWAITED, end=at("11:00"), live=True)
-    withjobs = timeline(FRAMED, RUNS, AWAITED, jobs=jobs, end=at("11:00"), live=True)
-    assert withjobs.split == plain.split
-    assert [p.split for p in withjobs.phases] == [p.split for p in plain.phases]
+BUILD = [line(1, "10:00", "created", "Un tableau"), line(2, "10:00", "state", "build")]  # a card in one state from 10:00
+
+
+def five(t):
+    """A split as (work, job_run, job_queued, wait, system), in minutes."""
+    x = t.split if hasattr(t, "split") else t
+    return tuple(v // 60 for v in (x.work, x.job_run, x.job_queued, x.wait, x.system))
+
+
+def run(session, start, end=None):
+    return Run(session, f"card-{session}", 1, "running" if end is None else "done", at(start), at(end) if end else None)
+
+
+def test_the_five_parts_add_up_to_the_whole_and_to_each_phase():
+    scenarios = [
+        (FRAMED, RUNS, AWAITED, [job(1, "10:00", "10:20", "10:50", "failed", 1), job(2, "10:30", "", "10:35", "cancelled")]),
+        (FRAMED, RUNS, AWAITED, [job(1, "10:05", "10:30", "", detached=True), job(2, "10:44", "10:46", "10:52", "ok", 0)]),
+        (FRAMED, RUNS, AWAITED, [job(1, "10:00", "10:15", "10:55", "ok", 0, owner="id-9"), job(2, "10:00", "10:41", "", detached=True)]),
+        (BUILD, [run("id-1", "10:00"), run("id-2", "10:10", "10:30")], [(), ()], [job(1, "10:05", "10:20", "10:50", "ok", 0)]),
+        (BUILD, [], [(), ()], [job(1, "10:00", "10:40", "", detached=True), job(2, "10:20", "10:30", "10:35", "ok", 0, detached=True)]),
+    ]
+    for journal, runs, awaited, jobs in scenarios:
+        t = timeline(journal, runs, awaited, jobs=jobs, end=at("11:00"), live=True)
+        assert t.split.total == 3600
+        assert [p.split.total for p in t.phases] == [(_s(p.end) - _s(p.start)) for p in t.phases]
+        assert sum(p.split.total for p in t.phases) == t.split.total
+        assert all(v >= 0 for v in (t.split.work, t.split.job_run, t.split.job_queued, t.split.wait, t.split.system))
+
+
+def _s(x):
+    return int(instant(x).timestamp())
+
+
+def test_a_handler_blocked_on_its_foreground_job_is_job_time_not_work():
+    t = timeline(BUILD, [run("id-1", "10:00")], [(), ()], jobs=[job(1, "10:10", "10:25", "10:40", "ok", 0)], end=at("11:00"), live=True)
+    assert five(t) == (30, 15, 15, 0, 0)  # 10 min of work, 15 in line, 15 running, 20 of work again: the handler's run never stopped
+
+
+def test_a_delegation_working_during_a_detached_job_is_still_work():
+    runs = [run("id-1", "10:00", "10:10"), run("id-2", "10:00")]
+    t = timeline(BUILD, runs, [(), ()], jobs=[job(1, "10:20", "10:25", "10:50", "ok", 0, detached=True)], end=at("11:00"), live=True)
+    assert five(t) == (60, 0, 0, 0, 0)
+
+
+def test_a_foreground_job_blocks_only_the_session_that_asked_it():
+    runs = [run("id-1", "10:00"), run("id-2", "10:10", "10:30")]  # the delegation works while the handler waits on its job
+    t = timeline(BUILD, runs, [(), ()], jobs=[job(1, "10:00", "10:00", "10:30", "ok", 0)], end=at("11:00"), live=True)
+    assert five(t) == (50, 10, 0, 0, 0)
+
+
+def test_the_director_s_wait_comes_first():
+    journal = [*BUILD, line(3, "10:10", "paused"), line(4, "10:40", "resumed")]
+    jobs = [job(1, "10:00", "10:20", "10:50", "ok", 0)]
+    t = timeline(journal, [run("id-1", "10:00")], [()] * 4, jobs=jobs, end=at("11:00"), live=True)
+    assert five(t) == (
+        10,
+        10,
+        10,
+        30,
+        0,
+    )  # the pause first; then 10:00-10:10 in line, 10:40-10:50 running, and work only once the job ended
+
+
+def test_a_detached_job_while_nothing_runs_is_job_time():
+    jobs = [job(1, "10:10", "10:20", "10:40", "ok", 0, detached=True), job(2, "10:15", "", "", detached=True)]
+    t = timeline(BUILD, [], [(), ()], jobs=jobs, end=at("11:00"), live=True)
+    assert five(t) == (0, 20, 30, 0, 10)  # the second waits in line, to now, while the first does not run; before 10:10, nothing
+
+
+def test_a_card_waiting_for_a_place_on_its_board_stays_system():
+    t = timeline(BUILD, [run("id-1", "10:00", "10:10")], [(), ()], end=at("11:00"), live=True)
+    assert five(t) == (10, 0, 0, 0, 50)  # nothing runs, no job waits: the board's capacity is `system`, never `job_queued`
