@@ -300,7 +300,7 @@ def run(session, start, end=None):
 
 
 def test_the_five_parts_add_up_to_the_whole_and_to_each_phase():
-    scenarios = [
+    scenarios: list[tuple[list[Entry], list[Run], list[tuple[str, ...]], list[Job]]] = [
         (FRAMED, RUNS, AWAITED, [job(1, "10:00", "10:20", "10:50", "failed", 1), job(2, "10:30", "", "10:35", "cancelled")]),
         (FRAMED, RUNS, AWAITED, [job(1, "10:05", "10:30", "", detached=True), job(2, "10:44", "10:46", "10:52", "ok", 0)]),
         (FRAMED, RUNS, AWAITED, [job(1, "10:00", "10:15", "10:55", "ok", 0, owner="id-9"), job(2, "10:00", "10:41", "", detached=True)]),
