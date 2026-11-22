@@ -57,7 +57,6 @@ def look_due(e: Expected, now: str) -> bool:
 class Account(View):
     """The Claude Code account Debussy's sessions run under. Each text is "" when Claude Code does not say it."""
 
-    harness: str = "claude"  # whose account it is: `claude` or `vibe` (the second port, provider.py)
     logged_in: bool
     method: str = ""  # how Claude Code is authenticated (`authMethod`: claude.ai, oauth_token, api_key…)
     provider: str = ""  # who serves the model (`apiProvider`: firstParty, bedrock, vertex…)
@@ -65,17 +64,24 @@ class Account(View):
     organization: str = ""
     plan: str = ""  # the subscription (`subscriptionType`: pro, max, team…)
     expires_at: str = ""  # when the login ends (`loginExpiresAt`), when it does
-    hint: str = ""  # the last four characters of the key, when the login is a key (never more)
-    source: str = ""  # where the login comes from, when the CLI says it (`.env`)
     login: Login | None = None  # a login under way, waiting for its code
     expected: Expected = Expected()  # the account the instance expects, against this one
+
+
+class KeyAccount(Account):
+    """The account of a harness whose login is a key (Mistral Vibe's, ADR 0020 D12): what its CLI does not say stays "" (`email`,
+    `organization`, `plan`, `expires_at`). Claude Code's account keeps its shape."""
+
+    harness: str = "vibe"
+    hint: str = ""  # the last four characters of the key (never more; "" for a key too short to be hinted at)
+    source: str = ""  # where the key is read from (`.env`)
 
 
 class Checked(View):
     """An account and what trying it came to (`Accounts.check`): `ok` when the CLI answered, `why` what it said when not, `at` when.
     Kept nowhere."""
 
-    account: Account
+    account: Account | KeyAccount
     ok: bool
     why: str = ""
     at: str

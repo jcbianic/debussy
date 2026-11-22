@@ -37,6 +37,7 @@ from debussy.account.model import (
     PACE_KINDS,
     Account,
     Checked,
+    KeyAccount,
     Expected,
     Login,
     Quota,
@@ -237,8 +238,21 @@ class Accounts:
 
 
 def account_of(harness: str, s: Status, login: Login | None, expected: Expected) -> Account:
+    if harness != CLAUDE:
+        return KeyAccount(
+            harness=harness,
+            logged_in=s.logged_in,
+            method=s.method,
+            provider=s.provider,
+            email=s.email,
+            organization=s.organization,
+            plan=s.plan,
+            expires_at=s.expires_at,
+            hint=s.hint,
+            source=s.source,
+            login=login,
+        )
     return Account(
-        harness=harness,
         logged_in=s.logged_in,
         method=s.method,
         provider=s.provider,
@@ -246,8 +260,6 @@ def account_of(harness: str, s: Status, login: Login | None, expected: Expected)
         organization=s.organization,
         plan=s.plan,
         expires_at=s.expires_at,
-        hint=s.hint,
-        source=s.source,
         login=login,
         expected=expected,
     )

@@ -62,7 +62,7 @@ def test_the_key_present_is_the_state_with_its_last_four_characters(world):
     (world.vibe_dir / ".env").write_text(f"OTHER=1\nMISTRAL_API_KEY={KEY}\n")
     a = world.accounts.show("vibe")
     assert (a.logged_in, a.method, a.hint, a.source, a.email, a.plan) == (True, "api_key", "abcd", ".env", "", "")
-    assert world.accounts.show().harness == "claude" and world.accounts.show().hint == ""
+    assert not hasattr(world.accounts.show(), "hint")  # Claude Code's account keeps its shape
 
 
 def test_a_quoted_key_or_an_export_is_read_as_vibe_reads_it(world):
@@ -201,7 +201,7 @@ def test_a_key_that_stopped_working_fails_the_check_and_stays_until_a_person_log
 
 def test_the_check_of_claude_is_its_probe_and_keeps_nothing(world):
     c = world.accounts.check("claude")
-    assert c.ok and c.account.logged_in and c.account.harness == "claude"
+    assert c.ok and c.account.logged_in
     assert world.accounts.quota().reading is None  # the quota is not fed by a check
 
 
