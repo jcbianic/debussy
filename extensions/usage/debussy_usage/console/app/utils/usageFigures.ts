@@ -1,4 +1,4 @@
-// The figures of the usage page, pure (ADR 0085): the shapes the server answers (written by hand, as `UsageDigest`: an extension's gateway
+// The figures of the usage page, pure (ADR 0086): the shapes the server answers (written by hand, as `UsageDigest`: an extension's gateway
 // is not in the core's OpenAPI) and the rows the page draws from them. Nothing is sorted, grouped or computed that the text does not say:
 // a row only scales a value to the greatest of its chart (`usageScale`), the way `BaseBars` does.
 

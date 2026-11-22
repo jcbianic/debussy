@@ -1,4 +1,4 @@
-// The usage layer's plugin (ADR 0085): once the page is mounted, and only if the gateway says the extension is loaded
+// The usage layer's plugin (ADR 0086): once the page is mounted, and only if the gateway says the extension is loaded
 // (`GET /limits`), it hears the clicks, the Director's gestures, the pages they visit and the commands they run, and sends them in
 // batches to `POST /usage/events`. At a page's end it also says how deep the page was read, which folds were seen, and the drafts that were not closed. Nothing it reads is a text, a coordinate or a parameter; what it sends goes only to the console's origin.
 type Limits = { extensions?: Record<string, Record<string, number>> };

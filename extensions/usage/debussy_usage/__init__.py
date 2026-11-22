@@ -1,4 +1,4 @@
-"""debussy_usage: the console's use, traced on this machine so that it can be improved (Self Analytics, ADR 0085, card 104).
+"""debussy_usage: the console's use, traced on this machine so that it can be improved (Self Analytics, ADR 0086, card 104).
 
 Its console layer (`console/`) sends batches of closed events to `POST /usage/events` (`gateway`); `events` is their vocabulary,
 checked here, `catalogue` the words of the console's sources an element may be named by, `store` the day's files in

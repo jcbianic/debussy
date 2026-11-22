@@ -1,4 +1,4 @@
-"""digest: what the lines of the last days say, in words of the code and numbers only (D2 of ADR 0085), and the Markdown that says it
+"""digest: what the lines of the last days say, in words of the code and numbers only (D2 of ADR 0086), and the Markdown that says it
 in French, byte for byte the same for the same lines. Pure: `digest` aggregates days of lines, `markdown` writes it."""
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-// The console layer of the `usage` extension (ADR 0057 D10, ADR 0085): a plugin, its pure helpers, its page `/usage`, its CSS and its
+// The console layer of the `usage` extension (ADR 0057 D10, ADR 0086): a plugin, its pure helpers, its page `/usage`, its CSS and its
 // messages (`i18n/locales/{fr,en}.json`, every key under `usage.`).
 import { fileURLToPath } from "node:url";
 

@@ -1,4 +1,4 @@
-"""catalogue: the words the console's sources allow an event to be named by (D4 of ADR 0085): each literal `data-test` and each literal
+"""catalogue: the words the console's sources allow an event to be named by (D4 of ADR 0086): each literal `data-test` and each literal
 `name` of a `<BaseFold`. `catalogue` is pure, on (file, text) pairs; `read` is the adapter that reads the sources."""
 
 from __future__ import annotations

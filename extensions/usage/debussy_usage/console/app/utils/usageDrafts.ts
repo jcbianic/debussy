@@ -1,4 +1,4 @@
-// How the usage layer follows a draft, pure (ADR 0085, D2 and D5): one per field written under a `[data-surface]`, opened at its first
+// How the usage layer follows a draft, pure (ADR 0086, D2 and D5): one per field written under a `[data-surface]`, opened at its first
 // keystroke, closed with an issue. The only thing it reads of a field is whether it is empty: never the text, never its length.
 
 export type UsageDraft = {

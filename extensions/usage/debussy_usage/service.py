@@ -1,4 +1,4 @@
-"""service: what records a batch (D4 of ADR 0085): a click on a word the console's sources do not hold is kept with `el: null`, so
+"""service: what records a batch (D4 of ADR 0086): a click on a word the console's sources do not hold is kept with `el: null`, so
 that nothing but a word of the code is ever written; the same for the blocks a visit saw. And what reads the trace back: the digest,
 « Effacer », and « Analyser », which hands a card to the configured board with the digest the Director saw (ADR 0080)."""
 

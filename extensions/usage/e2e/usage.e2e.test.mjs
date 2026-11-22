@@ -1,4 +1,4 @@
-// End to end, the `usage` extension (ADR 0085, card 104 T2): `debussy start` with the extension « installed » by the PYTHONPATH (its package and
+// End to end, the `usage` extension (ADR 0086, card 104 T2): `debussy start` with the extension « installed » by the PYTHONPATH (its package and
 // `e2e/installed`, the dist-info that says its entry points), a real browser, and the Director's gestures. Proves what the trace holds, and above
 // all what it does not: no witness text, no card number, no id. Run: `pnpm e2e` in core/console (`E2E_KEEP=1` keeps the folders).
 import { test, before, after } from "node:test";

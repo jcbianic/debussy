@@ -1,7 +1,7 @@
 [project]
 name = "debussy-usage"
 version = "0.1.0"
-description = "Debussy extension: Self Analytics, the console's use traced on this machine (ADR 0085)."
+description = "Debussy extension: Self Analytics, the console's use traced on this machine (ADR 0086)."
 requires-python = ">=3.14"
 dependencies = ["debussy", "fastapi", "pydantic>=2"]
 

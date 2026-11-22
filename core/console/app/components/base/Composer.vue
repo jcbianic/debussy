@@ -13,7 +13,7 @@
 // « Reformuler » (ADR 0081), when the shell provides REWORD and the text is not empty: an agent proposes, the Director decides. The area is frozen, with « Annuler », while it works
 // or a gate holds it; a proposal is shown under the original, to accept (the text is replaced, Ctrl/Cmd+Z puts the original back while the text is as accepted) or reject (Escape too);
 // nothing is sent meanwhile; the files do not move. A failure says why and leaves the draft as it was.
-// It tells an extension's console layer, if one listens (ADR 0085, `emitConsoleEvent`), where and how a draft ended: sent, rewording asked, rewording accepted, with the
+// It tells an extension's console layer, if one listens (ADR 0086, `emitConsoleEvent`), where and how a draft ended: sent, rewording asked, rewording accepted, with the
 // surface (also on the root, `data-surface`) and the number of files waiting; never the text, nor its length.
 defineOptions({ inheritAttrs: false });
 const props = withDefaults(defineProps<{ placeholder?: string; busy?: boolean; failure?: string; label?: string; icon?: string; optional?: boolean; mode?: "conversation" | "form"; surface: ComposerSurface; about?: string }>(),

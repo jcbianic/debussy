@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Orchestrator: the page of the usage extension (ADR 0085). The state of the measure (kept days, since when), the digest of a window the
+// Orchestrator: the page of the usage extension (ADR 0086). The state of the measure (kept days, since when), the digest of a window the
 // Director chooses, drawn from its figures; « Effacer » (confirmed) and « Analyser… »: the preview is the very text the server returned, in plain
 // text, and what is posted when it is confirmed is that string, nothing recomposed. Nothing is drawn that the text does not say; the text itself
 // stays below, folded. Read on demand, never polled. The page says before the click why « Analyser… » cannot.

@@ -131,7 +131,7 @@ d'une extension, et non plus le nom de la dictée. Cela règle le « à confirme
 
 ## Amendement du 2026-11-22 (carte 104) : D11 (e), `onConsoleEvent`
 
-Ce que le core offre à une couche gagne un cinquième point (voir l'ADR 0085, D5) : *(e) ce que la console lui dit*. Le plugin d'une
+Ce que le core offre à une couche gagne un cinquième point (voir l'ADR 0086, D5) : *(e) ce que la console lui dit*. Le plugin d'une
 couche appelle `onConsoleEvent(listener)` (`app/composables/useConsoleEvents.ts`, dans le navigateur seulement) et reçoit un événement
 d'un type fermé, `ConsoleEvent` : `command {id, via}`, dit par `useKeymap` (une touche ou la palette), et `compose {surface, outcome,
 files}`, dit par `Composer` (envoyé, reformulation demandée ou acceptée). Un écouteur qui lève n'empêche ni la commande ni l'envoi ;

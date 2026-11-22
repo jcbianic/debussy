@@ -1,4 +1,4 @@
-// What the usage layer counts, pure (ADR 0085): the clicks it keeps, the commands it names, the time the Director is active, the
+// What the usage layer counts, pure (ADR 0086): the clicks it keeps, the commands it names, the time the Director is active, the
 // context, and the batch it posts. Only words of the code are read: no aria-label, no text, no coordinates, no route parameter.
 
 import type { UsageDraft } from "./usageDrafts.ts";
