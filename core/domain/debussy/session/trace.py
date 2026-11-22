@@ -43,6 +43,7 @@ class Call:
     output: str = ""
     ok: bool = True
     skill: str = ""
+    at: str = ""  # when the assistant event that carried it was stamped (the ledger's form); "" when the stream did not say
 
 
 @dataclass(frozen=True)
@@ -138,6 +139,7 @@ def digest(session: str, runs: Sequence[tuple[Run, RunTrace]], cwd: str) -> Trac
         changes=[ChangeView(path=p, kind=f.kind, added=f.add, removed=f.dele, run=f.run, diff=_cut(f.diff)) for p, f in files.items()],
         skills=[SkillView(name=name, count=len(ns), runs=list(dict.fromkeys(ns))) for name, ns in skills.items()],
         connectors=[ConnectorView(name=name, status=status, calls=calls.get(name, 0)) for name, status in init.servers],
+        servers_read=any(t.init.seen for _, t in runs),
         access=AccessView(mode=init.mode, tools=[ToolCount(name=n, uses=u) for n, u in tools.items()]) if init.mode or tools else None,
         context=ContextView.of(context) if context.used else None,
     )
@@ -151,8 +153,16 @@ def _steps(t: RunTrace) -> list[TraceStep]:
         if k == "s" and (s := next(say, None)) is not None:
             steps.append(TraceStep(say=s))
         elif k == "t" and (c := next(call, None)) is not None:
-            steps.append(TraceStep(tool=ToolView.model_validate(c)))
-    return [*steps, *(TraceStep(say=s) for s in say), *(TraceStep(tool=ToolView.model_validate(c)) for c in call)]
+            steps.append(TraceStep(tool=_tool(c)))
+    return [*steps, *(TraceStep(say=s) for s in say), *(TraceStep(tool=_tool(c)) for c in call)]
+
+
+def _tool(c: Call) -> ToolView:
+    """A call as the view shows it: the one place that reads a tool's name for its MCP server (`MCP_TOOL`)."""
+    m = MCP_TOOL.match(c.name)
+    return ToolView(
+        name=c.name, arg=c.arg, output=c.output, ok=c.ok, at=c.at, server=m[1] if m else "", server_tool=c.name[m.end() :] if m else ""
+    )
 
 
 def _cut(lines: list[str]) -> list[str]:

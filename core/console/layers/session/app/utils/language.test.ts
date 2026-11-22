@@ -12,7 +12,7 @@ const fr = tongueOf("fr");
 const en = tongueOf("en");
 
 const say = (text: string): TraceStep => ({ say: text, tool: null });
-const call = (ok = true): TraceStep => ({ say: "", tool: { name: "Read", arg: "a", output: "", ok } });
+const call = (ok = true): TraceStep => ({ say: "", tool: { name: "Read", arg: "a", output: "", ok, at: "", server: "", server_tool: "" } });
 const steps = (notes: number, tools: number, failed: number): TraceStep[] => [
   ...Array.from({ length: notes }, () => say("note")), ...Array.from({ length: tools - failed }, () => call()), ...Array.from({ length: failed }, () => call(false)),
 ];

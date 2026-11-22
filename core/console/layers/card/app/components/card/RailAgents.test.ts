@@ -4,10 +4,11 @@ import { mount } from "../../../../../test/mount.ts";
 import type { CardAgent } from "../../utils/cards.ts";
 import RailAgents from "./RailAgents.vue";
 
-const agents: CardAgent[] = [
-  { id: "card-handler", name: "Ravel", has_face: false, session: "s1", status: "running", interventions: 2 },
-  { id: "steward", name: "Bach", has_face: false, session: "s2", status: "done", interventions: 1 },
-];
+const sess = (id: string, name: string, archived = false) => ({ id, name, status: "done", started_at: "2026-11-19T10:00:00Z", archived });
+const agents = [
+  { id: "card-handler", name: "Ravel", has_face: false, session: "s1", status: "running", interventions: 2, sessions: [sess("s1", "card-1"), sess("s0", "card-1-avant")] },
+  { id: "steward", name: "Bach", has_face: false, session: "s2", status: "done", interventions: 1, sessions: [sess("s2", "steward-1")] },
+] as unknown as CardAgent[];
 const props = (more: Record<string, unknown> = {}) => ({ agents, busy: false, failure: "", told: "", ...more });
 
 test("each agent that intervened is a face with its name, its role and its interventions, and its status", async () => {
@@ -85,4 +86,32 @@ test("a file dropped in the box goes with the message, and files alone begin the
   await new Promise((r) => setTimeout(r, 0));
   find("[data-test=rail-talk] [data-test=composer]")!.dispatchEvent(new Event("submit", { cancelable: true }));
   assert.deepEqual(emitted.talk, [[{ agent: "steward", text: "", files: [photo] }]]);
+});
+
+const many = (n: number) => ({ id: "dev", name: "Fauré", has_face: false, session: "s0", status: "done", interventions: n, sessions: Array.from({ length: n }, (_, i) => sess(`s${i}`, `dev-${i + 1}`)) }) as unknown as CardAgent;
+
+test("each agent unfolds on its sessions, the newest first, every one a link", async () => {
+  const { find, findAll, set } = await mount(RailAgents, props());
+  assert.equal(find("[data-test=sessions-of-steward]"), null, "folded until asked");
+  (find("[data-test=sessions-toggle-steward]") as HTMLButtonElement).click();
+  await set({});
+  assert.deepEqual(findAll("[data-test=sessions-of-steward] li").map((li) => li.querySelector(".sess-link")!.textContent!.trim()), ["steward-1"]);
+});
+
+test("past 3 sessions the oldest are folded behind « + N plus anciennes », then « replier »", async () => {
+  const { find, findAll, set } = await mount(RailAgents, props({ agents: [many(5)] }));
+  (find("[data-test=sessions-toggle-dev]") as HTMLButtonElement).click();
+  await set({});
+  const names = () => findAll("[data-test=sessions-of-dev] li .sess-link").map((a) => a.textContent!.trim());
+  assert.deepEqual(names(), ["dev-1", "dev-2", "dev-3"]);
+  const older = find("[data-test=sessions-older-dev]") as HTMLButtonElement;
+  assert.equal(older.textContent!.trim(), "+ 2 plus anciennes");
+  older.click();
+  await set({});
+  assert.deepEqual(names(), ["dev-1", "dev-2", "dev-3", "dev-4", "dev-5"]);
+  const fold = find("[data-test=sessions-older-dev]") as HTMLButtonElement;
+  assert.equal(fold.textContent!.trim(), "replier");
+  fold.click();
+  await set({});
+  assert.equal(names().length, 3);
 });

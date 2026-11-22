@@ -66,11 +66,9 @@
       "metrics": "Metrics",
       "quality": "Quality",
       "demands": "Requests",
-      "sessions": "Sessions",
       "settings": "Settings",
       "askTitle": "Ask for artifacts",
       "ask": "Ask",
-      "noSession": "No session: its missions have none yet.",
       "factType": "Type",
       "factIssue": "Outcome",
       "noType": "none",
@@ -95,7 +93,10 @@
       "nothingHeld": "Nothing has been deposited yet.",
       "where": "Where the card stands",
       "step": "step {at}/{of}",
-      "targets": "Targets"
+      "targets": "Targets",
+      "sessionsOf": "{name}'s sessions",
+      "fold": "fold",
+      "olderSessions": "+ {n} older"
     },
     "agents": {
       "talkTo": "Talk to {name} about this card",
@@ -283,7 +284,9 @@
       "on": "on",
       "onThese": "on {names}",
       "since": "awaited for {time}",
-      "note": "A note, for the handler"
+      "note": "A note, for the handler",
+      "and": "and",
+      "noteHint": "{options} needs a note for the handler. | {options} need a note for the handler."
     },
     "changes": {
       "reading": "Reading the diff…",
@@ -352,7 +355,8 @@
       "centreOn": "Centre on {name}",
       "tellHandler": "Tell the handler",
       "tellPlaceholder": "Where does the card stand?",
-      "noHandler": "No handler: if its board gives one, the first message starts it."
+      "noHandler": "No handler: if its board gives one, the first message starts it.",
+      "mcp": "MCP · {summary}"
     },
     "artifactPage": {
       "version": "version {n}",
@@ -484,6 +488,7 @@
     "dash": {
       "description": "Description",
       "versions": "{n} version | {n} versions",
+      "pulls": "{n} PR",
       "refresh": "Refresh"
     },
     "panel": {
@@ -592,7 +597,7 @@
       "handlerOwes": "Nothing to decide: its handler must {what}",
       "taken": "Already decided: {verdict}, {time}",
       "none": "Nothing to decide on this card.",
-      "next": "Next card ({n} left) | Next card ({n} left)",
+      "next": "Next card ({n} more to decide) | Next card ({n} more to decide)",
       "decided": "{verdict} on #{n}",
       "seeCard": "See the card",
       "arrived": "Card #{n}: {title}",
@@ -665,7 +670,6 @@
       "keyEscape": "Esc",
       "graph": "Relations of the agent at the centre",
       "up": "↖ up",
-      "sessionsCount": "{n} sessions",
       "legendOrder": "① order of entry",
       "legendArea": "area = cost",
       "legendLine": "line = volume of exchange",
@@ -691,7 +695,36 @@
       "noExchange": "No exchange yet.",
       "hint": "A click on a bubble or a line opens the exchange, word for word.",
       "toolsWord": "Tools",
-      "skillsWord": "Skills"
+      "skillsWord": "Skills",
+      "markRunningN": "● {n} running",
+      "missionsN": "{n} mission | {n} missions",
+      "sessionsN": "{n} session | {n} sessions",
+      "also": "also under {parents}",
+      "outside": "outside the card",
+      "outsideContact": "outside contact",
+      "servers": "{n} server | {n} servers",
+      "mcpNone": "no MCP configured",
+      "mcpUnused": "no call",
+      "mcpUnreadable": "MCP unreadable",
+      "mcpFinalTotal": "MCP: final total",
+      "failing": "{n} failing",
+      "failingOne": "failing",
+      "unused": "unused",
+      "mcpReading": "Reading the MCP servers…",
+      "types": "{n} type | {n} types",
+      "deposits": "{n} deposit | {n} deposits",
+      "mcpWord": "MCP",
+      "artifactsWord": "Artifacts",
+      "mcpOf": "{name}'s MCP",
+      "artifactsOf": "{name}'s artifacts",
+      "noDeposit": "no deposit yet",
+      "legendDeposit": "deposit",
+      "legendStacked": "stacked bubble: several missions",
+      "factAlso": "Also",
+      "missions": "Missions ({n})",
+      "offHandler": "Contacts beyond the handler ({n})",
+      "offHandlerTag": "off handler",
+      "serverTools": "The server's tools"
     },
     "targets": {
       "cost": "Cost",
@@ -701,6 +734,11 @@
     },
     "texts": {
       "unreadable": "(the file cannot be read)"
-    }
+    },
+    "ahead": {
+      "answers": "Decide without waiting for the answers",
+      "deposit": "Decide without waiting for the new deposit"
+    },
+    "awaitingAlone": "Yours: {n}"
   }
 }

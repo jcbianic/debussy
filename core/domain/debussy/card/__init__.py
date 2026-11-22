@@ -12,6 +12,7 @@ another brick, an extension):
                                                                        # decision may carry it (`Decide.ask`), a new card too (`NewCard.ask`): the board judges the entry
     cards.arm(Arm(board="self", group="backlog", issue=12), caller)    # a card armed from an issue: its title and text, the issue kept
     cards.get("12"); cards.list(board="self", query="tableau")   # the list: the cards not archived (archived=None: all); ids=[3, 5]: only those numbers
+    cards.search("#99", limit=8)                   # what a palette or a mention proposes: the cards of every board by number, title or brief (case and accents ignored), the exact number first, the archived last; the ledger alone
     cards.on_board("self", only=[3, 5])            # (only: just those cards of the board, with no cap of 500)
     cards.on_board("self")                         # its cards in its columns, each with its moves and its activity (ADR 0023), who works and who waits (`turns`)
     cards.relations("12")                          # who worked on it, with whom, and what they said: parties, runs, states, exchanges word for word (the registry alone)
@@ -19,7 +20,7 @@ another brick, an extension):
     cards.works("satie")                           # the work of each handler post it holds: each card of the type, its outcome, the Director's interventions
     cards.waiting("self")                         # what waits on a board: the Director's first (asks, awaits), then by reason (capacity, start, state, paused, gate), whatever its search
     cards.stats("self")                           # what a board has cost and delivered: cost by window, the mean per card, the median delivery, the failure rate
-    cards.awaiting()                               # the cards that await the Director, every board, the longest wait first
+    cards.awaiting(board="")                       # the cards that await the Director, every board or one, the longest wait first, and each board's tally
     cards.counts()                                 # every board's cards not archived, by state (the sidebar's bars)
     cards.set_state("12", "building", caller)      # a word its board admits (any, on no board); the journal says who and when
     cards.split("12", Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu")]), caller)   # 2 to 5 sub-cards born together on its board, once, while it is at its birth state (ADR 0069)
@@ -123,6 +124,7 @@ from debussy.card.views import (
     Decide,
     Decided,
     Deposited,
+    FoundCards,
     NewCard,
     Pruned,
     QualityTrend,
@@ -241,6 +243,7 @@ __all__ = [
     "Decide",
     "Decided",
     "Deposited",
+    "FoundCards",
     "Job",
     "NewCard",
     "Pruned",

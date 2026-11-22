@@ -16,7 +16,7 @@ test("showing an agent opens its panel on it: its detail is read once, and its t
   await tick(0);
   assert.equal(result.open.value, true);
   assert.equal(gateway.to("GET /api/agents/ravel").length, 1);
-  assert.equal(result.title.value, "Conversation · Maurice Ravel");
+  assert.equal(result.title.value, "Conversation avec Maurice Ravel");
   await unmount();
 });
 
@@ -31,7 +31,7 @@ test("choosing another agent shows it, not the previous one, and forgets the mes
   assert.equal(result.detail.value, null);   // satie is being read: ravel's is not shown as hers
   assert.equal(result.message.value, "");
   await tick(0);
-  assert.equal(result.title.value, "Conversation · satie");
+  assert.equal(result.title.value, "Conversation avec satie");
   await unmount();
 });
 

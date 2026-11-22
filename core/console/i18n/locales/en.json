@@ -115,13 +115,16 @@
     },
     "palette": {
       "title": "Commands",
-      "description": "Go to a page, act on this one, and each command's shortcut.",
+      "description": "Go to a page, act on this one, open a card, and each command's shortcut.",
       "placeholder": "Go to, do…",
       "empty": "No command by that name.",
+      "emptyCards": "No command or card by that name.",
+      "archived": "archived",
       "groups": {
         "page": "This page",
         "go": "Go to",
-        "console": "Console"
+        "console": "Console",
+        "cards": "Cards"
       }
     },
     "sidebar": {
@@ -263,7 +266,13 @@
         "stay": "Over target: the card's stay in this state exceeds its board's target"
       },
       "agentTalk": "Talk to {name}",
-      "agentTalkState": "Talk to {name} ({state})"
+      "agentTalkState": "Talk to {name} ({state})",
+      "agentsAtWork": "Agents at work",
+      "more": "+{n}",
+      "moreTitle": "Also at work: {names}",
+      "depositOpen": "Open {label}, {n} file | Open {label}, {n} files",
+      "depositNone": "{label}: nothing deposited",
+      "outsideTeam": "Open {name}'s session (outside the team)"
     },
     "home": {
       "title": "Home",

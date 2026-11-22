@@ -367,6 +367,34 @@ def test_the_stewards_read_who_keeps_which_card_at_which_try(asking):
     assert k.last_card == int(c)
 
 
+def test_a_stop_not_yet_due_is_not_said_stopped_and_one_due_is_once(watched):
+    c = new(watched)
+    watched.agent.finish(watched.sessions.get("card-1").runs[-1].id)
+    watched.sessions.sweep()
+    watch = keepers(watched)
+    assert [x.card for x in watch.cards if not x.told] == [int(c)]  # a candidate, the pass tells it when its instant comes
+    assert (watch.unsaid, watch.stopped) == ([], 0)  # not yet: it has only just rested
+    tick(watched, 1)
+    watch = keepers(watched)
+    assert (watch.unsaid, watch.stopped) == ([int(c)], 1)
+    watched.cards.sweep()
+    assert (keepers(watched).unsaid, keepers(watched).stopped) == ([], 1)  # told: its keeper has it
+    stop_again(watched, c)
+    assert (keepers(watched).unsaid, keepers(watched).stopped) == ([int(c)], 1)  # kept and stopped again, not told yet: once
+
+
+def test_a_card_whose_director_is_asked_is_neither_stopped_nor_unsaid_and_awaits_him(asking):
+    (c,) = stall(asking)
+    asking.cards.sweep()
+    stop_again(asking, c)
+    asking.cards.sweep()
+    watch = keepers(asking)
+    assert watch.keepers[0].cards[0].asks
+    assert (watch.unsaid, watch.stopped) == ([], 0)  # his now: the guard has nothing left of it
+    t = asking.cards.awaiting("veille").boards["veille"]
+    assert (t.total, t.asks, t.awaits, t.failed, t.verdict) == (1, 1, 0, 0, 0)
+
+
 def test_a_card_whose_type_asks_nothing_says_so(watched):
     stall(watched, 1)
     watched.cards.sweep()

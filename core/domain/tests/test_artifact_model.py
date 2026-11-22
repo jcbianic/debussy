@@ -113,13 +113,16 @@ def test_a_link_is_an_https_address(text):
         checked_url(text)
     assert e.value.code == "URL"
     assert checked_url("  https://github.com/o/r/pull/1 ") == "https://github.com/o/r/pull/1"
+    assert checked_url("https://github.com/o/r/pull/1/#issuecomment-4") == "https://github.com/o/r/pull/1"
 
 
 # ---- versions: one rule, on the places of the owner's journal
 
 
-def held(place, type="shots", token="", commit=""):
-    return Artifact(place, "t", Caller("engine", "x"), f"f{place}", Deposit(type, f"f{place}", set=token, commit=commit))
+def held(place, type="shots", token="", commit="", url=""):
+    return Artifact(
+        place, "t", Caller("engine", "x"), f"f{place}", Deposit(type, "" if url else f"f{place}", set=token, commit=commit, url=url)
+    )
 
 
 def shape(found):
@@ -143,6 +146,32 @@ def test_a_deposit_from_before_the_tokens_joins_the_open_version():
 def test_a_seal_closes_only_its_types_and_again_a_closed_version_at_its_own_place():
     found = versions([held(2, "a"), held(3, "b")], {1: ("a",), 4: ("a",), 5: ("a", "c")})
     assert shape(found) == {"a": [([2], 5)], "b": [([3], 0)]}  # a seal before any deposit closes nothing
+
+
+def test_a_link_is_a_version_by_its_address_a_fragment_and_a_trailing_slash_left_out():
+    a, b = "https://github.com/o/r/pull/1", "https://github.com/o/r/pull/2"
+    found = versions(
+        [
+            held(2, "pr", "t1", url=a),
+            held(3, "pr", "t2", url=b),
+            held(4, "pr", "t3", url=a + "/"),
+            held(5, "pr", "t4", url=b + "#issuecomment-9"),
+        ],
+        {},
+    )
+    assert shape(found) == {"pr": [([2, 4], 0), ([3, 5], 0)]}  # one element per address, in the order of the first deposit
+
+
+def test_the_same_address_deposited_again_keeps_the_last_title_and_other_types_do_not_mix():
+    a = "https://github.com/o/r/pull/1"
+    found = versions([held(2, "pr", "t1", url=a), held(3, "ticket", "t2", url=a), held(4, "pr", "t3", url=a)], {})
+    assert shape(found) == {"pr": [([2, 4], 0)], "ticket": [([3], 0)]}
+
+
+def test_a_seal_still_closes_a_link_s_version():
+    a, b = "https://github.com/o/r/pull/1", "https://github.com/o/r/pull/2"
+    found = versions([held(2, "pr", "t1", url=a), held(3, "pr", "t2", url=b), held(5, "pr", "t3", url=a)], {4: ("pr",)})
+    assert shape(found) == {"pr": [([2], 4), ([3], 4), ([5], 0)]}  # a closed address, deposited again, opens a new element
 
 
 def test_shelves_follow_the_declared_types_by_category_an_optional_one_from_its_first_deposit():

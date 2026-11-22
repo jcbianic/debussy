@@ -29,3 +29,9 @@ test("a refusal of the brick is shown in the dialog", async () => {
   assert.match(document.body.textContent!, /aucune affectation de 'lead' à relire/);
   assert.ok(find("button[type=submit]"));
 });
+
+test("no button opens the dialog from outside it: the page opens it", async () => {
+  const { findAll } = await mount(Learn, { ...props, form: emptyLearning() });
+  const outside = findAll("button").filter((b) => !b.closest("form"));
+  assert.deepEqual(outside.map((b) => b.textContent), []);
+});

@@ -17,10 +17,32 @@ export type PlacedMove = Schemas["MoveView"];
  * work and what they cost, its deposits, its last progress. */
 export type PlacedActivity = Schemas["CardActivity"];
 export type PlacedActivityWord = PlacedActivity["word"];
+/** An agent at work on a card besides its handler (its id, its name and the session a click follows), as the brick computed it. */
+export type TileAtWork = Schemas["AgentAtWork"];
 
 /** The agent that plays a card's handler, as the page draws it (its recruits' face and name, who is at work): what the tile shows of it
  * and says of its state (`presence`: none while the board cannot say). A click opens it, the page's act. */
-export interface TileAgent { id: string; name: string; has_face: boolean; state: string; presence?: "working" | "quiet" }
+export interface TileAgent { id: string; name: string; has_face: boolean; state: string; presence?: "working" | "quiet"; to?: string }
+
+/** The faces of a tile (`tileFaces`). */
+export interface TileFaces { handler: TileAgent | null; others: TileAgent[]; more: TileAgent[] }
+
+/** How many faces a tile draws before it counts the rest (« +N »). */
+export const TILE_FACES = 3;
+
+/** The faces of a card's tile: its handler (from `team`, quiet in the reader's words when no session of the card runs; none when the team does not know it),
+ * then the agents at work on it in the brick's order, `TILE_FACES` at most with the handler counted, the rest in `more`. An agent of the team is drawn from
+ * the team, at work; one off the team by the name the brick gave, linked to its session (`to`). */
+export function tileFaces(p: Pick<PlacedActivity, "handler_agent" | "active" | "at_work">, team: Record<string, TileAgent>, presence: { working: string; quiet: string }, sessionTo: (id: string) => string): TileFaces {
+  const known = team[p.handler_agent];
+  const handler: TileAgent | null = known && known.presence === "working" && !p.active ? { ...known, presence: "quiet", state: presence.quiet } : (known ?? null);
+  const all = p.at_work.map((x): TileAgent => {
+    const member = team[x.agent];
+    return member ? { ...member, state: presence.working, presence: "working" } : { id: x.agent, name: x.agent_name, has_face: false, state: "", to: sessionTo(x.session) };
+  });
+  const room = TILE_FACES - (handler ? 1 : 0);
+  return { handler, others: all.slice(0, room), more: all.slice(room) };
+}
 
 /** What a card on the board awaits, in words (empty: nothing): the decisions its board names, then the lines that wait for the
  * Director's answer (their kinds' labels), as the brick computed them. */
@@ -45,7 +67,11 @@ const ACTIVITIES: Record<PlacedActivityWord, { label: MessageKey | ""; icon: str
   idle: { label: tk("shell.tile.activities.idle"), icon: "i-lucide-pause", act: "relaunch" },
   manual: { label: tk("shell.tile.activities.manual"), icon: "i-lucide-user", act: "open" },
 };
-export const tileActivity = (word: PlacedActivityWord, { label }: Tongue) => ({ ...ACTIVITIES[word], label: ACTIVITIES[word].label ? label(ACTIVITIES[word].label) : "" });
+/** A card that is done and failed (its board's end state says "failure") is crossed, not checked: an abandoned card is no delivery. */
+export const tileActivity = (word: PlacedActivityWord, { label }: Tongue, outcome = "") => {
+  const look = { ...ACTIVITIES[word], label: ACTIVITIES[word].label ? label(ACTIVITIES[word].label) : "" };
+  return word === "done" && outcome === "failure" ? { ...look, icon: "i-lucide-circle-x" } : look;
+};
 
 /** The band's words: the activity's, and for a card in its board's line its place in it (« En file · n° 2 »). */
 export const tileBand = (a: PlacedActivity, fallback = "", tongue: Tongue): string => {
@@ -129,3 +155,7 @@ export function tileStalledTip(watch: TileWatch | null | undefined, { t }: Tongu
   const hour = /T(\d{2}:\d{2})/.exec(watch?.told_at ?? "")?.[1];
   return `${t("shell.tile.stalledTitle")} ${watch && hour ? t("shell.tile.stalledTold", { keeper: watch.keeper, hour, n: watch.n, tries: watch.tries }) : t("shell.tile.stalledNotYet")}`;
 }
+
+/** The width a board's columns need side by side (BaseColumns: each at least 220 px, 14 px apart, base.css): what its page asks of the
+ * room beside its rail (AppPage's `needs`). No column, no need. */
+export const columnsNeed = (columns: number): number => (columns > 0 ? columns * 220 + (columns - 1) * 14 : 0);

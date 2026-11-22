@@ -13,6 +13,8 @@ const field = (emit) => (e) => emit("update:modelValue", e.target.value);
 const address = (to) => (typeof to === "string" ? to : `${to.path ?? ""}${to.query && Object.keys(to.query).length ? `?${new URLSearchParams(to.query)}` : ""}${to.hash ?? ""}`);
 export const NuxtLink = element("NuxtLink", "a", ["to", "replace"], (p) => ({ href: address(p.to), "data-replace": p.replace === undefined || p.replace === false ? undefined : "" }));
 export const UIcon = element("UIcon", "span", ["name"], (p) => ({ "data-icon": p.name }));
+/** A group that animates its children, reduced to the `div` that holds them. */
+export const TransitionGroup = element("TransitionGroup", "div", ["tag", "name"], () => ({}));
 export const UInput = element("UInput", "input", ["modelValue"], (p, emit) => ({ value: p.modelValue, onInput: field(emit) }));
 export const UTextarea = element("UTextarea", "textarea", ["modelValue"], (p, emit) => ({ value: p.modelValue, onInput: field(emit) }));
 export const UButton = defineComponent({
@@ -37,10 +39,12 @@ export const UModal = defineComponent({
 });
 /** A command palette: a list per group (its label), a button per item (its label, its keys) that chooses it, and its close button. */
 export const UCommandPalette = defineComponent({
-  name: "UCommandPalette", props: ["groups", "placeholder", "close"], emits: ["update:modelValue", "update:open"],
-  setup: (p, { emit }) => () => h("div", { "data-palette": "" }, [
-    ...(p.groups ?? []).map((g) => h("section", { "data-group": g.label }, g.items.map((i) =>
-      h("button", { type: "button", "data-item": i.id, "data-icon": i.icon, "data-kbds": i.kbds.join(" "), onClick: () => emit("update:modelValue", i) }, i.label)))),
+  name: "UCommandPalette", props: ["groups", "placeholder", "close", "searchTerm"], emits: ["update:modelValue", "update:open", "update:searchTerm"],
+  setup: (p, { emit, slots }) => () => h("div", { "data-palette": "" }, [
+    h("input", { "data-search": "", value: p.searchTerm, onInput: (e) => emit("update:searchTerm", e.target.value) }),
+    ...(p.groups ?? []).map((g) => h("section", { "data-group": g.label, "data-ignore-filter": g.ignoreFilter ? "" : undefined }, g.items.map((i) =>
+      h("button", { type: "button", "data-item": i.id, "data-icon": i.icon, "data-kbds": i.kbds.join(" "), "data-prefix": i.prefix, "data-suffix": i.suffix, onClick: () => emit("update:modelValue", i) }, i.label)))),
+    p.groups?.length ? null : h("p", { "data-empty": "" }, slots.empty?.()),
     h("button", { type: "button", "data-close": "", onClick: () => emit("update:open", false) }),
   ]),
 });

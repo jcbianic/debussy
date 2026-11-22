@@ -3,6 +3,7 @@ awaits that the Director alone takes, the sessions it owns and their trees; sinc
 journal; relaunching it. Through the interface, on an in-memory ledger shared with `Sessions` and `Boards`."""
 
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -11,7 +12,8 @@ from pydantic import ValidationError
 from conftest import card_branch, touching
 from debussy.agent import AssignmentTell, Birth
 from debussy.board import SetPause
-from debussy.card import Decide, NewCard, ReviewComment
+from debussy.card import Decide, NewCard, ReviewComment, Split, SubCard
+from debussy.card.model import waits_for_the_director
 from debussy.journal import Journal
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
@@ -896,6 +898,46 @@ def test_the_counts_and_the_list_of_cards_that_await_agree_on_every_board(act, t
         assert counts.get(board, 0) == len([a for a in listed if a.card.board == board])
 
 
+def test_what_waits_for_the_director_is_an_answer_a_verdict_or_a_missing_tool_and_nothing_else():
+    assert waits_for_the_director("asks", "") and waits_for_the_director("awaits", "")
+    assert waits_for_the_director("failed", "outils manquants : Bash")
+    assert not waits_for_the_director("failed", "") and not waits_for_the_director("idle", "") and not waits_for_the_director("queued", "x")
+
+
+def test_one_board_s_cards_that_await_are_its_own_and_its_tally_is_what_the_sidebar_counts(act, tmp_path):
+    act.define("act2", ACT)
+    first, second, other = new(act), new(act), new(act, board="act2")
+    deposit(act, first, tmp_path)
+    tick(act, 1)
+    deposit(act, second, tmp_path)
+    deposit(act, other, tmp_path)
+    failed = without_bash(act)
+    one = act.cards.awaiting("act")
+    assert [a.card.id for a in one.cards] == [int(first), int(second), int(failed)]
+    assert list(one.boards) == ["act"]
+    t = one.boards["act"]
+    assert (t.board, t.total, t.asks, t.awaits, t.failed, t.verdict) == ("act", 3, 0, 2, 1, int(first))  # the longest verdict leads
+    every = act.cards.awaiting()
+    assert every.boards["act"] == t and every.boards["act2"].total == 1
+    assert act.cards.counts().awaiting == {"act": 3, "act2": 1}
+
+
+def test_a_board_asked_alone_that_is_paused_or_unknown_has_nothing_that_awaits(act, tmp_path):
+    deposit(act, new(act), tmp_path)
+    assert act.cards.awaiting("ailleurs").cards == [] and act.cards.awaiting("ailleurs").boards == {}
+    act.boards.set_pause("act", SetPause(paused=True))
+    assert act.cards.awaiting("act").cards == [] and act.cards.awaiting("act").boards == {}
+
+
+def test_a_sub_card_drawn_in_its_split_s_group_awaits_the_director_as_any_other(act, tmp_path):
+    mother = new(act)
+    act.cards.split(mother, Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu")]))
+    deposit(act, "2", tmp_path)
+    assert [p.card.id for col in act.cards.on_board("act").columns for s in col.states for p in s.cards] == []  # all in the group
+    assert [(a.card.id, a.word) for a in act.cards.awaiting().cards] == [(2, "awaits")]
+    assert act.cards.counts().awaiting == {"act": 1}
+
+
 # ---- the list says what each card of its page is doing, when asked
 
 
@@ -1007,3 +1049,90 @@ def test_a_card_s_tree_draws_its_delegations_under_the_session_that_owns_them(ac
 def test_a_card_s_tree_without_a_handler_is_not_found(act):
     act.add_board("plain", "todo")
     assert kind_of(lambda: act.cards.tree(new(act, board="plain"))) == (Kind.NOT_FOUND, "NO_HANDLER")
+
+
+# ---- the agents at work (card 103)
+
+
+def delegate(w, c, name, role):
+    """The handler of card `c` delegates to `role`, in the session `name`; its id."""
+    key = w.assignments.owned(f"card:{c}").assignments[0].key
+    w.assignments.tell(AssignmentTell(name=name, text="x", birth=Birth(role=role, owner=key)))
+    return w.sessions.get(name).session.id
+
+
+def at_work(w, c):
+    """What the card says of its agents at work, on its page and on its board: the two readings, which must agree."""
+    page, board = w.cards.get(c).activity.at_work, placed(w, c).activity.at_work
+    assert page == board
+    return [(a.agent, a.session) for a in page]
+
+
+def test_a_card_says_the_agents_its_delegations_put_to_work_beside_its_handler_on_its_page_and_on_its_board(act):
+    c = new(act)
+    first, second = delegate(act, c, "relecture", "reviewer"), delegate(act, c, "essai", "tester")
+    assert at_work(act, c) == [("reviewer", first), ("tester", second)]  # in the order they came
+    names = act.assignments.agent_names({"reviewer", "tester"})
+    assert [a.agent_name for a in act.cards.get(c).activity.at_work] == [names["reviewer"], names["tester"]]
+    assert [a.agent_name for a in placed(act, c).activity.at_work] == [names["reviewer"], names["tester"]]
+
+
+def test_an_agent_leaves_the_agents_at_work_once_its_delegation_rests(act):
+    c = new(act)
+    delegate(act, c, "relecture", "reviewer")
+    second = delegate(act, c, "essai", "tester")
+    end_run(act, name="relecture")
+    assert at_work(act, c) == [("tester", second)]
+
+
+def test_the_handler_is_not_among_the_agents_at_work_even_when_its_agent_is_delegated_to(act):
+    c = new(act)
+    delegate(act, c, "doublon", "card-handler")
+    assert at_work(act, c) == []
+
+
+def test_an_agent_with_two_sessions_at_work_is_at_work_once_on_its_newest_session(act):
+    c = new(act)
+    delegate(act, c, "relecture", "reviewer")
+    newest = delegate(act, c, "relecture-bis", "reviewer")
+    assert at_work(act, c) == [("reviewer", newest)]
+
+
+def test_a_delegation_whose_sub_session_works_keeps_its_agent_at_work(act):
+    c = new(act)
+    mine = delegate(act, c, "relecture", "reviewer")
+    end_run(act, name="relecture")
+    act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:relecture", cwd="/w")), Caller("session", mine))
+    assert at_work(act, c) == [("reviewer", mine)]
+
+
+def test_a_session_given_to_the_card_by_hand_is_no_agent_at_work(act):
+    c = new(act)
+    act.sessions.tell(Tell(name="main", text="x", start=Start(owner=f"card:{c}", cwd="/w", role="writer")))
+    for a in (act.cards.get(c).activity, placed(act, c).activity):
+        assert a.active == 2  # the handler and the session given by hand
+        assert a.at_work == []  # the faces do not always follow `active`
+
+
+def test_the_board_reads_the_names_of_its_agents_at_work_once_whatever_its_cards(act, monkeypatch):
+    asked = []
+    read = act.assignments.agent_names
+
+    def spy(ids):
+        asked.append(sys._getframe(1).f_code.co_filename)  # who asks: Agent reads its own names for each assignment it shows
+        return read(ids)
+
+    monkeypatch.setattr(act.assignments, "agent_names", spy)
+
+    def reads():
+        asked.clear()
+        act.cards.on_board("act")
+        return sum(Path(f).parent.name == "card" for f in asked)  # the reads the Card brick makes
+
+    c = new(act)
+    delegate(act, c, "relecture", "reviewer")
+    assert reads() == 1
+    for n in ("deux", "trois"):
+        other = new(act, title=n)
+        delegate(act, other, f"relecture-{n}", "reviewer")
+    assert reads() == 1  # once for the page, not once a card

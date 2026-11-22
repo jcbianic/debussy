@@ -82,10 +82,29 @@ def test_a_steward_that_wrote_on_the_card_is_an_agent_of_it_with_its_sessions_co
     assert (got["steward"].interventions, got["steward"].session) == (1, steward.ref)  # one session, whatever its lines
 
 
-def test_a_session_of_no_agent_that_wrote_on_the_card_is_none(card, world):
+def test_an_agent_lists_its_sessions_on_the_card_from_the_newest_to_the_oldest(card, world):
+    world.at = "2026-11-08T10:01:00Z"
+    first = play(world, "reviewer", f"assignment:{world.assignments.list(owner=f'card:{card}').assignments[0].id}", "revue-1")
+    key = world.assignments.get("revue-1").assignment.key
+    world.at = "2026-11-08T10:05:00Z"
+    second = world.sessions.tell(Tell(name="revue-1-bis", text="Reprends.", start=Start(owner=key, role="reviewer", cwd="/w")), first)
+    got = {a.id: a for a in world.cards.get(card).agents}
+    assert [s.id for s in got["reviewer"].sessions] == [second.session, first.ref]
+    assert got["reviewer"].session == second.session and got["reviewer"].interventions == 2
+    assert [s.id for s in got["card-handler"].sessions] == [world.cards.get(card).handler.id]
+
+
+def test_a_session_of_no_agent_given_to_the_card_is_listed_last_as_without_agent(card, world):
     loose = world.sessions.tell(Tell(name="seule", text="x", start=Start(cwd="/w")))
     world.cards.progress(card, "Moi.", Caller("session", loose.session))
-    assert [a.id for a in world.cards.get(card).agents] == ["card-handler"]
+    got = world.cards.get(card).agents
+    assert [a.id for a in got] == ["card-handler", ""]
+    assert (got[-1].name, got[-1].has_face, got[-1].interventions, [s.id for s in got[-1].sessions]) == (
+        "Sans agent",
+        False,
+        1,
+        [loose.session],
+    )
 
 
 # ---- the conversation, the card in its context

@@ -115,13 +115,16 @@
     },
     "palette": {
       "title": "Commandes",
-      "description": "Aller à une page, agir sur celle-ci, et les raccourcis de chaque commande.",
+      "description": "Aller à une page, agir sur celle-ci, ouvrir une carte, et les raccourcis de chaque commande.",
       "placeholder": "Aller à, faire…",
       "empty": "Aucune commande de ce nom.",
+      "emptyCards": "Aucune commande ni carte de ce nom.",
+      "archived": "archivée",
       "groups": {
         "page": "Cette page",
         "go": "Aller à",
-        "console": "Console"
+        "console": "Console",
+        "cards": "Cartes"
       }
     },
     "sidebar": {
@@ -263,7 +266,13 @@
         "stay": "Hors cible : le séjour de la carte dans cet état dépasse la cible de son board"
       },
       "agentTalk": "Parler à {name}",
-      "agentTalkState": "Parler à {name} ({state})"
+      "agentTalkState": "Parler à {name} ({state})",
+      "agentsAtWork": "Agents à l'œuvre",
+      "more": "+{n}",
+      "moreTitle": "Aussi à l'œuvre : {names}",
+      "depositOpen": "Ouvrir {label}, {n} fichier | Ouvrir {label}, {n} fichiers",
+      "depositNone": "{label} : aucun dépôt",
+      "outsideTeam": "Ouvrir la session de {name} (hors équipe)"
     },
     "home": {
       "title": "Accueil",

@@ -4,7 +4,7 @@ is full or paused, a gate holds its handler), each with its reason, its place in
 computed once in the brick, whatever the search of the board's page. Through the interface, on an in-memory ledger."""
 
 from debussy.board import SetCapacity, SetPause
-from debussy.card import Decide, NewCard, Write
+from debussy.card import Decide, NewCard, Split, SubCard, Write
 from debussy.cycle import DIRECTOR_WORDS
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.session import Start, Tell
@@ -89,6 +89,16 @@ def test_nothing_waits_on_a_board_where_every_card_has_its_place(world):
     world.define("wait", WAIT)
     new(world)
     assert world.cards.waiting("wait").cards == []
+
+
+def test_a_split_s_cards_drawn_in_their_group_wait_as_any_other(world):
+    world.define("wait", WAIT)
+    world.paused = True  # the pass is held: no handler starts
+    mother = new(world)
+    world.cards.split(str(mother), Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu")]))
+    on = world.cards.on_board("wait")
+    assert sorted(p.card.id for col in on.columns for g in col.groups for p in g.cards) == [mother, mother + 1, mother + 2]
+    assert reasons(world) == dict.fromkeys((mother, mother + 1, mother + 2), ("start", 0))  # none of them hides in a group
 
 
 # ---- what waits for the Director
