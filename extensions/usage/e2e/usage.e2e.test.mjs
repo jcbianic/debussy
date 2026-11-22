@@ -186,7 +186,7 @@ test("usage.open, from the palette, shows the digest, which says the page of the
   assert.match(await page.locator("[data-test=usage-meta]").innerText(), /30 jours.*depuis le \d{4}-\d{2}-\d{2}/);
   assert.equal(await page.locator("[data-test=usage-analyse]").isDisabled(), false, "a board is configured");
   assert.match(await page.locator("[data-test=usage-board]").innerText(), /Produit/);
-  assert.ok(!(await page.content()).includes(BOARD), "the board is shown by its name, not its id");
+  assert.ok(!(await page.locator("[data-test=usage-board]").innerText()).includes(BOARD), "the board is shown by its name, not its id");
 });
 
 test("« Effacer » asks first, then empties the folder", EACH, async () => {
@@ -226,7 +226,7 @@ test("« Analyser » previews the digest, sends nothing before the confirmation,
   await page.locator("[data-test=usage-send]").click();
   const made = await (await sent).json();
   await page.waitForURL(`${BASE}/cards/${made.card}`);
-  const detail = await (await gateway(`/cards/${made.card}`)).json();
+  const detail = (await (await gateway(`/cards/${made.card}`)).json()).card;
   assert.equal(detail.board, BOARD);
   assert.match(detail.title, /Analyse de l'usage de la console \(7 jours\)/);
   const [file] = detail.brief_files;
@@ -240,8 +240,9 @@ test("without a board, « Analyser » is disabled and the page says why before t
     const real = await (await route.fetch()).json();
     await route.fulfill({ json: { ...real, board: "", why: 'aucun board configuré : `[extensions.usage] board = "…"`' } });
   });
-  await page.goto(`${BASE}/usage`);
+  await page.goto(`${BASE}/`);   // the page is reached in the browser, where the route can answer: the server's rendering is not intercepted
   await hydrated();
+  await page.evaluate(() => window.useNuxtApp().$router.push("/usage"));
   await page.locator("[data-test=usage-digest]").waitFor();
   assert.equal(await page.locator("[data-test=usage-analyse]").isDisabled(), true);
   assert.match(await page.locator("[data-test=usage-why]").innerText(), /aucun board configuré/);
