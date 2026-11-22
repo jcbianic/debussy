@@ -340,7 +340,8 @@ It is made of **sources** and of **pulled lines**. A **source** is a Git reposit
 taken from a source at a commit, a `[[skill]]`, an `[[avatar]]` or an `[[agent]]`, with its source, its path there and its `version`; the
 file is downloaded into the runtime, or, for an avatar or an agent, written in the instance. **Upstream** is the mechanism that keeps the
 copies of the sources, the lines and their versions. An **update** is a newer version of what a line pulled, which the Director reads and
-applies; a pulled line outlives its source, and the file of the instance stays the reference (ADR 0077, ADR 0083).
+applies, in the **Library** page of the console (`/library`: a Catalogue by kind, the Sources, the Updates; the console says *Source* for a plugged
+repository and *Library* only for the page and for everything the instance pulls); a pulled line outlives its source, and the file of the instance stays the reference (ADR 0077, ADR 0083).
 A skill **of the instance** lives in its `skills/` folder (committed): written there, or **made its own** from a pulled one, which then
 follows its source no more. The catalogue is the skills pulled and those of the instance. An agent has no access to the skills of the
 repository it works in: it has those **installed** on it (`skills` in its file), taken from the catalogue (ADR 0066, ADR 0078). French:
@@ -351,7 +352,7 @@ _Avoid_: Pin (for a pulled line: its `version` is the commit it was pulled at, a
 An image the instance keeps as `avatars/<word>.<ext>`: one file, no metadata, no folder around it, which an agent's `persona.face` cites
 as it is. A raster image only (an `.svg` from outside is refused: it can carry script), 2 MiB at most. A source offers it at the same path;
 pulling it writes the file and an `[[avatar]]` line. Never overwritten (`EXISTS`). When the source moves, the Director sees both images
-side by side in the instance's attention and **replaces** (writes the new image, moves the line's version) or **keeps** (leaves the file,
+side by side in the Library's Updates tab (the attention only points to it) and **replaces** (writes the new image, moves the line's version) or **keeps** (leaves the file,
 moves the version, so the signal ends): keeping is not ignoring a version, it records the last upstream version he saw (ADR 0083).
 French: *avatar*.
 _Avoid_: Picture, portrait, face (the agent's `persona.face` is the key that cites it), skin (the console's, not an avatar)
