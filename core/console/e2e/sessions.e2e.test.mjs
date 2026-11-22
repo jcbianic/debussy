@@ -2901,8 +2901,8 @@ test("the Agents page, reached from the sidebar, draws the team as one table, th
   // the learning is an assignment of the agent hr: its session says who speaks in it by its persona, not by a role
   await page.goto(`${BASE}/observability/sessions/hr-1`);
   await page.locator("[data-test=meta]").waitFor();
-  await page.locator("[data-test=meta]:not(:has-text('rôle'))").waitFor();   // read once the session is, so after it
-  assert.match(await page.locator("[data-test=meta]").innerText(), /(^|\n)hr(\n|$)/);   // its own line, not « owner hr-1 »
+  await page.locator("[data-test=meta] span", { hasText: /^hr$/ }).waitFor();   // its own line, read once the session is, so after it
+  assert.doesNotMatch(await page.locator("[data-test=meta]").innerText(), /rôle/);   // never a role
 });
 
 test("the account, reached from the sidebar's foot, is shown, expected, logged out, logged in to another, and that one warned of", EACH, async () => {
@@ -2947,8 +2947,8 @@ test("the account page shows Claude Code's section and Mistral Vibe's: a refused
   await section.locator("[role=alert]").waitFor();
   assert.doesNotMatch(await page.locator("body").innerText(), /9999wxyz/);
   assert.equal((await (await gateway("/account?harness=vibe")).json()).logged_in, false);
-  await page.click("[data-test=account-key-start]");
-  await page.locator("[data-test=account-key-field]").fill("sk-e2e-0000abcd");
+  await expected(422, "/api/account/login/code?harness=vibe");   // the refusal, which the browser said
+  await page.locator("[data-test=account-key-field]").fill("sk-e2e-0000abcd");   // the login stays under way: another key in the same field
   await page.click("[data-test=account-key-send]");
   await page.locator("[data-test=account-key-verdict]", { hasText: "…abcd" }).waitFor();
   assert.doesNotMatch(await page.locator("body").innerText(), /sk-e2e-0000/);
@@ -4792,6 +4792,7 @@ test("an extension's console layer hears the commands, by key and by the palette
     await field.fill("un mot témoin");
     await field.press("Enter");
     await page.locator("[role=alert]").first().waitFor();
+    await expected(409, "/api/instance/shortcuts/sessions");   // the refusal the test made, which the browser said
     assert.deepEqual(await heard(), [{ type: "compose", surface: "instance-steward", outcome: "sent", files: 0 }]);
   } finally { await page.unroute("**/api/**", refuse); }
 });
@@ -5143,7 +5144,7 @@ test("the console shows no emitted id: no page of the Director's reads one of th
   // short) and says its centre's agent once: the label already begins with it.
   await page.goto(`${BASE}/cards/${quaiCard.id}?vue=echange&lecture=relations`);
   await hydrated();
-  await crumbs().locator("a", { hasText: "Quai" }).waitFor();   // read in the browser, once the card's trail is
+  await crumbs().getByRole("link", { name: "Quai", exact: true }).waitFor();   // read in the browser, once the card's trail is
   const star = page.locator("[data-test=relations]");
   await star.waitFor();
   const [starBox, panelBox] = [await star.boundingBox(), await page.locator(".card-rel__summary").boundingBox()];
