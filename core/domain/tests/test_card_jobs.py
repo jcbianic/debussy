@@ -7,7 +7,6 @@ import pytest
 from conftest import FAULTS
 from debussy.agent import AssignmentTell, Birth
 from debussy.card import NewCard
-from debussy.card.views import CardJob
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import shifted
 from debussy.queue import SetQueueCeilings
@@ -107,16 +106,16 @@ def test_a_live_job_is_on_the_card_s_activity_even_while_its_handler_runs(jobs):
     asked = jobs.queue.submit(["debussy", "test"], "/w", mine_of(jobs))
     a = seen(jobs, c)
     assert a.word == "running"
-    assert a.jobs == [
-        CardJob(
-            id=asked.id,
-            command="debussy test",
-            running=False,
-            place=1,
-            requested_at=asked.requested_at,
-            started_at="",
-            long_at=shifted(asked.requested_at, 20 * 60),
-        )
+    assert [j.model_dump() for j in a.jobs] == [
+        {
+            "id": asked.id,
+            "command": "debussy test",
+            "running": False,
+            "place": 1,
+            "requested_at": asked.requested_at,
+            "started_at": "",
+            "long_at": shifted(asked.requested_at, 20 * 60),
+        }
     ]
     assert ahead.id != asked.id
 
