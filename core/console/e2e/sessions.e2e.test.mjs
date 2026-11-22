@@ -20,8 +20,11 @@ const consoleDir = join(here, "..");
 const core = join(consoleDir, "..");
 const { gateway: GATEWAY, console: CONSOLE } = await e2ePorts("E2E");
 const BASE = `http://127.0.0.1:${CONSOLE}`;
-// The version of Debussy that runs, its packages' as its tag says it (ADR 0015 D4, C2: 0.2.0.dev3 is 0.2.0-nightly.3): not hard-coded.
-const VERSION = readFileSync(join(core, "pyproject.toml"), "utf8").match(/^version = "(.+)"$/m)[1].replace(/\.dev(\d+)$/, "-nightly.$1");
+// The version of Debussy that runs, as the console's header shows it: its package's, read from the tag of the commit it was built from
+// (tools/version.py; ADR 0015 C2: 0.2.0.dev3 is 0.2.0-nightly.3), `0.0.0+untagged` on a checkout without its tags. Asked of the package
+// `debussy start` runs, never written in a file.
+const VERSION = execFileSync("uv", ["run", "python", "-c", "from debussy.kernel.instance import debussy_version; print(debussy_version())"],
+  { cwd: core, encoding: "utf8" }).trim();
 // The e2e runs Debussy from its checkout: the console says its version and its commit.
 // The test repositories ignore the machine's signing config (`tag.gpgsign`, `commit.gpgsign` in the global gitconfig).
 const NO_SIGN = ["-c", "tag.gpgsign=false", "-c", "commit.gpgsign=false"];
