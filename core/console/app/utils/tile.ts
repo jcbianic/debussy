@@ -140,7 +140,7 @@ export function tileMessage(p: PlacedCard, now: number, tongue: Tongue): TileMes
   if (a.word === "queued" && a.turn) return say("quiet", t("shell.tile.say.queuedBoard", { turn: a.turn }));
   if (a.word === "unstarted") return say("quiet", t("shell.tile.say.unstarted"));
   if (a.word === "handed") return say("kept", t("shell.tile.say.handed"));   // the tile adds the way to its panel
-  const wait = tileWait(a, tongue);
+  const wait = a.waits_for === "job" ? "" : tileWait(a, tongue);   // a job's wait is its mark's, not the message's
   if (wait) return say("quiet", wait);   // what a card waits for that is not the Director, said before its last progress
   if (a.progress) return say(a.word === "running" ? "progress" : "stale", a.progress, t("shell.tile.progress", { ago: ago(a.progress_at, now, tongue) }));
   const awaited = tileAwaitedText(p, tongue);

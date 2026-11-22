@@ -204,6 +204,13 @@
       "zoomReset": "Zoom à 100 %",
       "zoomIn": "Zoomer"
     },
+    "job": {
+      "label": "Job {id}",
+      "more": "+{n}",
+      "queued": "en file {span}",
+      "both": "{queued} en file · en cours {run}",
+      "pip": "Job {id} : {times}"
+    },
     "tile": {
       "stalledTitle": "Son handler s'est arrêté sans un mot depuis plus longtemps que la garde du board ne l'admet.",
       "stalledTold": "Signalée à {keeper} à {hour}, essai {n}/{tries}",

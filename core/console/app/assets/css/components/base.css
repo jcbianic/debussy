@@ -359,6 +359,12 @@ button.cardtile__link { padding: 0; border: 0; background: none; font: inherit; 
 .cardtile__skeleton { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; margin: 0; color: var(--sk-ink3); font-size: 11px; }
 .cardtile__skeleton span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .cardtile__deposits { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 0; }
+/* A card's job (card 108): a mark of its first job, its two durations (never added), and a pip once folded; the wait in line turns warn when it is long. */
+.cardtile__job { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0; font-size: 12px; color: var(--sk-ink2); }
+.cardtile__job .cardtile__link { color: var(--sk-ink); }
+.cardtile__job small { color: var(--sk-ink3); font-size: 11px; }
+.cardtile__job[data-long] .cardtile__jobtimes, .cardtile__jobpip[data-long] { color: var(--sk-warn); font-weight: 600; }
+.cardtile__jobpip { display: inline-flex; align-items: center; gap: 3px; color: var(--sk-ink2); font-size: 11px; }
 .cardtile__deposit { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px 1px 6px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); color: var(--sk-ink2); font-size: 11px; }
 a.cardtile__deposit:hover { border-color: var(--sk-ink3); color: var(--sk-ink); }
 .cardtile__deposit[data-none] { border-style: dashed; border-color: var(--sk-line); color: var(--sk-ink3); }

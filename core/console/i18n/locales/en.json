@@ -204,6 +204,13 @@
       "zoomReset": "Zoom to 100%",
       "zoomIn": "Zoom in"
     },
+    "job": {
+      "label": "Job {id}",
+      "more": "+{n}",
+      "queued": "queued {span}",
+      "both": "{queued} queued · running {run}",
+      "pip": "Job {id}: {times}"
+    },
     "tile": {
       "stalledTitle": "Its handler has stopped without a word for longer than the board's watch allows.",
       "stalledTold": "Reported to {keeper} at {hour}, try {n}/{tries}",
