@@ -1247,7 +1247,8 @@ test("a mission a card owns shows « #<id> <title> » in the Missions table and 
 test("the list shows the cards, each opening in its board; a card is archived in two steps, leaves its board and keeps its page", EACH, async () => {
   await page.goto(`${BASE}/observability/cards`);
   await cardRow("Le tableau des cartes").waitFor();
-  assert.match(await cardRow("Le tableau des cartes").innerText(), new RegExp(`on-hold\t[^\t]+\t${SELF}`));   // its state, then what it is doing (any word: Table.test.ts says which), then its board
+  // its state, then what it is doing (any word: Table.test.ts says which), then its board by its name, never its id (card 87)
+  assert.match(await cardRow("Le tableau des cartes").innerText(), /on-hold\t[^\t]+\tAuto-amélioration/);
   await cardRow("Le tableau des cartes").locator("a").click();
   await page.waitForURL("**/cards/1");
   await page.goto(`${BASE}/boards/${SELF}`);
