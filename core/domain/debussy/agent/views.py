@@ -350,12 +350,58 @@ class DepartmentView(View):
     agents: list[str]
 
 
+class PlacePost(View):
+    """A post an agent holds in a place: which, of which function (by its name), and the opaque ref of what holds its requests."""
+
+    post: str
+    function_name: str
+    requests: str = ""
+
+
+class PlaceHolding(View):
+    """What an agent holds in a place: its posts there, or, with none, `recruit`: it is of the team the place's brick lists (ADR 0079), « Équipe »."""
+
+    agent: str
+    posts: list[PlacePost] = []
+    recruit: bool = False
+
+
+class Place(View):
+    """A place of the organisation, the instance or one a brick above gives (`scope`, an opaque `<kind>:<ref>`, `scope_name`, what a person reads), with
+    what each agent holds there, in the order the posts are given, the recruits after."""
+
+    scope: str
+    scope_name: str
+    agents: list[PlaceHolding]
+
+    @classmethod
+    def places(cls, held: Sequence[AgentPost], recruited: Sequence[AgentRecruit], labels: Mapping[str, str]) -> list[Place]:
+        """The places `held` and `recruited` name, each once, in the order the bricks above give them (the instance's first); `held`: the
+        posts, each held by the agent it names; `labels`: each function's name."""
+        found: dict[str, Place] = {}
+        by: dict[tuple[str, str], PlaceHolding] = {}
+        for p in held:
+            place = found.setdefault(p.scope, cls(scope=p.scope, scope_name=p.scope_name, agents=[]))
+            holding = by.get((p.scope, p.agent))
+            if holding is None:
+                holding = by[(p.scope, p.agent)] = PlaceHolding(agent=p.agent)
+                place.agents.append(holding)
+            holding.posts.append(PlacePost(post=p.post, function_name=labels.get(p.function, p.function), requests=p.requests))
+        for r in recruited:
+            place = found.setdefault(r.scope, cls(scope=r.scope, scope_name=r.scope_name, agents=[]))
+            if (r.scope, r.agent) not in by:
+                by[(r.scope, r.agent)] = holding = PlaceHolding(agent=r.agent, recruit=True)
+                place.agents.append(holding)
+        return list(found.values())
+
+
 class AgentListing(View):
     """Every agent, by id, and the organisation they make (ADR 0042, D7, D10): the agents by department, and the posts they hold."""
 
     agents: list[AgentView]
     departments: list[DepartmentView] = []  # by name, the agents without one last
     posts: list[PostBox] = []  # every post the bricks above give, in their order, each with its agents
+    places: list[Place] = []  # the instance, then each of the others: what each agent holds there, a post or the team
 
 
 class AgentAssignment(AssignmentView):
@@ -404,6 +450,15 @@ class AgentPost(View):
     share: int
     on_duty: bool = False
     requests: str = ""
+
+
+class AgentRecruit(View):
+    """An agent a team lists that holds no post there (ADR 0079): who (a reference, as `AgentPost.agent`), and where (`scope`, an
+    opaque `<kind>:<ref>`, and `scope_name`, what a person reads). What the Organisation says « Équipe » of; never a post."""
+
+    agent: str
+    scope: str
+    scope_name: str
 
 
 class AgentProposal(View):

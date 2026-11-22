@@ -249,6 +249,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         sessions,
         labels={**board.FUNCTIONS, **instance.FUNCTIONS},
         posts=lambda: [*keeper.posts(), *boards.posts()],
+        recruits=lambda: boards.recruited(),
         works=lambda id: cards.works(id),
         denied=card.DENIED,
         reads=git.READS,

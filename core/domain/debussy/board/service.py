@@ -72,6 +72,7 @@ from pathlib import Path
 
 from debussy.agent import (
     AgentPost,
+    AgentRecruit,
     Assignments,
     AssignmentTell,
     AssignmentView,
@@ -687,6 +688,26 @@ class Boards:
                     )
                     for id, weight in post.agents
                 ]
+        return held
+
+    def recruited(self) -> builtins.list[AgentRecruit]:
+        """Where each agent a board's `[board] recruits` lists is recruited (ADR 0079): by board, then in the list's order, those that hold
+        no post on that board (a post wins over the team). From the active definitions in the ledger alone, never asking Agent for its
+        agents (`recruits` does, and Agent reads this): a definition that no longer reads is left out."""
+        with self._lock:
+            found = self._store.listed()
+        held = []
+        for b in found:
+            try:
+                x = _read(b)
+            except DomainError:
+                continue
+            posts = {id for _, post in x.posts() for id, _ in post.agents}
+            held += [
+                AgentRecruit(agent=id, scope=f"board:{b.id}", scope_name=x.name)
+                for id in dict.fromkeys(x.recruits or ())
+                if id not in posts
+            ]
         return held
 
     def recruits(self, key: str) -> builtins.list[Recruit]:

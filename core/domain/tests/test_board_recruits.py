@@ -383,3 +383,35 @@ def test_the_team_a_delegation_is_bounded_to_is_the_holders_and_the_listed_recru
     world.define("b", with_recruits(TWO, []))
     assert world.boards.team("b") == ["board-steward"]  # an empty list bounds to the holders
     assert world.boards.team("nope") is None
+
+
+# ------------------------------------------------------------------------------------------------------- the recruits as a place says them
+
+
+def test_recruited_says_where_each_listed_agent_that_holds_no_post_there_is_recruited_and_the_post_wins(world):
+    world.define("b", with_recruits(STAFFED, ["cage", "satie"]))  # satie holds posts on b: the post wins over « Équipe »
+    world.define("c", with_recruits(TWO, ["satie"]))  # satie holds none on c: recruited there
+    got = [(r.agent, r.scope, r.scope_name) for r in world.boards.recruited()]
+    assert got == [("cage", "board:b", "Deux"), ("satie", "board:c", "Deux")]
+
+
+def test_recruited_reads_the_ledger_alone_and_never_asks_the_agents(world):
+    world.define("b", with_recruits(TWO, ["cage"]))
+    world.assignments.agents = lambda: pytest.fail("Boards.recruited asked Agent: the two bricks would call each other")
+    assert [r.agent for r in world.boards.recruited()] == ["cage"]
+
+
+def test_recruited_leaves_out_a_board_that_does_not_read(world):
+    world.define("b", with_recruits(TWO, ["cage"]))
+    world.outdate("b", "[board]\nname = 1\n")
+    assert world.boards.recruited() == []
+
+
+def test_board_and_agent_read_each_other_without_end_the_listing_of_agents_says_the_recruits_of_the_boards(world):
+    """The guard of the loop: Agent reads the places from Board (`recruited`), Board reads the agents for `recruits`: the one must never
+    call the other's reading back, or `agents()` and `recruits()` would call each other without end."""
+    agents(world, cage='[persona]\nname = "Cage"\n')
+    world.define("b", with_recruits(TWO, ["cage"]))
+    assert [r.agent for r in world.boards.recruits("b")] == ["board-steward", "cage"]  # Board reads Agent ...
+    [place] = world.assignments.agents().places  # ... and Agent reads Board, in the same wiring
+    assert [(h.agent, h.recruit) for h in place.agents] == [("board-steward", False), ("cage", True)]

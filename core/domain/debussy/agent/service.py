@@ -84,6 +84,7 @@ from debussy.agent.views import (
     AgentPersona,
     AgentPost,
     AgentProposal,
+    AgentRecruit,
     AgentVersion,
     AgentView,
     AssignmentDetail,
@@ -100,6 +101,7 @@ from debussy.agent.views import (
     Learning,
     NewAgent,
     Owned,
+    Place,
     PostBox,
     PostComparison,
     PostWork,
@@ -139,6 +141,7 @@ class Assignments:
         agents: Path | None = None,
         labels: Mapping[str, str] | None = None,
         posts: Callable[[], Sequence[AgentPost]] = lambda: (),
+        recruits: Callable[[], Sequence[AgentRecruit]] = lambda: (),
         works: Callable[[str], Sequence[PostWork]] = lambda id: (),
         relief: Relief | None = None,
         denied: Sequence[str] = (),
@@ -154,13 +157,13 @@ class Assignments:
     ):
         """`agents`: the instance's `agents/` folder, where it declares its agents (None: Debussy runs bare, no instance declares any);
         `labels`: what a person reads for each kind of post the bricks above give (a word with none is read as itself); `posts`: every post they give and the agents who hold
-        it, read by the bricks above (a read of their ledger: this brick names none of them); `works`: the work of the posts an agent
+        it, read by the bricks above (a read of their ledger: this brick names none of them); `recruits`: the agents their teams list that hold no post where they do (ADR 0079), read as `posts` is, so never by asking this brick; `works`: the work of the posts an agent
         holds that a brick above can compare (ADR 0042, D9), as it says it; `places`: what the owners of a conversation held elsewhere are called (an owner's key
         to its name, none for one it does not know), by the brick above that names them; `relief`: the instance's thresholds (none: the default one's);
         `ids`: the registry that emits an agent's id (ADR 0076; default: the ledger's own).
         The files of `agents/` at the form of an emitted id are seeded into a registry that holds no agent yet (ADR 0076, D7)."""
         self._store, self._sessions, self._agents, self._clock = AssignmentStore(ledger), sessions, agents, clock
-        self._posts, self._relief = posts, relief or Relief()
+        self._posts, self._recruits, self._relief = posts, recruits, relief or Relief()
         self._works, self._labels, self._denied = works, dict(labels or {}), tuple(denied)
         self._reads = tuple(reads)  # what Bash reads as in a read-only launch, given by the bricks above
         self._places = places
@@ -629,6 +632,7 @@ class Assignments:
             agents=[known.view(id, [x for x in held if x.entry.role == id]) for id in known.declared],
             departments=[DepartmentView(department=name, agents=ids) for name, ids in d.departments(known.department, known.names)],
             posts=PostBox.boxes(posts, named, known.names, self._labels),
+            places=Place.places([p.model_copy(update={"agent": named[p.agent]}) for p in posts], list(self._recruits()), self._labels),
         )
 
     def agent(self, id: str) -> AgentDetail:
