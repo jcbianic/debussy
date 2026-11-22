@@ -4,6 +4,7 @@
 type Limits = { extensions?: Record<string, Record<string, number>> };
 
 export default defineNuxtPlugin((nuxtApp) => {
+  provideExtensionActs(() => ({ "usage.open": () => { void navigateTo("/usage"); } }));   // the command of `app.config.ts`
   const gateway = useGateway();
   const router = useRouter();
   nuxtApp.hook("app:mounted", async () => {

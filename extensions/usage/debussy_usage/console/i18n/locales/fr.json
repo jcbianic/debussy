@@ -1,0 +1,21 @@
+{
+  "usage": {
+    "open": "Ouvrir l'usage de la console",
+    "title": "Usage de la console",
+    "meta": "Conservé {kept} jours sur cette machine, depuis le {since} (UTC)",
+    "metaEmpty": "Conservé {kept} jours sur cette machine, rien de tracé",
+    "window": "Fenêtre",
+    "windowDays": "{n} j",
+    "clear": "Effacer",
+    "clearConfirm": "Effacer toute la trace",
+    "keep": "Garder",
+    "analyse": "Analyser",
+    "board": "Analyse confiée au board {board}",
+    "previewTitle": "Ce qui sera envoyé",
+    "previewHint": "Cette carte recevra ce texte, tel quel, joint à sa demande.",
+    "send": "Confirmer l'envoi",
+    "cancel": "Annuler",
+    "failed": "L'opération a échoué : {why}",
+    "digest": "Digest"
+  }
+}

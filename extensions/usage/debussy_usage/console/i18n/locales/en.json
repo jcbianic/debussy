@@ -1,0 +1,21 @@
+{
+  "usage": {
+    "open": "Open the console's usage",
+    "title": "Console usage",
+    "meta": "Kept {kept} days on this machine, since {since} (UTC)",
+    "metaEmpty": "Kept {kept} days on this machine, nothing traced",
+    "window": "Window",
+    "windowDays": "{n} d",
+    "clear": "Clear",
+    "clearConfirm": "Clear the whole trace",
+    "keep": "Keep",
+    "analyse": "Analyse",
+    "board": "Analysis sent to the board {board}",
+    "previewTitle": "What will be sent",
+    "previewHint": "This card will get this text, as it is, joined to its request.",
+    "send": "Confirm sending",
+    "cancel": "Cancel",
+    "failed": "The operation failed: {why}",
+    "digest": "Digest"
+  }
+}

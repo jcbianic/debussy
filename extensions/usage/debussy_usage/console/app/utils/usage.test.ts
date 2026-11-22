@@ -1,7 +1,7 @@
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import "../../../../../../core/console/test/window.mjs";
-import { GAP_MS, usageActive, usageBatch, usageBlocks, usageClick, usageCommandId, usageDecile, usageDepth, usageFoldSeen, usageLang, usageMerger, usageRail, usageWidth, usageWord, type UsageEvent } from "./usage.ts";
+import { GAP_MS, usageActive, usageBatch, usageBlocks, usageClick, usageCommandId, usageDecile, usageDepth, usageFoldSeen, usageLang, usageMerger, usageRail, usageWidth, usageWindows, usageWord, type UsageEvent } from "./usage.ts";
 
 const html = (markup: string) => { document.body.innerHTML = markup; return document.body; };
 const at = (selector: string) => document.querySelector(selector)!;
@@ -196,4 +196,10 @@ test("a fold is seen when half of itself shows, or half of the viewport for one 
   assert.equal(usageFoldSeen(half, true, true), true);
   assert.equal(usageFoldSeen(half, false, true), false, "a closed fold is not seen");
   assert.equal(usageFoldSeen(half, true, false), false, "nor is one in a hidden tab");
+});
+
+test("the windows offered are those within the days kept", () => {
+  assert.deepEqual(usageWindows(30), [1, 7, 30]);
+  assert.deepEqual(usageWindows(7), [1, 7]);
+  assert.deepEqual(usageWindows(3), [1]);
 });

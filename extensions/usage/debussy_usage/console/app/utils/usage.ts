@@ -169,3 +169,12 @@ export function usageBatch(send: (body: string, keepalive: boolean) => Promise<u
     get stopped() { return stopped; },
   };
 }
+
+/** What `GET /usage/digest` answers (written by hand: the gateway of an extension is not in the core's OpenAPI). `why` is empty when « Analyser » can. */
+export type UsageDigest = { days: number; kept: number; since: string; events: number; board: string; why: string; markdown: string };
+/** What `POST /usage/analyses` takes: the window and the exact text of the preview. */
+export type UsageAnalysis = { days: number; markdown: string };
+
+export const USAGE_WINDOWS = [1, 7, 30] as const;
+/** The windows the Director may choose: those within the days kept. */
+export const usageWindows = (kept: number): number[] => USAGE_WINDOWS.filter((n) => n <= kept);

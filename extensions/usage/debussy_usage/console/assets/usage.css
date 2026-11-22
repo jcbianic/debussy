@@ -1,0 +1,5 @@
+/* The usage page: the window, the digest read as a document, and the preview of what « Analyser » sends. */
+.usage-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }
+.usage-digest { max-width: 80ch; min-width: 0; overflow-wrap: anywhere; }
+.usage-preview { max-height: 50vh; overflow: auto; border: var(--sk-stroke) solid var(--sk-line); padding: 12px; margin-bottom: 12px; }
+.usage-buttons { display: flex; gap: 8px; }
