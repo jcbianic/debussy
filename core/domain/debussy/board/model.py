@@ -35,7 +35,6 @@ DESCRIPTION_MAX = 600  # what a type of artifact may say of what it holds
 # How a recruit is held to read in a conversation of the board: declared, Bash staying whole (measured 2026-11-19).
 READ_ONLY: Literal["declared", "real"] = "declared"
 STEWARD_ROLE = "board-steward"
-STEWARD_TALK = "steward"  # the head of the names of a board steward's conversations: `steward-<board>`, `steward-<board>.2`…
 HANDLER_ROLE = "card-handler"  # the session a card of the board owns, started with it
 ROLE = re.compile(r"[a-z][a-z0-9-]{0,31}")  # a role's name, as the Agent brick has it
 FORMER_ORCHESTRATOR = (

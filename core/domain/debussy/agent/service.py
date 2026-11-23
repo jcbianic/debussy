@@ -316,6 +316,27 @@ class Assignments:
         """The sessions of these owners (`<kind>:<ref>`), of the assignments they hold and of the delegations below those, down the
         chain, stopped if they run and archived, for a brick above whose owner goes (one deleted): how many sessions. The agents stay,
         archived with their sessions; nothing is destroyed."""
+        return self._sessions.retire(self._below(owners), caller, reason)
+
+    def archive(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> int:
+        """The sessions of the assignment `key` and of its delegations, down the chain, archived and no run stopped: how many. Refused
+        while one of them runs or has a message waiting (WORKING), before any is archived; nothing to archive is nothing done (0), so
+        a second ask is harmless. The agents stay, readable by `get`, out of `list`."""
+        with self._lock:
+            a = self._need(key)
+        keys = self._below([_own(a)])
+        for k in keys:
+            with self._lock:
+                at = self._need(k)
+            if not self._at_rest(_own(at), at.entry.role):
+                raise refused("WORKING", f"{a.entry.name} travaille, ou une de ses délégations : arrête d'abord son run")
+        held = self._sessions.find(owners=keys, archived=False)
+        for s in held:
+            self._sessions.archive(s.id, caller, reason)
+        return len(held)
+
+    def _below(self, owners: Sequence[str]) -> list[str]:
+        """These owners, then the assignments they hold and the delegations below those, down the chain (`RETIRE_DEPTH`)."""
         keys = list(dict.fromkeys(owners))
         level = keys
         for _ in range(RETIRE_DEPTH):
@@ -324,7 +345,7 @@ class Assignments:
             if not level:
                 break
             keys += level
-        return self._sessions.retire(keys, caller, reason)
+        return keys
 
     def _chain(self, held: Listed) -> tuple[list[str], str]:
         """Inside the lock: the agents of the chain of owners that ends at `held`, from the furthest owner to `held`'s own: each
@@ -453,26 +474,37 @@ class Assignments:
         caller: Caller = DIRECTOR,
         *,
         at: Birth | None = None,
+        director_only: bool = True,
         conversation: str = "",
         new: bool = False,
         files: Sequence[Attachment] = (),
         about: str = "",
         preface: str = "",
     ) -> Told:
-        """A message from the Director to the agent `id`, in one of their conversations (ADR 0050, as the steward's: ADR 0039): an
-        assignment of its role owned by the Director, named `talk-<id>`, `talk-<id>.2`…, working in the instance's repository, so that
-        it acts there with its own tools. The conversation named (woken even archived: NOT_FOUND `CONVERSATION` when unknown); a new
-        one if `new`; by default the newest not archived, else a new one. Files may go with the message, and then the text may be empty. `about`: a document the agent keeps (`owns`), which the question is about: its text, as it is now, goes with the question (ADR 0068). `preface`: a datum that opens the message before the Director's words, and that the title is never born of. The Director's act alone, refused while Debussy is paused.
+        """The one door of a conversation (ADR 0050, as the steward's: ADR 0039), whoever opens it: a message to the agent `id`, in one
+        of their conversations. By default the Director's, with the agent: an assignment of its role owned by the Director, named
+        `talk-<id>`, `talk-<id>.2`…, working in the instance's repository, so that it acts there with its own tools. The conversation named
+        (woken even archived: NOT_FOUND `CONVERSATION` when unknown); a new one if `new`; by default the newest not archived, else a new
+        one. Files may go with the message, and then the text may be empty. `about`: a document the agent keeps (`owns`), which the
+        question is about: its text, as it is now, goes with the question (ADR 0068). `preface`: a datum that opens the message before the
+        Director's words, and that the title is never born of.
 
-        `at`: the conversation is held somewhere other than the instance (a brick above's, ADR 0079). Its owner, its folder, its title,
-        its brief and its mark (`Birth.read_only`) are `at`'s, and its name, `talk-<ref>-<id>`, `talk-<ref>-<id>.2`…, says the owner's
-        opaque ref: the conversations of the agent at that owner, and those alone, are the ones a message finds. The brick reads no
-        more of the owner (ADR 0016); the Director's conversations (`at` None) are as ever."""
-        if caller.kind != "director":
-            raise refused("DIRECTOR", "seul le Directeur converse avec un agent, depuis sa page (ADR 0050)")
+        `at`: where the conversation is held when it is not the Director's in the instance (a brick above's, ADR 0079). Its owner, its
+        folder, its title, its brief, its mark (`Birth.read_only`) and its thread are `at`'s, and its post's (role, threshold, relief) when
+        it is one. An `id` left empty is `at.role`, and the conversation is then found by its owner and its thread alone, whoever plays
+        it (a steward's: `steward-<ref>`, `steward-<ref>.2`…); with an `id`, by its owner, its thread and that agent
+        (`talk-<ref>-<id>`, `talk-<ref>-<id>.2`…). Brick above or not, the names are made here, never read.
+
+        `director_only`: the Director's act alone, refused to anyone else (`DIRECTOR`), while Debussy is paused (`PAUSED`), and for an
+        agent nobody declares (`UNKNOWN`). False for a conversation of a post, which the engine and the sessions hold as well: the
+        pause is then the session's, a message held."""
+        playing = not id  # no agent named: the one `at` says, found by its owner and its thread alone, whoever plays it
+        id = id or (at.role if at is not None else "")
+        if director_only and caller.kind != "director":
+            raise refused("DIRECTOR", "seul le Directeur converse avec un agent (ADR 0050)")
         d.checked_agent(id)
-        if not files:
-            checked_text(text)
+        if director_only and not files:
+            checked_text(text)  # a post's first message may be empty: its brief says it all
         said = text  # the Director's words alone: the title is born of them
         if about:
             pointer = f"Question sur le document `{about}`, dont voici le texte à l'instant :\n\n````md\n{self.documents.read(id, about).text}\n````"
@@ -481,23 +513,35 @@ class Assignments:
             text = f"{preface}\n\n{text}"
         mine, error = self._declarations(id)
         owner = at.owner if at is not None else "director"
+        thread = (at.thread if at is not None else "") or "talk"
         ref = d.parse_owner(owner).ref
-        place = f"{ref}-{id}" if ref else id  # what the name composed says: the owner's ref, the agent (a name is made, never read)
-        talks = [a for a in self.list(owner=owner, role=id, archived=None).assignments if a.thread == "talk"]
-        if mine is None and not error and not self.list(role=id, archived=None).total:
-            raise not_found("UNKNOWN", f"pas d'agent {id!r} : l'instance ne le déclare pas, aucune affectation ne le joue")
-        if self._sessions.capacity().paused:
-            raise refused("PAUSED", "Debussy est en pause : la conversation reprendra avec lui")
+        subject = thread.removeprefix("about:") if thread.startswith("about:") else ""  # the agent a thread is about
+        prefix, place = (
+            ("steward", ref) if thread == "steward" else ("agent", subject) if subject else ("talk", f"{ref}-{id}" if ref else id)
+        )  # what the name composed says (a name is made, never read)
+        talks = [
+            a for a in self.list(owner=owner, role="" if playing else id, archived=None, named=False).assignments if a.thread == thread
+        ]
+        if director_only:
+            if mine is None and not error and not self.list(role=id, archived=None).total:
+                raise not_found("UNKNOWN", f"pas d'agent {id!r} : l'instance ne le déclare pas, aucune affectation ne le joue")
+            if self._sessions.capacity().paused:
+                raise refused("PAUSED", "Debussy est en pause : la conversation reprendra avec lui")
         held = None
         if not new:
-            held = chosen(talks, conversation, False, f"l'agent {id!r}")
+            held = chosen(
+                talks,
+                conversation,
+                False,
+                f"le steward de {owner}" if thread == "steward" else f"l'agent {subject!r}" if subject else f"l'agent {id!r}",
+            )
         if held is not None:
             return self.tell(AssignmentTell(name=held.key, text=text, files=list(files)), caller)
-        name = free("talk", place, talks)
+        name = free(prefix, place, talks)
         agent = mine or Agent(id)
         born = opening_title(said) or clipped_title(f"Conversation avec {agent.persona.name or id}")
         birth = (
-            at.model_copy(update={"role": id, "thread": "talk"})
+            at.model_copy(update={"role": id, "thread": thread})
             if at is not None
             else Birth(
                 role=id,
@@ -812,7 +856,7 @@ class Assignments:
         reads = self._reads if e.read_only else None  # the mark is kept with the assignment: each launch is worked out under it
         kit = self._translation(Agent.from_kept(e.agent), e.cwd, reads) if e.agent else None
         expects = Agent.from_kept(e.agent).expects(self._denied, reads) if e.agent else ()
-        return LaunchTerms(at=self._at(a, current), instructions=e.brief, hold=e.relief, expects=expects, kit=kit)
+        return LaunchTerms(at=self._at(a, current), instructions=e.brief, hold=e.relief and not a.archived, expects=expects, kit=kit)
 
     def _at(self, a: Listed, current: SessionView | None) -> float:
         """The threshold of `a`'s sessions as a share of their window, read for the model of its current session (`Relief.of`), or of the assignment's."""

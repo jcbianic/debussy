@@ -437,11 +437,11 @@ def reviews(lines: Iterable[Entry], files: Sequence[FilePatch], names: Mapping[s
     return found
 
 
-def review_message(card: int, title: str, branch: str, commit: str, spots: Sequence[tuple[Spot, str]]) -> str:
+def review_message(branch: str, commit: str, spots: Sequence[tuple[Spot, str]]) -> str:
     """What a review tells the card's handler, in one message: each comment as `path:line` (`path:line-end` for a range) and its
     text, grouped by file in the diff's order (`spots` come in it); removed lines say so. A text may carry the paths of its files
     (`with_files`), under it."""
-    lines = [f"Revue de ta carte {card} « {title} », sur la branche {branch} ({commit}) :"]
+    lines = [f"Revue, branche {branch} ({commit}) :"]
     lines += [f"- `{_where(s)}`{_removed(s)} : {text}" for s, text in spots]
     return "\n".join(lines)
 

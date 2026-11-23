@@ -2916,7 +2916,7 @@ test("the Agents page, reached from the sidebar, draws the team as one table, th
   }
   await page.goto(`${BASE}/agents`);
   const ids = await page.locator("[data-test=agent-row] .agent-name").allInnerTexts();
-  assert.deepEqual(ids, ["board-steward", "card-handler", "instance", "instance-steward"]);
+  assert.deepEqual(ids, ["board-steward", "card-handler", "instance-steward"]);
   assert.match(await page.title(), /^Agents · Démo/);   // the instance may have been renamed by a test above
   // a row leads to the agent's page: its views, a command each, kept in the URL; in its rail, its persona and its permissions
   await page.click("[data-test=agent-row] a:has-text('board-steward')");

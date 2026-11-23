@@ -205,7 +205,7 @@ def test_a_whole_box_sent_is_done_with_one_message_that_names_it_its_answers_and
     sent = mail(auto)[before:]
     assert len(sent) == 1
     body = sent[0]
-    assert body.startswith("Boîte traitée sur ta carte 1 « Le DAG » : `a` « Périmètre »\n")
+    assert body.startswith("Boîte traitée, `a` « Périmètre »\n")
     assert "(renvoyée)" not in body
     assert "- Quelle cible ? : X\n  Note : Surtout ça.\n- Quel délai ? : Y" in body
     assert "Message du Directeur : Allons-y." in body
@@ -222,13 +222,13 @@ def test_the_message_says_what_a_box_unblocks_by_comparing_the_states_before_and
 def test_a_box_sent_again_says_it_is_resent(auto, tmp_path):
     place = a_done(auto, tmp_path)
     auto.cards.answer("1", [ans(place, "q1", "y"), ans(place, "q2")], DIRECTOR)
-    assert mail(auto)[-1].startswith("Boîte traitée sur ta carte 1 « Le DAG » : `a` « Périmètre » (renvoyée)\n")
+    assert mail(auto)[-1].startswith("Boîte traitée, `a` « Périmètre » (renvoyée)\n")
     assert box(auto, "a").questions[0].answer.option == "y"
 
 
 def test_the_message_names_no_command(auto, tmp_path):
     a_done(auto, tmp_path)
-    assert "debussy" not in mail(auto)[-1].split("Relis-la")[0]  # the pointer the core adds to every message is not the message's
+    assert "debussy" not in mail(auto)[-1]
 
 
 def test_three_answers_out_of_five_are_refused_with_the_count(auto, tmp_path):
@@ -492,7 +492,7 @@ def test_a_comment_on_a_blocked_box_is_told_to_the_handler_and_changes_no_state(
     before = [(n.id, n.state) for n in [a for a in auto.cards.get("1").artifacts if a.type == "plan"][-1].nodes]
     told = auto.cards.comment("1", Comment(artifact=place, box="b", text="Pense au cache."), DIRECTOR)
     assert told.count == 1
-    assert mail(auto)[-1].startswith("Commentaire du Directeur sur la boîte `b` « Données » de ta carte 1 « Le DAG » : Pense au cache.")
+    assert mail(auto)[-1] == "Commentaire, boîte `b` « Données » : Pense au cache."
     assert [(n.id, n.state) for n in [a for a in auto.cards.get("1").artifacts if a.type == "plan"][-1].nodes] == before
     assert [c.text for c in box(auto, "b").comments] == ["Pense au cache."]
     assert open_types(auto) == ["plan"]

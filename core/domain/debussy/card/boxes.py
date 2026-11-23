@@ -142,8 +142,6 @@ def sendable(held: Mapping[int, Artifact], given: Given, batch: Sequence[tuple[i
 
 
 def message(
-    card: int,
-    title: str,
     sent: Sent,
     said: Sequence[tuple[str, str]],
     word: str,
@@ -153,7 +151,7 @@ def message(
     """What the handler is told of a box sent, once: the box (« renvoyée » when it was done already), each answer in words with its
     note, the Director's word, then what the box unblocks, by comparing the states `before` and `after` (the boxes that need it and had
     a need still undone before it, none now)."""
-    head = f"Boîte traitée sur ta carte {card} « {title} » : `{sent.id}` « {sent.label} »" + (" (renvoyée)" if sent.resent else "")
+    head = f"Boîte traitée, `{sent.id}` « {sent.label} »" + (" (renvoyée)" if sent.resent else "")
     lines = [head, *(f"- {t}" + (f"\n  Note : {n}" if n else "") for t, n in said)]
     if word:
         lines.append(f"Message du Directeur : {word}")

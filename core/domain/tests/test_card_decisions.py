@@ -392,8 +392,7 @@ def test_a_decision_that_is_not_green_moves_nothing_and_its_note_goes_to_the_han
     assert (decided.taken.green, decided.taken.note, decided.told) == (False, "Trop large : une page seulement.", "queued")
     assert auto.cards.get(c).card.state == "framing" and auto.cards.get(c).awaited == []  # the handler's turn
     told = auto.sessions.get("card-1").messages[-1].body
-    assert told.startswith("Décision sur ta carte 1 « Un tableau » : Verdict de cadrage : Réviser le cadrage.")
-    assert "Note : Trop large : une page seulement." in told and "`debussy card show --id 1`" in told
+    assert told == "Décision, Verdict de cadrage : Réviser le cadrage.\nNote : Trop large : une page seulement."
     deposit(auto, c, "framing", tmp_path)  # a new framing: the decision is awaited again
     assert [x.id for x in auto.cards.get(c).awaited] == ["framing"]
 
@@ -504,9 +503,7 @@ def test_a_line_of_a_kind_its_type_declares_is_written_by_whom_it_allows_and_tol
         "",
     )
     answered = auto.cards.write(c, Write(kind="answer", text="Une seule."))
-    assert answered.told == "queued" and auto.sessions.get("card-1").messages[-1].body.startswith(
-        "Au journal de ta carte 1 « Un tableau », Réponse :\nUne seule."
-    )
+    assert answered.told == "queued" and auto.sessions.get("card-1").messages[-1].body == "Réponse : Une seule."  # no anchor
     d = auto.cards.get(c)
     assert [(e.kind, e.label) for e in d.journal][-2:] == [("question", "Question au Directeur"), ("answer", "Réponse")]
     assert [k.id for k in d.writable] == ["answer"]  # what the Director may write, for the console
@@ -556,6 +553,71 @@ def test_the_handler_is_told_of_a_rename_unless_it_made_it_and_keeps_its_name_an
     after = auto.cards.get(c).handler
     assert after is not None and (after.name, after.id) == (before.name, before.id)
     assert [s.id for s in auto.cards.get(c).sessions] == [before.id]
+
+
+# ---- what the handler is told, as the Director said it (card 119)
+
+ASKING = AUTO.replace('id = "review"\nfrom = ["build"]', 'id = "review"\nfrom = ["build"]\ndemandable = ["demo"]').replace(
+    'when = { decision = "framing" }', 'when = { decision = "framing" }\ndemandable = ["demo", "framing"]'
+)
+
+
+@pytest.fixture
+def asking(world):
+    world.define("auto", ASKING)
+    return world
+
+
+def last(w):
+    return w.sessions.get("card-1").messages[-1].body
+
+
+def test_a_decision_with_a_note_and_a_file_reaches_the_handler_with_nothing_added_but_the_paths(auto, tmp_path):
+    from debussy.session import Attachment
+
+    c = new(auto)
+    deposit(auto, c, "framing", tmp_path)
+    auto.cards.decide(c, Decide(decision="framing", option="revise", note="Trop large.", files=[Attachment(name="p.png", data=b"x")]))
+    body = last(auto)
+    head, _, tail = body.partition("\n")
+    assert head == "Décision, Verdict de cadrage : Réviser le cadrage."
+    assert tail.startswith("Note : Trop large.") and "p.png" in tail
+    assert "Relis-la" not in body and "ta carte" not in body and "Un tableau" not in body
+
+
+def test_a_green_decision_says_green_before_the_full_stop(auto, tmp_path):
+    c = new(auto)
+    deposit(auto, c, "framing", tmp_path)
+    decide(auto, c, "framing", "go")
+    assert last(auto) == "Décision, Verdict de cadrage : Go (verte)."
+
+
+def test_a_decision_with_a_demand_carries_its_line_without_an_order(asking, tmp_path):
+    from debussy.card import Ask
+
+    c = new(asking)
+    deposit(asking, c, "framing", tmp_path)
+    asking.cards.decide(c, Decide(decision="framing", option="revise", note="Encore.", ask=Ask(required=["demo"])))
+    body = last(asking)
+    assert body.startswith("Décision, Verdict de cadrage : Réviser le cadrage.\nNote : Encore.\nDemande, pour « ")
+    assert body.endswith("« La démo » (obligatoire).")
+    assert "dépose-les" not in body and "Relis-la" not in body
+
+
+def test_a_demand_alone_reaches_the_handler_as_its_line(asking):
+    from debussy.card import Ask
+
+    c = new(asking)
+    asking.cards.demand(c, Ask(required=["demo"], optional=["framing"]))
+    body = last(asking)
+    assert body.startswith("Demande, pour « ") and "« La démo » (obligatoire), « Le cadrage » (facultatif)" in body
+    assert "Relis-la" not in body and "ta carte" not in body
+
+
+def test_a_message_told_to_the_handler_reaches_it_as_it_is(auto):
+    c = new(auto)
+    auto.cards.tell(c, "Bonjour")
+    assert last(auto) == "Bonjour"
 
 
 # ---- a decision on an optional artifact (ADR 0021, card 67)

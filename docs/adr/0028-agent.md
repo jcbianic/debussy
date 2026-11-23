@@ -89,7 +89,7 @@ qu'on lui aurait données à la main), son `orchestrator` la session courante de
 
 **D7. Les bords.** `debussy agent list | show`, `GET /agents` et `GET /agents/{key}`, et un onglet Agents dans Observabilité : leur
 nom, leur rôle, leur owner, leur session courante (`<SessionLink>`) et son état, leur coût. On parle à un agent par la brique de son owner (`card tell`,
-`board tell`, la page Instance) ; un verbe `agent tell` viendra avec son premier besoin.
+`board tell`, la page Instance) ; un verbe viendra avec son premier besoin (carte 118 : `agent talk --steward`).
 
 ## Ce qui change dans le registre
 

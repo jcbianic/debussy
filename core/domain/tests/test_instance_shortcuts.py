@@ -8,7 +8,7 @@ import pytest
 
 from debussy.instance import ConsoleCommand, chosen_shortcuts
 from debussy.instance.shortcuts import read, table, with_table, write
-from debussy.instance.upkeep import ROLE
+from debussy.instance.upkeep import STEWARD
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import FILE
 from debussy.kernel.instance import read as definition
@@ -169,7 +169,7 @@ def test_a_session_of_the_instance_on_its_shortcuts_is_told_their_grammar_the_co
     ]
     told = keeper(world, demo, tmp_path).start_shortcuts("Mets g p pour le board produit", commands)
     s = world.sessions.get(told.session).session
-    assert (s.role, s.title) == (ROLE, "Mets g p pour le board produit") and s.owner.startswith(
+    assert (s.role, s.title) == (STEWARD, "Mets g p pour le board produit") and s.owner.startswith(
         "assignment:"
     )  # a subject of the instance's steward
     [launch, _] = world.agent.launches[0]

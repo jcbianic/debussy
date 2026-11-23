@@ -355,38 +355,44 @@ def test_agent_documents_lists_what_an_agent_keeps_prints_one_and_says_who_keeps
     assert agent(world, monkeypatch, "documents", noun="agent").exit_code != 0
 
 
-# ---- the Director talks about an agent with the instance's steward (card 34)
+# ---- the Director talks about an agent with the instance's steward: `agent talk --steward` (card 118)
 
 
-def test_tell_opens_a_thread_with_the_steward_about_the_agent_then_speaks_in_it_or_in_a_new_one(world, cli, monkeypatch, tmp_path):
+def steward_of(world, monkeypatch, tmp_path):
     learnt(world)
     monkeypatch.delenv("DEBUSSY_SESSION_ID", raising=False)
     monkeypatch.setattr(
         wiring, "debussy", lambda s=None: world.debussy_for(Settings(home=None, runtime=tmp_path / "st", instance=read(tmp_path)))
     )
     (tmp_path / "debussy.toml").write_text('[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\n')
-    r = run.invoke(debussy.app, ["agent", "tell", "--id", "lead", "Que", "penses-tu", "d'elle", "?"])
+
+
+def test_talk_with_steward_speaks_to_the_instance_s_steward_about_the_agent(world, cli, monkeypatch, tmp_path):
+    steward_of(world, monkeypatch, tmp_path)
+    talk = ["agent", "talk", "--steward", "--id"]
+    r = run.invoke(debussy.app, [*talk, "lead", "Que", "penses-tu", "d'elle", "?"])
     assert (r.exit_code, r.output) == (0, "started agent-lead run 1\n")
     body = world.sessions.get("agent-lead").messages[0].body
     assert "(lead)" in body and "Tu mènes." in body and body.endswith("Que penses-tu d'elle ?")
-    assert run.invoke(debussy.app, ["agent", "tell", "--id", "lead", "--new", "bis"]).output.startswith("started agent-lead.2")
-    assert run.invoke(debussy.app, ["agent", "tell", "--id", "lead", "--conversation", "agent-lead", "--json", "re"]).exit_code == 0
-    assert run.invoke(debussy.app, ["agent", "tell", "--id", "lead", "--conversation", "zz", "x"]).exit_code == 1
-    assert run.invoke(debussy.app, ["agent", "tell", "--id", "ghost", "x"]).exit_code == 1
-    assert run.invoke(debussy.app, ["agent", "tell", "x"]).exit_code == 2
-    assert run.invoke(debussy.app, ["agent", "tell", "--id", "lead"]).exit_code == 2
+    assert run.invoke(debussy.app, [*talk, "lead", "--new", "bis"]).output.startswith("started agent-lead.2")
+    assert run.invoke(debussy.app, [*talk, "lead", "--conversation", "agent-lead", "--json", "re"]).exit_code == 0
+    assert run.invoke(debussy.app, [*talk, "lead", "--conversation", "zz", "x"]).exit_code == 1
+    assert run.invoke(debussy.app, [*talk, "ghost", "x"]).exit_code == 1
+    assert run.invoke(debussy.app, ["agent", "talk", "--steward", "x"]).exit_code == 2
+    assert run.invoke(debussy.app, [*talk, "lead"]).exit_code == 2
 
 
-def test_tell_is_refused_inside_a_session(world, cli, monkeypatch, tmp_path):
-    learnt(world)
-    (tmp_path / "debussy.toml").write_text('[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\n')
-    lead = world.sessions.get("lead-7").session.id
-    monkeypatch.setattr(
-        wiring, "debussy", lambda s=None: world.debussy_for(Settings(home=None, runtime=tmp_path / "st", instance=read(tmp_path)))
-    )
-    monkeypatch.setenv("DEBUSSY_SESSION_ID", lead)
-    r = run.invoke(debussy.app, ["agent", "tell", "--id", "lead", "x"])
+def test_talk_with_steward_is_refused_inside_a_session(world, cli, monkeypatch, tmp_path):
+    steward_of(world, monkeypatch, tmp_path)
+    monkeypatch.setenv("DEBUSSY_SESSION_ID", world.sessions.get("lead-7").session.id)
+    r = run.invoke(debussy.app, ["agent", "talk", "--steward", "--id", "lead", "x"])
     assert r.exit_code == 3 and "seul le Directeur" in r.output
+
+
+def test_tell_is_no_command_any_more(world, cli):
+    learnt(world)
+    r = cli("agent", "tell", "--id", "lead", "x")
+    assert r.exit_code != 0 and "No such command" in r.output
 
 
 def test_create_prints_the_emitted_id_and_the_agent_is_listed_by_its_name(world, monkeypatch):

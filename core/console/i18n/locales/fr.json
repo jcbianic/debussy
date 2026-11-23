@@ -356,6 +356,7 @@
         "boardDefinedBare": "a adopté une définition, sans changer ses états",
         "boardTold": "a dit au steward : {text}",
         "boardHandover": "a passé la main à sa relève : {text}",
+        "boardRotation": "a relevé un task steward : {text}",
         "boardNoted": "a noté : {text}",
         "boardIncidentCauseCard": "a signalé un incident ({cause}) sur la carte {card} : {text}",
         "boardIncidentCause": "a signalé un incident ({cause}) : {text}",

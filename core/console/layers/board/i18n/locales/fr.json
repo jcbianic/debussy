@@ -607,6 +607,8 @@
       "start": "Démarrer le Board Steward du board {board}"
     },
     "veille": {
+      "noneStopped": "Aucune carte n'est arrêtée.",
+      "openKeeper": "Ouvrir le task steward {name}",
       "keepsNone": "ne garde aucune carte",
       "stalledSince": "{state} · arrêtée depuis {since}",
       "tried": "essai {n}/{tries}, signalée {at}",

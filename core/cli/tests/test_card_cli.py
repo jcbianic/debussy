@@ -927,6 +927,20 @@ def test_list_by_agent_shows_the_cards_it_serves_and_asks_for_a_board(world, cli
     assert cli("card", "list", "--agent", served).exit_code == 2
 
 
+def test_relations_lists_the_sub_sessions_a_handler_created_in_their_order_of_entry(world, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    me = {"DEBUSSY_SESSION_ID": world.sessions.get("card-1").session.id}
+    for name, role in (("archi", "architect"), ("dev", "developer")):
+        cli("session", "tell", "--create", "--name", name, "--role", role, "--cwd", "/w", "Fais-le.", env=me)
+    [archi] = [x for x in json.loads(cli("card", "relations", "--id", "1", "--json").output)["parties"] if x["name"] == "archi"]
+    sub = archi["key"].removeprefix("session:")  # a test reads the id, the product never does
+    world.sessions.tell(Tell(name="card-1", text="Fait."), Caller("session", sub))
+    out = cli("card", "relations", "--id", "1").output.splitlines()
+    assert out[3].split()[0:2] == ["1", "archi"] and out[4].split()[0:2] == ["2", "dev"]
+    assert "1 run(s)" in out[3] and "↓1 ↑1" in out[3]
+
+
 def test_relations_lists_the_director_the_handler_and_each_delegation_with_what_they_said(world, cli):
     world.define("auto", AUTO)
     cli("card", "create", "--title", "T", "--board", "auto")
@@ -1354,3 +1368,13 @@ def test_relations_says_off_handler_on_the_line_of_a_party_that_wrote_outside_on
     assert [m["lateral"] for m in json.loads(cli("card", "relations", "--id", "1", "--json").output)["messages"] if m["kind"] == "message"][
         -2:
     ] == [True, True]
+
+
+def test_instruments_answers_for_a_sub_session_by_its_name(world, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    me = world.sessions.get("card-1").session.id
+    world.sessions.tell(Tell(name="aide", text="Fais-le.", start=Start(owner=f"session:{me}", cwd="/w")), Caller("session", me))
+    r = cli("card", "instruments", "--id", "1", "--party", "aide")
+    assert r.exit_code == 0
+    assert r.output.splitlines()[0] == "card 1  aide"

@@ -746,7 +746,7 @@ def test_talk_says_something_to_a_recruit_in_a_conversation_of_the_board_and_ref
 def test_the_help_of_the_instance_steward_says_steward_never_master(cli):
     shown = [
         cli("agent", "--help").output,
-        cli("agent", "tell", "--help").output,
+        cli("agent", "talk", "--help").output,
         cli("instance", "--help").output,
         cli("instance", "reload", "--help").output,
     ]

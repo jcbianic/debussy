@@ -138,6 +138,7 @@ class AssignmentView(View):
     archived: bool = False  # all its sessions are
     thread: str = ""  # what its owner gave it to hold, as it was born with it (`Birth.thread`)
     due: bool = False  # its current session, at rest, reached its threshold: it starts a new one, or is relieved, at its next run
+    read_only: bool = False  # it was born read-only (`Birth.read_only`): what a brick above reads to hold its sessions off what writes
 
     @property
     def working(self) -> bool:
@@ -176,6 +177,7 @@ class AssignmentView(View):
             archived=x.archived,
             thread=a.thread,
             due=due,
+            read_only=a.read_only,
         )
 
 

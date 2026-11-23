@@ -469,11 +469,12 @@ INTERFACE = {
     # + names, last_said, SessionView, Told, Attachment: what Board reads of Session, through Agent (ADR 0065, D5);
     # + Library, SkillUsage, skill_usage, SkillSource, LibrarySkill, SkillDetail, Installed: the libraries of skills an agent installs from,
     # their catalogue, and what it did with them, which the gateway answers (ADR 0066); + retire: the same down the line of an owner's
-    # assignments and delegations (card 15); + free_conversation, is_conversation_of, live_conversation, pick_conversation: how a thread is
+    # assignments and delegations (card 15); + free_conversation, is_conversation_of, pick_conversation (live_conversation: card 118, T1, no longer exported): how a thread is
     # found, which the bricks above share (card 34); + fiche: what the instance's steward is told about an agent (card 34)
     # ADR 0067: - functions (an agent has none); + declared (the agents a post may name) and kinds (the kind of post each holds, for [priority])
     # + DocumentList, DocumentRead: the documents an agent keeps, which the gateway answers (card 28, ADR 0068)
     # ADR 0076, H6: - is_conversation_of: a thread is found by what it was born with, not by its name
+    # card 118, T2: - free_conversation, pick_conversation: Agent alone finds a conversation, the Instance Steward's included
     # ADR 0076 (card 58): + resolve: the agent a reference names (an id with a file, else the agent from that template, else the generic
     # one), which the bricks above ask for the agents they name by a word of a template, rather than each keeping its own reading of the files
     # ADR 0076 (card 58, PR 4b): + create, NewAgent, AgentCreated: an agent is born by its name and the system emits its id, as a board is
@@ -488,15 +489,17 @@ INTERFACE = {
     # that ask it and read it): the surface's one door to an agent, over every field the Director writes in; the console and the gateway use both
     # + library_usage: the libraries with the adopted skills a session called, read from what Session keeps (card 113, ticket 3)
     # card 114 (ticket 1): + AgentRecruit: where a team lists an agent that holds no post there, which Board says and Agent folds into its places
+    # card 117 (ticket 1): + archive: an assignment's sessions and its delegations' archived at rest, no run stopped (the end of a steward's rotation)
     "agent": (
-        60,
-        35,
+        57,
+        36,
     ),  # + TemplateView: a template a source offers, listed for the page Library with `update`, its pill (card 102, T12; the gateway answers it, and a view is no verb); + AgentPreview: what the Director reads of a template of a library before it is pulled, the verb `templates.preview` answering it (card 102, T6; ADR 0088); + AvatarView: an avatar a library changed, which the instance's attention carries (card 102, T5); + Avatars: the avatars a library offers and the instance pulls, `Assignments.avatars` (card 102, T4; ADR 0088); its view stays inside
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
+    # card 117 (ticket 2): + end_rotation: a task steward's rotation ended, its assignment archived and a line `rotation` in the board's journal, which Card's pass asks of Board, the owner of the stewards' assignments
     "board": (
         70,
-        49,
+        50,
     ),  # card 116 (ticket 1): + NewIncident, incident: a session writes a snag of the frame in a board's journal (ADR 0065, D7); card 114 (ticket 1): + recruited: where each team lists an agent that holds no post there, from the ledger alone (Agent reads it, so it never asks Agent for its agents); card 87 (87b-1): + THREADS: what a thread a board gives its agents says, read by Agent for a session's label, which no brick above Agent may compose; + named: the names of the boards among the owners of assignments, read from the ledger alone, which Agent's port `places` asks and the console polls through `/assignments` (card 89); + team: the agents a delegation born under a board is bounded to, for Agent's port (card 42, ADR 0079); + Talks, talk, talks: the Director talks to a recruit of a board, read-only (card 42, ADR 0079); - POSTE_INSTANCE: the transition of the posts' composed ids is over (card 58, PR 5c); + rekey (ADR 0076, card 58, PR 5b): the boards' files under the ids the ledger's migration drew, a verb of that one migration, to remove once every instance has passed it; + SCHEMA_V15: the migration that gives the stewards' roles and composed names their new word, steward (ADR 0074), a migration having to be exported; + BoardCreated: the answer to a board asked for carries the id the system emitted (card 58, ADR 0076); + reader: what the module Journal reads its lines with (ADR 0070); + Recruitable, NewRecruit, recruitable, recruit: a board recruits from the console and the CLI (card 3); + removal, delete, and the view Removal: a board deleted with its cards (card 15); + dismiss: a recruit leaves the team (card 42, ADR 0079); + steward_name, post_of: the names of a steward's assignments, composed and cut by Board alone, so that its pass relieves a task steward as it does a stage steward, Card reading them from Board (card 80, T1); + relieve: a steward relieved now by the Director, whatever its threshold, which Card's relieve_steward asks of Board, the owner of the stewards' assignments (card 80, T4)
     "card": (
         75,
@@ -1409,7 +1412,6 @@ IN_RUN = {
     "board/prompts.py": {"debussy board show"},  # where a steward reads its board
     "build.py": {"debussy run output"},  # the end of a detached job points to where its output is read
     "card/model.py": {"debussy card show"},
-    "card/pass_.py": {"debussy card show"},  # the pointer tell_handler adds to what it tells, moved from service.py
     "card/service.py": {"debussy card show"},
     "session/model.py": {"debussy session show"},
 }
