@@ -1772,6 +1772,49 @@ test("a message told to a board's steward is a line in the journal of its board,
   await page.locator("[data-test=instance-journal] li", { hasText: "director a dit au Steward : Et la revue ?" }).waitFor();
 });
 
+test("a journal sticks under the header's real bottom, in a short window: a day's header while it scrolls, and the day a click on the rhythm brings, whole", EACH, async () => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  const settle = () => page.waitForFunction(() => new Promise((done) => {   // the scroll has stopped, and the header with it
+    let last = [-1, -1], still = 0;
+    const tick = () => {
+      const now = [scrollY, document.querySelector(".page-head")?.getBoundingClientRect().bottom ?? 0];
+      still = now[0] === last[0] && now[1] === last[1] ? still + 1 : 0;
+      last = now;
+      still >= 8 ? done(true) : requestAnimationFrame(tick);
+    };
+    tick();
+  }), null, { timeout: 10_000 });
+  const headBottom = () => page.locator(".page-head").evaluate((el) => el.getBoundingClientRect().bottom);
+  for (const [where, open] of [
+    ["[data-test=journal]", async () => { await page.goto(`${BASE}/boards/${fluxId}`); await showTab("Journal"); await page.waitForURL(new RegExp(`/boards/${fluxId}\\?view=journal$`)); }],
+    ["[data-test=instance-journal]", async () => { await page.goto(`${BASE}/instance`); }],
+  ]) {
+    await open();
+    const journal = page.locator(where);
+    const day = journal.locator("[data-test=journal-day]").first();
+    await day.locator("[data-test=journal-episode]").first().waitFor();
+    // scrolling: the first day's header, stuck, is not under the header
+    const dayTop = await day.evaluate((el) => el.getBoundingClientRect().top + scrollY);
+    await page.evaluate((y) => scrollTo(0, y), dayTop + 40);
+    await settle();
+    const stuck = await day.locator(".journal__dayhead").boundingBox();
+    assert.ok(stuck.y >= (await headBottom()) - 1, `${where}: the day's header (${stuck.y}) is under the page header (${await headBottom()})`);
+    // a click on the rhythm, from the top of the page where the header is whole
+    await page.evaluate(() => scrollTo(0, 0));
+    await settle();
+    const rhythm = page.locator("[data-test=journal-rhythm-day]:not([disabled])").first();   // beside the frieze, in its page
+    await rhythm.waitFor();
+    const target = journal.locator(`[data-test=journal-day][data-day="${await rhythm.getAttribute("data-day")}"]`);
+    await rhythm.click();
+    await settle();
+    const [head, first] = [await target.locator(".journal__dayhead").boundingBox(), await target.locator("[data-test=journal-episode]").first().boundingBox()];
+    const bottom = await headBottom();
+    assert.ok(head.y >= bottom - 1, `${where}: the day's header (${head.y}) is under the page header (${bottom}) after the jump`);
+    assert.ok(first.y >= bottom - 1 && first.y + first.height <= page.viewportSize().height, `${where}: the first line (${first.y}, ${first.height}) is not whole in the window under ${bottom}`);
+  }
+  await page.setViewportSize({ width: 1200, height: 800 });
+});
+
 test("a board with two card types: a card is put on it of the type chosen, and framing changes its type from its page", EACH, async () => {
   writeFileSync(join(instance, "boards", "deux.toml"), '[board]\nname = "Deux types"\n[[states]]\nid = "todo"\nlabel = "À faire"\n'
     + '[[states]]\nid = "conception"\nlabel = "Conception"\n[[states]]\nid = "done"\nlabel = "Fait"\nend = "success"\n'
