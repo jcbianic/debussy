@@ -3,8 +3,8 @@ transaction, and the source's file goes. Through `Assignments`, on the world's l
 
 import pytest
 
-from debussy.agent import AssignmentTell, Birth, Learning
-from debussy.kernel.caller import DIRECTOR
+from debussy.agent import AgentPost, Assignments, AssignmentTell, Birth, Learning
+from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 
 SRC, DST = "jb8egn", "e3vfdd"
@@ -198,3 +198,119 @@ def test_a_second_call_after_success_is_not_found_and_changes_nothing(world):
             merge(world, apply=apply)
         assert e.value.kind == Kind.NOT_FOUND
     assert image(world) == before
+
+
+# ------------------------------------------------------------------------------------------------------------------ refusals
+
+
+def refused(world, *, apply=True, caller=DIRECTOR, source=SRC, into=DST, brick=None):
+    """The refusal of a merge (kind, code, why), the ledger and the folder as they were."""
+    folder = world.folder.parent / "agents"
+    before, names = image(world), sorted(p.name for p in folder.glob("*"))
+    with pytest.raises(DomainError) as e:
+        (brick or world.assignments).merge(source, into, caller, apply=apply)
+    assert image(world) == before and sorted(p.name for p in folder.glob("*")) == names
+    return e.value.kind, e.value.code, e.value.why
+
+
+@pytest.mark.parametrize("apply", [True, False])
+def test_a_session_is_refused_in_both_modes(world, apply):
+    files(world, SRC, DST)
+    kind, code, why = refused(world, apply=apply, caller=Caller("session", "x"))
+    assert (kind, code) == (Kind.REFUSED, "DIRECTOR_ONLY") and "Directeur" in why
+
+
+def test_the_same_agent_twice_is_invalid(world):
+    files(world, SRC, DST)
+    kind, code, why = refused(world, into=SRC)
+    assert (kind, code) == (Kind.INVALID, "SAME") and "même" in why
+
+
+def test_an_unknown_source_or_destination_is_not_found(world):
+    files(world, SRC)
+    world.registry.lenient = False  # the fixture's registry adopts what it is asked about
+    for source, into in (("zzzzzz", SRC), (SRC, "zzzzzz")):
+        kind, code, why = refused(world, source=source, into=into)
+        assert (kind, code) == (Kind.NOT_FOUND, "UNKNOWN") and "zzzzzz" in why
+
+
+def test_a_destination_with_no_file_is_refused(world):
+    files(world, SRC)
+    world.registry.adopt([DST], "agent")
+    kind, code, why = refused(world)
+    assert (kind, code) == (Kind.REFUSED, "NO_FILE") and DST in why and "fichier" in why
+
+
+def test_a_source_that_nothing_emitted_is_refused_as_a_template(world):
+    files(world, "hr", DST)
+    kind, code, why = refused(world, source="hr")
+    assert (kind, code) == (Kind.REFUSED, "TEMPLATE") and "modèle" in why
+
+
+def test_a_run_going_is_busy_and_so_is_a_message_waiting_under_a_thread(world):
+    files(world, SRC, DST)
+    told = born(world, "w-1")
+    kind, code, why = refused(world)
+    assert (kind, code) == (Kind.REFUSED, "BUSY") and "run" in why
+    rest(world, told)
+    world.assignments.tell(AssignmentTell(name="w-1", text="Encore."))
+    assert refused(world, apply=False)[:2] == (Kind.REFUSED, "BUSY")
+
+
+def test_a_run_below_a_thread_of_src_is_busy(world):
+    files(world, SRC, DST, "e9vfdd")
+    rest(world, born(world, "w-1", thread="talk"))
+    born(world, "w-2", role="e9vfdd", owner="assignment:1")
+    assert refused(world)[:2] == (Kind.REFUSED, "BUSY")
+
+
+def test_a_post_src_holds_is_refused_and_listed(world):
+    files(world, SRC, DST)
+    held = [AgentPost(agent=SRC, scope="b:1", scope_name="Un", post="Poste B", function="f", weight=1, share=100)]
+    brick = Assignments(world.ledger, world.sessions, ids=world.registry, agents=world.folder.parent / "agents", posts=lambda: held)
+    kind, code, why = refused(world, brick=brick)
+    assert (kind, code) == (Kind.REFUSED, "POSTED") and "Poste B" in why and "Un" in why
+
+
+def test_an_undecided_proposal_is_refused_and_numbered(world):
+    files(world, SRC, DST, "hr")
+    rest(world, born(world, "w-1"))
+    world.assignments.learn(SRC, Learning(among="last", last=5))
+    learning = world.assignments.owned(f"agent:{SRC}").assignments[0]
+    world.ledger.db.execute(
+        "INSERT INTO agent_proposals (agent, assignment, proposed_at, file, why) VALUES (?, ?, 't', 'f', 'w')", (SRC, learning.id)
+    )
+    kind, code, why = refused(world)
+    assert (kind, code) == (Kind.REFUSED, "PROPOSAL") and "1" in why and "proposition" in why
+
+
+def test_documents_src_keeps_are_refused_and_listed(world):
+    folder = files(world, SRC, DST)
+    (folder / f"{SRC}.toml").write_text('owns = ["repo:docs/architecture/"]\n[persona]\nname = "A"\n')
+    kind, code, why = refused(world)
+    assert (kind, code) == (Kind.REFUSED, "OWNS") and "repo:docs/architecture" in why
+
+
+def test_several_obstacles_give_one_refusal_with_the_code_of_the_first(world):
+    folder = files(world, SRC, DST)
+    (folder / f"{SRC}.toml").write_text('owns = ["repo:docs/architecture/"]\n[persona]\nname = "A"\n')
+    born(world, "w-1")
+    kind, code, why = refused(world)
+    assert (kind, code) == (Kind.REFUSED, "BUSY") and "repo:docs/architecture" in why and "run" in why
+
+
+def test_a_proposal_that_came_after_the_first_check_is_refused_in_the_transaction(world, monkeypatch):
+    files(world, SRC, DST)
+    rest(world, born(world, "w-1", thread="talk"))
+    real = world.assignments.archive
+
+    def late(key, caller, reason=""):  # the put aside: after the first check, before the transaction
+        world.ledger.db.execute(
+            "INSERT INTO agent_proposals (agent, assignment, proposed_at, file, why) VALUES (?, 1, 't', 'f', 'w')", (SRC,)
+        )
+        return real(key, caller, reason)
+
+    monkeypatch.setattr(world.assignments, "archive", late)
+    with pytest.raises(DomainError) as e:
+        merge(world)
+    assert e.value.code == "PROPOSAL" and column(world, "SELECT role FROM assignments") == [(SRC,)]
