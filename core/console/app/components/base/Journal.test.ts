@@ -8,7 +8,7 @@ import Journal from "./Journal.vue";
 const NOW = Date.parse("2026-11-09T10:17:00Z");
 const line = (id: number, at: string, more: Partial<JournalLine> = {}): JournalLine => ({
   id, at, actor: "id-1", actor_name: "card-42", owner: "card:42", owner_name: "Le tri", parent: "board:self", kind: "state", text: "build", note: "", to: 0,
-  label: "", weight: "fact", role: "moves", tone: "", state: "build", state_label: "Construction", state_rank: 1, state_ranks: 3, state_end: "", file: null, files: [], ...more,
+  label: "", weight: "fact", role: "moves", tone: "", state: "build", state_label: "Construction", state_rank: 1, state_ranks: 3, state_end: "", file: null, files: [], about: "", ...more,
 });
 const LINES = [
   line(1, "2026-11-08T10:40:00Z", { kind: "artifact", role: "attaches", weight: "trace", text: "demo.gif", file: { name: "demo.gif", label: "La démo", image: true } }),
