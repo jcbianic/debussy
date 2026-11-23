@@ -38,6 +38,8 @@
 .home-row__text { display: grid; gap: 2px; flex: 1 1 260px; min-width: 0; }
 .home-row__text b { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .home-row__text span { color: var(--sk-ink2); font-size: 12.5px; overflow-wrap: anywhere; }
+.home-row__acts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.home-row__text .home-row__refused { padding-left: 8px; border-left: 3px solid var(--sk-warn); color: var(--sk-ink); }
 .home-row__go { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-accent); font-size: 13px; font-weight: 500; white-space: nowrap; }
 
 .home-calm { display: grid; justify-items: start; gap: 10px; padding: 22px 20px; border: var(--sk-stroke) dashed var(--sk-line2); border-radius: var(--sk-panel-radius); background: var(--sk-surface); }

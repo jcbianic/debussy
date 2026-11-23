@@ -116,3 +116,53 @@ test("in target mode the card stays reachable without a reading; in burn it has 
   await set({ quota: { ...none, pacing: PACING() } });
   assert.equal(find("[data-test=quota-card]"), null);
 });
+
+const IN_95_MIN = () => new Date(Date.now() + (95 * 60 + 30) * 1000).toISOString();
+const CLOSED = (until = IN_95_MIN()) => ({ reading: reading([win("five_hour", 0.4), win("seven_day", 1, "rejected")]), level: "bad", fresh: true, probed_at: null, problem: "", expected: NONE, closed: { kind: "seven_day", until } });
+const quiet = (find: (s: string) => Element | null) => find("[data-test=quota-hold]");
+
+test("a closed quota shows its reopening time in the pastille and, in the popover, what is held, when it resumes and the way to relaunch", async () => {
+  const { find, emitted } = await mounted({ account: ACCOUNT, quota: CLOSED(), queued: 3 });
+  assert.equal(find("[data-test=quota-card]")!.getAttribute("data-tone"), "bad");
+  assert.match(find("[data-test=quota-card-until]")!.textContent!, /^\d{2}:\d{2}$/);
+  const hold = quiet(find)!;
+  assert.match(hold.textContent!, /Quota atteint \(7 jours\) : rien ne démarre\./);
+  assert.match(hold.textContent!, /3 cartes attendent en file\. Tout repart seul à \d{2}:\d{2} \(dans 1 h 3\d\)\./);
+  assert.equal(find("[data-test=quota-refused]"), null);
+  const button = find("[data-test=quota-relaunch]") as HTMLButtonElement;
+  assert.match(button.textContent!, /Relancer maintenant/);
+  button.click();
+  assert.equal(emitted.relaunch?.length, 1);
+  assert.match(hold.textContent!, /Lit d'abord le quota par une sonde/);
+});
+
+test("while the probe reads, the button says so and cannot be pressed twice", async () => {
+  const { find } = await mounted({ account: ACCOUNT, quota: CLOSED(), relaunching: true });
+  const button = find("[data-test=quota-relaunch]") as HTMLButtonElement;
+  assert.match(button.textContent!, /Lecture du quota…/);
+  assert.equal(button.disabled, true);
+});
+
+test("a relaunch that found the quota open says everything restarted and how many cards resumed; the card put aside stays paused", async () => {
+  const open = { reading: reading([win("seven_day", 0.3)]), level: "ok", fresh: true, probed_at: "2026-11-09T09:10:00Z", problem: "", expected: NONE, closed: null };
+  const { find } = await mounted({ account: ACCOUNT, quota: open, tried: { at: "2026-11-09T09:10:00Z", ok: true, n: 3 } });
+  const hold = quiet(find)!;
+  assert.equal(hold.getAttribute("data-outcome"), "ok");
+  assert.match(hold.textContent!, /Le quota répond : tout est reparti\./);
+  assert.match(hold.textContent!, /3 cartes ont repris, par paquets\. La carte mise de côté reste en pause\./);
+  assert.equal(find("[data-test=quota-relaunch]"), null);
+  assert.equal(find("[data-test=quota-card-until]"), null, "open again: the pastille shows no time");
+});
+
+test("a relaunch that found the quota still closed says when it tried and gives the reopening time again", async () => {
+  const { find } = await mounted({ account: ACCOUNT, quota: CLOSED(), tried: { at: "2026-11-09T09:26:00Z", ok: false, n: 3 } });
+  assert.match(find("[data-test=quota-refused]")!.textContent!, /Toujours fermé à \d{2}:\d{2} : rien n'est reparti\. Reprise à \d{2}:\d{2} \(dans 1 h 3\d\)\./);
+  assert.ok(find("[data-test=quota-relaunch]"), "it can be tried again");
+});
+
+test("with no reopening time known the block says the probe reads it again; open, there is no block", async () => {
+  const { find, set } = await mounted({ account: ACCOUNT, quota: CLOSED("") });
+  assert.match(quiet(find)!.textContent!, /L'heure de reprise n'est pas connue/);
+  await set({ quota: { reading: reading([win("seven_day", 0.3)]), level: "ok", fresh: true, probed_at: null, problem: "", expected: NONE, closed: null } });
+  assert.equal(quiet(find), null);
+});

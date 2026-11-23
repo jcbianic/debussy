@@ -27,6 +27,8 @@ const groupsOf = (col: CardColumn) => {
   return [...col.groups].sort((a, b) => row(a.parent) - row(b.parent) || a.parent - b.parent);
 };
 const toneOf = (parent: number) => bands.value.find((b) => b.split.parent === parent)?.tone ?? "family";
+/** The order the quota cut the cards on the page in (a card's place in line for it), counted over every card drawn. */
+const turns = computed(() => quotaTurns([...props.columns.flatMap((c) => [...c.states.flatMap((s) => s.cards), ...c.groups.flatMap((g) => g.cards)]), ...props.strays]));
 const emit = defineEmits<{ relaunch: [card: number]; fold: [card: number, to: boolean]; keeper: [card: number, by: string]; decide: [card: number]; agent: [id: string] }>();
 const isFolded = (p: PlacedCard, byState = false) => props.folded[p.card.id] ?? (props.dense || byState);
 /** Whether the state of a halo's card is folded by its board by default, and the state's name when the column has several. */
@@ -49,7 +51,7 @@ const cardHandlerTo = (p: PlacedCard) => (p.activity.handler ? props.sessionTo(p
       <BaseSplitGroup v-for="g in groupsOf(col)" :key="g.parent" :group="g" :split="splitOf(g.parent)" :to="cardTo({ board, id: g.parent })" :tone="toneOf(g.parent)">
         <template #default="{ placed: p }">
           <BaseCardTile :placed="p" :state="stateOf(col, p)?.label ?? ''" :labelled="col.states.length > 1" :meta="p.card.id === g.parent ? splitOf(g.parent) : undefined"
-                        :now="now" :busy="busy" :folded="isFolded(p, stateOf(col, p)?.fold)" :to="cardTo(p.card)" :card-handler-to="cardHandlerTo(p)" :watch="watched[p.card.id]" :faces="facesOf(p)" :deposit-to="depositOf(p)"
+                        :now="now" :busy="busy" :folded="isFolded(p, stateOf(col, p)?.fold)" :to="cardTo(p.card)" :card-handler-to="cardHandlerTo(p)" :watch="watched[p.card.id]" :faces="facesOf(p)" :deposit-to="depositOf(p)" :quota-turn="turns.get(p.card.id)"
                         @relaunch="(card) => emit('relaunch', card)" @decide="(card) => emit('decide', card)" @keeper="(card, by) => emit('keeper', card, by)" @agent="(id) => emit('agent', id)" @fold="(card) => emit('fold', card, !isFolded(p, stateOf(col, p)?.fold))" />
         </template>
       </BaseSplitGroup>
@@ -60,7 +62,7 @@ const cardHandlerTo = (p: PlacedCard) => (p.activity.handler ? props.sessionTo(p
         </div>
         <slot v-if="s.start" name="start" />
         <BaseCardTile v-for="p in s.cards" :key="p.card.id" :placed="p" :state="s.label" :now="now" :busy="busy" :folded="isFolded(p, s.fold)"
-                      :to="cardTo(p.card)" :card-handler-to="cardHandlerTo(p)" :watch="watched[p.card.id]" :faces="facesOf(p)" :deposit-to="depositOf(p)"
+                      :to="cardTo(p.card)" :card-handler-to="cardHandlerTo(p)" :watch="watched[p.card.id]" :faces="facesOf(p)" :deposit-to="depositOf(p)" :quota-turn="turns.get(p.card.id)"
                       @relaunch="(card) => emit('relaunch', card)" @decide="(card) => emit('decide', card)" @keeper="(card, by) => emit('keeper', card, by)" @agent="(id) => emit('agent', id)" @fold="(card) => emit('fold', card, !isFolded(p, s.fold))" />
         <p v-if="col.states.length > 1 && s.grouped > 0" class="columns__state-empty" data-kind="above" data-test="split-above">{{ t('shell.split.above', { n: s.grouped }) }}</p>
         <p v-else-if="!s.cards.length && !s.grouped" class="columns__state-empty">—</p>
@@ -71,7 +73,7 @@ const cardHandlerTo = (p: PlacedCard) => (p.activity.handler ? props.sessionTo(p
     <h2>{{ $t('shell.columns.strays') }}</h2>
     <p>{{ $t('shell.columns.straysText') }}</p>
     <BaseCardTile v-for="p in strays" :key="p.card.id" :placed="p" :state="p.card.state || $t('shell.columns.noState')" stray :now="now" :busy="busy" :folded="isFolded(p)"
-                  :to="cardTo(p.card)" :card-handler-to="cardHandlerTo(p)" :watch="watched[p.card.id]" :faces="facesOf(p)" :deposit-to="depositOf(p)"
+                  :to="cardTo(p.card)" :card-handler-to="cardHandlerTo(p)" :watch="watched[p.card.id]" :faces="facesOf(p)" :deposit-to="depositOf(p)" :quota-turn="turns.get(p.card.id)"
                   @relaunch="(card) => emit('relaunch', card)" @decide="(card) => emit('decide', card)" @keeper="(card, by) => emit('keeper', card, by)" @agent="(id) => emit('agent', id)" @fold="(card) => emit('fold', card, !isFolded(p))" />
   </section>
 </template>

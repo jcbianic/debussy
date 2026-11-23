@@ -374,6 +374,7 @@ class World:
             places=lambda owners: {**self.boards.named(owners), **self.cards.named(owners)},
             team=lambda owner: self.team(owner),
             threads=THREADS,
+            paused=lambda owner: self.cards.aside(owner),
             clock=clock,
         )
         self.terms_of: Callable[[str, str], Any] = lambda owner, role: self.assignments.terms(
@@ -573,6 +574,10 @@ class World:
             boards=self.boards,
             ids=self.registry,
             queue_held=lambda: self.queue.held(),
+            closed=lambda: (
+                self._made[-1].quota().closed if self._made else None
+            ),  # as `build.py` hands it: the quota's, read from the ledger
+            quota_queued=lambda: self.cards.quota_queued(),
             extensions=extensions,
             upstream=upstream,
         )

@@ -166,6 +166,7 @@ class Assignments:
         skills: Library | None = None,
         runtime: Path | None = None,
         repo: Callable[[], Path | None] = lambda: None,
+        paused: Callable[[str], bool] = lambda owner: False,
         clock: Callable[[], str] = now,
         ids: Ids | None = None,
         upstream: Upstream | None = None,
@@ -186,6 +187,7 @@ class Assignments:
         self._busy = threading.local()  # whether this thread is working out labels (`labels`)
         self._threads = {**(threads or {}), **d.OWN_THREADS}  # what each kind of thread says: the owners' and Agent's own
         self._worked: tuple[_Stamp, _Personas] = ((), _Personas())  # the personas worked out, and the stamp of the files they come from
+        self._paused = paused  # whether the owner of an assignment is put aside (a work the Director paused), given by the bricks above
         self._team = team  # the team a root owner bounds a delegation's birth to (None: not bounded), given by the bricks above
         self._isolated = (
             skills is not None
@@ -1029,7 +1031,14 @@ class Assignments:
         reads = self._reads if e.read_only else None  # the mark is kept with the assignment: each launch is worked out under it
         kit = self._translation(Agent.from_kept(e.agent), e.cwd, reads) if e.agent else None
         expects = Agent.from_kept(e.agent).expects(self._denied, reads) if e.agent else ()
-        return LaunchTerms(at=self._at(a, current), instructions=e.brief, hold=e.relief and not a.archived, expects=expects, kit=kit)
+        return LaunchTerms(
+            at=self._at(a, current),
+            instructions=e.brief,
+            hold=e.relief and not a.archived,
+            paused=self._paused(f"{e.owner.kind}:{e.owner.ref}"),
+            expects=expects,
+            kit=kit,
+        )
 
     def _at(self, a: Listed, current: SessionView | None) -> float:
         """The threshold of `a`'s sessions as a share of their window, read for the model of its current session (`Relief.of`), or of the assignment's."""

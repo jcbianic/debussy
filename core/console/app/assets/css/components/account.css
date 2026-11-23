@@ -44,6 +44,7 @@ button.quota-card { cursor: pointer; }
 .quota-card__value small { color: var(--sk-ink3); font-size: 10.5px; font-weight: 500; }
 .quota-card__value[data-tone="warn"] { color: var(--sk-warn); }
 .quota-card__value[data-tone="bad"] { color: var(--sk-bad); }
+.quota-card__until { display: inline-flex; align-items: center; gap: 4px; padding-left: 8px; border-left: 1px solid var(--sk-line2); color: var(--sk-bad); }
 .quota-card__other { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-warn); }
 @media (width < 700px) { .quota-card__value, .quota-card__other-text { display: none; } }
 
@@ -90,3 +91,15 @@ button.quota-card { cursor: pointer; }
 .account-quota__pacing dd { margin: 0; color: var(--sk-ink); }
 .account-quota__pacing p { margin: 0; }
 .account-quota__pacing-state[data-held] { color: var(--sk-warn); }
+
+/* The closed quota's block in the popover (ADR 0094): what is held, when it resumes, the one click to relaunch, and what the last try found. */
+.quota-hold { display: grid; gap: 10px; padding: 12px; border: 1px solid color-mix(in oklab, var(--sk-bad) 45%, transparent); border-radius: 10px; background: color-mix(in oklab, var(--sk-bad) 7%, transparent); }
+.quota-hold__said { display: flex; gap: 8px; margin: 0; color: var(--sk-ink); font-size: 13px; line-height: 1.4; }
+.quota-hold__said .icon-s { margin-top: 2px; color: var(--sk-bad); }
+.quota-hold__said b { display: block; }
+.quota-hold__said span span { color: var(--sk-ink2); }
+.quota-hold__hint { margin: 0; color: var(--sk-ink3); font-size: 11.5px; line-height: 1.4; }
+.quota-hold[data-outcome="ok"] { border-color: color-mix(in oklab, var(--sk-ok) 45%, transparent); background: color-mix(in oklab, var(--sk-ok) 8%, transparent); }
+.quota-hold[data-outcome="ok"] .quota-hold__said .icon-s { color: var(--sk-ok); }
+.quota-hold__refused { display: flex; gap: 8px; margin: 0; padding: 8px 10px; border-left: 3px solid var(--sk-warn); border-radius: 0 8px 8px 0; background: color-mix(in oklab, var(--sk-warn) 10%, transparent); color: var(--sk-ink); font-size: 12.5px; line-height: 1.4; }
+.quota-hold__refused .icon-s { margin-top: 2px; color: var(--sk-warn); }

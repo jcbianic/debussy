@@ -269,6 +269,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         threads=board.THREADS,
         team=lambda owner: delegation_team(cards, boards)(owner),
         repo=lambda: product_clone(boards, s),
+        paused=lambda owner: cards.aside(owner),
         upstream=upstream,
     )  # the agents the bricks above declare, the posts they give and who holds them (the instance's first), their work, what none runs
     boards = board.wire(
@@ -291,6 +292,8 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         boards=boards,
         ids=ids.wire(ledger),
         queue_held=lambda: line.held(),
+        closed=lambda: accounts.quota().closed,
+        quota_queued=lambda: cards.quota_queued(),
         extensions=lambda: extensions.report,
         upstream=upstream,
     )  # the line is wired below

@@ -136,6 +136,22 @@
       "verifyHint": "Un tout petit appel à Mistral : il dépense quelques jetons.",
       "checkOk": "La clé fonctionne (vérifiée {ago}).",
       "checkFailed": "La vérification a échoué : {why}"
+    },
+    "hold": {
+      "title": "Quota atteint ({window}) : rien ne démarre.",
+      "queued": "{n} carte attend en file. | {n} cartes attendent en file.",
+      "reopens": "Tout repart seul à {at} ({in}).",
+      "unknown": "L'heure de reprise n'est pas connue : Debussy relit le quota.",
+      "relaunch": "Relancer maintenant",
+      "relaunching": "Lecture du quota…",
+      "hint": "Lit d'abord le quota par une sonde (un tout petit appel, haiku). S'il répond, les cartes repartent ; sinon rien ne part.",
+      "refused": "Toujours fermé à {at} : rien n'est reparti.",
+      "refusedAgain": "Reprise à {at} ({in}).",
+      "resumed": "Le quota répond : tout est reparti.",
+      "resumedCards": "{n} carte a repris, par paquets. La carte mise de côté reste en pause. | {n} cartes ont repris, par paquets. La carte mise de côté reste en pause.",
+      "reopenedTitle": "Le quota est reparti à {at}.",
+      "reopenedCards": "{n} carte a repris d'elle-même. | {n} cartes ont repris d'elles-mêmes.",
+      "until": "Heure de reprise"
     }
   }
 }

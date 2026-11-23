@@ -1,18 +1,28 @@
 <script setup lang="ts">
 // The header's card: the account's quota at a glance (each window's share, tinted by its level), and in its popover the account it
 // is of, each window with a bar and when it starts again, the way to the consumption (the Observabilité page's tab) and the logout.
-// Dimmed when the reading is stale; nothing before a first reading. When Claude Code was seen logged in to another account than the one
+// A closed quota (ADR 0094, `quota.closed`) shows its reopening time in the pastille, and its popover opens with a block: « Quota atteint : rien ne démarre »,
+// the cards in line (`queued`), when everything resumes by itself and « Relancer maintenant » (`relaunch`, a forced probe); what the last try found is `tried`
+// (the quota answered: everything restarted, or it is still closed), and the popover closing says it was read (`settled`). Dimmed when the reading is stale; nothing before a first reading. When Claude Code was seen logged in to another account than the one
 // the instance expects, it says so, reading or not, and the popover leads to the Compte page. Presenter: the layout reads the account
 // (when the popover opens: Claude Code is asked, never in the background) and logs out.
-import type { Account, AccountPaceKind, AccountPaceMode, AccountQuota } from "../../utils/account";
+import type { Account, AccountPaceKind, AccountPaceMode, AccountQuota, AccountTried } from "../../utils/account";
 
-const props = defineProps<{ quota: AccountQuota | null; account: Account | null; leaving: boolean; failure: string }>();
-const emit = defineEmits<{ open: []; logout: []; pace: [mode: AccountPaceMode, kind: AccountPaceKind] }>();
+const props = withDefaults(defineProps<{ quota: AccountQuota | null; account: Account | null; leaving: boolean; failure: string; queued?: number; relaunching?: boolean; tried?: AccountTried | null }>(), { queued: 0, relaunching: false, tried: null });
+const emit = defineEmits<{ open: []; logout: []; pace: [mode: AccountPaceMode, kind: AccountPaceKind]; relaunch: []; settled: [] }>();
 const open = ref(false);
 const { t } = useI18n();
 const tongue = useTongue();
 const { zone } = useFormat();
-watch(open, (o) => { if (o) emit("open"); });
+watch(open, (o) => { if (o) emit("open"); else emit("settled"); });
+const closed = computed(() => props.quota?.closed ?? null);
+const hold = computed(() => (props.quota?.closed ? quotaHold(props.quota, props.queued, Date.now(), zone.value, tongue.value) : null));
+const resumed = computed(() => (props.tried?.ok && !closed.value ? quotaResumed(props.tried.n, tongue.value) : null));
+const refused = computed(() => {
+  if (!closed.value || !props.tried || props.tried.ok) return "";
+  const again = quotaReopening(closed.value.until, Date.now(), zone.value, tongue.value);
+  return `${t("account.hold.refused", { at: quotaTriedAt(props.tried.at, zone.value) })}${again ? ` ${t("account.hold.refusedAgain", { at: again.at, in: again.in })}` : ""}`;
+});
 const target = computed(() => props.quota?.pacing?.mode === "target");
 const kind = computed(() => (props.quota?.pacing?.kind as AccountPaceKind | undefined) ?? "seven_day");
 const kinds = computed(() => PACE_KINDS.map((k) => ({ id: k.id, label: tongue.value.label(k.label) })));
@@ -21,12 +31,15 @@ const who = computed(() => props.account?.email || props.quota?.expected.seen ||
 
 <template>
   <UPopover v-if="quota && (quota.reading?.windows.length || quota.expected.differs || target)" v-model:open="open" :content="{ side: 'bottom', align: 'end' }">
-    <button type="button" class="quota-card" :data-tone="accountTone(quota.level)" :data-stale="!quota.fresh || undefined"
+    <button type="button" class="quota-card" :data-tone="closed ? 'bad' : accountTone(quota.level)" :data-stale="!quota.fresh || undefined"
             :title="accountExpectedSaid(quota.expected, tongue) || t('account.quotaOf', { seen: quotaSeen(quota, undefined, tongue) })" data-test="quota-card">
       <UIcon name="i-lucide-gauge" class="icon-s" />
       <span class="quota-card__dot" aria-hidden="true" />
       <span v-for="w in quota.reading?.windows" :key="w.kind" class="quota-card__value num" :data-tone="accountTone(w.level)">
         <small>{{ quotaShort(w, tongue) }}</small>{{ quotaPct(w) }}
+      </span>
+      <span v-if="closed" class="quota-card__until num" :title="t('account.hold.until')" data-test="quota-card-until">
+        <UIcon name="i-lucide-clock" class="icon-s" />{{ hold?.at }}
       </span>
       <span v-if="quota.expected.differs" class="quota-card__other" data-test="quota-card-other">
         <UIcon name="i-lucide-user-x" class="icon-s" /><span class="quota-card__other-text">{{ t("account.otherAccount") }}</span>
@@ -52,6 +65,17 @@ const who = computed(() => props.account?.email || props.quota?.expected.seen ||
             <span class="quota-pop__detail">{{ quotaResets(w, Date.now(), zone, tongue) }}<template v-if="quotaPace(w, tongue)"> · {{ quotaPace(w, tongue) }}</template></span>
           </li>
         </ul>
+        <div v-if="hold || resumed" class="quota-hold" :data-outcome="resumed ? 'ok' : undefined" data-test="quota-hold">
+          <p v-if="resumed" class="quota-hold__said">
+            <UIcon name="i-lucide-circle-check" class="icon-s" /><span><b>{{ resumed.title }}</b><span v-if="resumed.detail">{{ resumed.detail }}</span></span>
+          </p>
+          <template v-else-if="hold">
+            <p class="quota-hold__said"><UIcon name="i-lucide-clock" class="icon-s" /><span><b>{{ hold.title }}</b><span>{{ hold.detail }}</span></span></p>
+            <p v-if="refused" class="quota-hold__refused" data-test="quota-refused"><UIcon name="i-lucide-circle-alert" class="icon-s" /><span>{{ refused }}</span></p>
+            <UButton color="primary" icon="i-lucide-refresh-cw" :label="relaunching ? t('account.hold.relaunching') : t('account.hold.relaunch')" :loading="relaunching" :disabled="relaunching" data-test="quota-relaunch" @click="emit('relaunch')" />
+            <p class="quota-hold__hint">{{ t("account.hold.hint") }}</p>
+          </template>
+        </div>
         <div class="quota-pop__pace" data-test="quota-pace">
           <p class="quota-pop__pace-title">{{ t("account.pacing.mode") }}</p>
           <div class="quota-pop__choice" role="group" :aria-label="t('account.pacing.mode')">

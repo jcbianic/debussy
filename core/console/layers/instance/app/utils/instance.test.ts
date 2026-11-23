@@ -42,7 +42,7 @@ test("a dev instance is behind by the commits of its checkout's branch", () => {
 });
 
 test("a ledger the code does not read is the attention's own element, and it takes the pill's tone over the verdict", () => {
-  const alert: Attention = { kind: "ledger_mismatch", tone: "bad", act: "", session: "", session_name: "", session_title: "", status: "", why: "", cycle: "", count: 0, by: "", latest: "", running: "", source: "", updatable: false, changes: [], unfilled: [], names: [], ledger: 75, reads: 74 };
+  const alert: Attention = { kind: "ledger_mismatch", tone: "bad", act: "", session: "", session_name: "", session_title: "", status: "", why: "", cycle: "", count: 0, by: "", latest: "", running: "", source: "", updatable: false, changes: [], unfilled: [], names: [], window: "", until: "", ledger: 75, reads: 74 };
   assert.equal(ledgerMismatch({ ...upkeepAt("nothing"), attention: [alert] }), alert);
   assert.equal(ledgerMismatch(upkeepAt("nothing")), null);
   assert.equal(ledgerMismatch(null), null);
@@ -189,7 +189,7 @@ test("each act has its button, and those that restart everything want a confirma
 });
 
 const upkeepAt = (state: Phase["state"], kind: Phase["kind"] = null): Upkeep => ({
-  sessions: [], defined: null, problem: "", changed: false, changes: [], paused: false, budget_held: false, budget_recomputed: false, pace_held: "", queue_held: "", ledger: 74, reads: 74,
+  sessions: [], defined: null, problem: "", changed: false, changes: [], paused: false, budget_held: false, budget_recomputed: false, pace_held: "", queue_held: "", closed: null, quota_queued: 0, ledger: 74, reads: 74,
   phase: { state, kind, asked_at: "a", done_at: null, why: "", debussy: "", target: "", stage: "", pin: "" }, attention: [],
 });
 
