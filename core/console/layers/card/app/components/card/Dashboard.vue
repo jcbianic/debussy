@@ -182,14 +182,14 @@ watch(() => props.detail.card.id, () => { early.value = false; });
               <div class="card-rel" :data-open="picked !== null || unfolded !== null || joined !== null || undefined" data-test="relations-view">
               <p v-if="readingNote" class="card-rel__lecture" data-test="relations-lecture">{{ readingNote }}</p>
               <CardRelations
-                :relations="relationsAtTime!" :centre="centre" :selected="picked" :instruments="seen" :open="unfolded" :pill="pill" :at="at"
+                :relations="relationsAtTime!" :centre="centre" :selected="picked" :joined="joined" :instruments="seen" :open="unfolded" :pill="pill" :at="at"
                 @select="(k) => (picked = k === centre ? null : k)" @recentre="recentre" @up="up" @unfold="unfold" @pill="(id) => (pill = id)" @join="joinParty" @artifact="(type) => emit('tab', type)"
               >
                 <template #frieze><CardRelationsReplay v-model:at="at" :relations="relations" :end="end" /></template>
               </CardRelations>
               <CardRelationsJoin
                 v-if="joined && join" v-model:message="joinMessage" v-model:files="joinFiles" :name="centreParty(joined)?.name ?? ''" :session="cardPartySession(relations, joined) ?? ''" :chat="join.chat" :now="now"
-                :live="!!join.session && isOngoing(join.session.status)" :archived="join.session?.archived" :busy="join.busy" :failure="join.failure" @close="joined = null" @tell="emit('joinTell')"
+                :live="!!join.session && isOngoing(join.session.status)" :archived="join.session?.archived" :replay="at !== null" :busy="join.busy" :failure="join.failure" @close="joined = null" @tell="emit('joinTell')"
               />
               <CardRelationsInstruments v-else-if="unfolded && unfolded.kind !== 'artifacts' && asked" :name="asked.name" :kind="unfolded.kind" :read="asked.read" :command="command" :tool="tool" :replay="at !== null" @command="(c) => (pill = c ? `cmd:${c}` : null)" />
               <SessionLinkPanel v-else-if="exchange" :view="exchange" :item="null" @step="stepExchange" @close="picked = null">

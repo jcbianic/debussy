@@ -373,7 +373,8 @@
     },
     "join": {
       "label": "{name}'s conversation",
-      "close": "Close"
+      "close": "Close",
+      "now": "now"
     },
     "author": {
       "archived": "Archived session: sending wakes it.",

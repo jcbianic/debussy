@@ -373,7 +373,8 @@
     },
     "join": {
       "label": "La conversation de {name}",
-      "close": "Fermer"
+      "close": "Fermer",
+      "now": "maintenant"
     },
     "author": {
       "archived": "Session archivée : l'envoi la réveille.",

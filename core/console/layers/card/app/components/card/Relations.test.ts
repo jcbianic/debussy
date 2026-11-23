@@ -460,3 +460,23 @@ test("Shift+click or Shift+Enter on a bubble asks to join its conversation, with
   assert.equal(emitted.select, undefined);
   assert.equal(emitted.recentre, undefined);
 });
+
+test("the bubble of the joined party is marked; Escape closes the conversation before anything else; the focus goes back to its bubble", async () => {
+  const r = card(3);
+  const { find, findAll, emitted, set } = await mount(Relations, { relations: r, centre: "assignment:1", selected: "assignment:2", joined: "assignment:2" });
+  assert.deepEqual(findAll("[data-joined]").map((e) => e.getAttribute("data-key")), ["assignment:2"]);
+  key(nodes(find, "assignment:2"), "Escape");
+  assert.deepEqual(emitted.join!.map((a) => a[0]), [null]);
+  assert.equal(emitted.select, undefined);
+  (document.activeElement as HTMLElement | null)?.blur();
+  await set({ joined: null });
+  await new Promise((done) => setTimeout(done, 0));
+  assert.equal(document.activeElement, nodes(find, "assignment:2"));
+});
+
+test("Shift+mousedown on a bubble is refused so that no selection extends; a plain one is not", async () => {
+  const { find } = await mount(Relations, { relations: card(2), centre: "assignment:1", selected: null });
+  const down = (shiftKey: boolean) => { const e = new MouseEvent("mousedown", { bubbles: true, cancelable: true, shiftKey }); nodes(find, "assignment:2")!.dispatchEvent(e); return e.defaultPrevented; };
+  assert.equal(down(true), true);
+  assert.equal(down(false), false);
+});

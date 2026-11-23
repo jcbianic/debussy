@@ -658,3 +658,10 @@ test("a shift-click on the Director joins nothing", async () => {
   shifted(bubble(find, "director"));
   assert.equal(emitted["update:joined"], undefined);
 });
+
+test("recentring keeps the joined conversation open and its bubble marked", async () => {
+  const { find, set } = await mount(Dashboard, joining({ joined: "assignment:2", pair: "assignment:1|assignment:2" }));
+  await set({ centre: "d1" });
+  assert.ok(find("[data-test=join-name]"));
+  assert.equal(bubble(find, "assignment:2")!.getAttribute("data-joined"), "true");
+});

@@ -30,3 +30,33 @@ test("× asks to close and a send asks to tell", async () => {
   find("textarea")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true }));
   assert.equal(emitted.tell?.length, 1);
 });
+
+test("Escape closes the panel and goes no further, unless a field already took it", async () => {
+  const { find, emitted } = await mount(RelationsJoin, props());
+  let reached = 0;
+  document.body.addEventListener("keydown", () => { reached += 1; });
+  find("textarea")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  assert.equal(emitted.close!.length, 1);
+  assert.equal(reached, 0);
+  const taken = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+  taken.preventDefault();
+  find("textarea")!.dispatchEvent(taken);
+  assert.equal(emitted.close!.length, 1);
+});
+
+test("the composer takes the focus on opening, but not on a touch screen", async () => {
+  const { find } = await mount(RelationsJoin, props());
+  assert.equal(document.activeElement, find("textarea"));
+  (document.activeElement as HTMLElement).blur();
+  const was = globalThis.matchMedia;
+  globalThis.matchMedia = ((q: string) => ({ matches: q.includes("coarse") })) as never;
+  try {
+    const touch = await mount(RelationsJoin, props());
+    assert.notEqual(document.activeElement, touch.find("textarea"));
+  } finally { globalThis.matchMedia = was; }
+});
+
+test("it says now only in a replay", async () => {
+  assert.equal((await mount(RelationsJoin, props())).find("[data-test=join-now]"), null);
+  assert.ok((await mount(RelationsJoin, props({ replay: true }))).find("[data-test=join-now]"));
+});
