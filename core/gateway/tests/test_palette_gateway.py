@@ -12,9 +12,9 @@ from debussy.library import Upstream, parse_source
 
 
 def palette_text(**change):
-    light = {k: "#336699" for k in palette.TOKENS} | {k.replace("_", "-"): v for k, v in change.items()}
+    light = dict.fromkeys(palette.TOKENS, "#336699") | {k.replace("_", "-"): v for k, v in change.items()}
     rows = lambda mode: "".join(f'{k} = "{v}"\n' for k, v in mode.items())  # noqa: E731
-    return f'name = "Aurore"\n[light]\n{rows(light)}[dark]\n{rows({k: "#112233" for k in palette.TOKENS})}'
+    return f'name = "Aurore"\n[light]\n{rows(light)}[dark]\n{rows(dict.fromkeys(palette.TOKENS, "#112233"))}'
 
 
 def test_the_library_serves_the_palettes_a_source_offers_their_screen_and_the_pull_over_http(gateway, world, tmp_path):

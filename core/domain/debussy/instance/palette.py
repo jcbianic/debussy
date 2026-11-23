@@ -14,6 +14,8 @@ import re
 import tomllib
 from typing import Literal
 
+from pydantic import Field
+
 from debussy.kernel.errors import invalid
 from debussy.kernel.views import View
 
@@ -35,7 +37,9 @@ LIMIT = 16 * 1024
 
 _NUM = r"[+-]?(?:\d+\.?\d*|\.\d+)"
 _HEX = re.compile(r"#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})")
-_FUNC = re.compile(rf"(?P<f>rgba?|hsla?)\(\s*(?P<a>{_NUM}%?)(?P<s>\s*,\s*|\s+)(?P<b>{_NUM}%?)(?P=s)(?P<c>{_NUM}%?)(?:(?:\s*/\s*|(?P=s))(?P<alpha>{_NUM}%?))?\s*\)")
+_FUNC = re.compile(
+    rf"(?P<f>rgba?|hsla?)\(\s*(?P<a>{_NUM}%?)(?P<s>\s*,\s*|\s+)(?P<b>{_NUM}%?)(?P=s)(?P<c>{_NUM}%?)(?:(?:\s*/\s*|(?P=s))(?P<alpha>{_NUM}%?))?\s*\)"
+)
 
 
 def is_color(value: object) -> bool:
@@ -87,7 +91,9 @@ def parse(text: str) -> tuple[str, dict[str, str], dict[str, str]]:
             raise invalid("BAD_PALETTE", f"{absent[0]} ({mode}) : jeton absent ({len(absent)} manquent)")
         for key, value in given.items():
             if not is_color(value):
-                raise invalid("BAD_PALETTE", f"{key} ({mode}) : {value!r} n'est pas une couleur (hexadécimal, rgb(), rgba(), hsl(), hsla())")
+                raise invalid(
+                    "BAD_PALETTE", f"{key} ({mode}) : {value!r} n'est pas une couleur (hexadécimal, rgb(), rgba(), hsl(), hsla())"
+                )
         if not is_opaque(given["docked"]):
             raise invalid("BAD_PALETTE", f"docked ({mode}) : une couleur opaque est attendue, pas {given['docked']!r}")
         modes.append({k: given[k] for k in TOKENS})
@@ -106,5 +112,5 @@ class PaletteView(View):
     version: str = ""
     update: str = ""
     problem: str = ""
-    light: dict[str, str] = {}
-    dark: dict[str, str] = {}
+    light: dict[str, str] = Field(default_factory=dict)
+    dark: dict[str, str] = Field(default_factory=dict)

@@ -23,9 +23,9 @@ ORBITE = Path(__file__).parents[2] / "console/app/assets/css/theme/palettes/orbi
 
 def made(docked="#f8f9fe", **change):
     """The text of a valid palette; `change` replaces a token of the light mode (`_` stands for `-`)."""
-    light = {k: "#336699" for k in palette.TOKENS} | {"docked": docked} | {k.replace("_", "-"): v for k, v in change.items()}
+    light = dict.fromkeys(palette.TOKENS, "#336699") | {"docked": docked} | {k.replace("_", "-"): v for k, v in change.items()}
     rows = lambda mode: "".join(f'{k} = "{v}"\n' for k, v in mode.items())  # noqa: E731
-    return f'name = "Aurore"\n[light]\n{rows(light)}[dark]\n{rows({k: "#112233" for k in palette.TOKENS})}'
+    return f'name = "Aurore"\n[light]\n{rows(light)}[dark]\n{rows(dict.fromkeys(palette.TOKENS, "#112233"))}'
 
 
 def refusal(fn):
@@ -34,13 +34,28 @@ def refusal(fn):
     return e.value.kind, e.value.code, e.value.why
 
 
-@pytest.mark.parametrize("value", ["#fff", "#ffff", "#a1b2c3", "#a1b2c3d4", "rgb(1 2 3)", "rgb(1 2 3 / .5)", "rgba(1, 2, 3, 0.5)", "hsl(120 50% 40%)"])
+@pytest.mark.parametrize(
+    "value", ["#fff", "#ffff", "#a1b2c3", "#a1b2c3d4", "rgb(1 2 3)", "rgb(1 2 3 / .5)", "rgba(1, 2, 3, 0.5)", "hsl(120 50% 40%)"]
+)
 def test_a_colour_is_hex_or_a_plain_function_of_numbers(value):
     assert palette.is_color(value)
 
 
 @pytest.mark.parametrize(
-    "value", ["red", "url(x.png)", "var(--sk-ink)", "#12", "#12345", "linear-gradient(#fff, #000)", "rgb(1 2)", "rgb(var(--a) 2 3)", "calc(1px)", 5, ""]
+    "value",
+    [
+        "red",
+        "url(x.png)",
+        "var(--sk-ink)",
+        "#12",
+        "#12345",
+        "linear-gradient(#fff, #000)",
+        "rgb(1 2)",
+        "rgb(var(--a) 2 3)",
+        "calc(1px)",
+        5,
+        "",
+    ],
 )
 def test_anything_else_is_not_a_colour(value):
     assert not palette.is_color(value)
