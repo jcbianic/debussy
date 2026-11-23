@@ -973,8 +973,8 @@ class Cards:
             names = keep(c.id, req.files)
             e = self._journals.write(j.written(c.id, self._clock(), caller, k.id, text, req.to, c.state, files=names))
             after = self._after_answers(c) if self._facts(c, *self._journal(c.id)).interactive_at != before.interactive_at else ""
-        to = f" (à la ligne {req.to})" if req.to else ""
-        body = f"Au journal de ta carte {c.id} « {c.title} », {k.label}{to} :\n{text}" + (f"\n{after}" if after else "")
+        to = f", ligne {req.to}" if req.to else ""
+        body = f"{k.label}{to} : {text}" + (f"\n{after}" if after else "")
         told, why = self._pass.tell_handler(c, self._with_paths(c, body, names), caller)
         words = self._words([c], {c.board: cycles})
         return Written(entry=j.read([e], {c.id: c}, self._names([caller]), words)[0], told=told, why=why)
@@ -1023,12 +1023,12 @@ class Cards:
         texts = [t for t, _ in said]
         if sent:
             before = j.box_states(journal, held, sent.type)
-            body = boxes.message(c.id, c.title, sent, said, word, before, after)
+            body = boxes.message(sent, said, word, before, after)
         elif len(said) == 1:
-            body = f"Réponse sur ta carte {c.id} « {c.title} » : {texts[0]}." + (f"\nNote : {said[0][1]}" if said[0][1] else "")
+            body = f"Réponse, {texts[0]}." + (f"\nNote : {said[0][1]}" if said[0][1] else "")
         else:
             lines = (f"- {t}" + (f"\n  Note : {n}" if n else "") for t, n in said)
-            body = f"Réponses sur ta carte {c.id} « {c.title} » :\n" + "\n".join(lines)
+            body = "Réponses :\n" + "\n".join(lines)
         if due:
             body += f"\n{due}"
         if word and not sent:

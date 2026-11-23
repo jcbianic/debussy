@@ -205,7 +205,7 @@ def test_a_whole_box_sent_is_done_with_one_message_that_names_it_its_answers_and
     sent = mail(auto)[before:]
     assert len(sent) == 1
     body = sent[0]
-    assert body.startswith("Boîte traitée sur ta carte 1 « Le DAG » : `a` « Périmètre »\n")
+    assert body.startswith("Boîte traitée, `a` « Périmètre »\n")
     assert "(renvoyée)" not in body
     assert "- Quelle cible ? : X\n  Note : Surtout ça.\n- Quel délai ? : Y" in body
     assert "Message du Directeur : Allons-y." in body
@@ -222,7 +222,7 @@ def test_the_message_says_what_a_box_unblocks_by_comparing_the_states_before_and
 def test_a_box_sent_again_says_it_is_resent(auto, tmp_path):
     place = a_done(auto, tmp_path)
     auto.cards.answer("1", [ans(place, "q1", "y"), ans(place, "q2")], DIRECTOR)
-    assert mail(auto)[-1].startswith("Boîte traitée sur ta carte 1 « Le DAG » : `a` « Périmètre » (renvoyée)\n")
+    assert mail(auto)[-1].startswith("Boîte traitée, `a` « Périmètre » (renvoyée)\n")
     assert box(auto, "a").questions[0].answer.option == "y"
 
 

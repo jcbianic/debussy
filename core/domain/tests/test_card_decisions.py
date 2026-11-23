@@ -503,9 +503,7 @@ def test_a_line_of_a_kind_its_type_declares_is_written_by_whom_it_allows_and_tol
         "",
     )
     answered = auto.cards.write(c, Write(kind="answer", text="Une seule."))
-    assert answered.told == "queued" and auto.sessions.get("card-1").messages[-1].body.startswith(
-        "Au journal de ta carte 1 « Un tableau », Réponse :\nUne seule."
-    )
+    assert answered.told == "queued" and auto.sessions.get("card-1").messages[-1].body == "Réponse : Une seule."  # no anchor
     d = auto.cards.get(c)
     assert [(e.kind, e.label) for e in d.journal][-2:] == [("question", "Question au Directeur"), ("answer", "Réponse")]
     assert [k.id for k in d.writable] == ["answer"]  # what the Director may write, for the console

@@ -277,7 +277,7 @@ def test_a_prototype_answer_says_it_too(card, tmp_path):
     put(card, "maquette", tmp_path, "m.html", PAGE, interactive=True)
     put(card, "framing", tmp_path, "cadrage.md")
     card.cards.write("1", Write(kind="prototype-answer", text="Plutôt la variante B."), DIRECTOR)
-    assert LINE in told(card)
+    assert told(card) == f"Retour sur le prototype : Plutôt la variante B.\n{LINE}"  # the words first, then the line
 
 
 def test_an_answer_on_a_card_with_no_decision_on_pieces_says_nothing_more(card, tmp_path):

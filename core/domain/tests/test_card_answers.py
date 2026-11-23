@@ -156,8 +156,8 @@ def test_the_answer_is_told_to_the_handler_like_any_line_written_by_another(ask)
     answered = put(ask, c, "Une seule.", kind="answer", caller=DIRECTOR, to=q.id)
     assert answered.told == "queued"
     body = ask.sessions.get("card-1").messages[-1].body
-    assert body.startswith(f"Au journal de ta carte 1 « Un tableau », Réponse du Directeur (à la ligne {q.id}) :\nUne seule.")
-    assert "Relis-la" not in body
+    assert body.startswith(f"Réponse du Directeur, ligne {q.id} : Une seule.")
+    assert "Relis-la" not in body and "ta carte" not in body
 
 
 def test_a_line_the_director_may_not_answer_does_not_await_him(ask):
