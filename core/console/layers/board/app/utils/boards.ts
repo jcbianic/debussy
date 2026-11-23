@@ -77,7 +77,8 @@ export const boardRecentConversations = (conversations: readonly BoardConversati
 /** An agent of the board's team (`GET /boards/{id}/recruits`, card 55, ADR 0079): the posts it holds, or its department when it holds none,
  * whether it is at work and how many cards it serves. The Board Steward's holder is the first, the head;
  * the brick's order is the console's, never sorted. */
-export type BoardRecruit = Schemas["Recruit"];
+/** An agent of the team; its role (`title`) and its description are optional here, as for a persona. */
+export type BoardRecruit = Omit<Schemas["Recruit"], "title" | "description"> & Partial<Pick<Schemas["Recruit"], "title" | "description">>;
 
 /** An agent the board could recruit (`GET /boards/{id}/recruitable`, card 3): none of its posts held, `posts` those it could enter. */
 export type BoardRecruitable = Schemas["Recruitable"];

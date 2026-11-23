@@ -14,6 +14,6 @@ const posts = computed(() => boardRecruitSub(props.recruit));
 <template>
   <button type="button" class="recruit-avatar" :title="label" :data-presence="presence" :data-awaits="recruit.awaits || undefined" :aria-label="label" data-test="board-recruit-pill" @click="$emit('open', recruit.agent)">
     <BasePersonaFace :persona="persona" />
-    <span class="recruit-avatar__tip" aria-hidden="true" data-test="board-recruit-tip"><b>{{ recruit.agent_name }}</b><small>{{ posts }}</small><small v-if="presence" data-test="board-recruit-presence">{{ boardPresenceText(presence, tongue) }}</small></span>
+    <span class="recruit-avatar__tip" aria-hidden="true" data-test="board-recruit-tip"><b>{{ recruit.agent_name }}</b><BaseRole :title="recruit.title" :description="recruit.description" /><small>{{ posts }}</small><small v-if="presence" data-test="board-recruit-presence">{{ boardPresenceText(presence, tongue) }}</small></span>
   </button>
 </template>

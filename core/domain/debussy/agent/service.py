@@ -914,7 +914,14 @@ class Assignments:
             return None
         with self._lock:
             role = self._need(owner).entry.role
-        return AgentPersona(id=role, name=self._persona_name(role), has_face=role in self._personas().faced)
+        personas = self._personas()
+        return AgentPersona(
+            id=role,
+            name=self._persona_name(role),
+            has_face=role in personas.faced,
+            title=personas.titles.get(role, ""),
+            description=personas.descriptions.get(role, ""),
+        )
 
     def get(self, key: str, *, named: bool = True) -> AssignmentDetail:
         """One assignment and its sessions. `named`: its owner is shown by the name the brick above gives it (one ask of the port); a brick
@@ -1196,7 +1203,12 @@ class Assignments:
             except DomainError, tomllib.TOMLDecodeError:
                 agents[id] = Agent(id)
         shown = {id: self._unfiled(id) if n == identity.UNNAMED else n for id, n in identity.shown_names(agents, words).items()}
-        worked = _Personas(shown, frozenset(id for id, a in agents.items() if a.persona.face))
+        worked = _Personas(
+            shown,
+            frozenset(id for id, a in agents.items() if a.persona.face),
+            {id: a.persona.title for id, a in agents.items() if a.persona.title},
+            {id: a.persona.description for id, a in agents.items() if a.persona.description},
+        )
         self._worked = (stamp, worked)
         return worked
 
@@ -1444,10 +1456,12 @@ _Stamp = tuple[tuple[str, tuple[int, int] | None], ...]  # `agents/` then each f
 
 @dataclass(frozen=True)
 class _Personas:
-    """What a person reads of the instance's agents, by id: their names (`identity.shown_names`) and those with a face to fetch."""
+    """What a person reads of the instance's agents, by id: their names (`identity.shown_names`), those with a face to fetch, their role and its description."""
 
     names: dict[str, str] = field(default_factory=dict)
     faced: frozenset[str] = frozenset()
+    titles: dict[str, str] = field(default_factory=dict)  # the role of those that write one (`persona.title`)
+    descriptions: dict[str, str] = field(default_factory=dict)
 
 
 def _stat(path: Path) -> tuple[int, int] | None:

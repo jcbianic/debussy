@@ -31,6 +31,13 @@ test("a persona's crowned face and name replace the word; its post's name, Board
   assert.deepEqual(emitted.open, [[]]);
 });
 
+test("the persona's role is under its name, and absent when it has none", async () => {
+  const withRole = await mount(StewardPill, { board, steward, waiting: 0, persona: { ...ravel, title: "Product Owner", description: "Tient le cap." } });
+  assert.equal(withRole.find("[data-test=role]")!.textContent, "Product Owner");
+  const bare = await mount(StewardPill, { board, steward, waiting: 0, persona: ravel });
+  assert.equal(bare.find("[data-test=role]"), null);
+});
+
 test("a persona with no face shows its initial", async () => {
   const { find } = await mount(StewardPill, { board, steward, persona: { ...ravel, has_face: false }, waiting: 0 });
   assert.equal(find("[data-test=board-steward-pill] .persona__initial")!.textContent!.trim(), "R");

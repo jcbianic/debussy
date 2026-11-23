@@ -13,6 +13,13 @@ test("a session of an agent says who speaks in it, by its persona, where it said
   assert.doesNotMatch(text, /rôle lead/);
 });
 
+test("the role of the agent is beside its name, and absent when it has none", async () => {
+  const { find } = await mount(Meta, { session, persona: { id: "lead", name: "Ravel", has_face: true, title: "Product Owner", description: "Tient le cap." } });
+  assert.equal(find("[data-test=role]")!.textContent, "Product Owner");
+  const bare = await mount(Meta, { session, persona: { id: "lead", name: "Ravel", has_face: true, title: "", description: "" } });
+  assert.equal(bare.find("[data-test=role]"), null);
+});
+
 test("its id is not in the text, and the copy button gives it whole", async () => {
   const { find, emitted } = await mount(Meta, { session });
   assert.doesNotMatch(find("[data-test=meta]")?.textContent ?? "", /3a1b9c0d/);

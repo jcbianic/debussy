@@ -218,9 +218,12 @@ class AgentLink(View):
 
 class AgentPersona(AgentLink):
     """An agent as a conversation shows it, read from the file of today: who speaks (`name`, as `identity.shown_names` says it), whether it has a face to
-    fetch (`has_face`: the image itself is served by `Assignments.face`)."""
+    fetch (`has_face`: the image itself is served by `Assignments.face`), its role and the description of it (`title`, `description`: empty when the file
+    writes none)."""
 
     has_face: bool
+    title: str = ""
+    description: str = ""
 
 
 class AgentOwn(View):

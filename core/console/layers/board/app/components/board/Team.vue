@@ -57,6 +57,7 @@ const dismiss = (agent: string) => {
           </span>
           <span class="board-recruit__text">
             <span class="board-recruit__name">{{ r.agent_name }}</span>
+            <BaseRole :title="r.title" :description="r.description" />
             <small class="board-recruit__posts">{{ boardRecruitSub(r) }}</small>
             <small v-if="presence(r)" class="board-recruit__state" data-test="board-recruit-state">{{ boardPresenceText(presence(r), tongue) }}</small>
           </span>
