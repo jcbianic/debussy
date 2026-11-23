@@ -37,6 +37,9 @@
   report()                   the brick's pass: the end of each run of a delegation since it last read (`Sessions.ended`), told to the
                              current session of its owner, in the name of the delegation's session; an owner with no session (one
                              that owns before it speaks: the Instance Steward) is told nothing
+  merge(source, into, caller, apply=)  the Director's: an agent merged into another (card 121): its assignments, their sessions, its threads about it,
+                             its decided proposals and its learnings take the other's id in one transaction, its open threads put aside first
+                             (`archive`), its file deleted after; the id stays in the registry, `assignments.agent` keeps the provenance
   terms(owner, role)         what an assignment (`assignment:<id>`) says at each launch of one of its sessions' runs (`LaunchTerms`): when
                              its sessions give way to a new one (its threshold, its post's else its model's else the instance's
                              (`Relief.of`), its brief, what the new one is told first, whether its post relieves it) and the tools its
@@ -82,6 +85,7 @@ from debussy.agent.views import (
     AgentCreated,
     AgentDetail,
     AgentListing,
+    AgentMerge,
     AgentPersona,
     AgentPost,
     AgentProposal,
@@ -114,6 +118,7 @@ from debussy.agent.views import (
     Unfilled,
 )
 from debussy.ids import Ids, is_issued
+from debussy.journal import Entry, Journal
 from debussy.kernel.caller import DIRECTOR, Caller, engine, key
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
@@ -154,6 +159,7 @@ class Assignments:
         repo: Callable[[], Path | None] = lambda: None,
         clock: Callable[[], str] = now,
         ids: Ids | None = None,
+        journal: Journal | None = None,
     ):
         """`agents`: the instance's `agents/` folder, where it declares its agents (None: Debussy runs bare, no instance declares any);
         `labels`: what a person reads for each kind of post the bricks above give (a word with none is read as itself); `posts`: every post they give and the agents who hold
@@ -185,6 +191,7 @@ class Assignments:
             agents, runtime or (agents.parent / "runtime" if agents is not None else Path("runtime")), self._owned, repo, clock
         )  # the documents an agent keeps, read and edited from its page (ADR 0068); `repo`: where the Product's clone is
         self._ids = ids or Ids(ledger)
+        self._journal = journal or Journal(ledger)  # where a merge is written (card 121)
         if agents is not None and agents.is_dir():
             self._ids.seed([f.stem for f in agents.glob("*.toml") if is_issued(f.stem)], "agent")
         self._folder = Folder(agents)  # the instance's files, read again only when they change
@@ -616,6 +623,48 @@ class Assignments:
             [p] = [p for p in self._store.proposals(id) if p.id == proposal]
         [shown] = self._proposals(id, [p], learnings)
         return shown
+
+    def merge(self, source: str, into: str, caller: Caller = DIRECTOR, apply: bool = False) -> AgentMerge:
+        """The agent `source` merged into `into` (card 121): the open assignments of `source` that hold a thread, and the discussions
+        about it, are put aside (`archive`: no run is stopped); then, in one transaction, its assignments, their sessions, the threads
+        `about:<source>`, its decided proposals and its learnings take `into`, and a line `merged` is written on `agent:<into>` when
+        something moved; then its file is deleted, if it has one. `assignments.agent`, the provenance, and the id in the registry stay."""
+        if not apply:
+            raise NotImplementedError("a preview is card 121's next step")
+        names = self.agent_names([source, into])
+        with self._lock:
+            held = self._store.listed(role=source, archived=False)
+            about = self._store.listed(thread=f"about:{source}", archived=False)
+            free = [self._view(a) for a in held if not a.entry.thread]
+        put_aside = {a.entry.id: a for a in [*(a for a in held if a.entry.thread), *about]}
+        retired = [self._view(a) for a in put_aside.values()] if put_aside else []
+        for a in put_aside.values():
+            self.archive(f"assignment:{a.entry.id}", caller, f"fusionné dans {into}")
+        with self._lock, self._store.transaction():
+            ids, proposals, learnings = self._store.merge(source, into)
+            sessions = self._sessions.recast(source, into)
+            if ids or sessions or proposals or learnings:
+                data = {"from": source, "assignments": str(len(ids)), "sessions": str(sessions), "proposals": str(proposals)}
+                self._journal.write(
+                    Entry(owner=f"agent:{into}", at=self._clock(), actor=caller, kind="merged", data={**data, "retired": str(len(retired))})
+                )
+        gone = self._agents / f"{source}.toml" if self._agents is not None else None
+        deleted = gone is not None and gone.is_file()
+        if gone is not None and deleted:
+            gone.unlink()
+        return AgentMerge(
+            source=source,
+            source_name=names[source],
+            into=into,
+            into_name=names[into],
+            assignments=ids,
+            sessions=sessions,
+            proposals=proposals,
+            retired=retired,
+            open=free,
+            file_deleted=deleted,
+            applied=True,
+        )
 
     # ------------------------------------------------------------------------------------------------------------------- reads
 
