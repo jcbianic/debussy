@@ -2,7 +2,7 @@
 handed what the registry holds of the card's missions (`Member`: their sessions, runs and the messages their sessions received) and
 the lines of its journal, and returns the brick's view (`CardRelations`).
 
-    parties      the Director; the card's missions (its assignments and the sub-sessions of their sessions), each with its depth
+    parties      the Director; the card's missions (its assignments), each with its depth
                  (its handler at 0, a delegation at 1, 2…), one party whatever its number of sessions; and any other sender (the engine, a session of no card), by its key and its name
     messages     what each session of each mission received, put on the parties of its sender and its receiver; a line of the
                  journal signed by a session of a party goes from that party to the Director (a `deposit` when it deposits an
@@ -87,7 +87,7 @@ class Sent:
 
 @dataclass(frozen=True)
 class Member:
-    """A mission of the card, an assignment or a sub-session: its key and name, who owns it (`owner`, `owner_name`), its depth, who it is (`agent`, `persona`), its
+    """A mission of the card, an assignment: its key and name, who owns it (`owner`, `owner_name`), its depth, who it is (`agent`, `persona`), its
     sessions (ids), what they cost together, their runs and the messages they received; `title` is its newest session's, `born_at`
     when it was given."""
 
@@ -107,7 +107,6 @@ class Member:
     sent: Sequence[Sent] = ()
     title: str = ""
     born_at: str = ""
-    via: Literal["assignment", "session"] = "assignment"  # how it was given: `agent delegate`, or `session tell --create`
 
 
 @dataclass(frozen=True)
@@ -150,8 +149,8 @@ def relations(
     lines: Iterable[Line] = (),
     ignored: Collection[str] = (),
 ) -> CardRelations:
-    """The card's relations. `members`: its missions (assignments and sub-sessions), the card's own first (the oldest is its handler), then the delegations;
-    `lines`: its journal, those written by a session; `ignored`: the sessions that are no party's (given by hand)."""
+    """The card's relations. `members`: its missions (assignments), the card's own first (the oldest is its handler), then the delegations;
+    `lines`: its journal, those written by a session; `ignored`: the sessions that are no party's (given by hand, and their sub-sessions)."""
     assignments = members
     members, missions, also = _group(assignments)
     of = {s: m for m in members for s in m.sessions}
@@ -377,13 +376,12 @@ def _mission(m: Member, states: list[RelationState]) -> RelationMission:
 
 def party_of(assignments: Sequence[Member]) -> dict[str, str]:
     """The key of the party of each assignment, by its key: the oldest's of those of one agent under one parent party, top down (the
-    order given is the age within a depth). A mission with no agent is a party of its own, unless it is a sub-session: those of one name
-    under one parent make one (a relief keeps its name). A name never joins an agent."""
+    order given is the age within a depth). An assignment with no agent is a party of its own."""
     party: dict[str, str] = {}
-    found: dict[tuple[str, str, str], str] = {}  # (kind, agent or name, parent party) -> the key of its party
+    found: dict[tuple[str, str, str], str] = {}  # (kind, agent, parent party) -> the key of its party
     for m in sorted(assignments, key=lambda m: m.depth):
         parent = party.get(m.owner, m.owner)
-        group = ("agent", m.agent, parent) if m.agent else ("name", m.name, parent) if m.via == "session" else None
+        group = ("agent", m.agent, parent) if m.agent else None
         party[m.key] = found.setdefault(group, m.key) if group else m.key
     return party
 
