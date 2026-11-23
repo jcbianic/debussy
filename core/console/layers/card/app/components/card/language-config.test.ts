@@ -1,6 +1,7 @@
 // A card's page presenters in English: the words are the catalogue's, the data (titles, names, what the agents wrote) stays as it is.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { nextTick } from "vue";
 import { mount } from "../../../../../test/mount.ts";
 import { inLanguage } from "../../../../../test/i18n.ts";
 import { AWAITED, CHANGES, GROUPS, WAITING } from "../../../test/fixtures.ts";
@@ -57,9 +58,18 @@ test("what waits for the Director is said in English, with the answer's button a
     assert.equal(find("[data-test=card-reply-14-answer]")!.textContent!.trim(), "Answer");
     assert.equal(find("[data-test=card-reply-14]")!.getAttribute("placeholder"), "Your answer");
     assert.equal(text(find, "[data-test=card-ticket-16] [data-test=card-ticket-other]"), "A session answers; the Director has nothing to write.");
-    const decisions = await mount(Decisions, { decisions: [AWAITED], busy: false, failure: "", card: { id: 7, title: "Le tri", state: "validation" } });
-    assert.match(text(decisions.find, "[data-test=card-decisions-id]"), /No\. 7/);
+    const decisions = await mount(Decisions, { decisions: [AWAITED], busy: false, failure: "", groups: GROUPS, viewing: "framing", consequences: true });
+    assert.equal(text(decisions.find, "[data-test=card-decision-on]"), "on La démo v1");
+    assert.match(text(decisions.find, "[data-test=card-decision-deposit]"), /^Deposited on .* by card-1$/);
+    assert.equal(text(decisions.find, "[data-test=card-decision-open]"), "Open");
+    assert.match(text(decisions.find, "[data-test=card-consequences-toggle]"), /^Consequences/);
+    assert.match(text(decisions.find, "[data-test=card-consequences]"), /Opens the way on\. Note optional\./);
+    assert.match(text(decisions.find, "[data-test=card-consequences]"), /Goes back to the handler with the note; the verdict is asked again after a new deposit\. Note required\./);
+    (decisions.find("[data-test=card-option-validation-fix]") as HTMLButtonElement).click();
+    await nextTick();
     assert.equal(decisions.find("[data-test=card-note-validation]")!.getAttribute("placeholder"), "A note, for the handler");
+    assert.equal(text(decisions.find, "[data-test=card-note-cancel-validation]"), "Cancel");
+    assert.equal(text(decisions.find, "[data-test=card-note-send-validation]"), "Send");
   });
 });
 

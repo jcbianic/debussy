@@ -48,10 +48,11 @@ export function useCardPage(id: Ref<string>) {
   };
   const dag = useCardDagNav(() => (shelf.value?.form === "dag" ? shelf.value.versions.at(-1)?.deposits.at(-1)?.nodes ?? [] : []), () => `${id.value}:${shelf.value?.type ?? ""}`, box);
   const widened = useCardContexts(() => cardContextDeposit(shelf.value, box.value));   // the wider contexts unfolded, and `c` on the current deposit of the open tab (of a dag, on the box open)
+  const verdict = useCardVerdict(id);   // the verdict band at the foot: unfolded or not, and its consequences
   const pausing = useCardPause(id, card.refresh);
   const relieving = useCardRelief(id, card.refresh);
   const togglePause = () => (data.value?.activity.paused_since ? pausing.resume() : pausing.pause());
-  // The card's commands (ADR 0031; the pages' meta declares them): the next and the previous file of the Diff tab, with two files or more to go between; the open artifact's page; putting the card aside or back; unfolding the wider contexts of a questionnaire.
+  // The card's commands (ADR 0031; the pages' meta declares them): the next and the previous file of the Diff tab, with two files or more to go between; the open artifact's page; unfolding or folding the verdict band, when a decision awaits; putting the card aside or back; unfolding the wider contexts of a questionnaire.
   useCommands(() => ({
     ...cardActs(
       tab.value === CARD_DIFF_TAB && (diff.files.value?.length ?? 0) > 1 ? diff.step : undefined,
@@ -60,6 +61,7 @@ export function useCardPage(id: Ref<string>) {
       widened.toggle(),
       box.value ? () => { box.value = ""; } : undefined,
       shelf.value?.form === "dag" ? dagNext() : undefined,
+      data.value?.awaited.length && !data.value.card.archived_at && !cardAnswerAwaited(data.value.groups).length ? verdict.toggle : undefined,   // `d`: only where the band is drawn
     ),
     ...dag.acts(),
   }));
@@ -127,5 +129,5 @@ export function useCardPage(id: Ref<string>) {
     return done;
   };
   const briefOpen = usePref<boolean>("card-brief-open", false);   // the description folded to a line, for every card, kept for the viewer
-  return { ...card, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, answer, metricsOpen, pausing, relieving, briefOpen, answerDrafts: drafts.answers, contexts: widened.contexts, captureDrafts: drafts.captures, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, chat: talk.chat, pair, lecture, centre, relations: related.relations, instruments: instrumented.reads, wantInstruments, awaitingCount: waiting.count, awaitingNext: waiting.next, ready, journal, tab, setTab, shown: version.shown, fresh: version.fresh, showVersion: version.show, focus, setFocus, texts, links, diff, timeline, cost: costed.data, recap: recapped.data };
+  return { ...card, decideOpen: verdict.open, consequences: verdict.consequences, unfoldVerdict: verdict.unfold, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, answer, metricsOpen, pausing, relieving, briefOpen, answerDrafts: drafts.answers, contexts: widened.contexts, captureDrafts: drafts.captures, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, chat: talk.chat, pair, lecture, centre, relations: related.relations, instruments: instrumented.reads, wantInstruments, awaitingCount: waiting.count, awaitingNext: waiting.next, ready, journal, tab, setTab, shown: version.shown, fresh: version.fresh, showVersion: version.show, focus, setFocus, texts, links, diff, timeline, cost: costed.data, recap: recapped.data };
 }

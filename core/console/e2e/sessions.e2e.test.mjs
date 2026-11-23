@@ -2055,13 +2055,18 @@ test("a card's handler deposits a demo, the Director decides on it from the card
     if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, `bandeau-${palette}-${style}.png`) });   // for a demo, not a check
   }
   await page.evaluate(() => { document.documentElement.dataset.palette = "orbite"; document.documentElement.dataset.style = "orbite"; });
-  assert.ok(await page.locator("[data-test=card-option-validation-fix]").isDisabled());   // « Corriger » asks for a note
+  assert.ok(await page.locator("[data-test=card-option-validation-fix]").isEnabled());   // « Corriger » asks for a note, but it is not disabled: it opens the field
+  assert.equal(await page.locator("[data-test=card-note-validation]").count(), 0);   // no note field before it is chosen
+  assert.equal(await page.locator("[data-test=card-decisions]").getAttribute("data-open"), "true");   // unfolded by default
   assert.equal(await page.locator("[data-test=card-option-validation-ok]").getAttribute("class").then((c) => /bg-primary/.test(c ?? "")), true);   // no note: « Validé » is the main button
   if (process.env.E2E_SHOTS) await page.locator("[data-test=card-decisions]").screenshot({ path: join(process.env.E2E_SHOTS, "decision-1-no-note.png") });   // for a demo, not a check
+  await page.click("[data-test=card-option-validation-fix]");   // opens the note, which goes up with Envoyer
+  await page.locator("[data-test=card-note-validation]").waitFor();
+  assert.ok(await page.locator("[data-test=card-note-send-validation]").isDisabled());   // empty note: Envoyer waits
   await page.fill("[data-test=card-note-validation]", "Trop petit.");
-  await page.waitForFunction(() => /bg-primary/.test(document.querySelector("[data-test=card-option-validation-fix]")?.className ?? ""));   // a note: « Corriger » takes over
+  await page.waitForFunction(() => /bg-primary/.test(document.querySelector("[data-test=card-option-validation-fix]")?.className ?? ""));   // « Corriger » is the main button
   if (process.env.E2E_SHOTS) { await page.mouse.move(0, 0); await page.waitForTimeout(500); await page.locator("[data-test=card-decisions]").screenshot({ path: join(process.env.E2E_SHOTS, "decision-2-note.png") }); }   // for a demo, not a check
-  await page.click("[data-test=card-option-validation-fix]");
+  await page.click("[data-test=card-note-send-validation]");
   await page.locator("[data-test=card-version-meta]", { hasText: "Validation : Corriger" }).waitFor();   // it closed the version
   await page.click("[data-test=card-tab-journal]");
   await page.locator("[data-test=journal] li", { hasText: "a décidé : Validation : Corriger" }).waitFor();

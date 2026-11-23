@@ -23,6 +23,8 @@ const props = defineProps<{
 // The description, opened from the header's button (the page remembers it for the viewer), is drawn under the header.
 const sessionNames = computed(() => Object.fromEntries(props.detail.agents.flatMap((a) => a.sessions.map((s) => [s.id, s.name]))));   // the sessions of the card, by id, to say them by name
 const briefOpen = defineModel<boolean>("briefOpen", { default: false });
+const decideOpen = defineModel<boolean>("decideOpen", { default: true });   // the verdict band, unfolded: the page holds it (`d`, « Décider »)
+const consequences = defineModel<boolean>("consequences", { default: false });   // its consequences, open: the page keeps it for the session
 const who = defineModel<JournalWho>("who", { default: "all" });
 const message = defineModel<string>("message", { default: "" });
 const files = defineModel<File[]>("files", { default: () => [] });
@@ -249,12 +251,12 @@ watch(() => props.detail.card.id, () => { early.value = false; });
       <CardWaiting v-if="detail.waiting.length" :lines="detail.waiting" :now="now" :busy="replying ?? false" :failure="replyFailure ?? ''" @reply="(r) => emit('reply', r)" />
       <CardExpected v-if="expected.length && !inBox" :shelves="expected" :card="detail.card" :board-icon="detail.board_icon" :board-name="detail.board_name" @open="(t) => emit('tab', t)" />
       <CardDecisions
-        v-else-if="detail.awaited.length && !expected.length" :decisions="detail.awaited" :card="detail.card" :board-icon="detail.board_icon" :board-name="detail.board_name" :busy="deciding ?? false" :failure="decideFailure ?? ''" :types="detail.type?.artifacts ?? []" :steps="detail.ask_steps"
+        v-else-if="detail.awaited.length && !expected.length" v-model:open="decideOpen" v-model:consequences="consequences" :decisions="detail.awaited" :groups="detail.groups" :viewing="tab" :busy="deciding ?? false" :failure="decideFailure ?? ''" :types="detail.type?.artifacts ?? []" :steps="detail.ask_steps"
         @decide="(c) => emit('decide', c)" @open="(t) => emit('tab', t)"
       />
       <template v-if="detail.ahead.length && !detail.awaited.length">
         <CardDecisions
-          v-if="early" :decisions="detail.ahead" :card="detail.card" :board-icon="detail.board_icon" :board-name="detail.board_name" :busy="deciding ?? false" :failure="decideFailure ?? ''" :types="detail.type?.artifacts ?? []" :steps="detail.ask_steps"
+          v-if="early" v-model:open="decideOpen" v-model:consequences="consequences" :decisions="detail.ahead" :groups="detail.groups" :viewing="tab" :busy="deciding ?? false" :failure="decideFailure ?? ''" :types="detail.type?.artifacts ?? []" :steps="detail.ask_steps"
           @decide="(c) => emit('decide', c)" @open="(t) => emit('tab', t)"
         />
         <UButton v-else color="neutral" variant="outline" icon="i-lucide-gavel" :label="cardAheadText(expected.length > 0, tongue)" data-test="card-ahead-open" @click="early = true" />

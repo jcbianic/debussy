@@ -27,6 +27,19 @@ test("a card's page draws its course, its tabs, the open type and, at its foot, 
   assert.ok(find("[data-test=card-decisions] [data-decision=validation]"));
 });
 
+test("the verdict band is the page's to unfold (`decideOpen`) and its consequences are the page's too; « Ouvrir » shows when the tab open is not its piece", async () => {
+  const { find, emitted, set } = await mount(Dashboard, props({ decideOpen: false, consequences: true, tab: "framing" }));
+  assert.equal(find("[data-test=card-decisions]")!.getAttribute("data-open"), "false");
+  assert.ok(find("[data-test=card-consequences]"));
+  (find("[data-test=card-decision-open]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.tab?.at(-1), ["demo"]);
+  (find("[data-test=card-decision-toggle]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted["update:decideOpen"]?.at(-1), [true]);
+  await set({ decideOpen: true, tab: "demo" });
+  assert.equal(find("[data-test=card-decisions]")!.getAttribute("data-open"), "true");
+  assert.equal(find("[data-test=card-decision-open]"), null);
+});
+
 test("while an answer is awaited, a verdict the brick says may be taken ahead is offered behind a button, then drawn and sent", async () => {
   const { find, emitted } = await mount(Dashboard, props({ detail: detail({ awaited: [], ahead: [AWAITED] }) }));
   assert.ok(find("[data-test=card-expected]"));   // the answer stays the first gesture

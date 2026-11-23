@@ -7,6 +7,7 @@
       "diffNext": "Next file, in the diff",
       "diffPrevious": "Previous file, in the diff",
       "artifactOpen": "Open the artifact full page",
+      "decide": "Decide: unfold or fold the verdict band",
       "pause": "Pause the card, or resume it",
       "questionContext": "Wider context: unfold, fold all",
       "dagBack": "Back to the DAG",
@@ -313,10 +314,20 @@
       "label": "What it awaits",
       "on": "on",
       "onThese": "on {names}",
+      "piece": "{label} v{n}",
+      "deposit": "Deposited on {time} by {who}",
       "since": "awaited for {time}",
+      "open": "Open",
       "note": "A note, for the handler",
-      "and": "and",
-      "noteHint": "{options} needs a note for the handler. | {options} need a note for the handler."
+      "cancel": "Cancel",
+      "send": "Send",
+      "consequences": {
+        "toggle": "Consequences",
+        "opens": "Opens the way on.",
+        "back": "Goes back to the handler with the note; the verdict is asked again after a new deposit.",
+        "noteRequired": "Note required.",
+        "noteOptional": "Note optional."
+      }
     },
     "changes": {
       "reading": "Reading the diff…",

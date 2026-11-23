@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import type { CardDetail } from "../../utils/cards.ts";
+import { detail as fixture } from "../../../test/fixtures.ts";
 import Rail from "./Rail.vue";
 
 const detail = (archived_at: string | null, board = ""): CardDetail => ({
@@ -247,4 +248,10 @@ test("the handler's row opens the exchange in the reading; the other rows still 
   (find("[data-test=rail-agent-steward]") as HTMLButtonElement).click();
   await set({});
   assert.ok(find("[data-test=rail-talk]"));
+});
+
+test("« Décider » is passed on, so that the page unfolds its verdict band", async () => {
+  const { find, emitted } = await mount(Rail, { detail: fixture(), busy: false, failure: "" });
+  (find("[data-test=rail-action]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.decide, [[]]);
 });

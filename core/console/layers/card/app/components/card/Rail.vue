@@ -19,7 +19,7 @@ const props = withDefaults(
 );
 const line = defineModel<CardWrite>("line", { default: () => ({ kind: "", text: "" }) });
 const metricsOpen = defineModel<boolean>("metrics", { default: false });
-const emit = defineEmits<{ type: [to: string]; archive: []; unarchive: []; write: []; demand: [ask: AskBody]; open: [tab: string]; talk: [say: { agent: string; text: string; files?: File[] }]; relieve: [reason: string] }>();
+const emit = defineEmits<{ type: [to: string]; archive: []; unarchive: []; write: []; demand: [ask: AskBody]; open: [tab: string]; decide: []; talk: [say: { agent: string; text: string; files?: File[] }]; relieve: [reason: string] }>();
 const lineFiles = computed({ get: () => line.value.files ?? [], set: (files: File[]) => { line.value = { ...line.value, files }; } });
 const lineText = computed({ get: () => line.value.text, set: (text: string) => { line.value = { ...line.value, text }; } });
 function pickKind(e: Event) { line.value = { ...line.value, kind: (e.target as HTMLSelectElement).value }; }
@@ -44,7 +44,7 @@ function submitType() { if (retype.value) { emit("type", retype.value); retype.v
 </script>
 
 <template>
-  <BaseFold name="card-rail-summary" :title="t('card.rail.summary')" icon="i-lucide-gauge"><CardRailSummary :detail="detail" :links="links" :now="now" @open="(tab) => emit('open', tab)" /></BaseFold>
+  <BaseFold name="card-rail-summary" :title="t('card.rail.summary')" icon="i-lucide-gauge"><CardRailSummary :detail="detail" :links="links" :now="now" @open="(tab) => emit('open', tab)" @decide="emit('decide')" /></BaseFold>
   <BaseFold v-if="card.board" name="card-rail-agents" :title="t('card.rail.agents')" icon="i-lucide-message-circle" :count="detail.agents.length">
     <template v-if="flag" #meta><span class="rail-flag" :data-kind="flag" data-test="rail-agents-flag">{{ flag === "awaits" ? t("card.rail.awaitsOne") : t("card.rail.newMessage") }}</span></template>
     <CardRailAgents :agents="detail.agents" :handler="detail.activity.handler_agent" :card="detail.card.id" :busy="talking" :failure="talkFailure" :told="talked" @talk="(say) => emit('talk', say)" @open="(tab) => emit('open', tab)" />

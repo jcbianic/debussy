@@ -109,7 +109,7 @@ const shown = computed(() => props.pieces.filter((p) => `piece:${p.deposit.id}` 
     </template>
     <template #footer>
       <div v-if="detail" class="card-decide__foot-in" data-test="card-decide-foot">
-        <CardDecisions v-if="detail.awaited.length" :decisions="detail.awaited" :card="detail.card" :board-icon="detail.board_icon" :board-name="detail.board_name" :busy="busy || moving" failure=""
+        <CardDecisions v-if="detail.awaited.length" :decisions="detail.awaited" :groups="detail.groups" :busy="busy || moving" failure=""
                        :types="detail.type?.artifacts ?? []" :steps="detail.ask_steps" @decide="(c) => emit('decide', c)" />
         <BaseNotice v-else tone="info" icon="i-lucide-gavel" data-test="card-decide-nothing">{{ cardDecideNothing(detail, tongue) }}</BaseNotice>
         <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="card-decide-failure">{{ failure }}</BaseNotice>

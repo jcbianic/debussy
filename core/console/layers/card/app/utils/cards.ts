@@ -390,6 +390,7 @@ export const CARD_COMMANDS: PageCommands = { page: tk("card.one"), list: [
   { id: "card.diff.next", label: tk("card.commands.diffNext"), icon: "i-lucide-chevron-down", keys: ["j"] },
   { id: "card.diff.previous", label: tk("card.commands.diffPrevious"), icon: "i-lucide-chevron-up", keys: ["k"] },
   { id: "card.artifact.open", label: tk("card.commands.artifactOpen"), icon: "i-lucide-maximize", keys: ["f"] },
+  { id: "card.decide", label: tk("card.commands.decide"), icon: "i-lucide-gavel", keys: ["d"] },
   { id: "card.pause", label: tk("card.commands.pause"), icon: "i-lucide-circle-pause", keys: ["shift+p"] },
   CARD_QUESTION_CONTEXT,
   CARD_DAG_BACK,
@@ -410,9 +411,9 @@ export const cardArtifactViewed = (form: string, deposit?: Pick<CardArtifact, "n
 /** Their acts: those of the Diff tab, only with two files or more to go between (`step` takes 1 or −1), the artifact's page, only when
  *  the open tab holds a version that has one (`open`), `pause`, which puts the card aside or takes it back when it is not archived, and
  *  `context`, given only when the current deposit has a wider context (without it, `c` is « Nouvelle carte »), `back`, given only with a box open
- *  (otherwise Échap is left to the page), and `next`, given only when another box waits. */
-export const cardActs = (step?: (by: number) => void, open?: () => void, pause?: () => void, context?: () => void, back?: () => void, next?: () => void) => ({
-  "card.diff.next": step && (() => step(1)), "card.diff.previous": step && (() => step(-1)), "card.artifact.open": open, "card.pause": pause, "card.question.context": context, "card.dag.back": back, "card.dag.next": next,
+ *  (otherwise Échap is left to the page), `next`, given only when another box waits, and `decide`, given only when a decision awaits. */
+export const cardActs = (step?: (by: number) => void, open?: () => void, pause?: () => void, context?: () => void, back?: () => void, next?: () => void, decide?: () => void) => ({
+  "card.diff.next": step && (() => step(1)), "card.diff.previous": step && (() => step(-1)), "card.artifact.open": open, "card.pause": pause, "card.question.context": context, "card.dag.back": back, "card.dag.next": next, "card.decide": decide,
 });
 
 /** What a wider context is kept open by: the deposit and the question, so that two versions of one questionnaire never share a state. */
@@ -472,18 +473,24 @@ export const cardArtifactIsVideo = (a: Pick<CardArtifact, "name">) => /\.(mp4|we
 /** An option may be chosen once the note it asks for is written. */
 export const cardCanChoose = (o: CardOption, note: string) => !o.note || !!note.trim();
 
-/** What the verdict says under its note while an option waits for it: those that ask for a note, by their labels (« Réviser et Abandonner
- * demandent une note. »); empty once it is written, or when none asks for one. A disabled button says nothing by itself. */
-export function cardNoteHint(options: readonly CardOption[], note: string, { t }: Tongue): string {
-  const labels = options.filter((o) => o.note).map((o) => o.label);
-  if (!labels.length || note.trim()) return "";
-  const named = labels.length === 1 ? labels[0]! : `${labels.slice(0, -1).join(", ")} ${t("card.decisions.and")} ${labels.at(-1)}`;
-  return t("card.decisions.noteHint", { n: labels.length, options: named });
+/** What each option does, as its data says it and nothing the board did not give: a green option opens the way, another goes back to the
+ *  handler with the note and the verdict is asked again after a new deposit; and whether its note is required or optional. */
+export function cardConsequences(options: readonly CardOption[], { t }: Tongue): { id: string; label: string; text: string }[] {
+  return options.map((o) => {
+    const way = o.green ? t("card.decisions.consequences.opens") : t("card.decisions.consequences.back");
+    const note = o.note ? t("card.decisions.consequences.noteRequired") : t("card.decisions.consequences.noteOptional");
+    return { id: o.id, label: o.label, text: `${way} ${note}` };
+  });
 }
 
-/** The option drawn as the main button: the green one while no note is written, the first one that asks for a note once it is (a note is feedback, a way back). */
-export const cardPrimary = (options: readonly CardOption[], note: string): string | undefined =>
-  (note.trim() ? options.find((o) => o.note) : undefined)?.id ?? options.find((o) => o.green)?.id;
+/** The piece a decision is taken on, for its band's line: the type of the first deposit as its card names it, the version that holds it,
+ *  and when and by whom it was deposited; none when it names no deposit, or its type is not on the card. */
+export function cardDecisionOn(awaited: Pick<CardAwaited, "deposits">, groups: readonly CardGroup[]): { type: string; label: string; n: number; at: string; by: string } | null {
+  const d = awaited.deposits[0], last = awaited.deposits.at(-1);
+  const shelf = d && groups.flatMap((g) => g.types).find((s) => s.type === d.type);
+  const version = shelf?.versions.find((v) => v.deposits.some((x) => x.id === d!.id));
+  return last && shelf && version ? { type: shelf.type, label: shelf.label, n: version.n, at: last.at, by: last.actor_name } : null;
+}
 
 /** The states of a card's links, by the line of the journal each is deposited at. */
 export const cardLinkStates = (links: readonly CardLinkState[]): Record<number, CardLinkState> => Object.fromEntries(links.map((l) => [l.id, l]));
@@ -675,7 +682,7 @@ export type CardAgent = CardDetail["agents"][number];
 
 /** A card's own first gesture, offered at the head of its rail: open the tab where the Director answers or decides, or the open pull
  * request; none when nothing waits for them, or the card is archived. What waits is the brick's (`activity.word`, `awaited`, groups). */
-export type CardRailAction = { label: string; tab?: string; href?: string };
+export type CardRailAction = { label: string; tab?: string; href?: string; decide?: true };
 
 /** The links of a link type, the newest first: a version is one address, shown by its last deposit. */
 export function cardLinkItems(shelf: Pick<CardShelf, "versions">): CardShelf["versions"][number]["deposits"] {
@@ -693,7 +700,7 @@ export function cardRailAction(d: Pick<CardDetail, "card" | "activity" | "awaite
   if (d.card.archived_at) return null;
   const word = d.activity.word;
   if (word === "asks") { const tab = cardAnswerAwaited(d.groups)[0]?.type; return tab ? { label: t("card.rail.answer"), tab } : null; }
-  if (word === "awaits") { const tab = cardVerdictPieces(d.awaited, d.groups)[0]?.type; return tab ? { label: t("card.rail.decide"), tab } : null; }
+  if (word === "awaits") { const tab = cardVerdictPieces(d.awaited, d.groups)[0]?.type; return tab ? { label: t("card.rail.decide"), tab, decide: true } : null; }
   const open = cardPulls(d.groups, links).find((p) => p.state === "open");
   return open ? { label: t("card.rail.openPull"), href: open.url } : null;
 }

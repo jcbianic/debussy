@@ -1,74 +1,106 @@
 <script setup lang="ts">
-// The decisions a card awaits, as its board names them, held at the foot of its page: each says on which deposits it is taken (a
-// click opens their tab, `open`), since when it awaits, and offers its options (a green one opens the way, the others go back to its
-// handler with their note). An option that asks for a note is chosen once it is written, and then is the main button, the green one stepping back. The card computes what it awaits;
-// this draws it and says what was chosen, with what the Director asks for the next step (BaseAsk: the artifacts its step makes demandable, required or optional).
-// The band stays on screen when the page has scrolled, so it says first whose decisions they are: one line of pills (its board, its
-// number, its state, the decision and how long it has awaited), then the card's title, large. Its buttons are as tall as the note they answer.
-import type { CardAwaited, CardChoice, CardView } from "../../utils/cards";
+// The decisions a card awaits, as its board names them, held at the foot of its page as a thin band: a line that stays the same folded or unfolded (a chevron, the decision's
+// name, « sur <piece vN> », and its options at the right: an option without a note goes up at once). A click on the title or on the ground of the line unfolds
+// the band upwards, Échap or a second click folds it, and `d` (a command of the page) does either. Unfolded, it says the piece the decision is taken on (its version,
+// when and by whom it was deposited, since when it waits, « Ouvrir » when the reading shows another one) and, at its right, « Conséquences », a button that says for each option what its data
+// says, folded unless the viewer opened it (the page holds it, in a session cookie). An option that asks for a note opens its field, with Annuler and Envoyer, only then.
+// What the Director asks for a coming step (BaseAsk) stays offered on its folded line. The card computes what it awaits; this draws it and says what was chosen.
+import type { CardAwaited, CardChoice, CardGroup } from "../../utils/cards";
 
 const props = withDefaults(
-  defineProps<{ decisions: readonly CardAwaited[]; busy: boolean; failure: string; types?: readonly { id: string; label: string }[]; steps?: readonly { state: string; label: string; demandable: readonly string[] }[]; card: Pick<CardView, "id" | "title" | "state">; boardIcon?: string; boardName?: string }>(),
-  { types: () => [], steps: () => [], boardIcon: "", boardName: "" },
+  defineProps<{ decisions: readonly CardAwaited[]; busy: boolean; failure: string; groups?: readonly CardGroup[]; viewing?: string; types?: readonly { id: string; label: string }[]; steps?: readonly { state: string; label: string; demandable: readonly string[] }[] }>(),
+  { groups: () => [], viewing: undefined, types: () => [], steps: () => [] },
 );
 const { t } = useI18n();
 const tongue = useTongue();
-const { lasting } = useFormat();
+const { lasting, shortTime } = useFormat();
 const emit = defineEmits<{ decide: [choice: CardChoice]; open: [type: string] }>();
+const open = defineModel<boolean>("open", { default: true });
+const consequences = defineModel<boolean>("consequences", { default: false });
 const notes = ref<Record<string, string>>({});
 const files = ref<Record<string, File[]>>({});   // what goes with each note
+const picked = ref<{ decision: string; option: string } | null>(null);   // the option that asks for a note, chosen: its field is drawn
 const ask = ref(emptyAsk());
-function choose(decision: string, option: string) {
+const titles = ref<HTMLElement[]>([]);
+const rows = computed(() => props.decisions.map((x) => ({ x, on: cardDecisionOn(x, props.groups), says: cardConsequences(x.options, tongue.value) })));
+function send(decision: string, option: string) {
   const asked = askBody(ask.value);
   emit("decide", { decision, option, note: (notes.value[decision] ?? "").trim(), ...((files.value[decision] ?? []).length ? { files: files.value[decision] } : {}), ...(asked ? { ask: asked } : {}) });
-  notes.value = { ...notes.value, [decision]: "" };
-  files.value = { ...files.value, [decision]: [] };
+  forget(decision);
   ask.value = emptyAsk();
 }
-/** Ctrl/Cmd+Enter in a note takes the option the button highlights, when it may be chosen. */
-function primary(x: CardAwaited) {
-  const o = x.options.find((o) => o.id === cardPrimary(x.options, notes.value[x.id] ?? ""));
-  if (o && !props.busy && cardCanChoose(o, notes.value[x.id] ?? "")) choose(x.id, o.id);
+function forget(decision: string) {
+  notes.value = { ...notes.value, [decision]: "" };
+  files.value = { ...files.value, [decision]: [] };
+  if (picked.value?.decision === decision) picked.value = null;
+}
+/** An option that asks for a note opens its field (the band unfolds to show it); any other goes up at once. */
+function choose(x: CardAwaited, option: string) {
+  if (!x.options.find((o) => o.id === option)?.note) return send(x.id, option);
+  picked.value = { decision: x.id, option };
+  open.value = true;
+}
+/** Envoyer, or Ctrl/Cmd+Enter in the note: the option chosen goes up once its note is written. */
+function submit(x: CardAwaited) {
+  const o = x.options.find((o) => o.id === (picked.value?.decision === x.id ? picked.value.option : undefined));
+  if (o && !props.busy && cardCanChoose(o, notes.value[x.id] ?? "")) send(x.id, o.id);
+}
+/** Whether an option is the main button: the one chosen when a note is asked, else the green one. */
+const main = (x: CardAwaited, id: string) => (picked.value?.decision === x.id ? picked.value.option === id : !!x.options.find((o) => o.id === id)?.green);
+/** A click on the line unfolds or folds the band, but for the options and « Ouvrir », which act. */
+function onBar(e: MouseEvent) {
+  if (!(e.target as Element).closest(".card-options, .card-decision__open")) open.value = !open.value;
+}
+function fold() {
+  if (!open.value) return;
+  open.value = false;
+  void nextTick(() => titles.value[0]?.focus());
 }
 </script>
 
 <template>
-  <section class="card-ask" :aria-label="t('card.decisions.label')" data-test="card-decisions">
-    <div class="card-ask__head" data-test="card-decisions-card">
-      <div class="card-ask__pills">
-        <span v-if="boardName || boardIcon" class="card-ask__pill" data-test="card-decisions-board"><UIcon v-if="boardIcon" :name="cardBoardIcon(boardIcon)" />{{ boardName }}</span>
-        <span class="card-ask__pill num" data-test="card-decisions-id">{{ t("card.page.number", { id: card.id }) }}</span>
-        <span v-if="card.state" class="card-ask__pill card-ask__pill--state" data-test="card-decisions-state">{{ card.state }}</span>
-        <template v-for="x in decisions" :key="x.id">
-          <span class="card-decision-title" :data-decision-label="x.id">
-            <UIcon name="i-lucide-gavel" />
-            <b>{{ x.label }}</b>
-            <small v-if="x.deposits.length">{{ t("card.decisions.on") }}
-              <button v-for="d in x.deposits" :key="d.id" type="button" class="card-link card-decision__on" @click="emit('open', d.type)">{{ d.name }}</button>
-            </small>
-            <small v-else-if="x.on.length">{{ t("card.decisions.onThese", { names: x.on.join(", ") }) }}</small>
-            <small v-if="x.since" class="num" data-test="card-decision-since">· {{ t("card.decisions.since", { time: lasting(x.waiting) }) }}</small>
-          </span>
-        </template>
-      </div>
-      <h2 class="card-ask__title" data-test="card-decisions-title">{{ card.title }}</h2>
-    </div>
-    <article v-for="x in decisions" :key="x.id" class="card-decision" :data-decision="x.id">
-      <div class="card-decision__act">
-        <div class="card-decision__note">
-          <BaseComposer surface="decision-note" :about="`card:${card.id}`" :model-value="notes[x.id] ?? ''" mode="form" :placeholder="t('card.decisions.note')" :data-test="`card-note-${x.id}`" :files="files[x.id] ?? []" @update:model-value="(v) => (notes[x.id] = v)" @update:files="(f) => (files[x.id] = f ?? [])" @submit="primary(x)" />
-          <small v-if="cardNoteHint(x.options, notes[x.id] ?? '', tongue)" class="card-decision__hint" :data-test="`card-note-hint-${x.id}`">{{ cardNoteHint(x.options, notes[x.id] ?? "", tongue) }}</small>
-        </div>
+  <section class="card-ask" :aria-label="t('card.decisions.label')" :data-open="open" data-test="card-decisions" @keydown.esc="fold">
+    <article v-for="({ x, on, says }, i) in rows" :key="x.id" class="card-decision" :data-decision="x.id">
+      <div class="card-decision__bar" data-test="card-decision-bar" @click="onBar">
+        <button ref="titles" type="button" class="card-decision__title" :aria-expanded="open" :data-decision-label="x.id" data-test="card-decision-toggle">
+          <UIcon name="i-lucide-chevron-up" class="card-decision__chevron" />
+          <UIcon name="i-lucide-gavel" />
+          <b>{{ x.label }}</b>
+        </button>
+        <small v-if="on" class="card-decision__on" data-test="card-decision-on">{{ t("card.decisions.on") }} {{ t("card.decisions.piece", { label: on.label, n: on.n }) }}</small>
+        <small v-else-if="x.on.length" class="card-decision__on" data-test="card-decision-on">{{ t("card.decisions.onThese", { names: x.on.join(", ") }) }}</small>
         <div class="card-options">
           <UButton
-            v-for="o in x.options" :key="o.id" size="xl" class="card-options__btn" :color="o.id === cardPrimary(x.options, notes[x.id] ?? '') ? 'primary' : 'neutral'" :variant="o.id === cardPrimary(x.options, notes[x.id] ?? '') ? 'solid' : 'outline'"
-            :label="o.label" :loading="busy" :disabled="!cardCanChoose(o, notes[x.id] ?? '')" :data-note="o.note || undefined" :data-test="`card-option-${x.id}-${o.id}`"
-            @click="choose(x.id, o.id)"
+            v-for="o in x.options" :key="o.id" size="lg" class="card-options__btn" :color="main(x, o.id) ? 'primary' : 'neutral'" :variant="main(x, o.id) ? 'solid' : 'outline'"
+            :label="o.label" :loading="busy" :data-note="o.note || undefined" :data-test="`card-option-${x.id}-${o.id}`"
+            @click="choose(x, o.id)"
           />
         </div>
       </div>
+      <div class="card-decision__fold" :inert="!open || undefined" data-test="card-decision-body">
+        <div class="card-decision__body">
+          <div class="card-decision__piece" data-test="card-decision-piece">
+            <small v-if="on" data-test="card-decision-deposit">{{ t("card.decisions.deposit", { time: shortTime(on.at), who: on.by }) }}</small>
+            <small v-if="x.since" class="num" data-test="card-decision-since">{{ t("card.decisions.since", { time: lasting(x.waiting) }) }}</small>
+            <button v-if="on && viewing !== undefined && on.type !== viewing" type="button" class="card-link card-decision__open" data-test="card-decision-open" @click="emit('open', on.type)">{{ t("card.decisions.open") }}</button>
+            <button type="button" class="card-decision__more" :aria-expanded="consequences" data-test="card-consequences-toggle" @click="consequences = !consequences">
+              {{ t("card.decisions.consequences.toggle") }}<UIcon :name="consequences ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" />
+            </button>
+          </div>
+          <ul v-if="consequences" class="card-decision__says" data-test="card-consequences">
+            <li v-for="s in says" :key="s.id"><b>{{ s.label }}</b> {{ s.text }}</li>
+          </ul>
+          <div v-if="picked?.decision === x.id" class="card-decision__note">
+            <BaseComposer surface="decision-note" :about="`card:${x.id}`" :model-value="notes[x.id] ?? ''" mode="form" :placeholder="t('card.decisions.note')" :data-test="`card-note-${x.id}`" :files="files[x.id] ?? []" @update:model-value="(v) => (notes[x.id] = v)" @update:files="(f) => (files[x.id] = f ?? [])" @submit="submit(x)" />
+            <div class="card-decision__noteact">
+              <UButton size="sm" color="neutral" variant="ghost" :label="t('card.decisions.cancel')" :data-test="`card-note-cancel-${x.id}`" @click="forget(x.id)" />
+              <UButton size="sm" color="primary" :label="t('card.decisions.send')" :loading="busy" :disabled="!(notes[x.id] ?? '').trim()" :data-test="`card-note-send-${x.id}`" @click="submit(x)" />
+            </div>
+          </div>
+          <BaseAsk v-if="i === rows.length - 1" v-model:form="ask" :types="types" :steps="steps" />
+        </div>
+      </div>
     </article>
-    <BaseAsk v-model:form="ask" :types="types" :steps="steps" />
-    <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
+    <BaseNotice v-if="failure" class="card-ask__failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
   </section>
 </template>
