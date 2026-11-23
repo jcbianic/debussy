@@ -705,14 +705,6 @@ export function cardRailCourse(course: readonly CardStage[]): { at: number; of: 
   return at < 0 ? null : { at: at + 1, of: steps.length, label: steps[at]!.label };
 }
 
-/** What the card holds, a line a type deposited (a link has its own: the pull requests): its label, its last version and when it was last deposited. */
-export function cardRailArtifacts(groups: readonly CardGroup[]): { type: string; label: string; version: number; at: string }[] {
-  return groups.flatMap((g) => g.types).filter((t) => t.form !== "link" && t.count > 0).map((t) => {
-    const last = t.versions.at(-1);
-    return { type: t.type, label: t.label, version: last?.n ?? 1, at: last?.deposits.at(-1)?.at ?? "" };
-  });
-}
-
 /** The cost's split in a bar: who worked, by part (the handler, the delegations together, what was given by hand), each with its
  * share of the total; the models in a line (« Sonnet 83 % · Opus 17 % »). */
 export function cardRailCost(c: CardCost, tongue: Tongue): { parts: { part: CardCost["parts"][number]["part"]; label: string; cost_usd: number; pct: number }[]; models: string } {

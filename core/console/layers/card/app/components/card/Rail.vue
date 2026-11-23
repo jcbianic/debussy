@@ -1,7 +1,6 @@
 <script setup lang="ts">
 // A card's rail, from « where is it? » to the settings: what it is doing or awaits, where it is on its course and what it cost
-// (RailSummary), the agents that intervened, each one a click from a conversation with the card in its context and unfolding on its sessions (RailAgents), what it
-// holds (RailArtifacts), what it cost and to whom (RailCost), its board's targets and where it stands to them, open when one is over (RailTargets, ADR 0078), its figures (RailMetrics, read when opened), its measure (RailQuality), what the Director asked for
+// (RailSummary), the conversations: the agents that intervened, the handler first, each one a click from a conversation with the card in its context and unfolding on its sessions (RailAgents), what it cost and to whom (RailCost), its board's targets and where it stands to them, open when one is over (RailTargets, ADR 0078), its figures (RailMetrics, read when opened), its measure (RailQuality), what the Director asked for
 // (Demandes), and, folded, its settings: its facts (no move: its handler moves it, ADR 0065), its type (a stray says so, its board's steward puts it back), a line to its journal, and archiving it
 // (BaseArchive, in two steps; it is kept with its journal, but its state no longer changes), or, archived, unarchiving it (one step).
 import type { CardCost, CardDetail, CardLinkState, CardTimelineView, CardWrite } from "../../utils/cards";
@@ -14,9 +13,9 @@ const props = withDefaults(
   defineProps<{
     detail: CardDetail; busy: boolean; failure: string; writing?: boolean; wrote?: string; asking?: boolean; askFailure?: string;
     now?: number; links?: Readonly<Record<number, CardLinkState>>; cost?: CardCost | null; timeline?: CardTimelineView | null;
-    talking?: boolean; talkFailure?: string; talked?: string; relieving?: boolean; relieveFailure?: string;
+    unread?: boolean; talking?: boolean; talkFailure?: string; talked?: string; relieving?: boolean; relieveFailure?: string;
   }>(),
-  { writing: false, wrote: "", asking: false, askFailure: "", now: 0, links: () => ({}), cost: null, timeline: null, talking: false, talkFailure: "", talked: "", relieving: false, relieveFailure: "" },
+  { unread: false, writing: false, wrote: "", asking: false, askFailure: "", now: 0, links: () => ({}), cost: null, timeline: null, talking: false, talkFailure: "", talked: "", relieving: false, relieveFailure: "" },
 );
 const line = defineModel<CardWrite>("line", { default: () => ({ kind: "", text: "" }) });
 const metricsOpen = defineModel<boolean>("metrics", { default: false });
@@ -31,6 +30,7 @@ const askable = computed(() => !!card.value.board && !card.value.archived_at && 
 function submitAsk() { if (asked.value) emit("demand", asked.value); }
 watch(() => props.asking, (now, was) => { if (was && !now && !props.askFailure) ask.value = emptyAsk(); });   // done: empty again; refused: kept, to be corrected
 const card = computed(() => props.detail.card);
+const flag = computed(() => (props.detail.handler?.awaits ? "awaits" : props.unread ? "new" : ""));   // what waits, said in the head even folded: the handler awaits the Director, else it spoke unread
 const targets = computed(() => cardRailTargets(props.detail.targets, tongue.value));
 const facts = computed(() => [
   ...(card.value.board ? [{ label: t("card.rail.factType"), value: props.detail.type?.label || card.value.type || t("card.rail.noType") }] : []),
@@ -45,11 +45,11 @@ function submitType() { if (retype.value) { emit("type", retype.value); retype.v
 
 <template>
   <BaseFold name="card-rail-summary" :title="t('card.rail.summary')" icon="i-lucide-gauge"><CardRailSummary :detail="detail" :links="links" :now="now" @open="(tab) => emit('open', tab)" /></BaseFold>
-  <BaseFold v-if="card.board" name="card-rail-agents" :title="t('card.rail.agents')" icon="i-lucide-users" :count="detail.agents.length">
-    <CardRailAgents :agents="detail.agents" :card="detail.card.id" :busy="talking" :failure="talkFailure" :told="talked" @talk="(say) => emit('talk', say)" />
+  <BaseFold v-if="card.board" name="card-rail-agents" :title="t('card.rail.agents')" icon="i-lucide-message-circle" :count="detail.agents.length">
+    <template v-if="flag" #meta><span class="rail-flag" :data-kind="flag" data-test="rail-agents-flag">{{ flag === "awaits" ? t("card.rail.awaitsOne") : t("card.rail.newMessage") }}</span></template>
+    <CardRailAgents :agents="detail.agents" :handler="detail.activity.handler_agent" :card="detail.card.id" :busy="talking" :failure="talkFailure" :told="talked" @talk="(say) => emit('talk', say)" @open="(tab) => emit('open', tab)" />
     <CardRelieve v-if="detail.handler && !card.archived_at" :busy="relieving" :failure="relieveFailure" @relieve="(reason) => emit('relieve', reason)" />
   </BaseFold>
-  <BaseFold name="card-rail-artifacts" :title="t('card.rail.artifacts')" icon="i-lucide-package"><CardRailArtifacts :groups="detail.groups" :links="links" @open="(tab) => emit('open', tab)" /></BaseFold>
   <BaseFold name="card-rail-cost" :title="t('card.rail.cost')" icon="i-lucide-circle-dollar-sign"><CardRailCost :cost="cost" @open="emit('open', CARD_TIMELINE_TAB)" /></BaseFold>
   <BaseFold v-if="detail.targets.length" name="card-rail-targets" :open="targets.over > 0" :title="t('card.rail.targets')" icon="i-lucide-target" :count="targets.over"><CardRailTargets :targets="detail.targets" /></BaseFold>
   <BaseFold v-model:open="metricsOpen" name="card-rail-metrics" :title="t('card.rail.metrics')" icon="i-lucide-chart-no-axes-column"><CardRailMetrics :timeline="timeline" /></BaseFold>

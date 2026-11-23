@@ -115,3 +115,15 @@ test("past 3 sessions the oldest are folded behind « + N plus anciennes », the
   await set({});
   assert.equal(names().length, 3);
 });
+
+test("the handler's row opens the exchange in the reading and chooses nobody; another row still chooses its agent", async () => {
+  const { find, set, emitted } = await mount(RailAgents, props({ handler: "card-handler" }));
+  (find("[data-test=rail-agent-card-handler]") as HTMLButtonElement).click();
+  await set({});
+  assert.deepEqual(emitted.open, [["echange"]]);
+  assert.equal(find("[data-test=rail-talk]"), null);
+  (find("[data-test=rail-agent-steward]") as HTMLButtonElement).click();
+  await set({});
+  assert.ok(find("[data-test=rail-talk]"));
+  assert.equal(emitted.open.length, 1);
+});

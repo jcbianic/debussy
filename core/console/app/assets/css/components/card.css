@@ -329,6 +329,9 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .rail-steps i[data-status="visited"] { background: var(--sk-ok); }
 .rail-steps i[data-status="current"] { background: var(--sk-accent); }
 .rail-summary__cost { display: flex; justify-content: space-between; align-items: baseline; margin: 0; }
+.rail-flag { padding: 0 6px; border: 1px solid var(--sk-line); border-radius: 999px; font-size: 11px; line-height: 1.6; white-space: nowrap; }
+.rail-flag[data-kind="awaits"] { border-color: var(--sk-human); color: var(--sk-ink); background: color-mix(in oklab, var(--sk-human) 18%, transparent); }
+.rail-flag[data-kind="new"] { border-color: var(--sk-accent); color: var(--sk-accent); }
 .rail-agents { display: flex; flex-direction: column; gap: 2px; }
 .rail-agent-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }   /* wraps: the unfolded sessions take a line of their own under the agent */
 .rail-agent-row .rail-agent { flex: 1; min-width: 0; }
