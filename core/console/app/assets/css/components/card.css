@@ -337,6 +337,7 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .rail-agent .persona__face { grid-area: face; }
 .rail-agent b { grid-area: name; overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 .rail-agent .role { grid-area: role; }
+.rail-agent:not(:has(.role)) { grid-template-areas: "face name status" "face meta status"; }   /* no role: two rows as before, the empty one would take its share of the face's height */
 .rail-agent small { grid-area: meta; }
 .rail-agent .pill { grid-area: status; }
 .rail-talk { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
