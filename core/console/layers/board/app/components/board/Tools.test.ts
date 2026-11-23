@@ -51,7 +51,7 @@ test("a board whose definition does not read has only its views", async () => {
 test("a chip names the agent whose cards are shown, with their number, and its cross removes the filter", async () => {
   const none = await mount(Tools, props());
   assert.equal(none.find("[data-test=board-agent-chip]"), null);
-  const { find, emitted } = await mount(Tools, props({ agent: { agent: "farrenc", agent_name: "Farrenc", has_face: false, missions: 3 } }));
+  const { find, emitted } = await mount(Tools, props({ agent: { agent: "farrenc", agent_name: "Farrenc", has_face: false, cards: 3 } }));
   const chip = find("[data-test=board-agent-chip]")!;
   assert.equal(chip.textContent!.replace(/\s+/g, " ").trim(), "FCartes de Farrenc · 3");
   (find("[data-test=board-agent-clear]") as HTMLButtonElement).click();
@@ -59,6 +59,6 @@ test("a chip names the agent whose cards are shown, with their number, and its c
 });
 
 test("the journal has no chip: the filter is of the cards", async () => {
-  const { find } = await mount(Tools, props({ tab: "journal", agent: { agent: "farrenc", agent_name: "Farrenc", has_face: false, missions: 3 } }));
+  const { find } = await mount(Tools, props({ tab: "journal", agent: { agent: "farrenc", agent_name: "Farrenc", has_face: false, cards: 3 } }));
   assert.equal(find("[data-test=board-agent-chip]"), null);
 });

@@ -383,7 +383,7 @@ class World:
             None
         )  # the team a root owner bounds a delegation's birth to (None: not bounded), a test may hand a made-up port
         self.instance_subjects: list[str] = []  # what the Instance Steward was told: the World's instance runs bare, it starts nothing
-        self.missions: Callable[[str], Any] = lambda id: self.cards.served(
+        self.served: Callable[[str], Any] = lambda id: self.cards.served(
             id
         )  # what the agents serve on a board: Card's, a test may hand a made-up port
         self.chance = lambda ids, weights: random.Random(0).choices(ids, weights)[0]  # how a post draws: fixed, a test may fix another
@@ -412,7 +412,7 @@ class World:
             groups=lambda: self.groups,
             held=lambda id: self.cards.held(id),
             purge=lambda id: self.cards.purge(id),
-            missions=lambda id: self.missions(id),
+            served=lambda id: self.served(id),
             clock=clock,
             ids=self.registry,
         )

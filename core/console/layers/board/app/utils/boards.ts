@@ -123,18 +123,18 @@ export const boardFaceOf = (recruits: readonly BoardRecruit[], agent: string): {
   return r ? { id: r.agent, name: r.agent_name, has_face: r.has_face } : undefined;
 };
 
-/** What a recruit's line says to a screen reader: its name, « au travail » when a session of its missions or reliefs runs here, « vous attend » when a
+/** What a recruit's line says to a screen reader: its name, « au travail » when a session of the cards it serves or its reliefs runs here, « vous attend » when a
  *  conversation of the board has its last word (the brick's `awaits`: a mark of its own, not the dot at work), and its cards in progress. */
-export const boardRecruitState = (r: Pick<BoardRecruit, "agent_name" | "working" | "awaits" | "missions">, { t }: Tongue): string =>
-  [r.agent_name, r.working ? t("board.presence.working") : "", r.awaits ? t("board.recruit.awaits") : "", r.missions ? t("board.recruit.missions", { n: r.missions }) : ""].filter(Boolean).join(", ");
+export const boardRecruitState = (r: Pick<BoardRecruit, "agent_name" | "working" | "awaits" | "cards">, { t }: Tongue): string =>
+  [r.agent_name, r.working ? t("board.presence.working") : "", r.awaits ? t("board.recruit.awaits") : "", r.cards ? t("board.recruit.cards", { n: r.cards }) : ""].filter(Boolean).join(", ");
 
 /** What the button of the number says to a screen reader: what it shows, the cards in progress of that agent. */
-export const boardRecruitFilterText = (r: Pick<BoardRecruit, "agent_name" | "missions">, { t }: Tongue): string =>
-  t("board.recruit.filter", { n: r.missions, name: r.agent_name });
+export const boardRecruitFilterText = (r: Pick<BoardRecruit, "agent_name" | "cards">, { t }: Tongue): string =>
+  t("board.recruit.filter", { n: r.cards, name: r.agent_name });
 
 /** The tip of the number on a recruit's line: its cards in progress, then the reliefs it holds, which the number does not count. */
-export const boardRecruitTip = (r: Pick<BoardRecruit, "missions" | "reliefs">, { t }: Tongue): string =>
-  [t("board.recruit.missions", { n: r.missions }), r.reliefs ? t("board.recruit.reliefs", { n: r.reliefs }) : ""].filter(Boolean).join(", ");
+export const boardRecruitTip = (r: Pick<BoardRecruit, "cards" | "reliefs">, { t }: Tongue): string =>
+  [t("board.recruit.cards", { n: r.cards }), r.reliefs ? t("board.recruit.reliefs", { n: r.reliefs }) : ""].filter(Boolean).join(", ");
 
 /** What a recruit's face says: who it is, its state if the board says one, that a click opens the conversation, and « vous attend » when its agent has the last word of a conversation of the board. */
 export const boardRecruitText = (r: Pick<BoardRecruit, "agent_name" | "awaits">, presence: BoardPresence | undefined, tongue: Tongue): string => {

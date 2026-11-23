@@ -14,7 +14,7 @@ const entry = (id: string, more: Partial<BoardStewardState> = {}) => ({
 const states = (...ids: string[]) => ids.map((id) => ({ id, label: id.toUpperCase() }));
 const routine = (more = {}) => ({ routine: { id: "hygiene", label: "Hygiène d'architecture", every: 360, title: "T", type: "", brief: "", quota: "", places: 0 }, on: true, card: 0, last_at: "", next_at: "2026-11-19T10:12:00Z", held: "waiting", why: "", ...more }) as unknown as BoardRoutine;
 const board = (more = {}) => ({ id: "flux", name: "Flux", problem: "", steward: post("lead"), watch: { pool: 5, stalled: 15 }, ...more }) as unknown as BoardView;
-const recruit = (agent: string) => ({ agent, agent_name: agent.toUpperCase(), has_face: false, posts: [], department: "", working: false, awaits: false, missions: 0, reliefs: 0 }) as unknown as BoardRecruit;
+const recruit = (agent: string) => ({ agent, agent_name: agent.toUpperCase(), has_face: false, posts: [], department: "", working: false, awaits: false, cards: 0, reliefs: 0 }) as unknown as BoardRecruit;
 const props = (more = {}) => ({ board: board(), stewards: [entry("watch")], states: states("a", "b", "c"), routines: [], now: NOW, watch: null, recruits: [recruit("board-steward")], atWork: null, busy: false, failure: "", ...more });
 const watching = (): BoardWatch => ({
   board: "flux", unsaid: [9], stopped: 2,

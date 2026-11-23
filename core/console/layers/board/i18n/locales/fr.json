@@ -20,7 +20,7 @@
       "kept": "{name} tient le poste {post} : il se libère depuis la page Configurer.",
       "awaits": "vous attend",
       "awaitsSuffix": " : vous attend",
-      "missions": "{n} carte en cours | {n} cartes en cours",
+      "cards": "{n} carte en cours | {n} cartes en cours",
       "reliefs": "{n} relève | {n} relèves",
       "filter": "Voir la carte en cours de {name} | Voir les {n} cartes en cours de {name}",
       "talk": "Parler à {name}",

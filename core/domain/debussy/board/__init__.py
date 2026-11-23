@@ -172,16 +172,16 @@ def wire(
     *,
     held: Callable[[str], int] = lambda id: 0,
     purge: Callable[[str], int] = lambda id: 0,
-    missions: Callable[[str], Mapping[str, tuple[Sequence[int], bool]]] = lambda id: {},
+    served: Callable[[str], Mapping[str, tuple[Sequence[int], bool]]] = lambda id: {},
 ) -> Boards:
     """The brick on the ledger and on the instance's folder of boards (`boards/` in its repository), where its assignments work too.
     Without an instance, there is no folder: boards are read from the ledger, none is created or
     edited. On a ledger created now, the boards already in the folder, at the form of an emitted id, are adopted. `held` and `purge`: what goes with a board that is deleted, its cards, which Board does not name: how many
-    there are, and how they go (the composition root's); `missions`: what each agent serves on a board, the cards it serves and whether it is at
+    there are, and how they go (the composition root's); `served`: what each agent serves on a board, the cards it serves and whether it is at
     work, also Card's."""
     inst = settings.instance
     if inst is None:
-        return Boards(ledger, assignments, None, held=held, purge=purge, missions=missions)
+        return Boards(ledger, assignments, None, held=held, purge=purge, served=served)
     return Boards(
         ledger,
         assignments,
@@ -194,7 +194,7 @@ def wire(
         archive=lambda: inst.archive,
         held=held,
         purge=purge,
-        missions=missions,
+        served=served,
     )
 
 

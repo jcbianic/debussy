@@ -20,7 +20,7 @@
       "kept": "{name} holds the post {post}: it is freed from the Configure page.",
       "awaits": "waits for you",
       "awaitsSuffix": ": waits for you",
-      "missions": "{n} card in progress | {n} cards in progress",
+      "cards": "{n} card in progress | {n} cards in progress",
       "reliefs": "{n} relief | {n} reliefs",
       "filter": "See {name}'s card in progress | See {name}'s {n} cards in progress",
       "talk": "Talk to {name}",

@@ -187,7 +187,7 @@ class Boards:
         archive: Callable[[], Archive | None] = lambda: None,
         held: Callable[[str], int] = lambda id: 0,
         purge: Callable[[str], int] = lambda id: 0,
-        missions: Callable[[str], Mapping[str, tuple[Sequence[int], bool]]] = lambda id: {},
+        served: Callable[[str], Mapping[str, tuple[Sequence[int], bool]]] = lambda id: {},
         clock: Callable[[], str] = now,
         ids: Ids | None = None,
     ):
@@ -199,7 +199,7 @@ class Boards:
         ones too, and `purge`: how they go with it when it is deleted, both handed by the composition root, for Board names no Card
         (default: it has none); `ids`: the registry that emits a board's id (ADR 0076; default: the ledger's own).
         The files of the folder at the form of an emitted id are seeded into a registry that holds no board yet (ADR 0076, D7)."""
-        self._held, self._purge, self._missions = held, purge, missions
+        self._held, self._purge, self._served = held, purge, served
         self._store, self._agents, self._files, self._clock = BoardStore(ledger), assignments, files, clock
         self._cwd, self._instance, self._product, self._clones = cwd, instance, product, clones_at
         self._chance, self._groups, self._archive = chance, groups, archive
@@ -757,7 +757,7 @@ class Boards:
                 posts.setdefault(id, []).append(label)
         for id in x.recruits or ():
             posts.setdefault(id, [])
-        served = self._missions(b.id)
+        served = self._served(b.id)
         return [
             Recruit(
                 agent=id,
@@ -766,7 +766,7 @@ class Boards:
                 department=(a.department if (a := known.get(id)) else "") or "",
                 title=a.title if a else "",
                 description=a.description if a else "",
-                missions=len(served.get(id, ((), False))[0]),
+                cards=len(served.get(id, ((), False))[0]),
                 reliefs=sum(1 for r in live if r.role == id),
                 working=served.get(id, ((), False))[1] or any(_busy(r) for r in live if r.role == id),
                 awaits=id in asking,

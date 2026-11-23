@@ -524,7 +524,7 @@ class BoardLineView(View):
 class Recruit(View):
     """An agent of a board's team (card 75, ADR 0079), once: a holder of its posts, with every post it holds there in the order the file
     says them, or an agent `[board] recruits` lists that holds none (`posts` empty, its `department` says where it sits). The team
-    runs in the file's order: the first is the head, the Board Steward's holder. `missions`: the cards it serves on this board (Card's
+    runs in the file's order: the first is the head, the Board Steward's holder. `cards`: the cards it serves on this board (Card's
     `served`); `reliefs`: those of its posts that live; `working`: a session of either runs."""
 
     agent: str
@@ -533,7 +533,7 @@ class Recruit(View):
     department: str = ""  # its file's; empty when it says none
     title: str = ""  # its role (`persona.title`) and the description of it, empty when its file writes none
     description: str = ""
-    missions: int
+    cards: int
     reliefs: int
     working: bool
     awaits: bool = False  # a conversation of the Director with it, at this board, has its last word: it waits for his answer (card 42)
