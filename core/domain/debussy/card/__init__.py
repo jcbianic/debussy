@@ -23,7 +23,7 @@ another brick, an extension):
     cards.awaiting(board="")                       # the cards that await the Director, every board or one, the longest wait first, and each board's tally
     cards.counts()                                 # every board's cards not archived, by state (the sidebar's bars)
     cards.set_state("12", "building", caller)      # a word its board admits (any, on no board); the journal says who and when
-    cards.split("12", Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu")]), caller)   # 2 to 5 sub-cards born together on its board, once, while it is at its birth state (ADR 0069)
+    cards.split("12", Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu")]), caller)   # 2 to 20 sub-cards born together on its board, once, while it is at its birth state (ADR 0069)
     cards.archive("12", caller, "en double")       # out of the lists and off its board, kept; the journal says who and why
     cards.pause("12", caller, "le temps de réfléchir"); cards.resume("12", caller)    # put aside by the Director alone, soft; back by its number (ADR 0059)
     cards.unarchive("12", caller, "pas en double") # back in the lists and on its board, at its state; the journal says who and why

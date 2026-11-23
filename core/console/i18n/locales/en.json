@@ -460,6 +460,7 @@
       "motherNo": "Mother card no. {parent}",
       "number": "no. {n}",
       "progress": "{n} ended of {total} | {n} ended of {total}",
+      "progressShort": "{n}/{total}",
       "waiting": "{n} waits for you | {n} wait for you",
       "ended": "{n} ended | {n} ended",
       "ghost": "{who} : {title}, {count}",

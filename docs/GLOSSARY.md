@@ -632,7 +632,7 @@ A card born of a **split**, on the board of its **parent card**, whole in its ow
 _Avoid_: Child, subtask, task, family member
 
 **Split**:
-The act, and its result, of cutting a card into 2 to 5 sub-cards in one transaction (`debussy card split`): all or nothing, on the parent card's board, while it is at the state it was born at, by its handler or the Director; there is no verb that creates a sub-card alone. Read back as the parent card's progress (how many of its sub-cards have ended, how many wait for the Director). French: *découpage*.
+The act, and its result, of cutting a card into 2 to 20 sub-cards in one transaction (`debussy card split`): all or nothing, on the parent card's board, while it is at the state it was born at, by its handler or the Director; there is no verb that creates a sub-card alone. Read back as the parent card's progress (how many of its sub-cards have ended, how many wait for the Director). French: *découpage*.
 _Avoid_: Fork, breakdown, decomposition, subdivision
 
 **Own card**:

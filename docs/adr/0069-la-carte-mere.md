@@ -9,21 +9,35 @@ Sur un board, chaque carte est isolée : quand un sujet se décline en plusieurs
 ni où en est l'ensemble. Une carte (`CardEntry`) n'a ni parent, ni lien, ni dépendance. La V4 (branche `legacy`) avait des « familles » ;
 la V5 ne les a pas reprises.
 
+## Amendement du 2026-11-23 (carte 128) : jusqu'à 20 sous-cartes
+
+La limite de **5** passe à **20**, portée par une seule constante, `MAX_SUB_CARDS` (`card/model.py`). Le minimum de 2 et le niveau unique
+sont inchangés. Au-delà de 20, on décrit un board et non une carte. Un cadrage de 8 ou 12 livrables ne se regroupe plus artificiellement
+et ne se répartit plus entre cartes mères sans lien : une sous-carte, un livrable. La décision est celle de l'architecte, prise sans
+consulter le Directeur ; s'il préfère une autre valeur, seule la constante change. Les points **D1**, **D4**, **D5** et le **hors
+périmètre** ci-dessous se lisent avec 20 là où ils disent 5 (« de 2 à 20 », « 2 à 20 sessions », « plus de 20 sous-cartes »). La barre de
+découpage de la console a des cases flexibles (au moins 4 px) pour tenir 20 cases sur la carte.
+
+**Risque assumé.** D5 demeure : les sous-cartes naissent avec leur orchestrateur, donc jusqu'à 20 sessions démarrent d'un coup sur un
+cadrage que personne n'a validé si la capacité du board vaut 0 (aucune limite). Brider ces démarrages est le rôle de la capacité du
+board, pas de la limite de découpage. Règle d'usage : **un board qui contient des cartes mères fixe sa capacité.** Aucun garde-fou
+automatique n'est ajouté.
+
 ## Les décisions
 
-1. **Un lien explicite, sur un seul niveau.** Une **carte mère** est découpée en 2 à 5 **sous-cartes**. Une sous-carte ne se découpe pas.
+1. **Un lien explicite, sur un seul niveau.** Une **carte mère** est découpée en 2 à 20 **sous-cartes**. Une sous-carte ne se découpe pas.
    Le regroupement libre (étiquette, thème) est un autre besoin, hors de cette décision.
 2. **`parent` est fixé à la naissance de la sous-carte et ne change jamais.** Une colonne `parent` sur la carte (0 : pas de mère).
    **Aucune liste `children` n'est stockée** : les sous-cartes se lisent par `parent`, dans l'ordre des numéros. Une seule source de vérité.
 3. **Un seul verbe, `split`, transactionnel.** `debussy card split` crée les N sous-cartes en une transaction, sur le board de la mère
    (Q6 : jamais entre deux boards), puis démarre leurs orchestrateurs dans l'ordre. Tout ou rien. Il n'y a pas de création d'une
    sous-carte isolée, ni de route de passerelle : le découpage ne se fait pas depuis la console.
-4. **Les invariants que `split` tient** : de 2 à 5 sous-cartes (sinon `invalid`, code 2) ; la mère n'a pas de mère ; elle n'est pas déjà
+4. **Les invariants que `split` tient** : de 2 à 20 sous-cartes (sinon `invalid`, code 2) ; la mère n'a pas de mère ; elle n'est pas déjà
    découpée ; elle est encore à l'état de naissance de son type ; elle n'est pas archivée ; elle a un board (sinon `refused`, code 3).
    Seuls l'orchestrateur de la mère et le Directeur peuvent découper : une session d'une autre carte, ou un master, est refusée.
    Le refus dit pourquoi, en français (`why`).
 5. **Le découpage se fait avant le Go** (Q3). Le Directeur a écarté l'avis de l'architecte, qui voulait découper après le Go : les
-   sous-cartes naissent avec leur orchestrateur, donc 2 à 5 sessions démarrent sur un cadrage que le Directeur n'a pas validé. Le coût est
+   sous-cartes naissent avec leur orchestrateur, donc 2 à 20 sessions démarrent sur un cadrage que le Directeur n'a pas validé. Le coût est
    assumé et **à surveiller** (la démo du lot 1 mesure celui des sessions nées avant le Go). L'invariant porte sur l'**état** de la mère,
    non sur le Go : un découpage reste possible entre le Go et le passage en `build`, tant qu'elle est à son état de naissance.
 6. **Pas de « méta » dans le core.** Le core ne sait pas qu'une carte mère se valide sans construction : c'est le **board** qui le
@@ -52,12 +66,12 @@ elles viennent et où en est l'ensemble.
 
 ## Hors périmètre
 
-Plusieurs niveaux, plus de 5 sous-cartes, le regroupement libre, les dépendances entre sous-cartes, un découpage entre deux boards, le
+Plusieurs niveaux, plus de 20 sous-cartes, le regroupement libre, les dépendances entre sous-cartes, un découpage entre deux boards, le
 découpage depuis la console, et un repli propre aux cartes mères (Q4).
 
 ## Options écartées
 
 - **Une liste `children` stockée sur la mère.** Deux vérités à garder d'accord ; `parent` suffit, et l'ordre des numéros est l'ordre.
-- **Créer une sous-carte isolée.** Elle ne tiendrait pas le 2 à 5 ni le « tout ou rien » ; `split` les tient d'un coup.
+- **Créer une sous-carte isolée.** Elle ne tiendrait pas le 2 à 20 ni le « tout ou rien » ; `split` les tient d'un coup.
 - **Découper après le Go** (avis de l'architecte). Écarté par le Directeur (point 5).
 - **Un type « méta » dans le core.** Le core ne connaît pas les types de carte d'un board ; il garde ce que le board déclare.

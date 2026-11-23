@@ -14,7 +14,7 @@ defineProps<{ split: CardSplit; to: string; tone: "family" | "family-2" }>();
       <NuxtLink :to="to" class="splitband__title" :title="split.title" data-test="split-title">{{ split.title }}</NuxtLink>
       <span class="splitband__progress">
         <BaseSplitBar :cards="split.cards" />
-        <span class="num" data-test="split-count">{{ $t('shell.split.progress', { n: split.done, total: split.total }) }}</span>
+        <span class="num" :title="$t('shell.split.progress', { n: split.done, total: split.total })" :aria-label="$t('shell.split.progress', { n: split.done, total: split.total })" data-test="split-count">{{ $t('shell.split.progressShort', { n: split.done, total: split.total }) }}</span>
       </span>
       <span v-if="split.waiting > 0" class="splitband__pill" data-test="split-waiting">{{ $t('shell.split.waiting', { n: split.waiting }) }}</span>
     </div>
