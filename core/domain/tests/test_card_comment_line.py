@@ -5,8 +5,8 @@ import pytest
 
 from debussy.card import Comment, NewCard
 from debussy.card import journal as j
-from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.journal import Entry
+from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 
 BOARD = """

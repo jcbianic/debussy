@@ -778,7 +778,7 @@ class Cards:
                 raise invalid("COMMENT", "on ne valide pas une ligne : un verdict porte sur une capture")
             if r.box and (r.validated or r.line or r.end_line or not r.text.strip()):
                 raise invalid("COMMENT", "le commentaire d'une boîte est un texte : ni verdict, ni ligne")
-            if r.end_line is not None and r.end_line < r.line or r.end_line is not None and not r.line:
+            if (r.end_line is not None and r.end_line < r.line) or (r.end_line is not None and not r.line):
                 raise invalid("COMMENT_LINE", "une plage va d'une ligne de départ (à partir de 1) à une ligne de fin qui ne la précède pas")
         sources = {r.artifact: self._source(key, r.artifact) for r in batch if r.line}  # read with the lock released
         with self._lock, self._store.transaction(), self._keeping() as keep:
