@@ -13,6 +13,7 @@ artifacts and by those that declare their types (who read the vocabulary: `FORMS
     artifacts.drop("ticket:12", places)         # then removed, the transaction over
 
     applicable(questions, chosen)  # the questions asked, given the options chosen
+    link_kind(url)                 # a link's source, read from its address alone: notion, claude or link
     NODES_MAX, NODE_QUESTIONS_MAX  # a dag's bounds, which its grammar tells whoever writes one
     dag_states(history, replies)   # a dag's boxes, each in its state (dashed, blocked, ready, done, reopened): one rule for the page, the file and the recap
     versions(held, seals)          # the versions of each type, closed where the owner's seals say: one rule for a page and a recap
@@ -38,6 +39,7 @@ from debussy.artifact.model import (
     address,
     applicable,
     dag_states,
+    link_kind,
     shelves,
     versions,
 )
@@ -69,6 +71,7 @@ __all__ = [
     "address",
     "applicable",
     "dag_states",
+    "link_kind",
     "proofs",
     "shelves",
     "versions",

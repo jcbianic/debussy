@@ -490,12 +490,13 @@ class RecapView(View):
 
 
 class LinkState(View):
-    """What GitHub says now of the link deposited at line `id` of a card's journal (`Cards.links`): `state` open, merged or closed, `title`
-    its title, both empty when it cannot be said (not a pull request, no `gh`); `pull` whether the link is a pull request of GitHub, said
-    by the board's rule, `gh` or not."""
+    """The link deposited at line `id` of a card's journal, read now (`Cards.links`): `kind` its source, read from its address alone and
+    never kept (`pull` a pull request of GitHub, `gh` or not; `notion`, `claude`; `link` anything else); for a pull request, what GitHub
+    says of it, `state` open, merged or closed and `title` its title, both empty when it cannot be said (no `gh`) and for every other
+    source."""
 
     id: int
-    pull: bool = False
+    kind: str = "link"
     state: str = ""
     title: str = ""
 

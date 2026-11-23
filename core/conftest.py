@@ -320,7 +320,7 @@ class World:
     files in `world.folder`, the instance's `boards/`), `world.cards`, `world.host` (the machine it reads is `world.machine`), and `world.debussy` for the CLI and the gateway (`world.debussy_for(settings)` for an instance; `published` and `upstream_down` play
     Debussy's repository; the instance's Product is acme/produit, and `world.clone` plays the agent that clones a board's repository from `world.remotes`; `world.accounts` asks a played Claude Code, whose account
     `world.claude(...)` sets; GitHub is played too: `world.on_github[repo]` the issues it gives for any group of `repo`, `world.github_asked`
-    what it was asked, `world.github_down` why it refuses; `world.on_pulls[url]` the state of the pull request at `url`, none for the others). `world.store` is the brick's store, only for what `Sessions.trail` cannot show
+    what it was asked, `world.github_down` why it refuses; `world.on_pulls[url]` the state of the pull request at `url`, none for the others, `world.pulls_read` the addresses it was asked of). `world.store` is the brick's store, only for what `Sessions.trail` cannot show
     (a line on no session) or a raw read of the ledger; `world.ledger` the one ledger."""
 
     def __init__(self, cap=4, folder=None):
@@ -397,6 +397,7 @@ class World:
         ] = ()  # the instance's `[[groups]]`, as the kernel reads them: (name, board ids), changed by a test at will
         self.archive: Archive | None = None  # the instance's `[archive]`, changed by a test at will
         self.on_pulls: dict[str, Pull] = {}  # the pull requests GitHub knows, by their address
+        self.pulls_read: list[str] = []  # the addresses GitHub was asked of, in order
         files = BoardFiles(self.folder)
         for verb in ("read", "write", "ids", "delete"):
             setattr(files, verb, outside(ledger, f"the boards' files ({verb})", getattr(files, verb)))
@@ -559,6 +560,7 @@ class World:
         return tuple(self.on_github.get(repository, []))
 
     def _pull(self, url):
+        self.pulls_read.append(url)
         if self.github_down:
             raise refused("GITHUB", self.github_down)
         return self.on_pulls.get(url)

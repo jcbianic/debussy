@@ -1,5 +1,5 @@
-"""A link deposited on a card as an artifact (a pull request, a ticket): its form, its address and title in the journal's line, what
-GitHub says of it read on demand and never kept, and a board's guard that a link opens. On an in-memory ledger shared with `Boards`."""
+"""A link deposited on a card as an artifact (a pull request, a ticket): its form, its address and title in the journal's line, its
+source and what GitHub says of a pull request, read on demand and never kept, and a board's guard that a link opens. On an in-memory ledger shared with `Boards`."""
 
 import pytest
 
@@ -117,19 +117,43 @@ def test_a_link_is_no_file_to_fetch(landing):
     assert refused(lambda: landing.cards.artifact("1", str(a.id))) == (Kind.NOT_FOUND, "ARTIFACT")
 
 
-def test_every_link_says_whether_it_is_a_pull_request_and_its_state_read_on_demand_for_each_address(landing):
+def test_every_link_says_its_source_and_a_pull_request_its_state_read_on_demand_for_each_address(landing):
     other = "https://github.com/acme/produit/pull/7"
     first = landing.cards.deposit("1", "pr", caller=HANDLER, url=other)
     last = landing.cards.deposit("1", "pr", caller=HANDLER, url=PR)
     ticket = landing.cards.deposit("1", "ticket", caller=HANDLER, url="https://example.org/t/3")
+    issue = landing.cards.deposit("1", "ticket", caller=HANDLER, url="https://github.com/acme/produit/issues/3")
     landing.on_pulls[PR] = Pull("merged", "Le tableau")
     landing.on_pulls[other] = Pull("open", "Ancienne")
-    assert [(x.id, x.pull, x.state, x.title) for x in landing.cards.links("1").links] == [
-        (first.id, True, "open", "Ancienne"),  # an older pull request has its state too
-        (last.id, True, "merged", "Le tableau"),
-        (ticket.id, False, "", ""),
+    assert [(x.id, x.kind, x.state, x.title) for x in landing.cards.links("1").links] == [
+        (first.id, "pull", "open", "Ancienne"),  # an older pull request has its state too
+        (last.id, "pull", "merged", "Le tableau"),
+        (ticket.id, "link", "", ""),
+        (issue.id, "link", "", ""),  # GitHub, but no pull request: a link
     ]
     assert "state" not in landing.cards.get("1").artifacts[0].model_dump()  # `get`, which the console polls, never asks GitHub
+
+
+def test_a_notion_page_deposited_as_the_pull_request_is_told_notion_and_nothing_is_rewritten(landing):
+    page = "https://www.notion.so/acme/Feuille-de-route-2b41"
+    a = landing.cards.deposit("1", "pr", caller=HANDLER, url=page, title="Feuille de route")
+
+    def kept():
+        card = landing.cards.get("1")
+        return [x.model_dump() for x in (*card.journal, *card.artifacts)]
+
+    before = kept()
+    assert [(x.id, x.kind, x.state, x.title) for x in landing.cards.links("1").links] == [(a.id, "notion", "", "")]
+    assert kept() == before and landing.pulls_read == []  # the source is read at each look, never kept, and nothing leaves
+
+
+def test_only_the_addresses_of_pull_requests_are_asked_of_github(landing):
+    landing.cards.deposit("1", "pr", caller=HANDLER, url=PR)
+    landing.cards.deposit("1", "pr", caller=HANDLER, url=PR)
+    landing.cards.deposit("1", "ticket", caller=HANDLER, url="https://claude.ai/public/artifacts/a")
+    landing.cards.deposit("1", "ticket", caller=HANDLER, url="https://github.com/acme/produit/issues/3")
+    assert [x.kind for x in landing.cards.links("1").links] == ["pull", "pull", "claude", "link"]
+    assert landing.pulls_read == [PR]  # each pull request once, nothing else leaves
 
 
 def test_the_same_address_deposited_twice_is_one_element_of_deposited_and_each_address_a_line(landing):
@@ -153,7 +177,7 @@ def test_the_tile_counts_the_addresses_of_a_link_not_its_deposits(landing):
 def test_a_link_that_github_cannot_say_comes_without_a_state_and_without_an_error(landing):
     a = landing.cards.deposit("1", "pr", caller=HANDLER, url=PR)
     landing.github_down = "gh auth login"
-    assert [(x.id, x.pull, x.state, x.title) for x in landing.cards.links("1").links] == [
-        (a.id, True, "", "")
+    assert [(x.id, x.kind, x.state, x.title) for x in landing.cards.links("1").links] == [
+        (a.id, "pull", "", "")
     ]  # still known as a pull request
     assert refused(lambda: landing.cards.links("9")) == (Kind.NOT_FOUND, "UNKNOWN")

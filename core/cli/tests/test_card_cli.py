@@ -259,7 +259,7 @@ def test_a_link_is_deposited_shown_and_read_for_its_state(world, cli):
     world.on_pulls[url] = Pull("merged", "Le tableau, enfin")
     assert cli("card", "links", "--id", "1").output.strip() == f"link {base + 2}  merged  Le tableau, enfin"
     assert json.loads(cli("card", "links", "--id", "1", "--json").output)["links"] == [
-        {"id": base + 2, "pull": True, "state": "merged", "title": "Le tableau, enfin"}
+        {"id": base + 2, "kind": "pull", "state": "merged", "title": "Le tableau, enfin"}
     ]
     cli("card", "create", "--title", "U", "--board", "auto")
     assert cli("card", "links", "--id", "2").output.strip() == "no link"
