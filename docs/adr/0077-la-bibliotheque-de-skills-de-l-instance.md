@@ -52,13 +52,20 @@ skill, et se débranche.
 *Mises à jour*. Un skill a sa page : son `SKILL.md`, ses fichiers, les agents qui l'ont (cocher installe), sa version et sa mise à jour,
 « Faire sien », et l'édition du `SKILL.md` d'un skill de l'instance. L'onglet Skills d'un agent garde ce qu'il a installé et son usage.
 
-**D6 (amendé le 2026-11-21). Une bibliothèque peut se limiter à un dossier de son dépôt.** Un dépôt range souvent ses skills par
+**D6 (amendé les 2026-11-21 et 2026-11-23). Une bibliothèque peut se limiter à un dossier de son dépôt.** Un dépôt range souvent ses skills par
 catégorie (`skills/engineering`, `skills/writing`) ; le Directeur n'en veut qu'une. Il écrit `owner/repo/<dossier>`, ou colle l'adresse
 GitHub du dossier (`https://github.com/owner/repo/tree/<branche>/<dossier>`), que Debussy écrit sous la forme courte dans `skills.toml`.
 Seuls les `SKILL.md` sous ce dossier sont au catalogue ; le `path` d'un skill tiré reste celui du dépôt. Une copie suit la branche par
 défaut du dépôt et elle seule : une adresse qui en nomme une autre est refusée (BRANCH), comme un dossier que le dépôt ne tient pas
 (NO_SUCH_FOLDER). Un dossier et son dépôt entier sont deux bibliothèques, une copie chacune. Une autre branche, et un dossier d'un dépôt
 qui n'est pas sur GitHub, attendront leur besoin.
+
+*Amendement du 2026-11-23.* Un dossier caché se branche (`owner/repo/.claude`) : Claude Code range ses skills dans `.claude/skills`. Le chemin
+`.`, `..`, une partie vide et `.git` (quelle que soit la casse) restent refusés (BAD_SOURCE). Quand un même nom de skill existe sous un chemin
+caché et sous un chemin visible, le chemin visible l'emporte (`skills/x` avant `.claude/skills/x`) ; entre deux bibliothèques, la première
+branchée gagne, comme avant. Un lien symbolique qui sort de la copie n'est pas un dossier de la bibliothèque (NO_SUCH_FOLDER, rien n'est gardé,
+ou le problème affiché d'une source déjà branchée) ; un lien qui reste dans la copie est suivi. Ce contrôle est un seul (`Upstream`), pour l'ajout,
+la lecture et le compte du catalogue.
 
 ## Ce que ça change
 

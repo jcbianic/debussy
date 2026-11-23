@@ -56,7 +56,7 @@ useHead({ title: () => t("agent.libraryPage.title") });
       <BaseMeta class="meta--fixed"><span>{{ t("agent.libraryPage.metaSources", { n: sources.length }) }}</span><span>{{ t("agent.libraryPage.metaSkills", { n: skillsHeld(catalogue).length }) }}</span></BaseMeta>
     </template>
     <template #actions>
-      <BaseSegmented :model-value="tab" :options="tabs" :label="t('agent.libraryPage.view')" data-test="skills-tab" @update:model-value="showTab" />
+      <BaseSegmented :model-value="tab" :options="tabs" :label="t('agent.libraryPage.view')" class="library-tabs" data-test="skills-tab" @update:model-value="showTab" />
       <UButton color="neutral" variant="outline" icon="i-lucide-refresh-cw" :label="t('agent.libraryPage.check')" :loading="skills.busy.value" data-test="skills-check" :title="t('agent.libraryPage.checkHint')" @click="skills.check" />
       <AgentSkillWrite v-model:open="writing" :busy="skills.busy.value" :error="writing ? skills.failure.value : ''" @write="write" />
       <AgentLibraryPlug v-model:open="plugging" v-model:source="source" :plugged="plugged" :offered="skillsOffered(catalogue, plugged)" :avatars="avatarsOffered(avatars, plugged)" :agents="agentsOffered(templates, plugged)"
@@ -66,7 +66,7 @@ useHead({ title: () => t("agent.libraryPage.title") });
     <template v-if="skills.catalogue.value && skills.sources.value && skills.avatars.value && skills.templates.value">
       <template v-if="tab === 'catalogue'">
         <BaseSegmented :model-value="kind" :options="libraryKinds(catalogue, avatars, templates, tongue)" :label="t('agent.libraryPage.kind')" data-test="library-kind" @update:model-value="showKind" />
-        <AgentSkillsCatalogue v-if="kind === 'skills'" :catalogue="catalogue" :sources="sources" :agents="skills.agents.value" :busy="skills.busy.value" @pull="(name) => skills.pull([name])" @write="writing = true" />
+        <AgentSkillsCatalogue v-if="kind === 'skills'" :catalogue="catalogue" :sources="sources" :agents="skills.agents.value" :busy="skills.busy.value" @pull="(name) => skills.pull([name])" @install="skills.install" @uninstall="skills.uninstall" @write="writing = true" />
         <AgentLibraryAvatars v-else-if="kind === 'avatars'" :avatars="avatars" :busy="skills.busy.value" @pull="(name) => skills.pullAvatars([name])" />
         <AgentLibraryAgents v-else :templates="templates" :busy="skills.busy.value" @open="see" />
       </template>

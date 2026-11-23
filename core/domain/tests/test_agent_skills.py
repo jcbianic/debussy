@@ -285,7 +285,17 @@ def test_a_folder_of_a_library_is_refused_off_its_default_branch_or_outside_its_
     assert refusal(lambda: library.add("https://github.com/acme/skills/tree/v2/skills", DIRECTOR)) == (Kind.INVALID, "BRANCH")
     assert refusal(lambda: library.add("acme/skills/nowhere", DIRECTOR)) == (Kind.INVALID, "NO_SUCH_FOLDER")
     assert not kept.exists() or list(kept.iterdir()) == []
-    for bad in ("acme/skills/../x", "acme/skills/.hidden", "https://github.com/acme/skills/tree/main/a//b"):
+    for bad in (
+        "acme/skills/../x",
+        "acme/skills/.",
+        "acme/skills/.git",
+        "acme/skills/.GIT",
+        "acme/skills/a/.Git/b",
+        "acme/skills//x",
+        "https://github.com/acme/skills/tree/main/a//b",
+        "https://github.com/acme/skills/tree/main/.",
+        "https://github.com/acme/skills/tree/main/.git",
+    ):
         assert refusal(lambda bad=bad: library.add(bad, DIRECTOR)) == (Kind.INVALID, "BAD_SOURCE"), bad
     library.add("acme/skills/skills", DIRECTOR)
     shutil.rmtree(remote.root / "skills")
@@ -293,6 +303,56 @@ def test_a_folder_of_a_library_is_refused_off_its_default_branch_or_outside_its_
     remote.commit()
     (shown,) = library.update("", DIRECTOR)
     assert shown.available is None and "skills" in shown.problem and library.catalogue() == []
+
+
+def test_a_hidden_folder_of_a_repository_is_a_library_and_its_skills_are_offered(world, library, remote):
+    remote.skill("hid", "Hidden one", folder=".claude/skills/hid")
+    remote.commit()
+    for source in ("acme/skills", "acme/skills/.claude", "https://github.com/acme/skills/tree/main/.claude"):
+        library.add(source, DIRECTOR)
+        found = by_name(library)
+        assert found["hid"].path == ".claude/skills/hid", source
+        assert ("tdd" in found) == (source == "acme/skills"), source
+        library.remove(library.sources()[0].source, DIRECTOR)
+    library.add("acme/skills/.claude", DIRECTOR)
+    assert library.pull(["hid"], DIRECTOR) == ["hid"]
+    agent_file(world, 'skills = ["hid"]\n')
+    repo = world.folder.parent / "work"
+    repo.mkdir()
+    _, kit = isolated(world, library, repo)
+    assert (Path(kit.folders["hid"]) / "SKILL.md").is_file()
+
+
+def test_a_skill_in_a_hidden_folder_never_hides_the_one_of_the_same_name_in_a_visible_folder(world, library, remote):
+    remote.skill("tdd", "Hidden twin", folder=".claude/skills/tdd")
+    remote.commit()
+    library.add("acme/skills", DIRECTOR)
+    shown = [s for s in library.catalogue() if s.name == "tdd"]
+    assert [(s.path, s.description) for s in shown] == [("skills/tdd", "Test first")]
+
+
+def test_a_symbolic_link_out_of_the_copy_is_no_folder_of_the_library(world, library, remote, tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "SKILL.md").write_text("---\nname: out\ndescription: x\n---\n")
+    (remote.root / "linked").symlink_to(outside)
+    (remote.root / "inner").symlink_to("skills")
+    remote.commit()
+    assert refusal(lambda: library.add("acme/skills/linked", DIRECTOR)) == (Kind.INVALID, "NO_SUCH_FOLDER")
+    assert not (tmp_path / "rt" / "skills" / "sources" / "acme--skills-linked").exists()
+    s = library.add("acme/skills/inner", DIRECTOR)  # a link that stays inside the copy
+    assert (s.available, s.problem) == (2, "")
+
+
+def test_a_plugged_folder_that_becomes_a_link_out_of_the_copy_is_said_a_problem(world, library, remote, tmp_path):
+    library.add("acme/skills/skills", DIRECTOR)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    shutil.rmtree(remote.root / "skills")
+    (remote.root / "skills").symlink_to(outside)
+    remote.commit()
+    (shown,) = library.update("", DIRECTOR)
+    assert shown.available is None and shown.problem
 
 
 def test_a_folder_left_in_library_toml_is_said_and_unplugged(world, library, tmp_path):
