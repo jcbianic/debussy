@@ -24,7 +24,7 @@ test("a row opens a field under it, and the comment is emitted for its line", as
   assert.ok(!(find("[data-test=source-queue]") as HTMLButtonElement).disabled, "a text enables the queue");
   find("[data-test=source-composer]")!.dispatchEvent(new Event("submit", { cancelable: true }));
   await new Promise((r) => setTimeout(r, 0));
-  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, text: "Et le trois ?" }]]);
+  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, quote: "- un", text: "Et le trois ?" }]]);
   assert.ok(find("[data-test=source-composer]") === null, "the field closes once the comment is queued");
 });
 
@@ -42,7 +42,7 @@ test("a file dropped on the field goes up with the comment on its line", async (
   await new Promise((r) => setTimeout(r, 0));
   find("[data-test=source-composer]")!.dispatchEvent(new Event("submit", { cancelable: true }));
   await new Promise((r) => setTimeout(r, 0));
-  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, text: "Voir.", files: [photo] }]]);
+  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, quote: "- un", text: "Voir.", files: [photo] }]]);
 });
 
 test("sent comments show under their line, queued ones apart from them", async () => {
@@ -80,4 +80,9 @@ test("a capture has no margin: the rows are read, none is commentable", async ()
 test("a diff is tinted by what its lines begin with", async () => {
   const { findAll } = await mount(ArtifactSource, of({ diff: true, lines: ["@@ -1 +1 @@", "-ancien", "+nouveau", " tel quel"] }));
   assert.deepEqual(rows(findAll).map((r) => r.getAttribute("data-kind")), ["hunk", "del", "add", null]);
+});
+
+test("each row is an anchor, L<n>, so that the buffer can lead to its line", async () => {
+  const { findAll } = await mount(ArtifactSource, of());
+  assert.deepEqual(rows(findAll).map((r) => r.id), ["L1", "L2", "L3", "L4"]);
 });

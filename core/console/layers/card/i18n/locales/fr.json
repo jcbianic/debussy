@@ -430,7 +430,6 @@
       "back": "Retour",
       "backToCard": "Retour à la carte",
       "outline": "Sommaire",
-      "queue": "File d'envoi",
       "author": "Auteur"
     },
     "source": {
@@ -537,7 +536,6 @@
       "approve": "Valider",
       "validatedCount": "Validées {n} / {of}",
       "feedback": "{n} retour en file | {n} retours en file",
-      "send": "Envoyer ({n})",
       "buffer": "Ajouter aux retours"
     },
     "dash": {
@@ -823,10 +821,12 @@
       "mark": {
         "pruned": "fichier élagué : non envoyé",
         "gone": "artefact disparu : non envoyé",
-        "lost": "pièces jointes perdues au rechargement",
-        "newer": "plus ancienne"
+        "lost": "pièces jointes perdues au rechargement"
       },
-      "title": "Retours ({n})"
+      "title": "Retours ({n})",
+      "group": "{label} · v{n}",
+      "atLine": "L{line}",
+      "atLineQuote": "L{line} · {quote}"
     }
   }
 }

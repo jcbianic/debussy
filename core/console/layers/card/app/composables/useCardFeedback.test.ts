@@ -1,20 +1,24 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { gateway, mountComposable, tick, startEach } from "../../../../test/composable.ts";
+import { gateway, mountComposable, startEach } from "../../../../test/composable.ts";
 import { cardFeedbackStore, type CardFeedbackItem, type CardDetail } from "../utils/cards.ts";
 import { useCardFeedback } from "./useCardFeedback.ts";
 
 startEach(import.meta.url);
 
 const store = new Map<string, string>();
-Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); }, removeItem: (k: string) => { store.delete(k); } } });
+/** An empty storage of our own: other files run in the same process and set theirs. */
+const fresh = () => {
+  store.clear();
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); }, removeItem: (k: string) => { store.delete(k); } } });
+};
 
 const groups = [{ types: [{ type: "framing", label: "Cadrage", versions: [{ n: 1, deposits: [{ id: 5 }, { id: 6, pruned: true }] }] }] }] as unknown as CardDetail["groups"];
 const use = (card = "42", refresh = async () => {}, handler: { label: string } | null = { label: "Vivaldi" }) => useCardFeedback(() => card, () => ({ groups, handler }) as unknown as Pick<CardDetail, "groups" | "handler">, refresh);
 const item = (extra: Partial<CardFeedbackItem> = {}): CardFeedbackItem => ({ artifact: 5, type: "framing", version: 1, text: "Pourquoi ?", ...extra });
 
 test("an item is added, amended and discarded, and the buffer is kept for the card", async () => {
-  store.clear();
+  fresh();
   const { result, unmount } = await mountComposable(() => use("1"));
   result.add(item({ line: 2 }));
   result.add(item({ text: "Autre" }));
@@ -30,7 +34,7 @@ test("an item is added, amended and discarded, and the buffer is kept for the ca
 });
 
 test("two mounts on the same card read the same buffer, and it comes back after a remount", async () => {
-  store.clear();
+  fresh();
   const a = await mountComposable(() => use("2"));
   const b = await mountComposable(() => use("2"));
   a.result.add(item());
@@ -44,7 +48,7 @@ test("two mounts on the same card read the same buffer, and it comes back after 
 });
 
 test("files are not kept, only their names: read back without them, the item is marked lost", async () => {
-  store.clear();
+  fresh();
   const first = await mountComposable(() => use("3"));
   first.result.add(item({ files: [new File(["x"], "photo.png")] }));
   assert.deepEqual(JSON.parse(store.get(cardFeedbackStore("3"))!), [{ artifact: 5, type: "framing", version: 1, text: "Pourquoi ?", attached: ["photo.png"] }]);
@@ -55,7 +59,7 @@ test("files are not kept, only their names: read back without them, the item is 
 });
 
 test("one send makes one request with the sendable items, empties the buffer and reads the card again", async () => {
-  store.clear();
+  fresh();
   gateway.on("POST /api/cards/4/comments", { count: 2 });
   let read = 0;
   const { result, unmount } = await mountComposable(() => use("4", async () => { read += 1; }));
@@ -70,7 +74,7 @@ test("one send makes one request with the sendable items, empties the buffer and
 });
 
 test("a pruned or gone item is left out of the send and stays in the buffer", async () => {
-  store.clear();
+  fresh();
   gateway.on("POST /api/cards/5/comments", { count: 1 });
   const { result, unmount } = await mountComposable(() => use("5"));
   result.add(item({ artifact: 6, text: "Élagué" }));
@@ -85,7 +89,7 @@ test("a pruned or gone item is left out of the send and stays in the buffer", as
 });
 
 test("a refusal keeps the whole buffer and says why", async () => {
-  store.clear();
+  fresh();
   gateway.on("POST /api/cards/6/comments", () => { throw gateway.failure(422, "ligne 9 hors du fichier"); });
   let read = 0;
   const { result, unmount } = await mountComposable(() => use("6", async () => { read += 1; }));
@@ -98,7 +102,7 @@ test("a refusal keeps the whole buffer and says why", async () => {
 });
 
 test("the files of an item go as uploads", async () => {
-  store.clear();
+  fresh();
   gateway.on("POST /api/cards/7/comments", { count: 1 });
   const { result, unmount } = await mountComposable(() => use("7"));
   result.add(item({ text: "Voir", files: [new File(["bonjour"], "photo.png")] }));
@@ -108,18 +112,18 @@ test("the files of an item go as uploads", async () => {
 });
 
 test("the send is for the handler, else for the session that made the artifact, else for nobody", async () => {
-  store.clear();
+  fresh();
   const withAuthor = [{ types: [{ type: "framing", label: "Cadrage", versions: [{ n: 1, deposits: [{ id: 5, actor_kind: "session", actor_name: "Bach" }] }] }] }];
   const one = await mountComposable(() => useCardFeedback(() => "8", () => ({ groups: withAuthor, handler: null }) as never, async () => {}));
   one.result.add(item());
   assert.equal(one.result.to.value, "Bach");
   await one.unmount();
-  store.clear();
+  fresh();
   const two = await mountComposable(() => use("9"));
   two.result.add(item());
   assert.equal(two.result.to.value, "Vivaldi");
   await two.unmount();
-  store.clear();
+  fresh();
   const none = await mountComposable(() => use("10", async () => {}, null));
   none.result.add(item());
   assert.equal(none.result.to.value, "");

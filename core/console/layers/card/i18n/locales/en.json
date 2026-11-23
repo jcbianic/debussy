@@ -430,7 +430,6 @@
       "back": "Back",
       "backToCard": "Back to the card",
       "outline": "Outline",
-      "queue": "Send queue",
       "author": "Author"
     },
     "source": {
@@ -537,7 +536,6 @@
       "approve": "Approve",
       "validatedCount": "Approved {n} / {of}",
       "feedback": "{n} feedback queued | {n} feedbacks queued",
-      "send": "Send ({n})",
       "buffer": "Add to feedback"
     },
     "dash": {
@@ -823,10 +821,12 @@
       "mark": {
         "pruned": "file pruned: not sent",
         "gone": "artifact gone: not sent",
-        "lost": "attachments lost on reload",
-        "newer": "older"
+        "lost": "attachments lost on reload"
       },
-      "title": "Feedback ({n})"
+      "title": "Feedback ({n})",
+      "group": "{label} · v{n}",
+      "atLine": "L{line}",
+      "atLineQuote": "L{line} · {quote}"
     }
   }
 }

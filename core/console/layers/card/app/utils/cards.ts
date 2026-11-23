@@ -1017,6 +1017,9 @@ export function cardFeedbackRead(raw: string | null): CardFeedbackItem[] {
   }
 }
 
+/** The words of the marks that say no more than their word (`newer` says its version: it is said by `card.feedback.newer`). */
+export const CARD_FEEDBACK_MARKS: Readonly<Record<string, MessageKey>> = { pruned: tk("card.feedback.mark.pruned"), gone: tk("card.feedback.mark.gone"), lost: tk("card.feedback.mark.lost") };
+
 /** What an item is marked with: `newer` (its version is not the latest: it is still sent), `pruned` (its file was dropped) or `gone` (its artifact is no longer on the card): the last two are left out of the send; `lost` (its files did not survive a reload: it is sent without them). */
 export type CardFeedbackMark = "newer" | "pruned" | "gone" | "lost";
 export type CardFeedbackRow = { index: number; item: CardFeedbackItem; marks: CardFeedbackMark[]; sendable: boolean };
