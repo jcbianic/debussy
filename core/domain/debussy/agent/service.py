@@ -137,6 +137,14 @@ TALK_TITLE_BRIEF = (
 )
 
 
+class _Preview(Exception):
+    """Raised inside a merge's transaction to roll it back, carrying the view of what it did."""
+
+    def __init__(self, merge: AgentMerge):
+        super().__init__("preview")
+        self.merge = merge
+
+
 class Assignments:
     def __init__(
         self,
@@ -629,42 +637,61 @@ class Assignments:
         about it, are put aside (`archive`: no run is stopped); then, in one transaction, its assignments, their sessions, the threads
         `about:<source>`, its decided proposals and its learnings take `into`, and a line `merged` is written on `agent:<into>` when
         something moved; then its file is deleted, if it has one. `assignments.agent`, the provenance, and the id in the registry stay."""
-        if not apply:
-            raise NotImplementedError("a preview is a later step")
         names = self.agent_names([source, into])
         with self._lock:
+            self._mergeable(source)
             held = self._store.listed(role=source, archived=False)
             about = self._store.listed(thread=f"about:{source}", archived=False)
-            free = [self._view(a) for a in held if not a.entry.thread]
         put_aside = {a.entry.id: a for a in [*(a for a in held if a.entry.thread), *about]}
-        retired = [self._view(a) for a in put_aside.values()] if put_aside else []
-        for a in put_aside.values():
-            self.archive(f"assignment:{a.entry.id}", caller, f"fusionné dans {into}")
-        with self._lock, self._store.transaction():
-            ids, proposals, learnings = self._store.merge(source, into)
-            sessions = self._sessions.recast(source, into)
-            if ids or sessions or proposals or learnings:
-                data = {"from": source, "assignments": str(len(ids)), "sessions": str(sessions), "proposals": str(proposals)}
-                self._journal.write(
-                    Entry(owner=f"agent:{into}", at=self._clock(), actor=caller, kind="merged", data={**data, "retired": str(len(retired))})
-                )
+        retired = [self._view(a) for a in put_aside.values()]
+        if apply:
+            for a in put_aside.values():
+                self.archive(f"assignment:{a.entry.id}", caller, f"fusionné dans {into}")
         gone = self._agents / f"{source}.toml" if self._agents is not None else None
         deleted = gone is not None and gone.is_file()
+        try:
+            with self._lock, self._store.transaction():
+                self._mergeable(source)  # the facts again, under the write lock of the ledger
+                free = [self._view(a) for a in self._store.listed(role=source, archived=False) if not a.entry.thread]
+                ids, proposals, learnings = self._store.merge(source, into)
+                sessions = self._sessions.recast(source, into)
+                if ids or sessions or proposals or learnings:
+                    data = {"from": source, "assignments": str(len(ids)), "sessions": str(sessions), "proposals": str(proposals)}
+                    self._journal.write(
+                        Entry(
+                            owner=f"agent:{into}",
+                            at=self._clock(),
+                            actor=caller,
+                            kind="merged",
+                            data={**data, "retired": str(len(retired))},
+                        )
+                    )
+                done = AgentMerge(
+                    source=source,
+                    source_name=names[source],
+                    into=into,
+                    into_name=names[into],
+                    assignments=ids,
+                    sessions=sessions,
+                    proposals=proposals,
+                    retired=retired,
+                    open=free,
+                    file_deleted=deleted,
+                    applied=apply,
+                )
+                if not apply:
+                    raise _Preview(done)  # the transaction rolls back: the preview is the effect, undone
+        except _Preview as p:
+            return p.merge
         if gone is not None and deleted:
             gone.unlink()
-        return AgentMerge(
-            source=source,
-            source_name=names[source],
-            into=into,
-            into_name=names[into],
-            assignments=ids,
-            sessions=sessions,
-            proposals=proposals,
-            retired=retired,
-            open=free,
-            file_deleted=deleted,
-            applied=True,
-        )
+        return done
+
+    def _mergeable(self, source: str) -> None:
+        """`source` is still something to merge: it has a file or an assignment. After a merge it has neither (NOT_FOUND). Under the lock."""
+        has_file = self._agents is not None and (self._agents / f"{source}.toml").is_file()
+        if not has_file and not self._store.listed(role=source):
+            raise not_found("UNKNOWN", f"{source} n'a ni fichier ni affectation : il n'y a rien à fusionner")
 
     # ------------------------------------------------------------------------------------------------------------------- reads
 

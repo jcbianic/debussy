@@ -5,7 +5,7 @@ import pytest
 
 from debussy.agent import AssignmentTell, Birth, Learning
 from debussy.kernel.caller import DIRECTOR
-from debussy.kernel.errors import DomainError
+from debussy.kernel.errors import DomainError, Kind
 
 SRC, DST = "jb8egn", "e3vfdd"
 
@@ -129,3 +129,72 @@ def test_the_merge_is_written_to_the_journal_of_dst_only_when_something_moved(wo
     files(world, empty)
     world.assignments.merge(empty, DST, DIRECTOR, apply=True)
     assert len(world.journal.of(f"agent:{DST}")) == 1
+
+
+# ------------------------------------------------------------------------------------------------- preview, failure, rerun
+
+
+def image(world):
+    return world.ledger.db.serialize()
+
+
+def test_a_preview_changes_nothing_and_says_what_the_merge_does(world):
+    folder = files(world, SRC, DST)
+    rest(world, born(world, "talk-1", owner="director", thread="talk"))
+    rest(world, born(world, "free-9", owner="ticket:9"))
+    before = image(world)
+    preview = merge(world, apply=False)
+    assert image(world) == before and (folder / f"{SRC}.toml").exists()
+    assert not preview.applied and preview.assignments == [1, 2] and preview.sessions == 2
+    assert not world.assignments.get("talk-1").assignment.archived
+    done = merge(world)
+    assert done.model_copy(update={"applied": False}) == preview and done.applied
+
+
+def test_a_failure_after_the_first_update_leaves_the_ledger_as_it_was_and_a_rerun_finishes(world, monkeypatch):
+    folder = files(world, SRC, DST)
+    rest(world, born(world, "w-1"))
+    before = image(world)
+    real = world.sessions.recast
+
+    def broken(role, to):
+        raise RuntimeError("panne")
+
+    monkeypatch.setattr(world.sessions, "recast", broken)
+    with pytest.raises(RuntimeError):
+        merge(world)
+    assert image(world) == before and (folder / f"{SRC}.toml").exists()
+    monkeypatch.setattr(world.sessions, "recast", real)
+    done = merge(world)
+    assert done.assignments == [1] and done.file_deleted and not (folder / f"{SRC}.toml").exists()
+    assert len(world.journal.of(f"agent:{DST}")) == 1
+
+
+def test_a_crash_between_the_commit_and_the_file_going_is_finished_with_no_second_line(world, monkeypatch):
+    folder = files(world, SRC, DST)
+    rest(world, born(world, "w-1"))
+    real = type(folder).unlink
+
+    def crash(self, *a, **k):
+        raise OSError("panne")
+
+    monkeypatch.setattr(type(folder), "unlink", crash)
+    with pytest.raises(OSError):
+        merge(world)
+    monkeypatch.setattr(type(folder), "unlink", real)
+    assert (folder / f"{SRC}.toml").exists() and len(world.journal.of(f"agent:{DST}")) == 1
+    done = merge(world)
+    assert done.file_deleted and done.assignments == [] and not (folder / f"{SRC}.toml").exists()
+    assert len(world.journal.of(f"agent:{DST}")) == 1
+
+
+def test_a_second_call_after_success_is_not_found_and_changes_nothing(world):
+    files(world, SRC, DST)
+    rest(world, born(world, "w-1"))
+    merge(world)
+    before = image(world)
+    for apply in (True, False):
+        with pytest.raises(DomainError) as e:
+            merge(world, apply=apply)
+        assert e.value.kind == Kind.NOT_FOUND
+    assert image(world) == before
