@@ -33,6 +33,7 @@ packages = ["debussy_cli"]
 # the instance's state (ADR 0015). Its tests, its lint and its end-to-end run stay in the checkout.
 [tool.hatch.build.targets.wheel.force-include]
 "../console/app" = "debussy_cli/console/app"
+"../console/i18n" = "debussy_cli/console/i18n"
 "../console/layers" = "debussy_cli/console/layers"
 "../console/public" = "debussy_cli/console/public"
 "../console/nuxt.config.ts" = "debussy_cli/console/nuxt.config.ts"

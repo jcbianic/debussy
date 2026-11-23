@@ -45,7 +45,7 @@ MARKER = ".core-url"  # in a build: the gateway's address it was made for, and t
 SERVED = ".output"  # in the console's folder: the build that serves
 NEXT = ".output-next"  # beside .output: the next console, built while the current one serves, switched in once everything is down
 LOCKED = ".debussy-lock"  # in node_modules: the fingerprint of the lockfile they were installed from
-SOURCES = ("app", "layers", "public", "nuxt.config.ts", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.json")
+SOURCES = ("app", "i18n", "layers", "public", "nuxt.config.ts", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.json")
 # ^ what the console is built from; the same list as the wheel's force-include (core/cli/pyproject.toml)
 SHIPPED = Path(__file__).parent / "console"  # the console's sources in the wheel (core/cli/pyproject.toml, force-include)
 STAGED = ".debussy-version"  # in a staged console: the version of Debussy its sources come from
