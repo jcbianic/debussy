@@ -736,6 +736,7 @@ class Sessions:
         first `r.instructions` and where `s` stopped (`model.succession_note`), then what waited for `s`, its files read where `s` keeps
         them. What waited is delivered on `s`: its successor reads it."""
         pending, runs, why = self._store.pending(s.id), self._store.runs(s.id), d.renewed(s.context, r.at)
+        kept_archived = s.archived  # an archived session answers and stays out of the lists: its successor is born archived
         self._store.save_session(d.archive(s, at, why))
         self._act("archive", caller, s.id, detail=why, at=at)
         n = SessionEntry(
@@ -754,6 +755,8 @@ class Sessions:
             args=s.args,
             kit=s.kit,
         )
+        if kept_archived:
+            n = d.archive(n, at, why)
         self._store.save_session(n)
         self._act("create", caller, n.id, detail=f"prend la suite de {s.id}", at=at)
         self._carry_title(s, n, at)

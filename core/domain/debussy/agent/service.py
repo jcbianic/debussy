@@ -316,6 +316,27 @@ class Assignments:
         """The sessions of these owners (`<kind>:<ref>`), of the assignments they hold and of the delegations below those, down the
         chain, stopped if they run and archived, for a brick above whose owner goes (one deleted): how many sessions. The agents stay,
         archived with their sessions; nothing is destroyed."""
+        return self._sessions.retire(self._below(owners), caller, reason)
+
+    def archive(self, key: str, caller: Caller = DIRECTOR, reason: str = "") -> int:
+        """The sessions of the assignment `key` and of its delegations, down the chain, archived and no run stopped: how many. Refused
+        while one of them runs or has a message waiting (WORKING), before any is archived; nothing to archive is nothing done (0), so
+        a second ask is harmless. The agents stay, readable by `get`, out of `list`."""
+        with self._lock:
+            a = self._need(key)
+        keys = self._below([_own(a)])
+        for k in keys:
+            with self._lock:
+                at = self._need(k)
+            if not self._at_rest(_own(at), at.entry.role):
+                raise refused("WORKING", f"{a.entry.name} travaille, ou une de ses délégations : arrête d'abord son run")
+        held = self._sessions.find(owners=keys, archived=False)
+        for s in held:
+            self._sessions.archive(s.id, caller, reason)
+        return len(held)
+
+    def _below(self, owners: Sequence[str]) -> list[str]:
+        """These owners, then the assignments they hold and the delegations below those, down the chain (`RETIRE_DEPTH`)."""
         keys = list(dict.fromkeys(owners))
         level = keys
         for _ in range(RETIRE_DEPTH):
@@ -324,7 +345,7 @@ class Assignments:
             if not level:
                 break
             keys += level
-        return self._sessions.retire(keys, caller, reason)
+        return keys
 
     def _chain(self, held: Listed) -> tuple[list[str], str]:
         """Inside the lock: the agents of the chain of owners that ends at `held`, from the furthest owner to `held`'s own: each
@@ -835,7 +856,7 @@ class Assignments:
         reads = self._reads if e.read_only else None  # the mark is kept with the assignment: each launch is worked out under it
         kit = self._translation(Agent.from_kept(e.agent), e.cwd, reads) if e.agent else None
         expects = Agent.from_kept(e.agent).expects(self._denied, reads) if e.agent else ()
-        return LaunchTerms(at=self._at(a, current), instructions=e.brief, hold=e.relief, expects=expects, kit=kit)
+        return LaunchTerms(at=self._at(a, current), instructions=e.brief, hold=e.relief and not a.archived, expects=expects, kit=kit)
 
     def _at(self, a: Listed, current: SessionView | None) -> float:
         """The threshold of `a`'s sessions as a share of their window, read for the model of its current session (`Relief.of`), or of the assignment's."""

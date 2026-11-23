@@ -489,9 +489,10 @@ INTERFACE = {
     # that ask it and read it): the surface's one door to an agent, over every field the Director writes in; the console and the gateway use both
     # + library_usage: the libraries with the adopted skills a session called, read from what Session keeps (card 113, ticket 3)
     # card 114 (ticket 1): + AgentRecruit: where a team lists an agent that holds no post there, which Board says and Agent folds into its places
+    # card 117 (ticket 1): + archive: an assignment's sessions and its delegations' archived at rest, no run stopped (the end of a steward's rotation)
     "agent": (
         57,
-        35,
+        36,
     ),  # + TemplateView: a template a source offers, listed for the page Library with `update`, its pill (card 102, T12; the gateway answers it, and a view is no verb); + AgentPreview: what the Director reads of a template of a library before it is pulled, the verb `templates.preview` answering it (card 102, T6; ADR 0088); + AvatarView: an avatar a library changed, which the instance's attention carries (card 102, T5); + Avatars: the avatars a library offers and the instance pulls, `Assignments.avatars` (card 102, T4; ADR 0088); its view stays inside
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
