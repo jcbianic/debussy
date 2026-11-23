@@ -1,4 +1,4 @@
-"""The split (ADR 0069): a card still in its birth state is cut into two to five sub-cards, in one transaction, on its board. A sub-card keeps
+"""The split (ADR 0069): a card still in its birth state is cut into two to twenty sub-cards, in one transaction, on its board. A sub-card keeps
 its parent's number from its birth. Through the interface, on an in-memory ledger."""
 
 import pytest
@@ -110,15 +110,15 @@ def test_all_or_nothing(cut):
     assert cut.cards.split("1", pieces("A", "B"))[0].id == 2  # the failed attempt consumed no number
 
 
-@pytest.mark.parametrize("n", [0, 1, 6])
-def test_two_to_five_sub_cards_are_asked_for(cut, n):
+@pytest.mark.parametrize("n", [0, 1, 21])
+def test_two_to_twenty_sub_cards_are_asked_for(cut, n):
     e = refusal(lambda: cut.cards.split("1", pieces(*[f"S{i}" for i in range(n)])))
-    assert (e.kind, e.code) == (Kind.INVALID, "SPLIT_COUNT") and "2 à 5" in e.why
+    assert (e.kind, e.code) == (Kind.INVALID, "SPLIT_COUNT") and "2 à 20" in e.why
     assert cut.cards.list().total == 1
 
 
-def test_five_sub_cards_are_the_most(cut):
-    assert len(cut.cards.split("1", pieces(*"abcde"))) == 5
+def test_twenty_sub_cards_are_the_most(cut):
+    assert len(cut.cards.split("1", pieces(*[f"S{i}" for i in range(20)]))) == 20
 
 
 def test_a_sub_card_needs_a_title(cut):

@@ -13,7 +13,7 @@ defineEmits<{ copy: [id: string] }>();
     <BaseCopyId :id="session.id" @copy="(id) => $emit('copy', id)" />
     <span>{{ $t('session.meta.owner', { name: session.owner_name }) }}</span>
     <span v-if="session.requester !== session.owner">{{ $t('session.meta.requester', { name: session.requester_name }) }}</span>
-    <span v-if="persona">{{ persona.name }}</span>
+    <span v-if="persona">{{ persona.name }}<BaseRole :title="persona.title" :description="persona.description" /></span>
     <span>{{ $t('session.meta.thread', { thread: session.thread || "—" }) }}</span>
     <span data-test="harness">{{ session.harness === "vibe" ? $t("session.harness.vibe") : $t("session.harness.claude") }}</span>
   </BaseMeta>

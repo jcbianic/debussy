@@ -146,6 +146,25 @@ variante « managed shell » ; le profil de connexion n'est pas confirmé.
   `read_file`, `write_file`, `edit`, `grep`, `web_search`, `web_fetch`, `skill`, `todo`, `task`. Les fixtures de
   `tests/fixtures/vibe/derive-du-code/` en sont tirées à la main.
 
+## Le cache du plan (`whoami_cache.json`, carte 122, lu dans le code de 3.1.4)
+
+Version épinglée : **3.1.4**, celle que `core/domain/tests/test_account_vibe_contract.py` vérifie (le test est sauté sans Vibe installé).
+Vibe garde la réponse de `GET /api/vibe/whoami` (clé API) dans `<VIBE_HOME>/whoami_cache.json` (`vibe/setup/auth/whoami.py`) :
+
+```json
+{"<sha256(clé)[:32]>": {"format": 3, "stored_at_timestamp": 1763900000, "payload": {"plan_type": "chat", "plan_name": "INDIVIDUAL", "...": "..."}}}
+```
+
+- **Index** : `sha256(clé en UTF-8).hexdigest()[:32]` (`api_key_principal`) ; un test de contrat le compare à Vibe.
+- **`plan_type`** : `api`, `chat` ou `mistral_code` (`AccountPlanKind`). `chat` + `plan_name` `INDIVIDUAL` est Pro, `api` l'API payante ;
+  Debussy ne retient que `plan_type`, `chat` s'affichant « abonnement » et `api` « API ».
+- **Âge** : Vibe l'ignore au-delà de 6 h et refait l'appel ; Debussy **ne tient pas compte de l'âge** : le type de la clé ne change pas.
+  `format` (3) n'est pas lu non plus ; un `payload` sans `plan_type` texte vaut « inconnu ».
+- **Absent** : tant que Vibe n'a pas tourné (ou si l'entrée est d'une autre clé), le plan est vide et dit « inconnu tant que Vibe n'a pas
+  tourné ». Aucun appel au réseau côté Debussy.
+- **Non mesuré** : le contenu réel pour une clé du navigateur et pour une clé créée à la main (T0, qui demande le Directeur) ; ce format est
+  lu dans le code, non observé.
+
 ## À refaire avec une clé
 
 Q2 (priorité, trousseau), Q3, Q5 (bonne clé, modèle le plus petit), Q6, Q7 (valeurs), Q8 (coût), Q9, Q10 (`allowlist`/`denylist`), Q11

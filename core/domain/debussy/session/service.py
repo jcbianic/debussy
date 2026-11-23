@@ -10,6 +10,7 @@ ledger, the gates, the runner, the batching of messages, the roll-up, the links 
   list(status=, owner=, …)   a page of sessions for the console: with their count, the capacity and the summary
   find(owner=, role=, …)     the sessions a brick above asks for, and nothing else
   held(owner, role)          the session an owner holds in a role, or None: what a tell addressed by owner and role speaks to
+  recast(role, to)           every session of a role takes another, in the transaction the caller holds open (never its own): how many
   capacity()                 the runs going, the cap, what waits, the pause
   ceilings()                 the cap on the runs and where it comes from (the ledger's, else `DEBUSSY_CAP`, else 4), the budget (ADR 0049)
   set_ceilings(req, caller)  the Director's: set the cap or hand it back to the environment's, set the budget or lift it; the next decision reads it
@@ -353,6 +354,15 @@ class Sessions:
             found = self._store.held(self._owner(owner), role) if owner and role else None
             view = SessionView.of(self._store.listed(id=found.id)[0]) if found else None
         return self._labelled([view])[0] if view else None
+
+    def recast(self, role: str, to: str) -> int:
+        """Every session of `role`, archived ones too, takes the role `to`: how many. Written in the transaction the caller holds open
+        (a brick above that renames what it plays), never in one of its own: it refuses outside one. It writes no line of the
+        trail; the caller's own line is the audit. The role stays free text: Session names no agent."""
+        with self._lock:
+            if not self._store.in_transaction():
+                raise RuntimeError("sessions are recast in their caller's transaction")
+            return self._store.recast(role, to)
 
     def ended(self, after: int | None) -> Ended:
         """The runs that ended after `after` (a cursor this read gave), the oldest first: a run settled done, failed or lost, never one

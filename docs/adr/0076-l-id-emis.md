@@ -28,6 +28,7 @@ d'une sortie de Debussy : aucune commande de création ne prend d'id, et un test
 **D2. L'id est opaque et immuable ; le nom est la seule chose qu'on renomme.** On ne déduit rien d'un nom, deux boards peuvent porter le
 même, et le CLI ne résout jamais un nom. Toute liste du CLI montre l'id et le nom côte à côte ; la console choisit par le nom et copie
 l'id ; un agent reçoit à sa naissance les ids dont il a besoin. Une relation est enregistrée, jamais lue dans un nom fabriqué.
+*Amendement (carte 121) : un id émis n'est jamais libéré. Une fusion d'agents (`debussy agent merge`) laisse l'id source au registre et sa provenance dans l'agent conservé (`assignments.agent`) ; elle ne réécrit ni le journal, ni les noms, ni `jobs.owner_where`.*
 
 **D3. Le vocabulaire reste en mots.** États, types, colonnes, décisions, routines, dépôts et modèles sont des mots du schéma, dont
 seul le `label` se renomme. Les cartes gardent leur entier global, les sessions leur uuid, l'instance son mot (le dossier d'état) : ces

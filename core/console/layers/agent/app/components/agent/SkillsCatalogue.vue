@@ -1,20 +1,21 @@
 <script setup lang="ts">
 // The instance's catalogue of skills (ADR 0077), in sections: skills/ first, then each library as plugged, then the libraries no longer plugged
 // whose skills are still pulled. A section's head says what it holds (pulled, to pull, its version, its problem, the namesakes kept elsewhere).
-// A library of several folders says them above its skills (a label and its count, never folded). Each skill is once, with its state, its update and the agents that install it, narrowed by a word and by what the instance has; a search
+// A library of several folders folds them, closed by default, each with what it holds in its head; the root's skills and a single folder's stay a plain list. Each skill is once, with its state, its update, the agents that install it and an « Installer sur… » icon, narrowed by a word and by what the instance has; a search
 // opens every section. One a library offers is pulled from here; each leads to its page. Presenter: the page acts (useLibrary).
-import type { LibrarySkill, SkillSource, SkillsFilter, SkillsSection } from "../../utils/agentSkills";
+import type { LibrarySkill, SkillSource, SkillsFilter, SkillsFolder, SkillsSection } from "../../utils/agentSkills";
 import type { AgentListing } from "../../utils/assignments";
 
 const props = defineProps<{ catalogue: LibrarySkill[]; sources: SkillSource[]; agents?: AgentListing | null; busy?: boolean }>();
-defineEmits<{ pull: [name: string]; write: [] }>();
+defineEmits<{ pull: [name: string]; install: [agent: string, name: string]; uninstall: [agent: string, name: string]; write: [] }>();
 const text = ref("");
 const filter = ref<SkillsFilter>("all");
 const { t } = useI18n();
-const tongue = useTongue();
 const FILTERS = computed(() => [{ id: "all", label: t("agent.libraryPage.filterAll") }, { id: "mine", label: t("agent.libraryPage.filterMine") }, { id: "library", label: t("agent.libraryPage.filterLibrary") }] as const);
+const candidates = computed(() => skillCandidates(props.agents));
 const sections = computed(() => skillsGrouped(props.catalogue, props.sources, text.value, filter.value));
-// Folded by the Director, kept here (not in the URL); a search opens everything without forgetting it.
+// Sections folded by the Director, and folders opened (a folder is closed by default), kept here (not in the URL); a search opens everything without forgetting it.
+const opened = reactive<Record<string, boolean>>({});
 const folded = reactive<Record<string, boolean>>({});
 const searching = computed(() => !!text.value.trim());
 const key = (s: SkillsSection) => `${s.kind}:${s.source}`;
@@ -23,6 +24,8 @@ const icon = (s: SkillsSection) => (s.kind === "instance" ? "i-lucide-folder-git
 /** What a section holds, in parts: « N skills » for skills/, « N tirés · M à tirer » (a part worth zero left out) for the others. */
 const counts = (s: SkillsSection) => (s.kind === "instance" ? [t("agent.libraryPage.ownSection", s.skills.length)]
   : [s.pulled && t("agent.libraryPage.sectionPulled", s.pulled), s.offered && t("agent.libraryPage.sectionOffered", s.offered)].filter(Boolean) as string[]);
+/** What a folder hides, in parts: « N skills · M tirés · K mises à jour », a part worth zero left out. */
+const folderCounts = (f: SkillsFolder) => [t("agent.libraryPage.ownSection", f.skills.length), f.pulled && t("agent.libraryPage.sectionPulled", f.pulled), f.updates && t("agent.libraryPage.folderUpdates", f.updates)].filter(Boolean) as string[];
 </script>
 
 <template>
@@ -41,22 +44,13 @@ const counts = (s: SkillsSection) => (s.kind === "instance" ? [t("agent.libraryP
           <span v-if="s.elsewhere > 0">{{ t("agent.libraryPage.elsewhere", s.elsewhere) }}</span>
         </template>
         <template v-if="s.skills.length">
-          <template v-for="f in s.folders" :key="f.label">
-            <h3 v-if="f.label" class="skills-folder" data-test="skills-folder">{{ f.label }} <span>{{ f.skills.length }}</span></h3>
-            <ul class="skills-list" role="list">
-              <li v-for="k in f.skills" :key="k.name" class="skills-row" data-test="skills-row">
-                <div class="skills-row__main">
-                  <NuxtLink :to="skillPath(k.name)" class="agent-skill-name" data-test="skills-open">{{ k.name }}</NuxtLink>
-                  <span class="agent-title skills-row__desc" :title="k.description">{{ k.description || "—" }}</span>
-                  <span class="skills-row__meta">
-                    <BasePill :tone="skillState(k, tongue).tone" data-test="skills-state">{{ skillState(k, tongue).label }}</BasePill>
-                    <BasePill v-if="k.update" tone="warn" outline data-test="skills-update">{{ skillUpdate(k, tongue) }}</BasePill>
-                    <AgentSkillHolders :ids="k.agents" :listing="agents" :skill="k.name" />
-                  </span>
-                </div>
-                <UButton v-if="k.state === 'library'" size="xs" icon="i-lucide-download" :label="t('agent.libraryPage.pull')" :disabled="busy" data-test="skills-pull" @click="$emit('pull', k.name)" />
-              </li>
-            </ul>
+          <template v-for="f in s.folders" :key="f.folder">
+            <BaseFold v-if="f.label" name="skills-folder" class="skills-folder" icon="i-lucide-folder" :title="f.label" :open="searching || !!opened[`${key(s)}:${f.folder}`]"
+                      @update:open="(open: boolean) => { if (!searching) opened[`${key(s)}:${f.folder}`] = open; }">
+              <template #meta><span>{{ folderCounts(f).join(" · ") }}</span></template>
+              <AgentSkillsList :skills="f.skills" :agents="agents" :candidates="candidates" :busy="busy" @pull="(name: string) => $emit('pull', name)" @install="(a: string, n: string) => $emit('install', a, n)" @uninstall="(a: string, n: string) => $emit('uninstall', a, n)" />
+            </BaseFold>
+            <AgentSkillsList v-else :skills="f.skills" :agents="agents" :candidates="candidates" :busy="busy" @pull="(name: string) => $emit('pull', name)" @install="(a: string, n: string) => $emit('install', a, n)" @uninstall="(a: string, n: string) => $emit('uninstall', a, n)" />
           </template>
         </template>
         <div v-else class="skills-empty">

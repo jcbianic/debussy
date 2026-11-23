@@ -357,11 +357,13 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .rail-agents { display: flex; flex-direction: column; gap: 2px; }
 .rail-agent-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }   /* wraps: the unfolded sessions take a line of their own under the agent */
 .rail-agent-row .rail-agent { flex: 1; min-width: 0; }
-.rail-agent { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "face name status" "face role status"; column-gap: 10px; align-items: center; padding: 6px 8px; border: 1px solid transparent; border-radius: var(--sk-radius); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.rail-agent { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "face name status" "face role status" "face meta status"; column-gap: 10px; align-items: center; padding: 6px 8px; border: 1px solid transparent; border-radius: var(--sk-radius); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .rail-agent:hover, .rail-agent[aria-pressed="true"] { border-color: var(--sk-line); background: var(--sk-sunk); }
 .rail-agent .persona__face { grid-area: face; }
 .rail-agent b { grid-area: name; overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-.rail-agent small { grid-area: role; }
+.rail-agent .role { grid-area: role; }
+.rail-agent:not(:has(.role)) { grid-template-areas: "face name status" "face meta status"; }   /* no role: two rows as before, the empty one would take its share of the face's height */
+.rail-agent small { grid-area: meta; }
 .rail-agent .pill { grid-area: status; }
 .rail-talk { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .rail-talk__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }

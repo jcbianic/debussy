@@ -20,6 +20,14 @@ test("the team lists every agent with its posts and its state, the Steward first
   assert.equal(rows[1]!.querySelector("[data-head]"), null);
 });
 
+test("a line shows the agent's role under its name, its description in the tooltip, and nothing when there is none", async () => {
+  const { findAll } = await mount(Team, { recruits: [recruit("ravel", { title: "Product Owner", description: "Tient le cap." } as never), recruit("satie")], head: "ravel", atWork: [] });
+  const rows = findAll("[data-test=board-recruit]");
+  assert.equal(rows[0]!.querySelector("[data-test=role]")!.textContent, "Product Owner");
+  assert.equal(rows[0]!.querySelector("[data-test=role]")!.getAttribute("title"), "Tient le cap.");
+  assert.equal(rows[1]!.querySelector("[data-test=role]"), null);
+});
+
 test("a recruit holding no post says its department", async () => {
   const { findAll } = await mount(Team, { recruits: [recruit("ravel"), recruit("farrenc", { posts: [], department: "Tech" })], head: "ravel", atWork: [] });
   assert.equal(findAll("[data-test=board-recruit]")[1]!.querySelector(".board-recruit__posts")!.textContent, "Tech");

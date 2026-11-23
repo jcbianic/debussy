@@ -37,6 +37,9 @@
   report()                   the brick's pass: the end of each run of a delegation since it last read (`Sessions.ended`), told to the
                              current session of its owner, in the name of the delegation's session; an owner with no session (one
                              that owns before it speaks: the Instance Steward) is told nothing
+  merge(source, into, caller, apply=)  the Director's: an agent merged into another: its assignments, their sessions, its threads about it,
+                             its decided proposals and its learnings take the other's id in one transaction, its open threads put aside first
+                             (`archive`), its file deleted after; the id stays in the registry, `assignments.agent` keeps the provenance
   terms(owner, role)         what an assignment (`assignment:<id>`) says at each launch of one of its sessions' runs (`LaunchTerms`): when
                              its sessions give way to a new one (its threshold, its post's else its model's else the instance's
                              (`Relief.of`), its brief, what the new one is told first, whether its post relieves it) and the tools its
@@ -82,6 +85,7 @@ from debussy.agent.views import (
     AgentCreated,
     AgentDetail,
     AgentListing,
+    AgentMerge,
     AgentPersona,
     AgentPost,
     AgentProposal,
@@ -114,6 +118,7 @@ from debussy.agent.views import (
     Unfilled,
 )
 from debussy.ids import Ids, is_issued
+from debussy.journal import Entry, Journal
 from debussy.kernel.caller import DIRECTOR, Caller, engine, key
 from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
@@ -130,6 +135,14 @@ TALK_TITLE_BRIEF = (
     "`debussy session annotate --help`). Ne le fais qu'une fois, et seulement si le titre est encore celui-ci : "
     "n'y reviens pas quand le sujet dérive, et ne remplace jamais un titre que le Directeur a changé."
 )
+
+
+class _Preview(Exception):
+    """Raised inside a merge's transaction to roll it back, carrying the view of what it did."""
+
+    def __init__(self, merge: AgentMerge):
+        super().__init__("preview")
+        self.merge = merge
 
 
 class Assignments:
@@ -154,6 +167,7 @@ class Assignments:
         repo: Callable[[], Path | None] = lambda: None,
         clock: Callable[[], str] = now,
         ids: Ids | None = None,
+        journal: Journal | None = None,
     ):
         """`agents`: the instance's `agents/` folder, where it declares its agents (None: Debussy runs bare, no instance declares any);
         `labels`: what a person reads for each kind of post the bricks above give (a word with none is read as itself); `posts`: every post they give and the agents who hold
@@ -185,6 +199,7 @@ class Assignments:
             agents, runtime or (agents.parent / "runtime" if agents is not None else Path("runtime")), self._owned, repo, clock
         )  # the documents an agent keeps, read and edited from its page (ADR 0068); `repo`: where the Product's clone is
         self._ids = ids or Ids(ledger)
+        self._journal = journal or Journal(ledger)  # where a merge is written
         if agents is not None and agents.is_dir():
             self._ids.seed([f.stem for f in agents.glob("*.toml") if is_issued(f.stem)], "agent")
         self._folder = Folder(agents)  # the instance's files, read again only when they change
@@ -638,6 +653,118 @@ class Assignments:
         [shown] = self._proposals(id, [p], learnings)
         return shown
 
+    def merge(self, source: str, into: str, caller: Caller = DIRECTOR, apply: bool = False) -> AgentMerge:
+        """The agent `source` merged into `into`: the open assignments of `source` that hold a thread, and the discussions
+        about it, are put aside (`archive`: no run is stopped); then, in one transaction, its assignments, their sessions, the threads
+        `about:<source>`, its decided proposals and its learnings take `into`, and a line `merged` is written on `agent:<into>` when
+        something moved; then its file is deleted, if it has one. `assignments.agent`, the provenance, and the id in the registry stay.
+
+        Refused, in this order, in both modes: to anyone but the Director (DIRECTOR_ONLY), the same agent twice (INVALID SAME), an unknown
+        one (NOT_FOUND UNKNOWN), `into` with no file (NO_FILE), a `source` that is a template's word (TEMPLATE), then, in one refusal that
+        lists them all under the code of the first, a run going or a message waiting (BUSY), a post held (POSTED), an undecided proposal
+        (PROPOSAL), documents kept (OWNS); BUSY and PROPOSAL are checked again inside the transaction. Nothing is written when refused."""
+        source, into = source.strip(), into.strip()
+        self._merge_allowed(source, into, caller)
+        fixed = self._fixed(source)  # what files and the bricks above say, read with the lock released
+        names = self.agent_names([source, into])
+        with self._lock:
+            self._mergeable(source)
+            self._blocked(source, fixed)
+            held = self._store.listed(role=source, archived=False)
+            about = self._store.listed(thread=f"about:{source}", archived=False)
+        put_aside = {a.entry.id: a for a in [*(a for a in held if a.entry.thread), *about]}
+        retired = [self._view(a) for a in put_aside.values()]
+        if apply:
+            for a in put_aside.values():
+                self.archive(f"assignment:{a.entry.id}", caller, f"fusionné dans {into}")
+        gone = self._agents / f"{source}.toml" if self._agents is not None else None
+        deleted = gone is not None and gone.is_file()
+        try:
+            with self._lock, self._store.transaction():
+                self._mergeable(source)  # the facts again, under the write lock of the ledger
+                self._blocked(source, fixed)
+                free = [self._view(a) for a in self._store.listed(role=source, archived=False) if not a.entry.thread]
+                ids, proposals, learnings = self._store.merge(source, into)
+                sessions = self._sessions.recast(source, into)
+                if ids or sessions or proposals or learnings:
+                    data = {"from": source, "assignments": str(len(ids)), "sessions": str(sessions), "proposals": str(proposals)}
+                    self._journal.write(
+                        Entry(
+                            owner=f"agent:{into}",
+                            at=self._clock(),
+                            actor=caller,
+                            kind="merged",
+                            data={**data, "retired": str(len(retired))},
+                        )
+                    )
+                done = AgentMerge(
+                    source=source,
+                    source_name=names[source],
+                    into=into,
+                    into_name=names[into],
+                    assignments=ids,
+                    sessions=sessions,
+                    proposals=proposals,
+                    retired=retired,
+                    open=free,
+                    file_deleted=deleted,
+                    applied=apply,
+                )
+                if not apply:
+                    raise _Preview(done)  # the transaction rolls back: the preview is the effect, undone
+        except _Preview as p:
+            return p.merge
+        if gone is not None and deleted:
+            gone.unlink()
+        return done
+
+    def _merge_allowed(self, source: str, into: str, caller: Caller) -> None:
+        """The refusals of a merge that depend on the request and on nothing in flight: the caller, the two ids, the files."""
+        if caller.kind != "director":
+            raise refused("DIRECTOR_ONLY", "seul le Directeur fusionne deux agents : une session ne le fait pas")
+        if source == into:
+            raise invalid("SAME", "fusionner un agent dans lui-même n'a pas de sens : donnez deux agents différents")
+        with self._lock:
+            self._mergeable(source)
+            has_file = self._agents is not None and (self._agents / f"{into}.toml").is_file()
+            if not has_file and not self._store.listed(role=into) and not self._ids.known(into, "agent"):
+                raise not_found("UNKNOWN", f"pas d'agent {into!r} : l'instance ne le déclare pas, aucune affectation ne le joue")
+        if not has_file:
+            raise refused("NO_FILE", f"{into} n'a pas de fichier dans l'instance : l'agent qui reçoit en a un, créez-le avant de fusionner")
+        if not is_issued(source):
+            raise refused("TEMPLATE", f"{source} est le mot d'un modèle, pas l'id d'un agent : seul un agent de l'instance se fusionne")
+
+    def _fixed(self, source: str) -> dict[str, str]:
+        """The obstacles to merging `source` that files and the bricks above say: the posts it holds (POSTED), the documents it keeps (OWNS),
+        each as a code and its sentence. A read outside the lock."""
+        found: dict[str, str] = {}
+        if posted := [f"{p.post} ({p.scope_name})" for p in self._held() if p.agent == source]:
+            found["POSTED"] = f"il tient des postes : {', '.join(posted)} ; confiez-les à un autre agent"
+        if kept := [k.path for k in self._owned(source)]:
+            found["OWNS"] = f"il garde des documents : {', '.join(kept)} ; confiez-les à un autre agent"
+        return found
+
+    def _blocked(self, source: str, fixed: Mapping[str, str]) -> None:
+        """Refused, once, with every obstacle to merging `source`, under the code of the first: BUSY (a run going or a message waiting, at
+        `source`, under its threads or below), then those `fixed` says (POSTED), PROPOSAL (not decided), then OWNS. Under the lock."""
+        found = dict(fixed)
+        roots = [f"assignment:{a.entry.id}" for a in [*self._store.listed(role=source), *self._store.listed(thread=f"about:{source}")]]
+        working = [a.entry.name for k in self._below(roots) if not self._at_rest(k, (a := self._need(k)).entry.role)]
+        if working:
+            found["BUSY"] = f"{', '.join(working)} travaille ou a un message en attente : attendez la fin de ses runs, ou arrêtez-les"
+        if undecided := [str(p.id) for p in self._store.proposals(source) if not p.decision]:
+            found["PROPOSAL"] = f"des propositions attendent le Directeur : {', '.join(undecided)} ; décidez-en d'abord"
+        if found:
+            first = next(code for code in ("BUSY", "POSTED", "PROPOSAL", "OWNS") if code in found)
+            why = " ; ".join(found[code] for code in ("BUSY", "POSTED", "PROPOSAL", "OWNS") if code in found)
+            raise refused(first, f"{source} ne se fusionne pas encore : {why}")
+
+    def _mergeable(self, source: str) -> None:
+        """`source` is still something to merge: it has a file or an assignment. After a merge it has neither (NOT_FOUND). Under the lock."""
+        has_file = self._agents is not None and (self._agents / f"{source}.toml").is_file()
+        if not has_file and not self._store.listed(role=source):
+            raise not_found("UNKNOWN", f"{source} n'a ni fichier ni affectation : il n'y a rien à fusionner")
+
     # ------------------------------------------------------------------------------------------------------------------- reads
 
     def rekey(self, agents: Mapping[str, str]) -> dict[str, str]:
@@ -707,6 +834,19 @@ class Assignments:
             departments=[DepartmentView(department=name, agents=ids) for name, ids in d.departments(known.department, known.names)],
             places=Place.places([p.model_copy(update={"agent": named[p.agent]}) for p in posts], list(self._recruits()), self._labels),
         )
+
+    def set_title(self, id: str, title: str, description: str, caller: Caller) -> AgentView:
+        """The Director writes the title and the description of the persona of the agent `id` in its file, an empty one removing its key,
+        nothing else of the file touched (`identity.with_title`: INVALID `BAD_AGENT` when it cannot be done so, or a value is wrong). The
+        persona is no part of what an assignment keeps: no version is made. DIRECTOR for anyone else, NOT_FOUND (`NO_FILE`) for an agent with
+        no file. The file is written with the lock released; answers the agent as `agents` lists it."""
+        if caller.kind != "director":
+            raise refused("DIRECTOR", "seul le Directeur écrit le titre et la description d'un agent")
+        path = self._agents / f"{id}.toml" if self._agents is not None else None
+        if path is None or not path.is_file():
+            raise not_found("NO_FILE", f"{AGENTS}/{id}.toml n'existe pas : tirez d'abord le template de l'agent, ou écrivez son fichier")
+        path.write_text(identity.with_title(path.read_text(), title, description))
+        return next(a for a in self.agents().agents if a.id == id)
 
     def agent(self, id: str) -> AgentDetail:
         """One agent, as `agents` lists it, with its assignments (archived ones too), each with the version of the agent it was born of
@@ -922,7 +1062,14 @@ class Assignments:
             return None
         with self._lock:
             role = self._need(owner).entry.role
-        return AgentPersona(id=role, name=self._persona_name(role), has_face=role in self._personas().faced)
+        personas = self._personas()
+        return AgentPersona(
+            id=role,
+            name=self._persona_name(role),
+            has_face=role in personas.faced,
+            title=personas.titles.get(role, ""),
+            description=personas.descriptions.get(role, ""),
+        )
 
     def get(self, key: str, *, named: bool = True) -> AssignmentDetail:
         """One assignment and its sessions. `named`: its owner is shown by the name the brick above gives it (one ask of the port); a brick
@@ -1204,7 +1351,12 @@ class Assignments:
             except DomainError, tomllib.TOMLDecodeError:
                 agents[id] = Agent(id)
         shown = {id: self._unfiled(id) if n == identity.UNNAMED else n for id, n in identity.shown_names(agents, words).items()}
-        worked = _Personas(shown, frozenset(id for id, a in agents.items() if a.persona.face))
+        worked = _Personas(
+            shown,
+            frozenset(id for id, a in agents.items() if a.persona.face),
+            {id: a.persona.title for id, a in agents.items() if a.persona.title},
+            {id: a.persona.description for id, a in agents.items() if a.persona.description},
+        )
         self._worked = (stamp, worked)
         return worked
 
@@ -1452,10 +1604,12 @@ _Stamp = tuple[tuple[str, tuple[int, int] | None], ...]  # `agents/` then each f
 
 @dataclass(frozen=True)
 class _Personas:
-    """What a person reads of the instance's agents, by id: their names (`identity.shown_names`) and those with a face to fetch."""
+    """What a person reads of the instance's agents, by id: their names (`identity.shown_names`), those with a face to fetch, their role and its description."""
 
     names: dict[str, str] = field(default_factory=dict)
     faced: frozenset[str] = frozenset()
+    titles: dict[str, str] = field(default_factory=dict)  # the role of those that write one (`persona.title`)
+    descriptions: dict[str, str] = field(default_factory=dict)
 
 
 def _stat(path: Path) -> tuple[int, int] | None:

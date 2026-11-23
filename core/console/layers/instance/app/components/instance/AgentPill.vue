@@ -13,6 +13,7 @@ const { t } = useI18n();
     <BasePersonaFace v-if="persona" :persona="persona" small />
     <UIcon v-else name="i-lucide-crown" class="icon-s instance-steward__crown" />
     <b data-test="agent-name">{{ persona ? personaName(persona) : post }}</b>
+    <BaseRole v-if="persona" :title="persona.title" :description="persona.description" />
     <small v-if="persona" class="instance-agent__post" data-test="agent-post">{{ post }}</small>
   </span>
 </template>

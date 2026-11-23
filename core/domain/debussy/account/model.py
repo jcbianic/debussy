@@ -70,7 +70,7 @@ class Account(View):
 
 class KeyAccount(Account):
     """The account of a harness whose login is a key (Mistral Vibe's, ADR 0020 D12): what its CLI does not say stays "" (`email`,
-    `organization`, `plan`, `expires_at`). Claude Code's account keeps its shape."""
+    `organization`, `expires_at`; `plan` is the type Vibe cached for the key, `chat`, `api` or "": ADR 0020 D12 amended). Claude Code's account keeps its shape."""
 
     harness: str = "vibe"
     hint: str = ""  # the last four characters of the key (never more; "" for a key too short to be hinted at)

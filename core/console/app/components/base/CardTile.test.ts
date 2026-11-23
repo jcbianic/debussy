@@ -238,7 +238,9 @@ test("a parent card is a compact meta tile at home: her title, her sub-cards' ba
   assert.equal(text(find("[data-test=board-card-band]")), "Carte mère");
   assert.equal(find(".cardtile__title")!.getAttribute("href"), "/boards/self/cards/12");
   assert.equal(find("[data-test=split-bar]")!.querySelectorAll("[data-test=split-box]").length, 3);
-  assert.equal(text(find("[data-test=split-count]")), "1 terminée sur 3");
+  assert.equal(text(find("[data-test=split-count]")), "1/3");
+  assert.equal(find("[data-test=split-count]")!.getAttribute("aria-label"), "1 terminée sur 3");
+  assert.equal(find("[data-test=split-count]")!.getAttribute("title"), "1 terminée sur 3");
   assert.equal(find("[data-test=board-card-message]"), null);
   assert.equal(find("[data-test=board-card-deposits]"), null);
   assert.equal(find(".cardtile__foot") === null, true);   // her title is the link: no foot repeats the band above

@@ -69,7 +69,7 @@ class SubCard(BaseModel):
 
 
 class Split(BaseModel):
-    """What a card is cut into (ADR 0069): two to five sub-cards, in order, born together on its board. The count is the service's to
+    """What a card is cut into (ADR 0069): two to twenty sub-cards, in order, born together on its board. The count is the service's to
     judge, so that its refusal says why."""
 
     cards: list[SubCard]
@@ -575,7 +575,8 @@ class CardActivity(View):
 
 class CardAgent(View):
     """An agent that intervened on a card (`CardDetail.agents`): its id (its role), who speaks (its persona's name, else its id), whether
-    it has a face to fetch (`Assignments.face`), its newest session on the
+    it has a face to fetch (`Assignments.face`), its role and the description of it (`title`, `description`, its persona's, empty when the
+    file writes none and for "Sans agent"), its newest session on the
     card and that session's status, and its interventions: how many of its sessions worked there (handler, delegations, and any
     agent whose session wrote on the card, a steward or an archivist among them); `sessions` lists them, the newest first. The
     sessions of no agent (given by hand) make a last entry with an empty `id`, named "Sans agent"."""
@@ -587,6 +588,8 @@ class CardAgent(View):
     status: str
     interventions: int
     sessions: list[SessionView] = []
+    title: str = ""
+    description: str = ""
 
 
 class SubCardView(View):

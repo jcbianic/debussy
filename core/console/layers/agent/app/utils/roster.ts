@@ -8,7 +8,7 @@ type Query = Record<string, string | (string | null)[] | null | undefined>;
 
 /** What an agent holds in a place: its first post (the brick gives them by priority), « Équipe » when it is only a recruit, else nothing. */
 export type RosterCell = { post: string } | { team: true } | null;
-export type RosterRow = { agent: AgentView; cells: RosterCell[]; noPlace: boolean; sameName: string[]; line: string };
+export type RosterRow = { agent: AgentView; cells: RosterCell[]; noPlace: boolean; sameName: string[]; line: string; hint: string };   // `hint`: the role's description, the line's tooltip (none for the fallback « model · effort »)
 export type RosterGroup = { department: string; rows: RosterRow[]; cost: number };
 export type Roster = {
   places: { scope: string; name: string }[];
@@ -36,7 +36,7 @@ export function agentRoster(listing: AgentListing, place: string): Roster {
   const rows: RosterRow[] = team.map((agent) => {
     const cells = places.map((p) => cell(p, agent.id));
     return {
-      agent, cells, noPlace: !cells.some(Boolean), line: agent.title || [agent.model, agent.effort].filter(Boolean).join(" · "),
+      agent, cells, noPlace: !cells.some(Boolean), line: agent.title || [agent.model, agent.effort].filter(Boolean).join(" · "), hint: agent.title ? (agent.description ?? "") : "",
       sameName: team.filter((o) => o.id !== agent.id && o.shown === agent.shown).map((o) => o.id),
     };
   });

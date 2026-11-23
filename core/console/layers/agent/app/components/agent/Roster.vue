@@ -39,8 +39,8 @@ const { t } = useI18n();
           </tr>
           <tr v-for="r in g.rows" :key="r.agent.id" data-test="agent-row">
             <td>
-              <AgentBadge :agent="r.agent" @talk="$emit('talk', $event)" />
-              <span v-if="r.line" class="agent-title">{{ r.line }}</span>
+              <AgentBadge :agent="r.agent" :role="false" @talk="$emit('talk', $event)" />
+              <span v-if="r.line" class="agent-title" :title="r.hint || undefined" data-test="agent-line">{{ r.line }}</span>
               <span v-if="r.noPlace" class="roster__flag" data-test="agent-no-place">{{ t("agent.roster.noPlace") }}</span>
               <span v-if="r.sameName.length" class="roster__flag" data-test="agent-same-name">{{ t("agent.roster.sameName", { id: r.sameName.join(", ") }) }}</span>
             </td>

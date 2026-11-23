@@ -338,6 +338,19 @@ class AssignmentStore:
             found[int(r[0])][1].append((r[1], r[2]))
         return found
 
+    def merge(self, source: str, into: str) -> tuple[list[int], int, int]:
+        """What merging agent `source` into `into` rewrites, in the transaction the caller holds open: the role of the assignments of
+        `source` (their ids, oldest first), the threads `about:<source>`, the decided proposals, and the learnings it owns
+        (`agent:<source>`); `assignments.agent`, the provenance, stays. Returns the ids moved, the proposals moved and the learnings moved."""
+        ids = [r[0] for r in self._db.execute("SELECT id FROM assignments WHERE role = ? ORDER BY id", (source,))]
+        self._db.execute("UPDATE assignments SET role = ? WHERE role = ?", (into, source))
+        self._db.execute("UPDATE assignments SET thread = ? WHERE thread = ?", (f"about:{into}", f"about:{source}"))
+        proposals = self._db.execute("UPDATE agent_proposals SET agent = ? WHERE agent = ? AND decision != ''", (into, source)).rowcount
+        learnings = self._db.execute(
+            "UPDATE assignments SET owner_ref = ? WHERE owner_kind = 'agent' AND owner_ref = ?", (into, source)
+        ).rowcount
+        return ids, proposals, learnings
+
     def roles(self) -> list[str]:
         """The agents some assignment plays, by id."""
         return [r[0] for r in self._db.execute("SELECT DISTINCT role FROM assignments ORDER BY role")]

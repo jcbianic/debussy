@@ -11,6 +11,14 @@ test("the agent that manages the extensions is shown by its name and its post on
   assert.equal(find("[data-test=agent-post]")!.textContent, "instance-steward");
 });
 
+test("its role is beside its name and the post stays; nothing when it has none", async () => {
+  const { find } = await mount(AgentPill, { persona: { ...debussy, title: "Steward", description: "x" }, post: "instance-steward" });
+  assert.equal(find("[data-test=role]")!.textContent, "Steward");
+  assert.equal(find("[data-test=agent-post]")!.textContent, "instance-steward");
+  const bare = await mount(AgentPill, { persona: debussy, post: "instance-steward" });
+  assert.equal(bare.find("[data-test=role]"), null);
+});
+
 test("before a first subject, only its post is known: its name is the post's", async () => {
   const { find } = await mount(AgentPill, { persona: null, post: "instance-steward" });
   assert.equal(find("[data-test=agent-name]")!.textContent, "instance-steward");

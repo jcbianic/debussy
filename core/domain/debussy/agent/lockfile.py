@@ -7,6 +7,7 @@ lockfile (committed): the source, the item's path there and the commit it is at,
                                 its repository, the folder it is limited to (empty: the whole repository) and the branch an address said
     parse_source(text)          the source a text says; INVALID when it is no repository (a folder of this machine no longer is one:
                                 ADR 0077, D4)
+    walkable(part)              whether a step of a path in a repository may be walked: none empty, `.`, `..` nor `.git`
     is_folder(ref)              whether a source written in the lockfile is a folder: said, never read
     slug(source)                the name of the folder a source's copy is kept in
     Line(name, source, path, version, own)    an item pulled, as the lockfile says it
@@ -33,7 +34,15 @@ PART = r"[A-Za-z0-9][A-Za-z0-9._-]*"  # a name GitHub takes for an owner or a re
 REPOSITORY = re.compile(rf"(?P<repo>{PART}/{PART})(?P<folder>(/[^/\s]+)*)/?")  # owner/repo, GitHub's, and a folder in it
 TREE = re.compile(rf"https://github\.com/(?P<repo>{PART}/{PART})/tree/(?P<branch>[^/\s]+)(?P<folder>(/[^/\s]*)*)")  # a folder's page
 ADDRESS = re.compile(r"(https://|ssh://|git@)[^\s]+")
-FOLDER = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9._-]*")  # a folder's name: none hidden, no `.` nor `..`
+NOT_WALKED = re.compile(
+    r"|\.{1,2}|\.git", re.IGNORECASE
+)  # empty, `.`, `..`, Git's own folder (written as a pattern: the core names no git)
+
+
+def walkable(part: str) -> bool:
+    """Whether `part` may be a step of a path walked in a repository: not empty, not `.` nor `..`, not `.git` (any case). A hidden folder
+    (`.claude`) is walked; `.git` is Git's own, never a library's."""
+    return not NOT_WALKED.fullmatch(part)
 
 
 @dataclass(frozen=True)
@@ -70,10 +79,10 @@ def parse_source(text: str) -> Source:
 
 
 def _folder(ref: str, path: str) -> str:
-    """The folder `path` (`/a/b`) says in a repository, as `a/b`; INVALID for an empty, hidden, `.` or `..` part."""
+    """The folder `path` (`/a/b`) says in a repository, as `a/b`; INVALID for an empty, `.`, `..` or `.git` part (a hidden folder is fine)."""
     parts = path.split("/")[1:]
-    if not all(FOLDER.fullmatch(p) for p in parts):
-        raise invalid("BAD_SOURCE", f"{ref!r} : un dossier de la bibliothèque se nomme a/b, sans partie vide, cachée, « . » ni « .. »")
+    if not all(walkable(p) for p in parts):
+        raise invalid("BAD_SOURCE", f"{ref!r} : un dossier de la bibliothèque se nomme a/b, sans partie vide, « . », « .. » ni « .git »")
     return "/".join(parts)
 
 

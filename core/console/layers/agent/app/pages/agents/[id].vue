@@ -23,6 +23,9 @@ const showWindow = (w: CostWindow) => router.replace({ query: { ...agentTabQuery
 const { ready, data, error, refresh } = useAgent(id);
 const learning = useAgentLearning(id, async () => { await refresh(); showTab("learning"); });
 const decision = useAgentDecision(id, refresh);
+const role = useAgentTitle(id, refresh);
+const editingRole = ref(false);
+const saveRole = async (title: string, description: string) => { if (await role.save(title, description)) editingRole.value = false; };
 const talk = useAgentConversation(data, refresh);
 const discuss = useAgentConversation(data, refresh, "steward");
 const skills = useAgentSkills(id, computed(() => tab.value === "skills"), refresh);
@@ -104,7 +107,7 @@ useCrumbName(id, () => data.value?.agent.name);   // reached by its emitted id, 
       <BaseMarkdown v-if="data.agent.instructions" :text="data.agent.instructions" class="agent-instructions" data-test="agent-instructions" />
       <BaseEmpty v-else>{{ $t('agent.page.noInstructions') }}</BaseEmpty>
     </template>
-    <template #rail><AgentRail :agent="data.agent" :face="face" :posts="data.posts" @copy="copy" /></template>
+    <template #rail><AgentRail v-model:editing="editingRole" :agent="data.agent" :face="face" :posts="data.posts" :busy="role.busy.value" :error="role.failure.value" @copy="copy" @save="saveRole" /></template>
     <SessionTalk v-model:open="talk.open.value" v-model:message="talk.message.value" v-model:files="talk.files.value" :title="$t('agent.page.conversation', { name: data.agent.name || data.agent.id })" :conversations="talk.conversations.value" :session="talk.session.value"
                  :selected="talk.selected.value" :fresh="talk.fresh.value" :chat="talk.chat.value" :now="now" :busy="talk.telling.busy.value" :failure="talk.telling.failure.value"
                        @tell="talk.tell(id)" @pick="talk.pick" @begin="talk.begin" />

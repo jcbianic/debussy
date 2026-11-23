@@ -531,6 +531,8 @@ class Recruit(View):
     agent_name: str
     posts: list[str]
     department: str = ""  # its file's; empty when it says none
+    title: str = ""  # its role (`persona.title`) and the description of it, empty when its file writes none
+    description: str = ""
     missions: int
     reliefs: int
     working: bool

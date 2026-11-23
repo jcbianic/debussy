@@ -14,7 +14,7 @@ its verbs:
                                 changes nothing; refused on an archived card
   set_type(key, to, caller)     the card's type becomes `to`, one its board declares whose path holds the card's state (framing chooses
                                 it, ADR 0030); the journal says so and its handler is told; the same type again changes nothing
-  split(key, req, caller)       the card cut into 2 to 5 sub-cards, born together on its board, in one transaction (ADR 0069): each has the
+  split(key, req, caller)       the card cut into 2 to 20 sub-cards, born together on its board, in one transaction (ADR 0069): each has the
                                 card as its parent for good; the Director's and its handler's alone, once, while it is at its birth state
   measure(key, root, caller, report, timings)    the card's tree measured: a line `measured` of its journal, read by the module Git, with the named numbers of
                                 the repository's report kept as they are; told to no one (ADR 0070)
@@ -105,7 +105,7 @@ from debussy.card import relations as rel
 from debussy.card import stats as st
 from debussy.card import timeline as tl
 from debussy.card.journal import Words, declared_type
-from debussy.card.model import HANDLED, CardEntry, Choice, Job, Reply, clipped, in_order, stage_outcome, task_outcome
+from debussy.card.model import HANDLED, MAX_SUB_CARDS, CardEntry, Choice, Job, Reply, clipped, in_order, stage_outcome, task_outcome
 from debussy.card.pass_ import ARCHIVED_PER_PASS, ASIDE, Pass
 from debussy.card.store import CardStore
 from debussy.card.views import (
@@ -390,7 +390,7 @@ class Cards:
         return self._view(c)
 
     def split(self, key: str, req: Split, caller: Caller = DIRECTOR) -> builtins.list[CardView]:
-        """The card cut into two to five sub-cards (ADR 0069), in one transaction, all or none: each is born on its board, of the type it
+        """The card cut into two to twenty sub-cards (ADR 0069), in one transaction, all or none: each is born on its board, of the type it
         names (else its board's first), at its type's birth state, with this card as its parent for good, and takes the next number, in
         order. The journal says `split` on this card and `created` on each sub-card. Refused: a card that has a parent (one level), that
         was cut already (archived sub-cards count), that is archived, on no board, or past its birth state; and any caller but the
@@ -398,8 +398,8 @@ class Cards:
         it did it itself."""
         self._own(key, caller)
         pieces = req.cards
-        if not 2 <= len(pieces) <= 5:
-            raise invalid("SPLIT_COUNT", f"un découpage donne de 2 à 5 sous-cartes, pas {len(pieces)}")
+        if not 2 <= len(pieces) <= MAX_SUB_CARDS:
+            raise invalid("SPLIT_COUNT", f"un découpage donne de 2 à {MAX_SUB_CARDS} sous-cartes, pas {len(pieces)}")
         titles = [checked_title(p.title, required=True) for p in pieces]
         born: builtins.list[tuple[CardEntry, Cycles | None]] = []
         with self._lock, self._store.transaction():
@@ -2575,6 +2575,8 @@ class Cards:
                 id=w.agent,
                 name=by[w.agent].name,
                 has_face=by[w.agent].has_face,
+                title=by[w.agent].title,
+                description=by[w.agent].description,
                 session=w.session,
                 status=w.status,
                 interventions=w.interventions,

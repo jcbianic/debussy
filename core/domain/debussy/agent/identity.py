@@ -31,12 +31,14 @@ refused:
     cited(text)                the `debussy …` commands a file's text cites: the words of each, then its options
     wrong(known, words, options)  why a command cited is wrong against the commands the CLI has (`known`: each command's path, `thing show`,
                                and the options it takes; a group's too): a word that is no command, an option it does not take; empty when right
+    with_title(text, title, description)  the file `text` with `persona.title` and `persona.description` set (empty: removed), nothing else touched
     shown_names(agents, templates)  what a person reads of each agent, by id: never its id, two of a name told apart"""
 
 from __future__ import annotations
 
 import json
 import re
+import tomllib
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, fields
@@ -58,6 +60,8 @@ FORMER_KEYS = {  # what a file of an earlier version wrote: refused, saying what
     "reports_to": "la hiérarchie n'existe plus, la délégation est ouverte (ADR 0071) : retirez la clé",
 }
 NAME_MAX = 60
+DESCRIPTION_MAX = 280  # the persona's description, a few lines for the Director
+PERSONA_KEYS = ("name", "face", "personality", "title", "description")  # the keys of `[persona]`, said once
 SCOPES = ("repo", "instance")  # where a kept path lives: the Product's repository, the instance's folder (default: the first)
 MODES = ("shared", "strict")  # how the others stand to a kept path: read it (default), or neither read nor write it
 FACES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".svg")  # what a face may be: an image, and nothing else of the repository
@@ -92,6 +96,7 @@ class Persona:
     face: str | None = None  # a relative path in the instance's repository
     personality: str | None = None
     title: str | None = None  # a short line for the Director, never for the session (not in the kit)
+    description: str | None = None  # a few lines for the Director, never for the session (not in the kit)
 
 
 WRITERS = ("Write", "Edit", "NotebookEdit", "Agent")  # the tools a read-only agent never has: they write, or hand the work to another
@@ -139,7 +144,7 @@ class Agent:
             kept["owns"] = tuple(Kept(**{k: v for k, v in o.items() if k in ("path", "mode")}) for o in data["owns"])
         return cls(
             **kept,
-            persona=Persona(**{k: v for k, v in (data.get("persona") or {}).items() if k in {"name", "face", "personality", "title"}}),
+            persona=Persona(**{k: v for k, v in (data.get("persona") or {}).items() if k in PERSONA_KEYS}),
         )
 
     def expects(self, denied: Sequence[str] = (), reads: Sequence[str] | None = None) -> tuple[str, ...]:
@@ -378,11 +383,65 @@ _MODE_OTHER = {
 }
 
 
+def with_title(text: str, title: str, description: str) -> str:
+    """The file `text` of an agent with `persona.title` and `persona.description` set, an empty value removing its key: the lines are
+    changed where they are written, the table `[persona]` made at the end of the file when there is none. INVALID (`BAD_AGENT`) when a
+    value does not read as the persona's, or when the result is not the same file with those two keys changed (an inline table, dotted
+    keys, a multiline value): the Director edits it by hand then."""
+    values = {"title": title.strip(), "description": description.strip()}
+    lines = text.splitlines()
+    head = next((i for i, x in enumerate(lines) if re.fullmatch(r"\[persona\][ \t]*(#.*)?", x)), None)
+    if head is None:
+        wanted = [f"{k} = {json.dumps(v, ensure_ascii=False)}" for k, v in values.items() if v]
+        new = text if not wanted else text.rstrip("\n") + ("\n\n" if text.strip() else "") + "\n".join(["[persona]", *wanted]) + "\n"
+    else:
+        end = next((i for i in range(head + 1, len(lines)) if lines[i].lstrip().startswith("[")), len(lines))
+        for key, value in values.items():
+            found = next((i for i in range(head + 1, end) if re.match(rf"{key}[ \t]*=", lines[i])), None)
+            line = f"{key} = {json.dumps(value, ensure_ascii=False)}"
+            if found is not None and value:
+                lines[found] = line
+            elif found is not None:
+                del lines[found]
+                end -= 1
+            elif value:
+                last = max((i for i in range(head + 1, end) if lines[i].strip()), default=head)
+                lines.insert(last + 1, line)
+                end += 1
+        if all(not x.strip() for x in lines[head + 1 : end]):  # nothing left in the table: it goes, with the blank line before it
+            del lines[head:end]
+            if head and not lines[head - 1].strip():
+                del lines[head - 1]
+        new = "\n".join(lines) + ("\n" if lines else "")
+    hand = "le fichier de l'agent ne s'écrit pas sans toucher à autre chose : éditez-le à la main"
+    try:
+        before, after = tomllib.loads(text), tomllib.loads(new)
+    except tomllib.TOMLDecodeError:
+        raise invalid("BAD_AGENT", hand) from None
+
+    def bad(at: str, why: str) -> DomainError:
+        return invalid("BAD_AGENT", f"agents/<id>.toml{at} : {why}")
+
+    persona = {k: v for k, v in after.get("persona", {}).items() if k not in values} if isinstance(after.get("persona", {}), dict) else None
+    if persona is None or not isinstance(before.get("persona", {}), dict):
+        raise invalid("BAD_AGENT", hand)
+    _persona({**persona, **{k: v for k, v in values.items() if v}}, bad)
+    expected = {
+        **before,
+        "persona": {**{k: v for k, v in before.get("persona", {}).items() if k not in values}, **{k: v for k, v in values.items() if v}},
+    }
+    if not expected["persona"]:
+        del expected["persona"]
+    if after != expected:
+        raise invalid("BAD_AGENT", hand)
+    return new
+
+
 def _persona(table: Any, bad: Callable[[str, str], DomainError]) -> Persona:
     if not isinstance(table, dict):
         raise bad(".persona", "une table est attendue")
-    if unknown := sorted(set(table) - {"name", "face", "personality", "title"}):
-        raise bad(f".persona.{unknown[0]}", "clé inconnue ; un persona connaît face, name, personality, title")
+    if unknown := sorted(set(table) - set(PERSONA_KEYS)):
+        raise bad(f".persona.{unknown[0]}", f"clé inconnue ; un persona connaît {', '.join(sorted(PERSONA_KEYS))}")
     name, face, personality, title = table.get("name"), table.get("face"), table.get("personality"), table.get("title")
     if name is not None and (not isinstance(name, str) or not name.strip() or "\n" in name or len(name.strip()) > NAME_MAX):
         raise bad(".persona.name", f"un nom d'une ligne est attendu ({NAME_MAX} caractères au plus)")
@@ -392,4 +451,11 @@ def _persona(table: Any, bad: Callable[[str, str], DomainError]) -> Persona:
         raise bad(".persona.personality", "un texte non vide est attendu")
     if title is not None and (not isinstance(title, str) or not title.strip() or "\n" in title or len(title.strip()) > NAME_MAX):
         raise bad(".persona.title", f"un titre d'une ligne est attendu ({NAME_MAX} caractères au plus)")
-    return Persona(name.strip() if name else None, face, personality, title.strip() if title else None)
+    description = table.get("description")
+    if description is not None and (
+        not isinstance(description, str) or not description.strip() or len(description.strip()) > DESCRIPTION_MAX
+    ):
+        raise bad(".persona.description", f"un texte non vide est attendu ({DESCRIPTION_MAX} caractères au plus)")
+    return Persona(
+        name.strip() if name else None, face, personality, title.strip() if title else None, description.strip() if description else None
+    )
