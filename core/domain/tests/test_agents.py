@@ -587,7 +587,7 @@ def test_an_assignment_keeps_the_agent_it_was_born_of_whole(world):
         "department": None,
         "brief": None,
         "owns": None,
-        "persona": {"name": "Ravel", "face": None, "personality": None, "title": None},
+        "persona": {"name": "Ravel", "face": None, "personality": None, "title": None, "description": None},
     }
 
 
@@ -1001,3 +1001,10 @@ def test_an_agent_says_its_short_title_and_without_one_none_is_made_up(world):
     declare(world, "scribe", '[persona]\nname = "Satie"\n')
     lead, scribe = world.assignments.agents().agents
     assert (lead.title, scribe.title) == ("Designer UX/UI", "")
+
+
+def test_an_agent_says_its_description_and_without_one_none_is_made_up(world):
+    declare(world, "lead", '[persona]\nname = "Ravel"\ndescription = "Dessine les écrans.\\nPense aux usages."\n')
+    declare(world, "scribe", '[persona]\nname = "Satie"\n')
+    lead, scribe = world.assignments.agents().agents
+    assert (lead.description, scribe.description) == ("Dessine les écrans.\nPense aux usages.", "")

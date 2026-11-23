@@ -241,6 +241,7 @@ class AgentView(View):
     face: str = ""  # a relative path in the instance's repository: the image the gateway serves (`Assignments.face`)
     personality: str = ""
     title: str = ""  # its persona's short line, "" when it writes none: nothing is made up
+    description: str = ""  # its persona's few lines, "" when it writes none
     instructions: str = ""
     brief: str = ""  # what its session is told first, before the data of its birth
     model: str = ""
@@ -274,6 +275,7 @@ class AgentView(View):
             face=r.persona.face or "",
             personality=r.persona.personality or "",
             title=r.persona.title or "",
+            description=r.persona.description or "",
             instructions=(r.instructions or "").strip(),
             brief=(r.brief or "").strip(),
             model=r.model or "",
