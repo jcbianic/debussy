@@ -365,6 +365,18 @@ class Boards:
             line = self._write(self._need(key).id, caller, "incident", req.text.strip(), data)
         return BoardLineView.of(line, self._actors([line]))
 
+    def end_rotation(self, key: str, name: str, caller: Caller) -> None:
+        """The rotation of the steward `name` of the board ended: its live assignment archived at rest (`Assignments.archive`: refused
+        with WORKING while it works, nothing written then), then the line `rotation` in the board's journal, its name in `data.keeper`."""
+        with self._lock:
+            board = self._need(key).id
+        owned = self._agents.owned_by([f"board:{board}"]).get(f"board:{board}")
+        live = [a for a in (owned.assignments if owned else []) if a.name == name and not a.archived]
+        for a in live:
+            self._agents.archive(a.key, caller, "rotation finie")
+        with self._lock, self._store.transaction():
+            self._write(board, caller, "rotation", f"{name} : rotation finie", {"keeper": name})
+
     def _tell(
         self, key: str, text: str, caller: Caller, conversation: str = "", new: bool = False, files: list[Attachment] | None = None
     ) -> Told:
@@ -1443,7 +1455,15 @@ def _on_duty(board: str, x: definition.Definition, label: str, live: Sequence[As
     return {a.role for a in live if stage is not None and a.thread == f"stage:{stage}"}
 
 
-_ROLES: dict[str, Role] = {"created": "opens", "defined": "edits", "told": "says", "note": "says", "handover": "hands", "incident": "flags"}
+_ROLES: dict[str, Role] = {
+    "created": "opens",
+    "defined": "edits",
+    "told": "says",
+    "note": "says",
+    "handover": "hands",
+    "incident": "flags",
+    "rotation": "closes",
+}
 CAUSE = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")  # an incident's cause: one word
 CARD = re.compile(r"[1-9][0-9]*")  # the card an incident was met on
 

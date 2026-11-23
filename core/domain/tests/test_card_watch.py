@@ -5,6 +5,7 @@ refused is told by a later pass. Through the interface, on an in-memory ledger."
 import pytest
 
 from conftest import World
+from debussy.agent import AssignmentTell
 from debussy.card import Decide, NewCard, Write
 from debussy.kernel.caller import DIRECTOR, Caller
 
@@ -402,12 +403,101 @@ def test_a_card_whose_type_asks_nothing_says_so(watched):
     assert (card.n, card.asks) == (1, False)
 
 
-def test_a_card_finished_leaves_the_keepers(asking):
+def rest(w, name="task-veille-1", cost=0.0):
+    """The keeper `name` at rest: its run finished (a keeper that works is not archived), at `cost`; its session."""
+    session = w.assignments.get(name).assignment.current.id
+    w.agent.finish(w.sessions.get(session).runs[-1].id, result="Gardée.", cost=cost)
+    w.sessions.sweep()
+    return session
+
+
+def gardiens(w):
+    return [a for a in w.assignments.list(owner="board:veille", archived=None).assignments if a.role == "gardien"]
+
+
+def rotations(w):
+    return [x for x in w.journal.of("board:veille") if x.kind == "rotation"]
+
+
+def test_a_card_finished_leaves_the_keepers_and_its_rotation_ends(asking):
+    (c,) = stall(asking)
+    asking.cards.sweep()
+    rest(asking)
+    asking.cards.set_state(c, "done")
+    asking.cards.sweep()
+    assert keepers(asking).keepers == []  # the keeper has no card and no live assignment
+    assert [(a.name, a.archived) for a in gardiens(asking)] == [("task-veille-1", True)]
+    (line,) = rotations(asking)
+    assert line.text == "task-veille-1 : rotation finie" and line.data == {"keeper": "task-veille-1"}
+
+
+def test_a_keeper_that_still_works_keeps_its_line_and_is_archived_by_a_later_pass_at_rest(asking):
     (c,) = stall(asking)
     asking.cards.sweep()
     asking.cards.set_state(c, "done")
+    asking.cards.sweep()  # its run is not over: refused, nothing archived
+    (k,) = keepers(asking).keepers
+    assert k.name == "task-veille-1" and k.cards == [] and rotations(asking) == []
+    rest(asking)
     asking.cards.sweep()
-    assert [k.cards for k in keepers(asking).keepers] == [[]]  # the keeper stays, the card is gone
+    assert keepers(asking).keepers == [] and len(rotations(asking)) == 1
+
+
+def test_a_card_that_goes_on_but_is_not_finished_keeps_its_keeper(asking):
+    (c,) = stall(asking)
+    asking.cards.sweep()
+    rest(asking)
+    asking.cards.progress(c, "Je reprends.", HANDLER)
+    asking.cards.sweep()
+    (k,) = keepers(asking).keepers
+    assert k.name == "task-veille-1" and [x.id for x in k.cards] == [int(c)]
+    assert [a.archived for a in gardiens(asking)] == [False] and rotations(asking) == []
+
+
+def test_a_new_stop_goes_to_a_keeper_born_again_under_the_same_name_and_costs_its_rotation_alone(asking):
+    (c,) = stall(asking)
+    asking.cards.sweep()
+    first = rest(asking, cost=0.5)
+    asking.cards.set_state(c, "done")
+    asking.cards.sweep()
+    assert keepers(asking).keepers == []
+    stall(asking)
+    asking.cards.sweep()
+    (k,) = keepers(asking).keepers
+    assert k.name == "task-veille-1" and k.session and k.session != first
+    rest(asking, cost=0.25)
+    (k,) = keepers(asking).keepers
+    assert k.cost_usd == 0.25 and keepers(asking).cost_usd == 0.75  # the post's total keeps the old rotation
+
+
+def test_a_switched_off_post_archives_no_keeper_until_it_is_back_on(asking):
+    (c,) = stall(asking)
+    asking.cards.sweep()
+    rest(asking)
+    asking.cards.set_state(c, "done")
+    asking.cards.switch_steward("veille", "watch", False)
+    asking.cards.sweep()
+    assert [a.archived for a in gardiens(asking)] == [False] and rotations(asking) == []
+    asking.cards.switch_steward("veille", "watch", True)
+    asking.cards.sweep()
+    assert [a.archived for a in gardiens(asking)] == [True] and len(rotations(asking)) == 1
+
+
+def test_the_director_writing_to_an_archived_keeper_by_its_key_makes_no_line_and_the_namesake_stays_alone(asking):
+    (c,) = stall(asking)
+    asking.cards.sweep()
+    rest(asking)
+    old = gardiens(asking)[0].key
+    asking.cards.set_state(c, "done")
+    asking.cards.sweep()
+    assert keepers(asking).keepers == []
+    asking.assignments.tell(AssignmentTell(name=old, text="Encore ?"))  # archived, it answers and stays archived
+    assert keepers(asking).keepers == []
+    stall(asking)
+    asking.cards.sweep()  # a namesake is born
+    asking.assignments.tell(AssignmentTell(name=old, text="Et maintenant ?"))
+    (k,) = keepers(asking).keepers
+    assert k.name == "task-veille-1" and k.session != asking.assignments.get(old).sessions[0].id
 
 
 def test_a_board_without_a_watch_has_no_steward_to_show(tmp_path):

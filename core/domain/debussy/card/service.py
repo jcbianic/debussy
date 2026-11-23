@@ -1917,6 +1917,8 @@ class Cards:
             lines = self._journals.last([d.owner(c.id) for c in unfinished if c.id in kept], ("watch",)) if kept else {}
             signals = self._journals.last([d.owner(c.id) for c in live], ("watch",)) if guarded else {}
             moves = self._journals.of_each([d.owner(c) for c in stage_keys], ("state",))
+            ended = self._journals.of_each([f"board:{board}"], ("rotation",))[f"board:{board}"]  # read once: the rotations' ends
+        rotations = {e.data["keeper"]: e.at for e in ended if "keeper" in e.data}  # the last wins: lines come in order
         keeping: dict[str, builtins.list[WatchedCard]] = {}
         for c in sorted((c for c in unfinished if c.id in kept), key=lambda c: c.id):
             said, line = watch_told.get(c.id, ()), lines.get(d.owner(c.id))
@@ -1997,7 +1999,7 @@ class Cards:
                     in_charge=sum(x.told for x in found),
                     cost_usd=round(sum(a.cost_usd for a in agents), 4),
                     held=sum(not x.told for x in found) if suspended else 0,
-                    keepers=self._keepers(agents, keeping if not m.state else {}),
+                    keepers=self._keepers(agents, keeping if not m.state else {}, rotations if not m.state else {}),
                     cards=found,
                     unsaid=unsaid,
                     stopped=0 if m.state else len(keeps | set(unsaid)),
@@ -2008,15 +2010,22 @@ class Cards:
             )
         return Stewards(board=board, stewards=out, at_work=working)
 
-    def _keepers(self, agents: Sequence[AssignmentView], cards: Mapping[str, builtins.list[WatchedCard]]) -> builtins.list[Keeper]:
-        """A line per steward of a post: the assignments sharing a name (a relief keeps its name), by name, each with its current session,
-        what they cost together, what it said last and the card it was told of last. The newest assignment speaks (`agents`, newest first)."""
+    def _keepers(
+        self, agents: Sequence[AssignmentView], cards: Mapping[str, builtins.list[WatchedCard]], rotations: Mapping[str, str]
+    ) -> builtins.list[Keeper]:
+        """A line per steward of a post that has a live assignment or a card kept: the assignments of its current rotation sharing a name
+        (a relief keeps its name and its rotation), by name, each with its current session, what they cost together, what it said last
+        and the card it was told of last. A rotation ends with a line `rotation` (`rotations`: the last, by name): what is born before
+        it is the past's. The newest assignment speaks (`agents`, newest first)."""
         by_name: dict[str, builtins.list[AssignmentView]] = {}
         for a in agents:
-            by_name.setdefault(a.name, []).append(a)
+            if a.born_at >= rotations.get(a.name, ""):
+                by_name.setdefault(a.name, []).append(a)
         out = []
         for name in sorted(by_name.keys() | cards.keys()):
             mine = by_name.get(name, [])
+            if not cards.get(name) and all(a.archived for a in mine):
+                continue
             current = next((a.current for a in mine if a.current is not None), None)
             told = cards.get(name, [])
             out.append(
