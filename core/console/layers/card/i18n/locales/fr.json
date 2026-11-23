@@ -371,6 +371,10 @@
     "files": {
       "pending": "{n} commentaire(s) en file"
     },
+    "join": {
+      "label": "La conversation de {name}",
+      "close": "Fermer"
+    },
     "author": {
       "archived": "Session archivée : l'envoi la réveille.",
       "discuss": "Discuter avec l'auteur",

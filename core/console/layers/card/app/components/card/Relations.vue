@@ -2,7 +2,7 @@
 // A card's relations as a star: the handler at the centre, the Director on top, the delegations on the right in the order they came
 // in (the brick's `relations`; the layout is `cardRelationsLayout`). A click on a bubble or a line asks for that exchange (`select`), a
 // click on the centre is named too (the dashboard takes it as letting go). A double-click or Enter on a delegation asks to make it the centre
-// (`recentre`), a click on the breadcrumb too; Backspace, Alt+← and Escape (when nothing is chosen) ask to go one step up (`up`), Escape
+// (`recentre`); Shift+click or Shift+Enter on a bubble asks to join its conversation (`join`, the session of its latest run: nothing for the Director or a party with no run, and no choice nor centre either); a click on the breadcrumb recentres too; Backspace, Alt+← and Escape (when nothing is chosen) ask to go one step up (`up`), Escape
 // first lets go of a choice. The keys are caught on the graph while the focus is in it, none on the page (ADR 0031). It draws what it is
 // given and reads nothing: the page reads, the dashboard holds the choice, the centre and the panel. Nothing moves for good: the active one has a fixed ring and a dashed line, and rings three times when it starts.
 // The centre has three rings on the circle, MCP (9 o'clock), Tools (10) and Skills (11); a delegate that is chosen has small ones at its own (MCP at 8). A click
@@ -19,7 +19,7 @@ const props = withDefaults(defineProps<{ relations: CardRelationsRead; centre: s
 const { t } = useI18n();
 const tongue = useTongue();
 const { zone } = useFormat();
-const emit = defineEmits<{ select: [key: string | null]; recentre: [key: string]; up: []; unfold: [ring: CardRingOpen | null]; pill: [id: string | null]; artifact: [type: string] }>();
+const emit = defineEmits<{ select: [key: string | null]; recentre: [key: string]; up: []; unfold: [ring: CardRingOpen | null]; pill: [id: string | null]; artifact: [type: string]; join: [key: string | null] }>();
 
 const stage = ref<HTMLElement | null>(null);
 const width = ref(0);
@@ -196,8 +196,12 @@ const legend = computed(() => cardRelationsLegend(props.relations, props.centre,
 const ask = (key: string | null) => emit("select", key);
 /** The Director and the centre itself are not taken to the centre. */
 const recentre = (key: string) => { if (key !== DIRECTOR && key !== props.centre) emit("recentre", key); };
+/** Shift+click or Shift+Enter: the conversation of the party, when it has a session. */
+const join = (key: string) => { if (cardPartySession(props.relations, key)) emit("join", key); };
+const onClick = (e: MouseEvent, key: string) => (e.shiftKey ? join(key) : ask(key));
 const onKey = (e: KeyboardEvent, key: string) => {
-  if (e.key === " ") { e.preventDefault(); ask(key); }
+  if (e.key === "Enter" && e.shiftKey) { e.preventDefault(); join(key); }
+  else if (e.key === " ") { e.preventDefault(); ask(key); }
   else if (e.key === "Enter") { e.preventDefault(); recentre(key); }
 };
 const onGraphKey = (e: KeyboardEvent) => {
@@ -279,7 +283,7 @@ const y = (side: string, n: number, i: number, running: boolean) =>
         <g
           v-for="b in bubbles" :key="b.key" class="card-rel__node" :data-key="b.key" :data-slot="b.slot" :data-hue="b.hue" :data-state="b.state"
           :data-center="b.slot === 'centre' || undefined" :data-dim="b.dim || undefined" tabindex="0" role="button" :aria-label="b.aria"
-          :transform="`translate(${b.x.toFixed(1)} ${b.y.toFixed(1)})`" data-test="relations-node" @click="ask(b.key)" @dblclick="recentre(b.key)" @keydown="onKey($event, b.key)"
+          :transform="`translate(${b.x.toFixed(1)} ${b.y.toFixed(1)})`" data-test="relations-node" @click="onClick($event, b.key)" @dblclick="!$event.shiftKey && recentre(b.key)" @keydown="onKey($event, b.key)"
         >
           <title>{{ b.tip }}</title>
           <circle v-if="b.slot === 'centre'" class="card-rel__halo" :r="b.r + 7" />

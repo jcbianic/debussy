@@ -446,3 +446,17 @@ test("nothing says off-handler when no exchange has a contact beyond the handler
   assert.equal(find("[data-test=relations-offhandler]"), null);
   assert.equal(find("[data-lateral]"), null);
 });
+
+test("Shift+click or Shift+Enter on a bubble asks to join its conversation, with no choice and no centre; the Director has none", async () => {
+  const r = card(3);
+  r.parties.slice(2, 4).forEach((p, i) => { p.runs = [{ session: `s${i + 2}`, n: 1, status: "done", started_at: T(5), ended_at: T(9) }] as never; });
+  const { find, emitted } = await mount(Relations, { relations: r, centre: "assignment:1", selected: null });
+  nodes(find, "assignment:2")!.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
+  key(nodes(find, "assignment:3"), "Enter", { shiftKey: true });
+  key(nodes(find, "assignment:4"), "Enter", { shiftKey: true });   // no run: nothing
+  nodes(find, "director")!.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
+  key(nodes(find, "director"), "Enter", { shiftKey: true });
+  assert.deepEqual(emitted.join!.map((a) => a[0]), ["assignment:2", "assignment:3"]);
+  assert.equal(emitted.select, undefined);
+  assert.equal(emitted.recentre, undefined);
+});

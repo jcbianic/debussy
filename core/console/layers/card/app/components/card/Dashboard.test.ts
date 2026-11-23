@@ -631,3 +631,30 @@ test("« À toi » heads the column, above the course: a click on an entry opens
   const none = await mount(Dashboard, props());
   assert.equal(none.find("[data-test=card-foryou]"), null, "no entry, no block");
 });
+
+const withRun = () => { const r = star(); r.parties.find((p) => p.key === "assignment:2")!.runs = [{ session: "s2", n: 1, status: "done", started_at: relationsFixture.T(3), ended_at: relationsFixture.T(4) }] as never; return r; };
+const joining = (more = {}) => relating({ relations: withRun(), join: { chat: { runs: [], queue: [] }, session: { status: "idle", archived: false }, busy: false, failure: "" }, ...more });
+const shifted = (el: Element | null) => el!.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
+
+test("a shift-click on a delegation joins its conversation: the page learns the party and the pair is its own", async () => {
+  const { find, emitted } = await mount(Dashboard, joining());
+  shifted(bubble(find, "assignment:2"));
+  assert.deepEqual(emitted["update:joined"], [["assignment:2"]]);
+  assert.deepEqual(emitted["update:pair"], [["assignment:1|assignment:2"]]);
+});
+
+test("with a party joined the panel replaces the exchange's; × lets go of it and gives back the same exchange", async () => {
+  const { find, emitted } = await mount(Dashboard, joining({ joined: "assignment:2", pair: "assignment:1|assignment:2" }));
+  assert.equal(find("[data-test=join-name]")!.textContent, "d1");
+  assert.equal(find("[data-test=link-title]"), null);
+  assert.equal(find("[data-test=relations-view]")!.getAttribute("data-open"), "true");
+  find("[data-test=join-close]")!.dispatchEvent(new Event("click", { bubbles: true }));
+  assert.deepEqual(emitted["update:joined"], [[null]]);
+  assert.equal(emitted["update:pair"], undefined, "the exchange stays chosen");
+});
+
+test("a shift-click on the Director joins nothing", async () => {
+  const { find, emitted } = await mount(Dashboard, joining());
+  shifted(bubble(find, "director"));
+  assert.equal(emitted["update:joined"], undefined);
+});
