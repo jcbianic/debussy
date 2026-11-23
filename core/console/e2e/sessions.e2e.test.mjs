@@ -1987,17 +1987,14 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   // The pieces of the verdict are in a row above the panel, the open one marked: the demo, on which the decision is taken.
   assert.equal(await page.locator("[data-test=card-piece-demo]").getAttribute("aria-current"), "true");
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-verdict-pieces.png") });   // for a demo, not a check
-  // The verdict banner is in front and opaque, whatever the style: what is under its centre and its corners is the banner itself.
+  // The verdict banner is in the flow and opaque, whatever the style: it does not cover the panel (no overlap), and its ground is opaque.
   for (const style of ["orbite", "clavier", "estampe", "partition", "contraste", "strip"]) {
     await page.evaluate((id) => { document.documentElement.dataset.style = id; }, style);
     const ask = page.locator("[data-test=card-decisions]");
     await ask.scrollIntoViewIfNeeded();
-    const box = await ask.boundingBox();
     if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, `card-verdict-banner-${style}.png`) });   // for a demo, not a check
-    for (const [x, y] of [[0.5, 0.5], [0.05, 0.1], [0.95, 0.9]]) {
-      const inFront = await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.closest("[data-test=card-decisions]") !== null, [box.x + box.width * x, box.y + box.height * y]);
-      assert.ok(inFront, `${style}: the verdict banner is in front at ${x},${y}`);
-    }
+    const [panel, band] = await page.evaluate(() => ["[data-test=card-panel]", "[data-test=card-decisions]"].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; }));
+    assert.ok(panel.bottom <= band.top + 0.5, `${style}: the banner does not cover the piece (piece ends ${panel.bottom}, banner starts ${band.top})`);
     assert.equal(await ask.evaluate((el) => /^rgb\(/.test(getComputedStyle(el).backgroundColor) || /, 1\)$/.test(getComputedStyle(el).backgroundColor)), true, `${style}: its ground is opaque`);
   }
   await page.evaluate(() => { delete document.documentElement.dataset.style; });
@@ -3350,6 +3347,57 @@ test("the version shown takes the window's height: its body alone scrolls from 7
     assert.ok(await page.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight), `${width}x${height}: the Échange does not scroll the page`);
     assert.equal(await page.evaluate(() => document.querySelector(".card-split").dataset.talk), "true");
   }
+  await page.setViewportSize({ width: 1200, height: 800 });
+  assert.equal(errors.length, before, errors.slice(before).join("\n"));
+});
+
+test("the page is filled on every tab: the piece is never squeezed nor covered by the verdict band, folded, unfolded or with the consequences open", EACH, async () => {
+  writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
+  for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une pièce à ne pas couvrir", board: "livraison" }) })).json();
+  const note = join(tmp, "couverte.md");
+  writeFileSync(note, "# Une note\n\n" + Array.from({ length: 120 }, (_, i) => `Le paragraphe ${i + 1} de la note, assez long pour que le texte dépasse la hauteur de la fenêtre.`).join("\n\n"));
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", note).status, 0);
+  const before = errors.length;
+  const geometry = () => page.evaluate(() => {
+    const box = (q) => { const r = document.querySelector(q).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, height: r.height }; };
+    return { page: document.querySelector(".page").getBoundingClientRect().height, win: innerHeight, scroll: document.scrollingElement.scrollHeight - innerHeight, panel: box("[data-test=card-panel]"), band: box("[data-test=card-decisions]"), panelScroll: document.querySelector("[data-test=card-panel]").scrollTop };
+  });
+  const bar = (open) => page.evaluate((want) => { const el = document.querySelector("[data-test=card-decisions]"); if ((el.dataset.open === "true") !== want) el.querySelector(".card-decision__title").click(); }, open);
+  for (const [width, height] of [[1440, 900], [1100, 800]]) {
+    for (const vue of ["demo", "journal", "timeline"]) {
+      const at = `${width}x${height} ${vue}`;
+      await page.setViewportSize({ width, height });
+      await page.goto(`${BASE}/boards/livraison/cards/${id}?vue=${vue}`);
+      await hydrated();
+      await page.locator("[data-test=card-decisions]").waitFor();
+      await bar(false);
+      await page.waitForTimeout(400);   // the fold's transition
+      const rest = await geometry();
+      assert.ok(Math.abs(rest.page + 52 - rest.win) <= 1 || Math.abs(rest.page - (rest.win - 52)) <= 1, `${at}: the page is the window's height less the bar (${rest.page})`);
+      assert.equal(rest.scroll, 0, `${at}: the window does not scroll`);
+      assert.ok(rest.band.height <= 56, `${at}: the folded band is at most 56 px (${rest.band.height})`);
+      assert.ok(rest.panel.bottom <= rest.band.top + 0.5, `${at}: the piece ends above the band`);
+      await page.evaluate(() => { const p = document.querySelector("[data-test=card-panel]"); p.scrollTop = 40; });
+      await bar(true);
+      await page.waitForTimeout(400);
+      const open = await geometry();
+      assert.ok(open.band.height <= 150, `${at}: the unfolded band is at most 150 px (${open.band.height})`);
+      assert.ok(open.panel.bottom <= open.band.top + 0.5, `${at}: unfolded, the piece ends above the band`);
+      assert.equal(open.panel.top, rest.panel.top, `${at}: the top of the piece stays`);
+      assert.equal(open.scroll, 0, `${at}: unfolded, the window does not scroll`);
+      if (width === 1100) assert.ok(open.panel.height >= 450, `${at}: unfolded, the piece keeps 450 px (${open.panel.height})`);
+      await bar(false);
+      await page.waitForTimeout(400);
+      const back = await geometry();
+      assert.ok(Math.abs(back.panel.height - rest.panel.height) <= 1, `${at}: folded again, the piece gets its resting height (${back.panel.height} against ${rest.panel.height})`);
+    }
+  }
+  await page.setViewportSize({ width: 1200, height: 650 });   // under 700 px: the page scrolls, the band sticks to the window's bottom
+  await page.goto(`${BASE}/boards/livraison/cards/${id}?vue=demo`);
+  await hydrated();
+  await page.locator("[data-test=card-decisions]").waitFor();
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector(".card-foot")).position), "sticky", "1200x650: the foot sticks");
   await page.setViewportSize({ width: 1200, height: 800 });
   assert.equal(errors.length, before, errors.slice(before).join("\n"));
 });

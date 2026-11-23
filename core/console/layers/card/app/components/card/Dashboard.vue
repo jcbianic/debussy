@@ -105,14 +105,11 @@ const tool = computed(() => (pill.value?.startsWith("tool:") ? pill.value.slice(
 const up = () => { const above = props.relations ? cardRelationsUp(props.relations, centre.value) : null; if (above) recentre(above); };
 const canCentre = computed(() => !!picked.value && picked.value !== DIRECTOR && centreParty(picked.value)?.kind === "assignment");
 const shelf = computed(() => props.detail.groups.flatMap((g) => g.types).find((t) => t.type === props.tab));
-// The panel fills the window (card.css) on the talk and on a type the stage shows: a file, a capture-less form with something deposited.
-const FILLED_FORMS = new Set(["file", "prototype"]);
 /** « N PR » when each link read is a pull request, else « N liens »: one per address. */
 const linksHead = computed(() => {
   const items = shelf.value ? cardLinkItems(shelf.value) : [];
   return items.length && items.every((d) => props.links?.[d.id]?.pull) ? t("card.dash.pulls", { n: items.length }) : t("card.versions.links", { n: items.length });
 });
-const fills = computed(() => props.tab === CARD_TALK_TAB || (!!shelf.value && FILLED_FORMS.has(shelf.value.form) && shelf.value.versions.length > 0));
 /** The dag of the open tab: the last deposit of its last version, which holds the boxes as they are now. */
 const dag = computed(() => shelf.value?.form === "dag" ? shelf.value.versions.at(-1)?.deposits.at(-1) : undefined);
 const focused = computed(() => props.detail.course.flatMap((g) => g.steps).find((s) => s.state === props.focus)?.label ?? props.focus);
@@ -128,7 +125,7 @@ watch(() => props.detail.card.id, () => { early.value = false; });
 </script>
 
 <template>
-  <div class="card-dash" data-test="card-dashboard" :data-talk="tab === CARD_TALK_TAB || undefined" :data-fill="fills || undefined">
+  <div class="card-dash" data-test="card-dashboard" :data-talk="tab === CARD_TALK_TAB || undefined" data-fill="true">
     <div v-if="briefOpen && (detail.card.brief || detail.card.brief_files.length)" class="card-brief" data-test="card-brief">
       <BaseMarkdown v-if="detail.card.brief" :text="detail.card.brief" />
       <ul v-if="detail.card.brief_files.length" class="card-brief__files">
@@ -138,7 +135,7 @@ watch(() => props.detail.card.id, () => { early.value = false; });
     <BaseClamp v-if="recap" data-test="card-recap-clamp"><CardRecapText :recap="recap" /></BaseClamp>
     <CardCourse v-if="detail.course.length" :course="detail.course" :focus="focus" @focus="(s) => emit('focus', s)" />
     <CardPieces v-if="pieces.length && !expected.length" :pieces="pieces" :active="tab" @select="(t) => emit('tab', t)" />
-    <div class="card-split" :data-talk="tab === CARD_TALK_TAB || undefined" :data-fill="fills || undefined">
+    <div class="card-split" :data-talk="tab === CARD_TALK_TAB || undefined" data-fill="true">
       <CardTabs :groups="detail.groups" :active="tab" :journal="detail.journal.length" :diff="changes?.length" :unread="unread" :live="!!detail.handler && isOngoing(detail.handler.status)" :demands="detail.demands" @select="(t) => emit('tab', t)" />
       <section class="card-panel" role="tabpanel" :aria-labelledby="`card-tab-${tab}`" data-test="card-panel">
         <template v-if="shelf">

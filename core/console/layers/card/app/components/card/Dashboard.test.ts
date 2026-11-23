@@ -213,7 +213,7 @@ test("an handler alone in its tree says so; with no relations read yet, the tree
   assert.equal(other.find(".card-dash")!.getAttribute("data-talk"), null);
 });
 
-test("the panel fills the window's height (data-fill) on the talk and on a type the stage shows; nowhere else", async () => {
+test("the panel fills the window's height (data-fill) on every tab: the piece has its own frame and its own scroll", async () => {
   // The dashboard carries it too: card.css reads it there rather than through `.card-dash:has(.card-split[data-fill]) > *`, which made
   // Chrome restyle the whole page on every text the console changed.
   const fill = async (more: object) => {
@@ -227,11 +227,11 @@ test("the panel fills the window's height (data-fill) on the talk and on a type 
   assert.equal(await fill({ tab: "demo", detail: answered({ groups: [{ ...GROUPS[0]!, types: [proto] }] }) }), "true");
   assert.equal(await fill({ tab: "echange", detail: detail({ handler: CARD_HANDLER }), chat: { runs: [], queue: [] } }), "true", "the talk keeps it");
   for (const form of ["link", "questionnaire", "captures"] as const) {
-    assert.equal(await fill({ tab: "demo", detail: answered({ groups: [{ ...GROUPS[0]!, types: [{ ...DEMO, form }] }] }) }), null, form);
+    assert.equal(await fill({ tab: "demo", detail: answered({ groups: [{ ...GROUPS[0]!, types: [{ ...DEMO, form }] }] }) }), "true", form);
   }
-  for (const tab of ["journal", "diff", "timeline"]) assert.equal(await fill({ tab }), null, tab);
+  for (const tab of ["journal", "diff", "timeline"]) assert.equal(await fill({ tab }), "true", tab);
   const empty = await fill({ tab: "demo", detail: answered({ groups: [{ ...GROUPS[0]!, types: [{ ...DEMO, versions: [], count: 0 }] }] }) });
-  assert.equal(empty, null, "nothing deposited, nothing to stretch");
+  assert.equal(empty, "true", "an empty panel keeps its frame: the foot never covers it");
 });
 
 test("a prototype's tab draws its frame, what it proposes before anything is written, and why the core refused what was sent", async () => {

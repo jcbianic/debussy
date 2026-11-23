@@ -122,7 +122,7 @@ html:has(.card-dash) { --sk-card-course-h: 40px; --sk-card-tabs-row-h: 0px; scro
 /* Tabs in a row (under 900 px) stand in the scroll padding too: a focus clears them. */
 @media (max-width: 900px) { html:has(.card-dash) { --sk-card-tabs-row-h: 44px; } }
 
-/* A filled panel (`data-fill`) is one panel the page does not scroll (the window's height less the bar): the talk, and a type the stage shows
+/* A filled panel (`data-fill`, every tab) is one panel the page does not scroll (the window's height less the bar): the talk, and what the stage shows
    (`data-talk` keeps what is the thread's alone). The header, the course and the brief keep their height, the panel takes what is left and its
    one body alone scrolls (the thread, or the stage's files), the foot at its bottom; the tabs, in their column, scroll by themselves, and so do
    the tree and an empty panel. On a window shorter than 700 px that would leave the thread and its foot less than they need (the foot alone
@@ -141,6 +141,11 @@ html:has(.card-dash) { --sk-card-course-h: 40px; --sk-card-tabs-row-h: 0px; scro
   .card-split[data-fill] .card-panel > header { flex: none; }
   .card-split[data-talk] .card-panel:has(.runnav) { grid-template-rows: auto minmax(0, 1fr) auto; align-content: stretch; }
   .card-split[data-talk] .card-panel .chat__scroll { height: auto; min-height: 0; }
+  /* The foot is in the flow, at the column's bottom: the panel (flex: 1) is shortened from below by what the band takes, folded or unfolded, so the band never
+     covers it. Under 901 px the page scrolls and the foot sticks to the window's bottom (below). */
+  @media (min-width: 901px) {
+    .card-dash[data-fill] > .card-foot { position: static; margin-top: 0; }
+  }
   @media (max-width: 900px) {
     .card-dash > .card-split[data-talk] { grid-template-rows: auto minmax(0, 1fr); }
     .page:has(.card-split[data-fill]:not([data-talk])) { height: auto; grid-template-rows: none; padding-bottom: 12px; }
