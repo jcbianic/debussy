@@ -179,7 +179,7 @@ def test_a_crash_between_the_commit_and_the_file_going_is_finished_with_no_secon
         raise OSError("panne")
 
     monkeypatch.setattr(type(folder), "unlink", crash)
-    with pytest.raises(OSError):
+    with pytest.raises(OSError, match="panne"):
         merge(world)
     monkeypatch.setattr(type(folder), "unlink", real)
     assert (folder / f"{SRC}.toml").exists() and len(world.journal.of(f"agent:{DST}")) == 1
