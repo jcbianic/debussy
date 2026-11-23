@@ -2413,7 +2413,7 @@ test("the captures fill the window in full screen: the stage scrolls, the curtai
     await page.waitForSelector("[data-test=card-captures][data-full]");
     assert.deepEqual(await captures.evaluate((el) => { const r = el.getBoundingClientRect(); return [r.width, r.height].map(Math.round); }), await page.evaluate(() => [innerWidth, innerHeight]));   // the window's
     assert.ok(await page.evaluate(() => document.activeElement?.matches("[data-test=card-captures]")), "the frame has the focus: the arrows reach it");
-    assert.match(await page.locator("[data-test=card-feedback-send]").evaluate((el) => String(el.getBoundingClientRect().bottom <= innerHeight)), /true/);   // the queue stays in sight
+    assert.match(await page.locator("[data-test=card-captures] [data-test=review-finish]").evaluate((el) => String(el.getBoundingClientRect().bottom <= innerHeight)), /true/);   // « Terminer la revue » stays in sight
     const box = await frame.boundingBox();
     await page.mouse.click(box.x + box.width / 2, box.y + 40);
     assert.equal(await frame.evaluate((el) => el.style.getPropertyValue("--sk-sweep")), "50%");
@@ -4942,7 +4942,7 @@ test("a video deposited on a card is played in the console, in its versions and 
   await page.waitForFunction((el) => el.readyState >= 1 && el.videoWidth > 0, await full.elementHandle());
   await page.locator("[data-test=whole-open]").click();   // a comment on the whole of the video: it waits in the card's buffer
   await page.locator("[data-test=whole-composer] textarea").fill("Le passage du milieu est confus.");
-  await page.locator("[data-test=whole-queue]").click();
+  await page.locator("[data-test=whole-composer] [data-test=review-form-add]").click();
   const buffered = page.locator("[data-test=card-buffered]");
   await buffered.first().waitFor();
   assert.equal(await buffered.count(), 1);
@@ -5108,7 +5108,8 @@ test("the card's feedback buffer: comments on two boxes wait, show in the folded
   await hydrated();
   await page.locator("[data-test=card-buffered]", { hasText: "Pensez au rythme." }).waitFor();
   assert.equal(await page.locator("[data-test=card-buffered]").count(), 2);
-  await page.click("[data-test=card-buffer-send]");
+  await page.click("[data-test=card-buffer] [data-test=review-finish]");   // « Terminer la revue (n) », then « Envoyer la revue » in its popover
+  await page.click("[data-test=review-finish-pop] [data-test=card-buffer-send]");
   await page.locator("[data-test=card-buffer-none]").waitFor();
   assert.equal(posts.length, 1, "one send, one request");
   const journal = debussy("journal", "--scope", `card:${id}`);
@@ -5145,7 +5146,7 @@ test("a framing is commented in the Formatted view, blocks and a range, in one s
   const add = (from) => page.locator(`.md [data-from="${from}"] > .source__gut [data-test=source-add]`);
   const comment = async (text) => {
     await page.fill("[data-test=source-composer] textarea", text);
-    await page.click("[data-test=source-queue]");
+    await page.click("[data-test=review-form-add]");
   };
   await page.locator(`.md [data-from="1"]`).hover();
   await add(1).click();
@@ -5160,7 +5161,8 @@ test("a framing is commented in the Formatted view, blocks and a range, in one s
   await comment("Cette liste.");
   assert.equal(await page.locator("[data-test=card-buffered]").count(), 3);
   assert.equal(posts.length, 0, "nothing is sent by itself");
-  await page.click("[data-test=card-buffer-send]");
+  await page.click("[data-test=card-buffer] [data-test=review-finish]");   // « Terminer la revue (n) », then « Envoyer la revue » in its popover
+  await page.click("[data-test=review-finish-pop] [data-test=card-buffer-send]");
   await page.locator("[data-test=card-buffer-none]").waitFor();
   assert.equal(posts.length, 1, "one send, one request");
   const journal = debussy("journal", "--scope", `card:${id}`);
