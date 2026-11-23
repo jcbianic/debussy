@@ -819,7 +819,7 @@ class Cards:
                     spoken.append(self._with_paths(c, said[-1], names))
                     continue
                 if a is None:
-                    raise not_found("ARTIFACT", f"carte {c.id} : pas d'artefact {r.artifact}")
+                    raise not_found("CAPTURE", f"carte {c.id} : pas d'artefact à la ligne {r.artifact}")
                 x = a.deposit.shot
                 if x is None:  # line 0 on anything but a capture: the artifact as a whole, a text and no verdict
                     if r.validated:

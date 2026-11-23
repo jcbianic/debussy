@@ -112,7 +112,7 @@ def test_an_image_a_prototype_a_link_and_a_dag_take_a_whole_comment_and_a_questi
         assert card.cards.comment("1", Comment(artifact=n, text="Ensemble."), DIRECTOR).count == 1
     assert "https://github.com/acme/p/pull/1" in card.sessions.get("card-1").messages[-1].body
     assert kind_of(lambda: card.cards.comment("1", Comment(artifact=quiz, text="x"), DIRECTOR)) == (Kind.INVALID, "COMMENT_FORM")
-    assert kind_of(lambda: card.cards.comment("1", Comment(artifact=999, text="x"), DIRECTOR)) == (Kind.NOT_FOUND, "ARTIFACT")
+    assert kind_of(lambda: card.cards.comment("1", Comment(artifact=999, text="x"), DIRECTOR)) == (Kind.NOT_FOUND, "CAPTURE")
 
 
 def test_a_verdict_belongs_to_a_capture_alone(card):
