@@ -751,6 +751,40 @@
       "held": "Retenues par la machine · {n}",
       "asks": "Répondre",
       "awaits": "Trancher"
+    },
+    "library": {
+      "kind": "Boards",
+      "parent": "Bibliothèque",
+      "back": "Retour à la Bibliothèque",
+      "reading": "Lecture des boards…",
+      "pulled": "Tiré",
+      "offered": "À tirer",
+      "moved": "la source a bougé",
+      "open": "Voir et tirer",
+      "none": "Aucun board : branchez une source qui en offre.",
+      "screenTitle": "Tirer le board {word}",
+      "pull": "Tirer",
+      "from": "{word} · {source} · {version}",
+      "name": "Nom",
+      "states": "États",
+      "types": "Types",
+      "posts": "Postes",
+      "emptyList": "aucun",
+      "blocked": "Un agent manque : le board ne peut pas être tiré tant que l'instance ne le déclare pas. Rien n'est tiré en cascade.",
+      "agentsLink": "Voir les agents de la Bibliothèque",
+      "grants": "Ce que ce board accorde",
+      "tests": "Étapes de test (lancées dans le dépôt)",
+      "routines": "Routines (ouvrent des cartes d'elles-mêmes)",
+      "cwd": "dans {cwd}",
+      "heavy": "lourde, par la file",
+      "every": "toutes les {n} min",
+      "file": "Le fichier, tel qu'il sera écrit",
+      "answer": {
+        "instance": "agent de l'instance",
+        "generic": "agent générique",
+        "toPull": "à tirer",
+        "unknown": "inconnu"
+      }
     }
   }
 }
