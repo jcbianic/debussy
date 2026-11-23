@@ -1,6 +1,6 @@
 # ADR 0077 — La bibliothèque de skills de l'instance : tirer un skill à sa version, le faire sien, l'écrire
 
-**Statut** : accepté (2026-11-20). Le Directeur, sur le prototype de trois écrans : « les skills sont tirés dans l'instance dans un dossier
+**Statut** : accepté (2026-11-20), amendé par l'ADR 0092. Le Directeur, sur le prototype de trois écrans : « les skills sont tirés dans l'instance dans un dossier
 qui n'est pas directement lu par les agents », « skills.toml peut être commité et l'instance est capable de télécharger les refs ? donc
 les skills en eux-mêmes ne sont pas commités ? Ce qui fonctionne sauf si on veut changer les skills téléchargés, ou en écrire en partant
 de zéro », puis « la variante A, écris l'ADR et fais ce qu'il faut pour que ça marche ». **Amende** l'ADR 0066, D1 et D2 ; laisse D3 à D5

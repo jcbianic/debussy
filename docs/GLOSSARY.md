@@ -61,7 +61,7 @@ _Avoid_: Dashboard, back office, UI
 **Palette** and **Style**:
 The two things the console's appearance is made of, chosen apart. A **palette** is the colours (light and dark, each readable); a **style** is
 the rest: fonts, radii, density, textures. Any palette goes with any style; a browser with no choice has Orbite and the dark mode. The
-console's own, not an instance's. Not the commands' palette (⌘K), which is a list of commands. French: *palette*, *style*.
+console's own, or pulled into the instance as data (`palettes/<word>.toml`, colour tokens only, no CSS: ADR 0092). Not the commands' palette (⌘K), which is a list of commands. French: *palette*, *style*.
 _Avoid_: Skin, theme
 
 **Shortcut**:
@@ -364,18 +364,26 @@ _Avoid_: Role (the former word, ADR 0067), persona (ADR 0032's two halves of it)
 
 **Library** (the instance's):
 Everything the instance owes to the outside, written in `library.toml` (committed; `skills.toml` is read one more version, then migrated).
-It is made of **sources** and of **pulled lines**. A **source** is a Git repository (`owner/repo`), or one folder of it
+It is made of **sources** and of **pulled lines**, and a **kind** is declared by whoever owns the thing (ADR 0092). A **source** is a Git repository (`owner/repo`), or one folder of it
 (`owner/repo/<folder>`, on its default branch), that the instance plugs in: it offers, it gives nothing. A **pulled line** is one thing
 taken from a source at a commit, a `[[skill]]`, an `[[avatar]]` or an `[[agent]]`, with its source, its path there and its `version`; the
 file is downloaded into the runtime, or, for an avatar or an agent, written in the instance. **Upstream** is the mechanism that keeps the
-copies of the sources, the lines and their versions. An **update** is a newer version of what a line pulled, which the Director reads and
+copies of the sources, the lines and their versions; it is a module of its own, `debussy.library`, which names no brick (ADR 0092). An **update** is a newer version of what a line pulled, which the Director reads and
 applies, in the **Library** page of the console (`/library`: a Catalogue by kind, the Sources, the Updates; the console says *Source* for a plugged
 repository and *Library* only for the page and for everything the instance pulls); a pulled line outlives its source, and the file of the instance stays the reference (ADR 0077, ADR 0088).
 A skill **of the instance** lives in its `skills/` folder (committed): written there, or **made its own** from a pulled one, which then
 follows its source no more. The catalogue is the skills pulled and those of the instance. An agent has no access to the skills of the
 repository it works in: it has those **installed** on it (`skills` in its file), taken from the catalogue (ADR 0066, ADR 0078). French:
-*bibliothèque (de l'instance)*, *source*, *amont*, *ligne tirée*; *tirer*, *mise à jour*, *faire sien*.
+*bibliothèque (de l'instance)*, *source*, *amont*, *ligne tirée*, *sorte*; *tirer*, *mise à jour*, *faire sien*.
 _Avoid_: Pin (for a pulled line: its `version` is the commit it was pulled at, and Pin is Debussy's), lockfile as a name for the concept, registry
+
+**Kind** (of what a library pulls):
+What the library module can pull without knowing its meaning: a folder of the source (`skills/`, `avatars/`, `agents/`, `boards/`,
+`palettes/`), a form, a rule for the name, a size limit, a check and a mode, **pinned** (downloaded into the runtime, never read by an
+agent: the skill) or **copied** (written in the instance). The brick that owns the thing declares its kind; the module returns checked
+content, the owner writes the file, the module writes the line. A version is the whole commit; there is no manifest (ADR 0092).
+French: *sorte*.
+_Avoid_: Type (a card's, an artifact's), category
 
 **Avatar**:
 An image the instance keeps as `avatars/<word>.<ext>`: one file, no metadata, no folder around it, which an agent's `persona.face` cites
