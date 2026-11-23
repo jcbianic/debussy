@@ -518,6 +518,7 @@ def test_init_ships_the_meta_board_and_keeps_one_already_there(tmp_path):
     text = (made.instance.folder / "boards" / "meta.toml").read_text(encoding="utf-8")
     board = grammar.parse(text)
     assert board.name == "Meta" and board.default_repository == "" and board.cards.states[0].id == "framing"
+    assert "agent delegate" in text and "session tell --create" not in text
     (tmp_path / "b" / "boards").mkdir(parents=True)
     (tmp_path / "b" / "boards" / "meta.toml").write_text("# mine\n")
     kept = init(tmp_path / "b", "Acme", "acme/app", debussy="0.0.0", upstream="u")

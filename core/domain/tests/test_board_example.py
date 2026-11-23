@@ -71,6 +71,15 @@ def test_the_boards_the_core_ships_say_the_steward_and_no_former_form():
     assert grammar.parse(poste.TEXT).former == ()
 
 
+def test_the_boards_the_core_ships_delegate_by_agent_delegate():
+    shipped = [*EXAMPLES.glob("*.toml"), Path(grammar.__file__).parents[1] / "instance" / "meta.toml"]
+    for file in shipped:
+        assert "session tell --create" not in file.read_text(encoding="utf-8"), file.name
+    for name in ("self.toml",):
+        assert "debussy agent delegate" in (EXAMPLES / name).read_text(encoding="utf-8")
+    assert "debussy agent delegate" in shipped[-1].read_text(encoding="utf-8")
+
+
 def test_the_release_board_reads_whole_and_the_question_of_a_card_is_answered_by_naming_it(world):
     """The release board reads whole; its cards' questions wait for their answer (`answers`)."""
     cards = (EXAMPLES / "release.toml").read_text()
