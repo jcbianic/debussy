@@ -31,12 +31,14 @@ refused:
     cited(text)                the `debussy …` commands a file's text cites: the words of each, then its options
     wrong(known, words, options)  why a command cited is wrong against the commands the CLI has (`known`: each command's path, `thing show`,
                                and the options it takes; a group's too): a word that is no command, an option it does not take; empty when right
+    with_title(text, title, description)  the file `text` with `persona.title` and `persona.description` set (empty: removed), nothing else touched
     shown_names(agents, templates)  what a person reads of each agent, by id: never its id, two of a name told apart"""
 
 from __future__ import annotations
 
 import json
 import re
+import tomllib
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, fields
@@ -379,6 +381,60 @@ _MODE_OTHER = {
     "shared": "partagé : tu peux le lire",
     "strict": "strict : ne le lis pas, ni ne le cherche ; pose ta question au gardien par une requête",
 }
+
+
+def with_title(text: str, title: str, description: str) -> str:
+    """The file `text` of an agent with `persona.title` and `persona.description` set, an empty value removing its key: the lines are
+    changed where they are written, the table `[persona]` made at the end of the file when there is none. INVALID (`BAD_AGENT`) when a
+    value does not read as the persona's, or when the result is not the same file with those two keys changed (an inline table, dotted
+    keys, a multiline value): the Director edits it by hand then."""
+    values = {"title": title.strip(), "description": description.strip()}
+    lines = text.splitlines()
+    head = next((i for i, x in enumerate(lines) if re.fullmatch(r"\[persona\][ \t]*(#.*)?", x)), None)
+    if head is None:
+        wanted = [f"{k} = {json.dumps(v, ensure_ascii=False)}" for k, v in values.items() if v]
+        new = text if not wanted else text.rstrip("\n") + ("\n\n" if text.strip() else "") + "\n".join(["[persona]", *wanted]) + "\n"
+    else:
+        end = next((i for i in range(head + 1, len(lines)) if lines[i].lstrip().startswith("[")), len(lines))
+        for key, value in values.items():
+            found = next((i for i in range(head + 1, end) if re.match(rf"{key}[ \t]*=", lines[i])), None)
+            line = f"{key} = {json.dumps(value, ensure_ascii=False)}"
+            if found is not None and value:
+                lines[found] = line
+            elif found is not None:
+                del lines[found]
+                end -= 1
+            elif value:
+                last = max((i for i in range(head + 1, end) if lines[i].strip()), default=head)
+                lines.insert(last + 1, line)
+                end += 1
+        if all(not x.strip() for x in lines[head + 1 : end]):  # nothing left in the table: it goes, with the blank line before it
+            del lines[head:end]
+            if head and not lines[head - 1].strip():
+                del lines[head - 1]
+        new = "\n".join(lines) + ("\n" if lines else "")
+    hand = "le fichier de l'agent ne s'écrit pas sans toucher à autre chose : éditez-le à la main"
+    try:
+        before, after = tomllib.loads(text), tomllib.loads(new)
+    except tomllib.TOMLDecodeError:
+        raise invalid("BAD_AGENT", hand) from None
+
+    def bad(at: str, why: str) -> DomainError:
+        return invalid("BAD_AGENT", f"agents/<id>.toml{at} : {why}")
+
+    persona = {k: v for k, v in after.get("persona", {}).items() if k not in values} if isinstance(after.get("persona", {}), dict) else None
+    if persona is None or not isinstance(before.get("persona", {}), dict):
+        raise invalid("BAD_AGENT", hand)
+    _persona({**persona, **{k: v for k, v in values.items() if v}}, bad)
+    expected = {
+        **before,
+        "persona": {**{k: v for k, v in before.get("persona", {}).items() if k not in values}, **{k: v for k, v in values.items() if v}},
+    }
+    if not expected["persona"]:
+        del expected["persona"]
+    if after != expected:
+        raise invalid("BAD_AGENT", hand)
+    return new
 
 
 def _persona(table: Any, bad: Callable[[str, str], DomainError]) -> Persona:

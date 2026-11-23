@@ -450,3 +450,13 @@ def test_the_agents_a_source_offers_are_listed_shown_whole_then_pulled_exactly_a
     assert pulled.status_code == 200 and pulled.json()["state"] == "pulled"
     assert (agents / f"{pulled.json()['agent']}.toml").read_text() == again["text"]
     assert client.post("/templates/ravel/pull", json={"source": "acme/templates", "version": again["version"]}).status_code == 409
+
+
+def test_the_title_of_an_agent_is_written_by_put_and_a_bad_one_or_an_unknown_agent_is_refused(world, client):
+    folder = world.folder.parent / "agents"
+    folder.mkdir(exist_ok=True)
+    (folder / "lead.toml").write_text('[persona]\nname = "Léa"\n')
+    ok = client.put("/agents/lead/title", json={"title": "Cheffe", "description": "Elle mène."})
+    assert ok.status_code == 200 and (ok.json()["title"], ok.json()["description"]) == ("Cheffe", "Elle mène.")
+    assert client.put("/agents/ghost/title", json={"title": "x", "description": ""}).status_code == 404
+    assert client.put("/agents/lead/title", json={"title": "", "description": "d" * 281}).status_code == 422

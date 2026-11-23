@@ -48,6 +48,8 @@ POST /avatars/{w}/replace, /avatars/{w}/keep                the Director chooses
 GET  /agents/{id}/documents                                 the paths it keeps (`owns`, ADR 0068) and the Markdown documents under them: files are read, so the
                                                             console reads it when its tab is shown, never polled
 GET  /agents/{id}/documents/read?path=                      one document, its text and the Director's last edits; 404 when the agent does not keep it
+PUT  /agents/{id}/title                                     the Director writes its persona's title and description, `{title, description}`, an empty one removing
+                                                            its key (404 for an agent with no file, 422 for a value or a file that cannot be edited so)
 PUT  /agents/{id}/documents                                 the Director edits a document: `{path, text}` written straight in its file, traced
 POST /agents/{id}/learn                                     the Director asks it to learn from the assignments the body chooses
                                                             (ADR 0042, D8): a learning born; 409 when there is nothing to read
@@ -82,6 +84,7 @@ from debussy.agent import (
     AgentPersona,
     AgentPreview,
     AgentProposal,
+    AgentView,
     AssignmentDetail,
     AssignmentListing,
     AvatarView,
@@ -109,6 +112,11 @@ class Talk(BaseModel):
     conversation: str = ""
     new: bool = False
     document: str = ""  # a document the agent keeps, which the question is about (ADR 0068)
+
+
+class Title(BaseModel):
+    title: str
+    description: str
 
 
 class Edit(BaseModel):
@@ -257,6 +265,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.put("/agents/{id}/documents", response_model=DocumentRead)
     def edit_agent_document(id: str, body: Edit) -> DocumentRead:
         return bricks().assignments.documents.write(id, body.path, body.text, DIRECTOR)
+
+    @r.put("/agents/{id}/title", response_model=AgentView)
+    def set_agent_title(id: str, body: Title) -> AgentView:
+        return bricks().assignments.set_title(id, body.title, body.description, DIRECTOR)
 
     @r.post("/agents/{id}/learn", response_model=Told, status_code=201)
     def learn(id: str, body: Learning) -> Told:

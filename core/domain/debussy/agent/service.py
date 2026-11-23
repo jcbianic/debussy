@@ -687,6 +687,19 @@ class Assignments:
             places=Place.places([p.model_copy(update={"agent": named[p.agent]}) for p in posts], list(self._recruits()), self._labels),
         )
 
+    def set_title(self, id: str, title: str, description: str, caller: Caller) -> AgentView:
+        """The Director writes the title and the description of the persona of the agent `id` in its file, an empty one removing its key,
+        nothing else of the file touched (`identity.with_title`: INVALID `BAD_AGENT` when it cannot be done so, or a value is wrong). The
+        persona is no part of what an assignment keeps: no version is made. DIRECTOR for anyone else, NOT_FOUND (`NO_FILE`) for an agent with
+        no file. The file is written with the lock released; answers the agent as `agents` lists it."""
+        if caller.kind != "director":
+            raise refused("DIRECTOR", "seul le Directeur écrit le titre et la description d'un agent")
+        path = self._agents / f"{id}.toml" if self._agents is not None else None
+        if path is None or not path.is_file():
+            raise not_found("NO_FILE", f"{AGENTS}/{id}.toml n'existe pas : tirez d'abord le template de l'agent, ou écrivez son fichier")
+        path.write_text(identity.with_title(path.read_text(), title, description))
+        return next(a for a in self.agents().agents if a.id == id)
+
     def agent(self, id: str) -> AgentDetail:
         """One agent, as `agents` lists it, with its assignments (archived ones too), each with the version of the agent it was born of
         and its current session, the posts it holds (as the bricks above say them), its versions (`model.versions`), newest first, and
