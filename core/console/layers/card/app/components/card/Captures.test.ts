@@ -129,9 +129,14 @@ test("with no capture deposited it says so, and a refusal is shown", async () =>
 const two = { ...props, shelf: CAPTURES_AT_COMMITS };
 const button = (findAll: (s: string) => Element[], label: string) => findAll(".segmented button").find((b) => b.textContent === label) ?? null;
 
-test("the frame has the focus on opening, and counts the keys it steps through", async () => {
+test("the frame leaves the focus where it was on opening (the line of the frieze that was clicked), and counts the keys it steps through", async () => {
+  const before = document.createElement("button");
+  document.body.append(before);
+  before.focus();
   const { find } = await mount(Captures, props);
-  assert.ok(document.activeElement === find("[data-test=card-captures]"));
+  assert.ok(document.activeElement === before, "the focus stays on the line clicked");
+  assert.ok(document.activeElement !== find("[data-test=card-captures]"));
+  before.remove();
   assert.equal(find("[data-test=viewer-count]")!.textContent, "1 / 2");
   click(find("[data-test=viewer-next]"));
   await Promise.resolve();

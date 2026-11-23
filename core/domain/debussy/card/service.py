@@ -1318,11 +1318,11 @@ class Cards:
             awaited=j.awaiting(awaited, journal, held, w, names, now),
             ahead=j.awaiting(ahead, journal, held, w, names, now),
             waiting=j.waiting(asked, journal, names),
-            course=j.course(journal, w, c.state, now),
+            course=j.course(journal, w, cycle_rules.course(facts) if cycle_rules else [], c.state, now, [x.id for x in awaited]),
             since=j.since(journal),
             groups=j.groups(journal, held, w, names, awaited, working),
             waited=j.waited(journal, w),
-            agents=self._intervened(c.id, journal),
+            agents=self._intervened(c.id, journal, doing.handler_agent),
             recapped_at=last.at if (last := _last_recap(journal)) else "",
             measure=j.measure_rows(j.measurement(m) if (m := _last_measured(journal)) else None),
             split=self._split_of(c),
@@ -2540,10 +2540,11 @@ class Cards:
             assigned.append((depth, a, mine))
         return _Reach(spends, sessions, owners, direct, assigned)
 
-    def _intervened(self, card: int, journal: Sequence[Entry]) -> builtins.list[CardAgent]:
+    def _intervened(self, card: int, journal: Sequence[Entry], handler: str = "") -> builtins.list[CardAgent]:
         """The agents that intervened on a card (`model.workers`): those that work for it (its handler's assignments, the delegations
         below them) and those whose session wrote a line of its journal (a steward, an archivist), each with its sessions there, the newest
-        first. The sessions of no agent make a last entry, "Sans agent" (its id is empty)."""
+        first, its handler (`handler`, an agent id) at the head whenever it came after another. The sessions of no agent make a last entry,
+        "Sans agent" (its id is empty)."""
         seen = {s.id: s for s in self._reach(card).sessions}
         for ref in dict.fromkeys(e.actor.ref for e in journal if e.actor.kind == "session" and e.actor.ref not in seen):
             try:
@@ -2581,6 +2582,7 @@ class Cards:
             )
             for w in d.workers(served)
         ]
+        agents.sort(key=lambda a: a.id != handler)  # stable: the handler first, the rest as they came
         if loose:
             last = newest(loose)
             agents.append(

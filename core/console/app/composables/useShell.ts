@@ -1,10 +1,35 @@
 // The shell: the foldable sidebar, the navigation drawer at narrow width, the palette, the style and the mode, used by the layout alone (it passes them as
 // props); and a page's rail: AppPage declares it (useAsideClaim), the layout holds its behaviour (panel, fold) and shows its button; its
 // sections (BaseFold) declare themselves to it, and the folded rail shows their icons (utils/rail.ts).
-export const useSidebar = () => {
+/** The sidebar: folded by the Director's choice (`collapsed`, remembered) or for the page's room (`squeezed`: a page that asks for it, AppPage's
+ *  `wide`; never remembered, the Director's unfold wins until the page changes). `wide`: whether the route asks for that room (its meta): the layout
+ *  draws before the page's setup runs, so the fold is read from the route, for the server's render and the browser's to be one; it holds at any
+ *  width (the rail's panel, under 1100 px, leaves the sidebar folded too: no second switch once mounted). */
+export const useSidebar = (wide: () => boolean = () => false) => {
   const collapsed = usePref<boolean>("debussy-sidebar-collapsed", false);
-  return { collapsed, toggle: () => (collapsed.value = !collapsed.value) };
+  const squeezed = useState("sidebar-squeezed", () => wide());
+  const sidebar = { collapsed, squeezed };
+  return { collapsed, squeezed, folded: computed(() => sidebarFolded(sidebar)), toggle: () => sidebarToggle(sidebar) };
 };
+
+/** Whether the sidebar is drawn folded: by the Director's choice, or for the page's room. */
+export const sidebarFolded = (sidebar: { collapsed: { value: boolean }; squeezed: { value: boolean } }) => sidebar.collapsed.value || sidebar.squeezed.value;
+
+/** The sidebar's button: unfolds a sidebar folded either way (the Director's unfold also lifts the fold for room, which is never remembered), folds an open one. */
+export function sidebarToggle(sidebar: { collapsed: { value: boolean }; squeezed: { value: boolean } }) {
+  if (sidebarFolded(sidebar)) { sidebar.collapsed.value = false; sidebar.squeezed.value = false; } else sidebar.collapsed.value = true;
+}
+
+let wides = 0;
+/** For AppPage's `wide`: the page folds the sidebar for its room while it is mounted. From one page to the next the next one claims before the
+ *  previous one leaves (the release waits a tick): the fold is then neither lifted nor made again, so the Director's unfold stands while he stays. */
+export function useSidebarClaim() {
+  const squeezed = useState("sidebar-squeezed", () => false), owner = useState("sidebar-owner", () => 0);
+  const me = ++wides;
+  if (owner.value === 0) squeezed.value = true;
+  owner.value = me;
+  onBeforeUnmount(() => { nextTick(() => { if (owner.value === me) { owner.value = 0; squeezed.value = false; } }); });
+}
 
 export const useNav = () => ({ open: useState("nav-open", () => false), narrow: useState("nav-narrow", () => false) });
 
@@ -33,8 +58,11 @@ export function useNavDrawer() {
 /** A page's rail: the page that carries it (0: none), whether it is a panel (narrow width) or a column, the panel open or not, the column
  *  folded or not (remembered, shared by every page), and folded for room (`squeezed`: the page's content needs the rail's width, AppPage's
  *  `needs`; never remembered, the Director's unfold wins until the room changes). */
-export const useAside = () => ({ owner: useState("aside-owner", () => 0), open: useState("aside-open", () => false),
-  narrow: useState("aside-narrow", () => false), folded: useState("aside-folded", () => false), squeezed: useState("aside-squeezed", () => false) });
+export const useAside = () => {
+  const owner = useState("aside-owner", () => 0), open = useState("aside-open", () => false), narrow = useState("aside-narrow", () => false);
+  const folded = useState("aside-folded", () => false), squeezed = useState("aside-squeezed", () => false);
+  return { owner, open, narrow, folded, squeezed };
+};
 
 /** Whether the rail's column is drawn folded: by the Director's choice, or for the page's room. */
 export const asideFolded = (aside: ReturnType<typeof useAside>) => aside.folded.value || aside.squeezed.value;

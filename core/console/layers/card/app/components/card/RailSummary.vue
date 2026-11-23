@@ -6,7 +6,12 @@ import type { CardDetail, CardLinkState } from "../../utils/cards";
 const { t } = useI18n();
 const tongue = useTongue();
 const props = defineProps<{ detail: CardDetail; links: Readonly<Record<number, CardLinkState>>; now: number }>();
-const emit = defineEmits<{ open: [tab: string] }>();
+const emit = defineEmits<{ open: [tab: string]; decide: [] }>();
+/** The gesture: the tab where it is answered or decided opens; a decision also unfolds the verdict band. */
+function act() {
+  emit("open", action.value!.tab!);
+  if (action.value!.decide) emit("decide");
+}
 const activity = computed(() => tileActivity(props.detail.activity.word, tongue.value));
 const title = computed(() => activity.value.label || props.detail.card.state);
 const sub = computed(() => tileAwaitedText(props.detail, tongue.value) || props.detail.activity.failure || tileWait(props.detail.activity, tongue.value) || props.detail.activity.progress);
@@ -38,7 +43,7 @@ const steps = computed(() => props.detail.course.flatMap((g) => g.steps));
     </ul>
     <template v-if="action">
       <a v-if="action.href" :href="action.href" target="_blank" rel="noopener noreferrer" class="rail-summary__go" data-test="rail-action">{{ action.label }} <UIcon name="i-lucide-external-link" /></a>
-      <UButton v-else size="sm" color="primary" :label="action.label" data-test="rail-action" @click="emit('open', action.tab!)" />
+      <UButton v-else size="sm" color="primary" :label="action.label" data-test="rail-action" @click="act" />
     </template>
     <div v-if="course" class="rail-summary__course" data-test="rail-course">
       <span class="rail-steps" aria-hidden="true"><i v-for="s in steps" :key="s.state" :data-status="s.status" /></span>

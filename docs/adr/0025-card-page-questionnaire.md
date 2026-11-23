@@ -124,6 +124,28 @@ mince et le verrou est relâché).
 pointillé = sans question » reste dans la couche interactive. Un graphe d'analyse viendra plus tard comme une forme `graph` avec un
 `status`, **pas** comme un mode de `dag`.
 
+**D4 bis (amendement, carte 105). Le parcours est découpé par les décisions, non par les colonnes.** Les colonnes rangent mal le même
+parcours d'un board à l'autre (Medicis met « À valider » dans Construction) : `CardDetail.course` n'est plus par colonne, et il n'y a
+pas un second parcours à côté. Le module Cycle construit la **forme** du parcours d'un type, à partir de sa seule définition (une
+fonction pure, `cycle/course.py`, lue par `CycleRules.course`) ; aucune `Condition` n'en sort, la console et Card ne refont pas la règle
+du cycle. Card remplit cette forme avec ce que la carte a vécu : ses visites, ses dépôts, ses décisions.
+
+- **Les étapes.** Une étape commence à l'état de naissance du type, puis à chaque état de son chemin qui exige une décision verte ; elle
+  porte le nom de son premier état. Un état entré sur un dépôt reste dans l'étape en cours (sa salle d'attente). Un type sans décision
+  fait de chaque état une étape. Les décisions se placent avant l'état qu'elles ouvrent.
+- **L'étape de résultat.** La dernière décision juge le résultat : son étape commence à la salle d'attente entrée sur le dépôt de la
+  pièce qu'elle juge (à la décision elle-même sans salle), va jusqu'à la fin du chemin, et contient la décision et l'état qu'elle ouvre.
+  Elle est marquée (`result`), pour que la console y range le Diff et la mesure.
+- **Les pièces**, la première règle qui s'applique : une pièce sur laquelle porte une décision se range sous elle (`judged`) ; une pièce
+  interactive sous la décision suivante (`answer`) ; une pièce exigée pour entrer dans un état, dans l'étape de cet état (`entry`) ;
+  une pièce que le Directeur peut demander pour un état, dans l'étape de l'état d'avant (`demand`) ; une pièce libre dans l'étape où la
+  carte l'a déposée, c'est-à-dire l'`state` de la ligne de son premier dépôt (rien à ajouter au ledger), la première tant qu'elle ne l'est pas
+  (`free`).
+- **Ce que remplit Card.** Chaque étape a ses états (visites, durée) et son statut ; chaque décision est attendue, tranchée (avec l'option et
+  son verdict vert ou non) ou à venir, et nomme l'étape qu'ouvre son option verte ; un état visité que le board ne déclare plus va dans une
+  dernière étape. Le mot « gate » ne passe ni dans le code ni dans le glossaire (il y désigne le contrôle d'une session) : on dit
+  *décision*.
+
 ## Options écartées
 
 - **Une question comme décision dynamique** (une décision dont l'orchestrateur donne les options) : la décision reste ce que le board

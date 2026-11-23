@@ -80,8 +80,8 @@ export const detail = (more: Partial<CardDetail> = {}): CardDetail => ({
   activity: { word: "awaits", since: "2026-11-09T09:05:00Z", late: false, stalled: false, handler: "id-1", handler_name: "card-42", handler_agent: "", active: 0, at_work: [], cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "", missed: [], jobs: [] },
   title_provisional: false, journal: [], sessions: [], moves: [], handler: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [AWAITED], ahead: [], waiting: [],
   course: [
-    { stage: "frame", label: "Cadrage", status: "visited", seconds: 60, steps: [{ state: "framing", label: "Cadrage", status: "visited", visits: [{ entered: "a", left: "b" }], seconds: 60 }] },
-    { stage: "ship", label: "Atterrissage", status: "current", seconds: 60, steps: [{ state: "validation", label: "À valider", status: "current", visits: [{ entered: "b", left: null }], seconds: 60 }] },
+    { stage: "framing", label: "Cadrage", status: "visited", seconds: 60, result: false, decisions: [], pieces: [], steps: [{ state: "framing", label: "Cadrage", status: "visited", visits: [{ entered: "a", left: "b" }], seconds: 60 }] },
+    { stage: "validation", label: "À valider", status: "current", seconds: 60, result: true, decisions: [{ decision: "validation", label: "Validation", status: "awaited", option: "", option_label: "", green: false, before: "delivered", opens: "validation", pieces: [{ type: "demo", role: "judged" }] }], pieces: [], steps: [{ state: "validation", label: "À valider", status: "current", visits: [{ entered: "b", left: null }], seconds: 60 }] },
   ],
   since: "2026-11-09T09:06:00Z", groups: GROUPS, waited: 14_940, demands: [], ask_steps: [], agents: [], recapped_at: "", split: null, measure: [], targets: [],
   ...more,

@@ -341,9 +341,12 @@ def show(id: Id = "", as_json: Json = False) -> None:
             lines.append("stray: off its type's path; its board's steward puts it back")
         lines += [f"may not move to {m.state}: {m.refused}" if m.refused else f"may move to {m.state}" for m in d.moves]
         lines += [f"may not become {t.type}: {t.refused}" if t.refused else f"may become {t.type}" for t in d.retypes]
-        for g in d.course:  # a line per stage (a column of the board), then its states with the visits
+        for g in d.course:  # a line per stage (cut by the decisions of its type) with its states and their visits, then its decisions
             states = "  ".join(f"{s.state}{'*' if s.status == 'current' else ''} {len(s.visits)}x" for s in g.steps)
-            lines.append(f"course {g.stage}{'*' if g.status == 'current' else ''}: {states}")
+            lines.append(f"course {g.stage}{'*' if g.status == 'current' else ''}{' [result]' if g.result else ''}: {states}")
+            for y in g.decisions:
+                said = f"taken {y.option}{' (green)' if y.green else ''}" if y.status == "taken" else y.status
+                lines.append(f"  decision {y.decision} « {y.label} » before {y.before}: {said}")
         for x in d.awaited:
             options = ", ".join(f"{o.id} ({o.label})" + (" with a note" if o.note else "") for o in x.options)
             lines.append(f"awaits the decision {x.id} « {x.label} » of the Director: {options}")

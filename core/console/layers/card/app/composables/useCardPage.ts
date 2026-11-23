@@ -1,5 +1,5 @@
-// A card's page, on its board or on none: the card (useCard), its open tab (`?vue=`, and `?v=`, the version of a type it shows, else the one it opens on: what a decision awaits, else the talk if its handler said what is not read, `useCardSeen`), the state put forward
-// on its course (its journal then shows what was written while the card was there), its journal, the texts of the open tab's
+// A card's page, on its board or on none: the card (useCard), its open tab (`?vue=`, and `?v=`, the version of a type it shows, else the one it opens on: what a decision awaits, else the talk if its handler said what is not read, `useCardSeen`),
+// its journal, the texts of the open tab's
 // deposits, the state of its links (read from GitHub apart from the card), and its timeline (its journal told as time) and the split of its cost, which only
 // its tab reads: it asks for the card's sessions' runs, so it is read when that tab opens, again when a line is written or a
 // session's run starts or ends, and every 10 s while the card goes on; and the conversation with its handler, read while its tab is open, and its relations, read while the Relations view or the Tree is the one shown (the Tree is drawn from them). Both card pages orchestrate through here; the dashboard draws.
@@ -9,11 +9,11 @@ export function useCardPage(id: Ref<string>) {
   const card = useCard(id);
   const { data } = card;
   const waiting = useCardAwaiting(id, () => data.value?.card.board);
-  const focus = ref<string | null>(null);
-  watch(id, () => { focus.value = null; });
-  const journal = useJournal(() => `card:${id.value}`, { state: () => focus.value ?? "", changed: () => data.value?.journal.length });
+  const journal = useJournal(() => `card:${id.value}`, { changed: () => data.value?.journal.length });
   const talking = ref(false);   // whether the talk tab is open: set below, for the tab is computed from what is seen
-  const seen = useCardSeen(() => id.value, () => (data.value ? data.value.handler?.runs ?? 0 : undefined), () => talking.value);
+  const pieces = computed(() => cardCourseRows(data.value ?? { course: [], groups: [] }).flatMap((r) => (r.kind === "piece" && r.version ? [{ type: r.tab, version: r.version }] : [])));
+  const shownPiece = ref<{ type: string; version: number } | null>(null);   // the piece the reading shows and its version, read once shown: set below, from the tab and its version
+  const seen = useCardSeen(() => id.value, () => (data.value ? data.value.handler?.runs ?? 0 : undefined), () => talking.value, { pieces: () => pieces.value, shown: () => shownPiece.value });
   // The tab it opens on is fixed once what was read is known: a verdict taken, or a message read, must not move the page off its tab.
   const opening = ref<string | null>(null);
   const tab = computed(() => cardTab(route.query.vue, data.value?.groups ?? [], opening.value ?? cardDefaultTab(data.value?.groups ?? [], seen.opened.value)));
@@ -25,20 +25,19 @@ export function useCardPage(id: Ref<string>) {
     const { v: _, ...rest } = route.query;   // a version is a tab's: the next tab opens on its newest
     return navigateTo({ query: { ...rest, vue: t } }, { replace: true });
   };
-  /** Puts a state of the course forward (none: takes it back); its journal shows it. */
-  const setFocus = (s: string | null) => {
-    focus.value = s;
-    if (s && tab.value !== CARD_JOURNAL_TAB) void setTab(CARD_JOURNAL_TAB);
-  };
   const moved = () => data.value && [data.value.activity.word, data.value.activity.active, data.value.activity.cost_usd, data.value.journal.length];
   const diff = useCardDiff(() => id.value, () => tab.value === CARD_DIFF_TAB, moved);
   const shelf = computed(() => data.value?.groups.flatMap((g) => g.types).find((t) => t.type === tab.value));
   const version = useCardVersion(() => shelf.value, () => `${id.value}/${tab.value}`);
+  watch(() => { const n = version.shown.value; return shelf.value && n && shelf.value.versions.some((v) => v.n === n) ? `${shelf.value.type}:${n}` : ""; },
+    (at) => { const i = at.lastIndexOf(":"); shownPiece.value = at ? { type: at.slice(0, i), version: Number(at.slice(i + 1)) } : null; }, { immediate: true });
   /** The page of the open tab's artifact, the version shown: given when the tab holds a version that has a page. */
   const openArtifact = () => {
     const n = version.shown.value;
     return data.value && shelf.value && n && cardArtifactHasPage(shelf.value) ? () => void navigateTo(cardArtifactPath(data.value!.card, shelf.value!.type, n)) : undefined;
   };
+  // « À toi »: what waits for the Director (the brick's, then the browser's: an unread message, the pieces new), see useCardForYou.
+  const { forYou, tidy, next: forYouNext } = useCardForYou(() => id.value, () => data.value, seen);
   const box = ref("");   // the box of a dag that is open (empty: the DAG in full); the page holds it, the dag draws it
   watch([id, tab], () => { box.value = ""; });
   /** The ready box after the one open, when there is one and it is not the one open: the act of « Prochaine boîte prête ». */
@@ -48,10 +47,11 @@ export function useCardPage(id: Ref<string>) {
   };
   const dag = useCardDagNav(() => (shelf.value?.form === "dag" ? shelf.value.versions.at(-1)?.deposits.at(-1)?.nodes ?? [] : []), () => `${id.value}:${shelf.value?.type ?? ""}`, box);
   const widened = useCardContexts(() => cardContextDeposit(shelf.value, box.value));   // the wider contexts unfolded, and `c` on the current deposit of the open tab (of a dag, on the box open)
+  const verdict = useCardVerdict(id);   // the verdict band at the foot: unfolded or not, and its consequences
   const pausing = useCardPause(id, card.refresh);
   const relieving = useCardRelief(id, card.refresh);
   const togglePause = () => (data.value?.activity.paused_since ? pausing.resume() : pausing.pause());
-  // The card's commands (ADR 0031; the pages' meta declares them): the next and the previous file of the Diff tab, with two files or more to go between; the open artifact's page; putting the card aside or back; unfolding the wider contexts of a questionnaire.
+  // The card's commands (ADR 0031; the pages' meta declares them): the next and the previous file of the Diff tab, with two files or more to go between; the open artifact's page; unfolding or folding the verdict band, when a decision awaits; putting the card aside or back; unfolding the wider contexts of a questionnaire.
   useCommands(() => ({
     ...cardActs(
       tab.value === CARD_DIFF_TAB && (diff.files.value?.length ?? 0) > 1 ? diff.step : undefined,
@@ -60,6 +60,9 @@ export function useCardPage(id: Ref<string>) {
       widened.toggle(),
       box.value ? () => { box.value = ""; } : undefined,
       shelf.value?.form === "dag" ? dagNext() : undefined,
+      data.value?.awaited.length && !data.value.card.archived_at && !cardAnswerAwaited(data.value.groups).length ? verdict.toggle : undefined,   // `d`: only where the band is drawn
+      (by) => { const to = cardCourseStep(cardCourseRows(data.value ?? { course: [], groups: [] }), tab.value, by); if (to) void setTab(to); },   // `[` and `]`: along the frieze
+      forYouNext(() => tab.value, (to) => void setTab(to)),   // `n`: the next entry of « À toi »
     ),
     ...dag.acts(),
   }));
@@ -127,5 +130,5 @@ export function useCardPage(id: Ref<string>) {
     return done;
   };
   const briefOpen = usePref<boolean>("card-brief-open", false);   // the description folded to a line, for every card, kept for the viewer
-  return { ...card, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, answer, metricsOpen, pausing, relieving, briefOpen, answerDrafts: drafts.answers, contexts: widened.contexts, captureDrafts: drafts.captures, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, chat: talk.chat, pair, lecture, centre, relations: related.relations, instruments: instrumented.reads, wantInstruments, awaitingCount: waiting.count, awaitingNext: waiting.next, ready, journal, tab, setTab, shown: version.shown, fresh: version.fresh, showVersion: version.show, focus, setFocus, texts, links, diff, timeline, cost: costed.data, recap: recapped.data };
+  return { ...card, decideOpen: verdict.open, consequences: verdict.consequences, unfoldVerdict: verdict.unfold, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, answer, metricsOpen, pausing, relieving, briefOpen, answerDrafts: drafts.answers, contexts: widened.contexts, captureDrafts: drafts.captures, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, forYou, newPieces: seen.newPieces, tidy, chat: talk.chat, pair, lecture, centre, relations: related.relations, instruments: instrumented.reads, wantInstruments, awaitingCount: waiting.count, awaitingNext: waiting.next, ready, journal, tab, setTab, shown: version.shown, fresh: version.fresh, showVersion: version.show, texts, links, diff, timeline, cost: costed.data, recap: recapped.data };
 }

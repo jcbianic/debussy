@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../../../test/i18n.ts";
 import type { CardDemand, CardPhase, CardRow, CardTimelineView } from "./cards.ts";
-import { cardCrumbs, cardDemandMark, cardDemandText, cardFrictionChips, cardLinkState, cardOutcomeText, cardPhaseLabel, cardPhaseWindow, cardQualityRows, cardRailAction, cardRailMetrics, cardRowText, cardStepText, cardTabLabel, cardTimelineSummary, cardWaitHint } from "./cards.ts";
+import { cardCrumbs, cardDemandMark, cardDemandText, cardFrictionChips, cardLinkState, cardOutcomeText, cardPhaseLabel, cardPhaseWindow, cardQualityRows, cardRailAction, cardRailMetrics, cardRowText, cardTabLabel, cardTimelineSummary, cardWaitHint } from "./cards.ts";
 
 const fr = tongueOf("fr");
 const en = tongueOf("en");
@@ -23,11 +23,7 @@ const timeline = (o: Partial<CardTimelineView>): CardTimelineView => ({
 });
 const said = (parts: { text: string; bold?: boolean }[]) => parts.map((p) => (p.bold ? `*${p.text}*` : p.text)).join("");
 
-test("the visits to a step, the friction chips and the waits agree at 0, 1 and 2, in French and in English", () => {
-  const visits = (n: number, tongue = en) => cardStepText({ visits: Array.from({ length: n }, () => ({ entered: "a", left: "b" })), seconds: 60 }, tongue);
-  assert.deepEqual([1, 2].map((n) => visits(n)), ["1 visit · 1 min", "2 visits · 1 min"]);
-  assert.deepEqual([1, 2].map((n) => visits(n, fr)), ["1 passage · 1 min", "2 passages · 1 min"]);
-  assert.equal(visits(0), "—");
+test("the friction chips and the waits agree at 0, 1 and 2, in French and in English", () => {
   const failed = (n: number, tongue = en) => cardFrictionChips(timeline({ friction: [{ kind: "failed", count: n }] }), tongue)[0]!.text;
   assert.deepEqual([0, 1, 2].map((n) => failed(n)), ["0 failed runs", "1 failed run", "2 failed runs"]);
   assert.deepEqual([0, 1, 2].map((n) => failed(n, fr)), ["0 run en échec", "1 run en échec", "2 runs en échec"]);

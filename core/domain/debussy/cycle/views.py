@@ -156,6 +156,38 @@ class DecisionView(View):
         )
 
 
+type PieceRole = Literal["judged", "answer", "entry", "demand", "free"]
+
+
+class PieceView(View):
+    """A type of artifact on a course, and the role it plays there: `judged` (a decision is taken on it, here), `answer` (interactive: its
+    questions are answered before the decision that follows), `entry` (the entry into a state asks for it), `demand` (the Director may
+    demand it for the next state), `free` (nothing places it: where the card deposited it, else the first stage)."""
+
+    type: str
+    role: PieceRole
+
+
+class DecisionShape(View):
+    """A decision on a course: it stands before the state it opens (`before`), with the pieces placed under it."""
+
+    decision: DecisionView
+    before: str
+    pieces: list[PieceView] = []
+
+
+class StageShape(View):
+    """A stage of a type's course, cut by its decisions: the states it holds in order (a stage is named by its first), the decisions that
+    stand in it, and the pieces placed in it. `result`: the stage that judges the result, up to the end of the path."""
+
+    id: str
+    label: str
+    states: list[str]
+    result: bool = False
+    decisions: list[DecisionShape] = []
+    pieces: list[PieceView] = []
+
+
 class JournalKindView(View):
     """A kind of line a card's journal takes besides the core's: its label, who writes it (`director`, `session`; empty: either), and
     the kind it answers (`answers`; empty: none): a line of it names the line it answers."""
