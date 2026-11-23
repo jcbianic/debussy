@@ -2,9 +2,13 @@
 // app/utils/gateway.gen.ts) and the display rules of BaseCardTile and BaseColumns, which every page that draws a board's cards shares.
 // Tested by `pnpm test`. The console decides nothing: the cards reach it sorted into the board's columns, each with what it is doing,
 // which the brick computes; the console words it.
+import type { InjectionKey, Ref } from "vue";
 import type { Schemas } from "~/utils/gateway.gen";
-import { ago, usd, type Tongue } from "./format.ts";
+import { ago, hour, localZone, usd, type Tongue } from "./format.ts";
 import { tk, type MessageKey } from "./i18n.ts";
+
+/** When the closed quota starts again (a UTC stamp, "" when it is open or its end is unknown), which the layout provides to the tiles it cut. */
+export const QUOTA_RESET: InjectionKey<Readonly<Ref<string>>> = Symbol("quota-reset");
 
 /** A column of a board, its states and their cards (GET /cards/board/{id}). */
 export type CardColumn = Schemas["CardColumn"];
@@ -74,10 +78,11 @@ export const tileActivity = (word: PlacedActivityWord, { label }: Tongue, outcom
 };
 
 /** The band's words: the activity's, and for a card in its board's line its place in it (« En file · n° 2 »). */
-export const tileBand = (a: PlacedActivity, fallback = "", tongue: Tongue): string => {
+export const tileBand = (a: PlacedActivity, fallback = "", tongue: Tongue, quotaTurn = 0): string => {
   const { t } = tongue;
   const label = tileActivity(a.word, tongue).label || fallback;
-  return a.turn ? t("shell.tile.band", { label, turn: a.turn }) : label;
+  const turn = a.turn || quotaTurn;
+  return turn ? t("shell.tile.band", { label, turn }) : label;
 };
 
 /** A span of time, short, for a tile: « 40 s », « 12 min », « 3 h », « 2 j ». */
@@ -126,7 +131,7 @@ export function tileWait(a: PlacedActivity, { t }: Tongue): string {
 export type TileMessage = { kind: "asks" | "awaits" | "failed" | "kept" | "progress" | "stale" | "quiet"; text: string; when: string };
 /** The one thing a tile says under its title, by the card's activity: what it awaits, its handler's failure, the gate that holds
  * it, what it waits for (a delegation, a place, a deposit), or its last progress (else what it awaits from anyone); null when there is nothing to say. */
-export function tileMessage(p: PlacedCard, now: number, tongue: Tongue): TileMessage | null {
+export function tileMessage(p: PlacedCard, now: number, tongue: Tongue, quota: { reset: string; zone: string; turn: number } = { reset: "", zone: localZone(), turn: 0 }): TileMessage | null {
   const { t } = tongue;
   const a = p.activity;
   const say = (kind: TileMessage["kind"], text: string, when = ""): TileMessage => ({ kind, text, when });
@@ -134,6 +139,10 @@ export function tileMessage(p: PlacedCard, now: number, tongue: Tongue): TileMes
   if (a.word === "asks") return say("asks", tileAwaitedText({ awaited: [], waiting: p.waiting }, tongue) || t("shell.tile.awaitedQuestionnaire"));   // an answer first: the verdict waits for it
   if (a.word === "awaits") return say("awaits", tileAwaitedText({ awaited: p.awaited, waiting: [] }, tongue));
   if (a.word === "failed") return say("failed", t("shell.tile.say.failed"));
+  if (a.word === "queued" && a.quota_cut_at) {   // its handler's run was cut by the quota (ADR 0092): the reason, and when it was cut
+    const text = quota.reset ? t("shell.tile.say.quotaCut", { at: hour(quota.reset, quota.zone) }) : t("shell.tile.say.quotaCutUnknown");
+    return say("quiet", quota.turn ? `${text} ${t("shell.tile.say.quotaCutTurn", { turn: quota.turn })}` : text, t("shell.tile.say.quotaCutAt", { at: hour(a.quota_cut_at, quota.zone) }));
+  }
   if (a.word === "queued" && a.turn && a.paused) return say("quiet", t("shell.tile.say.queuedPaused", { turn: a.turn }));
   if (a.word === "queued" && a.turn && a.handler) return say("quiet", t("shell.tile.say.queuedFull", { turn: a.turn }));
   if (a.word === "queued" && a.turn) return say("quiet", t("shell.tile.say.queuedBoard", { turn: a.turn }));
@@ -158,3 +167,11 @@ export function tileStalledTip(watch: TileWatch | null | undefined, { t }: Tongu
 /** The width a board's columns need side by side (BaseColumns: each at least 220 px, 14 px apart, base.css): what its page asks of the
  * room beside its rail (AppPage's `needs`). No column, no need. */
 export const columnsNeed = (columns: number): number => (columns > 0 ? columns * 220 + (columns - 1) * 14 : 0);
+
+/** The order the quota cut the cards in, from 1 (the first cut resumes first): the cards queued for the quota by the stamp of their cut,
+ * then by number. The console counts it because it is only a reading order of what is on the page; the brick says who waits. */
+export function quotaTurns(cards: readonly PlacedCard[]): Map<number, number> {
+  const cut = cards.filter((p) => p.activity.word === "queued" && p.activity.quota_cut_at)
+    .sort((x, y) => x.activity.quota_cut_at.localeCompare(y.activity.quota_cut_at) || x.card.id - y.card.id);
+  return new Map(cut.map((p, i) => [p.card.id, i + 1]));
+}

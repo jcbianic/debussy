@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../test/mount.ts";
 import type { PlacedActivity, PlacedCard, TileAgent } from "../../utils/tile.ts";
-import { tileMiss } from "../../utils/tile.ts";
+import { ref } from "vue";
+import { QUOTA_RESET, tileMiss } from "../../utils/tile.ts";
 import CardTile from "./CardTile.vue";
 import { inLanguage, tongueOf } from "../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
@@ -10,7 +11,7 @@ const FR_TONGUE = tongueOf("fr");
 const NOW = Date.parse("2026-11-09T12:00:00Z");
 const quiet: PlacedActivity = {
   word: "manual", since: "2026-11-09T11:48:00Z", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, at_work: [], cost_usd: 0,
-  deposited: [{ id: "framing", label: "Le cadrage", count: 0 }, { id: "demo", label: "La démo", count: 0 }], jobs: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "", missed: [],
+  deposited: [{ id: "framing", label: "Le cadrage", count: 0 }, { id: "demo", label: "La démo", count: 0 }], jobs: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "", quota_cut_at: "", missed: [],
 };
 const FRAMING = { id: "framing", label: "Verdict de cadrage", on: ["framing"], by: "director", options: [{ id: "go", label: "Go", green: true, note: false }] };
 /** A card on the board `self`, created at 09:00, doing what `activity` says (the rest as a quiet card's). */
@@ -472,4 +473,17 @@ test("a card whose title is provisional says so for the style to dim it, and a t
   const titled = await mount(CardTile, props(placed({}, { title_provisional: false })));
   assert.equal(titled.find("[data-test=board-card]")!.hasAttribute("data-provisional"), false);
   titled.unmount();
+});
+
+test("a card queued because the quota cut its handler says why, when it resumes and its place, and leads to the quota; a card put aside stays « En pause »", async () => {
+  const cut = placed({ word: "queued", handler: "id-12", handler_name: "card-12", quota_cut_at: "2026-11-09T11:48:00Z" });
+  const { find } = await mount(CardTile, props(cut, { quotaTurn: 2 }), undefined, [[QUOTA_RESET, ref("2026-11-09T16:00:00Z")]]);
+  assert.equal(text(find("[data-test=board-card-band] b")), "En file · n° 2");
+  const message = find("[data-test=board-card-message]")!;
+  assert.match(text(message)!, /^Le quota est atteint : son handler reprend à \d{2}:\d{2}, ou dès qu'on le relance \(n° 2\)/);
+  assert.match(text(message)!, /arrêtée par le quota à \d{2}:\d{2}$/);
+  assert.equal(find("[data-test=board-card-quota]")!.getAttribute("href"), "/observability/quota");
+  const aside = await mount(CardTile, props(placed({ word: "paused", quota_cut_at: "2026-11-09T11:48:00Z", paused_since: "2026-11-09T11:00:00Z" })), undefined, [[QUOTA_RESET, ref("2026-11-09T16:00:00Z")]]);
+  assert.equal(text(aside.find("[data-test=board-card-band] b")), "En pause");
+  assert.equal(aside.find("[data-test=board-card-quota]"), null);
 });

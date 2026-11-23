@@ -16,7 +16,7 @@ const now = useNow();
     <div class="home">
       <HomeHealth :health="home.health.value" />
       <HomeCalm v-if="home.calm.value" :resume="home.resume.value" />
-      <HomeAwaiting v-else :groups="home.groups.value" :items="home.items.value" :cards="home.cards.value" :attention="home.attention.value" :now="now" />
+      <HomeAwaiting v-else :groups="home.groups.value" :items="home.items.value" :cards="home.cards.value" :attention="home.attention.value" :now="now" :relaunching="home.relaunching.value" :refused-at="home.refusedAt.value" @relaunch="home.relaunch()" />
     </div>
   </AppPage>
 </template>

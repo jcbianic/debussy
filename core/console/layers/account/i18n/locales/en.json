@@ -126,6 +126,22 @@
       "verifyHint": "A tiny call to Mistral: it spends a few tokens.",
       "checkOk": "The key works (checked {ago}).",
       "checkFailed": "The check failed: {why}"
+    },
+    "hold": {
+      "title": "Quota reached ({window}): nothing starts.",
+      "queued": "{n} card waits in line. | {n} cards wait in line.",
+      "reopens": "Everything resumes by itself at {at} ({in}).",
+      "unknown": "The reopening time is not known: Debussy reads the quota again.",
+      "relaunch": "Relaunch now",
+      "relaunching": "Reading the quota…",
+      "hint": "Reads the quota first with a probe (a tiny call, haiku). If it answers, the cards restart; otherwise nothing starts.",
+      "refused": "Still closed at {at}: nothing was restarted.",
+      "refusedAgain": "Reopens at {at} ({in}).",
+      "resumed": "The quota answers: everything restarted.",
+      "resumedCards": "{n} card resumed, in batches. The card put aside stays paused. | {n} cards resumed, in batches. The card put aside stays paused.",
+      "reopenedTitle": "The quota reopened at {at}.",
+      "reopenedCards": "{n} card resumed by itself. | {n} cards resumed by themselves.",
+      "until": "Reopening time"
     }
   }
 }

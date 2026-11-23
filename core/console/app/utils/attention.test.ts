@@ -81,3 +81,13 @@ test("a changed definition lists its fields, an extension's off and reconfigured
     ["1 avatar a changé dans sa source : a.png", ""],
     ["1 avatar changed in its source: a.png", ""]);
 });
+
+test("the quota's line counts the cards in line, says when everything resumes, and keeps its former words with none", () => {
+  const now = Date.parse("2026-11-09T14:25:00Z");
+  const queued = a({ kind: "quota", tone: "bad", window: "seven_day", until: "2026-11-09T16:00:00Z", count: 3 });
+  const f = attentionWords(queued, fr, "UTC", now), e = attentionWords(queued, en, "UTC", now);
+  assert.deepEqual([f.title, f.detail], ["Quota atteint (7 jours) : 3 cartes en file", "Rien ne démarre ; tout repart seul à 16:00 (dans 1 h 35)."]);
+  assert.deepEqual([e.title, e.detail], ["Quota reached (7 days): 3 cards in line", "Nothing starts; everything resumes by itself at 16:00 (in 1 h 35)."]);
+  assert.equal(attentionWords({ ...queued, count: 1 }, fr, "UTC", now).title, "Quota atteint (7 jours) : 1 carte en file");
+  assert.equal(attentionWords({ ...queued, count: 0 }, fr, "UTC", now).title, "Quota atteint (7 jours) : rien ne démarre");
+});

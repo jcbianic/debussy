@@ -254,7 +254,11 @@
         "queuedFull": "Its state is full: it waits, queued, for the card that holds it to leave (no. {turn}).",
         "queuedBoard": "The board is full: its handler starts as soon as a place frees up (no. {turn}).",
         "unstarted": "Its type gives it a handler; it has not started.",
-        "handed": "Its stage steward has it:"
+        "handed": "Its stage steward has it:",
+        "quotaCut": "The quota is reached: its handler resumes at {at}, or as soon as it is relaunched",
+        "quotaCutUnknown": "The quota is reached: its handler resumes as soon as it starts again, or as soon as it is relaunched",
+        "quotaCutTurn": "(no. {turn})",
+        "quotaCutAt": "stopped by the quota at {at}"
       },
       "wait": {
         "handler": "Its handler must {on}",
@@ -278,7 +282,8 @@
       "moreTitle": "Also at work: {names}",
       "depositOpen": "Open {label}, {n} file | Open {label}, {n} files",
       "depositNone": "{label}: nothing deposited",
-      "outsideTeam": "Open {name}'s session (outside the team)"
+      "outsideTeam": "Open {name}'s session (outside the team)",
+      "seeQuota": "see the quota"
     },
     "home": {
       "title": "Home",
@@ -322,7 +327,10 @@
       "quotaOk": "quota held",
       "quotaWarn": "quota to watch",
       "quotaBad": "quota reached",
-      "queueFree": "queue free"
+      "queueFree": "queue free",
+      "relaunch": "Relaunch now",
+      "relaunching": "Reading the quota…",
+      "seeQuota": "See the quota"
     },
     "keys": {
       "page": "{page} page"
@@ -509,7 +517,11 @@
         "fiveHour": "5 hours",
         "sevenDay": "7 days",
         "until": "reopens at {at}",
-        "unknown": "no reopening time is known: Debussy reads the quota again"
+        "unknown": "no reopening time is known: Debussy reads the quota again",
+        "titleQueued": "Quota reached ({window}): {n} card in line | Quota reached ({window}): {n} cards in line",
+        "reopens": "Nothing starts; everything resumes by itself at {at} ({in}).",
+        "in": "in {span}",
+        "refused": "Relaunched at {at}: the quota is still closed, nothing was restarted."
       },
       "pace": {
         "title": "Pace exceeded: nothing new starts"
