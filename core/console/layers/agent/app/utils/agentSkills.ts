@@ -170,5 +170,11 @@ export interface SkillCandidate { id: string; name: string }
 export const skillCandidates = (listing: { agents: readonly { id: string; shown: string; declared_by: readonly string[] }[] } | null | undefined): SkillCandidate[] =>
   (listing?.agents ?? []).filter((a) => a.declared_by.includes("instance")).map((a) => ({ id: a.id, name: a.shown }));
 
+/** The candidates whose name holds the typed word (case aside); the id is an address, never searched. No word: the list itself. */
+export const candidatesMatching = (candidates: SkillCandidate[], text: string): SkillCandidate[] => {
+  const word = text.trim().toLowerCase();
+  return word ? candidates.filter((c) => c.name.toLowerCase().includes(word)) : candidates;
+};
+
 /** A skill to write, as the Director typed it. */
 export const toNewSkill = (name: string, description: string) => ({ name: name.trim(), description: description.trim() });

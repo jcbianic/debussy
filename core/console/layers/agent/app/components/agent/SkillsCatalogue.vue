@@ -1,17 +1,18 @@
 <script setup lang="ts">
 // The instance's catalogue of skills (ADR 0077), in sections: skills/ first, then each library as plugged, then the libraries no longer plugged
 // whose skills are still pulled. A section's head says what it holds (pulled, to pull, its version, its problem, the namesakes kept elsewhere).
-// A library of several folders folds them, closed by default, each with what it holds in its head; the root's skills and a single folder's stay a plain list. Each skill is once, with its state, its update and the agents that install it, narrowed by a word and by what the instance has; a search
+// A library of several folders folds them, closed by default, each with what it holds in its head; the root's skills and a single folder's stay a plain list. Each skill is once, with its state, its update, the agents that install it and an « Installer sur… » icon, narrowed by a word and by what the instance has; a search
 // opens every section. One a library offers is pulled from here; each leads to its page. Presenter: the page acts (useLibrary).
 import type { LibrarySkill, SkillSource, SkillsFilter, SkillsFolder, SkillsSection } from "../../utils/agentSkills";
 import type { AgentListing } from "../../utils/assignments";
 
 const props = defineProps<{ catalogue: LibrarySkill[]; sources: SkillSource[]; agents?: AgentListing | null; busy?: boolean }>();
-defineEmits<{ pull: [name: string]; write: [] }>();
+defineEmits<{ pull: [name: string]; install: [agent: string, name: string]; uninstall: [agent: string, name: string]; write: [] }>();
 const text = ref("");
 const filter = ref<SkillsFilter>("all");
 const { t } = useI18n();
 const FILTERS = computed(() => [{ id: "all", label: t("agent.libraryPage.filterAll") }, { id: "mine", label: t("agent.libraryPage.filterMine") }, { id: "library", label: t("agent.libraryPage.filterLibrary") }] as const);
+const candidates = computed(() => skillCandidates(props.agents));
 const sections = computed(() => skillsGrouped(props.catalogue, props.sources, text.value, filter.value));
 // Sections folded by the Director, and folders opened (a folder is closed by default), kept here (not in the URL); a search opens everything without forgetting it.
 const opened = reactive<Record<string, boolean>>({});
@@ -47,9 +48,9 @@ const folderCounts = (f: SkillsFolder) => [t("agent.libraryPage.ownSection", f.s
             <BaseFold v-if="f.label" name="skills-folder" class="skills-folder" icon="i-lucide-folder" :title="f.label" :open="searching || !!opened[`${key(s)}:${f.folder}`]"
                       @update:open="(open: boolean) => { if (!searching) opened[`${key(s)}:${f.folder}`] = open; }">
               <template #meta><span>{{ folderCounts(f).join(" · ") }}</span></template>
-              <AgentSkillsList :skills="f.skills" :agents="agents" :busy="busy" @pull="(name: string) => $emit('pull', name)" />
+              <AgentSkillsList :skills="f.skills" :agents="agents" :candidates="candidates" :busy="busy" @pull="(name: string) => $emit('pull', name)" @install="(a: string, n: string) => $emit('install', a, n)" @uninstall="(a: string, n: string) => $emit('uninstall', a, n)" />
             </BaseFold>
-            <AgentSkillsList v-else :skills="f.skills" :agents="agents" :busy="busy" @pull="(name: string) => $emit('pull', name)" />
+            <AgentSkillsList v-else :skills="f.skills" :agents="agents" :candidates="candidates" :busy="busy" @pull="(name: string) => $emit('pull', name)" @install="(a: string, n: string) => $emit('install', a, n)" @uninstall="(a: string, n: string) => $emit('uninstall', a, n)" />
           </template>
         </template>
         <div v-else class="skills-empty">

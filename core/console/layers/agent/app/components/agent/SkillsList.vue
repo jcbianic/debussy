@@ -1,10 +1,10 @@
 <script setup lang="ts">
-// The rows of a list of skills of the catalogue: its name (leading to its page), description, state, update, agents, and « Tirer » for one a library offers. Presenter.
-import type { LibrarySkill } from "../../utils/agentSkills";
+// The rows of a list of skills of the catalogue: its name (leading to its page), description, state, update, agents, « Tirer » for one a library offers, and « Installer sur… ». Presenter.
+import type { LibrarySkill, SkillCandidate } from "../../utils/agentSkills";
 import type { AgentListing } from "../../utils/assignments";
 
-defineProps<{ skills: LibrarySkill[]; agents?: AgentListing | null; busy?: boolean }>();
-defineEmits<{ pull: [name: string] }>();
+defineProps<{ skills: LibrarySkill[]; agents?: AgentListing | null; candidates: SkillCandidate[]; busy?: boolean }>();
+defineEmits<{ pull: [name: string]; install: [agent: string, name: string]; uninstall: [agent: string, name: string] }>();
 const { t } = useI18n();
 const tongue = useTongue();
 </script>
@@ -21,7 +21,10 @@ const tongue = useTongue();
           <AgentSkillHolders :ids="k.agents" :listing="agents" :skill="k.name" />
         </span>
       </div>
-      <UButton v-if="k.state === 'library'" size="xs" icon="i-lucide-download" :label="t('agent.libraryPage.pull')" :disabled="busy" data-test="skills-pull" @click="$emit('pull', k.name)" />
+      <div class="skills-row__acts">
+        <UButton v-if="k.state === 'library'" size="xs" icon="i-lucide-download" :label="t('agent.libraryPage.pull')" :disabled="busy" data-test="skills-pull" @click="$emit('pull', k.name)" />
+        <AgentSkillInstall :skill="k" :candidates="candidates" :busy="busy" @install="(agent: string) => $emit('install', agent, k.name)" @uninstall="(agent: string) => $emit('uninstall', agent, k.name)" />
+      </div>
     </li>
   </ul>
 </template>
