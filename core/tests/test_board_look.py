@@ -21,7 +21,7 @@ def test_every_colour_a_board_may_take_is_a_tint_of_every_palette_in_both_modes(
     palettes = sorted((CSS / "theme" / "palettes").glob("*.css"))
     assert palettes
     for palette in palettes:
-        modes = re.findall(r'html(\.dark)?\[data-palette="[\w-]+"\]\s*\{(.*?)\}', palette.read_text(), re.S)
+        modes = re.findall(r'html(\.dark)?\[data-palette\^?="[\w:-]+"\]\s*\{(.*?)\}', palette.read_text(), re.S)
         assert [bool(dark) for dark, _ in modes] == [False, True], palette.name
         for dark, tokens in modes:
             missing = [t for t in ("on", *COLORS) if f"--sk-tint-{t}:" not in tokens]
