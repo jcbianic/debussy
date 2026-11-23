@@ -1,28 +1,31 @@
 <script setup lang="ts">
-// A card's page under its header: what is asked, when its description is open; its course on its board (a state put forward filters its journal); its tabs by category (its types of artifact as its board files them, then its talk, its diff, its journal and
-// its timeline) and the open one (a type's versions, or its questionnaire, or the talk with its handler, or the diff, or the journal, or the journal told as time);
+// A card's page under its header: what is asked, when its description is open; its course as a frieze in the left column (its stages, its decisions, its pieces, the Diff and the Metrics of the result stage, the Journal and the Timeline) and the view
+// open (a type's versions, or its questionnaire, or the talk with its handler, or the diff, or the measure, or the journal, or the journal told as time);
 // and, held at its foot, what it awaits: the answer first (one line), then the decisions, and the lines of its journal that wait for an answer (two ways to answer,
 // each drawn in its own place: a questionnaire's questions are in its tab). The page reads and acts; this draws and asks.
 import type { CardInstrumentsRead, CardRelationsRead, CardRingOpen } from "../../utils/cardRelations";
 import type { CardDagFreshness } from "../../utils/dag";
-import type { CardAnswerDrafts, CardBoxDrafts, CardCaptureDrafts, CardAnswers, CardChange, CardChoice, CardComment, CardDetail, CardLinkState, CardPrototypeMessage, CardReply, CardReviewComment, CardTimelineView, CardCost, CardRecap } from "../../utils/cards";
+import type { CardAnswerDrafts, CardBoxDrafts, CardCaptureDrafts, CardAnswers, CardChange, CardChoice, CardComment, CardDetail, CardForYouEntry, CardLinkState, CardPrototypeMessage, CardReply, CardReviewComment, CardTimelineView, CardCost, CardRecap } from "../../utils/cards";
 import type { JournalDigest, JournalLine, JournalWho } from "~/utils/journal";
 
 const { t } = useI18n();
 const tongue = useTongue();
 const props = defineProps<{
-  detail: CardDetail; tab: string; focus: string | null; now: number; texts: Readonly<Record<number, string>>; shown?: number; fresh?: readonly number[]; timeline?: CardTimelineView | null; cost?: CardCost | null; recap?: CardRecap | null; chat?: Chat | null; relations?: CardRelationsRead | null; instruments?: Readonly<Record<string, CardInstrumentsRead>>;
-  telling?: boolean; told?: string; unread?: boolean;
+  detail: CardDetail; tab: string; now: number; texts: Readonly<Record<number, string>>; shown?: number; fresh?: readonly number[]; timeline?: CardTimelineView | null; cost?: CardCost | null; recap?: CardRecap | null; chat?: Chat | null; relations?: CardRelationsRead | null; instruments?: Readonly<Record<string, CardInstrumentsRead>>;
+  telling?: boolean; told?: string;
   lines: readonly JournalLine[]; more?: boolean; journalBusy?: boolean; journalFailure?: string; journalDigest?: JournalDigest;
   links?: Readonly<Record<number, CardLinkState>>; linksBusy?: boolean;
   deciding?: boolean; decideFailure?: string; dagFresh?: Readonly<Record<string, CardDagFreshness>>; answering?: boolean; answerFailure?: string; commenting?: boolean; commentFailure?: string; replying?: boolean; replyFailure?: string;
   proposal?: CardPrototypeMessage | null; prototyping?: boolean; prototypeFailure?: string;
   changes?: readonly CardChange[] | null; changesFile?: CardChange | null; changesBranch?: string | null; changesBusy?: boolean; changesFailure?: string;
   review?: readonly CardReviewComment[]; reviewing?: boolean; reviewFailure?: string;
+  forYou?: readonly CardForYouEntry[]; newPieces?: readonly string[];   // « À toi » and the pieces new, which the page reads from the browser
 }>();
 // The description, opened from the header's button (the page remembers it for the viewer), is drawn under the header.
 const sessionNames = computed(() => Object.fromEntries(props.detail.agents.flatMap((a) => a.sessions.map((s) => [s.id, s.name]))));   // the sessions of the card, by id, to say them by name
 const briefOpen = defineModel<boolean>("briefOpen", { default: false });
+const decideOpen = defineModel<boolean>("decideOpen", { default: true });   // the verdict band, unfolded: the page holds it (`d`, « Décider »)
+const consequences = defineModel<boolean>("consequences", { default: false });   // its consequences, open: the page keeps it for the session
 const who = defineModel<JournalWho>("who", { default: "all" });
 const message = defineModel<string>("message", { default: "" });
 const files = defineModel<File[]>("files", { default: () => [] });
@@ -32,7 +35,7 @@ const boxDrafts = defineModel<CardBoxDrafts>("boxDrafts", { default: () => ({}) 
 const dagLast = defineModel<string>("dagLast", { default: "" });   // the box the arrows chose in the DAG
 const box = defineModel<string>("box", { default: "" });
 const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<string>() });
-const emit = defineEmits<{ want: [parties: string[]]; tab: [id: string]; focus: [state: string | null]; decide: [choice: CardChoice]; answer: [a: CardAnswers]; reply: [r: CardReply]; comment: [batch: CardComment[]]; older: []; links: []; tell: []; session: [id: string]; frame: [el: HTMLIFrameElement, mounted: boolean]; version: [n: number]; sendPrototype: []; dropPrototype: []; file: [key: string]; review: [c: CardReviewComment]; sendReview: []; discardReview: [index: number]; amendReview: [index: number, text: string, files: File[]] }>();
+const emit = defineEmits<{ want: [parties: string[]]; tab: [id: string]; decide: [choice: CardChoice]; answer: [a: CardAnswers]; reply: [r: CardReply]; comment: [batch: CardComment[]]; older: []; links: []; tell: []; tidy: []; session: [id: string]; frame: [el: HTMLIFrameElement, mounted: boolean]; version: [n: number]; sendPrototype: []; dropPrototype: []; file: [key: string]; review: [c: CardReviewComment]; sendReview: []; discardReview: [index: number]; amendReview: [index: number, text: string, files: File[]] }>();
 // The view of the talk tab (the page keeps it in the address), and the exchange chosen in the Relations view (null: none).
 const talkView = defineModel<"chat" | "tree" | "relations">("lecture", { default: "chat" });
 const TALK_VIEWS = computed(() => [
@@ -103,18 +106,15 @@ const tool = computed(() => (pill.value?.startsWith("tool:") ? pill.value.slice(
 const up = () => { const above = props.relations ? cardRelationsUp(props.relations, centre.value) : null; if (above) recentre(above); };
 const canCentre = computed(() => !!picked.value && picked.value !== DIRECTOR && centreParty(picked.value)?.kind === "assignment");
 const shelf = computed(() => props.detail.groups.flatMap((g) => g.types).find((t) => t.type === props.tab));
-// The panel fills the window (card.css) on the talk and on a type the stage shows: a file, a capture-less form with something deposited.
-const FILLED_FORMS = new Set(["file", "prototype"]);
 /** « N PR » when each link read is a pull request, else « N liens »: one per address. */
 const linksHead = computed(() => {
   const items = shelf.value ? cardLinkItems(shelf.value) : [];
   return items.length && items.every((d) => props.links?.[d.id]?.pull) ? t("card.dash.pulls", { n: items.length }) : t("card.versions.links", { n: items.length });
 });
-const fills = computed(() => props.tab === CARD_TALK_TAB || (!!shelf.value && FILLED_FORMS.has(shelf.value.form) && shelf.value.versions.length > 0));
 /** The dag of the open tab: the last deposit of its last version, which holds the boxes as they are now. */
 const dag = computed(() => shelf.value?.form === "dag" ? shelf.value.versions.at(-1)?.deposits.at(-1) : undefined);
-const focused = computed(() => props.detail.course.flatMap((g) => g.steps).find((s) => s.state === props.focus)?.label ?? props.focus);
-const pieces = computed(() => cardVerdictPieces(props.detail.awaited, props.detail.groups));
+const lands = computed(() => cardLandings(props.detail.course));   // the step each decision goes on to, when it opens the stage the card is in
+const opens = computed(() => cardOpensStages(props.detail.course));   // the stage each decision opens, for the consequences of its green option
 // While an answer is awaited the verdict is held back: the Director chooses first.
 const expected = computed(() => cardAnswerAwaited(props.detail.groups));
 /** A box of the dag is open: the page is the answer being given, so the foot does not ask for it again. */
@@ -126,7 +126,7 @@ watch(() => props.detail.card.id, () => { early.value = false; });
 </script>
 
 <template>
-  <div class="card-dash" data-test="card-dashboard" :data-talk="tab === CARD_TALK_TAB || undefined" :data-fill="fills || undefined">
+  <div class="card-dash" data-test="card-dashboard" :data-talk="tab === CARD_TALK_TAB || undefined" data-fill="true">
     <div v-if="briefOpen && (detail.card.brief || detail.card.brief_files.length)" class="card-brief" data-test="card-brief">
       <BaseMarkdown v-if="detail.card.brief" :text="detail.card.brief" />
       <ul v-if="detail.card.brief_files.length" class="card-brief__files">
@@ -134,11 +134,11 @@ watch(() => props.detail.card.id, () => { early.value = false; });
       </ul>
     </div>
     <BaseClamp v-if="recap" data-test="card-recap-clamp"><CardRecapText :recap="recap" /></BaseClamp>
-    <CardCourse v-if="detail.course.length" :course="detail.course" :focus="focus" @focus="(s) => emit('focus', s)" />
-    <CardPieces v-if="pieces.length && !expected.length" :pieces="pieces" :active="tab" @select="(t) => emit('tab', t)" />
-    <div class="card-split" :data-talk="tab === CARD_TALK_TAB || undefined" :data-fill="fills || undefined">
-      <CardTabs :groups="detail.groups" :active="tab" :journal="detail.journal.length" :diff="changes?.length" :unread="unread" :live="!!detail.handler && isOngoing(detail.handler.status)" :demands="detail.demands" @select="(t) => emit('tab', t)" />
-      <section class="card-panel" role="tabpanel" :aria-labelledby="`card-tab-${tab}`" data-test="card-panel">
+    <div class="card-split" :data-talk="tab === CARD_TALK_TAB || undefined" data-fill="true">
+      <CardCourse :detail="detail" :active="tab" :diff="changes?.length" :fresh="newPieces" @select="(t) => emit('tab', t)">
+        <template v-if="forYou?.length" #head><CardForYou :items="forYou" :active="tab" @open="(t) => emit('tab', t)" @tidy="emit('tidy')" /></template>
+      </CardCourse>
+      <section class="card-panel" role="tabpanel" :aria-labelledby="tab === CARD_TALK_TAB ? undefined : `card-tab-${tab}`" :aria-label="tab === CARD_TALK_TAB ? t('card.tabs.talk') : undefined" data-test="card-panel">
         <template v-if="shelf">
           <header v-if="!['file', 'prototype', 'captures'].includes(shelf.form)" class="card-panel__head">
             <h2>{{ shelf.label }}</h2>
@@ -224,6 +224,14 @@ watch(() => props.detail.card.id, () => { early.value = false; });
             @select="(k) => emit('file', k)" @comment="(c) => emit('review', c)" @send="emit('sendReview')" @discard="(i) => emit('discardReview', i)" @amend="(i, t, f) => emit('amendReview', i, t, f)"
           />
         </template>
+        <template v-else-if="tab === CARD_METRICS_TAB">
+          <header class="card-panel__head">
+            <h2>{{ t("card.tabs.metrics") }}</h2>
+            <small>{{ t("card.panel.metricsHint") }}</small>
+          </header>
+          <CardRailQuality v-if="detail.measure.length" :rows="detail.measure" />
+          <BaseEmpty v-else>{{ t("card.panel.noMeasure") }}</BaseEmpty>
+        </template>
         <template v-else-if="tab === CARD_TIMELINE_TAB">
           <header class="card-panel__head">
             <h2>{{ t("card.tabs.timeline") }}</h2>
@@ -236,10 +244,6 @@ watch(() => props.detail.card.id, () => { early.value = false; });
         <template v-else>
           <header class="card-panel__head">
             <h2>{{ t("card.tabs.journal") }}</h2>
-            <span v-if="focus" class="card-focus" data-test="card-focus">{{ t("card.panel.during", { state: focused }) }}
-              <button type="button" :aria-label="t('card.panel.removeFilter')" @click="emit('focus', null)"><UIcon name="i-lucide-x" /></button>
-            </span>
-            <small v-else>{{ t("card.panel.journalHint") }}</small>
           </header>
           <BaseJournal v-model:who="who" :lines="lines" :now="now" :scope="`card:${detail.card.id}`" :owner="false" :file-to="(l) => cardArtifactUrl(detail.card.id, l.id)" :attachment-to="(l, f) => cardFileUrl(detail.card.id, f.name)" :digest="journalDigest" :more="more" :busy="journalBusy" :failure="journalFailure" @older="emit('older')" />
         </template>
@@ -249,12 +253,12 @@ watch(() => props.detail.card.id, () => { early.value = false; });
       <CardWaiting v-if="detail.waiting.length" :lines="detail.waiting" :now="now" :busy="replying ?? false" :failure="replyFailure ?? ''" @reply="(r) => emit('reply', r)" />
       <CardExpected v-if="expected.length && !inBox" :shelves="expected" :card="detail.card" :board-icon="detail.board_icon" :board-name="detail.board_name" @open="(t) => emit('tab', t)" />
       <CardDecisions
-        v-else-if="detail.awaited.length && !expected.length" :decisions="detail.awaited" :card="detail.card" :board-icon="detail.board_icon" :board-name="detail.board_name" :busy="deciding ?? false" :failure="decideFailure ?? ''" :types="detail.type?.artifacts ?? []" :steps="detail.ask_steps"
+        v-else-if="detail.awaited.length && !expected.length" v-model:open="decideOpen" v-model:consequences="consequences" :decisions="detail.awaited" :groups="detail.groups" :viewing="tab" :busy="deciding ?? false" :failure="decideFailure ?? ''" :types="detail.type?.artifacts ?? []" :steps="detail.ask_steps" :opens="opens" :lands="lands"
         @decide="(c) => emit('decide', c)" @open="(t) => emit('tab', t)"
       />
       <template v-if="detail.ahead.length && !detail.awaited.length">
         <CardDecisions
-          v-if="early" :decisions="detail.ahead" :card="detail.card" :board-icon="detail.board_icon" :board-name="detail.board_name" :busy="deciding ?? false" :failure="decideFailure ?? ''" :types="detail.type?.artifacts ?? []" :steps="detail.ask_steps"
+          v-if="early" v-model:open="decideOpen" v-model:consequences="consequences" :decisions="detail.ahead" :groups="detail.groups" :viewing="tab" :busy="deciding ?? false" :failure="decideFailure ?? ''" :types="detail.type?.artifacts ?? []" :steps="detail.ask_steps" :opens="opens" :lands="lands"
           @decide="(c) => emit('decide', c)" @open="(t) => emit('tab', t)"
         />
         <UButton v-else color="neutral" variant="outline" icon="i-lucide-gavel" :label="cardAheadText(expected.length > 0, tongue)" data-test="card-ahead-open" @click="early = true" />

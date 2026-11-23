@@ -24,6 +24,7 @@ from debussy.cycle import (
     Gap,
     JournalKindView,
     MoveView,
+    PieceView,
     PostView,
     RetypeView,
     StepView,
@@ -365,16 +366,35 @@ class CourseStep(View):
     seconds: int = 0
 
 
+class CourseDecision(View):
+    """A decision on the card's course, before the state it opens (`before`) and under the stage that state is in (`opens`: what its green
+    option opens). Awaited by the card, taken (with the option, and whether it is green) or to come; its pieces stand under it."""
+
+    decision: str
+    label: str
+    status: Literal["awaited", "taken", "upcoming"]
+    option: str = ""
+    option_label: str = ""
+    green: bool = False
+    before: str
+    opens: str
+    pieces: list[PieceView] = []
+
+
 class CourseStage(View):
-    """A big step of the card's course: a column of its board (the states it groups are its small steps, in order). Current if the
-    card is at one of them, else visited if it went to one, else never; `seconds` is the time spent in all of them. A state the board
-    no longer declares, that the card went to, comes in a last stage (`journal.OFF_BOARD`)."""
+    """A stage of the card's course, cut by the decisions of its type (`cycle.course`): the states it holds are its small steps, in order,
+    the decisions that stand in it, the pieces placed in it (by their type and role: the page reads the rest of `groups`). Current if the
+    card is at one of its states, else visited if it went to one, else never; `seconds` is the time spent in all of them. `result`: the
+    stage that judges the result. A state the card went to that its type no longer carries comes in a last stage (`journal.OFF_BOARD`)."""
 
     stage: str
     label: str
     status: Literal["current", "visited", "never"]
     seconds: int = 0
     steps: list[CourseStep] = []
+    result: bool = False
+    decisions: list[CourseDecision] = []
+    pieces: list[PieceView] = []
 
 
 class AwaitedView(DecisionView):
@@ -671,7 +691,7 @@ class CardDetail(View):
     handler's current session among them, its artifacts and the decisions taken on it (oldest first), and on a board each other
     state of it with why the board refuses it now (empty on no board: any word is a state), the decisions it awaits (since when, on
     which deposits) and the lines of its journal that wait for an answer (`waiting`). What its page draws: its course
-    on its board's states (`since`: when it entered the one it is at), its artifacts by category and type, with their versions, and how
+    cut by the decisions of its type (`since`: when it entered the one it is at), its artifacts by category and type, with their versions, and how
     long the Director took over the decisions taken (`waited`, seconds); and what it is doing now (its activity)."""
 
     card: CardView

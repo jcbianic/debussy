@@ -23,7 +23,7 @@ the instance's (every card's line). Lines always come in the journal's order.
     artifacts(lines, held, words, names) / decisions(lines, names)   the deposits and the decisions, as the card shows them; taken(line, names)
     groups(lines, held, words, names, awaited)     its artifacts by category and type, each type with its versions; seals(lines, words),
                                                    the places that close a version
-    course(lines, words, state, now) / since(lines)    its course on its board's states, and when it entered the one it is at
+    course(lines, words, shape, state, now, awaited) / since(lines)    its course (its type's shape, filled), and when it entered the state it is at
     awaiting(found, lines, held, words, names, now) / waited(lines, words)   what it awaits since when; how long the Director took
     waiting(found, lines, names)                   the lines that wait for an answer, each with what it says
     unanswered(lines, held, deposits)              the current questionnaires that still have a question with no answer (ADR 0025, D3)
@@ -65,6 +65,7 @@ from debussy.card.views import (
     ArtifactGroup,
     ArtifactsOfType,
     AwaitedView,
+    CourseDecision,
     CourseStage,
     CourseStep,
     DecisionTaken,
@@ -79,7 +80,7 @@ from debussy.card.views import (
     Visit,
     WaitingLine,
 )
-from debussy.cycle import ArtifactTypeView, ColumnView, DecisionView, Facts, Line, WaitingView, fold
+from debussy.cycle import ArtifactTypeView, ColumnView, DecisionShape, DecisionView, Facts, Line, StageShape, WaitingView, fold
 from debussy.git import FilePatch, locate
 from debussy.journal import End, Entry, FileRef, Role, Tone, Weight
 from debussy.journal import Line as Read  # by name: `Line` is the Cycle's
@@ -706,11 +707,16 @@ def since(lines: Iterable[Entry]) -> str:
     return next((e.at for e in reversed(list(lines)) if e.kind == "state"), "")
 
 
-def course(lines: Iterable[Entry], words: Words, state: str, now: str) -> list[CourseStage]:
-    """The card's course on its board: a stage per column, in order, each with its states as steps (and the states the card went to
-    that its board no longer declares, in a last stage), the card's visits (from its `state` lines), the time it spent there (to `now`
-    for the current one), and whether it is there, was there, or never went. A stage is current, visited or never as its steps say."""
-    moves = [e for e in lines if e.kind == "state"]
+def course(
+    lines: Iterable[Entry], words: Words, shape: Sequence[StageShape], state: str, now: str, awaited: Iterable[str] = ()
+) -> list[CourseStage]:
+    """The card's course: the shape its type gives (`cycle.course`, cut by its decisions) filled with what the card lived. Each stage has
+    its states as steps, the card's visits (from its `state` lines), the time it spent there (to `now` for the current one), and whether
+    it is there, was there, or never went. A decision is awaited (`awaited`: the ids the card awaits), taken (its last line says with
+    which option) or to come. A free piece moves to the stage of the state the card was at when it first deposited it. The states the
+    card went to that no stage holds come in a last stage."""
+    found = list(lines)
+    moves = [e for e in found if e.kind == "state"]
     visits: dict[str, list[Visit]] = {}
     for i, e in enumerate(moves):
         visits.setdefault(e.text, []).append(Visit(entered=e.at, left=moves[i + 1].at if i + 1 < len(moves) else None))
@@ -729,8 +735,35 @@ def course(lines: Iterable[Entry], words: Words, state: str, now: str) -> list[C
         )
         return CourseStage(stage=id, label=label, status=status, seconds=sum(s.seconds for s in steps), steps=steps)
 
-    out = [stage(c.id, c.label, c.states) for c in words.columns]
-    if strays := [s for s in visits if s not in words.states]:
+    taken = {c.decision: (c, e) for e in found if e.kind == "decision" for c in [chosen(e)]}
+    stage_at = {s: g.id for g in shape for s in g.states}
+
+    def decided(x: DecisionShape) -> CourseDecision:
+        label = x.decision.label
+        base = {"decision": x.decision.id, "label": label, "before": x.before, "opens": stage_at[x.before], "pieces": x.pieces}
+        if x.decision.id in set(awaited):
+            return CourseDecision(status="awaited", **base)  # type: ignore[arg-type]
+        if (t := taken.get(x.decision.id)) is None:
+            return CourseDecision(status="upcoming", **base)  # type: ignore[arg-type]
+        c = t[0]
+        option = next((o.label for o in x.decision.options if o.id == c.option), c.option)
+        return CourseDecision(status="taken", option=c.option, option_label=option, green=c.green, **base)  # type: ignore[arg-type]
+
+    first: dict[str, str] = {}  # the state of the card at the first deposit of each type
+    for e in found:
+        if e.kind == "artifact":
+            first.setdefault(e.data.get("type", ""), e.state)
+    where = {t: stage_at[s] for t, s in first.items() if s in stage_at}
+    rank = {t.id: i for i, t in enumerate(words.types)}
+    out: list[CourseStage] = []
+    for g in shape:
+        built = stage(g.id, g.label, g.states)
+        built.result = g.result
+        built.decisions = [decided(x) for x in g.decisions]
+        mine = [p for h in shape for p in h.pieces if p.role == "free" and where.get(p.type, shape[0].id) == g.id]
+        built.pieces = sorted([p for p in g.pieces if p.role != "free"] + mine, key=lambda p: rank.get(p.type, len(rank)))
+        out.append(built)
+    if strays := [s for s in visits if s not in stage_at]:
         out.append(stage(*OFF_BOARD, strays))
     return out
 

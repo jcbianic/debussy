@@ -184,11 +184,15 @@ def test_an_artifact_a_decision_and_the_handler(world, tmp_path, cli):
     shown = cli("card", "show", "--id", "1").output
     assert "awaits the decision validation « Validation » of the Director: ok (Validé), fix (Corriger) with a note" in shown
     assert f"artifact {base + 2}  La démo: demo.gif  by card-handler · T" in shown and "handler card-1 " in shown
-    assert "course review*: review* 1x" in shown and "course delivered: delivered 0x" in shown
+    # a line per stage (cut by the decisions of its type), then the decisions that stand in it
+    assert "course review*: review* 1x" in shown and "course delivered [result]: delivered 0x" in shown
+    assert "  decision validation « Validation » before delivered: awaited" in shown
     assert cli("card", "decide", "--id", "1", "--decision", "validation", "--option", "ok", env=handler).exit_code == 3
     r = cli("card", "decide", "--id", "1", "--decision", "validation", "--option", "fix", "--note", "Trop lent.")
     assert r.output.strip() == "decided Validation : Corriger  told to the handler (queued)"
-    assert "decision Validation : Corriger: Trop lent." in cli("card", "show", "--id", "1").output
+    shown = cli("card", "show", "--id", "1").output
+    assert "decision Validation : Corriger: Trop lent." in shown
+    assert "  decision validation « Validation » before delivered: taken fix" in shown  # not green, so not opened
     r = cli("card", "decide", "--id", "1", "--decision", "validation", "--option", "ok")
     assert r.output.strip().startswith("decided Validation : Validé (green)")
     assert cli("card", "state", "--id", "1", "--to", "delivered", env=handler).exit_code == 0

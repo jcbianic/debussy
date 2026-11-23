@@ -5,11 +5,12 @@ import type { CardDetail } from "../../utils/cards.ts";
 import RailSummary from "./RailSummary.vue";
 
 const NOW = Date.parse("2026-11-14T12:00:00Z");
-const stage = (...status: string[]) => ({ stage: "", label: "", status: "current", seconds: 0, steps: status.map((s, i) => ({ state: `s${i}`, label: `Étape ${i}`, status: s, visits: [], seconds: 0 })) });
+// stages cut by the decisions of the type: the count runs over the states of all of them, in order
+const stage = (id: string, from: number, ...status: string[]) => ({ stage: id, label: "", status: "current", seconds: 0, result: false, decisions: [], pieces: [], steps: status.map((s, i) => ({ state: `s${from + i}`, label: `Étape ${from + i}`, status: s, visits: [], seconds: 0 })) });
 const detail = (word: string, more: Partial<CardDetail> = {}): CardDetail => ({
   card: { id: 1, archived_at: null, state: "build" },
   activity: { word, since: "2026-11-14T11:00:00Z", progress: "", cost_usd: 1.5, jobs: [] },
-  awaited: [], waiting: [], course: [stage("visited", "current", "never")], groups: [],
+  awaited: [], waiting: [], course: [stage("a", 0, "visited", "current"), stage("b", 2, "never")], groups: [],
   ...more,
 }) as unknown as CardDetail;
 
@@ -22,12 +23,20 @@ test("it says what the card does and since when, where it is on its course, and 
   assert.equal(find("[data-test=rail-action]"), null);   // nothing waits for the Director
 });
 
-test("what it awaits is said, and its gesture opens the tab where it is answered", async () => {
+test("what it awaits is said, and its gesture opens the tab where it is decided and unfolds the verdict band", async () => {
   const awaits = detail("awaits", { awaited: [{ label: "Verdict de cadrage", deposits: [{ type: "framing" }] }] as never, groups: [{ label: "", types: [{ type: "framing", label: "Le cadrage", form: "file", count: 1, open: 0, versions: [] }] }] as never });
   const { find, emitted } = await mount(RailSummary, { detail: awaits, links: {}, now: NOW });
   assert.match(find("[data-test=rail-sub]")!.textContent!, /attend : Verdict de cadrage/);
   (find("[data-test=rail-action]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.open, [["framing"]]);
+  assert.deepEqual(emitted.decide, [[]]);
+});
+
+test("answering is no decision: its gesture opens the tab and leaves the verdict band alone", async () => {
+  const asks = detail("asks", { groups: [{ label: "", types: [{ type: "questions", label: "Questions", form: "questionnaire", count: 1, open: 1, versions: [{ n: 1, deposits: [{ id: 3, type: "questions", questions: [{ id: "q", asked: true, answer: null }] }] }] }] }] as never });
+  const { find, emitted } = await mount(RailSummary, { detail: asks, links: {}, now: NOW });
+  (find("[data-test=rail-action]") as HTMLButtonElement | null)?.click();
+  assert.equal(emitted.decide, undefined);
 });
 
 test("an open pull request is opened in another tab, with its link, not by the console", async () => {

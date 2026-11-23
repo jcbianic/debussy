@@ -12,6 +12,7 @@ from functools import cached_property
 
 from debussy.cycle import judge
 from debussy.cycle import model as d
+from debussy.cycle.course import shape
 from debussy.cycle.views import (
     Allowed,
     ArtifactTypeView,
@@ -23,6 +24,7 @@ from debussy.cycle.views import (
     JournalKindView,
     MoveView,
     RetypeView,
+    StageShape,
     StateView,
     StepView,
     WaitingView,
@@ -45,6 +47,7 @@ class CycleRules:
         None: the default weighing); `watch`: its board's watch (ADR 0046; None: none); `targets`: its board's (ADR 0078; None: none)."""
         self._cycle, self._activity, self._watch = cycle, activity or d.Activity(), watch
         self._targets = targets or d.Targets()
+        self._courses: dict[str, list[StageShape]] = {}  # the shape of each type's course, drawn once
 
     @property
     def targets(self) -> d.Targets:
@@ -68,6 +71,14 @@ class CycleRules:
     @cached_property
     def _types(self) -> dict[str, CardTypeView]:
         return {t.id: CardTypeView.of(t, self._cycle) for t in [*self._cycle.types, d.OFF]}
+
+    def course(self, facts: d.Facts) -> list[StageShape]:
+        """The shape of the course of the card's type (`course.shape`): its stages cut by its decisions, the decisions before the state
+        each opens, the place of each type of artifact. Drawn once per type; a card fills it with what it lived."""
+        t = self._cycle.type_of(facts)
+        if t.id not in self._courses:
+            self._courses[t.id] = shape(self._cycle, t)
+        return [x.model_copy(deep=True) for x in self._courses[t.id]]
 
     def admit(self, facts: d.Facts, to: str) -> None:
         """A card with these facts may enter `to`, or the refusal says why (`judge.Cycle.admit`)."""

@@ -122,26 +122,7 @@ def shelves(w):
     return {s.type: s for g in w.cards.get("1").groups for s in g.types}
 
 
-# ---- the course
-
-COLUMNS = """
-[[columns]]
-id = "frame"
-label = "Préparation"
-states = ["framing", "build"]
-
-[[columns]]
-id = "ship"
-label = "Livraison"
-states = ["validation", "delivered"]
-"""
-
-
-@pytest.fixture
-def grouped(world):
-    world.define("self", SELF + COLUMNS)
-    world.cards.create(NewCard(title="Le tri", board="self"))
-    return world
+# ---- the course, cut by the decisions of its board's type
 
 
 def walk(w, tmp_path):
@@ -163,40 +144,63 @@ def test_a_card_carries_the_icon_of_its_board_the_default_one_or_the_one_it_decl
     assert world.cards.get("3").board_icon == ""  # on no board: none, as for its name
 
 
-def test_a_board_without_columns_has_a_stage_per_state_with_the_cards_visits(auto, tmp_path):
+def test_the_course_is_a_stage_per_decision_of_its_type_with_the_cards_visits(auto, tmp_path):
     walk(auto, tmp_path)
     c = auto.cards.get("1")
     assert c.board_name == "Auto"  # its board's name, for the header's crumbs
-    assert [(g.stage, g.label, g.status, [(s.state, s.label, s.status, len(s.visits)) for s in g.steps]) for g in c.course] == [
-        ("framing", "Cadrage", "visited", [("framing", "Cadrage", "visited", 1)]),
-        ("build", "Construction", "current", [("build", "Construction", "current", 2)]),
-        ("validation", "À valider", "visited", [("validation", "À valider", "visited", 1)]),
-        ("delivered", "Livrée", "never", [("delivered", "Livrée", "never", 0)]),
+    assert [(g.stage, g.label, g.status, g.result, [(s.state, s.label, s.status, len(s.visits)) for s in g.steps]) for g in c.course] == [
+        ("framing", "Cadrage", "visited", False, [("framing", "Cadrage", "visited", 1)]),
+        ("build", "Construction", "current", False, [("build", "Construction", "current", 2)]),
+        # the waiting room entered on the deposit of the demo starts the stage that judges the result, up to the end
+        ("validation", "À valider", "visited", True, [("validation", "À valider", "visited", 1), ("delivered", "Livrée", "never", 0)]),
     ]
     build = c.course[1].steps[0]
     assert build.visits[-1].left is None and build.visits[0].left == c.course[2].steps[0].visits[0].entered
-    assert all(g.seconds == g.steps[0].seconds >= 0 for g in c.course) and c.course[-1].seconds == 0
+    assert [g.seconds for g in c.course] == [sum(s.seconds for s in g.steps) for g in c.course]
     assert c.since == build.visits[-1].entered
 
 
-def test_a_stage_is_a_column_of_its_board_with_its_states_as_steps(grouped, tmp_path):
-    walk(grouped, tmp_path)
-    c = grouped.cards.get("1")
-    assert [(g.stage, g.label, g.status, [s.state for s in g.steps]) for g in c.course] == [
-        ("frame", "Préparation", "current", ["framing", "build"]),
-        ("ship", "Livraison", "visited", ["validation", "delivered"]),
-    ]
-    assert [g.seconds for g in c.course] == [sum(s.seconds for s in g.steps) for g in c.course]
-    assert [len(s.visits) for g in c.course for s in g.steps] == [1, 2, 1, 0]  # the visits stay on each step
+def test_a_decision_is_to_come_awaited_or_taken_with_its_option_and_names_the_stage_its_green_option_opens(auto, tmp_path):
+    def decisions():
+        return [(x.decision, x.status, x.option, x.green, x.opens) for g in auto.cards.get("1").course for x in g.decisions]
+
+    assert decisions() == [("framing", "upcoming", "", False, "build"), ("validation", "upcoming", "", False, "validation")]
+    deposit(auto, "framing", tmp_path, "cadrage.md")
+    assert decisions()[0][:3] == ("framing", "awaited", "")
+    decide(auto, "framing", "revise", "Plus court.")
+    assert decisions()[0] == ("framing", "taken", "revise", False, "build")  # taken, and not green: the stage it opens stays shut
+    deposit(auto, "framing", tmp_path, "cadrage.md", "y")
+    decide(auto, "framing", "go")
+    assert decisions()[0] == ("framing", "taken", "go", True, "build")
+    (build,) = [g for g in auto.cards.get("1").course if g.stage == "build"]
+    (x,) = build.decisions
+    assert (x.label, x.option_label, x.before) == ("Verdict de cadrage", "Go", "build")
+    assert [(p.type, p.role) for p in x.pieces] == [("framing", "judged"), ("questions", "answer")]
 
 
-def test_a_stage_the_card_never_went_to_is_never_and_the_one_it_is_at_current(grouped):
-    assert [g.status for g in grouped.cards.get("1").course] == ["current", "never"]
+def test_a_free_piece_stands_in_the_stage_where_the_card_deposited_it_and_in_the_first_until_then(world, tmp_path):
+    plan = '[[types.artifacts]]\nid = "plan"\nlabel = "Le plan"\n\n[[types.decisions]]\nid = "framing"'
+    world.define("self", SELF.replace('[[types.decisions]]\nid = "framing"', plan, 1))
+    world.cards.create(NewCard(title="Le tri", board="self"))
+
+    def where():
+        return [g.stage for g in world.cards.get("1").course if ("plan", "free") in [(p.type, p.role) for p in g.pieces]]
+
+    assert where() == ["framing"]
+    deposit(world, "framing", tmp_path, "cadrage.md")
+    decide(world, "framing", "go")
+    world.cards.set_state("1", "build", HANDLER)
+    deposit(world, "plan", tmp_path, "plan.md")
+    assert where() == ["build"]  # filed under the state the card was at, as its journal says
+    deposit(world, "plan", tmp_path, "plan.md", "v2")
+    assert where() == ["build"]  # its first deposit counts
+    framing = world.cards.get("1").course[0]
+    assert [(p.type, p.role) for p in framing.pieces] == []
 
 
 def test_a_stage_lasts_the_sum_of_its_states_and_stays_visited_once_the_card_is_back(world, tmp_path):
     world.at = "2026-11-08T10:00:00Z"
-    world.define("self", SELF + COLUMNS)
+    world.define("self", SELF)
     world.cards.create(NewCard(title="Le tri", board="self"))
     deposit(world, "framing", tmp_path, "cadrage.md")
     decide(world, "framing", "go")
@@ -205,11 +209,12 @@ def test_a_stage_lasts_the_sum_of_its_states_and_stays_visited_once_the_card_is_
         world.at = f"2026-11-08T{at}:00Z"
         world.cards.set_state("1", state, HANDLER)
     world.at = "2026-11-08T14:00:00Z"
-    frame, ship = world.cards.get("1").course
-    assert [s.seconds for s in frame.steps] == [3600, 7200 + 1800]  # framing; build, twice, the second to now
-    assert (frame.status, frame.seconds) == ("current", 3600 + 9000)
-    assert [s.seconds for s in ship.steps] == [1800, 0]
-    assert (ship.status, ship.seconds) == ("visited", 1800)  # the card left it and came back to the stage before: visited
+    framing, build, result = world.cards.get("1").course
+    assert (framing.status, framing.seconds) == ("visited", 3600)
+    assert [s.seconds for s in build.steps] == [7200 + 1800]  # build, twice, the second to now
+    assert (build.status, build.seconds) == ("current", 9000)
+    assert [s.seconds for s in result.steps] == [1800, 0]
+    assert (result.status, result.seconds) == ("visited", 1800)  # the card left it and came back to the stage before: visited
 
 
 def test_a_state_the_board_no_longer_declares_comes_in_a_last_stage(world):
@@ -220,17 +225,16 @@ def test_a_state_the_board_no_longer_declares_comes_in_a_last_stage(world):
     ]
 
 
-def test_a_card_that_went_to_a_state_since_gone_has_it_after_the_columns(world, tmp_path):
-    world.define("self", SELF + COLUMNS)
+def test_a_card_that_went_to_a_state_since_gone_has_it_after_the_stages(world, tmp_path):
+    world.define("self", SELF)
     world.cards.create(NewCard(title="Le tri", board="self"))
     walk(world, tmp_path)
     kept = SELF.replace('from = ["framing", "validation"]\n', 'from = ["framing"]\n')
-    cut = kept[: kept.index('[[states]]\nid = "validation"')]
-    world.define("self", cut + COLUMNS.replace('["validation", "delivered"]', '["build"]').replace('["framing", "build"]', '["framing"]'))
+    world.define("self", kept[: kept.index('[[states]]\nid = "validation"')])
     stages = world.cards.get("1").course
     assert [(g.stage, g.status, [s.state for s in g.steps]) for g in stages] == [
-        ("frame", "visited", ["framing"]),
-        ("ship", "current", ["build"]),
+        ("framing", "visited", ["framing"]),
+        ("build", "current", ["build"]),
         ("off-board", "visited", ["validation"]),
     ]
 

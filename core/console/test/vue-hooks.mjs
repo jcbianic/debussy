@@ -15,9 +15,10 @@ function generated(file) {
   catch { throw new Error(`.nuxt/${file} is missing: run pnpm install (nuxt prepare writes it)`); }
 }
 
-/** The composables a presenter may call: they have no effect (they only read the locale and bind the reader's zone and language; `emitConsoleEvent` tells the layers that listen, if any, and acts on nothing). A presenter's test
+/** The composables a presenter may call: they have no effect (they only read the locale and bind the reader's zone and language; `emitConsoleEvent` tells the layers that listen, if any, and acts on nothing;
+ * `useSidebarClaim` only writes the shell's state, which a test reads in test/nuxt.ts's `states`). A presenter's test
  * gets them as Nuxt would auto-import them, from the composables' maps. */
-export const PURE_COMPOSABLES = new Set(["useLabel", "useTongue", "useFormat", "emitConsoleEvent"]);
+export const PURE_COMPOSABLES = new Set(["useLabel", "useTongue", "useFormat", "emitConsoleEvent", "useSidebarClaim"]);
 
 let maps;
 /** What a .vue may name without importing it: the values of Vue and of the utils, and the components of the console; and Vue's

@@ -638,6 +638,25 @@ class AgentCreated(View):
     name: str
 
 
+class AgentMerge(View):
+    """An agent merged into another (`Assignments.merge`): `source` and `into`, each with its name; the ids of the `assignments`
+    that took the role of `into`, how many `sessions` and decided `proposals` went with them; the open assignments of a brick above
+    (those with no thread) that moved as they were (`open`); the threads put aside before (`retired`); whether the source's file was
+    deleted; and whether it was `applied`."""
+
+    source: str
+    source_name: str
+    into: str
+    into_name: str
+    assignments: list[int]
+    sessions: int
+    proposals: int
+    retired: list[AssignmentView]
+    open: list[AssignmentView]
+    file_deleted: bool
+    applied: bool
+
+
 class TemplateView(View):
     """An agent template the package carries (ADR 0032, D6 bis), and whether the instance has pulled it: `to_pull` (no file of that
     id) or `pulled` (a file of that id: it is the agent's, the template is only what it was copied from)."""

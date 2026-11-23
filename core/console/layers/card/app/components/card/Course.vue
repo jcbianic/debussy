@@ -1,30 +1,75 @@
 <script setup lang="ts">
-// A card's course on its board: a segment per stage (a column of the board), as wide as it has states, with the time spent in it;
-// in each, a dot per state, the one the card is at named (unless it is alone in its stage, whose label says it). A click puts a state forward (`focus`: the journal shows what was written
-// there), a second one takes it back.
-import type { CardStage } from "../../utils/cards";
+// A card's course as a frieze, in the left column, all unfolded: a line per stage (its name, its status, the state it waits in when it holds several), per decision (a diamond, tinted when it
+// awaits the Director, a tick and the option once taken) with its pieces under it, per piece (its name, its version and time, then what it is: awaiting the verdict, decided, expected, optional);
+// the result stage holds the piece judged, the Diff, the Metrics, its decision, then the rest, and the Journal and the Timeline close the column. What is to come is dotted. A click asks for the
+// view of a line (its address `?vue=`); a piece new (`fresh`: its version was not shown yet) has a full mark, a piece read a hollow one; the head slot is « À toi » (`ForYou`); the course itself is drawn from the shape its type gives (`cycle.course`), the frieze only orders it (`cardCourseRows`).
+import type { CardDetail } from "../../utils/cards";
 
-defineProps<{ course: readonly CardStage[]; focus: string | null }>();
+const props = withDefaults(defineProps<{ detail: Pick<CardDetail, "course" | "groups" | "demands" | "measure" | "journal">; active: string; diff?: number | null; fresh?: readonly string[] }>(), { diff: null, fresh: () => [] });
+const emit = defineEmits<{ select: [tab: string] }>();
 const { t } = useI18n();
 const tongue = useTongue();
+const { shortTime } = useFormat();
+const rows = computed(() => cardCourseRows(props.detail));
+/** The line in the tab order: the open one, else the first (the Échange has none). */
+const tabbable = computed(() => { const tabs = rows.value.flatMap((r) => (r.kind === "piece" || r.kind === "tool" ? [r.tab] : [])); return tabs.includes(props.active) ? props.active : tabs[0]; });
+/** ↑ and ↓ move along the list, the focus alone: the list's own keys, not the page's. */
+function onKey(e: KeyboardEvent) {
+  if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+  const lines = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>("[role=tab]")];
+  const at = lines.indexOf(document.activeElement as HTMLElement);
+  const to = lines[at < 0 ? 0 : at + (e.key === "ArrowDown" ? 1 : -1)];
+  e.preventDefault();
+  e.stopPropagation();
+  to?.focus();
+}
 const STATUS = { current: tk("card.course.current"), visited: tk("card.course.visited"), never: tk("card.course.never") };
-const emit = defineEmits<{ focus: [state: string | null] }>();
+const PIECE = { awaits: tk("card.frieze.awaits"), decided: tk("card.frieze.decided"), expected: tk("card.frieze.expected"), optional: tk("card.frieze.optional"), deposited: tk("card.frieze.deposited") };
+const TOOLS: Record<string, { icon: string; label: MessageKey }> = {
+  [CARD_DIFF_TAB]: { icon: "i-lucide-git-compare", label: tk("card.tabs.diff") }, [CARD_METRICS_TAB]: { icon: "i-lucide-chart-no-axes-column", label: tk("card.tabs.metrics") },
+  [CARD_JOURNAL_TAB]: { icon: "i-lucide-scroll-text", label: tk("card.tabs.journal") }, [CARD_TIMELINE_TAB]: { icon: "i-lucide-chart-gantt", label: tk("card.tabs.timeline") },
+};
+/** What a tool says at its right: the files of the Diff, the lines of the Journal, the metrics measured. */
+const count = (tab: string) => (tab === CARD_DIFF_TAB ? props.diff : tab === CARD_JOURNAL_TAB ? props.detail.journal.length : tab === CARD_METRICS_TAB ? props.detail.measure.length : null);
 </script>
 
 <template>
-  <nav class="card-course page-dock" :aria-label="t('card.course.label')" data-test="card-course">
-    <section v-for="g in course" :key="g.stage" class="card-course__stage" :data-status="g.status" :style="{ flexGrow: g.steps.length }" :data-test="`card-stage-${g.stage || 'off'}`">
-      <header><b>{{ g.label }}</b><span class="num">{{ cardStageText(g, tongue) }}</span></header>
-      <ul>
-        <li v-for="s in g.steps" :key="s.state">
+  <nav class="card-course" :aria-label="t('card.course.label')" data-test="card-course">
+    <div v-if="$slots.head" class="card-course__head"><slot name="head" /></div>
+    <ul role="tablist" aria-orientation="vertical" @keydown="onKey">
+      <template v-for="r in rows" :key="r.key">
+        <li v-if="r.kind === 'tool' && r.foot && rows[rows.indexOf(r) - 1]?.kind !== 'tool'" class="card-course__rule" role="presentation" aria-hidden="true" />
+        <li v-if="r.kind === 'stage'" class="card-stage" role="presentation" :data-row="r.key" :data-status="r.status" :data-future="r.future || undefined" :data-test="`card-stage-${r.stage || 'off'}`">
+          <i aria-hidden="true" />
+          <b>{{ r.label }}</b><span> · {{ tongue.label(STATUS[r.status]) }}</span><span v-if="r.waiting"> · {{ r.waiting }}</span>
+        </li>
+        <li v-else-if="r.kind === 'decision'" class="card-frieze-decision" role="presentation" :data-row="r.key" :data-status="r.status" :data-future="r.future || undefined" :data-test="`card-frieze-${r.decision}`">
+          <i aria-hidden="true" />
+          <b>{{ r.label }}</b>
+          <small v-if="r.status === 'awaited'">{{ t("card.frieze.awaitsDecision") }}</small>
+          <small v-else-if="r.status === 'taken'"><UIcon name="i-lucide-check" data-test="card-frieze-tick" />{{ r.option }}</small>
+          <small v-else>{{ t("card.frieze.upcoming") }}</small>
+        </li>
+        <li v-else role="presentation" :data-row="r.key" :data-future="r.future || undefined">
           <button
-            type="button" class="card-course__step" :data-status="s.status" :aria-pressed="focus === s.state" :aria-label="t('card.course.step', { label: s.label, status: tongue.label(STATUS[s.status]) })" :title="`${s.label} · ${cardStepText(s, tongue)}`"
-            :aria-current="s.status === 'current' ? 'step' : undefined" :data-test="`card-step-${s.state}`" @click="emit('focus', focus === s.state ? null : s.state)"
+            :id="`card-tab-${r.tab}`" type="button" role="tab" class="card-line" :class="{ 'card-line--foot': r.kind === 'tool' && r.foot }" :aria-selected="active === r.tab" :tabindex="tabbable === r.tab ? 0 : -1" :data-test="`card-tab-${r.tab}`" @click="emit('select', r.tab)"
           >
-            <i aria-hidden="true" /><span v-if="s.status === 'current' && g.steps.length > 1">{{ s.label }}</span>
+            <template v-if="r.kind === 'tool'">
+              <UIcon :name="TOOLS[r.tab]!.icon" /><span class="card-line__name">{{ tongue.label(TOOLS[r.tab]!.label) }}</span>
+              <span v-if="count(r.tab) != null" class="card-line__meta num">{{ count(r.tab) }}</span>
+            </template>
+            <template v-else>
+              <i class="card-line__mark" :data-state="r.state" :data-seen="r.version ? (fresh.includes(r.tab) ? 'new' : 'read') : undefined" aria-hidden="true" />
+              <span class="card-line__name">{{ r.label }}<span v-if="cardDemandMark(detail.demands, r.tab, tongue)" class="card-tab__ask" role="img" :aria-label="cardDemandMark(detail.demands, r.tab, tongue)" :title="cardDemandMark(detail.demands, r.tab, tongue)" :data-missing="detail.demands.some((d) => d.type === r.tab && d.missing) || undefined"><UIcon name="i-lucide-hand-helping" /></span></span>
+              <span v-if="r.version" class="card-line__meta num">
+                <span v-if="r.form === 'questionnaire'" :data-test="`card-tab-count-${r.tab}`">{{ r.answered }}</span>
+                <template v-else>{{ `v${r.version}` }}<span v-if="r.at"> · {{ shortTime(r.at) }}</span></template>
+              </span>
+              <span v-if="r.state !== 'deposited'" class="card-line__tag" :data-state="r.state">{{ tongue.label(PIECE[r.state]) }}</span>
+            </template>
           </button>
         </li>
-      </ul>
-    </section>
+      </template>
+    </ul>
   </nav>
 </template>

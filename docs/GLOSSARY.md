@@ -789,11 +789,17 @@ need is reopened: no cascade. French: *boîte*, *en pointillé*, *bloquée*, *pr
 _Avoid_: Node (in prose), step, validated (said of a box: it is *done*)
 
 **Course**:
-A card's way through its board, read from its journal: by **column** (a big step), in the board's order, each with its states (small steps), and for each state the
-card's visits to it, the time spent there, and whether the card is there, was there, or never went; a column is as much as its states
-say (there, visited, never), and its time is the sum of theirs. A state the card went to that the board no longer declares comes in a
-last stage of its own. French: *parcours*.
-_Avoid_: Steps, timeline, history
+A card's way through its type's path, cut by its **decisions** (ADR 0025, D4 bis), not by the board's columns: a **stage** starts at the
+birth state and at each state whose entry asks for a green decision, and is named by its first state; a state entered on a deposit is its
+waiting room and stays in the stage. The last decision judges the result: its stage (the **result stage**) starts at the waiting room
+entered on the deposit of what it judges and runs to the end, holding the decision and the state it opens. A type with no decision has a
+stage per state. The module Cycle builds that shape from the definition alone (pure, `cycle/course.py`); the card fills it: for each
+state the visits, the time spent there and whether the card is there, was there, or never went (a stage is as much as its states say,
+and its time is the sum of theirs); each decision awaited, taken (its option, green or not) or to come, with the stage its green option
+opens; each type of artifact placed by its role (judged, to answer before, required for an entry, demandable, free). A state the card
+went to that the board no longer declares comes in a last stage of its own. Not a **gate**, a word kept for a session's control: say
+*decision*. French: *parcours*, *étape*, *décision*.
+_Avoid_: Steps, timeline, history, gate
 
 **Timeline**:
 A card's journal told as time (ADR 0035): a **phase** per visit to a state, from the line that moved the card there to the next, and
@@ -1073,7 +1079,7 @@ _Avoid_: Put aside (a card's pause, the Director's), invalid, blocked, lost
 
 **Column**:
 How a board groups its states: a column holds one or more states, each state is in exactly one. It is the **big step** (*grande étape*)
-of a card's **course** and of the board's workflow, where its states are the small steps; a board that declares no column has one per
+of the board's workflow, where its states are the small steps (a card's **course** is cut by its decisions, not by columns); a board that declares no column has one per
 state, and stays flat. The console also draws the columns side by side.
 
 **Workflow**:

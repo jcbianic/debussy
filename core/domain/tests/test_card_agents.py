@@ -92,6 +92,16 @@ def test_a_steward_that_wrote_on_the_card_is_an_agent_of_it_with_its_sessions_co
     assert (got["steward"].interventions, got["steward"].session) == (1, steward.ref)  # one session, whatever its lines
 
 
+def test_its_handler_leads_the_agents_even_when_another_came_before(world):
+    world.define("ag", BOARD)
+    world.at = "2026-11-08T09:00:00Z"
+    steward = play(world, "steward", "board:ag", "steward-ag")
+    world.at = "2026-11-08T10:00:00Z"
+    card = str(world.cards.create(NewCard(title="Tard", board="ag")).id)
+    world.cards.progress(card, "Je veille.", steward)
+    assert [a.id for a in world.cards.get(card).agents] == ["card-handler", "steward"]
+
+
 def test_an_agent_lists_its_sessions_on_the_card_from_the_newest_to_the_oldest(card, world):
     world.at = "2026-11-08T10:01:00Z"
     first = play(world, "reviewer", f"assignment:{world.assignments.list(owner=f'card:{card}').assignments[0].id}", "revue-1")
