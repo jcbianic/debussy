@@ -15,8 +15,9 @@ export function useCardSeen(
   const arrived = ref<string[]>([]);
   const taken = ref("");
   const fresh = (all: readonly { type: string; version: number }[]) => all.filter((p) => p.version > (read.value[p.type] ?? 0)).map((p) => p.type);
+  let mounted = false;   // the browser's store is read from the mount on: a watcher that runs before it (the card arriving as an async setup ends) would give the hydrating render what the server did not draw
   const sync = () => {
-    if (typeof localStorage === "undefined" || runs() === undefined) return;
+    if (!mounted || typeof localStorage === "undefined" || runs() === undefined) return;
     if (taken.value !== id()) {
       const kept = stored(localStorage.getItem(key(id())));
       seen.value = kept.runs;
@@ -34,7 +35,7 @@ export function useCardSeen(
     localStorage.setItem(key(id()), JSON.stringify({ runs: seen.value, pieces: read.value }));
   };
   watch([id, runs, open, pieces.pieces, pieces.shown], sync);
-  onMounted(sync);
+  onMounted(() => { mounted = true; sync(); });
   return {
     opened, arrived, taken, unread: computed(() => cardTalkUnread(runs(), seen.value)),
     newPieces: computed(() => (taken.value === id() ? fresh(pieces.pieces()) : [])),

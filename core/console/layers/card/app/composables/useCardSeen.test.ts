@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ref, watch } from "vue";
+import { createApp, defineComponent, h, onMounted, ref, Suspense, watch } from "vue";
 import { mountComposable, tick, startEach } from "../../../../test/composable.ts";
 import { useCardSeen } from "./useCardSeen.ts";
 
@@ -108,4 +108,31 @@ test("a piece the page opens on is read: it is shown from the first sight", asyn
   await tick(0);
   assert.deepEqual(result.newPieces.value, []);
   await unmount();
+});
+
+test("nothing is read from the browser before the page is mounted, even when the card arrives while an async setup waits: the hydrating render is the server's", async () => {
+  localStorage.clear();
+  const runs = ref<number | undefined>(undefined);
+  let seen!: ReturnType<typeof useCardSeen>;
+  let takenBeforeMount: string | undefined;
+  const Page = defineComponent({
+    async setup() {
+      onMounted(() => { takenBeforeMount ??= "mounted"; });   // registered first: it runs before the composable's own
+      seen = useCardSeen(() => "27", () => runs.value, () => false, { pieces: () => [{ type: "plan", version: 1 }], shown: () => null });
+      watch(seen.taken, (t) => { takenBeforeMount ??= t ? "taken" : ""; }, { flush: "sync" });
+      await Promise.resolve();
+      runs.value = 2;   // the card arrives, as the page's `await ready` ends: the watcher runs before the first render
+      await Promise.resolve(); await Promise.resolve();
+      return () => h("p", String(seen.newPieces.value.length));
+    },
+  });
+  const el = document.createElement("div");
+  document.body.append(el);
+  const app = createApp({ render: () => h(Suspense, null, { default: () => h(Page) }) });
+  app.mount(el);
+  await tick(10);
+  assert.equal(takenBeforeMount, "mounted", "the mount takes the card first: no watcher did before it");
+  assert.equal(el.textContent, "1", "and the pieces are new once mounted");
+  app.unmount();
+  el.remove();
 });
