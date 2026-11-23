@@ -16,7 +16,8 @@ test("the items are grouped by artifact version, each with its quote and its mar
   const { findAll, unmount } = await mount(Feedback, { groups: GROUPS, to: "Vivaldi" });
   assert.deepEqual(findAll("h4").map((h) => h.textContent), ["Cadrage · v1", "Démo · v1"]);
   assert.equal(findAll("[data-test=card-buffered]").length, 3);
-  assert.match(findAll("[data-test=card-buffered-quote]")[0]!.textContent!, /L3 · Le plan/);
+  assert.equal(findAll("[data-test=card-buffered-quote] .card-buffer__at")[0]!.textContent, "L3");   // where it aims, then the line quoted
+  assert.equal(findAll("[data-test=card-buffered-quote] q")[0]!.textContent, "Le plan");
   assert.match(findAll("[data-test=card-buffered-quote]")[1]!.textContent!, /b1/);
   assert.deepEqual(findAll("[data-test=card-buffered-mark]").map((m) => m.getAttribute("data-mark")), ["newer", "pruned"]);
   assert.match(findAll("[data-test=card-buffered-mark]")[0]!.textContent!, /v1, plus la dernière/);
@@ -37,10 +38,10 @@ test("with nobody to name, the button only counts", async () => {
   unmount();
 });
 
-test("an empty buffer explains the gesture and cannot be sent", async () => {
+test("an empty buffer explains the gesture and offers nothing to send", async () => {
   const { find, unmount } = await mount(Feedback, { groups: [], to: "Vivaldi" });
   assert.ok(find("[data-test=card-buffer-none]"));
-  assert.ok((find("[data-test=card-buffer-send]") as HTMLButtonElement).disabled);
+  assert.equal(find("[data-test=card-buffer-send]"), null);
   unmount();
 });
 

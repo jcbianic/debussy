@@ -818,7 +818,7 @@
     },
     "feedback": {
       "label": "Retours en attente",
-      "none": "Rien en attente. Commentez une ligne d'un fichier, une capture ou une boîte du DAG : le retour attend ici, et part en un seul envoi.",
+      "none": "Rien en attente. Cliquez sur + dans la marge d'un texte, ou « Commenter l'ensemble » sur une image : le retour attend ici, et part en un seul envoi.",
       "newer": "v{n}, plus la dernière",
       "whole": "Sur l'ensemble",
       "box": "Boîte {box}",
@@ -829,10 +829,11 @@
         "gone": "artefact disparu : non envoyé",
         "lost": "pièces jointes perdues au rechargement"
       },
-      "title": "Retours ({n})",
+      "title": "Retours à envoyer",
       "group": "{label} · v{n}",
       "atLine": "L{line}",
-      "atLineQuote": "L{line} · {quote}"
+      "lead": "Rien n'est parti : relisez, puis envoyez tout d'un coup.",
+      "goTo": "Revoir là où ce retour a été fait"
     },
     "whole": {
       "open": "Commenter l'ensemble",

@@ -894,10 +894,27 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .rail-jobs a:hover b { text-decoration: underline; }
 .rail-jobs code { flex-basis: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sk-ink3); font-size: 11px; }
 .rail-jobs a[data-long] .rail-jobs__times { color: var(--sk-warn); font-weight: 600; }
-.card-buffer__group { display: flex; flex-direction: column; gap: 4px; }
-.card-buffer__group h4 { margin: 0; font-size: 12px; color: var(--sk-ink3); }
-.card-buffer li:not([data-sendable]) { opacity: 0.7; }
-.card-buffer__quote { text-align: left; background: none; border: 0; padding: 0; color: var(--sk-ink3); cursor: pointer; }
+/* The card's feedback buffer, in a rail: a lead, a group per artifact version (its name, its count), an item per comment (where it aims and the line quoted, a link back; the text; its acts), the one send. */
+.card-buffer { display: flex; flex-direction: column; gap: 12px; font-size: 13px; }
+.card-buffer__none { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: var(--sk-ink3); font-size: 12.5px; line-height: 1.45; }
+.card-buffer__none .iconify { flex: none; margin-top: 2px; }
+.card-buffer__lead { margin: 0; color: var(--sk-ink2); font-size: 12.5px; }
+.card-buffer__group { display: flex; flex-direction: column; gap: 6px; }
+.card-buffer__head { display: flex; align-items: center; gap: 6px; color: var(--sk-ink2); }
+.card-buffer__head h4 { flex: 1; min-width: 0; margin: 0; overflow: hidden; font-size: 12.5px; font-weight: 600; color: var(--sk-ink); white-space: nowrap; text-overflow: ellipsis; }
+.card-buffer__head .num { color: var(--sk-ink3); font-size: 11.5px; font-weight: 500; }
+.card-buffer ul { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.card-buffer__item { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 1px solid var(--sk-line); border-left: 3px solid var(--sk-accent); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.card-buffer li:not([data-sendable]) { border-left-color: var(--sk-line2); opacity: 0.7; }
+.card-buffer__quote { display: flex; align-items: baseline; gap: 8px; min-width: 0; padding: 0; border: 0; background: none; color: var(--sk-ink3); text-align: left; cursor: pointer; }
+.card-buffer__quote:hover q { color: var(--sk-ink2); text-decoration: underline; }
+.card-buffer__at { flex: none; font: 600 11px/1.4 var(--sk-font-mono); color: var(--sk-accent); }
+.card-buffer__quote q { min-width: 0; overflow: hidden; font-size: 11.5px; white-space: nowrap; text-overflow: ellipsis; quotes: none; }
+.card-buffer__text { margin: 0; color: var(--sk-ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.card-buffer__files { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-ink3); font-size: 11.5px; }
+.card-buffer__acts { display: flex; flex-wrap: wrap; gap: 2px; margin-left: -6px; }
+.card-buffer__send { margin-top: 2px; }
+.card-buffer__send > span { overflow: visible; white-space: normal; text-align: left; text-overflow: clip; }   /* « Envoyer (n) à … » is read whole: its addressee can be long */
 .card-buffer__marks { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11.5px; }
 .card-buffer__marks em { font-style: normal; color: var(--sk-ink3); }
 .card-buffer__marks em[data-mark="pruned"], .card-feedback__marks em[data-mark="gone"] { color: var(--sk-bad); }
@@ -919,7 +936,6 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .source__row[data-range] { background: color-mix(in sRGB, var(--sk-accent) 14%, transparent); outline: 1px solid var(--sk-accent); }
 .source__row[data-noted] { box-shadow: inset 3px 0 0 var(--sk-accent); }
 .source[data-dragging] { user-select: none; }
-.card-composer__span { display: inline-flex; align-items: center; gap: 6px; }
 /* The margin's « + » of a text: always there, quiet (an outline in the ink's faint tone), filled with the accent when its unit is hovered or it has the focus. */
 .source .source__add { visibility: visible; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border: 1px solid var(--sk-line2); background: var(--sk-raised); color: var(--sk-ink3); font: 600 14px/1 var(--sk-font-ui); transition: background-color .12s, color .12s, border-color .12s; }
 .source .source__add:hover, .source .source__add:focus-visible, .source__row:hover .source__add { border-color: var(--sk-accent); background: var(--sk-accent); color: var(--sk-on-accent); }
@@ -931,3 +947,4 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .source--formatted { border: 0; background: none; overflow: visible; }
 .source--formatted > .source__hint { margin-bottom: 8px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); }
 .source--formatted > .card-doc { max-height: none; overflow: visible; }
+.card-composer__span { display: inline-flex; align-items: center; gap: 6px; }

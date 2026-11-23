@@ -818,7 +818,7 @@
     },
     "feedback": {
       "label": "Feedback waiting",
-      "none": "Nothing waiting. Comment a line of a file, a capture or a box of the DAG: the feedback waits here and goes in one send.",
+      "none": "Nothing waiting. Click + in a text's margin, or « Comment the whole » on an image: the feedback waits here, and leaves in one send.",
       "newer": "v{n}, plus the latest",
       "whole": "On the whole",
       "box": "Box {box}",
@@ -829,10 +829,11 @@
         "gone": "artifact gone: not sent",
         "lost": "attachments lost on reload"
       },
-      "title": "Feedback ({n})",
+      "title": "Feedback to send",
       "group": "{label} · v{n}",
       "atLine": "L{line}",
-      "atLineQuote": "L{line} · {quote}"
+      "lead": "Nothing has left: read them over, then send them all at once.",
+      "goTo": "See where this feedback was made"
     },
     "whole": {
       "open": "Comment on the whole",

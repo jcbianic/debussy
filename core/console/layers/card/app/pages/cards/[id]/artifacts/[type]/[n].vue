@@ -42,11 +42,11 @@ useHead({ title: () => t("card.artifactTitle", { label: shelf.value?.label ?? ty
       <BaseFold name="card-artifact-back" :title="t('card.artifactPage.back')" icon="i-lucide-arrow-left">
         <UButton v-if="back" :to="back" size="sm" color="neutral" variant="outline" icon="i-lucide-arrow-left" :label="t('card.artifactPage.backToCard')" data-test="artifact-back" />
       </BaseFold>
+      <BaseFold name="card-artifact-feedback" :title="t('card.feedback.title')" icon="i-lucide-message-square-text" :count="feedback.count.value" :tone="feedback.count.value ? 'active' : undefined">
+        <CardFeedback :groups="feedback.rows.value" :to="feedback.to.value" :sending="feedback.sending.value" :failure="feedback.sendFailure.value" @send="feedback.send" @discard="feedback.discard" @amend="feedback.amend" @open="(g, item) => navigateTo(cardFeedbackPath(data!.card, g, item))" />
+      </BaseFold>
       <BaseFold v-if="outline.length" name="card-artifact-outline" :title="t('card.artifactPage.outline')" icon="i-lucide-list-tree">
         <CardOutline :entries="outline" />
-      </BaseFold>
-      <BaseFold name="card-artifact-feedback" :title="t('card.feedback.title', { n: feedback.count.value })" icon="i-lucide-message-square-text" :count="feedback.count.value">
-        <CardFeedback :groups="feedback.rows.value" :to="feedback.to.value" :sending="feedback.sending.value" :failure="feedback.sendFailure.value" @send="feedback.send" @discard="feedback.discard" @amend="feedback.amend" @open="(g, item) => navigateTo(cardFeedbackPath(data!.card, g, item))" />
       </BaseFold>
       <BaseFold v-if="deposit" name="card-artifact-author" :title="t('card.artifactPage.author')" icon="i-lucide-user-round">
         <CardArtifactAuthor :name="deposit.actor_name" :kind="deposit.actor_kind" :archived="talk.session.value?.archived" @discuss="talking = true" />
