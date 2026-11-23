@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ref } from "vue";
+import { ref, watch } from "vue";
 import { mountComposable, tick, startEach } from "../../../../test/composable.ts";
 import { useCardSeen } from "./useCardSeen.ts";
 
@@ -85,5 +85,27 @@ test("while the card is not read (the server's page), nothing is new and nothing
   const { result, unmount } = await mountComposable(() => useCardSeen(() => "24", () => undefined, () => false, { pieces: () => [{ type: "plan", version: 1 }], shown: () => null }));
   assert.deepEqual(result.newPieces.value, []);
   assert.equal(localStorage.getItem("debussy:card-seen:24"), null);
+  await unmount();
+});
+
+test("a piece the page shows only while it works out which tab to open on is not read: the reading moves to the talk, the plan was never shown", async () => {
+  localStorage.clear();
+  const shown = ref<{ type: string; version: number } | null>({ type: "plan", version: 1 });   // the provisional tab, before what was read is known
+  const { result, unmount } = await mountComposable(() => {
+    const seen = useCardSeen(() => "25", () => 2, () => false, { pieces: () => [{ type: "plan", version: 1 }], shown: () => shown.value });
+    watch(seen.taken, () => { shown.value = null; });   // the page settles on the talk, as useCardPage does
+    return seen;
+  });
+  await tick(0);
+  assert.deepEqual(result.newPieces.value, ["plan"], "still new");
+  assert.deepEqual(JSON.parse(localStorage.getItem("debussy:card-seen:25")!).pieces, {});
+  await unmount();
+});
+
+test("a piece the page opens on is read: it is shown from the first sight", async () => {
+  localStorage.clear();
+  const { result, unmount } = await mountComposable(() => useCardSeen(() => "26", () => 0, () => false, { pieces: () => [{ type: "plan", version: 1 }], shown: () => ({ type: "plan", version: 1 }) }));
+  await tick(0);
+  assert.deepEqual(result.newPieces.value, []);
   await unmount();
 });

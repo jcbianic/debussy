@@ -24,6 +24,9 @@ export function useCardSeen(
       opened.value = cardTalkUnread(runs(), seen.value);
       arrived.value = fresh(pieces.pieces());
       taken.value = id();
+      localStorage.setItem(key(id()), JSON.stringify({ runs: seen.value, pieces: read.value }));
+      void nextTick(sync);   // what the page shows is read once it has settled on the tab it opens on: until then it is a provisional one, which nothing was shown by
+      return;
     }
     if (open()) seen.value = runs() ?? 0;
     const shown = pieces.shown();

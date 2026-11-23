@@ -51,6 +51,11 @@ const main = (x: CardAwaited, id: string) => (picked.value?.decision === x.id ? 
 function onBar(e: MouseEvent) {
   if (!(e.target as Element).closest(".card-options, .card-decision__open")) open.value = !open.value;
 }
+/** The band's own margin, around its line (the section, an article), is the line's: a click there acts as one on the ground. */
+function onMargin(e: MouseEvent) {
+  const el = e.target as Element;
+  if (el === e.currentTarget || el.classList.contains("card-decision")) open.value = !open.value;
+}
 function fold() {
   if (!open.value) return;
   open.value = false;
@@ -59,7 +64,7 @@ function fold() {
 </script>
 
 <template>
-  <section class="card-ask" :aria-label="t('card.decisions.label')" :data-open="open" data-test="card-decisions" @keydown.esc="fold">
+  <section class="card-ask" :aria-label="t('card.decisions.label')" :data-open="open" data-test="card-decisions" @click="onMargin" @keydown.esc="fold">
     <article v-for="({ x, on, says }, i) in rows" :key="x.id" class="card-decision" :data-decision="x.id">
       <div class="card-decision__bar" data-test="card-decision-bar" @click="onBar">
         <button ref="titles" type="button" class="card-decision__title" :aria-expanded="open" :data-decision-label="x.id" data-test="card-decision-toggle">

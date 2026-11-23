@@ -902,6 +902,7 @@ test("« À toi » lists a decision awaited, then the questions open, then a con
     { talk: true, pieces: ["framing", "pr"] },
   );
   assert.deepEqual(all.map((i) => [i.kind, i.tab]), [["decision", "demo"], ["questions", "questions"], ["conversation", CARD_TALK_TAB], ["conversation", CARD_JOURNAL_TAB], ["piece", "framing"], ["piece", "pr"]]);
+  assert.equal(all[2]!.label, "Le handler", "the conversation says the role, not the name of the session (card-42)");
   assert.match(all[0]!.sub, /sur La démo v1 · ta décision/);
   assert.match(all[1]!.sub, /1 question ouverte/);
   const unread = forYou({ handler: { name: "card-42", awaits: false } as never }, { talk: true, pieces: [] });

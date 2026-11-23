@@ -35,7 +35,7 @@ const { mode, modes } = useMode();
 const { language, languages } = useLanguage();
 const drawer = useNavDrawer();
 const aside = useAsideDrawer();
-const { folded: collapsed, toggle } = useSidebar(() => !aside.narrow.value);   // folded by the Director's choice or for the page's room (AppPage's `wide`), which the rail's panel (under 1100 px) does not ask
+const { folded: collapsed, toggle } = useSidebar(() => route.meta.wide === true);   // folded by the Director's choice or for the page's room (`definePageMeta({ wide })`, read from the route: the page's setup comes after this render)
 // What the shell reads for one page alone is polled while that page is shown (read once, then again when it comes back): the Home's, the Observabilité tabs' badges.
 const onHome = () => route.path === "/";
 const onObservability = () => route.path.startsWith("/observability");

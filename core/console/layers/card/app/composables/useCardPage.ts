@@ -36,16 +36,8 @@ export function useCardPage(id: Ref<string>) {
     const n = version.shown.value;
     return data.value && shelf.value && n && cardArtifactHasPage(shelf.value) ? () => void navigateTo(cardArtifactPath(data.value!.card, shelf.value!.type, n)) : undefined;
   };
-  // « À toi »: what waits for the Director (the brick's, then the browser's: an unread message, the pieces new). Once listed an entry stays in its place, ticked when it no longer waits, until « Ranger » or the next load.
-  const kept = ref<CardForYouEntry[]>([]);
-  const listed = (more: { talk: boolean; pieces: readonly string[] }) => (data.value ? cardForYou(data.value, more, tongue.value, kept.value) : []);
-  watch(id, () => { kept.value = []; });
-  watch(seen.taken, (t) => { if (t && data.value) kept.value = cardForYou(data.value, { talk: seen.opened.value, pieces: seen.arrived.value }, tongue.value); });   // what the browser says is new at the page's opening, before any gesture
-  watch([data, seen.unread, seen.newPieces, tongue], () => { kept.value = listed({ talk: seen.unread.value, pieces: seen.newPieces.value }); }, { immediate: true });
-  const forYou = computed(() => kept.value);
-  const tidy = () => { kept.value = cardForYouTidy(kept.value); };
-  /** `n`: the next entry of « À toi » not dealt with, given only when one waits. */
-  const forYouNext = () => (kept.value.some((i) => !i.done) ? () => { const to = cardForYouNext(kept.value, tab.value); if (to) void setTab(to); } : undefined);
+  // « À toi »: what waits for the Director (the brick's, then the browser's: an unread message, the pieces new), see useCardForYou.
+  const { forYou, tidy, next: forYouNext } = useCardForYou(() => id.value, () => data.value, seen);
   const box = ref("");   // the box of a dag that is open (empty: the DAG in full); the page holds it, the dag draws it
   watch([id, tab], () => { box.value = ""; });
   /** The ready box after the one open, when there is one and it is not the one open: the act of « Prochaine boîte prête ». */
@@ -70,7 +62,7 @@ export function useCardPage(id: Ref<string>) {
       shelf.value?.form === "dag" ? dagNext() : undefined,
       data.value?.awaited.length && !data.value.card.archived_at && !cardAnswerAwaited(data.value.groups).length ? verdict.toggle : undefined,   // `d`: only where the band is drawn
       (by) => { const to = cardCourseStep(cardCourseRows(data.value ?? { course: [], groups: [] }), tab.value, by); if (to) void setTab(to); },   // `[` and `]`: along the frieze
-      forYouNext(),   // `n`: the next entry of « À toi »
+      forYouNext(() => tab.value, (to) => void setTab(to)),   // `n`: the next entry of « À toi »
     ),
     ...dag.acts(),
   }));

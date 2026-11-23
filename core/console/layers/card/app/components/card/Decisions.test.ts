@@ -52,6 +52,12 @@ test("it is unfolded by default; a click on the title, or on the band's ground, 
   (find("[data-test=card-option-validation-ok]") as HTMLButtonElement).click();
   await nextTick();
   assert.equal(open(), "true", "an option decides, it does not fold");
+  (find("[data-test=card-decisions]") as HTMLElement).click();   // the band's own margin, around its line
+  await nextTick();
+  assert.equal(open(), "false", "a click in the margin is a click on the band");
+  (find(".card-decision") as HTMLElement).click();
+  await nextTick();
+  assert.equal(open(), "true");
 });
 
 test("Échap folds it and puts the focus back on the title", async () => {

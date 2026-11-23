@@ -2,12 +2,12 @@
 // props); and a page's rail: AppPage declares it (useAsideClaim), the layout holds its behaviour (panel, fold) and shows its button; its
 // sections (BaseFold) declare themselves to it, and the folded rail shows their icons (utils/rail.ts).
 /** The sidebar: folded by the Director's choice (`collapsed`, remembered) or for the page's room (`squeezed`: a page that asks for it, AppPage's
- *  `wide`; never remembered, the Director's unfold wins until the page changes). `room`: whether a fold for room applies now (not when the page's
- *  rail is a panel, under 1100 px: the sidebar is then as the Director left it). */
-export const useSidebar = (room: () => boolean = () => true) => {
+ *  `wide`; never remembered, the Director's unfold wins until the page changes). `wide`: whether the route asks for that room (its meta): the layout
+ *  draws before the page's setup runs, so the fold is read from the route, for the server's render and the browser's to be one; it holds at any
+ *  width (the rail's panel, under 1100 px, leaves the sidebar folded too: no second switch once mounted). */
+export const useSidebar = (wide: () => boolean = () => false) => {
   const collapsed = usePref<boolean>("debussy-sidebar-collapsed", false);
-  const asked = useState("sidebar-squeezed", () => false);
-  const squeezed = computed({ get: () => asked.value && room(), set: (v: boolean) => (asked.value = v) });
+  const squeezed = useState("sidebar-squeezed", () => wide());
   const sidebar = { collapsed, squeezed };
   return { collapsed, squeezed, folded: computed(() => sidebarFolded(sidebar)), toggle: () => sidebarToggle(sidebar) };
 };

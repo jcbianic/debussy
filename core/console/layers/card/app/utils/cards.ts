@@ -200,9 +200,9 @@ export function cardForYou(d: Pick<CardDetail, "awaited" | "waiting" | "handler"
     if (piece) now.push(entry(`decision:${x.id}`, "decision", piece.type, x.label, t("card.forYou.decisionOn", { piece: piece.label, n: shelf?.versions.at(-1)?.n ?? 1 })));
   }
   for (const s of cardAnswerAwaited(d.groups)) now.push(entry(`questions:${s.type}`, "questions", s.type, s.label, t("card.questions.open", { n: s.open })));
-  if (d.handler?.awaits) now.push(entry("conversation:handler", "conversation", CARD_TALK_TAB, d.handler.name, t("card.forYou.talkAwaits")));
+  if (d.handler?.awaits) now.push(entry("conversation:handler", "conversation", CARD_TALK_TAB, t("card.forYou.talkWith"), t("card.forYou.talkAwaits")));
   for (const w of d.waiting) now.push(entry(`conversation:${w.id}`, "conversation", CARD_JOURNAL_TAB, w.actor_name, w.label));
-  if (news.talk && !d.handler?.awaits && d.handler) now.push(entry("handler", "handler", CARD_TALK_TAB, t("card.forYou.handler"), t("card.forYou.handlerSaid", { who: d.handler.name })));
+  if (news.talk && !d.handler?.awaits && d.handler) now.push(entry("handler", "handler", CARD_TALK_TAB, t("card.forYou.handler"), t("card.forYou.handlerSaid")));
   const listed = new Set(now.map((i) => i.tab));
   for (const r of cardCourseRows(d)) {
     if (r.kind !== "piece" || !news.pieces.includes(r.tab) || listed.has(r.tab) || !r.version) continue;

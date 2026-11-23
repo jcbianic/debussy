@@ -3,7 +3,7 @@
 // a line (`head="line"`): the title and its meta, then the description's button, what awaits the Director, its state and Pause. Under it, its dashboard: what is asked, its course as a frieze in its left column (its stages, its decisions, its pieces), what it awaits at its foot (decisions, lines that wait for an answer); in the rail, what it is doing and what it cost, its agents (a
 // click talks to one about the card), what it holds, its figures, and its settings. It
 // alone reads and acts (useCardPage); the components present.
-definePageMeta({ crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("card.title"), to: "/observability/cards" }, { param: "id" }], commands: CARD_COMMANDS });
+definePageMeta({ wide: true, crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("card.title"), to: "/observability/cards" }, { param: "id" }], commands: CARD_COMMANDS });
 const { t } = useI18n();
 const { lasting } = useFormat();
 const route = useRoute();
