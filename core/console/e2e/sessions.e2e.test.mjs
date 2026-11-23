@@ -5109,6 +5109,67 @@ test("the card's feedback buffer: comments on two boxes wait, show in the folded
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
+const NOTES_BOARD = `[board]
+name = "Notes"
+[[types]]
+id = "work"
+handler = "card-handler"
+[[types.artifacts]]
+id = "framing"
+label = "Le cadrage"
+[[states]]
+id = "framing"
+`;
+
+test("a framing is commented in the Formatted view, blocks and a range, in one send; a block and the Source view point at the same line, whatever the line breaks", EACH, async () => {
+  writeFileSync(join(instance, "boards", "notes.toml"), NOTES_BOARD);
+  for (let i = 0; i < 100 && (await gateway(`/boards/notes`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un cadrage à commenter", board: "notes" }) })).json();
+  const path = join(tmp, "cadrage.md");
+  // \u2028 and \x0c are line breaks for the brick (splitlines) and not for a `\n` split: the block after them must stay on its line
+  writeFileSync(path, "# Cadrage\n\nUn para\u2028graphe\n\n- un\n- deux\n\nFin\x0csuite\n\nDernier\n");
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "framing", "--file", path).status, 0);
+  const posts = [];
+  page.on("request", (r) => { if (r.method() === "POST" && /\/cards\/\d+\/comments$/.test(r.url())) posts.push(r.url()); });
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto(`${BASE}/boards/notes/cards/${id}/artifacts/framing/1`);
+  await hydrated();
+  const add = (from) => page.locator(`.md [data-from="${from}"] > .source__gut [data-test=source-add]`);
+  const comment = async (text) => {
+    await page.fill("[data-test=source-composer] textarea", text);
+    await page.click("[data-test=source-queue]");
+  };
+  await page.locator(`.md [data-from="1"]`).hover();
+  await add(1).click();
+  await comment("Le titre.");
+  await page.locator(`.md [data-from="3"]`).hover();
+  await add(3).click();
+  await comment("Ce paragraphe.");
+  await page.locator(`.md [data-from="6"]`).hover();
+  await add(6).click();
+  await page.locator(`.md [data-from="7"]`).hover();
+  await add(7).click({ modifiers: ["Shift"] });
+  await comment("Cette liste.");
+  assert.equal(await page.locator("[data-test=card-buffered]").count(), 3);
+  assert.equal(posts.length, 0, "nothing is sent by itself");
+  await page.click("[data-test=card-buffer-send]");
+  await page.locator("[data-test=card-buffer-none]").waitFor();
+  assert.equal(posts.length, 1, "one send, one request");
+  const journal = debussy("journal", "--scope", `card:${id}`);
+  assert.equal(journal.status, 0, journal.stderr);
+  assert.match(journal.stdout, /:6-7 : Cette liste\./);
+  assert.match(journal.stdout, /:3 : Ce paragraphe\./);
+  assert.equal((journal.stdout.match(/ : (Le titre|Ce paragraphe|Cette liste)\./g) ?? []).length, 3, journal.stdout);
+  // the Source view shows the same notes, and the block « Fin… » (after the exotic breaks) sits on the line the brick counts
+  await page.click("[data-test=artifact-page] >> text=Source");
+  await page.locator("[data-test=source-row]").first().waitFor();
+  assert.equal(await page.locator("[data-test=source-note-sent]", { hasText: "Cette liste." }).count(), 1);
+  assert.equal(await page.locator("[data-test=source-row]").count(), 12);
+  assert.match(await page.locator("#L9").innerText(), /Fin/);
+  assert.match(await page.locator("#L10").innerText(), /suite/);
+  await page.setViewportSize({ width: 1200, height: 800 });
+});
+
 test("the reader chooses their language in Apparence: no reload, it survives a reload and a new context, another instance's cookie is ignored", EACH, async () => {
   const [name, value] = [cookie.split("=")[0], cookie.slice(cookie.indexOf("=") + 1)];
   const session = { name, value, url: BASE, httpOnly: true };
