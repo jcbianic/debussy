@@ -429,6 +429,20 @@ def test_the_first_message_to_the_steward_makes_it_born_an_agent_of_the_board_it
     assert d.steward is not None and d.steward.name == "steward-b" and [x.name for x in d.sessions] == ["steward-b"]
 
 
+def test_a_message_to_a_closed_conversation_of_the_steward_erases_its_outcome_and_leaves_it_archived(world):
+    (world.folder.parent / "agents").mkdir()
+    (world.folder.parent / "agents" / "board-steward.toml").write_text('model = "opus"\ninstructions = "Veille."\n')
+    world.define("b", TWO)
+    told = world.boards.tell("b", "Où en est-on ?")
+    world.agent.finish(told.run, result="Là.")
+    world.sessions.sweep()
+    world.assignments.close("steward-b", "done")
+    assert world.assignments.get("assignment:1").assignment.outcome == "done"
+    world.boards.tell("b", "Reviens.", conversation="steward-b")
+    shown = world.assignments.get("assignment:1").assignment
+    assert shown.outcome == "" and shown.archived  # Board's door goes through Agent's `tell` (ADR 0092, D4)
+
+
 def test_a_steward_no_file_names_is_the_agent_that_comes_from_the_board_steward_template_whatever_its_id(world):
     (world.folder.parent / "agents").mkdir()
     (world.folder.parent / "agents" / "beethoven.toml").write_text('template = "board-steward"\nmodel = "opus"\ninstructions = "Veille."\n')

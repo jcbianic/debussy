@@ -83,3 +83,36 @@ def test_the_serialized_view_carries_working_and_outcome(world):
     kept(world)
     dumped = world.assignments.get("keeper-9").assignment.model_dump()
     assert dumped["working"] is True and dumped["outcome"] == ""
+
+
+def closed(w):
+    rests(w, kept(w))
+    w.assignments.close("keeper-9", "done")
+    assert w.assignments.get("keeper-9").assignment.outcome == "done"
+
+
+def test_a_message_to_a_closed_conversation_erases_its_outcome_and_leaves_it_archived(world):
+    closed(world)
+    told = world.assignments.tell(AssignmentTell(name="assignment:1", text="Encore une chose."), Caller("director", ""))
+    shown = world.assignments.get("assignment:1").assignment
+    assert shown.outcome == "" and shown.archived
+    assert world.sessions.get(told.session).session.archived
+
+
+def test_converse_at_the_steward_thread_erases_the_outcome_too(world):
+    at = Birth(role="keeper", owner="ticket:b", thread="steward", cwd="/w", brief="Tu veilles.")
+    first = world.assignments.converse("", "Bonjour", at=at, director_only=False)
+    rests(world, first)
+    name = world.assignments.owned("ticket:b").assignments[0].name
+    world.assignments.close(name, "dropped")
+    world.assignments.converse("", "Reviens.", at=at, director_only=False, conversation=name)
+    [shown] = world.assignments.list(owner="ticket:b", archived=True).assignments
+    assert shown.outcome == "" and shown.archived
+
+
+def test_a_refused_message_leaves_the_outcome_alone(world):
+    closed(world)
+    with pytest.raises(DomainError) as e:
+        world.assignments.converse("keeper", "Hop", Caller("session", "s1"), conversation="keeper-9")
+    assert e.value.code == "DIRECTOR"
+    assert world.assignments.get("keeper-9").assignment.outcome == "done"
