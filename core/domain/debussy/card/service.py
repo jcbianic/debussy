@@ -2406,28 +2406,29 @@ class Cards:
         with self._lock:
             c = self._need(key)
         reach = self._reach(c.id)
-        found = sorted(reach.assigned, key=lambda x: (x[0], x[1].born_at, x[1].id))
-        mine = next((x for x in found if (party and party in (x[1].key, x[1].name)) or (not party and x[0] == 0)), None)
+        members = self._missions(reach)
+        who = rel.party_of(members)
+        named = {a.key: a.name for _, a, _ in reach.assigned}  # an assignment answers by its name (`relations` shows its label)
+        mine = next((m for m in members if (party and party in (m.key, m.name, named.get(m.key))) or (not party and m.depth == 0)), None)
         if mine is None:
-            raise not_found("PARTY", f"carte {c.id} : pas d'affectation {party!r}" if party else f"carte {c.id} : pas de handler")
-        who = rel.party_of([rel.Member(x[1].key, x[1].name, x[1].owner, x[1].owner_name, x[0], agent=x[1].role) for x in found])
-        theirs = [x for x in found if who[x[1].key] == who[mine[1].key]]
-        a, sessions = theirs[0][1], [s for x in theirs for s in x[2]]
+            raise not_found("PARTY", f"carte {c.id} : pas de partie {party!r}" if party else f"carte {c.id} : pas de handler")
+        theirs = [m for m in members if who[m.key] == who[mine.key]]
+        sessions = [sid for m in theirs for sid in m.sessions]
         used = []
-        for s in sessions:
-            starts = {r.n: r.started_at for r in self._sessions.get(s.id).runs}
+        for sid in sessions:
+            starts = {r.n: r.started_at for r in self._sessions.get(sid).runs}
             try:
-                t = self._sessions.trace(s.id)
+                t = self._sessions.trace(sid)
             except DomainError, OSError:
-                used.append(rel.Used(s.id, readable=False))
+                used.append(rel.Used(sid, readable=False))
                 continue
             used.append(
                 rel.Used(
-                    s.id,
+                    sid,
                     calls=[
                         rel.Call(
                             step.tool.at or starts.get(r.n, ""),
-                            s.id,
+                            sid,
                             r.n,
                             step.tool.name,
                             step.tool.arg,
@@ -2446,7 +2447,7 @@ class Cards:
                     at=max(starts.values(), default=""),
                 )
             )
-        return rel.instruments(c.id, a.key, a.name, used)
+        return rel.instruments(c.id, theirs[0].key, named.get(theirs[0].key, theirs[0].name), used)
 
     def works(self, agent: str) -> builtins.list[PostWork]:
         """The work of each handler post `agent` holds (ADR 0042, D9), in its boards' order then its types': the post is one per

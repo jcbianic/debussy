@@ -309,3 +309,64 @@ def test_the_key_or_the_name_of_any_mission_of_a_party_reads_the_whole_party_und
     assert (whole.party, whole.party_name, [(t.name, t.uses) for t in whole.tools]) == (oldest, "dev-1", [("Bash", 2)])
     assert world.cards.instruments(str(card), party=newer) == whole
     assert world.cards.instruments(str(card), party="dev-2") == whole
+
+
+# ---- a sub-session is a party (`session tell --create`), read through the same missions as `relations`
+
+
+def sub(world, parent, name, role="", text="Fais-le."):
+    return world.sessions.tell(
+        Tell(name=name, text=text, start=Start(owner=f"session:{parent}", role=role, cwd="/w")), Caller("session", parent)
+    )
+
+
+def test_a_sub_session_party_is_read_by_its_name_or_its_key(world, card):
+    me = world.sessions.get(f"card-{card}").session.id
+    told = sub(world, me, "aide")
+    world.agent.call(told.run, "Bash", "git fetch")
+    by_name = world.cards.instruments(str(card), party="aide")
+    assert (by_name.party, by_name.party_name, [(t.name, t.uses) for t in by_name.tools]) == (
+        f"session:{told.session}",
+        "aide",
+        [("Bash", 1)],
+    )
+    assert world.cards.instruments(str(card), party=f"session:{told.session}") == by_name
+
+
+def test_sub_sessions_of_one_agent_add_up_their_traces_under_the_oldest_mission(world, card):
+    me = world.sessions.get(f"card-{card}").session.id
+    world.at = "2026-11-08T10:01:00Z"
+    one = sub(world, me, "dev-a", "developer")
+    world.at = "2026-11-08T10:02:00Z"
+    two = sub(world, me, "dev-b", "developer")
+    world.agent.call(one.run, "Bash", "git fetch")
+    world.agent.call(two.run, "Bash", "git push")
+    got = world.cards.instruments(str(card), party="dev-b")
+    assert (got.party, got.party_name) == (f"session:{one.session}", "dev-a")
+    [bash] = got.tools
+    assert (bash.uses, sorted(c.session for c in bash.calls)) == (2, sorted([one.session, two.session]))
+
+
+def test_the_handler_s_instruments_hold_its_own_sessions_and_none_of_its_sub_sessions(world, card):
+    me = world.sessions.get(f"card-{card}").session.id
+    told = sub(world, me, "aide")
+    world.agent.call(told.run, "Bash", "git fetch")
+    world.agent.call(world.sessions.get(me).runs[0].id, "Read", "/w/a")
+    got = world.cards.instruments(str(card))
+    assert (got.party_name, [t.name for t in got.tools]) == (f"card-{card}", ["Read"])
+
+
+def test_every_party_relations_shows_is_one_instruments_answers_for_under_the_same_key_and_name(world, card):
+    me = world.sessions.get(f"card-{card}").session.id
+    delegate(world, card, "dev-1")
+    sub(world, me, "dev-a", "reviewer")
+    sub(world, me, "dev-b", "reviewer")
+    sub(world, me, "aide")
+    parties = world.cards.relations(str(card)).parties
+    assert len(parties) >= 5
+    for p in parties:
+        if p.kind == "assignment":
+            got = world.cards.instruments(str(card), p.key)
+            assert got.party == p.key
+            assert got.party_name == p.name or p.key.startswith("assignment:")  # an assignment is told by its name here, its label there
+            assert world.cards.instruments(str(card), p.name).party == p.key

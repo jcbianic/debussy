@@ -1364,3 +1364,13 @@ def test_relations_says_off_handler_on_the_line_of_a_party_that_wrote_outside_on
     assert [m["lateral"] for m in json.loads(cli("card", "relations", "--id", "1", "--json").output)["messages"] if m["kind"] == "message"][
         -2:
     ] == [True, True]
+
+
+def test_instruments_answers_for_a_sub_session_by_its_name(world, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    me = world.sessions.get("card-1").session.id
+    world.sessions.tell(Tell(name="aide", text="Fais-le.", start=Start(owner=f"session:{me}", cwd="/w")), Caller("session", me))
+    r = cli("card", "instruments", "--id", "1", "--party", "aide")
+    assert r.exit_code == 0
+    assert r.output.splitlines()[0] == "card 1  aide"

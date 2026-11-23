@@ -32,7 +32,7 @@
         between it and the party above it, and when they first spoke
     debussy card instruments --id N [--party NAME] [--json]
         what a party used on the card, over its sessions: its tools most used first (Bash with its commands), its skills, its connectors (MCP servers, each with its tools);
-        the party is the name or key of an assignment of the card, or of any mission of its party (default: its handler). Read from their traces: dearer than the others
+        the party is the name or key of any mission of the card, an assignment or a sub-session (default: its handler). Read from their traces: dearer than the others
     debussy card list [--board B [--agent A]] [--state S] [-q TEXT] [-a] [--limit N] [--offset N] [--json]
         the cards not archived, newest first (-a: the archived ones too; --agent: those A serves on the board, as its count in `board show`)
     debussy card state --id N --to S [--json]
@@ -487,7 +487,8 @@ def relations(id: Id = "", as_json: Json = False) -> None:
 Party = Annotated[
     str,
     typer.Option(
-        "--party", help="An assignment of the card, by name or key; any mission of a party gives the party (default: its handler)."
+        "--party",
+        help="A party of the card, by the name or key of any of its missions (an assignment or a sub-session); default: its handler.",
     ),
 ]
 
