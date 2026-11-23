@@ -275,3 +275,54 @@ def test_no_claude_logout_while_a_claude_session_runs_but_a_vibe_one_does_not_bl
     with pytest.raises(DomainError) as e:
         world.accounts.logout()
     assert kind(e) == (Kind.REFUSED, "RUNNING")
+
+
+# ---------------------------------------------------------------------------------------------------------------------- `vibe --setup`
+
+
+def test_setup_gives_the_terminal_to_vibe_under_the_instance_s_folder_and_no_key_of_the_shell(world, monkeypatch):
+    monkeypatch.setenv("MISTRAL_API_KEY", "sk-shell-0000zzzz")
+    monkeypatch.setenv("VIBE_ACTIVE_MODEL", "other")
+    world.vibe(setup_key=KEY)
+    a = world.accounts.setup(harness="vibe")
+    call = world.vibe_said()["calls"][-1]
+    assert call["args"] == ["--setup"] and call["shell_key"] is False
+    assert call["vibe_env"] == {"VIBE_HOME": str(world.vibe_dir), "VIBE_TEST_DISABLE_KEYRING": "1"}
+    assert (a.logged_in, a.hint, a.source) == (True, "abcd", ".env")
+
+
+def test_setup_puts_the_file_back_in_mode_0600(world):
+    world.vibe(setup_key=KEY)
+    world.accounts.setup(harness="vibe")
+    assert stat.S_IMODE((world.vibe_dir / ".env").stat().st_mode) == 0o600
+
+
+def test_setup_without_a_key_in_the_file_is_invalid_and_keeps_nothing_elsewhere(world):
+    world.vibe(setup_code=0)
+    with pytest.raises(DomainError) as e:
+        world.accounts.setup(harness="vibe")
+    assert kind(e) == (Kind.INVALID, "NO_KEY") and "MISTRAL_API_KEY" in e.value.why
+    assert not world.accounts.show("vibe").logged_in and not (world.vibe_dir / ".env").exists()
+
+
+def test_setup_that_vibe_ends_in_failure_is_invalid_even_with_a_key(world):
+    world.vibe(setup_key=KEY, setup_code=1)
+    with pytest.raises(DomainError) as e:
+        world.accounts.setup(harness="vibe")
+    assert kind(e) == (Kind.INVALID, "NO_KEY")
+
+
+def test_setup_is_vibe_s_alone_and_the_director_s(world):
+    with pytest.raises(DomainError) as e:
+        world.accounts.setup(harness="claude")
+    assert kind(e) == (Kind.INVALID, "SETUP")
+    sid = world.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd="."))).session
+    with pytest.raises(DomainError) as e:
+        world.accounts.setup(Caller("session", sid), "vibe")
+    assert kind(e) == (Kind.REFUSED, "DIRECTOR_ONLY")
+
+
+def test_setup_leaves_the_provider_port_alone(world):
+    from debussy.account.provider import Setup
+
+    assert isinstance(world.accounts._providers["vibe"], Setup) and not isinstance(world.accounts._providers["claude"], Setup)

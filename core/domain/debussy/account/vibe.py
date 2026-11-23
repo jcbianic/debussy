@@ -7,6 +7,9 @@ Identity, plan and end date are not said: Vibe does not say them. The only file 
     prompt = vibe.login()            the address of the console where a key is made (CONSOLE_URL), waiting for the key
     prompt.answer(key)               the key written (atomically, mode 0600, the other lines kept), then tried by `probe`: a key Vibe
                                      refuses is taken out again, and the answer is a failure
+    vibe.setup()                     `vibe --setup` run in the caller's terminal, waited for, under VIBE_HOME and VIBE_TEST_DISABLE_KEYRING=1 (the
+                                     key goes to the file, not the Mac's keychain), without the shell's key nor any other `VIBE_*`; the file
+                                     then put back in mode 0600
     vibe.logout()                    the key's line taken out of the file, the others kept
     vibe.probe(folder)               the smallest `vibe -p` (one turn, a few tokens, no tool), run in `folder`, empty, under VIBE_HOME and
                                      without the shell's own key; its export goes to a folder that is then removed
@@ -17,7 +20,6 @@ NOT_FOUND (`VIBE`)."""
 
 from __future__ import annotations
 
-import contextlib
 import os
 import re
 import subprocess
@@ -26,11 +28,14 @@ from pathlib import Path
 from typing import Literal
 
 from debussy.account.provider import Answer, Probe, Status
+from debussy.kernel import dotenv
 from debussy.kernel.errors import invalid, not_found
 
 CONSOLE_URL = "https://console.mistral.ai/api-keys"
 VAR = "MISTRAL_API_KEY"
 TIMEOUT = 60.0  # a turn of the model, not a local command
+SETUP = ("--setup",)  # Vibe's own sign-in screen: the browser, then the key into `<VIBE_HOME>/.env`
+NO_KEYRING = "VIBE_TEST_DISABLE_KEYRING"  # a test variable of Vibe, and the only way to keep its key out of the Mac's keychain
 VALID = re.compile(r"[^\s'\"#\\]{1,200}")  # one word a line of a `.env` holds as it is
 HINT_FROM = 12  # a key shorter than this is not hinted at: four characters would be a third of it
 PROBE = ("-p", "ping", "--max-turns", "1", "--max-tokens", "20", "--enabled-tools", "none", "--output", "json")
@@ -48,6 +53,19 @@ class Vibe:
 
     def login(self) -> KeyPrompt:
         return KeyPrompt(self)
+
+    def setup(self) -> Answer:
+        """`vibe --setup`, in front of the person: its screen, its browser. Nothing of the shell's Vibe reaches it but the folder's and the
+        keyring switch, so the key lands in the instance's `.env`; the file is then put back in mode 0600."""
+        env = {k: v for k, v in os.environ.items() if k != VAR and not k.startswith("VIBE_")}
+        env |= {"VIBE_HOME": str(self._dir), NO_KEYRING: "1"}
+        self._dir.mkdir(parents=True, exist_ok=True)
+        try:
+            r = subprocess.run([self._vibe, *SETUP], env=env)
+        except OSError as e:
+            raise not_found("VIBE", f"{self._vibe} --setup : {e}") from None
+        dotenv.secure(self._dir / ".env")
+        return Answer(r.returncode, "")
 
     def logout(self) -> Answer:
         self._write(None)
@@ -77,47 +95,10 @@ class Vibe:
     # ------------------------------------------------------------------------------------------------------------------ the key
 
     def _key(self) -> str:
-        """The key as Vibe reads it from the file: the last line that sets it, quotes and `export` dropped; "" none."""
-        key = ""
-        for line in self._lines():
-            if (m := setting(line)) is not None:
-                key = m
-        return key
-
-    def _lines(self) -> list[str]:
-        try:
-            return (self._dir / ".env").read_text().splitlines()
-        except OSError, UnicodeDecodeError:
-            return []
+        return dotenv.read(self._dir / ".env", VAR)
 
     def _write(self, key: str | None) -> None:
-        """The file replaced whole, in mode 0600, with the key's line set (`key`) or taken out (None) and every other line as it was."""
-        lines: list[str] = []
-        placed = key is None
-        for line in self._lines():
-            if setting(line) is None:
-                lines.append(line)
-            elif not placed:  # the first line that set it keeps its place; a second one, shadowing it, goes
-                lines.append(f"{VAR}={key}")
-                placed = True
-        if not placed:
-            lines.append(f"{VAR}={key}")
-        text = "".join(f"{line}\n" for line in lines)
-        self._dir.mkdir(parents=True, exist_ok=True)
-        target = self._dir / ".env"
-        if key is None and not target.exists():
-            return
-        tmp = self._dir / f".env.{os.getpid()}.tmp"
-        try:
-            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-            with os.fdopen(fd, "w") as f:
-                f.write(text)
-                f.flush()
-                os.fsync(f.fileno())
-            os.replace(tmp, target)
-        finally:
-            with contextlib.suppress(OSError):
-                tmp.unlink()
+        dotenv.write(self._dir / ".env", VAR, key)
 
 
 class KeyPrompt:
@@ -150,15 +131,6 @@ class KeyPrompt:
 
     def cancel(self) -> None:
         return None
-
-
-def setting(line: str) -> str | None:
-    """The value a line of a `.env` gives to MISTRAL_API_KEY (quotes and `export` dropped); None when it gives it to nothing else."""
-    s = line.strip().removeprefix("export ").lstrip()
-    name, eq, value = s.partition("=")
-    if not eq or name.strip() != VAR:
-        return None
-    return value.strip().strip("\"'")
 
 
 def clean(text: str, key: str) -> str:

@@ -36,6 +36,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from debussy.kernel import dotenv
 from debussy.kernel.work import Work
 from debussy.session._supervise import SUPERVISOR
 from debussy.session._supervise import alive as process_alive
@@ -151,15 +152,7 @@ class VibeLocal:
         return Ref(launch.run, proc.pid, launch.session, harness="vibe", native=native)
 
     def _has_key(self) -> bool:
-        try:
-            lines = (self._home / ".env").read_text().splitlines()
-        except OSError:
-            return False
-        for line in lines:
-            name, eq, value = line.strip().removeprefix("export ").strip().partition("=")
-            if eq and name.strip() == KEY and value.strip().strip("\"'"):
-                return True
-        return False
+        return bool(dotenv.read(self._home / ".env", KEY))
 
     def translate(self, launch: Launch, *, resume: bool = False, native: str = "") -> list[str]:
         """The whole of what follows `vibe` on the command line: the run's flags, and the launch's kit in Vibe's words. Writes the files
