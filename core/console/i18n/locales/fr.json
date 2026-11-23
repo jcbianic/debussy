@@ -504,6 +504,13 @@
         "title": "Budget atteint : rien de nouveau ne démarre",
         "detail": "dépensé = runs terminés ; relevez ou levez le budget dans le rail des Sessions"
       },
+      "quota": {
+        "title": "Quota atteint ({window}) : rien ne démarre",
+        "fiveHour": "5 heures",
+        "sevenDay": "7 jours",
+        "until": "repart à {at}",
+        "unknown": "l'heure de reprise n'est pas connue : Debussy relit le quota"
+      },
       "pace": {
         "title": "Rythme dépassé : rien de nouveau ne démarre"
       },

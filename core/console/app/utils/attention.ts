@@ -2,7 +2,7 @@
 // writes the sentences, once, for the Home and the Instance page. `why` is the one text that is not ours (another module wrote it): shown
 // as it comes. Without Vue or Nuxt.
 import type { Schemas } from "./gateway.gen";
-import type { Tongue } from "./format.ts";
+import { hour, localZone, type Tongue } from "./format.ts";
 
 export type Attention = Schemas["Attention"];
 export type AttentionChange = Schemas["Change"];
@@ -21,7 +21,7 @@ export function changeSaid(c: AttentionChange, { t }: Tongue): string {
 }
 
 /** The title and the detail of an attention ("" when it has none), from its kind and its facts. */
-export function attentionWords(a: Attention, tongue: Tongue): { title: string; detail: string } {
+export function attentionWords(a: Attention, tongue: Tongue, zone: string = localZone()): { title: string; detail: string } {
   const { t } = tongue;
   switch (a.kind) {
     case "ledger_mismatch": {
@@ -42,6 +42,10 @@ export function attentionWords(a: Attention, tongue: Tongue): { title: string; d
     case "session_failed": return {
       title: a.status === "failed" ? t("shell.attention.session_failed.failed", { name: a.session_name }) : t("shell.attention.session_failed.lost", { name: a.session_name }),
       detail: a.session_title,
+    };
+    case "quota": return {
+      title: t("shell.attention.quota.title", { window: a.window === "five_hour" ? t("shell.attention.quota.fiveHour") : t("shell.attention.quota.sevenDay") }),
+      detail: a.until ? t("shell.attention.quota.until", { at: hour(a.until, zone) }) : t("shell.attention.quota.unknown"),
     };
     case "paused": return { title: t("shell.attention.paused.title"), detail: t("shell.attention.paused.detail") };
     case "budget": return { title: t("shell.attention.budget.title"), detail: t("shell.attention.budget.detail") };

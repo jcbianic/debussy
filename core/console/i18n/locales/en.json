@@ -504,6 +504,13 @@
         "title": "Budget reached: nothing new starts",
         "detail": "spent = finished runs; raise or lift the budget in the Sessions rail"
       },
+      "quota": {
+        "title": "Quota reached ({window}): nothing starts",
+        "fiveHour": "5 hours",
+        "sevenDay": "7 days",
+        "until": "reopens at {at}",
+        "unknown": "no reopening time is known: Debussy reads the quota again"
+      },
       "pace": {
         "title": "Pace exceeded: nothing new starts"
       },

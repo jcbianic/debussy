@@ -8,6 +8,8 @@
         unreadable      bad    debussy.toml does not read                      start (a session of the instance, to fix it)
         not_restarted   bad    the last restart or update failed               —
         session_failed  bad    a session of the instance ended failed or lost  open (its page: the attention names it, `session`)
+        quota           bad    the quota is closed: a window Claude Code refused    —
+                               has not started again (`window`, `until`: "" no end known); replaces `pace`
         paused          warn   Debussy is paused (<runtime>/PAUSE)             —
         budget          warn   the sessions' budget is reached: nothing starts  —
         pace            warn   the quota's pace holds what would start (`why`)    —
@@ -34,6 +36,7 @@ from typing import TYPE_CHECKING, Literal
 
 from pydantic import Field
 
+from debussy.account import Closed
 from debussy.agent import AvatarView, Unfilled
 from debussy.kernel.instance import Instance, Ports
 from debussy.kernel.views import View
@@ -68,6 +71,7 @@ class Attention(View):
         "unreadable",
         "not_restarted",
         "session_failed",
+        "quota",
         "paused",
         "budget",
         "pace",
@@ -97,6 +101,8 @@ class Attention(View):
     changes: list[Change] = Field(default_factory=list)  # changed: the fields that differ
     unfilled: list[Unfilled] = Field(default_factory=list)  # unfilled: the agents, with their posts
     names: list[str] = Field(default_factory=list)  # template_changed: the avatars' file names
+    window: str = ""  # quota: the window that reopens last (five_hour, seven_day…)
+    until: str = ""  # quota: when it does; "" no end is known
     ledger: int = 0  # ledger_mismatch: the ledger's version, and the version this code reads
     reads: int = 0
 
@@ -172,6 +178,7 @@ def attention(
     ledger: int = 0,
     reads: int = 0,
     pace_held: str = "",
+    closed: Closed | None = None,
 ) -> list[Attention]:
     if instance is None:
         return []
@@ -194,11 +201,13 @@ def attention(
                 status="failed" if broken.status == "failed" else "lost",
             )
         )
+    if closed is not None:  # the quota's reason is what `pace_held` then says: one line, not two
+        out.append(Attention(kind="quota", tone="bad", window=closed.kind, until=closed.until))
     if paused:
         out.append(Attention(kind="paused", tone="warn"))
     if budget_held:
         out.append(Attention(kind="budget", tone="warn"))
-    if pace_held:
+    if pace_held and closed is None:
         out.append(Attention(kind="pace", tone="warn", why=pace_held))
     if budget_recomputed:
         out.append(Attention(kind="budget_recomputed", tone="warn"))

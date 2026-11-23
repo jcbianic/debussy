@@ -6,7 +6,7 @@ import { attentionWords, changeSaid, type Attention } from "./attention.ts";
 
 const fr = tongueOf("fr");
 const en = tongueOf("en");
-const facts = { act: "", session: "", session_name: "", session_title: "", status: "", why: "", cycle: "", count: 0, by: "", latest: "", running: "", source: "", updatable: false, changes: [], unfilled: [], template: "", name: "", ledger: 0, reads: 0 };
+const facts = { act: "", session: "", session_name: "", session_title: "", status: "", why: "", cycle: "", count: 0, by: "", latest: "", running: "", source: "", updatable: false, changes: [], unfilled: [], template: "", name: "", ledger: 0, reads: 0, window: "", until: "" };
 const a = (over: object): Attention => ({ ...facts, tone: "warn", ...over }) as unknown as Attention;
 const both = (item: Attention, french: [string, string], english: [string, string]) => {
   const f = attentionWords(item, fr), e = attentionWords(item, en);
@@ -44,6 +44,16 @@ test("a pause, a budget, a held line, a missing Product and a missing session ar
   assert.equal(attentionWords(a({ kind: "no_product" }), fr).detail, 'le dépôt qu\'elle fait avancer : product = "owner/name" dans debussy.toml');
   assert.equal(attentionWords(a({ kind: "no_product" }), en).title, "The instance has no Product");
   assert.equal(attentionWords(a({ kind: "no_session" }), en).title, "The instance has no session yet");
+});
+
+test("a closed quota is worded with its window and when it reopens, and says when no end is known", () => {
+  const seven = a({ kind: "quota", tone: "bad", window: "seven_day", until: "2026-11-09T16:00:00Z" });
+  const [f, e] = [attentionWords(seven, fr, "UTC"), attentionWords(seven, en, "UTC")];
+  assert.deepEqual([f.title, f.detail], ["Quota atteint (7 jours) : rien ne démarre", "repart à 16:00"]);
+  assert.deepEqual([e.title, e.detail], ["Quota reached (7 days): nothing starts", "reopens at 16:00"]);
+  assert.equal(attentionWords(a({ kind: "quota", tone: "bad", window: "five_hour", until: "" }), fr, "UTC").title, "Quota atteint (5 heures) : rien ne démarre");
+  assert.equal(attentionWords(a({ kind: "quota", tone: "bad", window: "five_hour", until: "" }), en, "UTC").detail, "no reopening time is known: Debussy reads the quota again");
+  assert.equal(attentionWords(seven, fr, "Europe/Paris").detail, "repart à 17:00");
 });
 
 test("a Debussy behind, with its plurals, and whether it can be updated from here", () => {

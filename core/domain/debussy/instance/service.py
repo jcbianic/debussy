@@ -140,6 +140,7 @@ class Keeper:
             budget_recomputed=st.budget_recomputed,
             pace_held=st.pace_held,
             queue_held=st.queue_held,
+            closed=st.closed,
             update=self._runtime.last(),
             unfilled=self._upkeep.unfilled(),
             avatars=self._upkeep.avatars(),

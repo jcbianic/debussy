@@ -573,6 +573,9 @@ class World:
             boards=self.boards,
             ids=self.registry,
             queue_held=lambda: self.queue.held(),
+            closed=lambda: (
+                self._made[-1].quota().closed if self._made else None
+            ),  # as `build.py` hands it: the quota's, read from the ledger
             extensions=extensions,
         )
 
