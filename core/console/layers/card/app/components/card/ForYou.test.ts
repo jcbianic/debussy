@@ -1,0 +1,46 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../../../test/mount.ts";
+import type { CardForYouEntry } from "../../utils/cards.ts";
+import ForYou from "./ForYou.vue";
+
+const item = (key: string, kind: CardForYouEntry["kind"], tab: string, more: Partial<CardForYouEntry> = {}): CardForYouEntry => ({ key, kind, tab, label: `L ${key}`, sub: `S ${key}`, done: false, ...more });
+const LIST = [item("decision:v", "decision", "demo"), item("questions:q", "questions", "questions"), item("piece:pr", "piece", "pr")];
+const text = (el: Element) => [...el.children].map((c) => c.textContent!.trim()).filter(Boolean).join(" ");
+
+test("« À toi » lists its entries, numbered, each with what it is and why it waits; the head counts them", async () => {
+  const { find, findAll } = await mount(ForYou, { items: LIST, active: "demo" });
+  assert.deepEqual(findAll("[data-test=card-foryou-item]").map(text), ["1 L decision:v S decision:v", "2 L questions:q S questions:q", "3 L piece:pr S piece:pr"]);
+  assert.equal(text(find("[data-test=card-foryou-head]")!), "3", "the head: its title, then the count");
+  assert.match(find("[data-test=card-foryou-head]")!.textContent!, /À toi/);
+  assert.equal(find("[data-test=card-foryou-tidy]"), null, "nothing to tidy");
+});
+
+test("a click asks for the view of the entry; the one open is marked as the current", async () => {
+  const { findAll, emitted } = await mount(ForYou, { items: LIST, active: "questions" });
+  const items = findAll("[data-test=card-foryou-item]");
+  assert.equal(items[1]!.getAttribute("aria-current"), "true");
+  assert.equal(items[0]!.getAttribute("aria-current"), "false");
+  (items[2] as HTMLButtonElement).click();
+  assert.deepEqual(emitted.open, [["pr"]]);
+});
+
+test("an entry dealt with stays where it is, ticked, with what became of it in place of why it waited; « Ranger » sends it away", async () => {
+  const list = [item("a", "piece", "pr", { done: true }), item("b", "questions", "questions", { done: true }), item("c", "decision", "demo")];
+  const { find, findAll, emitted } = await mount(ForYou, { items: list, active: "pr" });
+  const rows = findAll("[data-test=card-foryou-item]");
+  assert.equal(rows.length, 3, "no entry left the list");
+  assert.deepEqual(rows.map((r) => r.hasAttribute("data-done")), [true, true, false]);
+  assert.match(text(rows[0]!), /L a ouverte$/);
+  assert.match(text(rows[1]!), /L b répondu$/);
+  assert.doesNotMatch(text(rows[0]!), /\b1\b/, "a tick in place of the number");
+  assert.equal(text(find("[data-test=card-foryou-head]")!).split(" ")[0], "1", "the head counts what waits");
+  (find("[data-test=card-foryou-tidy]") as HTMLButtonElement).click();
+  assert.equal(emitted.tidy?.length, 1);
+});
+
+test("with no entry, nothing is drawn", async () => {
+  const { find } = await mount(ForYou, { items: [], active: "demo" });
+  assert.equal(find("[data-test=card-foryou-item]"), null);
+  assert.equal(find("[data-test=card-foryou]"), null);
+});

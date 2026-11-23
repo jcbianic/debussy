@@ -777,6 +777,22 @@
       "answers": "Decide without waiting for the answers",
       "deposit": "Decide without waiting for the new deposit"
     },
-    "awaitingAlone": "Yours: {n}"
+    "awaitingAlone": "Yours: {n}",
+    "forYou": {
+      "label": "For you",
+      "none": "nothing else",
+      "tidy": "Tidy the one dealt with | Tidy those dealt with",
+      "decisionOn": "on {piece} v{n} · your decision",
+      "talkAwaits": "awaits your answer",
+      "handler": "Handler's message",
+      "handlerSaid": "{who} wrote",
+      "newPiece": "new",
+      "newVersion": "v{n} new",
+      "read": "read",
+      "opened": "open",
+      "answered": "answered",
+      "decided": "decided",
+      "next": "next « For you »"
+    }
   }
 }

@@ -777,6 +777,22 @@
       "answers": "Trancher sans attendre les réponses",
       "deposit": "Trancher sans attendre le nouveau dépôt"
     },
-    "awaitingAlone": "À vous : {n}"
+    "awaitingAlone": "À vous : {n}",
+    "forYou": {
+      "label": "À toi",
+      "none": "rien d'autre",
+      "tidy": "Ranger la traitée | Ranger les traitées",
+      "decisionOn": "sur {piece} v{n} · ta décision",
+      "talkAwaits": "attend ta réponse",
+      "handler": "Message du handler",
+      "handlerSaid": "{who} a écrit",
+      "newPiece": "nouvelle",
+      "newVersion": "v{n} nouvelle",
+      "read": "lue",
+      "opened": "ouverte",
+      "answered": "répondu",
+      "decided": "tranché",
+      "next": "prochain « À toi »"
+    }
   }
 }

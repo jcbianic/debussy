@@ -100,3 +100,20 @@ test("↑ and ↓ move the focus along the lines of the list itself, without ope
   const none = await mount(Course, { ...PROPS(), active: "echange" });
   assert.equal((none.findAll("[role=tab]") as HTMLButtonElement[]).filter((b) => b.tabIndex === 0).length, 1, "the first line, when none is open");
 });
+
+test("a piece new has a full mark, a piece read a hollow one; a piece not deposited has neither", async () => {
+  const none = { ...PR, count: 0, versions: [] };
+  const { find } = await mount(Course, { ...PROPS({ groups: [{ label: "", types: [FRAMING, QUESTIONS, DEMO, none] }] }), fresh: ["demo"] });
+  const mark = (tab: string) => find(`[data-test=card-tab-${tab}] .card-line__mark`)!.getAttribute("data-seen");
+  assert.equal(mark("demo"), "new");
+  assert.equal(mark("framing"), "read");
+  assert.equal(mark("pr"), null);
+});
+
+test("the head of the column is the slot: « À toi » comes before the course", async () => {
+  const { find } = await mount(Course, PROPS(), { head: () => "HEAD" });
+  const nav = find("[data-test=card-course]")!;
+  assert.equal(nav.firstElementChild!.tagName, "DIV");
+  assert.equal(nav.firstElementChild!.textContent, "HEAD");
+  assert.equal(nav.lastElementChild!.tagName, "UL");
+});

@@ -11,7 +11,9 @@ export function useCardPage(id: Ref<string>) {
   const waiting = useCardAwaiting(id, () => data.value?.card.board);
   const journal = useJournal(() => `card:${id.value}`, { changed: () => data.value?.journal.length });
   const talking = ref(false);   // whether the talk tab is open: set below, for the tab is computed from what is seen
-  const seen = useCardSeen(() => id.value, () => (data.value ? data.value.handler?.runs ?? 0 : undefined), () => talking.value);
+  const pieces = computed(() => cardCourseRows(data.value ?? { course: [], groups: [] }).flatMap((r) => (r.kind === "piece" && r.version ? [{ type: r.tab, version: r.version }] : [])));
+  const shownPiece = ref<{ type: string; version: number } | null>(null);   // the piece the reading shows and its version, read once shown: set below, from the tab and its version
+  const seen = useCardSeen(() => id.value, () => (data.value ? data.value.handler?.runs ?? 0 : undefined), () => talking.value, { pieces: () => pieces.value, shown: () => shownPiece.value });
   // The tab it opens on is fixed once what was read is known: a verdict taken, or a message read, must not move the page off its tab.
   const opening = ref<string | null>(null);
   const tab = computed(() => cardTab(route.query.vue, data.value?.groups ?? [], opening.value ?? cardDefaultTab(data.value?.groups ?? [], seen.opened.value)));
@@ -27,11 +29,23 @@ export function useCardPage(id: Ref<string>) {
   const diff = useCardDiff(() => id.value, () => tab.value === CARD_DIFF_TAB, moved);
   const shelf = computed(() => data.value?.groups.flatMap((g) => g.types).find((t) => t.type === tab.value));
   const version = useCardVersion(() => shelf.value, () => `${id.value}/${tab.value}`);
+  watch(() => { const n = version.shown.value; return shelf.value && n && shelf.value.versions.some((v) => v.n === n) ? `${shelf.value.type}:${n}` : ""; },
+    (at) => { const i = at.lastIndexOf(":"); shownPiece.value = at ? { type: at.slice(0, i), version: Number(at.slice(i + 1)) } : null; }, { immediate: true });
   /** The page of the open tab's artifact, the version shown: given when the tab holds a version that has a page. */
   const openArtifact = () => {
     const n = version.shown.value;
     return data.value && shelf.value && n && cardArtifactHasPage(shelf.value) ? () => void navigateTo(cardArtifactPath(data.value!.card, shelf.value!.type, n)) : undefined;
   };
+  // « À toi »: what waits for the Director (the brick's, then the browser's: an unread message, the pieces new). Once listed an entry stays in its place, ticked when it no longer waits, until « Ranger » or the next load.
+  const kept = ref<CardForYouEntry[]>([]);
+  const listed = (more: { talk: boolean; pieces: readonly string[] }) => (data.value ? cardForYou(data.value, more, tongue.value, kept.value) : []);
+  watch(id, () => { kept.value = []; });
+  watch(seen.taken, (t) => { if (t && data.value) kept.value = cardForYou(data.value, { talk: seen.opened.value, pieces: seen.arrived.value }, tongue.value); });   // what the browser says is new at the page's opening, before any gesture
+  watch([data, seen.unread, seen.newPieces, tongue], () => { kept.value = listed({ talk: seen.unread.value, pieces: seen.newPieces.value }); }, { immediate: true });
+  const forYou = computed(() => kept.value);
+  const tidy = () => { kept.value = cardForYouTidy(kept.value); };
+  /** `n`: the next entry of « À toi » not dealt with, given only when one waits. */
+  const forYouNext = () => (kept.value.some((i) => !i.done) ? () => { const to = cardForYouNext(kept.value, tab.value); if (to) void setTab(to); } : undefined);
   const box = ref("");   // the box of a dag that is open (empty: the DAG in full); the page holds it, the dag draws it
   watch([id, tab], () => { box.value = ""; });
   /** The ready box after the one open, when there is one and it is not the one open: the act of « Prochaine boîte prête ». */
@@ -56,6 +70,7 @@ export function useCardPage(id: Ref<string>) {
       shelf.value?.form === "dag" ? dagNext() : undefined,
       data.value?.awaited.length && !data.value.card.archived_at && !cardAnswerAwaited(data.value.groups).length ? verdict.toggle : undefined,   // `d`: only where the band is drawn
       (by) => { const to = cardCourseStep(cardCourseRows(data.value ?? { course: [], groups: [] }), tab.value, by); if (to) void setTab(to); },   // `[` and `]`: along the frieze
+      forYouNext(),   // `n`: the next entry of « À toi »
     ),
     ...dag.acts(),
   }));
@@ -123,5 +138,5 @@ export function useCardPage(id: Ref<string>) {
     return done;
   };
   const briefOpen = usePref<boolean>("card-brief-open", false);   // the description folded to a line, for every card, kept for the viewer
-  return { ...card, decideOpen: verdict.open, consequences: verdict.consequences, unfoldVerdict: verdict.unfold, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, answer, metricsOpen, pausing, relieving, briefOpen, answerDrafts: drafts.answers, contexts: widened.contexts, captureDrafts: drafts.captures, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, chat: talk.chat, pair, lecture, centre, relations: related.relations, instruments: instrumented.reads, wantInstruments, awaitingCount: waiting.count, awaitingNext: waiting.next, ready, journal, tab, setTab, shown: version.shown, fresh: version.fresh, showVersion: version.show, texts, links, diff, timeline, cost: costed.data, recap: recapped.data };
+  return { ...card, decideOpen: verdict.open, consequences: verdict.consequences, unfoldVerdict: verdict.unfold, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, answer, metricsOpen, pausing, relieving, briefOpen, answerDrafts: drafts.answers, contexts: widened.contexts, captureDrafts: drafts.captures, decide, tell, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, forYou, newPieces: seen.newPieces, tidy, chat: talk.chat, pair, lecture, centre, relations: related.relations, instruments: instrumented.reads, wantInstruments, awaitingCount: waiting.count, awaitingNext: waiting.next, ready, journal, tab, setTab, shown: version.shown, fresh: version.fresh, showVersion: version.show, texts, links, diff, timeline, cost: costed.data, recap: recapped.data };
 }

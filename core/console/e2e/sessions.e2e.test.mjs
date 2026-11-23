@@ -1987,6 +1987,10 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   // The course is a frieze in the column at the panel's left: the demo, on which the decision is taken, is the open line and says it awaits the Director's view; no row of chips above the panel.
   assert.equal(await page.locator("[data-test=card-piece-demo]").count(), 0);
   assert.equal(await page.locator("[data-test=card-course] [data-test=card-tab-demo] .card-line__tag").getAttribute("data-state"), "awaits");
+  // « À toi » heads the column: the decision awaited is its first entry, which opens the demo; the demo, shown, is read (a hollow mark) and the entry does not move.
+  const first = page.locator("[data-test=card-course] [data-test=card-foryou-item]").first();
+  assert.match(await first.innerText(), /Validation/);
+  await page.locator("[data-test=card-course] [data-test=card-tab-demo] .card-line__mark[data-seen=read]").waitFor();   // read in the browser, once the page is hydrated
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-verdict-pieces.png") });   // for a demo, not a check
   // The verdict banner is in the flow and opaque, whatever the style: it does not cover the panel (no overlap), and its ground is opaque.
   for (const style of ["orbite", "clavier", "estampe", "partition", "contraste", "strip"]) {

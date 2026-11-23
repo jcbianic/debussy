@@ -19,7 +19,7 @@ test("a handler that ran since the talk was last open is unread; opening the tal
   open.value = true;
   await tick(0);
   assert.equal(result.unread.value, false);
-  assert.equal(localStorage.getItem("debussy:card-seen:7"), "2");
+  assert.deepEqual(JSON.parse(localStorage.getItem("debussy:card-seen:7")!), { runs: 2, pieces: {} });
   assert.equal(result.opened.value, true, "fixed when the page opened");
   runs.value = 3;
   await tick(0);
@@ -36,4 +36,54 @@ test("what was read is remembered by card: a card whose runs are all seen opens 
   const other = await mountComposable(() => useCardSeen(() => "9", () => 4, () => false));
   assert.equal(other.result.opened.value, true);
   await other.unmount();
+});
+
+test("the value kept today, a number, is read as the runs read: nothing is lost, and the pieces are then all new", async () => {
+  localStorage.clear();
+  localStorage.setItem("debussy:card-seen:20", "3");
+  const { result, unmount } = await mountComposable(() => useCardSeen(() => "20", () => 3, () => false, { pieces: () => [{ type: "plan", version: 1 }], shown: () => null }));
+  assert.equal(result.unread.value, false, "the runs read stay read");
+  assert.deepEqual(result.newPieces.value, ["plan"]);
+  await unmount();
+});
+
+test("a piece is read once its version was shown in the reading; a next version is new again; the server, which reads nothing, says nothing is new", async () => {
+  localStorage.clear();
+  const shown = ref<{ type: string; version: number } | null>(null);
+  const pieces = ref([{ type: "plan", version: 1 }, { type: "demo", version: 1 }]);
+  const { result, unmount } = await mountComposable(() => useCardSeen(() => "21", () => 0, () => false, { pieces: () => pieces.value, shown: () => shown.value }));
+  assert.deepEqual(result.newPieces.value, ["plan", "demo"]);
+  assert.deepEqual(result.arrived.value, ["plan", "demo"], "what was new when the page opened, fixed");
+  shown.value = { type: "plan", version: 1 };
+  await tick(0);
+  assert.deepEqual(result.newPieces.value, ["demo"]);
+  assert.deepEqual(result.arrived.value, ["plan", "demo"], "the page does not move at a click");
+  assert.deepEqual(JSON.parse(localStorage.getItem("debussy:card-seen:21")!).pieces, { plan: 1 });
+  pieces.value = [{ type: "plan", version: 2 }, { type: "demo", version: 1 }];
+  await tick(0);
+  assert.deepEqual(result.newPieces.value, ["plan", "demo"]);
+  await unmount();
+});
+
+test("the pieces read are kept by card, next to the runs read, and read again by the next visit", async () => {
+  localStorage.clear();
+  const first = await mountComposable(() => useCardSeen(() => "22", () => 2, () => true, { pieces: () => [{ type: "plan", version: 1 }], shown: () => ({ type: "plan", version: 1 }) }));
+  await tick(0);
+  assert.deepEqual(JSON.parse(localStorage.getItem("debussy:card-seen:22")!), { runs: 2, pieces: { plan: 1 } });
+  await first.unmount();
+  const again = await mountComposable(() => useCardSeen(() => "22", () => 2, () => false, { pieces: () => [{ type: "plan", version: 1 }], shown: () => null }));
+  assert.deepEqual(again.result.newPieces.value, []);
+  assert.equal(again.result.unread.value, false);
+  await again.unmount();
+  const other = await mountComposable(() => useCardSeen(() => "23", () => 2, () => false, { pieces: () => [{ type: "plan", version: 1 }], shown: () => null }));
+  assert.deepEqual(other.result.newPieces.value, ["plan"]);
+  await other.unmount();
+});
+
+test("while the card is not read (the server's page), nothing is new and nothing is kept", async () => {
+  localStorage.clear();
+  const { result, unmount } = await mountComposable(() => useCardSeen(() => "24", () => undefined, () => false, { pieces: () => [{ type: "plan", version: 1 }], shown: () => null }));
+  assert.deepEqual(result.newPieces.value, []);
+  assert.equal(localStorage.getItem("debussy:card-seen:24"), null);
+  await unmount();
 });

@@ -614,3 +614,18 @@ test("a contact beyond the handler of a delegation under the centre, clicked in 
   await nextTick();
   assert.deepEqual(emitted["update:centre"], [["d1"]]);
 });
+
+test("« À toi » heads the column, above the course: a click on an entry opens its view, « Ranger » is the page's; the pieces new are marked in the frieze", async () => {
+  const forYou = [{ key: "piece:demo", kind: "piece", tab: "demo", label: "La démo", sub: "nouvelle", done: false }, { key: "handler", kind: "handler", tab: "echange", label: "Message", sub: "x", done: true }];
+  const { find, emitted } = await mount(Dashboard, props({ forYou, newPieces: ["demo"] }));
+  const column = find("[data-test=card-course]")!;
+  assert.equal(column.firstElementChild!.querySelector("[data-test=card-foryou]") !== null, true, "first in the column");
+  (find("[data-test=card-foryou-item]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.tab, [["demo"]]);
+  (find("[data-test=card-foryou-tidy]") as HTMLButtonElement).click();
+  assert.equal(emitted.tidy?.length, 1);
+  assert.equal(find("[data-test=card-tab-demo] .card-line__mark")!.getAttribute("data-seen"), "new");
+  assert.equal(find("[data-test=card-tab-framing] .card-line__mark")!.getAttribute("data-seen"), "read");
+  const none = await mount(Dashboard, props());
+  assert.equal(none.find("[data-test=card-foryou]"), null, "no entry, no block");
+});

@@ -2,10 +2,10 @@
 // A card's course as a frieze, in the left column, all unfolded: a line per stage (its name, its status, the state it waits in when it holds several), per decision (a diamond, tinted when it
 // awaits the Director, a tick and the option once taken) with its pieces under it, per piece (its name, its version and time, then what it is: awaiting the verdict, decided, expected, optional);
 // the result stage holds the piece judged, the Diff, the Metrics, its decision, then the rest, and the Journal and the Timeline close the column. What is to come is dotted. A click asks for the
-// view of a line (its address `?vue=`); the course itself is drawn from the shape its type gives (`cycle.course`), the frieze only orders it (`cardCourseRows`).
+// view of a line (its address `?vue=`); a piece new (`fresh`: its version was not shown yet) has a full mark, a piece read a hollow one; the head slot is « À toi » (`ForYou`); the course itself is drawn from the shape its type gives (`cycle.course`), the frieze only orders it (`cardCourseRows`).
 import type { CardDetail } from "../../utils/cards";
 
-const props = withDefaults(defineProps<{ detail: Pick<CardDetail, "course" | "groups" | "demands" | "measure" | "journal">; active: string; diff?: number | null }>(), { diff: null });
+const props = withDefaults(defineProps<{ detail: Pick<CardDetail, "course" | "groups" | "demands" | "measure" | "journal">; active: string; diff?: number | null; fresh?: readonly string[] }>(), { diff: null, fresh: () => [] });
 const emit = defineEmits<{ select: [tab: string] }>();
 const { t } = useI18n();
 const tongue = useTongue();
@@ -35,6 +35,7 @@ const count = (tab: string) => (tab === CARD_DIFF_TAB ? props.diff : tab === CAR
 
 <template>
   <nav class="card-course" :aria-label="t('card.course.label')" data-test="card-course">
+    <div v-if="$slots.head" class="card-course__head"><slot name="head" /></div>
     <ul role="tablist" aria-orientation="vertical" @keydown="onKey">
       <template v-for="r in rows" :key="r.key">
         <li v-if="r.kind === 'tool' && r.foot && rows[rows.indexOf(r) - 1]?.kind !== 'tool'" class="card-course__rule" role="presentation" aria-hidden="true" />
@@ -58,7 +59,7 @@ const count = (tab: string) => (tab === CARD_DIFF_TAB ? props.diff : tab === CAR
               <span v-if="count(r.tab) != null" class="card-line__meta num">{{ count(r.tab) }}</span>
             </template>
             <template v-else>
-              <i class="card-line__mark" :data-state="r.state" aria-hidden="true" />
+              <i class="card-line__mark" :data-state="r.state" :data-seen="r.version ? (fresh.includes(r.tab) ? 'new' : 'read') : undefined" aria-hidden="true" />
               <span class="card-line__name">{{ r.label }}<span v-if="cardDemandMark(detail.demands, r.tab, tongue)" class="card-tab__ask" role="img" :aria-label="cardDemandMark(detail.demands, r.tab, tongue)" :title="cardDemandMark(detail.demands, r.tab, tongue)" :data-missing="detail.demands.some((d) => d.type === r.tab && d.missing) || undefined"><UIcon name="i-lucide-hand-helping" /></span></span>
               <span v-if="r.version" class="card-line__meta num">
                 <span v-if="r.form === 'questionnaire'" :data-test="`card-tab-count-${r.tab}`">{{ r.answered }}</span>

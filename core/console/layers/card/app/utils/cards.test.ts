@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardSweepAt, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardJobCells, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardLineKey, cardLineStore, cardLineQueue, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardDecidePieces, cardDecideAnswers, cardDecideTabs, cardDecideNothing, cardDecideNextText, cardArtifactIsSvg, cardArtifactViewed, cardReviewQueue, cardSpanText, cardSpotRange, cardAheadText, cardDecidedText, cardCourseRows, cardOpensStages, cardCourseStep, CARD_METRICS_TAB } from "./cards.ts";
+import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardSweepAt, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardJobCells, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardLineKey, cardLineStore, cardLineQueue, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardDecidePieces, cardDecideAnswers, cardDecideTabs, cardDecideNothing, cardDecideNextText, cardArtifactIsSvg, cardArtifactViewed, cardReviewQueue, cardSpanText, cardSpotRange, cardAheadText, cardDecidedText, cardCourseRows, cardOpensStages, cardCourseStep, CARD_METRICS_TAB, cardForYou, cardForYouTidy, cardForYouDone, cardForYouNext, CARD_JOURNAL_TAB } from "./cards.ts";
 import { parentPath } from "../../../../app/utils/nav.ts";
-import { DAG, DEMO, FRAMING, PR, QUESTIONS, QUESTIONS_WIDE } from "../../test/fixtures.ts";
+import { AWAITED, WAITING, DAG, DEMO, FRAMING, PR, QUESTIONS, QUESTIONS_WIDE } from "../../test/fixtures.ts";
 import type { CardCourseRow, CardDetail, CardDiffRow, CardGroup, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
@@ -890,4 +890,62 @@ test("`[` and `]` are commands of the page, given only with an act", () => {
   const acts = cardActs(undefined, undefined, undefined, undefined, undefined, undefined, undefined, (by) => seen.push(by));
   acts["card.course.previous"]!(); acts["card.course.next"]!();
   assert.deepEqual(seen, [-1, 1]);
+});
+
+// « À toi » : what waits for the Director, in the order of priority; the browser adds what it alone knows (an unread message of the handler, a piece not read).
+const forYou = (more: Partial<CardDetail> = {}, news = { talk: false, pieces: [] as string[] }, kept: Parameters<typeof cardForYou>[3] = []) =>
+  cardForYou({ course: COURSE, groups: [{ label: "", types: SHELVES }], awaited: [], waiting: [], handler: null, ...more } as never, news, FR_TONGUE, kept);
+
+test("« À toi » lists a decision awaited, then the questions open, then a conversation that waits, then the handler's unread message, then a new piece", () => {
+  const all = forYou(
+    { awaited: [{ ...AWAITED, deposits: DEMO.versions[0]!.deposits }], waiting: [WAITING], handler: { name: "card-42", awaits: true } as never },
+    { talk: true, pieces: ["framing", "pr"] },
+  );
+  assert.deepEqual(all.map((i) => [i.kind, i.tab]), [["decision", "demo"], ["questions", "questions"], ["conversation", CARD_TALK_TAB], ["conversation", CARD_JOURNAL_TAB], ["piece", "framing"], ["piece", "pr"]]);
+  assert.match(all[0]!.sub, /sur La démo v1 · ta décision/);
+  assert.match(all[1]!.sub, /1 question ouverte/);
+  const unread = forYou({ handler: { name: "card-42", awaits: false } as never }, { talk: true, pieces: [] });
+  assert.deepEqual(unread.map((i) => [i.kind, i.tab, i.done]), [["questions", "questions", false], ["handler", CARD_TALK_TAB, false]]);   // the unread message comes after what the brick lists
+  assert.equal(forYou({}, { talk: false, pieces: [] }).some((i) => i.kind === "handler" || i.kind === "piece"), false, "the server says nothing new");
+});
+
+test("a piece that already waits for an answer or a verdict is not listed a second time as new", () => {
+  const list = forYou({ awaited: [{ ...AWAITED, deposits: DEMO.versions[0]!.deposits }] }, { talk: false, pieces: ["demo", "questions", "pr"] });
+  assert.deepEqual(list.map((i) => i.tab), ["demo", "questions", "pr"]);
+});
+
+test("an entry once dealt with stays in its place, ticked, until the list is tidied", () => {
+  const first = forYou({ handler: { name: "card-42", awaits: false } as never }, { talk: true, pieces: ["pr"] });
+  assert.deepEqual(first.map((i) => i.key), ["questions:questions", "handler", "piece:pr"]);
+  const later = forYou({ handler: { name: "card-42", awaits: false } as never, groups: [{ label: "", types: [FRAMING, { ...QUESTIONS, open: 0 }, DEMO, PR] }] }, { talk: false, pieces: ["pr"] }, first);
+  assert.deepEqual(later.map((i) => [i.key, i.done]), [["questions:questions", true], ["handler", true], ["piece:pr", false]], "the same places, not moved up");
+  assert.deepEqual(cardForYouTidy(later).map((i) => i.key), ["piece:pr"]);
+  const added = forYou({ awaited: [{ ...AWAITED, deposits: DEMO.versions[0]!.deposits }] }, { talk: false, pieces: [] }, later);
+  assert.deepEqual(added.map((i) => i.key).at(-1), "decision:validation", "what comes after is added at the foot");
+});
+
+test("a ticked entry says what became of it: open, read, answered or decided", () => {
+  const item = (kind: string, tab: string) => ({ key: kind, kind, tab, label: "", sub: "", done: true }) as never;
+  assert.equal(cardForYouDone(item("piece", "pr"), "pr", FR_TONGUE), "ouverte");
+  assert.equal(cardForYouDone(item("piece", "pr"), "demo", FR_TONGUE), "lue");
+  assert.equal(cardForYouDone(item("handler", CARD_TALK_TAB), "demo", FR_TONGUE), "lue");
+  assert.equal(cardForYouDone(item("questions", "questions"), "demo", FR_TONGUE), "répondu");
+  assert.equal(cardForYouDone(item("decision", "demo"), "pr", FR_TONGUE), "tranché");
+});
+
+test("`n` is a command of the page, to the next « À toi » entry, given only with an act", () => {
+  assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.forYou.next")?.keys, ["n"]);
+  assert.equal(cardActs()["card.forYou.next"], undefined);
+  let n = 0;
+  cardActs(undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, () => n++)["card.forYou.next"]!();
+  assert.equal(n, 1);
+});
+
+test("the next entry of « À toi » is the next one not dealt with after the one open, going round; none when all are", () => {
+  const e = (key: string, done = false) => ({ key, kind: "piece", tab: key, label: "", sub: "", done }) as never;
+  assert.equal(cardForYouNext([e("a"), e("b", true), e("c")], "a"), "c");
+  assert.equal(cardForYouNext([e("a"), e("b"), e("c", true)], "b"), "a", "round");
+  assert.equal(cardForYouNext([e("a"), e("b")], "elsewhere"), "a");
+  assert.equal(cardForYouNext([e("a", true)], "a"), null);
+  assert.equal(cardForYouNext([], "a"), null);
 });
