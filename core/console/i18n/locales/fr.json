@@ -460,6 +460,7 @@
       "motherNo": "Carte mère n° {parent}",
       "number": "n° {n}",
       "progress": "{n} terminée sur {total} | {n} terminées sur {total}",
+      "progressShort": "{n}/{total}",
       "waiting": "{n} vous attend | {n} vous attendent",
       "ended": "{n} terminée | {n} terminées",
       "ghost": "{who} : {title}, {count}",

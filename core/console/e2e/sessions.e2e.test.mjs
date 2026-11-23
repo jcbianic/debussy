@@ -4901,7 +4901,7 @@ test("a split is read on its board: its band above the columns, a halo with « k
   await page.goto(`${BASE}/boards/decoupe`);
   const halo = (state) => page.locator(`[data-test=board-column-${state}] [data-test=split-group]`);
   await halo("scope").waitFor();
-  assert.equal(await page.locator("[data-test=split-band] [data-test=split-count]").innerText(), "0 terminée sur 3");
+  assert.equal(await page.locator("[data-test=split-band] [data-test=split-count]").innerText(), "0/3");
   assert.equal(await halo("scope").locator("[data-test=split-here]").innerText(), "1 sur 3 ici");
   assert.equal(await halo("scope").locator("[data-test=board-card][data-meta]").count(), 1);   // the parent card, at home
   assert.equal(await halo("scope").locator("[data-test=split-ghost]").count(), 0);

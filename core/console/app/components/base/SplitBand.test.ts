@@ -16,13 +16,15 @@ test("the band names the parent card, links her title to her page and counts wha
   assert.equal(text(find("[data-test=split-tag]")), "Carte mère 40");
   assert.equal(text(find("[data-test=split-title]")), "Graphe de cartes");
   assert.equal(find("[data-test=split-title]")!.getAttribute("href"), "/boards/flux/cards/40");
-  assert.equal(text(find("[data-test=split-count]")), "1 terminée sur 3");
+  assert.equal(text(find("[data-test=split-count]")), "1/3");
+  assert.equal(find("[data-test=split-count]")!.getAttribute("aria-label"), "1 terminée sur 3");
   assert.equal(find("[data-test=split-bar]")!.querySelectorAll("[data-test=split-box]").length, 3);
 });
 
 test("the count is in the plural from two ended", async () => {
   const { find } = await mount(SplitBand, props({ split: split({ done: 2 }) }));
-  assert.equal(text(find("[data-test=split-count]")), "2 terminées sur 3");
+  assert.equal(text(find("[data-test=split-count]")), "2/3");
+  assert.equal(find("[data-test=split-count]")!.getAttribute("aria-label"), "2 terminées sur 3");
 });
 
 test("the pill shows only when a sub-card waits for the Director, and agrees with their number", async () => {

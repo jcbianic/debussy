@@ -298,8 +298,8 @@
 .splitgroup__ghost-label { display: flex; flex: 1; align-items: center; gap: 5px; min-width: 0; overflow: hidden; white-space: nowrap; }
 .splitgroup__ghost-label .icon-s { flex: none; color: var(--sk-band); }
 .splitgroup__ghost-count { flex: none; padding: 0 7px; border: 1.5px solid var(--sk-band); border-radius: 99px; color: var(--sk-band); font: 600 11px var(--sk-font-mono); }
-.splitbar { display: flex; gap: 3px; max-width: 100%; }
-.splitbar i { flex: 1 1 14px; max-width: 14px; min-width: 4px; height: 7px; border-radius: 2px; background: var(--sk-line2); }
+.splitbar { display: inline-flex; gap: 3px; min-width: 0; max-width: 100%; }
+.splitbar i { flex: 0 1 14px; min-width: 4px; height: 7px; border-radius: 2px; background: var(--sk-line2); }
 .splitbar i[data-kind="done"] { background: var(--sk-ok); }
 .splitbar i[data-kind="closed"] { background: var(--sk-ink3); }
 .splitbar i[data-kind="you"] { background: var(--sk-human); }
