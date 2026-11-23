@@ -537,7 +537,8 @@
       "approve": "Approve",
       "validatedCount": "Approved {n} / {of}",
       "feedback": "{n} feedback queued | {n} feedbacks queued",
-      "send": "Send ({n})"
+      "send": "Send ({n})",
+      "buffer": "Add to feedback"
     },
     "dash": {
       "description": "Description",
@@ -630,7 +631,7 @@
       "threadHead": "Thread",
       "you": "You · {hour}",
       "threadEmpty": "No exchange on this box.",
-      "commentSend": "Send the comment"
+      "commentSend": "Add to feedback"
     },
     "outline": {
       "label": "Contents"

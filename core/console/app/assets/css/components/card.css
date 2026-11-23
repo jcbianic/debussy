@@ -884,10 +884,10 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .rail-jobs a:hover b { text-decoration: underline; }
 .rail-jobs code { flex-basis: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sk-ink3); font-size: 11px; }
 .rail-jobs a[data-long] .rail-jobs__times { color: var(--sk-warn); font-weight: 600; }
-.card-feedback__group { display: flex; flex-direction: column; gap: 4px; }
-.card-feedback__group h4 { margin: 0; font-size: 12px; color: var(--sk-ink3); }
-.card-feedback li:not([data-sendable]) { opacity: 0.7; }
-.card-feedback__quote { text-align: left; background: none; border: 0; padding: 0; color: var(--sk-ink3); cursor: pointer; }
-.card-feedback__marks { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11.5px; }
-.card-feedback__marks em { font-style: normal; color: var(--sk-ink3); }
-.card-feedback__marks em[data-mark="pruned"], .card-feedback__marks em[data-mark="gone"] { color: var(--sk-bad); }
+.card-buffer__group { display: flex; flex-direction: column; gap: 4px; }
+.card-buffer__group h4 { margin: 0; font-size: 12px; color: var(--sk-ink3); }
+.card-buffer li:not([data-sendable]) { opacity: 0.7; }
+.card-buffer__quote { text-align: left; background: none; border: 0; padding: 0; color: var(--sk-ink3); cursor: pointer; }
+.card-buffer__marks { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11.5px; }
+.card-buffer__marks em { font-style: normal; color: var(--sk-ink3); }
+.card-buffer__marks em[data-mark="pruned"], .card-feedback__marks em[data-mark="gone"] { color: var(--sk-bad); }

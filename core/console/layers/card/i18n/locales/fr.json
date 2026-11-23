@@ -537,7 +537,8 @@
       "approve": "Valider",
       "validatedCount": "Validées {n} / {of}",
       "feedback": "{n} retour en file | {n} retours en file",
-      "send": "Envoyer ({n})"
+      "send": "Envoyer ({n})",
+      "buffer": "Ajouter aux retours"
     },
     "dash": {
       "description": "Description",
@@ -630,7 +631,7 @@
       "threadHead": "Fil",
       "you": "Vous · {hour}",
       "threadEmpty": "Aucun échange sur cette boîte.",
-      "commentSend": "Envoyer le commentaire"
+      "commentSend": "Ajouter aux retours"
     },
     "outline": {
       "label": "Sommaire"

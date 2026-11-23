@@ -22,9 +22,9 @@ const markText = (mark: string, g: CardFeedbackGroup) => (mark === "newer" ? t("
 </script>
 
 <template>
-  <section class="card-review-queue card-feedback" :aria-label="t('card.feedback.label')" data-test="card-buffer">
+  <section class="card-review-queue card-buffer" :aria-label="t('card.feedback.label')" data-test="card-buffer">
     <p v-if="!total" class="card-review-queue__none" data-test="card-buffer-none">{{ t("card.feedback.none") }}</p>
-    <section v-for="g in groups" :key="`${g.type}:${g.version}:${g.rows[0]?.marks.includes('gone')}`" class="card-feedback__group" data-test="card-buffer-group">
+    <section v-for="g in groups" :key="`${g.type}:${g.version}:${g.rows[0]?.marks.includes('gone')}`" class="card-buffer__group" data-test="card-buffer-group">
       <h4>{{ g.label }} · v{{ g.version }}</h4>
       <ul role="list">
         <li v-for="r in g.rows" :key="r.index" :data-sendable="r.sendable || undefined" data-test="card-buffered">
@@ -33,11 +33,11 @@ const markText = (mark: string, g: CardFeedbackGroup) => (mark === "newer" ? t("
             <span class="card-review-queue__acts"><button type="button" data-test="card-buffered-save" @click="save(r.index)">{{ t("card.queue.save") }}</button><button type="button" @click="editing = null">{{ t("card.cancel") }}</button></span>
           </template>
           <template v-else>
-            <button v-if="r.item.quote" type="button" class="card-feedback__quote mono" data-test="card-buffered-quote" @click="emit('open', g, r.item)">{{ r.item.line ? `L${r.item.line} · ` : "" }}{{ r.item.quote }}</button>
-            <button v-else-if="r.item.line" type="button" class="card-feedback__quote mono" data-test="card-buffered-quote" @click="emit('open', g, r.item)">L{{ r.item.line }}</button>
-            <button v-else type="button" class="card-feedback__quote" data-test="card-buffered-quote" @click="emit('open', g, r.item)">{{ r.item.box ? t("card.feedback.box", { box: r.item.box }) : t("card.feedback.whole") }}</button>
+            <button v-if="r.item.quote" type="button" class="card-buffer__quote mono" data-test="card-buffered-quote" @click="emit('open', g, r.item)">{{ r.item.line ? `L${r.item.line} · ` : "" }}{{ r.item.quote }}</button>
+            <button v-else-if="r.item.line" type="button" class="card-buffer__quote mono" data-test="card-buffered-quote" @click="emit('open', g, r.item)">L{{ r.item.line }}</button>
+            <button v-else type="button" class="card-buffer__quote" data-test="card-buffered-quote" @click="emit('open', g, r.item)">{{ r.item.box ? t("card.feedback.box", { box: r.item.box }) : t("card.feedback.whole") }}</button>
             <span>{{ r.item.validated ? t("card.captures.validated") + (r.item.text ? " · " : "") : "" }}{{ r.item.text }}<small v-if="r.item.attached?.length" data-test="card-buffered-files"> · {{ r.item.attached.join(", ") }}</small></span>
-            <span v-if="r.marks.length" class="card-feedback__marks"><em v-for="m in r.marks" :key="m" :data-mark="m" data-test="card-buffered-mark">{{ markText(m, g) }}</em></span>
+            <span v-if="r.marks.length" class="card-buffer__marks"><em v-for="m in r.marks" :key="m" :data-mark="m" data-test="card-buffered-mark">{{ markText(m, g) }}</em></span>
             <span class="card-review-queue__acts">
               <button type="button" data-test="card-buffered-edit" @click="edit(r.index, r.item)">{{ t("card.queue.modify") }}</button>
               <button type="button" :aria-label="t('card.queue.discardLabel')" data-test="card-buffered-discard" @click="emit('discard', r.index)">{{ t("card.queue.discard") }}</button>

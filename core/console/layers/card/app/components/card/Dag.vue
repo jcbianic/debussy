@@ -6,7 +6,7 @@
 // links, the box chosen taking the focus so that Enter, on its button, enters it (the page's commands, `useCardDagNav`, which holds the box chosen, `v-model:last`, and what is new, `fresh`).
 // A box: the DAG shrunk to a trail with its miniature (`CardDagTrail`), and the box's questions in the rail (`CardDagBox`). The page reads and
 // sends and comments; this draws, and keeps the drafts it is given by box (`v-model:drafts`: a draft stays while its question is the same, see `cardDagReconcile`).
-import type { CardAnswerDraft, CardAnswers, CardBoxDrafts, CardComment } from "../../utils/cards";
+import type { CardAnswerDraft, CardAnswers, CardBoxDrafts, CardFeedbackItem } from "../../utils/cards";
 import type { CardDagFreshness, CardDagNode } from "../../utils/dag";
 
 const { t } = useI18n();
@@ -14,9 +14,9 @@ const tongue = useTongue();
 const { zone, hour } = useFormat();
 const props = defineProps<{
   nodes: readonly CardDagNode[]; tally: Readonly<Record<string, number>>; deposit: { id: number }; type: string; version: { n: number; at: string }; label: string;
-  busy: boolean; failure: string; working?: boolean; shortcut?: boolean; fresh?: Readonly<Record<string, CardDagFreshness>>; commenting?: boolean; commentFailure?: string;
+  busy: boolean; failure: string; working?: boolean; shortcut?: boolean; fresh?: Readonly<Record<string, CardDagFreshness>>;
 }>();
-const emit = defineEmits<{ answer: [a: CardAnswers]; comment: [c: CardComment] }>();
+const emit = defineEmits<{ answer: [a: CardAnswers]; buffer: [item: CardFeedbackItem] }>();
 const box = defineModel<string>("box", { default: "" });
 const drafts = defineModel<CardBoxDrafts>("drafts", { default: () => ({}) });
 const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<string>() });
@@ -85,7 +85,7 @@ function send(answers: { question: string; option: string; note: string }[], clo
       <CardDagTrail :boxes="boxes" :current="open.id" :before="cardDagReady(nodes, open.id, -1)" :after="cardDagReady(nodes, open.id, 1)" @open="enter" @back="box = ''" />
       <CardDagBox
         :key="open.id" v-model:contexts="contexts" :drafts="draftsOf(open.id)" :node="open" :nodes="nodes" :deposit="deposit" :shortcut="shortcut" :busy="busy" :failure="failure"
-        :commenting="commenting" :comment-failure="commentFailure" @update:drafts="keep" @send="send" @comment="(text, files) => emit('comment', { artifact: deposit.id, box: open!.id, text, ...(files.length ? { files } : {}) })"
+         @update:drafts="keep" @send="send" @comment="(text, files) => emit('buffer', { artifact: deposit.id, type, version: version.n, box: open!.id, quote: open!.label, text, ...(files.length ? { files } : {}) })"
       />
     </template>
     <template v-else>
