@@ -88,7 +88,7 @@ test("a questionnaire is read as in the tab, from the drafts it is given, and it
 test("captures are read with their queue of feedback, as of the version asked for", async () => {
   const { find } = await mount(ArtifactPage, of(CAPTURES, CAPTURES.versions.at(-1)!.n));
   assert.ok(find("[data-test=card-captures]") !== null);
-  assert.ok(find("[data-test=card-feedback-send]") !== null);
+  assert.ok(find("[data-test=review-finish]") !== null);
 });
 
 test("a prototype is played in its frame, says it is read again on return, and puts its proposal to the Director", async () => {

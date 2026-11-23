@@ -7,14 +7,15 @@
 // the tab and this page loses nothing. A prototype's frame is read again when the page is: it says so; a proposal it made stays.
 import type { CardDagFreshness } from "../../utils/dag";
 import type { CardAnswerDrafts, CardBoxDrafts, CardAnswers, CardArtifact, CardFeedbackItem, CardShelf, CardVersion } from "../../utils/cards";
+import type { Voice } from "~/utils/persona";
 
 const { t } = useI18n();
 const props = defineProps<{
   shelf: CardShelf; version?: CardVersion; latest: boolean; deposit?: CardArtifact; card: number; texts: Readonly<Record<number, string>>;
   dagFresh?: Readonly<Record<string, CardDagFreshness>>; answering?: boolean; answerFailure?: string; commenting?: boolean; commentFailure?: string; proposal?: string; prototyping?: boolean; prototypeFailure?: string;
-  lines?: readonly string[] | null; feedback?: readonly CardFeedbackItem[]; feedbackTo?: string;
+  lines?: readonly string[] | null; feedback?: readonly CardFeedbackItem[]; feedbackTo?: string; who?: Voice;
 }>();
-const emit = defineEmits<{ latest: []; file: [id: number]; answer: [a: CardAnswers]; buffer: [item: CardFeedbackItem]; sendFeedback: []; frame: [el: HTMLIFrameElement, mounted: boolean]; sendPrototype: []; dropPrototype: [] }>();
+const emit = defineEmits<{ latest: []; file: [id: number]; answer: [a: CardAnswers]; buffer: [item: CardFeedbackItem]; sendFeedback: [summary: string]; amendFeedback: [index: number, text: string, files?: File[]]; discardFeedback: [index: number]; frame: [el: HTMLIFrameElement, mounted: boolean]; sendPrototype: []; dropPrototype: [] }>();
 const answerDrafts = defineModel<CardAnswerDrafts>("answerDrafts", { default: () => ({}) });
 const boxDrafts = defineModel<CardBoxDrafts>("boxDrafts", { default: () => ({}) });
 const dagLast = defineModel<string>("dagLast", { default: "" });   // the box the arrows chose in the DAG
@@ -42,7 +43,7 @@ const text = computed(() => (props.deposit ? props.texts[props.deposit.id] ?? "â
 const target = computed(() => (props.deposit && cardArtifactIsImage(props.deposit) ? images.value[viewing.value] : props.deposit));
 const wholeOpen = computed(() => !!target.value && !target.value.pruned && cardWholeCommentable(props.shelf.form, target.value));
 const wholeSent = computed(() => target.value?.comments.filter((c) => !c.line) ?? []);
-const wholeQueued = computed(() => props.feedback?.filter((c) => c.artifact === target.value?.id && !c.line && !c.box) ?? []);
+const wholeQueued = computed(() => props.feedback?.map((c, index) => ({ ...c, index })).filter((c) => c.artifact === target.value?.id && !c.line && !c.box) ?? []);
 const playing = ref(0);   // the video's playing time, in seconds: what the field of a comment on it starts with
 const seed = computed(() => (cardVideoAt(playing.value) ? t("card.whole.at", { at: cardVideoAt(playing.value) }) : ""));
 const buffered = (text: string, files: File[]) => target.value && emit("buffer", { artifact: target.value.id, text, ...(files.length ? { files } : {}), type: props.shelf.type, version: props.version?.n ?? 0 });
@@ -72,7 +73,7 @@ const buffered = (text: string, files: File[]) => target.value && emit("buffer",
         :busy="answering ?? false" :failure="answerFailure ?? ''" shortcut
         @answer="(a) => emit('answer', a)" @buffer="(item) => emit('buffer', item)"
       />
-      <CardCaptures v-else-if="shelf.form === 'captures'" v-model:full="full" :shelf="upto" :card="card" :count="feedback?.length ?? 0" :to="feedbackTo ?? ''" :busy="commenting ?? false" :failure="commentFailure ?? ''" @buffer="(item) => emit('buffer', item)" @send="emit('sendFeedback')" />
+      <CardCaptures v-else-if="shelf.form === 'captures'" v-model:full="full" :shelf="upto" :card="card" :count="feedback?.length ?? 0" :to="feedbackTo ?? ''" :busy="commenting ?? false" :failure="commentFailure ?? ''" @buffer="(item) => emit('buffer', item)" @send="(summary) => emit('sendFeedback', summary)" />
       <figure v-else-if="deposit?.pruned" class="card-file" data-pruned data-test="artifact-pruned"><figcaption>{{ t("card.artifactPage.pruned", { name: deposit.name }) }}</figcaption></figure>
       <template v-else-if="shelf.form === 'prototype' && deposit">
         <BaseNotice icon="i-lucide-refresh-cw" data-test="artifact-reload">{{ t("card.artifactPage.reload") }}</BaseNotice>
@@ -91,12 +92,14 @@ const buffered = (text: string, files: File[]) => target.value && emit("buffer",
         <figcaption>{{ deposit.name }}</figcaption>
       </figure>
       <template v-else-if="deposit && cardArtifactIsText(deposit)">
-        <CardArtifactSource v-if="lines && (source || !cardArtifactIsMarkdown(deposit) || cardLineCommentable(shelf.form))" :form="shelf.form" :deposit="deposit" :lines="lines" :queued="feedback" :diff="cardArtifactIsDiff(deposit)" :formatted="cardArtifactIsMarkdown(deposit) && !source" @comment="(c) => emit('buffer', { ...c, type: shelf.type, version: version?.n ?? 0 })" />
+        <CardArtifactSource v-if="lines && (source || !cardArtifactIsMarkdown(deposit) || cardLineCommentable(shelf.form))" :form="shelf.form" :deposit="deposit" :lines="lines" :queued="feedback" :diff="cardArtifactIsDiff(deposit)" :formatted="cardArtifactIsMarkdown(deposit) && !source" :who="who"
+          @comment="(c) => emit('buffer', { ...c, type: shelf.type, version: version?.n ?? 0 })" @amend="(i, text, files) => emit('amendFeedback', i, text, files)" @discard="(i) => emit('discardFeedback', i)"
+        />
         <BaseMarkdown v-else-if="cardArtifactIsMarkdown(deposit) && !source" :text="text" outlined class="card-doc card-doc--md" />
         <pre v-else class="card-doc">{{ text }}</pre>
       </template>
       <BaseNotice v-else icon="i-lucide-info" data-test="artifact-other">{{ t("card.artifactPage.other") }}</BaseNotice>
-      <CardWholeComment v-if="wholeOpen" :key="target?.id" :name="target!.name" :sent="wholeSent" :queued="wholeQueued" :seed="deposit && cardArtifactIsVideo(deposit) ? seed : ''" @add="buffered" />
+      <CardWholeComment v-if="wholeOpen" :key="target?.id" :name="target!.name" :sent="wholeSent" :queued="wholeQueued" :seed="deposit && cardArtifactIsVideo(deposit) ? seed : ''" :who="who" @add="buffered" @amend="(i, text, files) => emit('amendFeedback', i, text, files)" @discard="(i) => emit('discardFeedback', i)" />
     </template>
   </div>
 </template>

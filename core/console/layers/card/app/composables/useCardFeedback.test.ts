@@ -73,6 +73,16 @@ test("one send makes one request with the sendable items, empties the buffer and
   await unmount();
 });
 
+test("the review's summary goes first in the same request, as a comment on the first item's artifact as a whole", async () => {
+  fresh();
+  gateway.on("POST /api/cards/7/comments", { count: 2 });
+  const { result, unmount } = await mountComposable(() => use("7"));
+  result.add(item({ line: 3, text: "Ligne", quote: "trois" }));
+  assert.equal(await result.send("  Bien dans l'ensemble.  "), true);
+  assert.deepEqual(gateway.to("POST /api/cards/7/comments")[0]!.body, [{ artifact: 5, text: "Bien dans l'ensemble." }, { artifact: 5, text: "Ligne", line: 3 }]);
+  await unmount();
+});
+
 test("a pruned or gone item is left out of the send and stays in the buffer", async () => {
   fresh();
   gateway.on("POST /api/cards/5/comments", { count: 1 });

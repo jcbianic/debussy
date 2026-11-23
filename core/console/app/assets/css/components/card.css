@@ -627,17 +627,81 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .cardpause__reason { flex: 1 1 200px; }
 .cardpause__failure { flex-basis: 100%; color: var(--sk-bad); font: 400 13px/1.3 var(--sk-font-ui); letter-spacing: normal; text-transform: none; }
 
-.source { margin: 0; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); overflow-x: auto; font-size: 12.5px; }
-.source__row { display: grid; grid-template-columns: 5ch minmax(0, 1fr); gap: 8px; padding: 0 10px; white-space: pre; }
-.source__row[data-margin] { grid-template-columns: 2ch 5ch minmax(0, 1fr); padding-left: 6px; }
-.source__row[data-open] { outline: 1px solid var(--sk-accent); }
+/* A text drawn as a code review draws a file: a head with its name, then a table of numbered units in the mono face (20 px a line); hovering a
+   unit shows a blue square « + » astride its number (always shown on a touch screen); a number points, and the units marked are tinted yellow;
+   the threads and the field are inserted in line, under their unit, on the file's quiet ground. The Formatted view has the same head, its « + »
+   in a margin at the text's left, whatever the depth of a list (an item's « + » keeps its line and takes the column from the text). */
+.source { margin: 0; overflow: hidden; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.source__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 12px; border-bottom: 1px solid var(--sk-line); background: var(--sk-surface); color: var(--sk-ink2); font: 12.5px/1.4 var(--sk-font-ui); }
+.source__name { color: var(--sk-ink); font-size: 12px; font-weight: 600; }
+.source__hint { margin-left: auto; color: var(--sk-ink3); font-size: 12px; }
+.source__table { overflow-x: auto; font-size: 12px; line-height: 20px; }
+.source__row { display: grid; grid-template-columns: minmax(52px, max-content) minmax(0, 1fr); white-space: pre; }
+.source__row code { padding: 0 12px 0 22px; font: inherit; }
+.source__n { position: relative; padding: 0 10px; color: var(--sk-ink3); text-align: right; user-select: none; }
+.source--margin .source__n { cursor: pointer; }
+.source--margin .source__n:hover { color: var(--sk-ink); }
 .source__row[data-kind="add"] { background: color-mix(in oklab, var(--sk-ok) 10%, var(--sk-raised)); }
 .source__row[data-kind="del"] { background: color-mix(in oklab, var(--sk-bad) 10%, var(--sk-raised)); }
 .source__row[data-kind="hunk"] { color: var(--sk-ink3); }
-.source__row:hover .card-diff__add, .source__row .card-diff__add:focus-visible { visibility: visible; }
-.source__gut { display: flex; align-items: center; justify-content: center; }
-.source__n { color: var(--sk-ink3); text-align: right; font-style: normal; user-select: none; }
-.source code { font: inherit; }
+.source__row[data-noted] .source__n { box-shadow: inset 2px 0 0 var(--sk-warn); }
+.source__row[data-range] { background: color-mix(in oklch, var(--sk-tint-yellow) 20%, transparent); }
+.source__row[data-range] .source__n { background: color-mix(in oklch, var(--sk-tint-yellow) 38%, transparent); color: var(--sk-ink); }
+.source__add { position: absolute; top: 0; right: -11px; z-index: 1; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 6px; background: var(--sk-info); color: var(--sk-tint-on); font-size: 14px; cursor: pointer; opacity: 0; transform: scale(.85); transition: opacity .1s, transform .1s; }
+.source__add:hover { transform: scale(1); }
+.source__row:hover .source__add, .source__add:focus-visible { opacity: 1; }
+@media (hover: none) { .source__add { opacity: 1; } }
+.source[data-dragging], .source[data-dragging] * { cursor: row-resize; user-select: none; }
+.source__inset { padding: 10px 12px; border-block: 1px solid var(--sk-line); background: var(--sk-surface); white-space: normal; }
+.source__inset > .card-notes, .card-doc--commentable .card-notes, .source > .card-notes { max-width: 780px; padding: 0; border: 0; background: none; gap: 8px; }
+.source__inset > .card-notes { margin: 0; }
+.source > .card-notes { padding: 10px 12px; border-top: 1px solid var(--sk-line); max-width: none; }
+.source__doc { padding: 6px 0; }
+.source__doc > .card-doc { max-height: none; overflow: visible; border: 0; border-radius: 0; background: none; }
+.card-doc--commentable { position: relative; padding-left: 44px; }
+.card-doc--commentable > :is(h1, h2, h3, h4, h5, h6, p, pre, blockquote, .md__table) { position: relative; }
+.card-doc--commentable > :is(h1, h2, h3, h4, h5, h6, p, pre, blockquote, .md__table) > .source__gut { position: absolute; top: 0; left: -38px; }
+.card-doc--commentable li > .source__gut { position: absolute; left: 6px; }
+.card-doc--commentable .source__gut .source__add { position: static; }
+.card-doc--commentable :is(h1, h2, h3, h4, h5, h6, p, pre, blockquote, .md__table, li):has(> .source__gut) { border-radius: 4px; }
+.card-doc--commentable :is(h1, h2, h3, h4, h5, h6, p, pre, blockquote, .md__table, li):hover:not(:has(li:hover, .card-notes:hover)) > .source__gut .source__add { opacity: 1; }
+.card-doc--commentable :is(h1, h2, h3, h4, h5, h6, p, pre, blockquote, .md__table, li):has(> .source__gut[data-range]) { background: color-mix(in oklch, var(--sk-tint-yellow) 20%, transparent); box-shadow: -40px 0 0 0 color-mix(in oklch, var(--sk-tint-yellow) 20%, transparent); }
+.card-doc--commentable .card-notes { margin: 8px 0 12px; font-size: 13px; line-height: 1.5; }
+
+/* A thread of a review: bordered, its lines in a quiet head when there are several, then a face, a name and « En attente » (a yellow outline) or
+   when it was sent, a menu ⋯ to edit or delete it, and its text; the field to write one has the same frame, « Ajouter à la revue » in green. */
+.card-thread { display: flex; flex-direction: column; margin: 0; overflow: hidden; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: 13px/1.5 var(--sk-font-ui); white-space: normal; }
+.card-thread__span { margin: 0; padding: 6px 12px; border-bottom: 1px solid var(--sk-line); background: var(--sk-surface); color: var(--sk-ink2); font-size: 12px; }
+.card-thread__body { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; }
+.card-thread__head { display: flex; align-items: center; gap: 8px; min-height: 24px; }
+.card-thread__face { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: var(--sk-human-bg); color: var(--sk-human); font-size: 11px; font-weight: 600; object-fit: cover; }
+.card-thread__who { font-weight: 600; }
+.card-thread__pending { display: inline-flex; align-items: center; padding: 0 7px; border: 1px solid var(--sk-warn); border-radius: var(--sk-round); color: var(--sk-warn); font: 500 12px/18px var(--sk-font-ui); white-space: nowrap; }
+.card-thread__at { color: var(--sk-ink3); font-size: 12px; }
+.card-thread__menu { margin-left: auto; }
+.card-thread__text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.card-thread__validated { color: var(--sk-ok); font-weight: 600; }
+.card-thread__files { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-ink3); font-size: 12px; }
+.card-thread__items { display: flex; flex-direction: column; min-width: 160px; padding: 4px; }
+.card-thread__item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 10px; border: 0; border-radius: 6px; background: none; color: var(--sk-ink); font-size: 13px; text-align: left; cursor: pointer; }
+.card-thread__item:hover { background: var(--sk-sunk); }
+.card-thread__item[data-danger] { color: var(--sk-bad); }
+.card-thread > .card-buffer__quote { padding: 6px 12px 0; }
+.card-thread > .card-buffer__marks { padding: 2px 12px 0; }
+.card-thread:not([data-sendable]) .card-buffer__at { color: var(--sk-ink3); }
+.card-review-form { border-color: var(--sk-line2); }
+.card-review-form__body { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
+.card-thread__body > .card-review-form__body { padding: 0; }
+.card-review-form__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.card-review-form__acts { display: flex; gap: 8px; margin-left: auto; }
+.card-review-form__span { display: inline-flex; align-items: center; gap: 6px; color: var(--sk-ink3); font-size: 12px; }
+.card-review-form__span button { width: 22px; height: 22px; padding: 0; border: 1px solid var(--sk-line); border-radius: 6px; background: var(--sk-raised); color: var(--sk-ink2); cursor: pointer; }
+.card-review-form__span button:disabled { opacity: .4; cursor: default; }
+.card-review-finish__n { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: var(--sk-round); background: color-mix(in oklab, currentColor 22%, transparent); font-size: 12px; line-height: 18px; text-align: center; }
+.card-review-pop { display: flex; flex-direction: column; gap: 10px; width: min(440px, calc(100vw - 24px)); padding: 14px; }
+.card-review-pop__title { margin: 0; color: var(--sk-ink); font-size: 14px; font-weight: 600; }
+.card-review-pop__lead { margin: 0; color: var(--sk-ink2); font-size: 13px; }
+.card-whole > .card-thread { align-self: stretch; }
 /* The page keeps a mark while a file's queue holds comments not yet sent; under 1100 px the rail is a panel and its button wears it. */
 body:has([data-rail-pending]) #aside-menu { position: relative; }
 body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--sk-accent); }
@@ -894,57 +958,19 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .rail-jobs a:hover b { text-decoration: underline; }
 .rail-jobs code { flex-basis: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sk-ink3); font-size: 11px; }
 .rail-jobs a[data-long] .rail-jobs__times { color: var(--sk-warn); font-weight: 600; }
-/* The card's feedback buffer, in a rail: a lead, a group per artifact version (its name, its count), an item per comment (where it aims and the line quoted, a link back; the text; its acts), the one send. */
+/* The card's feedback buffer, its pending review, in a rail: a group per artifact version (its name, its count), a thread per comment under where it aims (the lines, the first quoted, a link back), « Terminer la revue (n) » at its foot. */
 .card-buffer { display: flex; flex-direction: column; gap: 12px; font-size: 13px; }
 .card-buffer__none { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: var(--sk-ink3); font-size: 12.5px; line-height: 1.45; }
 .card-buffer__none .iconify { flex: none; margin-top: 2px; }
-.card-buffer__lead { margin: 0; color: var(--sk-ink2); font-size: 12.5px; }
 .card-buffer__group { display: flex; flex-direction: column; gap: 6px; }
 .card-buffer__head { display: flex; align-items: center; gap: 6px; color: var(--sk-ink2); }
 .card-buffer__head h4 { flex: 1; min-width: 0; margin: 0; overflow: hidden; font-size: 12.5px; font-weight: 600; color: var(--sk-ink); white-space: nowrap; text-overflow: ellipsis; }
 .card-buffer__head .num { color: var(--sk-ink3); font-size: 11.5px; font-weight: 500; }
-.card-buffer ul { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.card-buffer__item { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 1px solid var(--sk-line); border-left: 3px solid var(--sk-accent); border-radius: var(--sk-radius); background: var(--sk-raised); }
-.card-buffer li:not([data-sendable]) { border-left-color: var(--sk-line2); opacity: 0.7; }
 .card-buffer__quote { display: flex; align-items: baseline; gap: 8px; min-width: 0; padding: 0; border: 0; background: none; color: var(--sk-ink3); text-align: left; cursor: pointer; }
 .card-buffer__quote:hover q { color: var(--sk-ink2); text-decoration: underline; }
 .card-buffer__at { flex: none; font: 600 11px/1.4 var(--sk-font-mono); color: var(--sk-accent); }
 .card-buffer__quote q { min-width: 0; overflow: hidden; font-size: 11.5px; white-space: nowrap; text-overflow: ellipsis; quotes: none; }
-.card-buffer__text { margin: 0; color: var(--sk-ink); white-space: pre-wrap; overflow-wrap: anywhere; }
-.card-buffer__files { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-ink3); font-size: 11.5px; }
-.card-buffer__acts { display: flex; flex-wrap: wrap; gap: 2px; margin-left: -6px; }
-.card-buffer__send { margin-top: 2px; }
-.card-buffer__send > span { overflow: visible; white-space: normal; text-align: left; text-overflow: clip; }   /* « Envoyer (n) à … » is read whole: its addressee can be long */
 .card-buffer__marks { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11.5px; }
 .card-buffer__marks em { font-style: normal; color: var(--sk-ink3); }
-.card-buffer__marks em[data-mark="pruned"], .card-feedback__marks em[data-mark="gone"] { color: var(--sk-bad); }
+.card-buffer__marks em[data-mark="pruned"], .card-buffer__marks em[data-mark="gone"] { color: var(--sk-bad); }
 
-/* The Formatted view of a text that can be commented: a margin per unit (a block, a list item), its « + » in one column at the text's left,
-   whatever the depth of a list (an item's « + » keeps its line, `top` left to its static place, and takes the column from the text); the
-   unit hovered, the lines marked and those already noted tinted; the notes under a unit, on the text's ground. */
-.card-doc--commentable { position: relative; padding-left: 40px; }
-.card-doc--commentable > :is(h1, h2, h3, h4, h5, h6, p, pre, blockquote, .md__table) { position: relative; }
-.card-doc--commentable > :is(h1, h2, h3, h4, h5, h6, p, pre, blockquote, .md__table) > .source__gut { position: absolute; left: -34px; top: .1em; }
-.card-doc--commentable li > .source__gut { position: absolute; left: 6px; margin-top: .1em; }
-.card-doc--commentable :is(h1, h2, h3, h4, h5, h6, p, pre, blockquote, .md__table, li):has(> .source__gut) { border-radius: 4px; }
-.card-doc--commentable :is(h1, h2, h3, h4, h5, h6, p, pre, blockquote, .md__table, li):hover:not(:has(li:hover, .card-notes:hover)) > .source__gut .source__add { border-color: var(--sk-accent); background: var(--sk-accent); color: var(--sk-on-accent); }
-.card-doc--commentable :is(h1, h2, h3, h4, h5, h6, p, pre, blockquote, .md__table, li):has(> .source__gut[data-noted]) { background: color-mix(in sRGB, var(--sk-accent) 6%, transparent); }
-.card-doc--commentable .source__gut[data-noted] .source__add { border-color: var(--sk-accent); color: var(--sk-accent); }
-.card-doc--commentable :is(h1, h2, h3, h4, h5, h6, p, pre, blockquote, .md__table, li):has(> .source__gut[data-range]) { background: color-mix(in sRGB, var(--sk-accent) 14%, transparent); outline: 1px solid var(--sk-accent); }
-.card-doc--commentable .card-notes { margin: 0; padding: 6px 0 10px; border: 0; background: none; font-size: 13px; line-height: 1.45; }
-.card-note > .card-note__text { margin: 0; }
-.source__row[data-range] { background: color-mix(in sRGB, var(--sk-accent) 14%, transparent); outline: 1px solid var(--sk-accent); }
-.source__row[data-noted] { box-shadow: inset 3px 0 0 var(--sk-accent); }
-.source[data-dragging] { user-select: none; }
-/* The margin's « + » of a text: always there, quiet (an outline in the ink's faint tone), filled with the accent when its unit is hovered or it has the focus. */
-.source .source__add { visibility: visible; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border: 1px solid var(--sk-line2); background: var(--sk-raised); color: var(--sk-ink3); font: 600 14px/1 var(--sk-font-ui); transition: background-color .12s, color .12s, border-color .12s; }
-.source .source__add:hover, .source .source__add:focus-visible, .source__row:hover .source__add { border-color: var(--sk-accent); background: var(--sk-accent); color: var(--sk-on-accent); }
-.source__row[data-margin] .source__add { width: 16px; height: 16px; font-size: 12px; border-color: transparent; background: none; }
-.source__hint { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--sk-line); background: var(--sk-surface); color: var(--sk-ink2); font: 12.5px/1.4 var(--sk-font-ui); }
-.source__hint > .iconify { flex: none; color: var(--sk-accent); }
-.source__hint > span { flex: 1 1 16em; min-width: 0; }
-.source__waiting { margin-left: auto; padding: 1px 8px; border-radius: var(--sk-round); background: var(--sk-accent-fill); color: var(--sk-on-accent); font-size: 11.5px; font-weight: 600; }
-.source--formatted { border: 0; background: none; overflow: visible; }
-.source--formatted > .source__hint { margin-bottom: 8px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); }
-.source--formatted > .card-doc { max-height: none; overflow: visible; }
-.card-composer__span { display: inline-flex; align-items: center; gap: 6px; }

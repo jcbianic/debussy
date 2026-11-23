@@ -45,11 +45,13 @@ export function useCardFeedback(card: () => string, detail: () => Pick<CardDetai
   const discard = (i: number) => commit(items.value.filter((_, j) => j !== i));
   const rows = computed(() => cardFeedbackGroups(items.value, detail()?.groups ?? []));
   const sendable = computed(() => rows.value.flatMap((g) => g.rows).filter((r) => r.sendable).sort((a, b) => a.index - b.index));
-  /** The sendable items in one request; sent, they leave the buffer and the card is read again, else the whole buffer is kept and `sendFailure` says why. */
-  const send = async () => {
+  /** The sendable items in one request, the review's summary first if one is written (a comment on the first item's artifact as a whole); sent,
+   *  they leave the buffer and the card is read again, else the whole buffer is kept and `sendFailure` says why. */
+  const send = async (summary = "") => {
     if (!sendable.value.length) return false;
     const sent = new Set(sendable.value.map((r) => r.index));
-    const done = await sending.run(async () => { await api.comment(at, sendable.value.map((r) => toComment(r.item))); });
+    const said = summary.trim() ? [{ artifact: sendable.value[0]!.item.artifact, text: summary.trim() }] : [];
+    const done = await sending.run(async () => { await api.comment(at, [...said, ...sendable.value.map((r) => toComment(r.item))]); });
     if (done) { commit(items.value.filter((_, j) => !sent.has(j))); await refresh(); }
     return done;
   };

@@ -88,7 +88,7 @@ test("the captures say their modes, their sides, what is missing and the queue i
     assert.match(text(find, "[data-test=card-band-after]"), /^Aftercard-8/);
     assert.equal(text(find, "[data-test=card-validated-count]"), "Approved 0 / 3");
     assert.equal(text(find, "[data-test=card-feedback-count]"), "0 feedbacks queued");
-    assert.equal(text(find, "[data-test=card-feedback-send]"), "Send (0)");
+    assert.match(text(find, "[data-test=review-finish]"), /^Finish your review 0$/);
     assert.equal(find("[data-test=card-note]")!.getAttribute("placeholder"), "Comment on this config (told to the handler)");
     (findAll(".card-config")[1] as HTMLElement).click();
     await tick();

@@ -6,10 +6,11 @@
 // A text whose form is commented by lines, once the page has read its source (`sources`), is drawn with its margin (`ArtifactSource`), as on the artifact's page: what the
 // Director comments there goes to the card's buffer (`buffer`), with the type and the version.
 import type { CardArtifact, CardFeedbackItem, CardShelf, CardVersion } from "../../utils/cards";
+import type { Voice } from "~/utils/persona";
 
 const { t } = useI18n();
-const props = defineProps<{ shelf: CardShelf; version: CardVersion; card: number; board?: string; texts: Readonly<Record<number, string>>; source: boolean; sources?: Readonly<Record<number, readonly string[]>>; feedback?: readonly CardFeedbackItem[] }>();
-const emit = defineEmits<{ frame: [el: HTMLIFrameElement, mounted: boolean]; buffer: [item: CardFeedbackItem] }>();
+const props = defineProps<{ shelf: CardShelf; version: CardVersion; card: number; board?: string; texts: Readonly<Record<number, string>>; source: boolean; sources?: Readonly<Record<number, readonly string[]>>; feedback?: readonly CardFeedbackItem[]; who?: Voice }>();
+const emit = defineEmits<{ frame: [el: HTMLIFrameElement, mounted: boolean]; buffer: [item: CardFeedbackItem]; amendFeedback: [index: number, text: string, files?: File[]]; discardFeedback: [index: number] }>();
 const commentable = (d: CardArtifact) => cardLineCommentable(props.shelf.form) && !!props.sources?.[d.id];
 
 const viewing = ref<number | undefined>(undefined);   // the image shown in the viewer (none: the viewer is closed)
@@ -44,8 +45,8 @@ const decision = computed(() => props.version.decision);
           <CardPrototype v-else-if="shelf.form === 'prototype'" :src="cardArtifactUrl(card, d.id)" :title="d.name" @frame="(el, mounted) => emit('frame', el, mounted)" />
           <template v-else-if="cardArtifactIsText(d)">
             <CardArtifactSource
-              v-if="commentable(d)" :form="shelf.form" :deposit="d" :lines="sources![d.id]!" :queued="feedback" :diff="cardArtifactIsDiff(d)" :formatted="cardArtifactIsMarkdown(d) && !source"
-              @comment="(c) => emit('buffer', { ...c, type: shelf.type, version: version.n })"
+              v-if="commentable(d)" :form="shelf.form" :deposit="d" :lines="sources![d.id]!" :queued="feedback" :diff="cardArtifactIsDiff(d)" :formatted="cardArtifactIsMarkdown(d) && !source" :who="who"
+              @comment="(c) => emit('buffer', { ...c, type: shelf.type, version: version.n })" @amend="(i, text, files) => emit('amendFeedback', i, text, files)" @discard="(i) => emit('discardFeedback', i)"
             />
             <BaseMarkdown v-else-if="cardArtifactIsMarkdown(d) && !source" :text="texts[d.id] ?? '…'" class="card-doc card-doc--md" />
             <BaseDiff v-else-if="cardArtifactIsDiff(d)" :lines="(texts[d.id] ?? '…').split('\n')" />

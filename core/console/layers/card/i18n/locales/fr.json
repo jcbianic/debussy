@@ -437,9 +437,9 @@
       "shrink": "Une unité de moins",
       "grow": "Une unité de plus",
       "commentLines": "Commenter {span}",
-      "hintBlocks": "Cliquez sur + dans la marge pour commenter un bloc, ou glissez sur plusieurs. Rien ne part avant « Envoyer ».",
-      "hintLines": "Cliquez sur + dans la marge pour commenter une ligne, ou glissez sur plusieurs. Rien ne part avant « Envoyer ».",
-      "waiting": "{n} en file | {n} en file"
+      "hintBlocks": "Survolez un bloc et cliquez sur + · Maj+clic ou glisser pour plusieurs",
+      "hintLines": "Survolez une ligne et cliquez sur + · Maj+clic ou glisser pour une plage",
+      "waiting": "{n} en attente | {n} en attente"
     },
     "recap": {
       "kept": "Ce qu'on en garde"
@@ -817,22 +817,19 @@
       "next": "prochain « À toi »"
     },
     "feedback": {
-      "label": "Retours en attente",
-      "none": "Rien en attente. Cliquez sur + dans la marge d'un texte, ou « Commenter l'ensemble » sur une image : le retour attend ici, et part en un seul envoi.",
+      "label": "Revue en attente",
+      "none": "Aucun commentaire en attente. Survolez une ligne d'un texte et cliquez sur +, ou « Commenter l'ensemble » sur une image : chaque commentaire rejoint la revue, qui part d'un seul envoi.",
       "newer": "v{n}, plus la dernière",
       "whole": "Sur l'ensemble",
       "box": "Boîte {box}",
-      "send": "Envoyer ({n}) à {to}",
-      "sendNobody": "Envoyer ({n})",
       "mark": {
         "pruned": "fichier élagué : non envoyé",
         "gone": "artefact disparu : non envoyé",
         "lost": "pièces jointes perdues au rechargement"
       },
-      "title": "Retours à envoyer",
+      "title": "Revue en attente",
       "group": "{label} · v{n}",
       "atLine": "L{line}",
-      "lead": "Rien n'est parti : relisez, puis envoyez tout d'un coup.",
       "goTo": "Revoir là où ce retour a été fait"
     },
     "whole": {
@@ -840,6 +837,25 @@
       "label": "Votre commentaire sur {name}",
       "placeholder": "Un retour sur l'ensemble de l'artefact",
       "at": "à {at} : "
+    },
+    "review": {
+      "add": "Ajouter à la revue",
+      "pending": "En attente",
+      "menu": "Actions du commentaire",
+      "edit": "Modifier",
+      "delete": "Supprimer",
+      "editLabel": "Modifier le commentaire",
+      "update": "Mettre à jour",
+      "onLines": "Commentaire sur les lignes {from} à {to}",
+      "commentLine": "Commenter la ligne {line}",
+      "commentLines": "Commenter les lignes {from} à {to}",
+      "finish": "Terminer la revue",
+      "finishTitle": "Terminer votre revue",
+      "lead": "{n} commentaire en attente, envoyé à {to}. | {n} commentaires en attente, envoyés ensemble à {to}.",
+      "leadNobody": "{n} commentaire en attente. | {n} commentaires en attente, envoyés ensemble.",
+      "summary": "Commentaire de synthèse",
+      "summaryPlaceholder": "Un mot d'ensemble sur la revue (facultatif)",
+      "send": "Envoyer la revue"
     }
   }
 }

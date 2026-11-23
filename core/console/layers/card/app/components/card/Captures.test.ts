@@ -67,7 +67,8 @@ const type = async (el: Element | null, value: string) => {
   el!.dispatchEvent(new Event("input"));
   await Promise.resolve();
 };
-const sendButton = (find: (s: string) => Element | null) => find("[data-test=card-feedback-send]") as HTMLButtonElement;
+const sendButton = (find: (s: string) => Element | null) => find("[data-test=review-finish]") as HTMLButtonElement;
+const lead = (find: (s: string) => Element | null) => find("[data-test=review-finish-pop] .card-review-pop__lead")!.textContent;
 
 test("a config is validated or commented, put in the buffer, one item each, and the footer sends the buffer", async () => {
   const { find, findAll, emitted, set } = await mount(Captures, { ...props, count: 0, to: "Vivaldi" });
@@ -86,17 +87,18 @@ test("a config is validated or commented, put in the buffer, one item each, and 
   click(find("[data-test=card-buffer-add]"));
   assert.equal((emitted.buffer![1]![0] as { artifact: number }).artifact, 23);
   await set({ count: 2 });
-  click(sendButton(find));
-  assert.equal(emitted.send!.length, 1);
+  find("[data-test=review-finish-pop]")!.dispatchEvent(new Event("submit", { cancelable: true }));   // « Envoyer la revue », in the popover
+  assert.deepEqual(emitted.send, [[""]]);
 });
 
 test("the footer counts the buffer and names whom it sends to; empty, it cannot send", async () => {
   const { find, set } = await mount(Captures, { ...props, count: 3, to: "Vivaldi" });
   assert.match(find("[data-test=card-feedback-count]")!.textContent!, /^3\b/);
-  assert.equal(sendButton(find).textContent!.replace(/\s+/g, " ").trim(), "Envoyer (3) à Vivaldi");
+  assert.equal(find("[data-test=review-finish-count]")!.textContent, "3");
+  assert.equal(lead(find), "3 commentaires en attente, envoyés ensemble à Vivaldi.");
   assert.equal(sendButton(find).disabled, false);
   await set({ to: "" });
-  assert.equal(sendButton(find).textContent!.replace(/\s+/g, " ").trim(), "Envoyer (3)");
+  assert.equal(lead(find), "3 commentaires en attente, envoyés ensemble.");
   await set({ count: 0 });
   assert.equal(sendButton(find).disabled, true);
 });
@@ -310,7 +312,7 @@ test("in full screen the keys still step, « n / N » follows, the footer keeps 
   await Promise.resolve();
   click(find("[data-test=card-validate]"));
   await Promise.resolve();
-  assert.equal(find("[data-test=card-feedback-send]")!.textContent!.replace(/\s+/g, " ").trim(), "Envoyer (2)");   // the footer is still there, full screen
+  assert.equal(find("[data-test=review-finish-count]")!.textContent, "2");   // the footer is still there, full screen
   const shown = find("[data-test=card-shots]")!.getAttribute("data-mode");
   click(find("[data-test=viewer-full]"));
   await Promise.resolve();

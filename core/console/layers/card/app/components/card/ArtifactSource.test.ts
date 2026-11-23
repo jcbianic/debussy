@@ -13,7 +13,7 @@ const click = async (el: Element | null) => { (el as HTMLElement).click(); await
 test("a row opens a field under it, and the comment is emitted for its line", async () => {
   const { find, findAll, emitted } = await mount(ArtifactSource, of());
   assert.equal(rows(findAll).length, 4);
-  assert.equal(rows(findAll)[2]!.querySelector(".source__n")!.textContent, "3");
+  assert.equal(rows(findAll)[2]!.querySelector(".source__n")!.textContent!.trim(), "3");
   assert.ok(find("[data-test=source-composer]") === null);
   await click(rows(findAll)[2]!.querySelector("[data-test=source-add]"));
   const field = find("[data-test=source-composer] textarea") as HTMLTextAreaElement;
@@ -21,11 +21,11 @@ test("a row opens a field under it, and the comment is emitted for its line", as
   field.value = "Et le trois ?";
   field.dispatchEvent(new Event("input"));
   await new Promise((r) => setTimeout(r, 0));
-  assert.ok(!(find("[data-test=source-queue]") as HTMLButtonElement).disabled, "a text enables the queue");
+  assert.ok(!(find("[data-test=review-form-add]") as HTMLButtonElement).disabled, "a text enables the queue");
   find("[data-test=source-composer]")!.dispatchEvent(new Event("submit", { cancelable: true }));
   await new Promise((r) => setTimeout(r, 0));
   assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, quote: "- un", text: "Et le trois ?" }]]);
-  assert.ok(find("[data-test=source-composer]") === null, "the field closes once the comment is queued");
+  assert.ok(find("[data-test=source-composer]") === null, "the field closes once the comment is added to the review");
 });
 
 test("a file dropped on the field goes up with the comment on its line", async () => {
@@ -50,7 +50,7 @@ test("sent comments show under their line, queued ones apart from them", async (
   const { find, findAll } = await mount(ArtifactSource, of({ deposit, queued: [{ artifact: 5, line: 4, text: "À envoyer." }, { artifact: 6, line: 4, text: "D'un autre fichier." }] }));
   const notes = findAll("[data-test=source-notes]");
   assert.equal(notes.length, 1, "only line 4 has notes");
-  assert.match(notes[0]!.previousElementSibling!.textContent!, /- deux/);
+  assert.match(notes[0]!.closest(".source__inset")!.previousElementSibling!.textContent!, /- deux/);
   assert.match(notes[0]!.querySelector("[data-test=source-note-sent]")!.textContent!, /Pourquoi deux \?/);
   assert.match(notes[0]!.querySelector("[data-test=source-note-queued]")!.textContent!, /À envoyer\./);
   assert.ok(!notes[0]!.textContent!.includes("autre fichier"));
@@ -160,7 +160,7 @@ test("a note shows under the unit that holds its last line, the same in both vie
   const asMarkdown = await mount(ArtifactSource, of({ deposit, lines: MD, formatted: true }));
   const para = blocks(asMarkdown.findAll).find((b) => b.getAttribute("data-from") === "3")!;
   assert.match(para.nextElementSibling?.textContent ?? "", /Sur le bloc\./);
-  assert.match(para.nextElementSibling?.textContent ?? "", /lignes 3–4/);
+  assert.match(para.nextElementSibling?.textContent ?? "", /lignes 3 à 4/);
   assert.equal(asSource.find("[data-test=source-notes]")!.textContent, para.nextElementSibling!.textContent);
 });
 
@@ -178,4 +178,44 @@ test("a file with no margin has no « + » in either view, and the Formatted one
   const bare = await mount(ArtifactSource, of({ form: "link", lines: MD, formatted: true }));
   assert.equal(bare.find("[data-test=source-add]"), null);
   assert.equal(bare.find("[data-from]"), null);
+});
+
+test("a click on a number marks its line, shift-click on another marks the range, and a « + » inside it opens the field on it all", async () => {
+  const { find, findAll, emitted } = await mount(ArtifactSource, of());
+  const number = (i: number) => rows(findAll)[i]!.querySelector("[data-test=source-n]");
+  await click(number(0));
+  assert.equal(findAll("[data-range]").length, 1);
+  assert.equal(find("[data-test=source-composer]"), null, "a number points, it opens nothing");
+  await shiftClick(number(2));
+  assert.equal(findAll("[data-range]").length, 3);
+  assert.equal(find("[data-test=source-composer]"), null);
+  await click(rows(findAll)[1]!.querySelector("[data-test=source-add]"));
+  assert.equal(find("[data-test=review-form-head]")!.textContent, "Commenter les lignes 1 à 3");
+  await write(find, "Ces trois.");
+  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 1, end_line: 3, quote: "# Cadrage", text: "Ces trois." }]]);
+  await click(number(3));
+  await click(number(3));
+  assert.equal(findAll("[data-range]").length, 0, "a second click on the one line marked unmarks it");
+});
+
+test("a pending comment is drawn as a review's, « En attente », and is edited or deleted in place by its place in the buffer", async () => {
+  const queued = [{ artifact: 6, line: 1, text: "D'un autre fichier.", type: "framing", version: 1 }, { artifact: 5, line: 3, end_line: 4, text: "À reprendre.", type: "framing", version: 1 }];
+  const { find, emitted } = await mount(ArtifactSource, of({ queued, who: { name: "jc", face: null } }));
+  const note = find("[data-test=source-note-queued]")!;
+  assert.match(note.textContent!, /jc/);
+  assert.match(note.querySelector("[data-test=review-note-pending]")!.textContent!, /En attente/);
+  assert.match(note.querySelector("[data-test=review-note-span]")!.textContent!, /Commentaire sur les lignes 3 à 4/);
+  assert.equal(find("[data-test=source-waiting]")!.textContent, "1 en attente");
+  await click(note.querySelector("[data-test=review-note-delete]"));
+  assert.deepEqual(emitted.discard, [[1]]);
+  await click(note.querySelector("[data-test=review-note-edit]"));
+  const field = find("[data-test=review-note-editing] textarea") as HTMLTextAreaElement;
+  assert.equal(field.value, "À reprendre.");
+  field.value = "À reprendre, vite.";
+  field.dispatchEvent(new Event("input"));
+  await tick();
+  find("[data-test=review-note-editing]")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  await tick();
+  assert.deepEqual(emitted.amend, [[1, "À reprendre, vite.", undefined]]);
+  assert.equal(find("[data-test=review-note-editing]"), null);
 });

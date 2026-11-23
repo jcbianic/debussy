@@ -2,10 +2,11 @@
 // A type of artifact on a card: for a file, a capture or a prototype, a row of its versions (the newest on the left) and, under it, the one shown (the stage), which another chip
 // replaces (an older one warns that a newer exists, and offers it; a version that arrived while reading is told « nouvelle »); the page keeps which in the address. A link type has no versions to leaf through: a flat list, the newest first, one row per address with what GitHub says of it once the page has read it.
 import type { CardFeedbackItem, CardLinkState, CardShelf } from "../../utils/cards";
+import type { Voice } from "~/utils/persona";
 const { t } = useI18n();
 
-const props = defineProps<{ shelf: CardShelf; card: number; board?: string; texts: Readonly<Record<number, string>>; sources?: Readonly<Record<number, readonly string[]>>; links?: Readonly<Record<number, CardLinkState>>; shown?: number; fresh?: readonly number[]; feedback?: readonly CardFeedbackItem[] }>();
-const emit = defineEmits<{ frame: [el: HTMLIFrameElement, mounted: boolean]; show: [n: number]; buffer: [item: CardFeedbackItem] }>();
+const props = defineProps<{ shelf: CardShelf; card: number; board?: string; texts: Readonly<Record<number, string>>; sources?: Readonly<Record<number, readonly string[]>>; links?: Readonly<Record<number, CardLinkState>>; shown?: number; fresh?: readonly number[]; feedback?: readonly CardFeedbackItem[]; who?: Voice }>();
+const emit = defineEmits<{ frame: [el: HTMLIFrameElement, mounted: boolean]; show: [n: number]; buffer: [item: CardFeedbackItem]; amendFeedback: [index: number, text: string, files?: File[]]; discardFeedback: [index: number] }>();
 const current = computed(() => cardVersionShown(props.shown, props.shelf.versions));
 const latest = computed(() => props.shelf.versions.at(-1)?.n ?? 0);
 const version = computed(() => props.shelf.versions.find((v) => v.n === current.value));
@@ -24,8 +25,8 @@ const state = computed(() => (version.value ? cardVersionState(props.shelf, vers
     <template v-else-if="shelf.form === 'link'">
       <div class="card-version__files" data-test="card-link-list">
         <CardLink
-          v-for="d in cardLinkItems(shelf)" :key="d.id" :link="d" :read="links?.[d.id]" :feedback="feedback" :version="shelf.versions.find((v) => v.deposits.some((x) => x.id === d.id))?.n" commentable
-          @buffer="(item) => emit('buffer', item)"
+          v-for="d in cardLinkItems(shelf)" :key="d.id" :link="d" :read="links?.[d.id]" :feedback="feedback" :version="shelf.versions.find((v) => v.deposits.some((x) => x.id === d.id))?.n" commentable :who="who"
+          @buffer="(item) => emit('buffer', item)" @amend-feedback="(i, text, files) => emit('amendFeedback', i, text, files)" @discard-feedback="(i) => emit('discardFeedback', i)"
         />
       </div>
     </template>
@@ -47,7 +48,7 @@ const state = computed(() => (version.value ? cardVersionState(props.shelf, vers
           </div>
         </template>
       </CardVersionRow>
-      <CardVersionStage :key="current" :shelf="shelf" :version="version" :card="card" :board="board" :texts="texts" :sources="sources" :source="source" :feedback="feedback" @frame="(el, mounted) => emit('frame', el, mounted)" @buffer="(item) => emit('buffer', item)" />
+      <CardVersionStage :key="current" :shelf="shelf" :version="version" :card="card" :board="board" :texts="texts" :sources="sources" :source="source" :feedback="feedback" :who="who" @frame="(el, mounted) => emit('frame', el, mounted)" @buffer="(item) => emit('buffer', item)" @amend-feedback="(i, text, files) => emit('amendFeedback', i, text, files)" @discard-feedback="(i) => emit('discardFeedback', i)" />
     </template>
   </div>
 </template>

@@ -11,6 +11,8 @@ const n = computed(() => Number(route.params.n));
 const page = useCardArtifactPage(id, type, n);
 const { full, source, outline, data, error, shelf, version, latest, deposit, select, texts, crumbs, back, answering, answer, prototyping, answerDrafts, contexts, box, dagLast, dagFresh, boxDrafts, frame, proposal, dropPrototype, sendPrototype, talking, talk, lines, feedback } = page;
 const now = useNow();
+const { director } = useDirectorSpeaker();
+const who = computed(() => directorVoice(director.value));
 await page.ready;
 useCrumbs(() => crumbs.value);
 const { t } = useI18n();
@@ -27,11 +29,14 @@ useHead({ title: () => t("card.artifactTitle", { label: shelf.value?.label ?? ty
         <span v-if="version?.commit || deposit.commit" data-test="artifact-commit">{{ (version?.commit || deposit.commit).slice(0, 7) }}</span>
       </BaseMeta>
     </template>
+    <template #actions>
+      <CardReviewFinish v-if="feedback.count.value" :count="feedback.sendable.value" :to="feedback.to.value" :sending="feedback.sending.value" :failure="feedback.sendFailure.value" @send="feedback.send" />
+    </template>
     <CardArtifactPage
       v-model:source="source" v-model:full="full" v-model:answer-drafts="answerDrafts" v-model:contexts="contexts" v-model:box="box" v-model:dag-last="dagLast" v-model:box-drafts="boxDrafts" :dag-fresh="dagFresh" :shelf="shelf!" :version="version" :latest="latest" :deposit="deposit" :card="data.card.id" :texts="texts"
       :answering="answering.busy.value" :answer-failure="answering.failure.value" :commenting="feedback.sending.value" :comment-failure="feedback.sendFailure.value"
-      :proposal="proposal" :prototyping="prototyping.busy.value" :prototype-failure="prototyping.failure.value" :lines="lines" :feedback="feedback.items.value" :feedback-to="feedback.to.value"
-      @file="select" @latest="navigateTo(cardArtifactPath(data.card, shelf!.type, shelf!.versions.at(-1)!.n))" @answer="answer" @buffer="feedback.add" @send-feedback="feedback.send" @frame="frame" @send-prototype="sendPrototype" @drop-prototype="dropPrototype"
+      :proposal="proposal" :prototyping="prototyping.busy.value" :prototype-failure="prototyping.failure.value" :lines="lines" :feedback="feedback.items.value" :feedback-to="feedback.to.value" :who="who"
+      @file="select" @latest="navigateTo(cardArtifactPath(data.card, shelf!.type, shelf!.versions.at(-1)!.n))" @answer="answer" @buffer="feedback.add" @send-feedback="feedback.send" @amend-feedback="feedback.amend" @discard-feedback="feedback.discard" @frame="frame" @send-prototype="sendPrototype" @drop-prototype="dropPrototype"
     />
     <CardArtifactTalk
       v-if="deposit?.actor_kind === 'session'" v-model:open="talking" v-model:message="talk.message.value" v-model:files="talk.files.value"
@@ -43,7 +48,7 @@ useHead({ title: () => t("card.artifactTitle", { label: shelf.value?.label ?? ty
         <UButton v-if="back" :to="back" size="sm" color="neutral" variant="outline" icon="i-lucide-arrow-left" :label="t('card.artifactPage.backToCard')" data-test="artifact-back" />
       </BaseFold>
       <BaseFold name="card-artifact-feedback" :title="t('card.feedback.title')" icon="i-lucide-message-square-text" :count="feedback.count.value" :tone="feedback.count.value ? 'active' : undefined">
-        <CardFeedback :groups="feedback.rows.value" :to="feedback.to.value" :sending="feedback.sending.value" :failure="feedback.sendFailure.value" @send="feedback.send" @discard="feedback.discard" @amend="feedback.amend" @open="(g, item) => navigateTo(cardFeedbackPath(data!.card, g, item))" />
+        <CardFeedback :groups="feedback.rows.value" :to="feedback.to.value" :who="who" :sending="feedback.sending.value" :failure="feedback.sendFailure.value" @send="feedback.send" @discard="feedback.discard" @amend="feedback.amend" @open="(g, item) => navigateTo(cardFeedbackPath(data!.card, g, item))" />
       </BaseFold>
       <BaseFold v-if="outline.length" name="card-artifact-outline" :title="t('card.artifactPage.outline')" icon="i-lucide-list-tree">
         <CardOutline :entries="outline" />

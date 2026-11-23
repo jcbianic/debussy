@@ -122,7 +122,7 @@ test("a captures type's tab draws its captures, not its files, and feedback on o
   (find("[data-test=card-buffer-add]") as HTMLButtonElement).click();
   const item = emitted.buffer![0]![0] as { artifact: number; text: string; validated: boolean; type: string };
   assert.deepEqual([item.artifact, item.text, item.validated, item.type], [22, "Trop sombre.", false, CAPTURES.type]);
-  (find("[data-test=card-feedback-send]") as HTMLButtonElement).click();
+  assert.equal((find("[data-test=review-finish]") as HTMLButtonElement).disabled, true);
   assert.equal(emitted.sendFeedback, undefined, "an empty buffer sends nothing");
 });
 

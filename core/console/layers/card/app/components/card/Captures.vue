@@ -13,7 +13,7 @@ const tongue = useTongue();
 const { shortTime } = useFormat();
 
 const props = defineProps<{ shelf: CardShelf; card: number; count: number; to: string; busy: boolean; failure: string }>();
-const emit = defineEmits<{ buffer: [item: CardFeedbackItem]; send: [] }>();
+const emit = defineEmits<{ buffer: [item: CardFeedbackItem]; send: [summary: string] }>();
 
 type Mode = "side" | "sweep" | "commits";
 const sides = computed(() => [{ id: "before" as const, label: t("card.captures.before"), tone: "before" }, { id: "after" as const, label: t("card.captures.after"), tone: "after" }]);
@@ -164,7 +164,7 @@ const sent = computed(() => sides.value.flatMap((s) => (proof.value?.[s.id]?.com
       <footer class="card-queue" data-test="card-queue">
         <span data-test="card-validated-count">{{ t("card.captures.validatedCount", { n: current?.validated ?? 0, of: current?.proofs.length ?? 0 }) }}</span>
         <span data-test="card-feedback-count">{{ t("card.captures.feedback", { n: count }) }}</span>
-        <UButton size="sm" :label="to ? t('card.feedback.send', { n: count, to }) : t('card.feedback.sendNobody', { n: count })" :disabled="!count" :loading="busy" data-test="card-feedback-send" @click="emit('send')" />
+        <CardReviewFinish :count="count" :to="to" :sending="busy" :failure="failure" @send="(summary) => emit('send', summary)" />
       </footer>
       <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
     </template>
