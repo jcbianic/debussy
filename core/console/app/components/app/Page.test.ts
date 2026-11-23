@@ -204,3 +204,10 @@ test("the next wide page claims the sidebar before the previous one leaves: the 
   third.unmount();
   await settle();
 });
+
+test("the folded rail's gutter draws a section's count on its icon, and it is never in the way of a click", () => {
+  const rail = readFileSync(new URL("./PageRail.vue", import.meta.url), "utf8");
+  assert.match(rail, /v-if="s\.count"[^>]*data-test="rail-gutter-count"/);
+  assert.match(rail, /:aria-label="s\.count \?/, "the count is said, not only drawn");
+  assert.match(rule(sheet("page.css"), ".page__count"), /pointer-events:\s*none/);
+});

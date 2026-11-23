@@ -2,8 +2,8 @@
 // it, and the rail folded into a gutter shows an icon per section. A BaseFold outside a rail declares nothing.
 import { computed, inject, onBeforeUnmount, provide, shallowReactive, type InjectionKey, type Ref } from "vue";
 
-/** A section of a rail, as the folded rail shows it: its icon and its title, and what it takes to open it and go to it. */
-export interface RailSection { readonly icon: string; readonly title: string; open: Ref<boolean>; el: Readonly<Ref<HTMLElement | null>> }
+/** A section of a rail, as the folded rail shows it: its icon, its title and its count (drawn on the icon when there is one to count), and what it takes to open it and go to it. */
+export interface RailSection { readonly icon: string; readonly title: string; readonly count?: string | number; open: Ref<boolean>; el: Readonly<Ref<HTMLElement | null>> }
 const RAIL_SECTIONS: InjectionKey<RailSection[]> = Symbol("rail-sections");
 
 /** For a page's rail: the sections that declare themselves to it, in the order they are drawn. */
