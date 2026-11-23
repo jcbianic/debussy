@@ -29,6 +29,8 @@ reste chez le propriétaire (ADR 0062 D6), et il gagne une lecture, un routeur e
 rôle donne l'icône ; les ids de genres propres à une instance n'entrent jamais dans le code de Debussy : un genre déclaré qui répond
 donne `answers`, un genre qu'un autre répond donne `asks`, tout autre `says`.
 
+*Amendé le 2026-11-23 (carte 116) : le rôle `flags` (« signale ») s'ajoute à la liste. `Line` gagne `about`, le propriétaire dont parle la ligne (`<genre>:<réf>`, opaque, vide : le sien), que le lecteur du board remplit avec la carte d'un incident ; la cause passe dans `note`.*
+
 **D3. La page est un jour civil UTC.** `page(scope, actor, state, day | before | after)` rend au plus 500 lignes dans l'ordre des
 places. Sans fenêtre, le dernier jour qui a des lignes ; `day`, ce jour ; `before` une place, les lignes avant elle en remontant jusqu'au
 début du jour de la ligne qui la précède (la suite d'un jour de plus de 500 lignes, ou la veille, les jours vides sautés) ; `after` une
@@ -40,6 +42,8 @@ que mesuré (voir « Ce qui reste »).
 [--actor A] [--state S] [--day D | --before P | --after P] [--json]` remplacent `GET /cards/journal` et `debussy card journal`,
 retirés. Aucun gabarit d'agent ne cite les anciens. `Cards.journal` et `JournalPage` disparaissent ; `BoardDetail.journal` reste,
 `debussy board show` l'imprime.
+
+*Amendé le 2026-11-23 (carte 116) : `page(scope, actor, state, kinds, day | before | after)`. `kinds` est une liste de genres opaques, filtrés en SQL (vide : tous) ; le jour par défaut, `more` et les curseurs se lisent dans ces genres. Les bords sont `GET /journal?kind=` et `debussy journal --kind`, répétables ; `INVALID KIND` pour un genre mal formé. Le digest ne se filtre pas. L'index `journal_kind (kind, id)` arrive avec `journal.SCHEMA_V3` ; l'index sur `at`, si on le mesure un jour nécessaire, prendra le numéro suivant.*
 
 **D5. Les lecteurs de Card et de Board.** `Cards.reader()` : sous `card:N`, la carte ; sous `board:X`, ses cartes, archivées comprises,
 **sans lire son cycle** ; sous `*`, toutes. Il lit les lignes avec les mots du board de la carte (états, rang, issue de l'état de fin,

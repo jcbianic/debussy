@@ -13,6 +13,7 @@ Le board est un fichier du dépôt de l'instance, `boards/B.toml`, dans ton doss
 ## Le board
 - Le board lui-même et son journal : `debussy board show --id B`.
 - Ce que tu constates ou décides pour le board, note-le à son journal : `debussy board note --id B "…"`.
+- Quand le Directeur te signale un problème du cadre (le board, l'environnement, l'instance), qualifie-le et consigne-le en incident : `debussy board incident --id B --cause <un mot> [--card N] "…"`. Le Directeur n'en écrit pas lui-même ; ce que tu as seulement constaté sur une carte reste une note.
 
 ## Ses cartes
 - Les lister : `debussy card list --board B`.

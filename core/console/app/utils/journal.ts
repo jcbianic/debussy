@@ -16,11 +16,16 @@ export type JournalScope = string;
 /** Where a read goes on from the lines already held: those before a place (older), or after it (newer). */
 export type JournalCursor = { before?: number; after?: number; day?: string };
 
-/** A journal's read as the gateway takes it: its scope, whose lines, the cursor, and a state put forward (none: all). */
-export function journalQuery(scope: JournalScope, who: JournalWho, cursor: JournalCursor = {}, state = ""): Record<string, string | number> {
-  const q: Record<string, string | number> = { scope };
+/** The kinds the « Incidents » filter keeps: a kind of the core (ADR 0070, D2), which the gateway filters as it does any other. */
+export const JOURNAL_INCIDENTS: readonly string[] = ["incident"];
+
+/** A journal's read as the gateway takes it: its scope, whose lines, the cursor, a state put forward (none: all) and the kinds kept (none: all;
+ *  the gateway takes `kind` repeated). */
+export function journalQuery(scope: JournalScope, who: JournalWho, cursor: JournalCursor = {}, state = "", kinds: readonly string[] = []): Record<string, string | number | string[]> {
+  const q: Record<string, string | number | string[]> = { scope };
   if (who === "director") q.actor = "director";
   if (state) q.state = state;
+  if (kinds.length) q.kind = [...kinds];
   if (cursor.before) q.before = cursor.before;
   if (cursor.after) q.after = cursor.after;
   if (cursor.day) q.day = cursor.day;
@@ -40,7 +45,7 @@ export function journalOwner(l: Pick<JournalLine, "owner">): { kind: string; ref
   return { kind, ref: ref.join(":") };
 }
 
-type Said = Pick<JournalLine, "kind" | "text"> & Partial<Pick<JournalLine, "state_label" | "label" | "owner">>;
+type Said = Pick<JournalLine, "kind" | "text"> & Partial<Pick<JournalLine, "state_label" | "label" | "owner" | "note" | "about">>;
 
 /** A board's line in words, after who signed it. */
 function boardText(l: Said, { t }: Tongue): string {
@@ -49,6 +54,13 @@ function boardText(l: Said, { t }: Tongue): string {
   if (l.kind === "defined") return text ? t("shell.journal.line.boardDefined", { text }) : t("shell.journal.line.boardDefinedBare");
   if (l.kind === "told") return t("shell.journal.line.boardTold", { text });
   if (l.kind === "handover") return t("shell.journal.line.boardHandover", { text });   // a relief of a post that leaves (ADR 0042, D5)
+  if (l.kind === "incident") {   // a snag of the frame: its cause is the line's note, the card it speaks of its `about` (`card:<n>`)
+    const cause = l.note ?? "";
+    const card = l.about?.startsWith("card:") ? l.about.slice(5) : "";
+    const args = { text, cause, card };
+    if (cause) return card ? t("shell.journal.line.boardIncidentCauseCard", args) : t("shell.journal.line.boardIncidentCause", args);
+    return card ? t("shell.journal.line.boardIncidentCard", args) : t("shell.journal.line.boardIncident", args);
+  }
   return t("shell.journal.line.boardNoted", { text });
 }
 
@@ -86,7 +98,7 @@ const ROLE_ICONS: Record<JournalLine["role"], string> = {
   opens: "i-lucide-file-plus-2", moves: "i-lucide-milestone", edits: "i-lucide-pencil-line", holds: "i-lucide-archive",
   keeps: "i-lucide-scroll-text", attaches: "i-lucide-paperclip", reports: "i-lucide-signpost", judges: "i-lucide-gavel",
   asks: "i-lucide-message-circle-question", answers: "i-lucide-message-circle-reply", says: "i-lucide-message-square",
-  hands: "i-lucide-handshake", closes: "i-lucide-flag",
+  hands: "i-lucide-handshake", flags: "i-lucide-triangle-alert", closes: "i-lucide-flag",
 };
 // A row of a card's timeline has no role, only its kind: the icons it has always had.
 const KIND_ICONS: Record<string, string> = {

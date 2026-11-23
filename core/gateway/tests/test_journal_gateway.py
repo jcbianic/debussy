@@ -55,3 +55,19 @@ def test_a_digest_is_refused_on_a_bad_scope_or_days(client, world):
     assert client.get("/journal/digest", params={"scope": "card:9"}).status_code == 404
     assert client.get("/journal/digest", params={"scope": "*", "days": 0}).status_code == 422
     assert client.get("/journal/digest", params={"scope": "*", "days": 32}).status_code == 422
+
+
+def test_a_journal_is_read_by_kind_each_parameter_one_more(client, world):
+    world.add_board("self", "todo", "draft")
+    client.post("/cards", json={"title": "Le tableau", "board": "self"})
+    world.cards.set_state("1", "draft")
+    kinds = lambda **q: {x["kind"] for x in client.get("/journal", params={"scope": "board:self", **q}).json()["lines"]}  # noqa: E731
+    assert kinds(kind="state") == {"state"}
+    assert kinds(kind=["state", "created"]) == {"state", "created"}
+    assert kinds(kind="nothing") == set()
+
+
+def test_a_journal_is_refused_a_kind_that_is_not_one_word(client, world):
+    world.add_board("self", "todo")
+    res = client.get("/journal", params={"scope": "*", "kind": ["state", "Two Words"]})
+    assert res.status_code == 422 and "KIND" in res.text

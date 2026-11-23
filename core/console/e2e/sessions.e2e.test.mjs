@@ -1264,6 +1264,27 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await page.waitForFunction(() => document.querySelectorAll("[data-test=page-rail] [data-test=journal] li").length === 1);
   await journal.locator("li", { hasText: /director a passé la carte à En attente/ }).waitFor();
   await page.selectOption("[data-test=board-journal-state]", "");
+  // « Incidents » keeps the lines of that kind only (`kind=incident` on the read); a session writes one (the Director cannot: ADR 0065 D6), the page finds it
+  // on its next tick; the filter shows it alone, the state's filter beside it combines, and « Tout » gives all the lines back.
+  const writer = JSON.parse(debussy("session", "list", "--json").stdout).sessions[0];
+  const flagged = spawnSync("uv", ["run", "debussy", "board", "incident", "--id", SELF, "--cause", "env", "--card", "1", "Le port est pris"], { cwd: core, env: { ...env, DEBUSSY_SESSION_ID: writer.id }, encoding: "utf8" });
+  assert.equal(flagged.status, 0, flagged.stderr);
+  const all = await journal.locator("li").count();
+  const asked = [];
+  const onRead = (req) => { if (req.url().includes("/api/journal?")) asked.push(new URL(req.url()).searchParams); };
+  page.on("request", onRead);
+  await page.selectOption("[data-test=journal-kinds]", "incidents");
+  await page.waitForFunction(() => document.querySelectorAll("[data-test=page-rail] [data-test=journal] li").length === 1);
+  await journal.locator("li", { hasText: /a signalé un incident \(env\) sur la carte 1 : Le port est pris/ }).waitFor();
+  assert.ok(asked.some((q) => q.getAll("kind").join() === "incident"), "the read carries kind=incident");
+  await page.selectOption("[data-test=board-journal-state]", "on-hold");
+  await page.waitForFunction(() => document.querySelectorAll("[data-test=page-rail] [data-test=journal] li").length === 0);
+  assert.ok(asked.some((q) => q.get("state") === "on-hold" && q.getAll("kind").join() === "incident"), "the state and the kind combine");
+  await journal.getByText("Aucun incident sur ce board.").waitFor();
+  await page.selectOption("[data-test=board-journal-state]", "");
+  await page.selectOption("[data-test=journal-kinds]", "");
+  await page.waitForFunction((n) => document.querySelectorAll("[data-test=page-rail] [data-test=journal] li").length >= n, all);
+  page.off("request", onRead);
   await page.click("[data-test=board-new-card]");
   await page.fill("[data-test=board-new-card-title]", "Une carte de trop");
   await page.click("button:has-text('Poser')");

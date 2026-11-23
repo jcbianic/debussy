@@ -9,7 +9,7 @@ startEach(import.meta.url);
 
 const line = (id: number, more: Partial<JournalLine> = {}): JournalLine => ({
   id, at: "2026-11-09T10:00:00Z", actor: "director", actor_name: "director", owner: "card:1", owner_name: "T", parent: "board:b", kind: "state", text: "x",
-  note: "", to: 0, label: "", weight: "fact", role: "moves", tone: "", state: "", state_label: "", state_rank: -1, state_ranks: 0, state_end: "", file: null, files: [], ...more,
+  note: "", to: 0, label: "", weight: "fact", role: "moves", tone: "", state: "", state_label: "", state_rank: -1, state_ranks: 0, state_end: "", file: null, files: [], about: "", ...more,
 });
 const page = (ids: number[], more = false) => ({ lines: ids.map((id) => line(id)), more, day: "" });
 const ids = (r: { lines: { value: JournalLine[] } }) => r.lines.value.map((l) => l.id);
@@ -200,4 +200,28 @@ test("the rhythm is folded on a narrow screen and open otherwise", async () => {
   assert.equal(wide.result.rhythmOpen.value, true);
   await wide.unmount();
   (window as unknown as Record<string, unknown>).matchMedia = was;
+});
+
+test("the kinds kept go to the first page, `before`, `after` and `day`, a change of them starts again from the first page, and the digest ignores them", async () => {
+  gateway.on("GET /api/journal", page([7, 8], true));
+  gateway.on("GET /api/journal/digest", DIGEST);
+  const kinds = ref<string[]>([]);
+  const { result, unmount } = await mountComposable(() => useJournal(() => "board:b", { poll: true, kinds: () => kinds.value }));
+  gateway.on("GET /api/journal", page([5]));
+  kinds.value = ["incident"];
+  await settle();
+  assert.deepEqual(asked().at(-1), { scope: "board:b", kind: ["incident"] });
+  assert.deepEqual(ids(result), [5], "the lines of the other filter are not kept");
+  gateway.on("GET /api/journal", page([3], true));
+  await result.older();
+  gateway.on("GET /api/journal", page([9]));
+  await tick(2000);
+  gateway.on("GET /api/journal", page([1]));
+  await result.goTo("2026-11-01");
+  const incident = ["incident"];
+  assert.deepEqual(asked().slice(-4).map((q) => [q?.kind, q?.before, q?.after, q?.day]), [
+    [incident, 5, undefined, undefined], [incident, undefined, 5, undefined], [incident, undefined, undefined, "2026-11-01"], [incident, undefined, 1, undefined],
+  ]);
+  assert.equal(digests().length, 1 + 1, "read at the start, and again once a newer page brought places: never for a filter");
+  await unmount();
 });

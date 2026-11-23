@@ -21,6 +21,7 @@ from debussy.kernel.errors import invalid
 from debussy.kernel.sqlite import Ledger
 
 DAY = re.compile(r"\d{4}-\d{2}-\d{2}")  # a day, as the ledger's stamps begin
+KIND = re.compile(r"[a-z][a-z0-9_-]*")  # a kind of line, as its owner words it: one word
 DAY_SECONDS = 24 * 3600
 DIGEST_DAYS = (1, 31)  # the days a digest may span
 
@@ -90,7 +91,8 @@ class Journal:
         self,
         *,
         owners: Iterable[str] | None = None,
-        of_kinds: Iterable[str] = (),
+        owner_kinds: Iterable[str] = (),
+        kinds: Iterable[str] = (),
         state: str = "",
         actor: Caller | None = None,
         before: int = 0,
@@ -101,12 +103,13 @@ class Journal:
     ) -> tuple[list[Entry], bool]:
         """The lines in scope, in their order: the last `limit` written before the place `before` (0: the latest), or the first `limit`
         after the place `after`; and whether more remain in that window (`since` included to `until` excluded, as the ledger stamps).
-        The scope: these owners' journals and those of every owner of `of_kinds` (neither: any), the lines written at a state, those an
-        actor wrote; all of them together."""
+        The scope: these owners' journals and those of every owner of `owner_kinds` (neither: any), the lines of these `kinds` (none: any), the lines written
+        at a state, those an actor wrote; all of them together."""
         with self._lock:
             return self._store.lines(
                 owners=owners,
-                of_kinds=of_kinds,
+                owner_kinds=owner_kinds,
+                kinds=kinds,
                 state=state,
                 actor=actor,
                 before=before,
@@ -116,21 +119,35 @@ class Journal:
                 limit=limit,
             )
 
-    def page(self, scope: str, *, actor: str = "", state: str = "", day: str = "", before: int = 0, after: int = 0) -> Page:
+    def page(
+        self,
+        scope: str,
+        *,
+        actor: str = "",
+        state: str = "",
+        kinds: Sequence[str] = (),
+        day: str = "",
+        before: int = 0,
+        after: int = 0,
+    ) -> Page:
         """A page of the lines at `scope`, read by the readers: at most `JOURNAL_MAX`, in the order of their places, those of `actor`
-        (its key) and of `state` only. At most one of `day`, `before` and `after`. Without one, the last day that has lines, a UTC day;
+        (its key), of `state` and of `kinds` (opaque words; none: every kind) only: the default day, `more` and the places are read among
+        those lines. At most one of `day`, `before` and `after`. Without one, the last day that has lines, a UTC day;
         `day`, that day (`YYYY-MM-DD`); `before`, the lines before that place back to the start of the day of the line that precedes it
         (the rest of a long day, or the day before, empty days skipped); `after`, the lines after it, the oldest first, to refresh.
         `more`: older lines remain (newer, for `after`). A scope no reader reads is `SCOPE`; an owner a reader does not find, its refusal."""
         if before < 0 or after < 0 or sum(map(bool, (day, before, after))) > 1 or (day and not valid(day)):
             raise invalid("PAGE", "page invalide : un seul de day (AAAA-MM-JJ), before ou after, le second une place")
-        owners, kinds = self._reach(scope)
+        if bad := [k for k in kinds if not KIND.fullmatch(k)]:
+            raise invalid("KIND", f"genre {bad[0]!r} : un mot, en minuscules (`[a-z][a-z0-9_-]*`)")
+        owners, whole = self._reach(scope)
         who = actor_of(actor) if actor.strip() else None
 
         def window(*, limit: int, before: int = 0, after: int = 0, since: str = "", until: str = "") -> tuple[list[Entry], bool]:
             return self._store.lines(
                 owners=owners,
-                of_kinds=kinds,
+                owner_kinds=whole,
+                kinds=kinds,
                 state=state.strip(),
                 actor=who,
                 before=before,
@@ -166,21 +183,21 @@ class Journal:
         low, high = DIGEST_DAYS
         if not low <= days <= high:
             raise invalid("DAYS", f"{days} jours : de {low} à {high}")
-        owners, kinds = self._reach(scope)
+        owners, whole = self._reach(scope)
         now = self._clock()
         today = f"{now[:10]}T00:00:00Z"
         start, end = clock.shifted(today, -(days - 1) * DAY_SECONDS), clock.shifted(today, DAY_SECONDS)
         names = [clock.shifted(today, -i * DAY_SECONDS)[:10] for i in range(days)]
         with self._lock:
             entries, _ = self._store.lines(
-                owners=owners, of_kinds=kinds, state="", actor=None, before=0, after=0, since=start, until=end, limit=1 << 30
+                owners=owners, owner_kinds=whole, kinds=(), state="", actor=None, before=0, after=0, since=start, until=end, limit=1 << 30
             )
         lines = self._read(entries)
         waits: list[Wait] = []
         for r in self._readers:
             if (waiting := getattr(r, "waits", None)) is None:
                 continue
-            mine: Iterable[str] | Every = ALL if r.kind in kinds else [o for o in owners if o.partition(":")[0] == r.kind]
+            mine: Iterable[str] | Every = ALL if r.kind in whole else [o for o in owners if o.partition(":")[0] == r.kind]
             waits += waiting(mine, start, end)
         with self._lock:
             earlier = self._store.before({x.owner for x in lines} | {w.owner for w in waits}, start)

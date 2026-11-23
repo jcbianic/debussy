@@ -15,6 +15,7 @@
                             (`board:<id>` owns it, role `board-steward`); by default the newest not archived, born if there is none
   ask_type(key, req, caller)   a card type asked of the board: its steward is told to write it in the board's file
   note(key, text, caller)   a line of its journal in the words of who writes it (its steward, the Director)
+  incident(key, req, caller)   a snag of the frame a session met (a cause, a card), in its journal; never the Director's
   designate(key, path, caller, repository)   the path of the clone of one of its repositories (its id; "": the default one) on this machine
                             ("": none, Debussy's in the instance's runtime)
   set_pause(key, req, caller)   the board paused or resumed (ADR 0048), or one of its states (ADR 0037), kept by the ledger; paused(key)
@@ -65,6 +66,7 @@ to adopt it is caught up by the pass."""
 from __future__ import annotations
 
 import builtins
+import re
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import replace
 from functools import lru_cache
@@ -107,6 +109,7 @@ from debussy.board.views import (
     IssueGroupView,
     IssueSource,
     NewBoard,
+    NewIncident,
     NewRecruit,
     NewType,
     PauseView,
@@ -346,6 +349,23 @@ class Boards:
         checked_text(text)
         with self._lock, self._store.transaction():
             line = self._write(self._need(key).id, caller, "note", text.strip())
+        return BoardLineView.of(line, self._actors([line]))
+
+    def incident(self, key: str, req: NewIncident, caller: Caller = DIRECTOR) -> BoardLineView:
+        """A snag of the frame (board, environment, instance) in the board's journal, written by the session that met it: its text, its
+        `cause` (one word) and the `card` it met it on, both optional and kept as `data`. Never the Director's (ADR 0065, D6, D7)."""
+        if caller.kind == "director":
+            raise refused(
+                "NOT_AN_ACT", "le Directeur n'écrit pas au journal d'un board : il signale le problème au steward, qui le consigne"
+            )
+        checked_text(req.text)
+        if req.cause and not CAUSE.fullmatch(req.cause):
+            raise invalid("CAUSE", "une cause est un seul mot (a-z, 0-9, tirets), de 40 caractères au plus")
+        if req.card and not CARD.fullmatch(req.card):
+            raise invalid("CARD", "une carte est un entier d'au moins 1")
+        data = {k: v for k, v in (("cause", req.cause), ("card", req.card)) if v}
+        with self._lock, self._store.transaction():
+            line = self._write(self._need(key).id, caller, "incident", req.text.strip(), data)
         return BoardLineView.of(line, self._actors([line]))
 
     def _tell(
@@ -1265,8 +1285,8 @@ class Boards:
         before = None if _problem(b.definition) else _parsed(b.definition)
         self._journals.write(Entry(f"board:{b.id}", at, caller, "defined", definition.changed(before, x)))
 
-    def _write(self, board: str, caller: Caller, kind: LineKind, text: str) -> Entry:
-        return self._journals.write(Entry(f"board:{board}", self._clock(), caller, kind, text))
+    def _write(self, board: str, caller: Caller, kind: LineKind, text: str, data: dict[str, str] | None = None) -> Entry:
+        return self._journals.write(Entry(f"board:{board}", self._clock(), caller, kind, text, data=data or {}))
 
     def _actors(self, lines: builtins.list[Entry]) -> dict[str, str]:
         """The names of the sessions that signed these lines of the journal, which it shows by their names."""
@@ -1429,7 +1449,9 @@ def _on_duty(board: str, x: definition.Definition, label: str, live: Sequence[As
     return {a.role for a in live if stage is not None and a.thread == f"stage:{stage}"}
 
 
-_ROLES: dict[str, Role] = {"created": "opens", "defined": "edits", "told": "says", "note": "says", "handover": "hands"}
+_ROLES: dict[str, Role] = {"created": "opens", "defined": "edits", "told": "says", "note": "says", "handover": "hands", "incident": "flags"}
+CAUSE = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")  # an incident's cause: one word
+CARD = re.compile(r"[1-9][0-9]*")  # the card an incident was met on
 
 
 class _Reader:
@@ -1466,6 +1488,8 @@ class _Reader:
                 owner_name=named.get(e.owner, e.owner.partition(":")[2]),
                 kind=e.kind,
                 text=e.text,
+                note=e.data.get("cause", "") if e.kind == "incident" else "",
+                about=f"card:{e.data['card']}" if e.kind == "incident" and e.data.get("card") else "",
                 role=_ROLES.get(e.kind, "says"),
             )
             for e in entries

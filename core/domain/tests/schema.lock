@@ -98,3 +98,4 @@ d54c572a6aca31c4 session.SCHEMA_V16
 8a48bd78a3e110c6 session.SCHEMA_V18
 242738c4e25958ad session.SCHEMA_V19
 44ef4e7367dc7ce7 queue.SCHEMA_V12
+28ed919d92d3eb2a journal.SCHEMA_V3

@@ -50,8 +50,9 @@ const qualityOpen = ref(false);   // folded: the trend is read when it opens, no
 const quality = useBoardQuality(computed(() => data.value?.board.id ?? ""), qualityOpen);
 // Its journal: the lines of its cards, all of them or those written while a card was at one of its states.
 const at = ref("");
+const kinds = ref<readonly string[]>([]);   // the kinds kept (« Incidents »): beside the state, in the journal's tab and in the rail's
 const journalOpen = ref(false);   // the rail's journal, folded: up to 500 lines a day are read and drawn only once it opens (or in its tab)
-const journal = useJournal(() => `board:${id.value}`, { state: () => at.value, poll: true, shown: () => tab.value === "journal" || journalOpen.value });
+const journal = useJournal(() => `board:${id.value}`, { state: () => at.value, kinds: () => kinds.value, poll: true, shown: () => tab.value === "journal" || journalOpen.value });
 const { who, lines, more, older, digest, goTo, rhythmOpen } = journal;
 const now = useNow();
 // Where a line leads: a card's line to its page on this board, a deposit to its file; one read serves the tab and the fold.
@@ -146,8 +147,8 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
       <BaseJournalToday v-if="digest" :digest="digest" :day="journalUtcDay(now)" :now="now" :owner-to="ownerTo" />
       <BaseJournalRhythm v-if="digest" v-model:open="rhythmOpen" :digest="digest" :now="now" @day="goTo" />
       <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" :scope="`board:${id}`" :digest="digest" :line-to="lineTo" :file-to="fileTo" :attachment-to="attachmentTo"
-                   :empty="$t('board.page.journalEmpty')" @older="older">
-        <template #filters><BoardJournalState v-model="at" :states="data.board.states" /></template>
+                   :empty="kinds.length ? $t('board.page.incidentsEmpty') : $t('board.page.journalEmpty')" @older="older">
+        <template #filters><BoardJournalState v-model="at" :states="data.board.states" /><BaseJournalKinds v-model="kinds" /></template>
       </BaseJournal>
     </template>
     <BaseNotice v-else-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board, tongue) }}</BaseNotice>
@@ -193,8 +194,8 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
       <BoardRail :detail="data" />
       <BaseFold v-if="tab !== 'journal'" v-model:open="journalOpen" name="board-page-journal" :title="$t('board.page.journal')" icon="i-lucide-scroll-text">
         <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" :scope="`board:${id}`" :digest="digest" :line-to="lineTo" :file-to="fileTo" :attachment-to="attachmentTo"
-                     :empty="$t('board.page.railEmpty')" @older="older">
-          <template #filters><BoardJournalState v-model="at" :states="data.board.states" /></template>
+                     :empty="kinds.length ? $t('board.page.incidentsEmpty') : $t('board.page.railEmpty')" @older="older">
+          <template #filters><BoardJournalState v-model="at" :states="data.board.states" /><BaseJournalKinds v-model="kinds" /></template>
         </BaseJournal>
       </BaseFold>
     </template>

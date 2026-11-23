@@ -6,7 +6,7 @@ is deleted but with its whole owner's (`purge`), which two triggers hold in the 
     store.of_each(["ticket:12", …], kinds)      # each owner's lines, in order (of these kinds)
     store.last(["ticket:12", …], kinds)         # each owner's last line of these kinds
     store.before(["ticket:12", …], until)      # each owner's last line before a stamp
-    store.lines(owners=…, of_kinds=, state=, actor=, before=, after=, since=, until=, limit=)   # the lines at a scope in a window, and whether more remain"""
+    store.lines(owners=…, owner_kinds=, kinds=, state=, actor=, before=, after=, since=, until=, limit=)   # the lines at a scope in a window, and whether more remain"""
 
 from __future__ import annotations
 
@@ -46,6 +46,9 @@ SCHEMA_V2 = """
       WHEN NOT EXISTS (SELECT 1 FROM journal_purged WHERE owner_kind = OLD.owner_kind AND owner_ref = OLD.owner_ref)
       BEGIN SELECT RAISE(ABORT, 'a line of a journal is never removed'); END;
 """
+
+# The lines of some kinds read by an index, at a scope or at every scope, not every line of the table (ADR 0070, D3).
+SCHEMA_V3 = "CREATE INDEX journal_kind ON journal(kind, id);"
 
 
 def _owned(owners: Iterable[str]) -> tuple[str, list[Any]]:
@@ -114,7 +117,8 @@ class JournalStore:
         self,
         *,
         owners: Iterable[str] | None,
-        of_kinds: Iterable[str],
+        owner_kinds: Iterable[str],
+        kinds: Iterable[str],
         state: str,
         actor: Caller | None,
         before: int,
@@ -124,23 +128,27 @@ class JournalStore:
         limit: int,
     ) -> tuple[list[Entry], bool]:
         """The lines in scope, in their order: the last `limit` of them (those after `after`: the first `limit`), and whether more remain
-        in that window. The scope is the owners named and every owner of `of_kinds` (neither: any owner), the state, the actor; the
+        in that window. The scope is the owners named and every owner of `owner_kinds` (neither: any owner), the lines of `kinds` (none: of
+        any kind), the state, the actor; the
         window, the places `before` and `after`, and the stamps from `since` (included) to `until` (excluded)."""
         terms: list[str] = []
         args: list[Any] = []
-        kinds = sorted(set(of_kinds))
-        if owners is not None or kinds:
+        wholly = sorted(set(owner_kinds))
+        if owners is not None or wholly:
             owned, more = _owned(owners if owners is not None else [])
             whole = "owner_kind IN (SELECT value FROM json_each(?))"
-            if kinds and owners is not None:
+            if wholly and owners is not None:
                 terms.append(f"({owned} OR {whole})")
-                args += [*more, json.dumps(kinds)]
-            elif kinds:
+                args += [*more, json.dumps(wholly)]
+            elif wholly:
                 terms.append(whole)
-                args.append(json.dumps(kinds))
+                args.append(json.dumps(wholly))
             else:
                 terms.append(owned)
                 args += more
+        if kinds := sorted(set(kinds)):
+            terms.append("kind IN (SELECT value FROM json_each(?))")
+            args.append(json.dumps(kinds))
         if state:
             terms.append("state=?")
             args.append(state)
@@ -152,8 +160,11 @@ class JournalStore:
                 terms.append(term)
                 args.append(value)
         where = (" WHERE " + " AND ".join(terms)) if terms else ""
+        # Left to itself, the planner reads a scope's owners by `journal_owner` and filters every line they have by kind: an owner's
+        # lines are many, those of one kind few.
+        index = " INDEXED BY journal_kind" if kinds else ""
         rows = self._db.execute(
-            f"SELECT * FROM journal{where} ORDER BY id {'ASC' if after else 'DESC'} LIMIT ?", [*args, limit + 1]
+            f"SELECT * FROM journal{index}{where} ORDER BY id {'ASC' if after else 'DESC'} LIMIT ?", [*args, limit + 1]
         ).fetchall()
         kept = rows[:limit] if after else list(reversed(rows[:limit]))
         return [_entry(r) for r in kept], len(rows) > limit

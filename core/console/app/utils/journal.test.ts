@@ -7,7 +7,7 @@ const FR_TONGUE = tongueOf("fr");
 
 const line = (id: number, at: string, more: Partial<JournalLine> = {}): JournalLine => ({
   id, at, actor: "director", actor_name: "director", owner: "card:1", owner_name: "T", parent: "board:b", kind: "state", text: "x", note: "", to: 0,
-  label: "", weight: "fact", role: "moves", tone: "", state: "x", state_label: "x", state_rank: 0, state_ranks: 1, state_end: "", file: null, files: [], ...more,
+  label: "", weight: "fact", role: "moves", tone: "", state: "x", state_label: "x", state_rank: 0, state_ranks: 1, state_end: "", file: null, files: [], about: "", ...more,
 });
 
 test("a card's line says what happened to the card", () => {
@@ -56,8 +56,17 @@ test("a board's line says what happened to the board, an empty definition includ
   assert.equal(says("handover", "steward-flux : Deux cartes attendent."), "a passé la main à sa relève : steward-flux : Deux cartes attendent.");
 });
 
+test("a board's incident says who flagged what, on which card and for which cause, never « a noté »", () => {
+  const says = (note: string, about: string) => journalLineText({ owner: "board:flux", kind: "incident", text: "La CI tombe.", note, about }, FR_TONGUE);
+  assert.equal(says("env", "card:12"), "a signalé un incident (env) sur la carte 12 : La CI tombe.");
+  assert.equal(says("env", ""), "a signalé un incident (env) : La CI tombe.");
+  assert.equal(says("", "card:12"), "a signalé un incident sur la carte 12 : La CI tombe.");
+  assert.equal(says("", ""), "a signalé un incident : La CI tombe.");
+  assert.equal(journalLineIcon({ role: "flags", kind: "incident" }), "i-lucide-triangle-alert");
+});
+
 test("a line's icon is its role's, the generic dot never; a row without a role takes its kind's", () => {
-  const roles = ["opens", "moves", "edits", "holds", "keeps", "attaches", "reports", "judges", "asks", "answers", "says", "hands", "closes"] as const;
+  const roles = ["opens", "moves", "edits", "holds", "keeps", "attaches", "reports", "judges", "asks", "answers", "says", "hands", "flags", "closes"] as const;
   const icons = roles.map((role) => journalLineIcon({ role, kind: "x" }));
   assert.equal(new Set(icons).size, roles.length, "one icon per role");
   assert.ok(icons.every((i) => i !== "i-lucide-dot"));
@@ -200,6 +209,8 @@ test("a journal's read names its scope, whose lines, its state and the cursor", 
   assert.deepEqual(journalQuery("*", "director"), { scope: "*", actor: "director" });
   assert.deepEqual(journalQuery("board:self", "all", {}, "build"), { scope: "board:self", state: "build" });
   assert.deepEqual(journalQuery("board:self", "director", { before: 40 }, "build"), { scope: "board:self", actor: "director", state: "build", before: 40 });
+  assert.deepEqual(journalQuery("board:self", "all", {}, "build", ["incident"]), { scope: "board:self", state: "build", kind: ["incident"] });
+  assert.deepEqual(journalQuery("board:self", "all", { before: 9 }, "", []), { scope: "board:self", before: 9 }, "no kind: no `kind` key");
   assert.deepEqual(journalQuery("*", "all", { after: 7 }), { scope: "*", after: 7 });
   assert.deepEqual(journalQuery("*", "all", { day: "2026-11-06" }), { scope: "*", day: "2026-11-06" });
 });

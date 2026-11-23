@@ -259,6 +259,7 @@
       "journal": "Journal",
       "journalEmpty": "Nothing has happened to the board yet.",
       "railEmpty": "Nothing is written here.",
+      "incidentsEmpty": "No incident on this board.",
       "noMatch": "No card matches “{search}”.",
       "noType": "This board has no card type yet: no card can be put on it before. Ask its Steward for one.",
       "reading": "Reading the board…",
