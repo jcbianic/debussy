@@ -33,7 +33,7 @@ test("the Veille says in English its task steward, its watched states and its gu
     assert.equal(text(none.find, "[data-test=board-veille-none]"), "No watched state out of 2.");
     const ghost = await mount(Stewards, props(1, { stewards: [], board: board({ watch: null }) }));
     assert.equal(text(ghost.find, "[data-test=board-stewards-ghost]"), "No task steward Ask the steward for a guard");
-    const watch = { keepers: [{ name: "task-1", cards: [{ id: 3, title: "Garde", state: "doing", since: "2026-11-10T10:00:00Z", told_at: "", n: 0, tries: 2, asks: true }] }], unsaid: [4, 5] };
+    const watch = { keepers: [{ name: "task-1", cost_usd: 0.4, cards: [{ id: 3, title: "Garde", state: "doing", since: "2026-11-10T10:00:00Z", told_at: "", n: 0, tries: 2, asks: true }] }], unsaid: [4, 5] };
     const kept = await mount(Stewards, props(1, { watch }));
     assert.match(text(kept.find, "[data-test=board-watch-card]"), /doing · stopped since[\s\S]*not reported yet · the Director is being asked/);
     assert.equal(text(kept.find, "[data-test=board-watch-unsaid]"), "2 cards stopped, not reported yet");

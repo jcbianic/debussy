@@ -53,6 +53,7 @@ test("a board's line says what happened to the board, an empty definition includ
   assert.equal(says("defined", ""), "a adopté une définition, sans changer ses états");
   assert.equal(says("told", "Où en est-on ?"), "a dit au steward : Où en est-on ?");
   assert.equal(says("note", "Deux cartes attendent."), "a noté : Deux cartes attendent.");
+  assert.equal(says("rotation", "task-flux-1 : relève."), "a relevé un task steward : task-flux-1 : relève.");
   assert.equal(says("handover", "steward-flux : Deux cartes attendent."), "a passé la main à sa relève : steward-flux : Deux cartes attendent.");
 });
 

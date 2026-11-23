@@ -356,6 +356,7 @@
         "boardDefinedBare": "adopted a definition, its states unchanged",
         "boardTold": "told the steward: {text}",
         "boardHandover": "handed over to its relief: {text}",
+        "boardRotation": "relieved a task steward: {text}",
         "boardNoted": "noted: {text}",
         "boardIncidentCauseCard": "flagged an incident ({cause}) on card {card}: {text}",
         "boardIncidentCause": "flagged an incident ({cause}): {text}",

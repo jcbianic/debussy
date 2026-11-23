@@ -15,7 +15,7 @@ const props = defineProps<{
   watch: BoardWatch | null; recruits: readonly BoardRecruit[]; atWork: readonly string[] | null;
   busy: boolean; failure: string;
 }>();
-defineEmits<{ open: [key: string]; ghost: []; run: [id: string]; switch: [id: string, on: boolean] }>();
+defineEmits<{ open: [key: string, by?: string]; ghost: []; run: [id: string]; switch: [id: string, on: boolean] }>();
 const task = computed(() => props.stewards.find((m) => m.id === "watch"));
 const watched = computed(() => props.states.flatMap((s) => {
   const m = boardStewardFor(props.stewards, s.id);
@@ -40,8 +40,9 @@ const stopped = computed(() => props.watch?.stopped ?? 0);
         <UIcon name="i-lucide-plus" class="icon-s" />
       </button>
       <div v-if="watch" data-test="board-watch">
+        <p v-if="!watch.keepers.length" class="board-none" data-test="board-watch-none">{{ t('board.veille.noneStopped') }}</p>
         <section v-for="k in watch.keepers" :key="k.name" class="board-watch__keeper" data-test="board-watch-keeper">
-          <b>{{ k.name }}</b>
+          <button type="button" class="veille__row" :title="t('board.veille.openKeeper', { name: k.name })" aria-haspopup="dialog" @click="$emit('open', 'watch', k.name)"><b>{{ k.name }}</b><small class="num">{{ usd(k.cost_usd) }}</small></button>
           <small v-if="!k.cards.length">{{ t('board.veille.keepsNone') }}</small>
           <ul v-else class="board-watch__cards">
             <li v-for="c in k.cards" :key="c.id" data-test="board-watch-card">

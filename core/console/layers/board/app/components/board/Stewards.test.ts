@@ -63,12 +63,25 @@ test("the guard lists each task steward with its cards: link, state, try n of N,
   const { find, findAll } = await mount(Stewards, props({ watch: watching() }));
   const keepers = findAll("[data-test=board-watch-keeper]");
   assert.deepEqual(keepers.map((k) => k.querySelector("b")!.textContent), ["task-flux-1", "task-flux-2"]);
+  assert.match(keepers[0]!.textContent!, /\$0\.40/);
   const cards = findAll("[data-test=board-watch-card]");
   assert.deepEqual(cards.map((c) => c.querySelector("a")!.getAttribute("href")), ["/cards/4", "/cards/7"]);
   assert.match(cards[0]!.textContent!, /Le tableau[\s\S]*build[\s\S]*essai 1\/2[\s\S]*signalée 19\/11 15:52/);   // the reader's zone: the test script pins Europe/Paris, so 14:52Z reads 15:52
   assert.match(cards[1]!.textContent!, /essai 2\/2[\s\S]*le Directeur est interrogé/);
   assert.match(keepers[1]!.textContent!, /ne garde aucune carte/);
   assert.match(find("[data-test=board-watch-unsaid]")!.textContent!, /1 carte arrêtée, pas encore signalée/);
+});
+
+test("a click on a keeper opens its panel, by its name", async () => {
+  const { find, emitted } = await mount(Stewards, props({ watch: watching() }));
+  (find("[data-test=board-watch-keeper] button") as HTMLElement).click();
+  assert.deepEqual(emitted.open, [["watch", "task-flux-1"]]);
+});
+
+test("with no keeper, the guard says once that no card is stopped, and lists no row", async () => {
+  const { find, findAll } = await mount(Stewards, props({ watch: { ...watching(), keepers: [], stopped: 0, unsaid: [] } }));
+  assert.equal(findAll("[data-test=board-watch-keeper]").length, 0);
+  assert.equal(text(find, "[data-test=board-watch-none]"), "Aucune carte n'est arrêtée.");
 });
 
 test("a board that has not read its watch shows no list of kept cards", async () => {

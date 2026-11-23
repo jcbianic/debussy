@@ -163,3 +163,16 @@ def test_a_session_is_named_through_agent_for_a_brick_above_that_names_no_sessio
     assert world.assignments.names([told.session, "id-nowhere"]) == {
         told.session: "lead"
     }  # an unknown id is left out; the label an owner gives, not the name
+
+
+def test_an_archived_relief_past_its_threshold_told_by_the_director_renews_archived_with_no_relief_awaited(world):
+    first = kept(world, "Commence.")
+    ends(world, first, 150_000)
+    world.assignments.archive("keeper-9", reason="rotation finie")
+    told = world.assignments.tell(AssignmentTell(name="assignment:1", text="Encore ?"))  # the Director speaks to it by its key
+    world.debussy.sweep()
+
+    assert told.outcome == "started"
+    a = world.assignments.get("assignment:1")
+    assert a.assignment.archived and a.assignment.sessions == 2 and all(s.archived for s in a.sessions)
+    assert world.assignments.list(owner="ticket:9").total == 0  # no live assignment was born

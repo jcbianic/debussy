@@ -607,6 +607,8 @@
       "start": "Start the board's Board Steward, {board}"
     },
     "veille": {
+      "noneStopped": "No card is stopped.",
+      "openKeeper": "Open the task steward {name}",
       "keepsNone": "keeps no card",
       "stalledSince": "{state} · stopped since {since}",
       "tried": "try {n}/{tries}, reported {at}",

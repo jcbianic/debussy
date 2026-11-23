@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, Birth
-from debussy.board import Boards, Posting, RoutineView, Rules
+from debussy.board import Boards, Posting, RoutineView, Rules, post_of
 from debussy.card import journal as j
 from debussy.card import model as d
 from debussy.card.model import TARGET_PROOF, CardEntry, Proof, Summons, Wake, announced, reunited, staged, targeted, watched, woken
@@ -403,6 +403,20 @@ class Pass:
         kept = {id: w for id, w in kept.items() if id not in ending}
         kinds = {c.id: q for c, *_ in stalled if (q := cycles.cards.question(Facts(type=c.type)))}
         self.deliver(watched(board, stalled, told, kept, o, now, kinds, self._board_name(board)), caller)
+        self._ended(board, caller)
+
+    def _ended(self, board: str, caller: Caller) -> None:
+        """The rotation of each task steward that no longer keeps a card ended (card 117): its assignment archived and a line `rotation`
+        in the board's journal. One that works is kept, a later pass at rest archives it."""
+        with self._lock:
+            keeping = set(self._store.watched(board).values())
+        owned = self._agents.owned_by([f"board:{board}"]).get(f"board:{board}")
+        names = {a.name for a in (owned.assignments if owned else []) if post_of(a.thread) == "watch" and not a.archived}
+        for name in sorted(names - keeping):
+            try:
+                self._boards.end_rotation(board, name, caller)
+            except DomainError:
+                continue
 
     def targets(self, board: str, caller: Caller) -> None:
         """Each live card over a target of its board (ADR 0078) is told to the Board Steward once per figure and entry: the data and where

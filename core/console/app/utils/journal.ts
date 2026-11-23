@@ -54,6 +54,7 @@ function boardText(l: Said, { t }: Tongue): string {
   if (l.kind === "defined") return text ? t("shell.journal.line.boardDefined", { text }) : t("shell.journal.line.boardDefinedBare");
   if (l.kind === "told") return t("shell.journal.line.boardTold", { text });
   if (l.kind === "handover") return t("shell.journal.line.boardHandover", { text });   // a relief of a post that leaves (ADR 0042, D5)
+  if (l.kind === "rotation") return t("shell.journal.line.boardRotation", { text });   // a task steward's rotation ends (it keeps no card)
   if (l.kind === "incident") {   // a snag of the frame: its cause is the line's note, the card it speaks of its `about` (`card:<n>`)
     const cause = l.note ?? "";
     const card = l.about?.startsWith("card:") ? l.about.slice(5) : "";
