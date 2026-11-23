@@ -25,13 +25,12 @@
         how many runs its resolved assignments took: mean, median and a bar per number of runs
     debussy agent learn --name ID [--among version|last|all] [--last N] [--json]
         the Director asks an agent to learn from its assignments: a learning born, an assignment of `hr` that reads them
-    debussy agent talk --id ID [--conversation N] [--new] [--json] TEXT…
+    debussy agent talk --id ID [--steward] [--conversation N] [--new] [--json] TEXT…
         the Director says something to any agent declared, in one of its conversations (by default the newest not archived), which
-        acts in the instance's repository with its own tools; prints `<outcome> <name> run <n>`
-    debussy agent tell --id ID [--conversation N] [--new] [--json] TEXT…
-        the Director says something to the instance's steward ABOUT an agent (not to the agent: that is `talk`), in one of the threads
-        `agent-<id>`, `agent-<id>.2`… (by default the newest not archived); a new thread is told the agent's fiche. The steward edits
-        nothing: an evolution decided there is asked of the instance, in a request, not edited there. Prints `<outcome> <name> run <n>`
+        acts in the instance's repository with its own tools; prints `<outcome> <name> run <n>`. With --steward, to the instance's
+        steward ABOUT the agent (not to the agent), in one of the threads `agent-<id>`, `agent-<id>.2`… (by default the newest not
+        archived); a new thread is told the agent's fiche. The steward edits nothing: an evolution decided there is asked of the
+        instance, in a request, not edited there
     debussy agent propose --file PATH|- --why TEXT [--json]
         inside a learning: the file of the agent it studies, whole, as it would be, and why; kept for the Director to decide
     debussy agent accept|refuse --name ID --proposal N [--json]
@@ -368,36 +367,19 @@ def talk(
     text: Annotated[list[str] | None, typer.Argument(help="What to say (words joined).")] = None,
     name: AgentId = "",
     conversation: Annotated[str, typer.Option("--conversation", help="The conversation to speak in, by its name (archived or not).")] = "",
-    new: Annotated[bool, typer.Option("--new", help="Begin another conversation with the agent.")] = False,
+    new: Annotated[bool, typer.Option("--new", help="Begin another conversation with the agent (or another thread about it).")] = False,
+    steward: Annotated[bool, typer.Option("--steward", help="Speak to the instance's steward about the agent, not to the agent.")] = False,
     as_json: Json = False,
 ) -> None:
     """Say something to an agent, in one of its conversations (by default the newest not archived; the first message opens it): it
-    acts in the instance's repository with its own tools. The Director's act: refused inside a session."""
+    acts in the instance's repository with its own tools. With --steward, to the instance's steward about the agent, in one of its
+    threads (the first message opens it, told the agent's fiche): the steward edits nothing, what you decide is asked of the instance,
+    in a request. The Director's act: refused inside a session."""
     if not name.strip():
         raise invalid("AGENT", "donnez un agent : --id <id>")
     debussy = wiring.debussy()
-    told = debussy.assignments.converse(name.strip(), " ".join(text or []), caller_of(debussy), conversation=conversation, new=new)
-    output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
-
-
-@agents.command("tell")
-@guarded
-def tell(
-    text: Annotated[list[str] | None, typer.Argument(help="What to say (words joined).")] = None,
-    name: AgentId = "",
-    conversation: Annotated[
-        str, typer.Option("--conversation", help="The thread to speak in, by its name (agent-<id>…, archived or not).")
-    ] = "",
-    new: Annotated[bool, typer.Option("--new", help="Begin another thread about the agent.")] = False,
-    as_json: Json = False,
-) -> None:
-    """Say something to the instance's steward about an agent (to change it; `talk` speaks to the agent itself), in one of its threads
-    (by default the newest not archived; the first message opens it, told the agent's fiche). The steward edits nothing: what you decide
-    is asked of the instance, in a request, not edited there. The Director's act: refused inside a session."""
-    if not name.strip():
-        raise invalid("AGENT", "donnez un agent : --id <id>")
-    debussy = wiring.debussy()
-    told = debussy.instance.discuss(name.strip(), " ".join(text or []), caller_of(debussy), conversation=conversation, new=new)
+    say = debussy.instance.discuss if steward else debussy.assignments.converse
+    told = say(name.strip(), " ".join(text or []), caller_of(debussy), conversation=conversation, new=new)
     output(told, as_json, lambda t: f"{t.outcome} {t.name}" + (f" run {t.n}" if t.n else "") + (f" ({t.why})" if t.why else ""))
 
 

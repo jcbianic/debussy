@@ -94,7 +94,7 @@ class Debussy:
         return lambda owner, role: priority.rank(function(role), *place(owner))
 
     def sweep(self) -> dict[str, session.Swept | int | board.Synced | card.Released | Sampled | QuotaSampled | Swept]:
-        """The engine's pass over every brick, in order. Idempotent. An agent tells Session, at the wiring, what its sessions are told at each launch
+        """The engine's pass over every brick, in order. Idempotent. Each agent brick gives Session, at the wiring, what its sessions are told at each launch
         (`terms`); its own, after it, tells the owner of a delegation that one of its runs ended (`report`: how many were told)."""
         return {
             # Account's pass comes first: the PACE gate of Session's pass judges the reading the probe has just made fresh (card 109)

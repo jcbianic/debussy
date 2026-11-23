@@ -160,7 +160,8 @@ def test_the_catalogue_has_no_instance_template_and_a_file_pulled_from_it_still_
     folder = world.folder.parent / "agents"
     folder.mkdir(exist_ok=True)
     (folder / "old.toml").write_text('template = "instance"\ninstructions = "Tu es une session de l\'instance."\n')  # pulled before
-    assert not [a for a in world.assignments.agents().agents if a.id == "old" and a.error]
+    old = world.assignments.agent("old").agent
+    assert old.declared_by == ["instance"] and not old.error and old.instructions == "Tu es une session de l'instance."
 
 
 def test_a_name_held_by_a_session_of_no_agent_lets_session_name_the_subject_s(world, kept):
