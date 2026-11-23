@@ -314,6 +314,22 @@ def test_a_rewording_that_cannot_be_asked_or_read_maps_to_http(world, client):
     assert client.post("/agents/rewordings", json={"draft": "x", "surface": "reply"}).status_code == 409
 
 
+def test_the_agents_listing_serves_the_places_the_instance_first_each_agent_with_its_posts_or_as_a_recruit(world, client):
+    """The contract the Agents page reads (card 114): `places`, one per place, the instance then the boards; in each, an agent holds posts
+    (by their function's name) or is `recruit`."""
+    team = '[board]\nname = "Deux"\nrecruits = ["cage"]\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["todo"]\n'
+    world.define("b", team)
+    body = client.get("/agents").json()
+    [place] = [p for p in body["places"] if p["scope"] == "board:b"]
+    assert place["scope_name"] == "Deux"
+    assert set(place) == {"scope", "scope_name", "agents"}
+    steward, cage = place["agents"]
+    assert set(steward) == {"agent", "posts", "recruit"} and steward["recruit"] is False
+    assert set(steward["posts"][0]) == {"post", "function_name", "requests"} and steward["posts"][0]["post"] == "Board Steward"
+    assert (cage["agent"], cage["posts"], cage["recruit"]) == ("cage", [], True)
+    assert "posts" not in body  # no box of posts: the places say what each agent holds
+
+
 def test_an_avatar_changed_in_its_library_is_shown_beside_the_instances_then_replaced_or_kept_over_http(world, demo, tmp_path):
     client = demo
     from debussy.agent import Avatars

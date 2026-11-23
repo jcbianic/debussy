@@ -49,7 +49,7 @@ test("on its definition's page, the posts held are in a fold called Postes that 
   assert.match(fold.textContent!, /Postes/);
   assert.doesNotMatch(fold.textContent!, /Agents du board/);
   assert.equal(fold.querySelector(".fold__head b")!.textContent, "2");   // the holders: a recruit with no post holds none
-  assert.deepEqual(findAll("[data-test=board-agents] a").map((a) => a.getAttribute("href")), ["/organisation/lead", "/organisation/builder"]);
+  assert.deepEqual(findAll("[data-test=board-agents] a").map((a) => a.getAttribute("href")), ["/agents/lead", "/agents/builder"]);
   const rows = findAll("[data-test=board-agents] li");
   assert.match(rows[0]!.textContent!, /LEAD[\s\S]*Board Steward, Task Steward/);   // the posts as the brick labels them, no « function »
   assert.doesNotMatch(find("[data-test=board-agents]")!.textContent!, /board-steward/);

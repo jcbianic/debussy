@@ -10,7 +10,8 @@ import Skills from "./Skills.vue";
 import SkillsCatalogue from "./SkillsCatalogue.vue";
 import LibrarySources from "./LibrarySources.vue";
 import LibraryUpdates from "./LibraryUpdates.vue";
-import Posts from "./Posts.vue";
+import Roster from "./Roster.vue";
+import { agentRoster } from "../../utils/roster.ts";
 import Evolve from "./Evolve.vue";
 import Discussions from "./Discussions.vue";
 
@@ -36,13 +37,20 @@ test("the skills say their use, with its plural, and their empty states, in Engl
   });
 });
 
-test("the posts' boxes say who is on duty and the empty state, in English", async () => {
+test("the roster says its columns, its flags and its folded entries in English, with their plurals", async () => {
+  const bad = { ...agent, id: "b2", shown: "Ravel", error: "line 9" } as AgentView;
+  const ghost = { ...agent, id: "g", declared_by: [], shown: "g", assignments: 1, cost_usd: 1 } as AgentView;
+  const places = [{ scope: "b:1", scope_name: "One", agents: [{ agent: "lead", posts: [], recruit: true }] }];
   await inLanguage("en", async () => {
-    const box = { scope: "flux:1", scope_name: "Flux", post: "Steward", function: "steward", function_name: "Steward", agents: [{ id: "lead", name: "Ravel", on_duty: true, weight: 1, share: 100 }], requests: "" };
-    const full = await mount(Posts, { posts: [box], agents: [] });
-    assert.match(full.find("[data-test=org-post-duty]")!.textContent!, /on duty/);
-    assert.match(full.find("[data-test=org-post-agent]")!.textContent!, /weight 1 · 100 %/);
-    assert.match((await mount(Posts, { posts: [], agents: [] })).find(".empty, [class*=empty]")!.textContent!, /No post takes an agent yet/);
+    const roster = agentRoster({ agents: [agent, bad, ghost], departments: [], places, posts: [] } as never, "");
+    const { find, findAll } = await mount(Roster, { roster });
+    assert.deepEqual([...find("[data-test=agents] thead")!.querySelectorAll("th")].map((h) => h.textContent!.trim()), ["Agent", "One", "Cumulative cost"]);
+    assert.match(find("[data-test=agents-department]")!.textContent!, /No department[\s\S]*2 agents/);
+    const [other, lead] = findAll("[data-test=agent-row]");
+    assert.match(lead!.textContent!, /Same name as b2[\s\S]*Team/);
+    assert.match(other!.textContent!, /On no place[\s\S]*Same name as lead/);
+    assert.match(find("[data-test=agents-unreadable]")!.textContent!, /An agent file does not read[\s\S]*agents\/b2\.toml : line 9/);
+    assert.match(find("[data-test=agents-registry]")!.textContent!, /1 registry entry[\s\S]*no agent file, no post · \$1\.00/);
   });
 });
 

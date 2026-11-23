@@ -1,6 +1,6 @@
 # ADR 0042 — L'agent est une identité ; il tient des postes, qui lui donnent des affectations
 
-**Statut** : accepté (2026-11-10) ; amendé par l'ADR 0071 (D7, D10 : plus de `reports_to`, plus d'arbre ni de constellation) ; amendé par l'ADR 0067 (D1 : plus de complément `[agents.<id>]` ; D4 : plus de fonction de l'agent, le type d'un poste se lit à la clé qui le déclare) ; amendé le 2026-11-10 (D2 : ce qui fait une version ; ce qui n'est pas décidé : la priorité
+**Statut** : accepté (2026-11-10) ; amendé par l'ADR 0071 (D7, D10 : plus de `reports_to`, plus d'arbre ni de constellation) ; amendé par l'ADR 0091 (D10 : une page Agents à une seule vue ; D1 : la clé `[persona] title`) ; amendé par l'ADR 0067 (D1 : plus de complément `[agents.<id>]` ; D4 : plus de fonction de l'agent, le type d'un poste se lit à la clé qui le déclare) ; amendé le 2026-11-10 (D2 : ce qui fait une version ; ce qui n'est pas décidé : la priorité
 par fonction, le seuil lu au lancement d'un run ; ce qui suit, 8 : la piste d'un agent RH), avec le Directeur. Tranché avec le Directeur, question par question, dans l'exploration
 `docs/research/agents-identites-et-organisation.md` (ses mots : « une identité, ce serait un nom et un visage […], un set de
 permissions, des instructions, et puis un type d'affectation » ; « ce qu'on a défini préalablement comme agent serait une affectation

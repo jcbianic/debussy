@@ -576,7 +576,7 @@
       "noMatch": "Aucun board ne correspond.",
       "none": "Aucun board.",
       "posts": "Boards de poste",
-      "postsHint": "Ceux du modèle de Debussy, un par poste : leur définition n'est pas à modifier. On les ouvre depuis leur poste, dans l'Organisation.",
+      "postsHint": "Ceux du modèle de Debussy, un par poste : leur définition n'est pas à modifier. On les ouvre depuis leur poste, dans les Agents.",
       "creating": "En création",
       "creatingLine": "Board sans nom encore{id} — son Steward {steward} écrit son fichier ({status})",
       "unloaded": "Fichiers qui ne sont pas des boards",

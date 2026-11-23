@@ -91,6 +91,7 @@ class Persona:
     name: str | None = None
     face: str | None = None  # a relative path in the instance's repository
     personality: str | None = None
+    title: str | None = None  # a short line for the Director, never for the session (not in the kit)
 
 
 WRITERS = ("Write", "Edit", "NotebookEdit", "Agent")  # the tools a read-only agent never has: they write, or hand the work to another
@@ -137,7 +138,8 @@ class Agent:
         if data.get("owns") is not None:
             kept["owns"] = tuple(Kept(**{k: v for k, v in o.items() if k in ("path", "mode")}) for o in data["owns"])
         return cls(
-            **kept, persona=Persona(**{k: v for k, v in (data.get("persona") or {}).items() if k in {"name", "face", "personality"}})
+            **kept,
+            persona=Persona(**{k: v for k, v in (data.get("persona") or {}).items() if k in {"name", "face", "personality", "title"}}),
         )
 
     def expects(self, denied: Sequence[str] = (), reads: Sequence[str] | None = None) -> tuple[str, ...]:
@@ -379,13 +381,15 @@ _MODE_OTHER = {
 def _persona(table: Any, bad: Callable[[str, str], DomainError]) -> Persona:
     if not isinstance(table, dict):
         raise bad(".persona", "une table est attendue")
-    if unknown := sorted(set(table) - {"name", "face", "personality"}):
-        raise bad(f".persona.{unknown[0]}", "clé inconnue ; un persona connaît face, name, personality")
-    name, face, personality = table.get("name"), table.get("face"), table.get("personality")
+    if unknown := sorted(set(table) - {"name", "face", "personality", "title"}):
+        raise bad(f".persona.{unknown[0]}", "clé inconnue ; un persona connaît face, name, personality, title")
+    name, face, personality, title = table.get("name"), table.get("face"), table.get("personality"), table.get("title")
     if name is not None and (not isinstance(name, str) or not name.strip() or "\n" in name or len(name.strip()) > NAME_MAX):
         raise bad(".persona.name", f"un nom d'une ligne est attendu ({NAME_MAX} caractères au plus)")
     if face is not None and (not isinstance(face, str) or not face.strip() or face.startswith("/") or ".." in face.split("/")):
         raise bad(".persona.face", "le chemin relatif d'une image, dans le dépôt de l'instance")
     if personality is not None and (not isinstance(personality, str) or not personality.strip()):
         raise bad(".persona.personality", "un texte non vide est attendu")
-    return Persona(name.strip() if name else None, face, personality)
+    if title is not None and (not isinstance(title, str) or not title.strip() or "\n" in title or len(title.strip()) > NAME_MAX):
+        raise bad(".persona.title", f"un titre d'une ligne est attendu ({NAME_MAX} caractères au plus)")
+    return Persona(name.strip() if name else None, face, personality, title.strip() if title else None)

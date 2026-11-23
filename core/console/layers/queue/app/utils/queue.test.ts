@@ -114,13 +114,14 @@ test("an unreadable stamp gives a dash", () => {
   assert.equal(queueRan(job({ state: "running", started_at: "nope" }), at("2026-11-11T10:00:00Z"), FR_TONGUE), "—");
 });
 
+const agentPage = (id: string) => `/agents/${encodeURIComponent(id)}`;   // the Agent layer's `agentPath`, which this layer does not import
 test("queuePlacePath leads a place of a job to its page by the kind of its key, and none to a kind it does not know", () => {
-  assert.equal(queuePlacePath("agent:ravel"), "/organisation/ravel");
-  assert.equal(queuePlacePath("card:12"), "/cards/12");
-  assert.equal(queuePlacePath("board:alpha"), "/boards/alpha");
-  assert.equal(queuePlacePath("agent:a b"), "/organisation/a%20b");
-  assert.equal(queuePlacePath("ticket:7"), null);
-  assert.equal(queuePlacePath("director"), null);
+  assert.equal(queuePlacePath("agent:ravel", agentPage), "/agents/ravel");
+  assert.equal(queuePlacePath("card:12", agentPage), "/cards/12");
+  assert.equal(queuePlacePath("board:alpha", agentPage), "/boards/alpha");
+  assert.equal(queuePlacePath("agent:a b", agentPage), "/agents/a%20b");
+  assert.equal(queuePlacePath("ticket:7", agentPage), null);
+  assert.equal(queuePlacePath("director", agentPage), null);
 });
 
 test("a window under its bound cuts nothing, and what is added follows what was there", () => {

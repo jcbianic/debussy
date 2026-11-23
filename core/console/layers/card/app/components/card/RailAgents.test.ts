@@ -56,7 +56,7 @@ test("sent, the box is empty and leads to the conversation on the agent's page; 
   await set({ busy: true, failure: "" });
   await set({ busy: false, told: "steward" });
   assert.equal(text().value, "");
-  assert.equal(find("[data-test=rail-talk-open]")!.getAttribute("href"), "/organisation/steward");
+  assert.equal(find("[data-test=rail-talk-open]")!.getAttribute("href"), "/agents/steward");
 });
 
 test("with no agent yet, it says so", async () => {

@@ -7,7 +7,6 @@ import { COST_WINDOWS, agentProposalDecision, agentProposalMakes, agentTabs, com
 import { askLabel, documentSize, lastEdit, modeHint, modeLabel } from "./agentDocuments.ts";
 import { skillAgents, skillProblem, skillState, skillUpdate, skillUse } from "./agentSkills.ts";
 import { libraryTabs, sourceLine } from "./library.ts";
-import { ORGANISATION_VIEWS, organisationViews } from "./organisation.ts";
 
 const fr = tongueOf("fr");
 const en = tongueOf("en");
@@ -55,9 +54,6 @@ test("how the assignments ended agrees with each number, at 0, 1 and 2; an outco
 test("the tabs, the views, the choices and the windows are said in the reader's language, from their keys", () => {
   assert.deepEqual(agentTabs(3, 2, 1, 4, 5, 6, 7, en).map((t) => t.label), ["Missions · 3", "Delegations · 5", "Versions · 2", "Skills · 6", "Documents · 7", "Costs", "Comparison · 1", "Instructions", "Learning · 4"]);
   assert.match(agentTabs(0, 0, 0, 0, 0, 0, 0, en)[0]!.hint, /^each with the version of the agent/);
-  assert.deepEqual(organisationViews(en).map((v) => v.label), ["Posts", "Departments", "List"]);
-  assert.deepEqual(organisationViews(fr).map((v) => v.label), ["Postes", "Départements", "Liste"]);
-  assert.equal(organisationViews(en).length, ORGANISATION_VIEWS.length);
   assert.deepEqual(learningAmong(en).map((a) => a.label), ["Since its version", "The latest", "All"]);
   assert.deepEqual(learningAmong(fr).map((a) => a.label), ["Depuis sa version", "Les dernières", "Toutes"]);
   assert.deepEqual(costWindows(en).map((w) => w.label), ["7 days", "30 days", "90 days", "All"]);

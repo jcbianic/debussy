@@ -99,8 +99,8 @@ def test_a_pass_with_nothing_to_do_writes_nothing_so_the_ledgers_mark_stays(tmp_
 
 def test_the_labels_of_the_kinds_of_post_the_board_and_the_instance_give_reach_the_agent_brick(tmp_path):
     d = _instance(tmp_path, "")
-    shown = {b.function: b.function_name for b in d.assignments.agents().posts}
-    assert shown == {"board-steward": "Board Steward", "instance-steward": "Instance Steward"}
+    shown = {p.function_name for place in d.assignments.agents().places for h in place.agents for p in h.posts}
+    assert shown == {"Board Steward", "Instance Steward"}
     assert {*board.FUNCTIONS, *instance.FUNCTIONS} >= {"stage-steward", "task-steward"}  # the six words, each with its label
     assert all(board.FUNCTIONS.values()) and all(instance.FUNCTIONS.values())
 

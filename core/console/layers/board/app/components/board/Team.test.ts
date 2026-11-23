@@ -44,7 +44,7 @@ test("a recruit shows its face or its initial; a conversation that waits for the
 test("a line opens the conversation with its agent, and « Sa page » leads to its page", async () => {
   const { findAll, emitted } = await mount(Team, { recruits: [recruit("ravel"), recruit("lucie")], head: "ravel", atWork: [] });
   const rows = findAll("[data-test=board-recruit]");
-  assert.deepEqual(rows.map((r) => r.querySelector("[data-test=board-recruit-page]")!.getAttribute("href")), ["/organisation/ravel", "/organisation/lucie"]);
+  assert.deepEqual(rows.map((r) => r.querySelector("[data-test=board-recruit-page]")!.getAttribute("href")), ["/agents/ravel", "/agents/lucie"]);
   (rows[1]!.querySelector("[data-test=board-recruit-talk]") as HTMLElement).click();
   assert.deepEqual(emitted.open, [["lucie"]]);
 });

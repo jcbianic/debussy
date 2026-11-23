@@ -13,7 +13,7 @@ const agent = (id: string, o: Partial<AgentView> = {}): AgentView =>
 test("a badge: its face or its initial, its name leading to its page, no id", async () => {
   const { find } = await mount(Badge, { agent: agent("ravel", { name: "Maurice Ravel", face: "x.png" }) });
   assert.equal(find("img")!.getAttribute("src"), "/api/agents/ravel/face");
-  assert.equal(find("a")!.getAttribute("href"), "/organisation/ravel");
+  assert.equal(find("a")!.getAttribute("href"), "/agents/ravel");
   assert.match(find("[data-test=agent-badge]")!.textContent!, /Maurice Ravel/);
   assert.doesNotMatch(find("[data-test=agent-badge]")!.textContent!, /ravel$/);   // its id is not drawn
   assert.equal((await mount(Badge, { agent: agent("satie") })).find(".agent-badge-initial")!.textContent, "S");
@@ -21,7 +21,7 @@ test("a badge: its face or its initial, its name leading to its page, no id", as
 
 test("a badge has « Converser » beside its name, apart from the link to its page", async () => {
   const { find, findAll, emitted } = await mount(Badge, { agent: agent("ravel", { name: "Maurice Ravel" }) });
-  assert.equal(find("a")!.getAttribute("href"), "/organisation/ravel");   // the name keeps leading to the page
+  assert.equal(find("a")!.getAttribute("href"), "/agents/ravel");   // the name keeps leading to the page
   assert.equal(findAll("a").length, 1);
   const talk = find("[data-test=talk-button]") as HTMLButtonElement;
   assert.equal(talk.getAttribute("aria-label"), "Converser avec Maurice Ravel");

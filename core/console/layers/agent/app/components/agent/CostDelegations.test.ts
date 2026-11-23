@@ -16,7 +16,7 @@ const given = [
 test("an agent a row, with how many, the cost, the mean and the share, each opening the agent's page", async () => {
   const { findAll } = await mount(CostDelegations, { costs: costs(given) });
   const rows = findAll("[data-test=agent-delegated]");
-  assert.deepEqual(rows.map((r) => r.querySelector("a")!.getAttribute("href")), ["/organisation/writer", "/organisation/reviewer", "/organisation/tester"]);
+  assert.deepEqual(rows.map((r) => r.querySelector("a")!.getAttribute("href")), ["/agents/writer", "/agents/reviewer", "/agents/tester"]);
   assert.match(rows[0]!.textContent!, /Rédactrice.*1.*\$5\.00.*\$5\.00.*36 %/);
   assert.match(rows[1]!.textContent!, /reviewer.*2.*\$4\.00.*\$2\.00.*29 %/);
 });

@@ -39,7 +39,7 @@ test("the agent is its name, a link to its page, and its role id is not shown", 
   const { find } = await mount(Table, { assignments: [assignment({ role: "lead-id", role_name: "Léa" })] });
   const link = find("[data-test=assignment-agent]")!;
   assert.equal(link.textContent, "Léa");
-  assert.equal(link.getAttribute("href"), "/organisation/lead-id");
+  assert.equal(link.getAttribute("href"), "/agents/lead-id");
   assert.doesNotMatch(find("[data-test=assignment-row]")!.textContent!, /lead-id/);
 });
 

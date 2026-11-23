@@ -238,6 +238,7 @@ class AgentView(View):
     shown: str = ""  # what a person reads of it: its name, else its template's word, never its id (`Assignments.agent_names`)
     face: str = ""  # a relative path in the instance's repository: the image the gateway serves (`Assignments.face`)
     personality: str = ""
+    title: str = ""  # its persona's short line, "" when it writes none: nothing is made up
     instructions: str = ""
     brief: str = ""  # what its session is told first, before the data of its birth
     model: str = ""
@@ -270,6 +271,7 @@ class AgentView(View):
             shown=shown,
             face=r.persona.face or "",
             personality=r.persona.personality or "",
+            title=r.persona.title or "",
             instructions=(r.instructions or "").strip(),
             brief=(r.brief or "").strip(),
             model=r.model or "",
@@ -285,64 +287,6 @@ class AgentView(View):
         )
 
 
-class PostBoxHolder(View):
-    """An agent at a post: its id, its name (its persona's, else its id), its weight there, its share of the post's assignments (%),
-    whether it is on duty there (a relief of it not archived), and the word of the template the post names it by (ADR 0076, D10),
-    empty when the post names it by its id or that word is already its name."""
-
-    id: str
-    name: str
-    weight: int
-    share: int
-    on_duty: bool = False
-    template: str = ""
-
-
-class PostBox(View):
-    """A post, as the Organisation draws it (ADR 0042, D10, « Postes »): where, which, of which function, and the agents who hold it."""
-
-    scope: str
-    scope_name: str
-    post: str
-    function: str
-    function_name: str
-    agents: list[PostBoxHolder]
-    requests: str = ""  # an opaque ref of what holds the requests made of the post; empty: none
-
-    @classmethod
-    def boxes(
-        cls, held: Sequence[AgentPost], named: Mapping[str, str], names: Mapping[str, str], labels: Mapping[str, str]
-    ) -> list[PostBox]:
-        """Each post `held` names, once, in the order the bricks above give them, with its agents in theirs; `named`: the agent each
-        reference names (a reference missing is its own); `names`: each agent's; `labels`: each function's."""
-        found: dict[tuple[str, str], PostBox] = {}
-        for p in held:
-            box = found.setdefault(
-                (p.scope, p.post),
-                cls(
-                    scope=p.scope,
-                    scope_name=p.scope_name,
-                    post=p.post,
-                    function=p.function,
-                    function_name=labels.get(p.function, p.function),
-                    agents=[],
-                    requests=p.requests,
-                ),
-            )
-            id = named.get(p.agent, p.agent)
-            box.agents.append(
-                PostBoxHolder(
-                    id=id,
-                    name=names.get(id, id),
-                    weight=p.weight,
-                    share=p.share,
-                    on_duty=p.on_duty,
-                    template=p.agent if p.agent not in (id, names.get(id, id)) else "",
-                )
-            )
-        return list(found.values())
-
-
 class DepartmentView(View):
     """A department and its agents' ids, by shown name then by id."""
 
@@ -350,12 +294,57 @@ class DepartmentView(View):
     agents: list[str]
 
 
+class PlacePost(View):
+    """A post an agent holds in a place: which, of which function (by its name), and the opaque ref of what holds its requests."""
+
+    post: str
+    function_name: str
+    requests: str = ""
+
+
+class PlaceHolding(View):
+    """What an agent holds in a place: its posts there, or, with none, `recruit`: it is of the team the place's brick lists (ADR 0079), « Équipe »."""
+
+    agent: str
+    posts: list[PlacePost] = []
+    recruit: bool = False
+
+
+class Place(View):
+    """A place of the organisation, the instance or one a brick above gives (`scope`, an opaque `<kind>:<ref>`, `scope_name`, what a person reads), with
+    what each agent holds there, in the order the posts are given, the recruits after."""
+
+    scope: str
+    scope_name: str
+    agents: list[PlaceHolding]
+
+    @classmethod
+    def places(cls, held: Sequence[AgentPost], recruited: Sequence[AgentRecruit], labels: Mapping[str, str]) -> list[Place]:
+        """The places `held` and `recruited` name, each once, in the order the bricks above give them (the instance's first); `held`: the
+        posts, each held by the agent it names; `labels`: each function's name."""
+        found: dict[str, Place] = {}
+        by: dict[tuple[str, str], PlaceHolding] = {}
+        for p in held:
+            place = found.setdefault(p.scope, cls(scope=p.scope, scope_name=p.scope_name, agents=[]))
+            holding = by.get((p.scope, p.agent))
+            if holding is None:
+                holding = by[(p.scope, p.agent)] = PlaceHolding(agent=p.agent)
+                place.agents.append(holding)
+            holding.posts.append(PlacePost(post=p.post, function_name=labels.get(p.function, p.function), requests=p.requests))
+        for r in recruited:
+            place = found.setdefault(r.scope, cls(scope=r.scope, scope_name=r.scope_name, agents=[]))
+            if (r.scope, r.agent) not in by:
+                by[(r.scope, r.agent)] = holding = PlaceHolding(agent=r.agent, recruit=True)
+                place.agents.append(holding)
+        return list(found.values())
+
+
 class AgentListing(View):
-    """Every agent, by id, and the organisation they make (ADR 0042, D7, D10): the agents by department, and the posts they hold."""
+    """Every agent, by id, and the organisation they make (ADR 0042, D7; ADR 0091): the agents by department, and what each holds in each place."""
 
     agents: list[AgentView]
     departments: list[DepartmentView] = []  # by name, the agents without one last
-    posts: list[PostBox] = []  # every post the bricks above give, in their order, each with its agents
+    places: list[Place] = []  # the instance, then each of the others: what each agent holds there, a post or the team
 
 
 class AgentAssignment(AssignmentView):
@@ -404,6 +393,15 @@ class AgentPost(View):
     share: int
     on_duty: bool = False
     requests: str = ""
+
+
+class AgentRecruit(View):
+    """An agent a team lists that holds no post there (ADR 0079): who (a reference, as `AgentPost.agent`), and where (`scope`, an
+    opaque `<kind>:<ref>`, and `scope_name`, what a person reads). What the Organisation says « Équipe » of; never a post."""
+
+    agent: str
+    scope: str
+    scope_name: str
 
 
 class AgentProposal(View):

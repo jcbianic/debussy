@@ -10,7 +10,7 @@ import { AGENT_COMMANDS, costWindow, costWindows, costWindowQuery, type AgentTab
 
 const copy = useCopyId();
 const owners = useOwners();   // how the shell shows whom a mission works for
-definePageMeta({ crumbs: [{ label: tk("agent.organisation"), to: "/organisation" }, { param: "id" }], commands: AGENT_COMMANDS });
+definePageMeta({ crumbs: [{ label: tk("agent.agents"), to: organisationPath() }, { param: "id" }], commands: AGENT_COMMANDS });
 const tongue = useTongue();
 const windows = computed(() => costWindows(tongue.value));
 const route = useRoute();

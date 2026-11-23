@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   agentPlace,
-  AGENT_COMMANDS, LEARNING_AMONG, agentActs, agentPath, agentProposalDecision, agentProposalMakes, agentTab, agentTabQuery, agentTabs, costBars, costDays, costWindow, costWindowQuery,
+  AGENT_COMMANDS, LEARNING_AMONG, agentActs, agentPath, organisationPath, agentProposalDecision, agentProposalMakes, agentTab, agentTabQuery, agentTabs, costBars, costDays, costWindow, costWindowQuery,
   comparedOutcomes, comparedRows, emptyLearning, toCostsQuery, toLearningRequest,
 } from "./assignments.ts";
 import type { ComparedAgent, PostComparison } from "./assignments.ts";
@@ -10,8 +10,13 @@ import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
 test("an agent's page is at its id, escaped", () => {
-  assert.equal(agentPath("lead"), "/organisation/lead");
-  assert.equal(agentPath("a b"), "/organisation/a%20b");
+  assert.equal(agentPath("lead"), "/agents/lead");
+  assert.equal(agentPath("a b"), "/agents/a%20b");
+});
+
+test("the agents' page is at /agents, and an agent's page is under it", () => {
+  assert.equal(organisationPath(), "/agents");
+  assert.ok(agentPath("lead").startsWith(`${organisationPath()}/`));
 });
 
 test("its view is in the URL: its assignments by default, its instructions or its versions when asked", () => {
