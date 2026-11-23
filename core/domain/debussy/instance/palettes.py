@@ -1,4 +1,4 @@
-"""palettes: the palettes an instance pulls from a library (ADR 0092, D3, D6). A source offers `palettes/<word>.toml`, data only (its CSS,
+"""palettes: the palettes an instance pulls from a library (ADR 0093, D3, D6). A source offers `palettes/<word>.toml`, data only (its CSS,
 if it has any, is never offered); the instance has the file at the same path of its repository, copied byte for byte after the screen
 of trust, with a line `[[palette]]` of `library.toml` that says where it came from and at which version. No id is emitted: the word is
 the name. Only the Director pulls, and nothing is written over.
@@ -34,7 +34,7 @@ def declared(up: Upstream) -> Declared:
     return up.declare(
         "palette",
         check=checked_word,
-        only="seul le Directeur tire une palette dans l'instance (ADR 0092, D3)",
+        only="seul le Directeur tire une palette dans l'instance (ADR 0093, D3)",
         offered=offers,
         looks_for="palette (palettes/)",
     )

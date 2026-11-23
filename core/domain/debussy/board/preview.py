@@ -1,4 +1,4 @@
-"""preview: the screen of trust of a board a library offers (ADR 0092, D5), pure: what the grammar read of its file and what the instance
+"""preview: the screen of trust of a board a library offers (ADR 0093, D5), pure: what the grammar read of its file and what the instance
 answers for each agent its posts take, put in one view. Written nowhere.
 
     screen(word, source, version, text, x, answer)    `answer(agent)` gives (`instance` | `générique` | `à tirer` | `inconnu`, source)

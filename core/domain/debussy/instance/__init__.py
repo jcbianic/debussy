@@ -16,7 +16,7 @@ the module (the CLI, the gateway, `debussy.build`):
     keeper.reload()                           # what needs no restart, done and said: the boards synced, the agents' files read again,
                                               # what still waits for `restart` (upkeep.py)
     keeper.palettes(); keeper.preview_palette(word, source); keeper.pull_palette(word, source, version)
-                                              # the kind `palette` of the library (ADR 0092, D3): the palettes pulled and offered, a screen written
+                                              # the kind `palette` of the library (ADR 0093, D3): the palettes pulled and offered, a screen written
                                               # nowhere, and the file copied under `palettes/<word>.toml`; the Director's alone
     keeper.icon()                             # the file of the instance's icon
     keeper.favicon()                          # the favicon drawn from it (an SVG)

@@ -1,4 +1,4 @@
-"""The kind `board` of the library (ADR 0092, D5): a source offers `boards/<word>.toml`; `Boards.offered` lists them, `preview` builds the
+"""The kind `board` of the library (ADR 0093, D5): a source offers `boards/<word>.toml`; `Boards.offered` lists them, `preview` builds the
 screen of trust (written nowhere) and `pull` writes the file as shown, at an id emitted now, with its line `[[board]]`. Through the interface,
 on a local repository that plays the source."""
 

@@ -135,6 +135,11 @@ SCHEMA_V11 = """
     ALTER TABLE assignments ADD COLUMN kit TEXT NOT NULL DEFAULT '';
 """
 
+# 12. How a conversation was closed (ADR 0092): '' (not closed), `done` or `dropped`, kept on the assignment, read only while it is archived.
+SCHEMA_V12 = """
+    ALTER TABLE assignments ADD COLUMN outcome TEXT NOT NULL DEFAULT '';
+"""
+
 # An agent's sessions, counted and summed, and what an agent owner is called.
 _OWN = "s.owner_kind = 'assignment' AND s.owner_ref = CAST(a.id AS TEXT)"
 _LISTED = f"""
@@ -182,6 +187,7 @@ def _load(r: sqlite3.Row) -> Listed:
         relief=bool(r["relief"]),
         thread=r["thread"],
         read_only=bool(r["read_only"]),
+        outcome=r["outcome"],
         id=r["id"],
     )
     return Listed(
@@ -230,6 +236,11 @@ class AssignmentStore:
             ),
         )
         return replace(a, id=cur.lastrowid)
+
+    def set_outcome(self, id: int, outcome: str) -> None:
+        """The outcome of a conversation written on its assignment (ADR 0092), in a transaction of its own."""
+        with self.transaction():
+            self._db.execute("UPDATE assignments SET outcome = ? WHERE id = ?", (outcome, id))
 
     def assignment(self, key: str) -> Listed | None:
         """By `assignment:<id>`, or by name: the agent of that name not archived, else the newest."""

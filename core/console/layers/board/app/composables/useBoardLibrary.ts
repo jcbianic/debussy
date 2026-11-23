@@ -1,4 +1,4 @@
-// The Library's boards (ADR 0092, D5): the boards the plugged sources offer, read when the page is shown (the brick reads git: never polled) and again
+// The Library's boards (ADR 0093, D5): the boards the plugged sources offer, read when the page is shown (the brick reads git: never polled) and again
 // after a pull; the screen of trust of one, read and written nowhere; its pull, at the version the screen showed. A refusal stays in `failure`.
 import type { BoardOffer, BoardPreview } from "../utils/boardLibrary";
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The screen of trust of a board (ADR 0092, D5): what pulling it would write and grant, read and written nowhere: its grammar read (name, states,
+// The screen of trust of a board (ADR 0093, D5): what pulling it would write and grant, read and written nowhere: its grammar read (name, states,
 // types), each post and the instance's answer for its agent (those it lacks marked, with a way to them: the pull is closed while one is missing,
 // nothing is pulled in cascade), what it grants as written (its `[[test]]` steps, which run in the repository, and its routines, which open cards by
 // themselves), then the file whole, which is what a pull writes. Presenter: the page pulls (it holds the word, the source and the version).

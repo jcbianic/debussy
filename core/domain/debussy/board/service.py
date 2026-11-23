@@ -203,7 +203,7 @@ class Boards:
         read at each ask so that a change applies at once (default: none); `archive`: the instance's `[archive]` (ADR 0055), whose archivist
         holds the stage steward's post at the final states (default: none); `held`: how many cards a board has, archived
         ones too, and `purge`: how they go with it when it is deleted, both handed by the composition root, for Board names no Card
-        (default: it has none); `ids`: the registry that emits a board's id (ADR 0076; default: the ledger's own); `upstream`: the instance's library, where a board is offered and pulled (ADR 0092; default: none).
+        (default: it has none); `ids`: the registry that emits a board's id (ADR 0076; default: the ledger's own); `upstream`: the instance's library, where a board is offered and pulled (ADR 0093; default: none).
         The files of the folder at the form of an emitted id are seeded into a registry that holds no board yet (ADR 0076, D7)."""
         self._held, self._purge, self._missions = held, purge, missions
         self._store, self._agents, self._files, self._clock = BoardStore(ledger), assignments, files, clock

@@ -24,7 +24,7 @@ export const STYLES = [
   { id: "clavier", label: "Clavier", hint: tk("shell.appearance.styles.clavier.hint") },
 ] as const;
 
-/** The palettes a library offers, pulled by the instance, are chosen as `library:<word>` (ADR 0092, D3): data only, dressed by theme/palettes/library.css. */
+/** The palettes a library offers, pulled by the instance, are chosen as `library:<word>` (ADR 0093, D3): data only, dressed by theme/palettes/library.css. */
 export type LibraryPaletteId = `library:${string}`;
 export type PaletteId = (typeof PALETTES)[number]["id"] | LibraryPaletteId;
 export type StyleId = (typeof STYLES)[number]["id"];

@@ -4,6 +4,7 @@
 n'est qu'une seule conversation ; il en faudrait plusieurs, et pouvoir les archiver. S'appuie sur l'ADR 0028 (un agent est un rôle tenu
 pour un owner ; il est archivé quand toutes ses sessions le sont ; son nom est libéré par l'archivage).
 **Amendé par l'ADR 0076 (2026-11-19)** : une conversation du steward se retrouve par le fil de son affectation (`steward`), pas en relisant son nom.
+**Amendé par l'ADR 0092 (2026-11-23)** : D2, clore est un acte d'Agent qui pose une issue (faite ou abandonnée) ; un message à une conversation close efface l'issue sans la désarchiver.
 
 ## Les décisions
 

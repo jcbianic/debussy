@@ -306,7 +306,8 @@
       "askGuard": "Demander une garde au steward",
       "steward": "Steward",
       "toStart": "à démarrer",
-      "waiting": "{n} attend | {n} attendent",
+      "openTalks": "{n} conversation ouverte | {n} conversations ouvertes",
+      "yoursTalks": "{n} conversation à vous | {n} conversations à vous",
       "stoppedCount": "Nombre de cartes arrêtées",
       "spentNone": "rien dépensé",
       "sessions": "{n} session, relèves comprises | {n} sessions, relèves comprises",
@@ -370,8 +371,16 @@
       "archived": "Archivées",
       "fullTitle": "Son contexte a atteint le seuil : elle est relevée à sa prochaine exécution",
       "full": "pleine",
-      "archivedTag": "archivée",
-      "archive": "Archiver {name}"
+      "archivedTag": "Archivée",
+      "done": "C'est fait",
+      "dropped": "Abandonnée",
+      "doneOf": "C'est fait {name}",
+      "droppedOf": "Abandonnée {name}",
+      "workingTitle": "Elle travaille : attendez la fin de son run",
+      "outcome": {
+        "done": "Faite",
+        "dropped": "Abandonnée"
+      }
     },
     "panel": {
       "routine": "Board {board} · routine, une cadence du board",

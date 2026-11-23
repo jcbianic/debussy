@@ -1,4 +1,4 @@
-"""`debussy library source …` through typer, and `debussy skills source …` as its hidden alias (ADR 0092, D9)."""
+"""`debussy library source …` through typer, and `debussy skills source …` as its hidden alias (ADR 0093, D9)."""
 
 from __future__ import annotations
 

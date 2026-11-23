@@ -6,7 +6,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
 
 from debussy.agent import model as d
 from debussy.agent import rewording
@@ -140,6 +140,9 @@ class AssignmentView(View):
     due: bool = False  # its current session, at rest, reached its threshold: it starts a new one, or is relieved, at its next run
     read_only: bool = False  # it was born read-only (`Birth.read_only`): what a brick above reads to hold its sessions off what writes
 
+    outcome: str = ""  # how it was closed, `done` or `dropped`: only while it is archived (ADR 0092, D3)
+
+    @computed_field  # type: ignore[prop-decorator]
     @property
     def working(self) -> bool:
         """Its current session, or a session below it at any depth, is in a run or has a message waiting: a relief now would archive a
@@ -178,6 +181,7 @@ class AssignmentView(View):
             thread=a.thread,
             due=due,
             read_only=a.read_only,
+            outcome=a.outcome if x.archived else "",
         )
 
 
@@ -727,7 +731,7 @@ class SkillSource(View):
     path: str
     problem: str = ""
     used: int | None = None
-    offers: dict[str, int] = {}  # what its copy offers, by kind (`skill`, `avatar`, `agent`, ...: those declared, ADR 0088, ADR 0092)
+    offers: dict[str, int] = {}  # what its copy offers, by kind (`skill`, `avatar`, `agent`, ...: those declared, ADR 0088, ADR 0093)
 
 
 class AvatarView(View):

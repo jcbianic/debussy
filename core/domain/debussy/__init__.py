@@ -11,7 +11,7 @@
     git/       the module Git, beside Session (ADR 0063; a module, not a brick: it names none): all the core still asks of git and GitHub
     cycle/     the module Cycle, beside Agent (ADR 0065; a module, not a brick: it names none): a board's rules, in its file's words
     worksite/  the module Chantier, beside Agent (ADR 0083; a module, not a brick: it names none): where an owner works apart; `Worksites`
-    library/   the module Library, between Agent and Session (ADR 0092; a module, not a brick: it names none): what the instance pulls from a repository; `Upstream`
+    library/   the module Library, between Agent and Session (ADR 0093; a module, not a brick: it names none): what the instance pulls from a repository; `Upstream`
     board/     the Board brick, above Agent: the states a card may enter, read from `boards/<id>.toml`; `Boards`
     card/      the Card brick: a piece of work to deliver, its board, its state (a word), its journal; `Cards`, above `Boards`
     instance/  what Debussy does for the instance (ADR 0015; a module, not a brick: no table): its files, sessions; `Keeper`

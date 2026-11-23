@@ -306,7 +306,8 @@
       "askGuard": "Ask the steward for a guard",
       "steward": "Steward",
       "toStart": "to start",
-      "waiting": "{n} is waiting | {n} are waiting",
+      "openTalks": "{n} open conversation | {n} open conversations",
+      "yoursTalks": "{n} conversation for you | {n} conversations for you",
       "stoppedCount": "Number of stopped cards",
       "spentNone": "nothing spent",
       "sessions": "{n} session, reliefs included | {n} sessions, reliefs included",
@@ -370,8 +371,16 @@
       "archived": "Archived",
       "fullTitle": "Its context has reached the threshold: it is relieved at its next run",
       "full": "full",
-      "archivedTag": "archived",
-      "archive": "Archive {name}"
+      "archivedTag": "Archived",
+      "done": "Done",
+      "dropped": "Dropped",
+      "doneOf": "Done {name}",
+      "droppedOf": "Dropped {name}",
+      "workingTitle": "It is working: wait for its run to end",
+      "outcome": {
+        "done": "Done",
+        "dropped": "Dropped"
+      }
     },
     "panel": {
       "routine": "Board {board} · routine, a cadence of the board",

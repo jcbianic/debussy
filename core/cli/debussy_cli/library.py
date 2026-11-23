@@ -1,4 +1,4 @@
-"""library: what the instance pulls from repositories, whatever the kind (ADR 0092, D9). Each verb parses its options, calls
+"""library: what the instance pulls from repositories, whatever the kind (ADR 0093, D9). Each verb parses its options, calls
 `Assignments.skills`, prints.
 
     debussy library source add --source REF     plug a source in: `owner/repo` or the address of a Git repository, or one folder of it

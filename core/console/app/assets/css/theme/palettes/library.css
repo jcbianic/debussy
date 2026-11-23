@@ -1,4 +1,4 @@
-/* Palette « library:<word> »: a palette a library offers and the instance pulled (ADR 0092, D3). It is data, never CSS: the console writes the
+/* Palette « library:<word> »: a palette a library offers and the instance pulled (ADR 0093, D3). It is data, never CSS: the console writes the
    colours of the chosen one on <html> as variables of its head (--sk-lib-<token> in light mode, --sk-lib-dark-<token> in dark mode, utils/appearance.ts
    `paletteHead`, composables/useShell.ts), and this file reads them into the --sk-* tokens every palette gives. The tokens a style draws
    with and a palette does not give (--sk-accent-fill, --sk-glow, --sk-float, --sk-key-edge, --sk-cast, --sk-hilite, --sk-texture, --sk-aura-a/-b)

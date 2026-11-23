@@ -1,4 +1,4 @@
-"""The kind `palette` of the library (ADR 0092, D3): a source offers `palettes/<word>.toml`, data only; `Keeper.palettes` lists them with their
+"""The kind `palette` of the library (ADR 0093, D3): a source offers `palettes/<word>.toml`, data only; `Keeper.palettes` lists them with their
 tokens, `preview_palette` is the screen (written nowhere) and `pull_palette` copies the file as shown, with its line `[[palette]]`. Through the
 interface, on a local repository that plays the source. The grammar is tried on `debussy.instance.palette`'s own words, and a guard holds
 `TOKENS` and `DERIVED` to the tokens the console's reference palette (`orbite.css`) sets."""

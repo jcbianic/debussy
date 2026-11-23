@@ -3,6 +3,8 @@
 GET  /assignments?owner=&role=&archived=&all=&limit=&offset=    the assignments not archived (by default), newest first, a page of them and
                                                             how many match
 GET  /assignments/{key}                                          an assignment (its name or `assignment:<id>`): its current session, all its sessions
+POST /assignments/{key}/close                                    `{outcome}` (`done` or `dropped`): the conversation archived and closed by it (ADR 0092);
+                                                            the assignment's view, 422 OUTCOME, 409 WORKING, 404 for an unknown one
 GET  /assignments/{key}/persona                                  who speaks in a session whose owner is `key` (`assignment:<id>`, not a name): its agent's name and face,
                                                             a read of its file, which the console reads once; null when no agent owns it (the Director, a
                                                             session), 404 when it names an assignment there is none of
@@ -87,6 +89,7 @@ from debussy.agent import (
     AgentView,
     AssignmentDetail,
     AssignmentListing,
+    AssignmentView,
     AvatarView,
     DocumentList,
     DocumentRead,
@@ -112,6 +115,10 @@ class Talk(BaseModel):
     conversation: str = ""
     new: bool = False
     document: str = ""  # a document the agent keeps, which the question is about (ADR 0068)
+
+
+class Closing(BaseModel):
+    outcome: str
 
 
 class Title(BaseModel):
@@ -167,6 +174,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/assignments/{key}", response_model=AssignmentDetail)
     def get_assignment(key: str) -> AssignmentDetail:
         return bricks().assignments.get(key)
+
+    @r.post("/assignments/{key}/close", response_model=AssignmentView)
+    def close_assignment(key: str, body: Closing) -> AssignmentView:
+        return bricks().assignments.close(key, body.outcome)
 
     @r.get("/assignments/{key}/persona", response_model=AgentPersona | None)
     def assignment_persona(key: str) -> AgentPersona | None:

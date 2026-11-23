@@ -39,7 +39,7 @@ def declared(up: Upstream) -> Declared:
     return up.declare(
         "board",
         check=lambda name: name,  # a line names the board by its emitted id, not a word
-        only="seul le Directeur tire un board dans l'instance (ADR 0092, D5)",
+        only="seul le Directeur tire un board dans l'instance (ADR 0093, D5)",
         offered=offers,
         looks_for="board (boards/)",
     )

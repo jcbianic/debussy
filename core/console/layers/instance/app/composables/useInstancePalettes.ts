@@ -1,4 +1,4 @@
-// The Library's palettes (ADR 0092, D3): the palettes the plugged sources offer and the instance pulled, read when the page is shown (the brick
+// The Library's palettes (ADR 0093, D3): the palettes the plugged sources offer and the instance pulled, read when the page is shown (the brick
 // reads git: never polled) and again after a pull; the screen of trust of one, written nowhere; its pull, at the version the screen showed. A
 // refusal stays in `failure`.
 import type { PaletteOffer } from "../utils/palettes";

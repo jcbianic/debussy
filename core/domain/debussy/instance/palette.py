@@ -1,4 +1,4 @@
-"""palette: a palette a library offers, as data (ADR 0092, D3), pure. A palette is a TOML file, `palettes/<word>.toml`, with a `[light]` and
+"""palette: a palette a library offers, as data (ADR 0093, D3), pure. A palette is a TOML file, `palettes/<word>.toml`, with a `[light]` and
 a `[dark]` table that give each colour token of the console (`TOKENS`, `--sk-` left out) a colour, and nothing else: no style, no CSS.
 The tokens a style composes from them (`DERIVED`) are the console's to compute, so a file never gives one. A value that is not a colour is
 refused, with the key and the mode it is in; `docked` must be opaque in both modes (what is docked hides what scrolls under it).

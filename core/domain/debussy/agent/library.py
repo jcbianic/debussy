@@ -1,7 +1,7 @@
 """library: the skills an agent can have (ADR 0066, ADR 0077). The instance plugs libraries in (Git repositories, written in its
 `library.toml`, each copied into the runtime) and pulls the skills it wants from them: a line of `library.toml` (committed) says a skill's
 library, folder and version, and the runtime keeps it downloaded at that version, where no agent reads it. What comes from a repository
-(Git, the copies, the lockfile, the versions) is the module library's (ADR 0088, ADR 0092); the library reads skills in what it hands back. A skill of the instance lives
+(Git, the copies, the lockfile, the versions) is the module library's (ADR 0088, ADR 0093); the library reads skills in what it hands back. A skill of the instance lives
 in its `skills/` folder, committed: written there, or made its own from a pulled one. The catalogue is the instance's skills and those
 pulled; an agent has those installed on it (`skills = [...]` in its file, the Director's act) and no other: its session runs on those
 alone, never the skills of the repository it works in.

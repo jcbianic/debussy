@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Orchestrator: the boards the Library offers (ADR 0092, D5), a kind of the page Library that this layer declares (`library` in its meta: the
+// Orchestrator: the boards the Library offers (ADR 0093, D5), a kind of the page Library that this layer declares (`library` in its meta: the
 // Library's selector links to it, naming no brick). A board offered is seen on its screen of trust (written nowhere), then pulled at the version
 // shown; once pulled it joins the instance when this reloads. Read when shown, never polled: useBoardLibrary alone reads and acts.
 import type { BoardPreview } from "../../utils/boardLibrary";

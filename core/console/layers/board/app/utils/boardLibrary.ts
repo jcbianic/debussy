@@ -1,4 +1,4 @@
-// What the Library shows of a board a source offers (ADR 0092, D5), without Vue or Nuxt: the gateway's shapes (generated) and the rules of
+// What the Library shows of a board a source offers (ADR 0093, D5), without Vue or Nuxt: the gateway's shapes (generated) and the rules of
 // the screen of trust. The brick decides what is missing and refuses the pull itself (409 MISSING_AGENT); the console only closes the button.
 import type { Schemas } from "~/utils/gateway.gen";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";

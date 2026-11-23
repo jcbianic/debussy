@@ -14,7 +14,7 @@ it, its upkeep (`upkeep`: its session, who may restart and update it); what runs
                         it (or `icon.<kind>` when none is declared) and named in `debussy.toml`, which a restart then applies
     set_name(name)      the instance's new name, written in `debussy.toml` (its `id` stays): what the console shows after a restart
     palettes(), preview_palette(word, source), pull_palette(word, source, version, caller)
-                        the kind `palette` of the library, data only (ADR 0092, D3): see palettes.py
+                        the kind `palette` of the library, data only (ADR 0093, D3): see palettes.py
     start(text, caller) a new session of the instance, its first message the brief and the text
     posts()             the Instance Steward's post, each agent that holds it, its weight, its share and the one on duty (ADR 0042):
                         what the Organisation and an agent's page show

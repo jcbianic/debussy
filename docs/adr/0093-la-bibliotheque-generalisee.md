@@ -1,4 +1,4 @@
-# ADR 0092 — La bibliothèque généralisée : un module, des sortes déclarées par leur propriétaire, le board et la palette tirés
+# ADR 0093 — La bibliothèque généralisée : un module, des sortes déclarées par leur propriétaire, le board et la palette tirés
 
 **Statut** : proposé (2026-11-23), carte 127 de l'instance medicis, cadrage validé par le Directeur (Go), en attente de sa confirmation
 pour les neuf décisions ci-dessous. **Amende** l'ADR 0077 (l'amont n'est plus dans la brique Agent, et le lockfile n'a qu'un verrou) et

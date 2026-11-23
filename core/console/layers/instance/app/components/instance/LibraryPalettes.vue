@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The instance's catalogue of palettes (ADR 0092, D3): each palette a source offers, with its state and its source. A source that moved since is a
+// The instance's catalogue of palettes (ADR 0093, D3): each palette a source offers, with its state and its source. A source that moved since is a
 // pill, nothing to choose; a pulled file that no longer reads says why. One offered is seen first, on the screen of trust, then pulled: « Voir et
 // tirer » only asks the page to open it. A pulled palette is chosen in the console's appearance. Presenter: the page acts (useInstancePalettes).
 import type { PaletteOffer } from "../../utils/palettes";

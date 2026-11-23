@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The screen of trust of a palette (ADR 0092, D3): what pulling it would write, read and written nowhere. A palette is data, the colours of both modes
+// The screen of trust of a palette (ADR 0093, D3): what pulling it would write, read and written nowhere. A palette is data, the colours of both modes
 // (each already checked as a colour by the brick); no CSS, no style is pulled. Presenter: the page pulls (it holds the word, the source and the version).
 import type { PaletteOffer } from "../../utils/palettes";
 

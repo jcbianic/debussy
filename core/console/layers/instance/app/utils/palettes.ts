@@ -1,4 +1,4 @@
-// What the Library shows of the palettes a source offers (ADR 0092, D3), without Vue or Nuxt: the gateway's shape (generated) and the order of
+// What the Library shows of the palettes a source offers (ADR 0093, D3), without Vue or Nuxt: the gateway's shape (generated) and the order of
 // the catalogue. The brick checks every colour and refuses the pull itself; the console only shows what a palette gives.
 import type { Schemas } from "~/utils/gateway.gen";
 

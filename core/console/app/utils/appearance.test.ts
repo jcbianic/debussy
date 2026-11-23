@@ -359,7 +359,7 @@ test("the mode is the system's, light or dark; anything else is the system's", (
   assert.equal(modeOr(undefined), "system");
 });
 
-// ---- the palettes a library offers (ADR 0092, D3): data, dressed by the console ----
+// ---- the palettes a library offers (ADR 0093, D3): data, dressed by the console ----
 
 const COLOURS = ["ground", "surface", "ink", "accent", "docked"];
 const pulled = (word: string, extra: Partial<PulledPalette> = {}): PulledPalette => ({

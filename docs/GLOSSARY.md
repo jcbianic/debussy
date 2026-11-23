@@ -61,7 +61,7 @@ _Avoid_: Dashboard, back office, UI
 **Palette** and **Style**:
 The two things the console's appearance is made of, chosen apart. A **palette** is the colours (light and dark, each readable); a **style** is
 the rest: fonts, radii, density, textures. Any palette goes with any style; a browser with no choice has Orbite and the dark mode. The
-console's own, or pulled into the instance as data (`palettes/<word>.toml`, colour tokens only, no CSS: ADR 0092). Not the commands' palette (⌘K), which is a list of commands. French: *palette*, *style*.
+console's own, or pulled into the instance as data (`palettes/<word>.toml`, colour tokens only, no CSS: ADR 0093). Not the commands' palette (⌘K), which is a list of commands. French: *palette*, *style*.
 _Avoid_: Skin, theme
 
 **Shortcut**:
@@ -289,6 +289,12 @@ whose line says who archived it and why, and its state no longer changes; its nu
 no longer declares it), its state free to change again; a line of its journal says who brought it back and why. French: *désarchiver*.
 _Avoid_: Close, delete, remove; restore, reopen (for unarchiving)
 
+**Outcome (of a conversation)**:
+How a conversation with an agent ended: *done* or *dropped*, set on its assignment when it is closed (the assignment's sessions are archived
+first), and read only while the assignment is archived. A message to the closed conversation clears it; the conversation stays archived.
+French: *issue* (« faite », « abandonnée »). ADR 0092.
+_Avoid_: Status, result, reason (the session's `archived_reason` is free text)
+
 **Annotate**:
 Changing a session's title, by the Director, its owner or the session itself; it never wakes the session.
 _Avoid_: Rename (the name does not change), edit
@@ -364,11 +370,11 @@ _Avoid_: Role (the former word, ADR 0067), persona (ADR 0032's two halves of it)
 
 **Library**:
 The instance's: everything it owes to the outside, written in `library.toml` (committed; `skills.toml` is read one more version, then migrated).
-It is made of **sources** and of **pulled lines**, and a **kind** is declared by whoever owns the thing (ADR 0092). A **source** is a Git repository (`owner/repo`), or one folder of it
+It is made of **sources** and of **pulled lines**, and a **kind** is declared by whoever owns the thing (ADR 0093). A **source** is a Git repository (`owner/repo`), or one folder of it
 (`owner/repo/<folder>`, on its default branch), that the instance plugs in: it offers, it gives nothing. A **pulled line** is one thing
 taken from a source at a commit, a `[[skill]]`, an `[[avatar]]` or an `[[agent]]`, with its source, its path there and its `version`; the
 file is downloaded into the runtime, or, for an avatar or an agent, written in the instance. **Upstream** is the mechanism that keeps the
-copies of the sources, the lines and their versions; it is a module of its own, `debussy.library`, which names no brick (ADR 0092). An **update** is a newer version of what a line pulled, which the Director reads and
+copies of the sources, the lines and their versions; it is a module of its own, `debussy.library`, which names no brick (ADR 0093). An **update** is a newer version of what a line pulled, which the Director reads and
 applies, in the **Library** page of the console (`/library`: a Catalogue by kind, the Sources, the Updates; the console says *Source* for a plugged
 repository and *Library* only for the page and for everything the instance pulls); a pulled line outlives its source, and the file of the instance stays the reference (ADR 0077, ADR 0088).
 A skill **of the instance** lives in its `skills/` folder (committed): written there, or **made its own** from a pulled one, which then
@@ -381,7 +387,7 @@ _Avoid_: Pin (for a pulled line: its `version` is the commit it was pulled at, a
 What the library module can pull without knowing its meaning: a folder of the source (`skills/`, `avatars/`, `agents/`, `boards/`,
 `palettes/`), a form, a rule for the name, a size limit, a check and a mode, **pinned** (downloaded into the runtime, never read by an
 agent: the skill) or **copied** (written in the instance). The brick that owns the thing declares its kind; the module returns checked
-content, the owner writes the file, the module writes the line. A version is the whole commit; there is no manifest (ADR 0092).
+content, the owner writes the file, the module writes the line. A version is the whole commit; there is no manifest (ADR 0093).
 French: *sorte*.
 _Avoid_: Type (a card's, an artifact's), category
 

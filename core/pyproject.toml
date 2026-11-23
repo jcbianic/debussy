@@ -125,7 +125,7 @@ type = "forbidden"
 source_modules = ["debussy.cycle"]
 forbidden_modules = ["debussy.session", "debussy.host", "debussy.queue", "debussy.journal", "debussy.git"]
 
-# The library has a layer of its own, between Agent and Session, so that it may use the module Git (ADR 0092, D1): it names no brick, nor any
+# The library has a layer of its own, between Agent and Session, so that it may use the module Git (ADR 0093, D1): it names no brick, nor any
 # module but Git and the kernel.
 [[tool.importlinter.contracts]]
 name = "The library's module names no brick"
