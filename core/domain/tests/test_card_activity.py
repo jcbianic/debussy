@@ -641,14 +641,21 @@ def test_a_review_is_a_line_each_and_one_message_grouped_by_file_in_the_diffs_or
     r = w.cards.review(c, batch, DIRECTOR)
     assert (r.count, r.told) == (3, "queued")
     assert [e.text for e in comments(w, c)] == ["b.py:2 : Et y ?", "a.py:2 : Pourquoi ?", "a.py:2 : Ancienne ligne"]
-    [m] = [m for m in w.sessions.get("card-1").messages if m.body.startswith("Revue de ta carte")]
+    [m] = [m for m in w.sessions.get("card-1").messages if m.body.startswith("Revue, branche")]
     lines = m.body.split("\n")
-    assert lines[0].startswith("Revue de ta carte 1 « Un tableau », sur la branche card-1-sujet (")
+    assert lines[0].startswith("Revue, branche card-1-sujet (")
     assert lines[1:4] == [
         "- `a.py:2` (ligne supprimée) : Ancienne ligne",
         "- `a.py:2` : Pourquoi ?",
         "- `b.py:2` : Et y ?",
     ]
+
+
+def test_a_review_reaches_the_handler_without_the_card_its_title_or_a_command(reviewed):
+    w, c = reviewed
+    w.cards.review(c, [rc("a.py", 2, "Pourquoi ?")], DIRECTOR)
+    [m] = [m for m in w.sessions.get("card-1").messages if m.body.startswith("Revue, branche")]
+    assert not any(x in m.body for x in ("ta carte", "Un tableau", "Relis-la", "debussy card show"))
 
 
 def test_a_review_comment_takes_its_files_under_its_own_line_in_the_message_and_in_the_journal(reviewed):
@@ -660,7 +667,7 @@ def test_a_review_comment_takes_its_files_under_its_own_line_in_the_message_and_
         rc("a.py", 2, "Ancienne", "old"),
     ]
     w.cards.review(c, batch, DIRECTOR)
-    [m] = [m for m in w.sessions.get("card-1").messages if m.body.startswith("Revue de ta carte")]
+    [m] = [m for m in w.sessions.get("card-1").messages if m.body.startswith("Revue, branche")]
     [path] = (w.media / "1").iterdir()
     assert (
         m.body.count("Fichiers joints") == 1
@@ -807,7 +814,7 @@ def test_a_batch_with_ranges_is_one_message_sorted_by_the_first_line_and_says_re
     w.cards.review(
         c, [rc("c.py", 9, end=11, text="B"), rc("c.py", 2, end=4, text="A"), rc("c.py", 2, end=3, side="old", text="C")], DIRECTOR
     )
-    [m] = [m for m in w.sessions.get("card-1").messages if m.body.startswith("Revue de ta carte")]
+    [m] = [m for m in w.sessions.get("card-1").messages if m.body.startswith("Revue, branche")]
     assert m.body.split("\n")[1:4] == [
         "- `c.py:2-3` (lignes supprimées) : C",
         "- `c.py:2-4` : A",

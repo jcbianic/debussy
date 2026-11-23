@@ -173,6 +173,7 @@ def test_the_writing_verbs_write_to_the_journal_and_tell_nothing_until_it_resume
     aside.cards.resume(str(c))
     said = bodies(aside)[told:]
     assert len(said) == 1 and said[0].index("une note") < said[0].index("allons-y") < said[0].index("vas-y")
+    assert "Relis-la" not in said[0] and "Décision, Verdict : Go (verte).\nNote : allons-y" in said[0]
     aside.cards.pause(str(c))
     aside.cards.resume(str(c))
     assert len(bodies(aside)) == told + 1  # said once, never again

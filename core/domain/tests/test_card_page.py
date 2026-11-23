@@ -343,7 +343,7 @@ def test_a_questionnaire_is_read_at_its_deposit_and_its_questions_are_answered(a
     assert shelves(auto)["questions"].open == 2
     told = auto.cards.answer("1", Answer(artifact=q.id, question="mobile", option="drop", note="Trop large."), DIRECTOR)
     assert (told.text, told.told) == ("Sur mobile, garder la colonne Activité ? : La retirer", "queued")
-    assert auto.sessions.get("card-1").messages[-1].body.startswith("Réponse sur ta carte 1 « Le tri » : Sur mobile")
+    assert auto.sessions.get("card-1").messages[-1].body.startswith("Réponse, Sur mobile")
     auto.cards.answer("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)  # the last answer counts
     auto.cards.answer("1", Answer(artifact=q.id, question="default", note="Celui de la page d'avant."), DIRECTOR)
     shelf = shelves(auto)["questions"]
@@ -470,7 +470,7 @@ def test_answers_in_a_batch_write_a_line_each_and_tell_the_handler_once(auto, tm
     assert told.text == "Sur mobile, garder la colonne Activité ? : La retirer\nQuel tri par défaut ? : Autre."
     messages = auto.sessions.get("card-1").messages
     assert len(messages) == before + 1  # one message for the batch
-    assert messages[-1].body.startswith("Réponses sur ta carte 1 « Le tri » :\n- Sur mobile") and "Note : Trop large." in messages[-1].body
+    assert messages[-1].body.startswith("Réponses :\n- Sur mobile") and "Note : Trop large." in messages[-1].body
     replies = [e for e in auto.cards.get("1").journal if e.kind == "reply"]
     assert [e.text for e in replies] == told.text.split("\n")
     assert [x.answer.note for x in shelves(auto)["questions"].versions[-1].deposits[0].questions] == ["Trop large.", "Autre."]
@@ -736,7 +736,7 @@ def test_a_comment_on_a_capture_is_written_told_and_shown_with_it(shots, tmp_pat
     assert (told.count, told.told) == (1, "queued")
     body = shots.sessions.get("card-1").messages[-1].body
     assert (
-        body.startswith("Retour sur ta carte 1 « Le tri »")
+        body.startswith("Retour :\n- home · device=mobile,theme=dark (")
         and "home · device=mobile,theme=dark" in body
         and "« Le bandeau déborde. »" in body
     )
@@ -861,7 +861,7 @@ def test_a_closing_word_is_a_line_of_its_own_and_ends_the_one_message_to_the_han
         ("closing", "Merci, allez-y."),
     ]
     messages = auto.sessions.get("card-1").messages
-    assert len(messages) == before + 1 and "\nMessage du Directeur : Merci, allez-y.\n" in messages[-1].body
+    assert len(messages) == before + 1 and "\nMessage du Directeur : Merci, allez-y." in messages[-1].body
 
 
 def test_a_blank_closing_word_writes_nothing_and_a_refused_batch_keeps_it_out(auto, tmp_path):

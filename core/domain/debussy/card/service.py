@@ -783,9 +783,7 @@ class Cards:
                     node = next((n for n in a.deposit.nodes if n.id == r.box), None) if a else None
                     if node is None:
                         raise invalid("COMMENT_BOX", f"carte {c.id} : pas de boîte {r.box!r} dans l'artefact {r.artifact} (un DAG)")
-                    said.append(
-                        f"Commentaire du Directeur sur la boîte `{node.id}` « {node.label} » de ta carte {c.id} « {c.title} » : {text}"
-                    )
+                    said.append(f"Commentaire, boîte `{node.id}` « {node.label} » : {text}")
                     entries.append(j.commented(c.id, self._clock(), caller, text, r.artifact, False, c.state, box=node.id, files=names))
                     spoken.append(self._with_paths(c, said[-1], names))
                     boxed += 1
@@ -811,7 +809,7 @@ class Cards:
                 spoken.append(self._with_paths(c, said[-1], names))
             for e in entries:
                 self._journals.write(e)
-        body = f"Retour sur ta carte {c.id} « {c.title} » :\n" + "\n".join(f"- {t}" for t in spoken)
+        body = "Retour :\n" + "\n".join(f"- {t}" for t in spoken)
         if boxed == len(said):  # boxes only: each line already says whose it is and where
             body = "\n".join(spoken)
         told, why = self._pass.tell_handler(c, body, caller)
@@ -873,7 +871,7 @@ class Cards:
                 self._journals.write(j.diff_commented(c.id, self._clock(), caller, text, spot, c.state, names))
                 spoken.append((at[0], spot, self._with_paths(c, text, names)))
         spoken.sort(key=lambda f: f[0])  # by place, the diff's order
-        message = j.review_message(c.id, c.title, branch, commit, [(spot, text) for _, spot, text in spoken])
+        message = j.review_message(branch, commit, [(spot, text) for _, spot, text in spoken])
         told, why = self._pass.tell_handler(c, message, caller)
         return Reviewed(count=len(found), told=told, why=why)
 
@@ -923,9 +921,9 @@ class Cards:
             e = self._journals.write(j.decision(c.id, self._clock(), caller, f"{ok.label} : {ok.option_label}", choice, c.state, names))
             asked = self._ask(c, req.ask, caller) if req.ask is not None else None
         taken = j.taken(e, self._names([caller]))
-        text = f"Décision sur ta carte {c.id} « {c.title} » : {taken.text}" + (" (verte)" if ok.green else "") + "."
+        text = f"Décision, {taken.text}" + (" (verte)" if ok.green else "") + "."
         text += f"\nNote : {note}" if note else ""
-        text += f"\nDemande du Directeur, {asked.text} : dépose-les avant d'entrer dans cette étape." if asked else ""
+        text += f"\nDemande, {asked.text}." if asked else ""
         told, why = self._pass.tell_handler(c, self._with_paths(c, text, names), caller)
         return Decided(taken=taken, told=told, why=why)
 
@@ -938,7 +936,7 @@ class Cards:
             c = self._live(key)
             e = self._ask(c, req, caller)
             words = self._words([c])
-        told, why = self._pass.tell_handler(c, f"Demande du Directeur sur ta carte {c.id} « {c.title} », {e.text}.", caller)
+        told, why = self._pass.tell_handler(c, f"Demande, {e.text}.", caller)
         return Written(entry=j.read([e], {c.id: c}, self._names([caller]), words)[0], told=told, why=why)
 
     def _ask(self, c: CardEntry, req: Ask, caller: Caller) -> Entry:
@@ -973,8 +971,8 @@ class Cards:
             names = keep(c.id, req.files)
             e = self._journals.write(j.written(c.id, self._clock(), caller, k.id, text, req.to, c.state, files=names))
             after = self._after_answers(c) if self._facts(c, *self._journal(c.id)).interactive_at != before.interactive_at else ""
-        to = f" (à la ligne {req.to})" if req.to else ""
-        body = f"Au journal de ta carte {c.id} « {c.title} », {k.label}{to} :\n{text}" + (f"\n{after}" if after else "")
+        to = f", ligne {req.to}" if req.to else ""
+        body = f"{k.label}{to} : {text}" + (f"\n{after}" if after else "")
         told, why = self._pass.tell_handler(c, self._with_paths(c, body, names), caller)
         words = self._words([c], {c.board: cycles})
         return Written(entry=j.read([e], {c.id: c}, self._names([caller]), words)[0], told=told, why=why)
@@ -1023,12 +1021,12 @@ class Cards:
         texts = [t for t, _ in said]
         if sent:
             before = j.box_states(journal, held, sent.type)
-            body = boxes.message(c.id, c.title, sent, said, word, before, after)
+            body = boxes.message(sent, said, word, before, after)
         elif len(said) == 1:
-            body = f"Réponse sur ta carte {c.id} « {c.title} » : {texts[0]}." + (f"\nNote : {said[0][1]}" if said[0][1] else "")
+            body = f"Réponse, {texts[0]}." + (f"\nNote : {said[0][1]}" if said[0][1] else "")
         else:
             lines = (f"- {t}" + (f"\n  Note : {n}" if n else "") for t, n in said)
-            body = f"Réponses sur ta carte {c.id} « {c.title} » :\n" + "\n".join(lines)
+            body = "Réponses :\n" + "\n".join(lines)
         if due:
             body += f"\n{due}"
         if word and not sent:

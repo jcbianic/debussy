@@ -1412,7 +1412,6 @@ IN_RUN = {
     "board/prompts.py": {"debussy board show"},  # where a steward reads its board
     "build.py": {"debussy run output"},  # the end of a detached job points to where its output is read
     "card/model.py": {"debussy card show"},
-    "card/pass_.py": {"debussy card show"},  # the pointer tell_handler adds to what it tells, moved from service.py
     "card/service.py": {"debussy card show"},
     "session/model.py": {"debussy session show"},
 }
