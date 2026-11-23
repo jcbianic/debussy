@@ -66,13 +66,13 @@ export function appearanceFrom(cookies: { skin?: unknown; palette?: unknown; sty
  *  other text can reach a style attribute. */
 const COLOUR = /^(#[0-9a-f]{3,8}|(rgba?|hsla?)\([0-9a-z .,%/+-]*\))$/i;
 
-/** What `<html>` carries for a palette: `data-palette` and a `style` of variables. A pulled palette gives its tokens as `--lib-<token>` (light) and
- *  `--lib-dark-<token>` (dark), which theme/palettes/library.css reads; one that vanished is the default's, with no variable. Pure, so that the
+/** What `<html>` carries for a palette: `data-palette` and a `style` of variables. A pulled palette gives its tokens as `--sk-lib-<token>` (light) and
+ *  `--sk-lib-dark-<token>` (dark), which theme/palettes/library.css reads; one that vanished is the default's, with no variable. Pure, so that the
  *  server's render and the browser's are one, and the first byte already has the colours. */
 export function paletteHead(id: PaletteId, pulled: readonly PulledPalette[]): { palette: PaletteId; style: string } {
   const found = pulledBy(id, pulled);
   if (!found) return { palette: paletteOr(id, pulled), style: "" };
-  const vars = ([["--lib-", found.light], ["--lib-dark-", found.dark]] as const).flatMap(([prefix, tokens]) =>
+  const vars = ([["--sk-lib-", found.light], ["--sk-lib-dark-", found.dark]] as const).flatMap(([prefix, tokens]) =>
     Object.entries(tokens).filter(([k, v]) => /^[a-z0-9-]+$/.test(k) && COLOUR.test(v)).map(([k, v]) => `${prefix}${k}:${v};`));
   return { palette: id, style: vars.join("") };
 }
