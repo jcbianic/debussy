@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { h } from "vue";
 import { mount } from "../../../test/mount.ts";
+import { nuxt } from "../../../test/nuxt.ts";
+import { settle } from "../../../test/composable.ts";
 import Page from "./Page.vue";
 
 // The browser's observer, reduced to what the page asks of it: the entries it is told of, and whether it was disconnected.
@@ -171,4 +173,34 @@ test("the line header keeps its meta in view, its actions unscrolled, touches th
   const meta = rule(page, ".page[data-head=\"line\"] .page-head__main > :not(.page-title, :focus-within)");
   assert.match(meta, /position:\s*static/);
   assert.match(meta, /clip-path:\s*none/);
+});
+
+test("a wide page folds the sidebar for its room while it is shown, and lifts the fold when it leaves", async () => {
+  const folded = () => nuxt.states.get("sidebar-squeezed")?.value ?? false;
+  nuxt.states.clear();
+  const plain = await mount(Page, {}, slots);
+  assert.equal(folded(), false, "a page that does not ask leaves the sidebar as it is");
+  plain.unmount();
+  const { unmount } = await mount(Page, { wide: true }, slots);
+  assert.equal(folded(), true);
+  unmount();
+  await settle();
+  assert.equal(folded(), false);
+});
+
+test("the next wide page claims the sidebar before the previous one leaves: the fold stays, and the Director's unfold with it", async () => {
+  const state = () => nuxt.states.get("sidebar-squeezed")!;
+  const first = await mount(Page, { wide: true }, slots);
+  state().value = false;   // the Director unfolds the sidebar
+  const second = await mount(Page, { wide: true }, slots);
+  first.unmount();
+  await settle();
+  assert.equal(state().value, false);
+  second.unmount();
+  await settle();
+  assert.equal(state().value, false);
+  const third = await mount(Page, { wide: true }, slots);
+  assert.equal(state().value, true, "a page shown afresh folds it again");
+  third.unmount();
+  await settle();
 });

@@ -3,7 +3,7 @@
 // the header (the description is out of sight in the compact one, like the meta; `tools`, optional, is a second level under the first, which the compact one drops too); the default slot, the content, across the column's whole width. `rail`, when given: a rail on the right that starts at the
 // very top; its button folds it into a gutter that keeps that button and an icon per section, and unfolds it (the fold holds for every
 // page, the shell remembers it); under 1100 px a panel that slides in from the right, opened by the header's button and closed by its
-// cross, the scrim, Escape or a navigation. `railLabel` names the rail and titles it; `needs`, the width its content needs (a board's columns): with less room beside the rail's column, the rail folds into its gutter for this page, never remembered. The page has nothing to wire: the frame declares its
+// cross, the scrim, Escape or a navigation. `wide`: the page needs the sidebar's width (the card's three columns): the sidebar is folded while it is shown, never remembered, the Director's unfold wins until the page changes. `railLabel` names the rail and titles it; `needs`, the width its content needs (a board's columns): with less room beside the rail's column, the rail folds into its gutter for this page, never remembered. The page has nothing to wire: the frame declares its
 // rail to the shell (useAsideClaim), the layout holds its behaviour (useAsideDrawer), AppPageRail draws it, and its sections (BaseFold)
 // declare themselves to it. The rail is there or not from the frame's creation. The header keeps under the shell's bar (52 px) and,
 // once the page has scrolled past where it began, turns compact (`data-compact`: its title on one line, its meta away, its actions
@@ -14,11 +14,12 @@
 // rule and `.page-dock` apply as they are, no sentinel and no observer; `data-head="line"` carries the differences alone (page.css): its meta in
 // view beside the title, its actions never scrolled aside (the page degrades them itself, by a container query on the header), the header
 // against the bar with no margin above it.
-const props = defineProps<{ railLabel?: string; head?: "line"; needs?: number }>();
+const props = defineProps<{ railLabel?: string; head?: "line"; needs?: number; wide?: boolean }>();
 const { t } = useI18n();
 const railName = computed(() => props.railLabel ?? t("shell.rail.details"));
 const slots = useSlots();
 const aside = slots.rail ? useAsideClaim() : null;
+if (props.wide) useSidebarClaim();   // `wide`: the page's room is taken from the sidebar, folded while it is shown, never remembered
 const root = ref<HTMLElement>();
 let fitter: ResizeObserver | undefined;
 let tight = false;   // the last fit: the fold for room follows a change of room, not every resize

@@ -18,7 +18,7 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
 </script>
 
 <template>
-  <AppPage v-if="data" head="line" :rail-label="t('card.railLabel')">
+  <AppPage v-if="data" head="line" wide :rail-label="t('card.railLabel')">
     <template #title><UIcon v-if="data.board_icon" :name="cardBoardIcon(data.board_icon)" class="page-head__lead" /><CardTitle :title="data.card.title" :provisional="data.title_provisional" :editable="!data.card.archived_at" :busy="renaming.busy.value" :failure="renaming.failure.value" @rename="rename" /></template>
     <template #meta>
       <BaseMeta class="num" data-test="card-meta">
@@ -54,7 +54,7 @@ useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
       />
     </template>
   </AppPage>
-  <AppPage v-else>
+  <AppPage v-else wide>
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">{{ t("card.page.notFound", { id }) }}</BaseNotice>
   </AppPage>
 </template>

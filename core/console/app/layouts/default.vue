@@ -33,9 +33,9 @@ const crumbs = computed(() => shapeCrumbs(trail.value?.path === route.path ? tra
 const { palette: colours, palettes, style, styles } = useAppearance();   // not `palette`: that is the commands' (⌘K)
 const { mode, modes } = useMode();
 const { language, languages } = useLanguage();
-const { collapsed, toggle } = useSidebar();
 const drawer = useNavDrawer();
 const aside = useAsideDrawer();
+const { folded: collapsed, toggle } = useSidebar(() => !aside.narrow.value);   // folded by the Director's choice or for the page's room (AppPage's `wide`), which the rail's panel (under 1100 px) does not ask
 // What the shell reads for one page alone is polled while that page is shown (read once, then again when it comes back): the Home's, the Observabilité tabs' badges.
 const onHome = () => route.path === "/";
 const onObservability = () => route.path.startsWith("/observability");
