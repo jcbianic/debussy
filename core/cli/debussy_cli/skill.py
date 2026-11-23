@@ -13,12 +13,8 @@ options, calls `Assignments.skills`, prints.
     debussy skills own --skill NAME                      a skill pulled made the instance's own: copied into skills/, to edit
     debussy skills write --skill NAME [--description T]  a skill of the instance written from nothing, in skills/
     debussy skills drop --skill NAME…                    skills out of the catalogue; refused (3) while an agent installs one
-    debussy skills source add --source REF               plug a library in: `owner/repo` or the address of a Git repository, or
-                                                         one folder of it (`owner/repo/<folder>`, or GitHub's `…/tree/<branch>/
-                                                         <folder>` on its default branch); a folder of this machine, or a library
-                                                         with no skill, is refused (2)
+    debussy skills source …                              hidden alias of `debussy library source` (library.py), with a notice on stderr
     debussy instance avatars list|pull                   see instance_avatars.py: the avatars those libraries offer in avatars/
-    debussy skills source list|remove|update [--source REF]    the libraries, one unplugged, their copies read again
 
 All but reading are the Director's (3 from a session). A session born afterwards has the new skills."""
 
@@ -28,23 +24,16 @@ from typing import Annotated
 
 import typer
 
-from debussy.agent import LibrarySkill, SkillSource, SkillUsage
-from debussy_cli import wiring
+from debussy.agent import LibrarySkill, SkillUsage
+from debussy_cli import library, wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 
 agent_skill = typer.Typer(help="The skills of an agent: those the instance's libraries hold, installed on it or not.", no_args_is_help=True)
 skills = typer.Typer(help="The instance's skills: pulled from its libraries, or its own in skills/.", no_args_is_help=True)
-source = typer.Typer(
-    help="Plug in, list, check and unplug a library: a Git repository (owner/repo), or one folder of it (owner/repo/folder).",
-    no_args_is_help=True,
-)
-skills.add_typer(source, name="source")
+skills.add_typer(library.deprecated_source(), name="source", hidden=True)
 
 Id = Annotated[str, typer.Option("--id", help="An agent's id.")]
 Names = Annotated[list[str], typer.Option("--skill", help="A skill's name; repeat it for several.")]
-Source = Annotated[
-    str, typer.Option("--source", help="A library: owner/repo, the address of a Git repository, or a folder of it (owner/repo/folder).")
-]
 
 
 @agent_skill.command("list")
@@ -124,7 +113,7 @@ def pull(skill: Names) -> None:
 @skills.command()
 @guarded
 def upgrade(skill: Annotated[list[str], typer.Option("--skill", help="A skill pulled (default: each that has an update).")] = []) -> None:  # noqa: B006
-    """Move skills pulled to their update: the version their library's copy holds (`skills source update` reads it again first)."""
+    """Move skills pulled to their update: the version their library's copy holds (`library source update` reads it again first)."""
     d = wiring.debussy()
     typer.echo("upgraded: " + (", ".join(d.assignments.skills.upgrade(skill, caller_of(d))) or "nothing"))
 
@@ -156,59 +145,3 @@ def drop(skill: Names) -> None:
     """Take skills out of the catalogue: a pulled one unpinned, one of the instance deleted. Refused while an agent installs one."""
     d = wiring.debussy()
     typer.echo("dropped: " + ", ".join(d.assignments.skills.drop(skill, caller_of(d))))
-
-
-def _avatars(s: SkillSource) -> str:
-    return f", {s.offers['avatar']} avatar(s)" if s.offers.get("avatar") else ""
-
-
-@source.command("add")
-@guarded
-def source_add(source: Source, as_json: Json = False) -> None:
-    """Plug a library in: its SKILL.md files and its avatars/ are indexed; a source with neither is refused."""
-    d = wiring.debussy()
-    output(
-        d.assignments.skills.add(source, caller_of(d)),
-        as_json,
-        lambda s: f"plugged {s.source}: {s.available} skill(s) offered{_avatars(s)}; pull the ones the instance wants",
-    )
-
-
-@source.command("list")
-@guarded
-def source_list(as_json: Json = False) -> None:
-    """The libraries plugged in: the skills each offers, those pulled from it, those installed on an agent."""
-    found = wiring.debussy().assignments.skills.sources()
-    if as_json:
-        typer.echo("[" + ",".join(s.model_dump_json() for s in found) + "]")
-    else:
-        typer.echo(
-            "\n".join(
-                f"{s.source:<40} {s.commit or '-':<8} available {'-' if s.available is None else s.available}"
-                f"  pulled {s.pulled}  adopted {s.adopted}{_avatars(s)}" + (f"  {s.problem}" if s.problem else "")
-                for s in found
-            )
-            or "no library plugged in"
-        )
-
-
-@source.command("remove")
-@guarded
-def source_remove(source: Source) -> None:
-    """Unplug a library: its pins and its copy go; refused while an agent installs one of its skills."""
-    d = wiring.debussy()
-    d.assignments.skills.remove(source, caller_of(d))
-    typer.echo(f"unplugged {source}")
-
-
-@source.command("update")
-@guarded
-def source_update(source: Annotated[str, typer.Option("--source", help="One library (default: each).")] = "") -> None:
-    """Read the libraries' copies again: what the updates of the skills pulled are read against."""
-    d = wiring.debussy()
-    typer.echo(
-        "\n".join(
-            f"{s.source}: {'-' if s.available is None else s.available} skill(s)" for s in d.assignments.skills.update(source, caller_of(d))
-        )
-        or "no library plugged in"
-    )

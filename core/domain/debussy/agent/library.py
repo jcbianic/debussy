@@ -464,7 +464,7 @@ class Library:
 
     def _unknown(self, names: builtins.list[str], known: dict[str, _Found]) -> str:
         return f"{', '.join(names)} : aucun skill de ce nom dans les bibliothèques de l'instance ; disponibles : " + (
-            ", ".join(sorted(known)) or "aucun (branchez une bibliothèque : debussy skills source add)"
+            ", ".join(sorted(known)) or "aucun (branchez une bibliothèque : debussy library source add)"
         )
 
     def _text(self, id: str) -> str:
