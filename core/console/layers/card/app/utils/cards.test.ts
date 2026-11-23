@@ -523,18 +523,19 @@ test("only an SVG follows the palette: the rasters, a Mermaid source and a looka
   assert.deepEqual(["archi.svg", "ARCHI.SVG", "a.png", "a.jpg", "a.webp", "archi.mmd", "svg", "a.svg.png"].map((name) => cardArtifactIsSvg({ name })), [true, true, false, false, false, false, false, false]);
 });
 
-const filed = (id: number, type: string, name = `${type}.md`) => ({ id, type, name }) as never;
+const filed = (id: number, type: string, name = `${type}.md`, more: object = {}) => ({ id, type, name, ...more }) as never;
 const said = (id: string, answer: unknown) => ({ id, text: id, answer }) as never;
 
 const drawer = (type: string, form: string, ...versions: unknown[]) => ({ type, form, versions }) as never;
-const ver = (n: number, ...deposits: unknown[]) => ({ n, deposits }) as never;
+const ver = (n: number, ...deposits: unknown[]) => ({ n, deposits, proofs: [] }) as never;
+const proved = (n: number, deposits: unknown[], proofs: unknown[]) => ({ n, deposits, proofs }) as never;
 
 test("the panel shows the pieces the verdict is taken on first, then the last deposit of the last version of each other type, in the board's order", () => {
   const awaited = [{ deposits: [filed(3, "framing"), filed(5, "framing"), filed(4, "demo")] }, { deposits: [filed(6, "demo")] }];
   const groups = [
     { label: "Cadrage", types: [drawer("framing", "file", ver(1, filed(3, "framing")), ver(2, filed(5, "framing"))), drawer("questions", "questionnaire", ver(1, filed(12, "questions", "questions.toml")))] },
     { label: "Conception", types: [drawer("plan", "file", ver(1, filed(20, "plan"), filed(21, "plan")), ver(2, filed(22, "plan"))), drawer("archi", "file", ver(1, filed(23, "archi", "archi.md"))), drawer("spare", "file")] },
-    { label: "Revue", types: [drawer("demo", "captures", ver(1, filed(8, "demo", "avant.png")), ver(3, filed(6, "demo", "apres.png"))), drawer("dag", "dag", ver(1, filed(30, "dag", "plan.toml")))] },
+    { label: "Revue", types: [drawer("demo", "captures", ver(1, filed(8, "demo", "avant.png")), ver(3, filed(6, "demo", "apres.png"), filed(10, "demo", "avant.png"))), drawer("dag", "dag", ver(1, filed(30, "dag", "plan.toml")))] },
   ] as never;
   const pieces = cardDecidePieces({ awaited, groups } as never);
   assert.deepEqual(pieces.map((p) => [p.deposit.id, p.version, p.aimed, p.shows]), [
@@ -546,7 +547,36 @@ test("the panel shows the pieces the verdict is taken on first, then the last de
 test("how a piece is shown is decided by its form first, then its name: a dag never shows its TOML, a text file is a <pre>", () => {
   const one = (form: string, name: string) => cardDecidePieces({ awaited: [], groups: [{ label: "", types: [drawer("t", form, ver(1, filed(1, "t", name)))] }] } as never)[0]!.shows;
   assert.deepEqual([["file", "a.md"], ["file", "a.txt"], ["file", "a.png"], ["dag", "a.toml"], ["link", "a.md"], ["captures", "a.md"], ["prototype", "a.md"]].map(([f, n]) => one(f!, n!)),
-    ["markdown", "text", "link", "link", "link", "link", "link"]);
+    ["markdown", "text", "image", "link", "link", "link", "link"]);   // a captures with no proof has nothing to show
+});
+
+test("a pruned deposit is a link, whatever its form or name", () => {
+  const one = (form: string, name: string) => cardDecidePieces({ awaited: [], groups: [{ label: "", types: [drawer("t", form, ver(1, filed(1, "t", name, { pruned: true })))] }] } as never)[0]!;
+  assert.deepEqual([["file", "a.md"], ["file", "a.png"]].map(([f, n]) => one(f!, n!).shows), ["link", "link"]);
+  assert.deepEqual(one("file", "a.png").images, []);
+});
+
+test("a demo shows the two sides of its version's proofs, before then after, without a missing or pruned side", () => {
+  const shot = (id: number, more: object = {}) => filed(id, "demo", `s${id}.png`, more);
+  const proofs = [{ before: shot(1), after: shot(2) }, { before: null, after: shot(3) }, { before: shot(4, { pruned: true }), after: shot(5) }];
+  const [piece] = cardDecidePieces({ awaited: [], groups: [{ label: "", types: [drawer("demo", "captures", proved(1, [shot(1), shot(2), shot(3), shot(4), shot(5)], proofs))] }] } as never);
+  assert.equal(piece!.shows, "image");
+  assert.deepEqual(piece!.images.map((a) => a.id), [1, 2, 3, 5]);
+  const [none] = cardDecidePieces({ awaited: [], groups: [{ label: "", types: [drawer("demo", "captures", proved(1, [shot(9)], [{ before: null, after: shot(9, { pruned: true }) }]))] }] } as never);
+  assert.equal(none!.shows, "link");
+});
+
+test("a piece aimed at an older version shows the images of that version, not the newest's", () => {
+  const shot = (id: number) => filed(id, "demo", `s${id}.png`);
+  const groups = [{ label: "", types: [drawer("demo", "captures", proved(2, [shot(2)], [{ before: null, after: shot(2) }]), proved(3, [shot(3)], [{ before: null, after: shot(3) }]))] }];
+  const [piece] = cardDecidePieces({ awaited: [{ deposits: [shot(2)] }], groups } as never);
+  assert.deepEqual([piece!.version, piece!.images.map((a) => a.id)], [2, [2]]);
+});
+
+test("an image file shows the images of its version, the pruned ones left out", () => {
+  const img = (id: number, more: object = {}) => filed(id, "archi", `a${id}.png`, more);
+  const [piece] = cardDecidePieces({ awaited: [], groups: [{ label: "", types: [drawer("archi", "file", ver(1, img(1), img(2, { pruned: true }), filed(3, "archi", "n.md"), img(4)))] }] } as never);
+  assert.deepEqual([piece!.deposit.id, piece!.images.map((a) => a.id)], [4, [1, 4]]);
 });
 
 test("the answers the panel shows are those given to the questionnaire's last deposit; an open question is not one", () => {
