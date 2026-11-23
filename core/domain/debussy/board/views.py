@@ -721,3 +721,40 @@ class BoardLimits(View):
     id: int = d.ID_MAX
     icons: list[str] = list(d.ICONS)  # those a board may take for its icon (Lucide's names)
     colors: list[str] = list(d.COLORS)  # those a board may take for its colour
+
+
+class PostAnswer(View):
+    """What the instance answers for an agent a board's file takes, at `place`: `instance` (a file of its own), `générique` (the
+    package's template word, served by a generic agent), `à tirer` (a library's `source` offers it, not pulled) or `inconnu`."""
+
+    place: str
+    agent: str
+    answer: Literal["instance", "générique", "à tirer", "inconnu"]
+    source: str = ""
+
+
+class BoardOffer(View):
+    """A board a library offers, by `word`: `to_pull`, or `pulled` as the board `board` (its emitted id); `update`, the short id of the
+    version its source holds when its file differs there from the one pulled (information only)."""
+
+    word: str
+    source: str
+    state: Literal["to_pull", "pulled"]
+    board: str = ""
+    update: str = ""
+
+
+class BoardPreview(View):
+    """The screen of trust of a board a library offers, written nowhere: its file whole (`text`) at `version`, its grammar read (name,
+    states, types), each post's answer, and what it grants, as written: its `[[test]]` steps and its routines."""
+
+    word: str
+    source: str
+    version: str
+    text: str
+    name: str
+    states: list[str]
+    types: list[str]
+    posts: list[PostAnswer]
+    tests: list[TestStepView]
+    routines: list[RoutineView]

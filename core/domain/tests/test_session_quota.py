@@ -1,4 +1,4 @@
-"""A run the quota cut is a wait, not a failure (ADR 0092, D4, D5): the session is `held`, its owner is told nothing, and the pass
+"""A run the quota cut is a wait, not a failure (ADR 0094, D4, D5): the session is `held`, its owner is told nothing, and the pass
 re-arms it with a note once the gate is open, within CAPACITY, unless its owner is put aside. Any other failure stays a failure."""
 
 import json

@@ -289,7 +289,7 @@ WITHOUT_ID = {
     "account": "expected seen seen_at",
     "agent_proposals": "proposed_at decision decided_at",
     "artifacts": "owner_kind at actor_kind type commit_sha commit_at",
-    "assignments": "born_at owner_kind requester_kind model effort",
+    "assignments": "born_at owner_kind requester_kind model effort outcome",
     "board_issue_groups": "id label state assignee milestone status repository",
     "board_repository_clones": "repository path",
     "board_clones": "path",

@@ -8,12 +8,41 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from debussy.kernel.errors import invalid
+from debussy.library import Declared, Upstream
 
 FOLDER = "boards"  # in the instance's repository
 SUFFIX = ".toml"
+SOURCE = "boards"  # in a library: `boards/<word>.toml`
+LIMIT = 256 * 1024  # a board's file is some KB
+WORD = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
+
+
+def checked_word(word: str) -> str:
+    """`word` as the name of a board a library offers (the file's stem); INVALID otherwise."""
+    if not WORD.fullmatch(word):
+        raise invalid("BAD_BOARD", f"{word!r} n'est pas un mot de board (minuscules, chiffres, - et _, sans dossier)")
+    return word
+
+
+def offers(root: Path) -> dict[str, Path]:
+    """The boards a source's folder offers in `boards/`, by word (pure reading of a folder)."""
+    here = root / SOURCE
+    return {f.stem: f for f in sorted(here.glob(f"*{SUFFIX}")) if f.is_file() and WORD.fullmatch(f.stem)} if here.is_dir() else {}
+
+
+def declared(up: Upstream) -> Declared:
+    """The kind `board` declared on `up`: what a source offers of it is counted there, whoever asks (copied, never pinned in place)."""
+    return up.declare(
+        "board",
+        check=lambda name: name,  # a line names the board by its emitted id, not a word
+        only="seul le Directeur tire un board dans l'instance (ADR 0093, D5)",
+        offered=offers,
+        looks_for="board (boards/)",
+    )
 
 
 class BoardFiles:

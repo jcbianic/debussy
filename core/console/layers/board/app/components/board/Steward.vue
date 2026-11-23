@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The conversations with a board's steward, in a panel that opens from its pill in the board's page header: the conversations in a
-// column beside it (BoardTalks: a new one to begin, the archived ones when asked, a live one archived from its row), its title at its head, with a pencil for the Director to rename it (his title is his: the steward does not overwrite it), what was said and done in it, run by run,
+// column beside it (BoardTalks: a new one to begin, the archived ones when asked, a live one closed from its row), its title at its head, with a pencil for the Director to rename it (his title is his: the steward does not overwrite it), what was said and done in it, run by run,
 // drawn by the Session layer's components (a session is shown only through them), what to tell it below (the first message makes it
 // born, told the board's instructions), and its session page one click away. Presenter: the page reads the conversation
 // (useBoardSteward).
@@ -8,14 +8,14 @@ import type { BoardConversation, BoardSteward, BoardView } from "../../utils/boa
 
 // A board whose definition no longer reads asks its steward to help repair it (`board.problem`).
 defineProps<{
-  board: BoardView; steward: BoardSteward | null; conversations: BoardConversation[]; selected: string; fresh: boolean;
+  board: BoardView; steward: BoardSteward | null; conversations: BoardConversation[]; selected: string; fresh: boolean; tally: { open: number; yours: number };
   chat: Chat | null; now: number; busy: boolean; failure: string;
 }>();
 const open = defineModel<boolean>("open", { required: true });
 const message = defineModel<string>("message", { required: true });
 const files = defineModel<File[]>("files", { required: true });
 const archived = defineModel<boolean>("archived", { required: true });
-defineEmits<{ tell: []; pick: [name: string]; begin: []; archive: [name: string]; retitle: [title: string] }>();
+defineEmits<{ tell: []; pick: [name: string]; begin: []; close: [key: string, outcome: "done" | "dropped"]; retitle: [title: string] }>();
 const { t } = useI18n();
 </script>
 
@@ -27,8 +27,8 @@ const { t } = useI18n();
     </template>
     <template #body>
       <div class="board-talk__layout">
-        <BoardTalks v-model:archived="archived" :conversations="conversations" :selected="selected" :fresh="fresh"
-                    @pick="$emit('pick', $event)" @begin="$emit('begin')" @archive="$emit('archive', $event)" />
+        <BoardTalks v-model:archived="archived" :conversations="conversations" :selected="selected" :fresh="fresh" :tally="tally"
+                    @pick="$emit('pick', $event)" @begin="$emit('begin')" @close="(key, outcome) => $emit('close', key, outcome)" />
         <div class="board-talk__chat">
           <SessionTitle v-if="steward && chat && !fresh" class="board-talk__title" :title="steward.title" :busy="busy" :failure="failure" @save="$emit('retitle', $event)" />
           <SessionChat v-if="steward && chat" :chat="chat" :session="steward.name" :now="now">

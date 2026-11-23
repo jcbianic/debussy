@@ -2,7 +2,7 @@
 // « À traiter »: what waits for the Director, in two parts the domain computed: the cards that ask an answer or await a verdict (or whose handler was stopped for a missing tool, its reason on its line), set out by
 // board (the board's name and tint, how many of its cards wait), the longest wait first, and what the instance says waits (its attention).
 // Each line leads to where the gesture is made; a gesture with a stake (restart, update) stays on its page. A source that failed says so
-// and never reads as « nothing waits ». The one exception is the closed quota (ADR 0092): its line carries the gesture of the moment, « Relancer maintenant »
+// and never reads as « nothing waits ». The one exception is the closed quota (ADR 0094): its line carries the gesture of the moment, « Relancer maintenant »
 // (a probe that costs next to nothing), beside the way to the quota; it asks the Home to relaunch (`relaunch`) and says what the last try found (`refusedAt`).
 // Presenter: the groups, the reads and the clock come from the Home.
 import type { Schemas } from "~/utils/gateway.gen";

@@ -1,4 +1,4 @@
-"""lockfile: the words of what an instance pulls from a repository, and the file that says it (pure; the upstream reads and writes the
+"""library.model: the words of what an instance pulls from a repository, and the file that says it (pure; the upstream reads and writes the
 files). A source is a Git repository (`owner/repo`, or an address), or one folder of a GitHub repository (`owner/repo/<folder>`, or
 GitHub's address of that folder, `…/tree/<branch>/<folder>`, on its default branch). What the instance pulls from it is a line of its
 lockfile (committed): the source, the item's path there and the commit it is at, the version. ADR 0077, ADR 0088.
@@ -27,7 +27,7 @@ from dataclasses import dataclass
 
 from debussy.kernel.errors import invalid
 
-KINDS = ("skill", "avatar", "agent")  # a table each
+KINDS = ("skill", "avatar", "agent", "board", "palette")  # a table each
 FILE = "library.toml"  # in the instance's repository: `[[source]]` tables (`source = "<ref>"`) and a table per kind (a `Line`)
 LEGACY = "skills.toml"  # its name before ADR 0088: read when FILE is absent, removed at the first write
 PART = r"[A-Za-z0-9][A-Za-z0-9._-]*"  # a name GitHub takes for an owner or a repository
@@ -137,11 +137,24 @@ def others(text: str, kind: str) -> list[tuple[str, Line]]:
     return found
 
 
-def write(refs: list[str], lines: list[Line], kind: str, kept: list[tuple[str, Line]] | None = None) -> str:
+def foreign(text: str) -> list[str]:
+    """The tables of the lockfile that no kind of this version names, as written (a later version's, kept through a write)."""
+    blocks: list[list[str]] = []
+    for row in text.splitlines():
+        head = row.strip()
+        if head.startswith("[") and head.endswith("]"):
+            blocks.append([])
+        if blocks:
+            blocks[-1].append(row)
+    named = {f"[[{k}]]" for k in ("source", *KINDS)}
+    return ["\n".join(b).strip() + "\n" for b in blocks if b[0].strip() not in named]
+
+
+def write(refs: list[str], lines: list[Line], kind: str, kept: list[tuple[str, Line]] | None = None, extra: list[str] | None = None) -> str:
     sources = [f"[[source]]\nsource = {json.dumps(r)}\n" for r in refs]
     items = [_table(kind, p) for p in sorted(lines, key=lambda p: p.name)]
     items += [_table(k, p) for k, p in sorted(kept or [], key=lambda x: (KINDS.index(x[0]), x[1].name))]
-    return "\n".join([*sources, *items])
+    return "\n".join([*sources, *items, *(extra or [])])
 
 
 def _table(kind: str, p: Line) -> str:

@@ -334,7 +334,7 @@ def test_the_quota_is_within_a_level_when_its_worst_window_is_no_worse_and_an_un
     assert (accounts.within("ok"), accounts.within("warn")) == (False, True)
 
 
-# ------------------------------------------------------------------------------------------------- the quota closed (card 129, ADR 0092)
+# ------------------------------------------------------------------------------------------------- the quota closed (card 129, ADR 0094)
 
 SEEN_AT = "2026-11-09T09:00:00Z"
 LATER = "2026-11-09T16:00:00Z"

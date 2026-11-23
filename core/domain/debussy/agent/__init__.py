@@ -88,7 +88,7 @@ Its interface is this package, and nothing else may be imported from outside the
                               the instance's agents in its `agents/` (the core declares none; `hr` is a template),
                               the kinds of post they give (labels), the posts they hold and their work as the
                               bricks above say them, the thresholds of its `[relief]`
-    SCHEMA_V1…SCHEMA_V11      its tables, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
+    SCHEMA_V1…SCHEMA_V12      its tables, entries of the one ledger's migrations (`debussy.schema`), and the adoption of what was there
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), store.py (its table), service.py (`Assignments`), views.py
 (what crosses the interface), identity.py (a declared agent: its grammar, its completion, its words for Claude Code, its face),
@@ -119,6 +119,7 @@ from debussy.agent.store import (
     SCHEMA_V9,
     SCHEMA_V10,
     SCHEMA_V11,
+    SCHEMA_V12,
 )
 from debussy.agent.templates import remember as remember_commands
 from debussy.agent.views import (
@@ -160,6 +161,7 @@ from debussy.agent.views import (
 from debussy.kernel.instance import Relief
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
+from debussy.library import Upstream
 from debussy.session import Attachment, Sessions, SessionView, Told
 
 
@@ -178,14 +180,15 @@ def wire(
     threads: Mapping[str, str] | None = None,
     repo: Callable[[], Path | None] = lambda: None,
     paused: Callable[[str], bool] = lambda owner: False,
+    upstream: Upstream | None = None,
 ) -> Assignments:
     """The brick on the ledger, its sessions run by Session, the agents the instance declares read from its `agents/`; `labels`: what a person reads for each kind of post they give (a word with none shows as itself);
     `posts`: every post they give and the agents who hold it, as they say them; `recruits`: the agents their teams list that hold no post where they do (ADR 0079); `works`: the work of those posts, as they say it (ADR
     0042, D9); `denied`: the tools no agent ever has, which they give (ADR 0065, D6). The brick names none of them: `build.py` hands
-    them down; `reads`: what Bash is read as when a birth is marked read-only (ADR 0079), which they give too; `threads`: what a thread their assignments are born with says, by its kind (the owners' own words; Agent adds its own); `places`: what the owners an assignment is held for are called (the owner's key to its name, none for one it does not know), which they name; `list`, `get` and an agent's page show an owner by it, one ask per page; `team`: the agents a root owner bounds a new delegation to (ADR 0079), none for one that bounds nothing; `paused`: whether an owner (`<kind>:<ref>`) is put aside, which a session's launch terms say so that Session leaves it alone after a quota cut (ADR 0092, D5)."""
+    them down; `reads`: what Bash is read as when a birth is marked read-only (ADR 0079), which they give too; `threads`: what a thread their assignments are born with says, by its kind (the owners' own words; Agent adds its own); `places`: what the owners an assignment is held for are called (the owner's key to its name, none for one it does not know), which they name; `list`, `get` and an agent's page show an owner by it, one ask per page; `team`: the agents a root owner bounds a new delegation to (ADR 0079), none for one that bounds nothing; `paused`: whether an owner (`<kind>:<ref>`) is put aside, which a session's launch terms say so that Session leaves it alone after a quota cut (ADR 0094, D5)."""
     folder = settings.instance.folder / AGENTS if settings.instance else None
     relief = settings.instance.relief if settings.instance else Relief()
-    library = Library(folder, settings.runtime) if settings.instance else None
+    library = Library(folder, settings.runtime, upstream=upstream) if settings.instance else None
     return Assignments(
         ledger,
         sessions,
@@ -204,6 +207,7 @@ def wire(
         runtime=settings.runtime,
         repo=repo,
         paused=paused,
+        upstream=upstream,
     )
 
 
@@ -219,6 +223,7 @@ __all__ = [
     "SCHEMA_V9",
     "SCHEMA_V10",
     "SCHEMA_V11",
+    "SCHEMA_V12",
     "Agent",
     "AgentComparisons",
     "AgentCosts",

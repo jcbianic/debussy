@@ -1,4 +1,4 @@
-# ADR 0092 — Le quota fermé retient : une coupure par le quota est une attente, pas un échec
+# ADR 0094 — Le quota fermé retient : une coupure par le quota est une attente, pas un échec
 
 **Statut** : proposé (2026-11-23), carte 129 de l'instance medicis, « quand le quota est atteint, les cartes attendent au lieu
 d'échouer ». Amende l'ADR 0085 (D4 : une lecture `rejected` dont la réinitialisation est à venir n'est pas un quota inconnu). La

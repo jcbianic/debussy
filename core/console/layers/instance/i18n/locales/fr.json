@@ -236,6 +236,24 @@
       "ledgerBehind": "ledger en retard sur le code",
       "ariaLag": "Debussy {version} : {lag}",
       "aria": "Debussy {version}"
+    },
+    "palettes": {
+      "kind": "Palettes",
+      "parent": "Bibliothèque",
+      "back": "Retour à la Bibliothèque",
+      "reading": "Lecture des palettes…",
+      "pulled": "Tirée",
+      "offered": "À tirer",
+      "moved": "la source a bougé",
+      "open": "Voir et tirer",
+      "none": "Aucune palette : branchez une source qui en offre.",
+      "screenTitle": "Tirer la palette {word}",
+      "pull": "Tirer",
+      "from": "{word} · {source} · {version}",
+      "name": "Nom",
+      "light": "Mode clair",
+      "dark": "Mode sombre",
+      "dataOnly": "Une palette est faite de couleurs seulement : aucun CSS, aucun style n'est tiré. Une fois tirée, elle se choisit dans Apparence."
     }
   }
 }

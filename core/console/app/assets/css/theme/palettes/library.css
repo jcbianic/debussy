@@ -1,0 +1,133 @@
+/* Palette « library:<word> »: a palette a library offers and the instance pulled (ADR 0093, D3). It is data, never CSS: the console writes the
+   colours of the chosen one on <html> as variables of its head (--sk-lib-<token> in light mode, --sk-lib-dark-<token> in dark mode, utils/appearance.ts
+   `paletteHead`, composables/useShell.ts), and this file reads them into the --sk-* tokens every palette gives. The tokens a style draws
+   with and a palette does not give (--sk-accent-fill, --sk-glow, --sk-float, --sk-key-edge, --sk-cast, --sk-hilite, --sk-texture, --sk-aura-a/-b)
+   are composed here from the colours, in both modes, so a pulled palette needs to name none of them. */
+html[data-palette^="library:"] {
+  /* composed from the colours below */
+  --sk-accent-fill: var(--sk-accent);
+  --sk-glow: 0 0 0 1px color-mix(in srgb, var(--sk-accent) 35%, transparent), 0 6px 22px -8px color-mix(in srgb, var(--sk-accent) 45%, transparent);
+  --sk-float: var(--sk-docked);
+  --sk-key-edge: color-mix(in srgb, var(--sk-shadow) 60%, transparent);
+  --sk-cast: var(--sk-shadow);
+  --sk-hilite: color-mix(in srgb, var(--sk-ink) 8%, transparent);
+  --sk-texture: color-mix(in srgb, var(--sk-ink) 5%, transparent);
+  --sk-aura-a: color-mix(in srgb, var(--sk-accent) 20%, transparent);
+  --sk-aura-b: color-mix(in srgb, var(--sk-family-2) 16%, transparent);
+  /* the colours the palette gives, light */
+  --sk-ground: var(--sk-lib-ground);
+  --sk-surface: var(--sk-lib-surface);
+  --sk-sunk: var(--sk-lib-sunk);
+  --sk-raised: var(--sk-lib-raised);
+  --sk-docked: var(--sk-lib-docked);
+  --sk-ink: var(--sk-lib-ink);
+  --sk-ink2: var(--sk-lib-ink2);
+  --sk-ink3: var(--sk-lib-ink3);
+  --sk-line: var(--sk-lib-line);
+  --sk-line2: var(--sk-lib-line2);
+  --sk-accent: var(--sk-lib-accent);
+  --sk-on-accent: var(--sk-lib-on-accent);
+  --sk-human: var(--sk-lib-human);
+  --sk-human-bg: var(--sk-lib-human-bg);
+  --sk-ok: var(--sk-lib-ok);
+  --sk-warn: var(--sk-lib-warn);
+  --sk-bad: var(--sk-lib-bad);
+  --sk-info: var(--sk-lib-info);
+  --sk-rail-bg: var(--sk-lib-rail-bg);
+  --sk-rail-ink: var(--sk-lib-rail-ink);
+  --sk-rail-ink2: var(--sk-lib-rail-ink2);
+  --sk-rail-line: var(--sk-lib-rail-line);
+  --sk-rail-on: var(--sk-lib-rail-on);
+  --sk-rail-ok: var(--sk-lib-rail-ok);
+  --sk-rail-warn: var(--sk-lib-rail-warn);
+  --sk-rail-bad: var(--sk-lib-rail-bad);
+  --sk-rail-info: var(--sk-lib-rail-info);
+  --sk-human-on: var(--sk-lib-human-on);
+  --sk-logo-tile: var(--sk-lib-logo-tile);
+  --sk-bad-solid: var(--sk-lib-bad-solid);
+  --sk-bad-on: var(--sk-lib-bad-on);
+  --sk-scrim: var(--sk-lib-scrim);
+  --sk-shadow: var(--sk-lib-shadow);
+  --sk-logo-ring: var(--sk-lib-logo-ring);
+  --sk-drawer-shadow: var(--sk-lib-drawer-shadow);
+  --sk-role-director: var(--sk-lib-role-director);
+  --sk-role-none: var(--sk-lib-role-none);
+  --sk-role-1: var(--sk-lib-role-1);
+  --sk-role-2: var(--sk-lib-role-2);
+  --sk-role-3: var(--sk-lib-role-3);
+  --sk-role-4: var(--sk-lib-role-4);
+  --sk-role-5: var(--sk-lib-role-5);
+  --sk-role-6: var(--sk-lib-role-6);
+  --sk-role-7: var(--sk-lib-role-7);
+  --sk-tint-red: var(--sk-lib-tint-red);
+  --sk-tint-orange: var(--sk-lib-tint-orange);
+  --sk-tint-yellow: var(--sk-lib-tint-yellow);
+  --sk-tint-green: var(--sk-lib-tint-green);
+  --sk-tint-teal: var(--sk-lib-tint-teal);
+  --sk-tint-blue: var(--sk-lib-tint-blue);
+  --sk-tint-violet: var(--sk-lib-tint-violet);
+  --sk-tint-pink: var(--sk-lib-tint-pink);
+  --sk-tint-on: var(--sk-lib-tint-on);
+  --sk-family: var(--sk-lib-family);
+  --sk-family-2: var(--sk-lib-family-2);
+  color-scheme: light;
+}
+html.dark[data-palette^="library:"] {
+  /* the colours the palette gives, dark */
+  --sk-ground: var(--sk-lib-dark-ground);
+  --sk-surface: var(--sk-lib-dark-surface);
+  --sk-sunk: var(--sk-lib-dark-sunk);
+  --sk-raised: var(--sk-lib-dark-raised);
+  --sk-docked: var(--sk-lib-dark-docked);
+  --sk-ink: var(--sk-lib-dark-ink);
+  --sk-ink2: var(--sk-lib-dark-ink2);
+  --sk-ink3: var(--sk-lib-dark-ink3);
+  --sk-line: var(--sk-lib-dark-line);
+  --sk-line2: var(--sk-lib-dark-line2);
+  --sk-accent: var(--sk-lib-dark-accent);
+  --sk-on-accent: var(--sk-lib-dark-on-accent);
+  --sk-human: var(--sk-lib-dark-human);
+  --sk-human-bg: var(--sk-lib-dark-human-bg);
+  --sk-ok: var(--sk-lib-dark-ok);
+  --sk-warn: var(--sk-lib-dark-warn);
+  --sk-bad: var(--sk-lib-dark-bad);
+  --sk-info: var(--sk-lib-dark-info);
+  --sk-rail-bg: var(--sk-lib-dark-rail-bg);
+  --sk-rail-ink: var(--sk-lib-dark-rail-ink);
+  --sk-rail-ink2: var(--sk-lib-dark-rail-ink2);
+  --sk-rail-line: var(--sk-lib-dark-rail-line);
+  --sk-rail-on: var(--sk-lib-dark-rail-on);
+  --sk-rail-ok: var(--sk-lib-dark-rail-ok);
+  --sk-rail-warn: var(--sk-lib-dark-rail-warn);
+  --sk-rail-bad: var(--sk-lib-dark-rail-bad);
+  --sk-rail-info: var(--sk-lib-dark-rail-info);
+  --sk-human-on: var(--sk-lib-dark-human-on);
+  --sk-logo-tile: var(--sk-lib-dark-logo-tile);
+  --sk-bad-solid: var(--sk-lib-dark-bad-solid);
+  --sk-bad-on: var(--sk-lib-dark-bad-on);
+  --sk-scrim: var(--sk-lib-dark-scrim);
+  --sk-shadow: var(--sk-lib-dark-shadow);
+  --sk-logo-ring: var(--sk-lib-dark-logo-ring);
+  --sk-drawer-shadow: var(--sk-lib-dark-drawer-shadow);
+  --sk-role-director: var(--sk-lib-dark-role-director);
+  --sk-role-none: var(--sk-lib-dark-role-none);
+  --sk-role-1: var(--sk-lib-dark-role-1);
+  --sk-role-2: var(--sk-lib-dark-role-2);
+  --sk-role-3: var(--sk-lib-dark-role-3);
+  --sk-role-4: var(--sk-lib-dark-role-4);
+  --sk-role-5: var(--sk-lib-dark-role-5);
+  --sk-role-6: var(--sk-lib-dark-role-6);
+  --sk-role-7: var(--sk-lib-dark-role-7);
+  --sk-tint-red: var(--sk-lib-dark-tint-red);
+  --sk-tint-orange: var(--sk-lib-dark-tint-orange);
+  --sk-tint-yellow: var(--sk-lib-dark-tint-yellow);
+  --sk-tint-green: var(--sk-lib-dark-tint-green);
+  --sk-tint-teal: var(--sk-lib-dark-tint-teal);
+  --sk-tint-blue: var(--sk-lib-dark-tint-blue);
+  --sk-tint-violet: var(--sk-lib-dark-tint-violet);
+  --sk-tint-pink: var(--sk-lib-dark-tint-pink);
+  --sk-tint-on: var(--sk-lib-dark-tint-on);
+  --sk-family: var(--sk-lib-dark-family);
+  --sk-family-2: var(--sk-lib-dark-family-2);
+  color-scheme: dark;
+}

@@ -125,7 +125,7 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
     <template #description><BoardDescription :text="data.board.description" line /></template>
     <template #actions>
       <BoardToDecide v-if="!data.board.problem" :tally="toDecide" :first="longest" @open="decide" />
-      <BoardStewardPill v-if="data.board.steward" :board="data.board" :steward="data.steward ?? null" :persona="stewardFace ?? talk.stewardPersona.value" :waiting="talk.waiting.value" :presence="stewardPresence" @open="openAgent(head ?? '')" />
+      <BoardStewardPill v-if="data.board.steward" :board="data.board" :steward="data.steward ?? null" :persona="stewardFace ?? talk.stewardPersona.value" :tally="talk.tally.value" :presence="stewardPresence" @open="openAgent(head ?? '')" />
       <BoardRecruitPills v-model:open="teamOpen" :shown="pills.shown" :more="pills.more.length" :all="recruited.recruits.value.length" :working="working" :at-work="atWork" :awaiting="moreAwait" @open="openAgent">
         <template #team>
           <BoardTeam :recruits="recruited.recruits.value" :head="head" :at-work="atWork" :agent="agent" :adding="recruited.adding.value" :options="recruited.options.value" :added="recruited.added.value"
@@ -200,8 +200,8 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
       </BaseFold>
     </template>
     <BoardSteward v-if="data.board.steward" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :steward="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
-                 :fresh="talk.fresh.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.archiving.busy.value || talk.retitling.busy.value" :failure="telling.failure.value || talk.archiving.failure.value || talk.retitling.failure.value"
-                 @tell="tell" @pick="talk.pick" @begin="talk.begin" @archive="talk.archive" @retitle="talk.retitle" />
+                 :fresh="talk.fresh.value" :tally="talk.tally.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.closing.busy.value || talk.retitling.busy.value" :failure="telling.failure.value || talk.closing.failure.value || talk.retitling.failure.value"
+                 @tell="tell" @pick="talk.pick" @begin="talk.begin" @close="talk.close" @retitle="talk.retitle" />
     <BoardStewardsPanel v-model:open="veille.open.value" v-model:view="veille.view.value" v-model:message="veille.message.value" v-model:files="veille.files.value" v-model:reason="veille.reason.value" v-model:relieved-keeper="veille.relieveName.value" :board="data.board" :entry="veille.current.value" :routine="routine" :state-label="stateLabel" :states="data.board.states"
                        :keeper="veille.keeperName.value" :target="veille.target.value" :session="veille.session.value" :run="veille.run.value" :chat="veille.chat.value" :draft="!!veille.message.value.trim()" :now="now"
                        :busy="routining.busy.value || veille.switching.busy.value || veille.relieving.busy.value" :failure="routining.failure.value || veille.switching.failure.value || veille.relieving.failure.value" :asking="veille.asking.value" :relief="veille.relieved.value" :saying="veille.saying.busy.value" :say-failure="veille.saying.failure.value"

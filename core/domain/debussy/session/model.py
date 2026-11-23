@@ -454,7 +454,7 @@ def archive(entry: SessionEntry, at: str, reason: str = "") -> SessionEntry:
 
 
 def cut_by_quota(status: str, rate_limits: str, missing: str = "") -> bool:
-    """Whether a run was cut by the account's quota (ADR 0092, D4): it failed and the last reading of the rate limits it kept has a
+    """Whether a run was cut by the account's quota (ADR 0094, D4): it failed and the last reading of the rate limits it kept has a
     window Claude Code refused (`rejected`). A run the engine failed for a missing tool, or any failure with no refused window, is a
     failure. The fact is already on the run: no status of its own."""
     if status != "failed" or missing or not rate_limits:

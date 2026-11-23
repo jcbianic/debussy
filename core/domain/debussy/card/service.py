@@ -507,7 +507,7 @@ class Cards:
 
     def aside(self, owner: str) -> bool:
         """Whether `owner` (`card:<n>`) is a card the Director put aside (ADR 0059); any other owner is not. What Agent says of an
-        assignment's launch, so that Session does not resume a session of a card put aside after a quota cut (ADR 0092, D5)."""
+        assignment's launch, so that Session does not resume a session of a card put aside after a quota cut (ADR 0094, D5)."""
         kind, _, ref = owner.partition(":")
         if kind != "card" or not ref.isdigit():
             return False
@@ -2148,7 +2148,7 @@ class Cards:
         return AwaitingCards(cards=cards, boards={b: _tally(b, mine) for b, mine in by_board.items()})
 
     def quota_queued(self) -> int:
-        """How many cards not archived wait in line for the quota (ADR 0092): their handler's last run was cut by it and the card is not
+        """How many cards not archived wait in line for the quota (ADR 0094): their handler's last run was cut by it and the card is not
         put aside (a card aside reads `paused`, not `queued`). A board paused or gone counts none. Cheap, from the ledger alone."""
         with self._lock:
             boards = self._store.boards()

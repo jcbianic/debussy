@@ -1,6 +1,6 @@
 # ADR 0085 — Le rythme du quota : Debussy retient ce qui démarre quand la fenêtre suivie dépasse sa cible
 
-**Statut** : proposé (2026-11-22), amendée par l'ADR 0092 (D4 : une lecture `rejected` dont la réinitialisation est à venir n'est pas
+**Statut** : proposé (2026-11-22), amendée par l'ADR 0094 (D4 : une lecture `rejected` dont la réinitialisation est à venir n'est pas
 un quota inconnu), carte 109 de l'instance medicis. La demande du Directeur : « il n'y a rien qui retienne la
 consommation du quota ; la V4 laissait régler le rythme (suivre la cible ou tout brûler), sur la fenêtre de 5 h ou de 7 j ». Amende
 l'ADR 0049 (la porte `PACE` vient après `BUDGET`) et lève les deux points que l'ADR 0020 laissait hors de son champ : le rythme, et agir

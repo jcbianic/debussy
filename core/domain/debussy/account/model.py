@@ -70,7 +70,7 @@ class Account(View):
 
 class KeyAccount(Account):
     """The account of a harness whose login is a key (Mistral Vibe's, ADR 0020 D12): what its CLI does not say stays "" (`email`,
-    `organization`, `plan`, `expires_at`). Claude Code's account keeps its shape."""
+    `organization`, `expires_at`; `plan` is the type Vibe cached for the key, `chat`, `api` or "": ADR 0020 D12 amended). Claude Code's account keeps its shape."""
 
     harness: str = "vibe"
     hint: str = ""  # the last four characters of the key (never more; "" for a key too short to be hinted at)
@@ -198,7 +198,7 @@ class Pacing(View):
 
 
 class Closed(View):
-    """The quota is closed (ADR 0092): a window Claude Code refused (`rejected`) has not started again. `kind`: the window, the one that
+    """The quota is closed (ADR 0094): a window Claude Code refused (`rejected`) has not started again. `kind`: the window, the one that
     reopens last; `until`: when it does, "" when its reset was already past when it was read (no end is known: the probe reads it again)."""
 
     kind: str
@@ -235,7 +235,7 @@ def pacing_holds(p: Pacing, q: Quota) -> str:
 
 def quota_holds(q: Quota) -> str:
     """What a closed quota holds back, the reason a run waits ("" open), in any mode and on a stale reading: a window refused stays
-    refused until its reset (ADR 0092, amending 0085 D4: a `rejected` reading with a reset to come is not an unknown quota). Times are UTC."""
+    refused until its reset (ADR 0094, amending 0085 D4: a `rejected` reading with a reset to come is not an unknown quota). Times are UTC."""
     if q.closed is None:
         return ""
     length = "5 h" if q.closed.kind == "five_hour" else "7 j"
@@ -260,7 +260,7 @@ def closed_of(windows: list[QuotaWindow], seen_at: str) -> Closed | None:
 def quota_of(readings: list[Reading | None], probed_at: str | None, problem: str, now: str) -> Quota:
     """The newest of the readings, each window marked `reset` when its reset came after the reading and has passed since (a reset not
     after the reading says nothing: the guard against a loop on a refused window that never reopens), and judged (its level, its target
-    and its pace); the quota's level is its worst window's, and it is closed by a refused window not reset (ADR 0092)."""
+    and its pace); the quota's level is its worst window's, and it is closed by a refused window not reset (ADR 0094)."""
     newest = max((r for r in readings if r is not None), key=lambda r: r.seen_at, default=None)
     level: Level = "neutral"
     closed = None

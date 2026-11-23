@@ -114,10 +114,20 @@
       },
       "fact": {
         "key": "Clé",
-        "source": "Source"
+        "source": "Source",
+        "plan": "Offre"
       },
       "hint": "Les sessions Mistral Vibe tournent avec une clé API de la console Mistral. Debussy la garde dans le dossier de l'instance, n'en montre que les quatre derniers caractères et ne la réaffiche jamais.",
-      "notSaid": "Mistral Vibe ne dit ni qui est connecté ni son offre.",
+      "command": "Dans le dossier de l'instance, lancez cette commande : Vibe ouvre son écran de connexion et la clé est rangée pour l'instance. Rechargez ensuite cette page.",
+      "commandLine": "debussy account login --harness vibe",
+      "commandOr": "Ou collez une clé ci-dessous :",
+      "notRevoked": "Se déconnecter retire la clé de ce dossier ; elle n'est pas révoquée chez Mistral : révoquez-la dans la console Mistral si elle doit cesser de valoir.",
+      "plan": {
+        "chat": "abonnement",
+        "api": "API",
+        "unknown": "inconnue tant que Vibe n'a pas tourné"
+      },
+      "notSaid": "Mistral Vibe ne dit pas qui est connecté ; l'offre est celle que Vibe a gardée en cache pour cette clé.",
       "openConsole": "Créez une clé dans la console Mistral :",
       "openConsoleLink": "ouvrir la console Mistral",
       "pasteKey": "Collez ici la clé : elle est envoyée une seule fois, essayée par un tout petit appel, et retirée si Mistral la refuse.",

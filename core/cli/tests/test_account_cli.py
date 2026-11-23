@@ -93,7 +93,7 @@ def test_quota_from_a_run_never_read_and_a_failed_probe(world, cli):
     world.agent.rate_limits(run, RateWindowView(kind="five_hour", used=0.5, resets_at="2026-11-08T09:00:00Z", status="allowed"))
     world.sessions.sweep()
     r = cli("account", "quota", "--fresh")
-    # its reset was already past when the run read it: no "reset since" (ADR 0092's guard), the reading stands
+    # its reset was already past when the run read it: no "reset since" (ADR 0094's guard), the reading stands
     assert "five_hour 50% ok (allowed) target 100% below resets 2026-11-08T09:00:00Z" in r.output and "by the session alpha" in r.output
 
 

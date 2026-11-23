@@ -139,7 +139,7 @@ export function tileMessage(p: PlacedCard, now: number, tongue: Tongue, quota: {
   if (a.word === "asks") return say("asks", tileAwaitedText({ awaited: [], waiting: p.waiting }, tongue) || t("shell.tile.awaitedQuestionnaire"));   // an answer first: the verdict waits for it
   if (a.word === "awaits") return say("awaits", tileAwaitedText({ awaited: p.awaited, waiting: [] }, tongue));
   if (a.word === "failed") return say("failed", t("shell.tile.say.failed"));
-  if (a.word === "queued" && a.quota_cut_at) {   // its handler's run was cut by the quota (ADR 0092): the reason, and when it was cut
+  if (a.word === "queued" && a.quota_cut_at) {   // its handler's run was cut by the quota (ADR 0094): the reason, and when it was cut
     const text = quota.reset ? t("shell.tile.say.quotaCut", { at: hour(quota.reset, quota.zone) }) : t("shell.tile.say.quotaCutUnknown");
     return say("quiet", quota.turn ? `${text} ${t("shell.tile.say.quotaCutTurn", { turn: quota.turn })}` : text, t("shell.tile.say.quotaCutAt", { at: hour(a.quota_cut_at, quota.zone) }));
   }

@@ -125,6 +125,7 @@ from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import Relief
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, clipped_title, opening_title
+from debussy.library import FILE, Upstream
 from debussy.session import Attachment, Effort, Kit, LaunchTerms, Sessions, SessionView, Start, Tell, Told
 
 RETIRE_DEPTH = 8  # how far below an owner its assignments' delegations are followed
@@ -168,6 +169,7 @@ class Assignments:
         paused: Callable[[str], bool] = lambda owner: False,
         clock: Callable[[], str] = now,
         ids: Ids | None = None,
+        upstream: Upstream | None = None,
         journal: Journal | None = None,
     ):
         """`agents`: the instance's `agents/` folder, where it declares its agents (None: Debussy runs bare, no instance declares any);
@@ -190,12 +192,15 @@ class Assignments:
         self._isolated = (
             skills is not None
         )  # a session of an agent runs on its own skills alone (ADR 0066); without a library, as Claude Code does
+        home = runtime or (agents.parent / "runtime" if agents is not None else Path("runtime"))
+        upstream = upstream or Upstream(agents.parent / FILE if agents is not None else None, home / "skills")  # one for every kind
         self.skills = skills or Library(
-            agents, agents.parent / "runtime" if agents is not None else Path("runtime")
+            agents, agents.parent / "runtime" if agents is not None else Path("runtime"), upstream=upstream
         )  # the libraries, the catalogue, what is installed
         self.avatars = Avatars(
             agents.parent if agents is not None else None,
-            runtime or (agents.parent / "runtime" if agents is not None else Path("runtime")),
+            home,
+            upstream=upstream,
         )  # the avatars pulled from the libraries (ADR 0088)
         self.documents = Documents(
             agents, runtime or (agents.parent / "runtime" if agents is not None else Path("runtime")), self._owned, repo, clock
@@ -210,6 +215,7 @@ class Assignments:
             self._ids,
             folder=self._folder,
             runtime=runtime,
+            upstream=upstream,
             skills=lambda: self.skills.installable(),
             faces=lambda: {a.name for a in self.avatars.list() if a.state == "offered"},
         )  # the templates the package carries and the libraries offer: list, preview, pull, diff, cited (ADR 0032, D6 bis; ADR 0088)
@@ -228,12 +234,19 @@ class Assignments:
         return birth.model_copy(update={"role": self.resolve(birth.role)}) if birth is not None else None
 
     def tell(self, req: AssignmentTell, caller: Caller = DIRECTOR) -> Told:
+        """A message to the assignment `req.name`, born of `req.birth` when none is. A message to a closed conversation erases its
+        outcome once it is told (ADR 0092, D4): it stays archived, and a message refused before `Told` leaves the outcome as it was."""
         req = req.model_copy(update={"birth": self._referred(req.birth)})
         role, launch = self._born_of(req.name.strip(), req.birth)
         kept = self._keeping(role)
         with self._lock, self._store.transaction():
             a = self._resolve(req.name.strip(), req.birth, role, caller, launch, kept)
-        return self._speak(a, req.text.strip(), caller, req.files)
+        told = self._speak(a, req.text.strip(), caller, req.files)
+        if a.entry.outcome:
+            assert a.entry.id is not None
+            with self._lock:
+                self._store.set_outcome(a.entry.id, "")
+        return told
 
     def relieve(self, key: str, req: AssignmentTell, why: str, caller: Caller = DIRECTOR) -> Told:
         """The assignment `key` relieved (ADR 0042, D5): a new one born of `req.birth` (by `req.name`, its own by default: the name
@@ -351,6 +364,20 @@ class Assignments:
         for s in held:
             self._sessions.archive(s.id, caller, reason)
         return len(held)
+
+    def close(self, key: str, outcome: str, caller: Caller = DIRECTOR) -> AssignmentView:
+        """The conversation `key` closed by its outcome, `done` or `dropped` (ADR 0092): its sessions and its delegations' archived as
+        `archive` does (WORKING while anything works, nothing archived or written then), then the outcome kept on the assignment. The two
+        steps share no transaction (Session opens its own): the view gives an outcome only to an archived assignment, so a stop between
+        them shows only « archived », and a second `close` ends the job. The last word stands: `done` may become `dropped`."""
+        word = d.checked_outcome(outcome)
+        with self._lock:
+            a = self._need(key)
+        self.archive(key, caller, "conversation faite" if word == "done" else "conversation abandonnée")
+        with self._lock:
+            assert a.entry.id is not None
+            self._store.set_outcome(a.entry.id, word)
+        return self.get(key, named=False).assignment
 
     def _below(self, owners: Sequence[str]) -> list[str]:
         """These owners, then the assignments they hold and the delegations below those, down the chain (`RETIRE_DEPTH`)."""
@@ -502,7 +529,7 @@ class Assignments:
         of their conversations. By default the Director's, with the agent: an assignment of its role owned by the Director, named
         `talk-<id>`, `talk-<id>.2`…, working in the instance's repository, so that it acts there with its own tools. The conversation named
         (woken even archived: NOT_FOUND `CONVERSATION` when unknown); a new one if `new`; by default the newest not archived, else a new
-        one. Files may go with the message, and then the text may be empty. `about`: a document the agent keeps (`owns`), which the
+        one. A message to a closed conversation erases its outcome (through `tell`, ADR 0092, D4). Files may go with the message, and then the text may be empty. `about`: a document the agent keeps (`owns`), which the
         question is about: its text, as it is now, goes with the question (ADR 0068). `preface`: a datum that opens the message before the
         Director's words, and that the title is never born of.
 
@@ -763,7 +790,13 @@ class Assignments:
         """The agents a post may name: those the instance declares, a file each (one that nothing emitted is none: ADR 0076), and those
         a template of the package gives (an agent with no file is generic, and the instance's attention says which template to pull:
         ADR 0042, D1 bis)."""
-        return sorted({*(f for f in self._files() if self.templates.adopted(f)), *(t.id for t in self.templates.list() if not t.source)})
+        return sorted(
+            {
+                *(f for f in self._files() if self.templates.adopted(f)),
+                *(t.id for t in self.templates.list() if not t.source),
+                *self.templates.words(),
+            }
+        )
 
     def kinds(self) -> dict[str, str]:
         """The kind of post each agent holds, by id, the first the bricks above give it: what the instance's `[priority]` orders sessions

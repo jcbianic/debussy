@@ -5,7 +5,7 @@ debussy instance agents pull --template T  copy the template T into a new agent 
                                         `template = "T"` (not committed); the system emits the id and prints it. The Director's alone (3
                                         from a session), refused when an agent already comes from T (3, naming it), 1 for an unknown
                                         template. Nothing else writes it: not `init`, not `start`
-                                        With `--source S` (a library plugged by `debussy skills source add`) it is S's `agents/T.toml`, as it
+                                        With `--source S` (a library plugged by `debussy library source add`) it is S's `agents/T.toml`, as it
                                         is, with no `template` line: its line `[[agent]]` of library.toml says where it comes from. The screen
                                         comes first (the tools allowed and refused, the paths kept, model, effort, skills, commands cited, the
                                         face and whether the instance has it, then the file whole); it asks to confirm on a terminal, `--yes`

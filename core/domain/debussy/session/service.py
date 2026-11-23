@@ -296,7 +296,7 @@ class Sessions:
                     continue
             r = self._word(party_key(s.owner), s.role)  # the lock released: the owner may read files
             if s.id in cut and r is not None and r.paused:
-                continue  # its owner is put aside: the resumption, not the quota, brings it back (ADR 0092, D5)
+                continue  # its owner is put aside: the resumption, not the quota, brings it back (ADR 0094, D5)
             with self._acting():
                 go = isinstance(gates.admit(self._facts(paused, pace, budget)), gates.Go)
                 if go and s.id in cut:
@@ -393,7 +393,7 @@ class Sessions:
                 return Ended(cursor=self._store.last_line())
             found = self._store.settled(after)
             cursor = found[-1][0] if found else after
-            found = [x for x in found if not d.run_cut_by_quota(x[1])]  # a run the quota cut is a wait, not an end (ADR 0092, D4)
+            found = [x for x in found if not d.run_cut_by_quota(x[1])]  # a run the quota cut is a wait, not an end (ADR 0094, D4)
             named = self._store.names(s.owner.ref for _, _, s in found if s.owner.kind == "session")
         names = self._read(named)
         runs = [
@@ -949,7 +949,7 @@ class Sessions:
                 detail = d.missing_why(lacking)
             cut = d.run_cut_by_quota(ended)
             self._act("settle", engine("sweep"), r.session, r.id, outcome=status, detail="coupé par le quota : retenu" if cut else detail)
-            if not cut:  # a run the quota cut tells its owner nothing: the session is held and the pass resumes it (ADR 0092, D4)
+            if not cut:  # a run the quota cut tells its owner nothing: the session is held and the pass resumes it (ADR 0094, D4)
                 self._tell_owner(ended)
         if lacking and ev.alive:  # written first, as `stop` does: a pass in another process now reads the run as ended
             self._runner.kill(_ref(ended, s))

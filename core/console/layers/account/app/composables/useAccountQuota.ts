@@ -3,7 +3,7 @@
 // 30 min, the gateway decides), as the console opens; `measure` has it read now; `reload` reads it again (after an act on the account).
 import type { AccountPaceKind, AccountPaceMode, AccountTried } from "../utils/account";
 
-// `relaunch(n)` is the Director's one click on a closed quota (ADR 0092): the probe is forced, and what it found is kept (`tried`: the quota
+// `relaunch(n)` is the Director's one click on a closed quota (ADR 0094): the probe is forced, and what it found is kept (`tried`: the quota
 // answered, or is still closed; `n`: the cards in line when it was asked); `refusedAt` is when it found the quota still closed, "" otherwise.
 // `queued` (the layout gives it) is how many cards wait in line for the quota, which the instance's attention says: when the quota reopens by itself (never by that
 // click), a toast says it and how many cards resumed; `dismiss` forgets a result that was read.

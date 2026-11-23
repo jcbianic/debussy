@@ -166,7 +166,7 @@ def test_the_pass_does_not_probe_when_nothing_waits(world, accounts):
     assert probes(world) == 0
 
 
-# ------------------------------------------------------------------------------------------- the quota's gate (card 129, ADR 0092)
+# ------------------------------------------------------------------------------------------- the quota's gate (card 129, ADR 0094)
 
 CLOSED_SEEN = "2026-11-05T14:50:00Z"
 REOPENS = "2026-11-05T16:00:00Z"

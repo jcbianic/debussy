@@ -23,7 +23,7 @@ export interface HomeReads {
   capacity: Reading<Schemas["Capacity"] | undefined>; capacityError: Reading<unknown>;
   host: Reading<Schemas["HostView"] | undefined>; hostError: Reading<unknown>;
   quota: Reading<Schemas["Quota"] | null | undefined>;
-  /** The closed quota's relaunch, which the layout owns with the quota (ADR 0092): the act, whether it is under way, and when the last try found the quota still closed ("" none). */
+  /** The closed quota's relaunch, which the layout owns with the quota (ADR 0094): the act, whether it is under way, and when the last try found the quota still closed ("" none). */
   relaunch?: () => void; relaunching?: Reading<boolean>; refusedAt?: Reading<string>;
 }
 

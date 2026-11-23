@@ -1,12 +1,16 @@
 """vibe: the Mistral Vibe account, behind the port (provider.py). Vibe has no command of its own to say who is logged in, to log in or out
 (`docs/research/vibe-harnais.md`, Q4): the account is the key `MISTRAL_API_KEY` in `<vibe_dir>/.env`, the instance's folder (`VIBE_HOME`).
-Identity, plan and end date are not said: Vibe does not say them. The only file of the module that writes a key.
+Identity and end date are not said: Vibe does not say them. The plan is read from the file Vibe keeps of its own /whoami
+(`whoami_cache.json`, under the key's hash), never asked of Mistral: empty until Vibe has run. The only file of the module that writes a key.
 
     vibe = Vibe("vibe", vibe_dir)    the folder is made at the first key written; never `~/.vibe`
-    vibe.status()                    the key present or not, its last four characters (`.env` is the source)
+    vibe.status()                    the key present or not, its last four characters (`.env` is the source), its plan if Vibe cached it
     prompt = vibe.login()            the address of the console where a key is made (CONSOLE_URL), waiting for the key
     prompt.answer(key)               the key written (atomically, mode 0600, the other lines kept), then tried by `probe`: a key Vibe
                                      refuses is taken out again, and the answer is a failure
+    vibe.setup()                     `vibe --setup` run in the caller's terminal, waited for, under VIBE_HOME and VIBE_TEST_DISABLE_KEYRING=1 (the
+                                     key goes to the file, not the Mac's keychain), without the shell's key nor any other `VIBE_*`; the file
+                                     then put back in mode 0600
     vibe.logout()                    the key's line taken out of the file, the others kept
     vibe.probe(folder)               the smallest `vibe -p` (one turn, a few tokens, no tool), run in `folder`, empty, under VIBE_HOME and
                                      without the shell's own key; its export goes to a folder that is then removed
@@ -17,22 +21,28 @@ NOT_FOUND (`VIBE`)."""
 
 from __future__ import annotations
 
-import contextlib
+import json
 import os
 import re
 import subprocess
 import tempfile
+from hashlib import sha256
 from pathlib import Path
 from typing import Literal
 
 from debussy.account.provider import Answer, Probe, Status
+from debussy.kernel import dotenv
 from debussy.kernel.errors import invalid, not_found
 
 CONSOLE_URL = "https://console.mistral.ai/api-keys"
 VAR = "MISTRAL_API_KEY"
 TIMEOUT = 60.0  # a turn of the model, not a local command
+SETUP = ("--setup",)  # Vibe's own sign-in screen: the browser, then the key into `<VIBE_HOME>/.env`
+NO_KEYRING = "VIBE_TEST_DISABLE_KEYRING"  # a test variable of Vibe, and the only way to keep its key out of the Mac's keychain
 VALID = re.compile(r"[^\s'\"#\\]{1,200}")  # one word a line of a `.env` holds as it is
 HINT_FROM = 12  # a key shorter than this is not hinted at: four characters would be a third of it
+CACHE = "whoami_cache.json"  # what Vibe keeps of /whoami, an entry per key: its hash (sha256, 32 hex characters), the `payload.plan_type`
+CACHE_HASH = 32
 PROBE = ("-p", "ping", "--max-turns", "1", "--max-tokens", "20", "--enabled-tools", "none", "--output", "json")
 
 
@@ -44,10 +54,30 @@ class Vibe:
         key = self._key()
         if not key:
             return Status(logged_in=False)
-        return Status(logged_in=True, method="api_key", provider="mistral", hint=key[-4:] if len(key) >= HINT_FROM else "", source=".env")
+        return Status(
+            logged_in=True,
+            method="api_key",
+            provider="mistral",
+            plan=self._plan(key),
+            hint=key[-4:] if len(key) >= HINT_FROM else "",
+            source=".env",
+        )
 
     def login(self) -> KeyPrompt:
         return KeyPrompt(self)
+
+    def setup(self) -> Answer:
+        """`vibe --setup`, in front of the person: its screen, its browser. Nothing of the shell's Vibe reaches it but the folder's and the
+        keyring switch, so the key lands in the instance's `.env`; the file is then put back in mode 0600."""
+        env = {k: v for k, v in os.environ.items() if k != VAR and not k.startswith("VIBE_")}
+        env |= {"VIBE_HOME": str(self._dir), NO_KEYRING: "1"}
+        self._dir.mkdir(parents=True, exist_ok=True)
+        try:
+            r = subprocess.run([self._vibe, *SETUP], env=env)
+        except OSError as e:
+            raise not_found("VIBE", f"{self._vibe} --setup : {e}") from None
+        dotenv.secure(self._dir / ".env")
+        return Answer(r.returncode, "")
 
     def logout(self) -> Answer:
         self._write(None)
@@ -76,48 +106,21 @@ class Vibe:
 
     # ------------------------------------------------------------------------------------------------------------------ the key
 
-    def _key(self) -> str:
-        """The key as Vibe reads it from the file: the last line that sets it, quotes and `export` dropped; "" none."""
-        key = ""
-        for line in self._lines():
-            if (m := setting(line)) is not None:
-                key = m
-        return key
-
-    def _lines(self) -> list[str]:
+    def _plan(self, key: str) -> str:
+        """The plan Vibe cached for this key, `plan_type` as it wrote it (`chat`: the subscription, `api`, `mistral_code`), or "": a file
+        read, no call to Mistral. Its entry is under the key's hash, and its age does not count: the type of a key does not change."""
         try:
-            return (self._dir / ".env").read_text().splitlines()
-        except OSError, UnicodeDecodeError:
-            return []
+            entries = json.loads((self._dir / CACHE).read_text(encoding="utf-8"))
+            plan = entries[sha256(key.encode()).hexdigest()[:CACHE_HASH]]["payload"]["plan_type"]
+        except OSError, ValueError, KeyError, TypeError:
+            return ""
+        return plan if isinstance(plan, str) else ""
+
+    def _key(self) -> str:
+        return dotenv.read(self._dir / ".env", VAR)
 
     def _write(self, key: str | None) -> None:
-        """The file replaced whole, in mode 0600, with the key's line set (`key`) or taken out (None) and every other line as it was."""
-        lines: list[str] = []
-        placed = key is None
-        for line in self._lines():
-            if setting(line) is None:
-                lines.append(line)
-            elif not placed:  # the first line that set it keeps its place; a second one, shadowing it, goes
-                lines.append(f"{VAR}={key}")
-                placed = True
-        if not placed:
-            lines.append(f"{VAR}={key}")
-        text = "".join(f"{line}\n" for line in lines)
-        self._dir.mkdir(parents=True, exist_ok=True)
-        target = self._dir / ".env"
-        if key is None and not target.exists():
-            return
-        tmp = self._dir / f".env.{os.getpid()}.tmp"
-        try:
-            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-            with os.fdopen(fd, "w") as f:
-                f.write(text)
-                f.flush()
-                os.fsync(f.fileno())
-            os.replace(tmp, target)
-        finally:
-            with contextlib.suppress(OSError):
-                tmp.unlink()
+        dotenv.write(self._dir / ".env", VAR, key)
 
 
 class KeyPrompt:
@@ -150,15 +153,6 @@ class KeyPrompt:
 
     def cancel(self) -> None:
         return None
-
-
-def setting(line: str) -> str | None:
-    """The value a line of a `.env` gives to MISTRAL_API_KEY (quotes and `export` dropped); None when it gives it to nothing else."""
-    s = line.strip().removeprefix("export ").lstrip()
-    name, eq, value = s.partition("=")
-    if not eq or name.strip() != VAR:
-        return None
-    return value.strip().strip("\"'")
 
 
 def clean(text: str, key: str) -> str:

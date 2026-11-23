@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The header's card: the account's quota at a glance (each window's share, tinted by its level), and in its popover the account it
 // is of, each window with a bar and when it starts again, the way to the consumption (the Observabilité page's tab) and the logout.
-// A closed quota (ADR 0092, `quota.closed`) shows its reopening time in the pastille, and its popover opens with a block: « Quota atteint : rien ne démarre »,
+// A closed quota (ADR 0094, `quota.closed`) shows its reopening time in the pastille, and its popover opens with a block: « Quota atteint : rien ne démarre »,
 // the cards in line (`queued`), when everything resumes by itself and « Relancer maintenant » (`relaunch`, a forced probe); what the last try found is `tried`
 // (the quota answered: everything restarted, or it is still closed), and the popover closing says it was read (`settled`). Dimmed when the reading is stale; nothing before a first reading. When Claude Code was seen logged in to another account than the one
 // the instance expects, it says so, reading or not, and the popover leads to the Compte page. Presenter: the layout reads the account

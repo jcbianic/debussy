@@ -28,7 +28,24 @@ import sys
 import typer
 
 from debussy.kernel.errors import DomainError, invalid, not_found
-from debussy_cli import account, agent, board, card, checkout, director, host, instance, journal, relay, run, session, skill, start, wiring
+from debussy_cli import (
+    account,
+    agent,
+    board,
+    card,
+    checkout,
+    director,
+    host,
+    instance,
+    journal,
+    library,
+    relay,
+    run,
+    session,
+    skill,
+    start,
+    wiring,
+)
 from debussy_cli.common import declared, guarded
 
 app = typer.Typer(
@@ -47,6 +64,7 @@ app.add_typer(session.app, name="session")
 app.add_typer(agent.app, name="assignment")
 app.add_typer(agent.agents, name="agent")
 app.add_typer(skill.skills, name="skills")
+app.add_typer(library.app, name="library")
 app.add_typer(board.app, name="board")
 app.add_typer(card.app, name="card")
 app.add_typer(host.app, name="host")

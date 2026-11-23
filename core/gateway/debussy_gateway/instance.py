@@ -41,6 +41,11 @@ POST /instance/reload   what needs no restart, done now: the boards synced ({syn
                         fields of `debussy.toml` that differ; `problem` when it does not read)
 POST /instance/restart  ask the `debussy start` that runs to restart, for the definition to be read again (202); 422 while the
                         definition does not read, 404 when Debussy runs bare
+GET  /palettes            [PaletteView]: the palettes the instance pulled and those the plugged libraries offer, each with its tokens by mode
+                        (`light`, `dark`), `update` set when its file moved in its source; read when shown, never polled
+GET  /palettes/{word}/preview?source=   the screen of a palette of that source, written nowhere; 422 `BAD_PALETTE` (naming the key and the mode)
+                        for a file that is no palette, 404 NO_SOURCE | NO_PALETTE
+POST /palettes/{word}/pull {source, version}   the file copied as `palettes/<word>.toml` and its line kept; 409 MOVED | EXISTS
 POST /instance/update {version}
                         ask the `debussy start` that runs to update Debussy and run again on the new code (202): a checkout pulled and
                         synced, an installed Debussy moved to `version` of its channel (default: the last), its pin rewritten and
@@ -57,7 +62,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from debussy.build import Debussy
-from debussy.instance import About, ConsoleCommand, Reloaded, Shortcuts, UpkeepState
+from debussy.instance import About, ConsoleCommand, PaletteView, Reloaded, Shortcuts, UpkeepState
 from debussy.kernel.extension import Extension
 from debussy.kernel.instance import Instance
 from debussy.runtime import Restart, UpdateCheck
@@ -82,6 +87,11 @@ class Chosen(BaseModel):
 
 class SayShortcuts(Say):
     commands: list[ConsoleCommand] = Field(default_factory=list)  # the console's commands and their own keys
+
+
+class PalettePull(BaseModel):
+    source: str
+    version: str = ""  # the short id the screen showed; the pull is refused (MOVED) when the source holds another
 
 
 class SayExtensions(Say):
@@ -150,5 +160,23 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/update", response_model=Restart, status_code=202)
     def update(body: UpdateTarget | None = None) -> Restart:
         return bricks().instance.update(version=body.version if body else None)
+
+    return r
+
+
+def palettes_router(bricks: Callable[[], Debussy]) -> APIRouter:
+    r = APIRouter(prefix="/palettes", tags=["library"])
+
+    @r.get("", response_model=list[PaletteView])
+    def palettes() -> list[PaletteView]:
+        return bricks().instance.palettes()
+
+    @r.get("/{word}/preview", response_model=PaletteView)
+    def preview_palette(word: str, source: str) -> PaletteView:
+        return bricks().instance.preview_palette(word, source)
+
+    @r.post("/{word}/pull", response_model=PaletteView)
+    def pull_palette(word: str, body: PalettePull) -> PaletteView:
+        return bricks().instance.pull_palette(word, body.source, body.version)
 
     return r

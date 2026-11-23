@@ -154,8 +154,8 @@ def test_a_ledger_at_97_migrates_to_98_and_gets_the_kind_index(tmp_path):
     from debussy.kernel.sqlite import Ledger
     from debussy.schema import MIGRATIONS
 
-    assert len(MIGRATIONS) == 98 and MIGRATIONS[-1] == SCHEMA_V3  # the index is the last migration
+    assert MIGRATIONS[97] == SCHEMA_V3  # the index is the 98th migration
     Ledger(tmp_path / "l.sqlite", MIGRATIONS[:97], migrate=True)
-    migrated = Ledger(tmp_path / "l.sqlite", MIGRATIONS, migrate=True)
+    migrated = Ledger(tmp_path / "l.sqlite", MIGRATIONS[:98], migrate=True)
     assert (migrated.version, migrated.migrated_from) == (98, 97)
     assert migrated.db.execute("SELECT name FROM sqlite_master WHERE name='journal_kind'").fetchone()

@@ -50,9 +50,17 @@ L'exécutable est `DEBUSSY_VIBE` (défaut `vibe`). La clé Mistral du shell est 
 compte : une instance ne tourne que sous son compte.
 
 **D9. Le compte a un second port, un adaptateur par harnais** : état, connexion, déconnexion, vérification. Le compte Mistral se
-connecte par clé API seule, écrite dans le dossier de l'instance, jamais montrée (ses quatre derniers caractères), jamais dans le
+connecte par une clé API, écrite dans le dossier de l'instance, jamais montrée (ses quatre derniers caractères), jamais dans le
 ledger. Se connecter et se déconnecter restent des actes du Directeur ; pas de déconnexion tant qu'une session de ce harnais tourne.
 Le quota et le compte attendu restent ceux de Claude.
+
+*Amendé (2026-11-23, carte 122).* La clé vient de `vibe --setup`, que `debussy account login --harness vibe` lance dans le terminal
+de l'appelant (`VIBE_HOME` du dossier de l'instance, `VIBE_TEST_DISABLE_KEYRING=1` pour que la clé aille au `.env` et non au trousseau),
+ou d'une clé collée (`--key`, page Compte). La console ne lance rien : elle montre la commande. Le **plan** (`chat`: l'abonnement,
+`api`: l'API) n'est plus « non dit » : il est lu dans `<vibe_dir>/whoami_cache.json`, où Vibe garde sa réponse `/whoami` sous le
+sha256 de la clé (32 premiers caractères hexadécimaux) ; Debussy ne fait aucun appel au réseau, ignore l'âge de l'entrée, et le plan est
+vide (« inconnu tant que Vibe n'a pas tourné ») quand l'entrée manque ou concerne une autre clé. L'identité et l'échéance restent non dites.
+La déconnexion retire la clé du dossier sans la révoquer chez Mistral, et le dit.
 
 **D10. Vibe est épinglé par sa mesure.** La version mesurée est celle que la doc de recherche nomme ; ses flux enregistrés sont les
 fixtures des tests ; changer de version refait la mesure.

@@ -41,13 +41,17 @@ export function keyVerdict(a: AccountKey, { t }: Tongue): { tone: Tone; text: st
   return { tone: "ok", text: a.hint ? t("account.key.verdict.in", { hint: a.hint }) : t("account.key.verdict.set") };
 }
 
-/** The facts of a Mistral key in place: its end and where it is read from; nothing of who or which plan, which Vibe does not say. */
-export function keyFacts(a: AccountKey, { t }: Tongue): Fact[] {
+const KEY_PLANS: Record<string, MessageKey> = { chat: tk("account.key.plan.chat"), api: tk("account.key.plan.api") };
+
+/** The facts of a Mistral key in place: its end, where it is read from and its plan (Vibe's cache: `chat` is the subscription, `api`
+ * the API; unknown until Vibe has run); nothing of who, which Vibe does not say. */
+export function keyFacts(a: AccountKey, { t, label }: Tongue): Fact[] {
   const facts: Fact[] = [
     { label: t("account.key.fact.key"), value: a.hint ? `…${a.hint}` : "", mono: true },
     { label: t("account.key.fact.source"), value: a.source, mono: true },
   ];
-  return facts.filter((f) => f.value !== "");
+  const plan = a.plan ? (KEY_PLANS[a.plan] ? label(KEY_PLANS[a.plan]!) : a.plan) : t("account.key.plan.unknown");
+  return [...facts.filter((f) => f.value !== ""), { label: t("account.key.fact.plan"), value: plan }];
 }
 
 /** What trying the key came to, in words: it works (and when), or why it does not. */
@@ -75,7 +79,7 @@ export function accountFacts(a: Account, { t }: Tongue): Fact[] {
   return facts.filter((f) => f.value !== "");
 }
 
-/** What the last « Relancer maintenant » found (ADR 0092): when, whether the quota answered (`ok`: the cards restart) or was still closed, and how many cards waited when it was asked. */
+/** What the last « Relancer maintenant » found (ADR 0094): when, whether the quota answered (`ok`: the cards restart) or was still closed, and how many cards waited when it was asked. */
 export interface AccountTried { at: string; ok: boolean; n: number }
 
 /** The account's quota as Debussy last read it (GET /account/quota): the newest reading, a run's or the probe's, and how fresh. */
@@ -181,7 +185,7 @@ export function quotaHistoryStatus(h: AccountQuotaHistory, zone: string, tongue:
   return t("account.historyStatus", { step, since: dayTime(h.since, zone, tongue) });
 }
 
-/** What the popover says of a closed quota (ADR 0092): « Quota atteint (7 jours) : rien ne démarre », the cards in line and when everything resumes by itself. */
+/** What the popover says of a closed quota (ADR 0094): « Quota atteint (7 jours) : rien ne démarre », the cards in line and when everything resumes by itself. */
 export function quotaHold(q: AccountQuota, queued: number, now: number, zone: string, tongue: Tongue): { title: string; detail: string; at: string } {
   const { t } = tongue;
   const window = q.closed?.kind === "five_hour" ? t("shell.attention.quota.fiveHour") : t("shell.attention.quota.sevenDay");

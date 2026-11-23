@@ -28,6 +28,8 @@ const screening = ref(false);
 const see = async (word: string, source: string) => { const shown = await skills.preview(word, source); if (shown) { screen.value = shown; screening.value = true; } };
 const pullAgent = async () => { if (screen.value && await skills.pullAgent(screen.value.word, screen.value.source, screen.value.version)) screening.value = false; };
 const pullFace = async (name: string) => { if (screen.value && await skills.pullAvatars([name])) screen.value = (await skills.preview(screen.value.word, screen.value.source)) ?? screen.value; };
+// The kinds that other layers bring (a page under /library/ that declares one): links beside the selector, the shell reading them from the router.
+const kindLinks = useLibraryKinds();
 const tabs = computed(() => libraryTabs(catalogue.value, sources.value, avatars.value, tongue.value));
 
 const plugging = ref(false);
@@ -66,6 +68,9 @@ useHead({ title: () => t("agent.libraryPage.title") });
     <template v-if="skills.catalogue.value && skills.sources.value && skills.avatars.value && skills.templates.value">
       <template v-if="tab === 'catalogue'">
         <BaseSegmented :model-value="kind" :options="libraryKinds(catalogue, avatars, templates, tongue)" :label="t('agent.libraryPage.kind')" data-test="library-kind" @update:model-value="showKind" />
+        <nav v-if="kindLinks.length" class="skills-row__meta" :aria-label="t('agent.libraryPage.moreKinds')" data-test="library-kind-links">
+          <NuxtLink v-for="k in kindLinks" :key="k.to" :to="k.to" data-test="library-kind-link">{{ k.label }}</NuxtLink>
+        </nav>
         <AgentSkillsCatalogue v-if="kind === 'skills'" :catalogue="catalogue" :sources="sources" :agents="skills.agents.value" :busy="skills.busy.value" @pull="(name) => skills.pull([name])" @install="skills.install" @uninstall="skills.uninstall" @write="writing = true" />
         <AgentLibraryAvatars v-else-if="kind === 'avatars'" :avatars="avatars" :busy="skills.busy.value" @pull="(name) => skills.pullAvatars([name])" />
         <AgentLibraryAgents v-else :templates="templates" :busy="skills.busy.value" @open="see" />

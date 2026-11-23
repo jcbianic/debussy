@@ -5,12 +5,14 @@ the console, the gateway and the CLI. Each verb takes the harness (`claude`, the
     check(harness)          the account and what trying it came to (`model.AccountCheck`: ok, why, when): the smallest run of the CLI, kept nowhere
     login(caller, harness)  start a login: where the person signs in (`Login`), and what it waits for (`wants`: a code, or Mistral's key);
                             a login already under way for the harness is replaced
+    setup(caller, harness)  the CLI's own sign-in in the caller's terminal (Mistral Vibe's `--setup`), waited for: the account once the key is there;
+                            INVALID NO_KEY when it is not. The gateway has no terminal: only the CLI calls it
     code(code, caller, harness)   what that login waited for (the code the page gave, or the key), handed to it: the account once taken
     logout(caller, harness) log the harness's CLI out; refused while a session of that harness runs, since its next turn would fail
     expect(email, caller)   the account the instance expects Claude Code to be logged in to ("" none): a warning when it differs
     quota()                 the quota as Debussy last read it (`model.Quota`), and the expected account against the one last seen:
                             the ledger alone, the console may read it again and again
-    holds()                 what the quota (closed: ADR 0092) or the pace holds back ("" nothing): the ledger alone, never the probe
+    holds()                 what the quota (closed: ADR 0094) or the pace holds back ("" nothing): the ledger alone, never the probe
     probe(force=False)      a person looks: a stale quota is read again by the probe, at most once per STALE_S (`force`: now)
     set_pace(mode, kind, caller)  the pace asked of the quota (`Quota.pacing`): the Director's
     history(period)         the quota over the period (24h, 7d, 30d), as the pass kept it (`model.QuotaHistory`)
@@ -50,7 +52,7 @@ from debussy.account.model import (
     probe_due,
     quota_holds,
 )
-from debussy.account.provider import Prompt, Provider, Status
+from debussy.account.provider import Prompt, Provider, Setup, Status
 from debussy.account.quota import Quotas
 from debussy.account.store import AccountStore
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -109,6 +111,23 @@ class Accounts:
             login = Login(url=prompt.url, started_at=self._clock(), wants=prompt.wants)
             self._pending[harness] = (prompt, login)
             return login
+
+    def setup(self, caller: Caller = DIRECTOR, harness: str = CLAUDE) -> Account:
+        provider = self._provider(harness)
+        director_only(caller, "connecte", harness)
+        if not isinstance(provider, Setup):
+            raise invalid("SETUP", f"{NAMES[harness]} n'a pas d'écran de connexion à lancer : utilisez `debussy account login`")
+        with self._logins:
+            self._drop(harness)
+        said = provider.setup()  # the person's terminal for as long as it takes: nothing held meanwhile
+        account = self.show(harness)
+        if said.code != 0 or not account.logged_in:
+            raise invalid(
+                "NO_KEY",
+                f"{NAMES[harness]} n'a rangé aucune clé MISTRAL_API_KEY dans le dossier de l'instance (code {said.code}) : "
+                "relancez la connexion, ou collez une clé avec --key",
+            )
+        return account
 
     def code(self, code: str, caller: Caller = DIRECTOR, harness: str = CLAUDE) -> Account:
         """The login under way, ended with `code` (Mistral's: the key). An empty code is enough when the login has ended on its own (the
@@ -195,7 +214,7 @@ class Accounts:
         if q.pacing.mode == "target" and probe_due(q, self._clock()) and self._sessions.capacity().waiting:
             self._quotas.probe()  # the pace judges a fresh reading: read it again, once per STALE_S, only for a message that waits
         elif q.closed is not None and not q.closed.until and probe_due(q, self._clock()):
-            self._quotas.probe()  # closed with no end known: the only way out is to read it again, once per STALE_S (ADR 0092)
+            self._quotas.probe()  # closed with no end known: the only way out is to read it again, once per STALE_S (ADR 0094)
         return self._quotas.sample()
 
     # ------------------------------------------------------------------------------------------------------------------ internals

@@ -72,11 +72,14 @@ test("a state's mark says in English who is told, its state's name staying the b
   });
 });
 
-test("the steward's pill says in English what a click does and how many are waiting, agreeing at 1 and 2", async () => {
+test("the steward's pill says in English what a click does and its two counters in the tooltip, agreeing at 1 and 2", async () => {
   await inLanguage("en", async () => {
-    const waiting = async (n: number) => text((await mount(StewardPill, { board: board(), steward: null, waiting: n })).find, "[data-test=board-steward-waiting]");
-    assert.deepEqual([await waiting(1), await waiting(2)], ["1 is waiting", "2 are waiting"]);
-    const { find } = await mount(StewardPill, { board: board(), steward: null, waiting: 0 });
+    const tally = async (open: number, yours: number) => (await mount(StewardPill, { board: board(), steward: null, tally: { open, yours } })).find;
+    const title = async (open: number, yours: number, k: string) => (await tally(open, yours))(`[data-test=board-steward-${k}]`)!.getAttribute("title");
+    assert.deepEqual([await title(1, 0, "open"), await title(2, 0, "open")], ["1 open conversation", "2 open conversations"]);
+    assert.equal(await title(2, 2, "yours"), "2 conversations for you");
+    assert.equal(text(await tally(2, 2), "[data-test=board-steward-yours] .sr-only"), "2 conversations for you");
+    const find = await tally(0, 0);
     assert.equal(find("[data-test=board-steward-pill]")!.getAttribute("title"), "Start the board's Board Steward, Flux");
     assert.match(text(find, "[data-test=board-steward-pill]"), /Steward to start/);
   });
@@ -85,12 +88,17 @@ test("the steward's pill says in English what a click does and how many are wait
 test("the conversations with the Steward are listed in English", async () => {
   const talk = (more = {}) => ({ name: "c-1", title: "Où en est-on ?", archived: false, due: true, cost_usd: 0.5, current: null, ...more });
   await inLanguage("en", async () => {
-    const { find, findAll } = await mount(Talks, { conversations: [talk(), talk({ name: "c-2", archived: true, due: false })], selected: "c-1", fresh: false, archived: true });
+    const { find, findAll } = await mount(Talks, { tally: { open: 3, yours: 2 }, conversations: [talk(), talk({ name: "c-2", archived: true, due: false, outcome: "done" }), talk({ name: "c-3", archived: true, due: false, outcome: "dropped" }), talk({ name: "c-4", archived: true, due: false })], selected: "c-1", fresh: false, archived: true });
     assert.equal(find("[data-test=board-talks]")!.getAttribute("aria-label"), "Conversations with the Steward");
     assert.equal(text(find, "[data-test=board-talk-new]"), "New conversation");
     assert.match(text(find, ".board-talks__archived"), /Archived/);
+    assert.equal(find("[data-test=board-talks-open]")!.getAttribute("title"), "3 open conversations");
+    assert.equal(text(find, "[data-test=board-talks-yours] .sr-only"), "2 conversations for you");
     assert.equal(text(find, "[data-test=board-talk-full]"), "full");
-    assert.equal(find("[data-test=board-talk-archive]")!.getAttribute("aria-label"), "Archive c-1");
-    assert.match(findAll("[data-test=board-talk-row]")[1]!.textContent!, /archived/);
+    assert.equal(find("[data-test=board-talk-done]")!.getAttribute("aria-label"), "Done c-1");
+    assert.equal(find("[data-test=board-talk-done]")!.getAttribute("title"), "Done");
+    assert.equal(find("[data-test=board-talk-dropped]")!.getAttribute("title"), "Dropped");
+    assert.equal(find("[data-test=board-talk-dropped]")!.getAttribute("aria-label"), "Dropped c-1");
+    assert.deepEqual([1, 2, 3].map((i) => findAll("[data-test=board-talk-row]")[i]!.querySelector(".board-talks__tag")!.textContent!.trim()), ["Done", "Dropped", "Archived"]);
   });
 });
