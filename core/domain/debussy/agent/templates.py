@@ -21,7 +21,9 @@ no version).
     .adopted(stem)                whether the file `stem` is an agent: an id the registry emitted; the others are refused
     .refusal(stem)                why a file is no agent: nothing emitted its id
     .diff(word)                   the file of the agent from the template against it, line by line
-    .resolve(ref)                 the agent a reference names: an id the registry emitted, else the agent from that template, else the word itself; else INVALID
+    .resolve(ref)                 the agent a reference names: an id the registry emitted, else the agent from that template (or pulled from a source's
+                                  `agents/<ref>.toml`: the word is the file's name), else the word itself; else INVALID
+    .words()                      the words the agents pulled from a source answer to
     .cited()                      the commands the instance's files cite (`Citation`), each with `wrong` against `<runtime>/cli-commands.json`
                                   (`know(known)`, `remember(runtime, known)`: what the CLI writes; absent, unverified: `relancez debussy start`)
     .unfilled(posts)              the references of `posts` that no agent fills and that name a template
@@ -331,6 +333,10 @@ class Templates:
             return False
         return (self._agents.parent / face).is_file()
 
+    def words(self) -> builtins.list[str]:
+        """The words the agents pulled from a source answer to."""
+        return sorted({w for w in self._origins().values() if w})
+
     def _ids_of_templates(self) -> builtins.list[str]:
         return sorted(f.stem for f in self._source.glob("*.toml"))
 
@@ -353,15 +359,16 @@ class Templates:
         return TemplateView(id=id, state="pulled" if made else "to_pull", agent=made[0] if made else "")
 
     def _origins(self) -> dict[str, str | None]:
-        """Each agent file of the instance and the template it comes from: its `template` line; None for one that comes
-        from none (or that does not read)."""
+        """Each agent file of the instance and the template it comes from: its `template` line, else, for an agent pulled from a
+        source, the word of the file it was pulled from (`agents/<word>.toml`); None for one that comes from none (or that does not read)."""
+        pulled = {p.name: Path(p.path).stem for p in self._up.lines() if not p.own}
         found = {}
         for stem in self._read():
             try:
                 word = self._folder.read(stem, _origin)
             except DomainError, tomllib.TOMLDecodeError:
                 word = None
-            found[stem] = word
+            found[stem] = word or pulled.get(stem)
         return found
 
     def _makers(self, word: str, origins: Mapping[str, str | None] | None = None) -> builtins.list[str]:
