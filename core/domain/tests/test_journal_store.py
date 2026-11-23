@@ -6,7 +6,7 @@ import sqlite3
 
 import pytest
 
-from debussy.journal import Entry, Journal
+from debussy.journal import SCHEMA_V3, Entry, Journal
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.schema import open_ledger
 
@@ -110,8 +110,8 @@ def test_a_page_of_the_last_lines_at_a_scope_and_whether_older_ones_remain(ledge
     assert j.lines(before=lines[2].id or 0, limit=10) == (lines[:2], False)
     assert j.lines(owners=["ticket:1"], limit=10) == ([lines[0], lines[3]], False)
     assert j.lines(owners=[], limit=10) == ([], False)  # none named is none, not all
-    assert j.lines(of_kinds=["ticket"], limit=10) == ([lines[0], lines[1], lines[3]], False)
-    assert j.lines(of_kinds=["ticket"], state="new", actor=BOT, limit=10) == ([lines[1]], False)
+    assert j.lines(owner_kinds=["ticket"], limit=10) == ([lines[0], lines[1], lines[3]], False)
+    assert j.lines(owner_kinds=["ticket"], state="new", actor=BOT, limit=10) == ([lines[1]], False)
 
 
 @pytest.mark.parametrize("owner", ["12", "ticket", ":12", "Ticket:12", "ticket:"])
@@ -120,3 +120,42 @@ def test_an_owner_is_a_kind_and_a_ref(ledger, owner):
         Journal(ledger).write(Entry(owner, AT, DIRECTOR, "opened"))
     with pytest.raises(ValueError, match="owner"):
         Journal(ledger).of(owner)
+
+
+def test_lines_are_cut_to_some_kinds_with_the_other_terms_of_the_scope(ledger):
+    lines = written(
+        ledger,
+        Entry("ticket:1", AT, DIRECTOR, "told", state="new"),
+        Entry("ticket:2", AT, BOT, "note", state="new"),
+        Entry("note:1", AT, BOT, "told", state="done"),
+        Entry("ticket:1", AT, BOT, "opened", state="done"),
+    )
+    j = Journal(ledger)
+    assert j.lines(kinds=["told"], limit=10) == ([lines[0], lines[2]], False)
+    assert j.lines(kinds=["told", "note"], limit=10) == (lines[:3], False)
+    assert j.lines(kinds=[], limit=10) == (lines, False)  # none named is every kind
+    assert j.lines(kinds=["told"], owners=["ticket:1"], limit=10) == ([lines[0]], False)
+    assert j.lines(kinds=["told", "opened"], owner_kinds=["ticket"], state="done", actor=BOT, limit=10) == ([lines[3]], False)
+
+
+def test_a_page_of_some_kinds_is_read_by_the_kind_index_at_a_scope_and_at_every_scope(ledger):
+    written(ledger, *(Entry(f"ticket:{o}", AT, BOT, k) for o in "xy" for k in ("incident", "note") * 5))
+    sql: list[str] = []
+    ledger.db.set_trace_callback(sql.append)
+    for owners, owner_kinds in ((["ticket:x", *(f"ticket:{n}" for n in range(1, 40))], []), (None, ["ticket", "note"])):
+        sql.clear()
+        Journal(ledger).lines(owners=owners, owner_kinds=owner_kinds, kinds=["incident"], limit=1)
+        [query] = [q for q in sql if q.startswith("SELECT * FROM journal")]
+        plan = " ".join(r[3] for r in ledger.db.execute("EXPLAIN QUERY PLAN " + query))
+        assert "journal_kind" in plan and "SCAN journal" not in plan, plan
+
+
+def test_a_ledger_at_97_migrates_to_98_and_gets_the_kind_index(tmp_path):
+    from debussy.kernel.sqlite import Ledger
+    from debussy.schema import MIGRATIONS
+
+    assert len(MIGRATIONS) == 98 and MIGRATIONS[-1] == SCHEMA_V3  # the index is the last migration
+    Ledger(tmp_path / "l.sqlite", MIGRATIONS[:97], migrate=True)
+    migrated = Ledger(tmp_path / "l.sqlite", MIGRATIONS, migrate=True)
+    assert (migrated.version, migrated.migrated_from) == (98, 97)
+    assert migrated.db.execute("SELECT name FROM sqlite_master WHERE name='journal_kind'").fetchone()

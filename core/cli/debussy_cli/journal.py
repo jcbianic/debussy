@@ -1,7 +1,7 @@
 """journal: the module Journal in the CLI, `debussy journal` (ADR 0070). It calls `Journal` and prints its page, a line per entry.
 
-debussy journal --scope S [--actor A] [--state S] [--day D | --before P | --after P] [--json]
-    the lines at a scope, oldest first, a UTC day a page: `card:12`, `board:debussy` (its cards' lines and its own), `*` (the instance)
+debussy journal --scope S [--actor A] [--state S] [--kind K]... [--day D | --before P | --after P] [--json]
+    the lines at a scope, oldest first, a UTC day a page: `card:12`, `board:debussy` (its cards' lines and its own), `*` (the instance); `--kind`, repeatable: only the lines of these kinds
 debussy journal --scope S --digest [--days N] [--json]
     what the scope did, a block a UTC day, the most recent first (the filters do not apply), then who awaits the Director now"""
 
@@ -25,6 +25,9 @@ def journal(
     scope: Annotated[str, typer.Option(help="card:N, board:ID or * (the instance).")] = "",
     actor: Annotated[str, typer.Option(help="Only the lines this party wrote: director, a session's id, engine:<entry>.")] = "",
     state: Annotated[str, typer.Option(help="Only the lines written while the owner was at this state.")] = "",
+    kind: Annotated[
+        list[str] | None, typer.Option(help="Only the lines of this kind (repeat for more): note, told, incident…; the digest ignores it.")
+    ] = None,
     day: Annotated[str, typer.Option(help="A UTC day, YYYY-MM-DD; by default the last day that has lines.")] = "",
     before: Annotated[
         int, typer.Option(min=0, help="The lines before this place, back to the start of the day of the one that precedes it.")
@@ -72,7 +75,7 @@ def journal(
     if digest:
         output(wiring.debussy().journal.digest(scope, days=days or 7), as_json, summary)
         return
-    page = wiring.debussy().journal.page(scope, actor=actor, state=state, day=day, before=before, after=after)
+    page = wiring.debussy().journal.page(scope, actor=actor, state=state, kinds=kind or (), day=day, before=before, after=after)
     output(page, as_json, text)
 
 

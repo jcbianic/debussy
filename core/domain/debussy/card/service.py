@@ -3050,7 +3050,7 @@ class _Reader:
         with c._lock:
             around = c._journals.lines(
                 owners=None if isinstance(owners, Every) else owners,
-                of_kinds=["card"] if isinstance(owners, Every) else (),
+                owner_kinds=["card"] if isinstance(owners, Every) else (),
                 since=since,
                 until=until,
                 limit=1 << 30,

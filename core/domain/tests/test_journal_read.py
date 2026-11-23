@@ -85,9 +85,9 @@ def journal(ledger):
     return Journal(ledger, readers=(Shelves(), Tickets()))
 
 
-def put(ledger, owner, at, text="", actor=DIRECTOR, state=""):
+def put(ledger, owner, at, text="", actor=DIRECTOR, state="", kind="said"):
     with ledger.lock, ledger.transaction():
-        return Journal(ledger).write(Entry(owner, at, actor, "said", text, state=state)).id
+        return Journal(ledger).write(Entry(owner, at, actor, kind, text, state=state)).id
 
 
 def kind_of(fn):
@@ -231,3 +231,49 @@ def test_one_window_at_a_time_and_a_valid_one(journal):
     assert kind_of(lambda: journal.page("*", day="yesterday")) == (Kind.INVALID, "PAGE")
     assert kind_of(lambda: journal.page("*", before=-1)) == (Kind.INVALID, "PAGE")
     assert kind_of(lambda: journal.page("*", after=-1)) == (Kind.INVALID, "PAGE")
+
+
+def test_a_page_of_some_kinds_holds_those_lines_at_the_scope_and_no_other(ledger, journal):
+    put(ledger, "ticket:1", f"{DAY}T10:00:00Z", "a said")
+    put(ledger, "ticket:1", f"{DAY}T10:00:01Z", "a flag", kind="flag")
+    put(ledger, "shelf:a", f"{DAY}T10:00:02Z", "another flag", kind="flag")
+    put(ledger, "shelf:b", f"{DAY}T10:00:03Z", "a flag elsewhere", kind="flag")
+    put(ledger, "ticket:2", f"{DAY}T10:00:04Z", "a told", kind="told", actor=BOT)
+    assert texts(journal.page("shelf:a", kinds=["flag"])) == ["a flag", "another flag"]
+    assert texts(journal.page("*", kinds=["flag"])) == ["a flag", "another flag", "a flag elsewhere"]
+    assert texts(journal.page("shelf:a", kinds=["flag", "told"])) == ["a flag", "another flag", "a told"]
+    assert texts(journal.page("shelf:a", kinds=["flag"], actor=BOT.ref)) == []
+    assert texts(journal.page("shelf:a", kinds=[])) == ["a said", "a flag", "another flag", "a told"]
+
+
+def test_the_default_day_and_the_cursors_of_a_page_are_read_among_the_kinds_asked(ledger, journal):
+    put(ledger, "ticket:1", "2026-11-10T10:00:00Z", "an old flag", kind="flag")
+    put(ledger, "ticket:1", "2026-11-12T10:00:00Z", "a said", kind="said")
+    put(ledger, "ticket:1", "2026-11-14T10:00:00Z", "a flag", kind="flag")
+    put(ledger, "ticket:1", "2026-11-14T11:00:00Z", "a said later", kind="said")
+    page = journal.page("ticket:1", kinds=["flag"])
+    assert (texts(page), page.day, page.more) == (["a flag"], "2026-11-14", True)  # the day of the last flag, not of the last line
+    older = journal.page("ticket:1", kinds=["flag"], before=page.lines[0].id)  # the day with no flag is skipped
+    assert (texts(older), older.day, older.more) == (["an old flag"], "2026-11-10", False)
+    after = journal.page("ticket:1", kinds=["flag"], after=older.lines[0].id)
+    assert (texts(after), after.more) == (["a flag"], False)
+    assert journal.page("ticket:1", kinds=["nothing"]).lines == []  # no line of these kinds: an empty page
+    assert journal.page("ticket:1", kinds=["nothing"]).day == ""
+
+
+def test_a_long_day_of_one_kind_is_paged_by_its_lines_alone(ledger, journal):
+    for n in range(600):
+        put(ledger, "ticket:1", f"{DAY}T10:{n // 60:02d}:{n % 60:02d}Z", f"flag {n}", kind="flag")
+        put(ledger, "ticket:1", f"{DAY}T10:{n // 60:02d}:{n % 60:02d}Z", f"said {n}")
+    first = journal.page("ticket:1", kinds=["flag"])
+    assert len(first.lines) == 500 and first.more and {x.kind for x in first.lines} == {"flag"}
+    rest = journal.page("ticket:1", kinds=["flag"], before=first.lines[0].id)
+    assert len(rest.lines) == 100 and not rest.more and {x.kind for x in rest.lines} == {"flag"}
+    news = journal.page("ticket:1", kinds=["flag"], after=first.lines[-100].id)
+    assert len(news.lines) == 99 and not news.more and {x.kind for x in news.lines} == {"flag"}
+
+
+def test_a_kind_that_is_not_one_word_is_refused(ledger, journal):
+    for bad in ("Flag", "two words", "", "1x", "a;b"):
+        assert kind_of(lambda bad=bad: journal.page("*", kinds=["flag", bad])) == (Kind.INVALID, "KIND")
+    assert journal.page("*", kinds=["a-kind_2"]).lines == []  # one word of the grammar is read, whether or not a line has it

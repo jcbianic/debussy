@@ -91,3 +91,20 @@ def test_digest_refuses_what_does_not_exist_or_too_many_days(world, cli):
     assert cli("journal", "--scope", "card:9", "--digest").exit_code == 1
     assert cli("journal", "--scope", "*", "--digest", "--days", "32").exit_code == 2
     assert cli("journal", "--scope", "*", "--days", "3").exit_code == 2  # days belong to the digest
+
+
+def test_journal_reads_only_the_kinds_it_is_asked_for_each_flag_one_more(world, cli):
+    world.add_board("self", "draft", "on-hold")
+    cli("card", "create", "--title", "Le tableau", "--board", "self")
+    cli("card", "state", "--id", "1", "--to", "on-hold")
+    only = json.loads(cli("journal", "--scope", "board:self", "--kind", "state", "--json").output)["lines"]
+    assert {x["kind"] for x in only} == {"state"}
+    both = json.loads(cli("journal", "--scope", "board:self", "--kind", "state", "--kind", "created", "--json").output)["lines"]
+    assert {x["kind"] for x in both} >= {"state", "created"} and len(both) > len(only)
+    out = cli("journal", "--scope", "board:self", "--kind", "nothing").output
+    assert out.rstrip().endswith("-- 0 line(s)")
+
+
+def test_journal_refuses_a_kind_that_is_not_one_word(world, cli):
+    world.add_board("self", "draft")
+    assert cli("journal", "--scope", "*", "--kind", "Two Words").exit_code == 2

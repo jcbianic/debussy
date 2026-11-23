@@ -185,6 +185,7 @@ MIGRATIONS: tuple[str, ...] = (
     session.SCHEMA_V18,  # 95. sessions.harness and native: the harness a session runs on, fixed at its birth, and the id it gave the session (ADR 0086)
     session.SCHEMA_V19,  # 96. run_skills: the skills a run called, kept once its stream was read after its end (card 113)
     queue.SCHEMA_V12,  # 97. jobs_owner: the jobs of a card's sessions read by an index, for its timeline (card 108)
+    journal.SCHEMA_V3,  # 98. journal_kind: the lines of some kinds read by an index, a page filtered by kind (ADR 0070, D3; card 116)
 )
 
 

@@ -43,6 +43,8 @@ que mesuré (voir « Ce qui reste »).
 retirés. Aucun gabarit d'agent ne cite les anciens. `Cards.journal` et `JournalPage` disparaissent ; `BoardDetail.journal` reste,
 `debussy board show` l'imprime.
 
+*Amendé le 2026-11-23 (carte 116) : `page(scope, actor, state, kinds, day | before | after)`. `kinds` est une liste de genres opaques, filtrés en SQL (vide : tous) ; le jour par défaut, `more` et les curseurs se lisent dans ces genres. Les bords sont `GET /journal?kind=` et `debussy journal --kind`, répétables ; `INVALID KIND` pour un genre mal formé. Le digest ne se filtre pas. L'index `journal_kind (kind, id)` arrive avec `journal.SCHEMA_V3` ; l'index sur `at`, si on le mesure un jour nécessaire, prendra le numéro suivant.*
+
 **D5. Les lecteurs de Card et de Board.** `Cards.reader()` : sous `card:N`, la carte ; sous `board:X`, ses cartes, archivées comprises,
 **sans lire son cycle** ; sous `*`, toutes. Il lit les lignes avec les mots du board de la carte (états, rang, issue de l'état de fin,
 genres déclarés) : un board illisible ou disparu laisse ces mots vides, jamais une erreur, ce qui ôte le bogue du board à définition
