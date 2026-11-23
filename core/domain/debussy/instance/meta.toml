@@ -115,6 +115,15 @@ id = "pr"
 label = "La PR"
 group = "Livraison"
 form = "link"
+description = "La PR de livraison. Une autre référence (Notion, Claude…) se dépose sous `link`."
+
+# Pas `optional` : un type optionnel reste caché tant qu'il est vide ; celui-ci, vide, affiche sa description.
+[[types.artifacts]]
+id = "link"
+label = "Liens"
+group = "Références"
+form = "link"
+description = "Pages Notion, artefacts Claude, toute référence utile à la carte."
 
 [[types.decisions]]
 id = "framing"
