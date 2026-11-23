@@ -20,3 +20,20 @@ test("with no limit known, the input holds anything and the gateway refuses", as
   const { find } = await mount(Title, props());
   assert.equal((await edit(find)).getAttribute("maxlength"), null);
 });
+
+test("by default the title is a text and a labelled pencil; compact, the text itself opens the editing and the pencil is an icon", async () => {
+  const plain = await mount(Title, props());
+  assert.equal(plain.find("[data-test=title-text]")!.tagName, "SPAN");
+  assert.equal(plain.find("[data-test=title-edit]")!.textContent, "Modifier");
+  const compact = await mount(Title, props({ compact: true }));
+  assert.equal(compact.find("[data-test=title-edit]")!.textContent, "");
+  assert.equal(compact.find("[data-test=title-edit]")!.getAttribute("aria-label"), "Modifier");
+  (compact.find("[data-test=title-text]") as HTMLButtonElement).click();
+  await nextTick();
+  assert.ok(compact.find("[data-test=title-input]"));
+});
+
+test("the failure is drawn in the title, under it when compact", async () => {
+  const { find } = await mount(Title, props({ compact: true, failure: "Refusé" }));
+  assert.equal(find(".sess-title__failure")!.textContent, "Refusé");
+});

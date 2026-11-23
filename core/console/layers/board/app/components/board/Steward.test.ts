@@ -9,12 +9,14 @@ import Steward from "./Steward.vue";
 const board = { id: "flux", name: "Le flux", problem: "" } as BoardView;
 const steward = { id: "s1", name: "steward-flux", label: "Ravel · steward · Le flux", status: "done", pending: 0 } as BoardSteward;
 const talk = (name: string, archived = false) => ({ name, key: `assignment:${name.length}`, working: false, archived, title: "Steward du board Le flux", cost_usd: 0, due: false, current: null }) as unknown as BoardConversation;
-const base = { board, chat: null, now: 0, busy: false, failure: "", open: true, message: "", conversations: [] as BoardConversation[], selected: "", fresh: false, archived: false, tally: { open: 0, yours: 0 } };
+const persona = { id: "r1", name: "Ravel", has_face: false };
+const base = { persona, retitleFailure: "", board, chat: null, now: 0, busy: false, failure: "", open: true, message: "", conversations: [] as BoardConversation[], selected: "", fresh: false, archived: false, tally: { open: 0, yours: 0 } };
 
 test("without a steward, the panel says the first message makes it born, and sends it", async () => {
   const { find, emitted } = await mount(Steward, { ...base, steward: null, message: "Où en est le board ?" });
-  assert.equal(find("[data-slideover]")!.getAttribute("data-slideover"), "Steward · Le flux");
-  assert.equal(find("[data-description]")!.textContent, "pas encore démarré");
+  assert.equal(find("[data-slideover]")!.getAttribute("data-slideover"), "Conversation avec le Steward de Le flux");
+  assert.equal(find("[data-description]"), null);
+  assert.equal(find("[data-test=talk-head-fresh]")!.textContent, "Nouvelle conversation");
   assert.equal(find("[data-test=board-steward-page]"), null);
   assert.match(find("[data-test=board-talk-start]")!.textContent!, /le premier message le fait naître/);
   find("[data-test=board-talk-start] form")!.dispatchEvent(new Event("submit", { cancelable: true }));
@@ -23,8 +25,9 @@ test("without a steward, the panel says the first message makes it born, and sen
 
 test("a steward leads to its session page by its id, while its conversation is read", async () => {
   const { find } = await mount(Steward, { ...base, steward });
-  assert.equal(find("[data-description]")!.textContent, "Ravel · steward · Le flux");
   assert.equal(find("[data-test=board-steward-page]")!.getAttribute("href"), "/observability/sessions/s1");
+  assert.equal(find("[data-test=board-steward-page]")!.textContent, "Session");
+  assert.equal(find("[data-test=talk-head-agent]")!.getAttribute("href"), "/agents/r1");
   assert.match(find("[data-test=board-talk-start]")!.textContent!, /La conversation se lit/);
 });
 
@@ -65,14 +68,19 @@ test("the panel is about 80 rem in two columns on a wide screen, the whole windo
   const css = readFileSync(new URL("../../../../../app/assets/css/components/board.css", import.meta.url), "utf8");
   const rem = (name: string) => Number(new RegExp(`${name}: *([0-9.]+)rem`).exec(css)![1]) * 16;
   const width = rem("--sk-talk-width");
-  assert.match(css, /\.board-talk \{ max-width: min\(var\(--sk-talk-width\), 100vw\); \}/);   // a token, not a literal
+  assert.match(css, /\.board-talk \{[^}]*max-width: min\(var\(--sk-talk-width\), 100vw\); \}/);   // a token, not a literal
   assert.ok(Math.min(width, 1440) >= 0.7 * 1440);   // at 1440 px: at least 70 % of the window
   assert.equal(Math.min(width, 699), 699);          // under 700 px: all of it
   assert.match(css, /\.board-talk__layout \{[^}]*grid-template-columns: var\(--sk-talk-list\) minmax\(0, 1fr\)/);
   assert.match(css, /@media \(max-width: 1100px\) \{\s*\.board-talk__layout \{ grid-template-columns: minmax\(0, 1fr\)/);   // folded above the chat
 });
 
-test("a conversation shown has a pencil at the head of its chat that asks to retitle it; a new one has none", async () => {
+test("the runs' bar is a light line: no box, no shadow", () => {
+  const css = readFileSync(new URL("../../../../../app/assets/css/components/board.css", import.meta.url), "utf8");
+  assert.match(css, /\.board-talk \.runnav__bar \{ border: 0; background: none; box-shadow: none; \}/);
+});
+
+test("a conversation shown has a pencil in the panel's head that asks to retitle it; a new one has none", async () => {
   // The Session layer's own scroll helper, which the conversation draws with: stood in for here (its own tests are the Session layer's).
   (globalThis as Record<string, unknown>).useStickyScroll = () => ({ atBottom: ref(true), measure() {}, toBottom() {}, follow() {}, leave() {} });
   const chat = { runs: [], queue: [] } as never;
@@ -87,6 +95,5 @@ test("a conversation shown has a pencil at the head of its chat that asks to ret
   assert.deepEqual(shown.emitted.retitle, [["Mon titre"]]);
   const begun = await mount(Steward, { ...base, steward: null, fresh: true });
   assert.equal(begun.find("[data-test=title]"), null);
-  const unread = await mount(Steward, { ...base, steward });
-  assert.equal(unread.find("[data-test=title]"), null);   // the conversation is not read yet: nothing to retitle
+  assert.equal(begun.find("[data-test=board-steward-page]"), null);
 });

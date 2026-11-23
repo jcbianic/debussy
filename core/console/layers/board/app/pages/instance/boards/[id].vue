@@ -67,7 +67,7 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
       <BoardRepository v-model:paths="paths" :board="data.board" :clones="data.clones" :busy="cloning.busy.value" :failure="cloning.failure.value" @designate="c.designate" />
     </template>
     <BoardSteward v-if="data.board.steward" v-model:open="talk.open.value" v-model:message="message" v-model:files="files" v-model:archived="talk.archived.value" :board="data.board" :steward="talk.session.value" :conversations="talk.conversations.value" :selected="talk.selected.value"
-                 :fresh="talk.fresh.value" :tally="talk.tally.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.closing.busy.value || talk.retitling.busy.value" :failure="telling.failure.value || talk.closing.failure.value || talk.retitling.failure.value"
+                 :fresh="talk.fresh.value" :tally="talk.tally.value" :chat="talk.chat.value" :now="now" :busy="telling.busy.value || talk.closing.busy.value || talk.retitling.busy.value" :failure="telling.failure.value || talk.closing.failure.value" :persona="talk.stewardPersona.value" :retitle-failure="talk.retitling.failure.value"
                  @tell="tell" @pick="talk.pick" @begin="talk.begin" @close="talk.close" @retitle="talk.retitle" />
   </AppPage>
   <AppPage v-else>

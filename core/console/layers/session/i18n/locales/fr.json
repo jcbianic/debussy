@@ -244,6 +244,16 @@
       "reading": "La conversation se lit…",
       "archived": "{name} (archivée)"
     },
+    "head": {
+      "working": "au travail",
+      "quiet": "silencieux",
+      "fresh": "Nouvelle conversation",
+      "archived": "Archivée",
+      "done": "C'est fait",
+      "dropped": "Abandonnée",
+      "full": "pleine",
+      "close": "Fermer"
+    },
     "retitle": {
       "placeholder": "Ce à quoi sert la session",
       "label": "Titre",

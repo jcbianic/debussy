@@ -236,6 +236,30 @@
 .sess-title__form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: min(560px, 100%); }
 .sess-title__input { flex: 1; min-width: 200px; }
 .sess-title__failure { color: var(--sk-bad); font-size: 13px; }
+.sess-title[data-compact] { flex: 1; min-width: 0; margin: 0; flex-direction: column; align-items: flex-start; gap: 2px; }
+.sess-title[data-compact] > :is(.sess-title__text, .sess-title__form) { max-width: 100%; }
+.sess-title__text--edit { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; text-align: left; cursor: text; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sess-title[data-compact]:has(.sess-title__text--edit) { flex-flow: row wrap; align-items: center; }
+.sess-title[data-compact] .sess-title__failure { flex-basis: 100%; }
+
+/* SessionTalkHead: the one head of a conversation's panel: who is spoken to and whether they work, the title, what marks it, its cost, its session, the cross. */
+.talk-head { display: flex; align-items: center; gap: 8px 12px; padding: 12px 16px; border-bottom: var(--sk-stroke) solid var(--sk-line2); }
+.talk-head__who { display: inline-flex; flex: none; align-items: center; gap: 8px; color: var(--sk-ink); font-weight: 600; text-decoration: none; }
+a.talk-head__who:hover, a.talk-head__who:focus-visible { text-decoration: underline; }
+.talk-head__face { position: relative; display: inline-flex; }
+.talk-head__crown { position: absolute; right: -6px; bottom: -4px; color: var(--sk-accent); }
+.talk-head__state { display: inline-flex; flex: none; align-items: center; gap: 5px; color: var(--sk-ink2); font-size: 12px; font-weight: 500; white-space: nowrap; }
+.talk-head__state::before { content: ""; flex: none; width: 9px; height: 9px; box-sizing: border-box; border: 1.5px solid var(--sk-ink2); border-radius: 50%; }
+.talk-head[data-working] .talk-head__state { color: var(--sk-ink); }
+.talk-head[data-working] .talk-head__state::before { border-color: var(--sk-accent); background: var(--sk-accent); }
+.talk-head[data-working] .persona__face { border-color: var(--sk-accent); box-shadow: 0 0 0 2px color-mix(in sRGB, var(--sk-accent) 35%, transparent); }
+.talk-head__title { flex: 1; min-width: 0; margin: 0; font-size: 15px; font-weight: 600; }
+.talk-head__fresh { color: var(--sk-ink2); }
+.talk-head__tag { flex: none; padding: 0 6px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); color: var(--sk-ink2); font-size: 11px; }
+.talk-head__cost { flex: none; color: var(--sk-ink2); font-size: 13px; }
+/* The dot beats three times when a run begins, then stays lit: no loop (the console rests when nothing changes). */
+@keyframes talk-head-beat { 50% { box-shadow: 0 0 0 4px color-mix(in sRGB, var(--sk-accent) 30%, transparent); } }
+@media (prefers-reduced-motion: no-preference) { .talk-head[data-working] .talk-head__state::before { animation: talk-head-beat 1.2s ease-in-out 3; } }
 /* A message's files (SessionFiles). */
 .chat__files { display: flex; flex-wrap: wrap; gap: 6px; }
 .chat__media { display: block; max-width: 100%; max-height: 280px; border-radius: var(--sk-radius); }

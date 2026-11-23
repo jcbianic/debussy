@@ -1650,6 +1650,10 @@ test("a board's steward has its crowned pill first in the header of its page, wh
   await panel.locator("button[type=submit][aria-label='Dire au Steward']").click();
   await panel.locator("[data-test=chat]").getByText("Et la revue ?").first().waitFor();
   await panel.locator("[data-test=board-steward-page]").waitFor();
+  // the head: the dialog is named, the agent's name leads to its page, the state says whether this conversation works
+  await page.getByRole("dialog", { name: /^Conversation avec le Steward de / }).waitFor();
+  assert.match(await panel.locator("[data-test=talk-head-agent]").getAttribute("href"), /^\/agents\//);
+  assert.match(await panel.locator("[data-test=talk-head-state]").innerText(), /^(au travail|silencieux)$/);
   await page.keyboard.press("Escape");
   await panel.waitFor({ state: "detached" });
   await page.locator("h1.page-title").click();   // the focus out of any field

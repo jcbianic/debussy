@@ -244,6 +244,16 @@
       "reading": "Reading the conversation…",
       "archived": "{name} (archived)"
     },
+    "head": {
+      "working": "at work",
+      "quiet": "quiet",
+      "fresh": "New conversation",
+      "archived": "Archived",
+      "done": "Done",
+      "dropped": "Dropped",
+      "full": "full",
+      "close": "Close"
+    },
     "retitle": {
       "placeholder": "What the session is for",
       "label": "Title",

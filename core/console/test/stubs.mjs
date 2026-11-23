@@ -48,12 +48,13 @@ export const UCommandPalette = defineComponent({
     h("button", { type: "button", "data-close": "", onClick: () => emit("update:open", false) }),
   ]),
 });
-/** A panel drawn open: its trigger (default slot), its description, its actions, its body, then its footer. Its content's class is `data-ui-content`;
+/** A panel drawn open: its trigger (default slot), its description, its actions, its body, then its footer; or, with a `content` slot, that alone (given `close`), as the real one. Its content's class is `data-ui-content`;
  *  Escape asks `content.onEscapeKeyDown` first, then closes (`update:open`) unless that call prevented it, as the real one does. */
 export const USlideover = defineComponent({
   name: "USlideover", props: ["open", "title", "description", "ui", "content"], emits: ["update:open"],
   setup: (p, { slots, emit }) => {
     const escape = (e) => { if (e.key !== "Escape") return; p.content?.onEscapeKeyDown?.(e); if (!e.defaultPrevented) emit("update:open", false); };
-    return () => h("div", { "data-slideover": p.title, "data-ui-content": p.ui?.content, onKeydown: escape }, [slots.default?.(), slots.title ? h("div", { "data-title": "" }, slots.title()) : null, h("p", { "data-description": "" }, slots.description ? slots.description() : p.description), slots.actions?.(), slots.body?.(), slots.footer?.()]);
+    const close = () => emit("update:open", false);
+    return () => h("div", { "data-slideover": p.title, "data-ui-content": p.ui?.content, onKeydown: escape }, slots.content ? slots.content({ close }) : [slots.default?.(), slots.title ? h("div", { "data-title": "" }, slots.title()) : null, h("p", { "data-description": "" }, slots.description ? slots.description() : p.description), slots.actions?.(), slots.body?.(), slots.footer?.()]);
   },
 });

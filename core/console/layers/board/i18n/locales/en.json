@@ -353,9 +353,8 @@
       "inCharge": "{n} in charge"
     },
     "steward": {
-      "title": "Steward · {name}",
-      "notStarted": "not started yet",
-      "page": "Its page",
+      "dialog": "Conversation with the Steward of {name}",
+      "session": "Session",
       "say": "Tell the Steward",
       "repair": "Help me repair its definition.",
       "where": "Where is the board at?",
