@@ -493,7 +493,7 @@ def test_the_starter_is_a_valid_board_with_its_name():
             "types[0].journal[0].answers : a ne peut pas se répondre à lui-même",
         ),
         (minimal(TYPE + '[[types.journal]]\nid = "q"\n[[types.journal]]\nid = "a"\nanswers = 3\n'), "types[0].journal[1].answers : un mot"),
-        (minimal('[master]\nmodel = "opus"\n'), 'master : nommez un agent : steward = "<id>", déclaré dans [agents.<id>]'),
+        (minimal('[master]\nmodel = "opus"\n'), 'master : nommez un agent : steward = "<id>", déclaré dans agents/<id>.toml'),
         ('master = "x"\n' + minimal(), 'master : nommez un agent : steward = "<id>"'),
         ('[board]\nname = "B"\nsteward = "Deux mots"\n[[states]]\nid = "a"\n', "board.steward : le nom d'un agent, un mot en minuscules"),
         ('[board]\nname = "B"\nsteward = 3\n[[states]]\nid = "a"\n', "board.steward : un poste prend un agent"),

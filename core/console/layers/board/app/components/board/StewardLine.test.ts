@@ -27,8 +27,8 @@ test("an empty group says so, in the words of what it lacks", async () => {
 test("a keeper chosen is said, with a way to let it go; its groups say what is missing for it", async () => {
   const { find, emitted } = await mount(StewardLine, { board: "flux", queue: { current: [], upcoming: [], handled: [] }, keeper: "task-2", held: false });
   assert.equal(text(find("[data-test=steward-filter]")!), "task-2");
-  assert.equal(text(find("[data-test=steward-current]")!), "Rien en cours pour ce gardien.");
-  assert.match(text(find("[data-test=steward-upcoming]")!), /pas encore de gardien/);
+  assert.equal(text(find("[data-test=steward-current]")!), "Rien en cours pour ce steward.");
+  assert.match(text(find("[data-test=steward-upcoming]")!), /pas encore de steward/);
   (find("[data-test=steward-unfilter]") as HTMLElement).click();
   assert.equal(emitted.unfilter!.length, 1);
 });

@@ -47,7 +47,7 @@ test("a steward's panel is in English: its title, its status, its rule and its q
   await inLanguage("en", async () => {
     const panel = await mount(StewardsPanel, base);
     assert.equal(panel.find("[data-slideover]")!.getAttribute("data-slideover"), "Task Steward");
-    assert.equal(panel.find("[data-description]")!.textContent, "Board Flux · keeper of cards");
+    assert.equal(panel.find("[data-description]")!.textContent, "Board Flux · task steward");
     assert.equal(text(panel.find, "[data-test=steward-view]").includes("Activity"), true);
     assert.match(text(panel.find, "[data-test=stewards-status]"), /running/);
     assert.match(text(panel.find, "[data-test=steward-line]"), /Its queue[\s\S]*Upcoming[\s\S]*no\. 57/);

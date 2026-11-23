@@ -1115,7 +1115,7 @@ The post a board gives its watch (`[watch]`: `steward = …`, `stalled`, `pool`,
 agents, owned by the board (`board:<id>`, `task-<board>-<n>`), each keep at most `pool` cards (5 by default) and are told, once per
 stop, of a card that is **stalled**. They ask the card's handler to say why and move no card, nothing waits for them (ADR 0046).
 It is not a Stage Steward (that one watches a state and hears of each entry) nor a Board Steward (that one talks to the Director about the
-whole board). French: *task steward*, *gardien de cartes*.
+whole board). French: *task steward*, *gardien de cartes* is avoided: *gardien* is a document's keeper alone.
 _Avoid_: Master (the former word, ADR 0074), taskmaster (v4's `tm-<board>-<n>`, with its custody, its escalation and its daily cost cap: not what v5 has), supervisor, watcher
 
 **Try**:
