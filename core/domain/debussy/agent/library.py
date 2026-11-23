@@ -40,7 +40,7 @@ from pathlib import Path, PurePosixPath
 from debussy.agent import context
 from debussy.agent.avatars import offers
 from debussy.agent.identity import AGENTS, Agent
-from debussy.agent.lockfile import FILE, Line, Source, is_folder, parse_source
+from debussy.agent.lockfile import FILE, Line, Source, is_folder, parse_source, walkable
 from debussy.agent.skills import OWN, SKILL, checked_skill, front_matter, funnel, new_skill, set_skills, skills_of
 from debussy.agent.templates import offers as offered_agents
 from debussy.agent.upstream import SHORT, Upstream
@@ -48,7 +48,7 @@ from debussy.agent.views import LibrarySkill, SkillDetail, SkillSource
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 
-SKIPPED = {"node_modules"}  # and every hidden folder
+SKIPPED = {"node_modules"}  # skipped when a library is scanned; a hidden folder is walked (but `.git`) and a visible path wins on a name
 DEPTH = 5
 FILES = 100
 
@@ -75,9 +75,9 @@ def _hidden(rel: Path) -> bool:
 def _scan(root: Path) -> dict[str, Path]:
     """The skills a folder holds: each `SKILL.md`'s folder, by its name (its head's `name`, else its folder's), the first found winning."""
     found: dict[str, Path] = {}
-    for md in sorted(root.rglob(SKILL)):
+    for md in sorted(root.rglob(SKILL), key=lambda m: (any(x.startswith(".") for x in m.relative_to(root).parts), m)):
         rel = md.relative_to(root).parts
-        if len(rel) > DEPTH or SKIPPED & set(rel) or any(x.startswith(".") for x in rel) or not md.is_file():
+        if len(rel) > DEPTH or SKIPPED & set(rel) or not all(walkable(x) for x in rel[:-1]) or not md.is_file():
             continue
         name = front_matter(md.read_text(errors="replace")).get("name") or (md.parent.name if rel[:-1] else root.name)
         try:
@@ -383,10 +383,9 @@ class Library:
         here = self._up.copy(ref)
         if not here.is_dir():
             return shown(None, "", str(here), "pas encore copiée sur cette machine : « Vérifier » la copie")
-        root = here / parse_source(ref).folder
         commit = self._up.commit(ref)
-        if not root.is_dir():
-            return shown(None, commit, str(root), f"{parse_source(ref).folder} n'est plus un dossier du dépôt")
+        if (root := self._up.root(ref)) is None:
+            return shown(None, commit, str(here / parse_source(ref).folder), f"{parse_source(ref).folder} n'est plus un dossier du dépôt")
         return shown(len(_scan(root)), commit, str(root), avatars=len(offers(root)), agents=len(offered_agents(root)))
 
     def _unfit(self, source: Source, root: Path) -> DomainError | None:
