@@ -1382,7 +1382,7 @@ class RelationArtifact(View):
 
 
 class RelationMission(View):
-    """One assignment of a party (nested in `RelationParty.missions`, not exported): its key and name, the title of its newest session
+    """One mission of a party, an assignment or a sub-session (nested in `RelationParty.missions`, not exported): its key and name, the title of its newest session
     (empty if none), its sessions (ids), when it was born and its own states, the same step function as the party's."""
 
     key: str
@@ -1394,11 +1394,11 @@ class RelationMission(View):
 
 
 class RelationParty(View):
-    """Who took part in a card: the Director, an agent under one parent (ADR 0089: its missions, the assignments of the card, and their
-    sessions, one party; the handler at depth 0, a delegation at depth 1, 2…), or another (the engine, a session of no card). `key`:
-    `director`, the key of the party's oldest mission (`assignment:<id>`), `engine:…`, or a session's id; `owner`: the key of the
+    """Who took part in a card: the Director, an agent under one parent (ADR 0089: its missions, an assignment of the card or a sub-session of
+    one of its sessions, and their sessions, one party; the handler at depth 0, a delegation at depth 1, 2…), or another (the engine, a session of no card). `key`:
+    `director`, the key of the party's oldest mission (`assignment:<id>` or `session:<id>`), `engine:…`, or a session's id; `owner`: the key of the
     parent party, `card:<n>` for the card's own; `entered`: its rank among the delegations by first exchange (1, 2…; 0 for the others);
-    `missions`: its assignments, the oldest first; `also`: the keys of the other parties of the same agent, under other parents."""
+    `missions`: its assignments and sub-sessions, the oldest first; `cost_usd`: what its own sessions cost, not their delegates' (those are parties); `also`: the keys of the other parties of the same agent, under other parents."""
 
     key: str
     name: str

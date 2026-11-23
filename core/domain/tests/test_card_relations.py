@@ -77,6 +77,150 @@ def say(world, to, text, sender):
     return world.sessions.tell(Tell(name=to, text=text), Caller("session", sender))
 
 
+def sub(world, parent, name, role="", text="Fais-le."):
+    """A sub-session `name` of the session `parent` (an id), told `text` by it: what `session tell --create` makes."""
+    return world.sessions.tell(
+        Tell(name=name, text=text, start=Start(owner=f"session:{parent}", role=role, cwd="/w")), Caller("session", parent)
+    )
+
+
+def test_a_sub_session_of_the_handler_is_a_party_under_it_entered_in_its_order_with_its_runs_and_state(world, card):
+    me = world.sessions.get(f"card-{card}").session.id
+    at(world, "10:01:00")
+    archi = sub(world, me, "archi", "architect")
+    at(world, "10:02:00")
+    dev = sub(world, me, "dev", "developer")
+    world.agent.finish(archi.run)
+    world.agent.finish(dev.run)
+    world.sessions.sweep()
+    got = world.cards.relations(str(card))
+    [root] = [p for p in got.parties if p.depth == 0 and p.kind == "assignment"]
+    [a, d] = [p for p in got.parties if p.depth == 1]
+    assert (a.owner, d.owner) == (root.key, root.key)
+    assert (a.entered, d.entered) == (1, 2)
+    assert (a.key, d.key) == (f"session:{archi.session}", f"session:{dev.session}")
+    assert (len(a.runs), len(d.runs)) == (1, 1) and (a.states[-1].state, d.states[-1].state) == ("done", "done")
+
+
+def test_what_the_handler_and_its_sub_session_said_is_in_the_messages_and_in_one_exchange(world, card):
+    me = world.sessions.get(f"card-{card}").session.id
+    at(world, "10:01:00")
+    archi = sub(world, me, "archi", "architect", text="Conçois-le.")
+    at(world, "10:02:00")
+    say(world, f"card-{card}", "Voici le plan.", archi.session)
+    got = world.cards.relations(str(card))
+    [_, down, up] = got.messages
+    assert (down.text, up.text) == ("Conçois-le.", "Voici le plan.")
+    [_, e] = got.exchanges
+    [root, aide] = [p for p in got.parties if p.kind == "assignment"]
+    assert (e.a, e.b, e.down, e.up) == (root.key, aide.key, 1, 1)
+
+
+def test_a_sub_session_is_a_party_one_level_deeper_under_the_sub_session_that_created_it(world, card):
+    me = world.sessions.get(f"card-{card}").session.id
+    mother = sub(world, me, "mere", "architect")
+    sub(world, mother.session, "fille", "developer")
+    got = world.cards.relations(str(card))
+    [_, m, f] = [p for p in got.parties if p.kind == "assignment"]
+    assert (m.depth, f.depth, f.owner) == (1, 2, m.key)
+
+
+def test_a_delegation_s_sub_session_hangs_under_the_delegation(world, card):
+    told = delegate(world, card, "archi-1", "architect")
+    sub(world, told.session, "aide", "developer")
+    got = world.cards.relations(str(card))
+    [archi] = [p for p in got.parties if p.agent == "architect"]
+    [aide] = [p for p in got.parties if p.agent == "developer"]
+    assert (archi.key.startswith("assignment:"), aide.depth, aide.owner) == (True, 2, archi.key)
+
+
+def test_sub_sessions_of_one_agent_under_one_parent_are_one_party_with_their_missions(world, card):
+    me = world.sessions.get(f"card-{card}").session.id
+    at(world, "10:01:00")
+    first = sub(world, me, "dev-1", "developer")
+    sub(world, me, "dev-2", "developer")
+    sub(world, me, "dev-3", "developer")
+    got = world.cards.relations(str(card))
+    [dev] = [p for p in got.parties if p.depth == 1]
+    assert (dev.key, dev.name, dev.sessions, len(dev.missions)) == (f"session:{first.session}", "dev-1", 3, 3)
+
+
+def test_a_sub_session_and_an_assignment_of_one_agent_under_one_parent_are_one_party(world, card):
+    me = world.sessions.get(f"card-{card}").session.id
+    at(world, "10:01:00")
+    told = delegate(world, card, "dev-1", "developer")
+    at(world, "10:02:00")
+    sub(world, me, "dev-2", "developer")
+    got = world.cards.relations(str(card))
+    [dev] = [p for p in got.parties if p.depth == 1]
+    assert [m.key.split(":")[0] for m in dev.missions] == ["assignment", "session"]
+    assert dev.key == world.assignments.get("dev-1").assignment.key and told.session in [r.session for r in dev.runs]
+
+
+def test_a_sub_session_with_no_role_is_a_party_of_its_own(world, card):
+    me = world.sessions.get(f"card-{card}").session.id
+    sub(world, me, "aide-1")
+    sub(world, me, "aide-2")
+    got = world.cards.relations(str(card))
+    parties = [p for p in got.parties if p.depth == 1]
+    assert [(p.name, p.persona) for p in parties] == [("aide-1", ""), ("aide-2", "")]
+
+
+def test_a_sub_session_with_a_role_is_shown_by_its_agent_s_name(world, card):
+    me = world.sessions.get(f"card-{card}").session.id
+    sub(world, me, "archi", "architect")
+    got = world.cards.relations(str(card))
+    [p] = [p for p in got.parties if p.depth == 1]
+    assert p.persona == world.assignments.agent_names(["architect"])["architect"] and not p.has_face
+
+
+def test_each_party_costs_its_own_sessions_and_the_parties_add_up_to_the_card_s_cost(world, card):
+    me = world.sessions.get(f"card-{card}").session.id
+    handler = world.sessions.get(f"card-{card}").runs[-1]
+    world.agent.finish(handler.id, cost=1.0)
+    helper = sub(world, me, "archi", "architect")
+    world.agent.finish(helper.run, cost=2.0)
+    world.sessions.sweep()
+    got = world.cards.relations(str(card))
+    assert [p.cost_usd for p in got.parties if p.kind == "assignment"] == [1.0, 2.0]
+    assert sum(p.cost_usd for p in got.parties) == world.cards.cost(str(card)).total_usd == 3.0
+
+
+def test_the_handler_is_idle_while_its_sub_session_runs(world, card):
+    me = world.sessions.get(f"card-{card}").session.id
+    handler = world.sessions.get(f"card-{card}").runs[-1]
+    at(world, "10:01:00")
+    world.agent.finish(handler.id)
+    world.sessions.sweep()
+    at(world, "10:02:00")
+    helper = sub(world, me, "archi", "architect")
+    at(world, "10:03:00")
+    world.agent.finish(helper.run)
+    world.sessions.sweep()
+    got = world.cards.relations(str(card))
+    [root, _] = [p for p in got.parties if p.kind == "assignment"]
+    assert "idle" in [s.state for s in root.states]
+
+
+def test_a_card_of_before_shows_its_sub_sessions_as_the_ledger_kept_them(world, card, tmp_path):
+    me = world.sessions.get(f"card-{card}").session.id
+    at(world, "10:01:00")
+    far = sub(world, me, "farrenc-34", "architect")
+    at(world, "10:02:00")
+    viv = sub(world, me, "vivaldi-34", "developer")
+    world.agent.finish(far.run)
+    world.agent.finish(viv.run)
+    world.sessions.sweep()
+    world.sessions.archive(far.session)
+    world.sessions.archive(viv.session)
+    world.cards.progress(str(card), "Fait", Caller("session", viv.session))
+    got = world.cards.relations(str(card))
+    [far_p, viv_p] = [p for p in got.parties if p.depth == 1]
+    assert (far_p.name, far_p.entered, far_p.states[-1].state) == ("farrenc-34", 1, "archived")
+    assert (viv_p.name, viv_p.entered, viv_p.states[-1].state) == ("vivaldi-34", 2, "archived")
+    assert [(m.sender, m.text) for m in got.messages if m.kind == "journal"] == [(viv_p.key, "Fait")]
+
+
 def test_the_delegations_enter_in_the_order_of_their_first_exchange_and_the_others_have_no_rank(world, card):
     at(world, "10:01:00")
     delegate(world, card, "dev-1", "developer")
@@ -371,13 +515,18 @@ def test_a_party_groups_its_deposits_by_type_in_the_order_of_the_first_one_with_
     assert got.parties[0].artifacts == []
 
 
-def test_a_sub_session_deposit_goes_to_the_party_of_its_parent_session_but_its_messages_stay_out():
-    boss = member("assignment:1", "card-1", depth=0, owner="card:1", received=[said(1, "t", "sub", "s-assignment:1")])
+def test_a_sub_session_mission_is_a_party_its_deposit_its_lines_and_its_messages_are_its_own():
+    boss = member("assignment:1", "card-1", depth=0, owner="card:1", agent="card-handler")
+    aide = member("session:sub", "aide", depth=1, owner="assignment:1", sessions=["sub"], received=[said(1, "t", "s-assignment:1", "sub")])
     lines = [deposit_line(5, "t", "sub", "spec", 1, "Spec"), rel.Line(6, "t", "sub", "progress", "Fait")]
-    got = rel.relations(1, "a", "b", True, [boss], lines, within={"sub": "s-assignment:1"})
-    assert [(m.id, m.kind, m.sender) for m in got.messages] == [("j5", "deposit", "assignment:1")]
-    assert [a.type for a in got.parties[1].artifacts] == ["spec"]
-    assert [p.kind for p in got.parties] == ["director", "assignment"]
+    got = rel.relations(1, "a", "b", True, [boss, aide], lines)
+    assert [(m.id, m.kind, m.sender) for m in got.messages] == [
+        ("m1", "message", "assignment:1"),
+        ("j5", "deposit", "session:sub"),
+        ("j6", "journal", "session:sub"),
+    ]
+    assert [p.key for p in got.parties if p.artifacts] == ["session:sub"] and got.parties[1].artifacts == []
+    assert [p.key for p in got.parties] == ["director", "assignment:1", "session:sub"]
 
 
 def test_a_deposit_of_a_session_given_by_hand_stays_ignored():
@@ -420,7 +569,9 @@ def deposit(world, card, type, tmp_path, name, who):
     return world.cards.deposit(str(card), type, f, Caller("session", who))
 
 
-def test_a_deposit_carries_the_version_the_tab_shows_a_seal_opens_a_second_one_and_a_sub_session_deposits_for_its_parent(world, tmp_path):
+def test_a_deposit_carries_the_version_the_tab_shows_a_seal_opens_a_second_one_and_a_sub_session_deposits_for_its_own_party(
+    world, tmp_path
+):
     world.define("deposits", DEPOSITS)
     world.at = "2026-11-08T10:00:00Z"
     card = world.cards.create(NewCard(title="Une carte", board="deposits")).id
@@ -435,14 +586,15 @@ def test_a_deposit_carries_the_version_the_tab_shows_a_seal_opens_a_second_one_a
     deposit(world, card, "spec", tmp_path, "c.md", helper.session)
     world.cards.progress(str(card), "Dit par la sous-session", Caller("session", helper.session))
     got = world.cards.relations(str(card))
-    [handler] = [p for p in got.parties if p.kind == "assignment"]
-    assert [(a.type, a.label, a.version, len(a.deposits)) for a in handler.artifacts] == [("spec", "Spec", 2, 2), ("code", "Code", 1, 1)]
+    [handler, aide] = [p for p in got.parties if p.kind == "assignment"]
+    assert [(a.type, a.label, a.version, len(a.deposits)) for a in handler.artifacts] == [("spec", "Spec", 1, 1), ("code", "Code", 1, 1)]
+    assert [(a.type, a.label, a.version, len(a.deposits)) for a in aide.artifacts] == [("spec", "Spec", 2, 1)]
     assert [(m.kind, m.artifact, m.version) for m in got.messages if m.kind == "deposit"] == [
         ("deposit", "spec", 1),
         ("deposit", "code", 1),
         ("deposit", "spec", 2),
     ]
-    assert [m for m in got.messages if m.kind == "journal" and m.sender == handler.key] == []
+    assert [(m.sender, m.text) for m in got.messages if m.kind == "journal"] == [(aide.key, "Dit par la sous-session")]
 
 
 # A party is an agent under one parent: its missions (assignments) and their sessions make one.

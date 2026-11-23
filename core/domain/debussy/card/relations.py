@@ -1,15 +1,14 @@
 """relations: who worked on a card, with whom, and what they said, read in one place. It touches no file, no process, no ledger: it is
-handed what the registry holds of the card's assignments (`Member`: their sessions, runs and the messages their sessions received) and
+handed what the registry holds of the card's missions (`Member`: their sessions, runs and the messages their sessions received) and
 the lines of its journal, and returns the brick's view (`CardRelations`).
 
-    parties      the Director; the card's assignments, each with its depth (its handler at 0, a delegation at 1, 2…), one party
-                 whatever its number of sessions; and any other sender (the engine, a session of no card), by its key and its name
-    messages     what each session of each assignment received, put on the parties of its sender and its receiver; a line of the
+    parties      the Director; the card's missions (its assignments and the sub-sessions of their sessions), each with its depth
+                 (its handler at 0, a delegation at 1, 2…), one party whatever its number of sessions; and any other sender (the engine, a session of no card), by its key and its name
+    messages     what each session of each mission received, put on the parties of its sender and its receiver; a line of the
                  journal signed by a session of a party goes from that party to the Director (a `deposit` when it deposits an
-                 artifact: its type and version, which the party's `artifacts` group; a sub-session's is its parent session's party's,
-                 `within`). A message between two sessions of one
-                 assignment (a relief at the context threshold) says nothing between parties and is left out; so are the messages of the
-                 sub-sessions of a session and of the sessions given to the card by hand (`ignored`: they belong to no party)
+                 artifact: its type and version, which the party's `artifacts` group). A message between two sessions of one
+                 mission (a relief at the context threshold) says nothing between parties and is left out; so are the messages of the
+                 sessions given to the card by hand (`ignored`: they belong to no party)
     exchanges    one per pair of parties that spoke; `a` is the Director if it is one, else the owner of the other, else the `other`
                  party, else the one that entered first; ranged by first message
     entered      the delegations, numbered by the order of their first exchange
@@ -88,7 +87,7 @@ class Sent:
 
 @dataclass(frozen=True)
 class Member:
-    """An assignment of the card: its key and name, who owns it (`owner`, `owner_name`), its depth, who it is (`agent`, `persona`), its
+    """A mission of the card, an assignment or a sub-session: its key and name, who owns it (`owner`, `owner_name`), its depth, who it is (`agent`, `persona`), its
     sessions (ids), what they cost together, their runs and the messages they received; `title` is its newest session's, `born_at`
     when it was given."""
 
@@ -149,11 +148,9 @@ def relations(
     members: Sequence[Member],
     lines: Iterable[Line] = (),
     ignored: Collection[str] = (),
-    within: Mapping[str, str] = {},
 ) -> CardRelations:
-    """The card's relations. `members`: its assignments, the card's own first (the oldest is its handler), then the delegations;
-    `lines`: its journal, those written by a session; `ignored`: the sessions that are no party's (given by hand); `within`: each
-    sub-session of a party's session, by the session it hangs from: its deposits are its party's, its messages are none's."""
+    """The card's relations. `members`: its missions (assignments and sub-sessions), the card's own first (the oldest is its handler), then the delegations;
+    `lines`: its journal, those written by a session; `ignored`: the sessions that are no party's (given by hand)."""
     assignments = members
     members, missions, also = _group(assignments)
     of = {s: m for m in members for s in m.sessions}
@@ -167,7 +164,7 @@ def relations(
             return DIRECTOR
         if sender in of:
             return of[sender].key
-        if sender in ignored or sender in within:
+        if sender in ignored:
             return None
         other.setdefault(sender, (sender, name))
         return sender
@@ -179,12 +176,12 @@ def relations(
                 said.append(_Said(f"m{x.id}", x.at, "message", a, m.key, x.preamble, x.text, "", x.run, (0, x.id)))
     for m in members:
         for y in m.sent:
-            if y.to in of or y.to in ignored or y.to in within:  # to a party, it is among what its party received
+            if y.to in of or y.to in ignored:  # to a party, it is among what its party received
                 continue
             other.setdefault(y.to, (y.to, y.to_name))
             said.append(_Said(f"m{y.id}", y.at, "message", m.key, y.to, y.preamble, y.text, "", "", (0, y.id)))
     for ln in lines:
-        session = ln.session if ln.session in of else within.get(ln.session, "") if ln.artifact else ""
+        session = ln.session
         if session in of:
             how = "deposit" if ln.artifact else "journal"
             said.append(
