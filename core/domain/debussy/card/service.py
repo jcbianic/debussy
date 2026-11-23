@@ -1320,7 +1320,7 @@ class Cards:
             awaited=j.awaiting(awaited, journal, held, w, names, now),
             ahead=j.awaiting(ahead, journal, held, w, names, now),
             waiting=j.waiting(asked, journal, names),
-            course=j.course(journal, w, c.state, now),
+            course=j.course(journal, w, cycle_rules.course(facts) if cycle_rules else [], c.state, now, [x.id for x in awaited]),
             since=j.since(journal),
             groups=j.groups(journal, held, w, names, awaited, working),
             waited=j.waited(journal, w),

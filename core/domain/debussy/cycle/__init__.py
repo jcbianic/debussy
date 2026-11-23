@@ -21,6 +21,8 @@ Its interface is this package:
     rules.artifact(facts, "diff")                  # a type of artifact the card's type declares, or refused
     rules.allow(facts, "framing", "go", ""); rules.allow_write(facts, "question", "session")
     rules.allow_write(facts, "answer", "director", to=7)    # an answer names the line it answers (`answers`)
+    rules.course(facts)                            # the shape of the card's type's course (`StageShape`: stages cut by its decisions, the
+                                                   # decisions before the state each opens, the place of each type of artifact), built once per type
     rules.sort("doing")                            # a state's `Sort` (`Sort()` when it declares none): the order of its cards, `.key(number, entered, word)`
     rules.writable(facts, "director"); rules.waiting(facts); rules.weighed    # the kinds it may write; the lines that wait
     rules.demand(facts, "", ["shots"], ["proto"]); rules.ask_steps(facts); rules.demands(facts)    # a demand, its steps, what was demanded
@@ -31,7 +33,7 @@ Its interface is this package:
 
     Cycle, State, CardType, Column, Post, Activity, Watch, Sort, Targets, Gap, the conditions    what a board's grammar builds a cycle of
 
-Behind it, its files, all pure: model.py (the words and their rules), judge.py (`Cycle`, its judgement), views.py (what crosses the
+Behind it, its files, all pure: model.py (the words and their rules), judge.py (`Cycle`, its judgement), course.py (the shape of a type's course), views.py (what crosses the
 interface), rules.py (`CycleRules`, `Cycles`). Refusals are `kernel.errors.DomainError`s."""
 
 from debussy.cycle.judge import Cycle
@@ -76,12 +78,15 @@ from debussy.cycle.views import (
     ArtifactTypeView,
     CardTypeView,
     ColumnView,
+    DecisionShape,
     DecisionView,
     DemandedView,
     JournalKindView,
     MoveView,
+    PieceView,
     PostView,
     RetypeView,
+    StageShape,
     StateView,
     StepView,
     WaitingView,
@@ -109,6 +114,7 @@ __all__ = [
     "Cycles",
     "Decided",
     "Decision",
+    "DecisionShape",
     "DecisionView",
     "Demanded",
     "DemandedView",
@@ -122,10 +128,12 @@ __all__ = [
     "Line",
     "MoveView",
     "Option",
+    "PieceView",
     "Post",
     "PostView",
     "RetypeView",
     "Sort",
+    "StageShape",
     "State",
     "StateView",
     "StepView",

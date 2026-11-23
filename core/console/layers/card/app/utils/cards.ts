@@ -62,7 +62,7 @@ export type CardWaitingLine = Schemas["WaitingLine"];
 export type CardReply = { kind: string; to: number; text: string; files?: File[] };
 /** A state of the card's board on its course: its visits, the time spent there, current, visited or never. */
 export type CardStep = Schemas["CourseStep"];
-/** A big step of the course, a column of its board: its states as steps, the time spent in all of them. */
+/** A stage of the course, cut by the decisions of the card's type: its states as steps, the time spent in all of them, its decisions and its pieces. */
 export type CardStage = Schemas["CourseStage"];
 /** A category of artifacts (its board's `group`) and its types. */
 export type CardGroup = Schemas["ArtifactGroup"];
@@ -705,7 +705,7 @@ export function cardRailAction(d: Pick<CardDetail, "card" | "activity" | "awaite
   return open ? { label: t("card.rail.openPull"), href: open.url } : null;
 }
 
-/** Where the card is on its course: its place among all the states it may go through, and the state's label. */
+/** Where the card is on its course: its place among the states of its type's path (every stage's, in order), and the state's label. */
 export function cardRailCourse(course: readonly CardStage[]): { at: number; of: number; label: string } | null {
   const steps = course.flatMap((g) => g.steps);
   const at = steps.findIndex((s) => s.status === "current");

@@ -6,21 +6,21 @@ import Course from "./Course.vue";
 
 const COURSE: CardStage[] = [
   {
-    stage: "frame", label: "Cadrage", status: "visited", seconds: 14_940,
+    stage: "frame", label: "Cadrage", status: "visited", seconds: 14_940, result: false, decisions: [], pieces: [],
     steps: [
       { state: "idea", label: "Idée déposée", status: "visited", visits: [{ entered: "a", left: "b" }], seconds: 3_600 },
       { state: "framing", label: "Cadrage rédigé", status: "visited", visits: [{ entered: "b", left: "c" }], seconds: 11_340 },
     ],
   },
   {
-    stage: "build", label: "Construction", status: "current", seconds: 136_800,
+    stage: "build", label: "Construction", status: "current", seconds: 136_800, result: false, decisions: [], pieces: [],
     steps: [
       { state: "planning", label: "Plan", status: "visited", visits: [{ entered: "c", left: "d" }], seconds: 60 },
       { state: "implementation", label: "Implémentation", status: "current", visits: [{ entered: "d", left: null }], seconds: 136_740 },
       { state: "review", label: "Revue", status: "never", visits: [], seconds: 0 },
     ],
   },
-  { stage: "ship", label: "Atterrissage", status: "never", seconds: 0, steps: [{ state: "landing", label: "Atterrissage", status: "never", visits: [], seconds: 0 }] },
+  { stage: "ship", label: "Atterrissage", status: "never", seconds: 0, result: true, decisions: [], pieces: [], steps: [{ state: "landing", label: "Atterrissage", status: "never", visits: [], seconds: 0 }] },
 ];
 
 test("the course draws a segment per stage with its time, and a dot per state, the current one named", async () => {

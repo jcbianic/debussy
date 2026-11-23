@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A card's course on its board: a segment per stage (a column of the board), as wide as it has states, with the time spent in it;
+// A card's course: a segment per stage (cut by the decisions of its type, `cycle.course`), as wide as it has states, with the time spent in it;
 // in each, a dot per state, the one the card is at named (unless it is alone in its stage, whose label says it). A click puts a state forward (`focus`: the journal shows what was written
 // there), a second one takes it back.
 import type { CardStage } from "../../utils/cards";

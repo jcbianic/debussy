@@ -5,11 +5,12 @@ import type { CardDetail } from "../../utils/cards.ts";
 import RailSummary from "./RailSummary.vue";
 
 const NOW = Date.parse("2026-11-14T12:00:00Z");
-const stage = (...status: string[]) => ({ stage: "", label: "", status: "current", seconds: 0, steps: status.map((s, i) => ({ state: `s${i}`, label: `Étape ${i}`, status: s, visits: [], seconds: 0 })) });
+// stages cut by the decisions of the type: the count runs over the states of all of them, in order
+const stage = (id: string, from: number, ...status: string[]) => ({ stage: id, label: "", status: "current", seconds: 0, result: false, decisions: [], pieces: [], steps: status.map((s, i) => ({ state: `s${from + i}`, label: `Étape ${from + i}`, status: s, visits: [], seconds: 0 })) });
 const detail = (word: string, more: Partial<CardDetail> = {}): CardDetail => ({
   card: { id: 1, archived_at: null, state: "build" },
   activity: { word, since: "2026-11-14T11:00:00Z", progress: "", cost_usd: 1.5, jobs: [] },
-  awaited: [], waiting: [], course: [stage("visited", "current", "never")], groups: [],
+  awaited: [], waiting: [], course: [stage("a", 0, "visited", "current"), stage("b", 2, "never")], groups: [],
   ...more,
 }) as unknown as CardDetail;
 
