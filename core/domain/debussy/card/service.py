@@ -505,6 +505,15 @@ class Cards:
             found = self._store.cards(numbers.values()) if numbers else {}
         return {o: found[n].title for o, n in numbers.items() if n in found}
 
+    def aside(self, owner: str) -> bool:
+        """Whether `owner` (`card:<n>`) is a card the Director put aside (ADR 0059); any other owner is not. What Agent says of an
+        assignment's launch, so that Session does not resume a session of a card put aside after a quota cut (ADR 0092, D5)."""
+        kind, _, ref = owner.partition(":")
+        if kind != "card" or not ref.isdigit():
+            return False
+        with self._lock:
+            return int(ref) in self._store.paused([int(ref)])
+
     def held(self, board: str) -> int:
         """How many cards the board has, archived ones too: what goes with it when it is deleted."""
         with self._lock:
@@ -2853,6 +2862,7 @@ class Cards:
             paused_since=pause[0] if pause else "",
             paused_reason=pause[1] if pause else "",
             failure=handler.failure if handler is not None and doing.word == "failed" else "",
+            quota_cut_at=handler.cut_at if handler is not None else "",
             missed=list(missed),  # type: ignore[arg-type]
             jobs=[
                 CardJob(

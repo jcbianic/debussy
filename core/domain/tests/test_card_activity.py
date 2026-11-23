@@ -17,7 +17,7 @@ from debussy.card.model import waits_for_the_director
 from debussy.journal import Journal
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
-from debussy.session import Attachment, LaunchTerms, SetCeilings, Start, Tell
+from debussy.session import Attachment, LaunchTerms, RateWindowView, SetCeilings, Start, Tell
 
 ACT = """
 [board]
@@ -219,6 +219,42 @@ def test_a_failed_handler_relaunched_while_the_capacity_is_full_is_queued(act):
     assert d.handler is not None and d.handler.status == "failed"  # its runs say so; the message waits
     # dated from the arrival of the message that waits, not from the failure
     assert (d.activity.word, d.activity.since) == ("queued", act.sessions.get(d.handler.name).messages[-1].at)
+
+
+def cut_by_quota(w, name="card-1"):
+    """The handler's latest run ends the way the quota cuts one: failed, a window refused on its last reading."""
+    run = w.sessions.get(name).runs[-1].id
+    w.agent.rate_limits(run, RateWindowView(kind="seven_day", used=1.0, resets_at="2099-01-01T00:00:00Z", status="rejected"))
+    end_run(w, name, rc=1, error=True)
+
+
+def test_a_card_whose_handler_the_quota_cut_is_queued_not_failed_and_nobody_is_told(act):
+    c = new(act)
+    act.paused = True  # a gate holds what would start, as a closed quota does
+    cut_by_quota(act)
+    d = act.cards.get(c)
+    assert d.handler is not None and d.handler.status == "held"
+    assert (d.activity.word, d.activity.failure, d.activity.quota_cut_at != "") == ("queued", "", True)
+    assert not waits_for_the_director(d.activity.word, d.activity.failure)
+    assert act.cards.get(c).activity.stalled is False
+
+
+def test_a_card_whose_handler_failed_for_another_reason_stays_failed_without_a_quota_cut(act):
+    c = new(act)
+    end_run(act, rc=1, error=True)
+    a = act.cards.get(c).activity
+    assert (a.word, a.quota_cut_at) == ("failed", "")
+
+
+def test_a_card_put_aside_after_a_quota_cut_stays_so_when_the_gate_opens_and_resumes_after(act):
+    c = new(act)
+    act.cards.pause(c, DIRECTOR)  # a run under way finishes, nothing is killed
+    cut_by_quota(act)  # the sweep that settles it finds the gate open: the card is aside, nothing is re-armed
+    assert len(act.sessions.get("card-1").runs) == 1
+    assert act.cards.get(c).activity.word == "paused"
+    act.cards.resume(c, DIRECTOR)
+    act.sessions.sweep()
+    assert len(act.sessions.get("card-1").runs) == 2  # re-armed with the note once resumed
 
 
 def test_a_card_whose_handler_the_pause_refused_is_unstarted_and_relaunching_starts_it(act):

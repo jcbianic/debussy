@@ -374,6 +374,7 @@ class World:
             places=lambda owners: {**self.boards.named(owners), **self.cards.named(owners)},
             team=lambda owner: self.team(owner),
             threads=THREADS,
+            paused=lambda owner: self.cards.aside(owner),
             clock=clock,
         )
         self.terms_of: Callable[[str, str], Any] = lambda owner, role: self.assignments.terms(
