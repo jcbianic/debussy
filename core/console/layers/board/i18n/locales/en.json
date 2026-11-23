@@ -372,7 +372,15 @@
       "fullTitle": "Its context has reached the threshold: it is relieved at its next run",
       "full": "full",
       "archivedTag": "archived",
-      "archive": "Archive {name}"
+      "done": "Done",
+      "dropped": "Dropped",
+      "doneOf": "Done {name}",
+      "droppedOf": "Dropped {name}",
+      "workingTitle": "It is working: wait for its run to end",
+      "outcome": {
+        "done": "done",
+        "dropped": "dropped"
+      }
     },
     "panel": {
       "routine": "Board {board} · routine, a cadence of the board",

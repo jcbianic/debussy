@@ -335,6 +335,20 @@ class Assignments:
             self._sessions.archive(s.id, caller, reason)
         return len(held)
 
+    def close(self, key: str, outcome: str, caller: Caller = DIRECTOR) -> AssignmentView:
+        """The conversation `key` closed by its outcome, `done` or `dropped` (ADR 0092): its sessions and its delegations' archived as
+        `archive` does (WORKING while anything works, nothing archived or written then), then the outcome kept on the assignment. The two
+        steps share no transaction (Session opens its own): the view gives an outcome only to an archived assignment, so a stop between
+        them shows only « archived », and a second `close` ends the job. The last word stands: `done` may become `dropped`."""
+        word = d.checked_outcome(outcome)
+        with self._lock:
+            a = self._need(key)
+        self.archive(key, caller, "conversation faite" if word == "done" else "conversation abandonnée")
+        with self._lock:
+            assert a.entry.id is not None
+            self._store.set_outcome(a.entry.id, word)
+        return self.get(key, named=False).assignment
+
     def _below(self, owners: Sequence[str]) -> list[str]:
         """These owners, then the assignments they hold and the delegations below those, down the chain (`RETIRE_DEPTH`)."""
         keys = list(dict.fromkeys(owners))

@@ -3,7 +3,7 @@
 // both by the Session layer's own rule (`buildChat`). Read while the panel is open only (but the default steward's persona, read once): its read again and again, its trace while a run
 // goes and when a run starts or ends. Which conversation a message reaches by default is the gateway's rule: nothing is picked until the
 // Director picks one.
-/** `detail`: the board as read; `reload`: reads it again (after an archiving). */
+/** `detail`: the board as read; `reload`: reads it again (after a closing). */
 export function useBoardSteward(detail: Ref<BoardDetail | null | undefined>, reload: () => Promise<unknown>) {
   const tongue = useTongue();
   const api = useBoardsApi();
@@ -11,7 +11,7 @@ export function useBoardSteward(detail: Ref<BoardDetail | null | undefined>, rel
   const picked = ref("");   // a conversation's name; "": the board's default
   const fresh = ref(false);   // a new conversation being begun
   const archived = ref(false);   // the archived conversations drawn too
-  const archiving = useAct();
+  const closing = useAct();
   const retitling = useAct();
 
   const conversations = computed(() => detail.value?.conversations ?? []);
@@ -60,12 +60,13 @@ export function useBoardSteward(detail: Ref<BoardDetail | null | undefined>, rel
     if (fresh.value) { picked.value = conversations.value[0]?.name ?? ""; fresh.value = false; }
     await read.refresh();
   };
-  /** A conversation archived (its session is): it leaves the list, its name is free, a message naming it wakes it. */
-  const archive = (name: string) => archiving.run(async () => {
-    const found = conversations.value.find((c) => c.name === name);
-    if (!found?.current) return;
-    await api.archiveSteward(found.current.id);
-    if (picked.value === name) picked.value = "";
+  /** A conversation closed by its outcome, `done` or `dropped` (ADR 0092), named by its key (the name is freed by the archiving): it leaves the list,
+   *  the Director's view of it leaves the panel if it was shown, and the board is read again. The core refuses it while the conversation works (WORKING). */
+  const close = (key: string, outcome: "done" | "dropped") => closing.run(async () => {
+    const found = conversations.value.find((c) => c.key === key);
+    if (!found) return;
+    await api.closeSteward(key, outcome);
+    if (picked.value === found.name) picked.value = "";
     await reload();
   });
   /** The conversation shown retitled by the Director: the board (rail and list) and the conversation are read again. */
@@ -74,5 +75,5 @@ export function useBoardSteward(detail: Ref<BoardDetail | null | undefined>, rel
     await api.annotateSteward(session.value.id, title);
     await Promise.all([reload(), read.refresh()]);
   });
-  return { retitling, retitle, open, fresh, stewardPersona, conversations, walkable, tally, selected, session, target, archived, archiving, chat, pick, step, begin, refresh, told, archive };
+  return { retitling, retitle, open, fresh, stewardPersona, conversations, walkable, tally, selected, session, target, archived, closing, chat, pick, step, begin, refresh, told, close };
 }

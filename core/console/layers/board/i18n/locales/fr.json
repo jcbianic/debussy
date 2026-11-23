@@ -372,7 +372,15 @@
       "fullTitle": "Son contexte a atteint le seuil : elle est relevée à sa prochaine exécution",
       "full": "pleine",
       "archivedTag": "archivée",
-      "archive": "Archiver {name}"
+      "done": "C'est fait",
+      "dropped": "Abandonnée",
+      "doneOf": "C'est fait {name}",
+      "droppedOf": "Abandonnée {name}",
+      "workingTitle": "Elle travaille : attendez la fin de son run",
+      "outcome": {
+        "done": "faite",
+        "dropped": "abandonnée"
+      }
     },
     "panel": {
       "routine": "Board {board} · routine, une cadence du board",

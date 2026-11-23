@@ -86,13 +86,14 @@ test("the steward's pill says in English what a click does and its two counters,
 test("the conversations with the Steward are listed in English", async () => {
   const talk = (more = {}) => ({ name: "c-1", title: "Où en est-on ?", archived: false, due: true, cost_usd: 0.5, current: null, ...more });
   await inLanguage("en", async () => {
-    const { find, findAll } = await mount(Talks, { tally: { open: 3, yours: 2 }, conversations: [talk(), talk({ name: "c-2", archived: true, due: false })], selected: "c-1", fresh: false, archived: true });
+    const { find, findAll } = await mount(Talks, { tally: { open: 3, yours: 2 }, conversations: [talk(), talk({ name: "c-2", archived: true, due: false, outcome: "done" }), talk({ name: "c-3", archived: true, due: false, outcome: "dropped" }), talk({ name: "c-4", archived: true, due: false })], selected: "c-1", fresh: false, archived: true });
     assert.equal(find("[data-test=board-talks]")!.getAttribute("aria-label"), "Conversations with the Steward");
     assert.equal(text(find, "[data-test=board-talk-new]"), "New conversation");
     assert.match(text(find, ".board-talks__archived"), /Archived/);
     assert.equal(text(find, "[data-test=board-talks-tally]"), "3 open · 2 for you");
     assert.equal(text(find, "[data-test=board-talk-full]"), "full");
-    assert.equal(find("[data-test=board-talk-archive]")!.getAttribute("aria-label"), "Archive c-1");
-    assert.match(findAll("[data-test=board-talk-row]")[1]!.textContent!, /archived/);
+    assert.equal(find("[data-test=board-talk-done]")!.getAttribute("aria-label"), "Done c-1");
+    assert.equal(find("[data-test=board-talk-dropped]")!.getAttribute("aria-label"), "Dropped c-1");
+    assert.deepEqual([1, 2, 3].map((i) => findAll("[data-test=board-talk-row]")[i]!.querySelector(".board-talks__tag")!.textContent!.trim()), ["done", "dropped", "archived"]);
   });
 });

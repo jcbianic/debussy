@@ -26,6 +26,17 @@ def test_the_agents_listed_narrowed_and_one_read_with_its_sessions(world, client
     assert client.get("/assignments/assignment:2").json()["assignment"]["current"] is None
 
 
+def test_a_conversation_is_closed_by_its_outcome_or_refused(world, client):
+    told = world.assignments.tell(AssignmentTell(name="lead-7", text="x", birth=Birth(role="lead", owner="ticket:7")))
+    assert client.post("/assignments/assignment:1/close", json={"outcome": "done"}).status_code == 409  # its run goes on
+    world.agent.finish(told.run, result="Fini.")
+    world.sessions.sweep()
+    assert client.post("/assignments/assignment:1/close", json={"outcome": "maybe"}).status_code == 422
+    done = client.post("/assignments/assignment:1/close", json={"outcome": "done"})
+    assert done.status_code == 200 and done.json()["archived"] and done.json()["outcome"] == "done"
+    assert client.post("/assignments/personne/close", json={"outcome": "done"}).status_code == 404
+
+
 def test_errors_map_to_http(world, client):
     assert client.get("/assignments/personne").status_code == 404
     assert client.get("/assignments", params={"owner": "engine:x"}).status_code == 422

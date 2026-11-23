@@ -85,16 +85,17 @@ test("a new conversation told is the one shown once born", async () => {
   await unmount();
 });
 
-test("archiving a conversation archives its session, then reads the board again, and leaves the one shown", async () => {
-  gateway.on("POST /api/sessions/s1/archive", { archived: true });
+test("closing a conversation posts its outcome by its key, leaves the one shown, then reads the board again; an unknown key asks nothing", async () => {
+  gateway.on("POST /api/assignments/assignment%3A7/close", { archived: true, outcome: "dropped" });
   let reloaded = 0;
-  const { result, unmount } = await mountComposable(() => useBoardSteward(board([talk("steward-flux", "s1")]), async () => { reloaded++; }));
+  const detail = board([{ ...talk("steward-flux", "s1"), key: "assignment:7" } as never]);
+  const { result, unmount } = await mountComposable(() => useBoardSteward(detail, async () => { reloaded++; }));
   result.pick("steward-flux");
-  assert.equal(await result.archive("steward-flux"), true);
-  assert.equal(gateway.to("POST /api/sessions/s1/archive").length, 1);
+  assert.equal(await result.close("assignment:7", "dropped"), true);
+  assert.deepEqual(gateway.to("POST /api/assignments/assignment%3A7/close").map((c) => c.body), [{ outcome: "dropped" }]);
   assert.deepEqual([reloaded, result.target.value], [1, undefined]);
-  assert.equal(await result.archive("absent"), true);   // nothing to archive: nothing is asked
-  assert.equal(gateway.to("POST /api/sessions/s1/archive").length, 1);
+  assert.equal(await result.close("assignment:99", "done"), true);   // no such conversation: nothing is asked
+  assert.equal(gateway.to("POST /api/assignments/assignment%3A99/close").length, 0);
   await unmount();
 });
 

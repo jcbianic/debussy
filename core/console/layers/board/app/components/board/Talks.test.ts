@@ -45,18 +45,30 @@ test("a new conversation being begun is the one marked, none of the rows", async
   assert.equal(rows(r)[0]!.getAttribute("aria-current"), null);
 });
 
-test("the archived ones are drawn when asked, marked, and cannot be archived again; a live one is archived from its row", async () => {
-  const conversations = [talk("a"), talk("b", { archived: true })];
+test("a live row carries « C'est fait » and « Abandonnée », each emitting close with the key and the outcome; both are off while it works; an archived one carries none and says faite, abandonnée or archivée", async () => {
+  const conversations = [
+    talk("a", { key: "assignment:1", working: false }), talk("w", { key: "assignment:2", working: true }),
+    talk("b", { archived: true, outcome: "done" }), talk("c", { archived: true, outcome: "dropped" }), talk("d", { archived: true, outcome: "" }),
+  ];
   const hidden = await mount(Talks, { ...base, conversations, selected: "a" });
-  assert.equal(rows(hidden).length, 1);
-  (rows(hidden)[0]!.querySelector("[data-test=board-talk-archive]") as HTMLElement).click();
-  assert.deepEqual(hidden.emitted.archive, [["a"]]);
+  assert.equal(rows(hidden).length, 2);
+  assert.equal(hidden.find("[data-test=board-talk-archive]"), null);
+  const [done, dropped] = ["done", "dropped"].map((k) => rows(hidden)[0]!.querySelector(`[data-test=board-talk-${k}]`) as HTMLButtonElement);
+  assert.deepEqual([done!.disabled, dropped!.disabled], [false, false]);
+  done!.click();
+  dropped!.click();
+  assert.deepEqual(hidden.emitted.close, [["assignment:1", "done"], ["assignment:1", "dropped"]]);
+  for (const k of ["done", "dropped"]) {
+    const off = rows(hidden)[1]!.querySelector(`[data-test=board-talk-${k}]`) as HTMLButtonElement;
+    assert.equal(off.disabled, true);
+    assert.ok(off.title);
+  }
   const shown = await mount(Talks, { ...base, conversations, selected: "a", archived: true });
-  assert.equal(rows(shown).length, 2);
-  assert.equal(rows(shown)[1]!.getAttribute("data-archived"), "");
-  assert.equal(rows(shown)[1]!.querySelector("[data-test=board-talk-archive]"), null);
-  const box = shown.find("[data-test=board-talk-archived]") as HTMLInputElement;
-  assert.equal(box.checked, true);
+  assert.equal(rows(shown).length, 5);
+  assert.equal(rows(shown)[2]!.getAttribute("data-archived"), "");
+  assert.equal(rows(shown)[2]!.querySelector("[data-test=board-talk-done]"), null);
+  assert.deepEqual([2, 3, 4].map((i) => rows(shown)[i]!.querySelector(".board-talks__tag")!.textContent!.trim()), ["faite", "abandonnée", "archivée"]);
+  assert.equal((shown.find("[data-test=board-talk-archived]") as HTMLInputElement).checked, true);
 });
 
 test("a conversation not yet read from a session still has a row", async () => {
