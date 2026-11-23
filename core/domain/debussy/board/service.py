@@ -67,7 +67,6 @@ from __future__ import annotations
 
 import builtins
 import re
-import tomllib
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import replace
 from functools import lru_cache
@@ -86,7 +85,7 @@ from debussy.agent import (
 from debussy.board import definition, grammar, poste, prompts
 from debussy.board import model as d
 from debussy.board import preview as screens
-from debussy.board.files import FOLDER, LIMIT, SOURCE, SUFFIX, BoardFiles, declared, offers
+from debussy.board.files import FOLDER, LIMIT, SUFFIX, BoardFiles, declared, offers
 from debussy.board.records import BoardEntry, LineKind
 from debussy.board.rules import Rules, cycles
 from debussy.board.store import BoardStore
@@ -139,9 +138,9 @@ from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import Archive, Group
 from debussy.kernel.sqlite import Ledger
-from debussy.library import SHORT, Declared, Line, Upstream
-from debussy.library import SHORT, Declared, Line, Upstream
 from debussy.kernel.text import checked_text, clipped_title, opening_title
+from debussy.library import SHORT, Declared, Upstream
+from debussy.library import Line as Pulled
 
 
 @lru_cache(maxsize=64)
@@ -210,7 +209,6 @@ class Boards:
         self._store, self._agents, self._files, self._clock = BoardStore(ledger), assignments, files, clock
         self._cwd, self._instance, self._product, self._clones = cwd, instance, product, clones_at
         self._chance, self._groups, self._archive = chance, groups, archive
-        self._lib: Declared | None = declared(upstream) if upstream is not None else None
         self._lib: Declared | None = declared(upstream) if upstream is not None else None
         self._lock = ledger.lock
         self._ids = ids or Ids(ledger)
@@ -289,13 +287,15 @@ class Boards:
             )
         if missing := screens.missing(shown):
             names = ", ".join(sorted({p.agent for p in missing}))
-            raise refused("MISSING_AGENT", f"{word} cite des agents que l'instance ne déclare pas ({names}) : tirez-les d'abord, rien n'est tiré")
+            raise refused(
+                "MISSING_AGENT", f"{word} cite des agents que l'instance ne déclare pas ({names}) : tirez-les d'abord, rien n'est tiré"
+            )
         if made := self._pulled(lib, source, path):
             raise refused("EXISTS", f"le board {made.name} ({FOLDER}/{made.name}{SUFFIX}) vient déjà de ce fichier : le fichier fait foi")
         files = self._folder()
         id = self._ids.emit("board", avoid=set(files.ids()))
         files.write(id, text)
-        lib.edit(lambda refs, lines: (refs, [*lines, Line(id, source, path, commit)]))
+        lib.edit(lambda refs, lines: (refs, [*lines, Pulled(id, source, path, commit)]))
         return BoardOffer(word=word, source=source, state="pulled", board=id)
 
     def _library(self) -> Declared:
@@ -303,7 +303,7 @@ class Boards:
             raise refused("NO_INSTANCE", "Debussy tourne sans instance : aucune bibliothèque d'où tirer un board")
         return self._lib
 
-    def _pulled(self, lib: Declared, source: str, path: str) -> Line | None:
+    def _pulled(self, lib: Declared, source: str, path: str) -> Pulled | None:
         return next((p for p in lib.lines() if p.source == source and p.path == path), None)
 
     def _load(self, word: str, source: str) -> tuple[str, str, str, BoardPreview]:

@@ -13,9 +13,7 @@ from debussy.board.definition import Definition
 from debussy.board.views import BoardPreview, PostAnswer, RoutineView, TestStepView
 
 
-def screen(
-    word: str, source: str, version: str, text: str, x: Definition, answer: Callable[[str], tuple[str, str]]
-) -> BoardPreview:
+def screen(word: str, source: str, version: str, text: str, x: Definition, answer: Callable[[str], tuple[str, str]]) -> BoardPreview:
     posts = []
     for place, agent in grammar.named(x):
         kind, where = answer(agent)

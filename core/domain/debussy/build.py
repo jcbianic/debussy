@@ -272,7 +272,13 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         upstream=upstream,
     )  # the agents the bricks above declare, the posts they give and who holds them (the instance's first), their work, what none runs
     boards = board.wire(
-        ledger, s, assignments, held=lambda id: cards.held(id), purge=lambda id: cards.purge(id), missions=lambda id: cards.served(id), upstream=upstream
+        ledger,
+        s,
+        assignments,
+        held=lambda id: cards.held(id),
+        purge=lambda id: cards.purge(id),
+        missions=lambda id: cards.served(id),
+        upstream=upstream,
     )  # a board deleted loses its cards, which are wired below
     accounts = account.wire(ledger, s, sessions)
     extensions = Extensions()  # filled once the bricks are there, for an extension is handed them

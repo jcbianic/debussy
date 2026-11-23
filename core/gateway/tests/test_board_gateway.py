@@ -444,3 +444,47 @@ def test_the_stewards_are_read_with_their_keepers_and_their_cards(client, world)
     assert (keeper["name"], watch["held"], watch["cost_usd"]) == ("task-b-1", 0, 0.0)
     assert (keeper["cards"][0]["id"], keeper["cards"][0]["n"], keeper["cards"][0]["tries"]) == (card.id, 1, 2)
     assert client.get("/boards/b/watch").status_code in (404, 405)
+
+
+def test_the_library_serves_the_boards_a_source_offers_its_screen_and_the_pull_over_http(gateway, world, tmp_path):
+    import dataclasses
+    import subprocess
+
+    from debussy import git
+    from debussy.board import BoardFiles, Boards
+    from debussy.kernel.caller import DIRECTOR
+    from debussy.library import Upstream, parse_source
+
+    root = tmp_path / "remote"
+    subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
+    (root / "boards").mkdir(parents=True)
+    (root / "boards" / "flux.toml").write_text(FLOW)
+    (root / "boards" / "casse.toml").write_text('[board]\nname = "Cassé"\n')
+    (root / "boards" / "besoin.toml").write_text(FLOW.replace('id = "card"', 'id = "card"\nhandler = "inconnu-de-tous"'))
+    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(root), "commit", "-q", "-m", "boards"], check=True)
+    up = Upstream(world.folder.parent / "library.toml", tmp_path / "rt", fetch=lambda url, here: git.clone(f"file://{root}", here))
+    world.registry.lenient = False  # a word nothing emitted is no agent
+    boards = Boards(
+        world.ledger,
+        world.assignments,
+        BoardFiles(world.folder),
+        cwd=str(world.folder.parent),
+        instance="Test",
+        ids=world.registry,
+        upstream=up,
+    )  # the world's boards over a library that plays acme/boards
+    up.declare("board", check=lambda name: name, only="Director").plug(parse_source("acme/boards"), DIRECTOR)
+    client = gateway(dataclasses.replace(world.debussy, boards=boards))
+
+    assert sorted(o["word"] for o in client.get("/library/boards").json()) == ["besoin", "casse", "flux"]
+    shown = client.get("/library/boards/flux/preview", params={"source": "acme/boards"})
+    assert shown.status_code == 200 and shown.json()["name"] == "Flux" and shown.json()["text"] == FLOW
+    assert client.get("/library/boards/casse/preview", params={"source": "acme/boards"}).status_code == 422
+    assert client.get("/library/boards/nope/preview", params={"source": "acme/boards"}).status_code == 404
+    assert client.post("/library/boards/besoin/pull", json={"source": "acme/boards"}).status_code == 409  # MISSING_AGENT
+    assert client.post("/library/boards/flux/pull", json={"source": "acme/boards", "version": "0000000"}).status_code == 409  # MOVED
+    done = client.post("/library/boards/flux/pull", json={"source": "acme/boards", "version": shown.json()["version"]})
+    assert (
+        done.status_code == 200 and is_issued(done.json()["board"]) and (world.folder / f"{done.json()['board']}.toml").read_text() == FLOW
+    )

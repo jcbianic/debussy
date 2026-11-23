@@ -82,9 +82,7 @@ def lab(world, tmp_path, remote):
         world.ledger, world.assignments, BoardFiles(world.folder), cwd=str(instance), instance="Test", product="acme/produit",
         ids=world.registry, upstream=up,
     )  # fmt: skip
-    from debussy.board.files import declared
-
-    world.lib = declared(up)
+    world.lib = up.declare("board", check=lambda name: name, only="Director")  # the handle a test plugs and refreshes with
     world.lib.plug(parse_source("acme/boards"), DIRECTOR)
     return world
 
