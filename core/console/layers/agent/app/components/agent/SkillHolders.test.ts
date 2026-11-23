@@ -18,7 +18,7 @@ test("fewer than four agents show no +N; the list names each agent, its departme
   const { find, findAll } = await mount(SkillHolders, { ids: ["b", "a"], listing, skill: "tdd" });
   assert.equal(find("[data-test=holders-more]"), null);
   const links = findAll("[data-test=holders-agent]");
-  assert.deepEqual(links.map((l) => l.getAttribute("href")), ["/organisation/a?view=skills", "/organisation/b?view=skills"]);
+  assert.deepEqual(links.map((l) => l.getAttribute("href")), ["/agents/a?view=skills", "/agents/b?view=skills"]);
   assert.match(links[0]!.textContent!, /Agent a[\s\S]*Dept a/);
 });
 

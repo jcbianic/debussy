@@ -2385,7 +2385,7 @@ class Cards:
     def instruments(self, key: str, party: str = "") -> CardInstruments:
         """What a party used on the card (`CardInstruments`): the tools (`Bash` by command), the skills and the connectors of its
         sessions, added up. `party` is the key of an assignment of the card (`assignment:<id>`) or its name, that of any mission of the
-        party it belongs to (ADR 0082), which answers under the key and the name of its oldest; empty, its handler's party.
+        party it belongs to (ADR 0089), which answers under the key and the name of its oldest; empty, its handler's party.
         Another is NOT_FOUND `PARTY`. Dearer than `relations` (it reads the trace of each session, with the lock released): the console
         asks it on demand, never in a loop. A trace that does not read leaves `readable` false and the rest is given."""
         with self._lock:

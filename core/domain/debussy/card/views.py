@@ -1394,7 +1394,7 @@ class RelationMission(View):
 
 
 class RelationParty(View):
-    """Who took part in a card: the Director, an agent under one parent (ADR 0082: its missions, the assignments of the card, and their
+    """Who took part in a card: the Director, an agent under one parent (ADR 0089: its missions, the assignments of the card, and their
     sessions, one party; the handler at depth 0, a delegation at depth 1, 2…), or another (the engine, a session of no card). `key`:
     `director`, the key of the party's oldest mission (`assignment:<id>`), `engine:…`, or a session's id; `owner`: the key of the
     parent party, `card:<n>` for the card's own; `entered`: its rank among the delegations by first exchange (1, 2…; 0 for the others);
