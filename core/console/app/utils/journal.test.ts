@@ -209,6 +209,8 @@ test("a journal's read names its scope, whose lines, its state and the cursor", 
   assert.deepEqual(journalQuery("*", "director"), { scope: "*", actor: "director" });
   assert.deepEqual(journalQuery("board:self", "all", {}, "build"), { scope: "board:self", state: "build" });
   assert.deepEqual(journalQuery("board:self", "director", { before: 40 }, "build"), { scope: "board:self", actor: "director", state: "build", before: 40 });
+  assert.deepEqual(journalQuery("board:self", "all", {}, "build", ["incident"]), { scope: "board:self", state: "build", kind: ["incident"] });
+  assert.deepEqual(journalQuery("board:self", "all", { before: 9 }, "", []), { scope: "board:self", before: 9 }, "no kind: no `kind` key");
   assert.deepEqual(journalQuery("*", "all", { after: 7 }), { scope: "*", after: 7 });
   assert.deepEqual(journalQuery("*", "all", { day: "2026-11-06" }), { scope: "*", day: "2026-11-06" });
 });

@@ -1,24 +1,25 @@
 // A journal read at a scope (`card:12`, `board:debussy`, `*`, ADR 0070): the page the gateway gives first (the last day that has lines),
 // older ones on demand (`before` the oldest place held, 500 lines at most each, no cap on all of them), and, to stay fresh, only what is
 // newer (`after` the newest place held). A card's page asks for the newer lines when the card's journal grew (`changed`); a board's page
-// and the instance's ask on every tick of the polling (`poll`). A change of scope, of state or of whose lines starts again from the first
+// and the instance's ask on every tick of the polling (`poll`). A change of scope, of state, of the kinds kept (`kinds`: none, all of them) or of whose lines starts again from the first
 // page. Beside the lines it holds the scope's digest (`digest`: the glance and the waits, T3b), whatever the state and whose lines: read at
 // the start, and again only when a page of newer lines brought places. `goTo(day)` brings a UTC day into the lines (its page, and the days
 // between it and what is held) and scrolls to it; `rhythmOpen` is false on a narrow screen. `shown` says when it is drawn (a fold opened, a tab
 // chosen): until then it reads nothing, its digest neither, and polls nothing; a board's journal is up to 500 lines a day, dear to draw. It reads through the shell's gateway, as `useMentions` does, and calls no brick's composable.
 import type { JournalDigest, JournalPage, JournalScope, JournalWho } from "~/utils/journal";
 
-export function useJournal(scope: () => JournalScope, o: { state?: () => string | undefined; changed?: () => unknown; poll?: boolean; shown?: () => boolean } = {}) {
+export function useJournal(scope: () => JournalScope, o: { state?: () => string | undefined; kinds?: () => readonly string[] | undefined; changed?: () => unknown; poll?: boolean; shown?: () => boolean } = {}) {
   const tongue = useTongue();
   const gateway = useGateway();   // with the Director's session (ADR 0027)
   const who = ref<JournalWho>("all");
   const state = () => o.state?.() ?? "";
+  const kinds = () => o.kinds?.() ?? [];
   const shown = () => o.shown?.() ?? true;
   // Hidden, a key of its own that reads nothing: once shown, the key moves and the first page is read.
-  const key = () => (shown() ? `journal-${scope()}-${state()}-${who.value}` : `journal-${scope()}-hidden`);
+  const key = () => (shown() ? `journal-${scope()}-${state()}-${kinds().join(",")}-${who.value}` : `journal-${scope()}-hidden`);
   const read = usePolledRead<JournalPage | null>(
     key,
-    () => (shown() ? gateway<JournalPage>("/api/journal", { query: journalQuery(scope(), who.value, {}, state()) }) : Promise.resolve(null)),
+    () => (shown() ? gateway<JournalPage>("/api/journal", { query: journalQuery(scope(), who.value, {}, state(), kinds()) }) : Promise.resolve(null)),
     { when: () => false },   // the first page is not read again: what is newer comes by `after`
   );
   // The glance reads the scope alone: no state, no person; what is newer than it asks for it again (`refreshNewer`).
@@ -59,7 +60,7 @@ export function useJournal(scope: () => JournalScope, o: { state?: () => string 
     asking.value = true;
     try {
       await whileHere(
-        () => gateway<JournalPage>("/api/journal", { query: journalQuery(scope(), who.value, { before: oldest }, state()) }),
+        () => gateway<JournalPage>("/api/journal", { query: journalQuery(scope(), who.value, { before: oldest }, state(), kinds()) }),
         (page) => { olders.value = [...olders.value, page]; olderMore.value = page.more; failed.value = ""; },
       );
     } finally { asking.value = false; }
@@ -73,7 +74,7 @@ export function useJournal(scope: () => JournalScope, o: { state?: () => string 
       try {
         const held = new Set(lines.value.map((l) => l.id));
         await whileHere(async () => {
-          const ask = (cursor: { day?: string; after?: number }) => gateway<JournalPage>("/api/journal", { query: journalQuery(scope(), who.value, cursor, state()) });
+          const ask = (cursor: { day?: string; after?: number }) => gateway<JournalPage>("/api/journal", { query: journalQuery(scope(), who.value, cursor, state(), kinds()) });
           const first = await ask({ day });
           const got = [first];
           for (let last = first; last.lines.length && !last.lines.some((l) => held.has(l.id)) && (last === first || last.more);) {
@@ -105,7 +106,7 @@ export function useJournal(scope: () => JournalScope, o: { state?: () => string 
         }
         more = false;
         await whileHere(
-          () => gateway<JournalPage>("/api/journal", { query: journalQuery(scope(), who.value, { after: newest }, state()) }),
+          () => gateway<JournalPage>("/api/journal", { query: journalQuery(scope(), who.value, { after: newest }, state(), kinds()) }),
           (page) => { if (page.lines.length) { newers.value = [...newers.value, page]; grew = true; } more = page.more && page.lines.length > 0; },
         );
       }

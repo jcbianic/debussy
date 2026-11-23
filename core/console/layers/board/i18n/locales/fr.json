@@ -259,6 +259,7 @@
       "journal": "Journal",
       "journalEmpty": "Rien n'est encore arrivé au board.",
       "railEmpty": "Rien n'est écrit ici.",
+      "incidentsEmpty": "Aucun incident sur ce board.",
       "noMatch": "Aucune carte ne correspond à « {search} ».",
       "noType": "Ce board n'a pas encore de type de carte : aucune carte ne s'y pose avant. Demandez-en un à son Steward.",
       "reading": "Lecture du board…",

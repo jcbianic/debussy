@@ -344,6 +344,11 @@
       "instance": "Instance"
     },
     "journal": {
+      "kinds": {
+        "label": "Genres du journal",
+        "all": "Tout",
+        "incidents": "Incidents"
+      },
       "today": "Aujourd'hui",
       "line": {
         "boardCreated": "a enregistré le board « {text} »",

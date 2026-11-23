@@ -15,6 +15,7 @@
     "journal": "Journal",
     "gateway": "La passerelle ne répond pas.",
     "empty": "Rien n'est encore écrit.",
+    "incidentsEmpty": "Aucun incident dans l'instance.",
     "bare": "Aucune instance : Debussy tourne nu (pas de {file}).",
     "identity": "instance {version}",
     "runs": "Debussy {version} · {engine}",

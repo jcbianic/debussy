@@ -13,7 +13,8 @@ const upkept = useInstanceUpkeep();
 const avatar = useInstanceAvatar();   // the Director's image
 const keys = useInstanceShortcuts();   // the console's shortcuts the instance chooses: a line, and their page
 const { upkeep, transition, draft, starting, startFailure, restarting, restartFailure, settingIcon, iconFailure } = upkept;
-const journal = useJournal(() => "*", { poll: true });
+const kinds = ref<readonly string[]>([]);   // the kinds kept: all, or the incidents
+const journal = useJournal(() => "*", { poll: true, kinds: () => kinds.value });
 const { who, lines, more, older, digest, goTo, rhythmOpen } = journal;
 /** Where the owner of a line leads: a card; a board. */
 const journalLink = (l: JournalLine) => (journalOwner(l).kind === "card" ? cardPath({ id: Number(journalOwner(l).ref) }) : boardPath(journalOwner(l).ref));
@@ -84,7 +85,9 @@ async function act(a: AttentionAct) {
             <BaseJournalToday v-if="digest" :digest="digest" :day="journalUtcDay(now)" :now="now" :owner-to="ownerTo" />
             <BaseJournalRhythm v-if="digest" v-model:open="rhythmOpen" :digest="digest" :now="now" @day="goTo" />
             <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" :scope="'*'" :digest="digest" :line-to="journalLink" :file-to="(l) => cardArtifactUrl(Number(journalOwner(l).ref), l.id)" :attachment-to="(l, f) => cardFileUrl(Number(journalOwner(l).ref), f.name)"
-                         :empty="t('instance.empty')" @older="older" />
+                         :empty="kinds.length ? t('instance.incidentsEmpty') : t('instance.empty')" @older="older">
+              <template #filters><BaseJournalKinds v-model="kinds" /></template>
+            </BaseJournal>
           </section>
         </div>
       </div>

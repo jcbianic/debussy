@@ -15,6 +15,7 @@
     "journal": "Journal",
     "gateway": "The gateway is not answering.",
     "empty": "Nothing has been written yet.",
+    "incidentsEmpty": "No incident in the instance.",
     "bare": "No instance: Debussy runs bare (no {file}).",
     "identity": "instance {version}",
     "runs": "Debussy {version} · {engine}",

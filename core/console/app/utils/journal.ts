@@ -16,11 +16,16 @@ export type JournalScope = string;
 /** Where a read goes on from the lines already held: those before a place (older), or after it (newer). */
 export type JournalCursor = { before?: number; after?: number; day?: string };
 
-/** A journal's read as the gateway takes it: its scope, whose lines, the cursor, and a state put forward (none: all). */
-export function journalQuery(scope: JournalScope, who: JournalWho, cursor: JournalCursor = {}, state = ""): Record<string, string | number> {
-  const q: Record<string, string | number> = { scope };
+/** The kinds the « Incidents » filter keeps: a kind of the core (ADR 0070, D2), which the gateway filters as it does any other. */
+export const JOURNAL_INCIDENTS: readonly string[] = ["incident"];
+
+/** A journal's read as the gateway takes it: its scope, whose lines, the cursor, a state put forward (none: all) and the kinds kept (none: all;
+ *  the gateway takes `kind` repeated). */
+export function journalQuery(scope: JournalScope, who: JournalWho, cursor: JournalCursor = {}, state = "", kinds: readonly string[] = []): Record<string, string | number | string[]> {
+  const q: Record<string, string | number | string[]> = { scope };
   if (who === "director") q.actor = "director";
   if (state) q.state = state;
+  if (kinds.length) q.kind = [...kinds];
   if (cursor.before) q.before = cursor.before;
   if (cursor.after) q.after = cursor.after;
   if (cursor.day) q.day = cursor.day;
