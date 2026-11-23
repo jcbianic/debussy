@@ -861,7 +861,7 @@ def test_a_closing_word_is_a_line_of_its_own_and_ends_the_one_message_to_the_han
         ("closing", "Merci, allez-y."),
     ]
     messages = auto.sessions.get("card-1").messages
-    assert len(messages) == before + 1 and "\nMessage du Directeur : Merci, allez-y.\n" in messages[-1].body
+    assert len(messages) == before + 1 and "\nMessage du Directeur : Merci, allez-y." in messages[-1].body
 
 
 def test_a_blank_closing_word_writes_nothing_and_a_refused_batch_keeps_it_out(auto, tmp_path):

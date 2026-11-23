@@ -228,7 +228,7 @@ def test_a_box_sent_again_says_it_is_resent(auto, tmp_path):
 
 def test_the_message_names_no_command(auto, tmp_path):
     a_done(auto, tmp_path)
-    assert "debussy" not in mail(auto)[-1].split("Relis-la")[0]  # the pointer the core adds to every message is not the message's
+    assert "debussy" not in mail(auto)[-1]
 
 
 def test_three_answers_out_of_five_are_refused_with_the_count(auto, tmp_path):

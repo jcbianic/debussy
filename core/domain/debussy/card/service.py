@@ -923,9 +923,9 @@ class Cards:
             e = self._journals.write(j.decision(c.id, self._clock(), caller, f"{ok.label} : {ok.option_label}", choice, c.state, names))
             asked = self._ask(c, req.ask, caller) if req.ask is not None else None
         taken = j.taken(e, self._names([caller]))
-        text = f"Décision sur ta carte {c.id} « {c.title} » : {taken.text}" + (" (verte)" if ok.green else "") + "."
+        text = f"Décision, {taken.text}" + (" (verte)" if ok.green else "") + "."
         text += f"\nNote : {note}" if note else ""
-        text += f"\nDemande du Directeur, {asked.text} : dépose-les avant d'entrer dans cette étape." if asked else ""
+        text += f"\nDemande, {asked.text}." if asked else ""
         told, why = self._pass.tell_handler(c, self._with_paths(c, text, names), caller)
         return Decided(taken=taken, told=told, why=why)
 
@@ -938,7 +938,7 @@ class Cards:
             c = self._live(key)
             e = self._ask(c, req, caller)
             words = self._words([c])
-        told, why = self._pass.tell_handler(c, f"Demande du Directeur sur ta carte {c.id} « {c.title} », {e.text}.", caller)
+        told, why = self._pass.tell_handler(c, f"Demande, {e.text}.", caller)
         return Written(entry=j.read([e], {c.id: c}, self._names([caller]), words)[0], told=told, why=why)
 
     def _ask(self, c: CardEntry, req: Ask, caller: Caller) -> Entry:

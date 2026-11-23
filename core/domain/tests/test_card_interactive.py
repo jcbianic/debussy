@@ -270,7 +270,7 @@ def test_the_answers_message_ends_with_what_the_verdict_will_be_taken_on(card, t
     assert LINE not in told(card)  # a question is still open: nothing is due yet
     answer(card, q.id, "sort")
     assert LINE in told(card)
-    assert LINE + "\nRelis-la" in told(card)
+    assert told(card).endswith(LINE)
 
 
 def test_a_prototype_answer_says_it_too(card, tmp_path):

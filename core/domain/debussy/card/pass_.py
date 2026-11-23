@@ -464,7 +464,7 @@ class Pass:
         return True
 
     def tell_handler(self, c: CardEntry, text: str, caller: Caller) -> tuple[str, str]:
-        """`text` told to the card's handler, with how to read the card again, unless it is the caller or there is none: what the
+        """`text` told to the card's handler as it is, adding nothing, unless it is the caller or there is none: what the
         telling came to (`Told.outcome`, empty: not told) and why (a refusal, a hold). The journal stays the truth."""
         handler = self.handler(c.id)
         if handler is None or (caller.kind == "session" and handler.current and caller.ref == handler.current.id):
@@ -472,7 +472,7 @@ class Pass:
         if self.hold(c, text):
             return "", ASIDE
         try:
-            told = self._agents.tell(AssignmentTell(name=handler.key, text=f"{text}\nRelis-la : `debussy card show --id {c.id}`."), caller)
+            told = self._agents.tell(AssignmentTell(name=handler.key, text=text), caller)
         except DomainError as err:
             return "", err.why
         return told.outcome, told.why
