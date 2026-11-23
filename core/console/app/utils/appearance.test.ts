@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { DEFAULT_PALETTE, DEFAULT_STYLE, MODES, PALETTES, STYLES, appearanceFrom, isPalette, isStyle, legacySkin, modeOr, paletteOr, styleOr } from "./appearance.ts";
+import { DEFAULT_PALETTE, DEFAULT_STYLE, MODES, PALETTES, STYLES, appearanceFrom, isLibraryPalette, isPalette, isStyle, legacySkin, libraryPaletteId, modeOr, paletteHead, paletteOr, styleOr, type PulledPalette } from "./appearance.ts";
 
 const css = (path: string) => readFileSync(new URL(`../assets/css/${path}`, import.meta.url), "utf8");
 
@@ -357,4 +357,75 @@ test("the mode is the system's, light or dark; anything else is the system's", (
   assert.equal(modeOr("dark"), "dark");
   assert.equal(modeOr("sepia"), "system");
   assert.equal(modeOr(undefined), "system");
+});
+
+// ---- the palettes a library offers (ADR 0092, D3): data, dressed by the console ----
+
+const COLOURS = ["ground", "surface", "ink", "accent", "docked"];
+const pulled = (word: string, extra: Partial<PulledPalette> = {}): PulledPalette => ({
+  word, name: "", state: "pulled", problem: "",
+  light: Object.fromEntries(COLOURS.map((k) => [k, "#336699"])),
+  dark: Object.fromEntries(COLOURS.map((k) => [k, "rgb(1 2 3 / .5)"])),
+  ...extra,
+});
+
+test("a pulled palette is chosen as library:<word>; one that vanished, was only offered, or no longer reads falls back to Orbite", () => {
+  const here = [pulled("aurore"), pulled("offerte", { state: "to_pull" }), pulled("cassee", { problem: "le fichier manque" })];
+  assert.equal(libraryPaletteId("aurore"), "library:aurore");
+  assert.ok(isLibraryPalette("library:aurore") && !isLibraryPalette("library:") && !isLibraryPalette("orbite"));
+  assert.equal(paletteOr("library:aurore", here), "library:aurore");
+  for (const gone of ["library:disparue", "library:offerte", "library:cassee"]) assert.equal(paletteOr(gone, here), DEFAULT_PALETTE, gone);
+  assert.equal(paletteOr("library:aurore"), DEFAULT_PALETTE);   // nothing known of the library: the default
+  assert.equal(paletteOr("partition", here), "partition");
+  assert.equal(isPalette("library:aurore", here), true);
+  assert.deepEqual(appearanceFrom({ palette: "library:aurore", style: "estampe" }, here), { palette: "library:aurore", style: "estampe", migrated: false });
+  assert.equal(legacySkin("library:aurore"), null);
+});
+
+test("a palette of the console is dressed by its own file alone: its id on <html>, no variable", () => {
+  assert.deepEqual(paletteHead("partition", []), { palette: "partition", style: "" });
+});
+
+test("a pulled palette is dressed on <html> by its tokens, light and dark, as variables of the head: the server's render has them from the first byte", () => {
+  const head = paletteHead("library:aurore", [pulled("aurore")]);
+  assert.equal(head.palette, "library:aurore");
+  assert.match(head.style, /--lib-ground:#336699;/);
+  assert.match(head.style, /--lib-dark-ground:rgb\(1 2 3 \/ \.5\);/);
+  assert.equal(head.style.split(";").filter(Boolean).length, COLOURS.length * 2);
+});
+
+test("a palette that vanished leaves the head of the default one, and a value that is no colour is never written into it", () => {
+  assert.deepEqual(paletteHead("library:disparue", [pulled("aurore")]), { palette: DEFAULT_PALETTE, style: "" });
+  const bad = pulled("aurore", { light: { ground: "#fff; } body { display: none", surface: "url(x.png)", "x y": "#fff", ink: "#000" } });
+  const head = paletteHead("library:aurore", [bad]);
+  assert.doesNotMatch(head.style, /display|url|x y/);
+  assert.match(head.style, /--lib-ink:#000;/);
+});
+
+const libraryCss = () => {
+  const text = css("theme/palettes/library.css");
+  const blocks = Object.fromEntries([...text.matchAll(/^html(\.dark)?\[data-palette\^="library:"\]\s*\{([^}]*)\}/gm)].map(([, dark, body = ""]) => [dark ? "dark" : "light", declared(body)]));
+  return { text, light: blocks.light ?? {}, dark: blocks.dark ?? {} };
+};
+
+test("library.css is imported, reads every colour of a palette from the variables of the head in both modes, and computes the rest from them", () => {
+  assert.ok(css("main.css").includes('@import "./theme/palettes/library.css";'));
+  const { light, dark } = libraryCss();
+  const orbite = paletteModes("orbite");
+  const derived = ["accent-fill", "glow", "float", "key-edge", "cast", "hilite", "texture", "aura-a", "aura-b"].map((t) => `--sk-${t}`);
+  for (const token of Object.keys(orbite.light)) {
+    assert.ok(token in light, `${token}: given in light mode`);
+    if (derived.includes(token)) assert.doesNotMatch(light[token] ?? "", /--lib-/, `${token}: composed, not read`);
+    else {
+      const name = token.replace("--sk-", "");
+      assert.equal(light[token], `var(--lib-${name})`, token);
+      assert.equal(dark[token], `var(--lib-dark-${name})`, `${token} (dark)`);
+    }
+  }
+  assert.deepEqual(Object.keys(dark).sort(), Object.keys(light).filter((t) => !derived.includes(t)).sort(), "dark mode redraws the colours; the composed ones follow them");
+});
+
+test("what library.css composes writes no colour of its own: the palette's tokens, mixed", () => {
+  const written = libraryCss().text.replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.doesNotMatch(written, /#[0-9a-f]{3,8}\b|\b(rgba?|hsla?)\(/i);
 });
