@@ -303,7 +303,9 @@ const bubble = (find: (s: string) => Element | null, key: string) => find(`[data
 
 test("the talk tab has a third segment, Relations, that the page keeps in the address; it draws the star", async () => {
   const { findAll, emitted } = await mount(Dashboard, props({ tab: "echange", detail: detail({ handler: CARD_HANDLER }), chat: { runs: [], queue: [] } }));
-  assert.deepEqual(findAll("[data-test=card-talk-view] button").map((b) => b.textContent), ["Conversation", "Arbre", "Relations"]);
+  assert.deepEqual(findAll("[data-test=card-talk-view] button").map((b) => b.textContent), ["Conversation", "Arbre", "Étoile"]);
+  assert.match((await mount(Dashboard, props({ tab: "echange", lecture: "relations", detail: detail() }))).find("[data-test=relations-none]")!.textContent!, /l'étoile apparaîtra/);
+  assert.match((await mount(Dashboard, props({ tab: "echange", lecture: "relations", detail: detail({ handler: CARD_HANDLER }) }))).find("[data-test=relations-loading]")!.textContent!, /L'étoile se lit/);
   clicked(findAll("[data-test=card-talk-view] button")[2]!);
   assert.deepEqual(emitted["update:lecture"], [["relations"]]);
   const open = await mount(Dashboard, relating());
@@ -348,7 +350,7 @@ test("a click on a line opens the same exchange; Escape and × close it", async 
 
 test("while the relations are read, the view says so; a card with no handler says that", async () => {
   const waiting = await mount(Dashboard, relating({ relations: null }));
-  assert.match(waiting.find("[data-test=card-panel]")!.textContent!, /Les relations se lisent/);
+  assert.match(waiting.find("[data-test=card-panel]")!.textContent!, /L'étoile se lit/);
   const none = await mount(Dashboard, props({ tab: "echange", lecture: "relations", relations: null }));
   assert.match(none.find("[data-test=card-panel]")!.textContent!, /Pas de handler/);
   assert.equal(none.find("[data-test=card-tell]"), null);
