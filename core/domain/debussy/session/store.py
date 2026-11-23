@@ -363,6 +363,9 @@ class SessionStore:
         self._ledger = ledger
         self._db = ledger.db
 
+    def in_transaction(self) -> bool:
+        return self._db.in_transaction
+
     def transaction(self) -> AbstractContextManager[None]:
         """One write transaction on the ledger (BEGIN IMMEDIATE): what is read inside is not changed by another process before the
         commit, and everything written is kept whole, or not at all."""
@@ -394,6 +397,10 @@ class SessionStore:
             (owner.kind, owner.ref, role),
         ).fetchone()
         return _load(SessionEntry, row) if row else None
+
+    def recast(self, role: str, to: str) -> int:
+        """Every session of `role` (archived ones too) now in role `to`: how many. In the transaction the caller holds open."""
+        return self._db.execute("UPDATE sessions SET role=? WHERE role=?", (to, role)).rowcount
 
     def named(self, name: str) -> SessionEntry | None:
         """The session not archived that carries exactly this name: never a uuid, never a prefix."""
