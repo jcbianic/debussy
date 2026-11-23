@@ -24,6 +24,7 @@ another brick, an extension):
     boards.tell("livraison", "Où en est-on ?", caller)    # its steward, started on the first message; the journal keeps it
     boards.set_capacity("livraison", SetCapacity(value=3), caller); boards.capacity("livraison")    # how many cards work at once (0: no limit)
     boards.set_queue_share("livraison", SetQueueShare(value=1), caller); boards.queue_share("livraison")   # how many of its jobs the queue runs at once (0: none)
+    boards.offered(); boards.preview("flux", "acme/boards"); boards.pull("flux", DIRECTOR, "acme/boards", version)   # the library's kind `board` (ADR 0092, D5): what a source offers, its screen of trust (written nowhere), and the file pulled at an emitted id
     boards.test_steps("livraison")               # [TestStepView]: the steps `debussy test` runs for its cards, in order (`[[test]]`, ADR 0052)
     boards.set_capacity("livraison", SetCapacity(value=1, state="landing"))  # how many may be at one state; boards.state_capacity("livraison")
     boards.set_pause("livraison", SetPause(state="landing", paused=True))   # no card is placed at it any more; boards.state_pause("livraison")
@@ -118,6 +119,8 @@ from debussy.board.views import (
     BoardLimits,
     BoardLineView,
     BoardListing,
+    BoardOffer,
+    BoardPreview,
     BoardView,
     CapacityView,
     CardTypeText,
@@ -155,6 +158,7 @@ from debussy.kernel.instance import Group
 from debussy.kernel.instance import read as read_instance
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
+from debussy.library import Upstream
 
 
 def _groups_of(folder: Path) -> tuple[Group, ...]:
@@ -173,6 +177,7 @@ def wire(
     held: Callable[[str], int] = lambda id: 0,
     purge: Callable[[str], int] = lambda id: 0,
     missions: Callable[[str], Mapping[str, tuple[Sequence[int], bool]]] = lambda id: {},
+    upstream: Upstream | None = None,
 ) -> Boards:
     """The brick on the ledger and on the instance's folder of boards (`boards/` in its repository), where its assignments work too.
     Without an instance, there is no folder: boards are read from the ledger, none is created or
@@ -195,6 +200,7 @@ def wire(
         held=held,
         purge=purge,
         missions=missions,
+        upstream=upstream,
     )
 
 
@@ -230,6 +236,8 @@ __all__ = [
     "BoardLimits",
     "BoardLineView",
     "BoardListing",
+    "BoardOffer",
+    "BoardPreview",
     "BoardView",
     "Boards",
     "CapacityView",

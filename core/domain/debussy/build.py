@@ -254,6 +254,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         labels=lambda owners: assignments.labels(owners),
         pace=lambda: accounts.holds(),
     )  # the quota's pace holds a run back, said by Account from the ledger alone; an assignment says at each launch of its sessions when they give way and the tools they must have, and how a person reads them
+    upstream = library.wire(s)  # the one upstream of the instance: Agent's kinds and Board's declare theirs on it
     assignments = agent.wire(
         ledger,
         s,
@@ -268,10 +269,10 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         threads=board.THREADS,
         team=lambda owner: delegation_team(cards, boards)(owner),
         repo=lambda: product_clone(boards, s),
-        upstream=library.wire(s),
+        upstream=upstream,
     )  # the agents the bricks above declare, the posts they give and who holds them (the instance's first), their work, what none runs
     boards = board.wire(
-        ledger, s, assignments, held=lambda id: cards.held(id), purge=lambda id: cards.purge(id), missions=lambda id: cards.served(id)
+        ledger, s, assignments, held=lambda id: cards.held(id), purge=lambda id: cards.purge(id), missions=lambda id: cards.served(id), upstream=upstream
     )  # a board deleted loses its cards, which are wired below
     accounts = account.wire(ledger, s, sessions)
     extensions = Extensions()  # filled once the bricks are there, for an extension is handed them
