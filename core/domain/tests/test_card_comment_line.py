@@ -36,6 +36,11 @@ label = "Questions"
 form = "questionnaire"
 
 [[types.artifacts]]
+id = "plan"
+label = "Le DAG"
+form = "dag"
+
+[[types.artifacts]]
 id = "screens"
 label = "Les écrans"
 form = "captures"
@@ -151,6 +156,25 @@ def test_a_batch_is_all_or_nothing_and_the_handler_is_told_once(card):
     bad = [Comment(artifact=card.notes, line=1, text="c"), Comment(artifact=card.notes, line=9, text="d")]
     assert kind_of(lambda: card.cards.comment("1", bad, DIRECTOR)) == (Kind.INVALID, "COMMENT_LINE")
     assert card.journal.page("card:1").model_dump() == before
+
+
+def test_a_mixed_batch_of_a_line_a_capture_and_a_box_tells_the_handler_once(card, tmp_path):
+    plan, png, dag = tmp_path / "plan.toml", tmp_path / "a.png", tmp_path / "dag.toml"
+    plan.write_text("[[shots]]\nfile = 'a.png'\nkey = 'home'\ndescription = 'Accueil'\nside = 'after'\nconfig = 'device=mobile'\n")
+    png.write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 8)
+    dag.write_text("[[nodes]]\nid = 'b'\nlabel = 'B'\nneeds = []\n")
+    [shot] = card.cards.deposit_set("1", "screens", [plan, png], HANDLER)
+    place = card.cards.deposit("1", "plan", dag, HANDLER).id
+    sent = len(card.sessions.get("card-1").messages)
+    batch = [
+        Comment(artifact=card.notes, line=2, text="Pourquoi ?"),
+        Comment(artifact=shot.id, validated=True, text="Bien."),
+        Comment(artifact=place, box="b", text="Pense au cache."),
+    ]
+    out = card.cards.comment("1", batch, DIRECTOR)
+    assert (out.count, out.told) == (3, "queued")
+    assert len(card.sessions.get("card-1").messages) == sent + 1
+    assert [e.kind for e in card.cards.get("1").journal if e.kind == "comment"] == ["comment"] * 3
 
 
 def test_the_handler_is_not_told_of_its_own_line_comment(card):

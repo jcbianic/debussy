@@ -5032,14 +5032,14 @@ test("a dag: the Director enters a box, answers, finds the draft after a new dep
   await page.locator("[data-test=card-dag-box-a][data-state=ready]").waitFor();
   assert.equal(await page.locator("[data-test=card-dag-box-b]").getAttribute("data-state"), "dashed");
   assert.match(await page.locator("[data-test=card-dag-head]").innerText(), /1 prête.*1 à préciser/s);
-  // B is dashed: it is read and commented, and the comment, which sends nothing, is in its thread and on its box.
+  // B is dashed: it is read and commented, and the comment sends nothing: it goes to the card's feedback buffer, in the rail.
   await page.click("[data-test=card-dag-box-b]");
   await page.locator("[data-test=card-dag-waits]", { hasText: "L'agent y mettra ses questions" }).waitFor();
   await page.fill("[data-test=card-dag-comment] textarea", "Pensez au rythme.");
   await page.click("[data-test=card-dag-comment-send]");
-  await page.locator("[data-test=card-dag-thread]", { hasText: "Pensez au rythme." }).waitFor();
+  await page.locator("[data-test=card-buffered]", { hasText: "Pensez au rythme." }).waitFor();
+  assert.equal(await page.locator("[data-test=card-dag-comment] textarea").inputValue(), "");
   await page.keyboard.press("Escape");
-  await page.locator("[data-test=card-dag-graph] [data-test=card-dag-comments-b]").waitFor();
   assert.equal(await page.locator("[data-test=card-dag-box-b]").getAttribute("data-state"), "dashed");
   // Into A: the DAG shrinks to its trail; Échap goes back, and into A again.
   await page.click("[data-test=card-dag-box-a]");
@@ -5069,6 +5069,43 @@ test("a dag: the Director enters a box, answers, finds the draft after a new dep
   await page.locator("[data-test=card-dag-box-b][data-state=ready]").waitFor();
   await page.locator("[data-test=card-dag-box-a]", { hasText: "Prise en compte (v3)" }).waitFor();
   await page.locator("[data-test=card-dag-tracks]", { hasText: "Prise en compte (v3)" }).waitFor();
+  await page.setViewportSize({ width: 1200, height: 800 });
+});
+
+test("the card's feedback buffer: comments on two boxes wait, show in the folded rail and survive a page change, and one send is one request and one line each", EACH, async () => {
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un tampon à vider", board: "plan" }) })).json();
+  const path = join(tmp, "tampon.toml");
+  writeFileSync(path, dagFile("Données"));
+  const done = debussy("card", "artifact", "--id", String(id), "--type", "plan", "--file", path);
+  assert.equal(done.status, 0, done.stderr);
+  const posts = [];
+  page.on("request", (r) => { if (r.method() === "POST" && /\/cards\/\d+\/comments$/.test(r.url())) posts.push(r.url()); });
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto(`${BASE}/boards/plan/cards/${id}?vue=plan`);
+  await hydrated();
+  await page.locator("[data-test=card-buffer-none]").waitFor();   // the empty buffer explains the gesture
+  for (const [box, text] of [["b", "Pensez au rythme."], ["a", "Précisez le périmètre."]]) {
+    await page.click(`[data-test=card-dag-box-${box}]`);
+    await page.fill("[data-test=card-dag-comment] textarea", text);
+    await page.click("[data-test=card-dag-comment-send]");
+    await page.locator("[data-test=card-buffered]", { hasText: text }).waitFor();
+    await page.keyboard.press("Escape");
+  }
+  assert.equal(await page.locator("[data-test=card-buffered]").count(), 2);
+  assert.equal(posts.length, 0, "nothing is sent by itself");
+  await page.click("[data-test=aside-fold]");   // the rail folds: the gutter keeps the count
+  assert.equal((await page.locator("[data-test=rail-gutter-count]").allInnerTexts()).includes("2"), true);
+  await page.click("[data-test=aside-fold]");
+  await page.goto(`${BASE}/boards/plan/cards/${id}/artifacts/plan/1`);   // another page of the same card: the buffer is there
+  await hydrated();
+  await page.locator("[data-test=card-buffered]", { hasText: "Pensez au rythme." }).waitFor();
+  assert.equal(await page.locator("[data-test=card-buffered]").count(), 2);
+  await page.click("[data-test=card-buffer-send]");
+  await page.locator("[data-test=card-buffer-none]").waitFor();
+  assert.equal(posts.length, 1, "one send, one request");
+  const journal = debussy("journal", "--scope", `card:${id}`);
+  assert.equal(journal.status, 0, journal.stderr);
+  assert.equal((journal.stdout.match(/comment/g) ?? []).length >= 2, true, journal.stdout);
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
