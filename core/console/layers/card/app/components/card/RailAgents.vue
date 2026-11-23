@@ -19,6 +19,7 @@ const text = ref("");
 const files = ref<File[]>([]);
 const agent = computed(() => props.agents.find((a) => a.id === chosen.value) ?? null);
 const persona = (a: CardAgent) => ({ id: a.id, name: a.name, has_face: a.has_face });
+const talkTo = (a: CardAgent) => (a.title ? t("card.agents.talkToRole", { name: a.name, role: a.title }) : t("card.agents.talkTo", { name: a.name }));
 function talk(id: string) { chosen.value = id; }
 function pick(id: string) { chosen.value = chosen.value === id ? "" : id; }
 function send() { if (agent.value && (text.value.trim() || files.value.length)) emit("talk", { agent: agent.value.id, text: text.value.trim(), ...(files.value.length ? { files: files.value } : {}) }); }
@@ -28,9 +29,10 @@ watch(() => props.busy, (now, was) => { if (was && !now && !props.failure) text.
 <template>
   <div v-if="agents.length" class="rail-agents" data-test="rail-agents">
     <div v-for="a in agents" :key="a.id" class="rail-agent-row">
-      <button type="button" class="rail-agent" :aria-pressed="chosen === a.id" :title="t('card.agents.talkTo', { name: a.name })" :data-test="`rail-agent-${a.id}`" @click="pick(a.id)">
+      <button type="button" class="rail-agent" :aria-pressed="chosen === a.id" :title="talkTo(a)" :data-test="`rail-agent-${a.id}`" @click="pick(a.id)">
         <BasePersonaFace :persona="persona(a)" />
         <b>{{ a.name }}</b>
+        <BaseRole :title="a.title" :description="a.description" />
         <small>{{ t("card.agents.interventions", { n: a.interventions }) }}</small>
         <BasePill>{{ a.status }}</BasePill>
       </button>

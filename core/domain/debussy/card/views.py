@@ -555,7 +555,8 @@ class CardActivity(View):
 
 class CardAgent(View):
     """An agent that intervened on a card (`CardDetail.agents`): its id (its role), who speaks (its persona's name, else its id), whether
-    it has a face to fetch (`Assignments.face`), its newest session on the
+    it has a face to fetch (`Assignments.face`), its role and the description of it (`title`, `description`, its persona's, empty when the
+    file writes none and for "Sans agent"), its newest session on the
     card and that session's status, and its interventions: how many of its sessions worked there (handler, delegations, and any
     agent whose session wrote on the card, a steward or an archivist among them); `sessions` lists them, the newest first. The
     sessions of no agent (given by hand) make a last entry with an empty `id`, named "Sans agent"."""
@@ -567,6 +568,8 @@ class CardAgent(View):
     status: str
     interventions: int
     sessions: list[SessionView] = []
+    title: str = ""
+    description: str = ""
 
 
 class SubCardView(View):

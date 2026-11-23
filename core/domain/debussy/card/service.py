@@ -2574,6 +2574,8 @@ class Cards:
                 id=w.agent,
                 name=by[w.agent].name,
                 has_face=by[w.agent].has_face,
+                title=by[w.agent].title,
+                description=by[w.agent].description,
                 session=w.session,
                 status=w.status,
                 interventions=w.interventions,
