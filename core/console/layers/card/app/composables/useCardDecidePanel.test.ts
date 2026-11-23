@@ -160,7 +160,7 @@ test("a pill or a tile opens the panel on a card: show(id) writes it in the addr
 test("the texts read are those of the markdown and text pieces of the whole card, each once; a piece drawn as a link or as images is not read", async () => {
   const filed = (id: number, type: string, name: string) => ({ ...detail().awaited[0]!.deposits[0]!, id, type, name });
   const shelf = (type: string, form: string, deposit: ReturnType<typeof filed>) => ({ ...GROUPS[0]!.types[0]!, type, form, versions: [{ ...GROUPS[0]!.types[0]!.versions[0]!, n: 1, deposits: [deposit] }] });
-  const groups = [{ label: "Cadrage", types: [shelf("framing", "file", filed(5, "framing", "cadrage.md")), shelf("plan", "file", filed(6, "plan", "plan.md")), shelf("notes", "file", filed(7, "notes", "notes.txt")), shelf("demo", "captures", filed(8, "demo", "avant.png")), shelf("archi", "file", filed(9, "archi", "archi.png"))] }];
+  const groups = [{ label: "Cadrage", types: [shelf("framing", "file", filed(5, "framing", "cadrage.md")), shelf("plan", "file", filed(6, "plan", "plan.md")), shelf("notes", "file", filed(7, "notes", "notes.txt")), shelf("demo", "captures", filed(8, "demo", "avant.png")), shelf("archi", "file", filed(9, "archi", "archi.png")), shelf("proto", "prototype", filed(10, "proto", "proto.html"))] }];
   gateway.on("GET /api/cards/1", detail({ groups, awaited: [{ ...detail().awaited[0]!, deposits: [filed(5, "framing", "cadrage.md")] }] }));
   gateway.on("GET /api/cards/1/artifacts/5", "# Le cadrage");
   gateway.on("GET /api/cards/1/artifacts/6", "# Le plan");
@@ -169,7 +169,7 @@ test("the texts read are those of the markdown and text pieces of the whole card
   nuxt.route.query = { decide: "1" };
   const { result, unmount } = await mountComposable(() => useCardDecidePanel());
   await settle();
-  assert.deepEqual(result.pieces.value.map((p) => p.deposit.id), [5, 6, 7, 8, 9]);
+  assert.deepEqual(result.pieces.value.map((p) => p.deposit.id), [5, 6, 7, 8, 9, 10]);
   assert.deepEqual(result.texts.value, { 5: "# Le cadrage", 6: "# Le plan", 7: "Notes" });
   assert.deepEqual(gateway.calls.map((c) => c.path).filter((p) => p.includes("/artifacts/")).sort(), ["/api/cards/1/artifacts/5", "/api/cards/1/artifacts/6", "/api/cards/1/artifacts/7"]);
   await unmount();

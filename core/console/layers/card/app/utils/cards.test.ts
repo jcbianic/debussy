@@ -546,13 +546,13 @@ test("the panel shows the pieces the verdict is taken on first, then the last de
 
 test("how a piece is shown is decided by its form first, then its name: a dag never shows its TOML, a text file is a <pre>", () => {
   const one = (form: string, name: string) => cardDecidePieces({ awaited: [], groups: [{ label: "", types: [drawer("t", form, ver(1, filed(1, "t", name)))] }] } as never)[0]!.shows;
-  assert.deepEqual([["file", "a.md"], ["file", "a.txt"], ["file", "a.png"], ["dag", "a.toml"], ["link", "a.md"], ["captures", "a.md"], ["prototype", "a.md"]].map(([f, n]) => one(f!, n!)),
-    ["markdown", "text", "image", "link", "link", "link", "link"]);   // a captures with no proof has nothing to show
+  assert.deepEqual([["file", "a.md"], ["file", "a.txt"], ["file", "a.png"], ["dag", "a.toml"], ["link", "a.md"], ["captures", "a.md"], ["prototype", "a.md"], ["file", "a.mp4"]].map(([f, n]) => one(f!, n!)),
+    ["markdown", "text", "image", "link", "link", "link", "prototype", "video"]);   // a captures with no proof has nothing to show; the form decides first
 });
 
 test("a pruned deposit is a link, whatever its form or name", () => {
   const one = (form: string, name: string) => cardDecidePieces({ awaited: [], groups: [{ label: "", types: [drawer("t", form, ver(1, filed(1, "t", name, { pruned: true })))] }] } as never)[0]!;
-  assert.deepEqual([["file", "a.md"], ["file", "a.png"]].map(([f, n]) => one(f!, n!).shows), ["link", "link"]);
+  assert.deepEqual([["file", "a.md"], ["file", "a.png"], ["file", "a.mp4"], ["prototype", "a.html"]].map(([f, n]) => one(f!, n!).shows), ["link", "link", "link", "link"]);
   assert.deepEqual(one("file", "a.png").images, []);
 });
 

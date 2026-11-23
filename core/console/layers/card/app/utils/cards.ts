@@ -947,13 +947,13 @@ export function cardVersionState(shelf: { awaited: boolean; versions: readonly {
 
 
 /** A piece of the panel's reading zone: the deposit shown, the version it is of, whether the verdict is taken on it, and how it is drawn
- *  (`markdown`, `text` as a `<pre>`, `image`: its `images`, the version's own or a demo's proofs, or `link` to its page: what the panel cannot draw). */
-export type CardDecidePiece = { deposit: CardArtifact; version: number; aimed: boolean; shows: "markdown" | "text" | "image" | "link"; images: CardArtifact[] };
+ *  (`markdown`, `text` as a `<pre>`, `image`: its `images`, the version's own or a demo's proofs, `video` in a player, `prototype` in its sandboxed frame, or `link` to its page: what the panel cannot draw). */
+export type CardDecidePiece = { deposit: CardArtifact; version: number; aimed: boolean; shows: "markdown" | "text" | "image" | "video" | "prototype" | "link"; images: CardArtifact[] };
 
 /** The pieces the panel shows, in order: those the verdict is taken on (the last deposit of each type its decisions are taken on), then the last deposit of
  *  the last version of each other type, in the board's order (the groups'). A type with no version has none, nor has a questionnaire (its answers are
  *  read apart). How one is drawn comes from its pruning first (a pruned deposit is a link), then its form: a `file` is read by its name (an image, markdown,
- *  text), a `captures` shows the two sides of its version's proofs (a link when none is left), any other form is a link. */
+ *  text, a video), a `captures` shows the two sides of its version's proofs (a link when none is left), a `prototype` its frame, any other form is a link. */
 export function cardDecidePieces(card: Pick<CardDetail, "awaited" | "groups">): CardDecidePiece[] {
   const shelves = card.groups.flatMap((g) => g.types);
   const last = new Map<string, CardArtifact>();
@@ -964,7 +964,7 @@ export function cardDecidePieces(card: Pick<CardDetail, "awaited" | "groups">): 
     const version = of?.n ?? 1;
     const images = (shelf?.form === "captures" ? (of?.proofs ?? []).flatMap((p) => [p.before, p.after]).filter((a) => !!a)
       : shelf?.form === "file" && cardArtifactIsImage(deposit) ? (of?.deposits ?? []).filter(cardArtifactIsImage) : []).filter((a) => !a.pruned) as CardArtifact[];
-    const shows = deposit.pruned ? "link" : images.length ? "image" : shelf?.form !== "file" ? "link" : cardArtifactIsMarkdown(deposit) ? "markdown" : cardArtifactIsText(deposit) ? "text" : "link";
+    const shows = deposit.pruned ? "link" : images.length ? "image" : shelf?.form === "prototype" ? "prototype" : shelf?.form !== "file" ? "link" : cardArtifactIsVideo(deposit) ? "video" : cardArtifactIsMarkdown(deposit) ? "markdown" : cardArtifactIsText(deposit) ? "text" : "link";
     return { deposit, version, aimed, shows, images };
   };
   const others = shelves.filter((s) => s.form !== "questionnaire" && !last.has(s.type))

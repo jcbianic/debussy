@@ -7,7 +7,7 @@ import DecidePanel from "./DecidePanel.vue";
 const framing = { ...AWAITED.deposits[0]!, id: 5, type: "framing", name: "cadrage.md" };
 const awaiting = detail({ awaited: [{ ...AWAITED, id: "framing", label: "Verdict de cadrage", on: ["framing"], deposits: [framing] }] });
 const answers = QUESTIONS_DONE.versions[0]!.deposits[0]!.questions;
-const piece = (deposit: typeof framing, aimed = false, version = 1, shows = "markdown" as "markdown" | "text" | "image" | "link", images: (typeof framing)[] = []) => ({ deposit, version, aimed, shows, images });
+const piece = (deposit: typeof framing, aimed = false, version = 1, shows = "markdown" as "markdown" | "text" | "image" | "video" | "prototype" | "link", images: (typeof framing)[] = []) => ({ deposit, version, aimed, shows, images });
 const base = { open: true, detail: awaiting, pieces: [piece(framing, true)], texts: { 5: "# Le cadrage\n\nTrier par activité." }, answers, left: 0, busy: false, failure: "" };
 const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, " ").trim();
 
@@ -236,6 +236,20 @@ test("a piece drawn as a link (pruned or of an unknown kind) keeps its way to th
   assert.equal(link.getAttribute("href"), "/cards/1/artifacts/demo/3");
   assert.equal(find("[data-test=card-decide-piece] pre"), null);
   assert.equal(find("[data-test=card-decide-piece] .md"), null);
+});
+
+test("a video is a player with controls on the artifact's address, a prototype a frame sandboxed to scripts alone; neither waits for a text", async () => {
+  const clip = { ...framing, id: 10, type: "clip", name: "demo.mp4" };
+  const proto = { ...framing, id: 11, type: "proto", name: "proto.html" };
+  const { find } = await mount(DecidePanel, { ...base, answers: [], pieces: [piece(clip, false, 1, "video")], texts: {} });
+  const video = find("[data-test=card-decide-piece] video") as HTMLVideoElement;
+  assert.equal(video.hasAttribute("controls"), true);
+  assert.equal(video.getAttribute("src"), "/api/cards/1/artifacts/10");
+  const p = await mount(DecidePanel, { ...base, answers: [], pieces: [piece(proto, false, 1, "prototype")], texts: {} });
+  const frame = p.find("[data-test=card-decide-piece] iframe")!;
+  assert.equal(frame.getAttribute("sandbox"), "allow-scripts");
+  assert.equal(frame.getAttribute("src"), "/api/cards/1/artifacts/11");
+  assert.equal(p.find("[data-test=card-decide-piece] .card-decide__quiet"), null);
 });
 
 const widen = (find: (s: string) => Element | null) => find("[data-test=card-decide-widen]") as HTMLButtonElement;
