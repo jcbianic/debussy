@@ -20,8 +20,8 @@ export function useBoardSteward(detail: Ref<BoardDetail | null | undefined>, rel
   const selected = computed(() => (fresh.value ? "" : picked.value || conversations.value.find((c) => !!c.current && c.current.id === session.value?.id)?.name || ""));
   /** The conversations in the order the panel draws them (newest first; the archived ones when asked): what `[` and `]` walk. */
   const walkable = computed(() => conversations.value.filter((c) => archived.value || !c.archived));
-  /** How many conversations wait: messages told to a live one, or a session held for a place. Counted on what the board already says. */
-  const waiting = computed(() => conversations.value.filter((c) => !c.archived && !!c.current && (c.current.pending > 0 || c.current.status === "held")).length);
+  /** The two counters: the conversations open, and those for the Director (the steward spoke last). Counted on what the board already says. */
+  const tally = computed(() => boardStewardTally(conversations.value));
   /** Who a message from the panel is for. */
   const target = computed<BoardTalk | undefined>(() => (fresh.value ? { new: true } : picked.value ? { conversation: picked.value } : undefined));
 
@@ -74,5 +74,5 @@ export function useBoardSteward(detail: Ref<BoardDetail | null | undefined>, rel
     await api.annotateSteward(session.value.id, title);
     await Promise.all([reload(), read.refresh()]);
   });
-  return { retitling, retitle, open, fresh, stewardPersona, conversations, walkable, waiting, selected, session, target, archived, archiving, chat, pick, step, begin, refresh, told, archive };
+  return { retitling, retitle, open, fresh, stewardPersona, conversations, walkable, tally, selected, session, target, archived, archiving, chat, pick, step, begin, refresh, told, archive };
 }

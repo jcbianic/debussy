@@ -6,7 +6,7 @@ import Talks from "./Talks.vue";
 
 const talk = (name: string, o: Record<string, unknown> = {}, session: Record<string, unknown> | null = {}) =>
   ({ name, title: "Steward du board Le flux", archived: false, due: false, cost_usd: 0, current: session && { status: "done", pending: 0, title: "", ...session }, ...o }) as unknown as BoardConversation;
-const base = { conversations: [] as BoardConversation[], selected: "", fresh: false, archived: false };
+const base = { conversations: [] as BoardConversation[], selected: "", fresh: false, archived: false, tally: { open: 0, yours: 0 } };
 const rows = (r: { findAll: (s: string) => Element[] }) => r.findAll("[data-test=board-talk-row]");
 
 test("a conversation is a row: its title, its name in small, its status, what waits, its cost", async () => {
@@ -63,4 +63,11 @@ test("a conversation not yet read from a session still has a row", async () => {
   const r = await mount(Talks, { ...base, conversations: [talk("a", {}, null)] });
   assert.equal(rows(r).length, 1);
   assert.equal(rows(r)[0]!.querySelector("[data-test=status]"), null);
+});
+
+test("the head carries both numbers, zeros included", async () => {
+  const some = await mount(Talks, { ...base, tally: { open: 3, yours: 2 } });
+  assert.equal(some.find("[data-test=board-talks-tally]")!.textContent!.replace(/\s+/g, " ").trim(), "3 ouvertes · 2 à vous");
+  const zero = await mount(Talks, base);
+  assert.equal(zero.find("[data-test=board-talks-tally]")!.textContent!.replace(/\s+/g, " ").trim(), "0 ouverte · 0 à vous");
 });

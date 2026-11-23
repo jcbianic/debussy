@@ -9,7 +9,7 @@ import Steward from "./Steward.vue";
 const board = { id: "flux", name: "Le flux", problem: "" } as BoardView;
 const steward = { id: "s1", name: "steward-flux", label: "Ravel · steward · Le flux", status: "done", pending: 0 } as BoardSteward;
 const talk = (name: string, archived = false) => ({ name, archived, title: "Steward du board Le flux", cost_usd: 0, due: false, current: null }) as unknown as BoardConversation;
-const base = { board, chat: null, now: 0, busy: false, failure: "", open: true, message: "", conversations: [] as BoardConversation[], selected: "", fresh: false, archived: false };
+const base = { board, chat: null, now: 0, busy: false, failure: "", open: true, message: "", conversations: [] as BoardConversation[], selected: "", fresh: false, archived: false, tally: { open: 0, yours: 0 } };
 
 test("without a steward, the panel says the first message makes it born, and sends it", async () => {
   const { find, emitted } = await mount(Steward, { ...base, steward: null, message: "Où en est le board ?" });

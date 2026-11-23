@@ -74,6 +74,12 @@ export const boardConversationTitle = (c: Pick<BoardConversation, "title" | "cur
 export const boardRecentConversations = (conversations: readonly BoardConversation[], room = 3): BoardConversation[] =>
   conversations.filter((c) => !c.archived).slice(0, room);
 
+/** The two counters of the conversations with a board's steward: those open (not archived) and those for the Director (open, and the steward spoke last: `current.awaits`). */
+export const boardStewardTally = (conversations: readonly BoardConversation[]): { open: number; yours: number } => {
+  const open = conversations.filter((c) => !c.archived);
+  return { open: open.length, yours: open.filter((c) => !!c.current?.awaits).length };
+};
+
 /** An agent of the board's team (`GET /boards/{id}/recruits`, card 55, ADR 0079): the posts it holds, or its department when it holds none,
  * whether it is at work and how many cards it serves. The Board Steward's holder is the first, the head;
  * the brick's order is the console's, never sorted. */

@@ -139,11 +139,13 @@ test("walking from a new conversation leaves it and shows the first conversation
   await unmount();
 });
 
-test("it counts the conversations that wait: messages told to a live one, or a session held for a place; the archived ones never", async () => {
-  const waiting = (name: string, status: string, pending: number, archived = false) => ({ name, archived, current: { id: name, name, status, pending } });
-  const detail = board([waiting("a", "running", 2), waiting("b", "held", 0), waiting("c", "done", 0), waiting("d", "running", 3, true), { name: "e", archived: false, current: null }] as never);
+test("it tallies the open conversations and those for the Director, and follows the board's next read", async () => {
+  const mk = (name: string, awaits: boolean, pending = 0, archived = false) => ({ name, archived, current: { id: name, name, status: "done", awaits, pending } });
+  const detail = board([mk("a", true), mk("b", true), mk("c", false), mk("d", true, 0, true), { name: "e", archived: false, current: null }] as never);
   const { result, unmount } = await mountComposable(() => useBoardSteward(detail, noop));
-  assert.equal(result.waiting.value, 2);
+  assert.deepEqual(result.tally.value, { open: 4, yours: 2 });
+  detail.value = { ...detail.value, conversations: [mk("a", false, 1), mk("b", true), mk("c", false), mk("d", true, 0, true), { name: "e", archived: false, current: null }] } as never;
+  assert.deepEqual(result.tally.value, { open: 4, yours: 1 });
   await unmount();
 });
 

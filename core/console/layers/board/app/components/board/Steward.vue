@@ -8,7 +8,7 @@ import type { BoardConversation, BoardSteward, BoardView } from "../../utils/boa
 
 // A board whose definition no longer reads asks its steward to help repair it (`board.problem`).
 defineProps<{
-  board: BoardView; steward: BoardSteward | null; conversations: BoardConversation[]; selected: string; fresh: boolean;
+  board: BoardView; steward: BoardSteward | null; conversations: BoardConversation[]; selected: string; fresh: boolean; tally: { open: number; yours: number };
   chat: Chat | null; now: number; busy: boolean; failure: string;
 }>();
 const open = defineModel<boolean>("open", { required: true });
@@ -27,7 +27,7 @@ const { t } = useI18n();
     </template>
     <template #body>
       <div class="board-talk__layout">
-        <BoardTalks v-model:archived="archived" :conversations="conversations" :selected="selected" :fresh="fresh"
+        <BoardTalks v-model:archived="archived" :conversations="conversations" :selected="selected" :fresh="fresh" :tally="tally"
                     @pick="$emit('pick', $event)" @begin="$emit('begin')" @archive="$emit('archive', $event)" />
         <div class="board-talk__chat">
           <SessionTitle v-if="steward && chat && !fresh" class="board-talk__title" :title="steward.title" :busy="busy" :failure="failure" @save="$emit('retitle', $event)" />
