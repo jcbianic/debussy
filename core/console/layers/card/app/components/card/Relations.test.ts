@@ -480,3 +480,8 @@ test("Shift+mousedown on a bubble is refused so that no selection extends; a pla
   assert.equal(down(true), true);
   assert.equal(down(false), false);
 });
+
+test("the line of keys names the shift gesture", async () => {
+  const { find } = await mount(Relations, { relations: card(3), centre: "assignment:1", selected: null });
+  assert.match(find(".card-rel__keys")!.textContent!.replace(/\s+/g, " "), /remonter · ⇧ clic \/ ⇧ Entrée sa conversation$/);
+});

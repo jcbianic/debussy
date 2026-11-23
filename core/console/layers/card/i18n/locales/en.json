@@ -374,7 +374,8 @@
     "join": {
       "label": "{name}'s conversation",
       "close": "Close",
-      "now": "now"
+      "now": "now",
+      "talkTo": "Talk to {name}"
     },
     "author": {
       "archived": "Archived session: sending wakes it.",
@@ -708,11 +709,12 @@
       "fold": "fold",
       "unfold": "unfold",
       "crumbs": "Breadcrumb",
-      "keys": "{click} the exchange · {double} / {enter} centre · {back} {escape} go up",
+      "keys": "{click} the exchange · {double} / {enter} centre · {back} {escape} go up · {shift} their conversation",
       "keyClick": "click",
       "keyDouble": "double-click",
       "keyEnter": "Enter",
       "keyEscape": "Esc",
+      "keyShift": "⇧ click / ⇧ Enter",
       "graph": "Relations of the agent at the centre",
       "up": "↖ up",
       "legendOrder": "① order of entry",

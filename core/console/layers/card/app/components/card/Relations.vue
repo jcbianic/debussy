@@ -240,7 +240,7 @@ const y = (side: string, n: number, i: number, running: boolean) =>
       </nav>
       <i18n-t keypath="card.relations.keys" tag="span" class="card-rel__keys">
         <template #click><kbd>{{ t("card.relations.keyClick") }}</kbd></template><template #double><kbd>{{ t("card.relations.keyDouble") }}</kbd></template>
-        <template #enter><kbd>{{ t("card.relations.keyEnter") }}</kbd></template><template #back><kbd>⌫</kbd></template><template #escape><kbd>{{ t("card.relations.keyEscape") }}</kbd></template>
+        <template #enter><kbd>{{ t("card.relations.keyEnter") }}</kbd></template><template #back><kbd>⌫</kbd></template><template #escape><kbd>{{ t("card.relations.keyEscape") }}</kbd></template><template #shift><kbd>{{ t("card.relations.keyShift") }}</kbd></template>
       </i18n-t>
     </div>
     <div ref="stage" class="card-rel__sizer">

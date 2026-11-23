@@ -374,7 +374,8 @@
     "join": {
       "label": "La conversation de {name}",
       "close": "Fermer",
-      "now": "maintenant"
+      "now": "maintenant",
+      "talkTo": "Parler à {name}"
     },
     "author": {
       "archived": "Session archivée : l'envoi la réveille.",
@@ -708,11 +709,12 @@
       "fold": "replier",
       "unfold": "déplier",
       "crumbs": "Fil d'Ariane",
-      "keys": "{click} l'échange · {double} / {enter} centrer · {back} {escape} remonter",
+      "keys": "{click} l'échange · {double} / {enter} centrer · {back} {escape} remonter · {shift} sa conversation",
       "keyClick": "clic",
       "keyDouble": "double-clic",
       "keyEnter": "Entrée",
       "keyEscape": "Échap",
+      "keyShift": "⇧ clic / ⇧ Entrée",
       "graph": "Relations de l'agent au centre",
       "up": "↖ remonter",
       "legendOrder": "① ordre d'entrée",

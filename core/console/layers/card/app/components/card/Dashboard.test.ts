@@ -665,3 +665,20 @@ test("recentring keeps the joined conversation open and its bubble marked", asyn
   assert.ok(find("[data-test=join-name]"));
   assert.equal(bubble(find, "assignment:2")!.getAttribute("data-joined"), "true");
 });
+
+test("« Parler à … » heads the exchange's actions and joins the chosen party; the Director and a party with no run have none", async () => {
+  const { find, emitted } = await mount(Dashboard, joining());
+  clicked(bubble(find, "director"));
+  await nextTick();
+  assert.equal(find("[data-test=relations-join]"), null);
+  clicked(bubble(find, "assignment:3"));
+  await nextTick();
+  assert.equal(find("[data-test=relations-join]"), null, "no run, no conversation");
+  clicked(bubble(find, "assignment:2"));
+  await nextTick();
+  const first = find("[data-test=link-actions]")!.firstElementChild!;
+  assert.equal(first.getAttribute("data-test"), "relations-join");
+  assert.match(first.textContent!, /Parler à d1/);
+  clicked(first);
+  assert.deepEqual(emitted["update:joined"], [["assignment:2"]]);
+});

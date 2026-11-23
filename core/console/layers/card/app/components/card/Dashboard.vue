@@ -194,6 +194,7 @@ watch(() => props.detail.card.id, () => { early.value = false; });
               <CardRelationsInstruments v-else-if="unfolded && unfolded.kind !== 'artifacts' && asked" :name="asked.name" :kind="unfolded.kind" :read="asked.read" :command="command" :tool="tool" :replay="at !== null" @command="(c) => (pill = c ? `cmd:${c}` : null)" />
               <SessionLinkPanel v-else-if="exchange" :view="exchange" :item="null" @step="stepExchange" @close="picked = null">
                 <template #actions>
+                  <UButton v-if="cardPartySession(relations, picked)" size="xs" color="neutral" variant="outline" icon="i-lucide-message-circle" :label="t('card.join.talkTo', { name: centreParty(picked!)?.name })" data-test="relations-join" @click="joinParty(picked)" />
                   <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-git-fork" :label="t('card.talk.inTree')" data-test="relations-in-tree" @click="talkView = 'tree'" />
                   <template v-if="delegate">
                     <b class="card-rel__usedtitle">{{ t("card.talk.used", { name: centreParty(delegate)?.name }) }}</b>
