@@ -85,8 +85,41 @@ def test_a_line_comment_is_written_with_its_anchor(card):
     assert card.cards.get("1").journal[-1].kind == "comment"
 
 
-def test_a_comment_without_a_line_still_means_the_artifact_as_a_whole(card):
-    assert kind_of(lambda: card.cards.comment("1", Comment(artifact=card.notes, text="ok"), DIRECTOR)) == (Kind.NOT_FOUND, "CAPTURE")
+def test_a_comment_without_a_line_means_the_artifact_as_a_whole(card):
+    sent = len(card.sessions.get("card-1").messages)
+    out = card.cards.comment("1", Comment(artifact=card.notes, text="Dans l'ensemble, oui."), DIRECTOR)
+    assert (out.count, out.told) == (1, "queued")
+    e = card.cards.get("1").journal[-1]
+    assert e.kind == "comment" and e.text.endswith(" : Dans l'ensemble, oui.") and e.text != "Dans l'ensemble, oui."
+    [c] = card.cards.get("1").artifacts[0].comments
+    assert (c.line, c.text) == (0, "Dans l'ensemble, oui.")
+    body = card.sessions.get("card-1").messages[-1].body
+    assert len(card.sessions.get("card-1").messages) == sent + 1 and "Dans l'ensemble, oui." in body
+
+
+def test_an_image_a_prototype_a_link_and_a_dag_take_a_whole_comment_and_a_questionnaire_does_not(card, tmp_path):
+    page, dag, questions = tmp_path / "a.html", tmp_path / "dag.toml", tmp_path / "q.toml"
+    page.write_text("<!doctype html><title>x</title>")
+    dag.write_text("[[nodes]]\nid = 'b'\nlabel = 'B'\nneeds = []\n")
+    questions.write_text(
+        '[[questions]]\nid = "a"\ntext = "Quoi ?"\ncontext = "Ce qui est demandé, et ce qui change selon l option."\noptions = [{ id = "x", label = "X" }, { id = "y", label = "Y" }]\n'
+    )
+    proto = card.cards.deposit("1", "maquette", page, HANDLER).id
+    link = card.cards.deposit("1", "pr", None, HANDLER, url="https://github.com/acme/p/pull/1").id
+    plan = card.cards.deposit("1", "plan", dag, HANDLER).id
+    quiz = card.cards.deposit("1", "questions", questions, HANDLER).id
+    for n in (proto, plan, link):
+        assert card.cards.comment("1", Comment(artifact=n, text="Ensemble."), DIRECTOR).count == 1
+    assert "https://github.com/acme/p/pull/1" in card.sessions.get("card-1").messages[-1].body
+    assert kind_of(lambda: card.cards.comment("1", Comment(artifact=quiz, text="x"), DIRECTOR)) == (Kind.INVALID, "COMMENT_FORM")
+    assert kind_of(lambda: card.cards.comment("1", Comment(artifact=999, text="x"), DIRECTOR)) == (Kind.NOT_FOUND, "ARTIFACT")
+
+
+def test_a_verdict_belongs_to_a_capture_alone(card):
+    assert kind_of(lambda: card.cards.comment("1", Comment(artifact=card.notes, validated=True, text="ok"), DIRECTOR)) == (
+        Kind.INVALID,
+        "COMMENT",
+    )
 
 
 def test_a_line_past_the_file_is_refused(card):

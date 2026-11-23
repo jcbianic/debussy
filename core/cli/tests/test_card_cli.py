@@ -263,6 +263,9 @@ def test_a_link_is_deposited_shown_and_read_for_its_state(world, cli):
     assert r.exit_code == 0 and r.output.strip() == f"deposited {base + 2} pr « Le tableau »"
     assert f"artifact {base + 2}  La PR: Le tableau  {url}  by card-handler · T" in cli("card", "show", "--id", "1").output
     assert cli("card", "links", "--id", "1").output.strip() == f"link {base + 2}  -"
+    r = cli("card", "comment", "--id", "1", "--artifact", str(base + 2), "--line", "0", "Bonne piste.")  # a link, as a whole
+    assert r.exit_code == 0 and url in r.output
+    assert cli("card", "comment", "--id", "1", "--artifact", str(base + 2), "--validate").exit_code == 2  # a verdict is a capture's
     world.on_pulls[url] = Pull("merged", "Le tableau, enfin")
     assert cli("card", "links", "--id", "1").output.strip() == f"link {base + 2}  merged  Le tableau, enfin"
     assert json.loads(cli("card", "links", "--id", "1", "--json").output)["links"] == [

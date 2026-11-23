@@ -759,7 +759,7 @@ class Cards:
     def comment(self, key: str, req: Comment | Sequence[Comment], caller: Caller = DIRECTOR) -> Commented:
         """Comments on artifacts deposited on the card, written in the journal, a line each, all or none, then told to its handler
         in one message that sums them up, unless it commented itself. On a capture (`line` 0): a text, a verdict `validated`, or both
-        (the Director alone gives a verdict; it holds for the capture's commit). On a line of the text of a file (`line` from 1, `end_line` the last of a range: its form
+        (the Director alone gives a verdict; it holds for the capture's commit). `line` 0 on any other artifact but a questionnaire (a link, an image, a prototype, a dag, a file): a text on the artifact as a whole, no verdict. On a line of the text of a file (`line` from 1, `end_line` the last of a range: its form
         `file`, its text as `source` numbers it, read with the lock released): a text, and the first line's text is kept with it. A batch is `COMMENT_MAX` at most. A comment moves nothing."""
         self._own(key, caller)
         batch = [req] if isinstance(req, Comment) else list(req)
@@ -818,9 +818,22 @@ class Cards:
                     )
                     spoken.append(self._with_paths(c, said[-1], names))
                     continue
-                x = a.deposit.shot if a else None
-                if a is None or x is None:
-                    raise not_found("CAPTURE", f"carte {c.id} : pas de capture à la ligne {r.artifact}")
+                if a is None:
+                    raise not_found("ARTIFACT", f"carte {c.id} : pas d'artefact {r.artifact}")
+                x = a.deposit.shot
+                if x is None:  # line 0 on anything but a capture: the artifact as a whole, a text and no verdict
+                    if r.validated:
+                        raise invalid("COMMENT", "un verdict porte sur une capture : on ne valide pas un autre artefact")
+                    if self._form(c, a.deposit.type) == "questionnaire":
+                        raise invalid(
+                            "COMMENT_FORM",
+                            f"carte {c.id} : l'artefact {r.artifact} est un questionnaire : on y répond, on ne le commente pas",
+                        )
+                    name = a.name
+                    said.append(j.whole_said(name, a.deposit.url, text))
+                    entries.append(j.commented(c.id, self._clock(), caller, text, r.artifact, False, c.state, files=names, name=name))
+                    spoken.append(self._with_paths(c, said[-1], names))
+                    continue
                 verdict = ", ".join(w for w in ("validée" if r.validated else "", f"« {text} »" if text else "") if w)
                 where = " · ".join(w for w in (x.key, x.config) if w)
                 said.append(f"{where} ({a.deposit.commit[:7] or 'sans commit'}) : {verdict}")

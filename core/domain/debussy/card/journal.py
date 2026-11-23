@@ -269,6 +269,9 @@ def commented(
     if line:
         data["comment"] = text
         text = f"{name}:{span(line, end)} : {text}"
+    elif name:  # the artifact as a whole (a capture has no name here: its text stays as it is)
+        data["comment"] = text
+        text = f"{name} : {text}"
     return Entry(owner(card), at, actor, "comment", text, data=data, state=state)
 
 
@@ -285,6 +288,11 @@ def source_lines(text: str) -> list[str]:
 def line_said(name: str, line: int, anchor: str, text: str, end: int = 0) -> str:
     """What the handler is told of a comment on a line, or a range of lines, of a file (the anchor is the first line's)."""
     return f"{name} {'lignes' if end > line else 'ligne'} {span(line, end)} (« {anchor} ») : « {text} »"
+
+
+def whole_said(name: str, url: str, text: str) -> str:
+    """What the handler is told of a comment on an artifact as a whole: its name (and its address, for a link)."""
+    return f"{name}{f' ({url})' if url else ''} : « {text} »"
 
 
 def measured(card: int, at: str, actor: Caller, m: ms.Measure, state: str) -> Entry:

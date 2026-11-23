@@ -1012,7 +1012,11 @@ def comment(
     id: Id = "",
     artifact: Annotated[int, typer.Option("--artifact", help="The artifact: its line in the card's journal (card show lists it).")] = 0,
     on_line: Annotated[
-        int, typer.Option("--line", help="The line of the artifact's text the comment is on, from 1 (0: a capture, as a whole).")
+        int,
+        typer.Option(
+            "--line",
+            help="The line of the artifact's text the comment is on, from 1 (0: the artifact as a whole, a capture or any form but a questionnaire).",
+        ),
     ] = 0,
     end_line: Annotated[
         int | None,
