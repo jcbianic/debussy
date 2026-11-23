@@ -177,6 +177,14 @@ test("the consequence of the green option names the stage the course says it ope
   assert.match(text, /Corriger.*Renvoie au handler/);
 });
 
+test("the consequence of the green option of the decision that opens the stage the card is in says where the way goes on, or nothing of the way", async () => {
+  const text = (lands: string) => mount(Decisions, { ...BASE, consequences: true, lands: { validation: lands } }).then(({ find }) => find("[data-test=card-consequences]")!.textContent!);
+  assert.match(await text("Atterrissage"), /Validé.*Valide ; la suite part à « Atterrissage »\. Note facultative\./);
+  const bare = await text("");
+  assert.match(bare, /Validé.*Note facultative\./);
+  assert.doesNotMatch(bare, /Ouvre/);
+});
+
 const types = [{ id: "shots", label: "Les captures" }, { id: "proto", label: "Le prototype" }];
 const steps = [{ state: "validation", label: "À valider", demandable: ["shots", "proto"] }];
 

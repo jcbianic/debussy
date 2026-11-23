@@ -324,6 +324,7 @@
       "consequences": {
         "toggle": "Conséquences",
         "opensStage": "Ouvre l'étape « {stage} ».",
+        "lands": "Valide ; la suite part à « {step} ».",
         "opens": "Ouvre la suite.",
         "back": "Renvoie au handler avec la note ; le verdict sera redemandé après un nouveau dépôt.",
         "noteRequired": "Note requise.",

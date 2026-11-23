@@ -8,8 +8,8 @@
 import type { CardAwaited, CardChoice, CardGroup } from "../../utils/cards";
 
 const props = withDefaults(
-  defineProps<{ decisions: readonly CardAwaited[]; busy: boolean; failure: string; groups?: readonly CardGroup[]; viewing?: string; types?: readonly { id: string; label: string }[]; steps?: readonly { state: string; label: string; demandable: readonly string[] }[]; opens?: Readonly<Record<string, string>> }>(),
-  { groups: () => [], viewing: undefined, types: () => [], steps: () => [], opens: () => ({}) },
+  defineProps<{ decisions: readonly CardAwaited[]; busy: boolean; failure: string; groups?: readonly CardGroup[]; viewing?: string; types?: readonly { id: string; label: string }[]; steps?: readonly { state: string; label: string; demandable: readonly string[] }[]; opens?: Readonly<Record<string, string>>; lands?: Readonly<Record<string, string>> }>(),
+  { groups: () => [], viewing: undefined, types: () => [], steps: () => [], opens: () => ({}), lands: () => ({}) },
 );
 const { t } = useI18n();
 const tongue = useTongue();
@@ -22,7 +22,7 @@ const files = ref<Record<string, File[]>>({});   // what goes with each note
 const picked = ref<{ decision: string; option: string } | null>(null);   // the option that asks for a note, chosen: its field is drawn
 const ask = ref(emptyAsk());
 const titles = ref<HTMLElement[]>([]);
-const rows = computed(() => props.decisions.map((x) => ({ x, on: cardDecisionOn(x, props.groups), says: cardConsequences(x.options, tongue.value, props.opens[x.id]) })));
+const rows = computed(() => props.decisions.map((x) => ({ x, on: cardDecisionOn(x, props.groups), says: cardConsequences(x.options, tongue.value, props.opens[x.id], props.lands[x.id]) })));
 function send(decision: string, option: string) {
   const asked = askBody(ask.value);
   emit("decide", { decision, option, note: (notes.value[decision] ?? "").trim(), ...((files.value[decision] ?? []).length ? { files: files.value[decision] } : {}), ...(asked ? { ask: asked } : {}) });

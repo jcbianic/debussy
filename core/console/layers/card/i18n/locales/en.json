@@ -324,6 +324,7 @@
       "consequences": {
         "toggle": "Consequences",
         "opensStage": "Opens the stage “{stage}”.",
+        "lands": "Validates; what follows goes on to “{step}”.",
         "opens": "Opens the way on.",
         "back": "Goes back to the handler with the note; the verdict is asked again after a new deposit.",
         "noteRequired": "Note required.",
