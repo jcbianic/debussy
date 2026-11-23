@@ -128,11 +128,24 @@ def others(text: str, kind: str) -> list[tuple[str, Line]]:
     return found
 
 
-def write(refs: list[str], lines: list[Line], kind: str, kept: list[tuple[str, Line]] | None = None) -> str:
+def foreign(text: str) -> list[str]:
+    """The tables of the lockfile that no kind of this version names, as written (a later version's, kept through a write)."""
+    blocks: list[list[str]] = []
+    for row in text.splitlines():
+        head = row.strip()
+        if head.startswith("[") and head.endswith("]"):
+            blocks.append([])
+        if blocks:
+            blocks[-1].append(row)
+    named = {f"[[{k}]]" for k in ("source", *KINDS)}
+    return ["\n".join(b).strip() + "\n" for b in blocks if b[0].strip() not in named]
+
+
+def write(refs: list[str], lines: list[Line], kind: str, kept: list[tuple[str, Line]] | None = None, extra: list[str] | None = None) -> str:
     sources = [f"[[source]]\nsource = {json.dumps(r)}\n" for r in refs]
     items = [_table(kind, p) for p in sorted(lines, key=lambda p: p.name)]
     items += [_table(k, p) for k, p in sorted(kept or [], key=lambda x: (KINDS.index(x[0]), x[1].name))]
-    return "\n".join([*sources, *items])
+    return "\n".join([*sources, *items, *(extra or [])])
 
 
 def _table(kind: str, p: Line) -> str:

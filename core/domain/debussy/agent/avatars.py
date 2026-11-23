@@ -92,11 +92,11 @@ class Avatars:
             if (self._folder / n).exists():
                 raise refused("EXISTS", f"{FOLDER}/{n} existe déjà dans le dépôt de l'instance : un avatar tiré n'écrase rien")
         read = {n: self._up.blob(offered[n], f"{self._path(offered[n], n)}", LIMIT) for n in wanted}
-        refs, lines = self._up.refs(), self._up.lines()
         self._folder.mkdir(exist_ok=True)
         for n, (_, data) in read.items():
             (self._folder / n).write_bytes(data)
-        self._up.save(refs, [*lines, *[Line(n, offered[n], self._path(offered[n], n), v) for n, (v, _) in read.items()]])
+        added = [Line(n, offered[n], self._path(offered[n], n), v) for n, (v, _) in read.items()]
+        self._up.edit(lambda refs, lines: (refs, [*lines, *added]))
         return wanted
 
     def updates(self) -> builtins.list[AvatarView]:
@@ -150,7 +150,7 @@ class Avatars:
         return line
 
     def _move(self, line: Line, version: str) -> None:
-        self._up.save(self._up.refs(), [replace(p, version=version) if p.name == line.name else p for p in self._up.lines()])
+        self._up.edit(lambda refs, lines: (refs, [replace(p, version=version) if p.name == line.name else p for p in lines]))
 
     def _path(self, ref: str, name: str) -> str:
         """The path of the avatar `name` in the repository behind the source `ref`: the source's folder, then `avatars/`."""

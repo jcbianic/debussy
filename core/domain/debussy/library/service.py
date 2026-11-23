@@ -8,7 +8,7 @@ plugged, the check of what the source holds. Only the Director writes: the rule 
                                     is said (`only`) to whoever is not the Director; it has the verbs below
     .director(caller)               REFUSED (DIRECTOR) unless the Director
     .writable()                     REFUSED (NO_INSTANCE) when there is no lockfile to write; its path otherwise
-    .refs(); .lines(); .save(refs, lines)    the sources plugged, in order, and the lines pulled; the lockfile written again
+    .refs(); .lines(); .edit(change)    the sources plugged, in order, and the lines pulled; the one write of the lockfile, under a lock
     .plug(source, caller, fit)      a source plugged: copied, held to its default branch and to its folder, then `fit(root)` (None, or why
                                     the source is no use); written only then
     .unplug(ref, caller, busy)      a source unplugged, its copy and its lines with it (the made-own stay), but not while `busy` names lines
@@ -24,6 +24,8 @@ plugged, the check of what the source holds. Only the Director writes: the rule 
 
 from __future__ import annotations
 
+import fcntl
+import os
 import shutil
 from collections.abc import Callable
 from pathlib import Path
@@ -35,6 +37,7 @@ from debussy.library import model as lockfile
 from debussy.library.model import Line, Source, is_folder, parse_source, slug
 
 SHORT = 7  # a version as shown
+Change = Callable[[list[str], list[Line]], tuple[list[str], list[Line]]]  # the sources and lines now -> the sources and lines to keep
 
 
 class Upstream:
@@ -61,6 +64,7 @@ class Declared:
     def __init__(self, up: Upstream, kind: str, check: Callable[[str], str], only: str):
         self._file, self._kind, self._check, self._only = up.file, kind, check, only
         self._fetch, self._refresh = up.fetch, up.refresh
+        self._home = up.home
         self._kept, self._pulled = up.home / "sources", up.home / "pulled"
 
     # ------------------------------------------------------------------------------------------------------------------ the lockfile
@@ -88,11 +92,23 @@ class Declared:
     def lines(self) -> list[Line]:
         return self._read()[1]
 
-    def save(self, refs: list[str], lines: list[Line]) -> None:
+    def edit(self, change: Change) -> None:
+        """The one write of the lockfile. Under a lock of the runtime (`library.lock`, never in the instance's repository), the file is
+        read again, `change` is applied to the sources and lines of this kind it holds now, and the result goes to a temporary file
+        renamed over it: two writers, in two processes, lose nothing. What is slow (a clone, a download) is done before, outside; the
+        other kinds' lines and the tables no kind names stay as they are."""
         file = self.writable()
-        before = next((h.read_text() for h in (file, file.with_name(lockfile.LEGACY)) if h.is_file()), "")
-        file.write_text(lockfile.write(refs, lines, self._kind, lockfile.others(before, self._kind)))  # the other kinds' lines stay
-        file.with_name(lockfile.LEGACY).unlink(missing_ok=True)  # migrated
+        self._home.mkdir(parents=True, exist_ok=True)
+        with (self._home / "library.lock").open("w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            before = next((h.read_text() for h in (file, file.with_name(lockfile.LEGACY)) if h.is_file()), "")
+            refs, lines = self._read()
+            refs, lines = change(refs, lines)
+            text = lockfile.write(refs, lines, self._kind, lockfile.others(before, self._kind), lockfile.foreign(before))  # the rest stays
+            tmp = file.with_name(file.name + ".tmp")
+            tmp.write_text(text)
+            os.replace(tmp, file)
+            file.with_name(lockfile.LEGACY).unlink(missing_ok=True)  # migrated
 
     # ------------------------------------------------------------------------------------------------------------------ the sources
 
@@ -102,7 +118,7 @@ class Declared:
         (NO_SUCH_FOLDER), or for what `fit` says of the folder; NOT_FOUND for a repository that does not answer."""
         self.director(caller)
         self.writable()
-        refs, lines = self._read()
+        refs = self._read()[0]
         if source.ref in refs:
             raise refused("EXISTS", f"{source.ref} est déjà branchée : « Vérifier » la relit")
         here = self.copy(source.ref)
@@ -112,7 +128,13 @@ class Declared:
         if problem is not None:
             shutil.rmtree(here, ignore_errors=True)
             raise problem
-        self.save([*refs, source.ref], lines)
+
+        def add(now: list[str], lines: list[Line]) -> tuple[list[str], list[Line]]:
+            if source.ref in now:
+                raise refused("EXISTS", f"{source.ref} est déjà branchée : « Vérifier » la relit")
+            return [*now, source.ref], lines
+
+        self.edit(add)
 
     def unplug(self, ref: str, caller: Caller, busy: Callable[[list[Line]], list[str]]) -> None:
         """`ref` unplugged: its lines go with it (not the made-own), and its copy. NOT_FOUND (NO_SOURCE) when it is not plugged; REFUSED
@@ -126,7 +148,7 @@ class Declared:
             raise refused("IN_USE", f"{', '.join(used)} de {ref} sont installés sur des agents : désinstallez-les d'abord")
         if not is_folder(ref):
             shutil.rmtree(self.copy(ref), ignore_errors=True)
-        self.save([r for r in refs if r != ref], [p for p in lines if p.source != ref or p.own])
+        self.edit(lambda now, cur: ([r for r in now if r != ref], [p for p in cur if p.source != ref or p.own]))
 
     def refresh(self, ref: str, caller: Caller) -> None:
         """The copies read again from their repositories (`ref`, or each source when it is empty); one not made yet is made."""

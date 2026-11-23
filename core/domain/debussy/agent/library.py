@@ -193,7 +193,6 @@ class Library:
         library offers. Returns those pulled now."""
         self._director(caller)
         self._up.writable()
-        refs, pins = self._up.refs(), self._up.lines()
         found = self._found()
         unknown = [n for n in names if n not in found]
         if unknown:
@@ -210,14 +209,14 @@ class Library:
             if self._up.at(pin) is None:
                 raise not_found("UPSTREAM", f"{f.view.name} ne se télécharge pas de {f.view.source} à {version[:SHORT]}")
             added.append(pin)
-        self._up.save(refs, [*pins, *added])
+        self._up.edit(lambda refs, now: (refs, [*now, *added]))
         return [p.name for p in added]
 
     def upgrade(self, names: builtins.list[str], caller: Caller) -> builtins.list[str]:
         """Skills pulled moved to their update: their pin to the version the library's copy holds, downloaded first. With no name, each
         that has one. REFUSED (NOT_PULLED) for a name not pulled; one with no update is left as it is. Returns those moved."""
         self._director(caller)
-        refs, pins = self._up.refs(), self._up.lines()
+        pins = self._up.lines()
         found = self._found()
         stray = [n for n in names if n not in found or found[n].view.state != "pulled"]
         if stray:
@@ -232,14 +231,13 @@ class Library:
             if self._up.at(new) is None:
                 raise not_found("UPSTREAM", f"{p.name} ne se télécharge pas de {p.source} à {version[:SHORT]}")
             moved[p.name] = new
-        self._up.save(refs, [moved.get(p.name, p) for p in pins])
+        self._up.edit(lambda refs, now: (refs, [moved.get(p.name, p) for p in now]))
         return sorted(moved)
 
     def drop(self, names: builtins.list[str], caller: Caller) -> builtins.list[str]:
         """Skills out of the catalogue: one pulled loses its pin, one of the instance its folder in `skills/`. NOT_FOUND (NO_SKILL) for a
         name the catalogue does not hold; REFUSED (INSTALLED) while an agent installs one: nothing is done then."""
         self._director(caller)
-        refs, pins = self._up.refs(), self._up.lines()
         found = self._found()
         stray = [n for n in names if n not in found or found[n].view.state == "library"]
         if stray:
@@ -254,7 +252,7 @@ class Library:
             folder = found[n].folder
             if found[n].view.state == "own" and folder is not None:
                 shutil.rmtree(folder)
-        self._up.save(refs, [p for p in pins if p.name not in names])
+        self._up.edit(lambda refs, now: (refs, [p for p in now if p.name not in names]))
         return list(dict.fromkeys(names))
 
     # ------------------------------------------------------------------------------------------------------------------ the instance's
@@ -263,7 +261,6 @@ class Library:
         """A skill pulled made the instance's own: its files copied into `skills/<name>/`, to edit; its pin kept, `own = true`, to say
         where it came from. REFUSED (NOT_PULLED) for one not pulled, (EXISTS) when `skills/` holds that name already."""
         self._director(caller)
-        refs, pins = self._up.refs(), self._up.lines()
         found = self._found().get(name)
         if found is None or found.view.state != "pulled" or found.pin is None:
             raise refused("NOT_PULLED", f"{name} : pas un skill tiré ; seul un skill tiré se fait sien")
@@ -275,7 +272,7 @@ class Library:
         if folder is None:
             raise not_found("UPSTREAM", f"{name} ne se télécharge pas de {found.pin.source}")
         shutil.copytree(folder, target)
-        self._up.save(refs, [replace(p, own=True) if p.name == name else p for p in pins])
+        self._up.edit(lambda refs, now: (refs, [replace(p, own=True) if p.name == name else p for p in now]))
 
     def write(self, name: str, description: str, caller: Caller) -> None:
         """A skill of the instance written from nothing: `skills/<name>/SKILL.md`, its head saying its name and description. INVALID for a

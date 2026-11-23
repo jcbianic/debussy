@@ -247,10 +247,9 @@ class Templates:
             raise self._exists(made)
         assert self._agents is not None
         agent = self.issue()
-        refs, lines = self._up.refs(), self._up.lines()
         self._agents.mkdir(parents=True, exist_ok=True)
         (self._agents / f"{agent}.toml").write_text(text)
-        self._up.save(refs, [*lines, Line(agent, source, path, version)])
+        self._up.edit(lambda refs, lines: (refs, [*lines, Line(agent, source, path, version)]))
         return TemplateView(id=word, state="pulled", agent=agent, source=source)
 
     def _load(self, word: str, source: str) -> tuple[str, str, Agent, str]:
