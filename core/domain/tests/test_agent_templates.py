@@ -328,7 +328,7 @@ def test_a_source_that_offers_only_agents_is_plugged(world, tmp_path):
     commit_all(root)
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     lib = Library(world.folder.parent / "agents", tmp_path / "rt", fetch=lambda url, here: git.clone(f"file://{root}", here))
-    assert lib.add("acme/only", DIRECTOR).agents == 1
+    assert lib.add("acme/only", DIRECTOR).offers["agent"] == 1
 
 
 def test_a_pull_at_the_version_shown_is_refused_when_the_source_moved_since(instance, remote):

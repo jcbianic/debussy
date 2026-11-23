@@ -44,7 +44,7 @@ from debussy.agent.views import AgentPost, AgentPreview, Citation, TemplateView,
 from debussy.ids import Ids, is_issued
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
-from debussy.library import FILE, SHORT, Line, Upstream
+from debussy.library import FILE, SHORT, Declared, Line, Upstream
 
 PACKAGE = Path(__file__).parent / "templates"
 FOLDER = "agents"  # in a source: `agents/<word>.toml`
@@ -63,6 +63,17 @@ def offers(root: Path) -> dict[str, Path]:
     """The templates a source's folder offers in `agents/`, by word (pure reading of a folder)."""
     here = root / FOLDER
     return {f.stem: f for f in sorted(here.glob("*.toml")) if f.is_file() and KIND.fullmatch(f.stem)} if here.is_dir() else {}
+
+
+def declared(up: Upstream) -> Declared:
+    """The kind `agent` declared on `up`: what a source offers of it is counted there, whoever asks."""
+    return up.declare(
+        "agent",
+        check=checked_role,
+        only="seul le Directeur tire un template d'agent (ADR 0032, D6 bis)",
+        offered=offers,
+        looks_for="agent (agents/)",
+    )
 
 
 class Templates:
@@ -87,7 +98,7 @@ class Templates:
         shared = upstream or Upstream(
             agents.parent / FILE if agents is not None else None, self._runtime / "skills", fetch=fetch, refresh=refresh
         )
-        self._up = shared.declare("agent", check=checked_role, only="seul le Directeur tire un template d'agent (ADR 0032, D6 bis)")
+        self._up = declared(shared)
         self._adopted: set[str] = set()  # the ids known emitted: the registry never forgets one, so they are asked once
 
     def issue(self) -> str:

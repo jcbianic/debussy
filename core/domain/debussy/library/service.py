@@ -4,8 +4,10 @@ plugged, the check of what the source holds. Only the Director writes: the rule 
 
     Upstream(file, home, fetch=, refresh=)    over the lockfile (None: no instance) and the runtime folder that keeps the copies (`sources/`)
                                     and the downloads (`pulled/`): one for the instance, shared by every kind
-    .declare(kind, check=, only=)   the upstream of one kind: the `kind` of the lines it writes, the rule `check` gives a name and what
-                                    is said (`only`) to whoever is not the Director; it has the verbs below
+    .declare(kind, check=, only=, offered=, looks_for=)   the upstream of one kind: the `kind` of the lines it writes, the rule
+                                    `check` gives a name and what is said (`only`) to whoever is not the Director; `offered(root)`
+                                    the items a source's folder holds of that kind and `looks_for` how a refusal names them; it has the verbs below
+    .offers(ref)                    what a source's copy offers, `{kind: n}` for each kind declared with `offered` (0 when none)
     .director(caller)               REFUSED (DIRECTOR) unless the Director
     .writable()                     REFUSED (NO_INSTANCE) when there is no lockfile to write; its path otherwise
     .refs(); .lines(); .edit(change)    the sources plugged, in order, and the lines pulled; the one write of the lockfile, under a lock
@@ -27,7 +29,7 @@ from __future__ import annotations
 import fcntl
 import os
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Sized
 from pathlib import Path
 
 from debussy import git
@@ -53,19 +55,53 @@ class Upstream:
     ):
         self.file, self.home = file, home
         self.fetch, self.refresh = fetch or git.clone, refresh or git.update
+        self._offered: dict[str, tuple[Callable[[Path], Sized], str]] = {}  # by kind, in the order declared
 
-    def declare(self, kind: str, *, check: Callable[[str], str], only: str) -> Declared:
+    def declare(
+        self,
+        kind: str,
+        *,
+        check: Callable[[str], str],
+        only: str,
+        offered: Callable[[Path], Sized] | None = None,
+        looks_for: str = "",
+    ) -> Declared:
+        if offered is not None:
+            self._offered[kind] = (offered, looks_for or kind)
         return Declared(self, kind, check, only)
+
+    def offers(self, ref: str) -> dict[str, int]:
+        """What the copy of `ref` offers, by kind declared with `offered`; empty when it holds no folder to read."""
+        root = self._root(ref)
+        return {k: len(found(root)) if root is not None else 0 for k, (found, _) in self._offered.items()}
+
+    def _root(self, ref: str) -> Path | None:
+        """The folder of a source's copy that the source is limited to; None for a folder of this machine, a copy not made yet, a folder
+        the repository no longer holds."""
+        if is_folder(ref):
+            return None
+        root = self._copy(ref) / parse_source(ref).folder
+        return root if root.is_dir() else None
+
+    def _copy(self, ref: str) -> Path:
+        return self.home / "sources" / slug(parse_source(ref))
+
+    def _unfit(self, source: Source, root: Path) -> DomainError | None:
+        """EMPTY_SOURCE when no kind declared finds anything in `root`; None otherwise (or when no kind says what it offers)."""
+        if not self._offered or any(len(found(root)) for found, _ in self._offered.values()):
+            return None
+        looks = ", ".join(f"ni {what}" for _, what in self._offered.values())
+        return invalid("EMPTY_SOURCE", f"{source.ref} ne contient {looks} : une bibliothèque vide est refusée")
 
 
 class Declared:
     """What the upstream does for one kind: its lines in the lockfile and its rule for a name."""
 
     def __init__(self, up: Upstream, kind: str, check: Callable[[str], str], only: str):
-        self._file, self._kind, self._check, self._only = up.file, kind, check, only
+        self._up, self._file, self._kind, self._check, self._only = up, up.file, kind, check, only
         self._fetch, self._refresh = up.fetch, up.refresh
         self._home = up.home
-        self._kept, self._pulled = up.home / "sources", up.home / "pulled"
+        self._pulled = up.home / "pulled"
 
     # ------------------------------------------------------------------------------------------------------------------ the lockfile
 
@@ -112,10 +148,10 @@ class Declared:
 
     # ------------------------------------------------------------------------------------------------------------------ the sources
 
-    def plug(self, source: Source, caller: Caller, fit: Callable[[Path], DomainError | None]) -> None:
+    def plug(self, source: Source, caller: Caller, fit: Callable[[Path], DomainError | None] = lambda root: None) -> None:
         """`source` plugged in. Refused to a session, without an instance and for a source plugged already; INVALID for a branch other
         than the repository's default (BRANCH: its copy follows that one alone) and a folder the repository does not hold
-        (NO_SUCH_FOLDER), or for what `fit` says of the folder; NOT_FOUND for a repository that does not answer."""
+        (NO_SUCH_FOLDER), EMPTY_SOURCE for a folder no kind finds anything in, or for what `fit` says of it; NOT_FOUND for a repository that does not answer."""
         self.director(caller)
         self.writable()
         refs = self._read()[0]
@@ -176,20 +212,18 @@ class Declared:
         root = here / source.folder
         if not root.is_dir():
             return invalid("NO_SUCH_FOLDER", f"{source.folder} n'est pas un dossier de {source.where}")
-        return fit(root)
+        return self._up._unfit(source, root) or fit(root)
 
     # ------------------------------------------------------------------------------------------------------------------ the copies
 
     def copy(self, ref: str) -> Path:
-        return self._kept / slug(parse_source(ref))
+        return self._up._copy(ref)
 
     def root(self, ref: str) -> Path | None:
-        """The folder of a source's copy that the source is limited to; None for a folder of this machine, a copy not made yet, a folder
-        the repository no longer holds."""
-        if is_folder(ref):
-            return None
-        root = self.copy(ref) / parse_source(ref).folder
-        return root if root.is_dir() else None
+        return self._up._root(ref)
+
+    def offers(self, ref: str) -> dict[str, int]:
+        return self._up.offers(ref)
 
     def head(self, ref: str) -> str | None:
         return git.revision(self.copy(ref))

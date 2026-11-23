@@ -37,15 +37,13 @@ from collections.abc import Callable, Collection
 from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 
-from debussy.agent import context
-from debussy.agent.avatars import offers
+from debussy.agent import avatars, context, templates
 from debussy.agent.identity import AGENTS, Agent
 from debussy.agent.skills import OWN, SKILL, checked_skill, front_matter, funnel, new_skill, set_skills, skills_of
-from debussy.agent.templates import offers as offered_agents
 from debussy.agent.views import LibrarySkill, SkillDetail, SkillSource
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
-from debussy.library import FILE, SHORT, Line, Source, Upstream, is_folder, parse_source
+from debussy.library import FILE, SHORT, Line, Upstream, is_folder, parse_source
 
 SKIPPED = {"node_modules"}  # and every hidden folder
 DEPTH = 5
@@ -116,13 +114,17 @@ class Library:
     ):
         self._agents = agents
         self._own = agents.parent / OWN if agents is not None else None
-        shared = upstream or Upstream(
-            agents.parent / FILE if agents is not None else None, runtime / "skills", fetch=fetch, refresh=refresh
-        )
+        shared = upstream
+        if shared is None:  # on its own, it still counts what a source offers of the other kinds
+            shared = Upstream(agents.parent / FILE if agents is not None else None, runtime / "skills", fetch=fetch, refresh=refresh)
+            avatars.declared(shared)
+            templates.declared(shared)
         self._up = shared.declare(
             "skill",
             check=checked_skill,
             only="seul le Directeur gère les skills de l'instance et en installe sur un agent (ADR 0066)",
+            offered=_scan,
+            looks_for=f"skill (aucun {SKILL})",
         )
         self._context = runtime / "skills" / "context"
 
@@ -142,7 +144,7 @@ class Library:
         library with no skill; NOT_FOUND for a repository that does not answer."""
         self._director(caller)
         source = parse_source(ref)
-        self._up.plug(source, caller, lambda root: self._unfit(source, root))
+        self._up.plug(source, caller)
         return self._shown(source.ref, self._up.lines(), self._holders())
 
     def remove(self, ref: str, caller: Caller) -> None:
@@ -360,7 +362,7 @@ class Library:
     def _shown(self, ref: str, lines: builtins.list[Line], held: Collection[str], called: Collection[str] | None = None) -> SkillSource:
         pulled, adopted, used = funnel(ref, lines, held, called)
 
-        def shown(available: int | None, commit: str, path: str, problem: str = "", *, avatars: int = 0, agents: int = 0) -> SkillSource:
+        def shown(available: int | None, commit: str, path: str, problem: str = "", offers: dict[str, int] | None = None) -> SkillSource:
             return SkillSource(
                 source=ref,
                 available=available,
@@ -370,8 +372,7 @@ class Library:
                 commit=commit,
                 path=path,
                 problem=problem,
-                avatars=avatars,
-                agents=agents,
+                offers=offers or {},
             )
 
         if is_folder(ref):
@@ -383,16 +384,8 @@ class Library:
         commit = self._up.commit(ref)
         if not root.is_dir():
             return shown(None, commit, str(root), f"{parse_source(ref).folder} n'est plus un dossier du dépôt")
-        return shown(len(_scan(root)), commit, str(root), avatars=len(offers(root)), agents=len(offered_agents(root)))
-
-    def _unfit(self, source: Source, root: Path) -> DomainError | None:
-        """Why the folder `root` of a library just copied is no library, None when it is one."""
-        if not _scan(root) and not offers(root) and not offered_agents(root):
-            return invalid(
-                "EMPTY_SOURCE",
-                f"{source.ref} ne contient ni skill (aucun {SKILL}), ni avatar (avatars/), ni agent (agents/) : une bibliothèque vide est refusée",
-            )
-        return None
+        offers = self._up.offers(ref)
+        return shown(offers.get("skill", 0), commit, str(root), offers=offers)
 
     def _own_skills(self) -> dict[str, Path]:
         return _scan(self._own) if self._own is not None and self._own.is_dir() else {}

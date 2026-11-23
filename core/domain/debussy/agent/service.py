@@ -120,7 +120,7 @@ from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import Relief
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, clipped_title, opening_title
-from debussy.library import Upstream
+from debussy.library import FILE, Upstream
 from debussy.session import Attachment, Effort, Kit, LaunchTerms, Sessions, SessionView, Start, Tell, Told
 
 RETIRE_DEPTH = 8  # how far below an owner its assignments' delegations are followed
@@ -176,12 +176,14 @@ class Assignments:
         self._isolated = (
             skills is not None
         )  # a session of an agent runs on its own skills alone (ADR 0066); without a library, as Claude Code does
+        home = runtime or (agents.parent / "runtime" if agents is not None else Path("runtime"))
+        upstream = upstream or Upstream(agents.parent / FILE if agents is not None else None, home / "skills")  # one for every kind
         self.skills = skills or Library(
             agents, agents.parent / "runtime" if agents is not None else Path("runtime"), upstream=upstream
         )  # the libraries, the catalogue, what is installed
         self.avatars = Avatars(
             agents.parent if agents is not None else None,
-            runtime or (agents.parent / "runtime" if agents is not None else Path("runtime")),
+            home,
             upstream=upstream,
         )  # the avatars pulled from the libraries (ADR 0088)
         self.documents = Documents(

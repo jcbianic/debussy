@@ -31,7 +31,7 @@ from pathlib import Path
 from debussy.agent.views import AvatarView
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import invalid, not_found, refused
-from debussy.library import FILE, SHORT, Line, Upstream
+from debussy.library import FILE, SHORT, Declared, Line, Upstream
 
 FOLDER = "avatars"  # in a source, and in the instance
 SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif")  # raster images: no `.svg` comes from outside
@@ -51,6 +51,17 @@ def offers(root: Path) -> dict[str, Path]:
     return {f.name: f for f in sorted(here.iterdir()) if f.is_file() and NAME.fullmatch(f.name)} if here.is_dir() else {}
 
 
+def declared(up: Upstream) -> Declared:
+    """The kind `avatar` declared on `up`: what a source offers of it is counted there, whoever asks."""
+    return up.declare(
+        "avatar",
+        check=checked,
+        only="seul le Directeur tire un avatar dans l'instance (ADR 0088)",
+        offered=offers,
+        looks_for="avatar (avatars/)",
+    )
+
+
 class Avatars:
     def __init__(
         self,
@@ -63,7 +74,7 @@ class Avatars:
     ):
         self._folder = instance / FOLDER if instance is not None else None
         shared = upstream or Upstream(instance / FILE if instance is not None else None, runtime / "skills", fetch=fetch, refresh=refresh)
-        self._up = shared.declare("avatar", check=checked, only="seul le Directeur tire un avatar dans l'instance (ADR 0088)")
+        self._up = declared(shared)
 
     def list(self) -> list[AvatarView]:
         pulled = {p.name: p for p in self._up.lines()}

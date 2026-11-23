@@ -554,8 +554,8 @@ INTERFACE = {
     # card 49: + DIRECTOR_WORDS, one definition of what waits for the Director, used by Card
     "library": (
         8,
-        17,
-    ),  # + Upstream, Line, Source, parse_source, is_folder, FILE, SHORT, wire: what an instance pulls from a repository, extracted from Agent without a change of behaviour (ADR 0092, card 127 T1a)
+        18,
+    ),  # + Declared (the handle of a kind, which Agent's kinds return from their `declared`; - Source, which Agent no longer names) and Upstream.offers (a source's offers by kind, card 127 T1c); + Upstream, Line, Source, parse_source, is_folder, FILE, SHORT, wire: what an instance pulls from a repository, extracted from Agent without a change of behaviour (ADR 0092, card 127 T1a)
     "worksite": (2, 5),  # Worksites, Changes: where a card works apart, its folders, its branch, its tree, its pull requests (ADR 0083)
 }
 

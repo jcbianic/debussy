@@ -159,7 +159,7 @@ def drop(skill: Names) -> None:
 
 
 def _avatars(s: SkillSource) -> str:
-    return f", {s.avatars} avatar(s)" if s.avatars else ""
+    return f", {s.offers['avatar']} avatar(s)" if s.offers.get("avatar") else ""
 
 
 @source.command("add")

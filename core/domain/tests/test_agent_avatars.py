@@ -60,7 +60,7 @@ def lockfile(world):
 def test_an_avatar_is_offered_by_a_source_that_holds_no_skill_and_pulled_at_the_same_path(instance, remote):
     a = instance.assignments
     s = a.skills.add("acme/templates", DIRECTOR)  # a source that offers only avatars is accepted
-    assert (s.available, s.avatars) == (0, 2)
+    assert (s.available, s.offers) == (0, {"skill": 0, "avatar": 2, "agent": 0})
     assert [(v.name, v.state) for v in a.avatars.list()] == [("bach.png", "offered"), ("liszt.jpg", "offered")]
     assert a.avatars.pull(["bach.png"], DIRECTOR) == ["bach.png"]
     assert (instance.folder.parent / "avatars" / "bach.png").read_bytes() == PNG
@@ -76,7 +76,7 @@ def test_a_source_that_offers_a_skill_and_an_avatar_keeps_both_lines_in_the_lock
     (remote / "tdd" / "SKILL.md").write_text("---\nname: tdd\ndescription: Test first\n---\nBody\n")
     commit(remote)
     a = instance.assignments
-    assert (a.skills.add("acme/templates", DIRECTOR).available, a.skills.sources()[0].avatars) == (1, 2)
+    assert (a.skills.add("acme/templates", DIRECTOR).available, a.skills.sources()[0].offers["avatar"]) == (1, 2)
     a.avatars.pull(["bach.png"], DIRECTOR)
     a.skills.pull(["tdd"], DIRECTOR)  # the skills' table is written: the avatar's stays
     table = lockfile(instance)

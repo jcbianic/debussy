@@ -72,3 +72,15 @@ def test_two_processes_pulling_at_once_lose_no_line(tmp_path: Path) -> None:
         up = _up(tmp_path)
         assert len(_open(up, "skill").lines()) == i + 1
         assert len(_open(up, "avatar").lines()) == i + 1
+
+
+def test_a_kind_declared_by_a_test_is_counted_among_a_source_s_offers(tmp_path: Path) -> None:
+    up = _up(tmp_path)
+    widget = up.declare(
+        "widget", check=lambda n: n, only="Directeur", offered=lambda r: list((r / "widgets").glob("*.toml")), looks_for="widget (widgets/)"
+    )
+    (widget.copy("o/r") / "widgets").mkdir(parents=True)
+    assert up.offers("o/r") == {"widget": 0}
+    for n in ("a", "b"):
+        (widget.copy("o/r") / "widgets" / f"{n}.toml").write_text("")
+    assert up.offers("o/r") == {"widget": 2}
