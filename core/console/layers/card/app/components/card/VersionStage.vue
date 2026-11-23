@@ -3,11 +3,14 @@
 // prototype played in its own frame, any file opened) and, above them, the note of the decision that closed it, folded to a line. What is said of the version (who, the decision, its
 // page, Formaté / Source) is the row of versions' to say. A click on an image opens the version's images in a BaseViewer (zoom, a step to the next). Its viewer belongs to the version: the
 // assembly keys it by the version, so that another version starts afresh; the choice of source is the assembly's (`source`), one for all the version's markdown.
-import type { CardArtifact, CardShelf, CardVersion } from "../../utils/cards";
+// A text whose form is commented by lines, once the page has read its source (`sources`), is drawn with its margin (`ArtifactSource`), as on the artifact's page: what the
+// Director comments there goes to the card's buffer (`buffer`), with the type and the version.
+import type { CardArtifact, CardFeedbackItem, CardShelf, CardVersion } from "../../utils/cards";
 
 const { t } = useI18n();
-const props = defineProps<{ shelf: CardShelf; version: CardVersion; card: number; board?: string; texts: Readonly<Record<number, string>>; source: boolean }>();
-const emit = defineEmits<{ frame: [el: HTMLIFrameElement, mounted: boolean] }>();
+const props = defineProps<{ shelf: CardShelf; version: CardVersion; card: number; board?: string; texts: Readonly<Record<number, string>>; source: boolean; sources?: Readonly<Record<number, readonly string[]>>; feedback?: readonly CardFeedbackItem[] }>();
+const emit = defineEmits<{ frame: [el: HTMLIFrameElement, mounted: boolean]; buffer: [item: CardFeedbackItem] }>();
+const commentable = (d: CardArtifact) => cardLineCommentable(props.shelf.form) && !!props.sources?.[d.id];
 
 const viewing = ref<number | undefined>(undefined);   // the image shown in the viewer (none: the viewer is closed)
 const images = computed<CardArtifact[]>(() => props.version.deposits.filter(cardArtifactIsImage));
@@ -40,7 +43,11 @@ const decision = computed(() => props.version.decision);
           <video v-else-if="cardArtifactIsVideo(d)" :src="cardArtifactUrl(card, d.id)" controls preload="metadata" :aria-label="d.name" data-test="card-video" />
           <CardPrototype v-else-if="shelf.form === 'prototype'" :src="cardArtifactUrl(card, d.id)" :title="d.name" @frame="(el, mounted) => emit('frame', el, mounted)" />
           <template v-else-if="cardArtifactIsText(d)">
-            <BaseMarkdown v-if="cardArtifactIsMarkdown(d) && !source" :text="texts[d.id] ?? '…'" class="card-doc card-doc--md" />
+            <CardArtifactSource
+              v-if="commentable(d)" :form="shelf.form" :deposit="d" :lines="sources![d.id]!" :queued="feedback" :diff="cardArtifactIsDiff(d)" :formatted="cardArtifactIsMarkdown(d) && !source"
+              @comment="(c) => emit('buffer', { ...c, type: shelf.type, version: version.n })"
+            />
+            <BaseMarkdown v-else-if="cardArtifactIsMarkdown(d) && !source" :text="texts[d.id] ?? '…'" class="card-doc card-doc--md" />
             <BaseDiff v-else-if="cardArtifactIsDiff(d)" :lines="(texts[d.id] ?? '…').split('\n')" />
             <pre v-else class="card-doc">{{ texts[d.id] ?? "…" }}</pre>
           </template>

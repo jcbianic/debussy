@@ -4,7 +4,7 @@
 import type { CardFeedbackItem, CardLinkState, CardShelf } from "../../utils/cards";
 const { t } = useI18n();
 
-const props = defineProps<{ shelf: CardShelf; card: number; board?: string; texts: Readonly<Record<number, string>>; links?: Readonly<Record<number, CardLinkState>>; shown?: number; fresh?: readonly number[]; feedback?: readonly CardFeedbackItem[] }>();
+const props = defineProps<{ shelf: CardShelf; card: number; board?: string; texts: Readonly<Record<number, string>>; sources?: Readonly<Record<number, readonly string[]>>; links?: Readonly<Record<number, CardLinkState>>; shown?: number; fresh?: readonly number[]; feedback?: readonly CardFeedbackItem[] }>();
 const emit = defineEmits<{ frame: [el: HTMLIFrameElement, mounted: boolean]; show: [n: number]; buffer: [item: CardFeedbackItem] }>();
 const current = computed(() => cardVersionShown(props.shown, props.shelf.versions));
 const latest = computed(() => props.shelf.versions.at(-1)?.n ?? 0);
@@ -47,7 +47,7 @@ const state = computed(() => (version.value ? cardVersionState(props.shelf, vers
           </div>
         </template>
       </CardVersionRow>
-      <CardVersionStage :key="current" :shelf="shelf" :version="version" :card="card" :board="board" :texts="texts" :source="source" @frame="(el, mounted) => emit('frame', el, mounted)" />
+      <CardVersionStage :key="current" :shelf="shelf" :version="version" :card="card" :board="board" :texts="texts" :sources="sources" :source="source" :feedback="feedback" @frame="(el, mounted) => emit('frame', el, mounted)" @buffer="(item) => emit('buffer', item)" />
     </template>
   </div>
 </template>
