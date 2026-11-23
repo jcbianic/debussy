@@ -41,7 +41,7 @@ test("answering is no decision: its gesture opens the tab and leaves the verdict
 
 test("an open pull request is opened in another tab, with its link, not by the console", async () => {
   const groups = [{ label: "", types: [{ type: "pr", label: "La PR", form: "link", count: 1, versions: [{ n: 1, deposits: [{ id: 7, name: "pr", url: "https://x/pull/7" }] }] }] }] as never;
-  const { find } = await mount(RailSummary, { detail: detail("running", { groups }), links: { 7: { id: 7, pull: true, state: "open", title: "" } }, now: NOW });
+  const { find } = await mount(RailSummary, { detail: detail("running", { groups }), links: { 7: { id: 7, kind: "pull", state: "open", title: "" } }, now: NOW });
   const a = find("[data-test=rail-action]")!;
   assert.equal(a.getAttribute("href"), "https://x/pull/7");
   assert.match(a.textContent!, /Ouvrir la PR/);

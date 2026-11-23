@@ -1368,6 +1368,7 @@ test("a pull request deposited on a card is seen on it with its state read from 
   const row = page.locator("[data-test=card-panel] .card-linkrow");
   assert.match(await row.locator(".card-linkrow__title").innerText(), /Le tableau des cartes \(PR\)/);
   await row.locator("[data-test=card-link-state]", { hasText: "Ouverte" }).waitFor();   // read when the page opened
+  assert.equal(await row.locator(".card-linkrow__source").innerText(), "PR GitHub");   // its source, read by the domain with its state
   const open = row.locator("[data-test=card-link-open]");
   assert.deepEqual([await open.getAttribute("href"), await open.getAttribute("target")], [url, "_blank"]);
   writeFileSync(join(tmp, "runtime", "pr-state"), "MERGED");   // GitHub moved on: the page says so only when asked

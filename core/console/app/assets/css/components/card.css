@@ -229,10 +229,11 @@ html.dark .card-file img[data-svg] { filter: invert(1) hue-rotate(180deg); }
 .card-linkrow { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 0; min-width: 0; width: 100%; }
 .card-linkrow__icon { flex: none; color: var(--sk-ink2); font-size: 18px; }
 .card-linkrow__main { flex: 1 1 16rem; display: flex; flex-direction: column; min-width: 0; }
+.card-linkrow__source { color: var(--sk-ink2); font: 600 11px/1.4 var(--sk-font-mono); letter-spacing: 0.04em; }
 .card-linkrow__title { font-size: 13.5px; line-height: 1.35; overflow-wrap: anywhere; }
 .card-linkrow > :not(.card-linkrow__main) { flex: none; }
 .card-linkrow__main small { color: var(--sk-ink2); font-size: 12px; overflow-wrap: anywhere; }
-.card-open { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 5px 12px; border-radius: var(--sk-radius); background: var(--sk-ink); color: var(--sk-raised); font-size: 13px; font-weight: 600; text-decoration: none; }
+.card-open { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 5px 12px; border-radius: var(--sk-radius); background: var(--sk-ink); color: var(--sk-ground); font-size: 13px; font-weight: 600; text-decoration: none; }
 .card-open:hover { opacity: 0.85; }
 .card-doc { max-height: 480px; margin: 0; padding: 10px 12px; overflow: auto; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); font: 13px/1.55 var(--sk-font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .card-doc--md { font: inherit; white-space: normal; }
