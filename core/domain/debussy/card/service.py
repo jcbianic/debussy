@@ -2244,13 +2244,13 @@ class Cards:
 
     def _root(self, session: str) -> tuple[str, bool]:
         """The owner a session belongs to, climbing up through its owners (sub-sessions to the root, then the agent that played it and the
-        agents that delegated to it), and whether the climb went through a conversation of a board (`model.is_board_talk`)."""
+        agents that delegated to it), and whether the climb went through a read-only conversation (`AssignmentView.read_only`: a board's talk with a recruit, ADR 0079)."""
         owner, seen, talk = self._sessions.get(session).session.owner, {session}, False
         while owner not in seen:  # a session owner is its bare id; an assignment's owner is read from it; any other owner ends the climb
             seen.add(owner)
             if owner.startswith("assignment:"):
                 a = self._agents.get(owner, named=False).assignment
-                talk = talk or d.is_board_talk(a.name, a.owner)
+                talk = talk or a.read_only
                 owner = a.owner
             elif ":" in owner or owner in ("director", "external"):
                 break

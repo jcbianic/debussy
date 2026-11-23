@@ -35,3 +35,13 @@ un panneau de la page de l'agent, comme celle du master d'un board. Par la CLI :
 est refusé, la clé étant dite révolue (comme les clés révolues de l'ADR 0067) : on la retire, `false` n'interdit plus rien. Ce que D3 dit reste vrai et pèse davantage :
 la conversation agit dans le dépôt de l'instance avec les outils que l'agent déclare (`allowed_tools`), et plus aucun agent ne peut s'y
 soustraire par son fichier.
+
+*Amendé le 2026-11-23 (carte 118, T1 : une seule porte)* : `converse` est la seule porte d'une conversation, quelle que soit la brique qui la
+tient. Le Board Steward (ADR 0039), les recrues d'un board (ADR 0079) et la carte y passent ; aucune ne compose plus de nom ni ne cherche
+son fil. `at` dit où elle se tient (owner, dossier, brief, titre, marque `read_only`, fil `thread`, et pour un poste le rôle tiré, le seuil
+et la relève) ; un `id` vide est `at.role`, et le fil se cherche alors par owner et fil seuls. Agent compose les noms (`talk-[<ref>-]<id>`,
+`steward-<ref>`) et dit les refus : `director_only` (vrai par défaut) porte D4 (`DIRECTOR`, `PAUSED`) et `UNKNOWN`, chacun en un seul texte,
+les mêmes mots sur la page d'un agent, d'un board et d'une carte. Faux pour la conversation d'un poste (le steward d'un board), ouverte au
+moteur et aux sessions, où la pause est celle de la session. La relève à l'instant est gardée : la conversation arrivée à son seuil retient
+le message, et Board relève aussitôt celles de ce board qui sont à leur seuil avec un message en attente. Que la conversation d'une
+recrue n'écrive sur aucune carte (D7 de l'ADR 0079) se lit dans sa marque `read_only`, jamais dans son nom.

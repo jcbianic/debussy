@@ -156,14 +156,6 @@ def own_card(home: int, card: int) -> None:
         )
 
 
-def is_board_talk(name: str, owner: str) -> bool:
-    """Whether an assignment named `name`, owned by `owner`, is a conversation of the Director with a recruit of a board
-    (`talk-<board>-<agent>`, owned by `board:<board>`): read-only, it writes on no card (ADR 0079, D7). The steward's relief, owned by the
-    same board, is named otherwise and keeps its rights."""
-    kind, _, ref = owner.partition(":")
-    return kind == "board" and bool(ref) and name.startswith(f"talk-{ref}-")
-
-
 def issue_ref(repository: str, number: int) -> str:
     """An issue's reference, what a card armed from it keeps: `owner/name#12`."""
     return f"{repository}#{number}"

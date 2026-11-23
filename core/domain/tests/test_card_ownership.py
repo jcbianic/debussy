@@ -293,6 +293,42 @@ def test_the_steward_of_a_board_is_not_held_read_only(two, verb):
     assert not refused_as_read_only(two, "2", steward, verb)
 
 
+def a_post_conversation(w, name, **birth):
+    """A conversation owned by the board `auto`, born as the brick above would give it: its session."""
+    told = w.assignments.tell(AssignmentTell(name=name, text="x", birth=Birth(role="card-handler", owner="board:auto", **birth)), DIRECTOR)
+    return Caller("session", told.session)
+
+
+def test_a_read_only_conversation_writes_on_no_card_whatever_its_name(two):
+    talk = a_post_conversation(two, "notes", read_only=True)
+    assert refused_as_read_only(two, "1", talk, "progress")
+
+
+def test_a_conversation_of_the_board_named_like_a_talk_but_not_marked_may_write(two):
+    named = a_post_conversation(two, "talk-auto-card-handler")
+    assert not refused_as_read_only(two, "1", named, "progress")
+
+
+TALKS = {
+    "agent": lambda w, c: w.assignments.converse("card-handler", "x", c),
+    "board": lambda w, c: w.boards.talk("auto", "card-handler", "x", c),
+    "card": lambda w, c: w.cards.converse("1", "card-handler", "x", c),
+}
+
+
+@pytest.mark.parametrize("at", TALKS)
+def test_the_director_and_pause_refusals_say_the_same_words_at_an_agent_a_board_and_a_card(two, at):
+    assert (e := refusal(lambda: TALKS[at](two, Caller("session", "s1")))) and (e.code, e.why) == (
+        "DIRECTOR",
+        "seul le Directeur converse avec un agent (ADR 0050)",
+    )
+    two.paused = True
+    assert (e := refusal(lambda: TALKS[at](two, DIRECTOR))) and (e.code, e.why) == (
+        "PAUSED",
+        "Debussy est en pause : la conversation reprendra avec lui",
+    )
+
+
 # ---- the title of a card: provisional until the handler gives it one, the Director's never overwritten
 
 

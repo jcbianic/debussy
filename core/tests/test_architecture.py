@@ -469,7 +469,7 @@ INTERFACE = {
     # + names, last_said, SessionView, Told, Attachment: what Board reads of Session, through Agent (ADR 0065, D5);
     # + Library, SkillUsage, skill_usage, SkillSource, LibrarySkill, SkillDetail, Installed: the libraries of skills an agent installs from,
     # their catalogue, and what it did with them, which the gateway answers (ADR 0066); + retire: the same down the line of an owner's
-    # assignments and delegations (card 15); + free_conversation, is_conversation_of, live_conversation, pick_conversation: how a thread is
+    # assignments and delegations (card 15); + free_conversation, is_conversation_of, pick_conversation (live_conversation: card 118, T1, no longer exported): how a thread is
     # found, which the bricks above share (card 34); + fiche: what the instance's steward is told about an agent (card 34)
     # ADR 0067: - functions (an agent has none); + declared (the agents a post may name) and kinds (the kind of post each holds, for [priority])
     # + DocumentList, DocumentRead: the documents an agent keeps, which the gateway answers (card 28, ADR 0068)
@@ -489,7 +489,7 @@ INTERFACE = {
     # + library_usage: the libraries with the adopted skills a session called, read from what Session keeps (card 113, ticket 3)
     # card 114 (ticket 1): + AgentRecruit: where a team lists an agent that holds no post there, which Board says and Agent folds into its places
     "agent": (
-        60,
+        59,
         35,
     ),  # + TemplateView: a template a source offers, listed for the page Library with `update`, its pill (card 102, T12; the gateway answers it, and a view is no verb); + AgentPreview: what the Director reads of a template of a library before it is pulled, the verb `templates.preview` answering it (card 102, T6; ADR 0088); + AvatarView: an avatar a library changed, which the instance's attention carries (card 102, T5); + Avatars: the avatars a library offers and the instance pulls, `Assignments.avatars` (card 102, T4; ADR 0088); its view stays inside
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
