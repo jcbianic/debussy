@@ -29,6 +29,8 @@ reste chez le propriétaire (ADR 0062 D6), et il gagne une lecture, un routeur e
 rôle donne l'icône ; les ids de genres propres à une instance n'entrent jamais dans le code de Debussy : un genre déclaré qui répond
 donne `answers`, un genre qu'un autre répond donne `asks`, tout autre `says`.
 
+*Amendé le 2026-11-23 (carte 116) : le rôle `flags` (« signale ») s'ajoute à la liste. `Line` gagne `about`, le propriétaire dont parle la ligne (`<genre>:<réf>`, opaque, vide : le sien), que le lecteur du board remplit avec la carte d'un incident ; la cause passe dans `note`.*
+
 **D3. La page est un jour civil UTC.** `page(scope, actor, state, day | before | after)` rend au plus 500 lignes dans l'ordre des
 places. Sans fenêtre, le dernier jour qui a des lignes ; `day`, ce jour ; `before` une place, les lignes avant elle en remontant jusqu'au
 début du jour de la ligne qui la précède (la suite d'un jour de plus de 500 lignes, ou la veille, les jours vides sautés) ; `after` une

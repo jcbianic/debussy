@@ -56,8 +56,17 @@ test("a board's line says what happened to the board, an empty definition includ
   assert.equal(says("handover", "steward-flux : Deux cartes attendent."), "a passé la main à sa relève : steward-flux : Deux cartes attendent.");
 });
 
+test("a board's incident says who flagged what, on which card and for which cause, never « a noté »", () => {
+  const says = (note: string, about: string) => journalLineText({ owner: "board:flux", kind: "incident", text: "La CI tombe.", note, about }, FR_TONGUE);
+  assert.equal(says("env", "card:12"), "a signalé un incident (env) sur la carte 12 : La CI tombe.");
+  assert.equal(says("env", ""), "a signalé un incident (env) : La CI tombe.");
+  assert.equal(says("", "card:12"), "a signalé un incident sur la carte 12 : La CI tombe.");
+  assert.equal(says("", ""), "a signalé un incident : La CI tombe.");
+  assert.equal(journalLineIcon({ role: "flags", kind: "incident" }), "i-lucide-triangle-alert");
+});
+
 test("a line's icon is its role's, the generic dot never; a row without a role takes its kind's", () => {
-  const roles = ["opens", "moves", "edits", "holds", "keeps", "attaches", "reports", "judges", "asks", "answers", "says", "hands", "closes"] as const;
+  const roles = ["opens", "moves", "edits", "holds", "keeps", "attaches", "reports", "judges", "asks", "answers", "says", "hands", "flags", "closes"] as const;
   const icons = roles.map((role) => journalLineIcon({ role, kind: "x" }));
   assert.equal(new Set(icons).size, roles.length, "one icon per role");
   assert.ok(icons.every((i) => i !== "i-lucide-dot"));

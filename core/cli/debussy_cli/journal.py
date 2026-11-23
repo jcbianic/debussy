@@ -40,6 +40,7 @@ def journal(
         rows = [
             f"{x.id:>5}  {x.at}  {x.owner:<12} {x.state or '-':<12} {x.actor_name:<20} {x.kind:<10} {x.text}".rstrip()
             + (f": {x.note}" if x.note else "")
+            + (f" ({x.about})" if x.about else "")
             + (f"  (answers line {x.to})" if x.to else "")
             for x in page.lines
         ]

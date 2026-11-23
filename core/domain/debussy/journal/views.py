@@ -10,7 +10,7 @@ from debussy.kernel.views import View
 
 type Weight = Literal["fact", "trace"]
 type Role = Literal[
-    "opens", "moves", "edits", "holds", "keeps", "attaches", "reports", "judges", "asks", "answers", "says", "hands", "closes"
+    "opens", "moves", "edits", "holds", "keeps", "attaches", "reports", "judges", "asks", "answers", "says", "hands", "flags", "closes"
 ]
 type Tone = Literal["green", "not_green", ""]
 type End = Literal["success", "failure", ""]
@@ -30,7 +30,7 @@ class Line(View):
     """One line of a journal, as a person reads it. Its place (`id`), when (`at`), who wrote it (`actor`, its key; `actor_name`), the
     owner it belongs to (`owner`, `<kind>:<ref>`; `owner_name`) and the owner it falls under at the scope read (`parent`, opaque, empty:
     none); its kind (opaque) and what it carries (`text`, `note`, the place of the line it answers, `to`; `label`, the owner's word for
-    this kind); its closed vocabulary (`weight`, `role`, `tone`); the state its owner was at (`state`, `state_label`, its `state_rank` in
+    this kind); `about`, the owner the line speaks of when it is not its own (`<kind>:<ref>`, opaque, empty: its own); its closed vocabulary (`weight`, `role`, `tone`); the state its owner was at (`state`, `state_label`, its `state_rank` in
     the owner's course, -1 for none, `state_ranks`, how many states there are, and `state_end`, the end it leads to); its `file`, and the `files` its text was written with."""
 
     id: int
@@ -45,6 +45,7 @@ class Line(View):
     note: str = ""
     to: int = 0
     label: str = ""
+    about: str = ""
     weight: Weight = "fact"
     role: Role = "says"
     tone: Tone = ""

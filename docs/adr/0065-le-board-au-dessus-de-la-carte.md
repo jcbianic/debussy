@@ -51,8 +51,12 @@ ne la prend jamais ; le `by` d'une décision disparaît (dans les fichiers du d�
 `debussy card decide`). Une ligne du Directeur est toujours ce que laisse un de ses actes (une décision, une réponse, une demande,
 un commentaire) ; il n'écrit pas de note au journal d'un board. Le geste « déplacer une carte » quitte la console.
 
+*Amendé le 2026-11-23 (carte 116, cadrage validé par le Directeur) : D6 tient pour le genre `incident`. Le Directeur n'en écrit pas ; il signale le problème au steward (`board tell`, sa ligne `told` garde la demande), qui le qualifie et le consigne. `Boards.incident` refuse le Directeur comme `note` (`NOT_AN_ACT`).*
+
 **D7. Le journal du board rejoint le module Journal.** Le module existe (ADR 0062) et tient déjà celui des cartes ; son D7 attendait
 un besoin pour le board : le voici, le board ne gère pas son journal, il en a un (`board:<id>`, état vide). L'instance suivra quand elle aura des lignes à elle.
+
+*Amendé le 2026-11-23 (carte 116) : le journal du board gagne un genre du core, `incident` : un accroc du cadre (board, environnement, instance), écrit par la session qui le rencontre (`debussy board incident --id B [--cause C] [--card N] TEXTE`). Données : `cause`, un mot libre, et `card`, la carte où il a été rencontré, facultative (D1). Un verbe à part plutôt que `note --kind`, pour une permission à part et un genre filtrable. La carte n'a pas de genre `incident` ; un incident qui ne relève d'aucun board va au board `self`. L'instance n'a toujours pas de journal à elle, et le core n'écrit pas encore d'incident.*
 
 **D8. Board ne nomme plus le module Git.** Le diff est déjà au module Git (ADR 0063). Ce que Board y lisait encore le quitte : l'état
 d'une pull request est celui d'un lien de carte, que Card lit au module Git ; l'armement depuis une issue (ADR 0029) crée une carte

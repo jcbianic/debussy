@@ -27,6 +27,10 @@
         a card type asked of the board: its steward is told to write it in the board's file, which the pass then adopts
     debussy board note --id ID (--file F | TEXT…) [--json]
         a line of the board's journal, signed by the session that writes it: what its steward sees or decides (never the Director)
+    debussy board incident --id ID [--cause WORD] [--card N] (--file F | TEXT…) [--json]
+        a snag of the frame (board, environment, instance) in the board's journal, signed by the session that met it, with its cause (one
+        word) and the card it met it on (never the Director: he tells the steward, who records it); refused: exit 2 for a cause that is
+        not one word or a card that is not a number from 1
     debussy board tell --id ID (--prompt-file F | TEXT…)
         say TEXT to the board's steward, the agent the board owns (`board:<id>`, of the role its file names); the first message makes it born
     debussy board designate --id ID [--path PATH] [--repository RID] [--json]
@@ -95,6 +99,7 @@ from debussy.board import (
     IssueGroups,
     IssueGroupView,
     NewBoard,
+    NewIncident,
     NewRecruit,
     NewType,
     PresetView,
@@ -206,7 +211,8 @@ def type_lines(t: CardTypeView) -> list[str]:
 
 def line_text(x: BoardLineView) -> str:
     """A line of the journal on one line: a text written on several is joined."""
-    return f"{x.at}  {x.actor_name:<20} {x.kind:<8} {' '.join(x.text.split())}".rstrip()
+    tags = ", ".join(f"{k} {v}" for k, v in (("cause", x.cause), ("card", x.card)) if v)
+    return f"{x.at}  {x.actor_name:<20} {x.kind:<8} {' '.join(x.text.split())}{f' ({tags})' if tags else ''}".rstrip()
 
 
 def clone_text(c: CloneView, named: bool = False) -> str:
@@ -505,6 +511,23 @@ def note(
     body = read_text(file) if file else " ".join(text or [])
     debussy = wiring.debussy()
     output(debussy.boards.note(_needed(id), body, caller_of(debussy)), as_json, lambda x: f"noted {x.id}: {line_text(x)}")
+
+
+@app.command()
+@guarded
+def incident(
+    text: Annotated[list[str] | None, typer.Argument(help="What happened (words joined); or --file.")] = None,
+    id: Id = "",
+    cause: Annotated[str, typer.Option("--cause", help="Its cause: one word (a-z, 0-9, hyphens).")] = "",
+    card: Annotated[str, typer.Option("--card", help="The card it was met on (a number from 1).")] = "",
+    file: Annotated[Path | None, typer.Option("--file", help="Read the text from this file.")] = None,
+    as_json: Json = False,
+) -> None:
+    """Write an incident in the board's journal, signed by the session that met it."""
+    body = read_text(file) if file else " ".join(text or [])
+    debussy = wiring.debussy()
+    req = NewIncident(text=body, cause=cause, card=card)
+    output(debussy.boards.incident(_needed(id), req, caller_of(debussy)), as_json, lambda x: f"flagged {x.id}: {line_text(x)}")
 
 
 @app.command()

@@ -18,6 +18,7 @@ from debussy.board import (
     Boards,
     GroupIssues,
     NewBoard,
+    NewIncident,
     NewType,
     SetCapacity,
     SetPause,
@@ -2058,3 +2059,32 @@ def test_a_new_board_and_a_new_type_take_files_that_go_to_the_steward_with_the_b
     world.boards.ask_type("b", NewType(id="analyse", files=[Attachment(name="n.txt", data=b"notes")]))
     [view] = world.sessions.get("steward-b").messages[-1].files
     assert world.sessions.attachment("steward-b", view.name).read_bytes() == b"notes"
+
+
+def test_an_incident_is_a_line_of_the_board_with_its_cause_and_card_read_as_flags(world):
+    world.define("b", TWO)
+    s = Caller("session", "s1")
+    line = world.boards.incident("b", NewIncident(text="  La CI est tombée.\n", cause="env", card="12"), s)
+    assert (line.kind, line.text, line.cause, line.card) == ("incident", "La CI est tombée.", "env", "12")
+    world.boards.incident("b", NewIncident(text="Sans détail."), s)
+    bare = world.boards.get("b").journal[-1]
+    assert (bare.kind, bare.cause, bare.card) == ("incident", "", "")
+    page = world.journal.page("board:b")
+    first, second = page.lines[-2:]
+    assert (first.role, first.note, first.about, first.text) == ("flags", "env", "card:12", "La CI est tombée.")
+    assert (second.role, second.note, second.about) == ("flags", "", "")
+    assert world.journal.digest("board:b", days=1).days[0].roles["flags"] == 2
+
+
+def test_an_incident_is_refused_for_the_director_a_blank_text_a_bad_cause_or_card_or_an_unknown_board(world):
+    world.define("b", TWO)
+    s = Caller("session", "s1")
+    n = len(world.boards.get("b").journal)
+    assert kind_of(lambda: world.boards.incident("b", NewIncident(text="x"))) == (Kind.REFUSED, "NOT_AN_ACT")
+    assert kind_of(lambda: world.boards.incident("b", NewIncident(text=" \n"), s)) == (Kind.INVALID, "TEXT")
+    for cause in ("deux mots", "Env", "-x", "a" * 41):
+        assert kind_of(lambda cause=cause: world.boards.incident("b", NewIncident(text="x", cause=cause), s)) == (Kind.INVALID, "CAUSE")
+    for card in ("0", "-1", "abc", "1.5"):
+        assert kind_of(lambda card=card: world.boards.incident("b", NewIncident(text="x", card=card), s)) == (Kind.INVALID, "CARD")
+    assert kind_of(lambda: world.boards.incident("z", NewIncident(text="x"), s)) == (Kind.NOT_FOUND, "UNKNOWN")
+    assert len(world.boards.get("b").journal) == n

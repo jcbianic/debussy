@@ -129,6 +129,16 @@ class NewType(BaseModel):
     files: list[Attachment] = []  # attached to the brief, told to the steward with it (ADR 0043)
 
 
+class NewIncident(BaseModel):
+    """An incident a session met in the frame (board, environment, instance): what happened (`text`), its `cause` (one word, free:
+    `[a-z0-9][a-z0-9-]*`, 40 characters at most, empty: none) and `card`, the number of the card it met it on (an integer from 1, as
+    text; empty: none; its form is checked, not that the card exists)."""
+
+    text: str
+    cause: str = ""
+    card: str = ""
+
+
 class Designate(BaseModel):
     """The path designated for the clone of one of a board's repositories (`repository`, its id in the board; "": its default one),
     absolute; "" designates none (Debussy's clone, in the instance's runtime)."""
@@ -484,7 +494,8 @@ class CardTypeText(View):
 
 class BoardLineView(View):
     """A line of a board's journal: its place, when, who signed it (`actor`, its key, and `actor_name`, what a person reads), what kind,
-    its text (the board's name, what a definition did to its states, what was told to its steward, a note)."""
+    its text (the board's name, what a definition did to its states, what was told to its steward, a note, an incident) and, for an incident, its
+    `cause` and `card` (empty: none)."""
 
     id: int
     at: str
@@ -492,11 +503,22 @@ class BoardLineView(View):
     actor_name: str
     kind: LineKind
     text: str = ""
+    cause: str = ""
+    card: str = ""
 
     @classmethod
     def of(cls, line: Entry, names: Mapping[str, str]) -> BoardLineView:
         kind = cast(LineKind, line.kind)  # the board's journal holds only the kinds the core writes there
-        return cls(id=line.id or 0, at=line.at, actor=key(line.actor), actor_name=shown(line.actor, names), kind=kind, text=line.text)
+        return cls(
+            id=line.id or 0,
+            at=line.at,
+            actor=key(line.actor),
+            actor_name=shown(line.actor, names),
+            kind=kind,
+            text=line.text,
+            cause=line.data.get("cause", ""),
+            card=line.data.get("card", ""),
+        )
 
 
 class Recruit(View):

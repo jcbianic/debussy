@@ -226,6 +226,30 @@ def test_note_writes_the_journal_and_show_prints_it_each_line_on_one_line(world,
     assert cli("board", "note", "--id", "b", "vu").exit_code == 3  # the Director's lines are his acts' (ADR 0065)
 
 
+def test_incident_writes_a_line_with_its_cause_and_card_and_both_journals_print_them(world, tmp_path, cli):
+    world.define("b", FLOW)
+    cli("board", "tell", "--id", "b", "veille")
+    s = {"DEBUSSY_SESSION_ID": world.sessions.get("steward-b").session.id}
+    r = cli("board", "incident", "--id", "b", "--cause", "env", "--card", "12", "la", "CI", "tombe", env=s)
+    assert r.exit_code == 0 and r.output.startswith("flagged ") and r.output.rstrip().endswith("incident la CI tombe (cause env, card 12)")
+    got = json.loads(cli("board", "incident", "--id", "b", "--cause", "env", "--card", "12", "encore", "--json", env=s).output)
+    assert (got["kind"], got["cause"], got["card"], got["text"]) == ("incident", "env", "12", "encore")
+    bare = json.loads(cli("board", "incident", "--id", "b", "seul", "--json", env=s).output)
+    assert (bare["cause"], bare["card"]) == ("", "")
+    p = tmp_path / "i.md"
+    p.write_text("lu\ndans un fichier\n")
+    assert cli("board", "incident", "--id", "b", "--file", str(p), env=s).exit_code == 0
+    shown = cli("board", "show", "--id", "b").output
+    assert "incident la CI tombe (cause env, card 12)" in shown
+    assert "incident lu dans un fichier" in shown
+    assert "la CI tombe: env (card:12)" in cli("journal", "--scope", "board:b").output
+    assert cli("board", "incident", "--id", "b", env=s).exit_code == 2  # nothing to say
+    assert cli("board", "incident", "--id", "b", "--cause", "deux mots", "x", env=s).exit_code == 2
+    assert cli("board", "incident", "--id", "b", "--card", "0", "x", env=s).exit_code == 2
+    assert cli("board", "incident", "--id", "z", "x", env=s).exit_code == 1
+    assert cli("board", "incident", "--id", "b", "x").exit_code == 3  # the Director signals it to the steward (ADR 0065, D6)
+
+
 def test_a_file_that_is_not_utf8_text_is_invalid_with_its_path(world, tmp_path, cli):
     world.define("b", FLOW)
     f = tmp_path / "latin.toml"
