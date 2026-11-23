@@ -128,9 +128,17 @@ harnais a un adaptateur. D1 en est amendé : « le compte Claude Code » devient
   quota lit les lignes de sa sonde.
 - **Mistral Vibe, par clé API seule** (`account/vibe.py`). Vibe n'a aucune commande non interactive d'état, de connexion ni de déconnexion
   (`docs/research/vibe-harnais.md`, Q4) : l'état est la **clé présente** dans `<vibe_dir>/.env` (`MISTRAL_API_KEY`, le dossier de
-  l'instance, D8 de l'ADR 0090), montrée par ses **quatre derniers caractères** ; l'identité, le plan et l'échéance ne sont pas dits, et
-  la page ne les invente pas. La connexion par navigateur de Vibe, expérimentale, est hors périmètre.
-- **Se connecter** montre l'adresse constante `https://console.mistral.ai/api-keys` et attend la clé ; elle est écrite de façon atomique,
+  l'instance, D8 de l'ADR 0090), montrée par ses **quatre derniers caractères** ; l'identité et l'échéance ne sont pas dites, et
+  la page ne les invente pas. *Amendé (2026-11-23, carte 122)* : le **plan** est celui que Vibe a gardé de son `/whoami` dans
+  `<vibe_dir>/whoami_cache.json` (entrée sous le sha256 de la clé, 32 caractères) : `chat` est l'abonnement, `api` l'API, vide tant que Vibe
+  n'a pas tourné ; un fichier lu, aucun appel au réseau, l'âge de l'entrée ignoré. La connexion par le navigateur de Vibe n'est plus hors
+  périmètre : `vibe --setup` (voir *Se connecter*).
+- **Se connecter par `vibe --setup`** (amendement, 2026-11-23, carte 122) : `Accounts.setup`, un verbe à part que seul le CLI appelle
+  (`debussy account login --harness vibe`, le gateway n'a pas de terminal ; le port `Provider` ne change pas, le protocole `Setup` est
+  à part). Vibe prend le terminal de l'appelant sous `VIBE_HOME=<vibe_dir>` et `VIBE_TEST_DISABLE_KEYRING=1`, sans `MISTRAL_API_KEY` ni autre
+  `VIBE_*` du shell ; le `.env` est ensuite remis en 0600, et sans clé dedans c'est `NO_KEY` (2). La console montre cette commande au-dessus
+  de la clé collée, sans bouton. La déconnexion dit que la clé n'est pas révoquée chez Mistral.
+- **Se connecter par une clé collée** montre l'adresse constante `https://console.mistral.ai/api-keys` et attend la clé ; elle est écrite de façon atomique,
   en mode 0600, sans toucher aux autres lignes du `.env`, puis essayée par la sonde. Une clé que Vibe refuse est retirée (`KEY_REFUSED`).
   **Se déconnecter** retire la ligne de la clé, et elle seule. Les deux restent des actes du Directeur (`DIRECTOR_ONLY`), et la
   déconnexion est refusée (`RUNNING`) tant qu'une session **de ce harnais** tourne : une session Claude ne retient pas la clé Mistral, ni

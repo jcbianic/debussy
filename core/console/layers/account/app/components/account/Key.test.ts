@@ -62,6 +62,14 @@ test("a key given is never drawn back: only its last four characters are", async
   assert.equal(find("[data-test=account-key-field]"), null);
 });
 
+test("the plan Vibe cached is said in words, and unknown until Vibe has run", async () => {
+  const text = async (plan: string) => (await mount(Key, { ...idle, account: { ...keyed, plan } })).find("[data-test=account-key-facts]")!.textContent!;
+  assert.match(await text("chat"), /Offreabonnement/);
+  assert.match(await text("api"), /OffreAPI/);
+  assert.match(await text(""), /inconnue tant que Vibe n'a pas tourné/);
+  assert.match(await text("mistral_code"), /mistral_code/);
+});
+
 test("a key in place can be checked, and logged out", async () => {
   const { find, emitted } = await mount(Key, { ...idle, account: keyed });
   (find("[data-test=account-key-check]") as HTMLButtonElement).click();
@@ -93,6 +101,7 @@ test("the section says its words in English too", async () => {
     const keyed_ = await mount(Key, { ...idle, account: keyed, check: { account: keyed, ok: true, why: "", at: "2026-11-09T10:00:00Z" } });
     assert.match(keyed_.find("[data-test=account-key-verdict]")!.textContent!, /Key …abcd/);
     assert.match(keyed_.find("[data-test=account-key-checked]")!.textContent!, /The key works/);
+    assert.match(keyed_.find("[data-test=account-key-facts]")!.textContent!, /unknown until Vibe has run/);
     assert.match(keyed_.find("[data-test=account-key-revoke]")!.textContent!, /not revoked at Mistral/);
     assert.match((await mount(Key, idle)).find("[data-test=account-key-command]")!.textContent!, /debussy account login --harness vibe/);
   });

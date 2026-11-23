@@ -2,7 +2,9 @@
 it is the key in `<vibe_dir>/.env` (shown by its last four characters), written by the login, taken out by the logout, tried by the
 smallest `vibe -p`. Vibe is played by fake-vibe-account.py (`world.vibe`); no real key is ever used."""
 
+import hashlib
 import json
+import socket
 import stat
 
 import pytest
@@ -46,6 +48,60 @@ def test_a_harness_without_an_account_is_invalid(world):
         with pytest.raises(DomainError) as e:
             act()
         assert kind(e) == (Kind.INVALID, "HARNESS")
+
+
+def cached(world, key: str, plan_type: str, *, stored_at: int = 1) -> None:
+    """The entry Vibe keeps of /whoami under the hashed key (`<vibe_dir>/whoami_cache.json`, format 3)."""
+    entry = {"format": 3, "stored_at_timestamp": stored_at, "payload": {"plan_type": plan_type, "plan_name": "X"}}
+    world.vibe_dir.mkdir(parents=True, exist_ok=True)
+    (world.vibe_dir / "whoami_cache.json").write_text(json.dumps({hashlib.sha256(key.encode()).hexdigest()[:32]: entry}))
+
+
+def keyed(world, key: str = KEY) -> None:
+    world.vibe_dir.mkdir(parents=True, exist_ok=True)
+    (world.vibe_dir / ".env").write_text(f"MISTRAL_API_KEY={key}\n")
+
+
+def test_the_plan_is_read_from_vibe_s_cache_under_the_current_key_whatever_its_age(world):
+    _ = world.accounts
+    keyed(world)
+    assert world.accounts.show("vibe").plan == ""  # Vibe has not run: unknown
+    for plan_type in ("chat", "api", "mistral_code"):
+        cached(world, KEY, plan_type)  # stored_at 1: years old, and it counts all the same
+        assert world.accounts.show("vibe").plan == plan_type
+
+
+def test_a_cache_of_another_key_or_a_broken_one_says_no_plan(world):
+    _ = world.accounts
+    keyed(world)
+    cached(world, BAD, "chat")
+    assert world.accounts.show("vibe").plan == ""
+    for text in (
+        "not json",
+        "[]",
+        json.dumps({"x": 1}),
+        json.dumps({hashlib.sha256(KEY.encode()).hexdigest()[:32]: {"payload": {"plan_type": 3}}}),
+    ):
+        (world.vibe_dir / "whoami_cache.json").write_text(text)
+        assert world.accounts.show("vibe").plan == ""
+
+
+def test_a_logged_out_account_has_no_plan_even_with_a_cache(world):
+    _ = world.accounts
+    cached(world, KEY, "chat")
+    assert world.accounts.show("vibe").plan == ""
+
+
+def test_reading_the_plan_calls_no_network(world, monkeypatch):
+    _ = world.accounts
+    keyed(world)
+    cached(world, KEY, "api")
+
+    def refuse(*a, **k):
+        raise AssertionError("the network")
+
+    monkeypatch.setattr(socket.socket, "connect", refuse)
+    assert world.accounts.show("vibe").plan == "api"
 
 
 # ---------------------------------------------------------------------------------------------------------------------- the state

@@ -3,7 +3,7 @@ keeps its account, these verbs ask it; Mistral Vibe's is a key kept in the insta
 verbs of the account take `--harness claude|vibe` (default claude).
 
 debussy account show [--json]   logged in or not, how, who, on which plan; 1 when Claude Code does not answer. Mistral Vibe: a key or
-                                not, its last four characters; who and plan are not said
+                                not, its last four characters, its plan when Vibe has cached it; who is not said
 debussy account login
     on a terminal: the address where to sign in, then the code that page gives (Enter alone when the browser of this machine has
     finished the sign-in). 2 without a terminal or for a code Claude Code refuses, 3 from a session. Mistral Vibe: the console's
@@ -39,6 +39,8 @@ from debussy_cli.common import Json, caller_of, guarded, output
 
 app = typer.Typer(help="The Claude Code account the sessions run under: see it, log in, log out, expect one.", no_args_is_help=True)
 
+
+KEY_PLANS = {"chat": "subscription", "api": "API"}  # Vibe's `plan_type`, in words; an unknown one is said as Vibe wrote it
 
 Harness = Annotated[str, typer.Option("--harness", help="Whose account: claude (Claude Code) or vibe (Mistral Vibe).")]
 
@@ -191,7 +193,10 @@ def checked_said(c: AccountCheck) -> str:
 
 def said(a: Account) -> str:
     if isinstance(a, KeyAccount):
-        lines = [f"logged in with a key ending in {a.hint or '-'} ({a.source or '-'})"] if a.logged_in else ["logged out"]
+        lines = ["logged out"]
+        if a.logged_in:
+            plan = KEY_PLANS.get(a.plan, a.plan) or "unknown until Vibe has run"
+            lines = [f"logged in with a key ending in {a.hint or '-'} ({a.source or '-'})", f"plan {plan}"]
         return "\n".join([*lines, *([f"login under way {a.login.url}"] if a.login else [])])
     if not a.logged_in:
         lines = ["logged out", f"method {a.method or '-'}"]

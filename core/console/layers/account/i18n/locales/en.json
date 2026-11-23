@@ -114,14 +114,20 @@
       },
       "fact": {
         "key": "Key",
-        "source": "Source"
+        "source": "Source",
+        "plan": "Plan"
       },
       "hint": "Mistral Vibe sessions run on an API key from the Mistral console. Debussy keeps it in the instance's folder, shows only its last four characters and never shows it again.",
       "command": "In the instance's folder, run this command: Vibe opens its sign-in screen and the key is kept for the instance. Then reload this page.",
       "commandLine": "debussy account login --harness vibe",
       "commandOr": "Or paste a key below:",
       "notRevoked": "Logging out removes the key from this folder; it is not revoked at Mistral: revoke it on the Mistral console if it must stop working.",
-      "notSaid": "Mistral Vibe does not say who is logged in, nor its plan.",
+      "plan": {
+        "chat": "subscription",
+        "api": "API",
+        "unknown": "unknown until Vibe has run"
+      },
+      "notSaid": "Mistral Vibe does not say who is logged in; the plan is the one Vibe cached for this key.",
       "openConsole": "Make a key in the Mistral console:",
       "openConsoleLink": "open the Mistral console",
       "pasteKey": "Paste the key here: it is sent once, tried by a tiny call, and taken out if Mistral refuses it.",

@@ -1,6 +1,7 @@
 """`debussy account … --harness vibe` through typer, on a played Mistral Vibe (`world.vibe`): the key is asked for without being shown, and
 is in no output; the same verbs, the same exit codes."""
 
+import hashlib
 import json
 import stat
 
@@ -15,16 +16,29 @@ def test_show_says_a_key_is_there_by_its_last_four_characters_and_nothing_of_who
     world.vibe_dir.mkdir(parents=True)
     (world.vibe_dir / ".env").write_text(f"MISTRAL_API_KEY={KEY}\n")
     r = cli("account", "show", "--harness", "vibe")
-    assert r.output.splitlines() == ["logged in with a key ending in abcd (.env)"] and KEY not in r.output
+    assert (
+        r.output.splitlines() == ["logged in with a key ending in abcd (.env)", "plan unknown until Vibe has run"] and KEY not in r.output
+    )
     j = json.loads(cli("account", "show", "--harness", "vibe", "--json").output)
     assert j["harness"] == "vibe" and j["hint"] == "abcd" and KEY not in json.dumps(j)
+
+
+def test_show_says_the_plan_vibe_cached_for_the_key_in_words(world, cli):
+    _ = world.accounts
+    world.vibe_dir.mkdir(parents=True)
+    (world.vibe_dir / ".env").write_text(f"MISTRAL_API_KEY={KEY}\n")
+    digest = hashlib.sha256(KEY.encode()).hexdigest()[:32]
+    for plan_type, said in (("chat", "plan subscription"), ("api", "plan API"), ("mistral_code", "plan mistral_code")):
+        (world.vibe_dir / "whoami_cache.json").write_text(json.dumps({digest: {"payload": {"plan_type": plan_type}}}))
+        assert cli("account", "show", "--harness", "vibe").output.splitlines()[-1] == said
+    assert json.loads(cli("account", "show", "--harness", "vibe", "--json").output)["plan"] == "mistral_code"
 
 
 def test_login_shows_the_console_s_address_and_takes_the_key_without_showing_it(world, cli):
     r = cli("account", "login", "--harness", "vibe", "--key", input=f"{KEY}\n", tty=True)
     assert r.exit_code == 0, r.output
     assert "https://console.mistral.ai/api-keys" in r.output and KEY not in r.output
-    assert r.output.rstrip().endswith("logged in with a key ending in abcd (.env)")
+    assert "logged in with a key ending in abcd (.env)" in r.output
     assert f"MISTRAL_API_KEY={KEY}" in (world.vibe_dir / ".env").read_text()
 
 
@@ -83,7 +97,7 @@ def test_login_hands_the_terminal_to_vibe_setup_and_says_the_key_it_left(world, 
     world.vibe(setup_key=KEY)
     r = cli("account", "login", "--harness", "vibe", tty=True)
     assert r.exit_code == 0, r.output
-    assert r.output.rstrip().endswith("logged in with a key ending in abcd (.env)") and KEY not in r.output
+    assert "logged in with a key ending in abcd (.env)" in r.output and KEY not in r.output
     assert world.vibe_said()["calls"][-1]["args"] == ["--setup"]
     assert stat.S_IMODE((world.vibe_dir / ".env").stat().st_mode) == 0o600
 

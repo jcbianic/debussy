@@ -1,9 +1,10 @@
 """vibe: the Mistral Vibe account, behind the port (provider.py). Vibe has no command of its own to say who is logged in, to log in or out
 (`docs/research/vibe-harnais.md`, Q4): the account is the key `MISTRAL_API_KEY` in `<vibe_dir>/.env`, the instance's folder (`VIBE_HOME`).
-Identity, plan and end date are not said: Vibe does not say them. The only file of the module that writes a key.
+Identity and end date are not said: Vibe does not say them. The plan is read from the file Vibe keeps of its own /whoami
+(`whoami_cache.json`, under the key's hash), never asked of Mistral: empty until Vibe has run. The only file of the module that writes a key.
 
     vibe = Vibe("vibe", vibe_dir)    the folder is made at the first key written; never `~/.vibe`
-    vibe.status()                    the key present or not, its last four characters (`.env` is the source)
+    vibe.status()                    the key present or not, its last four characters (`.env` is the source), its plan if Vibe cached it
     prompt = vibe.login()            the address of the console where a key is made (CONSOLE_URL), waiting for the key
     prompt.answer(key)               the key written (atomically, mode 0600, the other lines kept), then tried by `probe`: a key Vibe
                                      refuses is taken out again, and the answer is a failure
@@ -20,10 +21,12 @@ NOT_FOUND (`VIBE`)."""
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
 import tempfile
+from hashlib import sha256
 from pathlib import Path
 from typing import Literal
 
@@ -38,6 +41,8 @@ SETUP = ("--setup",)  # Vibe's own sign-in screen: the browser, then the key int
 NO_KEYRING = "VIBE_TEST_DISABLE_KEYRING"  # a test variable of Vibe, and the only way to keep its key out of the Mac's keychain
 VALID = re.compile(r"[^\s'\"#\\]{1,200}")  # one word a line of a `.env` holds as it is
 HINT_FROM = 12  # a key shorter than this is not hinted at: four characters would be a third of it
+CACHE = "whoami_cache.json"  # what Vibe keeps of /whoami, an entry per key: its hash (sha256, 32 hex characters), the `payload.plan_type`
+CACHE_HASH = 32
 PROBE = ("-p", "ping", "--max-turns", "1", "--max-tokens", "20", "--enabled-tools", "none", "--output", "json")
 
 
@@ -49,7 +54,14 @@ class Vibe:
         key = self._key()
         if not key:
             return Status(logged_in=False)
-        return Status(logged_in=True, method="api_key", provider="mistral", hint=key[-4:] if len(key) >= HINT_FROM else "", source=".env")
+        return Status(
+            logged_in=True,
+            method="api_key",
+            provider="mistral",
+            plan=self._plan(key),
+            hint=key[-4:] if len(key) >= HINT_FROM else "",
+            source=".env",
+        )
 
     def login(self) -> KeyPrompt:
         return KeyPrompt(self)
@@ -93,6 +105,16 @@ class Vibe:
         return Probe(r.returncode == 0, "" if r.returncode == 0 else said.last, tuple(said.out.splitlines()))
 
     # ------------------------------------------------------------------------------------------------------------------ the key
+
+    def _plan(self, key: str) -> str:
+        """The plan Vibe cached for this key, `plan_type` as it wrote it (`chat`: the subscription, `api`, `mistral_code`), or "": a file
+        read, no call to Mistral. Its entry is under the key's hash, and its age does not count: the type of a key does not change."""
+        try:
+            entries = json.loads((self._dir / CACHE).read_text(encoding="utf-8"))
+            plan = entries[sha256(key.encode()).hexdigest()[:CACHE_HASH]]["payload"]["plan_type"]
+        except OSError, ValueError, KeyError, TypeError:
+            return ""
+        return plan if isinstance(plan, str) else ""
 
     def _key(self) -> str:
         return dotenv.read(self._dir / ".env", VAR)

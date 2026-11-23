@@ -113,9 +113,14 @@ test("the Mistral verdict says a key is there, by its last four characters, or t
   assert.deepEqual(keyVerdict(key({ logged_in: false, hint: "" }), FR_TONGUE), { tone: "neutral", text: "Aucune clé" });
 });
 
-test("the Mistral facts are the key's end and where it is read from, and never who or which plan", () => {
-  assert.deepEqual(keyFacts(key({}), FR_TONGUE).map((f) => [f.label, f.value]), [["Clé", "…abcd"], ["Source", ".env"]]);
-  assert.deepEqual(keyFacts(key({ hint: "", source: "" }), FR_TONGUE), []);
+test("the Mistral facts are the key's end, where it is read from and the plan Vibe cached, never who", () => {
+  const facts = (o: Partial<AccountKey>) => keyFacts(key(o), FR_TONGUE).map((f) => [f.label, f.value]);
+  const unknown = "inconnue tant que Vibe n'a pas tourné";
+  assert.deepEqual(facts({}), [["Clé", "…abcd"], ["Source", ".env"], ["Offre", unknown]]);
+  assert.deepEqual(facts({ hint: "", source: "" }), [["Offre", unknown]]);
+  assert.deepEqual(facts({ plan: "chat" }).at(-1), ["Offre", "abonnement"]);
+  assert.deepEqual(facts({ plan: "api" }).at(-1), ["Offre", "API"]);
+  assert.deepEqual(facts({ plan: "mistral_code" }).at(-1), ["Offre", "mistral_code"]);  // a type Vibe may add: said as it wrote it
 });
 
 test("the check says the key works and when, or why it does not", () => {

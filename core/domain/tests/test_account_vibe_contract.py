@@ -2,6 +2,7 @@
 `VIBE_TEST_DISABLE_KEYRING=1`, the key Vibe persists goes to `<VIBE_HOME>/.env` (mode 0600), as the one reader of the kernel reads it, and
 not to the Mac's keychain. The version is the pinned one: a Vibe that moved is a contract to read again, not a test to silence."""
 
+import hashlib
 import re
 import shutil
 import stat
@@ -43,3 +44,10 @@ def test_with_the_keyring_switch_the_key_goes_to_the_file_of_vibe_home(tmp_path)
     f = tmp_path / ".env"
     assert dotenv.read(f, "MISTRAL_API_KEY") == "sk-contract-1234"
     assert stat.S_IMODE(f.stat().st_mode) == 0o600
+
+
+def test_the_plan_is_read_under_the_key_hashed_as_vibe_hashes_it():
+    code = "from vibe.core.platform_auth._api_key import api_key_principal as p; print(p('sk-contract-1234'))"
+    r = subprocess.run([interpreter(), "-I", "-c", code], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.strip() == hashlib.sha256(b"sk-contract-1234").hexdigest()[:32]
