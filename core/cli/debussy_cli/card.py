@@ -4,7 +4,7 @@
         a new card, with a title or a brief: what is asked, the board it sits on (fixed), its first state (a word). Prints `created <id> « <title> »`. --ask:
         artifacts asked for its next step (or S, a step ahead), each required, or optional with `:optional` (see `card demand`)
     debussy card split --id N --title T [--title T …] [--brief B …] [--type T …] [--json]
-        the card cut into 2 to 5 sub-cards, born together on its board (ADR 0069): the n-th --brief and --type go with the n-th --title
+        the card cut into 2 to 20 sub-cards, born together on its board (ADR 0069): the n-th --brief and --type go with the n-th --title
         (none, or one per title; one --type is for all). Once, while the card is at its birth state; the Director's and its handler's
     debussy card stats --board B [--json]
         what a board has cost and delivered: the cost by window, the mean per card, the median delivery, the failure rate
@@ -679,14 +679,14 @@ def rename(
 @guarded
 def split(
     id: Id = "",
-    title: Annotated[list[str] | None, typer.Option("--title", help="A sub-card's title; repeat it, 2 to 5 times.")] = None,
+    title: Annotated[list[str] | None, typer.Option("--title", help="A sub-card's title; repeat it, 2 to 20 times.")] = None,
     brief: Annotated[
         list[str] | None, typer.Option("--brief", help="The brief of the sub-card whose --title is at the same place.")
     ] = None,
     type: Annotated[list[str] | None, typer.Option("--type", help="Its card type: one for all, or one per --title.")] = None,
     as_json: Json = False,
 ) -> None:
-    """Cut a card into 2 to 5 sub-cards, in one transaction: each has the card as its parent for good. Once, at its birth state."""
+    """Cut a card into 2 to 20 sub-cards, in one transaction: each has the card as its parent for good. Once, at its birth state."""
     titles, briefs, types = title or [], brief or [], type or []
     if briefs and len(briefs) != len(titles):
         raise invalid("SPLIT_PAIRS", f"{len(briefs)} --brief pour {len(titles)} --title : un par sous-carte, ou aucun")

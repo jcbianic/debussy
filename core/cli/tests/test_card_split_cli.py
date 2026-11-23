@@ -41,6 +41,15 @@ def test_options_may_be_left_out_and_a_single_type_is_for_all(world, cli):
     assert [(c["id"], c["type"], c["brief"]) for c in made] == [(2, "spike", ""), (3, "spike", "")]
 
 
+def test_twenty_sub_cards_are_the_most(world, cli):
+    world.define("cut", BOARD)
+    cli("card", "create", "--title", "Regrouper", "--board", "cut")
+    assert cli("card", "split", "--id", "1", *[x for i in range(21) for x in ("--title", f"S{i}")]).exit_code == 2
+    assert world.cards.list().total == 1  # none was born
+    assert cli("card", "split", "--id", "1", *[x for i in range(20) for x in ("--title", f"S{i}")]).exit_code == 0
+    assert world.cards.list().total == 21
+
+
 def test_the_options_that_do_not_pair_are_refused_with_exit_2(world, cli):
     world.define("cut", BOARD)
     cli("card", "create", "--title", "Regrouper", "--board", "cut")
@@ -50,7 +59,6 @@ def test_the_options_that_do_not_pair_are_refused_with_exit_2(world, cli):
         == 2
     )
     assert cli("card", "split", "--id", "1", "--title", "Seule").exit_code == 2  # one sub-card
-    assert cli("card", "split", "--id", "1", *[x for i in range(6) for x in ("--title", f"S{i}")]).exit_code == 2  # six
     assert cli("card", "split", "--title", "A", "--title", "B").exit_code == 2  # no --id
     assert world.cards.list().total == 1
 

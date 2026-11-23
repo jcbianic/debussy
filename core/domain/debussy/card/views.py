@@ -68,7 +68,7 @@ class SubCard(BaseModel):
 
 
 class Split(BaseModel):
-    """What a card is cut into (ADR 0069): two to five sub-cards, in order, born together on its board. The count is the service's to
+    """What a card is cut into (ADR 0069): two to twenty sub-cards, in order, born together on its board. The count is the service's to
     judge, so that its refusal says why."""
 
     cards: list[SubCard]
