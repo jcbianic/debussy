@@ -218,9 +218,12 @@ class AgentLink(View):
 
 class AgentPersona(AgentLink):
     """An agent as a conversation shows it, read from the file of today: who speaks (`name`, as `identity.shown_names` says it), whether it has a face to
-    fetch (`has_face`: the image itself is served by `Assignments.face`)."""
+    fetch (`has_face`: the image itself is served by `Assignments.face`), its role and the description of it (`title`, `description`: empty when the file
+    writes none)."""
 
     has_face: bool
+    title: str = ""
+    description: str = ""
 
 
 class AgentOwn(View):
@@ -241,6 +244,7 @@ class AgentView(View):
     face: str = ""  # a relative path in the instance's repository: the image the gateway serves (`Assignments.face`)
     personality: str = ""
     title: str = ""  # its persona's short line, "" when it writes none: nothing is made up
+    description: str = ""  # its persona's few lines, "" when it writes none
     instructions: str = ""
     brief: str = ""  # what its session is told first, before the data of its birth
     model: str = ""
@@ -274,6 +278,7 @@ class AgentView(View):
             face=r.persona.face or "",
             personality=r.persona.personality or "",
             title=r.persona.title or "",
+            description=r.persona.description or "",
             instructions=(r.instructions or "").strip(),
             brief=(r.brief or "").strip(),
             model=r.model or "",

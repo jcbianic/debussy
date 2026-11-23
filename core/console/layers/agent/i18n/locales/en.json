@@ -218,6 +218,14 @@
       "requests": "Requests · {post}, {scope}",
       "noPost": "No post: it only receives delegations.",
       "heldPost": "{scope} · weight {weight} · {share} %",
+      "role": "Role",
+      "rolePlaceholder": "Product Owner, 60 characters at most",
+      "roleDescription": "Role description",
+      "descriptionPlaceholder": "What is expected of it, 280 characters at most",
+      "save": "Save",
+      "cancel": "Cancel",
+      "editRole": "Edit the role",
+      "addRole": "Add a role",
       "id": "ID"
     },
     "roster": {

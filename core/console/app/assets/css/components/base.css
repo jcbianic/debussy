@@ -507,3 +507,8 @@ html.dark .viewer img[data-svg] { filter: invert(1) hue-rotate(180deg); }
 .talk-button { display: inline-flex; flex: none; align-items: center; gap: 6px; padding: 3px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink2); font: inherit; font-size: 13px; cursor: pointer; }
 .talk-button:hover, .talk-button:focus-visible { background: var(--sk-sunk); color: var(--sk-ink); }
 .talk-button[data-labelled] { padding: 4px 10px; border: 1px solid var(--sk-line); }
+
+/* BaseRole: an agent's role on one line, cut where the room ends; its description is the tooltip. */
+.role { display: block; min-width: 0; overflow: hidden; color: var(--sk-ink2); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+/* BaseRole beside a name (a conversation's header, the instance steward's pill) rather than under it: inline, still cut on one line. */
+.meta .role, .instance-agent .role { display: inline-block; max-width: 18ch; margin-left: 6px; vertical-align: bottom; }

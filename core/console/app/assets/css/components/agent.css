@@ -18,6 +18,8 @@
 /* AgentRail: who the agent presents itself as, its face first, then what it may do. */
 .agent-persona { display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
 .agent-persona p { margin: 0; color: var(--sk-ink2); line-height: 1.5; white-space: pre-line; }
+.agent-role-edit { display: flex; flex-direction: column; gap: 8px; }
+.agent-role-edit__acts { display: flex; gap: 8px; }
 .agent-face { width: 96px; height: 96px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); object-fit: cover; }
 
 /* An agent's page: its instructions, as long as they are, in a readable measure. */
@@ -27,7 +29,7 @@
 .agent-badge { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .agent-badge-face { width: 28px; height: 28px; flex: none; border: 1px solid var(--sk-line); border-radius: 50%; object-fit: cover; }
 .agent-badge-initial { display: grid; place-items: center; background: var(--sk-sunk); color: var(--sk-ink2); font-size: 12px; font-weight: 600; }
-.agent-badge .agent-name, .agent-badge .agent-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-badge .agent-name, .agent-badge .agent-title, .agent-badge .role { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agent-badge .agent-title { flex: 0 1 auto; }
 .roster { display: flex; flex-direction: column; gap: 14px; }
 .roster__table td { white-space: normal; }

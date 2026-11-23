@@ -38,6 +38,19 @@ def test_an_agent_holding_several_posts_is_one_recruit_with_all_its_posts_and_th
     assert [len(r.posts) for r in recruits] == [1, 2, 1, 1]  # the task steward is a recruit too
 
 
+def test_a_recruit_carries_the_role_and_description_its_file_writes_and_none_otherwise(world):
+    agents(
+        world,
+        ravel='[persona]\nname = "Ravel"\ntitle = "Product Owner"\ndescription = "Tient le cap."\n',
+        satie='[persona]\nname = "Satie"\n',
+    )
+    world.define("b", STAFFED)
+    by = {r.agent: r for r in world.boards.recruits("b")}
+    assert (by["ravel"].title, by["ravel"].description) == ("Product Owner", "Tient le cap.")
+    assert (by["satie"].title, by["satie"].description) == ("", "")
+    assert (by["lucie"].title, by["lucie"].description) == ("", "")  # no file
+
+
 def test_a_board_naming_no_agent_has_the_core_steward_as_its_only_recruit(world):
     world.define("b", TWO)
     assert [(r.agent, r.posts) for r in world.boards.recruits("b")] == [("board-steward", ["Board Steward"])]

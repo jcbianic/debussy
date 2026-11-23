@@ -814,6 +814,19 @@ class Assignments:
             places=Place.places([p.model_copy(update={"agent": named[p.agent]}) for p in posts], list(self._recruits()), self._labels),
         )
 
+    def set_title(self, id: str, title: str, description: str, caller: Caller) -> AgentView:
+        """The Director writes the title and the description of the persona of the agent `id` in its file, an empty one removing its key,
+        nothing else of the file touched (`identity.with_title`: INVALID `BAD_AGENT` when it cannot be done so, or a value is wrong). The
+        persona is no part of what an assignment keeps: no version is made. DIRECTOR for anyone else, NOT_FOUND (`NO_FILE`) for an agent with
+        no file. The file is written with the lock released; answers the agent as `agents` lists it."""
+        if caller.kind != "director":
+            raise refused("DIRECTOR", "seul le Directeur écrit le titre et la description d'un agent")
+        path = self._agents / f"{id}.toml" if self._agents is not None else None
+        if path is None or not path.is_file():
+            raise not_found("NO_FILE", f"{AGENTS}/{id}.toml n'existe pas : tirez d'abord le template de l'agent, ou écrivez son fichier")
+        path.write_text(identity.with_title(path.read_text(), title, description))
+        return next(a for a in self.agents().agents if a.id == id)
+
     def agent(self, id: str) -> AgentDetail:
         """One agent, as `agents` lists it, with its assignments (archived ones too), each with the version of the agent it was born of
         and its current session, the posts it holds (as the bricks above say them), its versions (`model.versions`), newest first, and
@@ -1028,7 +1041,14 @@ class Assignments:
             return None
         with self._lock:
             role = self._need(owner).entry.role
-        return AgentPersona(id=role, name=self._persona_name(role), has_face=role in self._personas().faced)
+        personas = self._personas()
+        return AgentPersona(
+            id=role,
+            name=self._persona_name(role),
+            has_face=role in personas.faced,
+            title=personas.titles.get(role, ""),
+            description=personas.descriptions.get(role, ""),
+        )
 
     def get(self, key: str, *, named: bool = True) -> AssignmentDetail:
         """One assignment and its sessions. `named`: its owner is shown by the name the brick above gives it (one ask of the port); a brick
@@ -1310,7 +1330,12 @@ class Assignments:
             except DomainError, tomllib.TOMLDecodeError:
                 agents[id] = Agent(id)
         shown = {id: self._unfiled(id) if n == identity.UNNAMED else n for id, n in identity.shown_names(agents, words).items()}
-        worked = _Personas(shown, frozenset(id for id, a in agents.items() if a.persona.face))
+        worked = _Personas(
+            shown,
+            frozenset(id for id, a in agents.items() if a.persona.face),
+            {id: a.persona.title for id, a in agents.items() if a.persona.title},
+            {id: a.persona.description for id, a in agents.items() if a.persona.description},
+        )
         self._worked = (stamp, worked)
         return worked
 
@@ -1558,10 +1583,12 @@ _Stamp = tuple[tuple[str, tuple[int, int] | None], ...]  # `agents/` then each f
 
 @dataclass(frozen=True)
 class _Personas:
-    """What a person reads of the instance's agents, by id: their names (`identity.shown_names`) and those with a face to fetch."""
+    """What a person reads of the instance's agents, by id: their names (`identity.shown_names`), those with a face to fetch, their role and its description."""
 
     names: dict[str, str] = field(default_factory=dict)
     faced: frozenset[str] = frozenset()
+    titles: dict[str, str] = field(default_factory=dict)  # the role of those that write one (`persona.title`)
+    descriptions: dict[str, str] = field(default_factory=dict)
 
 
 def _stat(path: Path) -> tuple[int, int] | None:

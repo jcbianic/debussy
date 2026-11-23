@@ -492,9 +492,9 @@ INTERFACE = {
     # card 117 (ticket 1): + archive: an assignment's sessions and its delegations' archived at rest, no run stopped (the end of a steward's rotation)
     # card 121 (ticket 2): + merge, AgentMerge: an agent merged into another, the Director's `agent merge` (its user comes with the CLI, ticket 5)
     "agent": (
-        58,
-        37,
-    ),  # + TemplateView: a template a source offers, listed for the page Library with `update`, its pill (card 102, T12; the gateway answers it, and a view is no verb); + AgentPreview: what the Director reads of a template of a library before it is pulled, the verb `templates.preview` answering it (card 102, T6; ADR 0088); + AvatarView: an avatar a library changed, which the instance's attention carries (card 102, T5); + Avatars: the avatars a library offers and the instance pulls, `Assignments.avatars` (card 102, T4; ADR 0088); its view stays inside
+        59,
+        38,
+    ),  # + AgentView, exported for the gateway's route PUT /agents/{id}/title, which answers it; + set_title: the Director writes an agent's persona title and description in its file, from its fiche (card 124, T3); + TemplateView: a template a source offers, listed for the page Library with `update`, its pill (card 102, T12; the gateway answers it, and a view is no verb); + AgentPreview: what the Director reads of a template of a library before it is pulled, the verb `templates.preview` answering it (card 102, T6; ADR 0088); + AvatarView: an avatar a library changed, which the instance's attention carries (card 102, T5); + Avatars: the avatars a library offers and the instance pulls, `Assignments.avatars` (card 102, T4; ADR 0088); its view stays inside
     # ADR 0065: + cycles (D10); - DIRECTOR_ONLY (D6); - AUTHOR_ROLE (D9); - Issue, IssueGroup, Pull, IssueView, pull, is_pull, issues;
     # + IssueSource, issue_group (D8); and the words of its cycles moved to the module Cycle (D10)
     # card 117 (ticket 2): + end_rotation: a task steward's rotation ended, its assignment archived and a line `rotation` in the board's journal, which Card's pass asks of Board, the owner of the stewards' assignments

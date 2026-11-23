@@ -28,6 +28,13 @@ test("its name, its posts and its state are said on hover and focus, in the two 
   assert.match(quiet.find("[data-test=board-recruit-tip]")!.textContent!, /silencieux$/);
 });
 
+test("the role is in the tip under the name, and absent when the recruit has none", async () => {
+  const { find } = await mount(RecruitPill, { recruit: recruit({ title: "Product Owner", description: "Tient le cap." } as never) });
+  assert.equal(find("[data-test=board-recruit-tip] [data-test=role]")!.textContent, "Product Owner");
+  const bare = await mount(RecruitPill, { recruit: recruit() });
+  assert.equal(bare.find("[data-test=role]"), null);
+});
+
 test("with no state to say (an unreadable board) it shows none, and a face or an initial is drawn", async () => {
   const none = await mount(RecruitPill, { recruit: recruit({ awaits: true }) });
   assert.equal(none.find("[data-test=board-recruit-pill]")!.getAttribute("data-presence"), null);

@@ -50,6 +50,14 @@ test("when an agent plays the steward, its persona is above its session", async 
   assert.equal(without.find("[data-test=board-steward] a")!.textContent, "steward-flux");
 });
 
+test("the persona's role is in the meta of its line, nothing when it has none", async () => {
+  const props = { detail: detail(session("m1", "steward-flux"), []), now: NOW };
+  const withRole = await mount(StewardRail, { ...props, persona: { id: "lead", name: "Ravel", has_face: false, title: "Product Owner", description: "" } });
+  assert.equal(withRole.find("[data-test=role]")!.textContent, "Product Owner");
+  const bare = await mount(StewardRail, { ...props, persona: { id: "lead", name: "Ravel", has_face: false, title: "", description: "" } });
+  assert.equal(bare.find("[data-test=role]"), null);
+});
+
 test("a board without a steward, a post's, has no Steward section to speak in", async () => {
   const d = detail(null, []);
   const { find } = await mount(StewardRail, { detail: { ...d, board: { ...d.board, steward: null } }, now: NOW });
