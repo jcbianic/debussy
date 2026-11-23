@@ -1,7 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { ref } from "vue";
 import { mount } from "../../../../../test/mount.ts";
 import RelationsJoin from "./RelationsJoin.vue";
+
+// The Session layer's own scroll helper, which the conversation draws with: stood in for here (its own tests are the Session layer's).
+(globalThis as Record<string, unknown>).useStickyScroll = () => ({ atBottom: ref(true), measure() {}, toBottom() {}, follow() {}, leave() {} });
 
 const chat = { runs: [], queue: [] };
 const props = (more = {}) => ({ name: "d1", session: "s2", chat, now: Date.parse("2026-11-19T10:30:00Z"), live: false, busy: false, failure: "", message: "", files: [], ...more });
