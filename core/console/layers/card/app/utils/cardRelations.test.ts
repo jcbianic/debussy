@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { relationsFixture } from "../../../../test/relations.ts";
 import { roleHue } from "../../../../app/utils/role.ts";
 import { cardInstrumentRows, cardInstrumentsEmpty, cardInstrumentsSummary, cardRelationsTray, cardExchangeView, cardLecture, cardPartyMark, cardPartyPersona, cardPartyState, cardRelationsAround, cardRelationsCentre, cardMissionsRunning, cardPartyBadge, cardAlsoNote, cardRelationsLabel, cardRelationsLayout, cardRelationsLegend, cardRelationsNote, cardRelationsStep, cardRelationsTrail, cardRelationsUp, cardActivations, cardExchangeCounts, cardFrieze, cardGlideStep, cardInstrumentsAt, cardRelationsAt, cardHues, cardPairKey, cardPickedOf, cardOffHandler, cardDeposits, cardArtifactRows, cardArtifactsSummary } from "./cardRelations.ts";
+import type { CardInstrumentRow, CardRingKind } from "./cardRelations.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -467,23 +468,55 @@ test("the frieze draws the deposits apart from the messages: a deposit is no tra
   assert.deepEqual(z.deposits.map((d) => d.key), ["assignment:2", "assignment:1", "assignment:1", "assignment:2"]);
 });
 
-test("every mission has an Artefacts ring right under its MCP ring, at the centre and on a delegate; no ring touches a bubble or another ring; the Director has none; the ring is no instrument", () => {
+test("every mission has an Artefacts ring: the centre's on the circle at 8 o'clock, 30° below MCP; a delegate's right under its MCP; the Director has none", () => {
   const rings = cardRelationsLayout(card(2), "assignment:1", 900).rings.filter((g) => g.kind === "artifacts");
   assert.deepEqual(rings.map((g) => [g.who, g.mini]), [["assignment:1", false], ["assignment:2", true], ["assignment:3", true]]);
   for (const compact of [false, true]) {
-    for (const [n, selected] of [[5, "assignment:2"], [5, null], [2, "assignment:2"], [3, "assignment:3"]] as [number, string | null][]) {
+    for (const [n, selected] of [[2, null], [3, "assignment:3"], [5, null], [5, "assignment:2"], [8, null], [8, "assignment:9"], [20, null]] as [number, string | null][]) {
       const l = cardRelationsLayout(card(n), "assignment:1", compact ? 500 : 900, selected);
       for (const who of l.nodes.map((x) => x.key)) {
         const art = l.rings.find((g) => g.who === who && g.kind === "artifacts");
         if (!art) continue;
+        const where = `${who}, n=${n}, compact: ${compact}`;
+        if (!art.mini) {
+          assert.ok(Math.abs(Math.hypot(art.x, art.y) - l.radius) <= 1, `Artefacts on the circle (${where})`);
+          assert.ok(Math.abs((Math.atan2(art.y, art.x) * 180) / Math.PI - 150) < 0.5, `Artefacts at 8 o'clock (${where})`);
+        } else if (n > 5) continue;   // the delegates' mini rings already touch bubbles on a loaded arc: another card
         const mcp = l.rings.find((g) => g.who === who && g.kind === "mcp");
-        if (mcp) {
-          assert.ok(art.y > mcp.y && Math.abs(art.x - mcp.x) < mcp.r + art.r, `Artefacts under MCP (${who}, compact: ${compact})`);
-          assert.ok(Math.hypot(art.x - mcp.x, art.y - mcp.y) > art.r + mcp.r, `Artefacts clear of MCP (${who})`);
-        }
-        for (const x of l.nodes.filter((o) => o.key !== who || art.mini)) assert.ok(Math.hypot(art.x - x.x, art.y - x.y) > art.r + x.r, `Artefacts of ${who} clear of ${x.key} (compact: ${compact})`);
-        for (const g of l.rings.filter((o) => o !== art)) assert.ok(Math.hypot(art.x - g.x, art.y - g.y) > art.r + g.r, `Artefacts of ${who} clear of the ${g.kind} ring of ${g.who} (compact: ${compact})`);
+        if (mcp && art.mini) assert.ok(art.y > mcp.y && Math.abs(art.x - mcp.x) < mcp.r + art.r, `Artefacts under MCP (${where})`);
+        if (mcp && !art.mini) assert.ok(Math.abs(Math.hypot(art.x - mcp.x, art.y - mcp.y) - 2 * l.radius * Math.sin(Math.PI / 12)) < 1, `Artefacts 30° from MCP (${where})`);
+        for (const x of l.nodes.filter((o) => o.key !== who || art.mini)) assert.ok(Math.hypot(art.x - x.x, art.y - x.y) > art.r + x.r, `Artefacts of ${who} clear of ${x.key} (${where})`);
+        for (const g of l.rings.filter((o) => o !== art)) assert.ok(Math.hypot(art.x - g.x, art.y - g.y) > art.r + g.r, `Artefacts of ${who} clear of the ${g.kind} ring of ${g.who} (${where})`);
       }
+    }
+  }
+});
+
+test("the guide circle passes through the Director, every delegate and the centre's four rings, and follows the compact size", () => {
+  assert.equal(cardRelationsLayout(card(3), "assignment:1", 900).radius, 262);
+  assert.equal(cardRelationsLayout(card(3), "assignment:1", 500).radius, 215);
+  for (const width of [900, 500]) for (const n of [3, 8]) {
+    const l = cardRelationsLayout(card(n), "assignment:1", width);
+    for (const x of [...l.nodes.filter((o) => o.slot !== "centre"), ...l.rings.filter((g) => !g.mini)]) assert.ok(Math.abs(Math.hypot(x.x, x.y) - l.radius) <= 1, `on the circle (n=${n}, width ${width})`);
+  }
+});
+
+test("the column of an open ring stays clear of the centre's Artefacts ring", () => {
+  for (const width of [900, 500]) {
+    const l = cardRelationsLayout(card(3), "assignment:1", width);
+    const art = l.rings.find((g) => g.who === "assignment:1" && g.kind === "artifacts" && !g.mini)!;
+    const open: [CardRingKind, CardInstrumentRow[]][] = [
+      ["tools", cardInstrumentRows(instruments(), "tools", FR_TONGUE)], ["skills", cardInstrumentRows(instruments(), "skills", FR_TONGUE)],
+      ["mcp", cardInstrumentRows(servers(), "mcp", FR_TONGUE)], ["artifacts", cardArtifactRows(deposits().parties[1]!)],
+    ];
+    for (const [kind, rows] of open) {
+      const tray = cardRelationsTray(l, { who: "assignment:1", kind }, rows, "head");
+      assert.ok(tray.rows.length > 0, kind);
+      for (const row of tray.rows) {
+        const h = row.sub ? 22 : 28, nx = Math.max(row.x, Math.min(art.x, row.x + row.w)), ny = Math.max(row.y - h / 2, Math.min(art.y, row.y + h / 2));
+        assert.ok(Math.hypot(art.x - nx, art.y - ny) > art.r, `a pill of ${kind} clear of Artefacts (width ${width})`);
+      }
+      if (width === 500) assert.ok(tray.head.y - 12 >= art.y + art.r, `the head of ${kind} under the ring`);
     }
   }
 });

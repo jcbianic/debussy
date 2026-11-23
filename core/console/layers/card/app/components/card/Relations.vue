@@ -5,10 +5,10 @@
 // (`recentre`), a click on the breadcrumb too; Backspace, Alt+← and Escape (when nothing is chosen) ask to go one step up (`up`), Escape
 // first lets go of a choice. The keys are caught on the graph while the focus is in it, none on the page (ADR 0031). It draws what it is
 // given and reads nothing: the page reads, the dashboard holds the choice, the centre and the panel. Nothing moves for good: the active one has a fixed ring and a dashed line, and rings three times when it starts.
-// The centre has three rings on the circle, MCP (9 o'clock), Tools (10) and Skills (11); a delegate that is chosen has small ones at its own (MCP at 8). A click
+// The centre has four rings on the circle, Artefacts (8 o'clock), MCP (9), Tools (10) and Skills (11); a delegate that is chosen has small ones at its own (MCP at 8). A click
 // unfolds one (`unfold`, one at a time), its pills come in a column on the left (`pill` asks for one); Escape goes by notches: the pill, the ring, the
 // chosen agent, then up. What the rings hold (`instruments`, by party) is read by the page, after the agents are drawn.
-// Artefacts, right under the MCP ring of every mission (a ring that is no instrument: it reads the relations): each deposit sends a dot from the bubble to its
+// Artefacts on the circle at 8 o'clock (a delegate's: right under its MCP; a ring that is no instrument: it reads the relations): each deposit sends a dot from the bubble to its
 // ring, then the number goes up; a click on its pills asks for the type's tab (`artifact`).
 // The replay: given the card as it stood at `at` (ms), the bubbles slide to their place when the arc closes and a newcomer grows from nothing;
 // each run begun between two times sends a spark from who set it off and a wave from its bubble. All of that is brief and stops by itself:
@@ -232,6 +232,7 @@ const y = (side: string, n: number, i: number, running: boolean) =>
     </div>
     <div ref="stage" class="card-rel__sizer">
       <svg class="card-rel__svg" :viewBox="viewBox" role="group" :aria-label="t('card.relations.graph')" @keydown="onGraphKey">
+        <circle class="card-rel__guide" cx="0" cy="0" :r="layout.radius" aria-hidden="true" data-test="relations-guide" />
         <g
           v-for="e in edges" :key="`e-${e.key}`" class="card-rel__edge" :data-key="e.key" :data-hue="e.hue" :data-live="e.live || undefined"
           :data-selected="e.key === selected || undefined" :data-dim="e.dim || undefined" :data-lateral="e.lateral || undefined" data-test="relations-edge" @click="ask(e.key)"
