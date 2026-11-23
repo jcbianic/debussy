@@ -123,18 +123,65 @@ export const CARD_TALK_TAB = "echange";
 /** The tab that tells its journal as time (its timeline): where its time went, state by state. */
 export const CARD_TIMELINE_TAB = "timeline";
 
-/** The seconds since a stamp of the ledger, at `now` (ms); none for a stamp that cannot be read. */
-export const cardAge = (iso: string, now: number) => Math.max(0, (now - Date.parse(iso)) / 1000) || 0;
+/** The tab of the card's measure (its seven metrics), the Diff's neighbour in the result stage. */
+export const CARD_METRICS_TAB = "metrics";
 
-/** A step of the course, under its label: « 2 passages · 1 j 14 h »; « — » when the card never went. */
-export function cardStepText(s: Pick<CardStep, "visits" | "seconds">, tongue: Tongue): string {
-  const { t } = tongue;
-  if (!s.visits.length) return "—";
-  return `${t("card.step.visits", { n: s.visits.length })} · ${lasting(s.seconds, tongue)}`;
+/** What the course's piece says of itself: awaiting the Director's answer or verdict, decided, deposited, or not yet (expected, or optional). */
+export type CardPieceState = "awaits" | "decided" | "deposited" | "expected" | "optional";
+/** A line of the frieze, in the order of the course. `future`: what is yet to come (drawn dotted). A `tool` is a view every card has (the Diff and the Metrics in the result stage, the Journal and the Timeline at the foot). */
+export type CardCourseRow =
+  | { kind: "stage"; key: string; stage: string; label: string; status: CardStage["status"]; waiting: string; future: boolean }
+  | { kind: "decision"; key: string; decision: string; label: string; status: "awaited" | "taken" | "upcoming"; option: string; future: boolean }
+  | { kind: "piece"; key: string; tab: string; label: string; role: string; state: CardPieceState; version: number; at: string; form: string; answered: string; future: boolean }
+  | { kind: "tool"; key: string; tab: string; foot: boolean; future: boolean };
+
+/** The frieze of a card's course: a line per stage, per decision (before the stage it opens), per piece (under its decision, or in its stage), in the order of
+ *  the course; in the result stage the piece judged, the Diff, the Metrics, the decision, then the rest; the Journal and the Timeline last. */
+export function cardCourseRows(d: Pick<CardDetail, "course" | "groups">): CardCourseRow[] {
+  const shelves = d.groups.flatMap((g) => g.types);
+  const piece = (p: { type: string; role: string }, future: boolean, decision?: CardStage["decisions"][number]): CardCourseRow[] => {
+    const shelf = shelves.find((s) => s.type === p.type);
+    if (!shelf) return [];
+    const last = shelf.versions.at(-1);
+    const state: CardPieceState = shelf.awaited || shelf.open > 0 ? "awaits" : !shelf.count ? (p.role === "judged" || p.role === "entry" ? "expected" : "optional") : p.role === "judged" && decision?.status === "taken" ? "decided" : "deposited";
+    return [{ kind: "piece", key: `piece:${p.type}`, tab: p.type, label: shelf.label, role: p.role, state, version: last?.n ?? 0, at: last?.deposits.at(-1)?.at ?? "", form: shelf.form, answered: shelf.form === "questionnaire" ? `${shelf.answered}/${shelf.questions}` : "", future }];
+  };
+  const decision = (x: CardStage["decisions"][number], pieces: readonly { type: string; role: string }[]): CardCourseRow[] => {
+    const future = x.status === "upcoming";
+    return [{ kind: "decision", key: `decision:${x.decision}`, decision: x.decision, label: x.label, status: x.status, option: x.option_label, future }, ...pieces.flatMap((p) => piece(p, future, x))];
+  };
+  const tool = (tab: string, foot = false): CardCourseRow => ({ kind: "tool", key: `tool:${tab}`, tab, foot, future: false });
+  const rows: CardCourseRow[] = [];
+  for (const g of d.course) {
+    const future = g.status === "never";
+    const current = g.steps.find((s) => s.status === "current");
+    const stage: CardCourseRow = { kind: "stage", key: `stage:${g.stage}`, stage: g.stage, label: g.label, status: g.status, waiting: current && g.steps.length > 1 && current.state !== g.steps[0]!.state ? current.label : "", future };
+    if (!g.result) {
+      rows.push(...g.decisions.flatMap((x) => decision(x, x.pieces)), stage, ...g.pieces.flatMap((p) => piece(p, future)));
+      continue;
+    }
+    rows.push(
+      stage, ...g.decisions.flatMap((x) => x.pieces.filter((p) => p.role === "judged").flatMap((p) => piece(p, x.status === "upcoming", x))),
+      tool(CARD_DIFF_TAB), tool(CARD_METRICS_TAB),
+      ...g.decisions.flatMap((x) => decision(x, x.pieces.filter((p) => p.role !== "judged"))), ...g.pieces.flatMap((p) => piece(p, future)),
+    );
+  }
+  // What the card deposited that its type's course does not place (a card on no board, a type its board no longer declares) stays one click away.
+  const placed = new Set(rows.flatMap((r) => (r.kind === "piece" ? [r.tab] : [])));
+  const strays = shelves.filter((s) => s.count > 0 && !placed.has(s.type)).flatMap((s) => piece({ type: s.type, role: "free" }, false));
+  return [...rows, ...strays, tool(CARD_JOURNAL_TAB, true), tool(CARD_TIMELINE_TAB, true)];
 }
 
-/** A stage of the course, under its label: the time spent in its states; « — » when the card never went. */
-export const cardStageText = (g: Pick<CardStage, "status" | "seconds">, tongue: Tongue): string => (g.status === "never" ? "—" : lasting(g.seconds, tongue));
+/** The view `by` lines away from `tab` among the lines of the frieze that open one (1 the next, −1 the previous), in the order of the course; none at its ends; from a view the frieze does not hold (the Échange), the first or the last. */
+export function cardCourseStep(rows: readonly CardCourseRow[], tab: string, by: number): string | null {
+  const tabs = rows.flatMap((r) => (r.kind === "piece" || r.kind === "tool" ? [r.tab] : []));
+  const at = tabs.indexOf(tab);
+  if (at < 0) return (by > 0 ? tabs[0] : tabs.at(-1)) ?? null;
+  return tabs[at + Math.sign(by)] ?? null;
+}
+
+/** The seconds since a stamp of the ledger, at `now` (ms); none for a stamp that cannot be read. */
+export const cardAge = (iso: string, now: number) => Math.max(0, (now - Date.parse(iso)) / 1000) || 0;
 
 /** The types of artifact that wait for an answer: a questionnaire whose current version has open questions. The detail says no more
  *  (a prototype's free note is a line of the journal, tied to no version), so a prototype awaits nothing here. */
@@ -158,7 +205,7 @@ export function cardDefaultTab(groups: readonly CardGroup[], unread = false): st
 
 /** The tab `?vue=` asks for when the card has it, else `fallback` (by default the card's default tab). */
 export function cardTab(asked: unknown, groups: readonly CardGroup[], fallback = cardDefaultTab(groups)): string {
-  const ids = [CARD_JOURNAL_TAB, CARD_DIFF_TAB, CARD_TIMELINE_TAB, CARD_TALK_TAB, ...groups.flatMap((g) => g.types.map((t) => t.type))];
+  const ids = [CARD_JOURNAL_TAB, CARD_DIFF_TAB, CARD_METRICS_TAB, CARD_TIMELINE_TAB, CARD_TALK_TAB, ...groups.flatMap((g) => g.types.map((t) => t.type))];
   return typeof asked === "string" && ids.includes(asked) ? asked : fallback;
 }
 
@@ -175,7 +222,7 @@ export const cardTalkUnread = (runs: number | undefined, seen: number) => (runs 
 
 /** What a tab is called in the header's trail: the fixed ones as the tabs say it, an artifact's type by its label. */
 export function cardTabLabel(tab: string, groups: readonly CardGroup[], { label }: Tongue): string {
-  const fixed: Record<string, MessageKey> = { [CARD_JOURNAL_TAB]: tk("card.tabs.journal"), [CARD_DIFF_TAB]: tk("card.tabs.diff"), [CARD_TIMELINE_TAB]: tk("card.tabs.timeline"), [CARD_TALK_TAB]: tk("card.tabs.talk") };
+  const fixed: Record<string, MessageKey> = { [CARD_JOURNAL_TAB]: tk("card.tabs.journal"), [CARD_DIFF_TAB]: tk("card.tabs.diff"), [CARD_METRICS_TAB]: tk("card.tabs.metrics"), [CARD_TIMELINE_TAB]: tk("card.tabs.timeline"), [CARD_TALK_TAB]: tk("card.tabs.talk") };
   return fixed[tab] ? label(fixed[tab]) : groups.flatMap((g) => g.types).find((t) => t.type === tab)?.label ?? tab;
 }
 
@@ -391,6 +438,8 @@ export const CARD_COMMANDS: PageCommands = { page: tk("card.one"), list: [
   { id: "card.diff.previous", label: tk("card.commands.diffPrevious"), icon: "i-lucide-chevron-up", keys: ["k"] },
   { id: "card.artifact.open", label: tk("card.commands.artifactOpen"), icon: "i-lucide-maximize", keys: ["f"] },
   { id: "card.decide", label: tk("card.commands.decide"), icon: "i-lucide-gavel", keys: ["d"] },
+  { id: "card.course.previous", label: tk("card.commands.coursePrevious"), icon: "i-lucide-chevron-up", keys: ["["] },
+  { id: "card.course.next", label: tk("card.commands.courseNext"), icon: "i-lucide-chevron-down", keys: ["]"] },
   { id: "card.pause", label: tk("card.commands.pause"), icon: "i-lucide-circle-pause", keys: ["shift+p"] },
   CARD_QUESTION_CONTEXT,
   CARD_DAG_BACK,
@@ -412,8 +461,9 @@ export const cardArtifactViewed = (form: string, deposit?: Pick<CardArtifact, "n
  *  the open tab holds a version that has one (`open`), `pause`, which puts the card aside or takes it back when it is not archived, and
  *  `context`, given only when the current deposit has a wider context (without it, `c` is « Nouvelle carte »), `back`, given only with a box open
  *  (otherwise Échap is left to the page), `next`, given only when another box waits, and `decide`, given only when a decision awaits. */
-export const cardActs = (step?: (by: number) => void, open?: () => void, pause?: () => void, context?: () => void, back?: () => void, next?: () => void, decide?: () => void) => ({
+export const cardActs = (step?: (by: number) => void, open?: () => void, pause?: () => void, context?: () => void, back?: () => void, next?: () => void, decide?: () => void, course?: (by: number) => void) => ({
   "card.diff.next": step && (() => step(1)), "card.diff.previous": step && (() => step(-1)), "card.artifact.open": open, "card.pause": pause, "card.question.context": context, "card.dag.back": back, "card.dag.next": next, "card.decide": decide,
+  "card.course.previous": course && (() => course(-1)), "card.course.next": course && (() => course(1)),
 });
 
 /** What a wider context is kept open by: the deposit and the question, so that two versions of one questionnaire never share a state. */
@@ -473,14 +523,19 @@ export const cardArtifactIsVideo = (a: Pick<CardArtifact, "name">) => /\.(mp4|we
 /** An option may be chosen once the note it asks for is written. */
 export const cardCanChoose = (o: CardOption, note: string) => !o.note || !!note.trim();
 
-/** What each option does, as its data says it and nothing the board did not give: a green option opens the way, another goes back to the
- *  handler with the note and the verdict is asked again after a new deposit; and whether its note is required or optional. */
-export function cardConsequences(options: readonly CardOption[], { t }: Tongue): { id: string; label: string; text: string }[] {
+/** What each option does, as its data says it and nothing the board did not give: a green option opens the way (and names the stage it opens, `opens`,
+ *  when the course says it), another goes back to the handler with the note and the verdict is asked again after a new deposit; and whether its note is required or optional. */
+export function cardConsequences(options: readonly CardOption[], { t }: Tongue, opens = ""): { id: string; label: string; text: string }[] {
   return options.map((o) => {
-    const way = o.green ? t("card.decisions.consequences.opens") : t("card.decisions.consequences.back");
+    const way = o.green ? (opens ? t("card.decisions.consequences.opensStage", { stage: opens }) : t("card.decisions.consequences.opens")) : t("card.decisions.consequences.back");
     const note = o.note ? t("card.decisions.consequences.noteRequired") : t("card.decisions.consequences.noteOptional");
     return { id: o.id, label: o.label, text: `${way} ${note}` };
   });
+}
+
+/** The stage each decision of the course opens with its green option, by the decision's id, as the course names it. */
+export function cardOpensStages(course: readonly CardStage[]): Record<string, string> {
+  return Object.fromEntries(course.flatMap((g) => g.decisions.flatMap((x) => { const stage = course.find((h) => h.stage === x.opens); return stage ? [[x.decision, stage.label]] : []; })));
 }
 
 /** The piece a decision is taken on, for its band's line: the type of the first deposit as its card names it, the version that holds it,

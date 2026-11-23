@@ -164,6 +164,13 @@ test("the consequences are a button, folded by default; opened, they say what ea
   assert.ok(again.find("[data-test=card-consequences]"));
 });
 
+test("the consequence of the green option names the stage the course says it opens; the other one says what it always says", async () => {
+  const { find } = await mount(Decisions, { ...BASE, consequences: true, opens: { validation: "Atterrissage" } });
+  const text = find("[data-test=card-consequences]")!.textContent!;
+  assert.match(text, /Validé.*Ouvre l'étape « Atterrissage »\. Note facultative\./);
+  assert.match(text, /Corriger.*Renvoie au handler/);
+});
+
 const types = [{ id: "shots", label: "Les captures" }, { id: "proto", label: "Le prototype" }];
 const steps = [{ state: "validation", label: "À valider", demandable: ["shots", "proto"] }];
 

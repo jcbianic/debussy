@@ -8,7 +8,6 @@ import ArtifactAuthor from "./ArtifactAuthor.vue";
 import ArtifactPage from "./ArtifactPage.vue";
 import Captures from "./Captures.vue";
 import Expected from "./Expected.vue";
-import Pieces from "./Pieces.vue";
 import QuestionAnswered from "./QuestionAnswered.vue";
 import QuestionSteps from "./QuestionSteps.vue";
 import Questionnaire from "./Questionnaire.vue";
@@ -19,7 +18,7 @@ import Versions from "./Versions.vue";
 const text = (find: (s: string) => Element | null, s: string) => find(s)!.textContent!.replace(/\s+/g, " ").trim();
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
-test("the author of a version, the expected answer and the pieces of the verdict say their words in English", async () => {
+test("the author of a version and the expected answer say their words in English", async () => {
   await inLanguage("en", async () => {
     assert.equal(text((await mount(ArtifactAuthor, { name: "card-42", kind: "session", archived: true })).find, "[data-test=artifact-author]"), "card-42Archived session: sending wakes it.Talk to the author");
     assert.equal(text((await mount(ArtifactAuthor, { name: "engine", kind: "engine" })).find, "[data-test=artifact-author-none]"), "Deposited by the engine: no session to talk to.");
@@ -28,9 +27,6 @@ test("the author of a version, the expected answer and the pieces of the verdict
     const expected = (open: number) => mount(Expected, { shelves: [shelf(open)], card: { id: 7, state: "validation" }, boardName: "Self" });
     assert.equal(text((await expected(1)).find, "[data-test=card-expected]"), "SelfNo. 7validationAnswer awaited: Questions — 1 open questionAnswer");
     assert.match(text((await expected(2)).find, "[data-test=card-expected]"), /2 open questions/);
-    const pieces = await mount(Pieces, { pieces: [{ type: "demo", label: "Demo", count: 2 }], active: "demo" });
-    assert.equal(text(pieces.find, "[data-test=card-pieces]"), "Pieces of the verdictDemo2");
-    assert.equal(pieces.find("[data-test=card-pieces]")!.getAttribute("aria-label"), "Pieces of the verdict");
     const recap = { text: "Done.", by: "archivist", by_name: "archivist", at: "2026-11-09T10:00:00Z" };
     assert.match(text((await mount(RecapText, { recap })).find, "[data-test=card-recap]"), /^What is kept of it · archivist/);
   });

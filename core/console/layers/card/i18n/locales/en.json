@@ -6,6 +6,8 @@
     "commands": {
       "diffNext": "Next file, in the diff",
       "diffPrevious": "Previous file, in the diff",
+      "courseNext": "Next line of the course",
+      "coursePrevious": "Previous line of the course",
       "artifactOpen": "Open the artifact full page",
       "decide": "Decide: unfold or fold the verdict band",
       "pause": "Pause the card, or resume it",
@@ -33,17 +35,10 @@
       "always": "a deposit after the request is also required by the board"
     },
     "tabs": {
-      "views": "Card views",
-      "handler": "Handler",
       "talk": "Talk",
-      "live": "The handler is working",
-      "unread": "A message from the handler is unread",
-      "artifacts": "Artifacts",
-      "awaited": "A decision is waiting",
-      "openQuestions": "{n} open question | {n} open questions",
-      "observability": "Observability",
       "diff": "Diff",
       "journal": "Journal",
+      "metrics": "Metrics",
       "timeline": "Timeline"
     },
     "outcome": {
@@ -199,9 +194,6 @@
       "since": "for {time}",
       "notFound": "Card not found: {id}"
     },
-    "step": {
-      "visits": "{n} visit | {n} visits"
-    },
     "timeline": {
       "title": "Where the time went",
       "frictions": "Frictions",
@@ -307,8 +299,16 @@
       "current": "in progress",
       "visited": "gone through",
       "never": "never reached",
-      "label": "The card's course",
-      "step": "{label}: {status}"
+      "label": "The card's course"
+    },
+    "frieze": {
+      "awaits": "awaits your view",
+      "decided": "decided",
+      "expected": "expected",
+      "optional": "optional",
+      "deposited": "deposited",
+      "awaitsDecision": "awaits your decision",
+      "upcoming": "to come"
     },
     "decisions": {
       "label": "What it awaits",
@@ -323,6 +323,7 @@
       "send": "Send",
       "consequences": {
         "toggle": "Consequences",
+        "opensStage": "Opens the stage “{stage}”.",
         "opens": "Opens the way on.",
         "back": "Goes back to the handler with the note; the verdict is asked again after a new deposit.",
         "noteRequired": "Note required.",
@@ -430,9 +431,6 @@
     "questions": {
       "open": "{n} open question | {n} open questions"
     },
-    "pieces": {
-      "label": "Pieces of the verdict"
-    },
     "answered": {
       "said": "{who} answered",
       "saidLabel": "{who} answered: {label}",
@@ -534,11 +532,10 @@
     },
     "panel": {
       "diffHint": "What the card changed: a file on the left, its diff on the right.",
+      "metricsHint": "The card's measure: what it changed, and where the repository stands.",
+      "noMeasure": "No measure is given for this card yet.",
       "timelineHint": "The card's journal told through time, state by state.",
-      "readingTimeline": "Reading the timeline…",
-      "during": "during “{state}”",
-      "removeFilter": "Remove the filter",
-      "journalHint": "A state of the course filters the journal."
+      "readingTimeline": "Reading the timeline…"
     },
     "dag": {
       "state": {

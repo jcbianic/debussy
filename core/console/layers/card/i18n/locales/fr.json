@@ -6,6 +6,8 @@
     "commands": {
       "diffNext": "Fichier suivant, dans le diff",
       "diffPrevious": "Fichier précédent, dans le diff",
+      "courseNext": "Ligne suivante du parcours",
+      "coursePrevious": "Ligne précédente du parcours",
       "artifactOpen": "Ouvrir l'artefact en pleine page",
       "decide": "Trancher : déplier ou replier le bandeau de verdict",
       "pause": "Mettre la carte en pause, ou la reprendre",
@@ -33,17 +35,10 @@
       "always": "dépôt après la demande exigé aussi par le board"
     },
     "tabs": {
-      "views": "Vues de la carte",
-      "handler": "Handler",
       "talk": "Échange",
-      "live": "Le handler travaille",
-      "unread": "Un message du handler n'est pas lu",
-      "artifacts": "Artefacts",
-      "awaited": "Une décision attend",
-      "openQuestions": "{n} question(s) ouverte(s)",
-      "observability": "Observabilité",
       "diff": "Diff",
       "journal": "Journal",
+      "metrics": "Métriques",
       "timeline": "Chronologie"
     },
     "outcome": {
@@ -199,9 +194,6 @@
       "since": "depuis {time}",
       "notFound": "Carte introuvable : {id}"
     },
-    "step": {
-      "visits": "{n} passage | {n} passages"
-    },
     "timeline": {
       "title": "Où est passé le temps",
       "frictions": "Frictions",
@@ -307,8 +299,16 @@
       "current": "en cours",
       "visited": "passée",
       "never": "jamais atteinte",
-      "label": "Parcours de la carte",
-      "step": "{label} : {status}"
+      "label": "Parcours de la carte"
+    },
+    "frieze": {
+      "awaits": "attend ton avis",
+      "decided": "tranchée",
+      "expected": "attendue",
+      "optional": "facultative",
+      "deposited": "déposée",
+      "awaitsDecision": "attend ta décision",
+      "upcoming": "à venir"
     },
     "decisions": {
       "label": "Ce qu'elle attend",
@@ -323,6 +323,7 @@
       "send": "Envoyer",
       "consequences": {
         "toggle": "Conséquences",
+        "opensStage": "Ouvre l'étape « {stage} ».",
         "opens": "Ouvre la suite.",
         "back": "Renvoie au handler avec la note ; le verdict sera redemandé après un nouveau dépôt.",
         "noteRequired": "Note requise.",
@@ -430,9 +431,6 @@
     "questions": {
       "open": "{n} question ouverte | {n} questions ouvertes"
     },
-    "pieces": {
-      "label": "Pièces du verdict"
-    },
     "answered": {
       "said": "{who} a répondu",
       "saidLabel": "{who} a répondu : {label}",
@@ -534,11 +532,10 @@
     },
     "panel": {
       "diffHint": "Ce que la carte a modifié : un fichier à gauche, son diff à droite.",
+      "metricsHint": "La mesure de la carte : ce qu'elle a changé, et où en est le dépôt.",
+      "noMeasure": "Aucune mesure n'est encore donnée pour cette carte.",
       "timelineHint": "Le journal de la carte raconté dans le temps, état par état.",
-      "readingTimeline": "La chronologie se lit…",
-      "during": "pendant « {state} »",
-      "removeFilter": "Retirer le filtre",
-      "journalHint": "Un état du parcours filtre le journal."
+      "readingTimeline": "La chronologie se lit…"
     },
     "dag": {
       "state": {

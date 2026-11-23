@@ -3,13 +3,13 @@
 // name, « sur <piece vN> », and its options at the right: an option without a note goes up at once). A click on the title or on the ground of the line unfolds
 // the band upwards, Échap or a second click folds it, and `d` (a command of the page) does either. Unfolded, it says the piece the decision is taken on (its version,
 // when and by whom it was deposited, since when it waits, « Ouvrir » when the reading shows another one) and, at its right, « Conséquences », a button that says for each option what its data
-// says, folded unless the viewer opened it (the page holds it, in a session cookie). An option that asks for a note opens its field, with Annuler and Envoyer, only then.
+// says (a green option names the stage it opens, `opens`, read in the course), folded unless the viewer opened it (the page holds it, in a session cookie). An option that asks for a note opens its field, with Annuler and Envoyer, only then.
 // What the Director asks for a coming step (BaseAsk) stays offered on its folded line. The card computes what it awaits; this draws it and says what was chosen.
 import type { CardAwaited, CardChoice, CardGroup } from "../../utils/cards";
 
 const props = withDefaults(
-  defineProps<{ decisions: readonly CardAwaited[]; busy: boolean; failure: string; groups?: readonly CardGroup[]; viewing?: string; types?: readonly { id: string; label: string }[]; steps?: readonly { state: string; label: string; demandable: readonly string[] }[] }>(),
-  { groups: () => [], viewing: undefined, types: () => [], steps: () => [] },
+  defineProps<{ decisions: readonly CardAwaited[]; busy: boolean; failure: string; groups?: readonly CardGroup[]; viewing?: string; types?: readonly { id: string; label: string }[]; steps?: readonly { state: string; label: string; demandable: readonly string[] }[]; opens?: Readonly<Record<string, string>> }>(),
+  { groups: () => [], viewing: undefined, types: () => [], steps: () => [], opens: () => ({}) },
 );
 const { t } = useI18n();
 const tongue = useTongue();
@@ -22,7 +22,7 @@ const files = ref<Record<string, File[]>>({});   // what goes with each note
 const picked = ref<{ decision: string; option: string } | null>(null);   // the option that asks for a note, chosen: its field is drawn
 const ask = ref(emptyAsk());
 const titles = ref<HTMLElement[]>([]);
-const rows = computed(() => props.decisions.map((x) => ({ x, on: cardDecisionOn(x, props.groups), says: cardConsequences(x.options, tongue.value) })));
+const rows = computed(() => props.decisions.map((x) => ({ x, on: cardDecisionOn(x, props.groups), says: cardConsequences(x.options, tongue.value, props.opens[x.id]) })));
 function send(decision: string, option: string) {
   const asked = askBody(ask.value);
   emit("decide", { decision, option, note: (notes.value[decision] ?? "").trim(), ...((files.value[decision] ?? []).length ? { files: files.value[decision] } : {}), ...(asked ? { ask: asked } : {}) });

@@ -5,7 +5,7 @@
 .card-link { color: var(--sk-ink); font-weight: 600; text-decoration: none; }
 .card-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 
-/* CardDashboard: a card's page under its header, from top to bottom: what is asked, its course, its tabs and their panel,
+/* CardDashboard: a card's page under its header, from top to bottom: what is asked, its course (a column) beside the open view's panel,
    and, held at its foot, the decisions it awaits. */
 .card-dash { display: flex; flex-direction: column; gap: 16px; }
 .card-brief__files { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; }
@@ -14,31 +14,54 @@
 /* The description, open, sits under the header (its button is the header's): it has its own scroll, a fifth of the window at most. */
 .card-brief { max-width: 72ch; max-height: 20dvh; margin-top: 12px; overflow-y: auto; color: var(--sk-ink2); font-size: 14.5px; line-height: 1.6; overflow-wrap: anywhere; }
 
-/* CardCourse: a segment per stage (a column of its board), as wide as it has states (its `flex-grow`), with a dot per state: the one the card
-   is at named, those it went to green, those it never went to dimmed. */
-html:has(.card-dash) { --sk-card-course-h: 40px; --sk-card-tabs-row-h: 0px; scroll-padding-top: calc(var(--sk-dock-compact) + var(--sk-card-course-h) + var(--sk-card-tabs-row-h) + 8px); }
-/* The course (`.page-dock`) and the tabs stick under the compact header, at `--sk-dock-compact` and below it, one under the other. */
-/* The course stays under the compact header on every tab, one line tall (`--sk-card-course-h`): the stage's name and its dots, no totals; it scrolls
-   sideways where it is too narrow. */
-.card-course { display: flex; flex-wrap: nowrap; gap: 3px; height: var(--sk-card-course-h); overflow-x: auto; scrollbar-width: none; }
-.card-course__stage { display: flex; flex: 1 0 auto; align-items: center; gap: 4px 12px; min-width: 0; padding: 0 10px; border-top: 4px solid var(--sk-line); background: var(--sk-surface); }
-.card-course__stage[data-status="visited"] { border-top-color: var(--sk-ok); }
-.card-course__stage[data-status="current"] { border-top-color: var(--sk-human); background: var(--sk-raised); }
-.card-course__stage[data-status="never"] { opacity: .6; }
-.card-course__stage header { display: flex; flex: none; min-width: 0; }
-.card-course__stage header b { overflow: hidden; font-size: 12.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.card-course__stage header span { display: none; }
-.card-course__stage ul { display: flex; flex-wrap: nowrap; gap: 4px 10px; margin: 0; padding: 0; list-style: none; }
-.card-course__step { display: flex; white-space: nowrap; align-items: center; gap: 6px; max-width: 100%; padding: 2px 4px; border: 0; border-radius: 4px; background: none; color: var(--sk-ink); font: inherit; font-size: 12px; cursor: pointer; }
-.card-course__step i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--sk-line); }
-.card-course__step span { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.card-course__step[data-status="visited"] i { background: var(--sk-ok); }
-.card-course__step[data-status="current"] i { background: var(--sk-human); }
-.card-course__step[aria-pressed="true"] { outline: 2px solid var(--sk-accent); outline-offset: -2px; }
-.card-course__step:hover { background: var(--sk-raised); }
+/* CardCourse: the course as a frieze, a column of about 290 px beside the open view (under 900 px, above it). A line per stage (a pin, its name and status), per decision (a diamond:
+   tinted when it awaits the Director, green once taken, dotted to come) and per piece (a mark, its name, its version and time, its state); the name comes first, the time yields when
+   the room is short. A vertical rule runs through the pins; what is to come is dotted. */
+html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
+.card-course ul { position: relative; display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0 0 0 4px; list-style: none; }
+.card-course ul::before { content: ""; position: absolute; top: 12px; bottom: 12px; left: 15px; width: 2px; background: var(--sk-line); }
+.card-course li { position: relative; }
+.card-stage, .card-frieze-decision { display: flex; align-items: baseline; gap: 6px; min-height: 26px; padding: 3px 8px 3px 0; }
+.card-stage > i, .card-frieze-decision > i { position: relative; z-index: 1; flex: none; align-self: center; width: 12px; height: 12px; margin-inline: 6px; border: 2px solid var(--sk-ink3); border-radius: 50%; background: var(--sk-docked); }
+.card-stage b { flex: none; font-size: 13px; font-weight: 700; }
+.card-stage > span { min-width: 0; overflow: hidden; color: var(--sk-ink2); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+.card-stage[data-status="visited"] > i { border-color: var(--sk-ok); background: var(--sk-ok); }
+.card-stage[data-status="current"] > i { border-color: var(--sk-accent); background: var(--sk-accent); box-shadow: 0 0 0 4px color-mix(in oklab, var(--sk-accent) 22%, transparent); }
+.card-stage[data-status="never"] b { color: var(--sk-ink2); font-weight: 600; }
+.card-frieze-decision > i { width: 11px; height: 11px; margin-inline: 6.5px; border-radius: 2px; transform: rotate(45deg); }
+.card-frieze-decision b { flex: none; font-size: 13px; font-weight: 600; }
+.card-frieze-decision small { display: inline-flex; align-items: center; gap: 3px; min-width: 0; overflow: hidden; color: var(--sk-ink2); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+.card-frieze-decision[data-status="taken"] > i { border-color: var(--sk-ok); background: var(--sk-ok); }
+.card-frieze-decision[data-status="taken"] small { color: var(--sk-ok); }
+.card-frieze-decision[data-status="awaited"] { margin: 2px 0; border: 1px solid color-mix(in oklab, var(--sk-human) 45%, transparent); border-radius: 10px; background: var(--sk-human-bg); }
+.card-frieze-decision[data-status="awaited"] > i { border-color: var(--sk-human); background: var(--sk-human); }
+.card-frieze-decision[data-status="awaited"] small { color: var(--sk-human); font-weight: 600; }
+.card-stage[data-future] > i, .card-frieze-decision[data-future] > i { border-style: dashed; }
+.card-line { display: grid; grid-template-columns: 14px minmax(0, max-content) minmax(0, 1fr) auto; grid-template-areas: "mark name meta tag"; align-items: center; gap: 0 8px; width: calc(100% - 26px); min-height: 26px; margin-left: 26px; padding: 2px 8px; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--sk-ink2); font: inherit; text-align: left; cursor: pointer; }
+.card-line--foot { width: 100%; margin-left: 0; }
+.card-line > svg, .card-line__mark { grid-area: mark; justify-self: center; width: 14px; height: 14px; }
+.card-line__mark { width: 9px; height: 9px; border: 2px solid var(--sk-ink3); border-radius: 50%; background: var(--sk-ink3); }
+.card-line__mark[data-state="awaits"] { border-color: var(--sk-human); background: var(--sk-human); }
+.card-line__mark[data-state="decided"] { border-color: var(--sk-ok); background: var(--sk-ok); }
+.card-line__mark[data-state="expected"], .card-line__mark[data-state="optional"] { background: none; }
+.card-line__mark[data-state="optional"] { border-style: dashed; }
+.card-line__name { grid-area: name; overflow: hidden; color: var(--sk-ink); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.card-line__meta { grid-area: meta; min-width: 0; overflow: hidden; color: var(--sk-ink3); font: 500 11px/1.4 var(--sk-font-mono); text-align: right; text-overflow: clip; white-space: nowrap; }
+.card-line__tag { grid-area: tag; padding: 0 6px; border-radius: var(--sk-round); color: var(--sk-ink3); font-size: 11px; line-height: 18px; white-space: nowrap; }
+.card-line__tag[data-state="awaits"] { background: var(--sk-human-bg); color: var(--sk-human); font-weight: 600; }
+.card-line__tag[data-state="decided"] { color: var(--sk-ok); }
+.card-line:hover { background: var(--sk-surface); }
+.card-line[aria-selected="true"] { border-color: var(--sk-accent); background: var(--sk-raised); }
+.card-line[aria-selected="true"] .card-line__name { font-weight: 600; }
+.card-course li[data-future] .card-line { border-style: dashed; border-color: var(--sk-line); }
+.card-course li[data-future] .card-line[aria-selected="true"] { border-color: var(--sk-accent); }
+.card-line:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: -2px; }
+.card-tab__ask { display: inline-flex; margin-left: 6px; vertical-align: -2px; color: var(--sk-ink2); font-size: 13px; }
+.card-tab__ask[data-missing] { color: var(--sk-human); }
+.card-course__rule { height: 1px; margin: 6px 0; background: var(--sk-line); }
 
-/* CardTabs: its tabs by category, beside the open one's panel; under 900 px, a row above it. */
-.card-split { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 24px; align-items: start; }
+/* The course's column, beside the open view's panel; under 900 px, above it. */
+.card-split { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 24px; align-items: start; }
 .card-changes__side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .card-changes__cols { display: grid; grid-template-columns: minmax(180px, 260px) minmax(0, 1fr); gap: 16px; align-items: start; }
 .card-files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -56,28 +79,8 @@ html:has(.card-dash) { --sk-card-course-h: 40px; --sk-card-tabs-row-h: 0px; scro
 @media (max-width: 1100px) { .card-changes__cols { grid-template-columns: minmax(0, 1fr); } .card-files { max-height: 200px; overflow-y: auto; } }
 .card-add { color: var(--sk-ok); font-style: normal; }
 .card-del { color: var(--sk-bad); font-style: normal; }
-.card-dash .journal { --sk-journal-top: calc(var(--sk-dock-compact) + var(--sk-card-course-h) + var(--sk-card-tabs-row-h)); }   /* a day's header under the course and the tabs */
-.card-tabs { position: sticky; top: calc(var(--sk-dock-compact) + var(--sk-card-course-h)); z-index: 8; display: flex; flex-direction: column; gap: 14px; max-height: calc(100dvh - var(--sk-dock-compact) - var(--sk-card-course-h) - 16px); overflow-y: auto; }
-.card-tabs ul { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.card-tabs__label { margin: 0 0 6px; color: var(--sk-ink2); font: 600 10.5px/1 var(--sk-font-label); letter-spacing: var(--sk-label-tracking); text-transform: uppercase; }
-.card-tab { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink2); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
-.card-tab > svg, .card-tab > span:first-child { flex: none; width: 15px; height: 15px; }
-.card-tab:hover { background: var(--sk-surface); color: var(--sk-ink); }
-.card-tab[aria-selected="true"] { background: var(--sk-raised); box-shadow: inset 2px 0 0 var(--sk-accent); color: var(--sk-ink); font-weight: 600; }
-.card-tab[data-empty] { opacity: .65; }
-.card-tab__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.card-tab__ask { flex: none; display: inline-flex; color: var(--sk-ink2); font-size: 13px; }
-.card-tab__ask[data-missing] { color: var(--sk-human); }
-.card-tab__dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--sk-human); }
-.card-tab--talk { border: var(--sk-stroke) solid var(--sk-line); background: var(--sk-raised); color: var(--sk-ink); font-weight: 600; }
-.card-tab__live { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--sk-ok); }
-.card-tab__count { color: var(--sk-ink3); font: 500 11px/1 var(--sk-font-mono); }
-.card-pieces { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
-.card-pieces__label { color: var(--sk-ink2); font: 600 10.5px/1 var(--sk-font-label); letter-spacing: var(--sk-label-tracking); text-transform: uppercase; }
-.card-piece { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink2); font: inherit; font-size: 13px; cursor: pointer; }
-.card-piece:hover { color: var(--sk-ink); }
-.card-piece[aria-current] { border-color: var(--sk-accent); color: var(--sk-ink); font-weight: 600; }
-.card-piece__count { color: var(--sk-ink3); font: 500 11px/1 var(--sk-font-mono); }
+.card-dash .journal { --sk-journal-top: var(--sk-dock-compact); }   /* a day's header under the compact header */
+.card-course { position: sticky; top: var(--sk-dock-compact); z-index: 8; max-height: calc(100dvh - var(--sk-dock-compact) - 16px); overflow-y: auto; }
 .card-panel { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .card-panel .chat { height: calc(100dvh - 400px); min-height: 360px; }
 /* On a window under 700 px the page scrolls (below), and the foot sticks to the bottom of the window: the panel, not the thread, is the block it
@@ -92,7 +95,7 @@ html:has(.card-dash) { --sk-card-course-h: 40px; --sk-card-tabs-row-h: 0px; scro
 .card-split[data-talk] .card-panel .chat__scroll { flex: none; height: max(10rem, calc(100dvh - 400px)); }
 .card-split[data-talk] .card-panel:has(.runnav) { display: grid; grid-template-columns: minmax(min-content, 1fr) auto; align-items: center; gap: 14px 8px; }
 .card-split[data-talk] .card-panel:has(.runnav) > .card-panel__head { grid-column: 1; grid-row: 1; flex-wrap: nowrap; }
-.card-split[data-talk] .card-panel:has(.runnav) .runnav { grid-column: 2; grid-row: 1; justify-self: end; margin: 0; position: sticky; top: calc(var(--sk-dock-compact) + var(--sk-card-course-h) + var(--sk-card-tabs-row-h)); z-index: 7; padding-block: 4px; background: var(--sk-docked); }
+.card-split[data-talk] .card-panel:has(.runnav) .runnav { grid-column: 2; grid-row: 1; justify-self: end; margin: 0; position: sticky; top: var(--sk-dock-compact); z-index: 7; padding-block: 4px; background: var(--sk-docked); }
 @media (min-height: 700px) { .card-split[data-talk] .card-panel:has(.runnav) .runnav { top: 0; } }
 /* Joined to the switch, the run bar is a bare control, not a bar of its own: no frame, no ticks (the list still jumps to any run). */
 .card-split[data-talk] .card-panel:has(.runnav) .runnav .runnav__bar { gap: 2px; padding: 0; border: 0; background: none; box-shadow: none; }
@@ -103,40 +106,32 @@ html:has(.card-dash) { --sk-card-course-h: 40px; --sk-card-tabs-row-h: 0px; scro
 .card-panel__head h2 { margin: 0; font-size: 17px; }
 .card-panel__description { margin: 0; max-width: 72ch; color: var(--sk-ink2); font-size: 14px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
 .card-panel__head > button { margin-left: auto; }
-/* The talk's header keeps the Conversation/Arbre switch in reach: it sticks under the course (and the tabs, once they are a row), on one
+/* The talk's header keeps the Conversation/Arbre switch in reach: it sticks under the compact header, on one
    line (its title and sentence go: the open tab says them), with the docked ground so what scrolls under it is hidden. In a window tall enough the panel
    scrolls by itself, so it sticks at the panel's top. */
-.card-split[data-talk] .card-panel__head { position: sticky; top: calc(var(--sk-dock-compact) + var(--sk-card-course-h) + var(--sk-card-tabs-row-h)); z-index: 7; align-items: center; padding-block: 4px; background: var(--sk-docked); }
+.card-split[data-talk] .card-panel__head { position: sticky; top: var(--sk-dock-compact); z-index: 7; align-items: center; padding-block: 4px; background: var(--sk-docked); }
 .card-split[data-talk] .card-panel__head :is(h2, small) { display: none; }
 @media (min-height: 700px) { .card-split[data-talk] .card-panel__head { top: 0; } }
 .card-panel__head small { color: var(--sk-ink2); font-size: 12.5px; }
-.card-focus { display: inline-flex; align-items: center; gap: 6px; padding: 1px 4px 1px 9px; border: 1px solid var(--sk-accent); border-radius: var(--sk-round); color: var(--sk-accent); font-size: 12px; }
-.card-focus button { display: grid; place-items: center; padding: 0 2px; border: 0; background: none; color: inherit; cursor: pointer; }
 @media (max-width: 900px) {
   .card-split { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  .card-tabs { flex-direction: row; gap: 16px; max-height: none; overflow: auto hidden; background: var(--sk-docked); border-bottom: 1px solid var(--sk-line); }
-  .page[data-compact] .card-tabs { margin-inline: calc(-1 * var(--sk-bleed-l)) calc(-1 * var(--sk-bleed-r)); padding-inline: var(--sk-bleed-l) var(--sk-bleed-r); }
-  .card-tabs ul { flex-direction: row; }
-  .card-tab { white-space: nowrap; }
+  .card-course { position: static; max-height: 40dvh; }
 }
-/* Tabs in a row (under 900 px) stand in the scroll padding too: a focus clears them. */
-@media (max-width: 900px) { html:has(.card-dash) { --sk-card-tabs-row-h: 44px; } }
 
 /* A filled panel (`data-fill`, every tab) is one panel the page does not scroll (the window's height less the bar): the talk, and what the stage shows
-   (`data-talk` keeps what is the thread's alone). The header, the course and the brief keep their height, the panel takes what is left and its
-   one body alone scrolls (the thread, or the stage's files), the foot at its bottom; the tabs, in their column, scroll by themselves, and so do
+   (`data-talk` keeps what is the thread's alone). The header and the brief keep their height, the panel takes what is left and its
+   one body alone scrolls (the thread, or the stage's files), the foot at its bottom; the course, in its column, scrolls by itself, and so do
    the tree and an empty panel. On a window shorter than 700 px that would leave the thread and its foot less than they need (the foot alone
    is 200 px with its notice): the page scrolls, as it does on any tab, and the foot sticks to the window's bottom. The stage alone is filled
-   only from 901 px wide too: under it, its tabs are a row above it and the page scrolls (the undo below). */
+   only from 901 px wide too: under it, the course is above it and the page scrolls (the undo below). */
 @media (min-height: 700px) {
   .page:has(.card-split[data-fill]) { box-sizing: border-box; height: calc(100dvh - var(--sk-bar-h)); grid-template-rows: minmax(0, 1fr); padding-bottom: 16px; }
   .page:has(.card-split[data-fill]) .page__main { display: flex; flex-direction: column; align-self: stretch; min-height: 0; }
   .page:has(.card-split[data-fill]) .page-head { flex: none; }
   .page__main > .card-dash[data-fill] { flex: 1; min-height: 0; }
   .card-dash[data-fill] > * { flex: none; }
-  .card-dash[data-fill] > .card-pieces { flex-wrap: nowrap; overflow-x: auto; }
   .card-dash > .card-split[data-fill] { flex: 1; min-height: 0; align-items: stretch; grid-template-rows: minmax(0, 1fr); }
-  .card-split[data-fill] .card-tabs { position: static; max-height: none; min-height: 0; }
+  .card-split[data-fill] .card-course { position: static; max-height: none; min-height: 0; }
   .card-split[data-fill] .card-panel { min-height: 0; overflow-y: auto; }
   .card-split[data-fill] .card-panel > header { flex: none; }
   .card-split[data-talk] .card-panel:has(.runnav) { grid-template-rows: auto minmax(0, 1fr) auto; align-content: stretch; }
@@ -150,9 +145,7 @@ html:has(.card-dash) { --sk-card-course-h: 40px; --sk-card-tabs-row-h: 0px; scro
     .card-dash > .card-split[data-talk] { grid-template-rows: auto minmax(0, 1fr); }
     .page:has(.card-split[data-fill]:not([data-talk])) { height: auto; grid-template-rows: none; padding-bottom: 12px; }
     .card-dash[data-fill]:not([data-talk]) > .card-brief { max-height: none; overflow-y: visible; }
-    .card-dash[data-fill]:not([data-talk]) > .card-pieces { flex-wrap: wrap; overflow-x: visible; }
     .card-dash > .card-split[data-fill]:not([data-talk]) { flex: none; align-items: start; grid-template-rows: none; }
-    .card-split[data-fill]:not([data-talk]) .card-tabs { position: sticky; }
     .card-split[data-fill]:not([data-talk]) .card-panel { overflow-y: visible; }
   }
 }

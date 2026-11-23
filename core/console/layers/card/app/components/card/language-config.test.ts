@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { nextTick } from "vue";
 import { mount } from "../../../../../test/mount.ts";
 import { inLanguage } from "../../../../../test/i18n.ts";
-import { AWAITED, CHANGES, GROUPS, WAITING } from "../../../test/fixtures.ts";
+import { AWAITED, CHANGES, DEMO, GROUPS, WAITING } from "../../../test/fixtures.ts";
 import ChangeFiles from "./ChangeFiles.vue";
 import ChangeQueue from "./ChangeQueue.vue";
 import Course from "./Course.vue";
@@ -13,7 +13,6 @@ import Filters from "./Filters.vue";
 import Pause from "./Pause.vue";
 import RailAgents from "./RailAgents.vue";
 import State from "./State.vue";
-import Tabs from "./Tabs.vue";
 import Waiting from "./Waiting.vue";
 
 const text = (find: (s: string) => Element | null, s: string) => find(s)!.textContent!.replace(/\s+/g, " ").trim();
@@ -28,11 +27,8 @@ test("the agents of the rail count their interventions in English, at 1 and at 2
   });
 });
 
-test("the tabs, the pause, the state and the filters say their words in English", async () => {
+test("the pause, the state and the filters say their words in English", async () => {
   await inLanguage("en", async () => {
-    const tabs = await mount(Tabs, { groups: GROUPS, active: "journal", journal: 3, diff: 2 });
-    assert.match(text(tabs.find, "[data-test=card-tabs]"), /Handler.*Talk.*Observability.*Diff2.*Journal3.*Timeline/);
-    assert.equal(tabs.find("[data-test=card-tabs]")!.getAttribute("aria-label"), "Card views");
     const pause = await mount(Pause, { paused: true, reason: "", busy: false, failure: "" });
     assert.equal(text(pause.find, "[data-test=card-paused]"), "Paused");
     assert.equal(text(pause.find, "[data-test=card-resume]"), "Resume");
@@ -41,12 +37,20 @@ test("the tabs, the pause, the state and the filters say their words in English"
   });
 });
 
-test("the course names each step's status in English", async () => {
-  const course = [{ stage: "build", label: "Build", status: "current", seconds: 60, steps: [{ state: "doing", label: "Doing", status: "current", visits: [{ entered: "a", left: "b" }], seconds: 60 }] }];
+test("the frieze names its stages' status, its decisions' and its pieces' in English", async () => {
+  const stage = (id: string, status: string, more = {}) => ({ stage: id, label: id, status, seconds: 0, result: false, decisions: [], pieces: [], steps: [{ state: id, label: id, status, visits: [], seconds: 0 }], ...more });
+  const decision = (status: string) => ({ decision: "go", label: "Go", status, option: "", option_label: "Yes", green: true, before: "b", opens: "b", pieces: [{ type: "demo", role: "judged" }] });
+  const course = [stage("Frame", "visited"), stage("Build", "current", { decisions: [decision("awaited")] }), stage("Ship", "never", { result: true, decisions: [{ ...decision("upcoming"), decision: "ship", label: "Ship it", pieces: [] }] })];
   await inLanguage("en", async () => {
-    const { find } = await mount(Course, { course, focus: null });
-    assert.equal(find("[data-test=card-step-doing]")!.getAttribute("aria-label"), "Doing: in progress");
-    assert.equal(find("[data-test=card-step-doing]")!.getAttribute("title"), "Doing · 1 visit · 1 min");
+    const { find } = await mount(Course, { detail: { course, groups: [{ label: "", types: [{ ...DEMO, awaited: true }] }], demands: [], measure: [], journal: [] }, active: "demo", diff: 2 });
+    assert.equal(find("[data-test=card-course]")!.getAttribute("aria-label"), "The card's course");
+    assert.equal(text(find, "[data-test=card-stage-Frame]"), "Frame · gone through");
+    assert.equal(text(find, "[data-test=card-stage-Build]"), "Build · in progress");
+    assert.equal(text(find, "[data-test=card-stage-Ship]"), "Ship · never reached");
+    assert.match(text(find, "[data-test=card-frieze-go]"), /Go\s*awaits your decision/);
+    assert.match(text(find, "[data-test=card-frieze-ship]"), /Ship it\s*to come/);
+    assert.match(text(find, "[data-test=card-tab-demo]"), /awaits your view/);
+    assert.match(text(find, "[data-test=card-course]"), /Diff\s*2.*Metrics.*Journal.*Timeline/);
   });
 });
 

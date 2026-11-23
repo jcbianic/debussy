@@ -16,13 +16,15 @@ afterEach(() => { for (const unmount of mounted.splice(0)) unmount(); });
 const NOW = Date.parse("2026-11-09T10:17:00Z");
 // Every question answered, unless a test says otherwise: the default fixture still has one open, which hides the decisions.
 const answered = (more = {}) => detail({ groups: GROUPS.map((g) => ({ ...g, types: g.types.map((t) => ({ ...t, open: 0 })) })), ...more });
-const props = (more = {}) => ({ detail: answered(), tab: "demo", focus: null, now: NOW, texts: {}, lines: [], ...more });
+const props = (more = {}) => ({ detail: answered(), tab: "demo", now: NOW, texts: {}, lines: [], ...more });
 
 test("a card's page draws its course, its tabs, the open type and, at its foot, what it awaits: the description's toggle and the totals are not its own", async () => {
   const { find } = await mount(Dashboard, props());
   assert.ok(!find("[data-test=card-brief-toggle]"), "the toggle is the header's");
   assert.ok(!find("[data-test=card-totals]"), "the totals are the rail's");
-  assert.ok(find("[data-test=card-course]"));
+  assert.ok(find("[data-test=card-course] [data-test=card-tab-demo]"), "the frieze is the column");
+  assert.equal(find("[data-test=card-tabs]"), null, "no tabs by category");
+  assert.equal(find("[data-test=card-pieces]"), null, "no chips for the pieces of the verdict");
   assert.ok(find("[data-test=card-versions]"));
   assert.ok(find("[data-test=card-decisions] [data-decision=validation]"));
 });
@@ -65,6 +67,9 @@ test("a file, a prototype and a captures tab have no head of their own; the pane
   assert.equal(panel.getAttribute("aria-labelledby"), "card-tab-demo");
   await set({ tab: "journal" });
   assert.equal(panel.getAttribute("aria-labelledby"), "card-tab-journal");
+  await set({ tab: "echange" });   // the Échange has no line in the frieze: it names itself, and points at nothing that is not there
+  assert.equal(panel.hasAttribute("aria-labelledby"), false);
+  assert.equal(panel.getAttribute("aria-label"), "Échange");
 });
 
 test("while an answer is awaited, the foot says so in one line and draws no decision; once given, the decision is back", async () => {
@@ -79,21 +84,31 @@ test("while an answer is awaited, the foot says so in one line and draws no deci
   assert.ok(find("[data-test=card-decisions] [data-decision=validation]"));
 });
 
-test("a questionnaire's tab draws its questions; the journal's tab, the journal and the state put forward", async () => {
-  const { find, set, emitted } = await mount(Dashboard, props({ tab: "questions", detail: detail() }));
+test("a questionnaire's tab draws its questions; the journal's tab, the journal, filtered by no state", async () => {
+  const { find, set } = await mount(Dashboard, props({ tab: "questions", detail: detail() }));
   assert.match(find("[data-test=card-panel]")!.textContent!, /Questions\s*1 version · 1 fichier · 1 question ouverte/);
   assert.ok(find("[data-test=card-questionnaire]"));
-  await set({ tab: "journal", focus: "validation" });
-  assert.match(find("[data-test=card-focus]")!.textContent!, /pendant « À valider »/);
+  await set({ tab: "journal" });
   assert.ok(find("[data-test=journal]"));
-  (find("[data-test=card-focus] button") as HTMLButtonElement).click();
-  assert.deepEqual(emitted.focus?.at(-1), [null]);
+  assert.equal(find("[data-test=card-focus]"), null);
 });
 
-test("an archived card awaits nothing, and a card with no board has no course to draw", async () => {
+test("the metrics' tab draws the card's measure, as the rail's fold does; with none, it says so", async () => {
+  const measure = [{ metric: "lines", card: [{ name: "source_added", value: 120 }], repo: [{ name: "source", value: 4000 }], files: [] }, { metric: "debts", card: null, repo: null, files: [] }];
+  const { find, set } = await mount(Dashboard, props({ tab: "metrics", detail: answered({ measure }) }));
+  assert.equal(find("[data-test=card-panel]")!.getAttribute("aria-labelledby"), "card-tab-metrics");
+  assert.match(find("[data-test=card-panel] [data-test=rail-quality]")!.textContent!, /Lignes · carte\s*source \+120/);
+  await set({ detail: answered({ measure: [] }) });
+  assert.equal(find("[data-test=rail-quality]"), null);
+  assert.match(find("[data-test=card-panel]")!.textContent!, /Aucune mesure/);
+});
+
+test("an archived card awaits nothing, and a card with no board has no stage to draw: its column holds what was deposited, the Journal and the Timeline", async () => {
   const { find } = await mount(Dashboard, props({ detail: detail({ card: { ...detail().card, archived_at: "x" }, course: [] }) }));
   assert.equal(find("[data-test=card-decisions]"), null);
-  assert.equal(find("[data-test=card-course]"), null);
+  assert.equal(find("[data-row^='stage:']"), null);
+  assert.ok(find("[data-test=card-course] [data-test=card-tab-demo]"));
+  assert.ok(find("[data-test=card-course] [data-test=card-tab-journal]"));
 });
 
 test("a captures type's tab draws its captures, not its files, and feedback on one is passed on as a batch", async () => {

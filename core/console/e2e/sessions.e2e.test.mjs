@@ -1984,8 +1984,9 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   const filter = (alt) => page.locator(`[data-test=card-versions] img[alt='${alt}']`).evaluate((img) => getComputedStyle(img).filter);
   assert.equal(await filter("schema.svg"), "invert(1) hue-rotate(180deg)");
   assert.equal(await filter("demo.png"), "none");
-  // The pieces of the verdict are in a row above the panel, the open one marked: the demo, on which the decision is taken.
-  assert.equal(await page.locator("[data-test=card-piece-demo]").getAttribute("aria-current"), "true");
+  // The course is a frieze in the column at the panel's left: the demo, on which the decision is taken, is the open line and says it awaits the Director's view; no row of chips above the panel.
+  assert.equal(await page.locator("[data-test=card-piece-demo]").count(), 0);
+  assert.equal(await page.locator("[data-test=card-course] [data-test=card-tab-demo] .card-line__tag").getAttribute("data-state"), "awaits");
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-verdict-pieces.png") });   // for a demo, not a check
   // The verdict banner is in the flow and opaque, whatever the style: it does not cover the panel (no overlap), and its ground is opaque.
   for (const style of ["orbite", "clavier", "estampe", "partition", "contraste", "strip"]) {
@@ -2002,15 +2003,16 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   await page.click("[data-test=card-tab-diff]");
   await page.locator("[data-test=card-changes]").getByText("Pas de branche : rien à relire.").waitFor();
   assert.equal(await page.locator("[data-test=card-change]").count(), 0);
-  // Its Échange tab: the conversation with its handler, in the panel, and a message told from it appears in the thread.
-  await page.click("[data-test=card-tab-talk]");
+  // Its Échange: the conversation with its handler, opened from the rail's Conversations fold (the frieze has no line for it), in the panel, and a message told from it appears in the thread.
+  assert.equal(await page.locator("[data-test=card-tab-talk]").count(), 0);
+  await page.click("[data-test=rail-agent-card-handler]");
   await page.locator("[data-test=thread]").waitFor();
-  {   // as on every tab: the tabs stacked in a column, the panel at their right
-    const talk = (await page.locator("[data-test=card-tab-talk]").boundingBox());
+  {   // as on every view: the frieze is a column, the panel at its right
+    const course = (await page.locator("[data-test=card-course]").boundingBox());
     const diff = (await page.locator("[data-test=card-tab-diff]").boundingBox());
     const panel = (await page.locator("[data-test=card-panel]").boundingBox());
-    assert.ok(diff.y > talk.y, "the tabs are stacked");
-    assert.ok(panel.x >= talk.x + talk.width, "the panel is at the right of the tabs");
+    assert.ok(diff.y > course.y, "the frieze runs down its column");
+    assert.ok(panel.x >= course.x + course.width, "the panel is at the right of the frieze");
   }
   assert.equal(await page.locator("[data-test=card-tell]").count(), 1);   // told here, no longer from the rail
   await page.fill("[data-test=card-tell]", "Où en es-tu, handler ?");
@@ -2032,8 +2034,7 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   assert.equal(await page.locator("[data-test=chip]").count(), 0, "sent: the chip is gone");
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-drop-sent.png") });   // for a demo, not a check
   await page.click("[data-test=card-tab-demo]");
-  await page.locator("[data-test=card-course] [data-test=card-stage-review] header", { hasText: "En revue" }).waitFor();
-  await page.locator("[data-test=card-step-review][title*='1 passage']").waitFor();
+  await page.locator("[data-test=card-course] [data-test=card-stage-review]", { hasText: "En revue · en cours" }).waitFor();   // the stage the card is in, by the first of its states
   await page.locator("[data-test=card-decision-since]").waitFor();
   // A line of a kind its type declares, written from the rail: its journal says it, with its label.
   await openFold("Réglages");
@@ -2091,8 +2092,7 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   const questions = join(tmp, "questions.toml");
   writeFileSync(questions, "[[questions]]\nid = 'tri'\ntext = 'Quel tri par défaut ?'\ncontext = 'Ce qui est demandé, et ce qui change selon l option.'\noptions = [{id = 'a', label = 'Activité'}, {id = 'c', label = 'Création'}]\nrecommend = 'a'\n");
   assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "questions", "--file", questions).status, 0);
-  await page.locator("[data-test=card-tab-questions] .card-tab__dot").waitFor();   // an open question, read on the next poll
-  assert.deepEqual(await page.locator(".card-tabs__label").allInnerTexts(), ["HANDLER", "CADRAGE", "REVUE", "OBSERVABILITÉ"]);
+  await page.locator("[data-test=card-tab-questions] .card-line__tag[data-state=awaits]").waitFor();   // an open question, read on the next poll
   await page.click("[data-test=card-tab-questions]");
   assert.equal(await page.locator("[data-test=card-tab-count-questions]").innerText(), "0/1");   // answered over asked
   await page.click("[data-test=card-answer-tri-a]");   // one click: the last question opens the recap, nothing is sent before it
@@ -2101,7 +2101,7 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   await page.locator("[data-test=card-done]").waitFor();   // every question has an answer: read only
   await page.locator("[data-test=card-answered-tri]", { hasText: "director a répondu : Activité" }).waitFor();
   assert.equal(await page.locator("[data-test=card-send]").count(), 0);
-  assert.equal(await page.locator("[data-test=card-tab-questions] .card-tab__dot").count(), 0);
+  assert.equal(await page.locator("[data-test=card-tab-questions] .card-line__tag[data-state=awaits]").count(), 0);
   await page.locator("[data-test=card-tab-count-questions]", { hasText: "1/1" }).waitFor();
 });
 
@@ -2174,7 +2174,7 @@ test("a card whose handler ran opens on its talk until it is read, when no verdi
   const { id } = await r.json();
   for (let i = 0; i < 100 && ((await (await gateway(`/cards/${id}`)).json()).handler?.runs ?? 0) < 1; i++) await new Promise((r) => setTimeout(r, 200));   // its handler has run
   await page.goto(`${BASE}/boards/livraison/cards/${id}`);
-  await page.locator("[data-test=card-tab-talk][aria-selected=true]").waitFor();
+  await page.locator(".card-split[data-talk]").waitFor();   // the Échange is open: no line of the frieze is
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-unread-talk.png") });   // for a demo, not a check
   await page.goto(`${BASE}/boards/livraison/cards/${id}`);   // read since: it opens on the journal
   await page.locator("[data-test=card-tab-journal][aria-selected=true]").waitFor();
@@ -3686,7 +3686,8 @@ test("measure: the header is a line of 56 px at the bar on every tab, at rest an
     assert.equal(await page.locator("[data-test=card-totals]").count(), 0);
     // the header, on every tab, at rest and scrolled
     for (const tab of ["talk", "notes", "diff", "journal", "timeline"]) {
-      await page.click(`[data-test=card-tab-${tab}]`);
+      if (tab === "talk") await page.goto(`${BASE}/cards/${id}?vue=echange`);   // the frieze has no line for it
+      else await page.click(`[data-test=card-tab-${tab}]`);
       await page.locator("[data-test=card-panel]").waitFor();
       for (const scroll of [0, 400]) {
         await page.evaluate((y) => scrollTo(0, y), scroll);
@@ -3694,15 +3695,15 @@ test("measure: the header is a line of 56 px at the bar on every tab, at rest an
         assert.deepEqual(at, [52, 56], `${tab}, scrolled ${scroll}: the header is at ${at[0]}, ${at[1]} px tall`);
       }
     }
-    // Échange: the course touches the header, nothing between the header and the talk but one bar
-    await page.click("[data-test=card-tab-talk]");
+    // Échange: the frieze is near the header, nothing between the header and the talk but one bar
+    await page.goto(`${BASE}/cards/${id}?vue=echange`);
     await page.locator(".card-split[data-talk]").waitFor();
     await page.evaluate(() => scrollTo(0, 0));
     const at = await page.evaluate(() => {
       const box = (q) => document.querySelector(q)?.getBoundingClientRect();
       return { headBottom: box(".page-head").bottom, courseTop: box(".card-course").top, metaBottom: box("[data-test=card-meta]").bottom };
     });
-    assert.equal(at.courseTop, at.headBottom, "the course does not touch the header");
+    assert.ok(at.courseTop >= at.headBottom && at.courseTop - at.headBottom <= 24, `the frieze is ${at.courseTop - at.headBottom} px under the header`);
     assert.ok(at.metaBottom <= at.headBottom, "the meta is in the header, not under the title");
     for (const q of ["card-brief", "card-totals"]) assert.equal(await page.locator(`[data-test=${q}]`).count(), 0, `${q} is on the talk`);
     assert.equal(await page.locator(".card-panel__head :is(h2, small):visible").count(), 0, "the panel names itself over the talk: its bar is the one");
@@ -4038,30 +4039,33 @@ test("on a card's page, from the first render and with no scroll, the header is 
   const made = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Des barres qui restent", board: "livraison" }) });
   await page.goto(`${BASE}/boards/livraison/cards/${(await made.json()).id}`);
   await page.locator(".page-head").waitFor();
-  for (const tab of ["demo", "talk"]) {
-    await page.click(`[data-test=card-tab-${tab}]`);
+  const barsId = page.url().match(/cards\/(\d+)/)[1];
+  for (const tab of ["demo", "echange"]) {
+    await page.goto(`${BASE}/cards/${barsId}?vue=${tab}`);
     await page.locator("[data-test=card-panel]").waitFor();
-    for (const [width, height] of [[1280, 800], [800, 800]]) {   // the tabs in a column, then in a row
+    for (const [width, height] of [[1280, 800], [800, 800]]) {   // the frieze in a column, then above the panel
       await page.setViewportSize({ width, height });
       await page.evaluate(() => scrollTo(0, 0));
       const at = await page.evaluate(() => {
         const top = (q) => document.querySelector(q).getBoundingClientRect().top;
-        return { scroll: scrollY, compact: document.querySelector(".page").hasAttribute("data-compact"), head: top(".page-head"), headH: document.querySelector(".page-head").offsetHeight, course: top(".card-course"), courseH: document.querySelector(".card-course").offsetHeight, tabs: top(".card-tabs") };
+        return { scroll: scrollY, compact: document.querySelector(".page").hasAttribute("data-compact"), head: top(".page-head"), headH: document.querySelector(".page-head").offsetHeight, course: top(".card-course"), courseW: document.querySelector(".card-course").offsetWidth, panel: top("[data-test=card-panel]"), panelX: document.querySelector("[data-test=card-panel]").getBoundingClientRect().left, courseRight: document.querySelector(".card-course").getBoundingClientRect().right };
       });
       const where = `${tab} at ${width}`;
       assert.ok(at.compact, `${where}: the header is not a line`);
       assert.equal(at.head, 52, `${where}: the header is not at the bar`);
       assert.equal(at.headH, 56, `${where}: the header is ${at.headH} px tall`);
-      assert.equal(at.course, 52 + 56, `${where}: the course is at ${at.course}, not under the header`);
-      assert.equal(at.courseH, 40, `${where}: the course is ${at.courseH} px tall`);
-      assert.ok(at.tabs >= 52 + 56 + 40, `${where}: the tabs are at ${at.tabs}, over the course`);   // not glued at rest: they stick to it once the page scrolls
+      assert.ok(at.course >= 52 + 56, `${where}: the frieze is at ${at.course}, over the header`);
+      if (width > 900) {
+        assert.ok(Math.abs(at.courseW - 290) <= 4, `${where}: the frieze is ${at.courseW} px wide, not about 290`);
+        assert.ok(at.panelX >= at.courseRight, `${where}: the panel is not at the right of the frieze`);
+      } else assert.ok(at.panel > at.course, `${where}: the frieze is not above the panel`);   // under 900 px it leads the reading
       if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, `card-${tab}-${width}.png`) });   // for a demo, not a check
     }
   }
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
-test("a compact header docks to the bar across the whole column, square, and the course sticks to it with no gap; a page with a rail keeps its gutter", EACH, async () => {
+test("a compact header docks to the bar across the whole column, square, and the course, a frieze, stays near it; a page with a rail keeps its gutter", EACH, async () => {
   writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
   for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const made = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un en-tête sans interstice", board: "livraison" }) });
@@ -4085,7 +4089,7 @@ test("a compact header docks to the bar across the whole column, square, and the
   await compact();
   const card = await geometry();
   assert.equal(card.head.top, 52);
-  assert.equal(card.course.top, card.head.bottom, "a gap between the compact header and the course");
+  assert.ok(card.course.top >= card.head.bottom && card.course.top - card.head.bottom <= 24, `the frieze is ${card.course.top - card.head.bottom} px under the compact header`);
   assert.equal(card.radius, "0px");
   assert.equal(card.shadow, "none");
   assert.equal(card.head.left, card.main.left - 28, "the header does not bleed over the page's left padding");
@@ -4118,10 +4122,9 @@ test("on a card's Échange tab the page does not scroll: the thread alone does, 
   for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const brief = Array.from({ length: 30 }, (_, i) => `Une ligne du brief, la ${i + 1}.`).join("\n\n");
   const made = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un échange qui tient", brief, board: "livraison" }) });
-  await page.goto(`${BASE}/boards/livraison/cards/${(await made.json()).id}`);
+  await page.goto(`${BASE}/cards/${(await made.json()).id}?vue=echange`);   // the Échange opens from the rail, or by its address
   await hydrated();
   await page.locator(".page-head").waitFor();
-  await page.click("[data-test=card-tab-talk]");
   await page.locator("[data-test=card-tell]").waitFor();
   for (let i = 1; i <= 6; i++) {   // a thread longer than the room it has
     await page.fill("[data-test=card-tell]", `Message ${i} : un texte assez long pour que la discussion s'étire et finisse par déborder de sa hauteur.`);
@@ -4175,9 +4178,8 @@ test("on a card's Échange the run bar joins the Conversation/Arbre bar: one bar
   for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const made = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une seule barre", board: "livraison" }) });
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`${BASE}/boards/livraison/cards/${(await made.json()).id}`);
+  await page.goto(`${BASE}/cards/${(await made.json()).id}?vue=echange`);   // the Échange opens from the rail, or by its address
   await hydrated();
-  await page.click("[data-test=card-tab-talk]");
   const tell = page.locator("[data-test=card-tell]");
   await tell.waitFor();
   for (let i = 1; i <= 2; i++) {   // three runs: the first, and one for each message told
@@ -4754,9 +4756,8 @@ test("on a card's Échange at 560 px tall the send button stays in view, with a 
   const made = await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un échange à l'étroit", board: "livraison" }) });
   const before = errors.length;   // the refused send below is logged by the browser: 409, expected
   await page.setViewportSize({ width: 1280, height: 560 });
-  await page.goto(`${BASE}/boards/livraison/cards/${(await made.json()).id}`);
+  await page.goto(`${BASE}/cards/${(await made.json()).id}?vue=echange`);   // the Échange opens from the rail, or by its address
   await hydrated();
-  await page.click("[data-test=card-tab-talk]");
   const tell = page.locator("[data-test=card-tell]");
   await tell.waitFor();
   for (let i = 1; i <= 6; i++) {
