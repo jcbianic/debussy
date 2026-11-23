@@ -161,6 +161,7 @@
 .board-talks__list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
 .board-talks__row { display: flex; align-items: flex-start; gap: 4px; border: 1px solid transparent; border-radius: var(--sk-radius); }
 .board-talks__close { display: flex; flex-direction: column; flex: none; align-items: stretch; padding: 4px 4px 4px 0; }
+.board-talks__close button:disabled { opacity: .35; cursor: not-allowed; }   /* the conversation works: its closing waits */
 .board-talks__row:hover { background: var(--sk-sunk); }
 .board-talks__row[aria-current] { border-color: var(--sk-accent); background: var(--sk-raised); }
 .board-talks__row[data-archived] { opacity: .65; }
