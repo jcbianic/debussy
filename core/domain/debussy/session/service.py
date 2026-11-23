@@ -608,11 +608,8 @@ class Sessions:
         it, depth first, with every message told to a session of it. `under` draws sessions below others (session id to the id it hangs
         from), for a brick above that owns them otherwise. A read: nothing is written."""
         with self._lock:
-            focus = s = self._need(key)
-            seen = {s.id}
-            while s.owner.kind == "session" and (up := self._store.session(s.owner.ref)) is not None and up.id not in seen:
-                seen.add(up.id)
-                s = up
+            focus = self._need(key)
+            s = self._root(focus)
             found, runs, said = self._store.family(s.id, tree.MAX_SESSIONS + 1, under)
             partial = len(found) > tree.MAX_SESSIONS
             found = found[: tree.MAX_SESSIONS]
@@ -628,6 +625,14 @@ class Sessions:
         return tree.assemble(focus.id, s.id, found, runs, kept, names, partial=partial, under=under)
 
     # --------------------------------------------------------------------------------------------------------------- internals
+
+    def _root(self, s: SessionEntry) -> SessionEntry:
+        """The head of a session's family: up through its owners while an owner is a session (a cycle stops it). Inside the lock."""
+        seen = {s.id}
+        while s.owner.kind == "session" and (up := self._store.session(s.owner.ref)) is not None and up.id not in seen:
+            seen.add(up.id)
+            s = up
+        return s
 
     @contextmanager
     def _acting(self) -> Iterator[None]:
@@ -717,7 +722,14 @@ class Sessions:
         if not (req.owner or req.role):
             name = req.name or (self._free_name() if start is not None else "")
             found = self._store.named(name) if start is not None else self._store.session(name)
-            return d.target(name, found, start is not None), name, start
+            target = d.target(name, found, start is not None)
+            me = self._store.session(caller.ref) if target is None and caller.kind == "session" else None
+            if me is not None and d.serves(self._root(me).owner):
+                raise _Refusal(
+                    refused("FREE_SESSION", d.free_session_why(me.name)),
+                    Event(self._clock(), caller, "tell", me.id, outcome="refused", detail=f"FREE_SESSION {name}"),
+                )
+            return target, name, start
         if not (req.owner and req.role):
             raise invalid("ADDRESS", "une adresse par propriétaire et rôle donne les deux : owner et role")
         owner = self._owner(req.owner, caller)

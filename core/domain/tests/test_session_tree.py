@@ -1,6 +1,9 @@
 """`Sessions.tree` through the interface: the family of a session, read from the ledger, never written."""
 
+import pytest
+
 from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.errors import DomainError, Kind
 from debussy.session import Start, Tell
 
 
@@ -261,7 +264,7 @@ def test_an_archived_session_can_be_retitled_and_stays_asleep(world):
 
 def test_a_session_owned_by_something_of_another_brick_is_a_root_and_its_owner_is_its_key(world):
     boss = say(world, "boss", "go", cwd="/w", owner="ticket:12")
-    say(world, "kid", "brief", session_of(boss), cwd="/w")
+    say(world, "kid", "brief", cwd="/w", owner="session:boss")
     t = world.sessions.tree("kid")
     assert t.root == boss.session and [s.name for s in t.sessions] == ["boss", "kid"]
     assert (t.sessions[0].owner, t.sessions[0].owner_name) == ("ticket:12", "ticket:12")
@@ -352,3 +355,28 @@ def test_a_graft_whose_parent_is_outside_the_tree_is_ignored(world):
     other = say(world, "other", "x", cwd="/w", owner="ticket:13")
     t = world.sessions.tree("boss", under={guest.session: other.session})
     assert [s.name for s in t.sessions] == ["boss"] and t.links == []
+
+
+def test_a_session_that_serves_a_brick_above_creates_no_free_session_and_nor_does_its_descendant(world):
+    boss = say(world, "boss", "go", cwd="/w", owner="ticket:12")
+    kid = say(world, "kid", "brief", cwd="/w", owner="session:boss")  # given by the Director
+    for caller in (session_of(boss), session_of(kid)):
+        with pytest.raises(DomainError) as e:
+            say(world, "free", "x", caller, cwd="/w")
+        assert (e.value.kind, e.value.code) == (Kind.REFUSED, "FREE_SESSION")
+    assert [s.name for s in world.sessions.tree("boss").sessions] == ["boss", "kid"]  # nothing was created
+    assert any(e.verb == "tell" and e.outcome == "refused" for e in world.sessions.trail("boss"))
+
+
+def test_the_director_an_external_session_and_their_sub_sessions_create_freely(world):
+    lead = say(world, "lead", "go", cwd="/w")
+    ext = say(world, "ext", "go", cwd="/w", owner="external")
+    kid = say(world, "kid", "x", session_of(lead), cwd="/w")
+    say(world, "other", "x", session_of(ext), cwd="/w")
+    say(world, "great", "x", session_of(kid), cwd="/w")
+
+
+def test_a_session_that_serves_a_brick_above_still_addresses_by_owner_and_role(world):
+    boss = say(world, "boss", "go", cwd="/w", owner="ticket:12")
+    told = world.sessions.tell(Tell(role="helper", owner="ticket:12", text="x", start=Start(cwd="/w")), session_of(boss))
+    assert told.outcome == "started"

@@ -106,6 +106,13 @@ def test_a_session_of_a_card_is_refused_with_exit_3_on_another_card(world, cli):
     assert cli("card", "state", "--id", "2", "--to", "draft").exit_code == 0  # the Director, with no session, is not held
 
 
+def test_the_handler_of_a_card_is_refused_a_free_session_with_exit_3(world, cli):
+    cli("card", "create", "--title", "Une")
+    mine = {"DEBUSSY_SESSION_ID": world.sessions.tell(Tell(name="orch", text="x", start=Start(owner="card:1"))).session}
+    r = cli("session", "tell", "--name", "aide", "--create", "x", env=mine)
+    assert r.exit_code == 3 and "FREE_SESSION" in r.output
+
+
 def test_json_output(cli):
     out = json.loads(cli("card", "create", "--title", "T", "--json").output)
     assert out["id"] == 1 and out["title"] == "T"

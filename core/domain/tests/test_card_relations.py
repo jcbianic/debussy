@@ -9,7 +9,7 @@ from conftest import touching
 from debussy.agent import AssignmentTell, Birth
 from debussy.card import Decide, NewCard
 from debussy.card import relations as rel
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.session import Start, Tell
 
@@ -179,20 +179,15 @@ def test_two_sessions_of_one_assignment_are_one_party_with_their_cost_together_a
     world.agent.finish(told.run, cost=1.5)
     world.sessions.sweep()
     key = world.assignments.get("archi-1").assignment.key
-    second = world.sessions.tell(
-        Tell(name="archi-1-bis", text="Reprends.", start=Start(owner=key, role="architect", cwd="/w")), Caller("session", told.session)
-    )
+    second = world.sessions.tell(Tell(name="archi-1-bis", text="Reprends.", start=Start(owner=key, role="architect", cwd="/w")), DIRECTOR)
     world.agent.finish(second.run, cost=0.5)
     world.sessions.sweep()
     got = world.cards.relations(str(card))
     [archi] = [p for p in got.parties if p.name == "architect · pour card-handler"]
     assert (archi.sessions, archi.cost_usd) == (2, 2.0)
-    assert [(e.a_name, e.b_name, e.down, e.up) for e in got.exchanges][1:] == [
+    assert [(e.a_name, e.b_name, e.down, e.up) for e in got.exchanges if e.a_name == "card-handler · Une carte"] == [
         ("card-handler · Une carte", "architect · pour card-handler", 1, 0)
-    ]
-    assert [m.text for m in got.messages if m.to_name == "architect · pour card-handler"] == [
-        "Fais-le."
-    ]  # the relief, from archi-1 to archi-1, says nothing between parties
+    ]  # the relief is the Director's word, not an exchange of the handler's
 
 
 def test_what_sets_a_run_off_is_the_sender_of_the_first_message_it_read(world, card):

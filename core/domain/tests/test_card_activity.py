@@ -245,7 +245,7 @@ def test_a_card_on_a_board_that_gives_no_handler_is_manual_unless_one_of_its_ses
 def test_what_an_handler_delegates_counts_for_its_card(act):
     c = new(act)
     end_run(act, cost=0.25)  # the handler rests while its sub-session works
-    helper = act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), HANDLER)
+    helper = act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), DIRECTOR)
     act.agent.spend(helper.run, 0.5)
     act.sessions.sweep()
     for a in (act.cards.get(c).activity, placed(act, c).activity):
@@ -255,10 +255,10 @@ def test_what_an_handler_delegates_counts_for_its_card(act):
 def test_a_sub_sub_session_at_work_keeps_its_card_running(act):
     c = new(act)
     end_run(act)
-    helper = act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), HANDLER)
+    helper = act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), DIRECTOR)
     act.agent.finish(helper.run)
     act.sessions.sweep()
-    act.sessions.tell(Tell(name="sous-aide", text="x", start=Start(owner="session:aide", cwd="/w")), Caller("session", helper.session))
+    act.sessions.tell(Tell(name="sous-aide", text="x", start=Start(owner="session:aide", cwd="/w")), DIRECTOR)
     for a in (act.cards.get(c).activity, placed(act, c).activity):
         assert a.word == "running"
 
@@ -280,7 +280,7 @@ def test_a_session_given_to_the_card_s_assignment_s_delegation_keeps_its_card_ru
 def test_a_relieved_handler_s_sub_sessions_still_at_work_keep_the_card_running(act):
     c = new(act)
     end_run(act)
-    act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), HANDLER)
+    act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), DIRECTOR)
     key = act.assignments.owned(f"card:{c}").assignments[0].key
     act.assignments.relieve(key, AssignmentTell(name="", text="x", birth=Birth(role="card-handler", owner=f"card:{c}")), "seuil")
     end_run(act, name=act.cards.get(c).handler.name)
@@ -293,7 +293,7 @@ def test_a_card_whose_sub_session_waits_for_a_place_is_queued_not_idle(act):
     end_run(act, cost=0.25)  # the handler rests
     for name in "abcd":  # the capacity is full
         act.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
-    helper = act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), HANDLER)
+    helper = act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), DIRECTOR)
     assert helper.outcome == "held"
     ended = act.cards.get(c).handler.ended_at
     for a in (act.cards.get(c).activity, placed(act, c).activity):
@@ -313,7 +313,7 @@ def test_a_failed_handler_keeps_its_card_failed_while_a_sub_session_waits(act):
     end_run(act, rc=1, error=True)
     for name in "abcd":  # the capacity is full
         act.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
-    act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), HANDLER)
+    act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), DIRECTOR)
     for a in (act.cards.get(c).activity, placed(act, c).activity):
         assert a.word == "failed"  # ADR 0023, D3: the order of the failure holds, the waiting sub-session does not change it
 
@@ -471,8 +471,8 @@ def test_a_card_without_a_branch_has_no_diff_whatever_its_sessions_edited(act):
 
 def test_a_session_belongs_to_the_card_of_its_handler_whatever_its_depth(act):
     c = new(act)
-    helper = act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), HANDLER)
-    deeper = act.sessions.tell(Tell(name="sous-aide", text="x", start=Start(owner=f"session:{helper.session}", cwd="/w")), HANDLER)
+    helper = act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), DIRECTOR)
+    deeper = act.sessions.tell(Tell(name="sous-aide", text="x", start=Start(owner=f"session:{helper.session}", cwd="/w")), DIRECTOR)
     direct = act.sessions.tell(Tell(name="direct", text="x", start=Start(owner=f"card:{c}", cwd="/w")))
     for s in ("card-1", helper.session, deeper.session, direct.session):
         h = act.cards.home(s)
@@ -1109,7 +1109,7 @@ def test_a_delegation_whose_sub_session_works_keeps_its_agent_at_work(act):
     c = new(act)
     mine = delegate(act, c, "relecture", "reviewer")
     end_run(act, name="relecture")
-    act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:relecture", cwd="/w")), Caller("session", mine))
+    act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:relecture", cwd="/w")), DIRECTOR)
     assert at_work(act, c) == [("reviewer", mine)]
 
 

@@ -6,7 +6,7 @@ import pytest
 from debussy.agent import AssignmentTell, Birth
 from debussy.card import NewCard
 from debussy.card import relations as rel
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.session import Start, Tell
 
@@ -142,9 +142,7 @@ def test_two_sessions_of_one_assignment_add_up_and_a_call_is_dated_by_the_start_
     world.sessions.sweep()
     key = world.assignments.get("dev-1").assignment.key
     world.at = "2026-11-08T10:05:00Z"
-    second = world.sessions.tell(
-        Tell(name="dev-1-bis", text="Reprends.", start=Start(owner=key, role="developer", cwd="/w")), Caller("session", told.session)
-    )
+    second = world.sessions.tell(Tell(name="dev-1-bis", text="Reprends.", start=Start(owner=key, role="developer", cwd="/w")), DIRECTOR)
     world.agent.call(second.run, "Bash", "git push")
     got = world.cards.instruments(str(card), party="dev-1")
     [bash] = got.tools
@@ -169,9 +167,7 @@ def test_a_trace_that_does_not_read_says_so_and_the_rest_is_given_all_the_same(w
     world.agent.finish(first.run)
     world.sessions.sweep()
     key = world.assignments.get("dev-1").assignment.key
-    second = world.sessions.tell(
-        Tell(name="dev-1-bis", text="Reprends.", start=Start(owner=key, role="developer", cwd="/w")), Caller("session", first.session)
-    )
+    second = world.sessions.tell(Tell(name="dev-1-bis", text="Reprends.", start=Start(owner=key, role="developer", cwd="/w")), DIRECTOR)
     observe = world.agent.observe
 
     def failing(ref, steps=0):
@@ -287,9 +283,7 @@ def test_the_mcp_calls_of_two_sessions_of_the_party_add_up_and_the_latest_status
     world.sessions.sweep()
     key = world.assignments.get("dev-1").assignment.key
     world.at = "2026-11-08T10:05:00Z"
-    second = world.sessions.tell(
-        Tell(name="dev-1-bis", text="Reprends.", start=Start(owner=key, role="developer", cwd="/w")), Caller("session", told.session)
-    )
+    second = world.sessions.tell(Tell(name="dev-1-bis", text="Reprends.", start=Start(owner=key, role="developer", cwd="/w")), DIRECTOR)
     world.agent.init(second.run, servers=(("github", "connected"),))
     mcp(world, second.run, "github", "get_me")
     [gh] = world.cards.instruments(str(card), party="dev-1").connectors

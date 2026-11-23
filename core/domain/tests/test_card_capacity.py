@@ -8,7 +8,7 @@ from debussy.agent import AssignmentTell, Birth
 from debussy.board import SetCapacity, SetPause
 from debussy.card import NewCard
 from debussy.card import model as d
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError, Kind
 from debussy.session import Start, Tell
 
@@ -248,7 +248,7 @@ def test_a_card_whose_sub_session_waits_for_a_place_holds_one(cap):
     rest(cap, first)
     for name in "abcd":  # the host is full
         cap.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
-    cap.sessions.tell(Tell(name="aide", text="x", start=Start(owner=f"session:card-{first}", cwd="/w")), Caller("session", f"card-{first}"))
+    cap.sessions.tell(Tell(name="aide", text="x", start=Start(owner=f"session:card-{first}", cwd="/w")), DIRECTOR)
     assert turns(cap) == (1, [first], [second])  # its sub-session waits: the card is not at rest, and keeps its place
     assert cap.cards.sweep().started == []
 

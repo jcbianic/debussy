@@ -242,7 +242,7 @@ _Avoid_: Label, description, name (the name is the handle callers use)
 A session whose owner is another session. A session with its sub-sessions, and theirs in turn, from the highest one, is that
 session's **tree**; seen over time, the runs of each and every message from the run that said it to the run that read it, it is the
 session's **DAG**. When one of its runs ends (done, failed or lost, not stopped on purpose), its owner is told, by the pass: a
-session that delegated is woken to go on. French: *sous-session*.
+session that delegated is woken to go on. A session whose tree's root works for something of a brick above (`<kind>:<ref>`) creates no sub-session by name (`FREE_SESSION`, card 131): it delegates through its brick; the Director's sessions and theirs do. French: *sous-session*.
 _Avoid_: Subagent (Claude Code's native subagent is a step inside a run: no name, never woken, never archived), child, worker
 
 **Link**:

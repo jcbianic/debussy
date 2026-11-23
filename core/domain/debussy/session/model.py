@@ -428,6 +428,15 @@ def target(name: str, found: SessionEntry | None, starting: bool) -> SessionEntr
     return None
 
 
+def serves(root: Owner) -> bool:
+    """Whether the root of a session's family works for something of a brick above (`<kind>:<ref>`): not the Director, not `external`."""
+    return root.kind not in ("director", "external", "session")
+
+
+def free_session_why(name: str) -> str:
+    return f"la session {name} sert un propriétaire : elle ne crée aucune session libre ; ses instructions disent comment déléguer"
+
+
 def directors_title(trail: Sequence[Event]) -> bool:
     """Whether the title of a session is the Director's: the latest `annotate` line the ledger accepted (the trail is newest first) is
     his. A refused line, and every other verb, says nothing of the title."""
