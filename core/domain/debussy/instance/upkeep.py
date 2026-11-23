@@ -10,11 +10,15 @@ Three acts, one read:
                                 and whether Debussy is paused (`paused`). `Keeper.state` adds the
                                 Product's last check and what waits for the Director (`attention`)
     upkeep.start(text, caller, subject=, topic=)
-                                a new subject: a sub-agent of the instance's steward (ADR 0028), role `instance`, in its folder, its first
-                                session told the brief (`brief`: what the instance is made of, what to set up, how to restart), then what
-                                the subject is about when the caller says it (its shortcuts: shortcuts.py), followed by the text, which may
-                                be empty. One agent per subject: the Director then speaks to it on its session page. The steward,
-                                `instance:<id>` its owner, is born with the first subject, with no session of its own yet
+                                a new subject: a new conversation of the instance's steward (ADR 0050, amended for card 118), played by
+                                its agent, in the instance's folder, its first session told the brief (`brief`: what the instance is made
+                                of, what to set up, how to restart), then what the subject is about when the caller says it (its shortcuts:
+                                shortcuts.py), followed by the text, which may be empty. The Director then speaks to it on its session
+                                page. The steward, `instance:<id>` its owner, is born once, with the first subject, with no session of
+                                its own yet, and stays the owner of every conversation
+    upkeep.discuss(agent, text, caller, conversation=, new=)
+                                the Director's thread with the steward about an agent: a conversation of the thread `about:<agent>`,
+                                found and named by Agent (`agent-<id>`), born told the agent's fiche
     upkeep.verify()             after an update that went through: a subject of the steward, topic `VERIFY_TOPIC`, told to check that the
                                 boards and their cards came up whole (`VERIFY`), for the Director to read what it found
     upkeep.restart(caller)      ask the `debussy start` that runs to restart (the gateway and the console), so that it reads the
@@ -36,7 +40,7 @@ Three acts, one read:
 
 How the cycle goes, and the files it is made of, is the runtime's.
 
-The instance's sessions are the sessions not archived whose role is `instance`, its subjects': the right to restart goes with the role. They may edit
+The instance's sessions are the sessions not archived of the assignments its steward owns, its subjects' (those born before, of role `instance`, included): the right to restart goes with them. They may edit
 the instance's repository (the instance "may edit itself", docs/GLOSSARY.md), never its state, which changes only through Debussy."""
 
 from __future__ import annotations
@@ -51,14 +55,12 @@ from pydantic import Field
 from debussy.agent import (
     AgentPost,
     Assignments,
-    AssignmentTell,
+    AssignmentView,
     Attachment,
     AvatarView,
     Birth,
     Unfilled,
     agent_fiche,
-    free_conversation,
-    pick_conversation,
 )
 from debussy.board import Boards, Synced, read_post
 from debussy.cycle import Post
@@ -68,12 +70,11 @@ from debussy.instance.attention import HOT, Attention, Change, changes
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import FILE, Instance, read
-from debussy.kernel.text import checked_text, clipped_title, opening_title
+from debussy.kernel.text import clipped_title, opening_title
 from debussy.kernel.views import View
 from debussy.runtime import Phase, Restart, Runtime
 from debussy.session import Sessions, SessionView, Told
 
-ROLE = "instance"  # a subject's: a sub-agent of the instance's steward
 STEWARD = "instance-steward"  # the role of the instance's steward, and its name
 SHOWN = 50  # the instance's sessions a state lists, newest first
 
@@ -211,7 +212,7 @@ class Upkeep:
 
     def state(self) -> UpkeepState:
         st = UpkeepState(
-            sessions=self._sessions.find(role=ROLE, limit=SHOWN),
+            sessions=self._sessions.find(owners=subjects, limit=SHOWN) if (subjects := self._subjects()) else [],  # no owners asks for all
             phase=self._runtime.phase(),
             paused=self._paused(),
             budget_held=(capacity := self._sessions.capacity()).budget_held,
@@ -270,19 +271,14 @@ class Upkeep:
         return done.model_copy(update={"agents": self._reread(), "problem": state.problem, "applied": applied, "restart": restart})
 
     def start(self, text: str, caller: Caller = DIRECTOR, *, subject: str = "", topic: str = "", files: Sequence[Attachment] = ()) -> Told:
-        """A new subject of the instance; `subject`: what it is about, told after the brief and before the text (the shortcuts'), and
-        `topic`, its title when the text says none; `files`: attached to the first message (ADR 0043)."""
+        """A new subject of the instance: a new conversation of its steward, played by the steward's agent; `subject`: what it is about,
+        told after the brief and before the text (the shortcuts'), and `topic`, its title when the text says none; `files`: attached to
+        the first message (ADR 0043)."""
         i, text = self._need(), text.strip()
-        owner = self._steward(i, caller)
+        steward = self._steward(i, caller)
         told = "\n\n---\n\n".join(part for part in (brief(i, self._folder), subject) if part)
-        born = Birth(
-            role=ROLE,
-            owner=owner,
-            title=title(i, text, topic),
-            cwd=str(i.folder),
-            brief=told,
-        )
-        return self._agents.tell(AssignmentTell(text=text, birth=born, files=list(files)), caller)
+        born = Birth(role=steward.role, owner=steward.key, title=title(i, text, topic), cwd=str(i.folder), brief=told, thread="steward")
+        return self._agents.converse("", text, caller, at=born, new=True, director_only=False, files=files)
 
     def discuss(
         self,
@@ -294,35 +290,24 @@ class Upkeep:
         new: bool = False,
         files: Sequence[Attachment] = (),
     ) -> Told:
-        """A message from the Director to the instance's steward, about the agent `agent`, in one of its threads: a subject (role `instance`)
-        of the steward named `agent-<id>`, `agent-<id>.2`…, the one named (woken even archived: NOT_FOUND `CONVERSATION`), a new one if `new`,
-        else the newest not archived. A thread is born told the brief of the instance, then the agent's fiche and what the discussion is for.
-        The Director's act alone, refused while Debussy is paused; NOT_FOUND `UNKNOWN` for an agent nobody declares or plays."""
-        if caller.kind != "director":
-            raise refused("DIRECTOR", "seul le Directeur discute d'un agent avec le steward de l'instance")
+        """A message from the Director to the instance's steward, about the agent `agent`, in one of its conversations: the thread
+        `about:<id>`, named `agent-<id>`, `agent-<id>.2`…, the one named (woken even archived: NOT_FOUND `CONVERSATION`), a new one if
+        `new`, else the newest not archived. A thread is born told the brief of the instance, then the agent's fiche and what the discussion
+        is for. The Director's act alone, refused while Debussy is paused (Agent's refusals); NOT_FOUND `UNKNOWN` for an agent nobody
+        declares or plays."""
         i = self._need()
-        if not files:
-            checked_text(text)
         detail = self._agents.agent(agent)  # NOT_FOUND `UNKNOWN`
-        if self._paused():
-            raise refused("PAUSED", "Debussy est en pause : la discussion reprendra avec lui")
         steward = self._steward(i, caller)
-        threads = [
-            a for a in self._agents.list(owner=steward, role=ROLE, archived=None, named=False).assignments if a.thread == f"about:{agent}"
-        ]
-        if (held := pick_conversation(threads, conversation, new, f"le steward à propos de l'agent {agent!r}")) is not None:
-            return self._agents.tell(AssignmentTell(name=held.key, text=text, files=list(files)), caller)
         told = "\n\n---\n\n".join((brief(i, self._folder), DISCUSSION.format(id=agent), agent_fiche(detail)))
         born = Birth(
-            role=ROLE,
-            owner=steward,
+            role=steward.role,
+            owner=steward.key,
             title=clipped_title(f"À propos de {detail.agent.name or agent}"),
             cwd=str(i.folder),
             brief=told,
             thread=f"about:{agent}",
         )
-        name = free_conversation("agent", agent, threads)
-        return self._agents.tell(AssignmentTell(name=name, text=text, birth=born, files=list(files)), caller)
+        return self._agents.converse("", text, caller, at=born, conversation=conversation, new=new, files=files)
 
     def verify(self) -> Told:
         """The check after an update: a subject of the steward, started by the Director's own act (the update they asked)."""
@@ -430,23 +415,30 @@ class Upkeep:
         except DomainError as e:
             raise invalid("BAD_INSTANCE", f"{i.folder / FILE} : {e.why}") from None
 
-    def _steward(self, i: Instance, caller: Caller) -> str:
-        """The key of the instance's steward, born once: its agent drawn when it is born (from the instance's post); once born, it keeps its own."""
+    def _steward(self, i: Instance, caller: Caller) -> AssignmentView:
+        """The instance's steward, born once: its agent drawn when it is born (from the instance's post); once born, it keeps its own."""
         born = Birth(
             role=self._post(i).draw(self._chance),
             owner=f"instance:{i.id}",
             title=clipped_title(f"Steward de l'instance {i.name}"),
             cwd=str(i.folder),
         )
-        return self._agents.birth(STEWARD, born, caller).key
+        return self._agents.birth(STEWARD, born, caller)
 
     def _need(self) -> Instance:
         if self._instance is None:
             raise not_found("NO_INSTANCE", "Debussy tourne nu : aucune instance n'est définie (debussy.toml)")
         return self._instance
 
+    def _subjects(self) -> list[str]:
+        """The keys of the assignments the instance's steward owns, archived ones too: its conversations and its former subjects."""
+        if self._instance is None:
+            return []
+        steward = self._agents.owned(f"instance:{self._instance.id}").assignment(name=STEWARD)
+        return [a.key for a in self._agents.list(owner=steward.key, archived=None, named=False).assignments] if steward is not None else []
+
     def _is_instance_session(self, ref: str) -> bool:
         try:
-            return self._sessions.get(ref).session.role == ROLE
+            return self._sessions.get(ref).session.owner in self._subjects()
         except DomainError:
             return False

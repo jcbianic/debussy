@@ -3,7 +3,7 @@ declared, their state now, and that the session, not the console, edits `debussy
 
 import pytest
 
-from debussy.instance.upkeep import ROLE
+from debussy.instance.upkeep import STEWARD
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.extension import Extension
 from debussy.kernel.instance import FILE
@@ -33,7 +33,7 @@ def test_the_keeper_says_how_the_extensions_loaded(keeper):
 def test_a_session_on_the_extensions_in_general_is_told_how_they_are_declared_and_their_state_now(world, keeper):
     told = keeper.start_extensions("Lesquelles existent ?")
     s = world.sessions.get(told.session).session
-    assert (s.role, s.title) == (ROLE, "Lesquelles existent ?") and s.owner.startswith("assignment:")
+    assert (s.role, s.title) == (STEWARD, "Lesquelles existent ?") and s.owner.startswith("assignment:")
     [launch, _] = world.agent.launches[0]
     brief, subject, text = launch.prompt.split("\n\n---\n\n")
     assert brief.startswith("L'instance « Démo », c'est son dépôt")

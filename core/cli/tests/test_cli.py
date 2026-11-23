@@ -1258,7 +1258,7 @@ def test_once_up_after_an_update_the_steward_is_asked_to_check_the_boards(world,
     cycle.take()  # what the former code did before it ran this one
     r = start_cmd(FakeStack())
     assert r.exit_code == 0 and "the update is checked by session " in r.output, r.output
-    assert [s.role for s in world.sessions.find(role="instance")] == ["instance"]
+    assert [s.role for s in world.sessions.find(role="instance-steward")] == ["instance-steward"]
     assert "Debussy vient d'être mis à jour" in world.agent.launches[-1][0].prompt
 
 

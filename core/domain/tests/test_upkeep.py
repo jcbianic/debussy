@@ -5,7 +5,7 @@ import pytest
 
 from debussy import instance, runtime
 from debussy.agent import AssignmentTell, Birth
-from debussy.instance.upkeep import ROLE, STEWARD, VERIFY, VERIFY_TOPIC, Upkeep, brief
+from debussy.instance.upkeep import STEWARD, VERIFY, VERIFY_TOPIC, Upkeep, brief
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import FILE, read
@@ -72,14 +72,14 @@ def test_bare_there_is_nothing_to_keep(world):
         assert e.value.kind is Kind.NOT_FOUND and e.value.code == "NO_INSTANCE"
 
 
-def test_a_subject_is_a_sub_agent_of_the_instance_s_steward_its_session_in_its_folder_told_the_brief_then_the_text(world, kept, tmp_path):
+def test_a_subject_is_a_conversation_of_the_instance_s_steward_played_by_its_agent(world, kept, tmp_path):
     told = kept.start("  Le Product a changé de nom.\nVérifie-le.  ")
-    assert (told.outcome, told.name) == ("started", "instance-1")
+    assert (told.outcome, told.name) == ("started", "steward-1")
     [s] = kept.state().sessions
     subject = world.assignments.get(s.owner).assignment
     steward = world.assignments.get(subject.owner).assignment
-    assert (s.role, s.cwd, s.title) == (ROLE, str(tmp_path / "demo"), "Le Product a changé de nom.")
-    assert (subject.name, subject.role, subject.owner_name) == ("instance-1", ROLE, STEWARD)
+    assert (s.role, s.cwd, s.title) == (STEWARD, str(tmp_path / "demo"), "Le Product a changé de nom.")
+    assert (subject.name, subject.role, subject.owner_name, subject.thread) == ("steward-1", STEWARD, STEWARD, "steward")
     assert (steward.name, steward.role, steward.owner, steward.current, steward.title) == (
         STEWARD,
         STEWARD,
@@ -103,14 +103,14 @@ def test_the_instance_s_session_title_is_cut_to_the_title_s_limit_whatever_its_n
     assert s.title.startswith("L'instance DDD") and len(s.title) == TITLE_MAX
 
 
-def test_each_start_is_a_new_sub_agent_one_per_subject_under_one_steward_newest_first(world, kept, tmp_path):
+def test_each_start_opens_a_new_conversation_of_the_steward(world, kept, tmp_path):
     first = kept.start("")  # the brief alone
     assert prompts(world) == [brief(read(tmp_path / "demo"), tmp_path / "state")]
     second = kept.start("x" * 200)
-    assert second.session != first.session and (first.name, second.name) == ("instance-1", "instance-2")  # named by the brick
+    assert second.session != first.session and (first.name, second.name) == ("steward-1", "steward-1.2")  # named by Agent
     assert [a.name for a in world.assignments.list(owner="assignment:1").assignments] == [
-        "instance-2",
-        "instance-1",
+        "steward-1.2",
+        "steward-1",
     ]  # one steward, born once
     sessions = kept.state().sessions
     assert [s.id for s in sessions] == [second.session, first.session]
@@ -119,11 +119,56 @@ def test_each_start_is_a_new_sub_agent_one_per_subject_under_one_steward_newest_
     assert [s.id for s in kept.state().sessions] == [second.session]  # an archived one is no longer the instance's
 
 
+def old_subject(world, kept, name="instance-1", thread="", role="instance"):
+    """A subject as the instance kept it before: a sub-agent of role `instance` owned by its steward, under a name of its own."""
+    steward = kept._steward(kept._need(), DIRECTOR)
+    birth = Birth(role=role, owner=steward.key, title="Ancien sujet", cwd=str(kept._need().folder), thread=thread)
+    return world.assignments.tell(AssignmentTell(name=name, text="Ancien.", birth=birth))
+
+
+def test_a_subject_born_before_is_still_listed_resumed_and_may_restart(world, kept):
+    old = old_subject(world, kept)
+    assert [s.id for s in kept.state().sessions] == [old.session]  # of role `instance`, the steward's all the same
+    assert kept.restart(Caller("session", old.session)).asked_at
+    told = kept.start("Un autre.")
+    assert told.name == "steward-1"  # a new conversation, beside the old subject
+    assert {s.id for s in kept.state().sessions} == {old.session, told.session}
+    world.sessions.tell(Tell(name="instance-1", text="Suite."))  # resumed through its name, as before
+    assert world.assignments.get("instance-1").assignment.current.id == old.session
+
+
+def test_a_discussion_born_before_is_found_by_its_thread_and_resumed_by_its_name(world, lead):
+    old_subject(world, lead, name="agent-lead", thread="about:lead")
+    told = lead.discuss("lead", "Suite.", DIRECTOR)
+    assert told.name == "agent-lead" and told.outcome != "started"  # found by its thread, whoever plays it
+    assert lead.discuss("lead", "Encore.", DIRECTOR, conversation="agent-lead").name == "agent-lead"
+    assert lead.discuss("lead", "Autre.", DIRECTOR, new=True).name == "agent-lead.2"
+
+
+def test_a_board_steward_s_session_may_not_restart_the_instance(world, kept):
+    board = world.assignments.tell(
+        AssignmentTell(name="steward-b", text="x", birth=Birth(role="board-steward", owner="post:b", thread="steward"))
+    )
+    with pytest.raises(DomainError) as e:
+        kept.restart(Caller("session", board.session))
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "NOT_YOURS")
+
+
+def test_the_catalogue_has_no_instance_template_and_a_file_pulled_from_it_still_reads(world):
+    t = world.assignments.templates
+    assert "instance" not in {x.id for x in t.list()} and "instance-steward" in {x.id for x in t.list()}
+    folder = world.folder.parent / "agents"
+    folder.mkdir(exist_ok=True)
+    (folder / "old.toml").write_text('template = "instance"\ninstructions = "Tu es une session de l\'instance."\n')  # pulled before
+    old = world.assignments.agent("old").agent
+    assert old.declared_by == ["instance"] and not old.error and old.instructions == "Tu es une session de l'instance."
+
+
 def test_a_name_held_by_a_session_of_no_agent_lets_session_name_the_subject_s(world, kept):
-    world.sessions.tell(Tell(name="instance-1", text="autre chose", start=Start()))
+    world.sessions.tell(Tell(name="steward-1", text="autre chose", start=Start()))
     told = kept.start("x")
-    assert told.outcome == "started" and told.name != "instance-1" and world.sessions.get("instance-1").session.role == ""
-    assert world.assignments.get("instance-1").assignment.current.id == told.session  # the subject keeps its name; its session another
+    assert told.outcome == "started" and told.name != "steward-1" and world.sessions.get("steward-1").session.role == ""
+    assert world.assignments.get("steward-1").assignment.current.id == told.session  # the subject keeps its name; its session another
 
 
 def test_the_state_says_when_the_file_differs_from_the_running_definition_or_does_not_read(kept, tmp_path):
@@ -260,7 +305,10 @@ def test_the_steward_is_drawn_from_the_instance_s_post_when_born_and_keeps_its_a
     kept.start("Un autre.")  # satie is drawn, the steward already born keeps ravel
     steward = world.assignments.get(STEWARD).assignment
     assert (steward.name, steward.role, steward.owner) == (STEWARD, "ravel", "instance:demo") and asked[0] == (["ravel", "satie"], [2, 1])
-    assert [a.owner_name for a in world.assignments.list(role=ROLE, archived=None).assignments] == [STEWARD, STEWARD]
+    assert [(a.name, a.role) for a in world.assignments.list(owner="assignment:1", archived=None).assignments] == [
+        ("steward-1.2", "ravel"),
+        ("steward-1", "ravel"),
+    ]  # each subject played by the steward's agent
     assert [(p.agent, p.scope, p.scope_name, p.post, p.function, p.weight, p.share, p.on_duty) for p in kept.posts()] == [
         ("ravel", "instance:demo", "Démo", "Instance Steward", "instance-steward", 2, 67, True),  # its steward, born of ravel
         ("satie", "instance:demo", "Démo", "Instance Steward", "instance-steward", 1, 33, False),
@@ -394,7 +442,7 @@ def test_a_discussion_is_a_subject_named_for_the_agent_told_the_brief_the_fiche_
     assert (told.outcome, told.name) == ("started", "agent-lead")
     [s] = lead.state().sessions
     subject = world.assignments.get(s.owner).assignment
-    assert (subject.name, subject.role, subject.owner_name, s.cwd) == ("agent-lead", ROLE, STEWARD, str(tmp_path / "demo"))
+    assert (subject.name, subject.role, subject.owner_name, s.cwd) == ("agent-lead", STEWARD, STEWARD, str(tmp_path / "demo"))
     first = prompts(world)[-1]
     assert first.startswith("L'instance « Démo », c'est son dépôt")
     assert "« Léa » (lead)" in first and "Tu mènes." in first and "debussy agent show --id lead" in first
@@ -410,7 +458,7 @@ def test_the_next_message_goes_to_the_same_thread_new_opens_another_and_one_is_n
     world.sessions.archive(world.assignments.get("agent-lead").assignment.current.id)
     assert lead.discuss("lead", "quatre", DIRECTOR).name == "agent-lead.2"  # the newest not archived
     assert lead.discuss("lead", "cinq", DIRECTOR, conversation="agent-lead").name == "agent-lead"  # named, woken though archived
-    assert [a.name for a in world.assignments.list(role=ROLE, archived=None).assignments].count(
+    assert [a.name for a in world.assignments.list(role=STEWARD, archived=None).assignments].count(
         "agent-lead"
     ) == 1  # one assignment per thread
     assert heard(world, "agent-lead.2")[-1].endswith("quatre")
@@ -431,11 +479,15 @@ def test_a_discussion_is_refused_to_a_session_while_paused_for_an_unknown_agent_
         with pytest.raises(DomainError) as e:
             call()
         assert e.value.code == code
-    assert not world.sessions.find(role=ROLE)  # none born by a refusal
-    paused = upkept(world, tmp_path / "demo", tmp_path, paused=lambda: True)
+    assert not world.sessions.find(role=STEWARD)  # none born by a refusal
+    world.paused = True
     with pytest.raises(DomainError) as e:
-        paused.discuss("lead", "x", DIRECTOR)
-    assert e.value.code == "PAUSED"
+        lead.discuss("lead", "x", DIRECTOR)
+    assert (e.value.kind, e.value.code, e.value.why) == (
+        Kind.REFUSED,
+        "PAUSED",
+        "Debussy est en pause : la conversation reprendra avec lui",
+    )
 
 
 def test_a_discussion_needs_an_instance(world):
@@ -457,7 +509,7 @@ def test_the_discussion_is_told_to_edit_nothing_and_to_ask_for_an_evolution_as_a
 
 def test_a_discussion_is_found_by_its_thread_about_the_agent_not_by_its_name(world, lead):
     lead.discuss("lead", "un", DIRECTOR)
-    [a] = [a for a in world.assignments.list(role=ROLE, archived=None).assignments if a.name == "agent-lead"]
+    [a] = [a for a in world.assignments.list(role=STEWARD, archived=None).assignments if a.name == "agent-lead"]
     assert a.thread == "about:lead"
     world.ledger.db.execute("UPDATE assignments SET name = 'other' WHERE name = 'agent-lead'")
     assert lead.discuss("lead", "deux", DIRECTOR).outcome != "started"

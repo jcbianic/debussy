@@ -5,7 +5,7 @@ ledger (a FakeAgent runs nothing)."""
 import pytest
 
 from debussy.agent import AssignmentTell, Birth
-from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.kernel.caller import DIRECTOR, Caller, engine
 from debussy.kernel.errors import DomainError
 
 
@@ -219,3 +219,15 @@ def test_a_conversation_at_a_place_leaves_the_directors_untouched(world):
     assert detail.conversation is not None and detail.conversation.name == "talk-air"  # the one to converse in is the instance's
     [talk] = world.assignments.owned("director").assignments
     assert (talk.name, talk.cwd) == ("talk-air", str(world.folder.parent))
+
+
+def test_a_conversation_of_a_post_is_open_to_a_session_and_the_engine(world):
+    declare(world)
+    post = Birth(role="air", owner="post:b", title="Steward", cwd="/w", thread="steward")
+    told = world.assignments.converse("", "un", Caller("session", "s1"), at=post, director_only=False)
+    world.assignments.converse("", "deux", engine("sweep"), at=post, director_only=False)
+    [talk] = world.assignments.owned("post:b").assignments
+    assert (told.outcome, talk.name, talk.role, talk.thread) == ("started", "steward-b", "air", "steward")  # the agent is `at.role`
+    assert talk.current is not None
+    assert [m.body.rsplit("\n", 1)[-1] for m in world.sessions.get(talk.current.id).messages] == ["un", "deux"]  # found by owner and thread
+    assert refusal(lambda: world.assignments.converse("", "x", Caller("session", "s1"), at=post)) == ("refused", "DIRECTOR")

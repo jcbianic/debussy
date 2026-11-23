@@ -81,9 +81,6 @@ from debussy.agent import (
     Attachment,
     Birth,
     Told,
-    free_conversation,
-    live_conversation,
-    pick_conversation,
 )
 from debussy.board import definition, grammar, poste, prompts
 from debussy.board import model as d
@@ -225,7 +222,7 @@ class Boards:
         id = self._ids.emit("board", avoid=set(files.ids()))  # the id is the registry's, never the caller's
         brief = prompts.founding(id, name, req.brief, self._instance, "" if repository == self._product else repository)
         birth = self._steward_birth(id, None, brief, opening_title(req.brief) or clipped_title(f"Steward du board {name}"))
-        told = self._agents.tell(AssignmentTell(name=f"{d.STEWARD_TALK}-{id}", birth=birth, files=req.files), caller)
+        told = self._agents.converse("", "", caller, at=birth, director_only=False, new=True, files=req.files)
         with self._lock, self._store.transaction():
             self._store.designate(id, clone)  # kept by its id: the board exists once the pass registers its file
         return BoardCreated(**told.model_dump(), board=id)
@@ -385,24 +382,21 @@ class Boards:
             raise refused("NO_STEWARD", f"le board {b.id} n'a pas de steward (steward = false dans son fichier) : personne à qui parler")
         name = x.name if x else b.name
         brief = prompts.brief(b.id, x, groups, requests) if x else prompts.repair(b.id, problem)
-        why = f"{prompts.unreadable(b.id, problem)}\n\n---\n\n" if problem else ""
-        talks = _conversations(self._agents.owned(f"board:{b.id}").assignments, b.id)
-        if (held := pick_conversation(talks, conversation, new, "le steward de ce board")) is not None:
-            if held.due:  # its context reached its threshold: its post passes the hand before its next run
-                return self._relieve(
-                    b.id,
-                    held,
-                    self._steward_birth(b.id, x, brief, (held.current.title if held.current else "") or held.title),
-                    why + text,
-                    caller,
-                    files,
-                )
-            return self._agents.tell(
-                AssignmentTell(name=held.key, text=why + text, files=files or []), caller
-            )  # its role, whatever the board names now
-        born = free_conversation(d.STEWARD_TALK, b.id, talks)
+        why = f"{prompts.unreadable(b.id, problem)}\n\n---" if problem else ""
         birth = self._steward_birth(b.id, x, brief, opening_title(text) or clipped_title(f"Steward du board {name}"))
-        return self._agents.tell(AssignmentTell(name=born, text=why + text, birth=birth, files=files or []), caller)
+        told = self._agents.converse(
+            "", text, caller, at=birth, director_only=False, conversation=conversation, new=new, files=files or [], preface=why
+        )  # the conversation's own role, whatever the board names now; a conversation at its threshold holds the message
+        return self._relieved_now(b, told, caller) if told.outcome == "held" else told
+
+    def _relieved_now(self, b: BoardEntry, told: Told, caller: Caller) -> Told:
+        """A message held for the relief of its conversation (its context reached its threshold): the board's conversations at their
+        threshold with a message waiting are relieved at once, and what is told back is the relief that took `told`'s message; `told`
+        itself when none did (paused: the next pass relieves it)."""
+        for a, relief in self._relieve_due(b, caller):
+            if a.current is not None and a.current.id == told.session:
+                return relief
+        return told
 
     def talk(
         self,
@@ -416,12 +410,10 @@ class Boards:
         files: Sequence[Attachment] = (),
     ) -> Told:
         """A message from the Director to a recruit of the board (card 42, ADR 0079), in one of their conversations about it: an assignment
-        of the recruit owned by the board (`Assignments.converse` at a place), named `talk-<board>-<agent>`, working where the board's cards
+        of the recruit owned by the board (`Assignments.converse` at a place, the one door: its refusals are its own, `DIRECTOR` and `PAUSED`), named `talk-<board>-<agent>`, working where the board's cards
         do, read-only, told who it speaks to and where the board is (`prompts.talk`) after its own brief. The conversation named, a new one
-        if `new`, else the newest not archived. Refused to any but the Director (`DIRECTOR`) and for an agent that is none of the team
+        if `new`, else the newest not archived. Refused for an agent that is none of the team
         (`NOT_RECRUIT`): the agent's own page still talks to it (ADR 0050). A recruit's version is its file's: nothing is made of it here."""
-        if caller.kind != "director":
-            raise refused("DIRECTOR", "seul le Directeur converse avec une recrue du board")
         with self._lock:
             b = self._need(key)
         try:
@@ -510,21 +502,23 @@ class Boards:
     def _relieved(self) -> builtins.list[str]:
         """The pass's part (ADR 0042, D5): each relief of a board's posts whose session reached its threshold, at rest with messages
         waiting for it, relieved; the ones relieved, by name."""
-        relieved = []
         with self._lock:
             boards = self._store.listed()
-        for b in boards:
-            due = [a for a in self._agents.owned(f"board:{b.id}").assignments if a.due and a.current and a.current.pending]
-            for a in due:
-                birth = self._birth_of(b, a)
-                if birth is None:
-                    continue
-                try:
-                    self._relieve(b.id, a, birth, "", engine("sweep"))
-                except DomainError:  # paused: the next pass relieves it
-                    continue
-                relieved.append(a.name)
-        return relieved
+        return [a.name for b in boards for a, _ in self._relieve_due(b, engine("sweep"))]
+
+    def _relieve_due(self, b: BoardEntry, caller: Caller) -> builtins.list[tuple[AssignmentView, Told]]:
+        """The posts of the board `b` whose session reached its threshold, at rest with a message waiting, relieved, each with its relief;
+        a post the board no longer gives, or one that cannot be relieved now (paused), is left to the next pass."""
+        done = []
+        for a in (a for a in self._agents.owned(f"board:{b.id}").assignments if a.due and a.current and a.current.pending):
+            birth = self._birth_of(b, a)
+            if birth is None:
+                continue
+            try:
+                done.append((a, self._relieve(b.id, a, birth, "", caller)))
+            except DomainError:  # paused: the next pass relieves it
+                continue
+        return done
 
     def _birth_of(self, b: BoardEntry, a: AssignmentView) -> Birth | None:
         """The birth of the relief of `a`, by the post its thread says: a conversation of the steward, a state's stage steward or a task steward; None
@@ -538,7 +532,7 @@ class Boards:
                 groups = tuple(self._store.groups(b.id))
                 requests = self._requests_of(b.id)
             brief = prompts.brief(b.id, x, groups, requests) if x else prompts.repair(b.id, problem)
-            return self._steward_birth(b.id, x, brief, a.title)
+            return self._steward_birth(b.id, x, brief, (a.current.title if a.current else "") or a.title)  # the title its steward gave it
         post = d.post_of(a.thread) if x is not None else None
         if post is None:
             return None
@@ -1008,7 +1002,7 @@ class Boards:
             board=self._view(b, self._names(b), groups, capacity, by_state, paused, halted, applied, self._place(b.id)),
             definition=b.definition,
             clones=[_clone_view(where, designated, id) for id, where, designated in kept],
-            steward=(a.current if (a := live_conversation(talks)) else None),
+            steward=(a.current if (a := next((t for t in talks if not t.archived), None)) else None),
             conversations=talks,
             sessions=[s for s in owned.sessions if s.owner not in theirs],
             journal=[BoardLineView.of(line, names) for line in journal],
