@@ -562,7 +562,7 @@ class World:
             raise refused("GITHUB", self.github_down)
         return self.on_pulls.get(url)
 
-    def keeper(self, settings, extensions=lambda: ()):
+    def keeper(self, settings, extensions=lambda: (), upstream=None):
         """The instance's module on these sessions, for `settings`, Debussy's repository the fake upstream (`published`)."""
         s = dataclasses.replace(settings, env={**settings.env, "DEBUSSY_UPSTREAM": UPSTREAM})
         return instance.wire(
@@ -574,6 +574,7 @@ class World:
             ids=self.registry,
             queue_held=lambda: self.queue.held(),
             extensions=extensions,
+            upstream=upstream,
         )
 
     def runtime_for(self, settings):

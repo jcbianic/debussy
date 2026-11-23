@@ -26,7 +26,7 @@ from dataclasses import dataclass
 
 from debussy.kernel.errors import invalid
 
-KINDS = ("skill", "avatar", "agent", "board")  # a table each
+KINDS = ("skill", "avatar", "agent", "board", "palette")  # a table each
 FILE = "library.toml"  # in the instance's repository: `[[source]]` tables (`source = "<ref>"`) and a table per kind (a `Line`)
 LEGACY = "skills.toml"  # its name before ADR 0088: read when FILE is absent, removed at the first write
 PART = r"[A-Za-z0-9][A-Za-z0-9._-]*"  # a name GitHub takes for an owner or a repository

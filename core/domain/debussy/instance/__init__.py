@@ -15,6 +15,9 @@ the module (the CLI, the gateway, `debussy.build`):
                                               # old id archived, the runtime's folders renamed, `rekey.md` written (`Upkeep.rekey`)
     keeper.reload()                           # what needs no restart, done and said: the boards synced, the agents' files read again,
                                               # what still waits for `restart` (upkeep.py)
+    keeper.palettes(); keeper.preview_palette(word, source); keeper.pull_palette(word, source, version)
+                                              # the kind `palette` of the library (ADR 0092, D3): the palettes pulled and offered, a screen written
+                                              # nowhere, and the file copied under `palettes/<word>.toml`; the Director's alone
     keeper.icon()                             # the file of the instance's icon
     keeper.favicon()                          # the favicon drawn from it (an SVG)
     keeper.set_icon(content)                  # the Director's new icon, written in the instance's folder and named in debussy.toml
@@ -31,7 +34,7 @@ the module (the CLI, the gateway, `debussy.build`):
                                               # `entries(folder)` counts what it holds,
                                               # `inside_checkout(folder, settings)` says where `create` refuses
 
-Behind it: scaffold.py (a new instance's files), icon.py (its icon as the console changes it, the favicon drawn from it), shortcuts.py
+Behind it: palette.py (a palette's grammar, pure), palettes.py (its files and its pull), scaffold.py (a new instance's files), icon.py (its icon as the console changes it, the favicon drawn from it), shortcuts.py
 (the console's shortcuts the instance chooses: their grammar, their tables), extensions.py (what a session on the extensions is told), upkeep.py (the instance's sessions, who may restart and
 update), attention.py (what waits for the Director, pure), service.py (`Keeper`)."""
 
@@ -43,6 +46,7 @@ from pathlib import Path
 from debussy.agent import Assignments
 from debussy.board import Boards
 from debussy.ids import Ids
+from debussy.instance.palette import PaletteView
 from debussy.instance.scaffold import Created
 from debussy.instance.scaffold import entries as _entries
 from debussy.instance.scaffold import in_checkout as _in_checkout
@@ -53,6 +57,7 @@ from debussy.instance.upkeep import FUNCTIONS, Reloaded, Upkeep, UpkeepState
 from debussy.kernel.extension import Extension
 from debussy.kernel.instance import debussy_version
 from debussy.kernel.settings import Settings
+from debussy.library import Upstream
 from debussy.runtime import Runtime, upstream
 from debussy.session import Sessions
 
@@ -65,6 +70,7 @@ def wire(
     *,
     boards: Boards | None = None,
     ids: Ids | None = None,
+    upstream: Upstream | None = None,
     queue_held: Callable[[], str] = lambda: "",
     extensions: Callable[[], tuple[Extension, ...]] = lambda: (),
 ) -> Keeper:
@@ -91,6 +97,7 @@ def wire(
         claude_dir=settings.claude_dir,
         vibe_dir=settings.vibe_dir,
         extensions=extensions,
+        upstream=upstream,
     )
 
 
@@ -119,6 +126,7 @@ __all__ = [
     "ConsoleCommand",
     "Created",
     "Keeper",
+    "PaletteView",
     "Reloaded",
     "Shortcuts",
     "UpkeepState",

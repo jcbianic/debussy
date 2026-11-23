@@ -292,6 +292,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         ids=ids.wire(ledger),
         queue_held=lambda: line.held(),
         extensions=lambda: extensions.report,
+        upstream=upstream,
     )  # the line is wired below
     cards = card.wire(
         ledger,

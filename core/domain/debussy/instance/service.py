@@ -13,6 +13,8 @@ it, its upkeep (`upkeep`: its session, who may restart and update it); what runs
     set_icon(content)   the Director's new icon, from the console: written over the declared one when of the same kind, else beside
                         it (or `icon.<kind>` when none is declared) and named in `debussy.toml`, which a restart then applies
     set_name(name)      the instance's new name, written in `debussy.toml` (its `id` stays): what the console shows after a restart
+    palettes(), preview_palette(word, source), pull_palette(word, source, version, caller)
+                        the kind `palette` of the library, data only (ADR 0092, D3): see palettes.py
     start(text, caller) a new session of the instance, its first message the brief and the text
     posts()             the Instance Steward's post, each agent that holds it, its weight, its share and the one on duty (ADR 0042):
                         what the Organisation and an agent's page show
@@ -53,6 +55,8 @@ from debussy.instance import icon as icons
 from debussy.instance import rename
 from debussy.instance import shortcuts as keys
 from debussy.instance.attention import attention
+from debussy.instance.palette import PaletteView
+from debussy.instance.palettes import Palettes
 from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
 from debussy.instance.upkeep import Rekeyed, Reloaded, Upkeep, UpkeepState
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -60,6 +64,7 @@ from debussy.kernel.errors import invalid, not_found, refused
 from debussy.kernel.extension import Extension
 from debussy.kernel.instance import FILE, Instance, read
 from debussy.kernel.views import View
+from debussy.library import Upstream
 from debussy.runtime import Restart, Runtime
 from debussy.session import Told
 
@@ -103,10 +108,12 @@ class Keeper:
         claude_dir: Path | None = None,
         vibe_dir: Path | None = None,
         extensions: Callable[[], tuple[Extension, ...]] = lambda: (),
+        upstream: Upstream | None = None,
     ):
         """`folder`: the runtime's folder, where the instance's state is kept; `runtime`: the Debussy that runs here, which it reads."""
         self.definition, self._runtime, self._upkeep, self._extensions = definition, runtime, upkeep, extensions
         self._folder, self._claude_dir, self._vibe_dir = folder, claude_dir, vibe_dir
+        self._palettes = Palettes(upstream, definition.folder if definition else None) if upstream is not None else None
 
     def about(self) -> About:
         return self._about(self._runtime.about())
@@ -186,6 +193,23 @@ class Keeper:
             raise refused("SAME_NAME", f"l'instance s'appelle déjà « {name} »")
         (folder / FILE).write_text(rename.with_name((folder / FILE).read_text(), name))
         return read(folder)
+
+    def palettes(self) -> list[PaletteView]:
+        """The palettes pulled and those the plugged libraries offer, with their tokens by mode (a read of the copies, never polled)."""
+        return self._library().list()
+
+    def preview_palette(self, word: str, source: str) -> PaletteView:
+        """The screen of a palette of `source`, written nowhere. NOT_FOUND (NO_SOURCE, NO_PALETTE); INVALID (BAD_PALETTE)."""
+        return self._library().preview(word, source)
+
+    def pull_palette(self, word: str, source: str, version: str = "", caller: Caller = DIRECTOR) -> PaletteView:
+        """The palette copied as `palettes/<word>.toml`, its line `[[palette]]` kept: the Director's alone; MOVED, EXISTS."""
+        return self._library().pull(word, caller, source, version)
+
+    def _library(self) -> Palettes:
+        if self._palettes is None:
+            raise refused("NO_INSTANCE", "Debussy tourne sans instance : aucune bibliothèque d'où tirer une palette")
+        return self._palettes
 
     def start(self, text: str = "", caller: Caller = DIRECTOR, files: Sequence[Attachment] = ()) -> Told:
         return self._upkeep.start(text, caller, files=files)
