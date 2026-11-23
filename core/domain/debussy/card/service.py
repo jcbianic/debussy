@@ -2147,6 +2147,22 @@ class Cards:
             by_board.setdefault(a.card.board, []).append(a)
         return AwaitingCards(cards=cards, boards={b: _tally(b, mine) for b, mine in by_board.items()})
 
+    def quota_queued(self) -> int:
+        """How many cards not archived wait in line for the quota (ADR 0092): their handler's last run was cut by it and the card is not
+        put aside (a card aside reads `paused`, not `queued`). A board paused or gone counts none. Cheap, from the ledger alone."""
+        with self._lock:
+            boards = self._store.boards()
+        n = 0
+        for b in boards:
+            try:
+                if self._boards.paused(b):
+                    continue
+                on = self._reading(b, live=True)
+            except DomainError:
+                continue
+            n += sum(1 for p in _every_placed(on) if p.activity.quota_cut_at and p.activity.word == "queued")
+        return n
+
     def stats(self, board: str) -> BoardStats:
         """What the board has cost and delivered (`BoardStats`): its cards, archived ones too (but those archived before they ended), and
         the runs of the sessions they own and of their sub-sessions, read as the clock says now. From the ledger alone: no file, no

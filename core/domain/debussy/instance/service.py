@@ -141,6 +141,7 @@ class Keeper:
             pace_held=st.pace_held,
             queue_held=st.queue_held,
             closed=st.closed,
+            queued=st.quota_queued,
             update=self._runtime.last(),
             unfilled=self._upkeep.unfilled(),
             avatars=self._upkeep.avatars(),

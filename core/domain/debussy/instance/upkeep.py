@@ -94,6 +94,9 @@ class UpkeepState(View):
     budget_recomputed: bool = False  # the budget still counts what a migration recomputed (`Sessions.capacity`)
     pace_held: str = ""  # why the quota's pace holds what would start, in words (`Sessions.capacity`); empty: it holds nothing
     closed: Closed | None = None  # the quota is closed (`Accounts.quota`, handed by `build.py`): a refused window has not started again
+    quota_queued: int = (
+        0  # how many cards wait in line for the closed quota (`Cards.quota_queued`, handed by `build.py`); 0 while it is open
+    )
     queue_held: str = (
         ""  # why the machine holds the line of long commands, in words (`Queue.held`, handed by `build.py`); empty: it holds none
     )
@@ -198,13 +201,14 @@ class Upkeep:
         paused: Callable[[], bool] = lambda: False,
         queue_held: Callable[[], str] = lambda: "",
         closed: Callable[[], Closed | None] = lambda: None,
+        quota_queued: Callable[[], int] = lambda: 0,
         chance: Callable[[Sequence[str], Sequence[int]], str] = lambda ids, weights: random.choices(ids, weights)[0],
     ):
         """`runtime`: the Debussy that runs here, asked to restart and to update; `folder`: its folder, where the instance's state is
         kept; `chance`: how the Instance Steward's post draws the agent of an assignment (default: at weighted random)."""
         self._sessions, self._agents, self._instance, self._runtime, self._paused = sessions, assignments, instance, runtime, paused
         self._folder, self._chance, self._queue_held, self._boards, self._ids = folder, chance, queue_held, boards, ids
-        self._closed = closed
+        self._closed, self._quota_queued = closed, quota_queued
 
     def unfilled(self) -> list[Unfilled]:
         """The agents that hold posts with no file in the instance, each with its template to pull (what the attention says)."""
@@ -223,7 +227,8 @@ class Upkeep:
             budget_recomputed=capacity.budget_recomputed,
             pace_held=capacity.pace_held,
             queue_held=self._queue_held(),
-            closed=self._closed(),
+            closed=(closed := self._closed()),
+            quota_queued=self._quota_queued() if closed is not None else 0,
         )
         if self._instance is None:
             return st

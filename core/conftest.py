@@ -577,6 +577,7 @@ class World:
             closed=lambda: (
                 self._made[-1].quota().closed if self._made else None
             ),  # as `build.py` hands it: the quota's, read from the ledger
+            quota_queued=lambda: self.cards.quota_queued(),
             extensions=extensions,
         )
 

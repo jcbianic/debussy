@@ -9,7 +9,8 @@
         not_restarted   bad    the last restart or update failed               —
         session_failed  bad    a session of the instance ended failed or lost  open (its page: the attention names it, `session`)
         quota           bad    the quota is closed: a window Claude Code refused    —
-                               has not started again (`window`, `until`: "" no end known); replaces `pace`
+                               has not started again (`window`, `until`: "" no end known, `count`: the cards
+                               waiting in line for it); replaces `pace`
         paused          warn   Debussy is paused (<runtime>/PAUSE)             —
         budget          warn   the sessions' budget is reached: nothing starts  —
         pace            warn   the quota's pace holds what would start (`why`)    —
@@ -92,7 +93,7 @@ class Attention(View):
     status: Literal["", "failed", "lost"] = ""  # session_failed: how it ended
     why: str = ""  # a text another module wrote, shown as it comes: unreadable (the reading error), not_restarted (the cycle's), queue_held
     cycle: Literal["", "update", "restart"] = ""  # not_restarted: which cycle failed
-    count: int = 0  # behind: how many commits or versions; unfilled: how many agents; template_changed: how many avatars
+    count: int = 0  # quota: how many cards wait in line for it; behind: how many commits or versions; unfilled: how many agents; template_changed: how many avatars
     by: Literal["", "commit", "tag"] = ""  # behind: counted in commits (a dev instance) or in tags
     latest: str = ""  # behind: the newest
     running: str = ""  # behind: the version that runs
@@ -179,6 +180,7 @@ def attention(
     reads: int = 0,
     pace_held: str = "",
     closed: Closed | None = None,
+    queued: int = 0,
 ) -> list[Attention]:
     if instance is None:
         return []
@@ -202,7 +204,7 @@ def attention(
             )
         )
     if closed is not None:  # the quota's reason is what `pace_held` then says: one line, not two
-        out.append(Attention(kind="quota", tone="bad", window=closed.kind, until=closed.until))
+        out.append(Attention(kind="quota", tone="bad", window=closed.kind, until=closed.until, count=queued))
     if paused:
         out.append(Attention(kind="paused", tone="warn"))
     if budget_held:

@@ -239,6 +239,16 @@ def test_a_card_whose_handler_the_quota_cut_is_queued_not_failed_and_nobody_is_t
     assert act.cards.get(c).activity.stalled is False
 
 
+def test_the_cards_waiting_in_line_for_the_quota_are_counted_and_not_those_put_aside(act):
+    one, two = new(act), new(act)
+    assert act.cards.quota_queued() == 0
+    act.cards.pause(two, DIRECTOR)
+    act.paused = True  # a gate holds what would start, as a closed quota does
+    cut_by_quota(act)
+    assert act.cards.get(one).activity.word == "queued"
+    assert act.cards.quota_queued() == 1  # `two` reads `paused`: it stays aside, and is not counted
+
+
 def test_a_card_whose_handler_failed_for_another_reason_stays_failed_without_a_quota_cut(act):
     c = new(act)
     end_run(act, rc=1, error=True)

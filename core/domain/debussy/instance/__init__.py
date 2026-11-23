@@ -68,10 +68,11 @@ def wire(
     ids: Ids | None = None,
     queue_held: Callable[[], str] = lambda: "",
     closed: Callable[[], Closed | None] = lambda: None,
+    quota_queued: Callable[[], int] = lambda: 0,
     extensions: Callable[[], tuple[Extension, ...]] = lambda: (),
 ) -> Keeper:
     """The instance's module on the settings (its definition), the instance's sessions and assignments, and the runtime that runs it
-    here. `queue_held`: why the machine holds the line of long commands, which `build.py` reads from Queue for it; `closed`: the quota's, closed or not, which `build.py` reads from Account for it; `boards`: the boards, which `reload` syncs (the instance's page
+    here. `queue_held`: why the machine holds the line of long commands, which `build.py` reads from Queue for it; `closed`: the quota's, closed or not, which `build.py` reads from Account for it; `quota_queued`: how many cards wait in line for it, which `build.py` reads from Card for it; `boards`: the boards, which `reload` syncs (the instance's page
     says it); `extensions`: how the instance's extensions loaded, which `build.py` reads from the kernel's for it once they are wired.
     It keeps nothing in the ledger (ADR 0064: its mode on this machine went to the runtime)."""
     upkeep = Upkeep(
@@ -85,6 +86,7 @@ def wire(
         paused=settings.paused,
         queue_held=queue_held,
         closed=closed,
+        quota_queued=quota_queued,
     )
     return Keeper(
         settings.instance,
