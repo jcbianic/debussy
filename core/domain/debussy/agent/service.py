@@ -477,6 +477,7 @@ class Assignments:
         `director_only`: the Director's act alone, refused to anyone else (`DIRECTOR`), while Debussy is paused (`PAUSED`), and for an
         agent nobody declares (`UNKNOWN`). False for a conversation of a post, which the engine and the sessions hold as well: the
         pause is then the session's, a message held."""
+        playing = not id  # no agent named: the one `at` says, found by its owner and its thread alone, whoever plays it
         id = id or (at.role if at is not None else "")
         if director_only and caller.kind != "director":
             raise refused("DIRECTOR", "seul le Directeur converse avec un agent (ADR 0050)")
@@ -493,12 +494,12 @@ class Assignments:
         owner = at.owner if at is not None else "director"
         thread = (at.thread if at is not None else "") or "talk"
         ref = d.parse_owner(owner).ref
-        steward = thread == "steward"
+        subject = thread.removeprefix("about:") if thread.startswith("about:") else ""  # the agent a thread is about
         prefix, place = (
-            ("steward", ref) if steward else ("talk", f"{ref}-{id}" if ref else id)
+            ("steward", ref) if thread == "steward" else ("agent", subject) if subject else ("talk", f"{ref}-{id}" if ref else id)
         )  # what the name composed says (a name is made, never read)
         talks = [
-            a for a in self.list(owner=owner, role="" if steward else id, archived=None, named=False).assignments if a.thread == thread
+            a for a in self.list(owner=owner, role="" if playing else id, archived=None, named=False).assignments if a.thread == thread
         ]
         if director_only:
             if mine is None and not error and not self.list(role=id, archived=None).total:
@@ -507,7 +508,12 @@ class Assignments:
                 raise refused("PAUSED", "Debussy est en pause : la conversation reprendra avec lui")
         held = None
         if not new:
-            held = chosen(talks, conversation, False, f"le steward de {owner}" if steward else f"l'agent {id!r}")
+            held = chosen(
+                talks,
+                conversation,
+                False,
+                f"le steward de {owner}" if thread == "steward" else f"l'agent {subject!r}" if subject else f"l'agent {id!r}",
+            )
         if held is not None:
             return self.tell(AssignmentTell(name=held.key, text=text, files=list(files)), caller)
         name = free(prefix, place, talks)

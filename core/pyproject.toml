@@ -142,6 +142,15 @@ forbidden_modules = ["debussy.card"]
 # Board sits above Agent and Session for the layers: it reads GitHub no more, the issues a card is armed from and the state of a pull
 # request being Card's to read through the module Git (ADR 0065, D8); and it reads its agents' sessions through Agent (ADR 0065, D5).
 # What Agent imports below is Agent's.
+# Agent alone finds a conversation (ADR 0050, amended for card 118): the bricks above hand it where the conversation is held (`Assignments.converse`),
+# and never choose a thread or compose a name themselves.
+[[tool.importlinter.contracts]]
+name = "Seul Agent trouve une conversation"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = ["debussy.board", "debussy.card", "debussy.instance", "debussy_cli", "debussy_gateway"]
+forbidden_modules = ["debussy.agent.conversation"]
+
 [[tool.importlinter.contracts]]
 name = "Board names neither Git nor Session"
 type = "forbidden"

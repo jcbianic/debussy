@@ -26,8 +26,6 @@ Its interface is this package, and nothing else may be imported from outside the
     assignments.names(["id-1"]); assignments.last_said("assignment:3")   # sessions' names; what its current session said last (a handover)
     SessionView, Told, Attachment     Session's words its verbs speak (a current session, what a message did, a file attached), for a brick
                                       above that names no Session
-    free_conversation("steward", id, threads); pick_conversation(threads, name, new, whom)
-                                  # how a message finds its conversation, named `<prefix>-<id>[.n]` (pure, agent/conversation.py), for the bricks above that hold their own
     assignments.report()          # its pass: the end of each run of a delegation told to its owner's current session (ADR 0028)
     assignments.terms("assignment:3", "lead")   # what its sessions are told at each launch (`LaunchTerms`): their threshold (ADR 0042, D6), the tools they must have, their kit (`Kit`, worked out again each time)
     assignments.relieve("keeper", AssignmentTell(name="keeper", text="…", birth=Birth(role="keeper", owner="ticket:7", relief=True)), why)
@@ -100,8 +98,6 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 from debussy.agent.avatars import Avatars
-from debussy.agent.conversation import free as free_conversation
-from debussy.agent.conversation import pick as pick_conversation
 from debussy.agent.documents import DocumentList, DocumentRead
 from debussy.agent.fiche import brief as agent_fiche
 from debussy.agent.identity import AGENTS, Agent, Persona
@@ -259,9 +255,7 @@ __all__ = [
     "Told",
     "Unfilled",
     "agent_fiche",
-    "free_conversation",
     "parse_agent",
-    "pick_conversation",
     "remember_commands",
     "wire",
 ]
