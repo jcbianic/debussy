@@ -1073,3 +1073,7 @@ export function cardFeedbackGroups(items: readonly CardFeedbackItem[], groups: r
 
 /** Whom « Envoyer » names: the card's handler, else the session that made the artifact, else nobody (empty). */
 export const cardFeedbackTo = (handler: { label: string } | null | undefined, author: string): string => handler?.label || author || "";
+
+/** Where a click on an item of the buffer leads: the page of its version, on its file, at its line when it has one (`#L<n>`, the anchor of the source's row). */
+export const cardFeedbackPath = (card: Pick<CardView, "id">, group: Pick<CardFeedbackGroup, "type" | "version">, item: Pick<CardFeedbackItem, "artifact" | "line">) =>
+  `${cardArtifactPath(card, group.type, group.version)}?f=${item.artifact}${item.line ? `#L${item.line}` : ""}`;

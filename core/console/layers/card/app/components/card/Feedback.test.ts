@@ -1,0 +1,58 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../../../test/mount.ts";
+import type { CardFeedbackGroup } from "../../utils/cards.ts";
+import Feedback from "./Feedback.vue";
+
+const tick = () => new Promise((r) => setTimeout(r, 0));
+const row = (index: number, item: object, marks: string[] = []) => ({ index, item: { artifact: 5, type: "framing", version: 1, text: "Pourquoi ?", ...item }, marks, sendable: !marks.includes("gone") && !marks.includes("pruned") });
+const GROUPS = [
+  { type: "framing", label: "Cadrage", version: 1, latest: 2, rows: [row(0, { line: 3, quote: "Le plan" }, ["newer"]), row(1, { text: "Boîte", box: "b1" })] },
+  { type: "demo", label: "Démo", version: 1, latest: 1, rows: [row(2, { artifact: 9, text: "Capture", validated: true }, ["pruned"])] },
+] as unknown as CardFeedbackGroup[];
+const click = async (el: Element) => { el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); await tick(); };
+
+test("the items are grouped by artifact version, each with its quote and its marks", async () => {
+  const { findAll, unmount } = await mount(Feedback, { groups: GROUPS, to: "Vivaldi" });
+  assert.deepEqual(findAll("h4").map((h) => h.textContent), ["Cadrage · v1", "Démo · v1"]);
+  assert.equal(findAll("[data-test=card-buffered]").length, 3);
+  assert.match(findAll("[data-test=card-buffered-quote]")[0]!.textContent!, /L3 · Le plan/);
+  assert.match(findAll("[data-test=card-buffered-quote]")[1]!.textContent!, /b1/);
+  assert.deepEqual(findAll("[data-test=card-buffered-mark]").map((m) => m.getAttribute("data-mark")), ["newer", "pruned"]);
+  assert.match(findAll("[data-test=card-buffered-mark]")[0]!.textContent!, /v1, plus la dernière/);
+  unmount();
+});
+
+test("the button names whom it is for and counts what is sent, not what is marked out", async () => {
+  const { find, emitted, unmount } = await mount(Feedback, { groups: GROUPS, to: "Vivaldi" });
+  assert.equal(find("[data-test=card-buffer-send]")!.textContent!.trim(), "Envoyer (2) à Vivaldi");
+  await click(find("[data-test=card-buffer-send]")!);
+  assert.deepEqual(emitted.send, [[]]);
+  unmount();
+});
+
+test("with nobody to name, the button only counts", async () => {
+  const { find, unmount } = await mount(Feedback, { groups: GROUPS, to: "" });
+  assert.equal(find("[data-test=card-buffer-send]")!.textContent!.trim(), "Envoyer (2)");
+  unmount();
+});
+
+test("an empty buffer explains the gesture and cannot be sent", async () => {
+  const { find, unmount } = await mount(Feedback, { groups: [], to: "Vivaldi" });
+  assert.ok(find("[data-test=card-buffer-none]"));
+  assert.ok((find("[data-test=card-buffer-send]") as HTMLButtonElement).disabled);
+  unmount();
+});
+
+test("an item is opened, discarded or reworded by its index; a refusal is said", async () => {
+  const { find, findAll, emitted, unmount } = await mount(Feedback, { groups: GROUPS, to: "Vivaldi", failure: "ligne 9 hors du fichier" });
+  assert.match(find("[data-test=card-buffer]")!.textContent!, /ligne 9/);
+  await click(findAll("[data-test=card-buffered-quote]")[0]!);
+  assert.equal((emitted.open![0]![0] as CardFeedbackGroup).type, "framing");
+  await click(findAll("[data-test=card-buffered-discard]")[2]!);
+  assert.deepEqual(emitted.discard, [[2]]);
+  await click(findAll("[data-test=card-buffered-edit]")[1]!);
+  await click(find("[data-test=card-buffered-save]")!);
+  assert.equal(emitted.amend![0]![0], 1);
+  unmount();
+});

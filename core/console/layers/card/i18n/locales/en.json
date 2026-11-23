@@ -810,6 +810,22 @@
       "answered": "answered",
       "decided": "decided",
       "next": "next « For you »"
+    },
+    "feedback": {
+      "label": "Feedback waiting",
+      "none": "Nothing waiting. Comment a line of a file, a capture or a box of the DAG: the feedback waits here and goes in one send.",
+      "newer": "v{n}, plus the latest",
+      "whole": "On the whole",
+      "box": "Box {box}",
+      "send": "Send ({n}) to {to}",
+      "sendNobody": "Send ({n})",
+      "mark": {
+        "pruned": "file pruned: not sent",
+        "gone": "artifact gone: not sent",
+        "lost": "attachments lost on reload",
+        "newer": "older"
+      },
+      "title": "Feedback ({n})"
     }
   }
 }

@@ -810,6 +810,22 @@
       "answered": "répondu",
       "decided": "tranché",
       "next": "prochain « À toi »"
+    },
+    "feedback": {
+      "label": "Retours en attente",
+      "none": "Rien en attente. Commentez une ligne d'un fichier, une capture ou une boîte du DAG : le retour attend ici, et part en un seul envoi.",
+      "newer": "v{n}, plus la dernière",
+      "whole": "Sur l'ensemble",
+      "box": "Boîte {box}",
+      "send": "Envoyer ({n}) à {to}",
+      "sendNobody": "Envoyer ({n})",
+      "mark": {
+        "pruned": "fichier élagué : non envoyé",
+        "gone": "artefact disparu : non envoyé",
+        "lost": "pièces jointes perdues au rechargement",
+        "newer": "plus ancienne"
+      },
+      "title": "Retours ({n})"
     }
   }
 }
