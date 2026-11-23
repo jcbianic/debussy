@@ -57,14 +57,33 @@ test("a board with no steward yet says the first message starts it, whatever its
   assert.equal(pill.getAttribute("title"), "Démarrer le Board Steward du board Le flux · silencieux");
 });
 
-test("the pill says how many conversations are open and how many are for the Director, each absent at 0", async () => {
+test("the pill says how many conversations are open and how many are for the Director, as icon and figure, each absent at 0", async () => {
   const none = await mount(StewardPill, { board, steward, tally: { open: 0, yours: 0 } });
   assert.equal(none.find("[data-test=board-steward-open]"), null);
   assert.equal(none.find("[data-test=board-steward-yours]"), null);
-  const some = await mount(StewardPill, { board, steward, tally: { open: 3, yours: 2 } });
-  assert.equal(some.find("[data-test=board-steward-open]")!.textContent, "3 ouvertes");
-  assert.equal(some.find("[data-test=board-steward-yours]")!.textContent, "2 à vous");
+  assert.equal(none.find("[data-test=board-steward-badge]"), null);
+  const some = await mount(StewardPill, { board, steward, persona: ravel, tally: { open: 3, yours: 2 } });
+  const open = some.find("[data-test=board-steward-open]")!, yours = some.find("[data-test=board-steward-yours]")!;
+  assert.equal(open.querySelector("[aria-hidden=true]")!.textContent, "3");
+  assert.equal(open.querySelector("[data-icon=i-lucide-message-square]") !== null, true);
+  assert.equal(yours.querySelector("[aria-hidden=true]")!.textContent, "2");
+  assert.equal(yours.querySelector("[data-icon=i-lucide-message-circle-reply]") !== null, true);
   const one = await mount(StewardPill, { board, steward, tally: { open: 1, yours: 0 } });
-  assert.equal(one.find("[data-test=board-steward-open]")!.textContent, "1 ouverte");
+  assert.equal(one.find("[data-test=board-steward-open]")!.getAttribute("title"), "1 conversation ouverte");
   assert.equal(one.find("[data-test=board-steward-yours]"), null);
+});
+
+test("the counts are in the button's tooltip and label, never lost to the figures alone", async () => {
+  const { find } = await mount(StewardPill, { board, steward, persona: ravel, tally: { open: 3, yours: 2 }, presence: "working" });
+  const pill = find("[data-test=board-steward-pill]")!;
+  const said = "Parler au Board Steward du board Le flux (Ravel · steward · Le flux) · au travail · 3 conversations ouvertes · 2 conversations à vous";
+  assert.equal(pill.getAttribute("title"), said);
+  assert.equal(pill.getAttribute("aria-label"), said);
+});
+
+test("the « à vous » figure is also a badge on the face, which compact and narrow screens keep; « ouvertes » has none", async () => {
+  const { find } = await mount(StewardPill, { board, steward, persona: ravel, tally: { open: 3, yours: 2 } });
+  const badge = find("[data-test=board-steward-badge]")!;
+  assert.equal(badge.textContent, "2");
+  assert.equal(badge.getAttribute("aria-hidden"), "true");
 });
