@@ -436,7 +436,10 @@
       "span": "Lignes marquées",
       "shrink": "Une unité de moins",
       "grow": "Une unité de plus",
-      "commentLines": "Commenter {span}"
+      "commentLines": "Commenter {span}",
+      "hintBlocks": "Cliquez sur + dans la marge pour commenter un bloc, ou glissez sur plusieurs. Rien ne part avant « Envoyer ».",
+      "hintLines": "Cliquez sur + dans la marge pour commenter une ligne, ou glissez sur plusieurs. Rien ne part avant « Envoyer ».",
+      "waiting": "{n} en file | {n} en file"
     },
     "recap": {
       "kept": "Ce qu'on en garde"

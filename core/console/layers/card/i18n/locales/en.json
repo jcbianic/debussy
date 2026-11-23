@@ -436,7 +436,10 @@
       "span": "Marked lines",
       "shrink": "One unit less",
       "grow": "One unit more",
-      "commentLines": "Comment on {span}"
+      "commentLines": "Comment on {span}",
+      "hintBlocks": "Click + in the margin to comment on a block, or drag over several. Nothing leaves before « Send ».",
+      "hintLines": "Click + in the margin to comment on a line, or drag over several. Nothing leaves before « Send ».",
+      "waiting": "{n} queued | {n} queued"
     },
     "recap": {
       "kept": "What is kept of it"

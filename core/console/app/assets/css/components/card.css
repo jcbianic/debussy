@@ -548,14 +548,21 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .diff--rows .diff__gut { user-select: none; }
 .diff--rows[data-dragging], .diff--rows[data-dragging] * { user-select: none; cursor: row-resize; }
 .card-note__anchor { display: block; white-space: pre-wrap; font-size: 11.5px; }
-.card-notes { display: flex; flex-direction: column; gap: 4px; padding: 6px 10px 8px 3ch; background: var(--sk-surface); border-block: 1px solid var(--sk-line); white-space: normal; }
-.card-note { margin: 0; padding: 6px 8px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); font-size: 12.5px; color: var(--sk-ink); }
-.card-note[data-queued] { border-style: dashed; }
+.card-notes { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px 10px 3ch; background: var(--sk-surface); border-block: 1px solid var(--sk-line); white-space: normal; font-family: var(--sk-font-ui); }
+.card-note { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 8px 10px; border: 1px solid var(--sk-line); border-left: 3px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); box-shadow: var(--sk-shadow); font-size: 13px; line-height: 1.45; color: var(--sk-ink); }
+.card-note[data-queued] { border-left-color: var(--sk-accent); background: color-mix(in oklab, var(--sk-accent) 5%, var(--sk-raised)); }
+.card-note[data-composing] { border-color: var(--sk-accent); }
 .card-note small { display: block; color: var(--sk-ink3); }
+.card-note__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 11.5px; color: var(--sk-ink3); }
+.card-note__state { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: var(--sk-ink2); }
+.card-note[data-queued] .card-note__state { color: var(--sk-accent); }
+.card-note__span { font-family: var(--sk-font-mono); font-size: 11px; }
+.card-note__quote { display: block; overflow: hidden; padding-left: 8px; border-left: 2px solid var(--sk-line); font: 11.5px/1.4 var(--sk-font-mono); color: var(--sk-ink3); white-space: nowrap; text-overflow: ellipsis; quotes: none; }
+.card-note__text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.card-note small.card-note__files { display: inline-flex; align-items: center; gap: 4px; }
 .card-composer { display: flex; flex-direction: column; gap: 6px; }
 .card-whole { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 8px; width: 100%; }
 .card-whole > .card-composer, .card-whole > .card-note { align-self: stretch; }
-.card-whole__open { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--sk-ink2); }
 .card-composer__row, .card-review-queue__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .card-composer__row small { color: var(--sk-ink3); }
 .card-composer__go:disabled { opacity: .5; cursor: default; }
@@ -895,15 +902,32 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .card-buffer__marks em { font-style: normal; color: var(--sk-ink3); }
 .card-buffer__marks em[data-mark="pruned"], .card-feedback__marks em[data-mark="gone"] { color: var(--sk-bad); }
 
-/* The Formatted view of a text that can be commented: a margin per block (the « + » at its left, shown at hover), the lines marked, the notes under it */
-.card-doc--commentable { position: relative; padding-left: 34px; }
-.card-doc--commentable :is(h1, h2, h3, h4, h5, h6, p, pre, blockquote, li, .md__table) { position: relative; }
-.card-doc--commentable .source__gut { position: absolute; left: -28px; top: 0.15em; }
-.card-doc--commentable :is(h1, h2, h3, h4, h5, h6, p, pre, blockquote, li, .md__table):hover > .source__gut .card-diff__add { visibility: visible; }
-.card-doc--commentable :is(h1, h2, h3, h4, h5, h6, p, pre, blockquote, li, .md__table):has(> .source__gut[data-range]) { background: color-mix(in sRGB, var(--sk-accent) 14%, transparent); outline: 1px solid var(--sk-accent); }
-.card-doc--commentable :is(h1, h2, h3, h4, h5, h6, p, pre, blockquote, li, .md__table):has(> .source__gut[data-noted]) { box-shadow: inset 3px 0 0 var(--sk-accent); }
-.card-doc--commentable .card-notes { padding-left: 10px; margin-block: 4px; }
+/* The Formatted view of a text that can be commented: a margin per unit (a block, a list item), its « + » in one column at the text's left,
+   whatever the depth of a list (an item's « + » keeps its line, `top` left to its static place, and takes the column from the text); the
+   unit hovered, the lines marked and those already noted tinted; the notes under a unit, on the text's ground. */
+.card-doc--commentable { position: relative; padding-left: 40px; }
+.card-doc--commentable > :is(h1, h2, h3, h4, h5, h6, p, pre, blockquote, .md__table) { position: relative; }
+.card-doc--commentable > :is(h1, h2, h3, h4, h5, h6, p, pre, blockquote, .md__table) > .source__gut { position: absolute; left: -34px; top: .1em; }
+.card-doc--commentable li > .source__gut { position: absolute; left: 6px; margin-top: .1em; }
+.card-doc--commentable :is(h1, h2, h3, h4, h5, h6, p, pre, blockquote, .md__table, li):has(> .source__gut) { border-radius: 4px; }
+.card-doc--commentable :is(h1, h2, h3, h4, h5, h6, p, pre, blockquote, .md__table, li):hover:not(:has(li:hover, .card-notes:hover)) > .source__gut .source__add { border-color: var(--sk-accent); background: var(--sk-accent); color: var(--sk-on-accent); }
+.card-doc--commentable :is(h1, h2, h3, h4, h5, h6, p, pre, blockquote, .md__table, li):has(> .source__gut[data-noted]) { background: color-mix(in sRGB, var(--sk-accent) 6%, transparent); }
+.card-doc--commentable .source__gut[data-noted] .source__add { border-color: var(--sk-accent); color: var(--sk-accent); }
+.card-doc--commentable :is(h1, h2, h3, h4, h5, h6, p, pre, blockquote, .md__table, li):has(> .source__gut[data-range]) { background: color-mix(in sRGB, var(--sk-accent) 14%, transparent); outline: 1px solid var(--sk-accent); }
+.card-doc--commentable .card-notes { margin: 0; padding: 6px 0 10px; border: 0; background: none; font-size: 13px; line-height: 1.45; }
+.card-note > .card-note__text { margin: 0; }
 .source__row[data-range] { background: color-mix(in sRGB, var(--sk-accent) 14%, transparent); outline: 1px solid var(--sk-accent); }
 .source__row[data-noted] { box-shadow: inset 3px 0 0 var(--sk-accent); }
 .source[data-dragging] { user-select: none; }
 .card-composer__span { display: inline-flex; align-items: center; gap: 6px; }
+/* The margin's « + » of a text: always there, quiet (an outline in the ink's faint tone), filled with the accent when its unit is hovered or it has the focus. */
+.source .source__add { visibility: visible; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border: 1px solid var(--sk-line2); background: var(--sk-raised); color: var(--sk-ink3); font: 600 14px/1 var(--sk-font-ui); transition: background-color .12s, color .12s, border-color .12s; }
+.source .source__add:hover, .source .source__add:focus-visible, .source__row:hover .source__add { border-color: var(--sk-accent); background: var(--sk-accent); color: var(--sk-on-accent); }
+.source__row[data-margin] .source__add { width: 16px; height: 16px; font-size: 12px; border-color: transparent; background: none; }
+.source__hint { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--sk-line); background: var(--sk-surface); color: var(--sk-ink2); font: 12.5px/1.4 var(--sk-font-ui); }
+.source__hint > .iconify { flex: none; color: var(--sk-accent); }
+.source__hint > span { flex: 1 1 16em; min-width: 0; }
+.source__waiting { margin-left: auto; padding: 1px 8px; border-radius: var(--sk-round); background: var(--sk-accent-fill); color: var(--sk-on-accent); font-size: 11.5px; font-weight: 600; }
+.source--formatted { border: 0; background: none; overflow: visible; }
+.source--formatted > .source__hint { margin-bottom: 8px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); }
+.source--formatted > .card-doc { max-height: none; overflow: visible; }

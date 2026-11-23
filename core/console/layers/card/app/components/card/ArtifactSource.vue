@@ -4,7 +4,8 @@
 // by BaseMarkdown from `lines.join("\n")`, the same lines the brick counts, never from another text). On a file's form a margin is on the left,
 // and the gesture is the diff's: the « + » of a unit opens a field under it; shift-click on a second « + », or a drag that starts on a « + »
 // (pressing on the text starts nothing, so selecting and copying stay as they are), marks a range of units; the − and + of the field do it
-// on a touch screen. Every listener is on the list: none on `window`. The comment is emitted (`comment`, `{ line, end_line }`), the buffer is
+// on a touch screen. The « + » of each unit is always there, quiet, and stronger when the unit is hovered; a line at the head says the gesture and
+// how many of this file's comments wait in the buffer. Every listener is on the list: none on `window`. The comment is emitted (`comment`, `{ line, end_line }`), the buffer is
 // the card's. Under a unit: the comments whose last line it holds (the deposit's own, an artifact is immutable, then those queued): both views
 // show the same notes. One whose first line is no longer as it was (`anchor`), closes the file, « sur une ancienne version ». A comment on the artifact as a
 // whole (`line` 0) is not a line's and is not drawn here; a diff deposited is tinted by what its lines begin with.
@@ -14,7 +15,7 @@ type SourceComment = Pick<CardFeedbackItem, "artifact" | "line" | "end_line" | "
 type Range = { line: number; end_line: number };
 const { t } = useI18n();
 
-const props = defineProps<{ form: string; deposit: Pick<CardArtifact, "id" | "name" | "comments">; lines: readonly string[]; queued?: readonly Pick<CardFeedbackItem, "artifact" | "line" | "end_line" | "text" | "files">[]; diff?: boolean; formatted?: boolean }>();
+const props = defineProps<{ form: string; deposit: Pick<CardArtifact, "id" | "name" | "comments">; lines: readonly string[]; queued?: readonly Pick<CardFeedbackItem, "artifact" | "line" | "end_line" | "text" | "files" | "quote">[]; diff?: boolean; formatted?: boolean }>();
 const emit = defineEmits<{ comment: [c: SourceComment] }>();
 const margin = computed(() => cardLineCommentable(props.form));
 const units = computed(() => cardTextUnits(props.lines, !!props.formatted));
@@ -97,11 +98,16 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
 </script>
 
 <template>
-  <section class="source mono" :class="{ 'source--formatted': formatted }" data-test="source" :aria-label="t('card.source.label', { name: deposit.name })" :data-dragging="dragging || undefined" @pointerover="over" @pointerup="up" @pointerleave="leave" @pointercancel="leave">
+  <section class="source" :class="formatted ? 'source--formatted' : 'mono'" data-test="source" :aria-label="t('card.source.label', { name: deposit.name })" :data-dragging="dragging || undefined" @pointerover="over" @pointerup="up" @pointerleave="leave" @pointercancel="leave">
+    <p v-if="margin" class="source__hint" data-test="source-hint">
+      <UIcon name="i-lucide-message-square-plus" class="icon-s" />
+      <span>{{ formatted ? t("card.source.hintBlocks") : t("card.source.hintLines") }}</span>
+      <b v-if="mine.length" class="source__waiting" data-test="source-waiting">{{ t("card.source.waiting", { n: mine.length }, mine.length) }}</b>
+    </p>
     <BaseMarkdown v-if="formatted" :text="lines.join('\n')" outlined class="card-doc card-doc--md card-doc--commentable">
       <template v-if="margin" #gutter="u">
         <span class="source__gut" :data-range="marked(u) || undefined" :data-noted="covered(u) || undefined">
-          <button type="button" class="card-diff__add" :aria-label="t('card.source.commentLines', { span: cardSpanText({ line: u.from, end_line: u.to }) })" :title="t('card.diff.comment')" data-test="source-add" @pointerdown="down(u, $event)" @click="ask(u, $event)">+</button>
+          <button type="button" class="card-diff__add source__add" :aria-label="t('card.source.commentLines', { span: cardSpanText({ line: u.from, end_line: u.to }) })" :title="t('card.diff.comment')" data-test="source-add" @pointerdown="down(u, $event)" @click="ask(u, $event)">+</button>
         </span>
       </template>
       <template #after="u">
@@ -112,7 +118,7 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
       <template v-for="x in rows" :key="x.u.from">
         <div :id="`L${x.u.from}`" class="source__row" :data-from="x.u.from" :data-to="x.u.to" :data-kind="kind(x.text)" :data-margin="margin || undefined" :data-range="marked(x.u) || undefined" :data-noted="covered(x.u) || undefined" data-test="source-row">
           <span v-if="margin" class="source__gut">
-            <button type="button" class="card-diff__add" :aria-label="t('card.diff.commentLine', { line: x.u.from })" :title="t('card.diff.comment')" data-test="source-add" @pointerdown="down(x.u, $event)" @click="ask(x.u, $event)">+</button>
+            <button type="button" class="card-diff__add source__add" :aria-label="t('card.diff.commentLine', { line: x.u.from })" :title="t('card.diff.comment')" data-test="source-add" @pointerdown="down(x.u, $event)" @click="ask(x.u, $event)">+</button>
           </span>
           <i class="source__n">{{ x.u.from }}</i><code>{{ x.text || " " }}</code>
         </div>

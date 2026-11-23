@@ -25,15 +25,20 @@ function add() {
 
 <template>
   <div class="card-whole" data-test="whole-comment">
-    <p v-for="(c, j) in sent ?? []" :key="`s${j}`" class="card-note" data-test="whole-sent"><small>{{ t("card.diff.sent", { who: c.actor_name, at: shortTime(c.at) }) }}</small>{{ c.text }}</p>
-    <p v-for="(c, j) in queued ?? []" :key="`q${j}`" class="card-note" data-queued data-test="whole-queued"><small>{{ t("card.diff.queued") }}</small>{{ c.text }}</p>
-    <button v-if="!open" type="button" class="card-whole__open" data-test="whole-open" @click="show"><UIcon name="i-lucide-message-square-plus" /> {{ t("card.whole.open") }}</button>
-    <form v-else class="card-composer" data-test="whole-composer" @submit.prevent="add">
+    <article v-for="(c, j) in sent ?? []" :key="`s${j}`" class="card-note" data-test="whole-sent">
+      <header class="card-note__head"><span class="card-note__state"><UIcon name="i-lucide-check" class="icon-s" />{{ t("card.diff.sent", { who: c.actor_name, at: shortTime(c.at) }) }}</span><span class="card-note__span">{{ t("card.feedback.whole") }}</span></header>
+      <p class="card-note__text">{{ c.text }}</p>
+    </article>
+    <article v-for="(c, j) in queued ?? []" :key="`q${j}`" class="card-note" data-queued data-test="whole-queued">
+      <header class="card-note__head"><span class="card-note__state"><UIcon name="i-lucide-clock" class="icon-s" />{{ t("card.diff.queued") }}</span><span class="card-note__span">{{ t("card.feedback.whole") }}</span></header>
+      <p class="card-note__text">{{ c.text }}</p>
+    </article>
+    <UButton v-if="!open" type="button" size="sm" color="neutral" variant="outline" icon="i-lucide-message-square-plus" :label="t('card.whole.open')" data-test="whole-open" @click="show" />
+    <form v-else class="card-composer card-note" data-composing data-test="whole-composer" @submit.prevent="add">
       <BaseComposer v-model="draft" v-model:files="attached" surface="capture" mode="form" :aria-label="t('card.whole.label', { name })" :placeholder="t('card.whole.placeholder')" autofocus @keydown.esc="open = false" @submit="add" />
       <div class="card-composer__row">
-        <button type="submit" class="card-composer__go" :disabled="!draft.trim()" data-test="whole-queue">{{ t("card.diff.enqueue") }}</button>
-        <button type="button" @click="open = false">{{ t("card.cancel") }}</button>
-        <small>{{ t("card.diff.hint") }}</small>
+        <UButton type="submit" size="sm" icon="i-lucide-list-plus" :label="t('card.diff.enqueue')" :disabled="!draft.trim()" data-test="whole-queue" />
+        <UButton type="button" size="sm" color="neutral" variant="ghost" :label="t('card.cancel')" @click="open = false" />
       </div>
     </form>
   </div>
