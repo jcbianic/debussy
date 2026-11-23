@@ -712,3 +712,15 @@ def test_reap_kills_what_resists_and_does_nothing_without_orphans(tmp_path):
     assert h.signals == [(10, signal.SIGTERM), (10, signal.SIGKILL)]
     h.signals.clear()
     assert stack.reap(s, find=lambda _: [], kill=h.kill, sleep=h.sleep) == [] and h.signals == []
+
+
+def test_the_console_sources_are_the_wheels_force_include_and_exist_in_the_checkout():
+    """What `debussy start` stages is what the wheel ships, and both are in the checkout: a source missing from either breaks the build of
+    an installed Debussy (the i18n folder's catalogues once were)."""
+    import tomllib
+
+    cli = Path(stack.__file__).parents[1]
+    forced = tomllib.loads((cli / "pyproject.toml").read_text())["tool"]["hatch"]["build"]["targets"]["wheel"]["force-include"]
+    shipped = {dest.removeprefix("debussy_cli/console/") for dest in forced.values()}
+    assert shipped == set(stack.SOURCES)
+    assert all((cli.parent / "console" / name).exists() for name in stack.SOURCES)
