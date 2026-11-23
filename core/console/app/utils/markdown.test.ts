@@ -151,8 +151,8 @@ test("a list has its span, each item its own lines (continuations too), a sub-it
 });
 
 test("a text made of the brick's lines puts its blocks on the same lines, whatever breaks the file had", () => {
-  // the brick splits on \u2028, \x0c, \x85, a lone \r…; the console is handed those lines joined by \n alone
-  const lines = "un\u2028deux\n\n# Titre\x0csuite\r\n- a\r- b\x85fin".split(/\r\n|[\n\r\u2028\x0c\x85]/);
+  // the brick splits "un\u2028deux\n\n# Titre\x0csuite\r\n- a\r- b\x85fin" on \u2028, \x0c, \x85, a lone \r…; the console is handed those lines joined by \n alone
+  const lines = ["un", "deux", "", "# Titre", "suite", "- a", "- b", "fin"];   // what the brick's splitlines makes of the file above
   assert.equal(lines.length, 8);
   assert.deepEqual(spans(lines.join("\n")), [["paragraph", 1, 2], ["heading", 4, 4], ["paragraph", 5, 5], ["list", 6, 7], ["paragraph", 8, 8]]);
 });

@@ -360,7 +360,6 @@
       "manyLines": "lines {span}",
       "yourCommentOn": "Your comment on {label}",
       "placeholderRange": "Comment on these lines…",
-      "yourComment": "Your comment on {path}:{line}",
       "oldLine": "Sent on an earlier version · line {line}: {anchor}"
     },
     "queue": {
@@ -433,7 +432,11 @@
       "author": "Author"
     },
     "source": {
-      "label": "Source of {name}"
+      "label": "Source of {name}",
+      "span": "Marked lines",
+      "shrink": "One unit less",
+      "grow": "One unit more",
+      "commentLines": "Comment on {span}"
     },
     "recap": {
       "kept": "What is kept of it"

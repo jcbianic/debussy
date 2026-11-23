@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardSweepAt, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardJobCells, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardFeedbackRead, cardFeedbackStore, cardFeedbackGroups, cardFeedbackTo, cardFeedbackPath, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardDecidePieces, cardDecideAnswers, cardDecideTabs, cardDecideNothing, cardDecideNextText, cardArtifactIsSvg, cardArtifactViewed, cardReviewQueue, cardSpanText, cardSpotRange, cardAheadText, cardDecidedText, cardCourseRows, cardOpensStages, cardLandings, cardCourseStep, CARD_METRICS_TAB, cardForYou, cardForYouTidy, cardForYouDone, cardForYouNext, CARD_JOURNAL_TAB, cardLinkSource } from "./cards.ts";
+import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardSweepAt, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardJobCells, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardFeedbackRead, cardFeedbackStore, cardFeedbackGroups, cardFeedbackTo, cardFeedbackPath, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardDecidePieces, cardDecideAnswers, cardDecideTabs, cardDecideNothing, cardDecideNextText, cardArtifactIsSvg, cardArtifactViewed, cardReviewQueue, cardSpanText, cardSpotRange, cardAheadText, cardDecidedText, cardCourseRows, cardOpensStages, cardLandings, cardCourseStep, CARD_METRICS_TAB, cardForYou, cardForYouTidy, cardForYouDone, cardForYouNext, CARD_JOURNAL_TAB, cardLinkSource, cardTextUnits, cardUnitAt, cardUnitRange, cardUnitStep, cardNotesByUnit } from "./cards.ts";
 import { parentPath } from "../../../../app/utils/nav.ts";
 import { AWAITED, WAITING, DAG, DEMO, FRAMING, PR, QUESTIONS, QUESTIONS_WIDE } from "../../test/fixtures.ts";
 import type { CardCourseRow, CardDetail, CardDiffRow, CardGroup, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
@@ -1049,4 +1049,38 @@ test("the send is addressed to the handler, else the author of the artifact, els
 test("an item of the buffer leads to its version's page, its file and its line", () => {
   assert.equal(cardFeedbackPath({ id: 3 }, { type: "framing", version: 2 }, { artifact: 7, line: 4 }), "/cards/3/artifacts/framing/2?f=7#L4");
   assert.equal(cardFeedbackPath({ id: 3 }, { type: "demo", version: 1 }, { artifact: 8 }), "/cards/3/artifacts/demo/1?f=8");
+});
+
+const TEXT = ["# Titre", "", "Un para", "graphe.", "", "- a", "  - b", "- c", "", "```", "x", "```"];
+
+test("a text's units: a line each in Source, a block or an item each in Formatted, on the lines the brick counts", () => {
+  assert.deepEqual(cardTextUnits(["a", "", "b"], false), [{ from: 1, to: 1 }, { from: 2, to: 2 }, { from: 3, to: 3 }]);
+  assert.deepEqual(cardTextUnits(TEXT, true), [{ from: 1, to: 1 }, { from: 3, to: 4 }, { from: 6, to: 6 }, { from: 7, to: 7 }, { from: 8, to: 8 }, { from: 10, to: 12 }]);
+});
+
+test("a line belongs to the first unit that ends at or after it, the last one past the end", () => {
+  const units = cardTextUnits(TEXT, true);
+  assert.deepEqual([1, 2, 4, 5, 9, 12, 40].map((n) => cardUnitAt(units, n)), [0, 1, 1, 2, 5, 5, 5]);
+  assert.equal(cardUnitAt([], 3), -1);
+});
+
+test("a range goes from the first line of a unit to the last of another, in order", () => {
+  assert.deepEqual(cardUnitRange({ from: 6, to: 6 }, { from: 3, to: 4 }), { line: 3, end_line: 6 });
+});
+
+test("− and + move the end of a range by a unit, the first unit staying", () => {
+  const units = cardTextUnits(TEXT, true);
+  assert.deepEqual(cardUnitStep(units, { line: 3, end_line: 4 }, 1), { line: 3, end_line: 6 });
+  assert.deepEqual(cardUnitStep(units, { line: 3, end_line: 6 }, -1), { line: 3, end_line: 4 });
+  const one = { line: 3, end_line: 4 };
+  assert.equal(cardUnitStep(units, one, -1), one);
+  const last = { line: 10, end_line: 12 };
+  assert.equal(cardUnitStep(units, last, 1), last);
+});
+
+test("a note sits under the unit that holds its last line", () => {
+  const units = cardTextUnits(TEXT, true);
+  const notes = [{ line: 1, end_line: 4, id: "a" }, { line: 6, id: "b" }, { line: 2, end_line: 2, id: "c" }];
+  const by = cardNotesByUnit(units, notes);
+  assert.deepEqual([...by].map(([from, n]) => [from, n.map((x) => x.id)]), [[3, ["a", "c"]], [6, ["b"]]]);
 });

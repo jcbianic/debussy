@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // What a version's page draws of one of its files (the page's body; the page gives the frame, the title and the rail): a text by its numbered
-// lines (`ArtifactSource`: a margin to comment each, their buffer is the card's), a markdown formatted unless its source is asked for, a diff tinted, the images of a version of captures in a BaseViewer. A version
+// lines (`ArtifactSource`: a margin to comment each, their buffer is the card's), a markdown formatted unless its source is asked for (on a file's form the Formatted view has its margin too, one per block: the same view on units as the Source one), a diff tinted, the images of a version of captures in a BaseViewer. A version
 // of several files offers each (the page chooses which is shown); an older version, one whose file was pruned away, a version that
 // is not there and a link (which has no page) say so. A version of captures, a questionnaire and a prototype are read as in the card's tab,
 // as of that version (the newer ones left out), and share its drafts (`v-model:answer-drafts`, `v-model:capture-drafts`): going between
@@ -83,8 +83,8 @@ const text = computed(() => (props.deposit ? props.texts[props.deposit.id] ?? "â
         <figcaption>{{ deposit.name }}</figcaption>
       </figure>
       <template v-else-if="deposit && cardArtifactIsText(deposit)">
-        <BaseMarkdown v-if="cardArtifactIsMarkdown(deposit) && !source" :text="text" outlined class="card-doc card-doc--md" />
-        <CardArtifactSource v-else-if="lines" :form="shelf.form" :deposit="deposit" :lines="lines" :queued="feedback" :diff="cardArtifactIsDiff(deposit)" @comment="(c) => emit('buffer', { ...c, type: shelf.type, version: version?.n ?? 0 })" />
+        <CardArtifactSource v-if="lines && (source || !cardArtifactIsMarkdown(deposit) || cardLineCommentable(shelf.form))" :form="shelf.form" :deposit="deposit" :lines="lines" :queued="feedback" :diff="cardArtifactIsDiff(deposit)" :formatted="cardArtifactIsMarkdown(deposit) && !source" @comment="(c) => emit('buffer', { ...c, type: shelf.type, version: version?.n ?? 0 })" />
+        <BaseMarkdown v-else-if="cardArtifactIsMarkdown(deposit) && !source" :text="text" outlined class="card-doc card-doc--md" />
         <pre v-else class="card-doc">{{ text }}</pre>
       </template>
       <BaseNotice v-else icon="i-lucide-info" data-test="artifact-other">{{ t("card.artifactPage.other") }}</BaseNotice>

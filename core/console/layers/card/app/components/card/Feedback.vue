@@ -34,8 +34,8 @@ const markText = (mark: string, g: CardFeedbackGroup) => (mark === "newer" ? t("
             <span class="card-review-queue__acts"><button type="button" data-test="card-buffered-save" @click="save(r.index)">{{ t("card.queue.save") }}</button><button type="button" @click="editing = null">{{ t("card.cancel") }}</button></span>
           </template>
           <template v-else>
-            <button v-if="r.item.quote" type="button" class="card-buffer__quote mono" data-test="card-buffered-quote" @click="emit('open', g, r.item)">{{ t("card.feedback.atLineQuote", { line: r.item.line ?? 0, quote: r.item.quote }) }}</button>
-            <button v-else-if="r.item.line" type="button" class="card-buffer__quote mono" data-test="card-buffered-quote" @click="emit('open', g, r.item)">{{ t("card.feedback.atLine", { line: r.item.line }) }}</button>
+            <button v-if="r.item.quote" type="button" class="card-buffer__quote mono" data-test="card-buffered-quote" @click="emit('open', g, r.item)">{{ t("card.feedback.atLineQuote", { line: cardSpanText({ line: r.item.line ?? 0, end_line: r.item.end_line }), quote: r.item.quote }) }}</button>
+            <button v-else-if="r.item.line" type="button" class="card-buffer__quote mono" data-test="card-buffered-quote" @click="emit('open', g, r.item)">{{ t("card.feedback.atLine", { line: cardSpanText({ line: r.item.line, end_line: r.item.end_line }) }) }}</button>
             <button v-else type="button" class="card-buffer__quote" data-test="card-buffered-quote" @click="emit('open', g, r.item)">{{ r.item.box ? t("card.feedback.box", { box: r.item.box }) : t("card.feedback.whole") }}</button>
             <span>{{ r.item.validated ? t("card.captures.validated") + (r.item.text ? " · " : "") : "" }}{{ r.item.text }}<small v-if="r.item.attached?.length" data-test="card-buffered-files"> · {{ r.item.attached.join(", ") }}</small></span>
             <span v-if="r.marks.length" class="card-buffer__marks"><em v-for="m in r.marks" :key="m" :data-mark="m" data-test="card-buffered-mark">{{ markText(m, g) }}</em></span>

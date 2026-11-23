@@ -360,7 +360,6 @@
       "manyLines": "lignes {span}",
       "yourCommentOn": "Votre commentaire sur {label}",
       "placeholderRange": "Commentaire sur ces lignes…",
-      "yourComment": "Votre commentaire sur {path}:{line}",
       "oldLine": "Envoyé sur une ancienne version · ligne {line} : {anchor}"
     },
     "queue": {
@@ -433,7 +432,11 @@
       "author": "Auteur"
     },
     "source": {
-      "label": "Source de {name}"
+      "label": "Source de {name}",
+      "span": "Lignes marquées",
+      "shrink": "Une unité de moins",
+      "grow": "Une unité de plus",
+      "commentLines": "Commenter {span}"
     },
     "recap": {
       "kept": "Ce qu'on en garde"

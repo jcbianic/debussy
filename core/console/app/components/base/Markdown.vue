@@ -8,6 +8,9 @@
 // and its notes there. Without them nothing is added.
 const props = withDefaults(defineProps<{ text: string; under?: number; outlined?: boolean }>(), { under: 2, outlined: false });
 const route = useRoute();
+const slots = useSlots();
+/** Where a block or an item sits in the source, said on its element only when the page draws a margin (`data-from`, `data-to`: what a drag over the text reads). */
+const at = (x: { from: number; to: number }) => (slots.gutter ? { "data-from": x.from, "data-to": x.to } : {});
 const blocks = computed(() => parseMarkdown(props.text));
 provide("mdOutlined", toRef(props, "outlined"));
 let settling: ResizeObserver | undefined;
@@ -33,17 +36,17 @@ watch([() => route.hash, blocks], reach, { flush: "post" });
 <template>
   <div class="md">
     <template v-for="(b, i) in blocks" :key="i">
-      <component :is="`h${Math.min(6, b.level + under)}`" v-if="b.kind === 'heading'" :id="outlined ? b.id : undefined" :tabindex="outlined ? -1 : undefined"><slot name="gutter" :from="b.from" :to="b.to" /><BaseMarkdownInline :nodes="b.inline" /></component>
-      <p v-else-if="b.kind === 'paragraph'"><slot name="gutter" :from="b.from" :to="b.to" /><BaseMarkdownInline :nodes="b.inline" /></p>
-      <pre v-else-if="b.kind === 'code'" :data-lang="b.lang || undefined"><slot name="gutter" :from="b.from" :to="b.to" /><code>{{ b.text }}</code></pre>
-      <blockquote v-else-if="b.kind === 'quote'"><slot name="gutter" :from="b.from" :to="b.to" /><BaseMarkdownInline :nodes="b.inline" /></blockquote>
+      <component :is="`h${Math.min(6, b.level + under)}`" v-if="b.kind === 'heading'" v-bind="at(b)" :id="outlined ? b.id : undefined" :tabindex="outlined ? -1 : undefined"><slot name="gutter" :from="b.from" :to="b.to" /><BaseMarkdownInline :nodes="b.inline" /></component>
+      <p v-else-if="b.kind === 'paragraph'" v-bind="at(b)"><slot name="gutter" :from="b.from" :to="b.to" /><BaseMarkdownInline :nodes="b.inline" /></p>
+      <pre v-else-if="b.kind === 'code'" v-bind="at(b)" :data-lang="b.lang || undefined"><slot name="gutter" :from="b.from" :to="b.to" /><code>{{ b.text }}</code></pre>
+      <blockquote v-else-if="b.kind === 'quote'" v-bind="at(b)"><slot name="gutter" :from="b.from" :to="b.to" /><BaseMarkdownInline :nodes="b.inline" /></blockquote>
       <component :is="b.ordered ? 'ol' : 'ul'" v-else-if="b.kind === 'list'" :start="b.start === 1 ? undefined : b.start">
-        <li v-for="(item, j) in b.items" :key="j">
+        <li v-for="(item, j) in b.items" :key="j" v-bind="at(item)">
           <slot name="gutter" :from="item.from" :to="item.to" />
           <BaseMarkdownInline :nodes="item.inline" />
           <slot name="after" :from="item.from" :to="item.to" />
           <component :is="item.sub.ordered ? 'ol' : 'ul'" v-if="item.sub" :start="item.sub.start === 1 ? undefined : item.sub.start">
-            <li v-for="(sub, k) in item.sub.items" :key="k">
+            <li v-for="(sub, k) in item.sub.items" :key="k" v-bind="at(sub)">
               <slot name="gutter" :from="sub.from" :to="sub.to" />
               <BaseMarkdownInline :nodes="sub.inline" />
               <slot name="after" :from="sub.from" :to="sub.to" />
@@ -51,7 +54,7 @@ watch([() => route.hash, blocks], reach, { flush: "post" });
           </component>
         </li>
       </component>
-      <div v-else-if="b.kind === 'table'" class="md__table">
+      <div v-else-if="b.kind === 'table'" class="md__table" v-bind="at(b)">
         <slot name="gutter" :from="b.from" :to="b.to" />
         <table>
           <thead><tr><th v-for="(c, j) in b.head" :key="j"><BaseMarkdownInline :nodes="c" /></th></tr></thead>

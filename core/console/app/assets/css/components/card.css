@@ -891,3 +891,16 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .card-buffer__marks { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11.5px; }
 .card-buffer__marks em { font-style: normal; color: var(--sk-ink3); }
 .card-buffer__marks em[data-mark="pruned"], .card-feedback__marks em[data-mark="gone"] { color: var(--sk-bad); }
+
+/* The Formatted view of a text that can be commented: a margin per block (the « + » at its left, shown at hover), the lines marked, the notes under it */
+.card-doc--commentable { position: relative; padding-left: 34px; }
+.card-doc--commentable :is(h1, h2, h3, h4, h5, h6, p, pre, blockquote, li, .md__table) { position: relative; }
+.card-doc--commentable .source__gut { position: absolute; left: -28px; top: 0.15em; }
+.card-doc--commentable :is(h1, h2, h3, h4, h5, h6, p, pre, blockquote, li, .md__table):hover > .source__gut .card-diff__add { visibility: visible; }
+.card-doc--commentable :is(h1, h2, h3, h4, h5, h6, p, pre, blockquote, li, .md__table):has(> .source__gut[data-range]) { background: color-mix(in sRGB, var(--sk-accent) 14%, transparent); outline: 1px solid var(--sk-accent); }
+.card-doc--commentable :is(h1, h2, h3, h4, h5, h6, p, pre, blockquote, li, .md__table):has(> .source__gut[data-noted]) { box-shadow: inset 3px 0 0 var(--sk-accent); }
+.card-doc--commentable .card-notes { padding-left: 10px; margin-block: 4px; }
+.source__row[data-range] { background: color-mix(in sRGB, var(--sk-accent) 14%, transparent); outline: 1px solid var(--sk-accent); }
+.source__row[data-noted] { box-shadow: inset 3px 0 0 var(--sk-accent); }
+.source[data-dragging] { user-select: none; }
+.card-composer__span { display: inline-flex; align-items: center; gap: 6px; }
