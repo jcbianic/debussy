@@ -76,3 +76,11 @@ test("the entries of the registry with no file nor post are folded: their number
   assert.equal(fold.querySelector("a")!.getAttribute("href"), "/agents/ghost");
   assert.equal((await mount(Roster, { roster: roster([agent("a")]) })).find("[data-test=agents-registry]"), null);
 });
+
+test("the description of the role is the tooltip of the line, the fallback has none, and the badge does not say the role twice", async () => {
+  const { findAll } = await mount(Roster, { roster: roster([agent("ravel", { name: "Ravel", title: "Développeur", description: "Écrit le code." }), agent("satie", { name: "Satie", model: "opus", effort: "high" })]) });
+  const [ravel, satie] = findAll("[data-test=agent-row]");
+  assert.equal(ravel!.querySelector("[data-test=agent-line]")!.getAttribute("title"), "Écrit le code.");
+  assert.equal(satie!.querySelector("[data-test=agent-line]")!.hasAttribute("title"), false);
+  assert.equal(ravel!.querySelector("[data-test=role]"), null);
+});

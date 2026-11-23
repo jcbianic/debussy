@@ -587,7 +587,7 @@ def test_an_assignment_keeps_the_agent_it_was_born_of_whole(world):
         "department": None,
         "brief": None,
         "owns": None,
-        "persona": {"name": "Ravel", "face": None, "personality": None, "title": None},
+        "persona": {"name": "Ravel", "face": None, "personality": None, "title": None, "description": None},
     }
 
 
@@ -740,6 +740,18 @@ def test_a_persona_read_again_opens_nothing_even_just_after_its_file_was_written
     with touching() as touched:
         p = world.assignments.persona(a.key)
     assert (p.name, p.has_face, touched) == ("Ravel", True, [])
+
+
+def test_the_persona_carries_the_role_and_its_description_read_with_the_names_and_opening_nothing(world):
+    declare(world, "lead", '[persona]\nname = "Ravel"\ntitle = "Product Owner"\ndescription = "Tient le cap."\n')
+    a = played(world)
+    world.assignments.persona(a.key)
+    with touching() as touched:
+        p = world.assignments.persona(a.key)
+    assert (p.title, p.description, touched) == ("Product Owner", "Tient le cap.", [])
+    declare(world, "lead", '[persona]\nname = "Ravel"\n')
+    p = world.assignments.persona(a.key)
+    assert (p.title, p.description) == ("", "")
 
 
 def test_an_agent_without_a_persona_is_shown_by_its_id_with_no_face(world):
@@ -1001,3 +1013,10 @@ def test_an_agent_says_its_short_title_and_without_one_none_is_made_up(world):
     declare(world, "scribe", '[persona]\nname = "Satie"\n')
     lead, scribe = world.assignments.agents().agents
     assert (lead.title, scribe.title) == ("Designer UX/UI", "")
+
+
+def test_an_agent_says_its_description_and_without_one_none_is_made_up(world):
+    declare(world, "lead", '[persona]\nname = "Ravel"\ndescription = "Dessine les écrans.\\nPense aux usages."\n')
+    declare(world, "scribe", '[persona]\nname = "Satie"\n')
+    lead, scribe = world.assignments.agents().agents
+    assert (lead.description, scribe.description) == ("Dessine les écrans.\nPense aux usages.", "")

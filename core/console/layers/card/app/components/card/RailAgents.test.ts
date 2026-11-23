@@ -23,6 +23,16 @@ test("each agent that intervened is a face with its name, its role and its inter
   assert.equal(find("[data-test=rail-talk]"), null);   // nobody chosen
 });
 
+test("an agent with a role shows it under its name and in its tooltip, one without shows nothing", async () => {
+  const withRole = agents.map((a, i) => (i ? a : { ...a, title: "Product Owner", description: "Tient le cap." })) as CardAgent[];
+  const { find } = await mount(RailAgents, props({ agents: withRole }));
+  const first = find("[data-test=rail-agent-card-handler]")!;
+  assert.equal(first.querySelector("[data-test=role]")!.textContent, "Product Owner");
+  assert.equal(first.getAttribute("title"), "Parler à Ravel (Product Owner) de cette carte");
+  assert.equal(find("[data-test=rail-agent-steward] [data-test=role]"), null);
+  assert.equal(find("[data-test=rail-agent-steward]")!.getAttribute("title"), "Parler à Bach de cette carte");
+});
+
 test("a click chooses an agent and a message begins the conversation with it, once; a second click puts it back", async () => {
   const { find, set, emitted } = await mount(RailAgents, props());
   (find("[data-test=rail-agent-steward]") as HTMLButtonElement).click();

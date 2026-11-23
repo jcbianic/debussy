@@ -2,7 +2,9 @@
 it is the key in `<vibe_dir>/.env` (shown by its last four characters), written by the login, taken out by the logout, tried by the
 smallest `vibe -p`. Vibe is played by fake-vibe-account.py (`world.vibe`); no real key is ever used."""
 
+import hashlib
 import json
+import socket
 import stat
 
 import pytest
@@ -46,6 +48,60 @@ def test_a_harness_without_an_account_is_invalid(world):
         with pytest.raises(DomainError) as e:
             act()
         assert kind(e) == (Kind.INVALID, "HARNESS")
+
+
+def cached(world, key: str, plan_type: str, *, stored_at: int = 1) -> None:
+    """The entry Vibe keeps of /whoami under the hashed key (`<vibe_dir>/whoami_cache.json`, format 3)."""
+    entry = {"format": 3, "stored_at_timestamp": stored_at, "payload": {"plan_type": plan_type, "plan_name": "X"}}
+    world.vibe_dir.mkdir(parents=True, exist_ok=True)
+    (world.vibe_dir / "whoami_cache.json").write_text(json.dumps({hashlib.sha256(key.encode()).hexdigest()[:32]: entry}))
+
+
+def keyed(world, key: str = KEY) -> None:
+    world.vibe_dir.mkdir(parents=True, exist_ok=True)
+    (world.vibe_dir / ".env").write_text(f"MISTRAL_API_KEY={key}\n")
+
+
+def test_the_plan_is_read_from_vibe_s_cache_under_the_current_key_whatever_its_age(world):
+    _ = world.accounts
+    keyed(world)
+    assert world.accounts.show("vibe").plan == ""  # Vibe has not run: unknown
+    for plan_type in ("chat", "api", "mistral_code"):
+        cached(world, KEY, plan_type)  # stored_at 1: years old, and it counts all the same
+        assert world.accounts.show("vibe").plan == plan_type
+
+
+def test_a_cache_of_another_key_or_a_broken_one_says_no_plan(world):
+    _ = world.accounts
+    keyed(world)
+    cached(world, BAD, "chat")
+    assert world.accounts.show("vibe").plan == ""
+    for text in (
+        "not json",
+        "[]",
+        json.dumps({"x": 1}),
+        json.dumps({hashlib.sha256(KEY.encode()).hexdigest()[:32]: {"payload": {"plan_type": 3}}}),
+    ):
+        (world.vibe_dir / "whoami_cache.json").write_text(text)
+        assert world.accounts.show("vibe").plan == ""
+
+
+def test_a_logged_out_account_has_no_plan_even_with_a_cache(world):
+    _ = world.accounts
+    cached(world, KEY, "chat")
+    assert world.accounts.show("vibe").plan == ""
+
+
+def test_reading_the_plan_calls_no_network(world, monkeypatch):
+    _ = world.accounts
+    keyed(world)
+    cached(world, KEY, "api")
+
+    def refuse(*a, **k):
+        raise AssertionError("the network")
+
+    monkeypatch.setattr(socket.socket, "connect", refuse)
+    assert world.accounts.show("vibe").plan == "api"
 
 
 # ---------------------------------------------------------------------------------------------------------------------- the state
@@ -275,3 +331,54 @@ def test_no_claude_logout_while_a_claude_session_runs_but_a_vibe_one_does_not_bl
     with pytest.raises(DomainError) as e:
         world.accounts.logout()
     assert kind(e) == (Kind.REFUSED, "RUNNING")
+
+
+# ---------------------------------------------------------------------------------------------------------------------- `vibe --setup`
+
+
+def test_setup_gives_the_terminal_to_vibe_under_the_instance_s_folder_and_no_key_of_the_shell(world, monkeypatch):
+    monkeypatch.setenv("MISTRAL_API_KEY", "sk-shell-0000zzzz")
+    monkeypatch.setenv("VIBE_ACTIVE_MODEL", "other")
+    world.vibe(setup_key=KEY)
+    a = world.accounts.setup(harness="vibe")
+    call = world.vibe_said()["calls"][-1]
+    assert call["args"] == ["--setup"] and call["shell_key"] is False
+    assert call["vibe_env"] == {"VIBE_HOME": str(world.vibe_dir), "VIBE_TEST_DISABLE_KEYRING": "1"}
+    assert (a.logged_in, a.hint, a.source) == (True, "abcd", ".env")
+
+
+def test_setup_puts_the_file_back_in_mode_0600(world):
+    world.vibe(setup_key=KEY)
+    world.accounts.setup(harness="vibe")
+    assert stat.S_IMODE((world.vibe_dir / ".env").stat().st_mode) == 0o600
+
+
+def test_setup_without_a_key_in_the_file_is_invalid_and_keeps_nothing_elsewhere(world):
+    world.vibe(setup_code=0)
+    with pytest.raises(DomainError) as e:
+        world.accounts.setup(harness="vibe")
+    assert kind(e) == (Kind.INVALID, "NO_KEY") and "MISTRAL_API_KEY" in e.value.why
+    assert not world.accounts.show("vibe").logged_in and not (world.vibe_dir / ".env").exists()
+
+
+def test_setup_that_vibe_ends_in_failure_is_invalid_even_with_a_key(world):
+    world.vibe(setup_key=KEY, setup_code=1)
+    with pytest.raises(DomainError) as e:
+        world.accounts.setup(harness="vibe")
+    assert kind(e) == (Kind.INVALID, "NO_KEY")
+
+
+def test_setup_is_vibe_s_alone_and_the_director_s(world):
+    with pytest.raises(DomainError) as e:
+        world.accounts.setup(harness="claude")
+    assert kind(e) == (Kind.INVALID, "SETUP")
+    sid = world.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd="."))).session
+    with pytest.raises(DomainError) as e:
+        world.accounts.setup(Caller("session", sid), "vibe")
+    assert kind(e) == (Kind.REFUSED, "DIRECTOR_ONLY")
+
+
+def test_setup_leaves_the_provider_port_alone(world):
+    from debussy.account.provider import Setup
+
+    assert isinstance(world.accounts._providers["vibe"], Setup) and not isinstance(world.accounts._providers["claude"], Setup)

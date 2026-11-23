@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  installable, skillAgents, skillBody, skillCandidates, skillHolders, skillPath, skillProblem, skillState, skillUpdate, skillUpdates, skillUse, skillsFiltered,
+  candidatesMatching, installable, skillAgents, skillBody, skillCandidates, skillHolders, skillPath, skillProblem, skillState, skillUpdate, skillUpdates, skillUse, skillsFiltered,
   skillsGrouped, skillsHeld, skillsLibraryRows, skillsOffered, toNewSkill, type LibrarySkill, type SkillSource,
 } from "./agentSkills.ts";
 import type { AgentListing } from "./assignments.ts";
@@ -186,4 +186,17 @@ test("the rows of the libraries are those of the usage when it is fresh, else th
   assert.equal(skillsLibraryRows(plain, usage, true), plain); // read again after an act: the fresh plain figures at once
   assert.equal(skillsLibraryRows(plain, null, false), plain); // not read, or failed
   assert.equal(skillsLibraryRows(plain, undefined, true), plain);
+});
+
+test("a folder says its whole path, and how many of its shown skills are pulled and have an update", () => {
+  const all = [at("skills/a", "x", { state: "pulled", update: "v2" }), at("skills/a", "y", { state: "pulled" }), at("skills/b", "z")];
+  const found = skillsGrouped(all, A, "", "all").find((s) => s.source === "a/lib")!.folders;
+  assert.deepEqual(found.map((f) => [f.folder, f.label, f.pulled, f.updates]), [["skills/a", "a", 2, 1], ["skills/b", "b", 0, 0]]);
+});
+
+test("the agents to install on are narrowed by a word of their name, never of their id", () => {
+  const all = [{ id: "k7m2qx", name: "Ravel" }, { id: "lead", name: "Debussy" }, { id: "x1", name: "ravenne" }];
+  assert.deepEqual(candidatesMatching(all, "  RAV ").map((c) => c.name), ["Ravel", "ravenne"]);
+  assert.deepEqual(candidatesMatching(all, "k7m"), []);
+  assert.equal(candidatesMatching(all, " "), all);
 });

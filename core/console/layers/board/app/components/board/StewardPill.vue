@@ -20,6 +20,7 @@ const text = computed(() => boardStewardText(props.board, props.steward, props.p
     <UIcon v-else name="i-lucide-crown" class="icon-s steward-pill__crown" />
     <span class="steward-pill__text">
       <span v-if="persona" class="steward-pill__label steward-pill__name" data-test="board-steward-name">{{ persona.name }}</span>
+      <BaseRole v-if="persona" :title="persona.title" :description="persona.description" />
       <span v-else class="steward-pill__label">{{ t('board.stewards.steward') }}</span>
       <small v-if="!steward" class="steward-pill__none">{{ t('board.stewards.toStart') }}</small>
       <small v-else-if="presence" class="steward-pill__state" data-test="board-steward-presence">{{ boardPresenceText(presence, tongue) }}</small>

@@ -208,3 +208,36 @@ def test_a_persona_may_carry_a_short_title_that_is_not_for_claude_code():
     assert parse_agent("lead", {"persona": {"name": "Ravel"}}, "x").persona.title is None
     for bad in ("", "  ", "deux\nlignes", "T" * 61, 3):
         assert why({"persona": {"title": bad}}).startswith("agents/lead.toml.persona.title : un titre d'une ligne")
+
+
+def test_a_persona_may_carry_a_description_over_several_lines_that_is_not_for_claude_code():
+    r = parse_agent("lead", {"persona": {"name": "Ravel", "description": "  Une ligne.\nUne autre. "}}, "x")
+    assert r.persona.description == "Une ligne.\nUne autre."
+    assert parse_agent("lead", {"persona": {"name": "Ravel"}}, "x").persona.description is None
+    assert parse_agent("lead", {"persona": {"description": "d" * 280}}, "x").persona.description == "d" * 280
+    assert Agent.from_kept(r.kept()).persona.description == "Une ligne.\nUne autre."
+    for bad in ("", "  ", "d" * 281, 3):
+        assert why({"persona": {"description": bad}}).startswith("agents/lead.toml.persona.description : un texte non vide")
+
+
+def test_an_unknown_persona_key_is_refused_naming_the_known_ones():
+    message = why({"persona": {"surnom": "x"}})
+    assert message.startswith("agents/lead.toml.persona.surnom : clé inconnue")
+    assert "description" in message
+
+
+def test_title_and_description_make_neither_prompt_nor_kit_nor_version():
+    from debussy.agent.model import changed, fingerprint
+
+    base = parse_agent("lead", {"instructions": "Tu mènes.", "persona": {"name": "Ravel", "personality": "Calme."}}, "x")
+    other = parse_agent(
+        "lead",
+        {
+            "instructions": "Tu mènes.",
+            "persona": {"name": "Ravel", "personality": "Calme.", "title": "Lead", "description": "Mène.\nVite."},
+        },
+        "x",
+    )
+    assert (base.prompt(), base.kit()) == (other.prompt(), other.kit())
+    assert fingerprint(base.kept()) == fingerprint(other.kept())
+    assert changed(base.kept(), other.kept()) == []

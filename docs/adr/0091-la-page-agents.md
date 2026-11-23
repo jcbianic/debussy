@@ -37,6 +37,8 @@ l'agent et dans son rail (`AgentView.title`, vide si absente : rien n'est invent
 que la session apprend ; ce n'est pas la `function` refusée par l'ADR 0067 D4, qui était lue par le moteur. *Amende l'ADR 0042 D1 et l'ADR 0067 D1
 (les clés du persona : `name`, `face`, `personality`, `title`).* Les titres des agents d'une instance sont un commit de l'instance.
 
+*Amendé le 2026-11-23 (carte 124) : les clés de `[persona]` deviennent `name`, `face`, `personality`, `title`, `description`. `description` a le statut de `title` : hors kit, hors `prompt()`, hors empreinte. La console nomme « rôle » le titre court.*
+
 ## Ce qui n'est pas décidé
 
 L'activité en direct, le coût par période, le point d'attention dans la navigation : cartes suivantes. Au-delà de quatre ou cinq boards, le

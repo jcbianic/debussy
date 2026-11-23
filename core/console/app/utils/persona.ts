@@ -3,7 +3,8 @@
 import type { Schemas } from "~/utils/gateway.gen";
 import { providerOf } from "./provider.ts";
 
-export type Persona = Schemas["AgentPersona"];
+/** Who an agent is, as the gateway reads it; its role and the description of it are optional here: a face is drawn from an id and a name alone. */
+export type Persona = Omit<Schemas["AgentPersona"], "title" | "description"> & Partial<Pick<Schemas["AgentPersona"], "title" | "description">>;
 
 /** An agent's face, as the gateway serves it from the instance's repository. */
 export const agentFaceUrl = (id: string) => `/api/agents/${encodeURIComponent(id)}/face`;

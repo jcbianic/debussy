@@ -18,3 +18,10 @@ test("it says in words what it draws, and each box names its sub-card", async ()
   assert.equal(find("[data-test=split-bar]")!.getAttribute("aria-label"), "1 terminée, 2 vous attendent");
   assert.equal(findAll("[data-test=split-box]")[1]!.getAttribute("title"), "n° 8 · Sous-carte 8");
 });
+
+test("twenty sub-cards make twenty boxes in the one bar", async () => {
+  const cards = Array.from({ length: 20 }, (_, i) => sub(i + 1, i % 2 ? "done" : "running", i % 2 ? "success" : ""));
+  const { find, findAll } = await mount(SplitBar, { cards });
+  assert.equal(findAll("[data-test=split-box]").length, 20);
+  assert.equal(find("[data-test=split-bar]")!.getAttribute("aria-label"), "10 terminées");
+});

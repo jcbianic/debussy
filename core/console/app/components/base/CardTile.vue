@@ -43,7 +43,7 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
     <NuxtLink :to="to" class="cardtile__title">{{ card.title }}</NuxtLink>
     <p class="cardtile__meta">
       <BaseSplitBar :cards="meta.cards" />
-      <span class="num" data-test="split-count">{{ t('shell.split.progress', { n: meta.done, total: meta.total }) }}</span>
+      <span class="num" :title="t('shell.split.progress', { n: meta.done, total: meta.total })" :aria-label="t('shell.split.progress', { n: meta.done, total: meta.total })" data-test="split-count">{{ t('shell.split.progressShort', { n: meta.done, total: meta.total }) }}</span>
       <span v-if="meta.waiting > 0" class="cardtile__meta-waiting" data-test="split-waiting">{{ t('shell.split.waiting', { n: meta.waiting }) }}</span>
     </p>
   </article>

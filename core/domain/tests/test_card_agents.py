@@ -68,6 +68,16 @@ def test_an_agent_is_read_by_its_persona(card, world):
     assert (a.name, a.has_face) == ("Ravel", True)
 
 
+def test_an_agent_carries_its_role_and_its_description(card, world):
+    declare(
+        world,
+        "card-handler",
+        '[persona]\nname = "Ravel"\ntitle = "Product Owner"\ndescription = "Tient le cap."\n',
+    )
+    [a] = world.cards.get(card).agents
+    assert (a.title, a.description) == ("Product Owner", "Tient le cap.")
+
+
 def test_what_its_handler_delegates_to_an_agent_is_one_more_agent(card, world):
     play(world, "reviewer", f"assignment:{world.assignments.list(owner=f'card:{card}').assignments[0].id}", "revue")
     assert [a.id for a in world.cards.get(card).agents] == ["card-handler", "reviewer"]
@@ -115,6 +125,7 @@ def test_a_session_of_no_agent_given_to_the_card_is_listed_last_as_without_agent
         1,
         [loose.session],
     )
+    assert (got[-1].title, got[-1].description) == ("", "")
 
 
 # ---- the conversation, the card in its context

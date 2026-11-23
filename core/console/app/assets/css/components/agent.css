@@ -18,6 +18,8 @@
 /* AgentRail: who the agent presents itself as, its face first, then what it may do. */
 .agent-persona { display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
 .agent-persona p { margin: 0; color: var(--sk-ink2); line-height: 1.5; white-space: pre-line; }
+.agent-role-edit { display: flex; flex-direction: column; gap: 8px; }
+.agent-role-edit__acts { display: flex; gap: 8px; }
 .agent-face { width: 96px; height: 96px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); object-fit: cover; }
 
 /* An agent's page: its instructions, as long as they are, in a readable measure. */
@@ -27,7 +29,7 @@
 .agent-badge { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .agent-badge-face { width: 28px; height: 28px; flex: none; border: 1px solid var(--sk-line); border-radius: 50%; object-fit: cover; }
 .agent-badge-initial { display: grid; place-items: center; background: var(--sk-sunk); color: var(--sk-ink2); font-size: 12px; font-weight: 600; }
-.agent-badge .agent-name, .agent-badge .agent-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-badge .agent-name, .agent-badge .agent-title, .agent-badge .role { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agent-badge .agent-title { flex: 0 1 auto; }
 .roster { display: flex; flex-direction: column; gap: 14px; }
 .roster__table td { white-space: normal; }
@@ -128,9 +130,11 @@
 .skills-row__acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .skills-fold .fold__title { font-family: var(--sk-font-mono); font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--sk-ink); overflow-wrap: anywhere; }
 .skills-fold .fold__head { flex-wrap: wrap; row-gap: 4px; line-height: 1.3; }   /* under 640px the head wraps instead of overflowing */
-.skills-folder { margin: 10px 0 4px; font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--sk-ink2); overflow-wrap: anywhere; }
-.skills-folder:first-child { margin-top: 0; }
-.skills-folder span { margin-left: 4px; font-weight: 400; }
+.skills-folder { margin: 6px 0 2px; }
+.skills-folder .fold__title { font-family: var(--sk-font-mono); font-size: 12px; overflow-wrap: anywhere; }
+.skills-folder .fold__head { flex-wrap: wrap; row-gap: 4px; }
+/* The page's three tabs, counts included, are wider than a phone: the bar scrolls sideways instead of widening the page. */
+.library-tabs { max-width: 100%; overflow-x: auto; flex-shrink: 0; }
 .skills-empty { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border: 1px dashed var(--sk-line); border-radius: var(--sk-radius); }
 .skill-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); gap: 20px; align-items: start; }
 .skill-page__main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }

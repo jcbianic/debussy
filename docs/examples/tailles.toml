@@ -176,7 +176,7 @@ label = "L"
 states = ["framing", "validation", "delivered", "closed"]
 from = { validation = ["framing"], delivered = ["validation"] }
 handler = { agents = "card-handler", brief = """
-Tu mènes cette carte de L : tu la découpes en 2 à 5 sous-cartes de taille S ou M (`debussy card split`), puis tu attends qu'elles aient
+Tu mènes cette carte de L : tu la découpes en 2 à 20 sous-cartes de taille S ou M (`debussy card split`), puis tu attends qu'elles aient
 toutes fini. Alors tu passes la mère en `validation` et tu la livres ou la fermes selon leurs issues.
 """ }
 

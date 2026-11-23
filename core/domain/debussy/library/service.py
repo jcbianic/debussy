@@ -43,6 +43,13 @@ SHORT = 7  # a version as shown
 Change = Callable[[list[str], list[Line]], tuple[list[str], list[Line]]]  # the sources and lines now -> the sources and lines to keep
 
 
+def _within(copy: Path, folder: str) -> Path | None:
+    """`folder` of `copy` when it is a folder and, links followed, stays inside the copy; None otherwise (a committed link out of the copy
+    is no folder of the library)."""
+    root = copy / folder
+    return root if root.is_dir() and root.resolve().is_relative_to(copy.resolve()) else None
+
+
 class Upstream:
     """The lockfile, the copies and the downloads of the instance, shared by every kind."""
 
@@ -92,8 +99,7 @@ class Upstream:
         the repository no longer holds."""
         if is_folder(ref):
             return None
-        root = self._copy(ref) / parse_source(ref).folder
-        return root if root.is_dir() else None
+        return _within(self._copy(ref), parse_source(ref).folder)
 
     def _copy(self, ref: str) -> Path:
         return self.home / "sources" / slug(parse_source(ref))
@@ -221,8 +227,8 @@ class Declared:
                 f"{source.branch} n'est pas la branche par défaut de {source.where} : une bibliothèque suit celle-là seule ; "
                 f"écrivez {source.ref}",
             )
-        root = here / source.folder
-        if not root.is_dir():
+        root = _within(here, source.folder)
+        if root is None:
             return invalid("NO_SUCH_FOLDER", f"{source.folder} n'est pas un dossier de {source.where}")
         return self._up._unfit(source, root) or fit(root)
 

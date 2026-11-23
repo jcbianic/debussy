@@ -31,6 +31,9 @@
         steward ABOUT the agent (not to the agent), in one of the threads `agent-<id>`, `agent-<id>.2`… (by default the newest not
         archived); a new thread is told the agent's fiche. The steward edits nothing: an evolution decided there is asked of the
         instance, in a request, not edited there
+    debussy agent merge --id SRC --into DST [--yes] [--json]
+        the Director's: the agent SRC goes under DST, its assignments, sessions, decided proposals and learnings with it, its file
+        deleted; the id SRC stays in the registry. Without --yes, only the plan (exit 2); not undone
     debussy agent propose --file PATH|- --why TEXT [--json]
         inside a learning: the file of the agent it studies, whole, as it would be, and why; kept for the Director to decide
     debussy agent accept|refuse --name ID --proposal N [--json]
@@ -53,6 +56,7 @@ from debussy.agent import (
     AgentCreated,
     AgentDetail,
     AgentListing,
+    AgentMerge,
     AgentProposal,
     AssignmentDetail,
     AssignmentListing,
@@ -173,6 +177,37 @@ def create_agent(
     debussy = wiring.debussy()
     made: AgentCreated = debussy.assignments.create(NewAgent(name=name), caller_of(debussy))
     output(made, as_json, lambda a: f"created {a.id} « {a.name} »")
+
+
+def merge_text(m: AgentMerge) -> str:
+    head = "merged" if m.applied else "would merge"
+    lines = [
+        f"{head} {m.source} « {m.source_name} » into {m.into} « {m.into_name} »: {len(m.assignments)} assignment(s), "
+        f"{m.sessions} session(s), {m.proposals} proposal(s)"
+    ]
+    lines += [f"  put aside: {line(a)}" for a in m.retired]
+    lines += [f"  moves as it is: {line(a)}" for a in m.open]
+    lines.append(f"  file of {m.source}: {'deleted' if m.file_deleted else 'none to delete'}")
+    return "\n".join(lines)
+
+
+@agents.command("merge")
+@guarded
+def merge_agent(
+    id: AgentId = "",
+    into: Annotated[str, typer.Option("--into", help="The agent that keeps the history: its id.")] = "",
+    yes: Annotated[bool, typer.Option("--yes", help="Merge for good: without it, only show the plan.")] = False,
+    as_json: Json = False,
+) -> None:
+    """Merge an agent into another: its assignments, sessions, decided proposals and learnings go under --into, its file is deleted.
+    Not undone: without --yes it shows the plan and stops. The Director's: a session is refused."""
+    debussy = wiring.debussy()
+    if not id or not into:
+        raise invalid("MISSING", "indiquez l'agent à fusionner (--id) et celui qui le garde (--into)")
+    plan = debussy.assignments.merge(id, into, caller_of(debussy), apply=yes)
+    output(plan, as_json, merge_text)
+    if not yes:
+        raise invalid("YES", f"fusionner {id} dans {into} est sans retour : relancez avec --yes")
 
 
 @agents.command("show")

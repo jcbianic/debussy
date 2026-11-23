@@ -864,6 +864,8 @@ class Boards:
                 agent_name=(a.name if (a := known.get(id)) else "") or id,
                 posts=held,
                 department=(a.department if (a := known.get(id)) else "") or "",
+                title=a.title if a else "",
+                description=a.description if a else "",
                 missions=len(served.get(id, ((), False))[0]),
                 reliefs=sum(1 for r in live if r.role == id),
                 working=served.get(id, ((), False))[1] or any(_busy(r) for r in live if r.role == id),

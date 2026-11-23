@@ -22,12 +22,12 @@ test("the day's facts agree with their numbers, in both languages", async () => 
 });
 
 test("the split's count and who waits agree with their numbers, at 0, 1 and 2, in both languages", async () => {
-  const said = async () => Promise.all([[0, 0], [1, 1], [2, 2]].map(async ([done, waiting]) => (await mount(SplitBand, band(done!, waiting!))).find(".splitband__lead")!.textContent));
+  const said = async () => Promise.all([[0, 0], [1, 1], [2, 2]].map(async ([done, waiting]) => (await mount(SplitBand, band(done!, waiting!))).find(".splitband__lead")!.textContent + [...(await mount(SplitBand, band(done!, waiting!))).findAll("[data-test=split-count]")].map((e) => e.getAttribute("aria-label")).join()));
   const [a, b, c] = await said();
-  assert.match(a!, /Carte mère 5.*0 terminée sur 3/); assert.match(b!, /1 terminée sur 3.*1 vous attend/); assert.match(c!, /2 terminées sur 3.*2 vous attendent/);
+  assert.match(a!, /Carte mère 5.*0\/3.*0 terminée sur 3/); assert.match(b!, /1\/3.*1 vous attend.*1 terminée sur 3/); assert.match(c!, /2\/3.*2 vous attendent.*2 terminées sur 3/);
   await inLanguage("en", async () => {
     const [x, y, z] = await said();
-    assert.match(x!, /Mother card 5.*0 ended of 3/); assert.match(y!, /1 ended of 3.*1 waits for you/); assert.match(z!, /2 ended of 3.*2 wait for you/);
+    assert.match(x!, /Mother card 5.*0\/3.*0 ended of 3/); assert.match(y!, /1\/3.*1 waits for you.*1 ended of 3/); assert.match(z!, /2\/3.*2 wait for you.*2 ended of 3/);
   });
 });
 

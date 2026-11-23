@@ -353,7 +353,7 @@ _Avoid_: Id, label (a word of the schema's, ADR 0076, D3), title (a card's)
 ### Agents
 
 **Agent**:
-An identity the instance declares, one file each in its repository: a name, a short title (one line, optional: what the Agents page shows under the name), a face (an image of the repository) and a personality,
+An identity the instance declares, one file each in its repository: a name, a short title (one line, optional: what the Agents page shows under the name, labelled « rôle » in the console), a description (optional, same status as the title: outside the kit, the prompt and the fingerprint, ADR 0091 D5), a face (an image of the repository) and a personality,
 its instructions, its permissions (its skills, the tools it has, the tools it never has), its model and effort, its
 **department** (a label: no agent reports to another, ADR 0071). The core declares none: the instance writes them, copying the **templates** the core
 offers. The file is the whole of the agent: no board completes it, and it knows no template, no post and no board; a **post** names
@@ -640,7 +640,7 @@ A card born of a **split**, on the board of its **parent card**, whole in its ow
 _Avoid_: Child, subtask, task, family member
 
 **Split**:
-The act, and its result, of cutting a card into 2 to 5 sub-cards in one transaction (`debussy card split`): all or nothing, on the parent card's board, while it is at the state it was born at, by its handler or the Director; there is no verb that creates a sub-card alone. Read back as the parent card's progress (how many of its sub-cards have ended, how many wait for the Director). French: *découpage*.
+The act, and its result, of cutting a card into 2 to 20 sub-cards in one transaction (`debussy card split`): all or nothing, on the parent card's board, while it is at the state it was born at, by its handler or the Director; there is no verb that creates a sub-card alone. Read back as the parent card's progress (how many of its sub-cards have ended, how many wait for the Director). French: *découpage*.
 _Avoid_: Fork, breakdown, decomposition, subdivision
 
 **Own card**:

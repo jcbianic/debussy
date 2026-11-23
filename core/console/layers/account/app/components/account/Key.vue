@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The Mistral Vibe account, beside Claude Code's on the Compte page: a key made at the Mistral console and kept in the instance's
-// folder. Not there: start a login, open the console, paste the key in a masked field (it is sent once and never drawn back). There:
+// folder. Not there: the command that signs in with Vibe's own screen (run in the instance's folder, no button: it needs a terminal), then, as a
+// fallback, start a login, open the console, paste the key in a masked field (it is sent once and never drawn back). There:
 // its last four characters, where it is read from, « Vérifier » (the smallest run of Vibe) and « Se déconnecter ». Vibe says neither who
 // nor which plan: nothing of it is shown. Presenter: the page starts, sends, checks and logs out.
 import type { AccountCheck, AccountKey } from "../../utils/account";
@@ -26,6 +27,7 @@ function send() { emit("send", key.value.trim()); key.value = ""; }
       <BaseFacts :facts="keyFacts(account, tongue)" data-test="account-key-facts" />
       <p class="account-hint">{{ t("account.key.notSaid") }}</p>
       <p v-if="check" class="account-hint" data-test="account-key-checked" :data-ok="check.ok">{{ checkSaid(check, undefined, tongue) }}</p>
+      <p class="account-hint" data-test="account-key-revoke">{{ t("account.key.notRevoked") }}</p>
       <div class="account-key__acts">
         <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-shield-check" :label="t('account.key.verify')" :title="t('account.key.verifyHint')"
                  :loading="checking" data-test="account-key-check" @click="emit('check')" />
@@ -34,6 +36,11 @@ function send() { emit("send", key.value.trim()); key.value = ""; }
     </template>
     <template v-else>
       <p class="account-hint" data-test="account-key-out">{{ keyVerdict(account, tongue).text }}. {{ t("account.key.hint") }}</p>
+      <div class="account-key__command" data-test="account-key-command">
+        <p class="account-hint">{{ t("account.key.command") }}</p>
+        <code class="account-key__line">{{ t("account.key.commandLine") }}</code>
+        <p class="account-hint">{{ t("account.key.commandOr") }}</p>
+      </div>
       <div v-if="!account.login">
         <UButton icon="i-lucide-log-in" :label="t('account.logIn')" :loading="starting" data-test="account-key-start" @click="emit('start')" />
       </div>

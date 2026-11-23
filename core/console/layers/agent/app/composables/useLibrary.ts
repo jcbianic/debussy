@@ -50,6 +50,8 @@ export function useLibrary() {
     plug: (source: string) => act(() => api.plug(source)),
     unplug: (source: string) => act(() => api.unplug(source)),
     check: () => act(() => api.refreshSources()),
+    install: (agent: string, name: string) => act(() => api.install(agent, [name])),
+    uninstall: (agent: string, name: string) => act(() => api.uninstall(agent, [name])),
     pull: (names: string[]) => act(() => api.pull(names)),
     pullAvatars: (names: string[]) => act(() => api.pullAvatars(names)),
     upgrade: (names: string[]) => act(() => api.upgrade(names)),

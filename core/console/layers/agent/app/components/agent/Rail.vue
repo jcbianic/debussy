@@ -5,8 +5,13 @@
 import type { AgentPost, AgentView } from "../../utils/assignments";
 import { tk, type MessageKey } from "../../../../../app/utils/i18n.ts";
 
-const props = defineProps<{ agent: AgentView; face: string | null; posts: AgentPost[] }>();
-defineEmits<{ copy: [id: string] }>();
+const props = defineProps<{ agent: AgentView; face: string | null; posts: AgentPost[]; busy?: boolean; error?: string }>();
+const emit = defineEmits<{ copy: [id: string]; save: [title: string, description: string] }>();
+// The role and its description are written in place: `editing` is the page's to close once the file is written (it stays open on a refusal).
+const editing = defineModel<boolean>("editing", { default: false });
+const title = ref("");
+const description = ref("");
+watch(editing, (on) => { if (on) { title.value = props.agent.title ?? ""; description.value = props.agent.description ?? ""; } });
 const broken = ref(false);
 const { t } = useI18n();
 const BY: Record<string, MessageKey> = { core: tk("agent.rail.core"), instance: tk("agent.rail.instance") };
@@ -25,12 +30,26 @@ const held = computed(() => props.posts.map((p) => ({ label: p.post, value: t("a
   <BaseFold name="agent-rail-persona" :title="$t('agent.rail.persona')" icon="i-lucide-user-round">
     <div class="agent-persona" data-test="agent-persona">
       <img v-if="face && !broken" class="agent-face" :src="face" :alt="$t('agent.rail.faceOf', { name: agent.shown })" data-test="agent-face" @error="broken = true">
-      <template v-if="agent.name || agent.personality || agent.title">
+      <template v-if="agent.name || agent.personality">
         <b v-if="agent.name">{{ agent.shown }}</b>
-        <p v-if="agent.title" data-test="agent-title">{{ agent.title }}</p>
         <p v-if="agent.personality">{{ agent.personality }}</p>
       </template>
-      <BaseEmpty v-else>{{ $t('agent.rail.noPersona') }}</BaseEmpty>
+      <BaseEmpty v-else-if="!agent.title">{{ $t('agent.rail.noPersona') }}</BaseEmpty>
+      <form v-if="editing" class="agent-role-edit" data-test="agent-role-edit" @submit.prevent="emit('save', title, description)">
+        <UInput v-model="title" :maxlength="60" :placeholder="$t('agent.rail.rolePlaceholder')" :aria-label="$t('agent.rail.role')" data-test="agent-role-title" />
+        <UTextarea v-model="description" data-editor :maxlength="280" :rows="3" :placeholder="$t('agent.rail.descriptionPlaceholder')" :aria-label="$t('agent.rail.roleDescription')" data-test="agent-role-description" />
+        <BaseNotice v-if="error" tone="bad" data-test="agent-role-error">{{ error }}</BaseNotice>
+        <span class="agent-role-edit__acts">
+          <UButton type="submit" size="sm" :loading="busy" :label="$t('agent.rail.save')" data-test="agent-role-save" />
+          <UButton type="button" size="sm" color="neutral" variant="ghost" :disabled="busy" :label="$t('agent.rail.cancel')" data-test="agent-role-cancel" @click="editing = false" />
+        </span>
+      </form>
+      <template v-else>
+        <p v-if="agent.title" data-test="agent-title">{{ agent.title }}</p>
+        <p v-if="agent.description" data-test="agent-description">{{ agent.description }}</p>
+        <UButton v-if="agent.title" size="xs" color="neutral" variant="ghost" icon="i-lucide-pen-line" :label="$t('agent.rail.editRole')" data-test="agent-role-edit-open" @click="editing = true" />
+        <UButton v-else size="xs" color="neutral" variant="ghost" icon="i-lucide-plus" :label="$t('agent.rail.addRole')" data-test="agent-role-add" @click="editing = true" />
+      </template>
       <p data-test="agent-id">{{ $t('agent.rail.id') }} · <BaseCopyId :id="agent.id" @copy="(id) => $emit('copy', id)" /></p>
       <p v-if="agent.department" data-test="agent-department">{{ $t('agent.rail.department') }} · <NuxtLink :to="`${organisationPath()}?view=departments`" class="agent-link">{{ agent.department }}</NuxtLink></p>
     </div>
