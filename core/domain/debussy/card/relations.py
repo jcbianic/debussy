@@ -107,6 +107,7 @@ class Member:
     sent: Sequence[Sent] = ()
     title: str = ""
     born_at: str = ""
+    via: Literal["assignment", "session"] = "assignment"  # how it was given: `agent delegate`, or `session tell --create`
 
 
 @dataclass(frozen=True)
@@ -376,12 +377,14 @@ def _mission(m: Member, states: list[RelationState]) -> RelationMission:
 
 def party_of(assignments: Sequence[Member]) -> dict[str, str]:
     """The key of the party of each assignment, by its key: the oldest's of those of one agent under one parent party, top down (the
-    order given is the age within a depth). An assignment of no agent is a party of its own."""
+    order given is the age within a depth). A mission with no agent is a party of its own, unless it is a sub-session: those of one name
+    under one parent make one (a relief keeps its name). A name never joins an agent."""
     party: dict[str, str] = {}
-    found: dict[tuple[str, str], str] = {}  # (agent, parent party) -> the key of its party
+    found: dict[tuple[str, str, str], str] = {}  # (kind, agent or name, parent party) -> the key of its party
     for m in sorted(assignments, key=lambda m: m.depth):
         parent = party.get(m.owner, m.owner)
-        party[m.key] = found.setdefault((m.agent, parent), m.key) if m.agent else m.key
+        group = ("agent", m.agent, parent) if m.agent else ("name", m.name, parent) if m.via == "session" else None
+        party[m.key] = found.setdefault(group, m.key) if group else m.key
     return party
 
 

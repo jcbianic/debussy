@@ -617,6 +617,27 @@ def test_two_missions_of_one_agent_under_one_parent_are_one_party_under_the_key_
     ]
 
 
+def test_party_of_groups_sub_sessions_with_no_role_by_name_under_one_parent_and_an_assignment_with_no_agent_never():
+    a = member("session:a", "aide", via="session")
+    b = member("session:b", "aide", via="session")
+    c = member("session:c", "autre", via="session")
+    x = member("assignment:7", "aide")
+    y = member("assignment:8", "aide")
+    assert rel.party_of([a, b, c, x, y]) == {
+        "session:a": "session:a",
+        "session:b": "session:a",
+        "session:c": "session:c",
+        "assignment:7": "assignment:7",
+        "assignment:8": "assignment:8",
+    }
+
+
+def test_a_sub_session_with_no_role_named_like_an_agent_does_not_join_that_agent_s_party():
+    dev = member("assignment:2", "dev-1", agent="developer")
+    named = member("session:n", "developer", via="session")
+    assert rel.party_of([dev, named]) == {"assignment:2": "assignment:2", "session:n": "session:n"}
+
+
 def test_a_relieved_handler_is_one_party_with_two_missions():
     old = member("assignment:1", "card-1", depth=0, owner="card:1", agent="card-handler")
     new = member("assignment:4", "card-1-bis", depth=0, owner="card:1", agent="card-handler")
@@ -759,3 +780,51 @@ def test_what_a_session_of_the_card_told_outside_it_is_shown_as_off_the_handler(
     [e] = [x for x in got.exchanges if x.messages == [out.id]]
     assert e.lateral == 1
     assert [m.lateral for m in got.messages if m.id != out.id] == [False] * (len(got.messages) - 1)
+
+
+def test_sub_sessions_with_no_role_and_one_name_under_one_parent_are_one_party_with_their_missions(world, card):
+    me = world.sessions.get(f"card-{card}").session.id
+    at(world, "10:01:00")
+    first = sub(world, me, "aide")
+    world.sessions.archive(first.session)
+    at(world, "10:02:00")
+    second = sub(world, me, "aide")
+    world.sessions.archive(second.session)
+    at(world, "10:03:00")
+    sub(world, me, "aide")
+    got = world.cards.relations(str(card))
+    [aide] = [p for p in got.parties if p.depth == 1]
+    assert (aide.key, aide.name, len(aide.missions)) == (f"session:{first.session}", "aide", 3)
+
+
+def test_sub_sessions_with_no_role_and_two_names_are_two_parties(world, card):
+    me = world.sessions.get(f"card-{card}").session.id
+    sub(world, me, "aide")
+    sub(world, me, "autre")
+    got = world.cards.relations(str(card))
+    assert [p.name for p in got.parties if p.depth == 1] == ["aide", "autre"]
+
+
+def test_a_relief_of_a_sub_session_with_no_role_stays_in_its_party_and_is_no_exchange(world, card):
+    me = world.sessions.get(f"card-{card}").session.id
+    at(world, "10:01:00")
+    old = sub(world, me, "aide")
+    at(world, "10:02:00")
+    world.sessions.hand_over(old.session, Tell(name="aide", text="Reprends.", start=Start(owner=f"session:{me}", cwd="/w")), "relève")
+    got = world.cards.relations(str(card))
+    [aide] = [p for p in got.parties if p.depth == 1]
+    assert len(aide.missions) == 2
+    assert [(e.a_name, e.b_name, e.down) for e in got.exchanges if "Directeur" not in (e.a_name, e.b_name)] == [
+        (got.parties[1].name, "aide", 1)
+    ]
+
+
+def test_the_same_name_under_two_parents_is_two_parties(world, card):
+    me = world.sessions.get(f"card-{card}").session.id
+    one = sub(world, me, "archi", "architect")
+    two = sub(world, me, "revue", "reviewer")
+    under_one = sub(world, one.session, "aide")
+    world.sessions.archive(under_one.session)  # archiving frees the name
+    sub(world, two.session, "aide")
+    got = world.cards.relations(str(card))
+    assert [p.name for p in got.parties if p.depth == 2] == ["aide", "aide"]

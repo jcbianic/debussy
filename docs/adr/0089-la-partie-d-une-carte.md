@@ -8,7 +8,7 @@ partie, que l'ADR de la vue des relations avait posée égale à celle d'une aff
 
 **D1. Une partie est un agent sous une même partie parente.** Pour le handler, la partie parente est la carte. La mission passe par
 une affectation (`agent delegate`) ou par une sous-session (`session tell --create`) d'une session de la partie. Le même agent sous un
-même parent, par l'une ou l'autre voie, forme une seule partie (amendé, carte 120). Ses missions et leurs sessions forment une seule partie. Le regroupement se fait de haut en bas : les délégués de deux missions d'une
+même parent, par l'une ou l'autre voie, forme une seule partie (amendé, carte 120). Une sous-session sans rôle se regroupe par son nom, sous son parent : la relève, qui garde propriétaire, rôle et nom, reste dans sa partie. Un nom ne rejoint jamais un agent. Ses missions et leurs sessions forment une seule partie. Le regroupement se fait de haut en bas : les délégués de deux missions d'une
 même partie ont le même parent, et se regroupent donc à leur tour. Une affectation sans agent reste une partie à elle seule.
 
 **D2. Sa clé est celle de sa mission la plus ancienne, `assignment:<id>` ou `session:<id>`.** On ne compose aucune clé nouvelle, et la règle « le core

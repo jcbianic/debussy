@@ -2390,7 +2390,7 @@ class Cards:
                     found.append(
                         rel.Member(
                             f"session:{n.id}", n.label, a.key if n.owner in held else f"session:{n.owner}", "", depth + n.depth, agent=n.role,
-                            archived=n.archived, sessions=[n.id], cost_usd=round(n.cost_usd, 6), title=n.title, born_at=n.started_at,
+                            archived=n.archived, via="session", sessions=[n.id], cost_usd=round(n.cost_usd, 6), title=n.title, born_at=n.started_at,
                         )
                     )  # fmt: skip
         names = {m.key: m.name for m in found}
