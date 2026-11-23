@@ -187,3 +187,9 @@ test("the rows of the libraries are those of the usage when it is fresh, else th
   assert.equal(skillsLibraryRows(plain, null, false), plain); // not read, or failed
   assert.equal(skillsLibraryRows(plain, undefined, true), plain);
 });
+
+test("a folder says its whole path, and how many of its shown skills are pulled and have an update", () => {
+  const all = [at("skills/a", "x", { state: "pulled", update: "v2" }), at("skills/a", "y", { state: "pulled" }), at("skills/b", "z")];
+  const found = skillsGrouped(all, A, "", "all").find((s) => s.source === "a/lib")!.folders;
+  assert.deepEqual(found.map((f) => [f.folder, f.label, f.pulled, f.updates]), [["skills/a", "a", 2, 1], ["skills/b", "b", 0, 0]]);
+});

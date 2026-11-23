@@ -76,7 +76,12 @@ export const skillsFiltered = (catalogue: readonly LibrarySkill[], text: string,
 /** The skills of a folder of a section; `label` is empty for the root, or when the library has but one folder. */
 export interface SkillsFolder {
   label: string;
+  /** The folder's whole path, as the skills say it: the key of its fold (`label` is shortened). */
+  folder: string;
   skills: LibrarySkill[];
+  /** What the folder's shown skills hold that its fold hides: those pulled, and those with an update to apply. */
+  pulled: number;
+  updates: number;
 }
 
 /** A part of the catalogue: skills/, a plugged library, or a library no longer plugged whose skills are still pulled. */
@@ -118,7 +123,8 @@ function foldersOf(whole: readonly LibrarySkill[], shown: readonly LibrarySkill[
   const groups = new Map<string, LibrarySkill[]>();
   for (const s of shown) groups.set(s.folder, [...(groups.get(s.folder) ?? []), s]);
   return [...groups.entries()].sort(([a], [b]) => (a === "" ? -1 : b === "" ? 1 : a.localeCompare(b)))
-    .map(([folder, skills]) => ({ label: named ? folder.split("/").slice(cut).join("/") : "", skills: skills.sort(byName) }));
+    .map(([folder, skills]) => ({ label: named ? folder.split("/").slice(cut).join("/") : "", folder, skills: skills.sort(byName),
+      pulled: skills.filter((s) => s.state === "pulled").length, updates: skills.filter((s) => !!s.update).length }));
 }
 
 /**

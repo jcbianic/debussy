@@ -22,7 +22,7 @@ const type = async (find: (s: string) => Element | null, word: string) => {
   await press(search, "input");
 };
 // A head as read: the title, then each part of its meta.
-const heads = (findAll: (s: string) => Element[]) => findAll("[data-test=skills-section] .fold__head")
+const heads = (findAll: (s: string) => Element[]) => findAll("[data-test=skills-section] > .fold__bar .fold__head")
   .map((h) => [h.querySelector(".fold__title")!, ...h.querySelectorAll(".fold__meta > *")].map((e) => e.textContent).join(" "));
 
 test("the catalogue is in sections, each saying what it holds in its head, with the source on no row", async () => {
@@ -72,8 +72,8 @@ test("a skill a library offers is pulled from here, the others are not", async (
 
 test("a search crosses the sections and opens them all, the filter narrows them, and the catalogue says when nothing is left", async () => {
   const { find, findAll } = await mount(SkillsCatalogue, { catalogue, sources });
-  const open = () => findAll("[data-test=skills-section] .fold__head").map((h) => h.getAttribute("aria-expanded"));
-  await press(findAll("[data-test=skills-section] .fold__head")[1]!);
+  const open = () => findAll("[data-test=skills-section] > .fold__bar .fold__head").map((h) => h.getAttribute("aria-expanded"));
+  await press(findAll("[data-test=skills-section] > .fold__bar .fold__head")[1]!);
   assert.deepEqual(open(), ["true", "false"]);
   await type(find, "td");
   assert.equal(findAll("[data-test=skills-row]").length, 1);
@@ -103,20 +103,28 @@ test("an empty catalogue says how to fill it", async () => {
   assert.match(find("[data-test=skills-catalogue]")!.textContent!, /branchez une source, ou écrivez-en un/);
 });
 
-test("a library of several folders says them: the root first, then a label and its count above each, that does not fold", async () => {
+test("a library of several folders folds them, closed, each with its counts; the root stays above", async () => {
   const folded = [
-    skill("root", "library", { folder: "" }), skill("tdd", "library", { folder: "skills/engineering" }),
-    skill("lint", "library", { folder: "skills/engineering" }), skill("pr", "library", { folder: "skills/misc" }),
+    skill("root", "library", { folder: "" }), skill("tdd", "pulled", { folder: "skills/engineering", version: "v1", update: "v2" }),
+    skill("lint", "pulled", { folder: "skills/engineering", version: "v1" }), skill("pr", "library", { folder: "skills/misc" }),
   ];
   const { findAll, find } = await mount(SkillsCatalogue, { catalogue: folded, sources: [{ ...sources[0]!, available: 4 }] });
-  const labels = () => findAll("[data-test=skills-folder]").map((e) => e.textContent!.replace(/\s+/g, " ").trim());
-  assert.deepEqual(labels(), ["engineering 2", "misc 1"]);
-  const names = findAll("[data-test=skills-section] [data-test=skills-row], [data-test=skills-folder]").map((e) => (e.querySelector("[data-test=skills-open]") ?? e).textContent!.trim().split(/\s/)[0]);
-  assert.deepEqual(names, ["root", "engineering", "lint", "tdd", "misc", "pr"]);
-  await press(findAll("[data-test=skills-folder]")[0]);   // a label is no button: nothing folds
-  assert.equal(findAll("[data-test=skills-row]").length, 4);
+  const heads = () => findAll("[data-test=skills-folder] > .fold__bar .fold__head");
+  const said = () => heads().map((h) => [h.querySelector(".fold__title")!, h.querySelector(".fold__meta")!].map((e) => e.textContent).join(" "));
+  assert.deepEqual(said(), ["engineering 2 skills · 2 tirés · 1 mise à jour", "misc 1 skill"]);
+  assert.deepEqual(heads().map((e) => e.getAttribute("aria-expanded")), ["false", "false"]);
+  const shown = () => findAll("[data-test=skills-row]").filter((e) => !e.closest("[style*='display: none']")).length;
+  assert.equal(shown(), 1);   // the root alone: the folded folders hide their rows
+  await press(heads()[0]);
+  assert.equal(heads()[0]!.getAttribute("aria-expanded"), "true");
+  assert.equal(shown(), 3);
+  await press(heads()[0]);
+  assert.equal(heads()[0]!.getAttribute("aria-expanded"), "false");
   await type(find, "lint");
-  assert.deepEqual(labels(), ["engineering 1"]);   // the count is the result's, the label the same
+  assert.equal(heads()[0]!.getAttribute("aria-expanded"), "true");   // a search opens what holds a result
+  assert.deepEqual(said(), ["engineering 1 skill · 1 tiré"]);
+  await type(find, "");
+  assert.equal(heads()[0]!.getAttribute("aria-expanded"), "false");   // and the chosen fold comes back
 });
 
 test("a library of a single folder shows no label", async () => {
