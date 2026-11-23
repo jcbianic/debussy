@@ -663,6 +663,12 @@ def test_a_line_of_a_file_is_commented(world, tmp_path, cli):
     batch = tmp_path / "batch.json"
     batch.write_text(f'[{{"artifact": {n}, "line": 1, "text": "a"}}, {{"artifact": {n}, "line": 2, "text": "b"}}]')
     assert cli("card", "comment", "--id", "1", "--batch", str(batch)).output.startswith("commented 2:")
+    r = cli("card", "comment", "--id", "1", "--artifact", n, "--line", "1", "--end-line", "2", "Tout", "ça")
+    assert r.exit_code == 0 and "lignes 1-2" in r.output
+    assert cli("card", "comment", "--id", "1", "--artifact", n, "--line", "2", "--end-line", "1", "x").exit_code == 2  # before the start
+    assert cli("card", "comment", "--id", "1", "--artifact", n, "--line", "1", "--end-line", "3", "x").exit_code == 2  # past the file
+    batch.write_text(f'[{{"artifact": {n}, "line": 1, "end_line": 2, "text": "a"}}]')
+    assert "lignes 1-2" in cli("card", "comment", "--id", "1", "--batch", str(batch)).output
 
 
 def test_timeline_tells_the_journal_as_time_state_by_state(world, cli):

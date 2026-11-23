@@ -57,11 +57,13 @@ class QuestionView(View):
 
 class CommentView(View):
     """A comment on an artifact: its text (empty on a bare verdict), whether it validates the capture's key and config, the line of the
-    file it is made on and that line's text when it was (`line` 0: the artifact as a whole), when and by whom."""
+    file it is made on (`end_line`: the last of a range, `line` for one line, 0 with none) and the text of the first line when it was
+    (`line` 0: the artifact as a whole), when and by whom."""
 
     text: str
     validated: bool = False
     line: int = 0
+    end_line: int = 0
     anchor: str = ""
     at: str
     actor: str
