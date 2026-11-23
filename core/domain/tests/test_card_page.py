@@ -736,7 +736,7 @@ def test_a_comment_on_a_capture_is_written_told_and_shown_with_it(shots, tmp_pat
     assert (told.count, told.told) == (1, "queued")
     body = shots.sessions.get("card-1").messages[-1].body
     assert (
-        body.startswith("Retour sur ta carte 1 « Le tri »")
+        body.startswith("Retour :\n- home · device=mobile,theme=dark (")
         and "home · device=mobile,theme=dark" in body
         and "« Le bandeau déborde. »" in body
     )

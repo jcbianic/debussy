@@ -492,7 +492,7 @@ def test_a_comment_on_a_blocked_box_is_told_to_the_handler_and_changes_no_state(
     before = [(n.id, n.state) for n in [a for a in auto.cards.get("1").artifacts if a.type == "plan"][-1].nodes]
     told = auto.cards.comment("1", Comment(artifact=place, box="b", text="Pense au cache."), DIRECTOR)
     assert told.count == 1
-    assert mail(auto)[-1].startswith("Commentaire du Directeur sur la boîte `b` « Données » de ta carte 1 « Le DAG » : Pense au cache.")
+    assert mail(auto)[-1] == "Commentaire, boîte `b` « Données » : Pense au cache."
     assert [(n.id, n.state) for n in [a for a in auto.cards.get("1").artifacts if a.type == "plan"][-1].nodes] == before
     assert [c.text for c in box(auto, "b").comments] == ["Pense au cache."]
     assert open_types(auto) == ["plan"]

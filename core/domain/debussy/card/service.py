@@ -783,9 +783,7 @@ class Cards:
                     node = next((n for n in a.deposit.nodes if n.id == r.box), None) if a else None
                     if node is None:
                         raise invalid("COMMENT_BOX", f"carte {c.id} : pas de boîte {r.box!r} dans l'artefact {r.artifact} (un DAG)")
-                    said.append(
-                        f"Commentaire du Directeur sur la boîte `{node.id}` « {node.label} » de ta carte {c.id} « {c.title} » : {text}"
-                    )
+                    said.append(f"Commentaire, boîte `{node.id}` « {node.label} » : {text}")
                     entries.append(j.commented(c.id, self._clock(), caller, text, r.artifact, False, c.state, box=node.id, files=names))
                     spoken.append(self._with_paths(c, said[-1], names))
                     boxed += 1
@@ -811,7 +809,7 @@ class Cards:
                 spoken.append(self._with_paths(c, said[-1], names))
             for e in entries:
                 self._journals.write(e)
-        body = f"Retour sur ta carte {c.id} « {c.title} » :\n" + "\n".join(f"- {t}" for t in spoken)
+        body = "Retour :\n" + "\n".join(f"- {t}" for t in spoken)
         if boxed == len(said):  # boxes only: each line already says whose it is and where
             body = "\n".join(spoken)
         told, why = self._pass.tell_handler(c, body, caller)
@@ -873,7 +871,7 @@ class Cards:
                 self._journals.write(j.diff_commented(c.id, self._clock(), caller, text, spot, c.state, names))
                 spoken.append((at[0], spot, self._with_paths(c, text, names)))
         spoken.sort(key=lambda f: f[0])  # by place, the diff's order
-        message = j.review_message(c.id, c.title, branch, commit, [(spot, text) for _, spot, text in spoken])
+        message = j.review_message(branch, commit, [(spot, text) for _, spot, text in spoken])
         told, why = self._pass.tell_handler(c, message, caller)
         return Reviewed(count=len(found), told=told, why=why)
 
