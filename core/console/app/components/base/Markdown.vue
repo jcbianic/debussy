@@ -3,6 +3,9 @@
 // headings start at h3, under the page's (`under`: how many levels below h1 they start, 2 by default). `outlined` makes it a document of
 // sections: its headings carry their id, an internal link (`[voir](#section)`) is a link, and the section the address names (`#md-…`) is
 // brought up once the text is there (the router scrolls before it is, and the focus follows the scroll so that Tab goes on from the section).
+// Two optional slots, `gutter` (inside each block and each list item, before its text) and `after` (after each block, and after each item's
+// text), receive the lines of the source the block or item takes, `{ from, to }` (from 1): a page that comments the text draws its margin
+// and its notes there. Without them nothing is added.
 const props = withDefaults(defineProps<{ text: string; under?: number; outlined?: boolean }>(), { under: 2, outlined: false });
 const route = useRoute();
 const blocks = computed(() => parseMarkdown(props.text));
@@ -30,25 +33,33 @@ watch([() => route.hash, blocks], reach, { flush: "post" });
 <template>
   <div class="md">
     <template v-for="(b, i) in blocks" :key="i">
-      <component :is="`h${Math.min(6, b.level + under)}`" v-if="b.kind === 'heading'" :id="outlined ? b.id : undefined" :tabindex="outlined ? -1 : undefined"><BaseMarkdownInline :nodes="b.inline" /></component>
-      <p v-else-if="b.kind === 'paragraph'"><BaseMarkdownInline :nodes="b.inline" /></p>
-      <pre v-else-if="b.kind === 'code'" :data-lang="b.lang || undefined"><code>{{ b.text }}</code></pre>
-      <blockquote v-else-if="b.kind === 'quote'"><BaseMarkdownInline :nodes="b.inline" /></blockquote>
+      <component :is="`h${Math.min(6, b.level + under)}`" v-if="b.kind === 'heading'" :id="outlined ? b.id : undefined" :tabindex="outlined ? -1 : undefined"><slot name="gutter" :from="b.from" :to="b.to" /><BaseMarkdownInline :nodes="b.inline" /></component>
+      <p v-else-if="b.kind === 'paragraph'"><slot name="gutter" :from="b.from" :to="b.to" /><BaseMarkdownInline :nodes="b.inline" /></p>
+      <pre v-else-if="b.kind === 'code'" :data-lang="b.lang || undefined"><slot name="gutter" :from="b.from" :to="b.to" /><code>{{ b.text }}</code></pre>
+      <blockquote v-else-if="b.kind === 'quote'"><slot name="gutter" :from="b.from" :to="b.to" /><BaseMarkdownInline :nodes="b.inline" /></blockquote>
       <component :is="b.ordered ? 'ol' : 'ul'" v-else-if="b.kind === 'list'" :start="b.start === 1 ? undefined : b.start">
         <li v-for="(item, j) in b.items" :key="j">
+          <slot name="gutter" :from="item.from" :to="item.to" />
           <BaseMarkdownInline :nodes="item.inline" />
+          <slot name="after" :from="item.from" :to="item.to" />
           <component :is="item.sub.ordered ? 'ol' : 'ul'" v-if="item.sub" :start="item.sub.start === 1 ? undefined : item.sub.start">
-            <li v-for="(sub, k) in item.sub.items" :key="k"><BaseMarkdownInline :nodes="sub.inline" /></li>
+            <li v-for="(sub, k) in item.sub.items" :key="k">
+              <slot name="gutter" :from="sub.from" :to="sub.to" />
+              <BaseMarkdownInline :nodes="sub.inline" />
+              <slot name="after" :from="sub.from" :to="sub.to" />
+            </li>
           </component>
         </li>
       </component>
       <div v-else-if="b.kind === 'table'" class="md__table">
+        <slot name="gutter" :from="b.from" :to="b.to" />
         <table>
           <thead><tr><th v-for="(c, j) in b.head" :key="j"><BaseMarkdownInline :nodes="c" /></th></tr></thead>
           <tbody><tr v-for="(row, j) in b.rows" :key="j"><td v-for="(c, k) in row" :key="k"><BaseMarkdownInline :nodes="c" /></td></tr></tbody>
         </table>
       </div>
       <hr v-else>
+      <slot v-if="b.kind !== 'list'" name="after" :from="b.from" :to="b.to" />
     </template>
   </div>
 </template>

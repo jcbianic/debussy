@@ -13,16 +13,20 @@ export type MdInline =
 /** One entry of a document's outline: a section's id and title, the sections of the next level under it. */
 export interface MdOutlineEntry { id: string; text: string; under: MdOutlineEntry[] }
 
-export interface MdList { kind: "list"; ordered: boolean; start: number; items: MdItem[] }
-export interface MdItem { inline: MdInline[]; sub: MdList | null }
+/** The lines of the text a block or an item takes, numbered from 1, both ends included: what a comment's `line` and `end_line` count. */
+export interface MdSpan { from: number; to: number }
+
+export interface MdList extends MdSpan { kind: "list"; ordered: boolean; start: number; items: MdItem[] }
+/** An item's span is its own lines (its continuation lines too), not its sub-items'. */
+export interface MdItem extends MdSpan { inline: MdInline[]; sub: MdList | null }
 
 export type MdBlock =
-  | { kind: "heading"; level: number; id: string; inline: MdInline[] }
-  | { kind: "paragraph"; inline: MdInline[] }
-  | { kind: "code"; lang: string; text: string }
-  | { kind: "quote"; inline: MdInline[] }
-  | { kind: "table"; head: MdInline[][]; rows: MdInline[][][] }
-  | { kind: "rule" }
+  | ({ kind: "heading"; level: number; id: string; inline: MdInline[] } & MdSpan)
+  | ({ kind: "paragraph"; inline: MdInline[] } & MdSpan)
+  | ({ kind: "code"; lang: string; text: string } & MdSpan)
+  | ({ kind: "quote"; inline: MdInline[] } & MdSpan)
+  | ({ kind: "table"; head: MdInline[][]; rows: MdInline[][][] } & MdSpan)
+  | ({ kind: "rule" } & MdSpan)
   | MdList;
 
 const FENCE = /^\s*(`{3,}|~{3,})\s*([\w+-]*)/;
@@ -95,23 +99,25 @@ const joined = (lines: string[]): MdInline[] => lines.flatMap((l, k) => (k ? [{ 
 /** A table row's cells, without the pipes at its edges. */
 const cells = (row: string) => row.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => parseInline(c.trim()));
 
-const listOf = (m: RegExpExecArray): MdList => ({ kind: "list", ordered: m[3] !== undefined, start: Number(m[3] ?? 1), items: [] });
+const listOf = (m: RegExpExecArray, at: number): MdList => ({ kind: "list", ordered: m[3] !== undefined, start: Number(m[3] ?? 1), items: [], from: at + 1, to: at + 1 });
+const itemAt = (text: string, at: number): MdItem => ({ inline: parseInline(text), sub: null, from: at + 1, to: at + 1 });
 
 /** The list that starts at line `start`: its items, an indented item under the one before (one level), a blank line between items
  * kept, an indented line the rest of its item. Returns it and the line after it. */
 function parseList(lines: string[], start: number): [MdList, number] {
   const first = ITEM.exec(lines[start]!)!;
   const base = first[1]!.length;
-  const list = listOf(first);
+  const list = listOf(first, start);
   let i = start;
   while (i < lines.length) {
     const line = lines[i]!;
     const m = ITEM.exec(line);
     const last = list.items[list.items.length - 1];
     if (m && m[1]!.length > base + 1 && last) {
-      last.sub ??= listOf(m);
-      last.sub.items.push({ inline: parseInline(m[4]!), sub: null });
-    } else if (m && (m[3] !== undefined) === list.ordered) list.items.push({ inline: parseInline(m[4]!), sub: null });
+      last.sub ??= listOf(m, i);
+      last.sub.items.push(itemAt(m[4]!, i));
+      last.sub.to = i + 1;
+    } else if (m && (m[3] !== undefined) === list.ordered) list.items.push(itemAt(m[4]!, i));
     else if (m) break;
     else if (!line.trim()) {
       let j = i;
@@ -122,7 +128,9 @@ function parseList(lines: string[], start: number): [MdList, number] {
     } else if (/^\s/.test(line) && last) {
       const item = last.sub?.items[last.sub.items.length - 1] ?? last;
       item.inline.push({ kind: "br" }, ...parseInline(line.trim()));
+      item.to = i + 1;
     } else break;
+    list.to = Math.max(list.to, i + 1);
     i++;
   }
   return [list, i];
@@ -142,8 +150,9 @@ export function parseMarkdown(source: string): MdBlock[] {
     return id;
   };
   let para: string[] = [];
+  let paraAt = 0;
   const flush = () => {
-    if (para.length) blocks.push({ kind: "paragraph", inline: joined(para) });
+    if (para.length) blocks.push({ kind: "paragraph", inline: joined(para), from: paraAt + 1, to: paraAt + para.length });
     para = [];
   };
   let i = 0;
@@ -156,27 +165,29 @@ export function parseMarkdown(source: string): MdBlock[] {
       continue;
     }
     if (!(m = FENCE.exec(line)) && !HEADING.test(line) && !RULE.test(line) && !QUOTE.test(line) && !ITEM.test(line) && !table(lines, i)) {
+      if (!para.length) paraAt = i;
       para.push(line.trim());
       i++;
       continue;
     }
     flush();
+    const at = i;
     if (m) {
       const code: string[] = [];
       while (++i < lines.length && !lines[i]!.trim().startsWith(m[1]!)) code.push(lines[i]!);
-      blocks.push({ kind: "code", lang: m[2] ?? "", text: code.join("\n") });
+      blocks.push({ kind: "code", lang: m[2] ?? "", text: code.join("\n"), from: at + 1, to: Math.min(i, lines.length - 1) + 1 });
       i++;
     } else if ((m = HEADING.exec(line))) {
       const inline = parseInline(m[2]!);
-      blocks.push({ kind: "heading", level: m[1]!.length, id: idOf(plain(inline)), inline });
+      blocks.push({ kind: "heading", level: m[1]!.length, id: idOf(plain(inline)), inline, from: at + 1, to: at + 1 });
       i++;
     } else if (RULE.test(line)) {
-      blocks.push({ kind: "rule" });
+      blocks.push({ kind: "rule", from: at + 1, to: at + 1 });
       i++;
     } else if (QUOTE.test(line)) {
       const quoted: string[] = [];
       for (; i < lines.length && (m = QUOTE.exec(lines[i]!)); i++) quoted.push(m[1]!);
-      blocks.push({ kind: "quote", inline: joined(quoted) });
+      blocks.push({ kind: "quote", inline: joined(quoted), from: at + 1, to: i });
     } else if (ITEM.test(line)) {
       const [list, next] = parseList(lines, i);
       blocks.push(list);
@@ -185,7 +196,7 @@ export function parseMarkdown(source: string): MdBlock[] {
       const head = cells(line);
       const rows: MdInline[][][] = [];
       for (i += 2; i < lines.length && lines[i]!.includes("|"); i++) rows.push(cells(lines[i]!));
-      blocks.push({ kind: "table", head, rows });
+      blocks.push({ kind: "table", head, rows, from: at + 1, to: i });
     }
   }
   flush();

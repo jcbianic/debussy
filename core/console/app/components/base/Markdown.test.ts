@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { h } from "vue";
 import { mount } from "../../../test/mount.ts";
 import { nuxt, reset } from "../../../test/nuxt.ts";
 import Markdown from "./Markdown.vue";
@@ -71,4 +72,17 @@ test("headings go under the level asked for: `under` shifts them, to h6 at most"
   const { findAll } = await mount(Markdown, { text: "# Un\n\n## Deux\n\n##### Cinq", under: 3 });
   assert.deepEqual(findAll("h4, h5, h6").map((h) => h.tagName), ["H4", "H5", "H6"]);
   assert.equal(findAll("h3").length, 0);
+});
+
+test("the slots gutter and after receive the lines of each block and each item, and without them nothing is added", async () => {
+  const source = "# T\n\npara\nsuite\n\n- a\n  - b\n- c\n\n```\nx\n```";
+  const plain = await mount(Markdown, { text: source });
+  const { findAll } = await mount(Markdown, { text: source }, {
+    gutter: (p: { from: number; to: number }) => h("i", { class: "g" }, `${p.from}-${p.to}`),
+    after: (p: { from: number; to: number }) => h("b", { class: "a" }, `${p.from}-${p.to}`),
+  } as never);
+  assert.deepEqual(findAll(".g").map((e) => e.textContent), ["1-1", "3-4", "6-6", "7-7", "8-8", "10-12"]);
+  assert.deepEqual(findAll(".a").map((e) => e.textContent), ["1-1", "3-4", "6-6", "7-7", "8-8", "10-12"]);
+  assert.equal(plain.find(".g"), null);
+  assert.equal(plain.find(".a"), null);
 });
