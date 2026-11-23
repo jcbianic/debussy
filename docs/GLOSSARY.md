@@ -362,8 +362,8 @@ one to another, and learns only when the Director asks it to read its assignment
 French: *agent*.
 _Avoid_: Role (the former word, ADR 0067), persona (ADR 0032's two halves of it), identity, worker, bot, subagent (Claude Code's)
 
-**Library** (the instance's):
-Everything the instance owes to the outside, written in `library.toml` (committed; `skills.toml` is read one more version, then migrated).
+**Library**:
+The instance's: everything it owes to the outside, written in `library.toml` (committed; `skills.toml` is read one more version, then migrated).
 It is made of **sources** and of **pulled lines**, and a **kind** is declared by whoever owns the thing (ADR 0092). A **source** is a Git repository (`owner/repo`), or one folder of it
 (`owner/repo/<folder>`, on its default branch), that the instance plugs in: it offers, it gives nothing. A **pulled line** is one thing
 taken from a source at a commit, a `[[skill]]`, an `[[avatar]]` or an `[[agent]]`, with its source, its path there and its `version`; the

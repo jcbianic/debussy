@@ -1,4 +1,4 @@
-"""lockfile: the words of what an instance pulls from a repository, and the file that says it (pure; the upstream reads and writes the
+"""library.model: the words of what an instance pulls from a repository, and the file that says it (pure; the upstream reads and writes the
 files). A source is a Git repository (`owner/repo`, or an address), or one folder of a GitHub repository (`owner/repo/<folder>`, or
 GitHub's address of that folder, `…/tree/<branch>/<folder>`, on its default branch). What the instance pulls from it is a line of its
 lockfile (committed): the source, the item's path there and the commit it is at, the version. ADR 0077, ADR 0088.

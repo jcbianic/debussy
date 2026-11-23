@@ -23,7 +23,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from debussy import account, agent, board, card, git, host, ids, instance, queue, runtime, session
+from debussy import account, agent, board, card, git, host, ids, instance, library, queue, runtime, session
 from debussy.account import QuotaSampled
 from debussy.host import Host, Sampled  # by name: on `Debussy`, `host` is the field
 from debussy.journal import Journal
@@ -268,6 +268,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         threads=board.THREADS,
         team=lambda owner: delegation_team(cards, boards)(owner),
         repo=lambda: product_clone(boards, s),
+        upstream=library.wire(s),
     )  # the agents the bricks above declare, the posts they give and who holds them (the instance's first), their work, what none runs
     boards = board.wire(
         ledger, s, assignments, held=lambda id: cards.held(id), purge=lambda id: cards.purge(id), missions=lambda id: cards.served(id)

@@ -31,8 +31,8 @@ CONTRACTS = tomllib.loads((CORE / "pyproject.toml").read_text())["tool"]["import
 
 # what every brick shares; modules, not bricks (the instance, ADR 0015; Artefact, ADR 0060; Journal, ADR 0062; Git, ADR 0063; the runtime,
 # ADR 0064; Cycle, ADR 0065; Ids, ADR 0076; Chantier, ADR 0083)
-NOT_BRICKS = {"kernel", "instance", "artifact", "journal", "git", "runtime", "cycle", "ids", "worksite"}
-MODULES = ["instance", "artifact", "journal", "git", "runtime", "cycle", "ids", "worksite"]
+NOT_BRICKS = {"kernel", "instance", "artifact", "journal", "git", "runtime", "cycle", "ids", "worksite", "library"}
+MODULES = ["instance", "artifact", "journal", "git", "runtime", "cycle", "ids", "worksite", "library"]
 NOUNS = {"queue": "run"}  # a brick's CLI noun, when it is not the brick's name: `debussy run` is the Queue brick's (ADR 0052)
 
 
@@ -79,7 +79,7 @@ def test_outside_a_brick_nothing_reaches_its_files():
 # other file of it is pure, under one of the two purity contracts (core/pyproject.toml), so that it stays so.
 ADAPTERS = {
     "session": {"service", "store", "runner", "claude", "vibe", "harnesses", "_supervise", "fake"},
-    "agent": {"service", "store", "templates", "folder", "library", "upstream", "avatars", "context", "documents"},
+    "agent": {"service", "store", "templates", "folder", "library", "avatars", "context", "documents"},
     "board": {"service", "store", "files"},
     "card": {"service", "store", "pass_"},
     "host": {"service", "store", "probe"},
@@ -93,6 +93,7 @@ ADAPTERS = {
     "git": {"github", "branch", "repository", "pin", "tree", "_process"},
     "cycle": set(),  # pure, all of it
     "worksite": {"service"},
+    "library": {"service"},  # model is pure
 }
 PURITY = ("A brick's pure rules touch", "A brick's pure rules that read a brick below")
 
@@ -157,11 +158,13 @@ def _imports(path: Path) -> set[str]:
 
 
 def test_the_library_leaves_git_and_the_copies_to_the_upstream():
-    # ADR 0088: what is pulled from a repository (git, the copies in the runtime, the lockfile) is the upstream's; the library only
-    # reads skills from what it hands back.
+    # ADR 0088, ADR 0092: what is pulled from a repository (git, the copies in the runtime, the lockfile) is the module library's; the
+    # skills' library only reads skills from what it hands back, and no file of Agent runs git.
     imported = _imports(DOMAIN / "agent" / "library.py")
     assert not {m for m in imported if m == "debussy.git" or m.startswith("debussy.git.")}
-    assert "debussy.agent.upstream" in imported
+    assert "debussy.library" in imported
+    for path in (DOMAIN / "agent").glob("*.py"):
+        assert not {m for m in _imports(path) if m == "debussy.git" or m.startswith("debussy.git.")}, path.name
 
 
 # A party (an owner, a requester, a message's sender, a journal line's actor) crosses every view the same way (AGENTS.md, "One rendering
@@ -373,6 +376,7 @@ FOR_TESTS["artifact"] = set()
 FOR_TESTS["journal"] = set()
 FOR_TESTS["ids"] = set()
 FOR_TESTS["worksite"] = set()
+FOR_TESTS["library"] = set()
 FOR_TESTS["cycle"] = {"Doing"}  # what a card is doing, which a test asserts against
 FOR_TESTS["git"] = {"IssueProject"}  # an issue's place on a project, which the World's GitHub plays
 VERBS_FOR_TESTS = {
@@ -548,6 +552,7 @@ INTERFACE = {
     # ADR 0069: + ChildrenEnded, the condition `{ children = "ended" }` that Board's grammar reads and builds
     # card 84: + Sort, a state's sort, which Board's grammar reads and builds
     # card 49: + DIRECTOR_WORDS, one definition of what waits for the Director, used by Card
+    "library": (8, 17),  # + Upstream, Line, Source, parse_source, is_folder, FILE, SHORT, wire: what an instance pulls from a repository, extracted from Agent without a change of behaviour (ADR 0092, card 127 T1a)
     "worksite": (2, 5),  # Worksites, Changes: where a card works apart, its folders, its branch, its tree, its pull requests (ADR 0083)
 }
 

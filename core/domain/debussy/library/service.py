@@ -1,10 +1,11 @@
-"""upstream: what an instance pulls from a repository, and keeps there (ADR 0077, ADR 0088). It hides Git, the copies kept in the runtime,
+"""library.service: what an instance pulls from a repository, and keeps there (ADR 0077, ADR 0088). It hides Git, the copies kept in the runtime,
 the lockfile and the versions; it does not know what an item is: the library hands it the rule a name follows and, when a source is
 plugged, the check of what the source holds. Only the Director writes: the rule is held here, once.
 
-    Upstream(file, home, kind=, check=, only=, fetch=, refresh=)    over the lockfile (None: no instance), the runtime folder that keeps
-                                    the copies (`sources/`) and the downloads (`pulled/`), the `kind` of the lines it writes and the
-                                    rule `check` gives a name; `only` is what is said to whoever is not the Director
+    Upstream(file, home, fetch=, refresh=)    over the lockfile (None: no instance) and the runtime folder that keeps the copies (`sources/`)
+                                    and the downloads (`pulled/`): one for the instance, shared by every kind
+    .declare(kind, check=, only=)   the upstream of one kind: the `kind` of the lines it writes, the rule `check` gives a name and what
+                                    is said (`only`) to whoever is not the Director; it has the verbs below
     .director(caller)               REFUSED (DIRECTOR) unless the Director
     .writable()                     REFUSED (NO_INSTANCE) when there is no lockfile to write; its path otherwise
     .refs(); .lines(); .save(refs, lines)    the sources plugged, in order, and the lines pulled; the lockfile written again
@@ -28,29 +29,39 @@ from collections.abc import Callable
 from pathlib import Path
 
 from debussy import git
-from debussy.agent import lockfile
-from debussy.agent.lockfile import Line, Source, is_folder, parse_source, slug
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
+from debussy.library import model as lockfile
+from debussy.library.model import Line, Source, is_folder, parse_source, slug
 
 SHORT = 7  # a version as shown
 
 
 class Upstream:
+    """The lockfile, the copies and the downloads of the instance, shared by every kind."""
+
     def __init__(
         self,
         file: Path | None,
         home: Path,
         *,
-        kind: str,
-        check: Callable[[str], str],
-        only: str,
         fetch: Callable[[str, Path], None] | None = None,
         refresh: Callable[[Path], None] | None = None,
     ):
-        self._file, self._kind, self._check, self._only = file, kind, check, only
-        self._fetch, self._refresh = fetch or git.clone, refresh or git.update
-        self._kept, self._pulled = home / "sources", home / "pulled"
+        self.file, self.home = file, home
+        self.fetch, self.refresh = fetch or git.clone, refresh or git.update
+
+    def declare(self, kind: str, *, check: Callable[[str], str], only: str) -> Declared:
+        return Declared(self, kind, check, only)
+
+
+class Declared:
+    """What the upstream does for one kind: its lines in the lockfile and its rule for a name."""
+
+    def __init__(self, up: Upstream, kind: str, check: Callable[[str], str], only: str):
+        self._file, self._kind, self._check, self._only = up.file, kind, check, only
+        self._fetch, self._refresh = up.fetch, up.refresh
+        self._kept, self._pulled = up.home / "sources", up.home / "pulled"
 
     # ------------------------------------------------------------------------------------------------------------------ the lockfile
 

@@ -28,11 +28,10 @@ from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
-from debussy.agent.lockfile import FILE, Line
-from debussy.agent.upstream import SHORT, Upstream
 from debussy.agent.views import AvatarView
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import invalid, not_found, refused
+from debussy.library import FILE, SHORT, Line, Upstream
 
 FOLDER = "avatars"  # in a source, and in the instance
 SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif")  # raster images: no `.svg` comes from outside
@@ -60,17 +59,11 @@ class Avatars:
         *,
         fetch: Callable[[str, Path], None] | None = None,
         refresh: Callable[[Path], None] | None = None,
+        upstream: Upstream | None = None,
     ):
         self._folder = instance / FOLDER if instance is not None else None
-        self._up = Upstream(
-            instance / FILE if instance is not None else None,
-            runtime / "skills",
-            kind="avatar",
-            check=checked,
-            only="seul le Directeur tire un avatar dans l'instance (ADR 0088)",
-            fetch=fetch,
-            refresh=refresh,
-        )
+        shared = upstream or Upstream(instance / FILE if instance is not None else None, runtime / "skills", fetch=fetch, refresh=refresh)
+        self._up = shared.declare("avatar", check=checked, only="seul le Directeur tire un avatar dans l'instance (ADR 0088)")
 
     def list(self) -> list[AvatarView]:
         pulled = {p.name: p for p in self._up.lines()}

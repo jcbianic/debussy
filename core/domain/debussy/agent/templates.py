@@ -39,13 +39,12 @@ from pathlib import Path
 from debussy.agent import learning
 from debussy.agent.folder import Folder
 from debussy.agent.identity import AGENTS, Agent, cited, parse, template_of, wrong
-from debussy.agent.lockfile import FILE, Line
 from debussy.agent.model import KIND, checked_role
-from debussy.agent.upstream import SHORT, Upstream
 from debussy.agent.views import AgentPost, AgentPreview, Citation, TemplateView, Unfilled
 from debussy.ids import Ids, is_issued
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
+from debussy.library import FILE, SHORT, Line, Upstream
 
 PACKAGE = Path(__file__).parent / "templates"
 FOLDER = "agents"  # in a source: `agents/<word>.toml`
@@ -77,6 +76,7 @@ class Templates:
         runtime: Path | None = None,
         fetch: Callable[[str, Path], None] | None = None,
         refresh: Callable[[Path], None] | None = None,
+        upstream: Upstream | None = None,
         skills: Callable[[], set[str]] = set,
         faces: Callable[[], set[str]] = set,
     ):
@@ -84,15 +84,10 @@ class Templates:
         self._runtime = runtime or (agents.parent / "runtime" if agents is not None else Path("runtime"))
         self._folder = folder or Folder(agents)
         self._skills, self._faces = skills, faces
-        self._up = Upstream(
-            agents.parent / FILE if agents is not None else None,
-            self._runtime / "skills",
-            kind="agent",
-            check=checked_role,
-            only="seul le Directeur tire un template d'agent (ADR 0032, D6 bis)",
-            fetch=fetch,
-            refresh=refresh,
+        shared = upstream or Upstream(
+            agents.parent / FILE if agents is not None else None, self._runtime / "skills", fetch=fetch, refresh=refresh
         )
+        self._up = shared.declare("agent", check=checked_role, only="seul le Directeur tire un template d'agent (ADR 0032, D6 bis)")
         self._adopted: set[str] = set()  # the ids known emitted: the registry never forgets one, so they are asked once
 
     def issue(self) -> str:

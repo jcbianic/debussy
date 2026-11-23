@@ -120,6 +120,7 @@ from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import Relief
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.text import checked_text, clipped_title, opening_title
+from debussy.library import Upstream
 from debussy.session import Attachment, Effort, Kit, LaunchTerms, Sessions, SessionView, Start, Tell, Told
 
 RETIRE_DEPTH = 8  # how far below an owner its assignments' delegations are followed
@@ -154,6 +155,7 @@ class Assignments:
         repo: Callable[[], Path | None] = lambda: None,
         clock: Callable[[], str] = now,
         ids: Ids | None = None,
+        upstream: Upstream | None = None,
     ):
         """`agents`: the instance's `agents/` folder, where it declares its agents (None: Debussy runs bare, no instance declares any);
         `labels`: what a person reads for each kind of post the bricks above give (a word with none is read as itself); `posts`: every post they give and the agents who hold
@@ -175,11 +177,12 @@ class Assignments:
             skills is not None
         )  # a session of an agent runs on its own skills alone (ADR 0066); without a library, as Claude Code does
         self.skills = skills or Library(
-            agents, agents.parent / "runtime" if agents is not None else Path("runtime")
+            agents, agents.parent / "runtime" if agents is not None else Path("runtime"), upstream=upstream
         )  # the libraries, the catalogue, what is installed
         self.avatars = Avatars(
             agents.parent if agents is not None else None,
             runtime or (agents.parent / "runtime" if agents is not None else Path("runtime")),
+            upstream=upstream,
         )  # the avatars pulled from the libraries (ADR 0088)
         self.documents = Documents(
             agents, runtime or (agents.parent / "runtime" if agents is not None else Path("runtime")), self._owned, repo, clock
@@ -193,6 +196,7 @@ class Assignments:
             self._ids,
             folder=self._folder,
             runtime=runtime,
+            upstream=upstream,
             skills=lambda: self.skills.installable(),
             faces=lambda: {a.name for a in self.avatars.list() if a.state == "offered"},
         )  # the templates the package carries and the libraries offer: list, preview, pull, diff, cited (ADR 0032, D6 bis; ADR 0088)

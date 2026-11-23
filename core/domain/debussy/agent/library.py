@@ -1,7 +1,7 @@
 """library: the skills an agent can have (ADR 0066, ADR 0077). The instance plugs libraries in (Git repositories, written in its
 `library.toml`, each copied into the runtime) and pulls the skills it wants from them: a line of `library.toml` (committed) says a skill's
 library, folder and version, and the runtime keeps it downloaded at that version, where no agent reads it. What comes from a repository
-(Git, the copies, the lockfile, the versions) is the upstream's (`upstream.py`, ADR 0088); the library reads skills in what it hands back. A skill of the instance lives
+(Git, the copies, the lockfile, the versions) is the module library's (ADR 0088, ADR 0092); the library reads skills in what it hands back. A skill of the instance lives
 in its `skills/` folder, committed: written there, or made its own from a pulled one. The catalogue is the instance's skills and those
 pulled; an agent has those installed on it (`skills = [...]` in its file, the Director's act) and no other: its session runs on those
 alone, never the skills of the repository it works in.
@@ -40,13 +40,12 @@ from pathlib import Path, PurePosixPath
 from debussy.agent import context
 from debussy.agent.avatars import offers
 from debussy.agent.identity import AGENTS, Agent
-from debussy.agent.lockfile import FILE, Line, Source, is_folder, parse_source
 from debussy.agent.skills import OWN, SKILL, checked_skill, front_matter, funnel, new_skill, set_skills, skills_of
 from debussy.agent.templates import offers as offered_agents
-from debussy.agent.upstream import SHORT, Upstream
 from debussy.agent.views import LibrarySkill, SkillDetail, SkillSource
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
+from debussy.library import FILE, SHORT, Line, Source, Upstream, is_folder, parse_source
 
 SKIPPED = {"node_modules"}  # and every hidden folder
 DEPTH = 5
@@ -113,17 +112,17 @@ class Library:
         *,
         fetch: Callable[[str, Path], None] | None = None,
         refresh: Callable[[Path], None] | None = None,
+        upstream: Upstream | None = None,
     ):
         self._agents = agents
         self._own = agents.parent / OWN if agents is not None else None
-        self._up = Upstream(
-            agents.parent / FILE if agents is not None else None,
-            runtime / "skills",
-            kind="skill",
+        shared = upstream or Upstream(
+            agents.parent / FILE if agents is not None else None, runtime / "skills", fetch=fetch, refresh=refresh
+        )
+        self._up = shared.declare(
+            "skill",
             check=checked_skill,
             only="seul le Directeur gère les skills de l'instance et en installe sur un agent (ADR 0066)",
-            fetch=fetch,
-            refresh=refresh,
         )
         self._context = runtime / "skills" / "context"
 
