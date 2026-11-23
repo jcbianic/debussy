@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gateway, mountComposable, tick, startEach } from "../../../../test/composable.ts";
-import { cardFeedbackStore, type CardFeedbackItem, type CardGroup } from "../utils/cards.ts";
+import { cardFeedbackStore, type CardFeedbackItem, type CardDetail } from "../utils/cards.ts";
 import { useCardFeedback } from "./useCardFeedback.ts";
 
 startEach(import.meta.url);
@@ -9,8 +9,8 @@ startEach(import.meta.url);
 const store = new Map<string, string>();
 Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); }, removeItem: (k: string) => { store.delete(k); } } });
 
-const groups = [{ types: [{ type: "framing", label: "Cadrage", versions: [{ n: 1, deposits: [{ id: 5 }, { id: 6, pruned: true }] }] }] }] as unknown as CardGroup[];
-const use = (card = "42", refresh = async () => {}) => useCardFeedback(() => card, () => groups, refresh);
+const groups = [{ types: [{ type: "framing", label: "Cadrage", versions: [{ n: 1, deposits: [{ id: 5 }, { id: 6, pruned: true }] }] }] }] as unknown as CardDetail["groups"];
+const use = (card = "42", refresh = async () => {}, handler: { label: string } | null = { label: "Vivaldi" }) => useCardFeedback(() => card, () => ({ groups, handler }) as unknown as Pick<CardDetail, "groups" | "handler">, refresh);
 const item = (extra: Partial<CardFeedbackItem> = {}): CardFeedbackItem => ({ artifact: 5, type: "framing", version: 1, text: "Pourquoi ?", ...extra });
 
 test("an item is added, amended and discarded, and the buffer is kept for the card", async () => {
@@ -105,4 +105,23 @@ test("the files of an item go as uploads", async () => {
   await result.send();
   assert.deepEqual(gateway.to("POST /api/cards/7/comments")[0]!.body, [{ artifact: 5, text: "Voir", files: [{ name: "photo.png", data: "Ym9uam91cg==" }] }]);
   await unmount();
+});
+
+test("the send is for the handler, else for the session that made the artifact, else for nobody", async () => {
+  store.clear();
+  const withAuthor = [{ types: [{ type: "framing", label: "Cadrage", versions: [{ n: 1, deposits: [{ id: 5, actor_kind: "session", actor_name: "Bach" }] }] }] }];
+  const one = await mountComposable(() => useCardFeedback(() => "8", () => ({ groups: withAuthor, handler: null }) as never, async () => {}));
+  one.result.add(item());
+  assert.equal(one.result.to.value, "Bach");
+  await one.unmount();
+  store.clear();
+  const two = await mountComposable(() => use("9"));
+  two.result.add(item());
+  assert.equal(two.result.to.value, "Vivaldi");
+  await two.unmount();
+  store.clear();
+  const none = await mountComposable(() => use("10", async () => {}, null));
+  none.result.add(item());
+  assert.equal(none.result.to.value, "");
+  await none.unmount();
 });

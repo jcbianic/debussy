@@ -3,7 +3,7 @@
 // (RailSummary), the conversations: the agents that intervened, the handler first, each one a click from a conversation with the card in its context and unfolding on its sessions (RailAgents), what it cost and to whom (RailCost), its board's targets and where it stands to them, open when one is over (RailTargets, ADR 0078), its figures (RailMetrics, read when opened), its measure (RailQuality), what the Director asked for
 // (Demandes), and, folded, its settings: its facts (no move: its handler moves it, ADR 0065), its type (a stray says so, its board's steward puts it back), a line to its journal, and archiving it
 // (BaseArchive, in two steps; it is kept with its journal, but its state no longer changes), or, archived, unarchiving it (one step).
-import type { CardCost, CardDetail, CardLinkState, CardTimelineView, CardWrite } from "../../utils/cards";
+import type { CardCost, CardDetail, CardFeedbackGroup, CardFeedbackItem, CardLinkState, CardTimelineView, CardWrite } from "../../utils/cards";
 import type { AskBody } from "../../../../../app/utils/ask";
 const { shortTime } = useFormat();
 const { t } = useI18n();
@@ -13,13 +13,14 @@ const props = withDefaults(
   defineProps<{
     detail: CardDetail; busy: boolean; failure: string; writing?: boolean; wrote?: string; asking?: boolean; askFailure?: string;
     now?: number; links?: Readonly<Record<number, CardLinkState>>; cost?: CardCost | null; timeline?: CardTimelineView | null;
+    feedback?: readonly CardFeedbackGroup[]; feedbackTo?: string; feedbackSending?: boolean; feedbackFailure?: string;
     unread?: boolean; talking?: boolean; talkFailure?: string; talked?: string; relieving?: boolean; relieveFailure?: string;
   }>(),
-  { unread: false, writing: false, wrote: "", asking: false, askFailure: "", now: 0, links: () => ({}), cost: null, timeline: null, talking: false, talkFailure: "", talked: "", relieving: false, relieveFailure: "" },
+  { feedback: () => [], feedbackTo: "", feedbackSending: false, feedbackFailure: "", unread: false, writing: false, wrote: "", asking: false, askFailure: "", now: 0, links: () => ({}), cost: null, timeline: null, talking: false, talkFailure: "", talked: "", relieving: false, relieveFailure: "" },
 );
 const line = defineModel<CardWrite>("line", { default: () => ({ kind: "", text: "" }) });
 const metricsOpen = defineModel<boolean>("metrics", { default: false });
-const emit = defineEmits<{ type: [to: string]; archive: []; unarchive: []; write: []; demand: [ask: AskBody]; open: [tab: string]; decide: []; talk: [say: { agent: string; text: string; files?: File[] }]; relieve: [reason: string] }>();
+const emit = defineEmits<{ type: [to: string]; archive: []; unarchive: []; write: []; demand: [ask: AskBody]; open: [tab: string]; decide: []; talk: [say: { agent: string; text: string; files?: File[] }]; relieve: [reason: string]; sendFeedback: []; discardFeedback: [index: number]; amendFeedback: [index: number, text: string, files: File[]]; openFeedback: [group: CardFeedbackGroup, item: CardFeedbackItem] }>();
 const lineFiles = computed({ get: () => line.value.files ?? [], set: (files: File[]) => { line.value = { ...line.value, files }; } });
 const lineText = computed({ get: () => line.value.text, set: (text: string) => { line.value = { ...line.value, text }; } });
 function pickKind(e: Event) { line.value = { ...line.value, kind: (e.target as HTMLSelectElement).value }; }
@@ -30,6 +31,7 @@ const askable = computed(() => !!card.value.board && !card.value.archived_at && 
 function submitAsk() { if (asked.value) emit("demand", asked.value); }
 watch(() => props.asking, (now, was) => { if (was && !now && !props.askFailure) ask.value = emptyAsk(); });   // done: empty again; refused: kept, to be corrected
 const card = computed(() => props.detail.card);
+const feedbackCount = computed(() => props.feedback.reduce((n, g) => n + g.rows.length, 0));
 const flag = computed(() => (props.detail.handler?.awaits ? "awaits" : props.unread ? "new" : ""));   // what waits, said in the head even folded: the handler awaits the Director, else it spoke unread
 const targets = computed(() => cardRailTargets(props.detail.targets, tongue.value));
 const facts = computed(() => [
@@ -49,6 +51,9 @@ function submitType() { if (retype.value) { emit("type", retype.value); retype.v
     <template v-if="flag" #meta><span class="rail-flag" :data-kind="flag" data-test="rail-agents-flag">{{ flag === "awaits" ? t("card.rail.awaitsOne") : t("card.rail.newMessage") }}</span></template>
     <CardRailAgents :agents="detail.agents" :handler="detail.activity.handler_agent" :card="detail.card.id" :busy="talking" :failure="talkFailure" :told="talked" @talk="(say) => emit('talk', say)" @open="(tab) => emit('open', tab)" />
     <CardRelieve v-if="detail.handler && !card.archived_at" :busy="relieving" :failure="relieveFailure" @relieve="(reason) => emit('relieve', reason)" />
+  </BaseFold>
+  <BaseFold v-if="card.board" name="card-rail-feedback" :title="t('card.feedback.title', { n: feedbackCount })" icon="i-lucide-message-square-text" :count="feedbackCount">
+    <CardFeedback :groups="feedback" :to="feedbackTo" :sending="feedbackSending" :failure="feedbackFailure" @send="emit('sendFeedback')" @discard="(i) => emit('discardFeedback', i)" @amend="(i, text, files) => emit('amendFeedback', i, text, files)" @open="(g, item) => emit('openFeedback', g, item)" />
   </BaseFold>
   <BaseFold name="card-rail-cost" :title="t('card.rail.cost')" icon="i-lucide-circle-dollar-sign"><CardRailCost :cost="cost" @open="emit('open', CARD_TIMELINE_TAB)" /></BaseFold>
   <BaseFold v-if="detail.targets.length" name="card-rail-targets" :open="targets.over > 0" :title="t('card.rail.targets')" icon="i-lucide-target" :count="targets.over"><CardRailTargets :targets="detail.targets" /></BaseFold>

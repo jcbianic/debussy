@@ -423,26 +423,6 @@ export function cardReviewQueue(raw: string | null): CardReviewComment[] {
   }
 }
 
-/** A comment on a line of a file of text deposited on a card (`line` from 1, as the brick counts them), as the queue holds it and `POST /cards/{id}/comments` takes it. */
-export type CardLineComment = { artifact: number; line: number; text: string; files?: File[] };
-
-/** What tells a line comment of another: its artifact and its line. */
-export const cardLineKey = (c: { artifact: number; line: number }) => `${c.artifact}:${c.line}`;
-
-/** Where the queue of line comments of one artifact of a card is kept in the browser (`sessionStorage`): per card and per artifact. */
-export const cardLineStore = (card: string, artifact: number) => `debussy:card:${card}:artifact:${artifact}:lines`;
-
-/** The queue read back from what was kept: the comments that are whole and on a line from 1, none if it is not a list. */
-export function cardLineQueue(raw: string | null): CardLineComment[] {
-  try {
-    const list: unknown = raw ? JSON.parse(raw) : [];
-    if (!Array.isArray(list)) return [];
-    return list.filter((c): c is CardLineComment => !!c && Number.isInteger(c.artifact) && Number.isInteger(c.line) && c.line >= 1 && typeof c.text === "string");
-  } catch {
-    return [];
-  }
-}
-
 /** The forms whose files have a margin: a text read line by line. A capture is commented as a whole; a prototype, a questionnaire and a link have no line. */
 export const cardLineCommentable = (form: string) => form === "file";
 
@@ -450,13 +430,10 @@ export const cardLineCommentable = (form: string) => form === "file";
 export type CardAnswerDraft = { option: string; other: boolean; note: string };
 /** The answers drafted to a questionnaire's questions, by question, for each deposit of it (its artifact id). */
 export type CardAnswerDrafts = Record<string, Record<string, CardAnswerDraft>>;
-/** What is queued for a key and config of captures: the capture it is given on, a verdict, a text. The drafts are by `key|config`. */
-export type CardCaptureDraft = { artifact: number; validated: boolean; text: string; files?: File[] };
-export type CardCaptureDrafts = Record<string, CardCaptureDraft>;
 /** What is begun in a box of a dag: its drafts by question, and the print each question had when it was drafted (a question rewritten since loses its draft). The boxes are by `<type>:<box>`. */
 export type CardBoxDraft = { drafts: Record<string, CardAnswerDraft>; prints: Record<string, string> };
 export type CardBoxDrafts = Record<string, CardBoxDraft>;
-export type CardDrafts = { answers: CardAnswerDrafts; captures: CardCaptureDrafts; boxes: CardBoxDrafts };
+export type CardDrafts = { answers: CardAnswerDrafts; boxes: CardBoxDrafts };
 
 /** Where a card's drafts (and, apart, the proposal of its prototype) are kept in the browser, one each per card. */
 export const cardDraftsStore = (card: string) => `debussy:card:${card}:drafts`;
@@ -466,15 +443,14 @@ const isRecord = (x: unknown): x is Record<string, unknown> => !!x && typeof x =
 
 /** The drafts read back from what was kept: the sound ones, none if it is not what was written. */
 export function cardDraftsRead(raw: string | null): CardDrafts {
-  const none: CardDrafts = { answers: {}, captures: {}, boxes: {} };
+  const none: CardDrafts = { answers: {}, boxes: {} };
   try {
     const kept: unknown = raw ? JSON.parse(raw) : null;
     if (!isRecord(kept)) return none;
     const answers = isRecord(kept.answers) ? Object.entries(kept.answers).flatMap(([deposit, qs]) => (isRecord(qs) ? [[deposit, Object.fromEntries(Object.entries(qs).filter(([, d]) => isRecord(d) && typeof d.option === "string" && typeof d.other === "boolean" && typeof d.note === "string"))]] : [])) : [];
-    const captures = isRecord(kept.captures) ? Object.entries(kept.captures).filter(([, d]) => isRecord(d) && Number.isInteger(d.artifact) && typeof d.validated === "boolean" && typeof d.text === "string") : [];
     const sound = (d: unknown) => isRecord(d) && typeof d.option === "string" && typeof d.other === "boolean" && typeof d.note === "string";
     const boxes = isRecord(kept.boxes) ? Object.entries(kept.boxes).filter(([, b]) => isRecord(b) && isRecord(b.drafts) && isRecord(b.prints) && Object.values(b.drafts).every(sound) && Object.values(b.prints).every((p) => typeof p === "string")) : [];
-    return { answers: Object.fromEntries(answers) as CardAnswerDrafts, captures: Object.fromEntries(captures) as CardCaptureDrafts, boxes: Object.fromEntries(boxes) as CardBoxDrafts };
+    return { answers: Object.fromEntries(answers) as CardAnswerDrafts, boxes: Object.fromEntries(boxes) as CardBoxDrafts };
   } catch {
     return none;
   }

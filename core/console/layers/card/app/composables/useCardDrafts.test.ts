@@ -11,7 +11,7 @@ const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: str
 const keeping = (s: unknown) => Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: s });
 
 const ANSWER = { option: "keep", other: false, note: "Trop large." };
-const SHOT = { artifact: 4, validated: false, text: "Déborde" };
+const BOX = { drafts: { q1: ANSWER }, prints: { q1: "p1" } };
 
 test("a draft survives a remount", async () => {
   store.clear();
@@ -19,14 +19,11 @@ test("a draft survives a remount", async () => {
   const first = await mountComposable(() => useCardDrafts(() => "42"));
   await tick(0);
   first.result.answers.value = { 7: { mobile: ANSWER } };
-  first.result.captures.value = { "board|mobile": SHOT };
   await first.unmount();
   const again = await mountComposable(() => useCardDrafts(() => "42"));
   await tick(0);
   assert.deepEqual(again.result.answers.value, { 7: { mobile: ANSWER } });
-  assert.deepEqual(again.result.captures.value, { "board|mobile": SHOT });
   again.result.answers.value = {};
-  again.result.captures.value = {};
   assert.equal(store.has("debussy:card:42:drafts"), false);
   await again.unmount();
 });
@@ -34,7 +31,7 @@ test("a draft survives a remount", async () => {
 test("a card's drafts are not another's", async () => {
   store.clear();
   keeping(storage);
-  store.set("debussy:card:43:drafts", JSON.stringify({ answers: {}, captures: { "page|desktop": SHOT } }));
+  store.set("debussy:card:43:drafts", JSON.stringify({ answers: {}, boxes: { "plan:a": BOX } }));
   const id = ref("42");
   const { result, unmount } = await mountComposable(() => useCardDrafts(() => id.value));
   await tick(0);
@@ -42,7 +39,7 @@ test("a card's drafts are not another's", async () => {
   id.value = "43";
   await tick(0);
   assert.deepEqual(result.answers.value, {});
-  assert.deepEqual(result.captures.value, { "page|desktop": SHOT });
+  assert.deepEqual(result.boxes.value, { "plan:a": BOX });
   assert.deepEqual(JSON.parse(store.get("debussy:card:42:drafts")!).answers, { 7: { mobile: ANSWER } });
   await unmount();
 });
@@ -52,8 +49,8 @@ test("a browser that keeps nothing still works", async () => {
   keeping({ getItem: broken, setItem: broken, removeItem: broken });
   const { result, unmount } = await mountComposable(() => useCardDrafts(() => "42"));
   await tick(0);
-  result.captures.value = { "board|mobile": SHOT };
-  assert.deepEqual(result.captures.value, { "board|mobile": SHOT });
+  result.boxes.value = { "plan:a": BOX };
+  assert.deepEqual(result.boxes.value, { "plan:a": BOX });
   await unmount();
   keeping(undefined);
   const none = await mountComposable(() => useCardDrafts(() => "42"));
@@ -67,7 +64,6 @@ test("a browser that keeps nothing still works", async () => {
 test("what is begun in a box survives a remount and is forgotten once the box has none left", async () => {
   store.clear();
   keeping(storage);
-  const BOX = { drafts: { q1: ANSWER }, prints: { q1: "p1" } };
   const first = await mountComposable(() => useCardDrafts(() => "42"));
   await tick(0);
   first.result.boxes.value = { "plan:a": BOX };

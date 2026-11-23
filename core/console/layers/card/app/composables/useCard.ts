@@ -1,7 +1,7 @@
 // An open card: its read (read again and again) and its acts (change its type or its title (never its state: its handler moves it), archive it, unarchive it, decide,
-// ask for artifacts for a step ahead, answer a questionnaire (all its answers in one send), answer a line that waits, comment a capture, write to its journal, tell its handler).
+// ask for artifacts for a step ahead, answer a questionnaire (all its answers in one send), answer a line that waits, write to its journal, tell its handler).
 // The detail page speaks to the gateway only through here.
-import type { CardAnswer, CardAnswers, CardComment, CardPrototypeMessage, CardReply } from "../utils/cards";
+import type { CardAnswer, CardAnswers, CardPrototypeMessage, CardReply } from "../utils/cards";
 import { CARD_PROTOTYPE_NOTE, emptyCardWrite } from "../utils/cards";
 import type { Schemas } from "~/utils/gateway.gen";
 
@@ -34,9 +34,6 @@ export function useCard(id: Ref<string>) {
     else await api.write(id.value, { kind: CARD_PROTOTYPE_NOTE, text: m.text });
     await refresh();
   });
-  const commenting = useAct();
-  /** Feedback on captures, one or a batch (all or none), told once to the handler. */
-  const comment = (c: CardComment | CardComment[]) => commenting.run(async () => { await api.comment(id.value, c); await refresh(); });
   const replying = useAct();
   /** The line it answers is named by its place; once written, it no longer waits. */
   const reply = (r: CardReply) => replying.run(async () => { await api.write(id.value, r); await refresh(); });
@@ -64,5 +61,5 @@ export function useCard(id: Ref<string>) {
     await refresh();
   });
 
-  return { talking, talked, talk, ready, data, error, refresh, busy, failure, setType, renaming, rename, archive, unarchive, deciding, decide, asking, demand, answering, answer, prototyping, prototyped, replying, reply, commenting, comment, telling, message, files, tell, writing, line, write };
+  return { talking, talked, talk, ready, data, error, refresh, busy, failure, setType, renaming, rename, archive, unarchive, deciding, decide, asking, demand, answering, answer, prototyping, prototyped, replying, reply, telling, message, files, tell, writing, line, write };
 }

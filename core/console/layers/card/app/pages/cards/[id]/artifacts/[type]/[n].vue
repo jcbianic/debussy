@@ -9,10 +9,8 @@ const id = computed(() => String(route.params.id));
 const type = computed(() => String(route.params.type));
 const n = computed(() => Number(route.params.n));
 const page = useCardArtifactPage(id, type, n);
-const { full, source, outline, data, error, shelf, version, latest, deposit, select, texts, crumbs, back, answering, answer, commenting, comment, prototyping, answerDrafts, captureDrafts, contexts, box, dagLast, dagFresh, boxDrafts, frame, proposal, dropPrototype, sendPrototype, talking, talk, review } = page;
+const { full, source, outline, data, error, shelf, version, latest, deposit, select, texts, crumbs, back, answering, answer, prototyping, answerDrafts, contexts, box, dagLast, dagFresh, boxDrafts, frame, proposal, dropPrototype, sendPrototype, talking, talk, lines, feedback } = page;
 const now = useNow();
-/** The queue of the file's comments, as the rail's queue draws it: each with the file it is on. */
-const queued = computed(() => review.queue.value.map((c) => ({ ...c, path: deposit.value?.name ?? "" })));
 await page.ready;
 useCrumbs(() => crumbs.value);
 const { t } = useI18n();
@@ -30,16 +28,16 @@ useHead({ title: () => t("card.artifactTitle", { label: shelf.value?.label ?? ty
       </BaseMeta>
     </template>
     <CardArtifactPage
-      v-model:source="source" v-model:full="full" v-model:answer-drafts="answerDrafts" v-model:capture-drafts="captureDrafts" v-model:contexts="contexts" v-model:box="box" v-model:dag-last="dagLast" v-model:box-drafts="boxDrafts" :dag-fresh="dagFresh" :shelf="shelf!" :version="version" :latest="latest" :deposit="deposit" :card="data.card.id" :texts="texts"
-      :answering="answering.busy.value" :answer-failure="answering.failure.value" :commenting="commenting.busy.value" :comment-failure="commenting.failure.value"
-      :proposal="proposal" :prototyping="prototyping.busy.value" :prototype-failure="prototyping.failure.value" :lines="review.lines.value" :line-queue="review.queue.value"
-      @file="select" @latest="navigateTo(cardArtifactPath(data.card, shelf!.type, shelf!.versions.at(-1)!.n))" @answer="answer" @comment="comment" @line-comment="review.enqueue" @frame="frame" @send-prototype="sendPrototype" @drop-prototype="dropPrototype"
+      v-model:source="source" v-model:full="full" v-model:answer-drafts="answerDrafts" v-model:contexts="contexts" v-model:box="box" v-model:dag-last="dagLast" v-model:box-drafts="boxDrafts" :dag-fresh="dagFresh" :shelf="shelf!" :version="version" :latest="latest" :deposit="deposit" :card="data.card.id" :texts="texts"
+      :answering="answering.busy.value" :answer-failure="answering.failure.value" :commenting="feedback.sending.value" :comment-failure="feedback.sendFailure.value"
+      :proposal="proposal" :prototyping="prototyping.busy.value" :prototype-failure="prototyping.failure.value" :lines="lines" :feedback="feedback.items.value" :feedback-to="feedback.to.value"
+      @file="select" @latest="navigateTo(cardArtifactPath(data.card, shelf!.type, shelf!.versions.at(-1)!.n))" @answer="answer" @buffer="feedback.add" @send-feedback="feedback.send" @frame="frame" @send-prototype="sendPrototype" @drop-prototype="dropPrototype"
     />
     <CardArtifactTalk
       v-if="deposit?.actor_kind === 'session'" v-model:open="talking" v-model:message="talk.message.value" v-model:files="talk.files.value"
       :name="deposit.actor_name" :chat="talk.chat.value" :now="now" :archived="talk.session.value?.archived" :busy="talk.telling.busy.value" :failure="talk.telling.failure.value" @tell="talk.tell"
     />
-    <span v-if="review.queue.value.length" hidden data-rail-pending data-test="artifact-pending" />
+    <span v-if="feedback.count.value" hidden data-rail-pending data-test="artifact-pending" />
     <template #rail>
       <BaseFold name="card-artifact-back" :title="t('card.artifactPage.back')" icon="i-lucide-arrow-left">
         <UButton v-if="back" :to="back" size="sm" color="neutral" variant="outline" icon="i-lucide-arrow-left" :label="t('card.artifactPage.backToCard')" data-test="artifact-back" />
@@ -47,8 +45,8 @@ useHead({ title: () => t("card.artifactTitle", { label: shelf.value?.label ?? ty
       <BaseFold v-if="outline.length" name="card-artifact-outline" :title="t('card.artifactPage.outline')" icon="i-lucide-list-tree">
         <CardOutline :entries="outline" />
       </BaseFold>
-      <BaseFold v-if="review.lines.value" name="card-artifact-queue" :title="t('card.artifactPage.queue')" icon="i-lucide-list-checks" :count="review.queue.value.length">
-        <CardChangeQueue :queue="queued" :sending="review.sending.value" :failure="review.sendFailure.value" @send="review.send" @discard="review.discard" @amend="review.amend" />
+      <BaseFold name="card-artifact-feedback" :title="t('card.feedback.title', { n: feedback.count.value })" icon="i-lucide-message-square-text" :count="feedback.count.value">
+        <CardFeedback :groups="feedback.rows.value" :to="feedback.to.value" :sending="feedback.sending.value" :failure="feedback.sendFailure.value" @send="feedback.send" @discard="feedback.discard" @amend="feedback.amend" @open="(g, item) => navigateTo(cardFeedbackPath(data!.card, g, item))" />
       </BaseFold>
       <BaseFold v-if="deposit" name="card-artifact-author" :title="t('card.artifactPage.author')" icon="i-lucide-user-round">
         <CardArtifactAuthor :name="deposit.actor_name" :kind="deposit.actor_kind" :archived="talk.session.value?.archived" @discuss="talking = true" />

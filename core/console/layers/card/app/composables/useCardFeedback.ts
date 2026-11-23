@@ -2,7 +2,7 @@
 // puts it all in one batch (`POST /cards/{id}/comments`, all or none, the handler told once). It is kept in `sessionStorage` per card, and shared by every
 // mount on the same card (the card's tab and an artifact's page), so that going between them loses nothing; the files of an item are not kept (a browser
 // keeps none): their names are, to say they were lost. An item marked pruned or gone stays in the buffer and is left out of the send.
-import { cardFeedbackGroups, cardFeedbackRead, cardFeedbackStore, cardKept, type CardComment, type CardFeedbackItem, type CardGroup } from "../utils/cards";
+import { cardFeedbackGroups, cardFeedbackRead, cardFeedbackStore, cardFeedbackTo, cardKept, type CardComment, type CardDetail, type CardFeedbackItem } from "../utils/cards";
 
 const shared = new Map<string, { items: Ref<CardFeedbackItem[]>; users: number }>();
 
@@ -18,7 +18,7 @@ const keep = (card: string, items: CardFeedbackItem[]) => {
 /** What goes to the gateway: the comment alone, without where it was made nor what it quotes. */
 const toComment = ({ artifact, text, validated, line, box, files }: CardFeedbackItem): CardComment => ({ artifact, text, ...(validated !== undefined ? { validated } : {}), ...(line !== undefined ? { line } : {}), ...(box !== undefined ? { box } : {}), ...(files?.length ? { files } : {}) });
 
-export function useCardFeedback(card: () => string, groups: () => readonly CardGroup[] | undefined, refresh: () => Promise<unknown>) {
+export function useCardFeedback(card: () => string, detail: () => Pick<CardDetail, "groups" | "handler"> | null | undefined, refresh: () => Promise<unknown>) {
   const api = useCardsApi();
   const sending = useAct();
   const acquire = (c: string) => {
@@ -43,7 +43,7 @@ export function useCardFeedback(card: () => string, groups: () => readonly CardG
   const add = (item: CardFeedbackItem) => commit([...items.value, item]);
   const amend = (i: number, text: string, files?: File[]) => commit(items.value.map((c, j) => (j === i ? { ...c, text, ...(files ? { files, attached: files.map((f) => f.name) } : {}) } : c)));
   const discard = (i: number) => commit(items.value.filter((_, j) => j !== i));
-  const rows = computed(() => cardFeedbackGroups(items.value, groups() ?? []));
+  const rows = computed(() => cardFeedbackGroups(items.value, detail()?.groups ?? []));
   const sendable = computed(() => rows.value.flatMap((g) => g.rows).filter((r) => r.sendable).sort((a, b) => a.index - b.index));
   /** The sendable items in one request; sent, they leave the buffer and the card is read again, else the whole buffer is kept and `sendFailure` says why. */
   const send = async () => {
@@ -53,5 +53,11 @@ export function useCardFeedback(card: () => string, groups: () => readonly CardG
     if (done) { commit(items.value.filter((_, j) => !sent.has(j))); await refresh(); }
     return done;
   };
-  return { items, rows, count: computed(() => items.value.length), sendable: computed(() => sendable.value.length), add, amend, discard, send, sending: sending.busy, sendFailure: sending.failure };
+  /** Whom the send names: the card's handler, else the session that made the artifact of the first item sent. */
+  const to = computed(() => {
+    const first = sendable.value[0]?.item.artifact;
+    const deposit = detail()?.groups.flatMap((g) => g.types).flatMap((s) => s.versions).flatMap((v) => v.deposits).find((d) => d.id === first);
+    return cardFeedbackTo(detail()?.handler, deposit?.actor_kind === "session" ? deposit.actor_name : "");
+  });
+  return { items, rows, to, count: computed(() => items.value.length), sendable: computed(() => sendable.value.length), add, amend, discard, send, sending: sending.busy, sendFailure: sending.failure };
 }

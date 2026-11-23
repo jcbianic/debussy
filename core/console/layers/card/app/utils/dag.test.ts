@@ -132,9 +132,9 @@ test("what is drafted takes the print of its question once, and keeps it when an
 });
 
 test("the drafts of a box are read back, and a store from before them reads without a fault", () => {
-  const raw = JSON.stringify({ answers: {}, captures: {}, boxes: { "dag:b": entry, "dag:bad": { drafts: 3 } } });
+  const raw = JSON.stringify({ answers: {}, boxes: { "dag:b": entry, "dag:bad": { drafts: 3 } } });
   assert.deepEqual(cardDraftsRead(raw).boxes, { "dag:b": entry });
-  assert.deepEqual(cardDraftsRead(JSON.stringify({ answers: {}, captures: {} })).boxes, {});
+  assert.deepEqual(cardDraftsRead(JSON.stringify({ answers: {} })).boxes, {});
   assert.deepEqual(cardDraftsRead(null).boxes, {});
 });
 

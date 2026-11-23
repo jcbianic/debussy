@@ -1,22 +1,21 @@
 <script setup lang="ts">
 // What a version's page draws of one of its files (the page's body; the page gives the frame, the title and the rail): a text by its numbered
-// lines (`ArtifactSource`: a margin to comment each, its queue is the page's), a markdown formatted unless its source is asked for, a diff tinted, the images of a version of captures in a BaseViewer. A version
+// lines (`ArtifactSource`: a margin to comment each, their buffer is the card's), a markdown formatted unless its source is asked for, a diff tinted, the images of a version of captures in a BaseViewer. A version
 // of several files offers each (the page chooses which is shown); an older version, one whose file was pruned away, a version that
 // is not there and a link (which has no page) say so. A version of captures, a questionnaire and a prototype are read as in the card's tab,
 // as of that version (the newer ones left out), and share its drafts (`v-model:answer-drafts`, `v-model:capture-drafts`): going between
 // the tab and this page loses nothing. A prototype's frame is read again when the page is: it says so; a proposal it made stays.
 import type { CardDagFreshness } from "../../utils/dag";
-import type { CardAnswerDrafts, CardBoxDrafts, CardAnswers, CardArtifact, CardCaptureDrafts, CardComment, CardLineComment, CardShelf, CardVersion } from "../../utils/cards";
+import type { CardAnswerDrafts, CardBoxDrafts, CardAnswers, CardArtifact, CardFeedbackItem, CardShelf, CardVersion } from "../../utils/cards";
 
 const { t } = useI18n();
 const props = defineProps<{
   shelf: CardShelf; version?: CardVersion; latest: boolean; deposit?: CardArtifact; card: number; texts: Readonly<Record<number, string>>;
   dagFresh?: Readonly<Record<string, CardDagFreshness>>; answering?: boolean; answerFailure?: string; commenting?: boolean; commentFailure?: string; proposal?: string; prototyping?: boolean; prototypeFailure?: string;
-  lines?: readonly string[] | null; lineQueue?: readonly CardLineComment[];
+  lines?: readonly string[] | null; feedback?: readonly CardFeedbackItem[]; feedbackTo?: string;
 }>();
-const emit = defineEmits<{ latest: []; file: [id: number]; answer: [a: CardAnswers]; comment: [batch: CardComment[]]; lineComment: [c: CardLineComment]; frame: [el: HTMLIFrameElement, mounted: boolean]; sendPrototype: []; dropPrototype: [] }>();
+const emit = defineEmits<{ latest: []; file: [id: number]; answer: [a: CardAnswers]; buffer: [item: CardFeedbackItem]; sendFeedback: []; frame: [el: HTMLIFrameElement, mounted: boolean]; sendPrototype: []; dropPrototype: [] }>();
 const answerDrafts = defineModel<CardAnswerDrafts>("answerDrafts", { default: () => ({}) });
-const captureDrafts = defineModel<CardCaptureDrafts>("captureDrafts", { default: () => ({}) });
 const boxDrafts = defineModel<CardBoxDrafts>("boxDrafts", { default: () => ({}) });
 const dagLast = defineModel<string>("dagLast", { default: "" });   // the box the arrows chose in the DAG
 const box = defineModel<string>("box", { default: "" });
@@ -62,10 +61,10 @@ const text = computed(() => (props.deposit ? props.texts[props.deposit.id] ?? "â
       <CardQuestionnaire v-if="shelf.form === 'questionnaire'" v-model:drafts="answerDrafts" v-model:contexts="contexts" :shelf="upto" :busy="answering ?? false" :failure="answerFailure ?? ''" @answer="(a) => emit('answer', a)" />
       <CardDag
         v-else-if="shelf.form === 'dag' && dag" v-model:box="box" v-model:last="dagLast" v-model:drafts="boxDrafts" v-model:contexts="contexts" :fresh="dagFresh" :nodes="dag.nodes" :tally="dag.tally" :deposit="dag" :type="shelf.type" :version="{ n: version.n, at: dag.at }" :label="shelf.label"
-        :busy="answering ?? false" :failure="answerFailure ?? ''" :commenting="commenting ?? false" :comment-failure="commentFailure ?? ''" shortcut
-        @answer="(a) => emit('answer', a)" @comment="(c) => emit('comment', [c])"
+        :busy="answering ?? false" :failure="answerFailure ?? ''" shortcut
+        @answer="(a) => emit('answer', a)" @buffer="(item) => emit('buffer', item)"
       />
-      <CardCaptures v-else-if="shelf.form === 'captures'" v-model:queue="captureDrafts" v-model:full="full" :shelf="upto" :card="card" :busy="commenting ?? false" :failure="commentFailure ?? ''" @comment="(batch) => emit('comment', batch)" />
+      <CardCaptures v-else-if="shelf.form === 'captures'" v-model:full="full" :shelf="upto" :card="card" :count="feedback?.length ?? 0" :to="feedbackTo ?? ''" :busy="commenting ?? false" :failure="commentFailure ?? ''" @buffer="(item) => emit('buffer', item)" @send="emit('sendFeedback')" />
       <figure v-else-if="deposit?.pruned" class="card-file" data-pruned data-test="artifact-pruned"><figcaption>{{ t("card.artifactPage.pruned", { name: deposit.name }) }}</figcaption></figure>
       <template v-else-if="shelf.form === 'prototype' && deposit">
         <BaseNotice icon="i-lucide-refresh-cw" data-test="artifact-reload">{{ t("card.artifactPage.reload") }}</BaseNotice>
@@ -85,7 +84,7 @@ const text = computed(() => (props.deposit ? props.texts[props.deposit.id] ?? "â
       </figure>
       <template v-else-if="deposit && cardArtifactIsText(deposit)">
         <BaseMarkdown v-if="cardArtifactIsMarkdown(deposit) && !source" :text="text" outlined class="card-doc card-doc--md" />
-        <CardArtifactSource v-else-if="lines" :form="shelf.form" :deposit="deposit" :lines="lines" :queued="lineQueue" :diff="cardArtifactIsDiff(deposit)" @comment="(c) => emit('lineComment', c)" />
+        <CardArtifactSource v-else-if="lines" :form="shelf.form" :deposit="deposit" :lines="lines" :queued="feedback" :diff="cardArtifactIsDiff(deposit)" @comment="(c) => emit('buffer', { ...c, type: shelf.type, version: version?.n ?? 0 })" />
         <pre v-else class="card-doc">{{ text }}</pre>
       </template>
       <BaseNotice v-else icon="i-lucide-info" data-test="artifact-other">{{ t("card.artifactPage.other") }}</BaseNotice>
