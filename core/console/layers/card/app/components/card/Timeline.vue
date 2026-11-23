@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // A card's journal told as time, as the V4 drew it: where its time went (a sentence, a bar in three parts — work, the Director's wait,
 // the system —, each part's length, its friction), then the frieze of the states it went through, a bar each as long as its time,
-// unfolded into what happened there (the lines of its journal, the runs of its sessions, the Director's waits), each row with its time,
-// its length and its cost. A phase is unfolded at first when it is the card's last or it met friction; a click folds it or unfolds it.
+// unfolded into what happened there (the lines of its journal, the runs of its sessions, the Director's waits, its jobs of the queue), each
+// row with its time, its length and its cost (a job: its wait in line and its execution, two cells, never added). A phase is unfolded at first when it is the card's last or it met friction; a click folds it or unfolds it.
 // Presenter: the brick computed every number.
 import type { CardPhase, CardSplit, CardTimelineView } from "../../utils/cards";
 import type { MessageKey } from "../../../../../app/utils/i18n";
@@ -60,9 +60,20 @@ const said = (x: CardSplit) => parts(x).map((p) => `${say(p.label)} ${lasting(x[
             <li v-for="(r, j) in p.rows" :key="j" :data-kind="r.kind" :data-friction="r.friction || undefined" data-test="card-row">
               <time class="num" :datetime="r.at">{{ hour(r.at) }}</time>
               <UIcon :name="cardRowIcon(r)" class="icon-s" />
-              <span class="timeline__text">{{ cardRowText(r, tongue) }}</span>
-              <span class="num timeline__chip">{{ r.seconds ? lasting(r.seconds) : "" }}</span>
-              <span class="num">{{ r.cost_usd ? usd(r.cost_usd) : "" }}</span>
+              <template v-if="r.kind === 'job'">
+                <span class="timeline__text timeline__job" :title="cardRowText(r, tongue)">
+                  <NuxtLink :to="jobPath(r.job)" data-test="card-job-link">{{ t("card.timeline.job.label", { id: r.job }) }}</NuxtLink>
+                  <code>{{ r.text }}</code><span data-test="card-job-word">{{ cardJobWord(r, tongue) }}</span>
+                  <em v-if="!r.detached" :title="t('card.timeline.job.foregroundHint')" data-test="card-job-foreground">{{ t("card.timeline.job.foreground") }}</em>
+                </span>
+                <span class="num" :data-long="r.long_queue || undefined" :title="t('card.timeline.job.queuedCell')" data-test="card-job-queued">{{ cardJobCells(r, tongue).queued }}</span>
+                <span class="num" :title="t('card.timeline.job.ranCell')" data-test="card-job-ran">{{ cardJobCells(r, tongue).ran }}</span>
+              </template>
+              <template v-else>
+                <span class="timeline__text">{{ cardRowText(r, tongue) }}</span>
+                <span class="num timeline__chip">{{ r.seconds ? lasting(r.seconds) : "" }}</span>
+                <span class="num">{{ r.cost_usd ? usd(r.cost_usd) : "" }}</span>
+              </template>
             </li>
           </ol>
           <button v-else-if="p.rows.length" type="button" class="timeline__more" @click="toggle(p, i)">{{ t("card.timeline.lines", { n: p.rows.length }) }}<UIcon name="i-lucide-chevron-right" class="icon-s" /></button>

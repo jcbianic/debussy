@@ -8,7 +8,7 @@ import { useSkill } from "./useSkill.ts";
 startEach(import.meta.url);
 
 const detail = {
-  skill: { name: "tdd", description: "", source: "acme/s", path: "tdd", state: "pulled", version: "abc1234", update: "", origin: "", agents: [], installed: false },
+  skill: { name: "tdd", description: "", source: "acme/s", path: "tdd", state: "pulled", version: "abc1234", update: "", origin: "", agents: [], folder: "", installed: false },
   text: "# tdd", files: [], diff: [],
 } as SkillDetail;
 

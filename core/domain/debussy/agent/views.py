@@ -638,15 +638,44 @@ class TemplateView(View):
     id: str
     state: Literal["to_pull", "pulled"]
     agent: str = ""  # the agent that comes from it, by its id (ADR 0076): empty while none does
+    source: str = ""  # the library it is offered by (ADR 0088); empty: the package's
+    update: str = (
+        ""  # the short id of the version its source holds when its file differs there from the one pulled (information only, ADR 0088, D4)
+    )
 
 
 class Citation(View):
-    """A command a file of the instance's agents cites: `command` as written, `words` (`thing show`) and `options` (`--id`)."""
+    """A command a file of the instance's agents cites: `command` as written, `words` (`thing show`) and `options` (`--id`), and `wrong`, why
+    the CLI lacks it (or that no list of its commands is known yet)."""
 
     agent: str
     command: str
     words: list[str]
     options: list[str]
+    wrong: str = ""  # why this CLI lacks it (a word that is no command, an option it does not take); empty when it has it
+
+
+class AgentPreview(View):
+    """What the Director reads before a template of a source is pulled (ADR 0088): the file whole (`text`, which a pull writes as it is),
+    then what it grants and asks: the tools allowed and refused, the paths it keeps (`owns`), its model and effort, its skills (`missing_skills`:
+    those the instance's catalogue lacks), the `debussy` commands it cites, and its face, with `face_missing` when the instance has no such
+    image and, when a library offers it, `face_offer`, the avatar to pull (the face is never pulled with the agent)."""
+
+    word: str
+    source: str
+    version: str  # the short id of the commit the file is read at
+    text: str
+    allowed_tools: list[str] = []
+    disallowed_tools: list[str] = []
+    owns: list[str] = []
+    model: str = ""
+    effort: str = ""
+    skills: list[str] = []
+    missing_skills: list[str] = []
+    commands: list[Citation] = []
+    face: str = ""
+    face_missing: bool = False
+    face_offer: str = ""  # the name of the avatar a library offers for a face the instance lacks; empty otherwise
 
 
 class Unfilled(View):
@@ -658,7 +687,7 @@ class Unfilled(View):
 
 
 class SkillSource(View):
-    """A library of skills the instance plugs in (`skills.toml`): where it is read from, the version it is at (the short id of its
+    """A library of skills the instance plugs in (`library.toml`): where it is read from, the version it is at (the short id of its
     commit; empty when it is not copied on this machine) and its funnel: `available`, the skills its copy holds (None when `problem`
     says why it gives nothing: a folder, no longer a library, ADR 0077, or a copy not made yet); `pulled`, the skills pinned from it,
     those made the instance's own included; `adopted`, those of them installed on at least one agent; `used`, those a session called at least once (None when this answer did not read
@@ -672,18 +701,35 @@ class SkillSource(View):
     path: str
     problem: str = ""
     used: int | None = None
+    avatars: int = 0  # the images its `avatars/` offers (ADR 0088)
+    agents: int = 0  # the agent templates its `agents/` offers (ADR 0088)
+
+
+class AvatarView(View):
+    """An avatar of a source's `avatars/` (state `offered`) or pulled into the instance's (`pulled`): its file's name, the source, the version
+    it was pulled at (short; empty while offered), and `update`, the short id of the version its source holds when the image differs there
+    (empty: it does not, or the source cannot say)."""
+
+    name: str
+    source: str
+    state: str
+    version: str = ""
+    update: str = ""
 
 
 class LibrarySkill(View):
     """A skill of the instance's catalogue (ADR 0077): `own`, in its `skills/` folder (written there, or made its own: `origin` says from
-    where); `pulled`, pinned in `skills.toml` at `version`; or `library`, offered by a library it has not pulled. `source` is the library
+    where); `pulled`, pinned in `library.toml` at `version`; or `library`, offered by a library it has not pulled. `source` is the library
     (`skills/` for one of the instance's own), `path` its folder there; `update`, the short id of a newer version of that folder in the
-    library's copy (for one made its own: the library moved since); `agents`, those that install it."""
+    library's copy (for one made its own: the library moved since); `folder`, the folder that holds it, relative to the root of its library
+    (`skills/` for an own one; a library limited to a folder, ADR 0077 D6, from that folder), in posix, `""` at the root; `agents`, those
+    that install it."""
 
     name: str
     description: str
     source: str
     path: str = ""
+    folder: str = ""
     state: Literal["own", "pulled", "library"] = "library"
     version: str = ""
     update: str = ""

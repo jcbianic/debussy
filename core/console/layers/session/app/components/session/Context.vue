@@ -7,7 +7,12 @@ defineProps<{ context: ContextView }>();
 
 <template>
   <div class="sess-context" data-test="context">
-    <BaseGauge :value="context.share" :tone="contextTone(context.level)" :label="`${Math.round(context.share * 100)} %`" :caption="`${tokens(context.used)} / ${tokens(context.window)}`" />
-    <p class="sess-context__left num">{{ $t('session.context.left') }} <b>{{ tokens(Math.max(0, context.window - context.used)) }}</b></p>
+    <BaseGauge
+      :value="context.share ?? 0"
+      :tone="contextTone(context.level)"
+      :label="context.share === null ? '—' : `${Math.round(context.share * 100)} %`"
+      :caption="context.share === null ? `${tokens(context.used)} · ${$t('session.context.unknown')}` : `${tokens(context.used)} / ${tokens(context.window)}`"
+    />
+    <p v-if="context.share !== null" class="sess-context__left num">{{ $t('session.context.left') }} <b>{{ tokens(Math.max(0, context.window - context.used)) }}</b></p>
   </div>
 </template>

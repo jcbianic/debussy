@@ -208,6 +208,7 @@ export function instanceActButton(act: AttentionAct, { t }: Tongue): { label: st
     case "update": return { label: t("instance.acts.update"), icon: "i-lucide-download", confirm: t("instance.acts.updateConfirm") };
     case "start": return { label: t("instance.acts.start"), icon: "i-lucide-message-square-plus" };
     case "open": return { label: t("instance.acts.open"), icon: "i-lucide-arrow-right" };
+    case "library": return { label: t("instance.acts.library"), icon: "i-lucide-arrow-right" };
     default: return null;
   }
 }

@@ -4,16 +4,26 @@ under a first line `template = "<word>"` (ADR 0076): the Director's act, refused
 `init` nor at start; from then on the file is the agent's alone, and the line is only where it comes from (it is not received and makes
 no version).
 
-    Templates(agents, ids, source=, folder=)   over the instance's `agents/` folder (None: no instance), the registry of ids, the folder of
-                                  templates, and the instance's files as read (`Folder`, shared with the brick's service)
-    .list()                       each template and whether the instance has pulled it, with the agent that comes from it (`TemplateView`)
-    .pull(word, caller)           the template copied into `agents/<id>.toml`, the id emitted now; not found, refused to a session, to an agent already from it
+    Templates(agents, ids, source=, folder=, runtime=, fetch=, refresh=, skills=, faces=)   over the instance's `agents/` folder (None: no
+                                  instance), the registry of ids, the folder of templates, the instance's files as read (`Folder`, shared with the
+                                  brick's service), the runtime that keeps the sources' copies, what the catalogue holds (`skills`) and the avatars
+                                  a library offers (`faces`)
+    .list()                       each template and whether the instance has pulled it, with the agent that comes from it (`TemplateView`), the
+                                  package's, then each plugged source's (`source` set; `update`: the version its file moved to there, when it did)
+    .pull(word, caller, source=, version=)  the template copied into `agents/<id>.toml`, the id emitted now; not found, refused to a session, to an agent already from it.
+                                  With a `source` (a library plugged in), the file of its `agents/<word>.toml` at the version its copy holds, as it is
+                                  (no `template` line: its line `[[agent]]` of `library.toml` says where it comes from, ADR 0088, D7). Given the
+                                  `version` the preview showed, REFUSED (MOVED) when the source holds another since: what is written is what was shown
+    .preview(word, source)        what that pull would write and what it grants, read and checked, written nowhere (`AgentPreview`): INVALID
+                                  (BAD_AGENT) for a file that is no TOML, that the grammar refuses (`[[test]]`, a routine) or that carries a
+                                  `template` line; REFUSED (EXISTS) for a template already pulled from that source. Its `commands` carry `wrong`; a pull with one wrong is INVALID (BAD_COMMAND)
     .issue()                      a new id for an agent, emitted: never a file's, nor a template's word
     .adopted(stem)                whether the file `stem` is an agent: an id the registry emitted; the others are refused
     .refusal(stem)                why a file is no agent: nothing emitted its id
     .diff(word)                   the file of the agent from the template against it, line by line
     .resolve(ref)                 the agent a reference names: an id the registry emitted, else the agent from that template, else the word itself; else INVALID
-    .cited()                      the commands the instance's files cite (`Citation`), for the CLI to check against its own
+    .cited()                      the commands the instance's files cite (`Citation`), each with `wrong` against `<runtime>/cli-commands.json`
+                                  (`know(known)`, `remember(runtime, known)`: what the CLI writes; absent, unverified: `relancez debussy start`)
     .unfilled(posts)              the references of `posts` that no agent fills and that name a template
     .rekey(agents)                the files of `agents/` under the ids the ledger's migration drew (ADR 0076, once): renamed, an id emitted for a file
                                   the ledger never cited, `template` said for a template's word; the map of the files that moved"""
@@ -21,25 +31,68 @@ no version).
 from __future__ import annotations
 
 import builtins
+import json
 import tomllib
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 from debussy.agent import learning
 from debussy.agent.folder import Folder
-from debussy.agent.identity import AGENTS, cited, template_of
-from debussy.agent.views import AgentPost, Citation, TemplateView, Unfilled
+from debussy.agent.identity import AGENTS, Agent, cited, parse, template_of, wrong
+from debussy.agent.lockfile import FILE, Line
+from debussy.agent.model import KIND, checked_role
+from debussy.agent.upstream import SHORT, Upstream
+from debussy.agent.views import AgentPost, AgentPreview, Citation, TemplateView, Unfilled
 from debussy.ids import Ids, is_issued
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 
 PACKAGE = Path(__file__).parent / "templates"
+FOLDER = "agents"  # in a source: `agents/<word>.toml`
+LIMIT = 256 * 1024  # a file of an agent is some KB
+COMMANDS = "cli-commands.json"  # in the runtime: the commands the CLI has, written by `debussy start` ({"thing show": ["--id", …], …})
+UNKNOWN = "non vérifiée : la liste des commandes de la CLI manque, relancez debussy start"
+
+
+def remember(runtime: Path, known: Mapping[str, Sequence[str]]) -> None:
+    """The commands the CLI has (each one's path and the options it takes), written where the domain reads them."""
+    runtime.mkdir(parents=True, exist_ok=True)
+    (runtime / COMMANDS).write_text(json.dumps(known, indent=1, sort_keys=True))
+
+
+def offers(root: Path) -> dict[str, Path]:
+    """The templates a source's folder offers in `agents/`, by word (pure reading of a folder)."""
+    here = root / FOLDER
+    return {f.stem: f for f in sorted(here.glob("*.toml")) if f.is_file() and KIND.fullmatch(f.stem)} if here.is_dir() else {}
 
 
 class Templates:
-    def __init__(self, agents: Path | None, ids: Ids, source: Path | None = None, folder: Folder | None = None):
+    def __init__(
+        self,
+        agents: Path | None,
+        ids: Ids,
+        source: Path | None = None,
+        folder: Folder | None = None,
+        *,
+        runtime: Path | None = None,
+        fetch: Callable[[str, Path], None] | None = None,
+        refresh: Callable[[Path], None] | None = None,
+        skills: Callable[[], set[str]] = set,
+        faces: Callable[[], set[str]] = set,
+    ):
         self._agents, self._ids, self._source = agents, ids, source or PACKAGE
+        self._runtime = runtime or (agents.parent / "runtime" if agents is not None else Path("runtime"))
         self._folder = folder or Folder(agents)
+        self._skills, self._faces = skills, faces
+        self._up = Upstream(
+            agents.parent / FILE if agents is not None else None,
+            self._runtime / "skills",
+            kind="agent",
+            check=checked_role,
+            only="seul le Directeur tire un template d'agent (ADR 0032, D6 bis)",
+            fetch=fetch,
+            refresh=refresh,
+        )
         self._adopted: set[str] = set()  # the ids known emitted: the registry never forgets one, so they are asked once
 
     def issue(self) -> str:
@@ -68,14 +121,45 @@ class Templates:
 
     def list(self) -> builtins.list[TemplateView]:
         origins = self._origins()  # the instance's files read once, not once per template
-        return [self._view(id, origins) for id in self._ids_of_templates()]
+        return [*(self._view(id, origins) for id in self._ids_of_templates()), *self._offered()]
 
-    def pull(self, id: str, caller: Caller) -> TemplateView:
+    def know(self, known: Mapping[str, Sequence[str]]) -> None:
+        """The commands the CLI has, written in the runtime (`remember`): what a command cited is checked against."""
+        remember(self._runtime, known)
+
+    def preview(self, word: str, source: str) -> AgentPreview:
+        _, text, agent, path = self._load(word, source)
+        if made := self._from(source, path):
+            raise self._exists(made)
+        face = agent.persona.face or ""
+        missing = bool(face) and not self._has(face)
+        name = face.removeprefix("avatars/")
+        return AgentPreview(
+            word=word,
+            source=source,
+            version=self._up.commit(source),
+            text=text,
+            allowed_tools=list(agent.allowed_tools or ()),
+            disallowed_tools=list(agent.disallowed_tools or ()),
+            owns=[k.path + (" (strict)" if k.mode == "strict" else "") for k in agent.owns or ()],
+            model=agent.model or "",
+            effort=agent.effort or "",
+            skills=list(agent.skills or ()),
+            missing_skills=[s for s in agent.skills or () if s not in self._skills()],
+            commands=self._marked([(word, w, o) for w, o in cited(text)]),
+            face=face,
+            face_missing=missing,
+            face_offer=name if missing and face.startswith("avatars/") and name in self._faces() else "",
+        )
+
+    def pull(self, id: str, caller: Caller, source: str = "", version: str = "") -> TemplateView:
         """The template `id` written as a new agent of the instance, at an id emitted now, not committed, under `template = "<id>"`.
         Refused to a session (the Director's act), when no instance runs and when an agent already comes from it (it is named, and `diff`
         shows the gap); NOT_FOUND for no such template."""
         if caller.kind != "director":
             raise refused("DIRECTOR", "seul le Directeur tire un template d'agent (ADR 0032, D6 bis)")
+        if source:
+            return self._pull_from(id, source, version)
         text = self._text(id)
         if self._agents is None:
             raise refused("NO_INSTANCE", "Debussy tourne sans instance : aucun dépôt où écrire l'agent")
@@ -115,11 +199,7 @@ class Templates:
 
     def cited(self) -> builtins.list[Citation]:
         """The commands each file of the instance's agents cites, in the order of its text."""
-        return [
-            Citation(agent=stem, command="debussy " + " ".join(words), words=words, options=options)
-            for stem in self._read()
-            for words, options in self._folder.read(stem, _cited) or []
-        ]
+        return self._marked([(stem, words, options) for stem in self._read() for words, options in self._folder.read(stem, _cited) or []])
 
     def unfilled(self, posts: Sequence[AgentPost]) -> builtins.list[Unfilled]:
         """The references of the posts (`posts`) that no agent fills (no file of that id, none from that template) and that name a template:
@@ -156,6 +236,95 @@ class Templates:
             (self._agents / f"{old}.toml").unlink()
             moved[old] = new
         return moved
+
+    def _pull_from(self, word: str, source: str, shown: str) -> TemplateView:
+        """`word` of `source` written as a new agent, the file as the preview shows it, and its line `[[agent]]` written."""
+        self._up.writable()
+        version, text, _, path = self._load(word, source)
+        if bad := [c for c in self._marked([(word, w, o) for w, o in cited(text)]) if c.wrong]:
+            raise invalid("BAD_COMMAND", f"{len(bad)} commande(s) citée(s) par {word} n'existent pas dans cette CLI : rien n'est tiré")
+        if shown and not version.startswith(shown):
+            raise refused(
+                "MOVED",
+                f"{source} est passée de {shown} à {version[:SHORT]} depuis l'écran : ce qui a été montré n'est plus ce que la source tient, rien n'est tiré",
+            )
+        if made := self._from(source, path):
+            raise self._exists(made)
+        assert self._agents is not None
+        agent = self.issue()
+        refs, lines = self._up.refs(), self._up.lines()
+        self._agents.mkdir(parents=True, exist_ok=True)
+        (self._agents / f"{agent}.toml").write_text(text)
+        self._up.save(refs, [*lines, Line(agent, source, path, version)])
+        return TemplateView(id=word, state="pulled", agent=agent, source=source)
+
+    def _load(self, word: str, source: str) -> tuple[str, str, Agent, str]:
+        """The file `agents/<word>.toml` of `source` at the version its copy holds: (version, text, the agent it declares, its path in
+        the repository). NOT_FOUND for a source not plugged and a template it does not offer; INVALID for a file that does not read."""
+        refs = self._up.refs()
+        if source not in refs:
+            raise not_found("NO_SOURCE", f"{source!r} n'est pas branchée ; les bibliothèques : {', '.join(refs) or 'aucune'}")
+        root = self._up.root(source)
+        offered = offers(root) if root is not None else {}
+        if word not in offered:
+            raise not_found("NO_TEMPLATE", f"{source} n'offre pas de template {word!r} ; elle offre : {', '.join(offered) or 'aucun'}")
+        path = offered[word].relative_to(self._up.copy(source)).as_posix()
+        version, data = self._up.blob(source, path, LIMIT)
+        try:
+            text = data.decode()
+            table = tomllib.loads(text)
+        except (UnicodeDecodeError, tomllib.TOMLDecodeError) as e:
+            raise invalid("BAD_AGENT", f"{source} : {path} n'est pas du TOML ({e})") from None
+        if "template" in table:
+            raise invalid(
+                "BAD_AGENT",
+                f"{path} porte une ligne `template` : un agent tiré d'un dépôt n'en a pas, sa provenance est sa ligne de library.toml (ADR 0088, D7)",
+            )
+        return version, text, parse(word, table, f"{source}:{path}"), path
+
+    def _marked(self, found: Sequence[tuple[str, builtins.list[str], builtins.list[str]]]) -> builtins.list[Citation]:
+        """The commands cited (agent, words, options), each with why the CLI lacks it; unverified when no list of its commands is known."""
+        try:
+            known = json.loads((self._runtime / COMMANDS).read_text())
+        except OSError, ValueError:
+            known = None
+        return [
+            Citation(agent=a, command="debussy " + " ".join(w), words=w, options=o, wrong=UNKNOWN if known is None else wrong(known, w, o))
+            for a, w, o in found
+        ]
+
+    def _from(self, source: str, path: str) -> Line | None:
+        """The line of the agent already pulled from `path` of `source`."""
+        return next((p for p in self._up.lines() if p.source == source and p.path == path), None)
+
+    def _exists(self, made: Line) -> DomainError:
+        return refused(
+            "EXISTS",
+            f"l'agent {made.name} ({AGENTS}/{made.name}.toml) existe déjà et vient de ce template : le fichier fait foi",
+        )
+
+    def _offered(self) -> builtins.list[TemplateView]:
+        found = []
+        for ref in self._up.refs():
+            if (root := self._up.root(ref)) is not None:
+                for word, file in offers(root).items():
+                    made = self._from(ref, file.relative_to(self._up.copy(ref)).as_posix())
+                    found.append(
+                        TemplateView(
+                            id=word,
+                            state="pulled" if made else "to_pull",
+                            agent=made.name if made else "",
+                            source=ref,
+                            update=self._up.moved(made) if made else "",
+                        )
+                    )
+        return found
+
+    def _has(self, face: str) -> bool:
+        """Whether the instance's repository holds the image `face` names (a path out of it holds none)."""
+        if self._agents is None or face.startswith("/") or ".." in face.split("/"):
+            return False
+        return (self._agents.parent / face).is_file()
 
     def _ids_of_templates(self) -> builtins.list[str]:
         return sorted(f.stem for f in self._source.glob("*.toml"))

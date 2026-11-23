@@ -29,6 +29,8 @@ refused:
     conflict(agents, of=)      the first two agents that keep the same path or nested ones, in words naming both; None when none does
     owning(id, agents)         what the first message of an agent's session tells of the documents kept (its own, the others')
     cited(text)                the `debussy …` commands a file's text cites: the words of each, then its options
+    wrong(known, words, options)  why a command cited is wrong against the commands the CLI has (`known`: each command's path, `thing show`,
+                               and the options it takes; a group's too): a word that is no command, an option it does not take; empty when right
     shown_names(agents, templates)  what a person reads of each agent, by id: never its id, two of a name told apart"""
 
 from __future__ import annotations
@@ -207,6 +209,22 @@ def cited(text: str) -> list[tuple[list[str], list[str]]]:
         if words:
             found.append((words, [t.split("=")[0] for t in tokens if re.fullmatch(r"--[a-z][a-z-]*(=.*)?", t)]))
     return found
+
+
+def wrong(known: Mapping[str, Sequence[str]], words: Sequence[str], options: Sequence[str]) -> str:
+    """Why a cited command is wrong: a word that is no command, or an option its command does not take; empty when it is right.
+    A command that is no group takes the words after it as arguments."""
+    walked: list[str] = []
+    for word in words:
+        if walked and not any(k.startswith(" ".join(walked) + " ") for k in known):
+            break
+        path = " ".join([*walked, word])
+        if path not in known:
+            return f"no command `debussy {path}`"
+        walked.append(word)
+    path = " ".join(walked)
+    unknown = [o for o in options if o not in {*known.get(path, ()), "--help"}]
+    return f"`debussy {path}` takes no {', '.join(unknown)}" if unknown else ""
 
 
 UNNAMED = "agent sans nom"  # what is read of an agent with neither a persona nor a template

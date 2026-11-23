@@ -204,6 +204,13 @@
       "zoomReset": "Zoom to 100%",
       "zoomIn": "Zoom in"
     },
+    "job": {
+      "label": "Job {id}",
+      "more": "+{n}",
+      "queued": "queued {span}",
+      "both": "{queued} queued · running {run}",
+      "pip": "Job {id}: {times}"
+    },
     "tile": {
       "stalledTitle": "Its handler has stopped without a word for longer than the board's watch allows.",
       "stalledTold": "Reported to {keeper} at {hour}, try {n}/{tries}",
@@ -251,7 +258,6 @@
       },
       "wait": {
         "handler": "Its handler must {on}",
-        "job": "Job {on}",
         "delegation": "Waiting for the {on}",
         "stage": "Its stage steward has it"
       },
@@ -518,6 +524,9 @@
       "unfilled": {
         "title": "{n} agent with no file holds a post: generic | {n} agents with no file hold a post: generic",
         "one": "{agent} ({posts}): debussy instance agents pull --template {agent}"
+      },
+      "template_changed": {
+        "title": "{n} avatar changed in its source: {names} | {n} avatars changed in their source: {names}"
       }
     },
     "curtain": {

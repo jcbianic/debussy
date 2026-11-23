@@ -6,7 +6,7 @@ import { attentionWords, changeSaid, type Attention } from "./attention.ts";
 
 const fr = tongueOf("fr");
 const en = tongueOf("en");
-const facts = { act: "", session: "", session_name: "", session_title: "", status: "", why: "", cycle: "", count: 0, by: "", latest: "", running: "", source: "", updatable: false, changes: [], unfilled: [], ledger: 0, reads: 0 };
+const facts = { act: "", session: "", session_name: "", session_title: "", status: "", why: "", cycle: "", count: 0, by: "", latest: "", running: "", source: "", updatable: false, changes: [], unfilled: [], template: "", name: "", ledger: 0, reads: 0 };
 const a = (over: object): Attention => ({ ...facts, tone: "warn", ...over }) as unknown as Attention;
 const both = (item: Attention, french: [string, string], english: [string, string]) => {
   const f = attentionWords(item, fr), e = attentionWords(item, en);
@@ -64,4 +64,10 @@ test("a changed definition lists its fields, an extension's off and reconfigured
   const one = a({ kind: "unfilled", count: 1, unfilled: [{ agent: "hr", posts: ["Poste (B)"] }] });
   both(one, ["1 agent sans fichier tenant un poste : générique", "hr (Poste (B)) : debussy instance agents pull --template hr"], ["1 agent with no file holds a post: generic", "hr (Poste (B)): debussy instance agents pull --template hr"]);
   assert.equal(attentionWords(a({ kind: "unfilled", count: 2, unfilled: [] }), fr).title, "2 agents sans fichier tenant un poste : génériques");
+  both(a({ kind: "template_changed", tone: "info", act: "library", count: 2, names: ["a.png", "b.png"] }),
+    ["2 avatars ont changé dans leur source : a.png, b.png", ""],
+    ["2 avatars changed in their source: a.png, b.png", ""]);
+  both(a({ kind: "template_changed", tone: "info", act: "library", count: 1, names: ["a.png"] }),
+    ["1 avatar a changé dans sa source : a.png", ""],
+    ["1 avatar changed in its source: a.png", ""]);
 });

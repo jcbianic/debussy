@@ -65,6 +65,7 @@ from typing import cast
 from debussy.agent import identity, learning, rewording
 from debussy.agent import model as d
 from debussy.agent import skills as words
+from debussy.agent.avatars import Avatars
 from debussy.agent.conversation import free, live
 from debussy.agent.conversation import pick as chosen
 from debussy.agent.documents import Documents
@@ -176,6 +177,10 @@ class Assignments:
         self.skills = skills or Library(
             agents, agents.parent / "runtime" if agents is not None else Path("runtime")
         )  # the libraries, the catalogue, what is installed
+        self.avatars = Avatars(
+            agents.parent if agents is not None else None,
+            runtime or (agents.parent / "runtime" if agents is not None else Path("runtime")),
+        )  # the avatars pulled from the libraries (ADR 0088)
         self.documents = Documents(
             agents, runtime or (agents.parent / "runtime" if agents is not None else Path("runtime")), self._owned, repo, clock
         )  # the documents an agent keeps, read and edited from its page (ADR 0068); `repo`: where the Product's clone is
@@ -184,8 +189,13 @@ class Assignments:
             self._ids.seed([f.stem for f in agents.glob("*.toml") if is_issued(f.stem)], "agent")
         self._folder = Folder(agents)  # the instance's files, read again only when they change
         self.templates = Templates(
-            agents, self._ids, folder=self._folder
-        )  # the templates the package carries: list, pull, diff, cited (ADR 0032, D6 bis)
+            agents,
+            self._ids,
+            folder=self._folder,
+            runtime=runtime,
+            skills=lambda: self.skills.installable(),
+            faces=lambda: {a.name for a in self.avatars.list() if a.state == "offered"},
+        )  # the templates the package carries and the libraries offer: list, preview, pull, diff, cited (ADR 0032, D6 bis; ADR 0088)
         self._lock = ledger.lock
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -580,7 +590,7 @@ class Assignments:
         """The agents a post may name: those the instance declares, a file each (one that nothing emitted is none: ADR 0076), and those
         a template of the package gives (an agent with no file is generic, and the instance's attention says which template to pull:
         ADR 0042, D1 bis)."""
-        return sorted({*(f for f in self._files() if self.templates.adopted(f)), *(t.id for t in self.templates.list())})
+        return sorted({*(f for f in self._files() if self.templates.adopted(f)), *(t.id for t in self.templates.list() if not t.source)})
 
     def kinds(self) -> dict[str, str]:
         """The kind of post each agent holds, by id, the first the bricks above give it: what the instance's `[priority]` orders sessions
@@ -819,7 +829,8 @@ class Assignments:
         waits for its relief (never one going: ADR 0042, D5)."""
         if current is None or current.context is None or current.live:
             return False
-        return current.context.share >= self._at(a, current)
+        share = current.context.share
+        return share is not None and share >= self._at(a, current)
 
     def face(self, id: str) -> Path:
         """The image the agent's persona names (`face`), in the instance's repository: NOT_FOUND when it names none or there is no such

@@ -20,6 +20,16 @@ def filled(w, t, used, result="fini"):
     w.sessions.sweep()
 
 
+def test_a_run_lost_at_143k_on_a_one_million_window_model_does_not_give_way(world):
+    first = tell(world, "un")
+    world.agent.init(first.run, model="claude-sonnet-5-5")
+    world.agent.usage(first.run, used=143_000)  # no window said, lost before its `result`
+    world.agent.vanish(first.run)
+    world.sessions.sweep()
+    second = tell(world, "deux", LaunchTerms(at=0.7, instructions="Tu mènes le ticket 12."))  # 14 %, not 72 % of 200 000
+    assert (second.outcome, second.session) == ("resumed", first.session)
+
+
 def test_a_tell_past_the_threshold_starts_a_new_session_of_the_same_owner_and_role(world):
     first = tell(world, "un")
     filled(world, first, 150_000, result="J'ai fini l'étape 2.")  # 75 %

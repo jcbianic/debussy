@@ -1,5 +1,5 @@
 // An agent's skills (ADR 0066), from its page: what is installed with its use, the instance's catalogue, and a skill explored before it
-// is installed (the libraries are the page Skills': useSkills). Read on demand, only while its tab is shown (the use reads every session's
+// is installed (the sources are the page Library's: useLibrary). Read on demand, only while its tab is shown (the use reads every session's
 // stream), and again after each act; an answer that says the same leaves the data as it is. A refusal of the brick stays in `failure`.
 import type { Installed, LibrarySkill, SkillDetail, SkillUsage } from "../utils/agentSkills";
 

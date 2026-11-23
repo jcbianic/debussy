@@ -104,11 +104,34 @@
 .skills-row__main .agent-skill-name { align-self: flex-start; text-align: left; overflow-wrap: anywhere; }
 .skills-row__desc { display: -webkit-box; overflow: hidden; line-clamp: 2; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .skills-row__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--sk-ink2); font-size: 12px; }
+.library-avatars { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; }
+.library-avatar { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); text-align: center; min-width: 0; }
+.library-avatar > b { max-width: 100%; overflow-wrap: anywhere; }
+.avatar-change { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; }
+.avatar-change__one { display: grid; gap: 4px; margin: 0; justify-items: center; }
+.avatar-change__one img { width: 112px; height: 112px; object-fit: cover; border-radius: 50%; background: var(--sk-raised); border: 1px solid var(--sk-line); }
+.avatar-change__one figcaption { color: var(--sk-ink2); font-size: 12px; }
+.avatar-change__acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.library-avatar .skills-row__meta { justify-content: center; }
+.library-avatar__image { width: 112px; height: 112px; object-fit: cover; border-radius: 50%; background: var(--sk-bg); border: 1px solid var(--sk-line); }
+.library-avatar__thumb { width: 28px; height: 28px; object-fit: cover; border-radius: 50%; border: 1px solid var(--sk-line); margin-right: 6px; vertical-align: middle; }
+.template-screen { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.template-screen__grants { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0; }
+.template-screen__grants dt { color: var(--sk-ink2); font-size: 12px; }
+.template-screen__grants dd { margin: 0; font-size: 13px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; overflow-wrap: anywhere; }
+.template-screen__item--line { flex-basis: 100%; }
+.template-screen__text { margin: 0; padding: 10px; max-height: 260px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); font-size: 12px; }
 .skills-row__figures { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; color: var(--sk-ink2); font-size: 12px; }
 .skills-row__figure { display: flex; gap: 6px; }
 .skills-row__figure dt { margin: 0; }
 .skills-row__figure dd { margin: 0; color: var(--sk-ink); }
 .skills-row__acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.skills-fold .fold__title { font-family: var(--sk-font-mono); font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--sk-ink); overflow-wrap: anywhere; }
+.skills-fold .fold__head { flex-wrap: wrap; row-gap: 4px; line-height: 1.3; }   /* under 640px the head wraps instead of overflowing */
+.skills-folder { margin: 10px 0 4px; font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--sk-ink2); overflow-wrap: anywhere; }
+.skills-folder:first-child { margin-top: 0; }
+.skills-folder span { margin-left: 4px; font-weight: 400; }
+.skills-empty { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border: 1px dashed var(--sk-line); border-radius: var(--sk-radius); }
 .skill-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); gap: 20px; align-items: start; }
 .skill-page__main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 @media (width <= 900px) { .skill-page { grid-template-columns: minmax(0, 1fr); } }
@@ -119,3 +142,23 @@
 .agent-evolve__item > span { display: flex; flex-direction: column; line-height: 1.3; }
 .agent-evolve__item b { font-weight: 500; }
 .agent-evolve__item small { color: var(--sk-ink3); font-size: 11.5px; }
+
+/* The agents a skill is installed on: faces on the line, a popover that lists them (a sheet at the bottom of the screen on a small one). */
+.skill-holders { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit; }
+button.skill-holders { cursor: pointer; border-radius: 999px; }
+button.skill-holders:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: 2px; }
+button.skill-holders .persona__face { margin-left: -6px; border: 2px solid var(--sk-raised); }
+button.skill-holders .persona__face:first-child { margin-left: 0; }
+.skill-holders--none { color: var(--sk-ink2); }
+.holders-pop { min-width: 240px; max-width: min(360px, 92vw); padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+.holders-pop__list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; max-height: 50vh; overflow-y: auto; }
+.holders-pop__row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.holders-pop__name { display: flex; flex-direction: column; min-width: 0; text-decoration: none; color: inherit; }
+.holders-pop__name:hover b, .holders-pop__name:focus-visible b { text-decoration: underline; }
+.holders-pop__unknown { font-family: var(--sk-mono, monospace); font-size: 12px; overflow-wrap: anywhere; }
+.holders-pop__manage { align-self: flex-end; font-size: 12px; }
+@media (max-width: 640px) {
+  [data-reka-popper-content-wrapper]:has(> .holders-sheet) { position: fixed !important; inset: auto 0 0 0 !important; transform: none !important; min-width: 0 !important; width: 100% !important; }
+  .holders-sheet { width: 100%; border-radius: var(--sk-radius) var(--sk-radius) 0 0; }
+  .holders-pop { max-width: none; padding: 16px; }
+}

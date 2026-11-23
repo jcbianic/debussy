@@ -1,6 +1,7 @@
 """library: the skills an agent can have (ADR 0066, ADR 0077). The instance plugs libraries in (Git repositories, written in its
-`skills.toml`, each copied into the runtime) and pulls the skills it wants from them: a pin of `skills.toml` (committed) says a skill's
-library, folder and version, and the runtime keeps it downloaded at that version, where no agent reads it. A skill of the instance lives
+`library.toml`, each copied into the runtime) and pulls the skills it wants from them: a line of `library.toml` (committed) says a skill's
+library, folder and version, and the runtime keeps it downloaded at that version, where no agent reads it. What comes from a repository
+(Git, the copies, the lockfile, the versions) is the upstream's (`upstream.py`, ADR 0088); the library reads skills in what it hands back. A skill of the instance lives
 in its `skills/` folder, committed: written there, or made its own from a pulled one. The catalogue is the instance's skills and those
 pulled; an agent has those installed on it (`skills = [...]` in its file, the Director's act) and no other: its session runs on those
 alone, never the skills of the repository it works in.
@@ -9,7 +10,7 @@ alone, never the skills of the repository it works in.
     .sources()                      the libraries plugged in, each with its funnel (offered, pulled, installed) and the version its copy is at (`SkillSource`)
     .add(ref, caller)               a library plugged in, a whole repository or one of its folders: the Director's; refused when it
                                     holds no skill, is plugged already, or names a folder off its default branch or not in it
-    .remove(ref, caller)            a library unplugged, its pins with it; refused while an agent installs one of its skills pulled
+    .remove(ref, caller)            a library unplugged, its lines with it; refused while an agent installs one of its skills pulled
     .update(ref, caller)            the copies of the libraries read again (one, or each when `ref` is empty): « Vérifier »
     .catalogue(id)                  every skill: the instance's, pulled, or offered by a library, with its state, version, update and
                                     agents (`LibrarySkill`), those of the agent `id` marked installed
@@ -34,29 +35,15 @@ import hashlib
 import shutil
 from collections.abc import Callable, Collection
 from dataclasses import dataclass, replace
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
-from debussy import git
 from debussy.agent import context
+from debussy.agent.avatars import offers
 from debussy.agent.identity import AGENTS, Agent
-from debussy.agent.skills import (
-    FILE,
-    OWN,
-    SKILL,
-    Pin,
-    Source,
-    checked_skill,
-    front_matter,
-    funnel,
-    is_folder,
-    new_skill,
-    parse_source,
-    read_file,
-    set_skills,
-    skills_of,
-    slug,
-    write_file,
-)
+from debussy.agent.lockfile import FILE, Line, Source, is_folder, parse_source
+from debussy.agent.skills import OWN, SKILL, checked_skill, front_matter, funnel, new_skill, set_skills, skills_of
+from debussy.agent.templates import offers as offered_agents
+from debussy.agent.upstream import SHORT, Upstream
 from debussy.agent.views import LibrarySkill, SkillDetail, SkillSource
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
@@ -64,13 +51,21 @@ from debussy.kernel.errors import DomainError, invalid, not_found, refused
 SKIPPED = {"node_modules"}  # and every hidden folder
 DEPTH = 5
 FILES = 100
-SHORT = 7  # a version as shown
 
 
 def _described(folder: Path | None) -> str:
     """What a skill's `SKILL.md` says it is for (its head's `description`); empty when there is none to read."""
     text = (folder / SKILL).read_text(errors="replace") if folder is not None and (folder / SKILL).is_file() else ""
     return front_matter(text).get("description", "")
+
+
+def _parent(path: Path | PurePosixPath | str, root: Path | PurePosixPath | str = "") -> str:
+    """The folder that holds the skill at `path`, relative to `root` (posix, `""` at the root); the whole parent when `path` is not under it."""
+    here = PurePosixPath(Path(path).as_posix())
+    base = PurePosixPath(Path(root).as_posix())
+    if here.is_relative_to(base):
+        here = here.relative_to(base)
+    return "" if (parent := here.parent.as_posix()) == "." else parent
 
 
 def _hidden(rel: Path) -> bool:
@@ -103,11 +98,11 @@ class Isolation:
 
 @dataclass(frozen=True)
 class _Found:
-    """A skill of the catalogue as read here: its view, the folder that holds it now (None: not on this machine) and its pin."""
+    """A skill of the catalogue as read here: its view, the folder that holds it now (None: not on this machine) and its line."""
 
     view: LibrarySkill
     folder: Path | None
-    pin: Pin | None
+    pin: Line | None
 
 
 class Library:
@@ -116,76 +111,51 @@ class Library:
         agents: Path | None,
         runtime: Path,
         *,
-        fetch: Callable[[str, Path], None] = git.clone,
-        refresh: Callable[[Path], None] = git.update,
+        fetch: Callable[[str, Path], None] | None = None,
+        refresh: Callable[[Path], None] | None = None,
     ):
-        self._agents, self._fetch, self._refresh = agents, fetch, refresh
-        self._file = agents.parent / FILE if agents is not None else None
+        self._agents = agents
         self._own = agents.parent / OWN if agents is not None else None
-        self._kept, self._pulled, self._context = (
-            runtime / "skills" / "sources",
-            runtime / "skills" / "pulled",
-            runtime / "skills" / "context",
+        self._up = Upstream(
+            agents.parent / FILE if agents is not None else None,
+            runtime / "skills",
+            kind="skill",
+            check=checked_skill,
+            only="seul le Directeur gère les skills de l'instance et en installe sur un agent (ADR 0066)",
+            fetch=fetch,
+            refresh=refresh,
         )
+        self._context = runtime / "skills" / "context"
 
     # ------------------------------------------------------------------------------------------------------------------ libraries
 
     def sources(self, called: Collection[str] | None = None) -> builtins.list[SkillSource]:
         """`called`: the skills' names that sessions called, as the catalogue says them; given, each library also says how many of its
         adopted skills were (`used`)."""
-        refs, pins = self._read()
+        lines = self._up.lines()
         held = self._holders()
-        return [self._shown(r, pins, held, called) for r in refs]
+        return [self._shown(r, lines, held, called) for r in self._up.refs()]
 
     def add(self, ref: str, caller: Caller) -> SkillSource:
-        """The library `ref` plugged in (written in `skills.toml`), a whole repository or one of its folders. Refused to a session, without
+        """The library `ref` plugged in (written in `library.toml`), a whole repository or one of its folders. Refused to a session, without
         an instance and for a library plugged already; INVALID for a folder of this machine (ADR 0077, D4), a branch other than the
         repository's default (BRANCH: its copy follows that one alone), a folder the repository does not hold (NO_SUCH_FOLDER) or a
         library with no skill; NOT_FOUND for a repository that does not answer."""
         self._director(caller)
         source = parse_source(ref)
-        self._need_file()
-        refs, pins = self._read()
-        if source.ref in refs:
-            raise refused("EXISTS", f"{source.ref} est déjà branchée : « Vérifier » la relit")
-        here = self._copy(source.ref)
-        shutil.rmtree(here, ignore_errors=True)
-        self._fetch(source.where, here)
-        problem = self._unfit(source, here)
-        if problem is not None:
-            shutil.rmtree(here, ignore_errors=True)
-            raise problem
-        self._write([*refs, source.ref], pins)
-        return self._shown(source.ref, pins, self._holders())
+        self._up.plug(source, caller, lambda root: self._unfit(source, root))
+        return self._shown(source.ref, self._up.lines(), self._holders())
 
     def remove(self, ref: str, caller: Caller) -> None:
-        """The library `ref` unplugged: its pins go with it, and its copy. Refused while an agent installs one of the skills pulled from
+        """The library `ref` unplugged: its lines go with it, and its copy. Refused while an agent installs one of the skills pulled from
         it; the skills made the instance's own stay."""
-        self._director(caller)
-        refs, pins = self._read()
-        ref = ref.strip()
-        if ref not in refs:
-            raise not_found("NO_SOURCE", f"{ref!r} n'est pas branchée ; les bibliothèques : {', '.join(refs) or 'aucune'}")
         holders = self._holders()
-        used = [p.name for p in pins if p.source == ref and not p.own and holders.get(p.name)]
-        if used:
-            raise refused("IN_USE", f"{', '.join(used)} de {ref} sont installés sur des agents : désinstallez-les d'abord")
-        if not is_folder(ref):
-            shutil.rmtree(self._copy(ref), ignore_errors=True)
-        self._write([r for r in refs if r != ref], [p for p in pins if p.source != ref or p.own])
+        self._up.unplug(ref, caller, lambda lines: [p.name for p in lines if holders.get(p.name)])
 
     def update(self, ref: str, caller: Caller) -> builtins.list[SkillSource]:
         """The copies of the libraries read again from their repositories (`ref`, or each when it is empty): what the updates are read
         against. A copy not made yet on this machine is made."""
-        self._director(caller)
-        refs = self._read()[0]
-        if ref.strip() and ref.strip() not in refs:
-            raise not_found("NO_SOURCE", f"{ref!r} n'est pas branchée ; les bibliothèques : {', '.join(refs) or 'aucune'}")
-        for r in [ref.strip()] if ref.strip() else refs:
-            if is_folder(r):
-                continue
-            here = self._copy(r)
-            self._refresh(here) if here.is_dir() else self._fetch(parse_source(r).where, here)
+        self._up.refresh(ref, caller)
         return self.sources()
 
     # ------------------------------------------------------------------------------------------------------------------ catalogue
@@ -197,14 +167,14 @@ class Library:
         return [f.view.model_copy(update={"installed": f.view.name in have}) for f in self._found().values()]
 
     def installable(self) -> set[str]:
-        pins = self._read()[1]
+        pins = self._up.lines()
         return set(self._own_skills()) | {p.name for p in pins if not p.own}
 
     def show(self, name: str) -> SkillDetail:
         found = self._need(name)
         folder = found.folder
         if found.view.state == "pulled" and found.pin is not None:
-            folder = self._download(found.pin) or folder
+            folder = self._up.at(found.pin) or folder
         text = (folder / SKILL).read_text(errors="replace") if folder is not None and (folder / SKILL).is_file() else ""
         files = (
             sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file() and not _hidden(p.relative_to(folder)))
@@ -213,19 +183,18 @@ class Library:
         )
         diff: builtins.list[str] = []
         if found.view.update and found.pin is not None:
-            copy = self._copy(found.pin.source)
-            diff = git.changes(copy, found.pin.version, git.revision(copy) or "", found.pin.path)
+            diff = self._up.changes(found.pin)
         return SkillDetail(skill=found.view, text=text, files=[f for f in files if f != SKILL][:FILES], diff=diff)
 
     # ------------------------------------------------------------------------------------------------------------------ pulled
 
     def pull(self, names: builtins.list[str], caller: Caller) -> builtins.list[str]:
-        """`names` pulled from the libraries that offer them, at the version their copy holds: downloaded, then pinned in `skills.toml`.
+        """`names` pulled from the libraries that offer them, at the version their copy holds: downloaded, then pinned in `library.toml`.
         One pulled already or the instance's own is left as it is; NOT_FOUND (NO_SKILL), before anything is written, for a name no
         library offers. Returns those pulled now."""
         self._director(caller)
-        self._need_file()
-        refs, pins = self._read()
+        self._up.writable()
+        refs, pins = self._up.refs(), self._up.lines()
         found = self._found()
         unknown = [n for n in names if n not in found]
         if unknown:
@@ -235,44 +204,43 @@ class Library:
             return []
         added = []
         for f in fresh:
-            copy = self._copy(f.view.source)
-            version = git.revision(copy)
+            version = self._up.head(f.view.source)
             if version is None:
                 raise not_found("UPSTREAM", f"la copie de {f.view.source} ne dit pas sa version : « Vérifier » la refait")
-            pin = Pin(f.view.name, f.view.source, f.view.path, version)
-            if self._download(pin) is None:
+            pin = Line(f.view.name, f.view.source, f.view.path, version)
+            if self._up.at(pin) is None:
                 raise not_found("UPSTREAM", f"{f.view.name} ne se télécharge pas de {f.view.source} à {version[:SHORT]}")
             added.append(pin)
-        self._write(refs, [*pins, *added])
+        self._up.save(refs, [*pins, *added])
         return [p.name for p in added]
 
     def upgrade(self, names: builtins.list[str], caller: Caller) -> builtins.list[str]:
         """Skills pulled moved to their update: their pin to the version the library's copy holds, downloaded first. With no name, each
         that has one. REFUSED (NOT_PULLED) for a name not pulled; one with no update is left as it is. Returns those moved."""
         self._director(caller)
-        refs, pins = self._read()
+        refs, pins = self._up.refs(), self._up.lines()
         found = self._found()
         stray = [n for n in names if n not in found or found[n].view.state != "pulled"]
         if stray:
             raise refused("NOT_PULLED", f"{', '.join(stray)} : pas un skill tiré ; seul un skill tiré se met à jour")
         targets = set(names) or {n for n, f in found.items() if f.view.state == "pulled" and f.view.update}
-        moved: dict[str, Pin] = {}
+        moved: dict[str, Line] = {}
         for p in pins:
             if p.own or p.name not in targets or not found[p.name].view.update:
                 continue
-            version = git.revision(self._copy(p.source)) or p.version
+            version = self._up.head(p.source) or p.version
             new = replace(p, version=version)
-            if self._download(new) is None:
+            if self._up.at(new) is None:
                 raise not_found("UPSTREAM", f"{p.name} ne se télécharge pas de {p.source} à {version[:SHORT]}")
             moved[p.name] = new
-        self._write(refs, [moved.get(p.name, p) for p in pins])
+        self._up.save(refs, [moved.get(p.name, p) for p in pins])
         return sorted(moved)
 
     def drop(self, names: builtins.list[str], caller: Caller) -> builtins.list[str]:
         """Skills out of the catalogue: one pulled loses its pin, one of the instance its folder in `skills/`. NOT_FOUND (NO_SKILL) for a
         name the catalogue does not hold; REFUSED (INSTALLED) while an agent installs one: nothing is done then."""
         self._director(caller)
-        refs, pins = self._read()
+        refs, pins = self._up.refs(), self._up.lines()
         found = self._found()
         stray = [n for n in names if n not in found or found[n].view.state == "library"]
         if stray:
@@ -287,7 +255,7 @@ class Library:
             folder = found[n].folder
             if found[n].view.state == "own" and folder is not None:
                 shutil.rmtree(folder)
-        self._write(refs, [p for p in pins if p.name not in names])
+        self._up.save(refs, [p for p in pins if p.name not in names])
         return list(dict.fromkeys(names))
 
     # ------------------------------------------------------------------------------------------------------------------ the instance's
@@ -296,7 +264,7 @@ class Library:
         """A skill pulled made the instance's own: its files copied into `skills/<name>/`, to edit; its pin kept, `own = true`, to say
         where it came from. REFUSED (NOT_PULLED) for one not pulled, (EXISTS) when `skills/` holds that name already."""
         self._director(caller)
-        refs, pins = self._read()
+        refs, pins = self._up.refs(), self._up.lines()
         found = self._found().get(name)
         if found is None or found.view.state != "pulled" or found.pin is None:
             raise refused("NOT_PULLED", f"{name} : pas un skill tiré ; seul un skill tiré se fait sien")
@@ -304,17 +272,17 @@ class Library:
         target = self._own / name
         if target.exists():
             raise refused("EXISTS", f"{OWN}/{name} existe déjà dans le dépôt de l'instance")
-        folder = self._download(found.pin)
+        folder = self._up.at(found.pin)
         if folder is None:
             raise not_found("UPSTREAM", f"{name} ne se télécharge pas de {found.pin.source}")
         shutil.copytree(folder, target)
-        self._write(refs, [replace(p, own=True) if p.name == name else p for p in pins])
+        self._up.save(refs, [replace(p, own=True) if p.name == name else p for p in pins])
 
     def write(self, name: str, description: str, caller: Caller) -> None:
         """A skill of the instance written from nothing: `skills/<name>/SKILL.md`, its head saying its name and description. INVALID for a
         name Claude Code would not take; REFUSED (EXISTS) for a name the catalogue holds."""
         self._director(caller)
-        self._need_file()
+        self._up.writable()
         assert self._own is not None
         checked_skill(name)
         if name in self._found() or (self._own / name).exists():
@@ -369,12 +337,12 @@ class Library:
         """What keeps a session of `role` to its own skills: the folder of each skill installed on it, and what the repository's `CLAUDE.md`
         files say, given back as a file of instructions. Read at every launch, so it writes a file only when its content is new (a context
         file is named by its content); a skill pulled and not on this machine yet is downloaded, and left out when it cannot be."""
-        pins = self._read()[1]
+        pins = self._up.lines()
         own = self._own_skills()
         pinned = {p.name: p for p in pins if not p.own}
         folders: dict[str, str] = {}
         for n in dict.fromkeys(role.skills or ()):
-            folder = own.get(n) or (self._download(pinned[n]) if n in pinned else None)
+            folder = own.get(n) or (self._up.at(pinned[n]) if n in pinned else None)
             if folder is not None:
                 folders[n] = str(folder)
         file = ""
@@ -391,55 +359,43 @@ class Library:
     # ------------------------------------------------------------------------------------------------------------------ internal
 
     def _director(self, caller: Caller) -> None:
-        if caller.kind != "director":
-            raise refused("DIRECTOR", "seul le Directeur gère les skills de l'instance et en installe sur un agent (ADR 0066)")
+        self._up.director(caller)
 
-    def _need_file(self) -> Path:
-        if self._file is None:
-            raise refused("NO_INSTANCE", "Debussy tourne sans instance : aucun dépôt où écrire les skills")
-        return self._file
+    def _shown(self, ref: str, lines: builtins.list[Line], held: Collection[str], called: Collection[str] | None = None) -> SkillSource:
+        pulled, adopted, used = funnel(ref, lines, held, called)
 
-    def _read(self) -> tuple[builtins.list[str], builtins.list[Pin]]:
-        return read_file(self._file.read_text()) if self._file is not None and self._file.is_file() else ([], [])
-
-    def _write(self, refs: builtins.list[str], pins: builtins.list[Pin]) -> None:
-        self._need_file().write_text(write_file(refs, pins))
-
-    def _copy(self, ref: str) -> Path:
-        return self._kept / slug(parse_source(ref))
-
-    def _shown(self, ref: str, pins: builtins.list[Pin], held: Collection[str], called: Collection[str] | None = None) -> SkillSource:
-        pulled, adopted, used = funnel(ref, pins, held, called)
-
-        def shown(available: int | None, commit: str, path: str, problem: str = "") -> SkillSource:
+        def shown(available: int | None, commit: str, path: str, problem: str = "", *, avatars: int = 0, agents: int = 0) -> SkillSource:
             return SkillSource(
-                source=ref, available=available, pulled=pulled, adopted=adopted, used=used, commit=commit, path=path, problem=problem
+                source=ref,
+                available=available,
+                pulled=pulled,
+                adopted=adopted,
+                used=used,
+                commit=commit,
+                path=path,
+                problem=problem,
+                avatars=avatars,
+                agents=agents,
             )
 
         if is_folder(ref):
             return shown(None, "", ref, f"un dossier n'est plus une bibliothèque : ses skills vont dans {OWN}/ (ADR 0077)")
-        here = self._copy(ref)
+        here = self._up.copy(ref)
         if not here.is_dir():
             return shown(None, "", str(here), "pas encore copiée sur cette machine : « Vérifier » la copie")
         root = here / parse_source(ref).folder
-        commit = (git.revision(here) or "")[:SHORT]
+        commit = self._up.commit(ref)
         if not root.is_dir():
             return shown(None, commit, str(root), f"{parse_source(ref).folder} n'est plus un dossier du dépôt")
-        return shown(len(_scan(root)), commit, str(root))
+        return shown(len(_scan(root)), commit, str(root), avatars=len(offers(root)), agents=len(offered_agents(root)))
 
-    def _unfit(self, source: Source, here: Path) -> DomainError | None:
-        """Why the copy `here` just made of `source` is no library, None when it is one."""
-        if source.branch and git.revision(here, f"origin/{source.branch}") != git.revision(here):
+    def _unfit(self, source: Source, root: Path) -> DomainError | None:
+        """Why the folder `root` of a library just copied is no library, None when it is one."""
+        if not _scan(root) and not offers(root) and not offered_agents(root):
             return invalid(
-                "BRANCH",
-                f"{source.branch} n'est pas la branche par défaut de {source.where} : une bibliothèque suit celle-là seule ; "
-                f"écrivez {source.ref}",
+                "EMPTY_SOURCE",
+                f"{source.ref} ne contient ni skill (aucun {SKILL}), ni avatar (avatars/), ni agent (agents/) : une bibliothèque vide est refusée",
             )
-        root = here / source.folder
-        if not root.is_dir():
-            return invalid("NO_SUCH_FOLDER", f"{source.folder} n'est pas un dossier de {source.where}")
-        if not _scan(root):
-            return invalid("EMPTY_SOURCE", f"{source.ref} ne contient aucun skill (aucun {SKILL}) : une bibliothèque vide est refusée")
         return None
 
     def _own_skills(self) -> dict[str, Path]:
@@ -459,7 +415,7 @@ class Library:
 
     def _found(self) -> dict[str, _Found]:
         """The catalogue, by name: the instance's skills, then the pinned ones, then what the libraries offer."""
-        refs, pins = self._read()
+        refs, pins = self._up.refs(), self._up.lines()
         held = self._holders()
         found: dict[str, _Found] = {}
         made = {p.name: p for p in pins if p.own}
@@ -471,76 +427,45 @@ class Library:
                 source=f"{OWN}/",
                 state="own",
                 origin=f"{pin.source}@{pin.version[:SHORT]}" if pin else "",
-                update=self._newer(pin) if pin else "",
+                update=self._up.moved(pin) if pin else "",
+                folder=_parent(folder.relative_to(self._own)) if self._own is not None else "",
                 agents=held.get(name, []),
             )
             found[name] = _Found(view, folder, pin)
         for pin in pins:
             if pin.own or pin.name in found:
                 continue
-            kept = self._pulled / f"{pin.name}@{pin.version[:12]}"
-            shown = kept if kept.is_dir() else self._at_head(pin)
+            shown = self._up.shown(pin)
             view = LibrarySkill(
                 name=pin.name,
                 description=_described(shown),
                 source=pin.source,
                 path=pin.path,
+                folder=_parent(pin.path, parse_source(pin.source).folder),
                 state="pulled",
                 version=pin.version[:SHORT],
-                update=self._newer(pin),
+                update=self._up.moved(pin),
                 agents=held.get(pin.name, []),
             )
             found[pin.name] = _Found(view, shown, pin)
         for ref in refs:
-            if is_folder(ref) or not (root := (copy := self._copy(ref)) / parse_source(ref).folder).is_dir():
+            if (root := self._up.root(ref)) is None:
                 continue
+            copy = self._up.copy(ref)
             for name, offered in _scan(root).items():
                 if name in found:
                     continue
                 rel = offered.relative_to(copy).as_posix()
                 view = LibrarySkill(
-                    name=name, description=_described(offered), source=ref, path="" if rel == "." else rel, agents=held.get(name, [])
+                    name=name,
+                    description=_described(offered),
+                    source=ref,
+                    path="" if rel == "." else rel,
+                    folder=_parent(offered.relative_to(root)),
+                    agents=held.get(name, []),
                 )
                 found[name] = _Found(view, offered, None)
         return dict(sorted(found.items(), key=lambda kv: (kv[1].view.state != "own", kv[0])))
-
-    def _at_head(self, pin: Pin) -> Path | None:
-        """The folder of a pinned skill in its library's copy, when it is not downloaded here yet: what its head says, to show."""
-        here = self._copy(pin.source) / pin.path
-        return here if here.is_dir() else None
-
-    def _newer(self, pin: Pin) -> str:
-        """The short id of the version the library's copy holds, when the pinned folder differs there; empty when it does not, or when
-        the copy cannot say (an older commit is fetched to compare, once: the copy keeps it)."""
-        copy = self._copy(pin.source)
-        head = git.revision(copy)
-        if head is None or head == pin.version:
-            return ""
-        now = git.revision(copy, f"{head}:{pin.path}")
-        then = git.revision(copy, f"{pin.version}:{pin.path}")
-        if then is None and git.fetch(copy, pin.version):
-            then = git.revision(copy, f"{pin.version}:{pin.path}")
-        return head[:SHORT] if now and then and now != then else ""
-
-    def _download(self, pin: Pin) -> Path | None:
-        """The folder of a pinned skill at its version in the runtime, downloaded when it is not there; None when it cannot be (no copy of
-        its library, its commit gone)."""
-        target = self._pulled / f"{pin.name}@{pin.version[:12]}"
-        if target.is_dir():
-            return target
-        copy = self._copy(pin.source)
-        try:
-            if not copy.is_dir():
-                self._fetch(parse_source(pin.source).where, copy)
-            if not git.fetch(copy, pin.version):
-                return None
-            building = target.with_name(target.name + ".building")
-            shutil.rmtree(building, ignore_errors=True)
-            git.export(copy, pin.version, pin.path, building)
-        except DomainError:
-            return None
-        building.rename(target)
-        return target
 
     def _need(self, name: str) -> _Found:
         found = self._found()

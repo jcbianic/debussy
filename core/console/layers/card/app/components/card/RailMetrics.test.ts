@@ -7,9 +7,11 @@ import RailMetrics from "./RailMetrics.vue";
 test("the figures of the timeline, in words; before it is read, a wait", async () => {
   const { find, set } = await mount(RailMetrics, { timeline: null });
   assert.ok(find("[data-test=rail-metrics-wait]"));
-  await set({ timeline: { split: { work_s: 7200, wait_s: 600, system_s: 0 }, runs: 9, sessions: 3, interventions: 4 } as unknown as CardTimelineView });
+  await set({ timeline: { split: { work_s: 7200, job_run_s: 300, job_queued_s: 120, wait_s: 600, system_s: 0 }, runs: 9, sessions: 3, interventions: 4 } as unknown as CardTimelineView });
   const text = find("[data-test=rail-metrics]")!.textContent!;
   assert.match(text, /Temps de travail\s*2 h/);
+  assert.match(text, /Exécution des jobs\s*5 min/);
+  assert.match(text, /File des jobs\s*2 min/);
   assert.match(text, /Attente du Directeur\s*10 min/);
   assert.match(text, /Runs\s*9/);
   assert.match(text, /Sessions\s*3/);

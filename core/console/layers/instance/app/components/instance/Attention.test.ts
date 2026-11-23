@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import type { Attention as Item } from "../../utils/instance.ts";
 import Attention from "./Attention.vue";
 
-const facts = { act: "", session: "", session_name: "", session_title: "", status: "", why: "", cycle: "", count: 0, by: "", latest: "", running: "", source: "", updatable: false, changes: [], unfilled: [], ledger: 0, reads: 0 };
+const facts = { act: "", session: "", session_name: "", session_title: "", status: "", why: "", cycle: "", count: 0, by: "", latest: "", running: "", source: "", updatable: false, changes: [], unfilled: [], names: [], ledger: 0, reads: 0 };
 const item = (over: object): Item => ({ ...facts, ...over }) as unknown as Item;
 const behind = item({ kind: "behind", tone: "warn", by: "tag", count: 1, latest: "0.2.0", running: "0.1.0", updatable: true, act: "update" });
 const changed = item({ kind: "changed", tone: "info", act: "restart", changes: [{ field: "name", running: "A", defined: "B", running_off: [], defined_off: [], reconfigured: false }] });
@@ -64,4 +64,16 @@ test("a reached budget is a warning line with nothing to press: the Director lif
   assert.equal(find("[data-test=attention-budget]")!.getAttribute("data-tone"), "warn");
   assert.match(find("[data-test=attention-budget]")!.textContent ?? "", /Budget atteint/);
   assert.equal(find("[data-test=attention-budget] button"), null);
+});
+
+test("avatars changed in their source are one line, which leads to the library's updates and carries no choice", async () => {
+  const moved = item({ kind: "template_changed", tone: "info", act: "library", count: 2, names: ["bach.png", "liszt.jpg"] });
+  const { find, findAll, emitted } = await mount(Attention, { items: [moved], busy: "" });
+  assert.deepEqual(findAll("li").map((li) => li.getAttribute("data-test")), ["attention-template_changed"]);
+  assert.match(find("[data-test=attention-template_changed]")!.textContent!, /2 avatars ont changé dans leur source : bach\.png, liszt\.jpg/);
+  assert.equal(find("img"), null);
+  assert.equal(find("[data-test=avatar-replace]"), null);
+  assert.equal(button(find, "library").textContent, "Voir les mises à jour");
+  button(find, "library").click();
+  assert.deepEqual(emitted.act, [["library"]]);
 });

@@ -280,6 +280,21 @@ def test_start_creates_the_ledger_then_starts_everything_and_stops_cleanly(tmp_p
     assert r.output.rstrip().endswith("stopped")
 
 
+def test_start_writes_the_commands_the_cli_has_before_it_launches_the_gateway(tmp_path, start_cmd, FakeStack):
+    seen = []
+    fake = FakeStack()
+    up = fake.up
+
+    def watching(services):
+        seen.append((tmp_path / "runtime" / "cli-commands.json").is_file())
+        return up(services)
+
+    fake.up = watching
+    assert start_cmd(fake).exit_code == 0
+    known = json.loads((tmp_path / "runtime" / "cli-commands.json").read_text())
+    assert seen == [True] and known["card show"][:1] == ["--id"] and "card" in known
+
+
 def test_start_init_only_stops_after_the_ledger(start_cmd, FakeStack):
     fake = FakeStack()
     r = start_cmd(fake, "--init-only")
@@ -362,6 +377,16 @@ def test_show_prints_how_full_the_context_was_at_the_last_run_s_end(world, cli, 
     out = cli("session", "show", "--name", "alpha").output
     assert "context 150000/200000 (75%) warn" in out
     assert json.loads(cli("session", "show", "--name", "alpha", "--json").output)["session"]["context"]["share"] == 0.75
+
+
+def test_show_says_unknown_when_the_window_of_the_model_is_not_known(world, cli, spawn):
+    t = spawn(cwd="/w")
+    world.agent.init(t.run, model="claude-foo-9")
+    world.agent.usage(t.run, used=150_000)
+    world.agent.finish(t.run)
+    world.sessions.sweep()
+    result = cli("session", "show", "--name", "alpha")
+    assert result.exit_code == 0 and "context 150000/- unknown" in result.output
 
 
 def test_trace_prints_where_it_works_what_it_changed_and_the_context(world, cli, spawn):

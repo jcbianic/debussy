@@ -8,8 +8,8 @@ import type { LibrarySkill, SkillUsage } from "../../utils/agentSkills.ts";
 import Rail from "./Rail.vue";
 import Skills from "./Skills.vue";
 import SkillsCatalogue from "./SkillsCatalogue.vue";
-import SkillsLibraries from "./SkillsLibraries.vue";
-import SkillsUpdates from "./SkillsUpdates.vue";
+import LibrarySources from "./LibrarySources.vue";
+import LibraryUpdates from "./LibraryUpdates.vue";
 import Roster from "./Roster.vue";
 import { agentRoster } from "../../utils/roster.ts";
 import Evolve from "./Evolve.vue";
@@ -33,7 +33,7 @@ test("the skills say their use, with its plural, and their empty states, in Engl
     const { find, findAll } = await mount(Skills, { usage, catalogue: [] as LibrarySkill[], detail: null, open: "" });
     const rows = findAll("[data-test=agent-skill-use]").map((r) => r.textContent);
     assert.deepEqual(rows, ["3 calls · last 2026-11-16", "1 call · last 2026-11-16", "never used"]);
-    assert.match(find("[data-test=agent-skills]")!.textContent!, /Installed[\s\S]*Catalogue[\s\S]*No skill: plug a library in on the Skills page\./);
+    assert.match(find("[data-test=agent-skills]")!.textContent!, /Installed[\s\S]*Catalogue[\s\S]*No skill: plug a source in on the Library page\./);
   });
 });
 
@@ -57,15 +57,19 @@ test("the roster says its columns, its flags and its folded entries in English, 
 test("the page Skills' views say their words in English", async () => {
   const skill = (o: Record<string, unknown>) => ({ name: "relecture", description: "Relire", source: "acme/s", state: "library", version: "", origin: "", update: "", agents: [] as string[], path: "", ...o }) as never;
   await inLanguage("en", async () => {
-    const cat = await mount(SkillsCatalogue, { catalogue: [skill({}), skill({ name: "tri", state: "pulled", version: "v1", update: "v2", agents: ["scribe"] })], busy: false });
+    const cat = await mount(SkillsCatalogue, { catalogue: [skill({}), skill({ name: "tri", state: "pulled", version: "v1", update: "v2", agents: ["scribe"] })], sources: [{ source: "acme/s", commit: "abc1234", path: "", available: 2, problem: "" }], busy: false });
+    assert.match(cat.findAll("[data-test=skills-section] .fold__meta").map((m) => m.textContent).join("|"), /0 skill.*1 pulled · 1 to pull/);
     assert.match(cat.find("[data-test=skills-row]")!.textContent!, /to pull/);
-    assert.match(cat.findAll("[data-test=skills-row]")[1]!.textContent!, /pulled · v1.*v1 → v2.*on scribe/);
+    assert.match(cat.findAll("[data-test=skills-row]")[1]!.textContent!, /pulled · v1.*v1 → v2/);
+    assert.equal(cat.findAll("[data-test=holders-trigger]")[0]!.getAttribute("aria-label"), "installed on 1 agent");
+    assert.equal(cat.findAll("[data-test=holders-manage]")[0]!.textContent!.trim(), "Manage");
+    assert.match(cat.findAll("[data-test=skills-row]")[0]!.textContent!, /no agent/);
     assert.equal(cat.find("[data-test=skills-pull]")!.textContent!.trim(), "Pull");
-    assert.equal((await mount(SkillsCatalogue, { catalogue: [], busy: false })).find("[data-test=skills-catalogue]")!.textContent!.trim().endsWith("No skill: plug in a library, or write one."), true);
-    assert.match((await mount(SkillsLibraries, { sources: [], busy: false })).find("[data-test=skills-libraries]")!.textContent!, /Plugging in a library gives agents nothing[\s\S]*No library plugged in\./);
-    assert.match((await mount(SkillsUpdates, { updates: [], busy: false })).find("[data-test=skills-updates]")!.textContent!, /Everything is up to date\./);
-    const updates = await mount(SkillsUpdates, { updates: [skill({ name: "tri", state: "pulled", version: "v1", update: "v2", agents: [] })], busy: false });
-    assert.equal(updates.find("[data-test=skills-upgrade-all]")!.textContent!.trim(), "Update all (1)");
+    assert.equal((await mount(SkillsCatalogue, { catalogue: [], sources: [], busy: false })).find("[data-test=skills-catalogue]")!.textContent!.trim().endsWith("No skill: plug in a source, or write one."), true);
+    assert.match((await mount(LibrarySources, { sources: [], busy: false })).find("[data-test=library-sources]")!.textContent!, /Plugging in a source gives agents nothing[\s\S]*No source plugged in\./);
+    assert.match((await mount(LibraryUpdates, { skills: [], avatars: [], busy: false })).find("[data-test=library-updates]")!.textContent!, /Everything is up to date\./);
+    const updates = await mount(LibraryUpdates, { avatars: [], skills: [skill({ name: "tri", state: "pulled", version: "v1", update: "v2", agents: [] })], busy: false });
+    assert.equal(updates.find("[data-test=skills-upgrade-all]")!.textContent!.trim(), "Update the skill");
   });
 });
 

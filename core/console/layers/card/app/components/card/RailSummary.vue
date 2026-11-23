@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The head of a card's rail, what a glance asks: what it is doing or awaiting (with the gesture that answers it, when the Director is
+// The head of a card's rail, what a glance asks: what it is doing or awaiting (its live jobs listed under, with the gesture that answers it, when the Director is
 // the one awaited, or a pull request waits to be opened), where it is on its course, and what it cost. The brick computed all of it.
 import type { CardDetail, CardLinkState } from "../../utils/cards";
 
@@ -10,6 +10,11 @@ const emit = defineEmits<{ open: [tab: string] }>();
 const activity = computed(() => tileActivity(props.detail.activity.word, tongue.value));
 const title = computed(() => activity.value.label || props.detail.card.state);
 const sub = computed(() => tileAwaitedText(props.detail, tongue.value) || props.detail.activity.failure || tileWait(props.detail.activity, tongue.value) || props.detail.activity.progress);
+const jobs = computed(() => props.detail.activity.jobs.map((j) => ({
+  job: j,
+  text: j.started_at ? jobTimes(j, props.now, tongue.value) : t("card.rail.jobs.queued", { place: j.place, span: jobSpan(j, props.now, tongue.value) }),
+  long: jobLong(j, props.now) || undefined,
+})));
 const action = computed(() => cardRailAction(props.detail, props.links, tongue.value));
 const course = computed(() => cardRailCourse(props.detail.course));
 const steps = computed(() => props.detail.course.flatMap((g) => g.steps));
@@ -22,6 +27,15 @@ const steps = computed(() => props.detail.course.flatMap((g) => g.steps));
       <small v-if="detail.activity.since">{{ tileSince(detail.activity, now, tongue) }}</small>
     </p>
     <p v-if="sub" class="rail-summary__sub" data-test="rail-sub">{{ sub }}</p>
+    <ul v-if="jobs.length" class="rail-jobs" :aria-label="t('card.rail.jobs.list')" data-test="rail-jobs">
+      <li v-for="j in jobs" :key="j.job.id">
+        <NuxtLink :to="jobPath(j.job.id)" :data-long="j.long" data-test="rail-job">
+          <UIcon name="i-lucide-cog" class="icon-s" /><b>{{ t("shell.job.label", { id: j.job.id }) }}</b>
+          <span class="num rail-jobs__times">{{ j.text }}</span>
+          <code>{{ j.job.command }}</code>
+        </NuxtLink>
+      </li>
+    </ul>
     <template v-if="action">
       <a v-if="action.href" :href="action.href" target="_blank" rel="noopener noreferrer" class="rail-summary__go" data-test="rail-action">{{ action.label }} <UIcon name="i-lucide-external-link" /></a>
       <UButton v-else size="sm" color="primary" :label="action.label" data-test="rail-action" @click="emit('open', action.tab!)" />

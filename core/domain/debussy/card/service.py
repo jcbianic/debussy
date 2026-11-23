@@ -56,8 +56,8 @@ its verbs:
                                 told nothing, what is due is told once it is back on; what watches the board, as it is then (card 56)
   cost(key)                     what it cost and how that splits: by who worked (its handler, each agent it delegated to), by model
                                 and family, by phase; each adding up to its total; from the ledger alone
-  timeline(key)                 its journal told as time (`timeline`): a phase per state it went through, its time in three parts
-                                (work, the Director's wait, the system), what happened in each; from the ledger alone
+  timeline(key)                 its journal told as time (`timeline`): a phase per state it went through, its time in five parts
+                                (work, the execution of its jobs, their wait in line, the Director's wait, the system), what happened in each; from the ledger alone
   recap(key, text, caller)      what a finished or archived card keeps of itself: the words, then the figures Debussy computes from its
                                 timeline and journal, a file of the media (the runtime, no repository), a line `recap` in the journal
   recap_of(key)                 the last recap, its file read apart from `get` (which polls); None when there is none
@@ -105,7 +105,7 @@ from debussy.card import relations as rel
 from debussy.card import stats as st
 from debussy.card import timeline as tl
 from debussy.card.journal import Words, declared_type
-from debussy.card.model import HANDLED, CardEntry, Choice, Job, Reply, stage_outcome, task_outcome
+from debussy.card.model import HANDLED, CardEntry, Choice, Job, Reply, clipped, in_order, stage_outcome, task_outcome
 from debussy.card.pass_ import ARCHIVED_PER_PASS, ASIDE, Pass
 from debussy.card.store import CardStore
 from debussy.card.views import (
@@ -130,6 +130,7 @@ from debussy.card.views import (
     CardDetail,
     CardDiff,
     CardInstruments,
+    CardJob,
     CardLinks,
     CardListing,
     CardRelations,
@@ -267,6 +268,7 @@ class Cards:
         quota: Callable[[str], bool] = lambda worst: True,
         wake: Awake = lambda board, state: None,
         jobs: Callable[[], Sequence[Job]] = lambda: (),
+        history: Callable[[Sequence[str]], Sequence[Job]] = lambda owners: (),
         github: Callable[[str, IssueGroupView], tuple[Issue, ...]] | None = None,
         pulls: Callable[[str], Pull | None] | None = None,
         folders: Path | None = None,
@@ -275,10 +277,10 @@ class Cards:
         D10); `media`: where the cards' files are kept (`<runtime>/media/cards`, a folder per card: its artifacts' by the module Artefact,
         its recaps'); `paused`: whether Debussy is paused (what a routine waits for); `quota`: whether the account's quota is at worst the level it is asked (`Accounts.within`, handed by the
         composition root: Card names no Account); `wake`: whom a card entering a state of a board is told to, if anyone (a post, the
-        composition root's: Card names no post); `jobs`: the live jobs of the queue (the composition root's: Card names no Queue), read once a read with the lock released; `github`: the issues of a board's group in a repository, read on GitHub by its filters
+        composition root's: Card names no post); `jobs`: the live jobs of the queue (the composition root's: Card names no Queue), read once a read with the lock released; `history`: every job some sessions asked, live or ended, read for a timeline with the lock released; `github`: the issues of a board's group in a repository, read on GitHub by its filters
         (default: `git.Gh().issues`, the `gh` of this machine); `pulls`: the state of a pull request at an address (default: `Gh().pull`); `folders`: where each card has its worksite, its handler's folder and its work folders
         (`<runtime>/cards`, ADR 0075, 0083; None: its handler works in the board's clone, as before)."""
-        self._wake, self._cycle_for, self._jobs_of = wake, cycle_for, jobs
+        self._wake, self._cycle_for, self._jobs_of, self._history = wake, cycle_for, jobs, history
         gh = Gh()
         self._github = github or issues_by(gh)
         self._worksite = Worksites(folders, pulls or gh.pull)  # where each card works, apart from the others (ADR 0083)
@@ -2582,10 +2584,12 @@ class Cards:
             for r in x.runs:
                 runs[(x.id, r.n)] = tl.Run(x.id, labels.get(x.id, x.name), r.n, r.status, r.started_at, r.ended_at, r.cost_usd)
         cycles = self._cycles(c)
+        jobs = self._history([x.id for x in nodes])  # the queue, read with the lock released
         t = tl.timeline(
             journal,
             list(runs.values()),
             self._awaits(c, journal, held, cycles),
+            jobs=jobs,
             end=c.archived_at or self._clock(),
             live=c.archived_at is None,
         )
@@ -2767,9 +2771,9 @@ class Cards:
             if s.status in ("starting", "running") or s.tree_active or s.pending or s.status == "held"
         ]
         waits += [
-            CycleWait("job", f"{x.id} « {_clipped(x.command)} », en cours", x.since, going=True)
+            CycleWait("job", f"{x.id} « {clipped(x.command)} », en cours", x.since, going=True)
             if x.running
-            else CycleWait("job", f"{x.id} « {_clipped(x.command)} », en file n° {x.place}", x.since)
+            else CycleWait("job", f"{x.id} « {clipped(x.command)} », en file n° {x.place}", x.since)
             for x in jobs
         ]
         if handler is not None and handler.pending and handler.status not in ("starting", "running"):
@@ -2823,6 +2827,18 @@ class Cards:
             paused_reason=pause[1] if pause else "",
             failure=handler.failure if handler is not None and doing.word == "failed" else "",
             missed=list(missed),  # type: ignore[arg-type]
+            jobs=[
+                CardJob(
+                    id=x.id,
+                    command=clipped(x.command),
+                    running=x.running,
+                    place=x.place,
+                    requested_at=x.requested,
+                    started_at=x.started,
+                    long_at=shifted(x.requested, tl.LONG_WAIT_S),
+                )
+                for x in in_order(jobs)
+            ],
         )
 
     def _cycles(self, c: CardEntry) -> Cycles | None:
@@ -2928,13 +2944,6 @@ class Cards:
 def _last_measured(journal: Sequence[Entry]) -> Entry | None:
     """The last line of a journal that keeps a measure."""
     return next((e for e in reversed(journal) if e.kind == "measured"), None)
-
-
-JOB_WORDS = 60  # a job's command in its wait, cut here
-
-
-def _clipped(command: str) -> str:
-    return command if len(command) <= JOB_WORDS else command[: JOB_WORDS - 1] + "…"
 
 
 def _last_recap(journal: Sequence[Entry]) -> Entry | None:
