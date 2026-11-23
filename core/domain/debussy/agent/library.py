@@ -116,7 +116,7 @@ class Library:
         self._own = agents.parent / OWN if agents is not None else None
         shared = upstream
         if shared is None:  # on its own, it still counts what a source offers of the other kinds
-            shared = Upstream(agents.parent / FILE if agents is not None else None, runtime / "skills", fetch=fetch, refresh=refresh)
+            shared = Upstream(agents.parent / FILE if agents is not None else None, runtime / "library", fetch=fetch, refresh=refresh)
             avatars.declared(shared)
             templates.declared(shared)
         self._up = shared.declare(

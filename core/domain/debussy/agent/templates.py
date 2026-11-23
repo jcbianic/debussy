@@ -96,7 +96,7 @@ class Templates:
         self._folder = folder or Folder(agents)
         self._skills, self._faces = skills, faces
         shared = upstream or Upstream(
-            agents.parent / FILE if agents is not None else None, self._runtime / "skills", fetch=fetch, refresh=refresh
+            agents.parent / FILE if agents is not None else None, self._runtime / "library", fetch=fetch, refresh=refresh
         )
         self._up = declared(shared)
         self._adopted: set[str] = set()  # the ids known emitted: the registry never forgets one, so they are asked once

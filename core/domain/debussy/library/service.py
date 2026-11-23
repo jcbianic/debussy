@@ -2,7 +2,7 @@
 the lockfile and the versions; it does not know what an item is: the library hands it the rule a name follows and, when a source is
 plugged, the check of what the source holds. Only the Director writes: the rule is held here, once.
 
-    Upstream(file, home, fetch=, refresh=)    over the lockfile (None: no instance) and the runtime folder that keeps the copies (`sources/`)
+    Upstream(file, home, fetch=, refresh=)    over the lockfile (None: no instance) and the runtime folder `library/` that keeps the copies (`sources/`)
                                     and the downloads (`pulled/`): one for the instance, shared by every kind
     .declare(kind, check=, only=, offered=, looks_for=)   the upstream of one kind: the `kind` of the lines it writes, the rule
                                     `check` gives a name and what is said (`only`) to whoever is not the Director; `offered(root)`
@@ -26,6 +26,7 @@ plugged, the check of what the source holds. Only the Director writes: the rule 
 
 from __future__ import annotations
 
+import contextlib
 import fcntl
 import os
 import shutil
@@ -54,8 +55,19 @@ class Upstream:
         refresh: Callable[[Path], None] | None = None,
     ):
         self.file, self.home = file, home
+        self._migrate()
         self.fetch, self.refresh = fetch or git.clone, refresh or git.update
         self._offered: dict[str, tuple[Callable[[Path], Sized], str]] = {}  # by kind, in the order declared
+
+    def _migrate(self) -> None:
+        """The copies and downloads kept under `runtime/skills/` before the library moved to `runtime/library/`: each folder is renamed
+        there, atomically, when the target is absent. Whoever loses a race ignores the failure; nothing is deleted."""
+        old = self.home.parent / "skills"
+        for name in ("sources", "pulled"):
+            if (old / name).is_dir() and not (self.home / name).exists():
+                self.home.mkdir(parents=True, exist_ok=True)
+                with contextlib.suppress(OSError):
+                    os.rename(old / name, self.home / name)
 
     def declare(
         self,

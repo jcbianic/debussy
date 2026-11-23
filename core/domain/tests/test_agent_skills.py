@@ -261,7 +261,7 @@ def test_a_library_is_refused_when_a_folder_empty_plugged_already_or_asked_by_a_
     empty.commit()
     bare = Library(world.folder.parent / "agents", tmp_path / "rt2", fetch=lambda url, here: git.clone(f"file://{empty.root}", here))
     assert refusal(lambda: bare.add("acme/empty", DIRECTOR)) == (Kind.INVALID, "EMPTY_SOURCE")
-    assert not (tmp_path / "rt2" / "skills" / "sources" / "acme--empty").exists()
+    assert not (tmp_path / "rt2" / "library" / "sources" / "acme--empty").exists()
 
 
 def test_a_library_limited_to_a_folder_offers_the_skills_under_it_alone(world, library, remote):
@@ -281,7 +281,7 @@ def test_a_library_limited_to_a_folder_offers_the_skills_under_it_alone(world, l
 
 
 def test_a_folder_of_a_library_is_refused_off_its_default_branch_or_outside_its_repository(world, library, remote, tmp_path):
-    kept = tmp_path / "rt" / "skills" / "sources"
+    kept = tmp_path / "rt" / "library" / "sources"
     assert refusal(lambda: library.add("https://github.com/acme/skills/tree/v2/skills", DIRECTOR)) == (Kind.INVALID, "BRANCH")
     assert refusal(lambda: library.add("acme/skills/nowhere", DIRECTOR)) == (Kind.INVALID, "NO_SUCH_FOLDER")
     assert not kept.exists() or list(kept.iterdir()) == []
@@ -360,9 +360,9 @@ def test_a_skill_pulled_is_pinned_at_its_version_and_downloaded_where_no_agent_r
     assert refusal(lambda: library.pull(["tdd"], SESSION)) == (Kind.REFUSED, "DIRECTOR")
     assert library.pull(["tdd", "tdd"], DIRECTOR) == ["tdd"]
     (pin,) = toml(world)["skill"]
-    head = git.revision(tmp_path / "rt" / "skills" / "sources" / "acme--skills") or ""
+    head = git.revision(tmp_path / "rt" / "library" / "sources" / "acme--skills") or ""
     assert pin == {"name": "tdd", "source": "acme/skills", "path": "skills/tdd", "version": head}
-    kept = tmp_path / "rt" / "skills" / "pulled" / f"tdd@{head[:12]}"
+    kept = tmp_path / "rt" / "library" / "pulled" / f"tdd@{head[:12]}"
     assert sorted(p.name for p in kept.iterdir()) == ["SKILL.md", "notes.md"]
     tdd = by_name(library)["tdd"]
     assert (tdd.state, tdd.version, tdd.update, tdd.source) == ("pulled", head[:7], "", "acme/skills")
@@ -399,7 +399,7 @@ def test_a_pulled_skill_is_downloaded_again_on_a_machine_that_lacks_it(world, li
     remote.commit("later")
     shutil.rmtree(tmp_path / "rt")  # another machine: library.toml alone came with the instance's repository
     assert library.show("tdd").text.endswith("Body of tdd\n")  # the pinned version, fetched by its commit
-    assert (tmp_path / "rt" / "skills" / "pulled" / f"tdd@{old[:12]}").is_dir()
+    assert (tmp_path / "rt" / "library" / "pulled" / f"tdd@{old[:12]}").is_dir()
 
 
 # ---- the instance's own
@@ -616,3 +616,16 @@ def test_a_description_written_as_a_yaml_block_is_read_whole(library, remote):
     remote.commit()
     library.add("acme/skills", DIRECTOR)
     assert {s.name: s.description for s in library.catalogue()} == {"pr": "One line.", "tdd": "Test first, then the code."}
+
+
+def test_a_copy_kept_under_runtime_skills_moves_to_the_library_and_is_read_without_a_fetch(world, library, remote, tmp_path):
+    library.add("acme/skills", DIRECTOR)
+    library.pull(["tdd"], DIRECTOR)
+    (tmp_path / "rt" / "skills").mkdir()
+    for kept in ("sources", "pulled"):  # the layout of before: both folders under runtime/skills
+        (tmp_path / "rt" / "library" / kept).rename(tmp_path / "rt" / "skills" / kept)
+    world.fetched.clear()
+    again = Library(world.folder.parent / "agents", tmp_path / "rt", fetch=lambda url, here: world.fetched.append(url))
+    assert by_name(again)["tdd"].state == "pulled" and again.show("tdd").text.endswith("Body of tdd\n")
+    assert world.fetched == [] and {"pulled", "sources"} <= {p.name for p in (tmp_path / "rt" / "library").iterdir()}
+    assert not (tmp_path / "rt" / "skills" / "sources").exists()

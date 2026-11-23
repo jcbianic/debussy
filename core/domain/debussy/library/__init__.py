@@ -18,4 +18,4 @@ __all__ = ["FILE", "SHORT", "Declared", "Line", "Upstream", "is_folder", "parse_
 def wire(settings: Settings) -> Upstream:
     """The instance's upstream: its `library.toml`, and the copies in the runtime (None for the lockfile without an instance)."""
     file = settings.instance.folder / FILE if settings.instance else None
-    return Upstream(file, settings.runtime / "skills")
+    return Upstream(file, settings.runtime / "library")

@@ -73,7 +73,7 @@ class Avatars:
         upstream: Upstream | None = None,
     ):
         self._folder = instance / FOLDER if instance is not None else None
-        shared = upstream or Upstream(instance / FILE if instance is not None else None, runtime / "skills", fetch=fetch, refresh=refresh)
+        shared = upstream or Upstream(instance / FILE if instance is not None else None, runtime / "library", fetch=fetch, refresh=refresh)
         self._up = declared(shared)
 
     def list(self) -> list[AvatarView]:
