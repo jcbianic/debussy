@@ -85,7 +85,7 @@ ADAPTERS = {
     "host": {"service", "store", "probe"},
     "queue": {"service", "store", "runner", "_supervise", "fake"},
     "account": {"service", "store", "claude", "provider", "vibe", "quota"},  # provider: the port, as session's runner
-    "instance": {"service", "scaffold", "shortcuts", "upkeep", "icon", "rekey"},  # icon, rekey: by pathlib
+    "instance": {"service", "scaffold", "shortcuts", "upkeep", "icon", "rekey", "palettes"},  # icon, rekey: by pathlib
     "runtime": {"service", "store", "cycle", "update", "backup"},
     "artifact": {"service", "store"},
     "journal": {"service", "store"},
@@ -522,9 +522,9 @@ INTERFACE = {
         13,
     ),  # + holds: what the quota's pace holds back, the ledger alone, which build.py hands Session as its `pace` callback (card 109, T2); + AccountCheck, check: a harness's account tried by the smallest run of its CLI, kept nowhere; + KeyAccount: the account of a harness whose login is a key (Mistral Vibe's), a subclass so that Claude Code's account keeps its shape; the CLI, the gateway and the console's account page ask for them, the second port of the account (ADR 0020 D12, card 101, T4)
     "instance": (
-        13,
-        18,
-    ),  # + rekey: the step past the ledger of the one migration that emits the ids (ADR 0076, card 58, PR 5b): files, sessions, runtime folders, rekey.md; to remove once every instance has passed it; + discuss: the Director's thread with the instance's steward about an agent (card 34); + start_extensions: a session of the instance on the extensions, which edits debussy.toml (card 20); + set_name: `debussy instance rename`, the name written in debussy.toml (card 11); + Reloaded, reload: `debussy instance reload` (card 16)
+        14,
+        21,
+    ),  # + palettes, preview_palette, pull_palette, PaletteView: the kind `palette` of the library, data only, the Director's pull (ADR 0092, D3, card 127, T4a); + rekey: the step past the ledger of the one migration that emits the ids (ADR 0076, card 58, PR 5b): files, sessions, runtime folders, rekey.md; to remove once every instance has passed it; + discuss: the Director's thread with the instance's steward about an agent (card 34); + start_extensions: a session of the instance on the extensions, which edits debussy.toml (card 20); + set_name: `debussy instance rename`, the name written in debussy.toml (card 11); + Reloaded, reload: `debussy instance reload` (card 16)
     "runtime": (
         12,
         10,
@@ -628,7 +628,7 @@ REACHED_BY_TESTS: dict[str, set[str]] = {
         "vibe",
     },  # `claude auth` and `vibe -p` played; the port and the quota's rules reached past the package
     # the instance's files reached one by one, until the module is thought again (ADR 0064)
-    "instance": {"attention", "icon", "rekey", "rename", "scaffold", "shortcuts", "upkeep"},
+    "instance": {"attention", "icon", "palette", "rekey", "rename", "scaffold", "shortcuts", "upkeep"},
     "runtime": {"update"},  # the dev instance's commits played (`commits`, `git=`), until the dev mode goes (ADR 0064 D2)
     # the forms' rules and what a deposit holds, internal behind `prepare` since ADR 0060 D8: reached past the package, as Card's model
     "artifact": {"model"},
