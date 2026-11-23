@@ -37,7 +37,7 @@
   report()                   the brick's pass: the end of each run of a delegation since it last read (`Sessions.ended`), told to the
                              current session of its owner, in the name of the delegation's session; an owner with no session (one
                              that owns before it speaks: the Instance Steward) is told nothing
-  merge(source, into, caller, apply=)  the Director's: an agent merged into another (card 121): its assignments, their sessions, its threads about it,
+  merge(source, into, caller, apply=)  the Director's: an agent merged into another: its assignments, their sessions, its threads about it,
                              its decided proposals and its learnings take the other's id in one transaction, its open threads put aside first
                              (`archive`), its file deleted after; the id stays in the registry, `assignments.agent` keeps the provenance
   terms(owner, role)         what an assignment (`assignment:<id>`) says at each launch of one of its sessions' runs (`LaunchTerms`): when
@@ -191,7 +191,7 @@ class Assignments:
             agents, runtime or (agents.parent / "runtime" if agents is not None else Path("runtime")), self._owned, repo, clock
         )  # the documents an agent keeps, read and edited from its page (ADR 0068); `repo`: where the Product's clone is
         self._ids = ids or Ids(ledger)
-        self._journal = journal or Journal(ledger)  # where a merge is written (card 121)
+        self._journal = journal or Journal(ledger)  # where a merge is written
         if agents is not None and agents.is_dir():
             self._ids.seed([f.stem for f in agents.glob("*.toml") if is_issued(f.stem)], "agent")
         self._folder = Folder(agents)  # the instance's files, read again only when they change
@@ -625,12 +625,12 @@ class Assignments:
         return shown
 
     def merge(self, source: str, into: str, caller: Caller = DIRECTOR, apply: bool = False) -> AgentMerge:
-        """The agent `source` merged into `into` (card 121): the open assignments of `source` that hold a thread, and the discussions
+        """The agent `source` merged into `into`: the open assignments of `source` that hold a thread, and the discussions
         about it, are put aside (`archive`: no run is stopped); then, in one transaction, its assignments, their sessions, the threads
         `about:<source>`, its decided proposals and its learnings take `into`, and a line `merged` is written on `agent:<into>` when
         something moved; then its file is deleted, if it has one. `assignments.agent`, the provenance, and the id in the registry stay."""
         if not apply:
-            raise NotImplementedError("a preview is card 121's next step")
+            raise NotImplementedError("a preview is a later step")
         names = self.agent_names([source, into])
         with self._lock:
             held = self._store.listed(role=source, archived=False)

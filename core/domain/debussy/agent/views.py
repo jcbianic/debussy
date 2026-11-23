@@ -634,7 +634,7 @@ class AgentCreated(View):
 
 
 class AgentMerge(View):
-    """An agent merged into another (`Assignments.merge`, card 121): `source` and `into`, each with its name; the ids of the `assignments`
+    """An agent merged into another (`Assignments.merge`): `source` and `into`, each with its name; the ids of the `assignments`
     that took the role of `into`, how many `sessions` and decided `proposals` went with them; the open assignments of a brick above
     (those with no thread) that moved as they were (`open`); the threads put aside before (`retired`); whether the source's file was
     deleted; and whether it was `applied`."""

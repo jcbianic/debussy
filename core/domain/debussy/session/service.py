@@ -357,7 +357,7 @@ class Sessions:
 
     def recast(self, role: str, to: str) -> int:
         """Every session of `role`, archived ones too, takes the role `to`: how many. Written in the transaction the caller holds open
-        (a brick above that renames what it plays, card 121), never in one of its own: it refuses outside one. It writes no line of the
+        (a brick above that renames what it plays), never in one of its own: it refuses outside one. It writes no line of the
         trail; the caller's own line is the audit. The role stays free text: Session names no agent."""
         with self._lock:
             if not self._store.in_transaction():

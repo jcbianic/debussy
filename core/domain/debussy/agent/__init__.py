@@ -73,7 +73,7 @@ Its interface is this package, and nothing else may be imported from outside the
     assignments.converse("air", "Crée un agent", DIRECTOR, conversation="", new=False)   # the Director talks with any agent (ADR 0050): an
                                   # assignment of its role owned by `director`, `talk-air`, `talk-air.2`…, in the instance's repository;
                                   # read in `agent("air").conversations`
-    assignments.merge("jb8egn", "e3vfdd", DIRECTOR, apply=True)   # the Director merges an agent into another (card 121): its assignments, their sessions,
+    assignments.merge("jb8egn", "e3vfdd", DIRECTOR, apply=True)   # the Director merges an agent into another: its assignments, their sessions,
                                   # its threads about it and its decided proposals take the other's id in one transaction, its open threads put aside
                                   # first (`archive`), its file deleted after; the id stays in the registry and `assignments.agent` keeps the provenance
     assignments.propose(file, why, caller)   # the learning's session proposes lead's file whole, and why: kept for the Director, and

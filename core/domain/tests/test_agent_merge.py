@@ -1,5 +1,5 @@
 """`Assignments.merge`: the assignments of an agent move under another, sessions, threads and decided proposals with them, in one
-transaction, and the source's file goes (card 121). Through `Assignments`, on the world's ledger and a FakeAgent; owners are made up."""
+transaction, and the source's file goes. Through `Assignments`, on the world's ledger and a FakeAgent; owners are made up."""
 
 import pytest
 

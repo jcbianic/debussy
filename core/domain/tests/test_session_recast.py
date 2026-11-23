@@ -1,4 +1,4 @@
-"""`Sessions.recast`: every session of a role takes another role, in the transaction its caller holds open (card 121).
+"""`Sessions.recast`: every session of a role takes another role, in the transaction its caller holds open.
 Through `Sessions`, on a FakeAgent and an in-memory ledger."""
 
 import pytest
