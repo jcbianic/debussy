@@ -4940,6 +4940,14 @@ test("a video deposited on a card is played in the console, in its versions and 
   const full = page.locator("video[data-test=artifact-video]");
   await full.waitFor();
   await page.waitForFunction((el) => el.readyState >= 1 && el.videoWidth > 0, await full.elementHandle());
+  await page.locator("[data-test=whole-open]").click();   // a comment on the whole of the video: it waits in the card's buffer
+  await page.locator("[data-test=whole-composer] textarea").fill("Le passage du milieu est confus.");
+  await page.locator("[data-test=whole-queue]").click();
+  const buffered = page.locator("[data-test=card-buffered]");
+  await buffered.first().waitFor();
+  assert.equal(await buffered.count(), 1);
+  assert.match(await buffered.first().textContent(), /Sur l'ensemble/);
+  assert.match(await buffered.first().textContent(), /Le passage du milieu est confus\./);
   await shot("apres-page");
 });
 
