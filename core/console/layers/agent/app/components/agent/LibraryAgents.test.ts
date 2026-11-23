@@ -22,7 +22,7 @@ test("each agent a source offers shows its word, its source and its state; the p
 test("a pulled agent leads to its page; an offered one is seen then pulled; a moved source is a pill, nothing to choose", async () => {
   const { findAll, emitted } = await mount(LibraryAgents, { templates });
   const rows = findAll("[data-test=library-agent]");
-  assert.equal(rows[1]!.querySelector("a")!.getAttribute("href"), "/organisation/a1b2c3");
+  assert.equal(rows[1]!.querySelector("a")!.getAttribute("href"), "/agents/a1b2c3");
   assert.equal(rows[0]!.querySelector("a"), null);
   assert.ok(rows[2]!.querySelector("[data-test=library-agent-update]"));
   assert.equal(rows[1]!.querySelector("[data-test=library-agent-update]"), null);
