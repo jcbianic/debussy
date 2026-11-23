@@ -255,3 +255,16 @@ test("« Décider » is passed on, so that the page unfolds its verdict band", a
   (find("[data-test=rail-action]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.decide, [[]]);
 });
+
+test("the buffer's section opens again when a comment joins it, and its count is drawn filled", async () => {
+  const row = (index: number) => ({ index, item: { artifact: 5, type: "framing", version: 1, line: 1, text: "Garder", quote: "# Titre" }, marks: [], sendable: true });
+  const group = (n: number) => [{ type: "framing", label: "Le cadrage", version: 1, latest: 1, rows: Array.from({ length: n }, (_, i) => row(i)) }];
+  const { find, set } = await mount(Rail, { detail: detail(null, "b"), busy: false, failure: "", feedback: [] });
+  const fold = () => find("[data-test=card-rail-feedback]")!;
+  (fold().querySelector(".fold__head") as HTMLButtonElement).click();
+  await set({});
+  assert.equal(fold().getAttribute("data-open"), null, "folded by hand");
+  await set({ feedback: group(1) });
+  assert.equal(fold().getAttribute("data-open"), "true");
+  assert.equal(fold().querySelector(".fold__head b")!.getAttribute("data-tone"), "active");
+});
