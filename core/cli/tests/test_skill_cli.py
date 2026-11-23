@@ -45,7 +45,7 @@ def test_a_library_is_plugged_listed_checked_and_unplugged_and_a_folder_is_refus
     r = cli("skills", "source", "add", "--source", "acme/skills")
     assert r.exit_code == 0 and "2 skill(s) offered" in r.output
     assert cli("skills", "source", "add", "--source", "acme/skills").exit_code == 3  # plugged already
-    assert json.loads(cli("skills", "source", "list", "--json").output)[0]["available"] == 2
+    assert json.loads(cli("skills", "source", "list", "--json").stdout)[0]["available"] == 2
     listed = cli("skills", "source", "list").output
     assert "acme/skills" in listed and "available 2  pulled 0  adopted 0" in listed
     assert "acme/skills: 2 skill(s)" in cli("skills", "source", "update").output

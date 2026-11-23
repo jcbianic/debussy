@@ -200,6 +200,7 @@ from debussy import git  # noqa: E402
 from debussy.agent import Library  # noqa: E402
 from debussy.agent.templates import Templates  # noqa: E402
 from debussy.ids import Ids  # noqa: E402
+from debussy.library import Line  # noqa: E402
 
 RAVEL = """instructions = "Tu es Ravel. Lance `debussy agent show --id 3`."
 model = "opus"
@@ -328,7 +329,7 @@ def test_a_source_that_offers_only_agents_is_plugged(world, tmp_path):
     commit_all(root)
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     lib = Library(world.folder.parent / "agents", tmp_path / "rt", fetch=lambda url, here: git.clone(f"file://{root}", here))
-    assert lib.add("acme/only", DIRECTOR).agents == 1
+    assert lib.add("acme/only", DIRECTOR).offers["agent"] == 1
 
 
 def test_a_pull_at_the_version_shown_is_refused_when_the_source_moved_since(instance, remote):
@@ -414,3 +415,23 @@ def test_an_agent_from_a_template_holds_the_posts_that_name_its_word_on_its_page
     [h] = listing.places[0].agents
     assert (h.agent, [p.post for p in h.posts]) == (id, ["Poste", "Autre"])  # held by the agent the word names, not by the word
     assert a.kinds() == {id: "keeper"}
+
+
+def test_an_agent_pulled_from_a_source_answers_to_the_word_of_its_template_and_is_declared_under_it(instance):
+    t = instance.assignments.templates
+    assert instance.assignments.declared() == sorted(x.id for x in t.list() if not x.source)
+    assert refusal(lambda: t.resolve("ravel")) == (Kind.INVALID, "BAD_AGENT")
+    pulled = t.pull("ravel", DIRECTOR, source="acme/templates")
+    assert t.resolve("ravel") == pulled.agent
+    assert "ravel" in instance.assignments.declared()
+
+
+def test_two_agents_pulled_from_two_sources_for_one_word_are_refused_naming_both(instance):
+    t = instance.assignments.templates
+    first = t.pull("ravel", DIRECTOR, source="acme/templates").agent
+    second = Ids(instance.ledger).emit("agent")
+    (agents_of(instance) / f"{second}.toml").write_text(RAVEL)
+    t._up.edit(lambda refs, lines: (refs, [*lines, Line(second, "other/templates", "agents/ravel.toml", "a" * 40)]))
+    with pytest.raises(DomainError) as e:
+        t.resolve("ravel")
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_AGENT") and first in e.value.why and second in e.value.why

@@ -6,10 +6,11 @@ const palette = defineModel<PaletteId>("palette", { required: true });
 const style = defineModel<StyleId>("style", { required: true });
 const mode = defineModel<ModeId>("mode", { required: true });
 const language = defineModel<Language>("language", { required: true });
+defineEmits<{ open: [] }>();
 </script>
 
 <template>
-  <UPopover :content="{ side: 'top', align: 'start' }">
+  <UPopover :content="{ side: 'top', align: 'start' }" @update:open="(o: boolean) => o && $emit('open')">
     <button type="button" class="rail__link" :aria-label="$t('shell.appearance.title')" data-test="appearance">
       <UIcon name="i-lucide-palette" class="icon-l" />
       <span v-if="!collapsed" class="rail__text"><b>{{ $t('shell.appearance.title') }}</b></span>

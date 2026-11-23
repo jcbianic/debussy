@@ -161,6 +161,7 @@ from debussy.agent.views import (
 from debussy.kernel.instance import Relief
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
+from debussy.library import Upstream
 from debussy.session import Attachment, Sessions, SessionView, Told
 
 
@@ -178,6 +179,7 @@ def wire(
     team: Callable[[str], Sequence[str] | None] = lambda owner: None,
     threads: Mapping[str, str] | None = None,
     repo: Callable[[], Path | None] = lambda: None,
+    upstream: Upstream | None = None,
 ) -> Assignments:
     """The brick on the ledger, its sessions run by Session, the agents the instance declares read from its `agents/`; `labels`: what a person reads for each kind of post they give (a word with none shows as itself);
     `posts`: every post they give and the agents who hold it, as they say them; `recruits`: the agents their teams list that hold no post where they do (ADR 0079); `works`: the work of those posts, as they say it (ADR
@@ -185,7 +187,7 @@ def wire(
     them down; `reads`: what Bash is read as when a birth is marked read-only (ADR 0079), which they give too; `threads`: what a thread their assignments are born with says, by its kind (the owners' own words; Agent adds its own); `places`: what the owners an assignment is held for are called (the owner's key to its name, none for one it does not know), which they name; `list`, `get` and an agent's page show an owner by it, one ask per page; `team`: the agents a root owner bounds a new delegation to (ADR 0079), none for one that bounds nothing."""
     folder = settings.instance.folder / AGENTS if settings.instance else None
     relief = settings.instance.relief if settings.instance else Relief()
-    library = Library(folder, settings.runtime) if settings.instance else None
+    library = Library(folder, settings.runtime, upstream=upstream) if settings.instance else None
     return Assignments(
         ledger,
         sessions,
@@ -203,6 +205,7 @@ def wire(
         skills=library,
         runtime=settings.runtime,
         repo=repo,
+        upstream=upstream,
     )
 
 

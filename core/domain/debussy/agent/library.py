@@ -1,7 +1,7 @@
 """library: the skills an agent can have (ADR 0066, ADR 0077). The instance plugs libraries in (Git repositories, written in its
 `library.toml`, each copied into the runtime) and pulls the skills it wants from them: a line of `library.toml` (committed) says a skill's
 library, folder and version, and the runtime keeps it downloaded at that version, where no agent reads it. What comes from a repository
-(Git, the copies, the lockfile, the versions) is the upstream's (`upstream.py`, ADR 0088); the library reads skills in what it hands back. A skill of the instance lives
+(Git, the copies, the lockfile, the versions) is the module library's (ADR 0088, ADR 0093); the library reads skills in what it hands back. A skill of the instance lives
 in its `skills/` folder, committed: written there, or made its own from a pulled one. The catalogue is the instance's skills and those
 pulled; an agent has those installed on it (`skills = [...]` in its file, the Director's act) and no other: its session runs on those
 alone, never the skills of the repository it works in.
@@ -37,16 +37,13 @@ from collections.abc import Callable, Collection
 from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 
-from debussy.agent import context
-from debussy.agent.avatars import offers
+from debussy.agent import avatars, context, templates
 from debussy.agent.identity import AGENTS, Agent
-from debussy.agent.lockfile import FILE, Line, Source, is_folder, parse_source, walkable
 from debussy.agent.skills import OWN, SKILL, checked_skill, front_matter, funnel, new_skill, set_skills, skills_of
-from debussy.agent.templates import offers as offered_agents
-from debussy.agent.upstream import SHORT, Upstream
 from debussy.agent.views import LibrarySkill, SkillDetail, SkillSource
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
+from debussy.library import FILE, SHORT, Line, Upstream, is_folder, parse_source, walkable
 
 SKIPPED = {"node_modules"}  # skipped when a library is scanned; a hidden folder is walked (but `.git`) and a visible path wins on a name
 DEPTH = 5
@@ -113,17 +110,21 @@ class Library:
         *,
         fetch: Callable[[str, Path], None] | None = None,
         refresh: Callable[[Path], None] | None = None,
+        upstream: Upstream | None = None,
     ):
         self._agents = agents
         self._own = agents.parent / OWN if agents is not None else None
-        self._up = Upstream(
-            agents.parent / FILE if agents is not None else None,
-            runtime / "skills",
-            kind="skill",
+        shared = upstream
+        if shared is None:  # on its own, it still counts what a source offers of the other kinds
+            shared = Upstream(agents.parent / FILE if agents is not None else None, runtime / "library", fetch=fetch, refresh=refresh)
+            avatars.declared(shared)
+            templates.declared(shared)
+        self._up = shared.declare(
+            "skill",
             check=checked_skill,
             only="seul le Directeur gère les skills de l'instance et en installe sur un agent (ADR 0066)",
-            fetch=fetch,
-            refresh=refresh,
+            offered=_scan,
+            looks_for=f"skill (aucun {SKILL})",
         )
         self._context = runtime / "skills" / "context"
 
@@ -143,7 +144,7 @@ class Library:
         library with no skill; NOT_FOUND for a repository that does not answer."""
         self._director(caller)
         source = parse_source(ref)
-        self._up.plug(source, caller, lambda root: self._unfit(source, root))
+        self._up.plug(source, caller)
         return self._shown(source.ref, self._up.lines(), self._holders())
 
     def remove(self, ref: str, caller: Caller) -> None:
@@ -194,7 +195,6 @@ class Library:
         library offers. Returns those pulled now."""
         self._director(caller)
         self._up.writable()
-        refs, pins = self._up.refs(), self._up.lines()
         found = self._found()
         unknown = [n for n in names if n not in found]
         if unknown:
@@ -211,14 +211,14 @@ class Library:
             if self._up.at(pin) is None:
                 raise not_found("UPSTREAM", f"{f.view.name} ne se télécharge pas de {f.view.source} à {version[:SHORT]}")
             added.append(pin)
-        self._up.save(refs, [*pins, *added])
+        self._up.edit(lambda refs, now: (refs, [*now, *added]))
         return [p.name for p in added]
 
     def upgrade(self, names: builtins.list[str], caller: Caller) -> builtins.list[str]:
         """Skills pulled moved to their update: their pin to the version the library's copy holds, downloaded first. With no name, each
         that has one. REFUSED (NOT_PULLED) for a name not pulled; one with no update is left as it is. Returns those moved."""
         self._director(caller)
-        refs, pins = self._up.refs(), self._up.lines()
+        pins = self._up.lines()
         found = self._found()
         stray = [n for n in names if n not in found or found[n].view.state != "pulled"]
         if stray:
@@ -233,14 +233,13 @@ class Library:
             if self._up.at(new) is None:
                 raise not_found("UPSTREAM", f"{p.name} ne se télécharge pas de {p.source} à {version[:SHORT]}")
             moved[p.name] = new
-        self._up.save(refs, [moved.get(p.name, p) for p in pins])
+        self._up.edit(lambda refs, now: (refs, [moved.get(p.name, p) for p in now]))
         return sorted(moved)
 
     def drop(self, names: builtins.list[str], caller: Caller) -> builtins.list[str]:
         """Skills out of the catalogue: one pulled loses its pin, one of the instance its folder in `skills/`. NOT_FOUND (NO_SKILL) for a
         name the catalogue does not hold; REFUSED (INSTALLED) while an agent installs one: nothing is done then."""
         self._director(caller)
-        refs, pins = self._up.refs(), self._up.lines()
         found = self._found()
         stray = [n for n in names if n not in found or found[n].view.state == "library"]
         if stray:
@@ -255,7 +254,7 @@ class Library:
             folder = found[n].folder
             if found[n].view.state == "own" and folder is not None:
                 shutil.rmtree(folder)
-        self._up.save(refs, [p for p in pins if p.name not in names])
+        self._up.edit(lambda refs, now: (refs, [p for p in now if p.name not in names]))
         return list(dict.fromkeys(names))
 
     # ------------------------------------------------------------------------------------------------------------------ the instance's
@@ -264,7 +263,6 @@ class Library:
         """A skill pulled made the instance's own: its files copied into `skills/<name>/`, to edit; its pin kept, `own = true`, to say
         where it came from. REFUSED (NOT_PULLED) for one not pulled, (EXISTS) when `skills/` holds that name already."""
         self._director(caller)
-        refs, pins = self._up.refs(), self._up.lines()
         found = self._found().get(name)
         if found is None or found.view.state != "pulled" or found.pin is None:
             raise refused("NOT_PULLED", f"{name} : pas un skill tiré ; seul un skill tiré se fait sien")
@@ -276,7 +274,7 @@ class Library:
         if folder is None:
             raise not_found("UPSTREAM", f"{name} ne se télécharge pas de {found.pin.source}")
         shutil.copytree(folder, target)
-        self._up.save(refs, [replace(p, own=True) if p.name == name else p for p in pins])
+        self._up.edit(lambda refs, now: (refs, [replace(p, own=True) if p.name == name else p for p in now]))
 
     def write(self, name: str, description: str, caller: Caller) -> None:
         """A skill of the instance written from nothing: `skills/<name>/SKILL.md`, its head saying its name and description. INVALID for a
@@ -364,7 +362,7 @@ class Library:
     def _shown(self, ref: str, lines: builtins.list[Line], held: Collection[str], called: Collection[str] | None = None) -> SkillSource:
         pulled, adopted, used = funnel(ref, lines, held, called)
 
-        def shown(available: int | None, commit: str, path: str, problem: str = "", *, avatars: int = 0, agents: int = 0) -> SkillSource:
+        def shown(available: int | None, commit: str, path: str, problem: str = "", offers: dict[str, int] | None = None) -> SkillSource:
             return SkillSource(
                 source=ref,
                 available=available,
@@ -374,8 +372,7 @@ class Library:
                 commit=commit,
                 path=path,
                 problem=problem,
-                avatars=avatars,
-                agents=agents,
+                offers=offers or {},
             )
 
         if is_folder(ref):
@@ -386,16 +383,8 @@ class Library:
         commit = self._up.commit(ref)
         if (root := self._up.root(ref)) is None:
             return shown(None, commit, str(here / parse_source(ref).folder), f"{parse_source(ref).folder} n'est plus un dossier du dépôt")
-        return shown(len(_scan(root)), commit, str(root), avatars=len(offers(root)), agents=len(offered_agents(root)))
-
-    def _unfit(self, source: Source, root: Path) -> DomainError | None:
-        """Why the folder `root` of a library just copied is no library, None when it is one."""
-        if not _scan(root) and not offers(root) and not offered_agents(root):
-            return invalid(
-                "EMPTY_SOURCE",
-                f"{source.ref} ne contient ni skill (aucun {SKILL}), ni avatar (avatars/), ni agent (agents/) : une bibliothèque vide est refusée",
-            )
-        return None
+        offers = self._up.offers(ref)
+        return shown(offers.get("skill", 0), commit, str(root), offers=offers)
 
     def _own_skills(self) -> dict[str, Path]:
         return _scan(self._own) if self._own is not None and self._own.is_dir() else {}
@@ -474,7 +463,7 @@ class Library:
 
     def _unknown(self, names: builtins.list[str], known: dict[str, _Found]) -> str:
         return f"{', '.join(names)} : aucun skill de ce nom dans les bibliothèques de l'instance ; disponibles : " + (
-            ", ".join(sorted(known)) or "aucun (branchez une bibliothèque : debussy skills source add)"
+            ", ".join(sorted(known)) or "aucun (branchez une bibliothèque : debussy library source add)"
         )
 
     def _text(self, id: str) -> str:

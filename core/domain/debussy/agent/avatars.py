@@ -28,11 +28,10 @@ from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
-from debussy.agent.lockfile import FILE, Line
-from debussy.agent.upstream import SHORT, Upstream
 from debussy.agent.views import AvatarView
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import invalid, not_found, refused
+from debussy.library import FILE, SHORT, Declared, Line, Upstream
 
 FOLDER = "avatars"  # in a source, and in the instance
 SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif")  # raster images: no `.svg` comes from outside
@@ -52,6 +51,17 @@ def offers(root: Path) -> dict[str, Path]:
     return {f.name: f for f in sorted(here.iterdir()) if f.is_file() and NAME.fullmatch(f.name)} if here.is_dir() else {}
 
 
+def declared(up: Upstream) -> Declared:
+    """The kind `avatar` declared on `up`: what a source offers of it is counted there, whoever asks."""
+    return up.declare(
+        "avatar",
+        check=checked,
+        only="seul le Directeur tire un avatar dans l'instance (ADR 0088)",
+        offered=offers,
+        looks_for="avatar (avatars/)",
+    )
+
+
 class Avatars:
     def __init__(
         self,
@@ -60,17 +70,11 @@ class Avatars:
         *,
         fetch: Callable[[str, Path], None] | None = None,
         refresh: Callable[[Path], None] | None = None,
+        upstream: Upstream | None = None,
     ):
         self._folder = instance / FOLDER if instance is not None else None
-        self._up = Upstream(
-            instance / FILE if instance is not None else None,
-            runtime / "skills",
-            kind="avatar",
-            check=checked,
-            only="seul le Directeur tire un avatar dans l'instance (ADR 0088)",
-            fetch=fetch,
-            refresh=refresh,
-        )
+        shared = upstream or Upstream(instance / FILE if instance is not None else None, runtime / "library", fetch=fetch, refresh=refresh)
+        self._up = declared(shared)
 
     def list(self) -> list[AvatarView]:
         pulled = {p.name: p for p in self._up.lines()}
@@ -99,11 +103,11 @@ class Avatars:
             if (self._folder / n).exists():
                 raise refused("EXISTS", f"{FOLDER}/{n} existe déjà dans le dépôt de l'instance : un avatar tiré n'écrase rien")
         read = {n: self._up.blob(offered[n], f"{self._path(offered[n], n)}", LIMIT) for n in wanted}
-        refs, lines = self._up.refs(), self._up.lines()
         self._folder.mkdir(exist_ok=True)
         for n, (_, data) in read.items():
             (self._folder / n).write_bytes(data)
-        self._up.save(refs, [*lines, *[Line(n, offered[n], self._path(offered[n], n), v) for n, (v, _) in read.items()]])
+        added = [Line(n, offered[n], self._path(offered[n], n), v) for n, (v, _) in read.items()]
+        self._up.edit(lambda refs, lines: (refs, [*lines, *added]))
         return wanted
 
     def updates(self) -> builtins.list[AvatarView]:
@@ -157,7 +161,7 @@ class Avatars:
         return line
 
     def _move(self, line: Line, version: str) -> None:
-        self._up.save(self._up.refs(), [replace(p, version=version) if p.name == line.name else p for p in self._up.lines()])
+        self._up.edit(lambda refs, lines: (refs, [replace(p, version=version) if p.name == line.name else p for p in lines]))
 
     def _path(self, ref: str, name: str) -> str:
         """The path of the avatar `name` in the repository behind the source `ref`: the source's folder, then `avatars/`."""

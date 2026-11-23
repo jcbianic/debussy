@@ -731,8 +731,7 @@ class SkillSource(View):
     path: str
     problem: str = ""
     used: int | None = None
-    avatars: int = 0  # the images its `avatars/` offers (ADR 0088)
-    agents: int = 0  # the agent templates its `agents/` offers (ADR 0088)
+    offers: dict[str, int] = {}  # what its copy offers, by kind (`skill`, `avatar`, `agent`, ...: those declared, ADR 0088, ADR 0093)
 
 
 class AvatarView(View):

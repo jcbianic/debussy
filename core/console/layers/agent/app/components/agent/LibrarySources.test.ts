@@ -5,8 +5,8 @@ import type { SkillSource } from "../../utils/agentSkills.ts";
 import LibrarySources from "./LibrarySources.vue";
 
 const sources = [
-  { source: "acme/skills", commit: "abc1234", available: 12, pulled: 3, adopted: 2, used: 1, avatars: 2, agents: 1, path: "/rt/acme", problem: "" },
-  { source: "./mine", commit: "", available: null, pulled: 1, adopted: 0, used: null, avatars: 0, agents: 0, path: "./mine", problem: "un dossier n'est plus une bibliothèque" },
+  { source: "acme/skills", commit: "abc1234", available: 12, pulled: 3, adopted: 2, used: 1, offers: { skill: 12, avatar: 2, agent: 1 }, path: "/rt/acme", problem: "" },
+  { source: "./mine", commit: "", available: null, pulled: 1, adopted: 0, used: null, offers: { skill: 0, avatar: 0, agent: 0 }, path: "./mine", problem: "un dossier n'est plus une bibliothèque" },
 ] as SkillSource[];
 
 test("each source says its version, what it offers beyond skills and its funnel, or its problem, and is unplugged", async () => {

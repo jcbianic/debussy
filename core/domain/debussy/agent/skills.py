@@ -1,6 +1,6 @@
 """skills: the words and the rules of an agent's skills (pure; the library reads the files). An agent has no access to the skills of the
 repository it works in: it has its own, installed on it (`skills = [...]` in its file) from the instance's catalogue (ADR 0066, ADR 0077).
-A library is a source (`lockfile`: a Git repository, or one folder of it); every `SKILL.md` it holds is a skill it offers. The instance
+A library is a source (`library`: a Git repository, or one folder of it); every `SKILL.md` it holds is a skill it offers. The instance
 pulls the ones it wants: a line of its lockfile (committed) with the library, the skill's folder there and its version. A skill of the
 instance lives in its `skills/` folder: written there, or made its own from a pulled one (its line kept, `own = true`).
 
@@ -18,8 +18,8 @@ import re
 import tomllib
 from collections.abc import Collection
 
-from debussy.agent.lockfile import Line
 from debussy.kernel.errors import invalid
+from debussy.library import Line
 
 OWN = "skills"  # the instance's own skills, beside `agents/`: a folder Claude Code never reads (it is no `.claude/skills`)
 SKILL = "SKILL.md"
