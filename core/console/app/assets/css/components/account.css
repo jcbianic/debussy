@@ -13,6 +13,8 @@
 /* The page's section headings: Claude Code's (before its facts), and AccountKey's, Mistral Vibe's, the key's state, its steps, its acts. */
 .account-heading, .account-key h2 { margin: 0; color: var(--sk-ink2); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
 .account-key { display: grid; gap: 12px; margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--sk-line2); max-width: 72ch; }
+.account-key__command { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.account-key__line { padding: 4px 10px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink); font-family: var(--sk-font-mono); user-select: all; }
 .account-key__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .account-key__state { display: flex; }
 

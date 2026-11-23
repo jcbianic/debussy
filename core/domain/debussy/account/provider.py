@@ -10,6 +10,9 @@ Claude Code answers it with its `auth` commands (`claude.py`), Mistral Vibe with
     provider.logout()        Answer
     provider.probe(folder)   Probe: the smallest run of the CLI, in `folder` (empty), that proves the account works
 
+    setup.setup()            (the protocol `Setup`, apart: only a CLI that has a sign-in screen of its own) the CLI's own sign-in run in
+                             the caller's terminal, waited for: Answer (its exit code). The port above does not change.
+
 A provider that cannot start its CLI or sees it not end in time raises NOT_FOUND (its code: CLAUDE, VIBE): the CLI is not there. A secret
 (a code, a key) is never in what a provider says: not in `Status`, `Answer`, `Probe`, nor in an error."""
 
@@ -73,3 +76,11 @@ class Provider(Protocol):
     def login(self) -> Prompt: ...
     def logout(self) -> Answer: ...
     def probe(self, folder: Path) -> Probe: ...
+
+
+@runtime_checkable
+class Setup(Protocol):
+    """A CLI that signs in on its own screen, which takes the terminal: Mistral Vibe's `--setup`. Only a CLI-side caller with a terminal
+    can use it (the gateway has none), which is why it is no part of `Provider`."""
+
+    def setup(self) -> Answer: ...

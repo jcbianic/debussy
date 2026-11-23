@@ -3,13 +3,14 @@ keeps its account, these verbs ask it; Mistral Vibe's is a key kept in the insta
 verbs of the account take `--harness claude|vibe` (default claude).
 
 debussy account show [--json]   logged in or not, how, who, on which plan; 1 when Claude Code does not answer. Mistral Vibe: a key or
-                                not, its last four characters; who and plan are not said
+                                not, its last four characters, its plan when Vibe has cached it; who is not said
 debussy account login
     on a terminal: the address where to sign in, then the code that page gives (Enter alone when the browser of this machine has
     finished the sign-in). 2 without a terminal or for a code Claude Code refuses, 3 from a session. Mistral Vibe: the console's
-    address, then the key it makes, asked for without being shown, tried by a small run and kept in the instance's folder: 2 for a key
-    Vibe refuses (nothing kept)
-debussy account logout          3 while a session of that harness runs, or from a session
+    `vibe --setup` takes the terminal (browser sign-in), its key kept in the instance's folder in mode 0600: 2 when none was kept, 3
+    from a session. With --key: the console's address, then the key it makes, asked for without being shown, tried by a small run and
+    kept: 2 for a key Vibe refuses (nothing kept)
+debussy account logout          Mistral Vibe: the key is taken out, not revoked at Mistral. 3 while a session of that harness runs, or from a session
 debussy account check [--json]  the account tried by the smallest run of its CLI (it spends a little), kept nowhere: `ok`, or why not,
                                 and 1
 debussy account expect --email E | --none
@@ -39,6 +40,8 @@ from debussy_cli.common import Json, caller_of, guarded, output
 app = typer.Typer(help="The Claude Code account the sessions run under: see it, log in, log out, expect one.", no_args_is_help=True)
 
 
+KEY_PLANS = {"chat": "subscription", "api": "API"}  # Vibe's `plan_type`, in words; an unknown one is said as Vibe wrote it
+
 Harness = Annotated[str, typer.Option("--harness", help="Whose account: claude (Claude Code) or vibe (Mistral Vibe).")]
 
 
@@ -61,14 +64,25 @@ def check(as_json: Json = False, harness: Harness = "claude") -> None:
 
 @app.command()
 @guarded
-def login(harness: Harness = "claude") -> None:
-    """Log in: the address where to sign in, then the code its page gives (Mistral Vibe: the key the console makes)."""
+def login(
+    harness: Harness = "claude",
+    key: Annotated[
+        bool, typer.Option("--key", help="Mistral Vibe: paste a key made on the console instead of signing in with Vibe.")
+    ] = False,
+) -> None:
+    """Log in: the address where to sign in, then the code its page gives. Mistral Vibe: its own `vibe --setup` takes the terminal (the
+    browser, then the key kept in the instance's folder); with --key, paste a key made on the console instead."""
     if not wiring.interactive():
         raise invalid(
             "NO_TERMINAL", "se connecter demande une personne : lancez-le sur un terminal, ou depuis la page Compte de la console"
         )
+    if key and harness != "vibe":
+        raise invalid("KEY", "--key est celui de Mistral Vibe : --harness vibe")
     d = wiring.debussy()
     caller = caller_of(d)
+    if harness == "vibe" and not key:
+        typer.echo(said(d.account.setup(caller, harness)))
+        return
     started = d.account.login(caller, harness)
     if started.wants == "key":
         typer.echo(f"Make a key at this address:\n\n  {started.url}\n")
@@ -85,6 +99,8 @@ def logout(harness: Harness = "claude") -> None:
     """Log out (refused while a session of that harness runs; Mistral Vibe: the key is taken out of the instance's folder)."""
     d = wiring.debussy()
     typer.echo(said(d.account.logout(caller_of(d), harness)))
+    if harness == "vibe":
+        typer.echo("The key is removed from this instance's folder; it is not revoked at Mistral: revoke it on the console if it must die.")
 
 
 @app.command()
@@ -177,7 +193,10 @@ def checked_said(c: AccountCheck) -> str:
 
 def said(a: Account) -> str:
     if isinstance(a, KeyAccount):
-        lines = [f"logged in with a key ending in {a.hint or '-'} ({a.source or '-'})"] if a.logged_in else ["logged out"]
+        lines = ["logged out"]
+        if a.logged_in:
+            plan = KEY_PLANS.get(a.plan, a.plan) or "unknown until Vibe has run"
+            lines = [f"logged in with a key ending in {a.hint or '-'} ({a.source or '-'})", f"plan {plan}"]
         return "\n".join([*lines, *([f"login under way {a.login.url}"] if a.login else [])])
     if not a.logged_in:
         lines = ["logged out", f"method {a.method or '-'}"]
