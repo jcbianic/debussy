@@ -19,6 +19,26 @@ test("with no key, it says so and starts a login", async () => {
   assert.deepEqual(emitted.start, [[]]);
 });
 
+test("with no key, the command that signs in sits above the pasted key, with no button of its own", async () => {
+  const { find, findAll } = await mount(Key, idle);
+  const command = find("[data-test=account-key-command]")!;
+  assert.match(command.textContent!, /debussy account login --harness vibe/);
+  const out_ = find("[data-test=account-key]")!;
+  assert.ok(command.compareDocumentPosition(find("[data-test=account-key-start]")!) & 4, "the command comes before the pasted key's start");
+  assert.equal(findAll("button").length, 1, "only the paste's start is a button");
+  assert.ok(out_);
+});
+
+test("a login by pasted key under way keeps the command above its field", async () => {
+  const { find } = await mount(Key, { ...idle, account: { ...out, login: underway } });
+  assert.ok(find("[data-test=account-key-command]")!.compareDocumentPosition(find("[data-test=account-key-field]")!) & 4);
+});
+
+test("logging out says the key is not revoked at Mistral", async () => {
+  const { find } = await mount(Key, { ...idle, account: keyed });
+  assert.match(find("[data-test=account-key-revoke]")!.textContent!, /pas révoquée chez Mistral/);
+});
+
 test("a login under way links to the console and takes the key in a masked field, trimmed, then forgotten", async () => {
   const { find, emitted } = await mount(Key, { ...idle, account: { ...out, login: underway } });
   assert.equal(find("[data-test=account-key-url]")!.getAttribute("href"), "https://console.mistral.ai/api-keys");
@@ -73,5 +93,7 @@ test("the section says its words in English too", async () => {
     const keyed_ = await mount(Key, { ...idle, account: keyed, check: { account: keyed, ok: true, why: "", at: "2026-11-09T10:00:00Z" } });
     assert.match(keyed_.find("[data-test=account-key-verdict]")!.textContent!, /Key …abcd/);
     assert.match(keyed_.find("[data-test=account-key-checked]")!.textContent!, /The key works/);
+    assert.match(keyed_.find("[data-test=account-key-revoke]")!.textContent!, /not revoked at Mistral/);
+    assert.match((await mount(Key, idle)).find("[data-test=account-key-command]")!.textContent!, /debussy account login --harness vibe/);
   });
 });
