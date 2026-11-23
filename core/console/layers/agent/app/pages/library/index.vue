@@ -56,7 +56,7 @@ useHead({ title: () => t("agent.libraryPage.title") });
       <BaseMeta class="meta--fixed"><span>{{ t("agent.libraryPage.metaSources", { n: sources.length }) }}</span><span>{{ t("agent.libraryPage.metaSkills", { n: skillsHeld(catalogue).length }) }}</span></BaseMeta>
     </template>
     <template #actions>
-      <BaseSegmented :model-value="tab" :options="tabs" :label="t('agent.libraryPage.view')" data-test="skills-tab" @update:model-value="showTab" />
+      <BaseSegmented :model-value="tab" :options="tabs" :label="t('agent.libraryPage.view')" class="library-tabs" data-test="skills-tab" @update:model-value="showTab" />
       <UButton color="neutral" variant="outline" icon="i-lucide-refresh-cw" :label="t('agent.libraryPage.check')" :loading="skills.busy.value" data-test="skills-check" :title="t('agent.libraryPage.checkHint')" @click="skills.check" />
       <AgentSkillWrite v-model:open="writing" :busy="skills.busy.value" :error="writing ? skills.failure.value : ''" @write="write" />
       <AgentLibraryPlug v-model:open="plugging" v-model:source="source" :plugged="plugged" :offered="skillsOffered(catalogue, plugged)" :avatars="avatarsOffered(avatars, plugged)" :agents="agentsOffered(templates, plugged)"
