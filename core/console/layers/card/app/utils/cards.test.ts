@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardSweepAt, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkSource, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardJobCells, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardLineKey, cardLineStore, cardLineQueue, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardDecidePieces, cardDecideAnswers, cardDecideTabs, cardDecideNothing, cardDecideNextText, cardArtifactIsSvg, cardArtifactViewed, cardReviewQueue, cardSpanText, cardSpotRange, cardAheadText, cardDecidedText, cardCourseRows, cardOpensStages, cardLandings, cardCourseStep, CARD_METRICS_TAB, cardForYou, cardForYouTidy, cardForYouDone, cardForYouNext, CARD_JOURNAL_TAB } from "./cards.ts";
+import { cardBoardIcon, cardDemandMark, cardDemandText, cardCrumbs, sessionHomeCrumbs, cardCaptureKeys, cardSweepAt, cardConfigText, cardProofsPaired, cardArtifactIsDiff, cardFileName, cardArtifactIsImage, cardArtifactIsVideo, cardArtifactIsMarkdown, cardLinkSource, cardLinkState, cardLinkStates, cardLinkWhere, cardArtifactIsText, cardDefaultTab, cardAnswerAwaited, cardTab, cardArtifactUrl, cardFileUrl, cardArtifactPath, cardArtifactHasPage, cardDraftsRead, cardArtifactCrumbs, cardTabPath, cardAuthorMessage, CARD_COMMANDS, cardActs, cardCanChoose, cardConsequences, cardDecisionOn, cardHome, cardOutcomeText, cardPath, cardRedirectPath, cardRetypeText, cardsListQuery, cardsShown, cardsShownQuery, cardFrictionChips, cardJobCells, cardPhaseLabel, cardPhaseUnfolded, cardPhaseWidth, cardPhaseWindow, cardRowIcon, cardRowText, cardSplitPct, cardTimelineSummary, cardWaitHint, cardPrototypeMessage, cardPrototypeProposal, cardVerdictPieces, cardTalkUnread, CARD_TALK_TAB, cardFeedbackRead, cardFeedbackStore, cardFeedbackGroups, cardFeedbackTo, cardLineKey, cardLineStore, cardLineQueue, cardLineCommentable, cardPulls, cardRailAction, cardRailCourse, cardRailCost, cardCostPartLabel, cardRailTargets, cardRailMetrics, cardVersionShown, cardVersionState, cardVersionsFresh, cardQualityRows, CARD_ARTIFACT_COMMANDS, cardContextKey, cardContextKeys, cardContextsToggled, cardContextDeposit, cardDecidePieces, cardDecideAnswers, cardDecideTabs, cardDecideNothing, cardDecideNextText, cardArtifactIsSvg, cardArtifactViewed, cardReviewQueue, cardSpanText, cardSpotRange, cardAheadText, cardDecidedText, cardCourseRows, cardOpensStages, cardLandings, cardCourseStep, CARD_METRICS_TAB, cardForYou, cardForYouTidy, cardForYouDone, cardForYouNext, CARD_JOURNAL_TAB } from "./cards.ts";
 import { parentPath } from "../../../../app/utils/nav.ts";
 import { AWAITED, WAITING, DAG, DEMO, FRAMING, PR, QUESTIONS, QUESTIONS_WIDE } from "../../test/fixtures.ts";
 import type { CardCourseRow, CardDetail, CardDiffRow, CardGroup, CardPhase, CardRow, CardShelf, CardTimelineView } from "./cards.ts";
@@ -1018,4 +1018,41 @@ test("the next entry of « À toi » is the next one not dealt with after the on
   assert.equal(cardForYouNext([e("a"), e("b")], "elsewhere"), "a");
   assert.equal(cardForYouNext([e("a", true)], "a"), null);
   assert.equal(cardForYouNext([], "a"), null);
+});
+
+const fbShelf = (type: string, versions: { n: number; deposits: { id: number; pruned?: boolean }[] }[]) => ({ type, label: type.toUpperCase(), versions }) as unknown as CardShelf;
+const fbItem = (artifact: number, extra: object = {}) => ({ artifact, type: "framing", version: 1, text: "x", ...extra });
+
+test("the feedback buffer is read back whole, none if it is not a list", () => {
+  assert.deepEqual(cardFeedbackRead(null), []);
+  assert.deepEqual(cardFeedbackRead("{"), []);
+  assert.deepEqual(cardFeedbackRead('{"a":1}'), []);
+  assert.deepEqual(cardFeedbackRead(JSON.stringify([fbItem(1, { line: 2 }), { artifact: 1 }, fbItem(2, { line: 0 })])).map((c) => c.artifact), [1]);
+  assert.equal(cardFeedbackStore("42"), "debussy:card:42:feedback");
+});
+
+test("the feedback is grouped by artifact version in the card's order, each item in the order it was made, what is gone last", () => {
+  const groups = [{ types: [fbShelf("framing", [{ n: 1, deposits: [{ id: 1 }] }]), fbShelf("demo", [{ n: 1, deposits: [{ id: 5 }] }, { n: 2, deposits: [{ id: 6 }] }])] }];
+  const made = [fbItem(5, { type: "demo", text: "a" }), fbItem(1, { text: "b" }), fbItem(9, { text: "c" }), fbItem(5, { type: "demo", text: "d" }), fbItem(6, { type: "demo", text: "e" })];
+  const out = cardFeedbackGroups(made, groups);
+  assert.deepEqual(out.map((g) => [g.type, g.version, g.rows.map((r) => r.item.text)]), [["framing", 1, ["b"]], ["demo", 1, ["a", "d"]], ["demo", 2, ["e"]], ["framing", 1, ["c"]]]);
+  assert.equal(out[1]!.label, "DEMO");
+  assert.deepEqual(out[1]!.rows.map((r) => r.index), [0, 3]);
+});
+
+test("an item is marked newer, pruned, gone or lost; the last two but pruned and gone are sent", () => {
+  const groups = [{ types: [fbShelf("demo", [{ n: 1, deposits: [{ id: 5 }, { id: 4, pruned: true }] }, { n: 2, deposits: [{ id: 6 }] }])] }];
+  const rows = cardFeedbackGroups([fbItem(5, { type: "demo" }), fbItem(4, { type: "demo" }), fbItem(6, { type: "demo" }), fbItem(9), fbItem(6, { type: "demo", attached: ["a.png"] })], groups).flatMap((g) => g.rows);
+  const by = (i: number) => rows.find((r) => r.index === i)!;
+  assert.deepEqual([by(0).marks, by(0).sendable], [["newer"], true]);
+  assert.deepEqual([by(1).marks, by(1).sendable], [["pruned", "newer"], false]);
+  assert.deepEqual([by(2).marks, by(2).sendable], [[], true]);
+  assert.deepEqual([by(3).marks, by(3).sendable], [["gone"], false]);
+  assert.deepEqual([by(4).marks, by(4).sendable], [["lost"], true]);
+});
+
+test("the send is addressed to the handler, else the author of the artifact, else nobody", () => {
+  assert.equal(cardFeedbackTo({ label: "Vivaldi" }, "Bach"), "Vivaldi");
+  assert.equal(cardFeedbackTo(null, "Bach"), "Bach");
+  assert.equal(cardFeedbackTo(undefined, ""), "");
 });

@@ -1022,3 +1022,54 @@ export const cardAheadText = (answering: boolean, { t }: Tongue) => (answering ?
 
 /** A card as the owner of a mission: « #89 Its title » (the domain names a card's mission's owner by its title), leading to its page. */
 export const cardOwner = (ref: string, name: string) => ({ icon: "i-lucide-square-kanban", label: `#${ref} ${name}`.trim(), to: cardPath({ id: Number(ref) }) });
+
+/** An item of a card's feedback buffer: a `CardComment` with the place it was made on (`type`, `version`), the first line it quotes and the names of the files it was written with
+ *  (the files themselves are not kept: a browser keeps none, so an item read back with names and no files lost them). */
+export type CardFeedbackItem = CardComment & { type: string; version: number; quote?: string; attached?: string[] };
+
+/** Where a card's feedback buffer is kept in the browser (`sessionStorage`), one per card. */
+export const cardFeedbackStore = (card: string) => `debussy:card:${card}:feedback`;
+
+/** The buffer read back from what was kept: the items that are whole, none if it is not a list. */
+export function cardFeedbackRead(raw: string | null): CardFeedbackItem[] {
+  try {
+    const list: unknown = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(list)) return [];
+    return list.filter((c): c is CardFeedbackItem => isRecord(c) && Number.isInteger(c.artifact) && typeof c.text === "string" && typeof c.type === "string" && Number.isInteger(c.version) && (c.line == null || (Number.isInteger(c.line) && (c.line as number) >= 1)));
+  } catch {
+    return [];
+  }
+}
+
+/** What an item is marked with: `newer` (its version is not the latest: it is still sent), `pruned` (its file was dropped) or `gone` (its artifact is no longer on the card): the last two are left out of the send; `lost` (its files did not survive a reload: it is sent without them). */
+export type CardFeedbackMark = "newer" | "pruned" | "gone" | "lost";
+export type CardFeedbackRow = { index: number; item: CardFeedbackItem; marks: CardFeedbackMark[]; sendable: boolean };
+export type CardFeedbackGroup = { type: string; label: string; version: number; latest: number; rows: CardFeedbackRow[] };
+
+/** The buffer's items grouped by artifact version, in the order of the card's shelves then of the versions (what is gone last), each item in the order it was made, each with its marks. */
+export function cardFeedbackGroups(items: readonly CardFeedbackItem[], groups: readonly { types: readonly CardShelf[] }[]): CardFeedbackGroup[] {
+  const shelves = groups.flatMap((g) => g.types);
+  const out = new Map<string, CardFeedbackGroup & { order: number }>();
+  items.forEach((item, index) => {
+    const at = shelves.findIndex((s) => s.versions.some((v) => v.deposits.some((d) => d.id === item.artifact)));
+    const shelf = shelves[at];
+    const version = shelf?.versions.find((v) => v.deposits.some((d) => d.id === item.artifact));
+    const deposit = version?.deposits.find((d) => d.id === item.artifact);
+    const marks: CardFeedbackMark[] = [];
+    const latest = shelf?.versions.at(-1)?.n ?? item.version;
+    if (!shelf || !deposit) marks.push("gone");
+    else if (deposit.pruned) marks.push("pruned");
+    if (version && version.n !== latest) marks.push("newer");
+    if (item.attached?.length && !item.files?.length) marks.push("lost");
+    const row: CardFeedbackRow = { index, item, marks, sendable: !marks.includes("gone") && !marks.includes("pruned") };
+    const n = version?.n ?? item.version;
+    const key = `${shelf?.type ?? item.type}:${n}:${shelf ? "" : "gone"}`;
+    const group = out.get(key) ?? { type: shelf?.type ?? item.type, label: shelf?.label ?? item.type, version: n, latest, rows: [], order: shelf ? at : shelves.length };
+    group.rows.push(row);
+    out.set(key, group);
+  });
+  return [...out.values()].sort((a, b) => a.order - b.order || a.version - b.version).map(({ order: _order, ...g }) => g);
+}
+
+/** Whom « Envoyer » names: the card's handler, else the session that made the artifact, else nobody (empty). */
+export const cardFeedbackTo = (handler: { label: string } | null | undefined, author: string): string => handler?.label || author || "";
