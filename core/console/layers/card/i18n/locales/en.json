@@ -830,6 +830,12 @@
       "group": "{label} · v{n}",
       "atLine": "L{line}",
       "atLineQuote": "L{line} · {quote}"
+    },
+    "whole": {
+      "open": "Comment on the whole",
+      "label": "Your comment on {name}",
+      "placeholder": "Feedback on the artifact as a whole",
+      "at": "at {at}: "
     }
   }
 }

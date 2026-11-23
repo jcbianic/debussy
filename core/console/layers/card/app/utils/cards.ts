@@ -427,6 +427,18 @@ export function cardReviewQueue(raw: string | null): CardReviewComment[] {
 /** The forms whose files have a margin: a text read line by line. A capture is commented as a whole; a prototype, a questionnaire and a link have no line. */
 export const cardLineCommentable = (form: string) => form === "file";
 
+/** Whether an artifact takes a comment on the whole of it (`line` 0): a link, a prototype, an image or a video of a file's type; a questionnaire is answered, a text has its lines, captures and a dag their own ways. */
+export const cardWholeCommentable = (form: string, deposit?: Pick<CardArtifact, "name">): boolean =>
+  form === "link" || form === "prototype" || (form === "file" && !!deposit && (cardArtifactIsImage(deposit) || cardArtifactIsVideo(deposit)));
+
+/** A video's playing time as a person says it: `m:ss` (`h:mm:ss` from an hour), the seconds rounded down; nothing for a time that is not a positive number. */
+export function cardVideoAt(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 1) return "";
+  const s = Math.floor(seconds);
+  const [h, m, r] = [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60];
+  return h ? `${h}:${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}` : `${m}:${String(r).padStart(2, "0")}`;
+}
+
 /** What the Director has begun and not sent on a card, kept in the browser (`sessionStorage`) so that going between the card's tab and an artifact's page loses nothing. */
 export type CardAnswerDraft = { option: string; other: boolean; note: string };
 /** The answers drafted to a questionnaire's questions, by question, for each deposit of it (its artifact id). */

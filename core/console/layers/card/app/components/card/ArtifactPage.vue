@@ -38,6 +38,14 @@ const tools = computed(() => several.value || markdown.value || !props.latest ||
 /** The dag of this version: its last deposit, as the boxes were then. */
 const dag = computed(() => (props.shelf.form === "dag" ? props.version?.deposits.at(-1) : undefined));
 const text = computed(() => (props.deposit ? props.texts[props.deposit.id] ?? "â€¦" : ""));
+/** What Â« Commenter l'ensemble Â» is on: the image shown, else the file (a video, a prototype). */
+const target = computed(() => (props.deposit && cardArtifactIsImage(props.deposit) ? images.value[viewing.value] : props.deposit));
+const wholeOpen = computed(() => !!target.value && !target.value.pruned && cardWholeCommentable(props.shelf.form, target.value));
+const wholeSent = computed(() => target.value?.comments.filter((c) => !c.line) ?? []);
+const wholeQueued = computed(() => props.feedback?.filter((c) => c.artifact === target.value?.id && !c.line && !c.box) ?? []);
+const playing = ref(0);   // the video's playing time, in seconds: what the field of a comment on it starts with
+const seed = computed(() => (cardVideoAt(playing.value) ? t("card.whole.at", { at: cardVideoAt(playing.value) }) : ""));
+const buffered = (text: string, files: File[]) => target.value && emit("buffer", { artifact: target.value.id, text, ...(files.length ? { files } : {}), type: props.shelf.type, version: props.version?.n ?? 0 });
 </script>
 
 <template>
@@ -79,7 +87,7 @@ const text = computed(() => (props.deposit ? props.texts[props.deposit.id] ?? "â
         </figure>
       </BaseViewer>
       <figure v-else-if="deposit && cardArtifactIsVideo(deposit)" class="card-file">
-        <video :src="cardArtifactUrl(card, deposit.id)" controls preload="metadata" :aria-label="deposit.name" data-test="artifact-video" />
+        <video :src="cardArtifactUrl(card, deposit.id)" controls preload="metadata" :aria-label="deposit.name" data-test="artifact-video" @timeupdate="playing = ($event.target as HTMLVideoElement).currentTime" />
         <figcaption>{{ deposit.name }}</figcaption>
       </figure>
       <template v-else-if="deposit && cardArtifactIsText(deposit)">
@@ -88,6 +96,7 @@ const text = computed(() => (props.deposit ? props.texts[props.deposit.id] ?? "â
         <pre v-else class="card-doc">{{ text }}</pre>
       </template>
       <BaseNotice v-else icon="i-lucide-info" data-test="artifact-other">{{ t("card.artifactPage.other") }}</BaseNotice>
+      <CardWholeComment v-if="wholeOpen" :key="target?.id" :name="target!.name" :sent="wholeSent" :queued="wholeQueued" :seed="deposit && cardArtifactIsVideo(deposit) ? seed : ''" @add="buffered" />
     </template>
   </div>
 </template>
