@@ -2319,49 +2319,34 @@ class Cards:
         reach = self._reach(c.id)
         cycles = self._cycles(c)
         words = self._words([c], {c.board: cycles} if cycles else {}).get((c.board, c.type), Words())
-        members, ignored = [], {s.id for s in reach.direct}
-        within: dict[str, str] = {}
-        ours = ignored | {
-            s.id for _, _, mine in reach.assigned for s in mine
-        }  # the sessions of the card: what they sent to each other is received
-        for depth, a, mine in sorted(reach.assigned, key=lambda x: (x[0], x[1].born_at, x[1].id)):
+        ignored = {s.id for s in reach.direct}
+        missions = self._missions(reach)
+        ours = ignored | {x for m in missions for x in m.sessions}  # the sessions of the card: what they sent to each other is received
+        names = self._agents.agent_names({m.agent for m in missions if m.agent and m.key.startswith("session:")})
+        members = []
+        for m in missions:
             runs, received = [], []
             told = [
-                rel.Sent(m.id, m.at, m.to, m.to_name, m.text, m.preamble)
-                for m in self._sessions.sent([s.id for s in mine])
-                if m.to not in ours  # outside the card, the others are among what its sessions received
+                rel.Sent(x.id, x.at, x.to, x.to_name, x.text, x.preamble)
+                for x in self._sessions.sent(list(m.sessions))
+                if x.to not in ours  # outside the card, the others are among what its sessions received
             ]
-            for s in mine:
-                got = self._sessions.get(s.id)
-                runs += [rel.Run(r.id, s.id, r.n, r.status, r.started_at, r.ended_at) for r in got.runs]
+            for sid in m.sessions:
+                got = self._sessions.get(sid)
+                runs += [rel.Run(r.id, sid, r.n, r.status, r.started_at, r.ended_at) for r in got.runs]
                 received += [
-                    rel.Said(m.id, m.at, m.sender, m.sender_name, s.id, m.text, m.preamble, m.run) for m in got.messages if m.id is not None
+                    rel.Said(x.id, x.at, x.sender, x.sender_name, sid, x.text, x.preamble, x.run) for x in got.messages if x.id is not None
                 ]
-                within |= {x.id: s.id for x in self._sessions.tree(s.id).sessions if x.id not in {t.id for t in mine}}
-            try:
-                persona = self._agents.persona(a.key)
-            except DomainError:
-                persona = None
-            members.append(
-                rel.Member(
-                    key=a.key,
-                    name=a.label,
-                    owner=a.owner,
-                    owner_name=a.owner_name,
-                    depth=depth,
-                    agent=a.role,
-                    persona=persona.name if persona else "",
-                    has_face=persona.has_face if persona else False,
-                    archived=a.archived,
-                    sessions=[s.id for s in mine],
-                    cost_usd=round(sum(s.tree_cost_usd for s in mine), 6),
-                    runs=runs,
-                    received=received,
-                    sent=told,
-                    title=max(mine, key=lambda s: (s.started_at, s.id)).title if mine else "",
-                    born_at=a.born_at,
-                )
-            )
+            if m.key.startswith("session:"):  # a sub-session has no persona of its own: its agent's name, from its role
+                persona = names.get(m.agent, "") if m.agent else ""
+                face = False
+            else:
+                try:
+                    p = self._agents.persona(m.key)
+                except DomainError:
+                    p = None
+                persona, face = (p.name, p.has_face) if p else ("", False)
+            members.append(replace(m, persona=persona, has_face=face, runs=runs, received=received, sent=told))
         found = versions(held.values(), j.seals(journal, words))  # what the card's page and its recap count by
         number = {a.place: n for vs in found.values() for n, v in enumerate(vs, 1) for a in v.artifacts}
         lines = [
@@ -2380,7 +2365,37 @@ class Cards:
             for e in journal
             if e.actor.kind == "session"
         ]
-        return rel.relations(c.id, c.created_at, c.archived_at or self._clock(), c.archived_at is None, members, lines, ignored, within)
+        return rel.relations(c.id, c.created_at, c.archived_at or self._clock(), c.archived_at is None, members, lines, ignored)
+
+    def _missions(self, reach: _Reach) -> builtins.list[rel.Member]:
+        """The missions of a card, whatever gave them: each assignment, and each sub-session, at any depth, of a session of an assignment
+        (`session tell --create`, a delegate's too). A sub-session hangs under the mission whose session created it, one level deeper,
+        and is keyed `session:<id>` (compared, never taken apart). Sorted by (depth, birth, key); no run, no message, no persona yet
+        (`relations` completes them). `cost_usd` is the mission's own: its sessions', not its sub-sessions', which are missions. A
+        tree cut at `MAX_SESSIONS` leaves its cut sub-sessions out. Read apart from `_reach`, which the hot paths read."""
+        found: builtins.list[rel.Member] = []
+        for depth, a, mine in reach.assigned:
+            held = {s.id for s in mine}
+            found.append(
+                rel.Member(
+                    a.key, a.label, a.owner, a.owner_name, depth, agent=a.role, archived=a.archived,
+                    sessions=[s.id for s in mine], cost_usd=round(sum(s.cost_usd for s in mine), 6),
+                    title=max(mine, key=lambda s: (s.started_at, s.id)).title if mine else "", born_at=a.born_at,
+                )
+            )  # fmt: skip
+            for s in mine:
+                for n in self._sessions.tree(s.id).sessions:
+                    if n.id in held:
+                        continue
+                    found.append(
+                        rel.Member(
+                            f"session:{n.id}", n.label, a.key if n.owner in held else f"session:{n.owner}", "", depth + n.depth, agent=n.role,
+                            archived=n.archived, via="session", sessions=[n.id], cost_usd=round(n.cost_usd, 6), title=n.title, born_at=n.started_at,
+                        )
+                    )  # fmt: skip
+        names = {m.key: m.name for m in found}
+        found = [replace(m, owner_name=names.get(m.owner, m.owner_name)) for m in found]
+        return sorted(found, key=lambda m: (m.depth, m.born_at, m.key))
 
     def instruments(self, key: str, party: str = "") -> CardInstruments:
         """What a party used on the card (`CardInstruments`): the tools (`Bash` by command), the skills and the connectors of its
@@ -2391,28 +2406,29 @@ class Cards:
         with self._lock:
             c = self._need(key)
         reach = self._reach(c.id)
-        found = sorted(reach.assigned, key=lambda x: (x[0], x[1].born_at, x[1].id))
-        mine = next((x for x in found if (party and party in (x[1].key, x[1].name)) or (not party and x[0] == 0)), None)
+        members = self._missions(reach)
+        who = rel.party_of(members)
+        named = {a.key: a.name for _, a, _ in reach.assigned}  # an assignment answers by its name (`relations` shows its label)
+        mine = next((m for m in members if (party and party in (m.key, m.name, named.get(m.key))) or (not party and m.depth == 0)), None)
         if mine is None:
-            raise not_found("PARTY", f"carte {c.id} : pas d'affectation {party!r}" if party else f"carte {c.id} : pas de handler")
-        who = rel.party_of([rel.Member(x[1].key, x[1].name, x[1].owner, x[1].owner_name, x[0], agent=x[1].role) for x in found])
-        theirs = [x for x in found if who[x[1].key] == who[mine[1].key]]
-        a, sessions = theirs[0][1], [s for x in theirs for s in x[2]]
+            raise not_found("PARTY", f"carte {c.id} : pas de partie {party!r}" if party else f"carte {c.id} : pas de handler")
+        theirs = [m for m in members if who[m.key] == who[mine.key]]
+        sessions = [sid for m in theirs for sid in m.sessions]
         used = []
-        for s in sessions:
-            starts = {r.n: r.started_at for r in self._sessions.get(s.id).runs}
+        for sid in sessions:
+            starts = {r.n: r.started_at for r in self._sessions.get(sid).runs}
             try:
-                t = self._sessions.trace(s.id)
+                t = self._sessions.trace(sid)
             except DomainError, OSError:
-                used.append(rel.Used(s.id, readable=False))
+                used.append(rel.Used(sid, readable=False))
                 continue
             used.append(
                 rel.Used(
-                    s.id,
+                    sid,
                     calls=[
                         rel.Call(
                             step.tool.at or starts.get(r.n, ""),
-                            s.id,
+                            sid,
                             r.n,
                             step.tool.name,
                             step.tool.arg,
@@ -2431,7 +2447,7 @@ class Cards:
                     at=max(starts.values(), default=""),
                 )
             )
-        return rel.instruments(c.id, a.key, a.name, used)
+        return rel.instruments(c.id, theirs[0].key, named.get(theirs[0].key, theirs[0].name), used)
 
     def works(self, agent: str) -> builtins.list[PostWork]:
         """The work of each handler post `agent` holds (ADR 0042, D9), in its boards' order then its types': the post is one per
