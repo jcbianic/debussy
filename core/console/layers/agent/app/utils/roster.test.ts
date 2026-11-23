@@ -89,3 +89,8 @@ test("the place is the URL's, and the URL says none for all the places", () => {
   assert.deepEqual(rosterQuery({ view: "list", place: "x", other: "1" }, "b:1"), { other: "1", place: "b:1" });   // the former ?view= goes
   assert.deepEqual(rosterQuery({ place: "x" }, ""), {});
 });
+
+test("the line's tooltip is the role's description, and nothing for the fallback « model · effort »", () => {
+  const rows = agentRoster(listing([agent("a", { name: "A", title: "PO", description: "Tient le backlog." }), agent("b", { name: "B", model: "opus", description: "ignorée" })]), "").groups.flatMap((g) => g.rows);
+  assert.deepEqual(rows.map((x) => x.hint), ["Tient le backlog.", ""]);
+});

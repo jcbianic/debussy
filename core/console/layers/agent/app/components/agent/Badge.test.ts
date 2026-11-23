@@ -29,3 +29,11 @@ test("a badge has « Converser » beside its name, apart from the link to its pa
   assert.deepEqual(emitted.talk, [["ravel"]]);
   assert.equal((await mount(Badge, { agent: agent("satie") })).find("[data-test=talk-button]")!.getAttribute("aria-label"), "Converser avec satie");
 });
+
+test("a badge shows the role in small, its description as the tooltip; without a role nothing is added; a surface can leave it out", async () => {
+  const { find } = await mount(Badge, { agent: agent("ravel", { name: "Ravel", title: "Product Owner", description: "Tient le backlog." }) });
+  assert.equal(find("[data-test=role]")!.textContent!.trim(), "Product Owner");
+  assert.equal(find("[data-test=role]")!.getAttribute("title"), "Tient le backlog.");
+  assert.equal((await mount(Badge, { agent: agent("satie") })).find("[data-test=role]"), null);
+  assert.equal((await mount(Badge, { agent: agent("ravel", { title: "PO" }), role: false })).find("[data-test=role]"), null);
+});

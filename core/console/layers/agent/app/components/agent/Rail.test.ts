@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { nextTick } from "vue";
 import { mount } from "../../../../../test/mount.ts";
 import type { AgentPost, AgentView } from "../../utils/assignments.ts";
 import Rail from "./Rail.vue";
@@ -62,4 +63,44 @@ test("an agent that has a short title shows it in its persona; without one, noth
   assert.equal(find("[data-test=agent-title]")!.textContent!.trim(), "Designer UX/UI");
   const bare = await mount(Rail, { agent: agent({ title: "" }), face: null, posts: [] });
   assert.equal(bare.find("[data-test=agent-title]"), null);
+});
+
+test("a role and its description are shown whole; without a role the rail offers « Ajouter un rôle » and nothing else is added", async () => {
+  const { find } = await mount(Rail, { agent: agent({ title: "Product Owner", description: "Tient le backlog.\nTranche." }), face: null, posts: [] });
+  assert.equal(find("[data-test=agent-description]")!.textContent, "Tient le backlog.\nTranche.");
+  assert.equal(find("[data-test=agent-role-add]"), null);
+  const bare = await mount(Rail, { agent: agent({ title: "", description: "" }), face: null, posts: [] });
+  assert.equal(bare.find("[data-test=agent-description]"), null);
+  assert.match(bare.find("[data-test=agent-role-add]")!.textContent!, /Ajouter un rôle/);
+});
+
+test("the role is edited in place: 60 and 280 characters at most, the draft starts from the file, save emits both, cancel closes", async () => {
+  const { find, emitted } = await mount(Rail, { agent: agent({ title: "Designer", description: "Dessine." }), face: null, posts: [] });
+  (find("[data-test=agent-role-edit-open]") as HTMLButtonElement).click();
+  await nextTick();
+  const title = find("[data-test=agent-role-title]") as HTMLInputElement;
+  const description = find("[data-test=agent-role-description]") as HTMLTextAreaElement;
+  assert.equal(title.maxLength, 60);
+  assert.equal(description.maxLength, 280);
+  assert.equal(description.hasAttribute("data-editor"), true);
+  assert.equal(title.value, "Designer");
+  assert.equal(description.value, "Dessine.");
+  title.value = "Product Owner";
+  title.dispatchEvent(new Event("input"));
+  description.value = "";
+  description.dispatchEvent(new Event("input"));
+  await nextTick();
+  find("[data-test=agent-role-edit]")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  assert.deepEqual(emitted.save, [["Product Owner", ""]]);
+  (find("[data-test=agent-role-cancel]") as HTMLButtonElement).click();
+  await nextTick();
+  assert.equal(find("[data-test=agent-role-edit]"), null);
+});
+
+test("an agent without a role is given one from « Ajouter un rôle »; the refusal of the domain is shown as it came", async () => {
+  const { find } = await mount(Rail, { agent: agent({ title: "", description: "" }), face: null, posts: [], error: "persona.title : 60 caractères au plus" });
+  (find("[data-test=agent-role-add]") as HTMLButtonElement).click();
+  await nextTick();
+  assert.equal((find("[data-test=agent-role-title]") as HTMLInputElement).value, "");
+  assert.equal(find("[data-test=agent-role-error]")!.textContent!.trim(), "persona.title : 60 caractères au plus");
 });
