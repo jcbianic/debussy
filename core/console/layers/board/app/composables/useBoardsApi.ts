@@ -28,8 +28,8 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   describe: (id: string, body: Schemas["Describe"]) => gateway<BoardView>(at(id), { method: "PATCH", body }),
   /** A message to the board's steward, in the conversation `talk` names, a new one, or by default the newest not archived. */
   tell: (id: string, text: string, talk: BoardTalk = {}, files: { name: string; data: string }[] = []) => gateway<BoardTold>(`${at(id)}/steward`, { method: "POST", body: { text, files, ...talk } }),
-  /** A conversation with the steward archived, by its session's id (the Session brick's route): its name is free. */
-  archiveSteward: (session: string) => gateway<Schemas["Archived"]>(`/api/sessions/${encodeURIComponent(session)}/archive`, { method: "POST", body: {} }),
+  /** A conversation with the steward closed by its outcome, `done` or `dropped` (ADR 0092), by its assignment's key: its sessions are archived, its name is free. */
+  closeSteward: (key: string, outcome: "done" | "dropped") => gateway<Schemas["AssignmentView"]>(`/api/assignments/${encodeURIComponent(key)}/close`, { method: "POST", body: { outcome } }),
   /** A conversation with the steward retitled, by its session's id (the Session brick's route): nothing is woken, nothing is sent. */
   annotateSteward: (session: string, title: string) => gateway<Schemas["SessionView"]>(`/api/sessions/${encodeURIComponent(session)}/annotate`, { method: "POST", body: { title } }),
   /** A card type asked of the board: its steward is told to write it in the board's file. */

@@ -289,6 +289,12 @@ whose line says who archived it and why, and its state no longer changes; its nu
 no longer declares it), its state free to change again; a line of its journal says who brought it back and why. French: *désarchiver*.
 _Avoid_: Close, delete, remove; restore, reopen (for unarchiving)
 
+**Outcome (of a conversation)**:
+How a conversation with an agent ended: *done* or *dropped*, set on its assignment when it is closed (the assignment's sessions are archived
+first), and read only while the assignment is archived. A message to the closed conversation clears it; the conversation stays archived.
+French: *issue* (« faite », « abandonnée »). ADR 0092.
+_Avoid_: Status, result, reason (the session's `archived_reason` is free text)
+
 **Annotate**:
 Changing a session's title, by the Director, its owner or the session itself; it never wakes the session.
 _Avoid_: Rename (the name does not change), edit
