@@ -5168,7 +5168,7 @@ test("a framing is commented in the Formatted view, blocks and a range, in one s
   const journal = debussy("journal", "--scope", `card:${id}`);
   assert.equal(journal.status, 0, journal.stderr);
   assert.match(journal.stdout, /:6-7 : Cette liste\./);
-  assert.match(journal.stdout, /:3 : Ce paragraphe\./);
+  assert.match(journal.stdout, /:3-4 : Ce paragraphe\./);   // the block takes lines 3 and 4 of the brick: the \u2028 breaks it
   assert.equal((journal.stdout.match(/ : (Le titre|Ce paragraphe|Cette liste)\./g) ?? []).length, 3, journal.stdout);
   // the Source view shows the same notes, and the block « Fin… » (after the exotic breaks) sits on the line the brick counts
   await page.click("[data-test=artifact-page] >> text=Source");
