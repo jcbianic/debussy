@@ -285,8 +285,8 @@ def spent(kind, used, resets_at, status="allowed"):
     return QuotaWindow(kind=kind, used=used, resets_at=resets_at, status=status)
 
 
-def judged(w, now="2026-11-09T12:00:00Z"):
-    reading = quota_of([Reading(seen_at=now, windows=[w], source="probe")], None, "", now).reading
+def judged(w, now="2026-11-09T12:00:00Z", seen=None):
+    reading = quota_of([Reading(seen_at=seen or now, windows=[w], source="probe")], None, "", now).reading
     assert reading is not None
     [out] = reading.windows
     return out
@@ -315,12 +315,12 @@ def test_the_pace_is_the_share_used_against_the_target_within_the_tolerance(used
 
 
 def test_a_window_with_no_target_has_an_unknown_pace():
-    for w in (
-        spent("monthly", 0.5, "2026-11-13T00:00:00Z"),  # its length is not known
-        spent("five_hour", 0.5, ""),  # nor when it resets
-        spent("five_hour", 0.5, "2026-11-09T11:00:00Z"),  # it started again since: not known
+    for w, seen in (
+        (spent("monthly", 0.5, "2026-11-13T00:00:00Z"), None),  # its length is not known
+        (spent("five_hour", 0.5, ""), None),  # nor when it resets
+        (spent("five_hour", 0.5, "2026-11-09T11:00:00Z"), "2026-11-09T10:00:00Z"),  # it started again since it was read: not known
     ):
-        out = judged(w)
+        out = judged(w, seen=seen)
         assert out.target is None and out.pace == "unknown"
 
 
@@ -332,3 +332,49 @@ def test_the_quota_is_within_a_level_when_its_worst_window_is_no_worse_and_an_un
     clock.at = "2026-11-08T10:10:00Z"
     assert accounts.quota().level == "warn"
     assert (accounts.within("ok"), accounts.within("warn")) == (False, True)
+
+
+# ------------------------------------------------------------------------------------------------- the quota closed (card 129, ADR 0092)
+
+SEEN_AT = "2026-11-09T09:00:00Z"
+LATER = "2026-11-09T16:00:00Z"
+
+
+def rejected(kind="seven_day", resets_at="2026-11-09T16:00:00Z"):
+    return QuotaWindow(kind=kind, used=1.0, resets_at=resets_at, status="rejected")
+
+
+def closed_at(window, now):
+    return quota_of([Reading(seen_at=SEEN_AT, windows=[window], source="run")], None, "", now)
+
+
+def test_a_rejected_window_whose_reset_is_to_come_closes_the_quota_until_then():
+    q = closed_at(rejected(), "2026-11-09T09:30:00Z")
+    assert q.closed is not None and (q.closed.kind, q.closed.until) == ("seven_day", "2026-11-09T16:00:00Z")
+
+
+def test_the_quota_stays_closed_on_a_stale_reading():
+    q = closed_at(rejected(), "2026-11-09T12:00:00Z")
+    assert not q.fresh and q.closed is not None
+
+
+def test_at_the_reset_the_window_is_reset_and_the_quota_opens():
+    q = closed_at(rejected(), LATER)
+    assert q.reading is not None and q.reading.windows[0].reset and q.closed is None
+
+
+def test_a_rejected_window_whose_reset_was_already_past_when_read_is_neither_reset_nor_given_an_end():
+    q = closed_at(rejected(resets_at="2026-11-09T08:00:00Z"), "2026-11-09T12:00:00Z")
+    assert q.reading is not None and not q.reading.windows[0].reset
+    assert q.closed is not None and q.closed.until == ""
+
+
+def test_the_quota_is_closed_until_the_last_rejected_window_reopens():
+    both = Reading(seen_at=SEEN_AT, windows=[rejected("five_hour", "2026-11-09T12:00:00Z"), rejected()], source="run")
+    q = quota_of([both], None, "", "2026-11-09T13:00:00Z")
+    assert q.closed is not None and (q.closed.kind, q.closed.until) == ("seven_day", "2026-11-09T16:00:00Z")
+
+
+def test_an_allowed_window_does_not_close_the_quota():
+    ok = QuotaWindow(kind="seven_day", used=0.99, resets_at=LATER, status="allowed_warning")
+    assert closed_at(ok, "2026-11-09T09:30:00Z").closed is None

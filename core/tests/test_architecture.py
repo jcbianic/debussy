@@ -515,9 +515,9 @@ INTERFACE = {
         14,
     ),  # + SCHEMA_V12, of: the jobs of a card's sessions, live or ended, read by an owner index for its timeline (card 108, T3a); + SCHEMA_V11, Named: who a job is for (its name, its agent, card and board), read once at the deposit through a callback of build.py and kept on the job (card 88, T5); + SCHEMA_V10, pause, resume: the Director holds the line, kept in the ledger, what is asked waits with its reason (card 88, T1); + SCHEMA_V9: the jobs by state, so that the line is read without every job that ever ran ; + SCHEMA_V5 : la limite, le pic et la cause d'un job (carte 54) ; + size : `run ceilings --mem 8G` ; + SCHEMA_V6 : le plafond mémoire au grand livre (carte 54) ; + SCHEMA_V7, report: the end of a detached job is told to its owner, once (card 46, T1); + SCHEMA_V8: jobs.label, a nullable column (card 2)
     "account": (
-        16,
+        17,
         13,
-    ),  # + holds: what the quota's pace holds back, the ledger alone, which build.py hands Session as its `pace` callback (card 109, T2); + AccountCheck, check: a harness's account tried by the smallest run of its CLI, kept nowhere; + KeyAccount: the account of a harness whose login is a key (Mistral Vibe's), a subclass so that Claude Code's account keeps its shape; the CLI, the gateway and the console's account page ask for them, the second port of the account (ADR 0020 D12, card 101, T4)
+    ),  # + Closed: the quota closed by a refused window (`Quota.closed`), which the instance's attention names as the type of its `closed` callback (card 129, T1, ADR 0092); + holds: what the quota's pace holds back, the ledger alone, which build.py hands Session as its `pace` callback (card 109, T2); + AccountCheck, check: a harness's account tried by the smallest run of its CLI, kept nowhere; + KeyAccount: the account of a harness whose login is a key (Mistral Vibe's), a subclass so that Claude Code's account keeps its shape; the CLI, the gateway and the console's account page ask for them, the second port of the account (ADR 0020 D12, card 101, T4)
     "instance": (
         13,
         18,

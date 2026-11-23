@@ -5,7 +5,7 @@ import pytest
 
 from debussy import account, session
 from debussy.account import Pacing
-from debussy.account.model import QuotaWindow, Reading, pacing_holds, quota_of
+from debussy.account.model import QuotaWindow, Reading, pacing_holds, quota_holds, quota_of
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.settings import Settings
@@ -164,3 +164,92 @@ def test_the_pass_does_not_probe_when_nothing_waits(world, accounts):
     world.at = NOW
     accounts.sample()
     assert probes(world) == 0
+
+
+# ------------------------------------------------------------------------------------------- the quota's gate (card 129, ADR 0092)
+
+CLOSED_SEEN = "2026-11-05T14:50:00Z"
+REOPENS = "2026-11-05T16:00:00Z"
+
+
+def closed_quota(mode="burn", seen=CLOSED_SEEN, resets=REOPENS, kind="seven_day"):
+    r = Reading(seen_at=seen, windows=[QuotaWindow(kind=kind, used=1.0, resets_at=resets, status="rejected")], source="run")
+    q = quota_of([r], None, "", NOW)
+    return q.model_copy(update={"pacing": Pacing(mode=mode, kind="seven_day")})
+
+
+def test_a_closed_quota_holds_in_burn_mode_too():
+    assert quota_holds(closed_quota("burn")) == "quota atteint (7 j) : repart à 16:00 UTC"
+
+
+def test_a_closed_quota_holds_on_a_stale_reading():
+    assert quota_holds(closed_quota(seen="2026-11-05T10:00:00Z")) != ""
+
+
+def test_a_closed_quota_without_a_known_end_still_holds():
+    assert quota_holds(closed_quota(resets="2026-11-05T14:00:00Z")) == "quota atteint (7 j) : reprise inconnue"
+
+
+def test_an_unknown_or_stale_quota_that_is_not_rejected_lets_it_pass():
+    assert quota_holds(quota()) == ""
+    assert quota_holds(quota(w("seven_day", 0.9, WEEK), seen="2026-11-05T13:00:00Z")) == ""
+
+
+def test_a_reopened_quota_holds_nothing():
+    q = closed_quota(resets="2026-11-05T14:55:00Z", seen="2026-11-05T14:00:00Z")
+    assert q.closed is None and quota_holds(q) == ""
+
+
+def test_the_quota_s_reason_comes_before_the_pace_s():
+    r = Reading(
+        seen_at=SEEN,
+        windows=[QuotaWindow(kind="five_hour", used=1.0, resets_at=FIVE, status="rejected"), w("seven_day", 0.62, WEEK)],
+        source="run",
+    )
+    q = quota_of([r], None, "", NOW).model_copy(update={"pacing": SEVEN})
+    assert pacing_holds(SEVEN, q) != ""
+    assert quota_holds(q).startswith("quota atteint (5 h)")
+
+
+def report(resets_at):
+    return {"status": "rejected", "rateLimitType": "seven_day", "utilization": 1.0, "resetsAt": resets_at}
+
+
+FUTURE = 1794243600  # 2026-11-09T17:00:00Z
+PAST = 1762300800  # 2025-11-05T00:00:00Z
+
+
+def test_a_tell_is_held_while_the_quota_is_closed_and_nothing_runs_then_the_pass_delivers_once_it_reopens(world, accounts):
+    world.claude(quota=report(FUTURE))
+    world.at = "2026-11-09T09:00:00Z"
+    accounts.probe(force=True)
+    start = Start(cwd="/w", model="sonnet")
+    told = world.sessions.tell(Tell(name="b", text="x", start=start))
+    assert (told.outcome, told.run) == ("held", "")
+    world.sessions.sweep()
+    assert world.sessions.capacity().running == 0
+    world.at = "2026-11-09T17:00:01Z"  # the window started again
+    assert accounts.holds() == ""
+    world.sessions.sweep()
+    assert world.sessions.capacity().running == 1
+
+
+def test_a_refused_reading_whose_reset_is_past_runs_nothing_in_a_loop_and_probes_once_per_half_hour(world, accounts):
+    world.claude(quota=report(PAST))
+    world.at = NOW
+    accounts.probe(force=True)
+    assert probes(world) == 1
+    start = Start(cwd="/w", model="sonnet")
+    assert world.sessions.tell(Tell(name="b", text="x", start=start)).outcome == "held"
+    for minute in range(0, 29):  # fresh: the gate holds, the pass does not probe
+        world.at = f"2026-11-05T15:{minute:02d}:30Z"
+        accounts.sample()
+        world.sessions.sweep()
+        assert world.sessions.capacity().running == 0
+    assert probes(world) == 1
+    world.at = "2026-11-05T15:31:00Z"
+    for _ in range(5):
+        accounts.sample()
+        world.sessions.sweep()
+    assert probes(world) == 2
+    assert world.sessions.capacity().running == 0

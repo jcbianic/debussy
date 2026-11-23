@@ -52,6 +52,14 @@ def test_the_quota_is_read_cheaply_then_probed_and_force_probes_again(client, wo
     assert client.get("/account/quota").json()["reading"]["source"] == "probe"
 
 
+def test_a_refused_window_closes_the_quota_and_the_view_says_until_when(client, world):
+    assert client.get("/account/quota").json()["closed"] is None
+    world.claude(quota={"status": "rejected", "rateLimitType": "seven_day", "utilization": 1.0, "resetsAt": 4102444800})  # 2100-01-01
+    q = client.post("/account/quota/probe", json={"force": True}).json()
+    assert q["closed"] == {"kind": "seven_day", "until": "2100-01-01T00:00:00Z"}
+    assert client.get("/account/quota").json()["closed"] == q["closed"]
+
+
 def test_the_quota_s_history_is_asked_for_a_period_and_an_unknown_one_is_422(client, world):
     world.claude(quota={"status": "allowed", "rateLimitType": "five_hour", "utilization": 0.25, "resetsAt": 1794236400})
     client.post("/account/quota/probe", json={})

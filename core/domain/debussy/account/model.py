@@ -197,13 +197,23 @@ class Pacing(View):
     held: str = ""
 
 
+class Closed(View):
+    """The quota is closed (ADR 0092): a window Claude Code refused (`rejected`) has not started again. `kind`: the window, the one that
+    reopens last; `until`: when it does, "" when its reset was already past when it was read (no end is known: the probe reads it again)."""
+
+    kind: str
+    until: str = ""
+
+
 class Quota(View):
     """The account's quota as Debussy last read it: the newest reading of a run or of the probe (none: never read), whether it is
-    fresh (read less than STALE_S ago), and how the probe last went."""
+    fresh (read less than STALE_S ago), and how the probe last went. `closed`: a window is `rejected` and has not started again, however
+    stale the reading (a refused window stays refused until its reset)."""
 
     reading: Reading | None = None
     level: Level = "neutral"  # the worst of the reading's windows (neutral: none)
     fresh: bool = False
+    closed: Closed | None = None
     probed_at: str | None = None  # when the probe last tried
     problem: str = ""  # why it failed then; "" it read the quota
     expected: Expected = Expected()  # the account the instance expects, against the one Claude Code was last seen logged in to
@@ -223,22 +233,50 @@ def pacing_holds(p: Pacing, q: Quota) -> str:
     return f"rythme dépassé : {'5 h' if w.kind == 'five_hour' else '7 j'} à {round(w.used * 100)} % pour une cible de {round(w.target * 100)} % : en attente"
 
 
+def quota_holds(q: Quota) -> str:
+    """What a closed quota holds back, the reason a run waits ("" open), in any mode and on a stale reading: a window refused stays
+    refused until its reset (ADR 0092, amending 0085 D4: a `rejected` reading with a reset to come is not an unknown quota). Times are UTC."""
+    if q.closed is None:
+        return ""
+    length = "5 h" if q.closed.kind == "five_hour" else "7 j"
+    until = f"repart à {q.closed.until[11:16]} UTC" if q.closed.until else "reprise inconnue"
+    return f"quota atteint ({length}) : {until}"
+
+
+def closed_of(windows: list[QuotaWindow], seen_at: str) -> Closed | None:
+    """The quota closed by `windows`: the rejected ones not reset; it reopens with the last of them (a window with no known end,
+    its reset not after the reading, closes it without an end)."""
+    shut = [w for w in windows if w.status == "rejected" and not w.reset]
+    if not shut:
+        return None
+    ending = [w for w in shut if w.resets_at > seen_at]
+    if len(ending) < len(shut):  # one has no known end: the quota is closed without one
+        w = next(w for w in shut if w.resets_at <= seen_at)
+        return Closed(kind=w.kind)
+    w = max(ending, key=lambda w: w.resets_at)
+    return Closed(kind=w.kind, until=w.resets_at)
+
+
 def quota_of(readings: list[Reading | None], probed_at: str | None, problem: str, now: str) -> Quota:
-    """The newest of the readings, each window marked `reset` when its reset has passed since, and judged (its level, its target and its
-    pace); the quota's level is its worst window's."""
+    """The newest of the readings, each window marked `reset` when its reset came after the reading and has passed since (a reset not
+    after the reading says nothing: the guard against a loop on a refused window that never reopens), and judged (its level, its target
+    and its pace); the quota's level is its worst window's, and it is closed by a refused window not reset (ADR 0092)."""
     newest = max((r for r in readings if r is not None), key=lambda r: r.seen_at, default=None)
     level: Level = "neutral"
+    closed = None
     if newest is not None:
-        windows = [w.model_copy(update={"reset": bool(w.resets_at) and w.resets_at <= now}) for w in newest.windows]
+        seen = newest.seen_at
+        windows = [w.model_copy(update={"reset": bool(w.resets_at) and seen < w.resets_at <= now}) for w in newest.windows]
         targets = [window_target(w, now) for w in windows]
         windows = [
             w.model_copy(update={"level": window_level(w), "target": t, "pace": window_pace(w.used, t)})
             for w, t in zip(windows, targets, strict=True)
         ]
         level = max((w.level for w in windows), key=LEVELS.index, default="neutral")
+        closed = closed_of(windows, seen)
         newest = newest.model_copy(update={"windows": windows})
     fresh = newest is not None and seconds(newest.seen_at, now) < STALE_S
-    return Quota(reading=newest, level=level, fresh=fresh, probed_at=probed_at, problem=problem)
+    return Quota(reading=newest, level=level, fresh=fresh, closed=closed, probed_at=probed_at, problem=problem)
 
 
 def probe_due(q: Quota, now: str) -> bool:
