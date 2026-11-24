@@ -23,6 +23,16 @@ cadrage que personne n'a validé si la capacité du board vaut 0 (aucune limite)
 board, pas de la limite de découpage. Règle d'usage : **un board qui contient des cartes mères fixe sa capacité.** Aucun garde-fou
 automatique n'est ajouté.
 
+## Amendement du 2026-11-24 (carte 160) : replier une carte mère
+
+Le repli propre aux cartes mères (Q4) entre dans le périmètre. Sur la page d'un board, le bandeau d'une mère porte un bouton qui replie
+ou déplie d'un geste ses sous-cartes, chacune sur une ligne, où qu'elles soient dessinées ; le bandeau, le halo et son en-tête, la tuile
+méta et le fantôme ne changent pas. Ce repli est l'affaire du lecteur, dans son navigateur : ni la brique Card ni `CardSplit` n'en
+savent rien, la passerelle ne change pas, rien n'est écrit au registre. L'ordre d'une mère est mémorisé par board dans un cookie
+(`board-parents-<id>`) qui ne garde que les mères encore sur le board. Il passe après le geste sur une carte, avant « Tout replier »
+et le repli par défaut d'un état ; replier ou déplier une mère efface les gestes faits sur ses sous-cartes, et « Tout replier / Tout
+déplier » remet à zéro les mères du board affiché. Le reste du hors périmètre tient.
+
 ## Les décisions
 
 1. **Un lien explicite, sur un seul niveau.** Une **carte mère** est découpée en 2 à 20 **sous-cartes**. Une sous-carte ne se découpe pas.
@@ -67,7 +77,7 @@ elles viennent et où en est l'ensemble.
 ## Hors périmètre
 
 Plusieurs niveaux, plus de 20 sous-cartes, le regroupement libre, les dépendances entre sous-cartes, un découpage entre deux boards, le
-découpage depuis la console, et un repli propre aux cartes mères (Q4).
+découpage depuis la console.
 
 ## Options écartées
 

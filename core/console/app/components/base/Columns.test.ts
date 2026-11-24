@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../test/mount.ts";
-import type { PlacedActivity, CardColumn, PlacedMove, PlacedCard } from "../../utils/tile.ts";
+import type { PlacedActivity, CardColumn, PlacedMove, PlacedCard, TileFolds } from "../../utils/tile.ts";
 import { defineComponent, h } from "vue";
 import type { CardSplit, SplitGroup } from "../../utils/split.ts";
 import Columns from "./Columns.vue";
@@ -14,6 +14,7 @@ const placed = (id: number, at: string, moves: PlacedMove[], awaited: PlacedCard
   card: { id, title: `Carte ${id}`, state: at, state_at: "", board: "flux", board_name: "Flux", brief: "", brief_files: [], requester: "director", requester_name: "director", created_at: "", updated_at: "", archived_at: null, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
   activity: { ...quiet, ...activity }, moves, awaited, waiting: [], outcome: "", title_provisional: false,
 });
+const F = (x: Partial<TileFolds> = {}): TileFolds => ({ dense: false, splits: {}, cards: {}, ...x });
 const COLUMNS: CardColumn[] = [
   { id: "todo", label: "À faire", count: 1, groups: [], states: [
     { state: "todo", label: "À faire", start: true, fold: false, grouped: 0, end: "", total: 0, cards: [placed(1, "todo", [move("doing"), move("review", "pas depuis todo")])] },
@@ -84,9 +85,9 @@ test("each card is drawn as it is doing, and its relaunch is the page's to do", 
 test("the cards are folded to a line when the page says so, all at once or one by one, and a fold is the page's to keep", async () => {
   const lines = async (more = {}) => (await mount(Columns, props(more))).findAll("[data-test=board-card]").map((c) => c.hasAttribute("data-folded"));
   assert.deepEqual(await lines(), [false, false]);
-  assert.deepEqual(await lines({ dense: true }), [true, true]);
-  assert.deepEqual(await lines({ dense: true, folded: { 2: false } }), [true, false]);
-  assert.deepEqual(await lines({ folded: { 1: true } }), [true, false]);
+  assert.deepEqual(await lines({ folds: F({ dense: true }) }), [true, true]);
+  assert.deepEqual(await lines({ folds: F({ dense: true, cards: { 2: false } }) }), [true, false]);
+  assert.deepEqual(await lines({ folds: F({ cards: { 1: true } }) }), [true, false]);
   const { find, emitted } = await mount(Columns, props());
   (find("[aria-expanded=true]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.fold, [[1, true]]);
@@ -96,7 +97,7 @@ test("a state its board folds shows its cards folded by default, which the reade
   const columns: CardColumn[] = [{ ...COLUMNS[1]!, states: [{ ...COLUMNS[1]!.states[0]!, fold: true }, COLUMNS[1]!.states[1]!] }];
   const lines = async (more = {}) => (await mount(Columns, props({ columns, ...more }))).findAll("[data-test=board-card]").map((c) => c.hasAttribute("data-folded"));
   assert.deepEqual(await lines(), [true]);
-  assert.deepEqual(await lines({ folded: { 2: false } }), [false]);
+  assert.deepEqual(await lines({ folds: F({ cards: { 2: false } }) }), [false]);
   const { find, emitted } = await mount(Columns, props({ columns }));
   (find("[aria-expanded=false]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.fold, [[2, false]]);
@@ -256,7 +257,7 @@ test("in a halo that holds several of a column's states, each card names its own
 
 test("a halo's tile is folded as its state's board says, and its fold is the page's", async () => {
   const columns = withGroups({ work: [{ parent: 40, here: 1, cards: [inState(41, "doing")] }] });
-  const { find, emitted } = await mount(Columns, props({ columns, board: "flux", splits: [SPLIT40], dense: true }));
+  const { find, emitted } = await mount(Columns, props({ columns, board: "flux", splits: [SPLIT40], folds: F({ dense: true }) }));
   assert.equal(find("[data-test=split-group] [data-test=board-card]")!.hasAttribute("data-folded"), true);
   (find("[data-test=split-group] [aria-expanded=false]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.fold, [[41, false]]);
@@ -363,4 +364,56 @@ test("with stateTo, an end state's total is the link « voir les N » to its pag
   const inColumn = find("[data-test=board-column-after] header [data-test=board-state-all-shipped]");
   assert.equal(inColumn?.getAttribute("href"), "/boards/flux/cards?state=shipped");
   assert.equal(find("[data-test=board-column-after] header .num"), null);   // the link replaces the bare number
+});
+
+/** A card of mother `parent` (0: none) at `state`. */
+const child = (id: number, parent: number, state: string): PlacedCard => { const p = placed(id, state, []); p.card.parent = parent; return p; };
+const SPLIT50: CardSplit = { ...SPLIT40, parent: 50, cards: [sub(51), sub(52)], total: 2 };
+const mothers = (more: Partial<Parameters<typeof props>[0]> = {}) => {
+  const columns = withGroups({
+    todo: [{ parent: 40, here: 2, cards: [inState(40, "todo"), child(41, 40, "todo"), child(42, 40, "todo")] }],
+    work: [{ parent: 50, here: 1, cards: [child(51, 50, "doing")] }],
+  }, { todo: [placed(1, "todo", [])] });
+  return mount(Columns, props({ columns, strays: [child(43, 40, "gone"), child(44, 0, "gone")], board: "flux", splits: [SPLIT40, SPLIT50], ...more }));
+};
+const foldedIds = (findAll: (s: string) => Element[]) => findAll("[data-test=board-card]").filter((c) => c.hasAttribute("data-folded")).map((c) => text(c.querySelector(".cardtile__title"))!.replace("Carte ", ""));
+
+test("a mother's order folds each of her sub-cards, in a halo and among the cards of an unknown state, and nothing else of the band, halo or meta tile", async () => {
+  const open = await mothers();
+  const shut = await mothers({ folds: F({ splits: { 40: true } }) });
+  assert.deepEqual(foldedIds(shut.findAll), ["41", "42", "43"]);
+  assert.deepEqual(foldedIds(open.findAll), []);
+  const same = (s: string, a: Element | null, b: Element | null) => assert.equal(a!.outerHTML.replace(/ data-folded=""/g, ""), b!.outerHTML.replace(/ data-folded=""/g, ""), s);
+  same("bar", open.find("[data-test=split-band] .splitband__progress"), shut.find("[data-test=split-band] .splitband__progress"));
+  same("halo head", open.find("[data-test=split-here]"), shut.find("[data-test=split-here]"));
+  same("meta", open.find("[data-meta]"), shut.find("[data-meta]"));
+  assert.equal(shut.find("[data-test=split-count]")!.textContent, open.find("[data-test=split-count]")!.textContent);
+});
+
+test("a mother's unfolded order opens her sub-cards of a state folded by default", async () => {
+  const columns = withGroups({ work: [{ parent: 40, here: 1, cards: [child(41, 40, "doing")] }] });
+  const folded = (more = {}) => mount(Columns, props({ columns: columns.map((c) => ({ ...c, states: c.states.map((s) => ({ ...s, fold: true })) })), board: "flux", splits: [SPLIT40], ...more }));
+  assert.deepEqual(foldedIds((await folded()).findAll), ["41"]);
+  assert.deepEqual(foldedIds((await folded({ folds: F({ splits: { 40: false } }) })).findAll), []);
+});
+
+test("a gesture on one sub-card opens only it, and the mother's button keeps her order", async () => {
+  const { find, findAll } = await mothers({ folds: F({ splits: { 40: true }, cards: { 41: false } }) });
+  assert.deepEqual(foldedIds(findAll), ["42", "43"]);
+  assert.equal(find("[data-test=split-fold]")!.getAttribute("aria-expanded"), "false");
+});
+
+test("another mother and a card with none do not move", async () => {
+  const { findAll } = await mothers({ folds: F({ splits: { 40: true } }) });
+  assert.equal(foldedIds(findAll).some((id) => ["1", "44", "51"].includes(id)), false);
+});
+
+test("with the board dense the button offers to unfold, and a click tells the page the opposite of what it shows", async () => {
+  const { findAll, emitted } = await mothers({ folds: F({ dense: true }) });
+  const button = findAll("[data-test=split-fold]")[0] as HTMLButtonElement;
+  assert.equal(button.getAttribute("aria-label"), "Déplier les sous-cartes de la carte mère 40");
+  button.click();
+  assert.deepEqual(emitted.foldSplit, [[40, false]]);
+  const shut = await mothers({ folds: F({ splits: { 40: false }, dense: true }) });
+  assert.equal((shut.findAll("[data-test=split-fold]")[0] as HTMLButtonElement).getAttribute("aria-expanded"), "true");
 });

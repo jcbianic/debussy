@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../test/i18n.ts";
 import type { PlacedActivity, PlacedCard, TileAgent } from "./tile.ts";
-import { columnsNeed, tileActivity, tileAwaitedText, tileBand, tileCost, tileMessage, tileMiss, tileFaces, tileSince, tileSpan, tileTime, tileWait, quotaTurns } from "./tile.ts";
+import { columnsNeed, splitFolded, tileFolded, tileActivity, tileAwaitedText, tileBand, tileCost, tileMessage, tileMiss, tileFaces, tileSince, tileSpan, tileTime, tileWait, quotaTurns } from "./tile.ts";
 const FR_TONGUE = tongueOf("fr");
 
 const QUIET: PlacedActivity = { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, at_work: [], cost_usd: 0, deposited: [], jobs: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", kept_by: "", failure: "", quota_cut_at: "", missed: [] };
@@ -215,4 +215,36 @@ test("the quota's order counts the cards it cut, the first cut first, and leaves
   const cut = (id: number, at: string, word = "queued") => ({ card: { id }, activity: { ...QUIET, word, quota_cut_at: at } }) as unknown as PlacedCard;
   const turns = quotaTurns([cut(3, "2026-11-09T14:19:00Z"), cut(1, "2026-11-09T14:12:00Z"), cut(2, "2026-11-09T14:13:00Z"), cut(5, "2026-11-09T14:00:00Z", "running"), cut(6, "")]);
   assert.deepEqual([...turns], [[1, 1], [2, 2], [3, 3]]);
+});
+
+const FOLDS = { dense: false, splits: {}, cards: {} };
+const child = { id: 41, parent: 40 };
+
+test("a card's own gesture beats its mother's order, both ways", () => {
+  assert.equal(tileFolded({ ...FOLDS, splits: { 40: true }, cards: { 41: false } }, child, false), false);
+  assert.equal(tileFolded({ ...FOLDS, splits: { 40: false }, cards: { 41: true } }, child, false), true);
+});
+
+test("a mother's order beats `dense` and her sub-card's state fold, both ways", () => {
+  assert.equal(tileFolded({ ...FOLDS, dense: false, splits: { 40: true } }, child, false), true);
+  assert.equal(tileFolded({ ...FOLDS, dense: true, splits: { 40: false } }, child, true), false);
+  assert.equal(tileFolded({ ...FOLDS, splits: { 40: true } }, child, false), true);
+  assert.equal(tileFolded({ ...FOLDS, splits: { 40: false } }, child, true), false);
+});
+
+test("with no order, a card is folded by `dense` or by its state", () => {
+  assert.equal(tileFolded(FOLDS, child, false), false);
+  assert.equal(tileFolded(FOLDS, child, true), true);
+  assert.equal(tileFolded({ ...FOLDS, dense: true }, child, false), true);
+});
+
+test("a card with no mother ignores the splits", () => {
+  assert.equal(tileFolded({ ...FOLDS, splits: { 0: true } }, { id: 7, parent: 0 }, false), false);
+});
+
+test("a mother's fold follows `dense` until she has an order", () => {
+  assert.equal(splitFolded(FOLDS, 40), false);
+  assert.equal(splitFolded({ ...FOLDS, dense: true }, 40), true);
+  assert.equal(splitFolded({ ...FOLDS, dense: true, splits: { 40: false } }, 40), false);
+  assert.equal(splitFolded({ ...FOLDS, splits: { 40: true } }, 40), true);
 });

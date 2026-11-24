@@ -281,6 +281,10 @@
 .splitband__tag { color: var(--sk-band); font: 700 11px var(--sk-font-mono); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
 .splitband__title { flex: 1 1 180px; min-width: 0; overflow: hidden; color: var(--sk-ink); font-weight: 600; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
 .splitband__title:hover { text-decoration: underline; text-underline-offset: 3px; }
+.splitband__fold { display: inline-flex; flex: none; align-items: center; gap: 5px; height: 28px; padding: 0 10px 0 7px; border: 1px solid color-mix(in oklab, var(--sk-band) 45%, transparent); border-radius: var(--sk-round); background: transparent; color: var(--sk-band); font: 600 12px var(--sk-font-ui); white-space: nowrap; cursor: pointer; }
+.splitband__fold:hover { background: color-mix(in oklab, var(--sk-band) 14%, transparent); border-color: var(--sk-band); }
+.splitband__fold:focus-visible { outline: 2px solid var(--sk-band); outline-offset: 2px; }
+.splitband__fold[aria-expanded="false"] { background: color-mix(in oklab, var(--sk-band) 18%, transparent); border-color: var(--sk-band); }
 .splitband__progress { display: inline-flex; align-items: center; gap: 8px; color: var(--sk-ink2); font-size: 12px; white-space: nowrap; }
 .splitband__pill { padding: 1px 8px; border-radius: 99px; background: var(--sk-human); color: var(--sk-human-on); font: 700 11.5px var(--sk-font-ui); white-space: nowrap; }
 /* BaseSplitBar: one box for each sub-card. */

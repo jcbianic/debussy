@@ -42,3 +42,25 @@ test("its colour is the tone it is given, and its frame is always closed", async
   assert.equal(band.getAttribute("data-tone"), "family-2");
   assert.equal(band.hasAttribute("data-open"), false);
 });
+
+test("its fold is a native button that names the action and the mother, says whether her sub-cards are open, and emits `fold` on a click", async () => {
+  const { find, set, emitted } = await mount(SplitBand, props({ folded: false }));
+  const button = find("[data-test=split-fold]") as HTMLButtonElement;
+  assert.equal(button.tagName, "BUTTON");
+  assert.equal(button.getAttribute("type"), "button");
+  assert.equal(button.getAttribute("aria-label"), "Replier les sous-cartes de la carte mère 40");
+  assert.equal(button.getAttribute("title"), "Replier les sous-cartes de la carte mère 40");
+  assert.equal(button.getAttribute("aria-expanded"), "true");
+  assert.equal(text(button.querySelector("[aria-hidden=true]")), "Replier");
+  button.click();
+  assert.equal(emitted.fold!.length, 1);
+  await set({ folded: true });
+  assert.equal(find("[data-test=split-fold]")!.getAttribute("aria-label"), "Déplier les sous-cartes de la carte mère 40");
+  assert.equal(find("[data-test=split-fold]")!.getAttribute("aria-expanded"), "false");
+  assert.equal(text(find("[data-test=split-fold]")!.querySelector("[aria-hidden=true]")), "Déplier");
+});
+
+test("the fold button follows the title link in the band", async () => {
+  const { find } = await mount(SplitBand, props());
+  assert.equal(find("[data-test=split-title]")!.nextElementSibling, find("[data-test=split-fold]"));
+});
