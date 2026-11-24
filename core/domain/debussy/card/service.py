@@ -519,6 +519,14 @@ class Cards:
         with self._lock:
             return self._store.counted(board=board, archived=None)
 
+    def entered(self, board: str, state: str, since: str) -> int:
+        """How many cards of the board entered `state` at `since` or later, archived ones too, a card that came back counted at each
+        entry: what a stage steward's relief by the count reads (ADR 0042, D5 amended)."""
+        with self._lock:
+            owners = [d.owner(c.id) for c in self._store.listed(board=board, archived=None)]
+        moves = self._journals.of_each(owners, ("state",)) if owners else {}
+        return sum(e.state == state and e.at >= since for found in moves.values() for e in found)
+
     def purge(self, board: str) -> int:
         """Every card of a board that is deleted removed, archived ones too, with its journal, its deposits' rows and files, and what
         Card kept of it; its sessions (and its assignments' and delegations') stopped if they run and archived first, never destroyed:

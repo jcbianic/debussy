@@ -72,3 +72,68 @@ def test_a_steward_relieve_after_without_a_steward_does_not_read(world):
     with pytest.raises(DomainError) as e:
         world.boards.check(BOARD.format(extra="").replace('steward = "promoter"', "steward_relieve_after = 3"))
     assert "states[1].steward_relieve_after" in e.value.why and 'steward = "<agent>"' in e.value.why
+
+
+def tick(w):
+    """Time moves on: what enters later is counted against whoever was born before."""
+    w.at = f"2026-11-{w.day:02d}T10:00:00Z"
+    w.day += 1
+
+
+@pytest.fixture
+def two(world):
+    world.day = 1
+    return landing(world, 2)
+
+
+def serve(w, said="Fait."):
+    """One more card enters the state, and its steward works it to the end."""
+    tick(w)
+    land(w)
+    finish(w, said)
+
+
+def test_a_steward_is_relieved_at_the_nth_card_that_entered_its_state(two):
+    serve(two)
+    two.debussy.sweep()
+    assert lives(two) == [False]  # one card of two: it goes on
+    serve(two, "La carte deux est posée.")
+    two.debussy.sweep()
+    assert lives(two) == [False, True]  # the second: relieved (newest first)
+    assert "La carte deux est posée." in two.agent.launches[-1][0].prompt
+    lines = [x.text for x in two.boards.get("tempo").journal if x.kind == "handover"]
+    assert lines == ["stage-tempo-landing : La carte deux est posée."]
+
+
+def test_the_relief_starts_again_from_zero(two):
+    serve(two)
+    serve(two)
+    tick(two)  # the pass comes after the cards entered
+    two.debussy.sweep()
+    assert lives(two) == [False, True]
+    finish(two)  # the relief answers its handover
+    tick(two)
+    land(two)
+    finish(two)
+    two.debussy.sweep()
+    assert lives(two) == [False, True]  # one card of its own: not yet
+    serve(two)
+    two.debussy.sweep()
+    assert lives(two) == [False, True, True]
+
+
+def test_a_steward_working_is_not_relieved_before_it_rests(two):
+    serve(two)
+    tick(two)
+    land(two)  # the second card, the steward still on it
+    two.debussy.sweep()
+    assert lives(two) == [False]
+
+
+def test_a_state_without_relieve_after_keeps_its_steward_whatever_the_cards(world):
+    world.day = 1
+    landing(world, 0)
+    for _ in range(4):
+        serve(world)
+    world.debussy.sweep()
+    assert lives(world) == [False]

@@ -193,6 +193,7 @@ class Boards:
         held: Callable[[str], int] = lambda id: 0,
         purge: Callable[[str], int] = lambda id: 0,
         served: Callable[[str], Mapping[str, tuple[Sequence[int], bool]]] = lambda id: {},
+        entered: Callable[[str, str, str], int] = lambda board, state, since: 0,
         clock: Callable[[], str] = now,
         ids: Ids | None = None,
         upstream: Upstream | None = None,
@@ -203,9 +204,10 @@ class Boards:
         read at each ask so that a change applies at once (default: none); `archive`: the instance's `[archive]` (ADR 0055), whose archivist
         holds the stage steward's post at the final states (default: none); `held`: how many cards a board has, archived
         ones too, and `purge`: how they go with it when it is deleted, both handed by the composition root, for Board names no Card
-        (default: it has none); `ids`: the registry that emits a board's id (ADR 0076; default: the ledger's own); `upstream`: the instance's library, where a board is offered and pulled (ADR 0093; default: none).
+        (default: it has none); `entered`: how many cards of a board entered a state since an instant, handed likewise, what a stage steward's
+        relief by the count reads (`steward_relieve_after`, default: none counted); `ids`: the registry that emits a board's id (ADR 0076; default: the ledger's own); `upstream`: the instance's library, where a board is offered and pulled (ADR 0093; default: none).
         The files of the folder at the form of an emitted id are seeded into a registry that holds no board yet (ADR 0076, D7)."""
-        self._held, self._purge, self._served = held, purge, served
+        self._held, self._purge, self._served, self._entered = held, purge, served, entered
         self._store, self._agents, self._files, self._clock = BoardStore(ledger), assignments, files, clock
         self._cwd, self._instance, self._product, self._clones = cwd, instance, product, clones_at
         self._chance, self._groups, self._archive = chance, groups, archive
@@ -622,7 +624,7 @@ class Boards:
         """The posts of the board `b` whose session reached its threshold, at rest with a message waiting, relieved, each with its relief;
         a post the board no longer gives, or one that cannot be relieved now (paused), is left to the next pass."""
         done = []
-        for a in (a for a in self._agents.owned(f"board:{b.id}").assignments if a.due and a.current and a.current.pending):
+        for a in (a for a in self._agents.owned(f"board:{b.id}").assignments if a.current and self._worn(b, a)):
             birth = self._birth_of(b, a)
             if birth is None:
                 continue
@@ -631,6 +633,17 @@ class Boards:
             except DomainError:  # paused: the next pass relieves it
                 continue
         return done
+
+    def _worn(self, b: BoardEntry, a: AssignmentView) -> bool:
+        """Whether `a`, a post's session, is to be relieved now: at its context threshold with a message waiting, or, a stage steward whose
+        state says `steward_relieve_after`, at rest once that many cards entered the state since its birth (ADR 0042, D5 amended)."""
+        if a.due and a.current and a.current.pending:
+            return True
+        post = d.post_of(a.thread)
+        if a.working or a.archived or post is None or not post.startswith("stage:") or _problem(b.definition):
+            return False
+        state = next((s for s in _parsed(b.definition).cards.states if f"stage:{s.id}" == post), None)
+        return bool(state and state.steward_relieve_after and self._entered(b.id, state.id, a.born_at) >= state.steward_relieve_after)
 
     def _birth_of(self, b: BoardEntry, a: AssignmentView) -> Birth | None:
         """The birth of the relief of `a`, by the post its thread says: a conversation of the steward, a state's stage steward or a task steward; None
