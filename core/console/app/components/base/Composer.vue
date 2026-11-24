@@ -15,6 +15,7 @@
 // nothing is sent meanwhile; the files do not move. A failure says why and leaves the draft as it was.
 // It tells an extension's console layer, if one listens (ADR 0086, `emitConsoleEvent`), where and how a draft ended: sent, rewording asked, rewording accepted, with the
 // surface (also on the root, `data-surface`) and the number of files waiting; never the text, nor its length.
+// `focus()` (exposed) puts the caret at the end of the text; an `aria-describedby` given joins the hint's id instead of replacing it.
 defineOptions({ inheritAttrs: false });
 const props = withDefaults(defineProps<{ placeholder?: string; busy?: boolean; failure?: string; label?: string; icon?: string; optional?: boolean; mode?: "conversation" | "form"; surface: ComposerSurface; about?: string }>(),
   { placeholder: "", busy: false, failure: "", label: undefined, icon: "i-lucide-send", optional: false, mode: "conversation", about: "" });
@@ -88,6 +89,11 @@ const choose = async (m: Mention) => {
   el.focus(); el.setSelectionRange(done.caret, done.caret);
 };
 const hint = useId();
+const attrs = useAttrs();
+const describedby = computed(() => [attrs["aria-describedby"], fine.value ? hint : undefined].filter(Boolean).join(" ") || undefined);
+const root = ref<HTMLElement | null>(null);
+const focus = () => { const el = root.value?.querySelector("textarea"); if (!el) return; el.focus(); el.setSelectionRange(el.value.length, el.value.length); };
+defineExpose({ focus });
 const fine = ref(false);   // a precise pointer (a mouse, a physical keyboard): read once mounted, never on the server
 onMounted(() => { fine.value = window.matchMedia?.("(pointer: fine)").matches ?? true; });
 const onKeydown = (e: KeyboardEvent) => {
@@ -108,7 +114,7 @@ const onKeydown = (e: KeyboardEvent) => {
 </script>
 
 <template>
-  <component :is="inForm ? 'div' : 'form'" class="composer" :data-mode="mode" data-test="composer" :data-surface="surface" :data-drop="(over && files) || undefined" @submit.prevent="send" @paste="onPaste" @dragover.prevent="over = true" @dragleave="over = false" @drop.prevent="onDrop">
+  <component :is="inForm ? 'div' : 'form'" ref="root" class="composer" :data-mode="mode" data-test="composer" :data-surface="surface" :data-drop="(over && files) || undefined" @submit.prevent="send" @paste="onPaste" @dragover.prevent="over = true" @dragleave="over = false" @drop.prevent="onDrop">
     <BaseNotice v-if="failure" tone="bad">{{ failure }}</BaseNotice>
     <BaseNotice v-if="reason" :tone="going ? 'warn' : 'bad'" data-test="reword-why">{{ reason }}</BaseNotice>
     <div class="composer__card">
@@ -123,7 +129,7 @@ const onKeydown = (e: KeyboardEvent) => {
           <UButton class="composer__icon" color="neutral" variant="ghost" icon="i-lucide-paperclip" :aria-label="t('shell.composer.attach')" :title="t('shell.composer.attach')" data-test="attach" @click="picker?.click()" />
           <input ref="picker" type="file" multiple hidden data-test="picker" @change="onPick">
         </template>
-        <UTextarea v-model="text" class="composer__area" variant="none" autoresize :maxrows="5" :rows="1" :placeholder="placeholder" :readonly="locked" :aria-describedby="fine ? hint : undefined" :aria-keyshortcuts="fine && !inForm ? 'Enter Control+Enter Meta+Enter' : 'Control+Enter Meta+Enter'" v-bind="$attrs" @keydown="onKeydown" @input="look" @click="look" @blur="close" />
+        <UTextarea v-model="text" class="composer__area" variant="none" autoresize :maxrows="5" :rows="1" :placeholder="placeholder" :readonly="locked" :aria-keyshortcuts="fine && !inForm ? 'Enter Control+Enter Meta+Enter' : 'Control+Enter Meta+Enter'" v-bind="$attrs" :aria-describedby="describedby" @keydown="onKeydown" @input="look" @click="look" @blur="close" />
         <UButton v-if="!inForm" class="composer__icon composer__send" type="submit" :icon="icon" :aria-label="sendLabel" :title="sendLabel" :loading="busy" :disabled="!canSend || locked" />
       </div>
       <div v-if="proposal && proposing" class="composer__proposal" role="region" :aria-label="t('shell.composer.proposal')" data-test="reword-proposal">
