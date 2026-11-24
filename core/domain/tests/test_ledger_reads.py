@@ -111,3 +111,36 @@ def test_the_tree_of_an_assignment_is_computed_once_and_read_by_the_owner_indexe
         by_owner = [p for p in plan if "assignments_owner" in p or "sessions_owner" in p]
         assert by_owner and all("owner_ref=?" in p for p in by_owner), plan
         assert not [p for p in plan if p.startswith("SCAN") and p.split()[1] in {"assignments", "sessions", "c", "s"}], plan
+
+
+def _birth(world, name: str, owner: str):
+    return world.assignments.tell(AssignmentTell(name=name, text="x", birth=Birth(role="lead", owner=owner)), DIRECTOR)
+
+
+def test_the_owner_of_an_assignment_is_found_by_the_primary_key(world):
+    _birth(world, "a", "ticket:1")
+    sent: list[str] = []
+    world.ledger.db.set_trace_callback(sent.append)
+    try:
+        world.assignments.list(archived=None)
+    finally:
+        world.ledger.db.set_trace_callback(None)
+    queries = [s for s in dict.fromkeys(sent) if "JOIN assignments o" in s and s.lstrip().upper().startswith("SELECT")]
+    assert len(queries) >= 2  # the page and its count
+    for sql in queries:
+        plan = [str(r[3]) for r in world.ledger.db.execute("EXPLAIN QUERY PLAN " + sql)]
+        assert any("SEARCH o USING INTEGER PRIMARY KEY" in p for p in plan), plan
+        assert not any(p.startswith("SCAN o") for p in plan), plan
+
+
+def test_an_assignment_is_named_for_its_owner_only_by_a_canonical_reference(world):
+    _birth(world, "parent", "ticket:1")
+    _birth(world, "child", "assignment:1")
+    refs = ["abc", "", "0", "01", " 1", "1abc"]
+    for i, ref in enumerate(refs):
+        _birth(world, f"odd-{i}", "ticket:9")
+        world.ledger.db.execute("UPDATE assignments SET owner_kind = 'assignment', owner_ref = ? WHERE name = ?", (ref, f"odd-{i}"))
+    found = {a.name: a for a in world.assignments.list(archived=None, named=False).assignments}
+    assert found["child"].owner_name == "parent"
+    for i, ref in enumerate(refs):
+        assert found[f"odd-{i}"].owner_name != "parent", ref  # no parent's name: its key
