@@ -17,7 +17,7 @@ test("the menu is closed until its button is pressed, and says so", async () => 
   await nextTick();
   assert.equal(trigger(find).getAttribute("aria-expanded"), "true");
   assert.equal(find("[data-test=board-more-menu]")!.getAttribute("role"), "menu");
-  assert.deepEqual([...find("[data-test=board-more-menu]")!.querySelectorAll("[role=menuitem]")].map((i) => i.textContent!.trim()), ["Modifier", "Configurer"]);
+  assert.deepEqual([...find("[data-test=board-more-menu]")!.querySelectorAll("[role=menuitem]")].map((i) => i.textContent!.trim()), ["Modifier", "Copier l'id", "Configurer"]);
 });
 
 test("Configurer leads to the board's configuration, and a post's board has none", async () => {
@@ -36,6 +36,8 @@ test("the arrows open it on its first or last item, walk it round, Home and End 
   await key(trigger(find), "ArrowDown");
   await nextTick();
   assert.equal(focused(), "board-edit-open");
+  await key(document.activeElement!, "ArrowDown");
+  assert.equal(focused(), "board-copy-id");
   await key(document.activeElement!, "ArrowDown");
   assert.equal(focused(), "board-configure");
   await key(document.activeElement!, "ArrowDown");
@@ -88,7 +90,7 @@ test("a board of its own can be deleted from the menu, a post's cannot: Supprime
   trigger(find).click();
   await nextTick();
   const items = [...find("[data-test=board-more-menu]")!.querySelectorAll("[role=menuitem]")];
-  assert.deepEqual(items.map((i) => i.textContent!.trim()), ["Modifier", "Configurer", "Supprimer"]);
+  assert.deepEqual(items.map((i) => i.textContent!.trim()), ["Modifier", "Copier l'id", "Configurer", "Supprimer"]);
   const remove = find("[data-test=board-remove-open]") as HTMLButtonElement;
   assert.equal(remove.getAttribute("data-danger"), "");
   remove.click();
@@ -107,4 +109,14 @@ test("the arrows reach Supprimer, the last item", async () => {
   await key(trigger(find), "ArrowUp");
   await nextTick();
   assert.equal(focused(), "board-remove-open");
+});
+
+test("Copier l'id asks the page to copy, and closes the menu", async () => {
+  const { find, emitted } = await mount(More, props());
+  trigger(find).click();
+  await nextTick();
+  (find("[data-test=board-copy-id]") as HTMLButtonElement).click();
+  await nextTick();
+  assert.deepEqual(emitted.copy, [[]]);
+  assert.equal(find("[data-test=board-more-menu]"), null);
 });

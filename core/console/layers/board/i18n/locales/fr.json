@@ -73,12 +73,16 @@
         "gate": "Retenue par une gate"
       }
     },
+    "about": {
+      "label": "À propos de ce board"
+    },
     "more": {
       "label": "Plus d'actions du board",
       "title": "Plus d'actions",
       "menu": "Actions du board",
       "edit": "Modifier",
       "configure": "Configurer",
+      "copyId": "Copier l'id",
       "remove": "Supprimer"
     },
     "newCard": {
