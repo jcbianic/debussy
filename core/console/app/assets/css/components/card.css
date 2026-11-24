@@ -11,8 +11,9 @@
 .card-brief__files { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; }
 .card-brief__files a { display: inline-flex; flex-direction: column; gap: 3px; max-width: 160px; }
 .card-brief__files img { width: 160px; max-width: 100%; height: 100px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); object-fit: cover; background: var(--sk-sunk); }
-/* The description, open, sits under the header (its button is the header's): it has its own scroll, a fifth of the window at most. */
-.card-brief { max-width: 72ch; max-height: 20dvh; margin-top: 12px; overflow-y: auto; color: var(--sk-ink2); font-size: 14.5px; line-height: 1.6; overflow-wrap: anywhere; }
+/* The description, in the rail: the text held to about four lines by BaseClamp (« Voir plus » unfolds it). */
+.card-brief { color: var(--sk-ink2); font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+.card-brief .clamp__box { max-height: 6.2em; }
 
 /* CardCourse: the course as a frieze, a column of about 290 px beside the open view (under 900 px, above it). A line per stage (a pin, its name and status), per decision (a diamond:
    tinted when it awaits the Director, green once taken, dotted to come) and per piece (a mark, its name, its version and time, its state); the name comes first, the time yields when
@@ -170,7 +171,6 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
   @media (max-width: 900px) {
     .card-dash > .card-split[data-talk] { grid-template-rows: auto minmax(0, 1fr); }
     .page:has(.card-split[data-fill]:not([data-talk])) { height: auto; grid-template-rows: none; padding-bottom: 12px; }
-    .card-dash[data-fill]:not([data-talk]) > .card-brief { max-height: none; overflow-y: visible; }
     .card-dash > .card-split[data-fill]:not([data-talk]) { flex: none; align-items: start; grid-template-rows: none; }
     .card-split[data-fill]:not([data-talk]) .card-panel { overflow-y: visible; }
     .card-split[data-fill]:not([data-talk]) .card-panel .journal { --sk-journal-top: var(--sk-dock-compact); }   /* the page scrolls again: under the compact header */
@@ -963,11 +963,10 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .page-head__actions .cardpause__failure { flex-basis: auto; max-width: 24ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .page-head__actions > * { flex: none; }
 .card-head__type { max-width: 24ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@container (max-width: 960px) { [data-test="card-brief-toggle"] .card-head__label { display: none; } }
 @container (max-width: 880px) { .card-head__since { display: none; } [data-test="card-state"][data-since]::after { content: " · " attr(data-since); color: var(--sk-ink3); } }
 @container (max-width: 800px) { .cardpause .card-head__label { display: none; } }
 @container (max-width: 720px) { .card-head__type { max-width: 8ch; } }
-.page[data-head="line"] .card-dash > :first-child:not(.page-dock, .card-brief) { margin-top: 12px; }
+.page[data-head="line"] .card-dash > :first-child:not(.page-dock) { margin-top: 12px; }
 
 /* A card's live jobs in its rail (card 108): one link per job, its two durations never added; the wait in line turns warn when it is long. */
 .rail-jobs { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }

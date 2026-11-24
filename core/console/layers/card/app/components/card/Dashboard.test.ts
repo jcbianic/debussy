@@ -18,9 +18,9 @@ const NOW = Date.parse("2026-11-09T10:17:00Z");
 const answered = (more = {}) => detail({ groups: GROUPS.map((g) => ({ ...g, types: g.types.map((t) => ({ ...t, open: 0 })) })), ...more });
 const props = (more = {}) => ({ detail: answered(), tab: "demo", now: NOW, texts: {}, lines: [], ...more });
 
-test("a card's page draws its course, its tabs, the open type and, at its foot, what it awaits: the description's toggle and the totals are not its own", async () => {
+test("a card's page draws its course, its tabs, the open type and, at its foot, what it awaits: the description and the totals are the rail's", async () => {
   const { find } = await mount(Dashboard, props());
-  assert.ok(!find("[data-test=card-brief-toggle]"), "the toggle is the header's");
+  assert.ok(!find("[data-test=card-brief]"), "the description is the rail's");
   assert.ok(!find("[data-test=card-totals]"), "the totals are the rail's");
   assert.ok(find("[data-test=card-course] [data-test=card-tab-demo]"), "the frieze is the column");
   assert.equal(find("[data-test=card-tabs]"), null, "no tabs by category");
@@ -281,18 +281,6 @@ test("an empty type's tab says, in place of a mute void, what its board says it 
   assert.equal(find("[data-test=card-description]"), null);
   await set({ detail: described(2, text) });
   assert.equal(find("[data-test=card-description]"), null);
-});
-
-test("the description is not drawn until the page says it is open, and then it is, under the header", async () => {
-  const { find, set } = await mount(Dashboard, props());
-  assert.equal(find("[data-test=card-brief]"), null);
-  await set({ briefOpen: true });
-  assert.equal(find("[data-test=card-brief]")!.textContent, "Trier par activité.");
-});
-
-test("a card with no description draws none, open or not", async () => {
-  const { find } = await mount(Dashboard, props({ detail: answered({ card: { ...detail().card, brief: "" } }), briefOpen: true }));
-  assert.equal(find("[data-test=card-brief]"), null);
 });
 
 // The Relations view of the talk tab: the star, and the panel that follows the choice.
@@ -584,18 +572,6 @@ test("with a box open, the decisions stay held back, and the foot is gone when n
   const { find } = await mount(Dashboard, dagProps({ box: "donnees" }));
   assert.equal(!!find("[data-test=card-decisions]"), false);
   assert.equal(!!find(".card-foot"), false);
-});
-
-test("the files a card was created with are under its description, each a link that serves it", async () => {
-  const d = answered();
-  const { find, findAll } = await mount(Dashboard, props({
-    briefOpen: true, detail: { ...d, card: { ...d.card, brief_files: [{ name: "0a1b2c3d4e5f-photo.png", label: "", image: true }, { name: "6f7e8d9c0b1a-notes.txt", label: "", image: false }] } },
-  }));
-  const links = findAll("[data-test=card-brief-file]") as HTMLAnchorElement[];
-  assert.deepEqual(links.map((a) => a.getAttribute("href")), [`/api/cards/${d.card.id}/files/0a1b2c3d4e5f-photo.png`, `/api/cards/${d.card.id}/files/6f7e8d9c0b1a-notes.txt`]);
-  assert.deepEqual(links.map((a) => a.textContent!.trim()), ["photo.png", "notes.txt"]);
-  assert.equal(findAll("[data-test=card-brief-file] img").length, 1);   // the image only
-  assert.ok(find("[data-test=card-brief]"));
 });
 
 // Artifacts: a pill of the ring opens the tab of its type, as the pill of the type in the rail does.

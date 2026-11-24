@@ -303,3 +303,22 @@ test("a failure of the rail (retype, archive, unarchive) is shown inside the Set
   assert.ok(notice, "inside the section");
   assert.match(notice!.textContent ?? "", /refusé/);
 });
+
+test("the description is a fold right after « where is it? », open, its text clamped and its files kept; none without a brief or files", async () => {
+  const base = detail(null, "flux");
+  const withBrief = { ...base, card: { ...base.card, brief: "Trier par activité.", brief_files: [{ name: "0a1b2c3d4e5f-photo.png", label: "", image: true }, { name: "6f7e8d9c0b1a-notes.txt", label: "", image: false }] }, demands: [], ask_steps: [] };
+  const { find, findAll, set } = await mount(Rail, { detail: withBrief, busy: false, failure: "" });
+  const titles = () => findAll(".fold__title").map((t) => t.textContent);
+  assert.deepEqual(titles().slice(0, 3), ["En cours", "Description", "Revue en attente"]);
+  const fold = findAll(".fold").find((f) => f.querySelector(".fold__title")!.textContent === "Description")!;
+  assert.equal(fold.getAttribute("data-open"), "true");
+  assert.ok(find("[data-test=card-brief].clamp"), "held by the clamp");
+  assert.equal(find("[data-test=card-brief]")!.textContent!.includes("Trier par activité."), true);
+  const links = findAll("[data-test=card-brief-file]") as HTMLAnchorElement[];
+  assert.deepEqual(links.map((a) => a.getAttribute("href")), [`/api/cards/1/files/0a1b2c3d4e5f-photo.png`, `/api/cards/1/files/6f7e8d9c0b1a-notes.txt`]);
+  assert.equal(findAll("[data-test=card-brief-file] img").length, 1);   // the image only
+  await set({ detail: { ...withBrief, card: { ...withBrief.card, brief: "" } } });
+  assert.ok(titles().includes("Description"), "files alone keep it");
+  await set({ detail: { ...withBrief, card: { ...withBrief.card, brief: "", brief_files: [] } } });
+  assert.equal(titles().includes("Description"), false);
+});

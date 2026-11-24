@@ -1144,19 +1144,19 @@ test("a card is created in its board and seen there: what is asked, its state as
   await page.locator("[data-test=board-state-draft] [data-test=board-card] a", { hasText: "Le tableau des cartes" }).click();
   await page.waitForURL("**/cards/1");
   await page.locator("[data-test=card-meta]", { hasText: "n° 1" }).waitFor();
-  const toggle = page.locator(".page-head [data-test=card-brief-toggle]");   // the header's button: no line of its own, the description is one click away
-  assert.equal(await toggle.getAttribute("aria-expanded"), "false");
-  assert.equal(await page.locator("[data-test=card-brief]").count(), 0);
-  assert.equal(await page.locator("[data-test=card-brief-toggle]").count(), 1);
-  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-brief-1-folded.png") });   // for a demo, not a check
-  await toggle.click();
-  const brief = page.locator("[data-test=card-brief]");
+  assert.equal(await page.locator(".page-head [data-test=card-brief-toggle]").count(), 0);   // the description is a fold of the rail, not a button of the header
+  assert.equal(await page.locator(".card-dash [data-test=card-brief]").count(), 0);
+  const brief = page.locator("[data-test=card-brief]");   // open by default, held to about four lines
+  assert.equal(await page.locator(".fold[data-open] .fold__title", { hasText: "Description" }).count(), 1);
   assert.match(await brief.innerText(), /Une page qui liste les cartes\.\nEt une autre/);
+  const clamp = brief.locator(".clamp__box");
+  assert.ok((await clamp.evaluate((el) => el.scrollHeight - el.clientHeight)) > 0, "the long description is cut");
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-brief-1-folded.png") });   // for a demo, not a check
+  await brief.locator("[data-test=clamp-toggle]").click();
   assert.equal(await brief.locator("h4", { hasText: "Détails" }).count(), 1);
   assert.equal(await brief.locator("li strong").count(), 10);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-brief-2-unfolded.png") });
-  await toggle.click();
-  assert.equal(await page.locator("[data-test=card-brief]").count(), 0);
+  await brief.locator("[data-test=clamp-toggle]").click();
   assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "draft");   // born in its board's first state
   const meta = await page.locator(".page-head [data-test=card-meta]").innerText();   // the number and the type: the board is the icon and the trail's, the creator the rail's
   assert.match(meta, /^n° 1\s+Carte$/);
@@ -2699,7 +2699,6 @@ test("a card is armed from one issue of the group, seen before it is armed; it k
   const card = page.url().split("/").at(-1);
   assert.equal(await page.locator("[data-test=card-issue]").innerText(), "issue acme/demo#12");
   assert.equal(await page.locator("[data-test=card-issue]").getAttribute("href"), "https://github.com/acme/demo/issues/12");
-  await page.locator("[data-test=card-brief-toggle]").click();   // the description is folded by default
   assert.match(await page.locator("[data-test=card-brief]").innerText(), /Une page qui liste les issues\./);
   await page.goto(`${BASE}/boards/produit`);
   await page.click("[data-test=board-arm]");
@@ -3901,7 +3900,7 @@ test("measure: the header is a line of 56 px at the bar on every tab, at rest an
     assert.doesNotMatch(meta, /board|créée par/i);
     assert.equal(await head.locator("[data-test=card-issue]").getAttribute("href"), "https://github.com/acme/demo/issues/12");
     await head.locator("[data-test=card-awaiting]").waitFor();   // read once the page has asked who else awaits
-    for (const q of ["card-state", "card-pause", "card-awaiting", "card-brief-toggle"]) assert.ok(await head.locator(`[data-test=${q}]`).isVisible(), `${q} is not in the header`);
+    for (const q of ["card-state", "card-pause", "card-awaiting"]) assert.ok(await head.locator(`[data-test=${q}]`).isVisible(), `${q} is not in the header`);
     // nothing twice above the document: no board, no h2 of the type, the version once, on its chip
     assert.equal(await page.locator("h2", { hasText: "Les notes" }).count(), 0);
     const above = await page.evaluate(() => {
@@ -3911,12 +3910,9 @@ test("measure: the header is a line of 56 px at the bar on every tab, at rest an
     assert.equal((above.match(/\bv3\b/g) ?? []).length, 1, `v3 is said ${(above.match(/\bv3\b/g) ?? []).length} times: ${above}`);
     assert.doesNotMatch(above, /Version 3\b/);
     assert.equal(await page.locator("[data-test=card-meta]", { hasText: /board/ }).count(), 0);
-    // the description opens in one click, the totals and the creator are in the rail
-    if ((await head.locator("[data-test=card-brief-toggle]").getAttribute("aria-expanded")) === "true") await head.locator("[data-test=card-brief-toggle]").click();   // the page remembers it open: another card left it so
-    assert.equal(await page.locator("[data-test=card-brief]").count(), 0);
-    await head.locator("[data-test=card-brief-toggle]").click();
+    // the description is the rail's, open; the totals and the creator are in the rail
     assert.match(await page.locator("[data-test=card-brief]").innerText(), /Une page qui liste les issues\./);
-    await head.locator("[data-test=card-brief-toggle]").click();
+    assert.equal(await head.locator("[data-test=card-brief-toggle]").count(), 0);
     await openFold("Réglages");
     assert.match(await page.locator("[data-test=card-facts]").innerText(), /Créée par/);
     await openFold("Métriques");
@@ -3945,7 +3941,7 @@ test("measure: the header is a line of 56 px at the bar on every tab, at rest an
     });
     assert.ok(at.courseTop >= at.headBottom && at.courseTop - at.headBottom <= 24, `the frieze is ${at.courseTop - at.headBottom} px under the header`);
     assert.ok(at.metaBottom <= at.headBottom, "the meta is in the header, not under the title");
-    for (const q of ["card-brief", "card-totals"]) assert.equal(await page.locator(`[data-test=${q}]`).count(), 0, `${q} is on the talk`);
+    for (const q of ["card-totals"]) assert.equal(await page.locator(`[data-test=${q}]`).count(), 0, `${q} is on the talk`);
     assert.equal(await page.locator(".card-panel__head :is(h2, small):visible").count(), 0, "the panel names itself over the talk: its bar is the one");
     // an archived card says so in its header
     assert.equal((await gateway(`/cards/${id}/archive`, { method: "POST", headers: json, body: "{}" })).status, 200);
@@ -4487,14 +4483,6 @@ test("on a card's Échange tab the page does not scroll: the thread alone does, 
     assert.ok(m.scroll <= m.window, `${width}×${height}: the page is ${m.scroll} px tall in a window of ${m.window}`);
     assert.ok(m.thread.scrollHeight > m.thread.clientHeight, `${width}×${height}: the thread does not scroll by itself`);
     assert.ok(m.tell <= m.window, `${width}×${height}: the composer ends at ${m.tell}, out of the window`);
-    // The brief unfolded does not push the composer out.
-    const toggle = page.locator("[data-test=card-brief-toggle]");
-    if (await toggle.count()) {
-      await toggle.click();
-      const open = await measure();
-      assert.ok(open.scroll <= open.window && open.tell <= open.window, `${width}×${height}: the brief unfolded pushes the page or the composer out`);
-      await toggle.click();
-    }
   }
   // Short of room (a phone on its side): the page scrolls, and the composer is reached.
   await page.setViewportSize({ width: 800, height: 480 });
