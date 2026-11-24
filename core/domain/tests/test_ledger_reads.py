@@ -126,7 +126,7 @@ def test_the_owner_of_an_assignment_is_found_by_the_primary_key(world):
     finally:
         world.ledger.db.set_trace_callback(None)
     queries = [s for s in dict.fromkeys(sent) if "JOIN assignments o" in s and s.lstrip().upper().startswith("SELECT")]
-    assert len(queries) >= 2  # the page and its count
+    assert queries  # the page (its count reads the table alone, with no join)
     for sql in queries:
         plan = [str(r[3]) for r in world.ledger.db.execute("EXPLAIN QUERY PLAN " + sql)]
         assert any("SEARCH o USING INTEGER PRIMARY KEY" in p for p in plan), plan
