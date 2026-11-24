@@ -93,11 +93,11 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   const addCard = () => adding.run(async () => { await api.addCard(id.value, newCard.value); open.value = false; newCard.value = emptyNewBoardCard(); await refresh(); });
   /** A card's handler asked where it is (started when it has none); a refusal (the pause) is in `relaunching.failure`. */
   const relaunch = (card: number) => relaunching.run(async () => { await api.relaunch(card); await refresh(); });
-  /** The issues of the form's group, read on GitHub now: when the dialog opens, when its group changes, on « Relire ». A read for a
-   * group the form has left since is dropped. */
-  const readIssues = () => reading.run(async () => {
+  /** The issues of the form's group, from the module Git's minute of memory when the dialog opens or its group changes, read anew on
+   * GitHub on « Relire » (`fresh`). A read for a group the form has left since is dropped. */
+  const readIssues = (fresh = false) => reading.run(async () => {
     const group = arming.value.group;
-    const found = await api.issues(id.value, group);
+    const found = await api.issues(id.value, group, fresh);
     if (group === arming.value.group) armable.value = found;
   });
   watch(armOpen, (opened) => { if (opened) void readIssues(); });

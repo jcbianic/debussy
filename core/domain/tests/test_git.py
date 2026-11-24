@@ -541,3 +541,75 @@ def test_a_file_is_read_as_it_is_at_a_commit_its_size_known_before_its_content(t
     with pytest.raises(DomainError) as e:
         blob(copy, second, "README.md", 5)
     assert e.value.kind == Kind.INVALID and e.value.code == "TOO_BIG"
+
+
+PR_URL = "https://github.com/acme/app/pull/12"
+
+
+def test_a_pull_is_kept_sixty_seconds_then_read_anew(tmp_path):
+    t = [0.0]
+    gh = Gh(fake_gh(tmp_path, '{"state": "OPEN", "title": "A"}'), clock=lambda: t[0])
+    assert gh.pull(PR_URL) == Pull("open", "A")
+    fake_gh(tmp_path, '{"state": "OPEN", "title": "B"}')
+    t[0] = 59.0
+    assert gh.pull(PR_URL) == Pull("open", "A")
+    t[0] = 60.0
+    assert gh.pull(PR_URL) == Pull("open", "B")
+
+
+def test_issues_are_kept_by_their_question_for_sixty_seconds(tmp_path):
+    t = [0.0]
+    one = '[{"number": 1, "title": "A"}]'
+    gh = Gh(fake_gh(tmp_path, one), clock=lambda: t[0])
+    assert [i.title for i in gh.issues("a/b", "open")] == ["A"]
+    fake_gh(tmp_path, '[{"number": 1, "title": "B"}]')
+    t[0] = 59.0
+    assert [i.title for i in gh.issues("a/b", "open")] == ["A"]
+    assert [i.title for i in gh.issues("a/b", "open", milestone="v1")] == ["B"]
+    t[0] = 60.0
+    assert [i.title for i in gh.issues("a/b", "open")] == ["B"]
+
+
+def test_fresh_reads_anew_and_replaces_what_was_kept(tmp_path):
+    t = [0.0]
+    gh = Gh(fake_gh(tmp_path, '{"state": "OPEN", "title": "A"}'), clock=lambda: t[0])
+    gh.pull(PR_URL)
+    fake_gh(tmp_path, '{"state": "OPEN", "title": "B"}')
+    t[0] = 1.0
+    assert gh.pull(PR_URL, True) == Pull("open", "B")
+    t[0] = 2.0
+    assert gh.pull(PR_URL) == Pull("open", "B")
+
+
+def test_a_none_is_kept(tmp_path):
+    t = [0.0]
+    gh = Gh(fake_gh(tmp_path, '{"state": "DRAFT"}'), clock=lambda: t[0])
+    assert gh.pull(PR_URL) is None
+    fake_gh(tmp_path, '{"state": "OPEN", "title": "B"}')
+    t[0] = 1.0
+    assert gh.pull(PR_URL) is None
+
+
+def test_an_error_is_never_kept_and_never_hides_behind_a_stale_value(tmp_path):
+    t = [0.0]
+    gh = Gh(fake_gh(tmp_path, code=1, err="boom"), clock=lambda: t[0])
+    with pytest.raises(DomainError):
+        gh.pull(PR_URL)
+    fake_gh(tmp_path, '{"state": "OPEN", "title": "A"}')
+    assert gh.pull(PR_URL) == Pull("open", "A")
+    fake_gh(tmp_path, code=1, err="boom")
+    t[0] = 61.0
+    with pytest.raises(DomainError):
+        gh.pull(PR_URL)
+    with pytest.raises(DomainError):
+        gh.pull(PR_URL, True)
+
+
+def test_a_gh_that_cannot_run_is_not_kept_either(tmp_path):
+    t = [0.0]
+    gh = Gh(str(tmp_path / "nowhere"), clock=lambda: t[0])
+    with pytest.raises(DomainError) as e:
+        gh.issues("a/b", "open")
+    assert e.value.kind == Kind.NOT_FOUND
+    gh._gh = fake_gh(tmp_path, "[]")
+    assert gh.issues("a/b", "open") == ()

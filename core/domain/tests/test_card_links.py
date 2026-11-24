@@ -68,6 +68,15 @@ def test_a_link_is_deposited_with_its_address_and_its_title_in_the_journal(landi
     assert not (landing.media / "1").exists()  # a link keeps no file
 
 
+def test_a_pull_request_is_asked_anew_only_when_the_director_asks(landing):
+    landing.cards.deposit("1", "pr", caller=HANDLER, url=PR)
+    landing.on_pulls[PR] = Pull("open", "Le tableau")
+    landing.cards.links("1")
+    assert landing.fresh_asked == []
+    assert landing.cards.links("1", fresh=True).links[0].state == "open"
+    assert landing.fresh_asked == [PR]
+
+
 def test_a_link_opens_the_guard_of_its_type_and_a_new_deposit_dates_the_type_without_replacing(landing):
     assert any(m.state == "landing" and m.refused for m in landing.cards.get("1").moves)
     landing.cards.deposit("1", "pr", caller=HANDLER, url=PR)

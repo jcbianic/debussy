@@ -175,7 +175,7 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
           <BoardNewCard v-else v-model:open="open" v-model:form="newCard" :types="data.board.types" :states="data.board.states" :born="data.board.states.find((s) => s.start)?.label" :trigger="boardCardWord(data.board, tongue).new" :title="boardCardWord(data.board, tongue).new" :busy="adding.busy.value" :error="adding.failure.value" @submit="b.addCard" />
           <BoardArm
             v-if="boardArmOffered(data.board)" v-model:open="armOpen" v-model:form="arming" :board="data.board.id" :groups="data.board.issues"
-            :armable="armable" :reading="reading.busy.value" :read-failure="reading.failure.value" :busy="armed.busy.value" :error="armed.failure.value" @read="b.readIssues" @submit="b.arm"
+            :armable="armable" :reading="reading.busy.value" :read-failure="reading.failure.value" :busy="armed.busy.value" :error="armed.failure.value" @read="b.readIssues(true)" @submit="b.arm"
           />
         </template>
       </BaseColumns>

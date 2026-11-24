@@ -41,3 +41,13 @@ test("a read that fails says why and leaves the states as they were", async () =
   assert.equal(result.states.value[7]!.state, "merged");
   await unmount();
 });
+
+test("the links are read without fresh when the page shows them, and with fresh=1 when the Director asks", async () => {
+  gateway.on("GET /api/cards/1/links", merged);
+  const { result, unmount } = await mountComposable(() => useCardLinks(() => "1", () => [7]));
+  await settle();
+  assert.equal(gateway.to("GET /api/cards/1/links")[0]?.query?.fresh, undefined);
+  await result.refresh();
+  assert.deepEqual(gateway.to("GET /api/cards/1/links")[1]?.query, { fresh: 1 });
+  await unmount();
+});

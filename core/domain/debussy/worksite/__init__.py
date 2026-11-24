@@ -5,7 +5,7 @@ no route and no screen of its own, and it names no brick: its owner is a key it 
     sites.open("12", ["", "api"])                # the owner's folder and its work folders, made now (`Place`); None: none could be
     sites.changes("work-12", [("", clone)])      # what a branch changed in each clone (`Changes`)
     sites.tree(path)                             # what git says of a tree now
-    sites.pull(url)                              # the state of a pull request, read now
+    sites.pull(url, fresh)                       # the state of a pull request, kept a minute by the module Git, anew if `fresh`
     sites.clear("12")                            # the owner's folder gone
 
 Behind it: model.py (`Place`, `Changes`, pure), service.py (`Worksites`, on the disk and the module Git)."""

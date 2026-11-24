@@ -70,7 +70,7 @@ def test_a_tree_is_what_git_says_of_it_and_nothing_where_it_says_nothing(tmp_pat
 
 
 def test_a_pull_request_s_state_is_read_now_and_none_when_it_cannot_be_said(tmp_path):
-    def pulls(url: str) -> Pull | None:
+    def pulls(url: str, fresh: bool) -> Pull | None:
         if "down" in url:
             raise refused("GH", "gh ne répond pas")
         return Pull(state="merged", title="x") if url.endswith("/1") else None
@@ -79,6 +79,19 @@ def test_a_pull_request_s_state_is_read_now_and_none_when_it_cannot_be_said(tmp_
     assert sites.pull("https://github.com/o/r/pull/1") == Pull(state="merged", title="x")
     assert sites.pull("https://github.com/o/r/pull/2") is None and sites.pull("https://down/pull/1") is None
     assert Worksites(None).pull("https://github.com/o/r/pull/1") is None
+
+
+def test_a_pull_request_asks_anew_only_when_told_to(tmp_path):
+    seen: list[bool] = []
+
+    def pulls(url: str, fresh: bool) -> Pull | None:
+        seen.append(fresh)
+        return None
+
+    sites = Worksites(None, pulls)
+    sites.pull("https://github.com/o/r/pull/1")
+    sites.pull("https://github.com/o/r/pull/1", True)
+    assert seen == [False, True]
 
 
 def test_an_owner_s_folder_goes_with_all_it_holds_and_another_s_stays(tmp_path):

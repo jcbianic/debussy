@@ -269,8 +269,8 @@ class Cards:
         wake: Awake = lambda board, state: None,
         jobs: Callable[[], Sequence[Job]] = lambda: (),
         history: Callable[[Sequence[str]], Sequence[Job]] = lambda owners: (),
-        github: Callable[[str, IssueGroupView], tuple[Issue, ...]] | None = None,
-        pulls: Callable[[str], Pull | None] | None = None,
+        github: Callable[[str, IssueGroupView, bool], tuple[Issue, ...]] | None = None,
+        pulls: Callable[[str, bool], Pull | None] | None = None,
         folders: Path | None = None,
     ):
         """`cycle_for`: the cycles of a board, what its cards are judged by (`Boards.cycles`, handed by the composition root: ADR 0065,
@@ -278,7 +278,7 @@ class Cards:
         its recaps'); `paused`: whether Debussy is paused (what a routine waits for); `quota`: whether the account's quota is at worst the level it is asked (`Accounts.within`, handed by the
         composition root: Card names no Account); `wake`: whom a card entering a state of a board is told to, if anyone (a post, the
         composition root's: Card names no post); `jobs`: the live jobs of the queue (the composition root's: Card names no Queue), read once a read with the lock released; `history`: every job some sessions asked, live or ended, read for a timeline with the lock released; `github`: the issues of a board's group in a repository, read on GitHub by its filters
-        (default: `git.Gh().issues`, the `gh` of this machine); `pulls`: the state of a pull request at an address (default: `Gh().pull`); `folders`: where each card has its worksite, its handler's folder and its work folders
+        (default: `git.Gh().issues`, the `gh` of this machine; its second argument is `fresh`); `pulls`: the state of a pull request at an address (default: `Gh().pull`, same); `folders`: where each card has its worksite, its handler's folder and its work folders
         (`<runtime>/cards`, ADR 0075, 0083; None: its handler works in the board's clone, as before)."""
         self._wake, self._cycle_for, self._jobs_of, self._history = wake, cycle_for, jobs, history
         gh = Gh()
@@ -334,7 +334,7 @@ class Cards:
         issue must be in the group now and arm no other card not archived. Its title (one line, clipped) and its text become the card's,
         which keeps the issue it comes from; the card is then born as any card of its board, its handler started."""
         board = checked_id(req.board)
-        source, issues = self._issues(board, req.group)
+        source, issues = self._issues(board, req.group, fresh=True)
         found = next((i for i in issues if i.number == req.issue), None)
         if found is None:
             g = source.group
@@ -925,11 +925,11 @@ class Cards:
         clones = [("", default), *((r.id, Path(r.path)) for r in self._boards.repositories(c.board) if not r.default and r.present)]
         return self._worksite.changes(d.branch(c.id), clones)
 
-    def links(self, key: str) -> CardLinks:
+    def links(self, key: str, fresh: bool = False) -> CardLinks:
         """Every link deposited on the card, with its source read from its address (a pull request by the module Git's rule, the
-        others by the module Artefact's) and, for each pull request's address, what GitHub says now of it, read on demand with the
+        others by the module Artefact's) and, for each pull request's address, what GitHub says of it, read on demand with the
         lock released (`pull`): no other address leaves Debussy, and a pull request GitHub cannot say (no `gh`) comes with no state.
-        Neither is kept: the source is read at each look, the state would go stale."""
+        Neither is kept in the ledger: the source is read from its address at each look; what GitHub says is the module Git's, kept a minute in memory and read anew when the Director asks (`fresh`)."""
         with self._lock:
             c = self._need(key)
             held = self._held(c.id)
@@ -941,7 +941,7 @@ class Cards:
             p = None
             if kind == "pull":
                 if x.url not in read:
-                    read[x.url] = self._worksite.pull(x.url)
+                    read[x.url] = self._worksite.pull(x.url, fresh)
                 p = read[x.url]
             links.append(LinkState(id=n, kind=kind, state=p.state if p else "", title=p.title if p else ""))
         return CardLinks(links=links)
@@ -1636,10 +1636,10 @@ class Cards:
             doing |= {p.card.id: p.activity for p in [*(p for col in on.columns for s in col.states for p in s.cards), *on.strays]}
         return doing
 
-    def armable(self, board: str, group: str = "") -> ArmableIssues:
+    def armable(self, board: str, group: str = "", fresh: bool = False) -> ArmableIssues:
         """The issues of one of the board's groups ("" its first), read on GitHub now with the lock released (`_issues`: a read
         of its own, never polled), each with the card not archived armed from it."""
-        source, issues = self._issues(board, group)
+        source, issues = self._issues(board, group, fresh)
         found = [IssueView.of(source.repository, i) for i in issues]
         with self._lock:
             armed = self._store.armed(i.ref for i in found)
@@ -3014,11 +3014,11 @@ class Cards:
             raise refused("ARCHIVED", f"carte {c.id} archivée : plus rien ne s'y dépose ni ne s'y décide")
         return c
 
-    def _issues(self, board: str, group: str) -> tuple[IssueSource, tuple[Issue, ...]]:
+    def _issues(self, board: str, group: str, fresh: bool) -> tuple[IssueSource, tuple[Issue, ...]]:
         """One of the board's issue groups and the repository it reads (`Boards.issue_group`), and its issues read on GitHub now through
         the module Git, by the group's filters (`github`), with the lock released: refused when GitHub does not answer."""
         source = self._boards.issue_group(board, group)
-        return source, self._github(source.repository, source.group)
+        return source, self._github(source.repository, source.group, fresh)
 
     def _need(self, key: str) -> CardEntry:
         c = self._store.card(d.key(key))
@@ -3191,6 +3191,6 @@ def _asked(card: CardEntry, journal: Sequence[Entry], words: Words, end: str, li
     return out
 
 
-def issues_by(gh: Gh) -> Callable[[str, IssueGroupView], tuple[Issue, ...]]:
-    """The issues of a board's issue group in a repository, as `gh` reads them by the group's filters."""
-    return lambda repository, g: gh.issues(repository, g.state, g.assignee, g.milestone)
+def issues_by(gh: Gh) -> Callable[[str, IssueGroupView, bool], tuple[Issue, ...]]:
+    """The issues of a board's issue group in a repository, as `gh` reads them by the group's filters (`fresh`: anew, not from memory)."""
+    return lambda repository, g, fresh: gh.issues(repository, g.state, g.assignee, g.milestone, fresh)

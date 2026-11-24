@@ -100,8 +100,8 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   group: (id: string, f: BoardGroupForm) => gateway<Schemas["IssueGroups"]>(`${at(id)}/groups`, { method: "PUT", body: { ...f, id: f.id.trim(), label: f.label.trim() } }),
   /** One of the board's issue groups removed. */
   ungroup: (id: string, group: string) => gateway<Schemas["IssueGroups"]>(`${at(id)}/groups/${encodeURIComponent(group)}`, { method: "DELETE" }),
-  /** The issues of one of the board's groups, read on GitHub now (a read of its own, never polled), each with the card armed from it. */
-  issues: (id: string, group: string) => gateway<BoardArmable>(`/api/cards/board/${encodeURIComponent(id)}/issues`, { query: { group } }),
+  /** The issues of one of the board's groups (kept a minute by the module Git, anew when `fresh`; a read of its own, never polled), each with the card armed from it. */
+  issues: (id: string, group: string, fresh = false) => gateway<BoardArmable>(`/api/cards/board/${encodeURIComponent(id)}/issues`, { query: { group, fresh: fresh ? 1 : undefined } }),
   /** A card armed from an issue of one of the board's groups: its title and text, the issue kept (409: it has its card, or left the group). */
   arm: (id: string, f: BoardArming) => gateway<Schemas["CardView"]>("/api/cards/arm", { method: "POST", body: toBoardArmRequest(id, f) }),
   /** A card goes into the state `to`, if its board admits it; otherwise the gateway says why (409; 422 for a state it does not declare). */

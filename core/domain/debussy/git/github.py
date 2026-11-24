@@ -6,6 +6,9 @@ this machine: Debussy keeps no token of it. The only file of the core that asks 
     Gh("gh").pull(url)                    the state and the title of the pull request at `url`, or None when `url` is not one of
                                           GitHub's (nothing is asked then)
 
+What `gh` said is kept `TTL` seconds in memory, by its question: a second look inside that time asks nothing. `fresh=True` reads anew
+and replaces what was kept. An error is never kept, and what is stale is never served in its place.
+
 A `gh` that cannot run, or does not answer in time, is NOT_FOUND (GITHUB): it is not there to ask. One that answers an error (not
 logged in, a repository it cannot read, a milestone that does not exist) is REFUSED (GITHUB), with what it said."""
 
@@ -14,6 +17,9 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import threading
+import time
+from collections.abc import Callable
 from typing import Any
 
 from debussy.git.model import Issue, IssueProject, Pull, is_pull
@@ -22,14 +28,22 @@ from debussy.kernel.errors import not_found, refused
 GH = "gh"  # the command line of GitHub, unless the environment names another (DEBUSSY_GH)
 LIMIT = 100
 TIMEOUT = 30.0
+TTL = 60.0  # seconds what `gh` said is kept in memory
 FIELDS = "number,title,body,url,state,assignees,milestone,labels,updatedAt,projectItems"
 
 
 class Gh:
-    def __init__(self, gh: str = GH, *, timeout: float = TIMEOUT):
-        self._gh, self._timeout = gh, timeout
+    def __init__(self, gh: str = GH, *, timeout: float = TIMEOUT, ttl: float = TTL, clock: Callable[[], float] = time.monotonic):
+        self._gh, self._timeout, self._ttl, self._clock = gh, timeout, ttl, clock
+        self._kept: dict[tuple[str, ...], tuple[float, Any]] = {}
+        self._lock = threading.Lock()  # guards the dict alone, never held while `gh` runs
 
-    def issues(self, repository: str, state: str, assignee: str = "", milestone: str = "") -> tuple[Issue, ...]:
+    def issues(self, repository: str, state: str, assignee: str = "", milestone: str = "", fresh: bool = False) -> tuple[Issue, ...]:
+        """The issues of a repository, kept `TTL` seconds; `fresh` reads GitHub anew."""
+        key = ("issues", repository, state, assignee, milestone)
+        return self._read(key, fresh, lambda: self._issues(repository, state, assignee, milestone))  # type: ignore[no-any-return]
+
+    def _issues(self, repository: str, state: str, assignee: str, milestone: str) -> tuple[Issue, ...]:
         args = ["issue", "list", "--repo", repository, "--state", state, "--limit", str(LIMIT), "--json", FIELDS]
         args += ["--assignee", assignee] if assignee else []
         args += ["--milestone", milestone] if milestone else []
@@ -40,11 +54,14 @@ class Gh:
             raise refused("GITHUB", f"gh issue list --repo {repository} : une réponse illisible") from None
         return tuple(_issue(x) for x in found if isinstance(x, dict) and isinstance(x.get("number"), int))
 
-    def pull(self, url: str) -> Pull | None:
+    def pull(self, url: str, fresh: bool = False) -> Pull | None:
         """The pull request at `url`, as `gh pr view` says it; None when `url` is no pull request of GitHub or its state is not one
-        of open, merged, closed. Raises as `issues` does when `gh` cannot say."""
+        of open, merged, closed. Kept `TTL` seconds, `fresh` reads anew. Raises as `issues` does when `gh` cannot say."""
         if not is_pull(url):
             return None
+        return self._read(("pull", url), fresh, lambda: self._pull(url))  # type: ignore[no-any-return]
+
+    def _pull(self, url: str) -> Pull | None:
         said = self._run(["pr", "view", url, "--json", "state,title"], f"gh pr view {url}")
         try:
             found = json.loads(said)
@@ -54,6 +71,20 @@ class Gh:
         if state not in ("open", "merged", "closed"):
             return None
         return Pull(state, str(found.get("title") or "").strip())
+
+    def _read(self, key: tuple[str, ...], fresh: bool, ask: Callable[[], Any]) -> Any:
+        """What was kept for `key` if younger than the ttl and not `fresh`; else `ask()`, run unlocked, kept, the expired purged."""
+        if not fresh:
+            with self._lock:
+                hit = self._kept.get(key)
+            if hit is not None and self._clock() - hit[0] < self._ttl:
+                return hit[1]
+        value = ask()  # an exception writes nothing
+        now = self._clock()
+        with self._lock:
+            self._kept = {k: v for k, v in self._kept.items() if now - v[0] < self._ttl}
+            self._kept[key] = (now, value)
+        return value
 
     def _run(self, args: list[str], what: str) -> str:
         env = {**os.environ, "GH_PROMPT_DISABLED": "1", "NO_COLOR": "1"}  # never waits on a question, never colours its words

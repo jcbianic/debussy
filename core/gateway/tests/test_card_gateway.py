@@ -342,6 +342,9 @@ def test_the_links_of_a_card_are_read_on_demand_and_the_card_read_by_the_console
     a = world.cards.deposit("1", "pr", url=url, title="Le tableau")
     world.on_pulls[url] = Pull("open", "Le tableau")
     assert client.get("/cards/1/links").json() == {"links": [{"id": a.id, "kind": "pull", "state": "open", "title": "Le tableau"}]}
+    assert world.fresh_asked == []
+    client.get("/cards/1/links", params={"fresh": 1})
+    assert world.fresh_asked == [url]
     assert client.get("/cards/1").json()["artifacts"][-1]["url"] == url and "state" not in client.get("/cards/1").json()["artifacts"][-1]
     assert client.get(f"/cards/1/artifacts/{a.id}").status_code == 404  # a link is no file
     assert client.get("/cards/9/links").status_code == 404
@@ -386,6 +389,9 @@ def test_a_groups_issues_are_read_and_one_arms_a_card(client, world):
     assert (found["repository"], found["group"]["criteria"]) == ("acme/produit", "ouvertes · assignées à vous (@me)")
     assert [(x["issue"]["ref"], x["card"]) for x in found["issues"]] == [("acme/produit#12", None)]
     assert (found["statuses"], found["issues"][0]["issue"]["projects"]) == (["Todo"], [{"project": "Roadmap", "status": "Todo"}])
+    assert world.fresh_asked == []
+    client.get("/cards/board/p/issues", params={"fresh": 1})
+    assert world.fresh_asked == ["acme/produit"]
     r = client.post("/cards/arm", json={"board": "p", "issue": 12})
     assert r.status_code == 201 and (r.json()["title"], r.json()["brief"], r.json()["issue"]) == (
         "Le tableau",

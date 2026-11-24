@@ -19,7 +19,7 @@ GET    /cards/board/{board}/stays                the stays of a board in each st
 GET    /cards/board/{board}/waiting              what waits on a board, by reason, whatever its search: the ledger alone
 GET    /cards/awaiting?board=                    the cards not archived that await the Director, every board or one, the longest wait first, each board's tally
 GET    /cards/counts                             every board's cards not archived, by state: the sidebar's bars, the ledger alone
-GET    /cards/board/{board}/issues?group=       the issues of one of its groups, read on GitHub now (a read of its own, never polled),
+GET    /cards/board/{board}/issues?group=&fresh= the issues of one of its groups, kept a minute by the module Git, read anew with `fresh` (a read of its own, never polled),
                                                  each with the card armed from it
 GET    /cards/{id}                              one card, archived or not: its journal, the sessions it owns, its moves on its board
 GET    /cards/{id}/files/{name}                 a file its brief was created with (`brief_files`), shown inline in a sandbox; 404 for a name it does not carry
@@ -52,7 +52,7 @@ POST   /cards/{id}/answers                      {artifact, question, option?, no
                                                  message, a closing word at its end; an option, a note or both: a note alone is a free answer; it moves nothing
 GET    /cards/{id}/artifacts/{n}                the file of the artifact at line n of its journal, shown inline, never with the right to run a script (a prototype: its own, apart)
 GET    /cards/{id}/artifacts/{n}/source         {lines}: the text of a file artifact, line by line, as a comment's line counts them
-GET    /cards/{id}/links                        what GitHub says now of the links deposited on it (read on demand, never by GET /cards/{id})
+GET    /cards/{id}/links?fresh=                 what GitHub says of the links deposited on it (kept a minute, anew with `fresh`; read on demand, never by GET /cards/{id})
 POST   /cards/{id}/handler                      {text}  a message to its handler, started by it if it has none
 POST   /cards/{id}/relaunch                     its handler asked where the card is, then to go on (started if it has none)
 POST   /cards/{id}/journal                      {kind, text, to?}  a line of a kind its type declares, told to its handler; a kind
@@ -208,8 +208,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().cards.waiting(board)
 
     @r.get("/board/{board}/issues", response_model=ArmableIssues)
-    def armable_issues(board: str, group: str = "") -> ArmableIssues:
-        return bricks().cards.armable(board, group)
+    def armable_issues(board: str, group: str = "", fresh: bool = Query(False)) -> ArmableIssues:
+        return bricks().cards.armable(board, group, fresh)
 
     @r.get("/home", response_model=SessionHome)
     def session_home(session: str) -> SessionHome:
@@ -317,8 +317,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().cards.source(id, n)
 
     @r.get("/{id}/links", response_model=CardLinks)
-    def card_links(id: str) -> CardLinks:
-        return bricks().cards.links(id)
+    def card_links(id: str, fresh: bool = Query(False)) -> CardLinks:
+        return bricks().cards.links(id, fresh)
 
     @r.post("/{id}/journal", response_model=Written)
     def write_card_journal(id: str, body: Write) -> Written:

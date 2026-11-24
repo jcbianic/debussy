@@ -2,7 +2,8 @@
 rest, an agent does: it clones, branches, commits, pushes and opens its pull requests, and says what it declares (ADR 0063). Here:
 
     from debussy.git import Gh, branch_changes, locate
-    Gh(gh).issues(repository, state, assignee, milestone)   the issues of a repository on GitHub, read by `gh` (to arm a card from one)
+    Gh(gh).issues(repository, state, assignee, milestone)   the issues of a repository on GitHub, read by `gh` (to arm a card from one);
+                                             what `gh` said is kept 60 s in memory, `fresh=True` reads anew, an error is never kept
     Gh(gh).pull(url)                         the state and the title of a pull request, or None (what a link deposited shows)
     Issue, IssueProject, Pull, is_pull       what GitHub says, and whether an address is a pull request's
     branch_changes(repo, name)               what a branch of a card changed against `origin/HEAD` in a clone, as files of numbered rows

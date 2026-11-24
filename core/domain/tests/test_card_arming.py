@@ -74,6 +74,30 @@ def test_a_group_offers_its_issues_each_with_the_card_armed_from_it(armed):
     assert armed.lock_free()
 
 
+def test_the_issues_are_asked_anew_only_when_asked_and_when_arming(armed):
+    armed.cards.armable("p")
+    assert armed.fresh_asked == []
+    armed.cards.armable("p", fresh=True)
+    assert armed.fresh_asked == ["acme/produit"]
+    armed.cards.arm(Arm(board="p", issue=12))
+    assert armed.fresh_asked == ["acme/produit"] * 2
+
+
+def test_wire_keeps_what_gh_says_a_minute_and_arming_reads_it_anew(armed, tmp_path):
+    count = tmp_path / "count"
+    gh = tmp_path / "gh"
+    gh.write_text(f'#!/bin/sh\necho x >> {count}\necho \'[{{"number": 1, "title": "Un"}}]\'\n')
+    gh.chmod(0o755)
+    settings = Settings(home=None, runtime=tmp_path / "r", env={"DEBUSSY_GH": str(gh)})
+    cards = wire(armed.ledger, settings, armed.sessions, armed.assignments, armed.boards, cycle_for=armed.boards.cycles)
+    calls = lambda: len(count.read_text().split())  # noqa: E731
+    cards.armable("p")
+    cards.armable("p")
+    assert calls() == 1
+    cards.arm(Arm(board="p", issue=1))
+    assert calls() == 2
+
+
 def test_an_issue_is_offered_as_github_told_it_with_the_statuses_of_its_projects(armed):
     armed.on_github["acme/produit"] = [
         Issue(12, "Le tableau", "u", "Une page.", "open", ("octocat",), "v5", ("ui",), "t", (IssueProject("Roadmap", "In progress"),)),

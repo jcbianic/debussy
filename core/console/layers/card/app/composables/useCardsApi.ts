@@ -64,8 +64,8 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
   text: (id: string | number, artifact: number) => gateway<string>(cardArtifactUrl(Number(id), artifact), { responseType: "text" }),
   /** A file of text, line by line, as a comment's `line` counts them (from 1). */
   source: (id: string, artifact: number) => gateway<Schemas["ArtifactSource"]>(`${at(id)}/artifacts/${artifact}/source`),
-  /** What GitHub says now of the links deposited on it: read on demand, the detail never carries it. */
-  links: (id: string) => gateway<Schemas["CardLinks"]>(`${at(id)}/links`),
+  /** What GitHub says of the links deposited on it (kept a minute by the module Git, anew when `fresh`): read on demand, the detail never carries it. */
+  links: (id: string, fresh = false) => gateway<Schemas["CardLinks"]>(`${at(id)}/links`, { query: { fresh: fresh ? 1 : undefined } }),
   /** A message to its handler; the first one starts it when it has none. */
   tell: (id: string, text: string, files: { name: string; data: string }[] = []) => gateway<Schemas["Told"]>(`${at(id)}/handler`, { method: "POST", body: { text, files } }),
   /** A message to the agent `agent`, in a conversation with it (ADR 0050) that opens on this card: its address is given first. */
